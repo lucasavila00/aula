@@ -27,7 +27,7 @@ const RECAP: RecapOptions = {
   columns: null,
 };
 
-// The objects moved into their panels (copies), with their components refit.
+// The objects moved into their panels (copies).
 function targets(where: string, items: readonly m.Mobject[], given: Partial<RecapOptions>): m.Mobject[] {
   const o = { ...RECAP, ...given };
   const n = items.length;
@@ -72,13 +72,8 @@ function targets(where: string, items: readonly m.Mobject[], given: Partial<Reca
     const target = mob.copy();
     const [w, h] = size(target);
     const scale = Math.min(width / Math.max(w, 1e-6), height / Math.max(h, 1e-6));
-    const before = target.getCenter();
     target.scale(scale);
     target.moveTo([x, y]);
-    const after = target.getCenter();
-    for (const part of mob.getFamily()) {
-      part.refit(scale, before, after);
-    }
     return target;
   });
 }
@@ -86,8 +81,7 @@ function targets(where: string, items: readonly m.Mobject[], given: Partial<Reca
 /**
  * Animations (an array) that bring the video's core objects back side by side for the
  * recap. Each object gets a panel and scales to fill it, so no picture is a miniature.
- * Components that rebuild their own geometry (a sheet's `to`, a tank's level, a
- * curve's `to`) are refit to the new scale and place. Play them on the first phrase of
+ * A component reads its new scale and place from its drawing (`follower`). Play them on the first phrase of
  * the recap. `items` are Mobjects or components. At most three objects and two per column.
  */
 export function recap(items: readonly m.Mobject[], given: Partial<RecapOptions> = {}): m.Animation[] {

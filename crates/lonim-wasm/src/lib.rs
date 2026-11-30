@@ -5,7 +5,7 @@
 //! required and checked (finite numbers, points, colours), and every rule a chapter breaks
 //! is a `result` error with its [`Diagnostic`](lonim_diagnostic::Diagnostic).
 //!
-//! JS callbacks (updaters, checks, refits, `always-redraw`, `update-from-alpha`,
+//! JS callbacks (updaters, checks, `always-redraw`, `update-from-alpha`,
 //! `apply-points`) are host calls by id. A callback that throws makes the host call
 //! return a failure; the engine finishes its step with a neutral value, and the export
 //! that ran it returns `E-JS-CALLBACK`, so the JS side rethrows the original error. A

@@ -8,7 +8,6 @@ use lonim_core::color::{BLACK, WHITE, YELLOW};
 use lonim_core::mobject::Component;
 use lonim_core::shapes::ArrowOpts;
 use lonim_core::{Kind, Mob, P, motion};
-use lonim_engine::theme;
 
 use crate::bindings::exports::lonim::engine::engine::{
     Animation, ArrowOptions, EngineConstants, Glyph, GuestMobject, GuestTracker, Mobject,
@@ -42,7 +41,7 @@ fn point(p: P) -> (f64, f64) {
     (p[0], p[1])
 }
 
-/// House-font text (the theme's label).
+/// House-font text.
 pub(crate) fn text(
     content: String,
     size: f64,
@@ -51,7 +50,7 @@ pub(crate) fn text(
 ) -> Result<Handle, Diagnostic> {
     let size = num("Text", "fontSize", size)?;
     let c = color("Text", "color", &c)?;
-    Ok(wrap(theme::label(&content, size, c, bold)))
+    Ok(wrap(lonim_core::text::text(&content, size, c, bold)))
 }
 
 /// A formula from glyph paths (`m.MathTex`, `m.Tex`).
@@ -138,16 +137,14 @@ pub(crate) fn constants() -> EngineConstants {
     }
 }
 
-/// JS hooks of a component: the still check and the refit.
+/// The JS still check of a component.
 struct JsComponent {
-    check: Option<Rc<Callback>>,
-    refit: Option<Rc<Callback>>,
+    check: Rc<Callback>,
 }
 
 impl Component for JsComponent {
     fn still_problem(&self) -> Option<String> {
-        let cb = self.check.as_ref()?;
-        match host::call_check(cb.id()) {
+        match host::call_check(self.check.id()) {
             host::CheckResult::Fine => None,
             host::CheckResult::Problem(p) => Some(p),
             host::CheckResult::Threw => {
@@ -159,21 +156,6 @@ impl Component for JsComponent {
     fn as_any(&self) -> &dyn Any {
         self
     }
-    fn refit(&self, scale: f64, old: P, new: P) {
-        if let Some(cb) = &self.refit
-            && !host::call_refit(cb.id(), scale, point(old), point(new))
-        {
-            threw();
-        }
-    }
-}
-
-fn hooks(m: &Mob) -> (Option<Rc<Callback>>, Option<Rc<Callback>>) {
-    m.component()
-        .and_then(|c| {
-            c.as_any().downcast_ref::<JsComponent>().map(|j| (j.check.clone(), j.refit.clone()))
-        })
-        .unwrap_or((None, None))
 }
 
 macro_rules! label {
@@ -528,18 +510,6 @@ impl GuestMobject for MobjectRes {
     fn named(&self, name: String) {
         self.m().named(intern(name));
     }
-    fn mark_exempt(&self) {
-        self.m().mark_exempt();
-    }
-    fn mark_dim_ok(&self) {
-        self.m().mark_dim_ok();
-    }
-    fn mark_node(&self, on: bool) {
-        self.m().mark_node(on);
-    }
-    fn mark_strike(&self) {
-        self.m().mark_strike();
-    }
     fn add_updater(&self, f: u32, call_now: bool) -> Result<(), Diagnostic> {
         let cb = Callback(f);
         let updater = move |_: &Mob, dt: f64| {
@@ -576,23 +546,7 @@ impl GuestMobject for MobjectRes {
         self.m().resume_updating();
     }
     fn set_check(&self, f: u32) {
-        let (_, refit) = hooks(self.m());
-        self.m().set_component(Rc::new(JsComponent { check: Some(Rc::new(Callback(f))), refit }));
-    }
-    fn set_refit(&self, f: u32) {
-        let (check, _) = hooks(self.m());
-        self.m().set_component(Rc::new(JsComponent { check, refit: Some(Rc::new(Callback(f))) }));
-    }
-    fn refit(&self, scale: f64, old: (f64, f64), new: (f64, f64)) -> Result<(), Diagnostic> {
-        let l = label!("refit");
-        let (scale, old, new) =
-            (num(l, "scale", scale)?, pt(l, "oldCenter", old)?, pt(l, "newCenter", new)?);
-        run(|| {
-            if let Some(c) = self.m().component() {
-                c.refit(scale, old, new);
-            }
-            Ok(())
-        })
+        self.m().set_component(Rc::new(JsComponent { check: Rc::new(Callback(f)) }));
     }
 }
 

@@ -1,6 +1,6 @@
 error[E-KIT]: thing: no "colr"; use color or size
-  --> packages/lonim-cli/src/fixtures/errors/kit-error.ts:11:11
+  --> packages/lonim-cli/src/fixtures/errors/kit-error.ts:12:13
    |
-11 |     c.add(thing("colr"));
-   |           ^
+12 |       s.add(thing("colr"));
+   |             ^
    = in thing (packages/lonim-cli/src/fixtures/errors/thing.ts:5:50)

@@ -35,8 +35,9 @@ test("relative links point to files that exist", () => {
   expect(broken).toEqual([]);
 });
 
-// Codes in the code that are not diagnostics a user sees: the engine's internal callback
-// signal, and the placeholder in a message.
+// The codes of lonim: the engine, the CLI, the web app and the core packages. Not listed: codes
+// that are not diagnostics a user sees (the engine's internal callback signal and the
+// placeholder in a message).
 const NOT_LISTED = new Set(["E-JS-CALLBACK", "W-KIT-SOMETHING"]);
 
 function codeFiles(folder: string, extension: string): string[] {
@@ -48,10 +49,10 @@ function codeFiles(folder: string, extension: string): string[] {
     );
 }
 
-test("docs/errors.md lists every diagnostic code, and no other code", () => {
+test("docs/errors.md lists every code of lonim, and no other code", () => {
   const sources = [
     ...codeFiles("crates", ".rs"),
-    ...["packages/lonim", "packages/lonim-cli", "packages/example-kit"].flatMap((p) => codeFiles(p, ".ts")),
+    ...["packages/lonim", "packages/lonim-cli", "packages/lonim-app"].flatMap((p) => codeFiles(p, ".ts")),
   ];
   const inCode = new Set<string>();
   for (const file of sources) {

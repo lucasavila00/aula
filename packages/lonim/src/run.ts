@@ -1,5 +1,5 @@
 // Running a project's chapters on the engine, for the CLI's runner (in Node) and the web app's
-// in-browser build alike: the text pass and the render pass of one chapter, with every failure
+// in-browser build alike: reading one chapter and drawing it, with every failure
 // turned into a diagnostic at its chapter line (an engine rule, a kit error, a JS error).
 //
 // A host only says how a stack frame's file is named in diagnostics (`name`): the CLI names
@@ -196,9 +196,9 @@ export function diagnosticOf(thrown: unknown, chapterFile: string, host: Host): 
   };
 }
 
-/** The result of a pass: `ok` is false when there are errors; `value` is there when the chapter
+/** The result of a read or a drawing: `ok` is false when there are errors; `value` is there when the chapter
  * ran to its end. */
-export interface PassResult<T> {
+export interface ChapterResult<T> {
   ok: boolean;
   diagnostics: Diagnostic[];
   value?: T | undefined;
@@ -206,9 +206,9 @@ export interface PassResult<T> {
 
 const isError = (d: Diagnostic): boolean => d.severity === "error";
 
-/** Runs a pass; a throw is a diagnostic at the line of the chapter file `chapter`. */
-function attempt(file: string, host: Host, f: () => Engine.ChapterRun): PassResult<Engine.ChapterRun> {
-  let run: Engine.ChapterRun;
+/** Runs a chapter; a throw is a diagnostic at the line of the chapter file `file`. */
+function attempt<T extends { diagnostics: Diagnostic[] }>(file: string, host: Host, f: () => T): ChapterResult<T> {
+  let run: T;
   try {
     run = f();
   } catch (e) {
@@ -231,24 +231,24 @@ function chapterOf(
   );
 }
 
-/** The text pass of chapter `index` (from 1): what its chapter writes. */
-export function textPass(
+/** Reads chapter `index` (from 1): its text, with no move run. */
+export function readProjectChapter(
   project: Pick<Engine.ProjectDefinition, "title" | "chapters">,
   index: number,
   theme: Theme,
   host: Host,
-): PassResult<ChapterText> {
+): ChapterResult<ChapterText> {
   const chapter = chapterOf(project, index);
   if (!("place" in chapter)) return { ok: false, diagnostics: [chapter] };
   const file = chapter.place.file;
-  const pass: Engine.Pass = { kind: "text", theme, chapter: index, count: project.chapters.length + 1 };
-  const run = attempt(file, host, () => Engine.runChapter(chapter, pass, host.name(file) ?? file));
+  const options = { theme, chapter: index, chapters: project.chapters.length, file: host.name(file) ?? file };
+  const run = attempt(file, host, () => Engine.readChapter(chapter, options));
   return run.ok
     ? { ok: true, diagnostics: run.diagnostics, value: run.value?.text }
     : { ok: false, diagnostics: run.diagnostics };
 }
 
-/** Options of a render pass. */
+/** Options of a drawing. */
 export interface RenderOptions {
   /** Frames per second (default 15, the Lottie rate). */
   fps?: number | undefined;
@@ -256,45 +256,38 @@ export interface RenderOptions {
   lint?: boolean | undefined;
   /** `"a-b"`: draw only local cues a to b. */
   cues?: string | undefined;
-  /** The chapter's text pass; run here when not given. */
-  text?: ChapterText | undefined;
 }
 
-/** The render pass of chapter `index` (0 is the title card) against the narration meta JSON:
- * its Lottie, its length in frames and the lint findings. Only that chapter must be narrated. */
-export function renderPass(
+/** Draws chapter `index` (0 is the title card) against the narration meta JSON: its Lottie, its
+ * length in frames and the lint findings. Only that chapter must be narrated. */
+export function renderProjectChapter(
   project: Pick<Engine.ProjectDefinition, "title" | "chapters">,
   index: number,
   metaJson: string,
   theme: Theme,
   host: Host,
   options: RenderOptions = {},
-): PassResult<Engine.ChapterRun> {
+): ChapterResult<Engine.ChapterRun> {
   const fps = options.fps ?? FPS;
   const lint = options.lint ?? false;
   const name = chapterNames(project)[index] ?? "";
-  if (index === 0) return attempt("", host, () => Engine.runTitle({ metaJson, theme, name, fps, lint }));
-  let text = options.text;
-  if (text === undefined) {
-    const t = textPass(project, index, theme, host);
-    if (t.value === undefined) return { ok: false, diagnostics: t.diagnostics };
-    text = t.value;
-  }
+  if (index === 0) return attempt("", host, () => Engine.renderTitle({ metaJson, theme, name, fps, lint }));
   const chapter = chapterOf(project, index);
   if (!("place" in chapter)) return { ok: false, diagnostics: [chapter] };
   const file = chapter.place.file;
-  const pass: Engine.Pass = {
-    kind: "render",
-    theme,
-    metaJson,
-    chapter: index,
-    name,
-    fps,
-    lint,
-    cues: options.cues,
-    text,
-  };
-  return attempt(file, host, () => Engine.runChapter(chapter, pass, host.name(file) ?? file));
+  return attempt(file, host, () =>
+    Engine.renderChapter(chapter, {
+      theme,
+      chapter: index,
+      chapters: project.chapters.length,
+      file: host.name(file) ?? file,
+      metaJson,
+      name,
+      fps,
+      lint,
+      cues: options.cues,
+    }),
+  );
 }
 
 /** The narration meta of chapter `index` narrated alone (its cues, audio samples counted from

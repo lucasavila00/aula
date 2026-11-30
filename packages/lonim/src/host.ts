@@ -44,10 +44,6 @@ export function callAlpha(id: number, alpha: number): boolean {
   return run(id, [alpha]).ok;
 }
 
-export function callRefit(id: number, scale: number, oldCenter: Point, newCenter: Point): boolean {
-  return run(id, [scale, oldCenter, newCenter]).ok;
-}
-
 export function callRedraw(id: number): boolean {
   return run(id, []).ok;
 }

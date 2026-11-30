@@ -1,6 +1,7 @@
 //! The narration clock: a port of `Narrated` in `engine.py`.
 //!
-//! A [`Chapter`] is one narration chapter, written in rows, in time order:
+//! A [`Chapter`] is one narration chapter, written in rows, in time order. The JS runner
+//! gives it the rows of a chapter module and, after each `show`, the calls of its move:
 //!
 //! ```ignore
 //! c.header(Header { heading: "A bank in two columns", metaphor: "…" });
@@ -13,14 +14,15 @@
 //! c.finish();
 //! ```
 //!
-//! `say` gives the next words of the narration: the code below it starts on its first
-//! word. A paragraph's `say` texts are joined with one space. `todo` is a move with no
-//! animation yet; `show` is a finished move, with its code below it. A chapter runs twice:
+//! `say` gives the next words of the narration: the move after it starts on its first
+//! word. A paragraph's `say` texts are joined with one space. `todo` is an open move (a
+//! `show` with no animation yet); `show` is a move with its calls after it. A chapter is
+//! written twice:
 //!
-//! 1. **Text pass** ([`Chapter::text_pass`]): no narration and no timing. It collects the
-//!    [`ChapterText`]: the chapter's narration script and storyboard.
-//! 2. **Render pass** ([`Chapter::new`] with that text in [`Options::text`]): with the
-//!    narration word times. Each `say` waits for its first word.
+//! 1. **Text** ([`Chapter::text_pass`]): the rows only, with no narration and no timing.
+//!    It collects the [`ChapterText`]: the chapter's narration script and storyboard.
+//! 2. **Render** ([`Chapter::new`] with that text in [`Options::text`]): the rows and the
+//!    calls of the moves, with the narration word times. Each `say` waits for its first word.
 //!
 //! Every row takes its place in the chapter file (the JS binding passes the line and
 //! column of the call), so errors and warnings name it. A rule that the chapter breaks
@@ -36,7 +38,7 @@ use lonim_diagnostic::Diagnostic;
 use lonim_core::anim::fade_out;
 use lonim_core::{Anim, Color, Mob, Stage, UP};
 
-use crate::audit::{Extent, Layout};
+use crate::audit::Layout;
 use crate::narration::{Cue, Meta, sample_at};
 use crate::text::{ChapterText, Move, ParagraphText, Place, Say};
 
@@ -159,7 +161,6 @@ pub struct Chapter {
     lags: Vec<(Place, f64, Place)>,
     pub(crate) layout: Layout,
     pub(crate) shown_at: HashMap<usize, (f64, Mob)>,
-    pub(crate) extent: Option<Extent>,
     pub(crate) text_since: Vec<(usize, f64, String)>,
     pub(crate) last_play_start: f64,
     theme: Theme,
@@ -172,8 +173,6 @@ pub struct Chapter {
     text_pass: bool,
     /// The text written so far in this pass.
     written: ChapterText,
-    /// The text of the text pass, in the render pass.
-    expected: Option<ChapterText>,
     /// The last `say` when it started late: its place and lateness, reported if code
     /// plays before the next `say`.
     late: Option<(Place, f64)>,
@@ -212,7 +211,6 @@ impl Chapter {
             lags: vec![],
             layout: Layout::default(),
             shown_at: HashMap::new(),
-            extent: None,
             text_since: vec![],
             last_play_start: 0.0,
             theme,
@@ -223,7 +221,6 @@ impl Chapter {
             problems: vec![],
             text_pass: false,
             written: ChapterText::default(),
-            expected: None,
             late: None,
         }
     }
@@ -262,7 +259,6 @@ impl Chapter {
             chapter_frames: frame_of(end) - frame_of(start),
             lint: options.lint,
             sink,
-            expected: options.text,
             ..Chapter::blank(chapter, meta.chapters.len(), theme)
         };
         c.window = options.cues.as_deref().map(|text| c.cue_window(text)).transpose()?;
@@ -305,10 +301,10 @@ impl Chapter {
         if self.written.paragraphs.is_empty() {
             return Err(Diagnostic::error(
                 "E-CHAPTER-NO-PARAGRAPH",
-                format!("c.{call}: called before the first c.paragraph"),
+                format!("{call}: called before the first paragraph()"),
             )
             .at(place.clone())
-            .hint("start the paragraph first: c.paragraph()"));
+            .hint("start the paragraph first: paragraph()"));
         }
         Ok(self.written.paragraphs.last_mut().unwrap())
     }
@@ -342,11 +338,11 @@ impl Chapter {
             let at = before.place.clone().unwrap_or_default();
             return Err(Diagnostic::error(
                 "E-CHAPTER-EMPTY-PARAGRAPH",
-                "the paragraph before has no c.say",
+                "the paragraph before has no say",
             )
             .at(at)
             .related("next paragraph", place)
-            .hint("each paragraph is one narration cue: give it at least one c.say"));
+            .hint("each paragraph is one narration cue: give it at least one say"));
         }
         self.written.paragraphs.push(ParagraphText {
             place: Some(place),
@@ -365,28 +361,28 @@ impl Chapter {
         Ok(())
     }
 
-    /// The next words of the narration, on one line. The code below it starts on its
+    /// The next words of the narration, on one line. The move after it starts on its
     /// first word.
     pub fn say(&mut self, place: &Place, text: &str) -> Result<(), Diagnostic> {
         let place = self.here(place);
         if text.trim().is_empty() {
             self.problem(
                 "E-CHAPTER-EMPTY-TEXT",
-                "c.say: empty text".into(),
+                "say: empty text".into(),
                 &place,
                 "give the next words of the narration, or delete the row",
             );
         } else if let Some(found) = latex_in(text) {
             self.problem(
                 "E-CHAPTER-SAY-LATEX",
-                format!("c.say: the text has LaTeX ({found}); the narration speaks say text as it is"),
+                format!("say: the text has LaTeX ({found}); the narration speaks say text as it is"),
                 &place,
                 "write the math as words (\"P at time t\", \"a over b\"), and draw the formula with m.MathTex",
             );
         } else if text.trim() != text {
             self.problem(
                 "E-CHAPTER-SAY-SPACES",
-                format!("c.say: text has spaces at its start or end: {text:?}"),
+                format!("say: text has spaces at its start or end: {text:?}"),
                 &place,
                 "says are joined with one space: remove the outer spaces",
             );
@@ -411,30 +407,29 @@ impl Chapter {
     }
 
     fn note(&mut self, place: Place, note: &str, done: bool) -> Result<(), Diagnostic> {
-        let call = if done { "show" } else { "todo" };
         if note.trim().is_empty() {
             self.problem(
                 "E-CHAPTER-EMPTY-TEXT",
-                format!("c.{call}: empty note"),
+                "show: empty note".into(),
                 &place,
                 "the note says what changes on screen, in one line",
             );
         }
-        let p = self.current(call, &place)?;
+        let p = self.current("show", &place)?;
         let say = p.says.len().checked_sub(1);
         p.moves.push(Move { place, note: note.to_string(), done, say });
         Ok(())
     }
 
-    /// A move with no animation yet; its text is the storyboard note. `lonim build`
-    /// stops while one is open.
+    /// An open move (a `show` with no move function): its text is the storyboard note.
+    /// `lonim lint` and `lonim render` stop while one is open.
     pub fn todo(&mut self, place: &Place, note: &str) -> Result<(), Diagnostic> {
         let place = self.here(place);
         self.note(place, note, false)
     }
 
-    /// A finished move: its storyboard note, with its animation code below it (none for
-    /// a hold).
+    /// A move: its storyboard note; the calls of its move function follow (none for a
+    /// hold).
     pub fn show(&mut self, place: &Place, note: &str) -> Result<(), Diagnostic> {
         let place = self.here(place);
         self.note(place, note, true)
@@ -630,7 +625,6 @@ impl Chapter {
         for m in self.stage.mobjects.clone() {
             self.shown_at.entry(m.id()).or_insert((start, m.clone()));
         }
-        self.measure();
         self.audit();
     }
 
@@ -653,7 +647,6 @@ impl Chapter {
             self.stage.mobjects.retain(|m| kept.contains(&m.id()));
             return;
         }
-        self.judge_canvas();
         let mut kept: Vec<usize> = Vec::new();
         for m in keep.iter().copied().chain(self.header.clone().iter()) {
             kept.extend(m.family().iter().map(Mob::id));
@@ -705,7 +698,7 @@ impl Chapter {
         let item = &self.cues[cue];
         let start = self.seconds(item.speech_start_frame.unwrap_or(item.start_frame));
         self.wait(start - self.time());
-        // The heading is chrome from its first frame: the canvas checks never measure it.
+        // The heading is chrome from its first frame: `clear` keeps it.
         self.header = vec![big.clone()];
         self.play_now(lonim_core::anim::fade_in(&big).shift(UP.map(|v| v * 0.15)).run_time(0.8));
         let end = self.seconds(self.cues[cue].end_frame) + 0.3;
@@ -742,33 +735,23 @@ impl Chapter {
         if let Some(last) = self.written.paragraphs.last().filter(|p| p.says.is_empty()) {
             return Err(Diagnostic::error(
                 "E-CHAPTER-EMPTY-PARAGRAPH",
-                "the last paragraph has no c.say",
+                "the last paragraph has no say",
             )
             .at(last.place.clone().unwrap_or_default())
-            .hint("each paragraph is one narration cue: give it at least one c.say"));
+            .hint("each paragraph is one narration cue: give it at least one say"));
         }
         if self.chapter > 0 && self.written.paragraphs.is_empty() {
             return Err(Diagnostic::error(
                 "E-CHAPTER-NO-PARAGRAPH",
-                "the chapter has no c.paragraph",
+                "the chapter has no paragraph",
             )
             .at_opt(self.written.place.clone())
-            .hint("add c.paragraph() and its c.say rows"));
+            .hint("add paragraph() and its say rows"));
         }
         if self.text_pass {
             self.finished = true;
             return Ok(());
         }
-        if let Some(expected) = &self.expected
-            && *expected != self.written
-        {
-            return Err(Diagnostic::error(
-                "E-CHAPTER-TEXT-DEPENDS-ON-TIME",
-                "the chapter wrote other text while rendering than in its text pass",
-            )
-            .hint("the text must not depend on the timing: do not use c.time() in a row"));
-        }
-        self.judge_canvas();
         let remaining = self.chapter_seconds() - self.time();
         if remaining < -1.0 / self.fps {
             return Err(Diagnostic::error(
@@ -784,13 +767,13 @@ impl Chapter {
                 Diagnostic::warning(
                     "W-LINT-LATE",
                     format!(
-                        "the code below this say starts {}s after its first word",
+                        "the move of this say starts {}s after its first word",
                         crate::labels::py_float(*late)
                     ),
                 )
                 .at(place.clone())
                 .related("late play", play.clone())
-                .hint("shorten the plays before this say, or move the say down to where its code starts"),
+                .hint("shorten the plays before this say, or split the say at the word where its move starts"),
             );
         }
         self.report.extend(self.layout.diagnostics());

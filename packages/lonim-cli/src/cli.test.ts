@@ -48,7 +48,7 @@ describe("lonim CLI", () => {
     });
     await fs.rm(root, { recursive: true });
 
-    const chapter = defineChapter({ heading: "Who absorbs the loss?", metaphor: "m", body: () => {} });
+    const chapter = defineChapter({ heading: "Who absorbs the loss?", metaphor: "m", rows: () => [] });
     const demo = defineProject({ title: "Démo: Two Columns", article: "a.md", chapters: [chapter] });
     const [project] = projectsOf(workspace, [demo]);
     expect(project?.slug).toBe("demo-two-columns");

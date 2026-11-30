@@ -4,18 +4,16 @@ Every command prints problems in one format: JS errors, engine rules, `check`, `
 
 ## The diagnostic format
 
-This chapter calls `c.say` before the first `c.paragraph`:
+This chapter has a `say` before the first `paragraph`:
 
 <!-- snippet: packages/lonim-cli/src/fixtures/errors/say-first.ts -->
 ```ts
-import { defineChapter } from "@beff/lonim";
+import { defineChapter, say } from "@beff/lonim";
 
 export default defineChapter({
   heading: "Say first",
   metaphor: "a sheet",
-  body: (c) => {
-    c.say("Words before the paragraph.");
-  },
+  rows: () => [say("Words before the paragraph.")],
 });
 ```
 
@@ -23,19 +21,19 @@ The diagnostic:
 
 <!-- snippet: packages/lonim-cli/src/fixtures/errors/say-first.diagnostic.txt -->
 ```text
-error[E-CHAPTER-NO-PARAGRAPH]: c.say: called before the first c.paragraph
- --> packages/lonim-cli/src/fixtures/errors/say-first.ts:7:7
+error[E-CHAPTER-NO-PARAGRAPH]: say: called before the first paragraph()
+ --> packages/lonim-cli/src/fixtures/errors/say-first.ts:6:16
   |
-7 |     c.say("Words before the paragraph.");
-  |       ^
-  = hint: start the paragraph first: c.paragraph()
+6 |   rows: () => [say("Words before the paragraph.")],
+  |                ^
+  = hint: start the paragraph first: paragraph()
 ```
 
 - The header is `<severity>[<code>]: <message>`. The severity is `error` or `warning`. The code is stable.
 - The first place (`-->`) is the chapter line, with the source line and a caret under the called name. When a kit function fails, the kit frames follow as `= in <function> (<file>:<line>:<col>)`.
 - Other places follow as `= <label>: <file>:<line>:<col>`.
 - The hint (`= hint:`) gives the near name or the fix. Read it first.
-- A `check` or `lint` finding points at the `play`, `say` or `paragraph` line that caused it.
+- A `check` or `lint` finding points at the `play`, `say`, `show` or `paragraph` line that caused it.
 
 How to fix problems:
 
@@ -72,10 +70,10 @@ The chapter or kit code failed in JavaScript. The diagnostic gives the chapter l
 <!-- snippet: packages/lonim-cli/src/fixtures/errors/misspelled-name.diagnostic.txt -->
 ```text
 error[E-JS-TYPE]: m.Circel is not a function
-  --> packages/lonim-cli/src/fixtures/errors/misspelled-name.ts:10:13
+  --> packages/lonim-cli/src/fixtures/errors/misspelled-name.ts:11:15
    |
-10 |     c.add(m.Circel()); // oxlint-disable-line import/namespace
-   |             ^
+11 |       s.add(m.Circel()); // oxlint-disable-line import/namespace
+   |               ^
    = hint: did you mean m.Circle?
 ```
 
@@ -102,10 +100,10 @@ error[E-JS-TYPE]: m.Circel is not a function
 <!-- snippet: packages/lonim-cli/src/fixtures/errors/not-finite.diagnostic.txt -->
 ```text
 error[E-JS-ARGUMENT]: Circle: radius must be a finite number; got the number NaN
- --> packages/lonim-cli/src/fixtures/errors/not-finite.ts:9:13
-  |
-9 |     c.add(m.Circle({ radius: Number.NaN }));
-  |             ^
+  --> packages/lonim-cli/src/fixtures/errors/not-finite.ts:10:15
+   |
+10 |       s.add(m.Circle({ radius: Number.NaN }));
+   |               ^
 ```
 
 ### `E-JS-LATEX`
@@ -116,21 +114,21 @@ error[E-JS-ARGUMENT]: Circle: radius must be a finite number; got the number NaN
 <!-- snippet: packages/lonim-cli/src/fixtures/errors/bad-latex.diagnostic.txt -->
 ```text
 error[E-JS-LATEX]: MathTex: part 2, "\frac{b}", does not parse: Missing argument for \frac
- --> packages/lonim-cli/src/fixtures/errors/bad-latex.ts:9:13
-  |
-9 |     c.add(m.MathTex("a^2", "+", "\\frac{b}"));
-  |             ^
-  = hint: each argument and each {{ }} group must be LaTeX that parses alone (MathJax with the TeX packages of docs/api.md); colour parts with setColorByTex
+  --> packages/lonim-cli/src/fixtures/errors/bad-latex.ts:10:15
+   |
+10 |       s.add(m.MathTex("a^2", "+", "\\frac{b}"));
+   |               ^
+   = hint: each argument and each {{ }} group must be LaTeX that parses alone (MathJax with the TeX packages of docs/api.md); colour parts with setColorByTex
 ```
 
 ### `E-JS-ANIM-USED`
 
 - Cause: an animation was played already, or it is in another animation.
-- Fix: an animation plays one time. Make a new one for each `c.play`.
+- Fix: an animation plays one time. Make a new one for each `s.play`.
 
 ## Kit errors
 
-Kit code reports a problem with `throw new Error(message)`.
+Kit code reports a problem with `throw new Error(message)`. These codes come from the engine.
 
 ### `E-KIT`
 
@@ -140,10 +138,10 @@ Kit code reports a problem with `throw new Error(message)`.
 <!-- snippet: packages/lonim-cli/src/fixtures/errors/kit-error.diagnostic.txt -->
 ```text
 error[E-KIT]: thing: no "colr"; use color or size
-  --> packages/lonim-cli/src/fixtures/errors/kit-error.ts:11:11
+  --> packages/lonim-cli/src/fixtures/errors/kit-error.ts:12:13
    |
-11 |     c.add(thing("colr"));
-   |           ^
+12 |       s.add(thing("colr"));
+   |             ^
    = in thing (packages/lonim-cli/src/fixtures/errors/thing.ts:5:50)
 ```
 
@@ -152,40 +150,34 @@ error[E-KIT]: thing: no "colr"; use color or size
 - Cause: a component or a Mobject has no property with that name.
 - Fix: use the name in the hint. The hint lists the names when no name is near.
 
-### `E-KIT-FAIL`
-
-- Cause: `m.component` or `c.warn` was called incorrectly, for example a `c.warn` code that does not look like `W-KIT-SOMETHING`.
-- Fix: correct the call in the kit.
-
 ## Chapter errors
 
 The rows of the chapter break a rule of the [chapter format](./chapters.md).
 
 ### `E-CHAPTER-DEFINE`
 
-- Cause: a field of `defineChapter` is wrong, for example a `body` that is not a function.
-- Fix: write `defineChapter({ heading, metaphor, body: (c) => { … } })`. To change the chapter modules of an older lonim, run `node scripts/codemods/define-chapter.ts <folder>` in a lonim checkout.
+- Cause: a field of `defineChapter` is wrong, for example `rows` that is not a function, or `rows` returns an item that is not a row.
+- Fix: write `defineChapter({ heading, metaphor, rows: () => [ … ] })`, and list only `paragraph`, `say` and `show` rows. To change the chapter modules of an older lonim, run `node scripts/codemods/rows.ts <folder>` in a lonim checkout.
 
 ### `E-CHAPTER-NO-PARAGRAPH`
 
-- Cause: the chapter has no `c.paragraph`, or a `say`, `todo` or `show` comes before the first one.
-- Fix: start each paragraph with `c.paragraph()`.
+- Cause: the chapter has no `paragraph`, or a `say` or `show` comes before the first one.
+- Fix: start each paragraph with `paragraph()`.
 
 ### `E-CHAPTER-EMPTY-PARAGRAPH`
 
-- Cause: a paragraph has no `c.say`.
-- Fix: give each paragraph a minimum of one `c.say`, or delete it.
+- Cause: a paragraph has no `say`.
+- Fix: give each paragraph a minimum of one `say`, or delete it.
 
 <!-- snippet: packages/lonim-cli/src/fixtures/errors/empty-paragraph.diagnostic.txt -->
 ```text
-error[E-CHAPTER-EMPTY-PARAGRAPH]: the paragraph before has no c.say
- --> packages/lonim-cli/src/fixtures/errors/empty-paragraph.ts:7:7
+error[E-CHAPTER-EMPTY-PARAGRAPH]: the paragraph before has no say
+ --> packages/lonim-cli/src/fixtures/errors/empty-paragraph.ts:6:16
   |
-7 |     c.paragraph();
-  |       ^
-  = called at: packages/lonim-cli/src/fixtures/errors/empty-paragraph.ts:8:7
-  = next paragraph: packages/lonim-cli/src/fixtures/errors/empty-paragraph.ts:8:7
-  = hint: each paragraph is one narration cue: give it at least one c.say
+6 |   rows: () => [paragraph(), paragraph(), say("Words.")],
+  |                ^
+  = next paragraph: packages/lonim-cli/src/fixtures/errors/empty-paragraph.ts:6:29
+  = hint: each paragraph is one narration cue: give it at least one say
 ```
 
 ### `E-CHAPTER-EMPTY-TEXT`
@@ -208,15 +200,25 @@ error[E-CHAPTER-EMPTY-PARAGRAPH]: the paragraph before has no c.say
 - Cause: the chapter plays longer than its narration.
 - Fix: make the `runTime` and `wait` values shorter, or put fewer moves in the paragraph.
 
-### `E-CHAPTER-REENTRANT`
+### `E-CHAPTER-OPEN-MOVE`
 
-- Cause: a chapter row was called from inside an updater or an animation function.
-- Fix: call chapter rows only in the chapter body.
+- Cause: `lonim lint`, `lonim render`, `lonim chapter` or `lonim build` found a `show` with no move function. Each open move is one error at its line.
+- Fix: give the `show` its move, `show(note, (s) => { … })`, or make it a hold, `show(note, () => {})`.
 
-### `E-CHAPTER-TEXT-DEPENDS-ON-TIME`
+### `E-CHAPTER-ROW-IN-MOVE`
 
-- Cause: the render pass wrote other text than the text pass.
-- Fix: do not use `c.time` or other changing values in a row.
+- Cause: a `say`, `show` or `paragraph` call while a move runs, or an `s.play`, `s.add` or other scene call from inside an updater or an animation function.
+- Fix: put each row in the list that `rows` returns. Call the scene in the move itself.
+
+<!-- snippet: packages/lonim-cli/src/fixtures/errors/row-in-move.diagnostic.txt -->
+```text
+error[E-CHAPTER-ROW-IN-MOVE]: say: called while a move runs
+  --> packages/lonim-cli/src/fixtures/errors/row-in-move.ts:10:7
+   |
+10 |       say("More words.");
+   |       ^
+   = hint: rows are the items of the list that rows returns; a move only changes the picture
+```
 
 ## Project, narration and tool errors
 
@@ -252,7 +254,7 @@ error[E-CHAPTER-EMPTY-PARAGRAPH]: the paragraph before has no c.say
 
 ### `E-BUILD-<STEP>`
 
-- Cause: `lonim build` stopped at that step: `TODO`, `NARRATE`, `CHECK`, `LINT` or `RENDER`.
+- Cause: `lonim build` stopped at that step: `NARRATE`, `CHECK`, `LINT` or `RENDER`.
 - Fix: read the reason, which follows. Refer to [CLI](./cli.md#build).
 
 ### `E-RENDER`
@@ -291,7 +293,7 @@ error[E-CHAPTER-EMPTY-PARAGRAPH]: the paragraph before has no c.say
 
 ### `W-CHECK-NO-MOVE`
 
-- Cause: a paragraph has no `todo` or `show`.
+- Cause: a paragraph has no `show`.
 - Fix: add a move. Each paragraph changes the picture.
 
 ### `W-CHECK-MOVE-GAP`
@@ -301,42 +303,7 @@ error[E-CHAPTER-EMPTY-PARAGRAPH]: the paragraph before has no c.say
 
 ## Kit warnings
 
-A kit reports a finding with `c.warn(code, message, at)`. `lonim check` and `lonim lint` print it. Refer to [Kits](./kits.md#editorial-rules). These codes come from the editorial rules of the example kit (`kit.paragraph`). Your kit adds its own `W-KIT-*` codes.
-
-### `W-KIT-NO-MECHANISM`
-
-- Cause: a paragraph has no mechanism.
-- Fix: write what the viewer must understand, in one sentence.
-
-### `W-KIT-NO-SOURCES`
-
-- Cause: a paragraph has no sources.
-- Fix: name its sources, or write `["recap"]`.
-
-### `W-KIT-LONG-LABEL`
-
-- Cause: a label has more than three words.
-- Fix: use a shorter noun or an abbreviation.
-
-### `W-KIT-LABEL-ECHO`
-
-- Cause: a label repeats three consecutive words of the narration.
-- Fix: label things, not claims.
-
-### `W-KIT-SLIDE-PATTERN`
-
-- Cause: a note uses slide words, for example "bullet", "caption", "pill" or "text appears".
-- Fix: describe a change in the picture.
-
-### `W-KIT-UNATTRIBUTED-DASHES`
-
-- Cause: a note draws something dashed, and no label says whose view it is.
-- Fix: add an attribution label, for example `"Smith's view"` or `"forecast"`.
-
-### `W-KIT-NO-RECAP`
-
-- Cause: the video does not end with a recap paragraph.
-- Fix: end with a paragraph that has `sources: ["recap"]`.
+A kit reports a finding from a paragraph check, or from a move with `s.warn(code, message, at)`. The code is of the form `W-KIT-<PROBLEM>`, and the kit documents it. `lonim check` and `lonim lint` print it. Refer to [Kits](./kits.md#editorial-rules).
 
 ## Lint warnings
 
@@ -344,43 +311,13 @@ A kit reports a finding with `c.warn(code, message, at)`. `lonim check` and `lon
 
 ### `W-LINT-LATE`
 
-- Cause: the code below a `say` starts more than 0.6 seconds after its first word.
-- Fix: shorten the moves before it, or split the `say` row.
+- Cause: the move of a `say` starts more than 0.6 seconds after its first word.
+- Fix: shorten the moves before it, or split the `say` at the word where the move starts.
 
 ### `W-LINT-BRIEF`
 
 - Cause: an object was readable for less than 1.5 seconds.
 - Fix: keep it longer, or remove it.
-
-### `W-LINT-SMALL`
-
-- Cause: the canvas is too small.
-- Fix: scale the diagram up.
-
-### `W-LINT-LOW`
-
-- Cause: the canvas is too low in the frame.
-- Fix: move it up.
-
-### `W-LINT-CROWDED`
-
-- Cause: more than 8 labels are on screen.
-- Fix: remove labels, or split the picture.
-
-### `W-LINT-RAW-TEXT`
-
-- Cause: text that was not made with `m.Text`.
-- Fix: make all words on screen with `m.Text`.
-
-### `W-LINT-LONG-LABEL`
-
-- Cause: a label on screen has more than three words.
-- Fix: use a shorter label.
-
-### `W-LINT-ECHO`
-
-- Cause: a label on screen repeats three consecutive narration words.
-- Fix: label things, not claims.
 
 ### `W-LINT-TINY-TEXT`
 
@@ -397,16 +334,6 @@ A kit reports a finding with `c.warn(code, message, at)`. `lonim check` and `lon
 - Cause: an arrow crosses text.
 - Fix: move the arrow or the text.
 
-### `W-LINT-LINE-CROSSES-TEXT`
-
-- Cause: a line crosses text.
-- Fix: move the line or the text. If the line strikes its words on purpose, mark it with `markStrike`.
-
-### `W-LINT-ARROW-THROUGH-BOX`
-
-- Cause: an arrow goes through a box.
-- Fix: route the arrow around the box.
-
 ### `W-LINT-OVERLAP`
 
 - Cause: two texts overlap.
@@ -416,23 +343,3 @@ A kit reports a finding with `c.warn(code, message, at)`. `lonim check` and `lon
 
 - Cause: a kit's `setCheck` rule fails on a held still, for example an unbalanced balance sheet.
 - Fix: read the message of the kit. Refer to [Kits](./kits.md#domain-checks).
-
-### `W-LINT-GHOST`
-
-- Cause: an object stays at 5–60% opacity for more than 1 second.
-- Fix: remove it, or mark it with `markDimOk`.
-
-### `W-LINT-STRADDLE`
-
-- Cause: a label partly overlaps a box that it does not name.
-- Fix: move the label inside or outside the box.
-
-### `W-LINT-DUPLICATE`
-
-- Cause: one label text names two objects on a held still.
-- Fix: give each object its own word.
-
-### `W-LINT-LAYOUT`
-
-- Cause: another layout finding.
-- Fix: read the message.
