@@ -1,15 +1,13 @@
-// Kokoro v1.0 speech with phoneme timings, the way the CLI's narration makes it (kokoro-onnx
-// 0.6's `create_timed`, which narrate.py calls): the phonemes are split into batches of at
-// most 510, each batch is one model run, its leading and trailing silence is trimmed, and the
+// Kokoro v1.0 speech with phoneme timings (the rules of kokoro-onnx 0.6's `create_timed`): the
+// phonemes are split into batches of at most 510, each batch is one model run, its leading and trailing silence is trimmed, and the
 // pause that its last mark calls for follows it. The model reports each token's duration in
 // frames, which places every phoneme in time; the pauses after marks are then topped up with
 // those timings. `align.ts` turns the timings into word times.
 //
-// This module is pure: the worker (worker.ts) passes in the model run and the
-// phonemizer.
+// This module is pure: the narrator (the CLI's ONNX Runtime session, the web app's worker)
+// passes in the model run and the phonemizer.
 
-import type { Speech } from "../capabilities.ts";
-import { type Timing, tokens, wordTimes } from "./align.ts";
+import { type Timing, tokens, type WordTime, wordTimes } from "./align.ts";
 
 /** Audio samples per second (fixed by Kokoro). */
 export const SAMPLE_RATE = 24_000;
@@ -30,6 +28,13 @@ export type Infer = (
   style: Float32Array,
   speed: number,
 ) => Promise<{ audio: Float32Array; durations: ArrayLike<number> }>;
+
+/** Speech of one text: mono samples at `sampleRate`, and each word's time. */
+export interface Speech {
+  samples: Float32Array;
+  sampleRate: number;
+  words: WordTime[];
+}
 
 /** Phonemes of English text, as Kokoro's British voices read it. */
 export type Phonemize = (text: string) => Promise<string>;

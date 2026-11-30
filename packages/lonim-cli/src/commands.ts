@@ -11,6 +11,7 @@ import type {
   EngineCapability,
   EnvCapability,
   FsCapability,
+  KokoroCapability,
   LocksCapability,
   LogCapability,
   RenderCapability,
@@ -197,19 +198,28 @@ async function withProjectLock<T>(
   }
 }
 
+/** What narration needs. */
+type NarrateCapabilities =
+  | EngineCapability
+  | FsCapability
+  | KokoroCapability
+  | LocksCapability
+  | LogCapability
+  | RunnerCapability;
+
 /** Narrates holding the heavy lock (the caller holds the project lock). */
 async function speak(
-  capabilities: Capabilities<EngineCapability | FsCapability | LocksCapability | RunnerCapability | SpawnCapability>,
+  capabilities: Capabilities<NarrateCapabilities>,
   workspace: Workspace,
   project: Project,
 ): Promise<void> {
-  const file = await writeScript(capabilities, workspace, project);
-  await withHeavy(capabilities, () => narrateScript(capabilities, file, project.output));
+  const { file, json } = await writeScript(capabilities, workspace, project);
+  await withHeavy(capabilities, () => narrateScript(capabilities, file, json, project.output));
 }
 
 /** `lonim narrate`: narrates the joined script into the output folder. */
 export async function narrate(
-  capabilities: Capabilities<EngineCapability | FsCapability | LocksCapability | RunnerCapability | SpawnCapability>,
+  capabilities: Capabilities<NarrateCapabilities>,
   workspace: Workspace,
   project: Project,
 ): Promise<boolean> {
@@ -292,7 +302,7 @@ export async function timeline(
   name: string,
 ): Promise<boolean> {
   const index = chapterIndex(project.names, name);
-  if (index === 0) throw new Error("chapter 0 is the title card: it has no timeline");
+  if (index === 0) throw new Error("the title card has no timeline: give a chapter name");
   const text = await chapterText(capabilities, workspace, project, index);
   const narration = await narrationOrEstimate(capabilities, workspace, project);
   if (narration.estimated) capabilities.log.out("(estimated from the script; not narrated yet)");
@@ -593,7 +603,7 @@ export async function chapter(
   const text = index > 0 ? (all[index - 1] ?? null) : null;
   let cue: number | null = null;
   if (line !== null) {
-    if (text === null) throw new Error("chapter 0 (the title card) has no lines");
+    if (text === null) throw new Error("the title card has no lines: give a chapter name with --line");
     const p = capabilities.engine.paragraphAt(text, line);
     cue = p === undefined ? 0 : p + 1;
   }
@@ -720,6 +730,7 @@ export async function build(
     | EngineCapability
     | EnvCapability
     | FsCapability
+    | KokoroCapability
     | LocksCapability
     | LogCapability
     | RenderCapability

@@ -9,7 +9,7 @@
 - Every effect (files, time, child processes, the environment) is a DIY capability that the entry point passes in. Only entry files touch `process`, `Date`, `performance` or `globalThis` (`.oxlintrc.json`).
 - Tests use plain fake capabilities. Mocks are forbidden in TypeScript (`.oxlintrc.json`).
 - Beff validates the data that crosses a boundary (JSON files, child process output, HTTP).
-- Keep inference imports lazy in `narrate.py`.
+- Keep inference imports lazy (`packages/lonim-cli/src/kokoro.ts`, `narration/kokoro_mlx.py`).
 - Get process locks only through `packages/lonim-cli/src/locks.ts`.
 - Hard-wire good defaults. Do not add settings, flags or version fields unless something must vary.
 
