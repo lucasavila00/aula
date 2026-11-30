@@ -4,7 +4,7 @@ use aula_diagnostic as d;
 use aula_engine::text as t;
 
 use crate::bindings::aula::engine::types::{
-    ChapterText, Diagnostic, Frame, Location, Move, ParagraphText, Related, Say, Severity,
+    ChapterText, Diagnostic, Frame, Location, Move, Note, ParagraphText, Related, Say, Severity,
 };
 
 /// An error with `message` and `hint`.
@@ -75,6 +75,11 @@ pub(crate) fn wit_text(x: &t::ChapterText) -> ChapterText {
             .iter()
             .map(|p| ParagraphText {
                 place: p.place.as_ref().map(location),
+                notes: p
+                    .notes
+                    .iter()
+                    .map(|(key, values)| Note { key: key.clone(), values: values.clone() })
+                    .collect(),
                 says: p
                     .says
                     .iter()
@@ -106,6 +111,7 @@ pub(crate) fn chapter_text(x: ChapterText) -> t::ChapterText {
             .into_iter()
             .map(|p| t::ParagraphText {
                 place: p.place.as_ref().map(place),
+                notes: p.notes.into_iter().map(|n| (n.key, n.values)).collect(),
                 says: p
                     .says
                     .into_iter()

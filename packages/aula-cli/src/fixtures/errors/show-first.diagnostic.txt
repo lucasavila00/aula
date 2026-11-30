@@ -1,6 +1,6 @@
 error: show: called before the first say of its paragraph
- --> packages/aula-cli/src/fixtures/errors/show-first.ts:6:29
+ --> packages/aula-cli/src/fixtures/errors/show-first.ts:6:33
   |
-6 |   rows: () => [paragraph(), show("the sheet appears", () => {}), say("A bank owns loans.")],
-  |                             ^
+6 |   rows: () => [paragraph(), show`the sheet appears`(() => {}), say`A bank owns loans.`],
+  |                                 ^
   = hint: a move starts on the first word of the say above it: put this show below the first say

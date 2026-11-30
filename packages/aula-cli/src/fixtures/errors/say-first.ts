@@ -3,5 +3,5 @@ import { defineChapter, say } from "@beff/aula";
 export default defineChapter({
   heading: "Say first",
   metaphor: "a sheet",
-  rows: () => [say("Words before the paragraph.")],
+  rows: () => [say`Words before the paragraph.`],
 });
