@@ -1,20 +1,29 @@
 # aula
 
-**Make narrated explainer videos by writing what you say and what the viewer sees.**
+**Ask an AI agent for an explainer video. aula is what the agent uses to make it.**
 
-You write a video as a short script. Each sentence is something the voice says, and below it you describe what changes on screen. aula speaks your script with a natural voice, starts each animation on the words that go with it, and gives you a finished MP4. You never set a time by hand.
+You tell your coding agent what the video must teach and where the facts come from. The agent writes the script, plans the pictures, animates them and renders a narrated MP4. aula gives the agent everything it needs for this: a project format, a step-by-step production skill, checks that catch mistakes, a natural voice, and a renderer. You review the script and watch the result.
 
-## How you make a video
+## How it works
 
-1. **Write the script.** Split it into chapters. Under each sentence, write a note about what the viewer sees, for example "three more squares grow beside it".
-2. **Listen to a draft.** Run `aula web` and open the page. You hear the narration with the pictures you have so far, before you write any animation.
-3. **Animate.** Turn each note into an animation, with the Manim names you may already know (`m.Circle`, `m.FadeIn`, `m.Transform`). The page updates when you save.
-4. **Check.** `aula check` tells you what to fix: a move that comes too soon after another, text that shows too briefly, things that overlap. Each problem names its line and the fix.
-5. **Render.** `aula render` writes the final video and its subtitles.
+1. **You ask.** For example: "Make a 5-minute video that explains why doubling a square's side makes its area four times bigger. Use my notes in `notes/`."
+2. **The agent writes the script and the storyboard.** It follows aula's production skill: what the voice says, and under each sentence, what the viewer sees.
+3. **You review the script.** Read it, or listen to a draft in the browser with `aula web`. Ask for changes in plain words.
+4. **The agent animates and checks.** aula's checks find problems that a person would see in the video: moves that come too fast, text that shows too briefly, things that overlap. The agent fixes them before you see the video.
+5. **You watch the video.** `aula render` writes the MP4 and its subtitles. Ask for changes; the agent knows where each sentence and picture is.
 
-## Example
+## What aula gives the agent
 
-A chapter with two paragraphs: one square, then four.
+- **A project format.** A video is a set of chapter files. Each sentence the voice says, and each change on screen, is one line, so changes are small and easy to review.
+- **A production skill.** The steps from a subject to a finished video: write, review, narrate, animate, review the pictures, polish, render.
+- **Checks.** `aula check` reports each problem with its line and the fix.
+- **A voice.** The narration uses Kokoro and runs on your machine. The narration is the clock: each animation starts on the words that go with it.
+- **A renderer and a player.** `aula render` writes the video. `aula web` plays a draft in the browser and updates when the files change.
+- **Your own pictures.** Pictures you use again and again (a chart, a diagram, a character) go in a small kit of your own. [Kits](./docs/kits.md) shows how.
+
+## What a chapter looks like
+
+The agent writes chapters like this one: two paragraphs, one square, then four.
 
 <!-- snippet: packages/example-videos/examples/first-video/double-the-side.ts -->
 ```ts
@@ -64,14 +73,7 @@ pnpm aula render first-video out/first-video.mp4
 pnpm add @beff/aula @beff/aula-cli
 ```
 
-You also need Node 24 and ffmpeg. On Apple Silicon, the voice also needs [uv](https://docs.astral.sh/uv/) with Python 3.11. [Getting started](./docs/getting-started.md) walks you through your first video.
-
-## What you get
-
-- **Timing for free.** The narration is the clock. When you change a sentence, the animations move with it.
-- **A voice included.** The narration uses Kokoro and runs on your machine. Only the sentences that changed are spoken again.
-- **Fast feedback.** A draft plays in the browser as soon as the script exists. When you save a file, the changed chapters update.
-- **Your own visual language.** Put the pictures you use again and again (a chart, a diagram, a character) in a small kit of your own. [Kits](./docs/kits.md) shows how.
+You also need Node 24 and ffmpeg. On Apple Silicon, the voice also needs [uv](https://docs.astral.sh/uv/) with Python 3.11. [Getting started](./docs/getting-started.md) sets up a project for your agent.
 
 <details>
 <summary>For agents and tools</summary>
