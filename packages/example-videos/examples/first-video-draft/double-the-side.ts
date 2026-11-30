@@ -1,0 +1,17 @@
+import { defineChapter, paragraph, say, show } from "@beff/lonim";
+
+export default defineChapter({
+  heading: "Double the side",
+  metaphor: "a square tiled with unit squares.",
+  rows: () => [
+    paragraph(),
+    say("A square with sides of one unit has an area of one."),
+    show("a yellow unit square fades in, with its area under it"),
+
+    paragraph(),
+    say("Now double the length of each side."),
+    show("three more unit squares grow beside it, into a square of side two"),
+    say("The new square holds four unit squares, so its area is four."),
+    show("the area under the square changes from one to four"),
+  ],
+});

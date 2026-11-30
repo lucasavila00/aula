@@ -1,0 +1,31 @@
+import { m, defineChapter, paragraph, say, show } from "@beff/lonim";
+
+export default defineChapter({
+  heading: "Double the side",
+  metaphor: "a square tiled with unit squares.",
+  rows: () => {
+    const tile = (center: m.Point) =>
+      m.Square({ sideLength: 1 }).setFill(m.YELLOW, { opacity: 0.5 }).moveTo(center);
+    const first = tile([-0.5, 0.5]);
+    const more = [tile([0.5, 0.5]), tile([-0.5, -0.5]), tile([0.5, -0.5])];
+    const area = m.Text("area 1", { fontSize: 36 }).moveTo([0, -1.6]);
+
+    return [
+      paragraph(),
+      say("A square with sides of one unit has an area of one."),
+      show("a yellow unit square fades in, with its area under it", (s) => {
+        s.play(m.FadeIn(first), m.FadeIn(area), { runTime: 0.8 });
+      }),
+
+      paragraph(),
+      say("Now double the length of each side."),
+      show("three more unit squares grow beside it, into a square of side two", (s) => {
+        s.play(...more.map((t) => m.GrowFromCenter(t)), { runTime: 0.8 });
+      }),
+      say("The new square holds four unit squares, so its area is four."),
+      show("the area under the square changes from one to four", (s) => {
+        s.play(m.Transform(area, m.Text("area 4", { fontSize: 36 }).moveTo([0, -1.6])), { runTime: 0.8 });
+      }),
+    ];
+  },
+});

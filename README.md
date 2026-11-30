@@ -13,43 +13,35 @@ lonim makes narrated explainer videos from TypeScript chapter modules. A chapter
 
 ## Example
 
-<!-- snippet: packages/example-videos/examples/two-columns/a-bank-in-two-columns.ts -->
+<!-- snippet: packages/example-videos/examples/first-video/double-the-side.ts -->
 ```ts
 import { m, defineChapter, paragraph, say, show } from "@beff/lonim";
-import { kit } from "example-kit";
 
 export default defineChapter({
-  heading: "A bank in two columns",
-  metaphor: "the bank as a two-column balance sheet.",
+  heading: "Double the side",
+  metaphor: "a square tiled with unit squares.",
   rows: () => {
-    const LOANS = [kit.row("loans", 60, kit.ASSET)];
-    const DEPOSITS = [kit.row("deposits", 45, kit.LIAB)];
-
-    const sheet = kit.BalanceSheet([], [], {
-      unit: 0.07,
-      center: [0, 0.2],
-      width: 3,
-      gap: 0.5,
-      headers: false,
-    });
+    const tile = (center: m.Point) =>
+      m.Square({ sideLength: 1 }).setFill(m.YELLOW, { opacity: 0.5 }).moveTo(center);
+    const first = tile([-0.5, 0.5]);
+    const more = [tile([0.5, 0.5]), tile([-0.5, -0.5]), tile([0.5, -0.5])];
+    const area = m.Text("area 1", { fontSize: 36 }).moveTo([0, -1.6]);
 
     return [
       paragraph(),
-      say("A bank owns loans. On the other side,"),
-      show("the loans block rises on the left, matched by gold equity on the right", (s) => {
-        s.add(sheet);
-        s.play(sheet.to({ assets: LOANS }), { runTime: 0.8 });
-      }),
-      say("it owes deposits."),
-      show("a deposits block slides under the equity, which shrinks to the gap above it", (s) => {
-        s.play(sheet.to({ assets: LOANS, liabilities: DEPOSITS }), { runTime: 0.8 });
+      say("A square with sides of one unit has an area of one."),
+      show("a yellow unit square fades in, with its area under it", (s) => {
+        s.play(m.FadeIn(first), m.FadeIn(area), { runTime: 0.8 });
       }),
 
       paragraph(),
-      say("So"),
-      say("equity is the gap between them."),
-      show("the gold equity block pulses", (s) => {
-        s.play(m.Indicate(sheet.block("equity")), { runTime: 0.8 });
+      say("Now double the length of each side."),
+      show("three more unit squares grow beside it, into a square of side two", (s) => {
+        s.play(...more.map((t) => m.GrowFromCenter(t)), { runTime: 0.8 });
+      }),
+      say("The new square holds four unit squares, so its area is four."),
+      show("the area under the square changes from one to four", (s) => {
+        s.play(m.Transform(area, m.Text("area 4", { fontSize: 36 }).moveTo([0, -1.6])), { runTime: 0.8 });
       }),
     ];
   },
@@ -59,7 +51,7 @@ export default defineChapter({
 Build the video:
 
 ```bash
-pnpm lonim build two-columns
+pnpm lonim build first-video
 ```
 
 ## Install
