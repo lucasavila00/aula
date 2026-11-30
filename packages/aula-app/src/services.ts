@@ -28,6 +28,7 @@ export interface Platform {
   localStorage: Storage;
   navigator: Navigator;
   crypto: Crypto;
+  addEventListener: Window["addEventListener"];
 }
 
 /** The engine module, the entry chunk `assets/aula.js` beside this file's chunk: the
@@ -77,6 +78,15 @@ export function startApp(platform: Platform, defaults: Settings, files: FilesMod
           .then((root) => root.getDirectoryHandle("narrated-chapters", { create: true })),
       digest,
     ),
+    onError: (show) => {
+      platform.addEventListener("error", (event) => {
+        show(event.error instanceof Error ? event.error.message : event.message);
+      });
+      platform.addEventListener("unhandledrejection", (event) => {
+        const reason: unknown = event.reason;
+        show(reason instanceof Error ? reason.message : String(reason));
+      });
+    },
     settings: {
       load: () => platform.localStorage.getItem(SETTINGS),
       save: (text) => {

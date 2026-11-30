@@ -17,7 +17,6 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import type { ProjectDefinition, ChapterDefinition } from "@beff/aula";
-import { parseJson } from "@beff/aula/errors";
 import { chapterNames, slugOf } from "@beff/aula/run";
 import type { FsCapability } from "./capabilities.ts";
 import { workspaceCache } from "./cache.ts";
@@ -43,8 +42,6 @@ export interface Project {
   slug: string;
   /** The project title (chapter 0). */
   title: string;
-  /** The source article. */
-  article: string;
   /** The storyboard header. */
   storyboard: string;
   /** The file of each chapter module, chapter 1 first. */
@@ -61,14 +58,8 @@ export interface LoadedProject extends Project {
 }
 
 /** True when `file` exists. */
-export async function exists(capabilities: Capabilities<FsCapability>, file: string | URL): Promise<boolean> {
-  try {
-    await capabilities.fs.access(file);
-    return true;
-    // oxlint-disable-next-line aula/no-catch -- this is the check that a file exists
-  } catch {
-    return false;
-  }
+export function exists(capabilities: Capabilities<FsCapability>, file: string | URL): boolean {
+  return capabilities.fs.existsSync(file);
 }
 
 /** The workspace of `cwd`: the nearest folder upward whose package.json has an "aula" field.
@@ -80,8 +71,8 @@ export async function findWorkspace(
 ): Promise<Workspace> {
   for (let dir = cwd; ; dir = path.dirname(dir)) {
     const file = path.join(dir, "package.json");
-    if (await exists(capabilities, file)) {
-      const data = parseJson(await capabilities.fs.readFile(file, "utf8"), file, "correct the JSON of this file");
+    if (exists(capabilities, file)) {
+      const data: unknown = JSON.parse(await capabilities.fs.readFile(file, "utf8"));
       const parsed = Parsers.PackageJson.safeParse(data);
       if (!parsed.success) {
         throw new Error(
@@ -130,7 +121,6 @@ export function projectsOf(
       folder: path.dirname(d.place.file),
       slug,
       title: d.title,
-      article: d.article,
       storyboard: d.storyboard,
       modules: d.chapters.map((c) => c.place.file),
       chapters: d.chapters,

@@ -12,6 +12,7 @@
 // `build`, which the player (src/player.ts) plays.
 
 import type { Capability } from "@beff/diy";
+import type { Either } from "@beff/aula/errors";
 
 import type { Speech as NarrationSpeech } from "@beff/aula-narration";
 import type { LottieAnimation } from "./parsers.ts";
@@ -45,10 +46,11 @@ export interface ChapterFiles {
 
 /** The videos and the files of their built chapters. */
 export interface VideosLike {
-  /** The videos to list. */
-  list(): Promise<Video[]>;
-  /** Chapter `index` of video `slug`; waits while the build has not made it yet. */
-  chapter(slug: string, index: number): Promise<ChapterFiles>;
+  /** The videos to list; a Left has the error of the workspace's code. */
+  list(): Promise<Either<string, Video[]>>;
+  /** Chapter `index` of video `slug`; waits while the build has not made it yet. Null when the
+   * build stopped before it (its progress has the error). */
+  chapter(slug: string, index: number): Promise<ChapterFiles | null>;
 }
 export type VideosCapability = Capability<"videos", VideosLike>;
 

@@ -8,4 +8,6 @@ You can also say who watches the video, what they know before, and how long the 
 
 The agent writes the script, has it reviewed, narrates it and makes the pictures. It can take some time. When the video is ready, the agent gives you the address of `aula web`.
 
+If you asked to approve the script first, the agent stops after the script. Read it, or listen to it in `aula web`: the pictures that are not animated yet hold still. Ask for changes in plain words, or tell the agent to continue.
+
 Next: [Watch the video](./watch.md).

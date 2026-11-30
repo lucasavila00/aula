@@ -10,7 +10,7 @@
 
 import type { BuildOptions, BuildResult, Plugin } from "esbuild-wasm";
 
-import { parseJson } from "@beff/aula/errors";
+import type { Either } from "@beff/aula/errors";
 import type { FilesLike } from "../capabilities.ts";
 import type { PackageJson } from "@beff/aula-cli/src/parsers.ts";
 import { Parsers } from "../parsers.ts";
@@ -94,14 +94,6 @@ function treePlugin(tree: Tree, imports: ImportMap): Plugin {
   };
 }
 
-/** An esbuild failure, with its messages in `file:line:col: text` form. */
-export class BundleError extends Error {
-  constructor(messages: readonly string[]) {
-    super(messages.join("\n"));
-    this.name = "BundleError";
-  }
-}
-
 interface EsbuildMessage {
   text: string;
   location: { file: string; line: number; column: number } | null;
@@ -119,8 +111,14 @@ const message = (m: EsbuildMessage): string => {
   return `${file}:${String(m.location.line)}:${String(m.location.column + 1)}: ${m.text}`;
 };
 
-/** Bundles the module `entry` (a path from the root) of `tree`. */
-export async function bundle(esbuild: Esbuild, tree: Tree, entry: string, imports: ImportMap): Promise<Bundle> {
+/** Bundles the module `entry` (a path from the root) of `tree`; a Left has esbuild's messages (an
+ * error of the workspace's code), one `file:line:col: text` a line. */
+export async function bundle(
+  esbuild: Esbuild,
+  tree: Tree,
+  entry: string,
+  imports: ImportMap,
+): Promise<Either<string, Bundle>> {
   let result: BuildResult<BuildOptions & { write: false }>;
   try {
     result = await esbuild.build({
@@ -136,16 +134,15 @@ export async function bundle(esbuild: Esbuild, tree: Tree, entry: string, import
       logLevel: "silent",
       plugins: [treePlugin(tree, imports)],
     });
-    // oxlint-disable-next-line aula/no-catch -- esbuild throws its messages in an object; BundleError gives them as the error
   } catch (error) {
     const errors: unknown = typeof error === "object" && error !== null ? Reflect.get(error, "errors") : undefined;
-    if (Array.isArray(errors) && errors.every(isMessage)) throw new BundleError(errors.map(message));
+    if (Array.isArray(errors) && errors.every(isMessage)) return { _tag: "Left", left: errors.map(message).join("\n") };
     throw error;
   }
   const code = result.outputFiles.find((f) => f.path.endsWith(".js"))?.text;
   const map = result.outputFiles.find((f) => f.path.endsWith(".js.map"))?.text;
   if (code === undefined || map === undefined) throw new Error("esbuild wrote no bundle");
-  return { code, map };
+  return { _tag: "Right", right: { code, map } };
 }
 
 /** The file of `subpath` (`.` or `./x`) in a package.json's `exports`. */
@@ -195,10 +192,10 @@ async function resolveBare(tree: Tree, specifier: string, importer: string): Pro
 }
 
 /** The package.json `file` of text `text`: null when there is none, or when it is not a package
- * manifest. Text that is not JSON throws a AulaError that names the file. */
+ * manifest. Text that is not JSON throws JSON.parse's error. */
 function manifest(file: string, text: string | null): PackageJson | null {
   if (text === null) return null;
-  const parsed = Parsers.PackageJson.safeParse(parseJson(text, file, "correct the JSON of this file"));
+  const parsed = Parsers.PackageJson.safeParse(JSON.parse(text));
   return parsed.success ? parsed.data : null;
 }
 

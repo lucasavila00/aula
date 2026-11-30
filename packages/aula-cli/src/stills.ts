@@ -116,7 +116,7 @@ async function clear(
 
 /** The PNG files of `folder`, sorted. */
 async function pngs(capabilities: Capabilities<FsCapability>, folder: string): Promise<string[]> {
-  if (!(await exists(capabilities, folder))) return [];
+  if (!exists(capabilities, folder)) return [];
   return (await capabilities.fs.readdir(folder))
     .filter((n) => n.endsWith(".png"))
     .map((n) => path.join(folder, n))
@@ -124,7 +124,7 @@ async function pngs(capabilities: Capabilities<FsCapability>, folder: string): P
 }
 
 /** Runs `task` on each item with at most `limit` at a time; `done(item, result)` runs as each
- * one finishes. Resolves when all ended; rejects with the first error. */
+ * one finishes. Resolves when all ended; a task's error goes up as it is. */
 export async function parallel<T, R>(
   items: readonly T[],
   limit: number,
@@ -132,17 +132,10 @@ export async function parallel<T, R>(
   done: (item: T, result: R) => void = () => undefined,
 ): Promise<void> {
   let next = 0;
-  const failures: unknown[] = [];
   const worker = async (): Promise<void> => {
-    for (let item = items[next++]; item !== undefined; item = items[next++]) {
-      // The other items finish before the first error is thrown.
-      const [result] = await Promise.allSettled([task(item)]);
-      if (result.status === "fulfilled") done(item, result.value);
-      else failures.push(result.reason);
-    }
+    for (let item = items[next++]; item !== undefined; item = items[next++]) done(item, await task(item));
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  if (failures.length) throw failures[0];
 }
 
 /** Saves one still per `{name, seconds}` of `video` into `folder` (emptied first), `limit` at a

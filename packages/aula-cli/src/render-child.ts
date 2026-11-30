@@ -35,25 +35,24 @@ async function ffmpeg(args: readonly string[], input: (stdin: Writable) => Promi
   });
   // A write after ffmpeg stopped fails; the exit then has the reason.
   child.stdin.on("error", () => undefined);
-  const writing = input(child.stdin).finally(() => child.stdin.end());
-  // Both settle: ffmpeg can fail while the frames are still being drawn, and its exit has the
-  // reason of a failed write.
-  const [exit, wrote] = await Promise.allSettled([exited, writing]);
-  if (exit.status === "rejected") throw exit.reason;
-  if (wrote.status === "rejected") throw wrote.reason;
+  // ffmpeg can stop while the frames are still being drawn: the writes stop, and its exit has the
+  // reason.
+  await input(child.stdin);
+  child.stdin.end();
+  await exited;
 }
 
-/** Writes `chunk`, waiting while the pipe is full. */
-async function write(stdin: Writable, chunk: Uint8Array): Promise<void> {
-  if (stdin.write(chunk)) return;
-  await new Promise<void>((resolve, reject) => {
+/** Writes `chunk`, waiting while the pipe is full: false when ffmpeg stopped reading. */
+async function write(stdin: Writable, chunk: Uint8Array): Promise<boolean> {
+  if (stdin.write(chunk)) return true;
+  return new Promise((resolve) => {
     const drained = (): void => {
       stdin.off("close", closed);
-      resolve();
+      resolve(true);
     };
     const closed = (): void => {
       stdin.off("drain", drained);
-      reject(new Error("ffmpeg stopped reading frames"));
+      resolve(false);
     };
     stdin.once("drain", drained);
     stdin.once("close", closed);
@@ -85,14 +84,7 @@ function payload(e: unknown): string {
 /** Renders Lottie frames `[from, to)` into an H.264 MP4 at `fps` (sampling the file's frames when
  * `fps` differs from its frame rate). */
 async function video(lottie: string, out: string, fps: number, from: number, to: number): Promise<void> {
-  const bytes = await readFile(lottie);
-  let player: render.Player;
-  try {
-    player = render.Player.parse(bytes);
-    // oxlint-disable-next-line aula/no-catch -- the renderer's WIT error has no file name; this error names the Lottie file
-  } catch (e) {
-    throw new Error(`${lottie}: ${payload(e)}: build the chapter again to write it`, { cause: e });
-  }
+  const player = render.Player.parse(await readFile(lottie));
   await mkdir(path.dirname(out), { recursive: true });
   const step = player.fps() / fps;
   const count = Math.round(Math.max(Math.min(to, player.frames()) - from, 0) / step);
@@ -113,7 +105,7 @@ async function video(lottie: string, out: string, fps: number, from: number, to:
     out,
   ];
   await ffmpeg(args, async (stdin) => {
-    for (let k = 0; k < count; k++) await write(stdin, player.frame(Math.floor(from + k * step)));
+    for (let k = 0; k < count; k++) if (!(await write(stdin, player.frame(Math.floor(from + k * step))))) return;
   });
 }
 
@@ -130,9 +122,9 @@ async function sheets(pngs: readonly string[], folder: string, cols: number, row
     );
     const image = render.sheet(tiles, cols, rows);
     const out = path.join(folder, `sheet-${String(page).padStart(2, "0")}.jpg`);
-    await ffmpeg([...rawInput(image.width, image.height), "-i", "-", "-q:v", "3", out], (stdin) =>
-      write(stdin, image.rgba),
-    );
+    await ffmpeg([...rawInput(image.width, image.height), "-i", "-", "-q:v", "3", out], async (stdin) => {
+      await write(stdin, image.rgba);
+    });
     outputs.push(out);
   }
   return outputs;
@@ -158,7 +150,6 @@ async function main(args: readonly string[]): Promise<void> {
 
 try {
   await main(process.argv.slice(2));
-  // oxlint-disable-next-line aula/no-catch -- the process boundary: the parent reads the message on stderr
 } catch (e) {
   process.stderr.write(`${payload(e)}\n`);
   process.exitCode = 1;

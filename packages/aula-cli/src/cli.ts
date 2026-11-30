@@ -4,7 +4,7 @@
 // builds the capabilities once and runs one command.
 
 import { spawn } from "node:child_process";
-import { watch } from "node:fs";
+import { existsSync, watch } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -32,7 +32,7 @@ import { createRender } from "./render.ts";
 const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
   clock: { now: () => performance.now(), timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)) },
   env: { variables: process.env, pid: process.pid, parallelism: os.availableParallelism() },
-  fs,
+  fs: { ...fs, existsSync },
   log: {
     out: (line) => process.stdout.write(`${line}\n`),
     write: (text) => process.stdout.write(text),
@@ -44,6 +44,7 @@ const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability 
 const engine = await import("@beff/aula/text");
 const { problemsText } = await import("./commands.ts");
 const { findWorkspace } = await import("./project.ts");
+const { diagnosticsOf, withSources } = await import("./problems.ts");
 const { USAGE, isHelp, optionsOf, parse, run, webOptions } = await import("./run.ts");
 const runner = await import("./runner.ts");
 
@@ -71,6 +72,9 @@ const capabilities = Capabilities.extend(
   }),
 );
 
+/** The workspace root, once it is found: the CLI entry names files from it. */
+let root = process.cwd();
+
 async function main(argv: readonly string[]): Promise<number> {
   const [command, ...rest] = argv;
   if (command === undefined) throw new Error(USAGE);
@@ -80,6 +84,7 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   const cwd = process.cwd();
   const workspace = await findWorkspace(capabilities, cwd, cacheRoot);
+  root = workspace.root;
   process.chdir(workspace.root);
   const args = parse(rest, optionsOf(command));
   if (command === "web") {
@@ -89,17 +94,14 @@ async function main(argv: readonly string[]): Promise<number> {
     // The server watches the folders of the files that the page reads.
     const web = Capabilities.create<WatchCapability>({
       watch: (folder, changed) => {
-        try {
-          const watcher = watch(folder, (_event, name) => {
-            changed(name === null ? null : path.join(folder, name));
-          });
-          // The folder went away: any of its modules may have changed.
-          watcher.on("error", () => changed(null));
-          return watcher;
-          // oxlint-disable-next-line aula/no-catch -- a folder that cannot be watched is not watched
-        } catch {
-          return { close: () => undefined };
-        }
+        // A folder that is not there is not watched.
+        if (!existsSync(folder)) return { close: () => undefined };
+        const watcher = watch(folder, (_event, name) => {
+          changed(name === null ? null : path.join(folder, name));
+        });
+        // The folder went away: any of its modules may have changed.
+        watcher.on("error", () => changed(null));
+        return watcher;
       },
     });
     await serve(Capabilities.extend(capabilities, web), { workspace, ...webOptions(args), stop: stop.signal });
@@ -117,8 +119,9 @@ async function main(argv: readonly string[]): Promise<number> {
 
 try {
   process.exitCode = await main(process.argv.slice(2));
-  // oxlint-disable-next-line aula/no-catch -- the CLI boundary: it prints the error and sets the exit code
 } catch (e) {
-  capabilities.log.err(problemsText(capabilities, e));
+  // An error of a workspace module is at its line, from the workspace root.
+  const diagnostics = await withSources(capabilities, root, diagnosticsOf(e, runner.host(root)));
+  capabilities.log.err(problemsText(capabilities, diagnostics));
   process.exitCode = 1;
 }

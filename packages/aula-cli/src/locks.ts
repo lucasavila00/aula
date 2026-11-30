@@ -32,7 +32,6 @@ function tryLock(file: string): DatabaseSync | null {
   try {
     db.exec("BEGIN EXCLUSIVE");
     return db;
-    // oxlint-disable-next-line aula/no-catch -- SQLITE_BUSY means that another process holds the lock
   } catch (e) {
     db.close();
     if (e instanceof Error && "errcode" in e && e.errcode === SQLITE_BUSY) return null;
@@ -79,23 +78,23 @@ export function createLocks(
 
   return {
     async heavy({ onWait }): Promise<Release> {
-      heavy.count += 1;
       if (onWait) {
         if (heavy.waiting) onWait();
         else heavy.waiters.add(onWait);
       }
+      // The count grows only after the acquire: busy is not a failure (tryLock gives null), so the
+      // acquire fails only for a broken cache folder, and the next caller gets the same error.
       let held: Promise<DatabaseSync>;
       try {
-        held = heavy.held ??= acquireHeavy();
-        await held;
-        // oxlint-disable-next-line aula/no-catch -- a failed acquire undoes the count, so that the next caller tries again
-      } catch (e) {
-        heavy.count -= 1;
-        heavy.held = null;
-        throw e;
+        // A holder can release it while this one waits for the promise: then acquire again.
+        do {
+          held = heavy.held ??= acquireHeavy();
+          await held;
+        } while (heavy.held !== held);
       } finally {
         if (onWait) heavy.waiters.delete(onWait);
       }
+      heavy.count += 1;
       let released = false;
       return async () => {
         if (released) return;

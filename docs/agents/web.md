@@ -18,7 +18,7 @@ The command prints the address (`http://127.0.0.1:<port>/`). It listens only on 
 
 ## The page
 
-The page lists the projects of the workspace's entry module. An open move (a `show` with no move function) holds the picture, so a script with open moves plays as an animatic.
+The page lists the projects of the workspace's entry module. An open move (a `show` with no move function) holds the picture.
 
 One click builds and plays the video in the page:
 
@@ -51,7 +51,6 @@ The Pages build is published on each push to `main`. It needs a browser with the
 
 The request body:
 
-<!-- snippet: packages/aula-cli/src/web/types.ts#SpeakRequest -->
 ```ts
 /** `POST /speak`: the text to speak, and its speed (1 is normal; headings use 0.9). */
 export interface SpeakRequest {
@@ -62,7 +61,6 @@ export interface SpeakRequest {
 
 The answer:
 
-<!-- snippet: packages/aula-cli/src/web/types.ts#SpeechWord,SpeakAnswer -->
 ```ts
 /** One spoken word: its text, its character offset in the text, and its start and end in
  * seconds from the start of the audio. */

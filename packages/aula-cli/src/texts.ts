@@ -34,16 +34,18 @@ export async function texts(
   workspace: Workspace,
   project: Project,
 ): Promise<ChapterText[]> {
-  return (await textsAndWarnings(capabilities, workspace, project)).texts;
+  const read = await textsAndWarnings(capabilities, workspace, project);
+  if (read.problems.length) throw new Problems(read.problems);
+  return read.texts;
 }
 
-/** The text of every chapter and the warnings of reading them (text rules and kit findings);
- * throws the problems of all chapters. */
+/** The text of every chapter, the warnings of reading them (text rules and kit findings), and
+ * the problems of the chapters that did not read (`check` reports them). */
 export async function textsAndWarnings(
   capabilities: Capabilities<FsCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
-): Promise<{ texts: ChapterText[]; warnings: Diagnostic[] }> {
+): Promise<{ texts: ChapterText[]; warnings: Diagnostic[]; problems: Diagnostic[] }> {
   const results = await Promise.all(project.modules.map((_, i) => capabilities.runner.chapterText(project, i + 1)));
   const problems: Diagnostic[] = [];
   const warnings: Diagnostic[] = [];
@@ -54,8 +56,7 @@ export async function textsAndWarnings(
       warnings.push(...r.diagnostics);
     } else problems.push(...r.diagnostics);
   }
-  if (problems.length) throw new Problems(await withSources(capabilities, workspace.root, problems));
-  return { texts: out, warnings };
+  return { texts: out, warnings, problems: await withSources(capabilities, workspace.root, problems) };
 }
 
 /** The narration folder of the current text in the project's cache folder:
@@ -90,7 +91,7 @@ export async function cachedNarration(
   chapters: readonly ChapterText[],
 ): Promise<Narration | null> {
   const file = path.join(narrationFolder(project, chapters), "narration.meta.json");
-  return (await exists(capabilities, file)) ? readNarration(capabilities, file) : null;
+  return exists(capabilities, file) ? readNarration(capabilities, file) : null;
 }
 
 /** The script for review, with the chapter line of each heading and paragraph. */
