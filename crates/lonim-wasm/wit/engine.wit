@@ -199,7 +199,14 @@ interface engine {
     max-stroke-width-to-length-ratio: f64,
   }
 
+  /// One glyph of a formula: SVG path data and the affine map `[a, b, c, d, e, f]` of
+  /// its points (the SVG `matrix(a b c d e f)`), to frame units.
+  record glyph { d: string, transform: tuple<f64, f64, f64, f64, f64, f64> }
+
   // shapes
+  /// A formula (`name` is "MathTex" or "Tex"): one child per part, one filled glyph per
+  /// path, centred on the origin.
+  tex: func(name: string, parts: list<list<glyph>>, color: color) -> result<mobject, diagnostic>;
   text: func(content: string, size: f64, color: color, bold: bool) -> result<mobject, diagnostic>;
   v-group: func(children: list<borrow<mobject>>) -> mobject;
   polygon: func(points: list<point>) -> result<mobject, diagnostic>;
@@ -255,6 +262,9 @@ interface engine {
   wiggle: func(m: borrow<mobject>) -> animation;
   move-along-path: func(m: borrow<mobject>, path: borrow<mobject>) -> animation;
   rotate: func(m: borrow<mobject>, angle: f64, about: point) -> result<animation, diagnostic>;
+  /// Parts of `source` and `target` with the same key morph, in order; the others fade.
+  /// At the end `target` takes the place of `source`. One key for each child.
+  transform-matching: func(source: borrow<mobject>, target: borrow<mobject>, source-keys: list<string>, target-keys: list<string>) -> result<animation, diagnostic>;
   /// Calls JS function `f` (alpha) on every frame, rate smooth.
   update-from-alpha: func(m: borrow<mobject>, f: u32) -> animation;
   animation-group: func(anims: list<borrow<animation>>) -> result<animation, diagnostic>;

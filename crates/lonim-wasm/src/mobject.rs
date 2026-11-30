@@ -11,7 +11,8 @@ use lonim_core::{Kind, Mob, P, motion};
 use lonim_engine::theme;
 
 use crate::bindings::exports::lonim::engine::engine::{
-    Animation, ArrowOptions, EngineConstants, GuestMobject, GuestTracker, Mobject, MobjectBorrow,
+    Animation, ArrowOptions, EngineConstants, Glyph, GuestMobject, GuestTracker, Mobject,
+    MobjectBorrow,
 };
 use crate::bindings::lonim::engine::host;
 use crate::bindings::lonim::engine::types::Diagnostic;
@@ -51,6 +52,38 @@ pub(crate) fn text(
     let size = num("Text", "fontSize", size)?;
     let c = color("Text", "color", &c)?;
     Ok(wrap(theme::label(&content, size, c, bold)))
+}
+
+/// A formula from glyph paths (`m.MathTex`, `m.Tex`).
+pub(crate) fn tex(name: String, parts: Vec<Vec<Glyph>>, c: String) -> Result<Handle, Diagnostic> {
+    let c = color(&name, "color", &c)?;
+    let mut paths = Vec::with_capacity(parts.len());
+    for (i, glyphs) in parts.into_iter().enumerate() {
+        let mut part = Vec::with_capacity(glyphs.len());
+        for (j, g) in glyphs.into_iter().enumerate() {
+            let (a, b, cc, d, e, f) = g.transform;
+            let m = [a, b, cc, d, e, f];
+            if m.iter().any(|x| !x.is_finite()) {
+                return Err(err(
+                    "E-JS-ARGUMENT",
+                    format!(
+                        "{name}: the map of glyph {j} of part {i} has a number that is not finite"
+                    ),
+                    None,
+                ));
+            }
+            let path = lonim_core::svg::svg_path(&g.d, &m).map_err(|e| {
+                err(
+                    "E-JS-ARGUMENT",
+                    format!("{name}: the path of glyph {j} of part {i}: {e}"),
+                    None,
+                )
+            })?;
+            part.push(path);
+        }
+        paths.push(part);
+    }
+    Ok(wrap(lonim_core::svg::tex(paths, c, intern(name))))
 }
 
 /// `always_redraw` with a JS make function.
