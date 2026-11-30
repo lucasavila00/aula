@@ -1,9 +1,10 @@
-import { spawn } from "node:child_process";
-import { once } from "node:events";
+import * as fs from "node:fs/promises";
 import { readFile, writeFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
+import os from "node:os";
+import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
+import { createLocks } from "../../lonim-cli/src/locks.ts";
 import { EXAMPLES } from "../examples.ts";
 
 // The Node build, served by `lonim web`: one build of the first example project, from
@@ -39,20 +40,24 @@ const playing = () => expect(page.locator("main")).toHaveAttribute("data-playbac
 // The Lottie picture on show: one container per loaded chapter.
 const shownIndex = () => page.locator(".stage > div:not([hidden])").getAttribute("data-index").then(Number);
 const chapters = () => page.getByRole("list", { name: "Chapters" }).getByRole("button");
-// Asks for the host's heavy lock with the native tool. `locked` resolves once it is held;
-// `release` frees it and resolves when the lock child has exited (the lock is free).
+// Holds the host's heavy lock, with the CLI's locks (locks.ts). `locked` resolves once it is
+// held; `release` frees it.
 const holdHeavy = (): { locked: Promise<void>; release: () => Promise<void> } => {
-  const tool = fileURLToPath(new URL("../../../target/release/lonim-render", import.meta.url));
-  const child = spawn(tool, ["lock", "heavy"], { stdio: ["pipe", "pipe", "inherit"] });
-  const exited = once(child, "exit");
-  const locked = once(child.stdout, "data").then(([line]) => {
-    expect(String(line).trim()).toBe("locked");
-  });
+  const locks = createLocks(
+    {
+      clock: { now: () => 0, timeout: () => new AbortController().signal },
+      fs,
+      log: { out: () => undefined, write: () => undefined, err: () => undefined },
+    },
+    { heavy: path.join(os.homedir(), ".cache/lonim/heavy.lock"), projects: ".cache/lonim" },
+  );
+  const held = locks.heavy({});
   return {
-    locked,
+    locked: held.then(() => undefined),
     release: async () => {
-      child.stdin.end();
-      await exited;
+      await (
+        await held
+      )();
     },
   };
 };
