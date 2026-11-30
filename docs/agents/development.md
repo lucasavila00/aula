@@ -22,7 +22,7 @@ pnpm install
 | `packages/aula-narration` | `@beff/aula-narration` (published): the narration pipeline that the CLI and the web app share. |
 | `packages/aula-app` | The web app, in TypeScript (private): the player, the in-browser build, the settings, the narrators and the stylesheet (Tailwind CSS). It has no entry file. See [Web app](./web.md). |
 | `packages/aula-web-node` | The web app's build for `aula web` (private): its entry file and its files module. Vite builds it into `packages/aula-cli/web/app/`; `pnpm install` and the CLI's `pnpm build` do this. |
-| `packages/aula-web-pages` | The web app's GitHub Pages build (private): its entry file and its folder files module. `pnpm --filter aula-web-pages build` builds it into `dist/`. |
+| `packages/aula-web-pages` | The web app's GitHub Pages build (private): its entry file, its files module (the examples, then a folder that you open) and the narration of the examples (`narrate.ts`). `pnpm --filter aula-web-pages build` builds it into `dist/`. |
 | `packages/aula-method` | `@beff/aula-method` (published): the framework over the core. SKILL.md, RULES.md, REVIEW.md and the checks of `paragraph`. No core package imports it: a lint rule in `.oxlintrc.json` fails on such an import. |
 | `packages/web-tests` | The Playwright tests of the web player (private). |
 | `projects` | The example videos (private), one folder for each project, and `index.ts`, which lists them. `skills/example-video/SKILL.md` is the example of a project skill. Refer to [Examples](./examples.md). |
@@ -115,9 +115,9 @@ The app is `packages/aula-app`, in TypeScript: the player, the in-browser build,
 | Package | Files module | Default narrator | Output |
 | --- | --- | --- | --- |
 | `packages/aula-web-node` | `aula web`'s routes (`src/files.ts`) | the server's narration API | `packages/aula-cli/web/app/`, which the CLI package ships |
-| `packages/aula-web-pages` | a folder that you open, with its button (`src/folder.ts`) | WebGPU | `packages/aula-web-pages/dist/` |
+| `packages/aula-web-pages` | the examples (`src/examples.ts`), then a folder that you open, with its button (`src/folder.ts`) | WebGPU | `packages/aula-web-pages/dist/` |
 
-To build the Pages build: `pnpm --filter aula-web-pages build`.
+To build the Pages build: `pnpm --filter aula-web-pages build`. It narrates the examples first. Refer to [Web app](./web.md#the-narration-of-the-examples).
 
 A build in the page:
 
@@ -143,7 +143,7 @@ The routes of `aula web` (each `GET` route also answers `HEAD`):
 | `GET /changes` | Server-sent events: a `ChangeEvent` (JSON) each time files that the page read change. |
 | `POST /speak` | The narration API. Refer to [Web app](./web.md#the-narration-api). |
 
-The Playwright tests in `packages/web-tests` play an example in Chromium in both builds. CI has no WebGPU: the tests of the Pages build choose a narration server and answer it with a fake narrator.
+The Playwright tests in `packages/web-tests` play an example in Chromium in both builds. The Pages build plays one of its examples with the narration in the build. CI has no WebGPU: for a folder, the tests of the Pages build choose a narration server and answer it with a fake narrator.
 
 ## Errors
 
