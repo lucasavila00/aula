@@ -748,9 +748,12 @@ impl Chapter {
             .hint("each paragraph is one narration cue: give it at least one c.say"));
         }
         if self.chapter > 0 && self.written.paragraphs.is_empty() {
-            return Err(Diagnostic::error("E-CHAPTER-NO-PARAGRAPH", "the chapter has no c.paragraph")
-                .at_opt(self.written.place.clone())
-                .hint("add c.paragraph() and its c.say rows"));
+            return Err(Diagnostic::error(
+                "E-CHAPTER-NO-PARAGRAPH",
+                "the chapter has no c.paragraph",
+            )
+            .at_opt(self.written.place.clone())
+            .hint("add c.paragraph() and its c.say rows"));
         }
         if self.text_pass {
             self.finished = true;

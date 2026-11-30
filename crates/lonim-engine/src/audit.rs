@@ -7,8 +7,8 @@ use std::collections::HashMap;
 use lonim_core::geometry::{crosses_box, near_box, straight_pieces};
 use lonim_core::{Mob, P, Vec2Ext};
 
-use crate::labels::{MAX_LABEL_WORDS, echoes, py_repr, words};
 use crate::chapter::Chapter;
+use crate::labels::{MAX_LABEL_WORDS, echoes, py_repr, words};
 use crate::text::Place;
 
 /// Text must stay inside |x| ≤ FRAME_X and |y| ≤ FRAME_Y.

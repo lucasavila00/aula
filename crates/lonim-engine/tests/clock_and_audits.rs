@@ -10,7 +10,7 @@ use lonim_core::shapes::{ArrowOpts, arrow, line, rectangle};
 use lonim_core::text::text;
 use lonim_core::{Color, Mob};
 use lonim_engine::{
-    ChapterText, Chapter, Diagnostic, FrameSink, Header, Meta, Options, Theme, Timed,
+    Chapter, ChapterText, Diagnostic, FrameSink, Header, Meta, Options, Theme, Timed,
 };
 
 /// The place of the call: this test file and line.
@@ -138,7 +138,8 @@ fn chapter_has_exactly_its_frames() {
         let count = Rc::new(RefCell::new(0));
         let options = Options { fps, lint: false, cues: None, text: Some(text_of()) };
         let mut s =
-            Chapter::new(&meta(), 1, theme(), options, Some(Box::new(Count(count.clone())))).unwrap();
+            Chapter::new(&meta(), 1, theme(), options, Some(Box::new(Count(count.clone()))))
+                .unwrap();
         written(&mut s, &|s| s.play(&here!(), fade_in(&label("loans", 21.0)))).unwrap();
         // round(288000/24000*fps) - round(48000/24000*fps)
         let expected = (12.0 * fps).round() as usize - (2.0 * fps).round() as usize;

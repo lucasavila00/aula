@@ -14,16 +14,16 @@
 //! to their end state and every check still runs.
 
 pub mod audit;
+pub mod chapter;
 pub mod labels;
 pub mod narration;
-pub mod chapter;
 pub mod text;
 pub mod theme;
 
-pub use lonim_core::Anim;
-pub use lonim_diagnostic::{Diagnostic, Location, Severity};
-pub use narration::Meta;
 pub use chapter::{
     Chapter, DEFAULT_RUN_TIME, FrameSink, Header, IntoAnims, Options, Play, Theme, Timed,
 };
+pub use lonim_core::Anim;
+pub use lonim_diagnostic::{Diagnostic, Location, Severity};
+pub use narration::Meta;
 pub use text::{ChapterText, Move, ParagraphText, Place, Say};

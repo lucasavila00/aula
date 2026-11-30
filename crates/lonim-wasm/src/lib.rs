@@ -11,9 +11,9 @@
 //! that ran it returns `E-JS-CALLBACK`, so the JS side rethrows the original error. A
 //! Rust panic is an engine bug: the hook reports it to the host, then the instance traps.
 
+mod chapter;
 mod convert;
 mod mobject;
-mod chapter;
 mod text;
 
 use std::cell::{Cell, RefCell};

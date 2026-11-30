@@ -127,8 +127,8 @@ impl GuestChapter for ChapterRes {
         let recording = Rc::new(RefCell::new(Recording::default()));
         let options = Options { fps, lint, cues, text: text.map(chapter_text) };
         let sink = Box::new(Recorder(recording.clone()));
-        let chapter =
-            Chapter::new(&meta, index, theme(t)?, options, Some(sink)).map_err(|d| diagnostic(&d))?;
+        let chapter = Chapter::new(&meta, index, theme(t)?, options, Some(sink))
+            .map_err(|d| diagnostic(&d))?;
         Ok(crate::bindings::exports::lonim::engine::engine::Chapter::new(ChapterRes {
             inner: RefCell::new(chapter),
             recording,
