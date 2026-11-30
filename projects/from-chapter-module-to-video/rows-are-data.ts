@@ -2,7 +2,7 @@ import { m, defineChapter, say, show } from "@beff/aula";
 
 import { kit } from "example-kit";
 
-import { CODE, GREY, HOST, INK, arrow, box, code, label, rowColumn, tag } from "./parts.ts";
+import { GREY, HOST, INK, arrow, box, code, label, rowColumn, tag } from "./parts.ts";
 
 const ENGINE = "packages/aula/src/engine.ts";
 const CHAPTERS = "docs/agents/chapters.md";

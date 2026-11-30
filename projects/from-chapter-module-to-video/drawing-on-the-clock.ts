@@ -2,22 +2,7 @@ import { m, defineChapter, say, show } from "@beff/aula";
 
 import { kit } from "example-kit";
 
-import {
-  AUDIO,
-  CODE,
-  ERROR,
-  FAINT,
-  GREY,
-  HOST,
-  INK,
-  TEXT,
-  box,
-  label,
-  rowColumn,
-  segment,
-  tick,
-  timeLine,
-} from "./parts.ts";
+import { AUDIO, CODE, ERROR, GREY, HOST, INK, TEXT, box, label, rowColumn, segment, tick, timeLine } from "./parts.ts";
 
 const RUN = "packages/aula/src/run.ts";
 const ENGINE = "packages/aula/src/engine.ts";
