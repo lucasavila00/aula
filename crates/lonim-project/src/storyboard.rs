@@ -168,7 +168,7 @@ mod tests {
                     place: at(),
                     note: note.to_string(),
                     done: false,
-                    say: Some(*k),
+                    say: *k,
                 })
                 .collect(),
         }
