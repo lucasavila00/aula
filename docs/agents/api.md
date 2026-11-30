@@ -87,10 +87,10 @@ const cascade = m.LaggedStart(...bars.map((b) => m.GrowFromEdge(b, m.DOWN)), { l
 Run times are in seconds, as in Manim CE:
 
 - `runTime` is an option of each animation. An animation with no `runTime` plays for 1 second.
-- `s.play(...animations, { runTime })` sets the run time of the animations that have none. The play ends when its longest animation ends.
+- `s.play(...animations, { runTime })` sets the run time of every animation of the play, also of the animations that have their own. Without it, the play ends when its longest animation ends.
 - `AnimationGroup` plays each animation for its own run time. The group is as long as its longest animation.
 - `LaggedStart(...animations, { lagRatio })` starts each animation when the one before it is `lagRatio` done (default 0.05). The group ends when its last animation ends.
-- `Succession` plays the animations one after another, each for its own run time. `m.Wait(runTime)` is an animation that changes nothing: a pause in a `Succession`.
+- `Succession` plays the animations one after another, each for its own run time. `m.Wait(runTime)` (default 1) is an animation that changes nothing: a pause in a `Succession`.
 - A `runTime` on a group (also from `s.play`) stretches the whole group to that time. The parts keep their proportions.
 
 ```ts
@@ -164,7 +164,6 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **Text** uses the house font, Nunito Sans. `Code` uses JetBrains Mono. It has no `code_file` (read the file in the chapter), and `formatterStyle` has two of bat's themes, not the Pygments styles. `MathTex` and `Tex` use MathJax and its TeX font. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
 - **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the engine with the `theme` of the workspace. Refer to [Kits](./kits.md#themes).
 - **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `becomePointsOf`, and the names in the "Not in Manim" row.
-- **`s.play(..., { runTime })`** sets the run time of the animations that have none. Manim sets it on all of them.
 - **An animation plays one time.** Make a new animation for each `s.play`.
 
 ## What `m` does not have

@@ -1,5 +1,5 @@
 // Run times as in Manim CE: each animation has its own, groups combine them, and `s.play`'s
-// `runTime` is the run time of the animations that have none.
+// `runTime` replaces the run time of every animation.
 import { expect, test } from "vitest";
 
 import { defineChapter, defineProject, m, readChapter, renderChapter, say, show, paragraph } from "./index.ts";
@@ -60,14 +60,14 @@ test("each animation plays for its own run time; the play ends with the longest"
   `);
 });
 
-test("the run time of s.play is the run time of the animations that have none", () => {
+test("the run time of s.play replaces the run time of every animation", () => {
   expect(timings((s, probe) => s.play(probe("half", { runTime: 0.5 }), probe("play"), { runTime: 1.5 })))
     .toMatchInlineSnapshot(`
-    [
-      "half   0.50 1.00 1.00 1.00 1.00 1.00",
-      "play   0.17 0.33 0.50 0.67 0.83 1.00",
-    ]
-  `);
+      [
+        "half   0.17 0.33 0.50 0.67 0.83 1.00",
+        "play   0.17 0.33 0.50 0.67 0.83 1.00",
+      ]
+    `);
 });
 
 test("AnimationGroup: each child for its run time, the group as long as the longest", () => {
@@ -106,7 +106,7 @@ test("a run time on a group stretches the whole group", () => {
   `);
 });
 
-test("s.play's run time stretches a group that has none", () => {
+test("s.play's run time stretches a group", () => {
   expect(timings((s, probe) => s.play(m.AnimationGroup(probe("a"), probe("b", { runTime: 0.5 })), { runTime: 2 })))
     .toMatchInlineSnapshot(`
       [

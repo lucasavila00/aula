@@ -79,7 +79,7 @@ The `theme` of the workspace gives their colours and text sizes. aula gives thei
 
 | Scene call | Description |
 | --- | --- |
-| `s.play(...animations, { runTime })` | Plays the animations together, until the longest ends. `runTime` is in seconds: the run time of the animations that have none. Refer to [Run times](./api.md#run-times). |
+| `s.play(...animations, { runTime })` | Plays the animations together, until the longest ends. `runTime` is in seconds: it replaces the run time of every animation. Refer to [Run times](./api.md#run-times). |
 | `s.add(...mobjects)`, `s.remove(...mobjects)` | Puts objects on screen, or takes them off, with no animation. |
 | `s.wait(duration)` | Holds the picture. The default is 1 second. |
 | `s.fadeAll({ keep })` | Fades everything out, except the docked heading and the objects in `keep`. |

@@ -77,8 +77,9 @@ pub struct Options {
 pub struct Play {
     /// The animations.
     pub anims: Vec<Anim>,
-    /// Seconds, the run time of the animations that have none set: [`DEFAULT_RUN_TIME`]
-    /// unless set with [`Timed::run_time`]. With `None`, each animation has its own default.
+    /// Seconds, the run time of every animation (Manim's `run_time=` of `play`):
+    /// [`DEFAULT_RUN_TIME`] unless set with [`Timed::run_time`]. With `None`, each animation
+    /// has its own run time.
     pub run_time: Option<f64>,
 }
 
@@ -527,11 +528,11 @@ impl Chapter {
             self.settle(anims);
             return;
         }
-        // Each animation's run time: its own, or the play's, or its default (Manim).
+        // Each animation's run time: the play's, or its own (Manim).
         let lengths: Vec<i64> = anims
             .iter()
             .map(|a| {
-                let seconds = a.given_run_time().or(run_time).unwrap_or_else(|| a.length());
+                let seconds = run_time.unwrap_or_else(|| a.length());
                 round(seconds * self.fps).max(1)
             })
             .collect();
