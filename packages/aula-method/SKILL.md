@@ -12,7 +12,7 @@ A project uses this skill through its own short skill. The project skill gives i
 ## Words
 
 - **Project**: one video. One project module (`defineProject({ title, storyboard, chapters })`) and one chapter module for each chapter. Commands name a project by the slug of its title (`My Video` is `my-video`).
-- **Chapter**: one module, `export default defineChapter({ heading, metaphor, rows })`. `rows` returns the rows in time order. Commands name a chapter as `NN-<heading slug>`, for example `01-double-the-side`.
+- **Chapter**: one module, `export default defineChapter({ heading, metaphor, rows })`. `rows` returns the rows in time order. Commands name a chapter as `NN-<heading slug>`, for example `01-double-the-side`: `NN` is its place in `chapters`. The file name of the module is free, and it is not the chapter name.
 - **Rows**: `paragraph(notes)` starts a paragraph. `say(text)` is the next words of the narration. `show(note)` is an **open move**: a storyboard note with no animation. `show(note, (s) => { … })` is a move with its animation. Write each row at the start of a line, with one string literal. Each paragraph has a minimum of one `show`. A `say` can have no `show` under it: then the picture stays still while it is spoken. A note always says a change; to keep the picture still, write no `show`.
 - **Imports**: a chapter module imports `m`, `defineChapter`, `say` and `show` from `@beff/aula`, and `paragraph` from `@beff/aula-method` (or `kit.paragraph` from the project's kit). A project module imports `defineProject` from `@beff/aula`.
 - **The paragraph of the method**: `paragraph({ sources, mechanism, labels })` of `@beff/aula-method`, or the `paragraph` of the project's kit, which wraps it. Do not use the core `paragraph()` of `@beff/aula`: it has no checks of the method.
@@ -83,7 +83,7 @@ Follow [The text review](REVIEW.md#the-text-review). **Exit**: `PASS`, or findin
 
 ## Step 3: apply the text findings
 
-**Role**: writer. **Reads**: the findings. **Edits**: the strings that the findings cite. Run `aula check <project>`. **Exit**: no findings. Then step 2 again, with a new reviewer.
+**Role**: writer. **Reads**: the findings. **Edits**: the strings that the findings cite. Run `aula check <project>`. **Exit**: no findings. Then step 2 again, with a new reviewer, for the changed paragraphs only.
 
 ## Step 4: text gate
 
@@ -142,7 +142,7 @@ The polish agent fixes small, local defects: motion timing, leftovers, overlaps,
 
 ## Loop limits
 
-- **Step 2**: a round fails when a finding repeats a finding of an earlier round. New findings on text that the last round changed are normal. After three rounds that fail, stop. Report the open findings to the person who asked for the video. Do not animate a text that is not approved.
+- **Step 2**: the first round reads the full video. A later round reviews only the paragraphs that step 3 changed. It reads the full output for context, and it gives a finding on other text only when the change made that text wrong. A round fails when a finding repeats a finding of an earlier round. After three rounds that fail, stop. Report the open findings to the person who asked for the video. Do not animate a text that is not approved.
 - **Step 7**: when the same blocking finding stays after two rounds of step 8, open the move again: delete its function, write a new note, and go to step 2 for that paragraph. Do not try a third time.
 
 ## Rewrites
