@@ -1,6 +1,6 @@
 import { defineChapter, m, say, show } from "@beff/aula";
 
-import { kit } from "example-kit";
+import { paragraph } from "@beff/aula-method";
 
 import {
   ENGINE,
@@ -175,7 +175,7 @@ export default defineChapter({
     const browserBox = browserWindow(2.4, 2.0, [4.9, -1.6]);
 
     return [
-      kit.paragraph({
+      paragraph({
         sources: [SERVER, WEB, "packages/aula-web-node/src/files.ts"],
         mechanism: "aula web serves the workspace files, change events and speech; the page does the build.",
         labels: ["files", "changes", "speak", "server"],
@@ -196,7 +196,7 @@ export default defineChapter({
         });
       }),
 
-      kit.paragraph({
+      paragraph({
         sources: [BUNDLE, WORKSPACE],
         mechanism:
           "esbuild bundles the workspace in the page, and the page runs the same read and render functions on the same engine.",
@@ -233,7 +233,7 @@ export default defineChapter({
         },
       ),
 
-      kit.paragraph({
+      paragraph({
         sources: [VIDEOS, NARRATION, PLAYER, "packages/aula-app/src/view.ts"],
         mechanism: "the page narrates and builds one chapter at a time, and plays each built chapter with its audio.",
         labels: ["WebGPU", "lottie-web"],
@@ -258,7 +258,7 @@ export default defineChapter({
         },
       ),
 
-      kit.paragraph({
+      paragraph({
         sources: [VIDEOS, WEB],
         mechanism:
           "after a save the page builds again and keeps the position; a chapter whose words did not change keeps its narration.",
@@ -278,7 +278,7 @@ export default defineChapter({
       ),
       say("A chapter whose words did not change keeps its narration."),
 
-      kit.paragraph({
+      paragraph({
         sources: [PAGES, WEB, "packages/aula-web-pages/src/folder.ts"],
         mechanism: "the GitHub Pages build is the same app with no server: it opens a folder and narrates with WebGPU.",
         labels: ["GitHub Pages", "folder", "WebGPU"],
@@ -294,7 +294,7 @@ export default defineChapter({
         s.play(m.FadeIn(webgpu), { runTime: 0.5 });
       }),
 
-      kit.paragraph({
+      paragraph({
         sources: ["recap"],
         mechanism:
           "a chapter is text and functions: aula reads the text to narrate, then runs the functions on the word times, with one engine in Node and in the browser.",

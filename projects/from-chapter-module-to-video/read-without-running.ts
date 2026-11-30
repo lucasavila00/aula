@@ -1,6 +1,6 @@
 import { m, defineChapter, say, show } from "@beff/aula";
 
-import { kit } from "example-kit";
+import { paragraph } from "@beff/aula-method";
 
 import { AUDIO, HOST, TEXT, arrow, box, engineBox, label, rowColumn, tag, type Tile } from "./parts.ts";
 
@@ -99,7 +99,7 @@ export default defineChapter({
     const narrate = label("narrate", AUDIO).nextTo(voice, m.RIGHT, { buff: 0.3 });
 
     return [
-      kit.paragraph({
+      paragraph({
         sources: [RUN, ENGINE, CHAPTERS],
         mechanism: "the text pass gives the engine every row in order and never calls a move.",
         labels: ["engine", "text pass"],
@@ -136,7 +136,7 @@ export default defineChapter({
         },
       ),
 
-      kit.paragraph({
+      paragraph({
         sources: [ENGINE, "packages/aula/src/text.ts"],
         mechanism: "the engine returns the chapter text, and each paragraph, word and note keeps its place.",
         labels: ["chapter text", "file", "line"],
@@ -155,7 +155,7 @@ export default defineChapter({
         });
       }),
 
-      kit.paragraph({
+      paragraph({
         sources: [COMMANDS, TEXTS, "docs/agents/cli.md"],
         mechanism: "the script, the timeline, the text rules of check and the narration read only the text.",
         labels: ["script", "timeline", "check", "narrate"],

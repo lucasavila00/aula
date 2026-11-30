@@ -1,6 +1,6 @@
 import { m, defineChapter, say, show } from "@beff/aula";
 
-import { kit } from "example-kit";
+import { paragraph } from "@beff/aula-method";
 
 import { GREY, HOST, INK, arrow, box, label, rowColumn, tag } from "./parts.ts";
 
@@ -116,7 +116,7 @@ export default defineChapter({
     const openName = label("open move", INK, 18).nextTo(lastShow?.body ?? column.group, m.LEFT, { buff: 0.2 });
 
     return [
-      kit.paragraph({
+      paragraph({
         sources: [CHAPTERS, ENGINE],
         mechanism: "a chapter module goes in and a narrated video comes out.",
         labels: ["chapter module", "video"],
@@ -137,7 +137,7 @@ export default defineChapter({
         },
       ),
 
-      kit.paragraph({
+      paragraph({
         sources: [RUNNER, PROJECT, "docs/agents/getting-started.md"],
         mechanism: "the command line tool finds every chapter by importing one entry module.",
         labels: ["package.json", "entry", "project", "chapter", "Node"],
@@ -179,7 +179,7 @@ export default defineChapter({
         },
       ),
 
-      kit.paragraph({
+      paragraph({
         sources: [ENGINE],
         mechanism: "defineChapter stores the fields and the place of its call, and runs nothing.",
         labels: ["file", "line"],
@@ -202,7 +202,7 @@ export default defineChapter({
         s.play(m.FadeIn(fileLine, { shift: m.mul(m.DOWN, 0.4) }), { runTime: 0.8 });
       }),
 
-      kit.paragraph({
+      paragraph({
         sources: [CHAPTERS, ENGINE],
         mechanism: "rows returns an ordered list of rows, and each show may carry a move function.",
         labels: ["paragraph", "say", "show", "open move"],

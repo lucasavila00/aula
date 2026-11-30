@@ -1,6 +1,6 @@
 import { m, defineChapter, say, show } from "@beff/aula";
 
-import { kit } from "example-kit";
+import { paragraph } from "@beff/aula-method";
 
 import { AUDIO, CODE, ERROR, GREY, HOST, INK, TEXT, box, label, rowColumn, segment, tick, timeLine } from "./parts.ts";
 
@@ -137,7 +137,7 @@ export default defineChapter({
     const subtitles = label("subtitles").nextTo(subtitleFile, m.DOWN, { buff: 0.15 });
 
     return [
-      kit.paragraph({
+      paragraph({
         sources: [RUN, ENGINE, CHAPTERS],
         mechanism: "the render pass runs each move at the first word of the say above it.",
         labels: ["move", "first word"],
@@ -162,7 +162,7 @@ export default defineChapter({
         );
       }),
 
-      kit.paragraph({
+      paragraph({
         sources: [ENGINE, CHAPTERS, "docs/agents/development.md"],
         mechanism:
           "each play advances the clock by its run time, and the engine records the chapter as one Lottie file.",
@@ -187,7 +187,7 @@ export default defineChapter({
         },
       ),
 
-      kit.paragraph({
+      paragraph({
         sources: [COMMANDS, CHAPTERS, CLI],
         mechanism: "check runs the same pass with every rule, without drawing frames, and flags timing faults.",
         labels: ["check", "0.6 s"],
@@ -216,7 +216,7 @@ export default defineChapter({
         s.play(m.FadeIn(over), { runTime: 0.6 });
       }),
 
-      kit.paragraph({
+      paragraph({
         sources: [RENDER, CHILD, "packages/aula-cli/src/stills.ts"],
         mechanism:
           "a second WebAssembly component draws the Lottie frames, one Node child process per job, and ffmpeg encodes them.",
@@ -264,7 +264,7 @@ export default defineChapter({
         s.play(m.FadeIn(m.VGroup(...thin)), m.FadeTransform(fps5, fps15), { runTime: 0.8 });
       }),
 
-      kit.paragraph({
+      paragraph({
         sources: [COMMANDS, CLI, "packages/aula-cli/src/media.ts"],
         mechanism: "render joins the chapter videos and the narration into one MP4 file with subtitles.",
         labels: ["MP4", "subtitles"],

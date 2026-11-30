@@ -1,6 +1,6 @@
 import { defineChapter, m, say, show } from "@beff/aula";
 
-import { kit } from "example-kit";
+import { paragraph } from "@beff/aula-method";
 
 import { CODE, ENGINE, ERROR, GREY, HOST, INK, arrow, box, code, label, rowColumn, tag } from "./parts.ts";
 
@@ -86,7 +86,7 @@ export default defineChapter({
     let back: m.Mobject;
 
     return [
-      kit.paragraph({
+      paragraph({
         sources: [BUILD, WIT, DEVELOPMENT],
         mechanism: "the Rust engine is a WebAssembly component that TypeScript imports through generated bindings.",
         labels: ["TypeScript", "Rust engine", "jco"],
@@ -109,7 +109,7 @@ export default defineChapter({
         },
       ),
 
-      kit.paragraph({
+      paragraph({
         sources: [ENGINE_TS, "docs/agents/api.md"],
         mechanism:
           "each m call is a thin wrapper that fills in Manim's defaults and makes one engine call, which returns a handle.",
@@ -155,7 +155,7 @@ export default defineChapter({
         },
       ),
 
-      kit.paragraph({
+      paragraph({
         sources: [ENGINE_TS, RUN, WIT],
         mechanism: "each row crosses with its file and line, so an engine error points at the chapter line.",
         labels: ["file", "line", "error"],
@@ -188,7 +188,7 @@ export default defineChapter({
         s.play(m.GrowArrow(refusal), { runTime: 0.8 });
       }),
 
-      kit.paragraph({
+      paragraph({
         sources: [HOST_TS, WIT, ENGINE_TS],
         mechanism:
           "a JavaScript callback stays on the TypeScript side; the engine holds only its number and asks the host to run it.",

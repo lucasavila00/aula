@@ -1,6 +1,6 @@
 import { m, defineChapter, say, show } from "@beff/aula";
 
-import { kit } from "example-kit";
+import { paragraph } from "@beff/aula-method";
 
 import { AUDIO, CODE, GREY, HOST, INK, TEXT, arrow, box, code, label, tick, timeLine } from "./parts.ts";
 
@@ -204,7 +204,7 @@ export default defineChapter({
     let stored: m.Mobject;
 
     return [
-      kit.paragraph({
+      paragraph({
         sources: [TEXTS, SCRIPT, DEVELOPMENT],
         mechanism: "the narration script is a list of cues, each with silence before and after it.",
         labels: ["title", "heading", "paragraph"],
@@ -239,7 +239,7 @@ export default defineChapter({
         );
       }),
 
-      kit.paragraph({
+      paragraph({
         sources: [NARRATE, SCRIPT, DEVELOPMENT],
         mechanism: "the CLI passes only the model call into a narration pipeline that the web app shares.",
         labels: ["narrateCues", "speak", "web app"],
@@ -265,7 +265,7 @@ export default defineChapter({
         },
       ),
 
-      kit.paragraph({
+      paragraph({
         sources: [PHONEMIZE, KOKORO],
         mechanism: "each cue becomes phonemes, cut into batches that fit the model.",
         labels: ["eSpeak NG", "phonemes", "510"],
@@ -308,7 +308,7 @@ export default defineChapter({
         },
       ),
 
-      kit.paragraph({
+      paragraph({
         sources: [KOKORO, CLI_KOKORO],
         mechanism: "one model call per batch gives the audio and the length of each phoneme, on MLX or on the CPU.",
         labels: ["Kokoro", "MLX", "ONNX Runtime"],
@@ -354,7 +354,7 @@ export default defineChapter({
         },
       ),
 
-      kit.paragraph({
+      paragraph({
         sources: [ALIGN, DEVELOPMENT],
         mechanism:
           "the spaces in the phoneme stream mark the words, so the phoneme lengths give each word its start and end.",
@@ -384,7 +384,7 @@ export default defineChapter({
         },
       ),
 
-      kit.paragraph({
+      paragraph({
         sources: [TEXTS, "packages/aula-cli/src/commands.ts"],
         mechanism: "the narration is stored under a hash of its spoken text, so a changed word makes a new narration.",
         labels: ["cache", "hash"],
