@@ -55,7 +55,7 @@ Run each command from the workspace as `pnpm lonim <command>`.
 
 ## Write a first video
 
-A video is a project: one module whose default export comes from `defineProject`. It has a title, a source article, a storyboard header and the chapters in order. Each chapter is one module, with any file name. Commands name a project by the slug of its title (`first-video-draft`) or by its index in the entry's list.
+A video is a project: one module whose default export comes from `defineProject`. It has a title, a source article, a storyboard header and the chapters in order. Each chapter is one module, with any file name. Commands name a project by the slug of its title (`first-video-draft`).
 
 <!-- snippet: packages/example-videos/examples/first-video-draft/index.ts -->
 ```ts
@@ -117,7 +117,7 @@ Give each `show` its move: `show(note, (s) => { … })`. Do not change the strin
 
 ```bash
 pnpm lonim lint first-video
-pnpm lonim chapter first-video 1
+pnpm lonim chapter first-video 01-double-the-side
 ```
 
 ## Build the video

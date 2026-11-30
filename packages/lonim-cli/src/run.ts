@@ -20,11 +20,10 @@ import { pickProject } from "./project.ts";
 export const USAGE = `\
 lonim: storyboard-first narrated lonim videos.
 
-<project> is the slug of a project's title, such as first-video, or its
-index in the list that the workspace's entry module exports (package.json "lonim":
-{"entry": ..., "output": ..., "theme": ...}). <chapter> is a chapter name such as
-01-double-the-side (its number and the slug of its heading), or its number
-(0 is the title card). Each chapter module holds its script, storyboard notes
+<project> is the slug of a project's title, such as first-video, from the
+workspace's entry module (package.json "lonim": {"entry": ..., "output": ...,
+"theme": ...}). <chapter> is a chapter name such as 01-double-the-side (its number
+and the slug of its heading), or title (the title card). Each chapter module holds its script, storyboard notes
 and animations; messages name its lines (file:line:col).
 
 lonim build <project>                  narrate, check, lint, render: the final video
