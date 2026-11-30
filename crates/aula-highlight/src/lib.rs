@@ -1,20 +1,17 @@
-//! Syntax highlighting of source code for `m.Code`, with syntect and its pure-Rust regex
-//! engine (fancy-regex), so that it compiles to wasm32.
+//! Syntax highlighting of source code for `m.Code`: syntect with the syntaxes and themes of
+//! bat, from the `two-face` crate, and syntect's pure-Rust regex engine (fancy-regex), so that
+//! it compiles to wasm32.
 //!
-//! The grammars are a syntax set that `build.rs` dumps from `syntaxes/`: TypeScript,
-//! JavaScript, JSON, Rust, Python and Bash. The two [`Style`]s are the aula themes, a dark one
-//! and a light one. Code that does not parse is not an error: the highlighter colours what
-//! it parses and gives the rest as plain text.
+//! The two [`Style`]s are bat's One Half Dark and One Half Light. Code that does not parse
+//! is not an error: the highlighter colours what it parses and gives the rest as plain text.
 
-use std::str::FromStr;
 use std::sync::OnceLock;
 
 use syntect::easy::HighlightLines;
-use syntect::highlighting::{
-    Color, ScopeSelectors, StyleModifier, Theme, ThemeItem, ThemeSettings,
-};
+use syntect::highlighting::{Color, Theme};
 use syntect::parsing::{SyntaxReference, SyntaxSet};
 use syntect::util::LinesWithEndings;
+use two_face::theme::EmbeddedThemeName;
 
 /// An RGB colour.
 pub type Rgb = [u8; 3];
@@ -22,156 +19,69 @@ pub type Rgb = [u8; 3];
 /// One line of highlighted code: runs of text, each in one colour.
 pub type Line = Vec<(String, Rgb)>;
 
-/// The languages, as the names that [`language`] knows, for messages.
-pub const LANGUAGES: &[&str] = &["typescript", "javascript", "json", "rust", "python", "bash"];
-
 /// A colour theme of `m.Code` (Manim's `formatter_style`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Style {
-    /// Light code on a dark panel, for the dark aula background.
+    /// bat's One Half Dark: light code on a dark panel.
     Dark,
-    /// Dark code on a light panel.
+    /// bat's One Half Light: dark code on a light panel.
     Light,
 }
 
-/// The colours of a [`Style`].
-struct Palette {
-    foreground: Rgb,
-    gutter: Rgb,
-    panel: Rgb,
-    border: Rgb,
-    /// Scope selectors and their colours, in theme order.
-    scopes: [(&'static str, Rgb); 9],
+fn rgb(c: Option<Color>, default: Rgb) -> Rgb {
+    c.map_or(default, |c| [c.r, c.g, c.b])
 }
 
-const fn hex(v: u32) -> Rgb {
-    [(v >> 16) as u8, (v >> 8) as u8, v as u8]
+/// `a` moved `t` of the way to `b`.
+fn mix(a: Rgb, b: Rgb, t: f64) -> Rgb {
+    std::array::from_fn(|i| (a[i] as f64 + (b[i] as f64 - a[i] as f64) * t).round() as u8)
 }
-
-/// The scope rules of both themes, with the colour of each role: comments, keywords,
-/// strings, numbers and constants, functions, types and errors.
-const fn scopes(
-    comment: u32,
-    keyword: u32,
-    string: u32,
-    constant: u32,
-    function: u32,
-    kind: u32,
-    error: u32,
-) -> [(&'static str, Rgb); 9] {
-    [
-        ("comment, punctuation.definition.comment", hex(comment)),
-        ("keyword, storage, variable.language", hex(keyword)),
-        ("keyword.operator, punctuation.accessor", hex(comment)),
-        ("string, punctuation.definition.string", hex(string)),
-        (
-            "constant.numeric, constant.language, constant.character, support.constant, constant.other",
-            hex(constant),
-        ),
-        (
-            "entity.name.function, support.function, variable.function, meta.function-call.identifier",
-            hex(function),
-        ),
-        (
-            "entity.name.type, entity.name.class, entity.name.struct, entity.name.enum, entity.name.trait, entity.name.interface, support.type, support.class, storage.type.numeric, storage.type.primitive, entity.other.inherited-class",
-            hex(kind),
-        ),
-        ("constant.character.escape, string.regexp", hex(constant)),
-        ("invalid", hex(error)),
-    ]
-}
-
-/// The dark theme: the aula palette on a dark panel.
-const DARK: Palette = Palette {
-    foreground: hex(0xEEEAE2),
-    gutter: hex(0x6B7682),
-    panel: hex(0x1A2028),
-    border: hex(0x3C4651),
-    scopes: scopes(0x808C98, 0xAA8DE2, 0xA8DB7D, 0xEBB24C, 0x6FA0EA, 0x52B69C, 0xE4635D),
-};
-
-/// The light theme: darker tones of the same hues on a light panel.
-const LIGHT: Palette = Palette {
-    foreground: hex(0x1F2328),
-    gutter: hex(0x8C959F),
-    panel: hex(0xF6F3EC),
-    border: hex(0xD0C9BC),
-    scopes: scopes(0x6E7781, 0x7344C2, 0x3B7A2A, 0xA25E00, 0x2A5DB0, 0x17786A, 0xC2413B),
-};
 
 impl Style {
-    fn palette(self) -> &'static Palette {
-        match self {
-            Style::Dark => &DARK,
-            Style::Light => &LIGHT,
-        }
-    }
-    /// The colour of plain code.
-    pub fn foreground(self) -> Rgb {
-        self.palette().foreground
-    }
-    /// The colour of the line numbers.
-    pub fn gutter(self) -> Rgb {
-        self.palette().gutter
-    }
-    /// The fill of the background panel.
-    pub fn panel(self) -> Rgb {
-        self.palette().panel
-    }
-    /// The border of the background panel.
-    pub fn border(self) -> Rgb {
-        self.palette().border
-    }
-
     fn theme(self) -> &'static Theme {
         static THEMES: OnceLock<(Theme, Theme)> = OnceLock::new();
-        let (dark, light) = THEMES.get_or_init(|| (theme(&DARK), theme(&LIGHT)));
+        let (dark, light) = THEMES.get_or_init(|| {
+            let set = two_face::theme::extra();
+            (
+                set.get(EmbeddedThemeName::OneHalfDark).clone(),
+                set.get(EmbeddedThemeName::OneHalfLight).clone(),
+            )
+        });
         match self {
             Style::Dark => dark,
             Style::Light => light,
         }
     }
-}
-
-fn color([r, g, b]: Rgb) -> Color {
-    Color { r, g, b, a: 0xFF }
-}
-
-fn theme(p: &Palette) -> Theme {
-    Theme {
-        settings: ThemeSettings {
-            foreground: Some(color(p.foreground)),
-            ..ThemeSettings::default()
-        },
-        scopes: p
-            .scopes
-            .iter()
-            .map(|(selector, rgb)| ThemeItem {
-                scope: ScopeSelectors::from_str(selector).expect("a scope selector of the theme"),
-                style: StyleModifier {
-                    foreground: Some(color(*rgb)),
-                    background: None,
-                    font_style: None,
-                },
-            })
-            .collect(),
-        ..Theme::default()
+    /// The colour of plain code.
+    pub fn foreground(self) -> Rgb {
+        rgb(self.theme().settings.foreground, [0x80; 3])
+    }
+    /// The fill of the background panel: the theme's background.
+    pub fn panel(self) -> Rgb {
+        rgb(self.theme().settings.background, [0x80; 3])
+    }
+    /// The colour of the line numbers: the theme's gutter colour.
+    pub fn gutter(self) -> Rgb {
+        let fallback = mix(self.foreground(), self.panel(), 0.5);
+        rgb(self.theme().settings.gutter_foreground, fallback)
+    }
+    /// The border of the background panel: between the panel and the code colour.
+    pub fn border(self) -> Rgb {
+        mix(self.panel(), self.foreground(), 0.2)
     }
 }
 
 fn syntaxes() -> &'static SyntaxSet {
     static SET: OnceLock<SyntaxSet> = OnceLock::new();
-    SET.get_or_init(|| {
-        syntect::dumps::from_binary(include_bytes!(concat!(env!("OUT_DIR"), "/syntaxes.packdump")))
-    })
+    SET.get_or_init(two_face::syntax::extra_newlines)
 }
 
 /// A grammar of the syntax set.
 #[derive(Clone, Copy, Debug)]
 pub struct Language(&'static SyntaxReference);
 
-/// The grammar of `name`: a language name or a file extension, in any case (`"ts"`,
-/// `"TypeScript"`, `"sh"`, `"shell"`), or `None` when the engine has no grammar for it.
+/// The grammar of `name`: a language name or a file extension that bat knows, in any case
+/// (`"ts"`, `"TypeScript"`, `"sh"`, `"shell"`), or `None` when there is none.
 pub fn language(name: &str) -> Option<Language> {
     let name = name.trim().to_lowercase();
     let token = match name.as_str() {
@@ -248,7 +158,7 @@ mod tests {
 
     #[test]
     fn unknown_languages_are_none_and_plain_text_keeps_the_lines() {
-        assert!(language("cobol").is_none());
+        assert!(language("klingon").is_none());
         assert!(language("plain text").is_none());
         let lines = highlight("a\n\n  b\n", None, Style::Light);
         assert_eq!(lines.len(), 4);

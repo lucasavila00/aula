@@ -27,7 +27,7 @@ pnpm install
 | `packages/web-tests` | The Playwright tests of the web player (private). |
 | `projects` | The example videos (private), one folder for each project, and `index.ts`, which lists them. `skills/example-video/SKILL.md` is the example of a project skill. Refer to [Examples](./examples.md). |
 | `projects/kit` | An example userspace kit (private), and GUIDE.md: the example of a project guide. |
-| `crates/` | The Rust engine (`aula-core`, `aula-engine`, `aula-diagnostic`, `aula-highlight`, `aula-lottie`, `aula-project`), the engine component (`aula-wasm`, with its WIT package `aula:engine`), and the renderer component (`aula-render`, with its WIT package `aula:render`). `.cargo/config.toml` turns on WebAssembly SIMD for both components. `aula-highlight` highlights the code of `m.Code` with syntect and its pure-Rust regex engine. Its `build.rs` dumps the grammars in `crates/aula-highlight/syntaxes/` (licenses in `NOTICE.txt`) into the engine. To add a language, add its `.sublime-syntax` file there. |
+| `crates/` | The Rust engine (`aula-core`, `aula-engine`, `aula-diagnostic`, `aula-highlight`, `aula-lottie`, `aula-project`), the engine component (`aula-wasm`, with its WIT package `aula:engine`), and the renderer component (`aula-render`, with its WIT package `aula:render`). `.cargo/config.toml` turns on WebAssembly SIMD for both components. `aula-highlight` highlights the code of `m.Code` with syntect and its pure-Rust regex engine, and the syntaxes and themes of bat from the `two-face` crate. |
 
 ## The pipeline
 

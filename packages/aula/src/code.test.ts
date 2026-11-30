@@ -14,15 +14,15 @@ test("the parts are the background, the line numbers and the lines of characters
   // One part for each line, one for each character that is not whitespace, in its colour.
   expect(code.codeLines.submobjects.map((line) => line.submobjects.map((c) => c.getFillColor()).join(" ")))
     .toMatchInlineSnapshot(`
-    [
-      "#AA8DE2 #AA8DE2 #AA8DE2 #AA8DE2 #AA8DE2 #EEEAE2 #808C98 #EBB24C #EEEAE2",
-      "",
-      "#AA8DE2 #AA8DE2 #AA8DE2 #AA8DE2 #AA8DE2 #AA8DE2 #AA8DE2 #AA8DE2 #6FA0EA #EEEAE2 #EEEAE2 #EEEAE2",
-      "#AA8DE2 #AA8DE2 #AA8DE2 #AA8DE2 #AA8DE2 #AA8DE2 #EEEAE2 #EEEAE2",
-      "#EEEAE2",
-    ]
-  `);
-  expect(code.background.getFillColor()).toMatchInlineSnapshot(`"#1A2028"`);
+      [
+        "#C678DD #C678DD #C678DD #C678DD #C678DD #E06C75 #C678DD #E5C07B #DCDFE4",
+        "",
+        "#C678DD #C678DD #C678DD #C678DD #C678DD #C678DD #C678DD #C678DD #61AFEF #DCDFE4 #DCDFE4 #DCDFE4",
+        "#C678DD #C678DD #C678DD #C678DD #C678DD #C678DD #E06C75 #DCDFE4",
+        "#DCDFE4",
+      ]
+    `);
+  expect(code.background.getFillColor()).toMatchInlineSnapshot(`"#282C34"`);
   expect(code.getCenter().map((v) => Math.abs(v) < 1e-9)).toEqual([true, true]);
 });
 
@@ -49,7 +49,7 @@ test("the light style, the window and the options of the panel and the text", ()
   expect(code.background.submobjects[0]?.submobjects.length).toBe(3);
   expect(code.background.getStrokeColor()).toBe(m.BLACK);
   expect(code.codeLines.fontSize).toBeCloseTo(30, 9);
-  expect(code.codeLines.submobjects[0]?.submobjects[0]?.getFillColor()).toMatchInlineSnapshot(`"#7344C2"`);
+  expect(code.codeLines.submobjects[0]?.submobjects[0]?.getFillColor()).toMatchInlineSnapshot(`"#A626A4"`);
 });
 
 test("an unknown language is plain text, and check reports it at the chapter line", () => {
@@ -58,7 +58,7 @@ test("an unknown language is plain text, and check reports it at the chapter lin
     heading: "Code",
     metaphor: "a listing",
     rows: () => {
-      listing = m.Code({ codeString: "PRINT 1", language: "basic" });
+      listing = m.Code({ codeString: "PRINT 1", language: "klingon" });
       const shown = listing;
       return [paragraph(), say("A listing."), show("the listing", (s) => s.add(shown))];
     },
@@ -70,7 +70,7 @@ test("an unknown language is plain text, and check reports it at the chapter lin
     [
       [
         "warning",
-        "Code: aula has no grammar for the language "basic", so the code is plain text; the languages are typescript, javascript, json, rust, python, bash",
+        "Code: aula has no grammar for the language "klingon", so the code is plain text; give a language name or file extension that bat knows, such as typescript, rust, python, json or bash",
         "code.ts",
         67,
       ],
@@ -78,5 +78,5 @@ test("an unknown language is plain text, and check reports it at the chapter lin
   `);
   const line = listing?.codeLines.submobjects[0];
   const colors = new Set(line?.submobjects.map((c) => c.getFillColor()));
-  expect([...colors]).toEqual(["#EEEAE2"]);
+  expect([...colors]).toEqual(["#DCDFE4"]);
 });

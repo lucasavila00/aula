@@ -53,7 +53,9 @@ pub(crate) fn glyph_style(color: Color) -> Style {
 pub(crate) fn shape_line(face: &Face<'_>, line: &str, scale: f64, origin: P) -> Vec<(usize, Path)> {
     let mut buffer = UnicodeBuffer::new();
     buffer.push_str(line);
-    let features = [Feature::new(rustybuzz::ttf_parser::Tag::from_bytes(b"liga"), 0, ..)];
+    // No ligatures; no contextual alternates either, which join `===` in a monospace font.
+    let off = |tag: &[u8; 4]| Feature::new(rustybuzz::ttf_parser::Tag::from_bytes(tag), 0, ..);
+    let features = [off(b"liga"), off(b"calt")];
     let shaped = rustybuzz::shape(face, &features, buffer);
     let mut pen = 0.0f64;
     let mut glyphs = Vec::new();

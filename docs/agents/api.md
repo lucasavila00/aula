@@ -76,8 +76,8 @@ You do not install TeX. The glyphs are ordinary shapes, so every animation works
 
 - `code.codeLines.submobjects[i]` is line `i` (from 0). The submobjects of a line are its characters, without the whitespace. Use a line or a character as a part: highlight it, fade it or transform it.
 - `code.lineNumbers` has one submobject for each line, or is undefined without line numbers. `code.background` is the panel.
-- `language` is a name or a file extension: `typescript` (`ts`), `javascript` (`js`), `json`, `rust` (`rs`), `python` (`py`) or `bash` (`sh`, `shell`). With no `language`, the code is plain text.
-- `formatterStyle` is `"dark"` (the default, for a dark background) or `"light"`. The panel colours come from the style.
+- `language` is a language name or a file extension that [bat](https://github.com/sharkdp/bat) knows, for example `typescript` (`ts`), `rust` (`rs`), `python` (`py`), `json` or `bash` (`sh`, `shell`). With no `language`, the code is plain text.
+- `formatterStyle` is `"dark"` (the default: bat's One Half Dark) or `"light"` (One Half Light). The panel colours come from the style.
 - Code that does not parse is not an error: aula colours what it parses. For a language with no grammar, the code is plain text, and `aula check` gives a warning at the line of the `Code` call.
 
 ```ts
@@ -114,7 +114,7 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **`s.fadeAll({ keep })`** fades the picture out. Manim's `clear` removes it with no animation.
 - **Points** have two dimensions.
 - **Colours** are `"#RRGGBB"` strings. The engine has only `m.WHITE`, `m.BLACK` and `m.YELLOW`. The palette of your kit gives the other colours.
-- **Text** uses the house font, Nunito Sans. `Code` uses JetBrains Mono. It has no `code_file` (read the file in the chapter), and `formatterStyle` has the two aula themes, not the Pygments styles. `MathTex` and `Tex` use MathJax and its TeX font. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
+- **Text** uses the house font, Nunito Sans. `Code` uses JetBrains Mono. It has no `code_file` (read the file in the chapter), and `formatterStyle` has two of bat's themes, not the Pygments styles. `MathTex` and `Tex` use MathJax and its TeX font. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
 - **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the engine with the `theme` of the workspace. Refer to [Kits](./kits.md#themes).
 - **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `becomePointsOf`, and the names in the "Not in Manim" row.
 - **An animation plays one time.** Make a new animation for each `s.play`.

@@ -83,8 +83,7 @@ pub(crate) fn code(code: String, o: CodeSettings) -> Result<CodeBlock, Diagnosti
     let language = o.language.as_deref().map(|name| (name, aula_highlight::language(name)));
     let warning = match language {
         Some((name, None)) => Some(format!(
-            "Code: aula has no grammar for the language {name:?}, so the code is plain text; the languages are {}",
-            aula_highlight::LANGUAGES.join(", ")
+            "Code: aula has no grammar for the language {name:?}, so the code is plain text; give a language name or file extension that bat knows, such as typescript, rust, python, json or bash"
         )),
         _ => None,
     };
