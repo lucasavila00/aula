@@ -7,7 +7,7 @@ This page is for the agent that makes a video. The person asks for the video and
 aula has three packages:
 
 - `@beff/aula` is the engine. Chapters and kits import it.
-- `@beff/aula-cli` is the `aula` command. It narrates, checks, renders and serves the web player.
+- `@beff/aula-cli` is the `aula` command. It narrates, checks, renders, serves the web player and makes project zips.
 - `@beff/aula-method` is the production method: the skill (`SKILL.md`), the rules, the review rubric and the ``paragraph`mechanism`({ sources })`` checks.
 
 ```bash
@@ -131,6 +131,14 @@ pnpm aula preview first-video /tmp/preview 01-double-the-side
 ## Give the video to the person
 
 Start `pnpm aula web` and give the person its address. The person watches the video there and asks for changes. When the person likes the video, the work is done.
+
+To send or host the video, make its project zip:
+
+```bash
+pnpm aula bundle first-video out/first-video.zip
+```
+
+The person drops the zip on the page of `aula web` or of the [Pages site](https://lucasavila00.github.io/aula/), and the page plays it. To share a link, put the zip on a host that allows CORS, such as GitHub Pages or a raw GitHub URL, and give `https://lucasavila00.github.io/aula/?src=<URL of the zip>`. Refer to [Web app](./web.md#project-zips).
 
 ## Export an MP4
 

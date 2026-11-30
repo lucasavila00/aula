@@ -38,6 +38,8 @@ aula preview <project> <folder> [<chapter>[:<line>] ...]
 aula render <project> <file.mp4>      the final video at 15 fps, and <file>.srt
 aula web [--port N]                   the web app: watch any video in a browser, built while
                                           it plays; also the narration API (POST /speak)
+aula bundle <project> <file.zip>      the project zip: the source files that the project
+                                          uses, its kit and its assets, to share or host
 aula script <project>                 print the narration text with lines
 aula timeline <project> [<chapter> ...]
                                           print each say and move with its line, second
@@ -133,6 +135,10 @@ export async function run(
     case "render": {
       const [r, [file = ""]] = await projectOf(1, 1);
       return commands.render(capabilities, workspace, r, path.resolve(cwd, file));
+    }
+    case "bundle": {
+      const [r, [file = ""]] = await projectOf(1, 1);
+      return commands.bundle(capabilities, workspace, r, path.resolve(cwd, file));
     }
     case "script":
       return commands.script(capabilities, workspace, await project());

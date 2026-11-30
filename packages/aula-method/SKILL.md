@@ -42,6 +42,7 @@ The roles are a default. The coordinator can also take the writer, animator and 
 | `aula preview <project> <folder> [<chapter>[:<line>] ...]` | Pictures at 5 fps: for each chapter a folder with `moves.md`, one still for each move (its end state, just before the next move) and contact sheets. `<chapter>:<line>` draws only the paragraph that holds that line. |
 | `aula web` | A local page that plays each video in a browser, with its narration. It builds a chapter again when its files change. A move with no animation holds its picture. The person watches the video here. |
 | `aula render <project> <file.mp4>` | An MP4 file of the video and its subtitles, only when a file is necessary. It stops on an error or an open move. |
+| `aula bundle <project> <file.zip>` | The project zip: the source files that the video uses, its kit and its assets. The page of `aula web` or of the Pages site plays it when the person drops it. Use it to send or host the video. |
 
 Run the commands from the workspace, as `pnpm aula <command>` (or with the package runner of the workspace). Do not write wait loops around them: they wait for their locks.
 
@@ -132,6 +133,8 @@ The polish agent fixes small, local defects: motion timing, leftovers, overlaps,
 **Role**: coordinator. Run `aula web` and give its address to the person. The person watches the video in `aula web`, and approves it or asks for changes. A change starts a rewrite (refer to [Rewrites](#rewrites)). The project skill can give a different watch gate. With no person and no gate, the video is done when step 9 is done.
 
 **Render, only when a file is necessary**: run `aula render <project> <file.mp4>`. It writes the MP4 file and its subtitles. The video is done without it.
+
+**Share, only when the person asks**: run `aula bundle <project> <file.zip>` and give the zip to the person. Other people drop it on https://lucasavila00.github.io/aula/. For a link, host the zip where CORS is allowed (GitHub Pages or a raw GitHub URL) and give `https://lucasavila00.github.io/aula/?src=<URL of the zip>`.
 
 ## Briefs
 

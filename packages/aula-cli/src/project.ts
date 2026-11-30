@@ -3,7 +3,8 @@
 //
 // The workspace root is the nearest folder, from the working directory upward, whose
 // `package.json` has an "aula" field: {"entry": <module>, "theme": <module>}, paths relative to
-// that folder. The entry module's default export is the list of the workspace's projects. Lock
+// that folder. The entry module's default export is the list of the workspace's projects, or one
+// project (the entry of a project zip, `aula bundle`). Lock
 // files and the file names in diagnostics are relative to the workspace root; the CLI runs from
 // it.
 //
@@ -25,7 +26,7 @@ import { Parsers } from "./parsers.ts";
 /** A workspace: absolute paths, and the specifier of its theme module (resolved from `root`). */
 export interface Workspace {
   root: string;
-  /** The entry module: its default export lists the projects. */
+  /** The entry module: its default export lists the projects, or is one project. */
   entry: string;
   /** The cache folder of the workspace (cache.ts): one subfolder for each project. */
   cache: string;

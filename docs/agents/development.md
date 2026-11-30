@@ -22,7 +22,7 @@ pnpm install
 | `packages/aula-narration` | `@beff/aula-narration` (published): the narration pipeline that the CLI and the web app share. |
 | `packages/aula-app` | The web app, in TypeScript (private): the player, the in-browser build, the settings, the narrators and the stylesheet (Tailwind CSS). It has no entry file. See [Web app](./web.md). |
 | `packages/aula-web-node` | The web app's build for `aula web` (private): its entry file and its files module. Vite builds it into `packages/aula-cli/web/app/`; `pnpm install` and the CLI's `pnpm build` do this. |
-| `packages/aula-web-pages` | The web app's GitHub Pages build (private): its entry file, its files module (the examples, then a folder that you open). `pnpm --filter aula-web-pages build` builds it into `dist/`. |
+| `packages/aula-web-pages` | The web app's GitHub Pages build (private): its entry file, its files module (the examples as project zips, a zip from a link, and a folder that you open). `pnpm --filter aula-web-pages build` builds it into `dist/`. |
 | `packages/aula-method` | `@beff/aula-method` (published): the framework over the core. SKILL.md, RULES.md, REVIEW.md and the checks of `paragraph`. No core package imports it: a lint rule in `.oxlintrc.json` fails on such an import. |
 | `packages/web-tests` | The Playwright tests of the web player (private). |
 | `projects` | The example videos (private), one folder for each project, and `index.ts`, which lists them. `skills/example-video/SKILL.md` is the example of a project skill. Refer to [Examples](./examples.md). |
@@ -115,7 +115,7 @@ The app is `packages/aula-app`, in TypeScript: the player, the in-browser build,
 | Package | Files module | Default narrator | Output |
 | --- | --- | --- | --- |
 | `packages/aula-web-node` | `aula web`'s routes (`src/files.ts`) | the server's narration API | `packages/aula-cli/web/app/`, which the CLI package ships |
-| `packages/aula-web-pages` | the examples (`src/examples.ts`), then a folder that you open, with its button (`src/folder.ts`) | WebGPU | `packages/aula-web-pages/dist/` |
+| `packages/aula-web-pages` | the example zips (`src/examples.ts`, made by `bundle-examples.ts`), a zip from `?src=`, and a folder that you open, with its button (`src/files.ts`) | WebGPU | `packages/aula-web-pages/dist/` |
 
 To build the Pages build: `pnpm --filter aula-web-pages build`.
 
@@ -124,7 +124,7 @@ A build in the page:
 aula does not define which TypeScript syntax a chapter can use. The CLI runs chapter modules with the user's Node, and the page bundles them with esbuild. Each accepts what its tool accepts, and that is intended. A user who needs other syntax, for example `enum`, runs Node with a loader of their choice. Do not report the difference as a defect.
 
 
-1. The page bundles the workspace's entry module and the kit with esbuild-wasm, and runs them on the engine's WebAssembly component.
+1. The page bundles the workspace's entry module and the kit with esbuild-wasm (`packages/aula-cli/src/bundle.ts`, which `aula bundle` also runs to find the files of a project zip), and runs them on the engine's WebAssembly component. The page provides `@beff/aula` and `@beff/aula-method` as entry chunks of its build (`assets/aula.js` and `assets/aula-method.js`): the bundles import them by URL, so they share the page's engine. A folder, a zip and an example are each a tree of files (`FilesLike`): the folder, or a zip in memory (`packages/aula-app/src/zip.ts`).
 2. The narrator speaks the video one chapter at a time, from the engine's narration script. The page keeps each narrated chapter in OPFS, keyed by its text.
 3. When the narration of a chapter exists, the page builds its Lottie file. The player plays the whole video as one timeline, with the narration audio as the clock.
 

@@ -1,8 +1,10 @@
-// Bundles TypeScript modules of a local workspace in the browser with esbuild (WebAssembly):
-// from one entry module, it follows the relative imports through the `tree` (the files of the
-// workspace), strips the types, and writes one ES module with its source map. `@beff/aula`
-// and the kit stay external: the import map (`imports`) gives each of them the URL of its
-// module, so every bundle shares one engine and one kit.
+// Bundles TypeScript modules of a workspace with esbuild (WebAssembly): from one entry module, it
+// follows the imports through the `tree` (the files of the workspace), strips the types, and
+// writes one ES module with its source map and the list of the files it read. The web app runs
+// it in the page on a folder or a zip; `aula bundle` runs it on the disk to find the files of a
+// project zip. `@beff/aula`, `@beff/aula-method` and the kit stay external: the import map
+// (`imports`) gives each of them the URL of its module, so every bundle shares one engine and
+// one kit.
 //
 // esbuild strips types a little more permissively than Node's type stripping (it accepts
 // enums and parameter properties, for example). The CLI under Node, and CI, stay the
@@ -11,23 +13,27 @@
 import type { BuildOptions, BuildResult, Plugin } from "esbuild-wasm";
 
 import type { Either } from "@beff/aula/errors";
-import type { FilesLike } from "../capabilities.ts";
-import type { PackageJson } from "@beff/aula-cli/src/parsers.ts";
-import { Parsers } from "../parsers.ts";
+import { type PackageJson, Parsers } from "./parsers.ts";
 
-/** The files of the workspace (the `files` capability's reading part). */
-export type Tree = Pick<FilesLike, "read">;
+/** The files of a workspace, by paths from its root (`/`-separated, no leading `/`). */
+export interface Tree {
+  /** The text of `path`, or null when there is no such file. */
+  read(path: string): Promise<string | null>;
+  /** The names of the subfolders of `folder` ("" is the root). */
+  list(folder: string): Promise<string[]>;
+}
 
 /** The part of esbuild this module uses. */
 export interface Esbuild {
   build(options: BuildOptions & { write: false }): Promise<BuildResult<BuildOptions & { write: false }>>;
 }
 
-/** A bundle: its code (with an inline source map) and its source map, whose source names are
- * `SOURCE_PREFIX` and a path from the workspace root. */
+/** A bundle: its code (with an inline source map), its source map, whose source names are
+ * `SOURCE_PREFIX` and a path from the workspace root, and the paths of the files it read. */
 export interface Bundle {
   code: string;
   map: string;
+  inputs: string[];
 }
 
 /** Bare specifiers and the URLs of their modules. */
@@ -72,7 +78,8 @@ function treePlugin(tree: Tree, imports: ImportMap): Plugin {
       build.onResolve({ filter: /.*/ }, async (args) => {
         const url = imports[args.path];
         if (url !== undefined) return { path: url, external: true };
-        if (args.kind === "entry-point") return { path: args.path, namespace: "tree" };
+        // esbuild names some entry points with a leading "./".
+        if (args.kind === "entry-point") return { path: join("", args.path) ?? args.path, namespace: "tree" };
         if (!args.path.startsWith("./") && !args.path.startsWith("../")) {
           const found = await resolveBare(tree, args.path, args.importer);
           if (found !== null) return { path: found, namespace: "tree" };
@@ -131,6 +138,7 @@ export async function bundle(
       outfile: "bundle.js",
       sourcemap: "both",
       sourcesContent: false,
+      metafile: true,
       logLevel: "silent",
       plugins: [treePlugin(tree, imports)],
     });
@@ -142,7 +150,10 @@ export async function bundle(
   const code = result.outputFiles.find((f) => f.path.endsWith(".js"))?.text;
   const map = result.outputFiles.find((f) => f.path.endsWith(".js.map"))?.text;
   if (code === undefined || map === undefined) throw new Error("esbuild wrote no bundle");
-  return { _tag: "Right", right: { code, map } };
+  const inputs = Object.keys(result.metafile?.inputs ?? {})
+    .filter((input) => input.startsWith(SOURCE_PREFIX))
+    .map((input) => input.slice(SOURCE_PREFIX.length));
+  return { _tag: "Right", right: { code, map, inputs } };
 }
 
 /** The file of `subpath` (`.` or `./x`) in a package.json's `exports`. */
@@ -201,7 +212,7 @@ function manifest(file: string, text: string | null): PackageJson | null {
 
 /** The folders of the workspace packages: pnpm-workspace.yaml's `packages` or package.json's
  * `workspaces`, each a folder or `<folder>/*`. */
-async function workspaceFolders(tree: Tree & Pick<FilesLike, "list">): Promise<string[]> {
+async function workspaceFolders(tree: Tree): Promise<string[]> {
   const patterns: string[] = [];
   const pnpm = await tree.read("pnpm-workspace.yaml");
   if (pnpm !== null) {
@@ -229,7 +240,7 @@ async function workspaceFolders(tree: Tree & Pick<FilesLike, "list">): Promise<s
 
 /** The module file of the package `name` in the workspace: under `node_modules`, else among
  * the workspace packages. */
-export async function resolvePackage(tree: Tree & Pick<FilesLike, "list">, name: string): Promise<string> {
+export async function resolvePackage(tree: Tree, name: string): Promise<string> {
   const installed = await resolveBare(tree, name, "package.json");
   if (installed !== null) return installed;
   for (const folder of await workspaceFolders(tree)) {

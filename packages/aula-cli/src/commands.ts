@@ -9,6 +9,7 @@
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
+import { strToU8, zipSync } from "fflate";
 
 import type {
   EngineCapability,
@@ -30,6 +31,7 @@ import type { CheckDocument, CheckProject } from "./parsers.ts";
 import type { Diagnostic } from "./problems.ts";
 import { diagnosticJson, error, isError, withSources } from "./problems.ts";
 import { Progress } from "./progress.ts";
+import { projectFiles, zipManifest } from "./project-zip.ts";
 import type { Workspace, Project } from "./project.ts";
 import { chapterIndex, header } from "./project.ts";
 import { grab, motion, parallel, stillTimes, tile } from "./stills.ts";
@@ -518,4 +520,34 @@ export async function render(
     capabilities.log.out(srt);
     return true;
   });
+}
+
+/** `aula bundle`: writes `file`, the project zip of `project`: the source files that it uses, its
+ * kit, the other files of its folder, and a package.json whose "aula" field names the project
+ * module (project-zip.ts). It prints the path, the file count and the size. */
+export async function bundle(
+  capabilities: Capabilities<FsCapability | LogCapability>,
+  workspace: Workspace,
+  project: Project,
+  file: string,
+): Promise<boolean> {
+  if (!file.endsWith(".zip")) throw new Error(`the zip path must end in .zip: ${file}`);
+  const entry = path.relative(workspace.root, project.file).split(path.sep).join("/");
+  const esbuild = await import("esbuild-wasm");
+  const files = await projectFiles(capabilities, esbuild, workspace.root, entry, workspace.theme).finally(() =>
+    esbuild.stop(),
+  );
+  const entries: Record<string, Uint8Array> = {};
+  for (const [at, from] of [...files].toSorted(([a], [b]) => a.localeCompare(b))) {
+    entries[at] =
+      from === null
+        ? strToU8(zipManifest(entry, workspace.theme))
+        : new Uint8Array(await capabilities.fs.readFile(path.join(workspace.root, from)));
+  }
+  // A fixed time, so the same files make the same zip.
+  const zip = zipSync(entries, { mtime: "2000-01-01T12:00:00Z" });
+  await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
+  await capabilities.fs.writeFile(file, zip);
+  capabilities.log.out(`${file}: ${String(files.size)} files, ${String(Math.ceil(zip.length / 1024))} kB`);
+  return true;
 }

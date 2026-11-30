@@ -1,6 +1,6 @@
 # Watch the video
 
-To see what aula makes, open https://lucasavila00.github.io/aula/. The page lists some example videos. Click one to play it: the page narrates it in your browser (Chrome or Edge). To watch the videos of your own folder there, click **Open your own folder** (Chrome or Edge).
+To see what aula makes, open https://lucasavila00.github.io/aula/. The page lists some example videos. Click one to play it: the page narrates it in your browser (Chrome or Edge). To watch the videos of your own folder there, click **Open your own folder** (Chrome or Edge). To watch a video that you got as a `.zip` file, drop the file on the page.
 
 Watching the video is the goal. The agent starts `aula web` and gives you its address. Open it in your browser. The page lists the videos. Click a video to play it.
 
@@ -15,5 +15,7 @@ The agent changes the files. The page builds the video again and keeps your plac
 ## When you like the video
 
 The work is done. You can watch it again in `aula web` at any time.
+
+To send the video to other people, ask the agent for its zip. They drop the zip on https://lucasavila00.github.io/aula/, and the page plays it. To share a link, ask the agent to put the zip on the web: the link opens the video after one click. Send a zip or a link only to people who trust you: the video's code runs in their browser.
 
 If you need a file, ask the agent for an MP4. It makes one with `aula render`.

@@ -21,7 +21,7 @@ import {
 
 const SERVER = "packages/aula-cli/src/web/server.ts";
 const WEB = "docs/agents/web.md";
-const BUNDLE = "packages/aula-app/src/build/bundle.ts";
+const BUNDLE = "packages/aula-cli/src/bundle.ts";
 const WORKSPACE = "packages/aula-app/src/build/workspace.ts";
 const VIDEOS = "packages/aula-app/src/build/videos.ts";
 const NARRATION = "packages/aula-app/src/build/narration.ts";
