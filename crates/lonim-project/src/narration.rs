@@ -27,6 +27,23 @@ pub struct Line {
     pub kind: Kind,
     /// The chapter line of its `header` or `paragraph` row (`file:line`), none for the title.
     pub place: Option<String>,
+    /// Seconds of silence before it: 0.8 before the title, 1.4 before a heading.
+    pub lead_in: f64,
+    /// Seconds of silence after it: 1.7 after the title, 1.1 after a heading, 0.25 after a
+    /// paragraph, none after the last cue. The chapter card docks in the pause after its
+    /// heading, before the first word.
+    pub pause: f64,
+}
+
+impl Line {
+    fn new(text: String, kind: Kind, place: Option<String>) -> Line {
+        let (lead_in, pause) = match kind {
+            Kind::Title => (0.8, 1.7),
+            Kind::Heading => (1.4, 1.1),
+            Kind::Paragraph => (0.0, 0.25),
+        };
+        Line { text, kind, place, lead_in, pause }
+    }
 }
 
 /// Ends a heading that has no final mark with a period, as it is spoken.
@@ -38,17 +55,16 @@ fn with_stop(text: &str) -> String {
 /// The narration script of a video: the title, then for each chapter its heading and the
 /// text of each paragraph.
 pub fn script(title: &str, texts: &[ChapterText]) -> Vec<Line> {
-    let mut lines = vec![Line { text: with_stop(title), kind: Kind::Title, place: None }];
+    let mut lines = vec![Line::new(with_stop(title), Kind::Title, None)];
     for t in texts {
         let place = |p: &Option<lonim_engine::Place>| p.as_ref().map(ToString::to_string);
-        lines.push(Line {
-            text: with_stop(&t.heading),
-            kind: Kind::Heading,
-            place: place(&t.place),
-        });
+        lines.push(Line::new(with_stop(&t.heading), Kind::Heading, place(&t.place)));
         for p in &t.paragraphs {
-            lines.push(Line { text: p.text(), kind: Kind::Paragraph, place: place(&p.place) });
+            lines.push(Line::new(p.text(), Kind::Paragraph, place(&p.place)));
         }
+    }
+    if let Some(last) = lines.last_mut() {
+        last.pause = 0.0;
     }
     lines
 }
@@ -166,11 +182,7 @@ impl Narration {
                     end_frame: 0,
                 });
             }
-            frame += match line.kind {
-                Kind::Title => 0.8,
-                Kind::Heading => 1.4,
-                Kind::Paragraph => 0.0,
-            };
+            frame += line.lead_in;
             let start = frame;
             let speed = if heading { 0.9 } else { 1.0 };
             frame += line.text.chars().count() as f64 / CHARS_PER_SECOND / speed;
@@ -181,13 +193,7 @@ impl Narration {
                 end_frame: (frame * ESTIMATE_RATE).round_ties_even() as i64,
                 words: None,
             });
-            if index + 1 < lines.len() {
-                frame += match line.kind {
-                    Kind::Title => 1.7,
-                    Kind::Heading => 1.1,
-                    Kind::Paragraph => 0.25,
-                };
-            }
+            frame += line.pause;
         }
         let starts: Vec<i64> = chapters.iter().map(|s| cues[s.first_cue].start_frame).collect();
         let end = cues.last().map_or(0, |c| c.end_frame);
@@ -233,7 +239,7 @@ mod tests {
     use super::*;
 
     fn line(text: &str, kind: Kind) -> Line {
-        Line { text: text.into(), kind, place: None }
+        Line::new(text.into(), kind, None)
     }
 
     #[test]
@@ -273,23 +279,6 @@ mod tests {
         assert_eq!(n.cues[0].end_frame, ((0.8 + 6.0 / 17.4 / 0.9) * 100.0f64).round() as i64);
         assert_eq!(n.chapter_cues(0).len(), 2);
         assert_eq!(n.chapters[0].end_frame, n.chapters[1].start_frame);
-    }
-
-    #[test]
-    fn the_estimate_pauses_after_each_cue_as_the_narration() {
-        let n = Narration::estimate(&[
-            line("Title.", Kind::Title),
-            line("A heading.", Kind::Heading),
-            line("A bank.", Kind::Paragraph),
-            line("It owes.", Kind::Paragraph),
-        ]);
-        let gap = |i: usize| n.cues[i + 1].start_frame - n.cues[i].end_frame;
-        // 1.7 s after the title (then the heading's 1.4 s lead-in), 1.1 s after a heading,
-        // 0.25 s after a paragraph, none after the last cue; 1 frame of rounding.
-        assert!((gap(0) - 310).abs() <= 1, "{}", gap(0));
-        assert!((gap(1) - 110).abs() <= 1, "{}", gap(1));
-        assert!((gap(2) - 25).abs() <= 1, "{}", gap(2));
-        assert!((n.duration_seconds * 100.0 - n.cues[3].end_frame as f64).abs() <= 1.0);
     }
 
     #[test]

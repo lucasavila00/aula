@@ -153,10 +153,10 @@ The rows of the chapter break a rule of the [chapter format](./chapters.md).
 <!-- snippet: packages/lonim-cli/src/fixtures/errors/show-first.diagnostic.txt -->
 ```text
 error[E-CHAPTER-NO-PARAGRAPH]: show: called before the first say of its paragraph
- --> packages/lonim-cli/src/fixtures/errors/show-first.ts:8:5
+ --> packages/lonim-cli/src/fixtures/errors/show-first.ts:6:29
   |
-8 |     show("the sheet appears", () => {}),
-  |     ^
+6 |   rows: () => [paragraph(), show("the sheet appears", () => {}), say("A bank owns loans.")],
+  |                             ^
   = hint: a move starts on the first word of the say above it: put this show below the first say
 ```
 
