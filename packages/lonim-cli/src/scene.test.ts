@@ -1,13 +1,14 @@
 import * as fs from "node:fs/promises";
-import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { theme } from "example-kit";
 import { expect, test } from "vitest";
 
 import type { SectionText } from "@beff/lonim/text";
 import type { FsCapability } from "./capabilities.ts";
-import type { SectionMeta } from "./parsers.ts";
+import { Parsers, type SectionMeta } from "./parsers.ts";
 import { findProject, loadRecipe } from "./recipe.ts";
 import { buildSection, sectionText } from "./runner.ts";
 import { sectionMeta } from "./web/stream.ts";
@@ -38,6 +39,9 @@ test("the two-columns scene compiles to Lottie against a fake narration", async 
   const capabilities = Capabilities.create<FsCapability>({ fs });
   const project = await findProject(capabilities, ROOT);
   const recipe = await loadRecipe(capabilities, project, "two-columns", ROOT);
+  // The project's theme module, found as cli.ts finds it: the CLI imports no userspace package.
+  const themeFile = createRequire(path.join(ROOT, "package.json")).resolve(project.theme);
+  const { theme } = Parsers.ThemeModule.parse(await import(pathToFileURL(themeFile).href));
   const runner = { root: ROOT, theme };
 
   const text = await sectionText(capabilities, runner, recipe, 1);
