@@ -89,6 +89,9 @@ importers:
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36
+      '@beff/lonim':
+        specifier: workspace:*
+        version: link:../lonim
       '@huggingface/transformers':
         specifier: ^4.3.2
         version: 4.3.2(@types/node@26.6.11)

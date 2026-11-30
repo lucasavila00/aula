@@ -5,12 +5,14 @@
   "type": "module",
   "scripts": {
     "prepare": "beff -p beff.json && vite build",
-    "build": "beff -p beff.json && vite build",
+    "build": "beff -p beff.json && vite build && vite build --mode pages",
+    "build:pages": "beff -p beff.json && vite build --mode pages",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
     "@beff/client": "^1.0.1",
     "@beff/diy": "^0.0.36",
+    "@beff/lonim": "workspace:*",
     "@huggingface/transformers": "^4.3.2",
     "@jridgewell/trace-mapping": "^0.3.31",
     "esbuild-wasm": "^0.28.2",
@@ -19,6 +21,7 @@
   },
   "devDependencies": {
     "@beff/lonim-cli": "workspace:*",
+    "@types/wicg-file-system-access": "^2023.10.7",
     "vite": "^8.4.0"
   }
 }
