@@ -10,11 +10,11 @@ use lonim_core::shapes::ArrowOpts;
 use lonim_core::{Kind, Mob, P, motion};
 use lonim_engine::theme;
 
-use crate::bindings::lonim::engine::host;
-use crate::bindings::lonim::engine::types::Diagnostic;
 use crate::bindings::exports::lonim::engine::engine::{
     Animation, ArrowOptions, EngineConstants, GuestMobject, GuestTracker, Mobject, MobjectBorrow,
 };
+use crate::bindings::lonim::engine::host;
+use crate::bindings::lonim::engine::types::Diagnostic;
 use crate::{AnimationRes, Callback, color, err, hex, num, pt, run, threw};
 
 /// An owned `mobject` handle.
@@ -86,9 +86,7 @@ pub(crate) fn arrow_options(l: &str, o: ArrowOptions) -> Result<ArrowOpts, Diagn
 
 /// Directions, frame size and the engine's colours.
 pub(crate) fn constants() -> EngineConstants {
-    use lonim_core::{
-        DL, DOWN, DR, FRAME_HEIGHT, FRAME_WIDTH, LEFT, ORIGIN, RIGHT, UL, UP, UR,
-    };
+    use lonim_core::{DL, DOWN, DR, FRAME_HEIGHT, FRAME_WIDTH, LEFT, ORIGIN, RIGHT, UL, UP, UR};
     EngineConstants {
         origin: point(ORIGIN),
         up: point(UP),

@@ -12,8 +12,8 @@ node_modules/
 output/
 # The engine component (jco output) and the Beff validators, made by `pnpm install`.
 generated/
-# The compiled npm package (`pnpm --filter @beff/lonim build`).
-packages/lonim/dist/
+# The compiled npm packages (`pnpm --filter <package> build`).
+dist/
 # The native tool binaries copied into the per-platform packages at release.
 packages/render-*/bin/
 # Playwright results of the web tests.

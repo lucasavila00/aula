@@ -726,9 +726,7 @@ impl Scene {
         self.wait(start - self.time());
         // The heading is chrome from its first frame: the canvas checks never measure it.
         self.header = vec![big.clone()];
-        self.play_now(
-            lonim_core::anim::fade_in(&big).shift(UP.map(|v| v * 0.15)).run_time(0.8),
-        );
+        self.play_now(lonim_core::anim::fade_in(&big).shift(UP.map(|v| v * 0.15)).run_time(0.8));
         let end = self.seconds(self.cues[cue].end_frame) + 0.3;
         self.wait(end - self.time());
         let small = self.theme.docked_label(title, &number);

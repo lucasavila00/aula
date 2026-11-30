@@ -433,7 +433,7 @@ export default defineScene(
     s.remove(walkerRope);
     s.say("about fifty-four billion dollars of emergency liquidity could overcome the collapse in confidence.");
     s.show(
-      'the Credit Suisse tag returns; the emergency pipe is tagged with the amount; a "Decard\'s view" tag sits beside the leaving figures',
+      'the Credit Suisse tag returns; the emergency pipe is tagged with the amount; a "Host\'s view" tag sits beside the leaving figures',
     );
     const feedStart = feed.getStart();
     const amount = Text("$54 billion", { fontSize: 20, color: VIOLET }).nextTo(feedStart, UP, { buff: 0.15 });

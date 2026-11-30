@@ -28,10 +28,8 @@ mod bindings {
     export!(Component with_types_in self);
 }
 
+use bindings::exports::lonim::engine::engine::{AnimationBorrow, Guest, GuestAnimation, RateFunc};
 use bindings::lonim::engine::types::Diagnostic;
-use bindings::exports::lonim::engine::engine::{
-    AnimationBorrow, Guest, GuestAnimation, RateFunc,
-};
 
 pub(crate) use convert::err;
 
@@ -167,9 +165,9 @@ pub struct AnimationRes(RefCell<Option<Anim>>);
 
 impl AnimationRes {
     pub(crate) fn handle(a: Anim) -> bindings::exports::lonim::engine::engine::Animation {
-        bindings::exports::lonim::engine::engine::Animation::new(AnimationRes(RefCell::new(
-            Some(a),
-        )))
+        bindings::exports::lonim::engine::engine::Animation::new(AnimationRes(RefCell::new(Some(
+            a,
+        ))))
     }
 
     fn edit(&self, label: &str, f: impl FnOnce(Anim) -> Anim) -> Result<(), Diagnostic> {
@@ -268,10 +266,7 @@ impl Guest for Component {
     }
     fn rectangle(w: f64, h: f64) -> Result<mobject::Handle, Diagnostic> {
         let l = "Rectangle";
-        Ok(mobject::wrap(lonim_core::shapes::rectangle(
-            num(l, "width", w)?,
-            num(l, "height", h)?,
-        )))
+        Ok(mobject::wrap(lonim_core::shapes::rectangle(num(l, "width", w)?, num(l, "height", h)?)))
     }
     fn rounded_rectangle(w: f64, h: f64, r: f64) -> Result<mobject::Handle, Diagnostic> {
         let l = "RoundedRectangle";
@@ -305,10 +300,7 @@ impl Guest for Component {
     }
     fn ellipse(w: f64, h: f64) -> Result<mobject::Handle, Diagnostic> {
         let l = "Ellipse";
-        Ok(mobject::wrap(lonim_core::shapes::ellipse(
-            num(l, "width", w)?,
-            num(l, "height", h)?,
-        )))
+        Ok(mobject::wrap(lonim_core::shapes::ellipse(num(l, "width", w)?, num(l, "height", h)?)))
     }
     fn annular_sector(
         inner: f64,
@@ -339,10 +331,7 @@ impl Guest for Component {
         mobject::wrap(lonim_core::shapes::triangle())
     }
     fn star(n: u32, outer: f64) -> Result<mobject::Handle, Diagnostic> {
-        Ok(mobject::wrap(lonim_core::shapes::star(
-            n as usize,
-            num("Star", "outerRadius", outer)?,
-        )))
+        Ok(mobject::wrap(lonim_core::shapes::star(n as usize, num("Star", "outerRadius", outer)?)))
     }
     fn line(start: (f64, f64), end: (f64, f64)) -> Result<mobject::Handle, Diagnostic> {
         Ok(mobject::wrap(lonim_core::shapes::line(
@@ -351,11 +340,7 @@ impl Guest for Component {
         )))
     }
     fn smooth_curve(points: Vec<(f64, f64)>) -> Result<mobject::Handle, Diagnostic> {
-        Ok(mobject::wrap(lonim_core::shapes::smooth_curve(&pts(
-            "SmoothCurve",
-            "points",
-            &points,
-        )?)))
+        Ok(mobject::wrap(lonim_core::shapes::smooth_curve(&pts("SmoothCurve", "points", &points)?)))
     }
     fn cubic_bezier(
         s: (f64, f64),
@@ -477,10 +462,7 @@ impl Guest for Component {
         )))
     }
     fn brace(m: mobject::Borrow<'_>, d: (f64, f64)) -> Result<mobject::Handle, Diagnostic> {
-        Ok(mobject::wrap(lonim_core::shapes::brace(
-            &mobject::of(&m),
-            pt("Brace", "direction", d)?,
-        )))
+        Ok(mobject::wrap(lonim_core::shapes::brace(&mobject::of(&m), pt("Brace", "direction", d)?)))
     }
     fn always_redraw(make: u32) -> Result<mobject::Handle, Diagnostic> {
         run(|| Ok(mobject::wrap(mobject::always_redraw(make))))
@@ -491,10 +473,7 @@ impl Guest for Component {
 
     // animations
     fn animate_to(m: mobject::Borrow<'_>, target: mobject::Borrow<'_>) -> mobject::AnimHandle {
-        AnimationRes::handle(lonim_core::anim::animate_to(
-            &mobject::of(&m),
-            mobject::of(&target),
-        ))
+        AnimationRes::handle(lonim_core::anim::animate_to(&mobject::of(&m), mobject::of(&target)))
     }
     fn transform(m: mobject::Borrow<'_>, t: mobject::Borrow<'_>) -> mobject::AnimHandle {
         AnimationRes::handle(lonim_core::anim::transform(&mobject::of(&m), &mobject::of(&t)))
@@ -522,10 +501,7 @@ impl Guest for Component {
         Ok(AnimationRes::handle(lonim_core::motion::fade_out_to(&mobject::of(&m), p)))
     }
     fn fade_transform(a: mobject::Borrow<'_>, b: mobject::Borrow<'_>) -> mobject::AnimHandle {
-        AnimationRes::handle(lonim_core::motion::fade_transform(
-            &mobject::of(&a),
-            &mobject::of(&b),
-        ))
+        AnimationRes::handle(lonim_core::motion::fade_transform(&mobject::of(&a), &mobject::of(&b)))
     }
     fn create(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
         AnimationRes::handle(lonim_core::anim::create(&mobject::of(&m)))
@@ -569,11 +545,7 @@ impl Guest for Component {
     ) -> Result<mobject::AnimHandle, Diagnostic> {
         let l = "Circumscribe";
         let (c, buff) = (color(l, "color", &c)?, num(l, "buff", buff)?);
-        Ok(AnimationRes::handle(lonim_core::effects::circumscribe_with(
-            &mobject::of(&m),
-            c,
-            buff,
-        )))
+        Ok(AnimationRes::handle(lonim_core::effects::circumscribe_with(&mobject::of(&m), c, buff)))
     }
     fn flash(
         p: (f64, f64),

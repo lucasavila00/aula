@@ -413,10 +413,7 @@ mod tests {
             ),
             paragraph(&["So equity stays."], &[(0, "the cap holds")], &["recap"]),
         ])];
-        assert_eq!(
-            check(&texts, &estimate(&texts)),
-            Vec::<Diagnostic>::new()
-        );
+        assert_eq!(check(&texts, &estimate(&texts)), Vec::<Diagnostic>::new());
     }
 
     #[test]
@@ -428,11 +425,7 @@ mod tests {
         )])];
         let problems = check(&texts, &estimate(&texts));
         let codes: Vec<&str> = problems.iter().map(|p| p.code.as_str()).collect();
-        for want in [
-            "W-CHECK-MOVE-GAP",
-            "W-CHECK-NO-RECAP",
-            "W-CHECK-UNATTRIBUTED-DASHES",
-        ] {
+        for want in ["W-CHECK-MOVE-GAP", "W-CHECK-NO-RECAP", "W-CHECK-UNATTRIBUTED-DASHES"] {
             assert!(codes.contains(&want), "{want}: {codes:?}");
         }
     }

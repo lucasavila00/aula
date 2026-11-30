@@ -92,7 +92,7 @@ export default defineScene(
     const zeroLine = Line(doc.getBottom(), rung.getTop()).setStroke(LOSS, { width: 3, opacity: 1 });
     s.play(Create(zeroLine), { runTime: 0.9 });
     s.say("agreed not to litigate, unlike");
-    s.show('a court track appears to the right; a gate tagged "Decard\'s view" closes across its entrance');
+    s.show('a court track appears to the right; a gate tagged "Host\'s view" closes across its entrance');
     const lane = RoundedRectangle({ width: 5.8, height: 0.9, cornerRadius: 0.35 })
       .setStroke(INK, { width: 2.5, opacity: 1 })
       .moveTo([0.3, -1.2]);

@@ -156,7 +156,7 @@ export default defineScene(
     });
     s.say("The host described");
     s.say("a bank he uses raising the coverage it advertised,");
-    s.show('one large balance bar stands at the left, tagged "Decard\'s bank", over one slot tagged $250,000');
+    s.show('one large balance bar stands at the left, tagged "Host\'s bank", over one slot tagged $250,000');
     s.fadeAll({ keep: [schematic] });
     const bar = chip(5, LIAB, { width: 0.9, opacity: 0.6 }).moveTo([-5.9, -0.4]);
     const tag = Text("Host's bank", { fontSize: 19, color: LIAB }).nextTo(bar, UP, { buff: 0.15 });

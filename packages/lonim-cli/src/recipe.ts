@@ -6,7 +6,7 @@
 // diagnostics are relative to the project root; the CLI runs from it.
 //
 // A recipe folder `<recipes>/<slug>/` holds the files that make one video:
-// - `recipe.json`: `title` and `article` (the source wiki article);
+// - `recipe.json`: `title` and `article` (the source article);
 // - `storyboard.md`: the storyboard header (recurring objects, symbols, colour rules);
 // - `NN-<section-slug>/scene.ts`, one per section, in order;
 // - `readings.json`: spoken forms for math, only if the script has math.
@@ -40,7 +40,7 @@ export interface Recipe {
   slug: string;
   /** The video title (section 0). */
   title: string;
-  /** The source wiki article. */
+  /** The source article. */
   article: string;
   /** The section folders `NN-<section-slug>/`, section 1 first. */
   sections: string[];

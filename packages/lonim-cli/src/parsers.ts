@@ -12,7 +12,7 @@ import type { Progress, SeekQuery } from "./web/types.ts";
 export interface RecipeJson {
   /** The video title (section 0). */
   title: string;
-  /** The source wiki article. */
+  /** The source article. */
   article: string;
 }
 

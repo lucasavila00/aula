@@ -224,7 +224,7 @@ export default defineScene(
     s.say("Before the decisive weekend,");
     s.say("the host argued for breaking Credit Suisse up:");
     s.show(
-      'a row of Swiss bank blocks stands on a floor; above it, a copy of Credit Suisse tagged "Decard\'s view" splits into pieces',
+      'a row of Swiss bank blocks stands on a floor; above it, a copy of Credit Suisse tagged "Host\'s view" splits into pieces',
     );
     running.hide();
     const spec = [
