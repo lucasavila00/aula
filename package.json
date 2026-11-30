@@ -2,7 +2,7 @@
   "private": true,
   "packageManager": "pnpm@10.34.9",
   "aula": {
-    "entry": "packages/example-videos/index.ts",
+    "entry": "projects/index.ts",
     "theme": "example-kit"
   },
   "scripts": {
@@ -10,10 +10,10 @@
     "build:engine": "pnpm --filter @beff/aula build:engine",
     "test": "node scripts/test.ts",
     "typecheck": "pnpm -r --if-present typecheck",
-    "format": "oxfmt --ignore-path=.gitignore --ignore-path=.oxfmtignore packages",
-    "format:check": "oxfmt --check --ignore-path=.gitignore --ignore-path=.oxfmtignore packages",
+    "format": "oxfmt --ignore-path=.gitignore --ignore-path=.oxfmtignore packages projects",
+    "format:check": "oxfmt --check --ignore-path=.gitignore --ignore-path=.oxfmtignore packages projects",
     "test:web": "pnpm --filter web-tests test",
-    "lint": "oxlint --type-aware --deny-warnings packages",
+    "lint": "oxlint --type-aware --deny-warnings packages projects",
     "diy:check": "diy-cli -p diy.json",
     "knip": "knip",
     "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm diy:check && pnpm knip && pnpm test"
