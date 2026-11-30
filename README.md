@@ -1,19 +1,29 @@
 # aula
 
-aula makes narrated explainer videos from TypeScript chapter modules. A chapter holds the spoken script, the storyboard notes and the animations, in time order. The animation API is Manim CE in camelCase. aula narrates the script with Kokoro and renders an MP4.
+**Ask an AI agent for an explainer video. aula is what the agent uses to make it.**
 
-The old name of aula is lonim. There are no aliases for the old names.
+You tell your coding agent what the video must teach and where the facts come from. The agent writes the script, plans the pictures, animates them and renders a narrated MP4. aula gives the agent everything it needs for this: a project format, a step-by-step production skill, checks that catch mistakes, a natural voice, and a renderer. You review the script and watch the result.
 
-## Why aula?
+## How it works
 
-- **The script is the clock**: each `say` is the next words of the narration. The move of a `say` starts on its first spoken word. You do not write times.
-- **Manim names**: everything Manim is `m.<ManimName>`: `m.Circle`, `m.FadeIn`, `m.UP`. If you know Manim, you know the API. Refer to [API](./docs/api.md).
-- **Agent-first**: each `say` and `show` is on its own line, so `grep` prints the script. The text is data: aula reads it with no animation code. Every problem is a diagnostic with a message that says the fix and a `file:line:col` address. `--json` gives the same diagnostics as data. Refer to [CLI](./docs/cli.md#diagnostics).
-- **Checks for teaching**: `aula check` finds moves that come too close, objects that show too briefly, overlaps and late moves. A kit adds its own rules. They draw no frames.
-- **Reproducible**: the CPU paths of narration and rendering give the same output on each run.
-- **Your own kit**: aula has no domain components. Each workspace writes a kit of plain functions. Refer to [Kits](./docs/kits.md).
+1. **You ask.** For example: "Make a 5-minute video that explains why doubling a square's side makes its area four times bigger. Use my notes in `notes/`."
+2. **The agent writes the script and the storyboard.** It follows aula's production skill: what the voice says, and under each sentence, what the viewer sees.
+3. **You review the script.** Read it, or listen to a draft in the browser with `aula web`. Ask for changes in plain words.
+4. **The agent animates and checks.** aula's checks find problems that a person would see in the video: moves that come too fast, text that shows too briefly, things that overlap. The agent fixes them before you see the video.
+5. **You watch the video.** `aula render` writes the MP4 and its subtitles. Ask for changes; the agent knows where each sentence and picture is.
 
-## Example
+## What aula gives the agent
+
+- **A project format.** A video is a set of chapter files. Each sentence the voice says, and each change on screen, is one line, so changes are small and easy to review.
+- **A production skill.** The steps from a subject to a finished video: write, review, narrate, animate, review the pictures, polish, render.
+- **Checks.** `aula check` reports each problem with its line and the fix.
+- **A voice.** The narration uses Kokoro and runs on your machine. The narration is the clock: each animation starts on the words that go with it.
+- **A renderer and a player.** `aula render` writes the video. `aula web` plays a draft in the browser and updates when the files change.
+- **Your own pictures.** Pictures you use again and again (a chart, a diagram, a character) go in a small kit of your own. [Kits](./docs/kits.md) shows how.
+
+## What a chapter looks like
+
+The agent writes chapters like this one: two paragraphs, one square, then four.
 
 <!-- snippet: packages/example-videos/examples/first-video/double-the-side.ts -->
 ```ts
@@ -51,7 +61,7 @@ export default defineChapter({
 });
 ```
 
-Render the video:
+Render it:
 
 ```bash
 pnpm aula render first-video out/first-video.mp4
@@ -63,7 +73,20 @@ pnpm aula render first-video out/first-video.mp4
 pnpm add @beff/aula @beff/aula-cli
 ```
 
-aula also needs Node 24 and ffmpeg. On Apple Silicon, the narration also needs [uv](https://docs.astral.sh/uv/) with Python 3.11. Refer to [Getting started](./docs/getting-started.md).
+You also need Node 24 and ffmpeg. On Apple Silicon, the voice also needs [uv](https://docs.astral.sh/uv/) with Python 3.11. [Getting started](./docs/getting-started.md) sets up a project for your agent.
+
+<details>
+<summary>For agents and tools</summary>
+
+- A chapter module default-exports `defineChapter({ heading, metaphor, rows })`. `rows` returns a flat list: `paragraph(check?)`, `say(text)` and `show(note, (s) => …)`. A `show` with no function is an open move.
+- The text and the notes are data: aula reads them without running animation code. Animation functions run only when aula draws.
+- Each `say` and `show` is one literal on its own line, so `grep` gives the script and each finding is a `file:line:col` address.
+- The animation API is Manim CE in camelCase on `m` (`m.<ManimName>`). Refer to [API](./docs/api.md).
+- Diagnostics are messages with the fix, with `--json` for machines. Refer to [CLI](./docs/cli.md#diagnostics).
+- Commands: `check`, `narrate`, `preview`, `render`, `web`, `script`, `timeline`.
+- Kits are plain TypeScript functions. A kit adds its own checks. aula has no domain components.
+
+</details>
 
 ## Documentation
 
@@ -81,5 +104,8 @@ aula also needs Node 24 and ffmpeg. On Apple Silicon, the narration also needs [
 | [GUIDE.md](./packages/aula/GUIDE.md)        | The rules for scripts, pictures and reviews.                                     |
 
 ## Contributing
+
+aula was called lonim before.
+
 
 Read [AGENTS.md](./AGENTS.md) for the rules of this repository.
