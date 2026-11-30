@@ -75,7 +75,7 @@ export interface CheckProject {
   project: string;
   errors: number;
   warnings: number;
-  /** The number of open moves: `show(note)` with no move function. */
+  /** The number of open moves: ``show`note` `` with no move function. */
   open: number;
   /** Where the word times come from: the narration of the current text, or an estimate. */
   clock: "narration" | "estimate";

@@ -69,17 +69,15 @@ export default defineChapter({
     let held: m.Mobject[];
 
     return [
-      paragraph({
+      paragraph`the $250,000 cap applies per depositor, per bank, per ownership category.`({
         sources: [WIKI, EPISODE_345],
-        mechanism: "the $250,000 cap applies per depositor, per bank, per ownership category.",
-        labels: ["March 2023", "Bank A", "Bank B", "cat. 1", "cat. 2", "schematic units", "$250,000"],
       }),
-      say("In March twenty twenty-three, standard American"),
-      show("the date tag sets in the corner", (s) => {
+      say`In March twenty twenty-three, standard American`,
+      show`the date tag sets in the corner`((s) => {
         s.play(m.FadeIn(date), m.FadeIn(schematic), { runTime: 0.8 });
       }),
-      say("deposit insurance from the FDIC covered"),
-      show("an empty Bank A slot appears with its $250,000 cap line", (s) => {
+      say`deposit insurance from the FDIC covered`,
+      show`an empty Bank A slot appears with its $250,000 cap line`((s) => {
         slotA = slot(-2.6, 1.6);
         aLabel = m.Text("Bank A", { fontSize: 19, color: kit.INK }).nextTo(slotA, m.DOWN, { buff: 0.12 });
         const capLabel = m
@@ -87,22 +85,21 @@ export default defineChapter({
           .nextTo(slotA.capLine(), m.LEFT, { buff: 0.15 });
         s.play(m.Create(slotA), m.FadeIn(aLabel), m.FadeIn(capLabel), { runTime: 0.9 });
       }),
-      say("two hundred and fifty thousand dollars per depositor,"),
-      show("a tall balance bar pours into a Bank A slot: below the cap line teal, above it red", (s) => {
+      say`two hundred and fifty thousand dollars per depositor,`,
+      show`a tall balance bar pours into a Bank A slot: below the cap line teal, above it red`((s) => {
         balance = kit.chip(450 * U, kit.LIAB, { width: 1 }).moveTo([-5.6, FLOOR + 225 * U]);
         s.play(m.FadeIn(balance), { runTime: 0.5 });
         const filled = slotA.contents([[450, "new"]]);
         s.play(m.Transform(balance, filled), { runTime: 1.1 });
       }),
-      say("per insured bank, per"),
-      show("a Bank B slot appears beside it with its own cap line at the same height", (s) => {
+      say`per insured bank, per`,
+      show`a Bank B slot appears beside it with its own cap line at the same height`((s) => {
         slotB = slot(0.9, 1.6);
         bLabel = m.Text("Bank B", { fontSize: 19, color: kit.INK }).nextTo(slotB, m.DOWN, { buff: 0.12 });
         s.play(m.Create(slotB), m.FadeIn(bLabel), { runTime: 0.8 });
       }),
-      say("ownership category."),
-      show(
-        "in one quick motion, Bank A's slot divides into two side-by-side slots, each with its own full cap line",
+      say`ownership category.`,
+      show`in one quick motion, Bank A's slot divides into two side-by-side slots, each with its own full cap line`(
         (s) => {
           const [cat1, cat2] = [slot(-3.07, 0.78), slot(-2.13, 0.78)];
           const topY = FLOOR + CAP * U * 1.9 + 0.25;
@@ -117,9 +114,8 @@ export default defineChapter({
           );
         },
       ),
-      say("Above that line, money was uninsured."),
-      show(
-        "the category split merges back, and as it completes the red part above Bank A's line deepens once to a solid red",
+      say`Above that line, money was uninsured.`,
+      show`the category split merges back, and as it completes the red part above Bank A's line deepens once to a solid red`(
         (s) => {
           const whole = slot(-2.6, 1.6);
           const refill = whole.contents([[450, "new"]]);
@@ -130,13 +126,11 @@ export default defineChapter({
         },
       ),
 
-      paragraph({
+      paragraph`the uninsured part has the reason to leave first.`({
         sources: [WIKI],
-        mechanism: "the uninsured part has the reason to leave first.",
-        labels: ["depositors", "schematic units", "$250,000"],
       }),
-      say("Uninsured balances give large depositors a reason to"),
-      show("two more large balances appear in their own slots: each is mostly red above the line", (s) => {
+      say`Uninsured balances give large depositors a reason to`,
+      show`two more large balances appear in their own slots: each is mostly red above the line`((s) => {
         const slotC = slot(4.4, 1.6);
         fills = [slotB.contents([[550, "new"]]), slotC.contents([[600, "new"]])];
         const deps = m.Text("depositors", { fontSize: 19, color: kit.LIAB }).moveTo([0.9, 2.3]);
@@ -150,21 +144,19 @@ export default defineChapter({
           { runTime: 1 },
         );
       }),
-      say("leave first and wait for answers later."),
-      show("the red parts lift out of the slots and leave right, while the teal parts below the line stay", (s) => {
+      say`leave first and wait for answers later.`,
+      show`the red parts lift out of the slots and leave right, while the teal parts below the line stay`((s) => {
         const reds = m.VGroup(balance.submobjects[1], fills[0].submobjects[1], fills[1].submobjects[1]);
         s.play(faded(reds, m.add(m.mul(m.RIGHT, 1.2), m.mul(m.UP, 0.8))), { runTime: 1.4 });
         s.remove(reds);
       }),
 
-      paragraph({
+      paragraph`The host's bank advertised much higher coverage by spreading one balance across many banks.`({
         sources: [EPISODE_345_TRANSCRIPT, EPISODE_345],
-        mechanism: "The host's bank advertised much higher coverage by spreading one balance across many banks.",
-        labels: ["Host's bank", "$5 million", "network", "schematic units", "$250,000"],
       }),
-      say("The host described"),
-      say("a bank he uses raising the coverage it advertised,"),
-      show('one large balance bar stands at the left, tagged "Host\'s bank", over one slot tagged $250,000', (s) => {
+      say`The host described`,
+      say`a bank he uses raising the coverage it advertised,`,
+      show`one large balance bar stands at the left, tagged "Host's bank", over one slot tagged $250,000`((s) => {
         s.fadeAll({ keep: [schematic] });
         bar = kit.chip(5, kit.LIAB, { width: 0.9, opacity: 0.6 }).moveTo([-5.9, -0.4]);
         tag = m.Text("Host's bank", { fontSize: 19, color: kit.LIAB }).nextTo(bar, m.UP, { buff: 0.15 });
@@ -180,9 +172,8 @@ export default defineChapter({
         });
         s.play(m.FadeIn(bar), m.FadeIn(tag), m.Create(slots[0]), m.FadeIn(cover), { runTime: 0.9 });
       }),
-      say("from two hundred and fifty thousand to five million dollars per account, by"),
-      show(
-        "the balance splits into pieces that fill a grid of twenty small slots, one by one, as the coverage tag climbs from $250,000 to $5 million",
+      say`from two hundred and fifty thousand to five million dollars per account, by`,
+      show`the balance splits into pieces that fill a grid of twenty small slots, one by one, as the coverage tag climbs from $250,000 to $5 million`(
         (s) => {
           pieces = m
             .VGroup(...Array.from({ length: 20 }, () => kit.chip(0.25, kit.LIAB, { width: 0.9, opacity: 0.6 })))
@@ -207,8 +198,8 @@ export default defineChapter({
           );
         },
       ),
-      say("spreading deposits across a network of banks."),
-      show("thin lines join the twenty slots into one network", (s) => {
+      say`spreading deposits across a network of banks.`,
+      show`thin lines join the twenty slots into one network`((s) => {
         // One outline around the whole grid: every slot is inside the network.
         net = m
           .RoundedRectangle({
@@ -225,26 +216,24 @@ export default defineChapter({
         s.play(m.Create(net), m.FadeIn(netLabel), { runTime: 1.2 });
       }),
 
-      paragraph({
+      paragraph`the network spreads the money; each bank's limit stays where it was.`({
         sources: [EPISODE_345, WIKI],
-        mechanism: "the network spreads the money; each bank's limit stays where it was.",
-        labels: ["Host's bank", "$5 million", "schematic units", "$250,000"],
       }),
-      say("The FDIC describes these networks more narrowly. They"),
-      say("split one large balance into pieces at many banks,"),
-      show("the twenty pieces settle, one in each slot", (s) => {
+      say`The FDIC describes these networks more narrowly. They`,
+      say`split one large balance into pieces at many banks,`,
+      show`the twenty pieces settle, one in each slot`((s) => {
         s.play(m.FadeOut(net), m.FadeOut(netLabel), { runTime: 1 });
       }),
-      say("each under that bank's own limit. The money is spread;"),
-      show("every slot's own cap line shows, each piece sitting just under it, teal", (s) => {
+      say`each under that bank's own limit. The money is spread;`,
+      show`every slot's own cap line shows, each piece sitting just under it, teal`((s) => {
         s.play(
           slots.map((sl) => sl.capLine().animate.setOpacity(1)),
           pieces.animate.setColor(kit.ASSET),
           { runTime: 1 },
         );
       }),
-      say("no bank's limit rises."),
-      show("a level line across all twenty cap lines stays flat as the network lines fade", (s) => {
+      say`no bank's limit rises.`,
+      show`a level line across all twenty cap lines stays flat as the network lines fade`((s) => {
         const levels = m.VGroup(
           ...floors.map((f) =>
             m.DashedLine([xs[0] - 0.5, f + 0.25], [xs[9] + 0.5, f + 0.25], { numDashes: 109 }).setStroke(kit.EQUITY, {
@@ -256,29 +245,13 @@ export default defineChapter({
         s.play(m.Create(levels), { runTime: 1.2 });
       }),
 
-      paragraph({
-        sources: [EPISODE_345, EPISODE_344, EPISODE_344_TRANSCRIPT, WIKI],
-        mechanism:
-          "SVB's run in order: uninsured depositors run, cash drains, regulators close it; the Fed review later names the risks and the failures of management and supervisors.",
-        labels: [
-          "SVB",
-          "assets",
-          "cash",
-          "deposits",
-          "equity",
-          "uninsured",
-          "March 10",
-          "April 2023",
-          "management",
-          "supervisors",
-          "schematic units",
-          "regulators",
-          "rates",
-        ],
-      }),
-      say("Silicon Valley Bank showed what the line meant in a run."),
-      show(
-        "SVB's balance sheet builds: an assets block and a thin cash slice; deposit slabs, each red above the cap line, roped to depositor figures at the right",
+      paragraph`SVB's run in order: uninsured depositors run, cash drains, regulators close it; the Fed review later names the risks and the failures of management and supervisors.`(
+        {
+          sources: [EPISODE_345, EPISODE_344, EPISODE_344_TRANSCRIPT, WIKI],
+        },
+      ),
+      say`Silicon Valley Bank showed what the line meant in a run.`,
+      show`SVB's balance sheet builds: an assets block and a thin cash slice; deposit slabs, each red above the cap line, roped to depositor figures at the right`(
         (s) => {
           runners = ["_u4", "_u3", "_u2"];
           sheet = kit.BalanceSheet(
@@ -348,9 +321,8 @@ export default defineChapter({
           );
         },
       ),
-      say("Its uninsured depositors ran, its cash drained, and"),
-      show(
-        "the figures pull the red slabs away; the cash slice drains by the same amounts; the cushion keeps its thickness",
+      say`Its uninsured depositors ran, its cash drained, and`,
+      show`the figures pull the red slabs away; the cash slice drains by the same amounts; the cushion keeps its thickness`(
         (s) => {
           const carriers = people.flatMap(([key, f], i) => (runners.includes(key) ? [f, ties[i][1]] : []));
           const [gone, anims] = sheet.withdraw(
@@ -369,9 +341,8 @@ export default defineChapter({
           }
         },
       ),
-      say("regulators closed it on the tenth of March. A Federal Reserve review later named"),
-      show(
-        "a violet regulator box draws a bar across the top of both columns, shutting the bank; a March 10 tag",
+      say`regulators closed it on the tenth of March. A Federal Reserve review later named`,
+      show`a violet regulator box draws a bar across the top of both columns, shutting the bank; a March 10 tag`(
         (s) => {
           sheet.block("cash").submobjects[2].setOpacity(0); // the emptied slice's name goes with it
           // The regulators' bar is drawn from their box across both columns, just above
@@ -389,8 +360,8 @@ export default defineChapter({
           s.play(m.FadeOut(regulators), { runTime: 0.5 });
         },
       ),
-      say("interest-rate and liquidity risks, and"),
-      show("an April 2023 tag; a small rate line climbs beside the bank, next to its emptied cash slice", (s) => {
+      say`interest-rate and liquidity risks, and`,
+      show`an April 2023 tag; a small rate line climbs beside the bank, next to its emptied cash slice`((s) => {
         const ax0: m.Point = [-6.3, 0.2];
         axes = m.VGroup(
           m.Line(ax0, m.add(ax0, m.mul(m.RIGHT, 1.4))).setStroke(kit.DIM, { width: 2, opacity: 1 }),
@@ -411,9 +382,8 @@ export default defineChapter({
         });
         s.play(rate.animate.setValue(1.4), { runTime: 1.2 });
       }),
-      say("failures by management and supervisors."),
-      show(
-        "a violet management box inside the bank and a supervisors box outside it appear; nothing passes from either to the bank",
+      say`failures by management and supervisors.`,
+      show`a violet management box inside the bank and a supervisors box outside it appear; nothing passes from either to the bank`(
         (s) => {
           mgmt = kit.actor("management", kit.VIOLET, null, 17).moveTo([left, frame.top() - 1]);
           sups = kit.actor("supervisors", kit.VIOLET, null, 17).moveTo([4.6, 1.3]);
@@ -421,23 +391,11 @@ export default defineChapter({
         },
       ),
 
-      paragraph({
+      paragraph`on March 12 the authorities covered every depositor, above the line too, but not shareholders.`({
         sources: [EPISODE_344, WIKI],
-        mechanism: "on March 12 the authorities covered every depositor, above the line too, but not shareholders.",
-        labels: [
-          "SVB",
-          "assets",
-          "shareholders",
-          "March 12",
-          "$250,000",
-          "schematic units",
-          "deposits",
-          "equity",
-          "March 10",
-        ],
       }),
-      say("On the twelfth of March, the authorities announced that"),
-      show("the management and supervisors boxes and the rate line retire; a March 12 tag replaces April 2023", (s) => {
+      say`On the twelfth of March, the authorities announced that`,
+      show`the management and supervisors boxes and the rate line retire; a March 12 tag replaces April 2023`((s) => {
         const twelfth = kit.dateTag("March 12");
         s.play(
           m.FadeOut(mgmt),
@@ -450,9 +408,8 @@ export default defineChapter({
           { runTime: 0.8 },
         );
       }),
-      say("all of its depositors would be protected, above the line as well."),
-      show(
-        "a green barrier rises over the deposit slabs still on the sheet, past the cap line; their red tops turn teal",
+      say`all of its depositors would be protected, above the line as well.`,
+      show`a green barrier rises over the deposit slabs still on the sheet, past the cap line; their red tops turn teal`(
         (s) => {
           const base = sheet.base();
           const depTop = base + sheet.total("l") * UNIT;
@@ -481,9 +438,8 @@ export default defineChapter({
           s.remove(u1Tie);
         },
       ),
-      say("Its shareholders were excluded."),
-      show(
-        "the barrier stops at the top of the deposits; the shareholders' cushion stays outside it, unchanged and unprotected",
+      say`Its shareholders were excluded.`,
+      show`the barrier stops at the top of the deposits; the shareholders' cushion stays outside it, unchanged and unprotected`(
         (s) => {
           // Above the equity slab, inside the SVB frame: beside it, the frame edge cut the word.
           owners = m.Text("shareholders", { fontSize: 19, color: kit.EQUITY }).nextTo(sheet.block("equity"), m.UP, {
@@ -493,13 +449,11 @@ export default defineChapter({
         },
       ),
 
-      paragraph({
+      paragraph`the rescue covered one bank; other banks still have the same cap line.`({
         sources: [WIKI],
-        mechanism: "the rescue covered one bank; other banks still have the same cap line.",
-        labels: ["SVB", "other banks", "schematic units", "assets", "deposits", "equity", "shareholders", "$250,000"],
       }),
-      say("That rescue covered one failed bank. It did not create an ordinary right to"),
-      show("SVB slides left; three other bank slots appear with their cap lines at $250,000", (s) => {
+      say`That rescue covered one failed bank. It did not create an ordinary right to`,
+      show`SVB slides left; three other bank slots appear with their cap lines at $250,000`((s) => {
         const svbGroup = m.VGroup(sheet.mob(), frame, svb, barrier, capLine, owners);
         others = [2.6, 4.1, 5.6].map((x) => kit.Slot(x, -2.8, 250, 0.006, { width: 1 }));
         held = others.map((o, i) => o.contents([[[180, 200, 160][i], "new"]]));
@@ -518,8 +472,8 @@ export default defineChapter({
           },
         );
       }),
-      say("unlimited insurance anywhere else."),
-      show("a new deposit lands in one of the other slots; the part above its line stays red, with no barrier", (s) => {
+      say`unlimited insurance anywhere else.`,
+      show`a new deposit lands in one of the other slots; the part above its line stays red, with no barrier`((s) => {
         const newDeposit = kit.chip(150 * 0.006, kit.LIAB, { width: 0.8 }).moveTo([4.1, 1.6]);
         s.play(m.FadeIn(newDeposit), { runTime: 0.4 });
         s.play(

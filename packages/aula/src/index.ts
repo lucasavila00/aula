@@ -6,7 +6,7 @@
 //
 // readChapter and renderChapter run a chapter, as the CLI and the web app do.
 export * as m from "./manim.ts";
-export { defineChapter, defineProject, isProjectDefinition, paragraph, say, show } from "./engine.ts";
+export { defineChapter, defineProject, isProjectDefinition, paragraph, say, show, tagText } from "./engine.ts";
 export { readChapter, renderChapter } from "./run.ts";
 export type {
   ChapterDefinition,
@@ -16,6 +16,8 @@ export type {
   CheckedParagraph,
   Check,
   Finding,
+  Notes,
+  OpenMove,
   ProjectDefinition,
   ProjectFields,
   Row,

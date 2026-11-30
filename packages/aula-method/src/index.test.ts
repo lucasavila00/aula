@@ -1,5 +1,15 @@
 import { expect, test } from "vitest";
-import { defineChapter, defineProject, m, readChapter, renderChapter, say, show, type Row } from "@beff/aula";
+import {
+  defineChapter,
+  defineProject,
+  m,
+  readChapter,
+  renderChapter,
+  say,
+  show,
+  type OpenMove,
+  type Row,
+} from "@beff/aula";
 import { estimateNarration } from "@beff/aula/text";
 
 import { findings, paragraph, type ParagraphNotes } from "./index.ts";
@@ -28,15 +38,16 @@ function diagnostics(chapter: ReturnType<typeof defineChapter>): { check: string
   return { check: lines(read), lint: lines(render) };
 }
 
-/** A one-paragraph chapter: `first` starts it, then one say and one move with `note`. */
-const chapter = (first: Row, text: string, note: string) =>
+/** A one-paragraph chapter: `first` starts it, then one say and the open move `note` with a
+ * function. */
+const chapter = (first: Row, line: Row, note: OpenMove) =>
   defineChapter({
     heading: "Two squares",
     metaphor: "a square tiled with unit squares",
     rows: () => [
       first,
-      say(text),
-      show(note, (s) => {
+      line,
+      note((s) => {
         s.play(m.FadeIn(m.Square({ sideLength: 2 })), { runTime: 0.5 });
       }),
     ],
@@ -44,39 +55,33 @@ const chapter = (first: Row, text: string, note: string) =>
 
 test("each broken rule is a warning", () => {
   const broken = chapter(
-    paragraph({ sources: [], mechanism: "", labels: ["area of one", "one two three four"] }),
-    "A square with sides of one unit has an area of one.",
-    "a caption under a dashed square",
+    paragraph``({ sources: [] }),
+    say`A square with sides of one unit has an area of one.`,
+    show`a caption under a dashed square`,
   );
   expect(diagnostics(broken)).toMatchInlineSnapshot(`
     {
       "check": [
-        "warning line 53: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
-        "warning line 53: the paragraph has no sources (give its sources, or ["recap"])",
-        "warning line 53: label repeats the narration: "area of one"; use other words",
-        "warning line 53: label over 3 words: "one two three four"; make it shorter",
-        "warning line 47: slide pattern ("caption"): show it, don't write it",
-        "warning line 53: dashed shape without an attribution label: add a label that says whose view it is, such as "Smith's view"",
-        "warning line 53: the video must end with a recap paragraph (sources: ["recap"])",
+        "warning line 54: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
+        "warning line 54: the paragraph has no sources (give its sources, or ["recap"])",
+        "warning line 54: slide pattern ("caption"): show it, don't write it",
+        "warning line 54: the video must end with a recap paragraph (sources: ["recap"])",
       ],
       "lint": [
-        "warning line 53: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
-        "warning line 53: the paragraph has no sources (give its sources, or ["recap"])",
-        "warning line 53: label repeats the narration: "area of one"; use other words",
-        "warning line 53: label over 3 words: "one two three four"; make it shorter",
-        "warning line 47: slide pattern ("caption"): show it, don't write it",
-        "warning line 53: dashed shape without an attribution label: add a label that says whose view it is, such as "Smith's view"",
-        "warning line 53: the video must end with a recap paragraph (sources: ["recap"])",
+        "warning line 54: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
+        "warning line 54: the paragraph has no sources (give its sources, or ["recap"])",
+        "warning line 54: slide pattern ("caption"): show it, don't write it",
+        "warning line 54: the video must end with a recap paragraph (sources: ["recap"])",
       ],
     }
   `);
 });
 
-test("a recap with sources, a mechanism and short labels passes", () => {
+test("a recap with sources and a mechanism passes", () => {
   const clean = chapter(
-    paragraph({ sources: ["recap"], mechanism: "the area grows four times.", labels: ["area 4"] }),
-    "So the square with sides of two holds four unit squares.",
-    "the four unit squares hold",
+    paragraph`the area grows four times.`({ sources: ["recap"] }),
+    say`So the square with sides of two holds four unit squares.`,
+    show`the four unit squares hold`,
   );
   expect(diagnostics(clean)).toMatchInlineSnapshot(`
     {
@@ -86,23 +91,17 @@ test("a recap with sources, a mechanism and short labels passes", () => {
   `);
 });
 
-test("a dashed shape with an attribution label passes", () => {
-  const notes: ParagraphNotes = { sources: ["recap"], mechanism: "a forecast.", labels: ["Smith's view"] };
-  const dashed = chapter(paragraph(notes), "Smith expects the square to grow.", "a dashed square grows");
-  expect(diagnostics(dashed)).toEqual({ check: [], lint: [] });
-});
-
 test("a kit adds its own findings", () => {
-  const notes: ParagraphNotes = { sources: ["recap"], mechanism: "the area grows.", labels: [] };
-  const wrapped = paragraph(notes, (p, c) => [
+  const notes: ParagraphNotes = { sources: ["recap"], mechanism: "the area grows." };
+  const wrapped = paragraph`the area grows.`(notes, (p, c) => [
     ...findings(p, c, notes),
     ...p.moves
       .filter((move) => !move.note.includes("unit"))
       .map((move) => ({ message: "name the unit", at: move.place })),
   ]);
-  expect(diagnostics(chapter(wrapped, "The square grows.", "the square grows")).check).toMatchInlineSnapshot(`
+  expect(diagnostics(chapter(wrapped, say`The square grows.`, show`the square grows`)).check).toMatchInlineSnapshot(`
     [
-      "warning line 47: name the unit",
+      "warning line 90: name the unit",
     ]
   `);
 });

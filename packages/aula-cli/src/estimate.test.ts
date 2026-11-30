@@ -23,11 +23,11 @@ test("the estimated narration pauses after each cue as the narration does", () =
     metaphor: "the sheet",
     rows: () => [
       paragraph(),
-      say("A bank owns loans."),
-      show("the sheet appears", () => {}),
+      say`A bank owns loans.`,
+      show`the sheet appears`(() => {}),
       paragraph(),
-      say("It owes deposits."),
-      show("a deposits block slides in", () => {}),
+      say`It owes deposits.`,
+      show`a deposits block slides in`(() => {}),
     ],
   });
   const { value: text } = readChapter(defineProject({ title: "Banks", chapters: [chapter] }), 1, {

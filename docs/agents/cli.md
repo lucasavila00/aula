@@ -21,7 +21,7 @@ Each command reads the project's modules. Work files go to aula's cache folder (
 | [`render <project> <file.mp4>`](#render) | The final video at 15 fps. |
 | [`web [--port N]`](./web.md) | The web app: watch any video in a browser, built while it plays. Also the narration API. |
 | [`script <project>`](#script-and-timeline) | Prints the narration text, with lines. |
-| [`timeline <project> [<chapter> ...]`](#script-and-timeline) | Prints each `say` and each move, with its line, its second and its note. |
+| [`timeline <project> [<chapter> ...]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note. |
 
 `check`, `script` and `timeline` never narrate. `preview` and `render` narrate first when the cache has no narration of the current text.
 
@@ -32,7 +32,7 @@ Each command reads the project's modules. Work files go to aula's cache folder (
 - With no project, it checks every project of the workspace.
 - With chapters, it runs the code of only those chapters. The text rules always run on the whole project.
 - **The clock**: when the cache has a narration of the current text, `check` uses its word times. If not, it estimates the word times from the text. To check on the real clock, run `narrate` first.
-- **Open moves**: a `show(note)` with no move function runs as a hold. It is not a finding. `check` counts the open moves.
+- **Open moves**: a ``show`note` `` with no move function runs as a hold. It is not a finding. `check` counts the open moves.
 
 The text rules:
 
@@ -83,7 +83,7 @@ It prints the name of each step, the progress counts and the two paths.
 ## script and timeline
 
 - `script` prints the narration as Markdown for people to read, with the chapter line of each heading and paragraph. No tool reads this Markdown.
-- `timeline` prints the storyboard header, then for each chapter (all, or the given chapters) its metaphor and each `say` and move, with its line, its second and its note. The first line says which clock the seconds come from, as in `check`.
+- `timeline` prints the storyboard header, then for each chapter (all, or the given chapters) its file and its metaphor, and each paragraph with its notes, each `say` and each move, with its line, its second and its note. The first line says which clock the seconds come from, as in `check`.
 
 ## Files
 
@@ -104,7 +104,7 @@ import { defineChapter, say } from "@beff/aula";
 export default defineChapter({
   heading: "Say first",
   metaphor: "a sheet",
-  rows: () => [say("Words before the paragraph.")],
+  rows: () => [say`Words before the paragraph.`],
 });
 ```
 
@@ -112,15 +112,15 @@ The diagnostic:
 
 ```text
 error: say: called before the first paragraph()
- --> packages/aula-cli/src/fixtures/errors/say-first.ts:6:16
+ --> packages/aula-cli/src/fixtures/errors/say-first.ts:6:19
   |
-6 |   rows: () => [say("Words before the paragraph.")],
-  |                ^
+6 |   rows: () => [say`Words before the paragraph.`],
+  |                   ^
   = hint: start the paragraph first: paragraph()
 ```
 
 - The first line is `<severity>: <message>`. The severity is `error` or `warning`. The message says what is wrong and how to fix it.
-- The place (`-->`) is the chapter line, with the source line and a caret under the called name. When a kit function fails, the kit frames follow as `= in <function> (<file>:<line>:<col>)`.
+- The place (`-->`) is the chapter line, with the source line and a caret under the called name (for a row, under the opening backtick of its text). When a kit function fails, the kit frames follow as `= in <function> (<file>:<line>:<col>)`.
 - Other places follow as `= <label>: <file>:<line>:<col>`.
 - The hint (`= hint:`) gives the near name or the fix.
 - A `check` finding points at the `play`, `say`, `show` or `paragraph` line that caused it.
@@ -157,7 +157,7 @@ export interface CheckProject {
   project: string;
   errors: number;
   warnings: number;
-  /** The number of open moves: `show(note)` with no move function. */
+  /** The number of open moves: ``show`note` `` with no move function. */
   open: number;
   /** Where the word times come from: the narration of the current text, or an estimate. */
   clock: "narration" | "estimate";
