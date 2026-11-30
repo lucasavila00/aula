@@ -182,7 +182,7 @@ export function diagnosticOf(thrown: unknown, chapterFile: string, host: Host): 
       code = "E-ENGINE-PANIC";
       hint = "an engine bug, not a chapter error: report it with the chapter line";
     } else {
-      code = kit.length > 0 && primary >= 0 ? "E-KIT" : "E-JS-ERROR";
+      code = "E-JS-ERROR";
     }
   }
   return {

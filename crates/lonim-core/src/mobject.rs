@@ -3,8 +3,7 @@
 //! at the same node); [`Mob::copy`] makes a deep copy.
 //!
 //! A node has its own points (a [`Path`], possibly empty), a [`Style`], children, a
-//! [`Kind`] (group, shape, text, arrow) and an optional kit component (see
-//! [`Mob::set_component`]).
+//! [`Kind`] (group, shape, text, arrow).
 //!
 //! Methods follow Manim: measuring (`width`, `get_top`, ...) walks every point of the
 //! family, placing (`move_to`, `next_to`, `to_corner`, `scale`, `stretch`) moves every
@@ -12,7 +11,6 @@
 //! and styling methods return the handle, so they chain:
 //! `T("loans", 20.0).move_to([0.0, 1.0])`.
 
-use std::any::Any;
 use std::cell::{Ref, RefCell, RefMut};
 use std::rc::Rc;
 
@@ -90,19 +88,6 @@ pub enum Kind {
     Arrow,
 }
 
-/// Kit data attached to a node (see [`Mob::set_component`]). The engine calls
-/// [`Component::still_problem`] on every component on screen during a held frame.
-pub trait Component: Any {
-    /// A problem a viewer would see if this frame were held, written to follow
-    /// "LAYOUT chapter N <time>s " (for example "balance sheet is unbalanced (column
-    /// tops differ by 0.20)"), or `None`.
-    fn still_problem(&self) -> Option<String> {
-        None
-    }
-    /// The component as `Any`, for [`Mob::component`].
-    fn as_any(&self) -> &dyn Any;
-}
-
 /// One node of the scene tree.
 pub struct Node {
     /// Own points.
@@ -115,9 +100,6 @@ pub struct Node {
     pub kind: Kind,
     /// The Manim class it stands for ("Rectangle", "VGroup", ...), for audit messages.
     pub name: &'static str,
-    /// Kit data attached to the node (for example a balance sheet's state), so engine
-    /// audits can find components in the tree. Not copied by [`Mob::copy`].
-    pub component: Option<Rc<dyn Component>>,
     /// Functions run on every frame with the frame time (Manim updaters). Not copied by
     /// [`Mob::copy`].
     pub updaters: Vec<Updater>,
@@ -171,7 +153,6 @@ impl Mob {
                 Kind::Arrow => "Arrow",
             },
             kind,
-            component: None,
             updaters: Vec::new(),
             updating_suspended: false,
         })))
@@ -663,17 +644,6 @@ impl Mob {
         }
     }
 
-    /// Attaches kit data to the node (see [`Node::component`]).
-    pub fn set_component(&self, data: Rc<dyn Component>) -> Mob {
-        self.node_mut().component = Some(data);
-        self.clone()
-    }
-
-    /// The kit data of the node.
-    pub fn component(&self) -> Option<Rc<dyn Component>> {
-        self.node().component.clone()
-    }
-
     // --- copies -------------------------------------------------------------
 
     /// A deep copy: a new node tree with the same points, styles and kinds.
@@ -685,7 +655,6 @@ impl Mob {
             children: n.children.iter().map(Mob::copy).collect(),
             kind: n.kind.clone(),
             name: n.name,
-            component: None,
             updaters: Vec::new(),
             updating_suspended: false,
         })));
@@ -776,7 +745,7 @@ impl Mob {
     }
 
     /// Becomes a copy of `other`: points, styles, children and kind (Manim
-    /// `become`). Updaters and the component stay.
+    /// `become`). Updaters stay.
     pub fn become_copy_of(&self, other: &Mob) -> Mob {
         let c = other.copy();
         let mut src = c.node_mut();

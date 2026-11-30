@@ -42,8 +42,6 @@ use crate::audit::Layout;
 use crate::narration::{Cue, Meta, sample_at};
 use crate::text::{ChapterText, Move, ParagraphText, Place, Say};
 
-/// Holds at least this long are audited as readable still frames.
-pub const STILL: f64 = 0.5;
 /// Code that starts this many seconds after the first word of its `say` is LATE.
 pub const LATE: f64 = 0.6;
 /// The least seconds between two moves of one paragraph (`lonim check`).
@@ -521,8 +519,7 @@ impl Chapter {
         self.frame += 1;
     }
 
-    /// Holds the picture for `seconds` (rounded to whole frames). A hold of at least
-    /// [`STILL`] is audited as a readable still frame.
+    /// Holds the picture for `seconds` (rounded to whole frames).
     pub fn hold(&mut self, place: &Place, seconds: f64) {
         self.here(place);
         self.wait(seconds);
@@ -533,9 +530,6 @@ impl Chapter {
         let frames = round(seconds * self.fps);
         if frames <= 0 || self.text_pass {
             return;
-        }
-        if frames as f64 >= STILL * self.fps {
-            self.audit_still(frames as f64 / self.fps);
         }
         for _ in 0..frames {
             self.advance(true);

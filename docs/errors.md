@@ -84,8 +84,18 @@ error[E-JS-TYPE]: m.Circel is not a function
 
 ### `E-JS-ERROR`
 
-- Cause: another JS error. An error in an updater or a check function also gives its own line.
-- Fix: read the message at the line.
+- Cause: another JS error, for example an `Error` that kit code throws. The `= in` lines give the kit functions. An error in an updater also gives its own line.
+- Fix: read the message, and correct the call at the line.
+
+<!-- snippet: packages/lonim-cli/src/fixtures/errors/kit-error.diagnostic.txt -->
+```text
+error[E-JS-ERROR]: thing: no "colr"; use color or size
+  --> packages/lonim-cli/src/fixtures/errors/kit-error.ts:12:13
+   |
+12 |       s.add(thing("colr"));
+   |             ^
+   = in thing (packages/lonim-cli/src/fixtures/errors/thing.ts:5:50)
+```
 
 ### `E-JS-THROW`
 
@@ -125,30 +135,6 @@ error[E-JS-LATEX]: MathTex: part 2, "\frac{b}", does not parse: Missing argument
 
 - Cause: an animation was played already, or it is in another animation.
 - Fix: an animation plays one time. Make a new one for each `s.play`.
-
-## Kit errors
-
-Kit code reports a problem with `throw new Error(message)`. These codes come from the engine.
-
-### `E-KIT`
-
-- Cause: kit code threw an `Error`. The message comes from the kit. The `= in` lines give the kit functions.
-- Fix: read the message, and correct the call at the chapter line.
-
-<!-- snippet: packages/lonim-cli/src/fixtures/errors/kit-error.diagnostic.txt -->
-```text
-error[E-KIT]: thing: no "colr"; use color or size
-  --> packages/lonim-cli/src/fixtures/errors/kit-error.ts:12:13
-   |
-12 |       s.add(thing("colr"));
-   |             ^
-   = in thing (packages/lonim-cli/src/fixtures/errors/thing.ts:5:50)
-```
-
-### `E-KIT-UNKNOWN-NAME`
-
-- Cause: a component or a Mobject has no property with that name.
-- Fix: use the name in the hint. The hint lists the names when no name is near.
 
 ## Chapter errors
 
@@ -338,8 +324,3 @@ A kit reports a finding from a paragraph check, or from a move with `s.warn(code
 
 - Cause: two texts overlap.
 - Fix: move one of them.
-
-### `W-LINT-COMPONENT`
-
-- Cause: a kit's `setCheck` rule fails on a held still, for example an unbalanced balance sheet.
-- Fix: read the message of the kit. Refer to [Kits](./kits.md#domain-checks).

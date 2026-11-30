@@ -155,7 +155,7 @@ export function Ladder(rows: readonly (readonly [string, m.Color])[], given: Par
     group.add(m.Text(o.bottom, { fontSize: 16.0, color: DIM }).nextTo(rungs, m.DOWN, { buff: 0.12 }));
   }
   const rung = (i: number): m.Mobject => group.submobjects[0]!.submobjects[i]!;
-  return m.component("Ladder", group, {
+  return Object.assign(group, {
     /** The group. */
     mob() {
       return group;

@@ -59,7 +59,7 @@ It prints the narration length (4 to 6 minutes is a target, not a rule) and the 
 
 ## lint
 
-`lint` runs the code of each chapter, or of the given chapters, on the narration clock. It runs all the engine checks and the `setCheck` rules of the kit, and it draws no frames. It needs a narration: run `narrate` first. It fails on any finding. Refer to [Errors](./errors.md#lint-warnings).
+`lint` runs the code of each chapter, or of the given chapters, on the narration clock. It runs all the engine checks and the checks of the kit (paragraph checks and `s.warn`), and it draws no frames. It needs a narration: run `narrate` first. It fails on any finding. Refer to [Errors](./errors.md#lint-warnings).
 
 ## script, storyboard and timeline
 

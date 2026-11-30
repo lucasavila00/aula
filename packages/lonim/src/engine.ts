@@ -2,7 +2,7 @@
 // camelCase, Manim's defaults, keyword arguments in one last options object), over the jco
 // bindings of the WebAssembly component (engine/generated, from crates/lonim-wasm/wit).
 // Besides signatures and defaults it holds only what the design puts here: defineProject,
-// defineChapter and the run functions, component, the `.animate` builder and the
+// defineChapter and the run functions, the `.animate` builder and the
 // callback table (host.ts). index.ts exports it: the Manim names on the namespace `m`
 // (manim.ts), defineProject and defineChapter.
 import { getCallSites } from "node:util";
@@ -93,7 +93,7 @@ export function lerp(a: Point, b: Point, t: number): Point {
 const RAW = Symbol("lonim.mobject");
 const ANIMATION = Symbol("lonim.animation");
 
-/** The engine handle of a Mobject (or of a component, through its Proxy). */
+/** The engine handle of a Mobject. */
 function raw(m: Mobject): RawMobject {
   return m[RAW];
 }
@@ -476,19 +476,6 @@ export class Mobject {
   }
   resumeUpdating(): this {
     raw(this).resumeUpdating();
-    return this;
-  }
-
-  // component check
-  /** A rule on the picture: lint calls `f()` at each held still frame; a string is a problem
-   * a viewer would see (W-LINT-COMPONENT), null or undefined is fine. */
-  setCheck(f: () => string | null | undefined): this {
-    const id = register(() => {
-      const r: unknown = f();
-      if (r === null || r === undefined || typeof r === "string") return r;
-      return `its setCheck function returned ${describe(r)}, not a string or null`;
-    });
-    raw(this).setCheck(id);
     return this;
   }
 
@@ -1147,50 +1134,6 @@ export class KitError extends Error {
     this.code = code;
     this.hint = hint;
   }
-}
-
-/** The allowed name nearest to `got`, if it is close enough to be a misspelling. */
-export function near(got: string, allowed: readonly string[]): string | undefined {
-  return engine.near(got, [...allowed]);
-}
-
-// Names that the runtime itself probes (string conversion, JSON, promises, inspection).
-const PROBED = new Set(["then", "toJSON", "inspect", "constructor"]);
-
-/** A component: `methods` first, then the Mobject methods of `mobject` (its group), which is
- * also what `s.add(component)` and every Mobject argument receive. Reading a property in
- * neither is an error (E-KIT-UNKNOWN-NAME) with the near names. */
-export function component<T extends object>(name: string, mobject: Mobject, methods: T): T & Mobject {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the Proxy forwards every Mobject member to `mobject`
-  return new Proxy(methods, {
-    get(t, key) {
-      if (typeof key === "symbol") return Reflect.get(mobject, key);
-      if (key in t) return Reflect.get(t, key);
-      if (key in mobject) {
-        const v: unknown = Reflect.get(mobject, key);
-        if (typeof v !== "function" || v instanceof Animation) return v;
-        return (...args: unknown[]): unknown => Reflect.apply(v, mobject, args);
-      }
-      if (PROBED.has(key)) return undefined;
-      const own = Object.keys(t);
-      const inherited = Object.getOwnPropertyNames(Mobject.prototype)
-        .filter((n) => n !== "constructor")
-        .toSorted();
-      const all = [...own, ...inherited];
-      const n = near(key, all);
-      throw new KitError(
-        "E-KIT-UNKNOWN-NAME",
-        `${name} has no "${key}"`,
-        n === undefined ? `${name} has: ${all.join(", ")}` : `did you mean ${n}?`,
-      );
-    },
-    has(t, key) {
-      return key in t || key in mobject;
-    },
-    getPrototypeOf() {
-      return Mobject.prototype;
-    },
-  }) as T & Mobject;
 }
 
 // --- chapters --------------------------------------------------------------------------
