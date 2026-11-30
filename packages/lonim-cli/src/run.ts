@@ -7,6 +7,7 @@ import type {
   EngineCapability,
   EnvCapability,
   FsCapability,
+  KokoroCapability,
   LocksCapability,
   LogCapability,
   RenderCapability,
@@ -105,6 +106,7 @@ export async function run(
     | EngineCapability
     | EnvCapability
     | FsCapability
+    | KokoroCapability
     | LocksCapability
     | LogCapability
     | RenderCapability

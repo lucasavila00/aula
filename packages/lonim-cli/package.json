@@ -34,6 +34,9 @@
   "dependencies": {
     "@beff/client": "^1.0.1",
     "@beff/diy": "^0.0.36",
-    "@beff/lonim": "workspace:*"
+    "@beff/lonim": "workspace:*",
+    "@beff/lonim-narration": "workspace:*",
+    "onnxruntime-node": "^1.31.1",
+    "phonemizer": "^1.2.1"
   }
 }

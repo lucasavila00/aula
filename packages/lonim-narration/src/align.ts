@@ -1,5 +1,4 @@
-// Word times from Kokoro's phoneme durations, without a second model: the rules of
-// `narration/align.py` in @beff/lonim-cli, which the CLI's narration uses.
+// Word times from Kokoro's phoneme durations, without a second model.
 //
 // Kokoro reports when it speaks each phoneme. Spaces in its phoneme stream separate spoken
 // words. Each source word is phonemized alone to count its spoken words ("2023," gives five,
@@ -7,7 +6,14 @@
 // and an end. When context changes the total count, the source words are spread
 // proportionally over the spoken words.
 
-import type { WordTime } from "../capabilities.ts";
+/** One spoken word: its text, its character offset in the text, and its start and end in
+ * seconds from the start of the audio. */
+export interface WordTime {
+  text: string;
+  char: number;
+  start: number;
+  end: number;
+}
 
 /** When Kokoro speaks one phoneme, in seconds from the start of the audio. */
 export interface Timing {
@@ -39,7 +45,7 @@ export function spokenWords(timings: readonly Timing[]): [number, number][] {
   return words;
 }
 
-/** Python's `round`: halves go to the even neighbour. */
+/** Rounds halves to the even neighbour. */
 function roundHalfEven(value: number): number {
   const floor = Math.floor(value);
   const rest = value - floor;
@@ -48,7 +54,7 @@ function roundHalfEven(value: number): number {
   return floor % 2 === 0 ? floor : floor + 1;
 }
 
-/** Rounds to milliseconds, as align.py does. */
+/** Rounds to milliseconds. */
 const ms = (seconds: number): number => roundHalfEven(seconds * 1000) / 1000;
 
 /** Each source word of `text` with its spoken start and end. `spokenCounts[i]` is the number

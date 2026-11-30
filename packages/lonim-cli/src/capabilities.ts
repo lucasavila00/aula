@@ -7,6 +7,7 @@ import type { spawn } from "node:child_process";
 import type * as fsPromises from "node:fs/promises";
 
 import type { Diagnostic, ChapterText } from "@beff/lonim/text";
+import type { Speech } from "@beff/lonim-narration";
 import type { Project } from "./project.ts";
 
 /** The file operations the tools use: a subset of `node:fs/promises`. */
@@ -76,7 +77,7 @@ export type RunnerCapability = Capability<"runner", RunnerLike>;
 export interface EngineLike {
   /** `# <title>` and each chapter's Markdown, with the chapter line of each heading and paragraph. */
   scriptMarkdown(title: string, texts: readonly ChapterText[]): string;
-  /** The narration script (JSON text) that `narrate.py` speaks. */
+  /** The narration script (JSON text) that `lonim narrate` speaks. */
   narrationScript(title: string, texts: readonly ChapterText[]): string;
   storyboardView(header: string, texts: readonly ChapterText[]): string;
   /** The engine's rules on the texts against a narration (JSON text). */
@@ -90,6 +91,15 @@ export interface EngineLike {
   renderDiagnostic(diagnostic: Diagnostic): string;
 }
 export type EngineCapability = Capability<"engine", EngineLike>;
+
+/** Kokoro v1.0 with the `bf_emma` voice (src/kokoro.ts): speaks `text` at `speed` (1 is
+ * normal), loading the model on the first text. */
+export interface KokoroLike {
+  speak(text: string, speed: number): Promise<Speech>;
+  /** Where the model runs, as `narration.meta.json` records it. */
+  backend: string;
+}
+export type KokoroCapability = Capability<"kokoro", KokoroLike>;
 
 /** Output lines: `out` and `write` to stdout, `err` to stderr. */
 export interface LogLike {

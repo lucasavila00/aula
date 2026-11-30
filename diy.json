@@ -2,6 +2,7 @@
   "include": [
     "packages/lonim/**/*.ts",
     "packages/lonim-cli/**/*.ts",
+    "packages/lonim-narration/**/*.ts",
     "packages/lonim-app/**/*.ts",
     "packages/web-tests/**/*.ts",
     "packages/lonim-web-node/**/*.ts",

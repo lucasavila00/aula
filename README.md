@@ -68,7 +68,7 @@ pnpm lonim build two-columns
 pnpm add @beff/lonim @beff/lonim-cli
 ```
 
-lonim also needs Node 24, ffmpeg, and [uv](https://docs.astral.sh/uv/) with Python 3.11 for the narration. Refer to [Getting started](./docs/getting-started.md).
+lonim also needs Node 24 and ffmpeg. On Apple Silicon, the narration also needs [uv](https://docs.astral.sh/uv/) with Python 3.11. Refer to [Getting started](./docs/getting-started.md).
 
 ## Documentation
 

@@ -19,7 +19,7 @@ lonim runs these tools. It does not install them:
 
 - Node 24 or later.
 - ffmpeg on the `PATH` (`brew install ffmpeg`, `apt-get install ffmpeg`).
-- [uv](https://docs.astral.sh/uv/) and Python 3.11 or later, for the narration. Refer to [Narration](./narration.md).
+- On Apple Silicon, [uv](https://docs.astral.sh/uv/) and Python 3.11 or later, for the narration on the GPU. Refer to [Narration](./narration.md#requirements).
 
 ## Configure the workspace
 

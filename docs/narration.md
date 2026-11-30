@@ -10,22 +10,22 @@ The narration speaks the title, then for each chapter its heading and its paragr
 
 ## Requirements
 
-- [uv](https://docs.astral.sh/uv/) is on the `PATH`. lonim does not install it.
-- uv can get Python 3.11 or later. On first use, uv makes the narration environment.
 - The first narration downloads the Kokoro model files into `.cache/lonim/models/` in the workspace root.
+- On Apple Silicon, [uv](https://docs.astral.sh/uv/) is on the `PATH`, and uv can get Python 3.11 or later. lonim does not install uv. On first use, uv makes the environment of the MLX model.
+- On other machines, narration needs only Node.
 
-When the Python version is too old or a package is missing, the narration stops with a message that gives the fix. You need no API key.
+You need no API key.
 
 ## Speed and voice
 
-- On Apple Silicon, Kokoro runs on the GPU with MLX. It is approximately four times faster than the CPU.
-- On other machines, Kokoro runs on the CPU.
+- On Apple Silicon, Kokoro runs on the GPU with MLX. It is approximately five times faster than real time.
+- On other machines, Kokoro runs on the CPU. On Apple Silicon, the CPU is approximately as fast as real time.
 
 Headings use speed 0.9, with a lead-in and a chapter pause. The body uses speed 1.0. A new paragraph adds a short pause.
 
 ## Word timings
 
-lonim gives each word of a `say` a start time, from the durations that Kokoro reports. The engine starts the move of each `say` on the first word of that `say`. Refer to [Chapters](./chapters.md#timing-on-spoken-words).
+lonim gives each word of a `say` a start time, from the durations that Kokoro reports. `lonim narrate`, `lonim web` and the web app use the same word times. The engine starts the move of each `say` on the first word of that `say`. Refer to [Chapters](./chapters.md#timing-on-spoken-words).
 
 Before narration, `lonim check`, `lonim timeline` and `lonim web` estimate the word times from the text, at approximately 17 characters a second.
 

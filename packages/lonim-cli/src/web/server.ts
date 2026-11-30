@@ -13,7 +13,7 @@
 // - `POST /speak`: the narration API. The body is a `SpeakRequest` (JSON: `text`, `speed`); the
 //   answer is a `SpeakAnswer` (JSON: `sample_rate`, `samples` as base64 32-bit little-endian
 //   floats, `words` with their start and end in seconds). Kokoro v1.0 with the `bf_emma` voice
-//   speaks it (narrate.py), one text at a time, each under the host's heavy lock. The route
+//   speaks it (src/kokoro.ts, the pipeline of `lonim narrate`), one text at a time, each under the host's heavy lock. The route
 //   allows any origin (CORS), so the GitHub Pages build of the app can narrate with a local
 //   `lonim web`.
 
@@ -26,12 +26,11 @@ import type { Capabilities } from "@beff/diy";
 import type {
   ClockCapability,
   FsCapability,
+  KokoroCapability,
   LocksCapability,
   LogCapability,
-  SpawnCapability,
   WatchCapability,
 } from "../capabilities.ts";
-import { type Speaker, startSpeaker } from "../narrate.ts";
 import { Parsers } from "../parsers.ts";
 import type { Workspace } from "../project.ts";
 import { asset } from "./page.ts";
@@ -39,7 +38,7 @@ import { watcher } from "./reload.ts";
 import type { ChangeEvent, Folders, SpeakAnswer } from "./types.ts";
 
 type WebCapabilities = Capabilities<
-  ClockCapability | FsCapability | LocksCapability | LogCapability | SpawnCapability | WatchCapability
+  ClockCapability | FsCapability | KokoroCapability | LocksCapability | LogCapability | WatchCapability
 >;
 
 /** The change events: the open `GET /changes` streams, and the folders of the files served. */
@@ -100,7 +99,7 @@ export async function serve(
   capabilities: WebCapabilities,
   options: { workspace: Workspace; port: number; stop: AbortSignal },
 ): Promise<void> {
-  const narration = narrator(capabilities, join(options.workspace.output, ".speech"));
+  const narration = narrator(capabilities);
   const watching = changes(capabilities, options.workspace.root);
   const server = createServer((request, response) => {
     answer(capabilities, options.workspace, narration, watching, request, response).catch((error: unknown) => {
@@ -122,16 +121,13 @@ export async function serve(
     server.closeAllConnections();
   });
   await once(server, "close");
-  await narration.close();
 }
 
-/** The narration: one Kokoro process, started on the first request; one text at a time,
+/** The narration: Kokoro in this process, loaded on the first request; one text at a time,
  * each under the heavy lock, so other heavy jobs can run between two texts. */
-function narrator(
-  capabilities: Capabilities<FsCapability | LocksCapability | LogCapability | SpawnCapability>,
-  folder: string,
-): { speak(text: string, speed: number): Promise<SpeakAnswer>; close(): Promise<void> } {
-  let speaker: Speaker | null = null;
+function narrator(capabilities: Capabilities<KokoroCapability | LocksCapability | LogCapability>): {
+  speak(text: string, speed: number): Promise<SpeakAnswer>;
+} {
   let queue: Promise<unknown> = Promise.resolve();
   const speak = async (text: string, speed: number): Promise<SpeakAnswer> => {
     const release = await capabilities.locks.heavy({
@@ -140,8 +136,7 @@ function narrator(
       },
     });
     try {
-      speaker ??= await startSpeaker(capabilities, folder);
-      const spoken = await speaker.speak(text, speed);
+      const spoken = await capabilities.kokoro.speak(text, speed);
       const bytes = new Uint8Array(spoken.samples.buffer, spoken.samples.byteOffset, spoken.samples.byteLength);
       return { sample_rate: spoken.sampleRate, samples: Buffer.from(bytes).toString("base64"), words: spoken.words };
     } finally {
@@ -153,9 +148,6 @@ function narrator(
       const next = queue.then(() => speak(text, speed));
       queue = next.catch(() => undefined);
       return next;
-    },
-    close: async () => {
-      await speaker?.close();
     },
   };
 }

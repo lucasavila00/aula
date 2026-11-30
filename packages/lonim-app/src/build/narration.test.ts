@@ -1,13 +1,9 @@
 import { describe, expect, test } from "vitest";
 
+import type { NarrationScript } from "@beff/lonim-narration";
+
 import type { NarratorLike } from "../capabilities.ts";
-import {
-  chapterCues,
-  type ChapterStore,
-  type NarratedChapter,
-  type NarrationScript,
-  narrateChapter,
-} from "./narration.ts";
+import { chapterCues, type ChapterStore, type NarratedChapter, narrateChapter } from "./narration.ts";
 
 const script: NarrationScript = {
   cues: [
