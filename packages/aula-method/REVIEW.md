@@ -1,6 +1,6 @@
 # Review
 
-The aula method has two reviews: the text review (step 2 of [SKILL.md](SKILL.md)), before any animation code, and the picture review (step 7), on the preview stills. [RULES.md](RULES.md) has the rules that the reviews apply.
+The aula method has two reviews: the text review (step 2 of [SKILL.md](SKILL.md)), before any animation code, and the picture review (step 6), on the preview stills. [RULES.md](RULES.md) has the rules that the reviews apply.
 
 ## The reviewer
 

@@ -13,7 +13,10 @@ import type { Project } from "./project.ts";
 
 /** The file operations the tools use: a subset of `node:fs/promises`, and `existsSync`, which
  * never throws. */
-type FsLike = Pick<typeof fsPromises, "readFile" | "writeFile" | "rename" | "rm" | "mkdir" | "readdir" | "stat"> & {
+type FsLike = Pick<
+  typeof fsPromises,
+  "readFile" | "writeFile" | "rename" | "rm" | "mkdir" | "mkdtemp" | "readdir" | "stat"
+> & {
   existsSync: typeof existsSync;
 };
 export type FsCapability = Capability<"fs", FsLike>;
@@ -36,11 +39,9 @@ export type SpawnCapability = Capability<"spawn", typeof spawn>;
 /** Releases a lock; idempotent. */
 export type Release = () => Promise<void>;
 
-/** The process locks: the host-wide heavy lock (waits; shared inside the process) and the lock
- * of one project (fails at once when another process holds it). */
+/** The process locks: the host-wide heavy lock (waits; shared inside the process). */
 export interface LocksLike {
   heavy(options: { onWait?: () => void }): Promise<Release>;
-  project(slug: string): Promise<Release>;
 }
 export type LocksCapability = Capability<"locks", LocksLike>;
 
@@ -78,7 +79,7 @@ export type RunnerCapability = Capability<"runner", RunnerLike>;
 interface EngineLike {
   /** `# <title>` and each chapter's Markdown, with the chapter line of each heading and paragraph. */
   scriptMarkdown(title: string, texts: readonly ChapterText[]): string;
-  /** The narration script that `aula narrate` speaks. */
+  /** The narration script that `aula render` and the web app speak. */
   narrationScript(title: string, texts: readonly ChapterText[]): ScriptCue[];
   storyboardView(header: string, texts: readonly ChapterText[]): string;
   /** The engine's rules on the texts against a narration (JSON text). */
@@ -97,7 +98,7 @@ export type EngineCapability = Capability<"engine", EngineLike>;
  * normal), loading the model on the first text. */
 export interface KokoroLike {
   speak(text: string, speed: number): Promise<Speech>;
-  /** Where the model runs, as `narration.meta.json` records it. */
+  /** Where the model runs, as `aula render` prints it. */
   backend: string;
 }
 export type KokoroCapability = Capability<"kokoro", KokoroLike>;
@@ -110,11 +111,11 @@ interface LogLike {
 }
 export type LogCapability = Capability<"log", LogLike>;
 
-/** The process environment that child processes inherit, this process's id, and how many
- * jobs run at once (the available parallelism). */
+/** The process environment that child processes inherit, the system's temporary folder (the
+ * work files of one command), and how many jobs run at once (the available parallelism). */
 interface EnvLike {
   variables: Readonly<Record<string, string | undefined>>;
-  pid: number;
+  temp: string;
   parallelism: number;
 }
 export type EnvCapability = Capability<"env", EnvLike>;

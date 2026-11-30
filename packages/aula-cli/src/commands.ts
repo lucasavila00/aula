@@ -2,9 +2,10 @@
 // printed them). A failure that stops a command is thrown where it happens (Problems or an
 // error) and goes up to the CLI entry, which prints it. Warnings do not change the result.
 //
-// The commands read the project's modules. Work files (the narration, the Lottie files and the
-// chapter videos) go to the project's cache folder (cache.ts). A result goes to the path that
-// the command takes.
+// The commands read the project's modules. `check`, `timeline` and `preview` run on the
+// narration estimated from the text; `render` narrates in its own run. Work files (the narration
+// audio, the Lottie files and the chapter videos) go to a temporary folder that the command
+// removes. A result goes to the path that the command takes.
 
 import path from "node:path";
 
@@ -21,9 +22,8 @@ import type {
   RunnerCapability,
   SpawnCapability,
 } from "./capabilities.ts";
-import type { ChapterText } from "@beff/aula/text";
 import { assemble } from "./media.ts";
-import { narrate as narrateScript } from "./narrate.ts";
+import { narrate } from "./narrate.ts";
 import type { Narration } from "./narration.ts";
 import { LOTTIE_FPS, cueWindow, chapterStart } from "./narration.ts";
 import type { CheckDocument, CheckProject } from "./parsers.ts";
@@ -34,18 +34,14 @@ import type { Workspace, Project } from "./project.ts";
 import { chapterIndex, header } from "./project.ts";
 import { grab, motion, parallel, stillTimes, tile } from "./stills.ts";
 import {
-  cachedNarration,
   chapterText,
   estimate,
-  narrationFolder,
-  narrationOrEstimate,
   openCount,
   openMoves,
   placeText,
   scriptView,
   texts,
   textsAndWarnings,
-  writeScript,
 } from "./texts.ts";
 
 /** Frames per second of `render`. */
@@ -101,59 +97,17 @@ async function withHeavy<T>(capabilities: Capabilities<LocksCapability>, f: () =
   }
 }
 
-/** Runs `f` holding the lock of project `slug` (a second one fails at once). */
-async function withProjectLock<T>(
-  capabilities: Capabilities<LocksCapability>,
-  slug: string,
-  f: () => Promise<T>,
+/** Runs `f` with a new temporary folder for the work files of one command, then removes it. */
+async function withWork<T>(
+  capabilities: Capabilities<EnvCapability | FsCapability>,
+  f: (work: string) => Promise<T>,
 ): Promise<T> {
-  const release = await capabilities.locks.project(slug);
+  const work = await capabilities.fs.mkdtemp(path.join(capabilities.env.temp, "aula-"));
   try {
-    return await f();
+    return await f(work);
   } finally {
-    await release();
+    await capabilities.fs.rm(work, { recursive: true, force: true });
   }
-}
-
-/** The narration of `chapters` from the cache; when there is none, narrates them holding the
- * heavy lock, and removes the narrations of older texts. The caller holds the project lock. */
-async function narrated(
-  capabilities: Capabilities<EngineCapability | FsCapability | KokoroCapability | LocksCapability | LogCapability>,
-  project: Project,
-  chapters: readonly ChapterText[],
-): Promise<Narration> {
-  const cached = await cachedNarration(capabilities, project, chapters);
-  if (cached !== null) return cached;
-  const folder = narrationFolder(project, chapters);
-  const { file, cues } = await writeScript(capabilities, project, chapters);
-  await withHeavy(capabilities, () => narrateScript(capabilities, file, cues, folder));
-  const parent = path.dirname(folder);
-  for (const name of await capabilities.fs.readdir(parent)) {
-    if (name !== path.basename(folder)) {
-      await capabilities.fs.rm(path.join(parent, name), { recursive: true, force: true });
-    }
-  }
-  const made = await cachedNarration(capabilities, project, chapters);
-  if (made === null) throw new Error(`the narration wrote nothing to ${folder}`);
-  return made;
-}
-
-/** `aula narrate`: narrates the `say` texts into the cache, when the cache has no narration of
- * the current text. */
-export async function narrate(
-  capabilities: Capabilities<
-    EngineCapability | FsCapability | LocksCapability | LogCapability | RunnerCapability | KokoroCapability
-  >,
-  workspace: Workspace,
-  project: Project,
-): Promise<boolean> {
-  const chapters = await texts(capabilities, workspace, project);
-  if ((await cachedNarration(capabilities, project, chapters)) !== null) {
-    capabilities.log.out(`${project.slug}: the cache has the narration of the current text`);
-    return true;
-  }
-  await withProjectLock(capabilities, project.slug, () => narrated(capabilities, project, chapters));
-  return true;
 }
 
 /** What a chapter draw reports: `ok` is false when errors stopped it. */
@@ -205,9 +159,8 @@ interface Checked {
 }
 
 /** `check` on one project: the text rules on every chapter, then the code of chapters `only`
- * (all when null) with every engine and kit check, on the narration of the current text from
- * the cache, or on the estimate. It counts the open moves of chapters `only`. It draws no
- * frames. */
+ * (all when null) with every engine and kit check, on the estimated narration. It counts the
+ * open moves of chapters `only`. It draws no frames. */
 async function checkProject(
   capabilities: Capabilities<EngineCapability | FsCapability | RenderCapability | RunnerCapability>,
   workspace: Workspace,
@@ -223,7 +176,6 @@ async function checkProject(
         errors,
         warnings: findings.length - errors,
         open,
-        clock: n === null || n.estimated ? "estimate" : "narration",
         narrationSeconds: n === null ? 0 : n.durationSeconds,
       },
     };
@@ -231,7 +183,7 @@ async function checkProject(
   // The chapter errors are findings of check.
   const { texts: all, warnings, problems } = await textsAndWarnings(capabilities, workspace, project);
   if (problems.length) return result(problems, 0, null);
-  const n = (await cachedNarration(capabilities, project, all)) ?? estimate(capabilities, project, all);
+  const n = estimate(capabilities, project, all);
   const findings = [
     ...warnings,
     ...(await withSources(capabilities, workspace.root, capabilities.engine.check(all, n.json))),
@@ -253,7 +205,7 @@ async function checkProject(
 
 /** The line of one project in `check`. */
 const rowLine = (r: CheckProject): string =>
-  `${r.project}: ${String(r.errors)} errors, ${String(r.warnings)} warnings, ${String(r.open)} open moves, clock: ${r.clock}, narration ${(r.narrationSeconds / 60).toFixed(1)} min`;
+  `${r.project}: ${String(r.errors)} errors, ${String(r.warnings)} warnings, ${String(r.open)} open moves, narration ${(r.narrationSeconds / 60).toFixed(1)} min`;
 
 /** Prints the findings and the line of a checked project. */
 function printChecked(capabilities: Capabilities<EngineCapability | LogCapability>, checked: Checked): void {
@@ -297,7 +249,7 @@ export async function script(
   return true;
 }
 
-/** `aula timeline`: the clock, the storyboard header, then each say and move of the chapters
+/** `aula timeline`: the storyboard header, then each say and move of the chapters
  * (all when none is given) with its line, its second and its note. */
 export async function timeline(
   capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | RunnerCapability>,
@@ -309,8 +261,7 @@ export async function timeline(
     only.length === 0 ? project.modules.map((_, i) => i + 1) : only.map((name) => chapterIndex(project.names, name));
   if (indexes.includes(0)) throw new Error("the title card has no timeline: give a chapter name");
   const all = await texts(capabilities, workspace, project);
-  const n = await narrationOrEstimate(capabilities, project, all);
-  capabilities.log.out(`clock: ${n.estimated ? "estimate" : "narration"}`);
+  const n = estimate(capabilities, project, all);
   capabilities.log.write(header(project));
   for (const index of indexes) {
     const text = await chapterText(capabilities, workspace, project, index);
@@ -338,10 +289,11 @@ function targetsOf(project: Project, given: readonly string[]): Target[] {
   });
 }
 
-/** `aula preview`: checks the chapters (all, or the given ones), then draws them at 5 fps into
- * `<folder>/<chapter>/` (or `<chapter>-L<line>/`): the video, one still for each move with
- * `moves.md`, motion stills every 0.5 seconds, and contact sheets. With no chapter, it also writes
- * `<folder>/preview.mp4` with the narration and the subtitles. It prints the paths it wrote. */
+/** `aula preview`: checks the chapters (all, or the given ones), then draws them at 5 fps on the
+ * estimated narration into `<folder>/<chapter>/` (or `<chapter>-L<line>/`): the video, one still
+ * for each move with `moves.md`, motion stills every 0.5 seconds, and contact sheets. With no
+ * chapter, it also writes `<folder>/preview.mp4` with the subtitles (no audio). It prints the
+ * paths it wrote. */
 export async function preview(
   capabilities: Heavy,
   workspace: Workspace,
@@ -351,9 +303,7 @@ export async function preview(
 ): Promise<boolean> {
   const targets = targetsOf(project, given);
   const all = await texts(capabilities, workspace, project);
-  const n =
-    (await cachedNarration(capabilities, project, all)) ??
-    (await withProjectLock(capabilities, project.slug, () => narrated(capabilities, project, all)));
+  const n = estimate(capabilities, project, all);
   const only = given.length === 0 ? null : [...new Set(targets.map((t) => t.index))];
   const checked = await checkProject(capabilities, workspace, project, only);
   printChecked(capabilities, checked);
@@ -372,10 +322,7 @@ export async function preview(
     const out = path.join(folder, base);
     return { ...t, base, cue, out, video: path.join(out, `${t.name}.mp4`) };
   });
-  const work = path.join(project.cache, `work-${String(capabilities.env.pid)}`);
-  await capabilities.fs.rm(work, { recursive: true, force: true });
-  await capabilities.fs.mkdir(work, { recursive: true });
-  try {
+  return withWork(capabilities, async (work) => {
     for (const job of jobs) await capabilities.fs.rm(job.out, { recursive: true, force: true });
     const windows = new Map<string, [number, number]>();
     const stopped: Diagnostic[] = [];
@@ -419,7 +366,7 @@ export async function preview(
       await assemble(capabilities, {
         work,
         narration: n,
-        audio: path.join(narrationFolder(project, all), "narration.wav"),
+        audio: null,
         videos: jobs.map((job) => job.video),
         fps: PREVIEW_FPS,
         video,
@@ -427,15 +374,13 @@ export async function preview(
       });
       capabilities.log.out(video);
     }
-  } finally {
-    await capabilities.fs.rm(work, { recursive: true, force: true });
-  }
-  return true;
+    return true;
+  });
 }
 
-/** `aula render`: narrates when the cache has no narration of the current text, checks on the
- * narration clock (it stops on an error or an open move), draws every chapter at 15 fps in
- * parallel, and assembles `file` with the narration, and its subtitles `<file>.srt`. */
+/** `aula render`: checks on the estimated narration (it stops on an error or an open move),
+ * narrates the script, draws every chapter at 15 fps in parallel on the narration, and assembles
+ * `file` with the narration audio, and its subtitles `<file>.srt`. It keeps no narration. */
 export async function render(
   capabilities: Heavy,
   workspace: Workspace,
@@ -445,77 +390,64 @@ export async function render(
   if (!file.endsWith(".mp4")) throw new Error(`the video path must end in .mp4: ${file}`);
   const srt = `${file.slice(0, -".mp4".length)}.srt`;
   const slug = project.slug;
-  return withProjectLock(capabilities, slug, async () => {
-    capabilities.log.out("== narrate");
-    const all = await texts(capabilities, workspace, project);
-    const n = await narrated(capabilities, project, all);
+  capabilities.log.out("== check");
+  const all = await texts(capabilities, workspace, project);
+  const checked = await checkProject(capabilities, workspace, project, null);
+  const open = all.flatMap((t) =>
+    openMoves(t).map((m) =>
+      error(`show: the move "${m.note}" has no animation yet`, {
+        location: m.place,
+        hint: "give the show its move, show`note`((s) => { … }), or make it a hold, show`note`(() => {})",
+      }),
+    ),
+  );
+  checked.findings.push(...(await withSources(capabilities, workspace.root, open)));
+  checked.row.errors += open.length;
+  printChecked(capabilities, checked);
+  if (checked.row.errors > 0) {
+    capabilities.log.out(`render ${slug}: stopped at check: fix the errors above`);
+    return false;
+  }
 
-    capabilities.log.out("== check");
-    const checked = await checkProject(capabilities, workspace, project, null);
-    const open = all.flatMap((t) =>
-      openMoves(t).map((m) =>
-        error(`show: the move "${m.note}" has no animation yet`, {
-          location: m.place,
-          hint: "give the show its move, show`note`((s) => { … }), or make it a hold, show`note`(() => {})",
-        }),
-      ),
-    );
-    checked.findings.push(...(await withSources(capabilities, workspace.root, open)));
-    checked.row.errors += open.length;
-    printChecked(capabilities, checked);
-    if (checked.row.errors > 0) {
-      capabilities.log.out(`render ${slug}: stopped at check: fix the errors above`);
-      return false;
-    }
+  await withWork(capabilities, async (work) => {
+    capabilities.log.out("== narrate");
+    const audio = path.join(work, "narration.wav");
+    const cues = capabilities.engine.narrationScript(project.title, all);
+    const n = await withHeavy(capabilities, () => narrate(capabilities, cues, audio));
 
     capabilities.log.out("== draw");
-    const work = path.join(project.cache, `work-${String(capabilities.env.pid)}`);
-    await capabilities.fs.rm(work, { recursive: true, force: true });
-    await capabilities.fs.mkdir(work, { recursive: true });
-    try {
-      const videos = project.names.map((name) => path.join(work, `${name}.mp4`));
-      const progress = new Progress(project.names.length);
-      let failed = false;
-      await withHeavy(capabilities, () =>
-        parallel(
-          project.names.map((_, index) => index),
-          capabilities.env.parallelism,
-          (index) => {
-            const video = videos[index] ?? "";
-            const lottie = path.join(work, `${project.names[index] ?? ""}.json`);
-            const output = { fps: RENDER_FPS, video, lottie, cue: null };
-            return drawChapter(capabilities, workspace, project, index, n, output);
-          },
-          (index, drawn) => {
-            progress.advance();
-            const line = progress.line(project.names[index] ?? "");
-            if (drawn.ok) {
-              capabilities.log.out(`${line}: drawn`);
-            } else {
-              capabilities.log.out(`${line}: FAILED`);
-              printDiagnostics(capabilities, drawn.findings);
-              failed = true;
-            }
-          },
-        ),
-      );
-      if (failed) throw new Error(`render ${slug}: a chapter failed (see above)`);
+    const videos = project.names.map((name) => path.join(work, `${name}.mp4`));
+    const progress = new Progress(project.names.length);
+    let failed = false;
+    await withHeavy(capabilities, () =>
+      parallel(
+        project.names.map((_, index) => index),
+        capabilities.env.parallelism,
+        (index) => {
+          const video = videos[index] ?? "";
+          const lottie = path.join(work, `${project.names[index] ?? ""}.json`);
+          const output = { fps: RENDER_FPS, video, lottie, cue: null };
+          return drawChapter(capabilities, workspace, project, index, n, output);
+        },
+        (index, drawn) => {
+          progress.advance();
+          const line = progress.line(project.names[index] ?? "");
+          if (drawn.ok) {
+            capabilities.log.out(`${line}: drawn`);
+          } else {
+            capabilities.log.out(`${line}: FAILED`);
+            printDiagnostics(capabilities, drawn.findings);
+            failed = true;
+          }
+        },
+      ),
+    );
+    if (failed) throw new Error(`render ${slug}: a chapter failed (see above)`);
 
-      capabilities.log.out("== assemble");
-      await assemble(capabilities, {
-        work,
-        narration: n,
-        audio: path.join(narrationFolder(project, all), "narration.wav"),
-        videos,
-        fps: RENDER_FPS,
-        video: file,
-        subtitles: srt,
-      });
-    } finally {
-      await capabilities.fs.rm(work, { recursive: true, force: true });
-    }
-    capabilities.log.out(file);
-    capabilities.log.out(srt);
-    return true;
+    capabilities.log.out("== assemble");
+    await assemble(capabilities, { work, narration: n, audio, videos, fps: RENDER_FPS, video: file, subtitles: srt });
   });
+  capabilities.log.out(file);
+  capabilities.log.out(srt);
+  return true;
 }

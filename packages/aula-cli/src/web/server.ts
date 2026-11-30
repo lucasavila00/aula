@@ -13,7 +13,7 @@
 // - `POST /speak`: the narration API. The body is a `SpeakRequest` (JSON: `text`, `speed`); the
 //   answer is a `SpeakAnswer` (JSON: `sample_rate`, `samples` as base64 32-bit little-endian
 //   floats, `words` with their start and end in seconds). Kokoro v1.0 with the `bf_emma` voice
-//   speaks it (src/kokoro.ts, the pipeline of `aula narrate`), one text at a time, each under the host's heavy lock. The route
+//   speaks it (src/kokoro.ts, the pipeline of `aula render`), one text at a time, each under the host's heavy lock. The route
 //   allows any origin (CORS), so the GitHub Pages build of the app can narrate with a local
 //   `aula web`.
 

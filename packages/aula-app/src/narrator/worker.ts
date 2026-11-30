@@ -1,7 +1,7 @@
 // The narrator worker (webgpu.ts starts it), an entry file: Kokoro v1.0 (ONNX, full precision)
 // with the `bf_emma` voice on WebGPU, through Transformers.js. Like kokoro-js, it calls the
 // model directly, here the export that also returns each token's duration, so
-// @beff/aula-narration (the pipeline of `aula narrate`) times every phoneme and word. Without
+// @beff/aula-narration (the pipeline of `aula render`) times every phoneme and word. Without
 // WebGPU it fails with the reason.
 
 import { StyleTextToSpeech2Model, Tensor } from "@huggingface/transformers";

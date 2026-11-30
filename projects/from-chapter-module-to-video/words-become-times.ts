@@ -143,7 +143,7 @@ function lane(name: string, y: number): { frame: m.Mobject; name: m.Mobject } {
   return { frame, name: label(name, INK, 20).moveTo([MODEL[0], y]) };
 }
 
-/** A grey folder block of the cache: a body and a tab. */
+/** A grey folder block of the browser's storage: a body and a tab. */
 function folder(name: string, center: m.Point): { group: m.Mobject; frame: m.Mobject } {
   const b = box(name, GREY, { width: 5.6, height: 2.2, fill: 0.14, size: 20 });
   b.group.moveTo(center);
@@ -197,7 +197,7 @@ export default defineChapter({
     const top = lane("MLX", 1.75);
     const bottom = lane("ONNX Runtime", 0.35);
     const lanesEnd: m.Point = [(SPREAD[SPOKEN] ?? 0) - 0.05, WAVE_Y];
-    const old = folder("cache", [-3.3, -0.7]);
+    const old = folder("browser", [-3.3, -0.7]);
     const fresh = folder("", [3.3, -0.7]);
     const hashName = label("hash", GREY, 18);
     const oldHash = hashBars([0.3, 0.12, 0.24, 0.18, 0.3, 0.1]);
@@ -367,10 +367,12 @@ export default defineChapter({
         },
       ),
 
-      paragraph`the narration is stored under a hash of its spoken text, so a changed word makes a new narration.`({
-        sources: [TEXTS, "packages/aula-cli/src/commands.ts"],
-      }),
-      say`aula narrate writes the audio and the word times to its cache, in a folder named by a hash of the spoken text.`,
+      paragraph`the browser stores each narrated chapter under a hash of its spoken text, so a changed word makes a new narration.`(
+        {
+          sources: ["packages/aula-app/src/build/narration.ts", "packages/aula-app/src/build/store.ts"],
+        },
+      ),
+      say`The web app keeps the audio and the word times in the browser, in a file named by a hash of the spoken text.`,
       show`the time line with its ticks folds into a grey folder block with a short hash on it`((s) => {
         stored = m.VGroup(line, ...cues.slice(0, SPOKEN), ...wave.words, ...ticks);
         s.play(m.FadeIn(old.group), { runTime: 0.8 });

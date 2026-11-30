@@ -50,7 +50,7 @@ const holdHeavy = (): { locked: Promise<void>; release: () => Promise<void> } =>
       fs: { ...fs, existsSync },
       log: { out: () => undefined, write: () => undefined, err: () => undefined },
     },
-    { heavy: path.join(os.homedir(), ".cache/aula/heavy.lock"), projects: ".cache/aula" },
+    path.join(os.homedir(), ".cache/aula/heavy.lock"),
   );
   const held = locks.heavy({});
   return {

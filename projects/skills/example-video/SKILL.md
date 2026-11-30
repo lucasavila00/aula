@@ -13,4 +13,4 @@ Read `packages/aula-method/SKILL.md` and do its steps. This file adds only the r
 - Step 1, sources: files of this repository, as paths from the repository root. `pnpm check:sources` checks that each path is a file.
 - Step 2, more blocking items: when the project has a guide, each picture obeys it: for the bank project, each balance sheet obeys the accounting rule, and a general mechanism is drawn on an unnamed institution.
 - Step 4, text gate: none.
-- Step 10, watch gate: a maintainer watches the video in `pnpm aula web` on the branch of the pull request that changes it.
+- Step 9, watch gate: a maintainer watches the video in `pnpm aula web` on the branch of the pull request that changes it.
