@@ -35,20 +35,20 @@ pub struct Cue {
 #[derive(Clone, Debug, Deserialize)]
 pub struct ChapterMeta {
     /// Index of the chapter's first cue.
-    pub first_cue: usize,
+    pub(crate) first_cue: usize,
     /// First audio sample.
-    pub start_frame: Option<i64>,
+    pub(crate) start_frame: Option<i64>,
     /// Last audio sample (exclusive).
-    pub end_frame: Option<i64>,
+    pub(crate) end_frame: Option<i64>,
 }
 
 /// The narration metadata the engine needs.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Meta {
     /// Audio samples per second.
-    pub sample_rate: f64,
+    pub(crate) sample_rate: f64,
     /// All cues of the video.
-    pub cues: Vec<Cue>,
+    pub(crate) cues: Vec<Cue>,
     /// All chapters of the video.
     pub chapters: Vec<ChapterMeta>,
 }
@@ -60,7 +60,7 @@ impl Meta {
     }
 
     /// The cues of chapter `index`.
-    pub fn chapter_cues(&self, index: usize) -> &[Cue] {
+    pub(crate) fn chapter_cues(&self, index: usize) -> &[Cue] {
         let first = self.chapters[index].first_cue;
         let stop = self.chapters.get(index + 1).map_or(self.cues.len(), |s| s.first_cue);
         &self.cues[first..stop]

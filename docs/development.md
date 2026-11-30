@@ -150,10 +150,20 @@ The Playwright tests in `packages/web-tests` play an example in Chromium in both
 
 ```bash
 pnpm test                  # cargo test, Vitest, then the narration's reproducibility test, with one summary
-pnpm check                 # format, typecheck, lint, DIY, then pnpm test
+pnpm check                 # format, typecheck, lint, DIY, knip, then pnpm test
+pnpm knip                  # unused files, exports, types and dependencies of the TypeScript packages
+cargo shear                # unused dependencies of the Rust crates
 pnpm lonim validate
 pnpm test:web              # Playwright, against the examples
 ```
+
+Dead code fails CI:
+
+- knip (`knip.jsonc`) reports TypeScript files, exports, types and dependencies that nothing uses. Delete them. Do not export a name that only its own file uses.
+- `cargo shear` reports crate dependencies that the code does not use.
+- rustc's `dead_code` lint (clippy runs with `-D warnings`) reports unused Rust items that are not `pub`. Make an item `pub` only when another crate uses it. Otherwise make it private or `pub(crate)`.
+
+`knip.jsonc` lists only the entry points that knip cannot see, each with its reason. Add no other exceptions.
 
 CI runs all of these in one job on each pull request and each push to `main`. Push and let CI run the tests. Run them locally to debug a failure.
 

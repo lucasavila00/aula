@@ -206,7 +206,7 @@ fn add_more_children(m: &Mob, n: usize) {
 }
 
 /// Gives `a` and `b` the same tree shape and point counts (Manim's `align_data`).
-pub fn align_data(a: &Mob, b: &Mob) {
+pub(crate) fn align_data(a: &Mob, b: &Mob) {
     for (m1, m2) in [(a, b), (b, a)] {
         if !m1.has_points() && m2.has_points() {
             push_self_into_children(m2);
@@ -230,7 +230,7 @@ pub fn align_data(a: &Mob, b: &Mob) {
 pub(crate) type Build = Box<dyn FnOnce(&Mob) -> Mob>;
 
 /// A morph of `mob` from a start state to a target state. See the module docs.
-pub struct Morph {
+pub(crate) struct Morph {
     pub(crate) mob: Mob,
     pub(crate) make_target: Option<Build>,
     pub(crate) make_start: Option<Build>,
@@ -416,11 +416,6 @@ pub fn animate_to(mob: &Mob, target: Mob) -> Anim {
     Anim(Box::new(Morph::new(mob, Box::new(Mob::copy), Box::new(move |_| target))))
 }
 
-/// Manim `MoveToTarget(m)`: like [`transform`] to `target`, a prepared copy.
-pub fn move_to_target(mob: &Mob, target: &Mob) -> Anim {
-    transform(mob, target)
-}
-
 /// Manim `FadeIn(m)`: adds `mob` and raises it from transparent. Add a motion with
 /// `.shift(v)`: the object arrives moving by `v`.
 pub fn fade_in(mob: &Mob) -> Anim {
@@ -475,7 +470,7 @@ pub fn indicate(mob: &Mob) -> Anim {
 
 /// Manim `Create` / `Uncreate`: draws (or undraws) each member's path from its start,
 /// members one after another (`lag_ratio` 1).
-pub struct Partial {
+pub(crate) struct Partial {
     mob: Mob,
     members: Vec<(Mob, Path)>,
     rate: Rate,
@@ -554,7 +549,7 @@ pub fn uncreate(mob: &Mob) -> Anim {
 
 /// Manim `AnimationGroup` / `LaggedStart`: animations of equal length, each starting
 /// `lag_ratio` of a length after the previous one; the group's rate is linear.
-pub struct Group {
+pub(crate) struct Group {
     anims: Vec<Anim>,
     lag_ratio: f64,
     rate: Rate,
@@ -611,7 +606,7 @@ pub fn group(anims: Vec<Anim>) -> Anim {
 /// Manim `Succession`: animations one after another, each an equal share of the run
 /// time. Each begins only when its turn comes, so it starts from the state the previous
 /// ones left.
-pub struct Succession {
+pub(crate) struct Succession {
     anims: Vec<Anim>,
     rate: Rate,
     /// Index of the next animation to begin.
@@ -704,7 +699,7 @@ pub fn succession(anims: Vec<Anim>) -> Anim {
 }
 
 /// Manim `UpdateFromAlphaFunc(mob, f)`: calls `f(mob, rate(alpha))` every frame.
-pub struct UpdateFromAlpha {
+pub(crate) struct UpdateFromAlpha {
     mob: Mob,
     update: Box<dyn FnMut(&Mob, f64)>,
     rate: Rate,
@@ -740,7 +735,7 @@ pub fn update_from_alpha(mob: &Mob, update: impl FnMut(&Mob, f64) + 'static) -> 
 /// (children) of `source` and `target` carry keys. Parts with the same key morph into each
 /// other, in order; the other source parts fade out and the other target parts fade in.
 /// At the end `target` takes the place of `source`.
-pub struct TransformMatching {
+pub(crate) struct TransformMatching {
     source: Mob,
     target: Mob,
     incoming: Mob,

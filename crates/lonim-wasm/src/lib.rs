@@ -36,7 +36,7 @@ use bindings::lonim::engine::types::Diagnostic;
 pub(crate) use convert::err;
 
 /// The component.
-pub struct Component;
+pub(crate) struct Component;
 
 thread_local! {
     /// Depth of nested export calls (a JS callback can call back in).
@@ -163,7 +163,7 @@ pub(crate) fn hex(c: Color) -> String {
 // --- animations ----------------------------------------------------------------------
 
 /// An animation until it is played or put in another one.
-pub struct AnimationRes(RefCell<Option<Anim>>);
+pub(crate) struct AnimationRes(RefCell<Option<Anim>>);
 
 impl AnimationRes {
     pub(crate) fn handle(a: Anim) -> bindings::exports::lonim::engine::engine::Animation {

@@ -1,7 +1,7 @@
 //! The number and string formatting of audit messages.
 
 /// Python's `repr` of a string.
-pub fn py_repr(s: &str) -> String {
+pub(crate) fn py_repr(s: &str) -> String {
     let quote = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
     let mut out = String::new();
     out.push(quote);
@@ -22,12 +22,12 @@ pub fn py_repr(s: &str) -> String {
 }
 
 /// Python's `str` of a float (`0.7`, `1.0`, `1.25`).
-pub fn py_float(x: f64) -> String {
+pub(crate) fn py_float(x: f64) -> String {
     if x.fract() == 0.0 && x.abs() < 1e16 { format!("{x:.1}") } else { format!("{x}") }
 }
 
 /// Python's `round(x, digits)` (ties to even, as Python rounds).
-pub fn py_round(x: f64, digits: i32) -> f64 {
+pub(crate) fn py_round(x: f64, digits: i32) -> f64 {
     let k = 10f64.powi(digits);
     (x * k).round_ties_even() / k
 }

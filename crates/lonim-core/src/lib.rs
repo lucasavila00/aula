@@ -61,7 +61,3 @@ pub const UR: P = [1.0, 1.0];
 pub const DL: P = [-1.0, -1.0];
 /// Down and right.
 pub const DR: P = [1.0, -1.0];
-/// Manim's default gap between objects (`next_to`).
-pub const DEFAULT_BUFF: f64 = 0.25;
-/// Manim's default gap to the frame edge (`to_corner`, `to_edge`).
-pub const EDGE_BUFF: f64 = 0.5;

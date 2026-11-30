@@ -38,7 +38,11 @@ fn load(name: &str, png: &[u8]) -> Result<Pixmap, String> {
 
 /// One sheet that tiles `tiles` (name, PNG bytes) `cols`×`rows` with their names, the
 /// size of the first tile each. Returns the width, the height and the RGBA pixels.
-pub fn tile(tiles: &[(&str, &[u8])], cols: u32, rows: u32) -> Result<(u32, u32, Vec<u8>), String> {
+pub(crate) fn tile(
+    tiles: &[(&str, &[u8])],
+    cols: u32,
+    rows: u32,
+) -> Result<(u32, u32, Vec<u8>), String> {
     let Some(&(name, png)) = tiles.first() else { return Err("no stills".into()) };
     if tiles.len() > (cols * rows) as usize {
         return Err(format!("{} stills do not fit in {cols}×{rows}", tiles.len()));

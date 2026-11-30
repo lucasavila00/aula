@@ -14,15 +14,8 @@
 //!    = in part (kit/shape.ts:21:13)
 //!    = hint: did you mean "label"?
 //! ```
-//!
-//! [`Diagnostic::json`] gives the same fields for `--json`. A rule in engine code that
-//! must stop the chapter calls [`fail`]: it panics with the diagnostic as the payload, and
-//! the runner turns the payload back into the diagnostic ([`from_panic`]).
 
 use std::fmt;
-use std::path::Path;
-
-use serde_json::{Value, json};
 
 /// Error or warning. Errors stop a build and fail `validate`; warnings are lint
 /// findings that block review.
@@ -36,7 +29,7 @@ pub enum Severity {
 
 impl Severity {
     /// `error` or `warning`.
-    pub fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Severity::Error => "error",
             Severity::Warning => "warning",
@@ -62,16 +55,12 @@ impl Location {
     }
 
     /// `file:line:col` (or `file:line` without a column).
-    pub fn full(&self) -> String {
+    pub(crate) fn full(&self) -> String {
         if self.col > 0 {
             format!("{}:{}:{}", self.file, self.line, self.col)
         } else {
             format!("{}:{}", self.file, self.line)
         }
-    }
-
-    fn json(&self) -> Value {
-        json!({ "file": self.file, "line": self.line, "column": self.col })
     }
 }
 
@@ -157,23 +146,6 @@ impl Diagnostic {
         self
     }
 
-    /// True for an error.
-    pub fn is_error(&self) -> bool {
-        self.severity == Severity::Error
-    }
-
-    /// Fills [`Diagnostic::source`] from the file under `root` (the repository root), if
-    /// it is not set and the file and line exist.
-    pub fn with_source(mut self, root: &Path) -> Diagnostic {
-        if self.source.is_none()
-            && let Some(at) = &self.location
-            && let Ok(text) = std::fs::read_to_string(root.join(&at.file))
-        {
-            self.source = text.lines().nth(at.line.saturating_sub(1) as usize).map(str::to_string);
-        }
-        self
-    }
-
     /// The plain-text form (see the crate documentation). No colours, stable wording.
     pub fn render(&self) -> String {
         let mut out = format!("{}: {}\n", self.severity.name(), self.message);
@@ -206,25 +178,6 @@ impl Diagnostic {
         }
         out
     }
-
-    /// The `--json` form: the same fields.
-    pub fn json(&self) -> Value {
-        json!({
-            "severity": self.severity.name(),
-            "message": self.message,
-            "location": self.location.as_ref().map(Location::json),
-            "source": self.source,
-            "stack": self.stack.iter().map(|f| json!({
-                "function": f.function,
-                "location": f.location.json(),
-            })).collect::<Vec<_>>(),
-            "hint": self.hint,
-            "related": self.related.iter().map(|(label, at)| json!({
-                "label": label,
-                "location": at.json(),
-            })).collect::<Vec<_>>(),
-        })
-    }
 }
 
 impl fmt::Display for Diagnostic {
@@ -236,17 +189,12 @@ impl fmt::Display for Diagnostic {
 /// Several diagnostics: the error type of the tools. `?` turns it into the rendered
 /// text where a function returns `Result<_, String>`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Problems(pub Vec<Diagnostic>);
+pub(crate) struct Problems(pub Vec<Diagnostic>);
 
 impl Problems {
     /// One diagnostic.
-    pub fn one(d: Diagnostic) -> Problems {
+    pub(crate) fn one(d: Diagnostic) -> Problems {
         Problems(vec![d])
-    }
-
-    /// Fills the source lines from the files under `root`.
-    pub fn with_source(self, root: &Path) -> Problems {
-        Problems(self.0.into_iter().map(|d| d.with_source(root)).collect())
     }
 }
 
@@ -280,27 +228,6 @@ impl From<Problems> for String {
     fn from(p: Problems) -> String {
         p.to_string()
     }
-}
-
-/// Stops the running chapter with `diagnostic` (a panic with it as the payload; the
-/// runner turns it back into the diagnostic with [`from_panic`]).
-pub fn fail(diagnostic: Diagnostic) -> ! {
-    std::panic::panic_any(diagnostic)
-}
-
-/// The diagnostic of a panic payload: a [`fail`] payload as it is, any other panic as
-/// an error with its message (an engine bug: report it).
-pub fn from_panic(payload: &(dyn std::any::Any + Send)) -> Diagnostic {
-    if let Some(d) = payload.downcast_ref::<Diagnostic>() {
-        return d.clone();
-    }
-    let message = payload
-        .downcast_ref::<String>()
-        .cloned()
-        .or_else(|| payload.downcast_ref::<&str>().map(|s| s.to_string()))
-        .unwrap_or_else(|| "the engine panicked".into());
-    Diagnostic::error(message)
-        .hint("an engine bug, not a chapter error: report it with the chapter line")
 }
 
 /// The edit distance of two names (insertions, deletions, substitutions, swaps).
@@ -358,7 +285,6 @@ mod tests {
              --> chapter.js:58:9\n   |\n58 |   c.play(shape.part(\"lbel\"));\n   |         ^\n   \
              = in part (kit/b.js:3:5)\n   = hint: did you mean \"label\"?\n"
         );
-        assert_eq!(d.json()["location"]["column"], 9);
     }
 
     #[test]

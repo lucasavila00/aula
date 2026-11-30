@@ -40,16 +40,21 @@ jobs:
           cache: pnpm
       # The install builds the engine component (the prepare script of packages/lonim).
       - run: pnpm install --frozen-lockfile
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-shear
 
       - name: Formatting and lint
         run: |
           cargo fmt --all --check
           cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo shear
           (cd packages/lonim-cli/narration && uv run --locked ruff check . && uv run --locked ruff format --check .)
           pnpm format:check
           pnpm typecheck
           pnpm lint
           pnpm diy:check
+          pnpm knip
       # cargo test, Vitest, then the narration's reproducibility test: the command agents run.
       - run: pnpm test
       # Every chapter of every project and example runs: check, and lint when narrated.

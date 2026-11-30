@@ -21,7 +21,7 @@ pub(crate) type Borrow<'a> = MobjectBorrow<'a>;
 pub(crate) type AnimHandle = Animation;
 
 /// A shared handle to one node.
-pub struct MobjectRes(pub(crate) Mob);
+pub(crate) struct MobjectRes(pub(crate) Mob);
 
 /// A new handle of `m`.
 pub(crate) fn wrap(m: Mob) -> Handle {

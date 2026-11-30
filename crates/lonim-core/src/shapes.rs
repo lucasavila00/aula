@@ -23,7 +23,7 @@ pub fn polyline(points: &[P]) -> Mob {
 }
 
 /// A path from explicit cubic subpaths.
-pub fn path(path: Path) -> Mob {
+pub(crate) fn path(path: Path) -> Mob {
     shape(path)
 }
 

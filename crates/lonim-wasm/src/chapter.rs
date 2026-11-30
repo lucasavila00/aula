@@ -16,7 +16,7 @@ use crate::mobject::{Handle, of, wrap};
 use crate::{color, err, num, run, take_all};
 
 /// One chapter being built.
-pub struct ChapterRes {
+pub(crate) struct ChapterRes {
     inner: RefCell<Chapter>,
     recording: Rc<RefCell<Recording>>,
     name: String,

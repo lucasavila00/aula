@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 /// What a cue of the narration script is: it sets the speed and the pauses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Kind {
+pub(crate) enum Kind {
     /// The video title (the title card).
     Title,
     /// A chapter heading.
@@ -22,11 +22,11 @@ pub enum Kind {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Line {
     /// The spoken text.
-    pub text: String,
+    pub(crate) text: String,
     /// What it is.
-    pub kind: Kind,
+    pub(crate) kind: Kind,
     /// The chapter line of its `header` or `paragraph` row (`file:line`), none for the title.
-    pub place: Option<String>,
+    pub(crate) place: Option<String>,
 }
 
 /// Ends a heading that has no final mark with a period, as it is spoken.
@@ -55,35 +55,35 @@ pub fn script(title: &str, texts: &[ChapterText]) -> Vec<Line> {
 
 /// One spoken word of a cue.
 #[derive(Clone, Debug, Deserialize, Serialize)]
-pub struct Word {
+pub(crate) struct Word {
     /// The word as written.
-    pub text: String,
+    pub(crate) text: String,
     /// Character index of the word in the cue text.
-    pub char: usize,
+    pub(crate) char: usize,
     /// Audio sample where the word starts.
-    pub start_frame: i64,
+    pub(crate) start_frame: i64,
 }
 
 /// One narration cue: the title, a chapter heading or a paragraph.
 #[derive(Clone, Debug, Deserialize, Serialize)]
-pub struct Cue {
+pub(crate) struct Cue {
     /// The spoken text.
-    pub text: String,
+    pub(crate) text: String,
     /// First audio sample of the cue (with its lead-in pause).
-    pub start_frame: i64,
+    pub(crate) start_frame: i64,
     /// Where speech starts, if after `start_frame`.
     #[serde(default)]
-    pub speech_start_frame: Option<i64>,
+    pub(crate) speech_start_frame: Option<i64>,
     /// Where speech ends.
-    pub end_frame: i64,
+    pub(crate) end_frame: i64,
     /// Word timings.
     #[serde(default)]
-    pub words: Option<Vec<Word>>,
+    pub(crate) words: Option<Vec<Word>>,
 }
 
 impl Cue {
     /// Where speech starts.
-    pub fn speech_start(&self) -> i64 {
+    pub(crate) fn speech_start(&self) -> i64 {
         self.speech_start_frame.unwrap_or(self.start_frame)
     }
 
@@ -113,37 +113,37 @@ impl Cue {
 pub struct Chapter {
     /// The heading without its final punctuation.
     #[serde(default)]
-    pub title: String,
+    pub(crate) title: String,
     /// Index of its first cue.
-    pub first_cue: usize,
+    pub(crate) first_cue: usize,
     /// First audio sample.
     #[serde(default)]
-    pub start_frame: i64,
+    pub(crate) start_frame: i64,
     /// Last audio sample (exclusive).
     #[serde(default)]
-    pub end_frame: i64,
+    pub(crate) end_frame: i64,
 }
 
 /// A narration, or its estimate.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Narration {
     /// Audio samples per second.
-    pub sample_rate: f64,
+    pub(crate) sample_rate: f64,
     /// The length of the audio.
-    pub duration_seconds: f64,
+    pub(crate) duration_seconds: f64,
     /// All cues.
-    pub cues: Vec<Cue>,
+    pub(crate) cues: Vec<Cue>,
     /// All chapters.
     pub chapters: Vec<Chapter>,
     /// True for an estimate from the script text.
     #[serde(default)]
-    pub estimated: bool,
+    pub(crate) estimated: bool,
 }
 
 /// Characters per second of Kokoro bf_emma at speed 1.0, measured on two narrations.
-pub const CHARS_PER_SECOND: f64 = 17.4;
+pub(crate) const CHARS_PER_SECOND: f64 = 17.4;
 /// Frames per second of the estimated timeline.
-pub const ESTIMATE_RATE: f64 = 100.0;
+pub(crate) const ESTIMATE_RATE: f64 = 100.0;
 
 impl Narration {
     /// Parses the JSON of `narration.meta.json`.
@@ -198,27 +198,17 @@ impl Narration {
     }
 
     /// The cues of chapter `index`.
-    pub fn chapter_cues(&self, index: usize) -> &[Cue] {
+    pub(crate) fn chapter_cues(&self, index: usize) -> &[Cue] {
         let first = self.chapters[index].first_cue;
         let stop = self.chapters.get(index + 1).map_or(self.cues.len(), |s| s.first_cue);
         &self.cues[first..stop]
     }
 
     /// The audio seconds of chapter `index`.
-    pub fn chapter_seconds(&self, index: usize) -> f64 {
+    pub(crate) fn chapter_seconds(&self, index: usize) -> f64 {
         let s = &self.chapters[index];
         (s.end_frame - s.start_frame) as f64 / self.sample_rate
     }
-}
-
-/// `[(seconds after the cue's speech starts, word)]` from the narration word timings.
-pub fn word_times(cue: &Cue, rate: f64) -> Vec<(f64, String)> {
-    let start = cue.speech_start();
-    cue.words
-        .iter()
-        .flatten()
-        .map(|w| ((w.start_frame - start) as f64 / rate, w.text.clone()))
-        .collect()
 }
 
 #[cfg(test)]
@@ -266,21 +256,5 @@ mod tests {
         assert_eq!(n.cues[0].end_frame, ((0.8 + 6.0 / 17.4 / 0.9) * 100.0f64).round() as i64);
         assert_eq!(n.chapter_cues(0).len(), 2);
         assert_eq!(n.chapters[0].end_frame, n.chapters[1].start_frame);
-    }
-
-    #[test]
-    fn word_times_are_relative_to_speech_start() {
-        let cue = Cue {
-            text: "A line".into(),
-            start_frame: 0,
-            speech_start_frame: Some(24000),
-            end_frame: 48000,
-            words: Some(vec![
-                Word { text: "A".into(), char: 0, start_frame: 24000 },
-                Word { text: "line".into(), char: 2, start_frame: 36000 },
-            ]),
-        };
-        assert_eq!(word_times(&cue, 24000.0), [(0.0, "A".to_string()), (0.5, "line".to_string())]);
-        assert!(word_times(&Cue { words: None, ..cue }, 24000.0).is_empty());
     }
 }
