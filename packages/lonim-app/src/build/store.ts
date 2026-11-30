@@ -3,6 +3,7 @@
 // whose spoken text did not change is not narrated again, also after a reload.
 
 import type { NarratedChapter, ChapterMeta, ChapterStore } from "./narration.ts";
+import { fileIn } from "../handles.ts";
 import { Parsers } from "../parsers.ts";
 
 /** The hex SHA-256 of a text. */
@@ -11,11 +12,8 @@ export type Digest = (text: string) => Promise<string>;
 /** The store in the OPFS folder that `open` gives. */
 export function opfsStore(open: () => Promise<FileSystemDirectoryHandle>, digest: Digest): ChapterStore {
   const file = async (name: string): Promise<File | null> => {
-    try {
-      return await (await (await open()).getFileHandle(name)).getFile();
-    } catch {
-      return null;
-    }
+    const handle = await fileIn(await open(), name);
+    return handle ? handle.getFile() : null;
   };
   const write = async (name: string, data: BlobPart): Promise<void> => {
     const writable = await (await (await open()).getFileHandle(name, { create: true })).createWritable();

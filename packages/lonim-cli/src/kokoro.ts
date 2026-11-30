@@ -26,6 +26,7 @@ import {
 
 import type { FsCapability, KokoroLike, LogCapability, SpawnCapability } from "./capabilities.ts";
 import { Parsers } from "./parsers.ts";
+import { exists } from "./project.ts";
 import { status } from "./process.ts";
 
 /** The part of `fetch` that the download uses. */
@@ -45,11 +46,7 @@ async function modelFile(
   file: string,
 ): Promise<Uint8Array> {
   const destination = path.join(folder, file);
-  try {
-    return await capabilities.fs.readFile(destination);
-  } catch (e) {
-    if (!(e instanceof Error && "code" in e && e.code === "ENOENT")) throw e;
-  }
+  if (await exists(capabilities, destination)) return capabilities.fs.readFile(destination);
   capabilities.log.err(`Downloading ${file} of Kokoro v1.0`);
   const url = fileUrl(file);
   const response = await fetch(url, { headers: { "User-Agent": "lonim" } });
@@ -171,6 +168,7 @@ export function createKokoro(
     backend: mlx ? "mlx (narration/kokoro_mlx.py)" : `onnxruntime-node, CPU, ${String(THREADS)} threads`,
     speak: async (text, speed) => {
       // A failed load (a download, the runner) is tried again on the next text.
+      // oxlint-disable-next-line lonim/no-catch -- a failed load is tried again on the next text
       loaded ??= load().catch((e: unknown) => {
         loaded = null;
         throw e;

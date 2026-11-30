@@ -18,6 +18,7 @@ export function webAudio(create: () => AudioContext): AudioLike {
   return {
     unlock: () => {
       const { context, gain } = get();
+      // oxlint-disable-next-line lonim/no-catch -- the browser can refuse to resume audio before a gesture; the next gesture tries again
       context.resume().catch(() => undefined);
       const unlock = context.createBufferSource();
       unlock.buffer = context.createBuffer(1, 1, context.sampleRate);

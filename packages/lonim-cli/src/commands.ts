@@ -186,25 +186,11 @@ async function drawChapter(
   if (options === null) return drawn;
   let range: [number, number] = [0, built.frames];
   if (options.cue !== null) {
-    try {
-      range = cueWindow(narration, index, options.cue, built.frames);
-    } catch (e) {
-      throw new Problems([
-        error(e instanceof Error ? e.message : String(e), { hint: "give a line of the chapter file" }),
-      ]);
-    }
+    range = cueWindow(narration, index, options.cue, built.frames);
     drawn.windowStart = range[0] / LOTTIE_FPS;
   }
   await capabilities.fs.mkdir(path.dirname(options.video), { recursive: true });
-  try {
-    await capabilities.render.video(options.lottie, options.video, options.fps, range);
-  } catch (e) {
-    throw new Problems([
-      error(`the render failed: ${e instanceof Error ? e.message : String(e)}`, {
-        hint: "make sure that ffmpeg is on the PATH",
-      }),
-    ]);
-  }
+  await capabilities.render.video(options.lottie, options.video, options.fps, range);
   return drawn;
 }
 
@@ -245,6 +231,7 @@ async function checkProject(
   let warnings: Diagnostic[];
   try {
     ({ texts: all, warnings } = await textsAndWarnings(capabilities, workspace, project));
+    // oxlint-disable-next-line lonim/no-catch -- check reports the chapter errors as its findings
   } catch (e) {
     if (e instanceof Problems) return result(e.diagnostics, 0, null);
     throw e;
@@ -257,15 +244,11 @@ async function checkProject(
   const open = all.reduce((sum, t) => sum + openMoves(t).length, 0);
   if (findings.some(isError)) return result(findings, open, n);
   const targets = only ?? project.names.map((_, i) => i);
-  const results = await Promise.all(
-    targets.map(async (index) => {
-      try {
-        return (await drawChapter(capabilities, workspace, project, index, n)).findings;
-      } catch (e) {
-        return diagnosticsOf(e);
-      }
-    }),
+  // Each chapter reports its own errors.
+  const drawn = await Promise.allSettled(
+    targets.map((index) => drawChapter(capabilities, workspace, project, index, n)),
   );
+  const results = drawn.map((d) => (d.status === "fulfilled" ? d.value.findings : diagnosticsOf(d.reason)));
   // Kit warnings come from both passes: keep one of each.
   const seen = new Set(findings.map(key));
   for (const d of results.flat()) {
@@ -499,17 +482,9 @@ export async function render(
           async (index): Promise<unknown> => {
             const video = videos[index] ?? "";
             const lottie = path.join(work, `${project.names[index] ?? ""}.json`);
-            try {
-              await drawChapter(capabilities, workspace, project, index, n, {
-                fps: RENDER_FPS,
-                video,
-                lottie,
-                cue: null,
-              });
-              return null;
-            } catch (e) {
-              return e;
-            }
+            const output = { fps: RENDER_FPS, video, lottie, cue: null };
+            const [drawn] = await Promise.allSettled([drawChapter(capabilities, workspace, project, index, n, output)]);
+            return drawn.status === "fulfilled" ? null : (drawn.reason as unknown);
           },
           (index, e) => {
             progress.advance();

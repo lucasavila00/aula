@@ -8,3 +8,4 @@ export { startApp, type Platform } from "./services.ts";
 export type { FilesLike, FilesModule } from "./capabilities.ts";
 export type { Settings, NarratorSetting } from "./settings.ts";
 export { Parsers } from "./parsers.ts";
+export { fileIn, folderIn } from "./handles.ts";

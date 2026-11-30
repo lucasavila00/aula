@@ -8,6 +8,7 @@ import type { Capability } from "@beff/diy";
 
 import * as Engine from "@beff/lonim";
 import type { NarrationScript } from "@beff/lonim-narration";
+import { parseJson } from "@beff/lonim/errors";
 import { chapterMeta, diagnosticOf, type Host, slugOf } from "@beff/lonim/run";
 import { estimateNarration, narrationScript, renderDiagnostic, type Diagnostic, type Theme } from "@beff/lonim/text";
 import type { FilesLike } from "../capabilities.ts";
@@ -58,12 +59,13 @@ export async function loadProjects(
 ): Promise<LocalProject[]> {
   const text = await files.read("package.json");
   if (text === null) throw new Error("the workspace has no package.json");
-  const config = Parsers.PackageJson.parse(JSON.parse(text)).lonim;
+  const config = Parsers.PackageJson.parse(parseJson(text, "package.json", "correct the JSON of this file")).lonim;
   if (!config) throw new Error('the package.json has no "lonim" field: this is not a lonim workspace');
   const load = async (entry: string, imports: Record<string, string>): Promise<{ url: string; exports: unknown }> => {
     const loaded = await bundle(esbuild, files, entry, imports);
     try {
       return await modules.load(loaded);
+      // oxlint-disable-next-line lonim/no-catch -- the engine host: an error of a module becomes a diagnostic at its line
     } catch (error) {
       throw new Error(renderDiagnostic(diagnosticOf(error, entry, HOST)), { cause: error });
     }

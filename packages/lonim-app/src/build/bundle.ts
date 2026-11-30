@@ -10,6 +10,7 @@
 
 import type { BuildOptions, BuildResult, Plugin } from "esbuild-wasm";
 
+import { parseJson } from "@beff/lonim/errors";
 import type { FilesLike } from "../capabilities.ts";
 import type { PackageJson } from "@beff/lonim-cli/src/parsers.ts";
 import { Parsers } from "../parsers.ts";
@@ -135,6 +136,7 @@ export async function bundle(esbuild: Esbuild, tree: Tree, entry: string, import
       logLevel: "silent",
       plugins: [treePlugin(tree, imports)],
     });
+    // oxlint-disable-next-line lonim/no-catch -- esbuild throws its messages in an object; BundleError gives them as the error
   } catch (error) {
     const errors: unknown = typeof error === "object" && error !== null ? Reflect.get(error, "errors") : undefined;
     if (Array.isArray(errors) && errors.every(isMessage)) throw new BundleError(errors.map(message));
@@ -170,7 +172,7 @@ function packageOf(specifier: string): { name: string; subpath: string } {
 
 /** The module file of a package folder's `subpath`, or null without a package.json there. */
 async function packageModule(tree: Tree, folder: string, subpath: string): Promise<string | null> {
-  const found = manifest(await tree.read(`${folder}/package.json`));
+  const found = manifest(`${folder}/package.json`, await tree.read(`${folder}/package.json`));
   if (!found) return null;
   const target =
     exportTarget(found.exports, subpath) ?? (subpath === "." ? (found.module ?? found.main ?? "index.js") : subpath);
@@ -192,14 +194,12 @@ export async function resolveBare(tree: Tree, specifier: string, importer: strin
   }
 }
 
-function manifest(text: string | null): PackageJson | null {
+/** The package.json `file` of text `text`: null when there is none, or when it is not a package
+ * manifest. Text that is not JSON throws a LonimError that names the file. */
+function manifest(file: string, text: string | null): PackageJson | null {
   if (text === null) return null;
-  try {
-    const parsed = Parsers.PackageJson.safeParse(JSON.parse(text));
-    return parsed.success ? parsed.data : null;
-  } catch {
-    return null;
-  }
+  const parsed = Parsers.PackageJson.safeParse(parseJson(text, file, "correct the JSON of this file"));
+  return parsed.success ? parsed.data : null;
 }
 
 /** The folders of the workspace packages: pnpm-workspace.yaml's `packages` or package.json's
@@ -218,7 +218,7 @@ async function workspaceFolders(tree: Tree & Pick<FilesLike, "list">): Promise<s
       }
     }
   }
-  patterns.push(...(manifest(await tree.read("package.json"))?.workspaces ?? []));
+  patterns.push(...(manifest("package.json", await tree.read("package.json"))?.workspaces ?? []));
   const folders: string[] = [];
   for (const pattern of patterns) {
     const clean = pattern.replace(/^\.\//, "").replace(/\/$/, "");
@@ -236,7 +236,7 @@ export async function resolvePackage(tree: Tree & Pick<FilesLike, "list">, name:
   const installed = await resolveBare(tree, name, "package.json");
   if (installed !== null) return installed;
   for (const folder of await workspaceFolders(tree)) {
-    if (manifest(await tree.read(`${folder}/package.json`))?.name !== name) continue;
+    if (manifest(`${folder}/package.json`, await tree.read(`${folder}/package.json`))?.name !== name) continue;
     const found = await packageModule(tree, folder, ".");
     if (found !== null) return found;
   }

@@ -156,18 +156,20 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     silence();
   };
 
-  const failed =
-    (current: Video) =>
-    (error: unknown): void => {
+  /** Runs `work`; its error shows while `current` is the video. */
+  const run = (current: Video, work: Promise<unknown>): void => {
+    // oxlint-disable-next-line lonim/no-catch -- the app's top level: the player shows the error
+    work.catch((error: unknown) => {
       if (current === video) view.fail(`The video could not load: ${String(error)}`);
-    };
+    });
+  };
 
   const seek = (seconds: number): void => {
     if (!video) return;
     const current = video;
     anchor = Math.min(Math.max(seconds, 0), current.duration);
     ended = false;
-    capabilities.build.seek(current.slug, anchor).catch(failed(current));
+    run(current, capabilities.build.seek(current.slug, anchor));
     schedule();
   };
 
@@ -243,7 +245,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       chapters.forEach((chapter, index) => {
         if (!chapter.ready || current.requested[index]) return;
         current.requested[index] = true;
-        load(current, index).catch(failed(current));
+        run(current, load(current, index));
       });
       if (playing && !running) schedule();
       view.status(progress.status ?? "");
@@ -275,7 +277,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       };
       video = current;
       view.build("running");
-      follow(current).catch(failed(current));
+      run(current, follow(current));
     },
     toggle: () => {
       capabilities.audio.unlock();

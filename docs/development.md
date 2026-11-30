@@ -146,6 +146,10 @@ The routes of `lonim web` (each `GET` route also answers `HEAD`):
 
 The Playwright tests in `packages/web-tests` play an example in Chromium in both builds. CI has no WebGPU: the tests of the Pages build choose a narration server and answer it with a fake narrator.
 
+## Errors
+
+The code that finds a problem throws the error, with the message and the fix: `fault(message, fix)` of `@beff/lonim/errors` throws a `LonimError`. For example, a capability that cannot start ffmpeg throws "ffmpeg is not on the PATH" with the fix "install ffmpeg", and a file that is not valid JSON names the file (`parseJson`). Commands do not catch the error and wrap it again. Only the boundaries catch: the CLI entry, the `lonim web` request handler, the app's top level, and the engine host, where an error of a chapter or a kit becomes a diagnostic at its line. A catch also stays where it handles the error. A missing file needs no catch: check it with `exists` (the CLI) or `fileIn` (the app). To run several tasks and report each failure, use `Promise.allSettled`. The rule `lonim/no-catch` (`scripts/lint-plugin.ts`) rejects every `catch` and `.catch(`. Each boundary and handler has an `oxlint-disable-next-line lonim/no-catch -- <why>` comment.
+
 ## Checks
 
 ```bash

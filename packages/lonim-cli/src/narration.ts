@@ -6,6 +6,8 @@ import type { Capabilities } from "@beff/diy";
 import type { FsCapability } from "./capabilities.ts";
 import type { NarrationCue, NarrationChapter } from "./parsers.ts";
 import { Parsers } from "./parsers.ts";
+import { printErrors } from "@beff/client";
+import { fault, parseJson } from "@beff/lonim/errors";
 import { roundEven } from "./progress.ts";
 
 /** Frames per second of the Lottie files. */
@@ -28,9 +30,14 @@ const chapter = (s: NarrationChapter): Narration["chapters"][number] => ({
   endFrame: s.end_frame ?? 0,
 });
 
-/** A narration from its JSON text. */
-export function parseNarration(json: string): Narration {
-  const data = Parsers.NarrationMeta.parse(JSON.parse(json));
+/** The fix of a narration file that is not valid. */
+const NARRATE = "run `lonim narrate <project>` to write it again";
+
+/** A narration from its JSON text, the content of `file`. */
+export function parseNarration(json: string, file = "narration.meta.json"): Narration {
+  const parsed = Parsers.NarrationMeta.safeParse(parseJson(json, file, NARRATE));
+  if (!parsed.success) fault(`${file}: ${printErrors(parsed.errors)}`, NARRATE);
+  const data = parsed.data;
   return {
     json,
     sampleRate: data.sample_rate,
@@ -43,11 +50,7 @@ export function parseNarration(json: string): Narration {
 
 /** Reads `narration.meta.json`. */
 export async function readNarration(capabilities: Capabilities<FsCapability>, file: string): Promise<Narration> {
-  try {
-    return parseNarration(await capabilities.fs.readFile(file, "utf8"));
-  } catch (e) {
-    throw new Error(`${file}: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
-  }
+  return parseNarration(await capabilities.fs.readFile(file, "utf8"), file);
 }
 
 /** Chapter `index`; throws past the last one. */
@@ -92,7 +95,7 @@ export function speechStart(cue: NarrationCue): number {
 export function cueWindow(n: Narration, index: number, cue: number, frames: number): [number, number] {
   const list = chapterCues(n, index);
   const start = list[cue];
-  if (!start) throw new Error(`Cue ${String(cue)} is not in 0-${String(list.length - 1)}`);
+  if (!start) fault(`Cue ${String(cue)} is not in 0-${String(list.length - 1)}`, "give a line of the chapter file");
   const frame = (sample: number): number => roundEven((sample / n.sampleRate) * LOTTIE_FPS);
   const f0 = frame(chapterAt(n, index).startFrame);
   const next = list[cue + 1];

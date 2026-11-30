@@ -17,6 +17,7 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import type { ProjectDefinition, ChapterDefinition } from "@beff/lonim";
+import { parseJson } from "@beff/lonim/errors";
 import { chapterNames, slugOf } from "@beff/lonim/run";
 import type { FsCapability } from "./capabilities.ts";
 import { workspaceCache } from "./cache.ts";
@@ -63,10 +64,11 @@ export interface LoadedProject extends Project {
 }
 
 /** True when `file` exists. */
-export async function exists(capabilities: Capabilities<FsCapability>, file: string): Promise<boolean> {
+export async function exists(capabilities: Capabilities<FsCapability>, file: string | URL): Promise<boolean> {
   try {
     await capabilities.fs.access(file);
     return true;
+    // oxlint-disable-next-line lonim/no-catch -- this is the check that a file exists
   } catch {
     return false;
   }
@@ -82,12 +84,7 @@ export async function findWorkspace(
   for (let dir = cwd; ; dir = path.dirname(dir)) {
     const file = path.join(dir, "package.json");
     if (await exists(capabilities, file)) {
-      let data: unknown;
-      try {
-        data = JSON.parse(await capabilities.fs.readFile(file, "utf8"));
-      } catch (e) {
-        throw new Error(`${file}: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
-      }
+      const data = parseJson(await capabilities.fs.readFile(file, "utf8"), file, "correct the JSON of this file");
       const parsed = Parsers.PackageJson.safeParse(data);
       if (!parsed.success) {
         throw new Error(

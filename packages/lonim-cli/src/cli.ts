@@ -96,6 +96,7 @@ async function main(argv: readonly string[]): Promise<number> {
           // The folder went away: any of its modules may have changed.
           watcher.on("error", () => changed(null));
           return watcher;
+          // oxlint-disable-next-line lonim/no-catch -- a folder that cannot be watched is not watched
         } catch {
           return { close: () => undefined };
         }
@@ -116,6 +117,7 @@ async function main(argv: readonly string[]): Promise<number> {
 
 try {
   process.exitCode = await main(process.argv.slice(2));
+  // oxlint-disable-next-line lonim/no-catch -- the CLI boundary: it prints the error and sets the exit code
 } catch (e) {
   capabilities.log.err(problemsText(capabilities, e));
   process.exitCode = 1;

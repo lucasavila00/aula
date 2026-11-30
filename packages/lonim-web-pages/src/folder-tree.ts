@@ -3,7 +3,7 @@
 // are found by polling: once a second, the modification time of each file read so far
 // (FileSystemObserver is not in every browser yet).
 
-import type { FilesLike } from "lonim-app";
+import { fileIn, folderIn, type FilesLike } from "lonim-app";
 
 /** How often the files read are checked for changes, in milliseconds. */
 const POLL_MS = 1000;
@@ -16,29 +16,24 @@ export function folderTree(
   /** Each file read, with its modification time then. */
   const seen = new Map<string, number>();
   const folder = async (parts: readonly string[]): Promise<FileSystemDirectoryHandle | null> => {
-    let at = root;
-    for (const part of parts) {
-      try {
-        at = await at.getDirectoryHandle(part);
-      } catch {
-        return null;
-      }
-    }
+    let at: FileSystemDirectoryHandle | null = root;
+    for (const part of parts) at = at && (await folderIn(at, part));
     return at;
+  };
+  /** The file at `path`, or null. */
+  const file = async (path: string): Promise<File | null> => {
+    const parts = path.split("/").filter(Boolean);
+    const name = parts.pop();
+    const parent = name === undefined ? null : await folder(parts);
+    const handle = parent && name !== undefined ? await fileIn(parent, name) : null;
+    return handle ? handle.getFile() : null;
   };
   return {
     read: async (path) => {
-      const parts = path.split("/").filter(Boolean);
-      const name = parts.pop();
-      const parent = name === undefined ? null : await folder(parts);
-      if (!parent || name === undefined) return null;
-      try {
-        const file = await (await parent.getFileHandle(name)).getFile();
-        seen.set(path, file.lastModified);
-        return await file.text();
-      } catch {
-        return null;
-      }
+      const found = await file(path);
+      if (!found) return null;
+      seen.set(path, found.lastModified);
+      return found.text();
     },
     list: async (path) => {
       const at = await folder(path.split("/").filter(Boolean));
@@ -57,13 +52,7 @@ export function folderTree(
         void (async () => {
           const paths: string[] = [];
           for (const [path, time] of seen) {
-            const parts = path.split("/");
-            const name = parts.pop() ?? "";
-            const now = await folder(parts)
-              .then(async (parent) =>
-                parent ? (await (await parent.getFileHandle(name)).getFile()).lastModified : null,
-              )
-              .catch(() => null);
+            const now = (await file(path))?.lastModified ?? null;
             if (now === time) continue;
             paths.push(path);
             if (now === null) seen.delete(path);

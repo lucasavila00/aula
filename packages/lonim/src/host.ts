@@ -34,6 +34,7 @@ function run(id: number, args: unknown[]): { ok: true; value: unknown } | { ok: 
   try {
     const value: unknown = Reflect.apply(f, undefined, args);
     return { ok: true, value };
+    // oxlint-disable-next-line lonim/no-catch -- the engine host: a callback's error is kept and thrown again after the engine call
   } catch (e) {
     pending.push(e);
     return { ok: false };

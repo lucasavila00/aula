@@ -7,6 +7,9 @@
     "import",
     "vitest"
   ],
+  "jsPlugins": [
+    "./scripts/lint-plugin.ts"
+  ],
   "categories": {
     "correctness": "error",
     "suspicious": "error"
@@ -108,7 +111,8 @@
         "name": "performance",
         "message": "Take it as a DIY capability (fs, clock, spawn, env...) from the entry point; only the entry files touch it."
       }
-    ]
+    ],
+    "lonim/no-catch": "error"
   },
   "ignorePatterns": [
     "**/generated/**",
