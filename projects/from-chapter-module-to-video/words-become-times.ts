@@ -272,7 +272,7 @@ export default defineChapter({
       }),
       say("Each cue is spoken alone. eSpeak turns its words into British English phonemes."),
       show(
-        "the code panel leaves; one paragraph cue lifts off the time line, and its words break into a strip of small phoneme squares",
+        "the code panel leaves; one paragraph cue lifts off the time line into a small grey eSpeak NG box, and comes out as a strip of small phoneme squares",
         (s) => {
           const spoken = cues[SPOKEN] ?? line;
           s.play(m.FadeOut(panel), m.FadeOut(highlight), m.FadeOut(webApp), ...names.map((n) => m.FadeOut(n)), {
@@ -404,7 +404,7 @@ export default defineChapter({
       }),
       say("Change one word, and the hash changes. The old narration is never used for the new text."),
       show(
-        "one word tick turns teal, the hash on the folder changes, and a new empty folder block appears beside the old one",
+        "one word tick turns teal; a new empty folder block appears beside the old one, with a new hash, and the old folder does not change",
         (s) => {
           const big = stored.copy();
           s.play(big.animate.scale(10 / big.width).moveTo([0, 2.0]), { runTime: 1.0 });

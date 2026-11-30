@@ -203,19 +203,22 @@ export default defineChapter({
         labels: ["esbuild", "bundle", "engine"],
       }),
       say("In the page, esbuild, built as WebAssembly, bundles the chapter modules from those files."),
-      show("chapter tiles ride the files arrow into the browser and merge into one grey bundle block", (s) => {
-        // The names of the first paragraph leave; the arrows stay.
-        s.play(m.FadeOut(server.name), ...feedNames.map((n) => m.FadeOut(n)), { runTime: 0.3 });
-        // The esbuild box comes after the tiles, so the tiles pass under it.
-        s.play(...modules.map((t) => m.FadeIn(t)), m.FadeIn(esbuild), { runTime: 0.4 });
-        s.play(m.LaggedStart(...modules.map((t) => t.animate.moveTo(esbuildFrame.getCenter())), { lagRatio: 0.25 }), {
-          runTime: 1.0,
-        });
-        s.play(m.LaggedStart(...modules.map((t) => t.animate.moveTo(bundle.getCenter())), { lagRatio: 0.25 }), {
-          runTime: 0.8,
-        });
-        s.play(m.ReplacementTransform(m.VGroup(...modules), bundle), m.FadeIn(bundleName), { runTime: 0.8 });
-      }),
+      show(
+        "chapter tiles ride the files arrow into the browser, pass through a small grey esbuild box and merge into one grey bundle block",
+        (s) => {
+          // The names of the first paragraph leave; the arrows stay.
+          s.play(m.FadeOut(server.name), ...feedNames.map((n) => m.FadeOut(n)), { runTime: 0.3 });
+          // The esbuild box comes after the tiles, so the tiles pass under it.
+          s.play(...modules.map((t) => m.FadeIn(t)), m.FadeIn(esbuild), { runTime: 0.4 });
+          s.play(m.LaggedStart(...modules.map((t) => t.animate.moveTo(esbuildFrame.getCenter())), { lagRatio: 0.25 }), {
+            runTime: 1.0,
+          });
+          s.play(m.LaggedStart(...modules.map((t) => t.animate.moveTo(bundle.getCenter())), { lagRatio: 0.25 }), {
+            runTime: 0.8,
+          });
+          s.play(m.ReplacementTransform(m.VGroup(...modules), bundle), m.FadeIn(bundleName), { runTime: 0.8 });
+        },
+      ),
       say("Then the page runs the same read and render functions as the command line tool, on the same engine."),
       show(
         "the bundle block opens into the row column, and the violet engine box from the earlier chapters slides in beside it, inside the browser",
