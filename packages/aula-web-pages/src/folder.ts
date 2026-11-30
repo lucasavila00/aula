@@ -7,8 +7,9 @@ import { folderTree } from "./folder-tree.ts";
 
 /** The browser's folder access, from the entry file. */
 export interface FolderAccess {
-  /** Asks the viewer for a folder; null when the browser has no File System Access API. */
-  pick(): Promise<FileSystemDirectoryHandle> | null;
+  /** Asks the viewer for a folder: the folder, or null when the viewer closed the picker; null
+   * (no promise) when the browser has no File System Access API. */
+  pick(): Promise<FileSystemDirectoryHandle | null> | null;
   /** The folder opened last, or null. */
   recall(): Promise<FileSystemDirectoryHandle | null>;
   remember(folder: FileSystemDirectoryHandle): Promise<void>;
@@ -41,35 +42,31 @@ export function folderFiles(access: FolderAccess): FilesModule {
         await access.remember(folder);
         changed();
       };
-      /** Runs `work`; the page shows its error (a closed picker is no error). */
-      const run = (work: () => Promise<void>): void => {
-        // oxlint-disable-next-line aula/no-catch -- the page's top level: it shows the error
-        work().catch((error: unknown) => {
-          if (error instanceof DOMException && error.name === "AbortError") return;
-          fail(`The folder could not open: ${error instanceof Error ? error.message : String(error)}`);
-        });
+      // An error goes up to the page's error listener, which shows it.
+      const choose = async (): Promise<void> => {
+        const last = files ? null : await access.recall();
+        if (last && (await access.permitted(last, true))) {
+          await open(last);
+          return;
+        }
+        const picking = access.pick();
+        if (!picking) {
+          fail("This browser cannot open folders (the File System Access API): use Chrome or Edge.");
+          return;
+        }
+        const folder = await picking;
+        if (folder) await open(folder);
       };
-      button.addEventListener("click", () => {
-        run(async () => {
-          const last = files ? null : await access.recall();
-          if (last && (await access.permitted(last, true))) {
-            await open(last);
-            return;
-          }
-          const picking = access.pick();
-          if (!picking) {
-            fail("This browser cannot open folders (the File System Access API): use Chrome or Edge.");
-            return;
-          }
-          await open(await picking);
-        });
-      });
-      run(async () => {
+      const reopen = async (): Promise<void> => {
         const last = await access.recall();
         if (!last) return;
         if (await access.permitted(last, false)) await open(last);
         else button.textContent = `Open ${last.name} again`;
+      };
+      button.addEventListener("click", () => {
+        void choose();
       });
+      void reopen();
     },
   };
 }

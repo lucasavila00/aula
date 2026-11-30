@@ -8,10 +8,8 @@ import { pathToFileURL } from "node:url";
 
 import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
-import { fault } from "@beff/aula/errors";
 
 import * as Engine from "@beff/aula";
-import * as Run from "@beff/aula/run";
 import type { Host } from "@beff/aula/run";
 import type { Diagnostic, ChapterText, Theme } from "@beff/aula/text";
 import type { FsCapability, RunnerLike } from "./capabilities.ts";
@@ -62,11 +60,14 @@ const GLUE = [
 /** Counts the Lottie files written, for unique temporary names. */
 let writes = 0;
 
-/** How the runner names stack frames: absolute paths of the workspace, from its root. */
-function host(root: string): Host {
+/** How the runner names stack frames: absolute paths of the workspace's own files, from its
+ * root. Installed packages are not the workspace's. */
+export function host(root: string): Host {
   return {
     name: (file) =>
-      file.startsWith("/") && !GLUE.some((g) => file.startsWith(g)) ? path.relative(root, file) : undefined,
+      file.startsWith("/") && !file.includes("/node_modules/") && !GLUE.some((g) => file.startsWith(g))
+        ? path.relative(root, file)
+        : undefined,
   };
 }
 
@@ -74,27 +75,15 @@ function propertyOf(e: unknown, key: string): unknown {
   return typeof e === "object" && e !== null ? Reflect.get(e, key) : undefined;
 }
 
-/** The diagnostic of a thrown value: the first frame in the chapter file is the location, the
- * kit frames before it are the stack. */
-function diagnosticOf(thrown: unknown, root: string, chapter: string): Diagnostic {
-  return Run.diagnosticOf(thrown, chapter, host(root));
-}
-
-/** Imports the entry module, and with it every project and chapter module. An import error or a
- * wrong export throws Problems at its `file:line:col`. */
+/** Imports the entry module, and with it every project and chapter module. A wrong export throws
+ * Problems; an import error goes up as it is, and the CLI reports it at its line. */
 export async function loadProjects(
   capabilities: Capabilities<FsCapability>,
   workspace: RunnerWorkspace,
 ): Promise<LoadedProject[]> {
   const { root, entry } = workspace;
   const rel = path.relative(root, entry);
-  let module: unknown;
-  try {
-    module = await import(pathToFileURL(entry).href);
-    // oxlint-disable-next-line aula/no-catch -- the engine host: an error of a project, chapter or kit module becomes a diagnostic at its line
-  } catch (e) {
-    throw new Problems(await withSources(capabilities, root, [diagnosticOf(e, root, entry)]));
-  }
+  const module: unknown = await import(pathToFileURL(entry).href);
   const list: unknown = propertyOf(module, "default");
   const at = { file: rel, line: 1, col: 0 };
   if (!Array.isArray(list)) {
@@ -184,16 +173,7 @@ export function inProcess(capabilities: Capabilities<FsCapability>, workspace: R
 
 /** What the runner needs of `workspace`: the `theme` export of its theme module. */
 export async function runnerWorkspace(workspace: Workspace): Promise<RunnerWorkspace> {
-  let themeFile: string;
-  try {
-    themeFile = createRequire(path.join(workspace.root, "package.json")).resolve(workspace.theme);
-    // oxlint-disable-next-line aula/no-catch -- require.resolve throws a bare "Cannot find module"; this error names the package.json field to fix
-  } catch (e) {
-    fault(
-      `the theme module "${workspace.theme}" (package.json "aula".theme) cannot be found from ${workspace.root} (${e instanceof Error ? e.message : String(e)})`,
-      'install it, or correct "theme" in package.json',
-    );
-  }
+  const themeFile = createRequire(path.join(workspace.root, "package.json")).resolve(workspace.theme);
   const parsed = Parsers.ThemeModule.safeParse(await import(pathToFileURL(themeFile).href));
   if (!parsed.success) {
     throw new Error(

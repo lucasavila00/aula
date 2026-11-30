@@ -131,7 +131,8 @@ export async function serve(
 function narrator(capabilities: Capabilities<KokoroCapability | LocksCapability | LogCapability>): {
   speak(text: string, speed: number): Promise<SpeakAnswer>;
 } {
-  let queue: Promise<unknown> = Promise.resolve();
+  // The turn of the text that speaks last: it resolves when that text is done, said or failed.
+  let turn: Promise<void> = Promise.resolve();
   const speak = async (text: string, speed: number): Promise<SpeakAnswer> => {
     const release = await capabilities.locks.heavy({
       onWait: () => {
@@ -147,11 +148,17 @@ function narrator(capabilities: Capabilities<KokoroCapability | LocksCapability 
     }
   };
   return {
-    speak: (text, speed) => {
-      const next = queue.then(() => speak(text, speed));
+    speak: async (text, speed) => {
+      const before = turn;
+      const { promise, resolve: done } = Promise.withResolvers<void>();
+      turn = promise;
+      await before;
       // A failed text fails its own request; the next text still runs.
-      queue = Promise.allSettled([next]);
-      return next;
+      try {
+        return await speak(text, speed);
+      } finally {
+        done();
+      }
     },
   };
 }
@@ -216,7 +223,7 @@ async function workspaceFile(
     return true;
   }
   const target = join(root, ...parts);
-  if (!(await exists(capabilities, target))) {
+  if (!exists(capabilities, target)) {
     notFound(request, response);
     return true;
   }

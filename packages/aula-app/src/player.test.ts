@@ -38,7 +38,7 @@ function setup(chapters: number[]) {
   const audio = { time: () => time, advance: (seconds: number) => (time += seconds) };
   const capabilities = Capabilities.create<AudioCapability | BuildCapability | ClockCapability | VideosCapability>({
     videos: {
-      list: () => Promise.resolve([]),
+      list: () => Promise.resolve({ _tag: "Right", right: [] }),
       chapter: (_slug, index): Promise<ChapterFiles> => {
         loads.push(index);
         return Promise.resolve({ wav: wav(chapters[index] ?? 0), animation: { fr: 10, layers: [] } });

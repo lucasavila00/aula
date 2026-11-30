@@ -156,20 +156,12 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     silence();
   };
 
-  /** Runs `work`; its error shows while `current` is the video. */
-  const run = (current: Video, work: Promise<unknown>): void => {
-    // oxlint-disable-next-line aula/no-catch -- the app's top level: the player shows the error
-    work.catch((error: unknown) => {
-      if (current === video) view.fail(`The video could not load: ${String(error)}`);
-    });
-  };
-
   const seek = (seconds: number): void => {
     if (!video) return;
     const current = video;
     anchor = Math.min(Math.max(seconds, 0), current.duration);
     ended = false;
-    run(current, capabilities.build.seek(current.slug, anchor));
+    void capabilities.build.seek(current.slug, anchor);
     schedule();
   };
 
@@ -189,6 +181,11 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   const load = async (current: Video, index: number): Promise<void> => {
     const revision = current.revisions[index] ?? 0;
     const files = await capabilities.videos.chapter(current.slug, index);
+    // The build stopped before this chapter: its progress shows why.
+    if (files === null) {
+      current.requested[index] = false;
+      return;
+    }
     const decoded = samples(files.wav);
     if (current !== video) return;
     if ((current.revisions[index] ?? 0) !== revision) {
@@ -245,7 +242,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       chapters.forEach((chapter, index) => {
         if (!chapter.ready || current.requested[index]) return;
         current.requested[index] = true;
-        run(current, load(current, index));
+        void load(current, index);
       });
       if (playing && !running) schedule();
       view.status(progress.status ?? "");
@@ -277,7 +274,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       };
       video = current;
       view.build("running");
-      run(current, follow(current));
+      void follow(current);
     },
     toggle: () => {
       capabilities.audio.unlock();

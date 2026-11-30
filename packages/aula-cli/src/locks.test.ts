@@ -1,4 +1,5 @@
-import * as fs from "node:fs/promises";
+import { existsSync } from "node:fs";
+import * as fsPromises from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -6,9 +7,11 @@ import { expect, test } from "vitest";
 
 import { createLocks } from "./locks.ts";
 
+const fs = { ...fsPromises, existsSync };
+
 // Two lock sets, as two processes have: each SQLite connection holds its own file lock.
 const twoProcesses = async () => {
-  const folder = await fs.mkdtemp(path.join(os.tmpdir(), "aula-locks-"));
+  const folder = await fsPromises.mkdtemp(path.join(os.tmpdir(), "aula-locks-"));
   const errors: string[] = [];
   const files = { heavy: path.join(folder, "heavy.lock"), projects: path.join(folder, "projects") };
   const log = { out: () => undefined, write: () => undefined, err: (line: string) => void errors.push(line) };

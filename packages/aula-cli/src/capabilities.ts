@@ -4,17 +4,18 @@
 
 import type { Capability } from "@beff/diy";
 import type { spawn } from "node:child_process";
+import type { existsSync } from "node:fs";
 import type * as fsPromises from "node:fs/promises";
 
 import type { Diagnostic, ChapterText, ScriptCue } from "@beff/aula/text";
 import type { Speech } from "@beff/aula-narration";
 import type { Project } from "./project.ts";
 
-/** The file operations the tools use: a subset of `node:fs/promises`. */
-type FsLike = Pick<
-  typeof fsPromises,
-  "readFile" | "writeFile" | "rename" | "rm" | "mkdir" | "access" | "readdir" | "stat"
->;
+/** The file operations the tools use: a subset of `node:fs/promises`, and `existsSync`, which
+ * never throws. */
+type FsLike = Pick<typeof fsPromises, "readFile" | "writeFile" | "rename" | "rm" | "mkdir" | "readdir" | "stat"> & {
+  existsSync: typeof existsSync;
+};
 export type FsCapability = Capability<"fs", FsLike>;
 
 /** Time: `now()` in milliseconds (monotonic), `timeout(seconds)` an AbortSignal that fires then. */

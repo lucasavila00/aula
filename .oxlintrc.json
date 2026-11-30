@@ -112,6 +112,7 @@
         "message": "Take it as a DIY capability (fs, clock, spawn, env...) from the entry point; only the entry files touch it."
       }
     ],
+    "no-underscore-dangle": ["error", { "allow": ["_tag"] }],
     "aula/no-catch": "error"
   },
   "ignorePatterns": [

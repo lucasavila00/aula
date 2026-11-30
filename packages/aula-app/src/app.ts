@@ -3,6 +3,7 @@
 // (src/browser.ts), the build's default settings and the entry's files module.
 
 import { Capabilities } from "@beff/diy";
+import type { Either } from "@beff/aula/errors";
 
 import type { ChapterStore, ChapterStoreCapability } from "./build/narration.ts";
 import { localVideos, type WorkspaceCapability } from "./build/videos.ts";
@@ -33,8 +34,12 @@ export interface Services {
   audio: Capabilities<AudioCapability>["audio"];
   /** The narrator of a setting. */
   narrator(setting: NarratorSetting): NarratorLike;
-  /** The projects of a workspace's files, bundled and loaded in this page. */
-  projects(files: FilesLike): Promise<LocalProject[]>;
+  /** The projects of a workspace's files, bundled and loaded in this page; a Left has the error
+   * of the workspace's code. */
+  projects(files: FilesLike): Promise<Either<string, LocalProject[]>>;
+  /** Calls `show` with the message of each error that went up to the page (its `error` and
+   * `unhandledrejection` events). */
+  onError(show: (message: string) => void): void;
   /** Narrated chapters, kept between visits. */
   store: ChapterStore;
   settings: SettingsStorage;
@@ -74,7 +79,7 @@ export function runApp(services: Services, defaults: Settings, files: FilesModul
         workspace: {
           projects: async () => {
             const workspace = files.files();
-            return workspace ? services.projects(workspace) : [];
+            return workspace ? services.projects(workspace) : { _tag: "Right", right: [] };
           },
         },
         store: services.store,
@@ -86,6 +91,10 @@ export function runApp(services: Services, defaults: Settings, files: FilesModul
     Capabilities.create<BuildCapability | VideosCapability>({ videos: built.videos, build: built.build }),
   );
   const page = new Page(document);
+  // The one handler of the page: an error that went up shows here.
+  services.onError((message) => {
+    page.fail(message);
+  });
   const player = createPlayer(all, page);
   page.wire(player, (level) => {
     all.audio.volume(level);
@@ -97,14 +106,14 @@ export function runApp(services: Services, defaults: Settings, files: FilesModul
   };
   services.frame(tick);
   const list = async (): Promise<void> => {
-    try {
-      page.videos(await all.videos.list(), (slug) => {
-        player.choose(slug);
-      });
-      // oxlint-disable-next-line aula/no-catch -- the app's top level: it shows the error
-    } catch (error) {
-      page.fail(`The videos could not load: ${error instanceof Error ? error.message : String(error)}`);
+    const videos = await all.videos.list();
+    if (videos._tag === "Left") {
+      page.fail(`The videos could not load: ${videos.left}`);
+      return;
     }
+    page.videos(videos.right, (slug) => {
+      player.choose(slug);
+    });
   };
   wireSettings(
     document,
