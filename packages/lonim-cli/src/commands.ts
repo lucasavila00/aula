@@ -14,6 +14,7 @@ import type {
   EngineCapability,
   EnvCapability,
   FsCapability,
+  KokoroCapability,
   LocksCapability,
   LogCapability,
   RenderCapability,
@@ -57,6 +58,7 @@ type Heavy = Capabilities<
   | EngineCapability
   | EnvCapability
   | FsCapability
+  | KokoroCapability
   | LocksCapability
   | LogCapability
   | RenderCapability
@@ -110,15 +112,15 @@ async function withProjectLock<T>(
 /** The narration of `chapters` from the cache; when there is none, narrates them holding the
  * heavy lock, and removes the narrations of older texts. The caller holds the project lock. */
 async function narrated(
-  capabilities: Capabilities<EngineCapability | FsCapability | LocksCapability | SpawnCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability | KokoroCapability | LocksCapability | LogCapability>,
   project: Project,
   chapters: readonly ChapterText[],
 ): Promise<Narration> {
   const cached = await cachedNarration(capabilities, project, chapters);
   if (cached !== null) return cached;
   const folder = narrationFolder(project, chapters);
-  const file = await writeScript(capabilities, project, chapters);
-  await withHeavy(capabilities, () => narrateScript(capabilities, file, folder));
+  const { file, json } = await writeScript(capabilities, project, chapters);
+  await withHeavy(capabilities, () => narrateScript(capabilities, file, json, folder));
   const parent = path.dirname(folder);
   for (const name of await capabilities.fs.readdir(parent)) {
     if (name !== path.basename(folder)) {
@@ -126,7 +128,7 @@ async function narrated(
     }
   }
   const made = await cachedNarration(capabilities, project, chapters);
-  if (made === null) throw new Error(`narrate.py wrote no narration to ${folder}`);
+  if (made === null) throw new Error(`the narration wrote nothing to ${folder}`);
   return made;
 }
 
@@ -134,7 +136,7 @@ async function narrated(
  * the current text. */
 export async function narrate(
   capabilities: Capabilities<
-    EngineCapability | FsCapability | LocksCapability | LogCapability | RunnerCapability | SpawnCapability
+    EngineCapability | FsCapability | LocksCapability | LogCapability | RunnerCapability | KokoroCapability
   >,
   workspace: Workspace,
   project: Project,

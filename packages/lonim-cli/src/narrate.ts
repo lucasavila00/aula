@@ -1,118 +1,85 @@
-// Narration of a video's script (`script.json`: the title, then each chapter's heading and
-// paragraphs) with Kokoro v1.0 and the `bf_emma` voice, by the Python script
-// `narration/narrate.py`, run with `uv run` (MLX on the GPU on Apple Silicon, ONNX Runtime's CPU
-// provider elsewhere) as a child process. It writes `narration.wav` and `narration.meta.json`
-// (the word timings). `startSpeaker` keeps one such process to speak single texts (`lonim
-// web`'s narration route). The caller holds the host's heavy lock while the child speaks.
+// Narration of a video's script (the engine's `narrationScript`: the title, then each chapter's
+// heading and paragraphs) with @beff/lonim-narration and Kokoro on the CPU (src/kokoro.ts). It
+// writes `narration.wav` and `narration.meta.json` (the cues, the chapters and the word
+// timings). The caller holds the host's heavy lock.
 
 import path from "node:path";
-import readline from "node:readline";
-import { fileURLToPath } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
+import { chaptersOf, MODEL, narrateCues, REVISION, VOICE } from "@beff/lonim-narration";
 
-import type { FsCapability, LogCapability, SpawnCapability } from "./capabilities.ts";
+import type { FsCapability, KokoroCapability, LogCapability } from "./capabilities.ts";
 import { Parsers } from "./parsers.ts";
-import type { SpeechWord } from "./web/types.ts";
-import { status } from "./process.ts";
 
-/** The narration script's folder: a uv project (pyproject.toml, uv.lock) with narrate.py. */
-const NARRATION = fileURLToPath(new URL("../narration", import.meta.url));
-
-/** `uv run` arguments for narrate.py; uv makes the locked environment on first use. */
-function uvArgs(rest: readonly string[]): string[] {
-  return ["run", "--quiet", "--locked", "--project", NARRATION, path.join(NARRATION, "narrate.py"), ...rest];
+/** A mono 16-bit PCM WAV file of `samples` (clipped to [-1, 1]) at `rate`. */
+export function wav(samples: Float32Array, rate: number): Uint8Array {
+  const bytes = new Uint8Array(44 + samples.length * 2);
+  const view = new DataView(bytes.buffer);
+  const text = (at: number, value: string): void => {
+    for (let i = 0; i < value.length; i++) view.setUint8(at + i, value.charCodeAt(i));
+  };
+  text(0, "RIFF");
+  view.setUint32(4, 36 + samples.length * 2, true);
+  text(8, "WAVE");
+  text(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  text(36, "data");
+  view.setUint32(40, samples.length * 2, true);
+  samples.forEach((sample, i) => {
+    view.setInt16(44 + i * 2, Math.round(Math.min(1, Math.max(-1, sample)) * 32767), true);
+  });
+  return bytes;
 }
 
-/** Narrates `script` into `destination`. A failure leaves
- * the previous outputs in place. Run from the repository root. */
-export function narrate(
-  capabilities: Capabilities<SpawnCapability>,
-  script: string,
+/** Narrates the script `json` (written to `source`) into the folder `destination`. A failure
+ * leaves the previous outputs in place. */
+export async function narrate(
+  capabilities: Capabilities<FsCapability | KokoroCapability | LogCapability>,
+  source: string,
+  json: string,
   destination: string,
 ): Promise<void> {
-  const args = uvArgs([script, "--destination", destination]);
-  return new Promise((resolve, reject) => {
-    const child = capabilities.spawn("uv", args, { stdio: "inherit" });
-    child.on("error", (e) => {
-      reject(new Error(`cannot run uv (narrate.py): ${e.message}`));
-    });
-    child.on("exit", (code, signal) => {
-      if (code === 0) resolve();
-      else reject(new Error(`narrate.py failed: ${status({ code, signal })}`));
-    });
-  });
-}
-
-/** Speech of one text: its samples and each word's start and end, in seconds. */
-export interface Spoken {
-  samples: Float32Array;
-  sampleRate: number;
-  words: SpeechWord[];
-}
-
-/** A Kokoro process that speaks texts (`lonim web`'s `POST /speak`). */
-export interface Speaker {
-  /** Speaks `text` at `speed` (1 is normal). */
-  speak(text: string, speed: number): Promise<Spoken>;
-  /** Ends the process (closing its stdin) and removes the samples folder. */
-  close(): Promise<void>;
-}
-
-/** Starts `narrate.py --serve`, the samples passed through `folder`; resolves once the model
- * is loaded. */
-export async function startSpeaker(
-  capabilities: Capabilities<FsCapability | LogCapability | SpawnCapability>,
-  folder: string,
-): Promise<Speaker> {
-  const args = uvArgs(["--serve", folder]);
-  const child = capabilities.spawn("uv", args, { stdio: ["pipe", "pipe", "inherit"] });
-  const lines = readline.createInterface({ input: child.stdout })[Symbol.asyncIterator]();
-  const exit = new Promise<string>((resolve) => {
-    child.on("error", (e) => {
-      resolve(`cannot run uv (narrate.py): ${e.message}`);
-    });
-    child.on("exit", (code, signal) => {
-      resolve(`narrate.py failed: ${status({ code, signal })}`);
-    });
-  });
-  // Passes the child's output lines on until `wanted` picks one.
-  const read = async <T>(wanted: (line: string) => T | undefined): Promise<T> => {
-    for (;;) {
-      const next = await lines.next();
-      if (next.done === true) throw new Error(await exit);
-      const found = wanted(next.value);
-      if (found !== undefined) return found;
-      capabilities.log.out(next.value);
-    }
-  };
-  await read((line) => (line === "ready" ? true : undefined));
-  return {
-    async speak(text: string, speed: number): Promise<Spoken> {
-      if (!child.stdin.writable) throw new Error("the narrator is closed");
-      child.stdin.write(`${JSON.stringify({ text, speed })}\n`);
-      const answer = await read((line) =>
-        line.startsWith("speech ") || line.startsWith("failed ") ? line : undefined,
-      );
-      if (answer.startsWith("failed ")) throw new Error(`narration failed: ${answer.slice("failed ".length)}`);
-      let event: unknown;
-      try {
-        event = JSON.parse(answer.slice("speech ".length));
-      } catch (e) {
-        throw new Error(`bad speech event: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
-      }
-      const parsed = Parsers.SpeechEvent.parse(event);
-      const bytes = await capabilities.fs.readFile(parsed.samples);
-      await capabilities.fs.rm(parsed.samples, { force: true });
-      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-      const samples = new Float32Array(Math.floor(bytes.byteLength / 4));
-      for (let i = 0; i < samples.length; i++) samples[i] = view.getFloat32(i * 4, true);
-      return { samples, sampleRate: parsed.sample_rate, words: parsed.words };
+  const { cues } = Parsers.NarrationScript.parse(JSON.parse(json));
+  if (!cues.length) throw new Error(`${source}: the script has no cues`);
+  const narrated = await narrateCues(
+    (text, speed) => capabilities.kokoro.speak(text, speed),
+    cues,
+    true,
+    (index) => {
+      const text = cues[index]?.text.slice(0, 70) ?? "";
+      capabilities.log.out(`[${String(index + 1)}/${String(cues.length)}] Narrating: ${text}`);
     },
-    async close(): Promise<void> {
-      child.stdin.end();
-      if (child.exitCode === null && child.signalCode === null) await exit;
-      await capabilities.fs.rm(folder, { recursive: true, force: true });
-    },
+  );
+  const duration = narrated.samples.length / narrated.sampleRate;
+  const meta = {
+    model: MODEL,
+    model_revision: REVISION,
+    precision: "float32",
+    voice: VOICE,
+    language: "en-gb",
+    sample_rate: narrated.sampleRate,
+    backend: capabilities.kokoro.backend,
+    word_timings: "kokoro phoneme durations",
+    source,
+    duration_seconds: Math.round(duration * 1000) / 1000,
+    cues: narrated.cues,
+    chapters: chaptersOf(narrated),
   };
+  // Publish only a complete rendition: write both files, then move them in place.
+  const draft = path.join(destination, ".narration");
+  await capabilities.fs.rm(draft, { recursive: true, force: true });
+  await capabilities.fs.mkdir(draft, { recursive: true });
+  await capabilities.fs.writeFile(path.join(draft, "narration.wav"), wav(narrated.samples, narrated.sampleRate));
+  await capabilities.fs.writeFile(path.join(draft, "narration.meta.json"), `${JSON.stringify(meta, null, 2)}\n`);
+  for (const name of ["narration.wav", "narration.meta.json"]) {
+    await capabilities.fs.rename(path.join(draft, name), path.join(destination, name));
+  }
+  await capabilities.fs.rm(draft, { recursive: true, force: true });
+  capabilities.log.out(`Saved ${path.join(destination, "narration.wav")} (${(duration / 60).toFixed(1)} minutes)`);
 }

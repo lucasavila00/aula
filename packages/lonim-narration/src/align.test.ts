@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { spokenWords, type Timing, wordTimes } from "./align.ts";
 
-/** One timing per character, `step` seconds each (test_align.py's `timed`). */
+/** One timing per character, `step` seconds each. */
 const timed = (phonemes: string, step = 0.1): Timing[] =>
   Array.from(phonemes).map((phoneme, i) => ({ phoneme, start: i * step, end: (i + 1) * step }));
 
@@ -13,7 +13,7 @@ const counts = (text: string, phonemize: (word: string) => string): number[] =>
     .filter(Boolean)
     .map((word) => phonemize(word).split(/\s+/).filter(Boolean).length);
 
-describe("word times, the rules of align.py", () => {
+describe("word times", () => {
   test("spoken words split on spaces", () => {
     expect(spokenWords(timed("ab cd, ef."))).toHaveLength(3);
   });

@@ -7,6 +7,7 @@
 import type { Capability } from "@beff/diy";
 
 import * as Engine from "@beff/lonim";
+import type { NarrationScript } from "@beff/lonim-narration";
 import {
   chapterMeta,
   diagnosticOf,
@@ -20,7 +21,7 @@ import type { FilesLike } from "../capabilities.ts";
 import { Parsers } from "../parsers.ts";
 import { bundle, type Bundle, type Esbuild, resolvePackage } from "./bundle.ts";
 import { mapStack } from "./callsites.ts";
-import type { ChapterMeta, Estimate, NarrationScript } from "./narration.ts";
+import type { ChapterMeta, Estimate } from "./narration.ts";
 
 /** Loads a bundle as a module: its exports, and the URL its stack frames carry (whose source
  * map callsites.ts then knows). */

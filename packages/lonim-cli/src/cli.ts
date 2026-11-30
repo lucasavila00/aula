@@ -16,6 +16,7 @@ import type {
   EngineCapability,
   EnvCapability,
   FsCapability,
+  KokoroCapability,
   LocksCapability,
   LogCapability,
   RenderCapability,
@@ -24,6 +25,7 @@ import type {
   WatchCapability,
 } from "./capabilities.ts";
 import { userCache } from "./cache.ts";
+import { createKokoro } from "./kokoro.ts";
 import { createLocks } from "./locks.ts";
 import { createRender } from "./render.ts";
 
@@ -59,9 +61,23 @@ const locks = createLocks(base, {
   projects: ".cache/lonim",
 });
 const render = createRender(base, process.execPath);
+// lonim's user cache folder: the workspaces' work files, and Kokoro's model files. MLX on Apple
+// Silicon.
+const cacheRoot = userCache(process.platform, os.homedir(), process.env);
+const kokoro = createKokoro(
+  base,
+  fetch,
+  path.join(cacheRoot, "models"),
+  process.platform === "darwin" && process.arch === "arm64",
+);
 const capabilities = Capabilities.extend(
   base,
-  Capabilities.create<EngineCapability | LocksCapability | RenderCapability>({ engine, locks, render }),
+  Capabilities.create<EngineCapability | KokoroCapability | LocksCapability | RenderCapability>({
+    engine,
+    kokoro,
+    locks,
+    render,
+  }),
 );
 
 async function main(argv: readonly string[]): Promise<number> {
@@ -72,7 +88,7 @@ async function main(argv: readonly string[]): Promise<number> {
     return 0;
   }
   const cwd = process.cwd();
-  const workspace = await findWorkspace(capabilities, cwd, userCache(process.platform, os.homedir(), process.env));
+  const workspace = await findWorkspace(capabilities, cwd, cacheRoot);
   process.chdir(workspace.root);
   const args = parse(rest, optionsOf(command));
   if (command === "web") {

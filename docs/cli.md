@@ -87,7 +87,7 @@ It prints the name of each step, the progress counts and the two paths.
 
 ## Files
 
-- Work files go to lonim's cache folder, one folder for each workspace and project: `~/Library/Caches/lonim/` on macOS, `$XDG_CACHE_HOME/lonim/` or `~/.cache/lonim/` on Linux, and `%LOCALAPPDATA%\lonim\` on Windows. Work files are the narration, the Lottie files and the chapter videos. The narration is kept by its spoken text, so a narration of an older text is never used.
+- Work files go to lonim's cache folder, one folder for each workspace and project: `~/Library/Caches/lonim/` on macOS, `$XDG_CACHE_HOME/lonim/` or `~/.cache/lonim/` on Linux, and `%LOCALAPPDATA%\lonim\` on Windows. Work files are the narration, the Lottie files, the chapter videos and the Kokoro model files. The narration is kept by its spoken text, so a narration of an older text is never used.
 - Results go to the paths that the commands take: `preview` writes to `<folder>`, and `render` writes `<file.mp4>` and `<file>.srt`.
 
 ## Locks

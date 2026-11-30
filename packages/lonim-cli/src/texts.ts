@@ -68,18 +68,19 @@ export function narrationFolder(project: Project, chapters: readonly ChapterText
   return path.join(project.cache, "narration", hashOf(JSON.stringify(spoken)));
 }
 
-/** Writes the narration script that `narrate.py` speaks (`script.json`: the title, then each
- * chapter's heading and paragraphs) into the narration folder of `chapters`; returns its path. */
+/** Writes the narration script (`script.json`: the title, then each chapter's heading and
+ * paragraphs) into the narration folder of `chapters`; returns its path and text. */
 export async function writeScript(
   capabilities: Capabilities<EngineCapability | FsCapability>,
   project: Project,
   chapters: readonly ChapterText[],
-): Promise<string> {
+): Promise<{ file: string; json: string }> {
   const folder = narrationFolder(project, chapters);
   await capabilities.fs.mkdir(folder, { recursive: true });
   const file = path.join(folder, "script.json");
-  await capabilities.fs.writeFile(file, capabilities.engine.narrationScript(project.title, chapters));
-  return file;
+  const json = capabilities.engine.narrationScript(project.title, chapters);
+  await capabilities.fs.writeFile(file, json);
+  return { file, json };
 }
 
 /** The narration of the current text (`chapters`) from the cache, or null when there is none. */

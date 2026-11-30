@@ -1,5 +1,5 @@
 // Two structural rules of the public packages:
-// - nothing in packages/lonim or packages/lonim-cli imports a userspace package (`example-*`) or
+// - nothing in packages/lonim, packages/lonim-narration or packages/lonim-cli imports a userspace package (`example-*`) or
 //   a path outside its own package;
 // - no hand-written TypeScript type or interface mirrors a WIT type: the engine-facing types
 //   come only from the jco output of crates/lonim-wasm/wit/engine.wit.
@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
 const PACKAGES = fileURLToPath(new URL("../..", import.meta.url));
-const PUBLIC = ["lonim", "lonim-cli"].map((name) => path.join(PACKAGES, name));
+const PUBLIC = ["lonim", "lonim-narration", "lonim-cli"].map((name) => path.join(PACKAGES, name));
 const WIT = path.join(PACKAGES, "../crates/lonim-wasm/wit/engine.wit");
 
 function sources(folder: string): string[] {
