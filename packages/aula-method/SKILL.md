@@ -69,7 +69,7 @@ If the workspace does not exist, make it first. Refer to [Set up a workspace](#s
 2. Choose the chapters: one idea for each chapter, a first move that shows the central object, a recap last (Scripts 9).
 3. Write the project module: the `title`, the `storyboard` header (the recurring objects, symbols and colours, and what the sizes mean) and the `chapters` in order.
 4. For each chapter, write the `heading`, the `metaphor` and the rows: `paragraph({ sources, mechanism, labels })`, `say(text)` and `show(note)`. Write the `say` rows and the notes together (Scripts 6).
-5. Run `aula check <project>`. Fix each finding.
+5. Run `aula check <project>` and the sources check of the workspace (`check-sources.ts`). Fix each finding.
 
 **Exit**: no findings, on the estimated clock. Then step 2.
 
@@ -164,7 +164,7 @@ A rewrite uses the same steps. The size of the change selects the first step.
 A project writes its own short skill. It says "follow the aula skill", and adds only what is about the project:
 
 - **Where things are**: the project folder, the kit, the project guide.
-- **Sources**: what a source is, how a paragraph names it, and the check that it exists.
+- **Sources**: what a source is and how a paragraph names it. A path is checked by the sources check, not by the reviewer.
 - **Rules**: the project guide adds rules. A rule that replaces a rule of RULES.md names it.
 - **Rubric**: extra review items. Each item is blocking or polish.
 - **Pipeline**: extra inputs, commands or gates for a step, by the number of the step. The order of the steps does not change.
@@ -186,5 +186,6 @@ A workspace has these files:
 | `projects/<slug>/index.ts` | The project module: `export default defineProject({ title, storyboard, chapters })`. |
 | `projects/<slug>/<chapter>.ts` | One chapter module for each chapter: `export default defineChapter({ heading, metaphor, rows })`. |
 | `notes/` | The sources, if the project skill gives no other place. |
+| `check-sources.ts` | The sources check: each path in a paragraph's `sources` is a file of the workspace. The workspace's `check` script runs it. Refer to [Kits](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md#check-the-sources). |
 
 For the setup, read [Getting started](https://github.com/lucasavila00/aula/blob/main/docs/agents/getting-started.md). [Chapters](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md), [API](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md) and [CLI](https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md) have the chapter format, the `m` API and the commands.

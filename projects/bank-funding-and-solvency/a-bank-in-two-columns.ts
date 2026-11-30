@@ -3,9 +3,8 @@ import { m, defineChapter, say, show } from "@beff/aula";
 import { kit } from "example-kit";
 import { paragraph } from "./paragraph.ts";
 
-const WIKI = "wiki/rompiendo/bank-funding-and-solvency.md";
-const EPISODE_346 =
-  "library/rompiendo-la-banca/2023-03-26-episodio-346-es-el-primer-mundo-no-me-van-a-cagar/summary-en.md";
+/** The sources of the chapter: the notes of the project. */
+const NOTES = "projects/bank-funding-and-solvency/notes.md";
 
 // Every balance sheet obeys the accounting rule: cash out removes an equal liability,
 // cash in adds one, and equity (derived by `BalanceSheet`) moves only with losses.
@@ -65,7 +64,7 @@ export default defineChapter({
 
     return [
       paragraph({
-        sources: [WIKI],
+        sources: [NOTES],
         mechanism: "what a bank owns stands on the left, what it owes on the right.",
         labels: ["loans", "cash", "deposits", "customers", "schematic units"],
       }),
@@ -112,7 +111,7 @@ export default defineChapter({
       ),
 
       paragraph({
-        sources: [WIKI, EPISODE_346],
+        sources: [NOTES],
         mechanism: "equity is the difference between the columns, a cushion for losses.",
         labels: ["loans", "cash", "deposits", "equity", "schematic units", "customers"],
       }),
@@ -131,7 +130,7 @@ export default defineChapter({
       }),
 
       paragraph({
-        sources: [WIKI],
+        sources: [NOTES],
         mechanism: "a deposit adds the same amount to cash and to what is owed, so equity does not move.",
         labels: ["loans", "cash", "deposits", "equity", "+15", "schematic units", "customers"],
       }),
@@ -171,7 +170,7 @@ export default defineChapter({
       }),
 
       paragraph({
-        sources: [WIKI],
+        sources: [NOTES],
         mechanism: "funding pressure acts on the inflow: less comes in, and keeping it costs more, paid out of cash.",
         labels: ["loans", "cash", "deposits", "equity", "funding", "interest", "schematic units"],
       }),
@@ -240,7 +239,7 @@ export default defineChapter({
       ),
 
       paragraph({
-        sources: [WIKI],
+        sources: [NOTES],
         mechanism:
           "illiquidity is running out of cash for payments due while the balance sheet is solvent: each payment removes cash and an equal deposit slab, equity untouched, loans locked.",
         labels: ["loans", "deposits", "equity", "payments due", "schematic units", "cash"],
@@ -309,7 +308,7 @@ export default defineChapter({
       ),
 
       paragraph({
-        sources: [WIKI],
+        sources: [NOTES],
         mechanism:
           "insolvency is losses eating the loans until assets fall below what is owed; new deposits pass through cash and leave the hole unchanged.",
         labels: ["loans", "cash", "deposits", "hole", "new deposits", "payments", "schematic units", "equity"],

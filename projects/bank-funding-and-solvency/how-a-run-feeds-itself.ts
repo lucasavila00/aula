@@ -3,10 +3,8 @@ import { m, defineChapter, say, show } from "@beff/aula";
 import { kit } from "example-kit";
 import { paragraph } from "./paragraph.ts";
 
-const EPISODE_345 = "library/rompiendo-la-banca/2023-03-19-episodio-345-manana-no-abre/summary-en.md";
-const EPISODE_345_TRANSCRIPT = "library/rompiendo-la-banca/2023-03-19-episodio-345-manana-no-abre/transcript.md";
-const WIKI = "wiki/rompiendo/bank-funding-and-solvency.md";
-const EPISODE_322 = "library/rompiendo-la-banca/2022-10-09-episodio-322-marge-no-voy-a-mentirte/summary-en.md";
+/** The sources of the chapter: the notes of the project. */
+const NOTES = "projects/bank-funding-and-solvency/notes.md";
 
 // A run on one bank: every withdrawal takes cash and an equal deposit slab, a forced
 // sale realizes a loss that comes out of the cushion, and emergency money refills cash
@@ -191,7 +189,7 @@ export default defineChapter({
 
     return [
       paragraph({
-        sources: [EPISODE_345, EPISODE_345_TRANSCRIPT],
+        sources: [NOTES],
         mechanism: "a few wealthy clients can drain a bank without any mass panic, and they bring others along.",
         labels: ["Credit Suisse", "March 2023", "cash", "loans", "equity", "wealthy clients", "schematic units"],
       }),
@@ -230,7 +228,7 @@ export default defineChapter({
       }),
 
       paragraph({
-        sources: [WIKI],
+        sources: [NOTES],
         mechanism:
           "each withdrawal removes cash and an equal deposit; the cushion keeps its thickness; cash is what runs out.",
         labels: ["cash", "loans", "equity", "schematic units"],
@@ -287,7 +285,7 @@ export default defineChapter({
       }),
 
       paragraph({
-        sources: [WIKI],
+        sources: [NOTES],
         mechanism:
           "forced sales below value realize a loss that comes out of the cushion, and the thinner cushion itself drives more departures: a loop.",
         labels: ["cash", "loans", "equity", "market", "loss", "schematic units"],
@@ -354,7 +352,7 @@ export default defineChapter({
       ),
 
       paragraph({
-        sources: [EPISODE_345, EPISODE_345_TRANSCRIPT, WIKI],
+        sources: [NOTES],
         mechanism:
           "isolation: rivals limit their dealings, and for any bank, funding that is not renewed drains cash like a withdrawal.",
         labels: ["Credit Suisse", "Deutsche Bank", "SocGen", "cash", "loans", "equity", "schematic units", "market"],
@@ -398,7 +396,7 @@ export default defineChapter({
       }),
 
       paragraph({
-        sources: [WIKI, EPISODE_345, EPISODE_345_TRANSCRIPT],
+        sources: [NOTES],
         mechanism:
           "emergency liquidity refills cash and stops forced sales, but leaves the loss and does not stop funders leaving; the host doubted it would be enough for Credit Suisse.",
         labels: ["Credit Suisse", "cash", "equity", "$54 billion", "Host's view", "schematic units", "loans", "market"],
@@ -475,7 +473,7 @@ export default defineChapter({
       ),
 
       paragraph({
-        sources: [EPISODE_322, WIKI],
+        sources: [NOTES],
         mechanism: "a capital ratio measures the cushion, not the cash today or tomorrow's funding.",
         labels: [
           "Credit Suisse",
