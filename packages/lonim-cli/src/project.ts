@@ -7,8 +7,8 @@
 // files and the file names in diagnostics are relative to the workspace root; the CLI runs from
 // it.
 //
-// A command names a project by the slug of its title or by its index in the entry's list.
-// Chapter 0, the title card, has no chapter: its heading is the project title. The work files of
+// A command names a project by the slug of its title, and a chapter by its name.
+// The title card (`title`) has no chapter: its heading is the project title. The work files of
 // a project (the narration, the Lottie files and chapter videos) go to its cache folder
 // `<cache>/<slug>/` (cache.ts); a result goes to the path that the command takes.
 
@@ -149,13 +149,11 @@ export function projectsOf(
   return out;
 }
 
-/** The project `name`: the slug of its title, or its index in the entry's list. */
+/** The project `name`: the slug of its title. */
 export function pickProject<P extends Project>(projects: readonly P[], name: string): P {
-  const found = projects.find((p) => p.slug === name) ?? (/^[0-9]+$/.test(name) ? projects[Number(name)] : undefined);
+  const found = projects.find((p) => p.slug === name);
   if (found === undefined) {
-    throw new Error(
-      `No project '${name}': use one of [${projects.map((p) => p.slug).join(", ")}], or an index from 0 to ${String(projects.length - 1)}`,
-    );
+    throw new Error(`No project '${name}': use one of [${projects.map((p) => p.slug).join(", ")}]`);
   }
   return found;
 }
@@ -166,10 +164,9 @@ export function header(project: Project): string {
   return body === "" ? `# ${project.title}\n` : `# ${project.title}\n\n${body}\n`;
 }
 
-/** The chapter index of `name`: a chapter name such as `02-the-run`, or its number. */
+/** The chapter index of `name`: a chapter name such as `02-the-run`, or `title`. */
 export function chapterIndex(names: readonly string[], name: string): number {
   const at = names.indexOf(name);
   if (at >= 0) return at;
-  if (/^[0-9]+$/.test(name) && Number(name) < names.length) return Number(name);
-  throw new Error(`${name} is not one of [${names.map((n) => JSON.stringify(n)).join(", ")}]`);
+  throw new Error(`No chapter '${name}': use one of [${names.join(", ")}]`);
 }

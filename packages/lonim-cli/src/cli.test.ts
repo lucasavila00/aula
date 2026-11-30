@@ -12,30 +12,59 @@ import { subtitles } from "./media.ts";
 import { cueWindow, parseNarration } from "./narration.ts";
 import { Progress } from "./progress.ts";
 import { findWorkspace, header, pickProject, projectsOf, chapterIndex } from "./project.ts";
-import { parse } from "./run.ts";
+import { USAGE, parse } from "./run.ts";
 
 describe("lonim CLI", () => {
-  test("a chapter is its name or its number", () => {
-    const names = ["00-title", "01-a", "02-b"];
+  test("a chapter is its name, and the title card is title", () => {
+    const names = ["title", "01-a", "02-b"];
     expect(chapterIndex(names, "02-b")).toBe(2);
-    expect(chapterIndex(names, "1")).toBe(1);
-    expect(() => chapterIndex(names, "3")).toThrow('3 is not one of ["00-title", "01-a", "02-b"]');
+    expect(chapterIndex(names, "title")).toBe(0);
+    expect(() => chapterIndex(names, "1")).toThrow("No chapter '1': use one of [title, 01-a, 02-b]");
   });
 
   test("options: flags, valued options and unknown ones", () => {
     const args = parse(["first-video", "--port", "8080", "--json", "02-x"], ["--json", "--port"]);
-    expect(args.positional).toEqual(["first-video", "02-x"]);
-    expect(args.values.get("--port")).toBe(8080);
-    expect(args.flags.has("--json")).toBe(true);
-    expect(() => parse(["--port", "x"], ["--port"])).toThrow("--port x is not a number");
-    expect(() => parse(["--draft"], [])).toThrow(/^unknown option --draft/);
+    expect(args).toMatchInlineSnapshot(`
+      {
+        "flags": Set {
+          "--json",
+        },
+        "positional": [
+          "first-video",
+          "02-x",
+        ],
+        "values": Map {
+          "--port" => 8080,
+        },
+      }
+    `);
+    expect(() => parse(["--port", "x"], ["--port"])).toThrowErrorMatchingInlineSnapshot(
+      `[Error: --port x is not a number]`,
+    );
+    expect(() => parse(["--draft"], [])).toThrowErrorMatchingSnapshot();
+  });
+
+  test("the usage", () => {
+    expect(USAGE).toMatchSnapshot();
   });
 
   test("the user cache folder of each platform", () => {
-    expect(userCache("darwin", "/Users/a", {})).toBe("/Users/a/Library/Caches/lonim");
-    expect(userCache("linux", "/home/a", {})).toBe("/home/a/.cache/lonim");
-    expect(userCache("linux", "/home/a", { XDG_CACHE_HOME: "/var/cache/a" })).toBe("/var/cache/a/lonim");
-    expect(userCache("linux", "/home/a", { XDG_CACHE_HOME: "relative" })).toBe("/home/a/.cache/lonim");
+    expect([
+      userCache("darwin", "/Users/a", {}),
+      userCache("linux", "/home/a", {}),
+      userCache("linux", "/home/a", { XDG_CACHE_HOME: "/var/cache/a" }),
+      userCache("linux", "/home/a", { XDG_CACHE_HOME: "relative" }),
+    ]).toMatchInlineSnapshot(`
+      [
+        "/Users/a/Library/Caches/lonim",
+        "/home/a/.cache/lonim",
+        "/var/cache/a/lonim",
+        "/home/a/.cache/lonim",
+      ]
+    `);
+    expect(workspaceCache("/Users/a/Library/Caches/lonim", "/work/videos")).toMatchInlineSnapshot(
+      `"/Users/a/Library/Caches/lonim/videos-5498ffac8d92cb45"`,
+    );
   });
 
   test("the workspace is the nearest package.json with an lonim field; a project is a slug or an index", async () => {
@@ -54,20 +83,18 @@ describe("lonim CLI", () => {
       cache: workspaceCache("/cache/lonim", root),
       theme: "./theme.ts",
     });
-    expect(path.dirname(workspace.cache)).toBe("/cache/lonim");
-    expect(path.basename(workspace.cache)).toMatch(new RegExp(`^${path.basename(root)}-[0-9a-f]{16}$`));
     await fs.rm(root, { recursive: true });
 
     const chapter = defineChapter({ heading: "Who absorbs the loss?", metaphor: "m", rows: () => [] });
     const demo = defineProject({ title: "Démo: Two Columns", article: "a.md", chapters: [chapter] });
     const [project] = projectsOf(workspace, [demo]);
     expect(project?.slug).toBe("demo-two-columns");
-    expect(project?.names).toEqual(["00-title", "01-who-absorbs-the-loss"]);
-    expect(project?.cache).toBe(path.join(workspace.cache, "demo-two-columns"));
+    expect(project?.names).toEqual(["title", "01-who-absorbs-the-loss"]);
+    expect(project && path.relative(workspace.cache, project.cache)).toMatchInlineSnapshot(`"demo-two-columns"`);
     expect(project && header(project)).toBe("# Démo: Two Columns\n");
     const projects = projectsOf(workspace, [demo, defineProject({ title: "Other", article: "", chapters: [chapter] })]);
     expect(pickProject(projects, "other")).toBe(projects[1]);
-    expect(pickProject(projects, "0")).toBe(projects[0]);
+    expect(() => pickProject(projects, "0")).toThrow(/^No project '0'/);
     expect(() => pickProject(projects, "nope")).toThrow(/^No project 'nope': use one of \[demo-two-columns, other\]/);
     expect(() => projectsOf(workspace, [demo, demo])).toThrow("give each project its own title");
     // @ts-expect-error -- the runtime check of a value that defineChapter did not make
