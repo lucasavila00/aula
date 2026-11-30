@@ -299,7 +299,7 @@ export async function timeline(
   name: string,
 ): Promise<boolean> {
   const index = chapterIndex(project.names, name);
-  if (index === 0) throw new Error("chapter 0 is the title card: it has no timeline");
+  if (index === 0) throw new Error("the title card has no timeline: give a chapter name");
   const text = await chapterText(capabilities, workspace, project, index);
   const narration = await narrationOrEstimate(capabilities, workspace, project);
   if (narration.estimated) capabilities.log.out("(estimated from the script; not narrated yet)");
@@ -598,7 +598,7 @@ export async function chapter(
   const text = index > 0 ? (all[index - 1] ?? null) : null;
   let cue: number | null = null;
   if (line !== null) {
-    if (text === null) throw new Error("chapter 0 (the title card) has no lines");
+    if (text === null) throw new Error("the title card has no lines: give a chapter name with --line");
     const p = capabilities.engine.paragraphAt(text, line);
     cue = p === undefined ? 0 : p + 1;
   }
