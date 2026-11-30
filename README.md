@@ -1,21 +1,23 @@
-# lonim
+# aula
 
-lonim makes narrated explainer videos from TypeScript chapter modules. A chapter holds the spoken script, the storyboard notes and the animations, in time order. The animation API is Manim CE in camelCase. lonim narrates the script with Kokoro and renders an MP4.
+aula makes narrated explainer videos from TypeScript chapter modules. A chapter holds the spoken script, the storyboard notes and the animations, in time order. The animation API is Manim CE in camelCase. aula narrates the script with Kokoro and renders an MP4.
 
-## Why lonim?
+The old name of aula is lonim. There are no aliases for the old names.
+
+## Why aula?
 
 - **The script is the clock**: each `say` is the next words of the narration. The move of a `say` starts on its first spoken word. You do not write times.
 - **Manim names**: everything Manim is `m.<ManimName>`: `m.Circle`, `m.FadeIn`, `m.UP`. If you know Manim, you know the API. Refer to [API](./docs/api.md).
-- **Agent-first**: each `say` and `show` is on its own line, so `grep` prints the script. The text is data: lonim reads it with no animation code. Every problem is a diagnostic with a message that says the fix and a `file:line:col` address. `--json` gives the same diagnostics as data. Refer to [CLI](./docs/cli.md#diagnostics).
-- **Checks for teaching**: `lonim check` finds moves that come too close, objects that show too briefly, overlaps and late moves. A kit adds its own rules. They draw no frames.
+- **Agent-first**: each `say` and `show` is on its own line, so `grep` prints the script. The text is data: aula reads it with no animation code. Every problem is a diagnostic with a message that says the fix and a `file:line:col` address. `--json` gives the same diagnostics as data. Refer to [CLI](./docs/cli.md#diagnostics).
+- **Checks for teaching**: `aula check` finds moves that come too close, objects that show too briefly, overlaps and late moves. A kit adds its own rules. They draw no frames.
 - **Reproducible**: the CPU paths of narration and rendering give the same output on each run.
-- **Your own kit**: lonim has no domain components. Each workspace writes a kit of plain functions. Refer to [Kits](./docs/kits.md).
+- **Your own kit**: aula has no domain components. Each workspace writes a kit of plain functions. Refer to [Kits](./docs/kits.md).
 
 ## Example
 
 <!-- snippet: packages/example-videos/examples/first-video/double-the-side.ts -->
 ```ts
-import { m, defineChapter, paragraph, say, show } from "@beff/lonim";
+import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 
 /** A unit square at `center`. */
 const tile = (center: m.Point) => m.Square({ sideLength: 1 }).setFill(m.YELLOW, { opacity: 0.5 }).moveTo(center);
@@ -52,31 +54,31 @@ export default defineChapter({
 Render the video:
 
 ```bash
-pnpm lonim render first-video out/first-video.mp4
+pnpm aula render first-video out/first-video.mp4
 ```
 
 ## Install
 
 ```bash
-pnpm add @beff/lonim @beff/lonim-cli
+pnpm add @beff/aula @beff/aula-cli
 ```
 
-lonim also needs Node 24 and ffmpeg. On Apple Silicon, the narration also needs [uv](https://docs.astral.sh/uv/) with Python 3.11. Refer to [Getting started](./docs/getting-started.md).
+aula also needs Node 24 and ffmpeg. On Apple Silicon, the narration also needs [uv](https://docs.astral.sh/uv/) with Python 3.11. Refer to [Getting started](./docs/getting-started.md).
 
 ## Documentation
 
 | Page                                         | Contents                                                                         |
 | -------------------------------------------- | -------------------------------------------------------------------------------- |
-| [Getting started](./docs/getting-started.md) | Install, a first project, `lonim check`, `lonim render` and `lonim web`.            |
+| [Getting started](./docs/getting-started.md) | Install, a first project, `aula check`, `aula render` and `aula web`.            |
 | [Chapters](./docs/chapters.md)                   | `defineChapter`, `paragraph`, `say`, `show`, `s.play`, and the timing rules. |
 | [API](./docs/api.md)                         | The `m` namespace, the differences from Manim CE, and what `m` does not have.    |
 | [Kits](./docs/kits.md)                       | Components, options, themes, domain checks and kit tests.                        |
 | [CLI](./docs/cli.md)                         | Every command, its options and its output.                                       |
 | [Narration](./docs/narration.md)             | Kokoro, the requirements, word timings and reproducibility.                      |
-| [Web app](./docs/web.md)                     | `lonim web`, the GitHub Pages build, the settings and the narration API.         |
+| [Web app](./docs/web.md)                     | `aula web`, the GitHub Pages build, the settings and the narration API.         |
 | [Examples](./docs/examples.md)               | The example videos and what each one shows.                                      |
 | [Development](./docs/development.md)         | The repository layout, the checks and the releases.                              |
-| [GUIDE.md](./packages/lonim/GUIDE.md)        | The rules for scripts, pictures and reviews.                                     |
+| [GUIDE.md](./packages/aula/GUIDE.md)        | The rules for scripts, pictures and reviews.                                     |
 
 ## Contributing
 

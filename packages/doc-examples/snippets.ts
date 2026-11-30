@@ -13,7 +13,7 @@ import ts from "typescript";
 export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 export const PAGES = [
   "README.md",
-  "packages/lonim/GUIDE.md",
+  "packages/aula/GUIDE.md",
   ...readdirSync(path.join(ROOT, "docs"))
     .filter((f) => f.endsWith(".md"))
     .map((f) => `docs/${f}`),

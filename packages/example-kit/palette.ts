@@ -13,7 +13,7 @@
  * LOSS_FILL is the fill opacity of a measured loss or shortfall: a solid LOSS outline
  * with a faint LOSS fill, not a dashed outline.
  */
-import type { m } from "@beff/lonim";
+import type { m } from "@beff/aula";
 
 /** The background. */
 export const BG = "#11151B";
@@ -46,7 +46,7 @@ export const CASH = "#A8DB7D";
 export const VIOLET = "#AA8DE2";
 
 /** The chrome the engine draws (title card, chapter card, docked heading). The root
- * package.json names this package as the "theme" of the lonim config. */
+ * package.json names this package as the "theme" of the aula config. */
 export const theme: m.Theme = {
   background: BG,
   heading: INK,

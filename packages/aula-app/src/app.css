@@ -1,0 +1,89 @@
+/* The app's one stylesheet: Tailwind CSS, built once per build of the app, with the classes of
+ * this package and of both build packages. */
+@import "tailwindcss";
+@source "./";
+@source "../../aula-web-node/src";
+@source "../../aula-web-pages/src";
+
+/* The page's own rules, under Tailwind's utilities. */
+@layer components {
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #1d1d1f;
+  background: #fff;
+}
+body { margin: 0; display: flex; height: 100vh; }
+[hidden] { display: none !important; }
+nav { width: 21rem; flex: none; overflow-y: auto; border-right: 1px solid #e5e5ea; }
+nav h1 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: #6e6e73; margin: 1rem; }
+nav ul { list-style: none; margin: 0; padding: 0 0.5rem 1rem; }
+nav button {
+  display: block; width: 100%; padding: 0.55rem 0.75rem; border: 0; border-radius: 8px;
+  background: none; text-align: left; font: inherit; font-size: 0.95rem; cursor: pointer; color: inherit;
+}
+nav button:hover { background: #f2f2f7; }
+nav button.on { background: #e8f0fe; color: #0b57d0; font-weight: 600; }
+main { flex: 1; min-width: 0; padding: 1.25rem 1.5rem; overflow-y: auto; }
+.muted { color: #6e6e73; margin: 1rem; }
+
+/* The player: the picture, then one control bar. Full screen shows both. */
+.player {
+  position: relative; display: flex; flex-direction: column; max-width: calc(72vh * 16 / 9);
+  background: #0f1318; border-radius: 10px; overflow: hidden; color: #fff;
+}
+.player:fullscreen { max-width: none; width: 100vw; height: 100vh; border-radius: 0; }
+.stage { position: relative; aspect-ratio: 16 / 9; cursor: pointer; }
+.player:fullscreen .stage { flex: 1; aspect-ratio: auto; }
+.stage > div { position: absolute; inset: 0; }
+.hint { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: #8e8e93; }
+.spinner {
+  display: none; position: absolute; left: 50%; top: 45%; width: 2.5rem; height: 2.5rem; margin: -1.25rem;
+  border: 3px solid #ffffff40; border-top-color: #fff; border-radius: 50%; animation: spin 0.9s linear infinite;
+  pointer-events: none;
+}
+main[data-playback="waiting"] .spinner { display: block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.controls { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.75rem; background: #000; }
+.controls button {
+  flex: none; width: 2rem; height: 2rem; padding: 0.3rem; border: 0; background: none; color: inherit; cursor: pointer;
+}
+.controls button:disabled { opacity: 0.4; cursor: default; }
+.controls svg { width: 100%; height: 100%; fill: currentColor; }
+.play .icon-pause, main[data-playback="playing"] .play .icon-play,
+main[data-playback="waiting"] .play .icon-play { display: none; }
+main[data-playback="playing"] .play .icon-pause, main[data-playback="waiting"] .play .icon-pause { display: block; }
+.mute[aria-pressed="true"] .waves { display: none; }
+.time { flex: none; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.controls input[type="range"] { margin: 0; cursor: pointer; accent-color: #fff; }
+.seek {
+  height: 4px; appearance: none; border-radius: 2px; background: #ffffff26;
+}
+.seek::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #fff; }
+.seek::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #fff; }
+.volume { width: 5rem; }
+
+.error { color: #b3261e; margin-top: 1rem; }
+.error pre {
+  white-space: pre-wrap; font-size: 0.8rem; background: #fdf1f0; padding: 0.75rem; border-radius: 8px; color: #5c1410;
+}
+/* The build's status, like a browser's status bar. */
+.statusbar {
+  position: fixed; left: 0; bottom: 0; max-width: 40vw; padding: 0.2rem 0.6rem; font-size: 0.75rem;
+  color: #3c3c43; background: #f2f2f7; border: 1px solid #d1d1d6; border-left: 0; border-bottom: 0;
+  border-top-right-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* Chapters: ticks on the seek bar, and the list below the player. */
+.track { position: relative; flex: 1; display: flex; align-items: center; }
+.track .seek { width: 100%; }
+.ticks { position: absolute; inset: 0; pointer-events: none; }
+.ticks span { position: absolute; top: 50%; width: 3px; height: 4px; margin: -2px 0 0 -1px; background: #000; }
+.chapters { list-style: none; padding: 0; margin: 1rem 0 0; max-width: calc(72vh * 16 / 9); }
+.chapters button {
+  display: flex; gap: 0.75rem; width: 100%; padding: 0.4rem 0.5rem; border: 0; border-radius: 6px;
+  background: none; font: inherit; font-size: 0.9rem; text-align: left; color: inherit; cursor: pointer;
+}
+.chapters button:hover { background: #f2f2f7; }
+.chapters .at { color: #0b57d0; font-variant-numeric: tabular-nums; min-width: 3rem; }
+.chapters .pending { opacity: 0.45; }
+}

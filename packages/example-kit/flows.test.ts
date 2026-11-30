@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { m } from "@beff/lonim";
+import { m } from "@beff/aula";
 import { kit } from "./index.ts";
 
 test("stream flows and hides", () => {

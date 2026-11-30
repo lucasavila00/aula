@@ -1,5 +1,5 @@
 ---
-"@beff/lonim": minor
+"@beff/aula": minor
 ---
 
 `setRefit` and `refit` are removed. A layout that scales or moves a component does not tell it.

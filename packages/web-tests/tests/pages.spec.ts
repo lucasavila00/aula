@@ -65,7 +65,7 @@ test.beforeAll(async ({ browser }) => {
     });
   });
   await page.addInitScript((narrator) => {
-    localStorage.setItem("lonim.settings", JSON.stringify({ narrator: { kind: "server", url: narrator } }));
+    localStorage.setItem("aula.settings", JSON.stringify({ narrator: { kind: "server", url: narrator } }));
     Object.defineProperty(window, "showDirectoryPicker", {
       value: async () => (await navigator.storage.getDirectory()).getDirectoryHandle("workspace"),
     });
@@ -91,7 +91,7 @@ test.afterAll(async () => {
 
 test("opening a folder lists its projects", async () => {
   await expect(page.locator("nav ul button")).toHaveCount(0);
-  await page.getByRole("button", { name: "Open a lonim folder" }).click();
+  await page.getByRole("button", { name: "Open a aula folder" }).click();
   for (const example of EXAMPLES) {
     await expect(page.locator("nav ul button", { hasText: example.title }).first()).toBeVisible();
   }
@@ -120,14 +120,14 @@ test("settings: the saved narrator, and reset to the build's default (WebGPU)", 
   await expect(page.getByRole("radio", { name: "Server" })).toBeChecked();
   await expect(page.getByRole("textbox", { name: "Server URL" })).toHaveValue(NARRATOR);
   await page.getByRole("button", { name: "Reset to default" }).click();
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("lonim.settings"))).toBeNull();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("aula.settings"))).toBeNull();
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByRole("radio", { name: /WebGPU/ })).toBeChecked();
   await page.getByRole("radio", { name: "Server" }).check();
   await page.getByRole("textbox", { name: "Server URL" }).fill(NARRATOR);
   await page.getByRole("button", { name: "Save" }).click();
   await expect
-    .poll(async () => JSON.parse((await page.evaluate(() => localStorage.getItem("lonim.settings"))) ?? "null"))
+    .poll(async () => JSON.parse((await page.evaluate(() => localStorage.getItem("aula.settings"))) ?? "null"))
     .toEqual({ narrator: { kind: "server", url: NARRATOR } });
 });
 

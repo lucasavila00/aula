@@ -1,9 +1,9 @@
 ---
-"@beff/lonim": minor
-"@beff/lonim-cli": minor
+"@beff/aula": minor
+"@beff/aula-cli": minor
 ---
 
-`m.options`, `m.Plain` and the error `E-KIT-OPTION` are removed. TypeScript checks the options of a component where the chapter calls it. A component types its options argument as `Partial<Options>` and merges it with `{ ...DEFAULTS, ...given }`. `@beff/lonim` no longer depends on `@beff/client`.
+`m.options`, `m.Plain` and the error `E-KIT-OPTION` are removed. TypeScript checks the options of a component where the chapter calls it. A component types its options argument as `Partial<Options>` and merges it with `{ ...DEFAULTS, ...given }`. `@beff/aula` no longer depends on `@beff/client`.
 
 To change your kit:
 

@@ -1,4 +1,4 @@
-import { defineProject } from "@beff/lonim";
+import { defineProject } from "@beff/aula";
 import aBankInTwoColumns from "./a-bank-in-two-columns.ts";
 import howARunFeedsItself from "./how-a-run-feeds-itself.ts";
 import insuredUpToALine from "./insured-up-to-a-line.ts";

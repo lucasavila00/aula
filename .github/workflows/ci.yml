@@ -24,11 +24,11 @@ jobs:
           version: "0.13.6"
           enable-cache: true
           prune-cache: false
-          cache-dependency-glob: packages/lonim-cli/narration/uv.lock
-      # Narration downloads Kokoro v1.0 on first use, into the models folder of lonim's user cache.
+          cache-dependency-glob: packages/aula-cli/narration/uv.lock
+      # Narration downloads Kokoro v1.0 on first use, into the models folder of aula's user cache.
       - uses: actions/cache@v4
         with:
-          path: ~/.cache/lonim/models/kokoro-v1.0-timestamped
+          path: ~/.cache/aula/models/kokoro-v1.0-timestamped
           key: kokoro-v1.0-timestamped-dd4401a9add81ac692d20e240d22ec9dda82cc29
       # The CLI encodes the videos and the narration MP3 with ffmpeg.
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
@@ -38,7 +38,7 @@ jobs:
         with:
           node-version: "24"
           cache: pnpm
-      # The install builds the engine component (the prepare script of packages/lonim).
+      # The install builds the engine component (the prepare script of packages/aula).
       - run: pnpm install --frozen-lockfile
       - uses: taiki-e/install-action@v2
         with:
@@ -49,7 +49,7 @@ jobs:
           cargo fmt --all --check
           cargo clippy --workspace --all-targets --locked -- -D warnings
           cargo shear
-          (cd packages/lonim-cli/narration && uv run --locked ruff check . && uv run --locked ruff format --check .)
+          (cd packages/aula-cli/narration && uv run --locked ruff check . && uv run --locked ruff format --check .)
           pnpm format:check
           pnpm typecheck
           pnpm lint
@@ -58,12 +58,12 @@ jobs:
       # cargo test, Vitest, then the narration's reproducibility test: the command agents run.
       - run: pnpm test
       # Every chapter of every project and example runs, with every check and no frames.
-      - run: pnpm lonim check
+      - run: pnpm aula check
       - name: Pack the npm packages
         run: |
-          pnpm --filter @beff/lonim build
-          pnpm --filter @beff/lonim-narration build
-          pnpm --filter @beff/lonim-cli build
+          pnpm --filter @beff/aula build
+          pnpm --filter @beff/aula-narration build
+          pnpm --filter @beff/aula-cli build
 
       # The web player in Chromium, against the Node server: one build of an example.
       - name: Read the Playwright version

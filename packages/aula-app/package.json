@@ -1,0 +1,33 @@
+{
+  "name": "aula-app",
+  "private": true,
+  "description": "The aula web app, shared by its two builds (aula-web-node for `aula web`, aula-web-pages for GitHub Pages): the player, the in-browser build, the settings and the narrators.",
+  "type": "module",
+  "scripts": {
+    "prepare": "beff -p beff.json",
+    "build": "beff -p beff.json",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@beff/client": "^1.0.1",
+    "@beff/diy": "^0.0.36",
+    "@beff/aula": "workspace:*",
+    "@beff/aula-narration": "workspace:*",
+    "@huggingface/transformers": "^4.3.2",
+    "@jridgewell/trace-mapping": "^0.3.31",
+    "@tailwindcss/vite": "^4.3.5",
+    "esbuild-wasm": "^0.28.2",
+    "lottie-web": "^5.13.0",
+    "phonemizer": "^1.2.1",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.0"
+  },
+  "devDependencies": {
+    "@beff/aula-cli": "workspace:*",
+    "@types/wicg-file-system-access": "^2023.10.7"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./vite": "./vite.ts"
+  }
+}

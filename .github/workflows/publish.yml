@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # Rust builds the engine and renderer components in the install (the prepare script of
-      # packages/lonim).
+      # packages/aula).
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -29,14 +29,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build and pack
         run: |
-          pnpm --filter @beff/lonim build
-          pnpm --filter @beff/lonim-narration build
-          pnpm --filter @beff/lonim-cli build
-          for package in lonim lonim-narration lonim-cli; do
+          pnpm --filter @beff/aula build
+          pnpm --filter @beff/aula-narration build
+          pnpm --filter @beff/aula-cli build
+          for package in aula aula-narration aula-cli; do
             pnpm --dir "packages/$package" pack --out "$RUNNER_TEMP/$package.tgz"
           done
       - name: Publish with OIDC
         run: |
-          for package in lonim lonim-narration lonim-cli; do
+          for package in aula aula-narration aula-cli; do
             npm publish "$RUNNER_TEMP/$package.tgz" --access public
           done

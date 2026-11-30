@@ -1,0 +1,11 @@
+[package]
+name = "aula-diagnostic"
+description = "The one diagnostic format of the aula tools: severity, message, location, source line, hint."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true

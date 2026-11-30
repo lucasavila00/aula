@@ -4,10 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
-import { createLocks } from "../../lonim-cli/src/locks.ts";
+import { createLocks } from "../../aula-cli/src/locks.ts";
 import { EXAMPLES } from "../examples.ts";
 
-// The Node build, served by `lonim web`: one build of the first example project, from
+// The Node build, served by `aula web`: one build of the first example project, from
 // scratch, in the page, narrated by the server's own narration API (its default narrator).
 test.describe.configure({ mode: "serial" });
 
@@ -49,7 +49,7 @@ const holdHeavy = (): { locked: Promise<void>; release: () => Promise<void> } =>
       fs,
       log: { out: () => undefined, write: () => undefined, err: () => undefined },
     },
-    { heavy: path.join(os.homedir(), ".cache/lonim/heavy.lock"), projects: ".cache/lonim" },
+    { heavy: path.join(os.homedir(), ".cache/aula/heavy.lock"), projects: ".cache/aula" },
   );
   const held = locks.heavy({});
   return {

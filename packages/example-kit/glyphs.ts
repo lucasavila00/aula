@@ -1,5 +1,5 @@
 /** Figures and props: figure, actor, padlock, ruler, document. */
-import { m } from "@beff/lonim";
+import { m } from "@beff/aula";
 
 import { INK, VIOLET } from "./palette.ts";
 

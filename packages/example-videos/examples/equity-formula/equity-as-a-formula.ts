@@ -1,4 +1,4 @@
-import { m, defineChapter, paragraph, say, show } from "@beff/lonim";
+import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 import { kit } from "example-kit";
 
 export default defineChapter({

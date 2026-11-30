@@ -2,7 +2,7 @@
 // files, no narration and no move run.
 // #region test
 import { expect, test } from "vitest";
-import { readChapter } from "@beff/lonim";
+import { readChapter } from "@beff/aula";
 import { theme } from "example-kit";
 
 import project from "../example-videos/examples/two-columns/index.ts";

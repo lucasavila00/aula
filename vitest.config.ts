@@ -1,6 +1,6 @@
 import { defineConfig } from "vitest/config";
 
-// One Vitest run from the workspace root over every lonim package. Mocks are forbidden
+// One Vitest run from the workspace root over every aula package. Mocks are forbidden
 // (.oxlintrc.json): tests pass plain fake DIY capabilities.
 export default defineConfig({
   test: {
