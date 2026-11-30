@@ -4,7 +4,7 @@
 
 ## Code
 
-- Keep the engine domain-agnostic. Domain components, palettes and checks belong in userspace kits. `packages/example-kit` is only an example of one: add to it only what the examples need.
+- Keep the engine domain-agnostic. Domain components, palettes and checks belong in userspace kits. `projects/kit` is only an example of one: add to it only what the examples need.
 - Fix defects in the engine first. When a review finds a defect, ask if the engine could prevent it with a better API, a safer default or an automatic check.
 - Every effect (files, time, child processes, the environment) is a DIY capability that the entry point passes in. Only entry files touch `process`, `Date`, `performance` or `globalThis` (`.oxlintrc.json`).
 - Tests use plain fake capabilities. Mocks are forbidden in TypeScript (`.oxlintrc.json`).

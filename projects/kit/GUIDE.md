@@ -1,6 +1,6 @@
 # The guide of the example videos
 
-This is the project guide of the example videos: the worked example of a project guide. It adds the rules of one subject, banks and money, to the rules of the aula method ([RULES.md](../aula-method/RULES.md)). The project skill ([example-video](../example-videos/skills/example-video/SKILL.md)) tells when to read it.
+This is the project guide of the example videos: the worked example of a project guide. It adds the rules of one subject, banks and money, to the rules of the aula method ([RULES.md](../../packages/aula-method/RULES.md)). The project skill ([example-video](../skills/example-video/SKILL.md)) tells when to read it.
 
 A rule here adds to RULES.md. A rule that replaces a rule of RULES.md names it. This guide replaces none.
 
