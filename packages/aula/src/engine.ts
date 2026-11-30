@@ -750,16 +750,29 @@ export function MoveToTarget(mobject: Mobject, opts: AnimationOptions & { pathAr
 export function Restore(mobject: Mobject, opts: AnimationOptions & { pathArc?: number } = {}): Animation {
   return anim("Restore", () => engine.restore(raw(mobject)), opts);
 }
-export function FadeIn(mobject: Mobject, opts: AnimationOptions & { shift?: Point; scale?: number } = {}): Animation {
-  return anim("FadeIn", () => engine.fadeIn(raw(mobject)), opts);
+/** The options of FadeIn (Manim's keyword arguments). */
+export type FadeInOptions = AnimationOptions & { shift?: Point; scale?: number };
+/** The options of FadeOut (Manim's keyword arguments). */
+export type FadeOutOptions = AnimationOptions & { shift?: Point; scale?: number; targetPosition?: Point };
+
+/** The mobject that a fade plays: the one mobject, or a group of them (Manim `Group`). */
+function faded(first: Mobject, others: readonly Mobject[]): Mobject {
+  return others.length === 0 ? first : VGroup(first, ...others);
 }
-export function FadeOut(
-  mobject: Mobject,
-  opts: AnimationOptions & { shift?: Point; scale?: number; targetPosition?: Point } = {},
-): Animation {
-  const { targetPosition, ...rest } = opts;
-  if (targetPosition !== undefined) return anim("FadeOut", () => engine.fadeOutTo(raw(mobject), targetPosition), rest);
-  return anim("FadeOut", () => engine.fadeOut(raw(mobject)), rest);
+
+/** Fades in one or more mobjects: `FadeIn(a, b, { shift })`. Several fade in as one group. */
+export function FadeIn(mobject: Mobject, ...more: (Mobject | FadeInOptions)[]): Animation {
+  const [others, o] = split<Mobject, FadeInOptions>(more);
+  return anim("FadeIn", () => engine.fadeIn(raw(faded(mobject, others))), o);
+}
+/** Fades out one or more mobjects, then removes them: `FadeOut(a, b, { shift })`. Several fade
+ * out as one group. */
+export function FadeOut(mobject: Mobject, ...more: (Mobject | FadeOutOptions)[]): Animation {
+  const [others, o = {}] = split<Mobject, FadeOutOptions>(more);
+  const { targetPosition, ...rest } = o;
+  const target = faded(mobject, others);
+  if (targetPosition !== undefined) return anim("FadeOut", () => engine.fadeOutTo(raw(target), targetPosition), rest);
+  return anim("FadeOut", () => engine.fadeOut(raw(target)), rest);
 }
 /** `a` stretches onto `b` while fading out, and `b` fades in. */
 export function FadeTransform(mobject: Mobject, target: Mobject, opts: AnimationOptions = {}): Animation {
@@ -771,9 +784,12 @@ export function Create(mobject: Mobject, opts: AnimationOptions = {}): Animation
 export function Uncreate(mobject: Mobject, opts: AnimationOptions = {}): Animation {
   return anim("Uncreate", () => engine.uncreate(raw(mobject)), opts);
 }
+/** Draws the mobject part by part, outline then fill: 1 second by default, or 2 seconds from 15
+ * parts with points. */
 export function Write(mobject: Mobject, opts: AnimationOptions = {}): Animation {
   return anim("Write", () => engine.write(raw(mobject)), opts);
 }
+/** Draws the outlines, then fills them (2 seconds by default). */
 export function DrawBorderThenFill(mobject: Mobject, opts: AnimationOptions = {}): Animation {
   return anim("DrawBorderThenFill", () => engine.drawBorderThenFill(raw(mobject)), opts);
 }
@@ -789,23 +805,84 @@ export function GrowFromCenter(mobject: Mobject, opts: AnimationOptions = {}): A
 export function GrowArrow(arrow: Mobject, opts: AnimationOptions = {}): Animation {
   return anim("GrowArrow", () => engine.growArrow(raw(arrow)), opts);
 }
-export function Indicate(mobject: Mobject, opts: AnimationOptions = {}): Animation {
-  return anim("Indicate", () => engine.indicate(raw(mobject)), opts);
+/** Scales the mobject by `scaleFactor` and gives it `color`, then goes back (rate
+ * `thereAndBack`). The default colour is Manim's `PURE_YELLOW`, `m.YELLOW`. */
+export function Indicate(
+  mobject: Mobject,
+  opts: AnimationOptions & { scaleFactor?: number; color?: Color } = {},
+): Animation {
+  const { scaleFactor = 1.2, color = YELLOW, ...rest } = opts;
+  return anim("Indicate", () => engine.indicate(raw(mobject), scaleFactor, color), rest);
 }
+/** The shape of Circumscribe: `m.Rectangle` or `m.Circle`. */
+export type CircumscribeShape = typeof Rectangle | typeof Circle;
+/** The options of Circumscribe (Manim's keyword arguments). */
+export type CircumscribeOptions = AnimationOptions & {
+  shape?: CircumscribeShape;
+  fadeIn?: boolean;
+  fadeOut?: boolean;
+  timeWidth?: number;
+  buff?: number;
+  color?: Color;
+  strokeWidth?: number;
+};
+/** A temporary line around the mobject: `Circumscribe(mob, m.Circle, opts)` or
+ * `Circumscribe(mob, opts)`. With no fades, a flash of `timeWidth` passes around the shape.
+ * `fadeIn` fades the shape in (else it is drawn), and `fadeOut` fades it out (else it is
+ * undrawn), each in half the run time. */
 export function Circumscribe(
   mobject: Mobject,
-  opts: AnimationOptions & { color?: Color; buff?: number } = {},
+  shapeOrOpts: CircumscribeShape | CircumscribeOptions = {},
+  opts: CircumscribeOptions = {},
 ): Animation {
-  const { color = YELLOW, buff = SMALL_BUFF, ...rest } = opts;
-  return anim("Circumscribe", () => engine.circumscribe(raw(mobject), color, buff), rest);
+  const o = typeof shapeOrOpts === "function" ? { ...opts, shape: shapeOrOpts } : shapeOrOpts;
+  const {
+    shape: frame = Rectangle,
+    fadeIn = false,
+    fadeOut = false,
+    timeWidth = 0.3,
+    buff = SMALL_BUFF,
+    color = YELLOW,
+    strokeWidth = 4,
+    ...rest
+  } = o;
+  const options = {
+    shape: frame === Circle ? ("circle" as const) : ("rectangle" as const),
+    fadeIn,
+    fadeOut,
+    timeWidth,
+    buff,
+    color,
+    strokeWidth,
+  };
+  return anim("Circumscribe", () => engine.circumscribe(raw(mobject), options), rest);
 }
-export function Flash(
-  point: Point,
-  opts: AnimationOptions & { color?: Color; numLines?: number; flashRadius?: number; lineLength?: number } = {},
-): Animation {
-  const { color = YELLOW, numLines = 12, flashRadius = 0.3, lineLength = 0.2, ...rest } = opts;
-  return anim("Flash", () => engine.flash(point, color, numLines, flashRadius, lineLength), rest);
+/** The options of Flash (Manim's keyword arguments). */
+export type FlashOptions = AnimationOptions & {
+  lineLength?: number;
+  numLines?: number;
+  flashRadius?: number;
+  lineStrokeWidth?: number;
+  color?: Color;
+  timeWidth?: number;
+};
+/** Lines that flash outward around a point, or around the center of a mobject. Each line runs
+ * from `flashRadius` to `flashRadius + lineLength` from the center. */
+export function Flash(pointOrMobject: Point | Mobject, opts: FlashOptions = {}): Animation {
+  const {
+    lineLength = 0.2,
+    numLines = 12,
+    flashRadius = 0.1,
+    lineStrokeWidth = 3,
+    color = YELLOW,
+    timeWidth = 1,
+    ...rest
+  } = opts;
+  const point = pointOrMobject instanceof Mobject ? pointOrMobject.getCenter() : pointOrMobject;
+  const options = { lineLength, numLines, flashRadius, lineStrokeWidth, color, timeWidth };
+  return anim("Flash", () => engine.flash(point, options), rest);
 }
+/** Grows the mobject a little and rocks it, then settles back (2 seconds by default). */
 export function Wiggle(mobject: Mobject, opts: AnimationOptions = {}): Animation {
   return anim("Wiggle", () => engine.wiggle(raw(mobject)), opts);
 }
@@ -2002,13 +2079,17 @@ export class Scene {
     return placeIn(sites(), this.#file, this.#name);
   }
 
-  /** Plays animations together (Manim `self.play`) until the longest ends. `runTime`
-   * replaces the run time of every animation, as in Manim. */
-  play(...args: (Animations | { runTime?: number })[]): void {
+  /** Plays animations together (Manim `self.play`) until the longest ends. `runTime`,
+   * `rateFunc` and `lagRatio` replace the values of every animation, as in Manim. */
+  play(...args: (Animations | { runTime?: number; rateFunc?: RateFunc; lagRatio?: number })[]): void {
     const at = this.#place();
-    const [items, o] = split<Animations, { runTime?: number }>(args);
+    const [items, o = {}] = split<Animations, { runTime?: number; rateFunc?: RateFunc; lagRatio?: number }>(args);
     const list = animations("s.play", items);
-    this.#raw.play(at, list, o?.runTime);
+    for (const a of list) {
+      if (o.rateFunc !== undefined) a.setRateFunc(o.rateFunc);
+      if (o.lagRatio !== undefined) a.setLagRatio(o.lagRatio);
+    }
+    this.#raw.play(at, list, o.runTime);
   }
   add(...items: Mobjects[]): void {
     for (const r of mobjects(items)) {

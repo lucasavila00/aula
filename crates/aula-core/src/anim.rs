@@ -16,7 +16,7 @@
 //! | `GrowFromEdge(m, edge)`, `GrowFromCenter`, `GrowArrow` | [`grow_from_edge`], [`grow_from_center`], [`grow_arrow`] |
 //! | `m.animate.shift(v).set_opacity(0)` | `animate(&m, \|t\| { t.shift(v); t.set_opacity(0.0); })` |
 //! | `MoveToTarget(m)` | [`move_to_target`] |
-//! | `Indicate(m)` | [`indicate`] |
+//! | `Indicate(m, scale_factor, color)` | [`indicate`] |
 //! | `TransformMatchingTex(a, b)` | [`transform_matching`] |
 //! | `Create(m)` / `Uncreate(m)` | [`create`], [`uncreate`] |
 //! | `LaggedStart(*anims, lag_ratio=r)` / `AnimationGroup` | [`lagged_start`], [`group`] |
@@ -25,7 +25,7 @@
 //! Change the rate function with [`Anim::rate`], the stagger of family members with
 //! [`Anim::lag_ratio`] and the run time with [`Anim::with_run_time`].
 
-use crate::color::YELLOW;
+use crate::color::Color;
 use crate::geometry::P;
 use crate::mobject::{Mob, Style};
 use crate::path::Path;
@@ -63,9 +63,10 @@ impl Stage {
         self.mobjects.push(m.clone());
     }
 
-    /// Manim's `Scene.remove`.
+    /// Manim's `Scene.remove`: removes `m` and its members; a parent that holds one of them
+    /// is split into its other members.
     pub fn remove(&mut self, m: &Mob) {
-        self.mobjects = restructure(&self.mobjects, std::slice::from_ref(m));
+        self.mobjects = restructure(&self.mobjects, &m.family());
     }
 
     /// Manim's `Scene.bring_to_back`: moves `ms` to the start, in their order; a parent
@@ -519,11 +520,14 @@ pub fn grow_arrow(arrow: &Mob) -> Anim {
     grow_from_point(arrow, arrow.start())
 }
 
-/// Manim `Indicate(m)`: scales by 1.2 and turns yellow, then back (rate
-/// `there_and_back`).
-pub fn indicate(mob: &Mob) -> Anim {
-    let mut m =
-        Morph::new(mob, Box::new(Mob::copy), Box::new(|m| m.copy().scale(1.2).set_color(YELLOW)));
+/// Manim `Indicate(m, scale_factor, color)`: scales by `scale_factor` and takes `color`,
+/// then goes back (rate `there_and_back`). Manim's defaults are 1.2 and `PURE_YELLOW`.
+pub fn indicate(mob: &Mob, scale_factor: f64, color: Color) -> Anim {
+    let mut m = Morph::new(
+        mob,
+        Box::new(Mob::copy),
+        Box::new(move |m| m.copy().scale(scale_factor).set_color(color)),
+    );
     m.rate = there_and_back;
     Anim::new(Box::new(m))
 }
@@ -820,9 +824,11 @@ pub fn wait() -> Anim {
 
 /// Manim `UpdateFromAlphaFunc(mob, f)`: calls `f(mob, rate(alpha))` every frame.
 pub(crate) struct UpdateFromAlpha {
-    mob: Mob,
-    update: Box<dyn FnMut(&Mob, f64)>,
-    rate: Rate,
+    pub(crate) mob: Mob,
+    pub(crate) update: Box<dyn FnMut(&Mob, f64)>,
+    pub(crate) rate: Rate,
+    /// The run time when none is set.
+    pub(crate) run_time: f64,
 }
 
 impl Animation for UpdateFromAlpha {
@@ -842,6 +848,9 @@ impl Animation for UpdateFromAlpha {
         self.rate = rate;
     }
     fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
+    fn default_run_time(&self) -> f64 {
+        self.run_time
+    }
 }
 
 /// Manim `UpdateFromAlphaFunc(mob, update)` (rate `smooth`).
@@ -850,6 +859,7 @@ pub fn update_from_alpha(mob: &Mob, update: impl FnMut(&Mob, f64) + 'static) -> 
         mob: mob.clone(),
         update: Box::new(update),
         rate: smooth,
+        run_time: RUN_TIME,
     }))
 }
 
@@ -1022,7 +1032,7 @@ mod tests {
     fn indicate_returns_to_start() {
         let mut stage = Stage::default();
         let a = rectangle(1.0, 1.0);
-        play(indicate(&a), &mut stage, 6);
+        play(indicate(&a, 1.2, crate::color::YELLOW), &mut stage, 6);
         assert!((a.width() - 1.0).abs() < 1e-6);
     }
 
@@ -1124,5 +1134,34 @@ mod tests {
         // "x" moved onto the target's "x"; "y" faded out.
         assert!((a.child(0).width() - 3.0).abs() < 1e-9);
         assert!(a.child(1).fill_opacity() < 1e-9 && a.child(1).stroke_opacity() < 1e-9);
+    }
+}
+
+#[cfg(test)]
+mod remove_tests {
+    use super::*;
+    use crate::shapes::rectangle;
+
+    #[test]
+    fn removing_a_group_removes_its_members() {
+        let mut stage = Stage::default();
+        let (a, b, c) = (rectangle(1.0, 1.0), rectangle(1.0, 1.0), rectangle(1.0, 1.0));
+        stage.add(&a);
+        stage.add(&b);
+        stage.add(&c);
+        stage.remove(&Mob::group([a, b]));
+        assert_eq!(stage.mobjects, vec![c]);
+    }
+
+    #[test]
+    fn indicate_takes_its_scale_and_colour() {
+        let mut stage = Stage::default();
+        let a = rectangle(1.0, 1.0);
+        let mut x = indicate(&a, 2.0, Color::hex("#FF0000"));
+        x.0.begin(&mut stage);
+        x.0.interpolate(0.5);
+        assert!((a.width() - 2.0).abs() < 1e-9);
+        x.0.finish(&mut stage);
+        assert!((a.width() - 1.0).abs() < 1e-9);
     }
 }

@@ -134,15 +134,33 @@ Every animation takes `rateFunc`, `lagRatio`, `remover` and `runTime`. `lagRatio
 
 | Call | Options |
 | --- | --- |
-| `m.FadeIn(mob, opts)` | `shift`: a vector. The mobject starts at its place minus `shift`, and moves to its place. `scale`: the size at the start, as a factor. The rate function is `smooth` by default. |
-| `m.FadeOut(mob, opts)` | `shift`: a vector. The mobject moves by `shift` while it fades. `scale`: the size at the end, as a factor. `targetPosition`: a point. The mobject moves its center to the point while it fades. At the end, the mobject is off the stage. |
+| `m.FadeIn(...mobs, opts)` | One or more mobjects. Several mobjects fade in as one group. `shift`: a vector. The mobject starts at its place minus `shift`, and moves to its place. `scale`: the size at the start, as a factor. The rate function is `smooth` by default. |
+| `m.FadeOut(...mobs, opts)` | One or more mobjects. Several mobjects fade out as one group. `shift`: a vector. The mobject moves by `shift` while it fades. `scale`: the size at the end, as a factor. `targetPosition`: a point. The mobject moves its center to the point while it fades. At the end, the mobject is off the stage. |
 | `m.LaggedStart(...animations, opts)` | `lagRatio`: each animation starts when the one before it is this fraction done. The default is 0.05, as in Manim. `rateFunc`: the rate of the whole group. The default is `linear`. |
 | `m.AnimationGroup(...animations, opts)` | As `LaggedStart`, with `lagRatio` 0 by default: all together. |
 
 ```ts
 const enter = m.FadeIn(label, { shift: m.UP, scale: 0.5 });
+const both = m.FadeIn(circle, square, { shift: m.UP });
 const leave = m.FadeOut(coin, { targetPosition: [3, -2] });
 const cascade = m.LaggedStart(...bars.map((b) => m.GrowFromEdge(b, m.DOWN)), { lagRatio: 0.2 });
+```
+
+## Emphasis
+
+The options and defaults are Manim CE's. The default colour is `m.YELLOW`, which is Manim's `PURE_YELLOW`.
+
+| Call | Options |
+| --- | --- |
+| `m.Indicate(mob, opts)` | `scaleFactor` (1.2) and `color`: the mobject grows by `scaleFactor` and takes `color`, then goes back. The rate function is `thereAndBack`. |
+| `m.Flash(pointOrMob, opts)` | A point, or a mobject (its center). `numLines` (12) lines go out from the center. Each line starts at `flashRadius` (0.1) and is `lineLength` (0.2) long. `lineStrokeWidth` (3), `color`, `timeWidth` (1): the length of the flash that passes along each line, as a fraction of the line. |
+| `m.Circumscribe(mob, shape, opts)` | `shape` is `m.Rectangle` (the default) or `m.Circle`. It can also be the `shape` option. By default, a flash of `timeWidth` (0.3) passes around the shape. `fadeIn: true` fades the shape in, else it is drawn. `fadeOut: true` fades the shape out, else it is undrawn. Each takes half the run time. `buff` (`m.SMALL_BUFF`), `color`, `strokeWidth` (4). |
+| `m.Wiggle(mob, opts)` | The mobject grows a little and rocks, then settles back. |
+
+```ts
+const look = m.Indicate(total, { scaleFactor: 1.5 });
+const burst = m.Flash(coin, { flashRadius: 0.3 });
+const ring = m.Circumscribe(label, m.Circle, { fadeOut: true });
 ```
 
 `s.fadeAll({ keep })` fades out each object on the stage, except the docked heading and the objects in `keep` (a mobject or an array of mobjects). The fade takes 0.5 seconds and advances the clock by 0.5 seconds. When no object leaves, it takes no time. `keep` is its only option.
@@ -151,8 +169,9 @@ const cascade = m.LaggedStart(...bars.map((b) => m.GrowFromEdge(b, m.DOWN)), { l
 
 Run times are in seconds, as in Manim CE:
 
-- `runTime` is an option of each animation. An animation with no `runTime` plays for 1 second.
+- `runTime` is an option of each animation. An animation with no `runTime` has Manim's default: 1 second, except `Write` (1 second, or 2 seconds when the mobject has 15 or more parts with points), `DrawBorderThenFill` (2 seconds) and `Wiggle` (2 seconds).
 - `s.play(...animations, { runTime })` sets the run time of every animation of the play, also of the animations that have their own. Without it, the play ends when its longest animation ends.
+- `s.play(...animations, { rateFunc, lagRatio })` sets the rate function and the lag ratio of every animation of the play, as in Manim.
 - `AnimationGroup` plays each animation for its own run time. The group is as long as its longest animation.
 - `LaggedStart(...animations, { lagRatio })` starts each animation when the one before it is `lagRatio` done (default 0.05). The group ends when its last animation ends.
 - `Succession` plays the animations one after another, each for its own run time. `m.Wait(runTime)` (default 1) is an animation that changes nothing: a pause in a `Succession`.
@@ -225,7 +244,7 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **Narration:** `defineChapter`, `paragraph`, `say` and `show` are new. `say` and `show` are tagged templates: ``say`text` ``, ``show`note`((s) => { … })``. There is no `construct` method: each move is a function of `s`, the scene (`m.Scene`), as `self` in Manim. The narration clock sets the time of each `s.play`. Refer to [Chapters](./chapters.md).
 - **`s.fadeAll({ keep })`** fades out everything except the docked heading and `keep`, in 0.5 seconds. It has no other option. Manim's `clear` removes it with no animation.
 - **Points** have two dimensions.
-- **Colours** are `"#RRGGBB"` strings. The engine has only `m.WHITE`, `m.BLACK` and `m.YELLOW`. The palette of your kit gives the other colours.
+- **Colours** are `"#RRGGBB"` strings. The engine has only `m.WHITE`, `m.BLACK` and `m.YELLOW`. `m.YELLOW` is Manim's `PURE_YELLOW` (`#FFFF00`), not Manim's `YELLOW`. The palette of your kit gives the other colours.
 - **Numbers:** `DecimalNumber`, `Integer` and the numbers of `NumberLine` use the house font, not `MathTex`. The `unit` is plain text right after the number (`" kg"`, `"%"`), not LaTeX. There is no `mob_class`, `show_ellipsis`, `digit_buff_per_font_unit`, `unit_buff_per_font_unit` or `include_background_rectangle`.
 - **Graphs:** `NumberLine` and `Axes` have only linear scales. `plot` has no `discontinuities`, `use_vectorized` or `colorscale`. `NumberLine` has no `label_constructor` and no `add_numbers` or `add_labels` after it is made. `Axes` has no `NumberPlane` grid.
 - **The default shape style** is a white stroke of width 4 and no fill, for every shape. In Manim, `Circle` is red. Give `color` for another colour.
