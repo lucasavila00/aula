@@ -40,7 +40,6 @@ The process locks (`src/locks.ts`) are exclusive SQLite transactions on lock fil
 ## Design notes
 
 - Chapters use flat calls, not JSX. Each line has one `say`, `show` or `todo`, so `grep -n 'c\.say(' <chapter>.ts` prints the script and each finding has one line address. Animation is sequential and has state: each move changes the objects that the next move uses, and a JSX tree would need a closure for each move. Node runs `.ts` files as they are, but not `.tsx` files.
-- `lonim guard` extracts the module files of `<git-ref>` into a temporary folder in `.cache/lonim/`, with the `node_modules` of the checkout, and loads the workspace's entry module there. The text pass of each chapter gives the texts that `lonim script` uses.
 
 ## The narration
 
