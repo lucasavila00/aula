@@ -23,7 +23,7 @@ export interface Host {
 /** Frames per second of the Lottie files. */
 export const FPS = 15;
 /** The name of chapter 0, the title card. */
-export const TITLE = "00-title";
+export const TITLE = "title";
 
 /** The slug of a title or heading: lower-case words joined by `-`. */
 export function slugOf(text: string): string {
