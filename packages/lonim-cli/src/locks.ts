@@ -2,7 +2,9 @@
 // (`node:sqlite`, which locks the file with the OS's POSIX locks). The OS releases a lock when
 // its process ends for any reason, so a crash leaves no stale lock.
 // - heavy (`~/.cache/lonim/heavy.lock`): one heavy job on this host at a time (a narration or
-//   the frame renders of one command). It waits. The jobs of one process share it.
+//   the frame renders of one command). It waits, and asks again every RETRY ms. The jobs of one
+//   process share it. A process that released it waits YIELD ms before it asks again, so that
+//   a waiting process gets it between two jobs (`lonim web` takes it for each chapter).
 // - project (`.cache/lonim/<slug>.lock` in the working directory): one narration or render of a
 //   project at a time. A second one fails at once.
 
@@ -12,10 +14,14 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import type { Capabilities } from "@beff/diy";
 
-import type { FsCapability, LocksLike, LogCapability, Release } from "./capabilities.ts";
+import type { ClockCapability, FsCapability, LocksLike, LogCapability, Release } from "./capabilities.ts";
 
 /** How often a waiting heavy lock asks again, in milliseconds. */
-const RETRY = 500;
+const RETRY = 250;
+
+/** How long a process waits after it released the heavy lock before it asks again: longer than
+ * RETRY, so that a waiting process asks in between. */
+const YIELD = 4 * RETRY;
 
 /** SQLite's "database is locked". */
 const SQLITE_BUSY = 5;
@@ -35,7 +41,7 @@ function tryLock(file: string): DatabaseSync | null {
 
 /** The locks of one process: the heavy lock at `heavy`, the project locks in `projects`. */
 export function createLocks(
-  capabilities: Capabilities<FsCapability | LogCapability>,
+  capabilities: Capabilities<ClockCapability | FsCapability | LogCapability>,
   files: { heavy: string; projects: string },
 ): LocksLike {
   // The heavy lock is shared inside this process: held while any holder remains.
@@ -44,10 +50,16 @@ export function createLocks(
     held: null as Promise<DatabaseSync> | null,
     waiting: false,
     waiters: new Set<() => void>(),
+    /** When this process last released it (clock milliseconds). */
+    released: null as number | null,
   };
 
   const acquireHeavy = async (): Promise<DatabaseSync> => {
     await capabilities.fs.mkdir(path.dirname(files.heavy), { recursive: true });
+    if (heavy.released !== null) {
+      const left = heavy.released + YIELD - capabilities.clock.now();
+      if (left > 0) await sleep(left);
+    }
     for (;;) {
       const db = tryLock(files.heavy);
       if (db !== null) {
@@ -91,6 +103,7 @@ export function createLocks(
         heavy.held = null;
         heavy.waiting = false;
         (await held).close();
+        heavy.released = capabilities.clock.now();
       };
     },
     async project(slug): Promise<Release> {

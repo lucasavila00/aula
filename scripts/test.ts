@@ -11,7 +11,11 @@ import { createLocks } from "../packages/lonim-cli/src/locks.ts";
 const root = fileURLToPath(new URL("..", import.meta.url));
 // The narration test runs Kokoro: a heavy job, so it holds the host's heavy lock.
 const locks = createLocks(
-  { fs, log: { out: console.log, write: console.log, err: console.error } },
+  {
+    clock: { now: () => performance.now(), timeout: (seconds: number) => AbortSignal.timeout(seconds * 1000) },
+    fs,
+    log: { out: console.log, write: console.log, err: console.error },
+  },
   { heavy: path.join(os.homedir(), ".cache/lonim/heavy.lock"), projects: path.join(root, ".cache/lonim") },
 );
 const suites: { name: string; command: string; args: string[]; cwd: string; heavy?: boolean }[] = [

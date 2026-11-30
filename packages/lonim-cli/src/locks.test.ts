@@ -12,7 +12,8 @@ const twoProcesses = async () => {
   const errors: string[] = [];
   const files = { heavy: path.join(folder, "heavy.lock"), projects: path.join(folder, "projects") };
   const log = { out: () => undefined, write: () => undefined, err: (line: string) => void errors.push(line) };
-  return { errors, a: createLocks({ fs, log }, files), b: createLocks({ fs, log }, files) };
+  const clock = { now: () => 0, timeout: () => new AbortController().signal };
+  return { errors, a: createLocks({ clock, fs, log }, files), b: createLocks({ clock, fs, log }, files) };
 };
 
 test("a second project lock fails at once, and works after the release", async () => {
@@ -39,4 +40,29 @@ test("the heavy lock waits for the other process, and its holders in one process
   )();
   expect(errors[0]).toMatch(/^Waiting for lock 'heavy': /);
   expect(errors[1]).toBe("Acquired lock 'heavy'");
+});
+
+test("a waiting process gets the heavy lock between two jobs of another", async () => {
+  const { a, b } = await twoProcesses();
+  const order: string[] = [];
+  await (
+    await a.heavy({})
+  )();
+  const job = await a.heavy({});
+  const other = b.heavy({}).then((release) => {
+    order.push("b");
+    return release;
+  });
+  await job();
+  const again = a.heavy({}).then((release) => {
+    order.push("a");
+    return release;
+  });
+  await (
+    await other
+  )();
+  await (
+    await again
+  )();
+  expect(order).toEqual(["b", "a"]);
 });

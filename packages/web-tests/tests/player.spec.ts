@@ -46,7 +46,11 @@ const progress = async (request: APIRequestContext): Promise<Progress> => {
 // `release` frees it.
 const holdHeavy = (): { locked: Promise<void>; release: () => Promise<void> } => {
   const locks = createLocks(
-    { fs, log: { out: () => undefined, write: () => undefined, err: () => undefined } },
+    {
+      clock: { now: () => 0, timeout: () => new AbortController().signal },
+      fs,
+      log: { out: () => undefined, write: () => undefined, err: () => undefined },
+    },
     { heavy: path.join(os.homedir(), ".cache/lonim/heavy.lock"), projects: ".cache/lonim" },
   );
   const held = locks.heavy({});
