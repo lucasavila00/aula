@@ -24,7 +24,7 @@ const FIGURE: FigureOptions = {
 
 /** A person: head and shoulders, with an optional label underneath. Child 0 is the glyph. */
 export function figure(given: Partial<FigureOptions> = {}): m.Mobject {
-  const o = m.options("Figure", given, FIGURE);
+  const o = { ...FIGURE, ...given };
   const head = m
     .Circle({ radius: 0.13 })
     .setFill(o.color, { opacity: o.fill })

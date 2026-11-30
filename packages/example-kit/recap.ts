@@ -29,7 +29,7 @@ const RECAP: RecapOptions = {
 
 // The objects moved into their panels (copies), with their components refit.
 function targets(where: string, items: readonly m.Mobject[], given: Partial<RecapOptions>): m.Mobject[] {
-  const o = m.options("Recap", given, RECAP);
+  const o = { ...RECAP, ...given };
   const n = items.length;
   const columns = o.columns === null ? items.map(() => 1) : o.columns;
   const held = columns.reduce((a, c) => a + c, 0);

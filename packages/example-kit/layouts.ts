@@ -82,7 +82,7 @@ const CHIP: ChipOptions = {
 /** A loose amount being carried: a filled rectangle `height` high (child 0), with an
  * optional INK label (child 1). */
 export function chip(height: number, color: m.Color, given: Partial<ChipOptions> = {}): m.Mobject {
-  const o = m.options("Chip", given, CHIP);
+  const o = { ...CHIP, ...given };
   const rect = m
     .Rectangle({ width: o.width, height })
     .setStroke(color, { width: 2.0, opacity: 1.0 })
@@ -132,7 +132,7 @@ const LADDER: LadderOptions = {
  * (rect, label); optional captions follow.
  * Methods: mob(), rung(i), rects(), empty(i), erase(i, label, size). */
 export function Ladder(rows: readonly (readonly [string, m.Color])[], given: Partial<LadderOptions> = {}) {
-  const o = m.options("LadderOpts", given, LADDER);
+  const o = { ...LADDER, ...given };
   const rungs = m
     .VGroup(
       ...rows.map(([name, color]) => {

@@ -1,11 +1,11 @@
-// Codemod for lonim#29: `m.options(name, given, defaults)` takes no parser.
+// Codemod for lonim#29: `m.options` is removed. TypeScript checks the options of a component.
 //
 //   node scripts/codemods/options-without-parser.ts <file or folder> ...
 //
 // Run it from a lonim checkout (it uses that checkout's `typescript`) on your kits, chapter
 // modules and tests. It changes, in each .ts file that imports `m` from "@beff/lonim":
 //
-// - each `m.options(name, given, defaults, parser)` to `m.options(name, given, defaults)`;
+// - each `m.options(name, given, defaults, parser)` to `{ ...defaults, ...given }`;
 // - each type `m.Plain<X>` to `X`.
 //
 // It does not delete your parsers module, your number formats (such as `FiniteNumber`) or your
@@ -71,13 +71,11 @@ function rewrite(file: string, text: string): string {
   if (ms.size === 0) return text;
   const edits: Edit[] = [];
   walk(sf, (n) => {
-    if (ts.isCallExpression(n) && isMember(n.expression, ms, "options") && n.arguments.length === 4) {
-      const [, , defaults, parser] = n.arguments;
-      if (defaults !== undefined && parser !== undefined) {
-        // From the end of `defaults` to the end of `parser`, with a trailing comma if any.
-        const after = text.slice(parser.end, n.end - 1);
-        const comma = /^\s*,/.exec(after);
-        edits.push({ start: defaults.end, end: parser.end + (comma?.[0].length ?? 0), text: "" });
+    if (ts.isCallExpression(n) && isMember(n.expression, ms, "options") && n.arguments.length >= 3) {
+      const [, given, defaults] = n.arguments;
+      if (given !== undefined && defaults !== undefined) {
+        const text = `{ ...${defaults.getText(sf)}, ...${given.getText(sf)} }`;
+        edits.push({ start: n.getStart(sf), end: n.end, text });
       }
     }
     if (ts.isTypeReferenceNode(n) && isMember(n.typeName, ms, "Plain") && n.typeArguments?.length === 1) {

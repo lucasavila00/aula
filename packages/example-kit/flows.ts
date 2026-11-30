@@ -78,7 +78,7 @@ export type StreamComponent = m.Mobject & {
  * stop() (removes the updater; fade the stream out after it), branch(points, share)
  * (a new Stream with that share of the dots), hide() (stops and hides it). */
 export function Stream(points: m.Point[], color: m.Color, given: Partial<StreamOptions> = {}): StreamComponent {
-  const opts = m.options("StreamOpts", given, STREAM);
+  const opts = { ...STREAM, ...given };
   const dots = Array.from({ length: opts.dots }, () =>
     m
       .Circle({ radius: opts.radius })
