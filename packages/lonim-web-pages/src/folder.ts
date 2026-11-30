@@ -38,14 +38,12 @@ export function folderFiles(access: FolderAccess): FilesModule {
           access.every(callback, ms);
         });
         button.textContent = `Open another folder (now ${folder.name})`;
-        // oxlint-disable-next-line lonim/no-catch -- a folder that the browser cannot remember is opened again next time
-        await access.remember(folder).catch(() => undefined);
+        await access.remember(folder);
         changed();
       };
       button.addEventListener("click", () => {
         void (async () => {
-          // oxlint-disable-next-line lonim/no-catch -- a folder that the browser cannot recall is picked again
-          const last = files ? null : await access.recall().catch(() => null);
+          const last = files ? null : await access.recall();
           if (last && (await access.permitted(last, true))) {
             await open(last);
             return;

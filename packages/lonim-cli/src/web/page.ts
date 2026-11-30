@@ -4,7 +4,7 @@
 import type { Capabilities } from "@beff/diy";
 
 import type { FsCapability } from "../capabilities.ts";
-import { LonimError } from "../problems.ts";
+import { LonimError } from "../lonim-error.ts";
 
 const APP = new URL("../../web/app/", import.meta.url);
 

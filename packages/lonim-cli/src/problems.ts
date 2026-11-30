@@ -34,16 +34,6 @@ export class Problems extends Error {
   }
 }
 
-/** A failure that lonim expects, thrown where it happens, with the fix: "ffmpeg is not on the
- * PATH: install ffmpeg". Only a boundary catches it, to report it. */
-export class LonimError extends Error {
-  override readonly name = "LonimError";
-
-  constructor(problem: string, fix: string) {
-    super(`${problem}: ${fix}`);
-  }
-}
-
 /** The diagnostics of anything thrown: Problems as they are, any other error as an error with
  * its message. */
 export function diagnosticsOf(e: unknown): Diagnostic[] {

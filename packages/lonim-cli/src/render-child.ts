@@ -33,22 +33,14 @@ async function ffmpeg(args: readonly string[], input: (stdin: Writable) => Promi
       else reject(new Error(`ffmpeg failed: ${stderr.trim() || (signal ?? `exit status: ${String(code)}`)}`));
     });
   });
-  // Awaited below; ffmpeg can fail while the frames are still being drawn.
-  // oxlint-disable-next-line lonim/no-catch -- marks the rejection handled until the await below
-  exited.catch(() => undefined);
   // A write after ffmpeg stopped fails; the exit then has the reason.
   child.stdin.on("error", () => undefined);
-  let failed: unknown = null;
-  try {
-    await input(child.stdin);
-    // oxlint-disable-next-line lonim/no-catch -- ffmpeg's exit has the reason of a failed write, so it is awaited first
-  } catch (e) {
-    failed = e;
-  } finally {
-    child.stdin.end();
-  }
-  await exited;
-  if (failed !== null) throw failed;
+  const writing = input(child.stdin).finally(() => child.stdin.end());
+  // Both settle: ffmpeg can fail while the frames are still being drawn, and its exit has the
+  // reason of a failed write.
+  const [exit, wrote] = await Promise.allSettled([exited, writing]);
+  if (exit.status === "rejected") throw exit.reason;
+  if (wrote.status === "rejected") throw wrote.reason;
 }
 
 /** Writes `chunk`, waiting while the pipe is full. */

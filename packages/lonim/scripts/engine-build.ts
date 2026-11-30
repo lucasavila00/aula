@@ -53,12 +53,8 @@ function newest(path: string): number {
 }
 
 function built(component: Component): number {
-  try {
-    return statSync(join(component.out, `${component.name}.js`)).mtimeMs;
-    // oxlint-disable-next-line lonim/no-catch -- a component that is not built has no build time
-  } catch {
-    return 0;
-  }
+  const file = join(component.out, `${component.name}.js`);
+  return existsSync(file) ? statSync(file).mtimeMs : 0;
 }
 
 /** Builds one component and its JS bindings. */

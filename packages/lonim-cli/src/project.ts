@@ -161,13 +161,7 @@ export async function writeOutput(
 ): Promise<string> {
   const target = path.join(project.output, file);
   await capabilities.fs.mkdir(path.dirname(target), { recursive: true });
-  let old: string | null = null;
-  try {
-    old = await capabilities.fs.readFile(target, "utf8");
-    // oxlint-disable-next-line lonim/no-catch -- a missing output file has no old text
-  } catch {
-    old = null;
-  }
+  const old = (await exists(capabilities, target)) ? await capabilities.fs.readFile(target, "utf8") : null;
   if (old !== text) await capabilities.fs.writeFile(target, text);
   return target;
 }

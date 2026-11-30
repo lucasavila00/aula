@@ -3,7 +3,7 @@
 import type { Capabilities } from "@beff/diy";
 
 import type { SpawnCapability } from "./capabilities.ts";
-import { LonimError } from "./problems.ts";
+import { LonimError } from "./lonim-error.ts";
 
 /** How a command ended: its exit code (null after a signal) and its output. */
 export interface Ran {

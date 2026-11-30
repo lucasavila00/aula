@@ -6,7 +6,7 @@ import type { Capabilities } from "@beff/diy";
 import type { FsCapability } from "./capabilities.ts";
 import type { NarrationCue, NarrationChapter } from "./parsers.ts";
 import { Parsers } from "./parsers.ts";
-import { LonimError } from "./problems.ts";
+import { LonimError } from "./lonim-error.ts";
 import { roundEven } from "./progress.ts";
 
 /** Frames per second of the Lottie files. */

@@ -11,6 +11,7 @@ import { ffmpeg } from "./media.ts";
 import type { Narration } from "./narration.ts";
 import { chapterCues, speechStart } from "./narration.ts";
 import type { NarrationCue } from "./parsers.ts";
+import { exists } from "./project.ts";
 
 const PAUSE: Readonly<Record<string, number>> = { ",": 3, ";": 5, ":": 5, ".": 7, "?": 7, "!": 7 };
 
@@ -115,14 +116,8 @@ async function clear(
 
 /** The PNG files of `folder`, sorted. */
 export async function pngs(capabilities: Capabilities<FsCapability>, folder: string): Promise<string[]> {
-  let names: string[];
-  try {
-    names = await capabilities.fs.readdir(folder);
-    // oxlint-disable-next-line lonim/no-catch -- a missing folder has no PNG files
-  } catch {
-    return [];
-  }
-  return names
+  if (!(await exists(capabilities, folder))) return [];
+  return (await capabilities.fs.readdir(folder))
     .filter((n) => n.endsWith(".png"))
     .map((n) => path.join(folder, n))
     .toSorted();

@@ -14,7 +14,8 @@ import * as Run from "@beff/lonim/run";
 import type { Host } from "@beff/lonim/run";
 import type { Diagnostic, ChapterText, Theme } from "@beff/lonim/text";
 import type { FsCapability, RunnerLike } from "./capabilities.ts";
-import { LonimError, Problems, error, withSources } from "./problems.ts";
+import { LonimError } from "./lonim-error.ts";
+import { Problems, error, withSources } from "./problems.ts";
 import { Parsers } from "./parsers.ts";
 import { type LoadedProject, type Project, type Workspace, pickProject, projectsOf } from "./project.ts";
 
