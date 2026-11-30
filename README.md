@@ -51,11 +51,7 @@ export default defineChapter({
 
 ## Install
 
-```bash
-pnpm add @beff/aula @beff/aula-cli
-```
-
-aula needs Node 24 and ffmpeg. On Apple Silicon, it also needs [uv](https://docs.astral.sh/uv/) and Python 3.11. Refer to [Getting started](./docs/getting-started.md).
+Tell your coding agent: "Install the aula skill from https://github.com/lucasavila00/aula/tree/main/packages/aula-method". The agent installs the rest.
 
 <details>
 <summary>For agents and tools</summary>
@@ -63,8 +59,8 @@ aula needs Node 24 and ffmpeg. On Apple Silicon, it also needs [uv](https://docs
 - A chapter module default-exports `defineChapter({ heading, metaphor, rows })`. `rows` returns a flat list: `paragraph(check?)`, `say(text)` and `show(note, (s) => …)`. A `show` with no function is an open move.
 - The text and the notes are data: aula reads them without running animation code. Animation functions run only when aula draws.
 - Each `say` and `show` is one literal on its own line, so `grep` gives the script and each finding is a `file:line:col` address.
-- The animation API is Manim CE in camelCase on `m` (`m.<ManimName>`). Refer to [API](./docs/api.md).
-- Diagnostics are messages with the fix, with `--json` for machines. Refer to [CLI](./docs/cli.md#diagnostics).
+- The animation API is Manim CE in camelCase on `m` (`m.<ManimName>`). Refer to [API](./docs/agents/api.md).
+- Diagnostics are messages with the fix, with `--json` for machines. Refer to [CLI](./docs/agents/cli.md#diagnostics).
 - Commands: `check`, `narrate`, `preview`, `render`, `web`, `script`, `timeline`.
 - Kits are plain TypeScript functions. A kit adds its own checks. aula has no domain components.
 
@@ -72,18 +68,29 @@ aula needs Node 24 and ffmpeg. On Apple Silicon, it also needs [uv](https://docs
 
 ## Documentation
 
-| Page                                         | Contents                                                                         |
-| -------------------------------------------- | -------------------------------------------------------------------------------- |
-| [Getting started](./docs/getting-started.md) | Install, a first project, `aula check`, `aula render` and `aula web`.            |
-| [Chapters](./docs/chapters.md)                   | `defineChapter`, `paragraph`, `say`, `show`, `s.play`, and the timing rules. |
-| [API](./docs/api.md)                         | The `m` namespace, the differences from Manim CE, and what `m` does not have.    |
-| [Kits](./docs/kits.md)                       | Components, options, themes, domain checks and kit tests.                        |
-| [CLI](./docs/cli.md)                         | Every command, its options and its output.                                       |
-| [Narration](./docs/narration.md)             | Kokoro, the requirements, word timings and reproducibility.                      |
-| [Web app](./docs/web.md)                     | `aula web`, the GitHub Pages build, the settings and the narration API.         |
-| [Examples](./docs/examples.md)               | The example videos and what each one shows.                                      |
-| [Development](./docs/development.md)         | The repository layout, the checks and the releases.                              |
-| [GUIDE.md](./packages/aula/GUIDE.md)        | The rules for scripts, pictures and reviews.                                     |
+### For people
+
+| Page                                                 | Contents                                                  |
+| ---------------------------------------------------- | --------------------------------------------------------- |
+| [What aula is](./docs/humans/what-is-aula.md)         | What aula does for you, and what the agent does.          |
+| [Set up](./docs/humans/set-up.md)                     | The skill, and where your sources are.                    |
+| [Ask for a video](./docs/humans/ask-for-a-video.md)   | What to tell the agent.                                   |
+| [Watch the video](./docs/humans/watch.md)             | Watch in `aula web`, ask for changes, and finish.         |
+
+### For agents
+
+| Page                                                | Contents                                                                         |
+| --------------------------------------------------- | -------------------------------------------------------------------------------- |
+| [Getting started](./docs/agents/getting-started.md) | Install the packages and tools, configure a workspace, make and check a first project. |
+| [Chapters](./docs/agents/chapters.md)               | `defineChapter`, `paragraph`, `say`, `show`, `s.play`, and the timing rules.     |
+| [API](./docs/agents/api.md)                         | The `m` namespace, the differences from Manim CE, and what `m` does not have.    |
+| [Kits](./docs/agents/kits.md)                       | Components, options, themes, domain checks and kit tests.                        |
+| [CLI](./docs/agents/cli.md)                         | Every command, its options and its output.                                       |
+| [Narration](./docs/agents/narration.md)             | Kokoro, the requirements, word timings and reproducibility.                      |
+| [Web app](./docs/agents/web.md)                     | `aula web`, the GitHub Pages build, the settings and the narration API.          |
+| [Examples](./docs/agents/examples.md)               | The example videos and what each one shows.                                      |
+| [Development](./docs/agents/development.md)         | The repository layout, the checks and the releases.                              |
+| [GUIDE.md](./packages/aula/GUIDE.md)                | The rules for scripts, pictures and reviews.                                     |
 
 ## Contributing
 

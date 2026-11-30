@@ -3,4 +3,4 @@ error: MathTex: part 2, "\frac{b}", does not parse: Missing argument for \frac
    |
 10 |       s.add(m.MathTex("a^2", "+", "\\frac{b}"));
    |               ^
-   = hint: each argument and each {{ }} group must be LaTeX that parses alone (MathJax with the TeX packages of docs/api.md); colour parts with setColorByTex
+   = hint: each argument and each {{ }} group must be LaTeX that parses alone (MathJax with the TeX packages of docs/agents/api.md); colour parts with setColorByTex

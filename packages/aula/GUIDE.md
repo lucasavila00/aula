@@ -2,15 +2,15 @@
 
 This guide has the rules for scripts, pictures and reviews. The other pages have the format and the API:
 
-- [Chapters](../../docs/chapters.md): the chapter format and the timing rules.
-- [API](../../docs/api.md): the `m` namespace and the differences from Manim CE.
-- [Kits](../../docs/kits.md): components, options, themes and domain checks.
+- [Chapters](../../docs/agents/chapters.md): the chapter format and the timing rules.
+- [API](../../docs/agents/api.md): the `m` namespace and the differences from Manim CE.
+- [Kits](../../docs/agents/kits.md): components, options, themes and domain checks.
 
 The narrator already says every word. The video has one job: it makes the *mechanism* visible. It shows what connects to what, what moves, what grows or drains, what blocks what, and what is bigger than what. A viewer with the sound off must be able to say what happens in each chapter. A video that puts the key phrases of the narration on screen is a slideshow. It fails, even if its animation is good.
 
 ## Script and pictures are written together
 
-Each chapter of a video holds the script, the storyboard and the animations (see [Chapters](../../docs/chapters.md)). These rules apply to its `say` text. Write the script together with its storyboard, for a listener who *watches at the same time*. Do not read the source article aloud and add pictures after: article text is dense, ordered for reading, and never refers to a picture. The article of the video sets the topic and scope. Build the script from the workspace's source documents, and use their concrete examples.
+Each chapter of a video holds the script, the storyboard and the animations (see [Chapters](../../docs/agents/chapters.md)). These rules apply to its `say` text. Write the script together with its storyboard, for a listener who *watches at the same time*. Do not read the source article aloud and add pictures after: article text is dense, ordered for reading, and never refers to a picture. The article of the video sets the topic and scope. Build the script from the workspace's source documents, and use their concrete examples.
 
 The sources are the truth for **content**. Flag ambiguities in them; do not guess. The script is free in **wording, order and emphasis**.
 
@@ -18,7 +18,7 @@ The sources are the truth for **content**. Flag ambiguities in them; do not gues
 - **Spoken:** use short sentences, one idea per paragraph and plain words. Define a term when the picture first shows it.
 - **Paired with the picture:** each paragraph is one narration cue and one visual idea. Put the sentences in the order that the picture changes. Refer to what is on screen when it helps ("watch the cash slice", "the right-hand column", "this gap"); do not describe the abstraction again. Let the picture carry what it shows well. The voice adds the reason.
 - **Paced for the picture:** make a paragraph long enough for its moves (about one move per 2 s of speech), and no longer. A new paragraph adds a short pause. A heading adds a chapter pause.
-- **Sourced:** each paragraph names its sources. A kit can require them in a paragraph check, as the example kit's `kit.paragraph` does (see [Kits](../../docs/kits.md#editorial-rules)). Reviewers verify each claim against them. Remove a sentence that has no source.
+- **Sourced:** each paragraph names its sources. A kit can require them in a paragraph check, as the example kit's `kit.paragraph` does (see [Kits](../../docs/agents/kits.md#editorial-rules)). Reviewers verify each claim against them. Remove a sentence that has no source.
 - **Do not attach general mechanisms to named institutions.** If the sources explain a mechanism in general (fire sales, the loss loop), draw it on an unnamed bank. Put a name on the picture only for what the sources say happened to that institution. A summary can compress who did what. Before you draw such a sentence as a mechanism for everyone, read the fuller source and draw only the actors that it names. Also, do not draw outcomes that the sources do not state. For example, do not show shareholders wiped out when the sources say only that they were excluded from protection.
 - **Open questions stay open.** The speaker can only ask, doubt, forecast or propose something, or a measure can be only scheduled. Then the picture must not settle it. Draw the uncertain part dashed or partial (an "expected" block, an uncertain end), and tag it with whose view it is. Do the same for magnitudes that nobody gave (no "nearly flat" nets, no "exactly matches").
 - **Dashes mean uncertainty only.** Use a dashed outline only for what is claimed, forecast, proposed, scheduled or unknown. Always tag it with whose view it is. Draw measured gaps and real limits solid.
@@ -30,7 +30,7 @@ The sources are the truth for **content**. Flag ambiguities in them; do not gues
 - **Length:** aim for 4–6 minutes of narration. This is a target, not a rule.
 - **Structure:** each chapter starts with its heading (the `heading` of `defineChapter`), then paragraphs. The title is the title of the video. Do not use lists, tables or quotes. If Kokoro can read a number incorrectly, write it as it must be spoken.
 
-Do not narrate while writing the script and storyboard: `aula check` and `aula timeline` estimate the timings from the text (see [Timing on spoken words](../../docs/chapters.md#timing-on-spoken-words)). Narrate only when the chapter is built.
+Do not narrate while writing the script and storyboard: `aula check` and `aula timeline` estimate the timings from the text (see [Timing on spoken words](../../docs/agents/chapters.md#timing-on-spoken-words)). Narrate only when the chapter is built.
 
 ## Video structure
 

@@ -1,4 +1,4 @@
-// The calls of docs/api.md on the engine component: options objects, points, animate, updaters and settle.
+// The calls of docs/agents/api.md on the engine component: options objects, points, animate, updaters and settle.
 import { expect, test } from "vitest";
 
 import { m } from "./index.ts";
