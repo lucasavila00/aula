@@ -1,4 +1,4 @@
-// The calls of docs/agents/api.md on the engine component: options objects, points, animate, updaters and settle.
+// The calls of docs/agents/api.md on the engine component: options objects, points, animate, updaters, settle, fades and groups.
 import { expect, test } from "vitest";
 
 import { m } from "./index.ts";
@@ -43,4 +43,60 @@ test("settle plays animations to their end off stage", () => {
   const box = m.Square({ sideLength: 1 });
   m.settle(box.animate.moveTo([2, 0]));
   expect(box.getX()).toBeCloseTo(2, 9);
+});
+
+test("the animate builder has the methods that api.md lists, and no setWidth", () => {
+  const box = m.Square({ sideLength: 1 });
+  const listed = [
+    "shift",
+    "moveTo",
+    "nextTo",
+    "toEdge",
+    "toCorner",
+    "alignTo",
+    "rotate",
+    "putStartAndEndOn",
+    "arrange",
+    "arrangeInGrid",
+    "scale",
+    "stretch",
+    "scaleToFitWidth",
+    "scaleToFitHeight",
+    "stretchToFitWidth",
+    "stretchToFitHeight",
+    "fitWidth",
+    "replace",
+    "setColor",
+    "setFill",
+    "setStroke",
+    "setOpacity",
+    "fade",
+    "become",
+    "becomePointsOf",
+    "applyFunction",
+  ];
+  const kinds = (names: string[]) => names.map((name) => `${name}: ${typeof Reflect.get(box.animate, name)}`);
+  expect(kinds(listed).filter((k) => !k.endsWith("function"))).toMatchInlineSnapshot(`[]`);
+  expect(kinds(["setWidth", "setHeight"])).toMatchInlineSnapshot(`
+    [
+      "setWidth: undefined",
+      "setHeight: undefined",
+    ]
+  `);
+  m.settle(box.animate.scaleToFitWidth(3));
+  expect(box.width).toBeCloseTo(3, 9);
+});
+
+test("fades and groups take the options that api.md lists", () => {
+  const label = m.Text("cash");
+  const coin = m.Dot([0, 0]);
+  const bars = [m.Rectangle({ width: 0.4, height: 1 }), m.Rectangle({ width: 0.4, height: 2 })];
+  m.settle(m.FadeIn(label, { shift: m.UP, scale: 0.5 }), m.FadeOut(coin, { targetPosition: [3, -2] }));
+  m.settle(m.LaggedStart(...bars.map((b) => m.GrowFromEdge(b, m.DOWN)), { lagRatio: 0.2 }));
+  expect(bars.map((b) => b.height.toFixed(3))).toMatchInlineSnapshot(`
+    [
+      "1.000",
+      "2.000",
+    ]
+  `);
 });
