@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
@@ -35,6 +36,7 @@ interface Progress {
   published: number;
   chapters: { title: string; start: number; ready: boolean }[];
   error?: string;
+  changed?: { type: "changed"; revisions: number[] };
 }
 const progress = async (request: APIRequestContext): Promise<Progress> => {
   const body: Progress = await (await request.get(`/progress/${slug}`)).json();
@@ -172,4 +174,71 @@ test("a clean finish: the video plays to the end, with no build internals shown"
     const lottie: { layers: unknown[] } = await (await request.get(`/files/${slug}/watch/${name}.json`)).json();
     expect(lottie.layers.length).toBeGreaterThan(0);
   }
+});
+
+// The scene of the first example's chapter 1, and the kit's palette (a linked workspace package).
+const SCENE = new URL("../../example-videos/examples/two-columns/a-bank-in-two-columns.ts", import.meta.url);
+const PALETTE = new URL("../../example-kit/palette.ts", import.meta.url);
+
+/** Replaces `from` with `to` in `file`; returns the old text. */
+const edit = async (file: URL, from: string, to: string): Promise<string> => {
+  const source = await readFile(file, "utf8");
+  expect(source).toContain(from);
+  await writeFile(file, source.replace(from, to));
+  return source;
+};
+
+/** Waits until the build of the page is done and its chapter revisions are `revisions`. */
+const settled = async (request: APIRequestContext, revisions: number[]): Promise<void> => {
+  await expect
+    .poll(async () => (await progress(request)).changed?.revisions, { timeout: 3 * 60_000 })
+    .toEqual(revisions);
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
+};
+
+test("an edit: the server builds the changed chapter again, and the page shows it without a reload", async ({
+  request,
+}) => {
+  const before = await progress(request);
+  const at = chapter(before, 1).start + 0.5;
+  await page.getByRole("slider", { name: "Seek" }).fill(String(at));
+  await expect.poll(position).toBeCloseTo(at, 1);
+  // A reload of the page would lose this mark.
+  await page.evaluate("document.body.dataset.mark = 'same page'");
+  const chapters = page.getByRole("list", { name: "Chapters" }).getByRole("button");
+  const heading = 'heading: "A bank in two columns"';
+  const source = await edit(SCENE, heading, 'heading: "A bank in two columns, edited"');
+  try {
+    await expect(chapters.nth(1)).toContainText("edited", { timeout: 60_000 });
+    // Chapter 1 is narrated again; the title card is the same, so it stays.
+    expect(chapter(await progress(request), 0).ready).toBe(true);
+    await settled(request, [0, 1]);
+    await expect.poll(shownIndex, { timeout: 30_000 }).toBe(1);
+    // One picture per chapter: the old picture of chapter 1 is gone.
+    await expect(page.locator(".stage > div")).toHaveCount(before.chapters.length);
+    await expect.poll(position).toBeCloseTo(at, 1);
+    await expect(page.locator("body")).toHaveAttribute("data-mark", "same page");
+    await expect(page.getByRole("alert")).toBeHidden();
+  } finally {
+    await writeFile(SCENE, source);
+  }
+  await expect(chapters.nth(1)).not.toContainText("edited", { timeout: 60_000 });
+  await settled(request, [0, 2]);
+});
+
+test("an edit of the kit: the chapter keeps its narration and gets the new picture", async ({ request }) => {
+  const before = await progress(request);
+  await page.evaluate("document.querySelector('.stage > div[data-index=\"1\"]').dataset.old = 'yes'");
+  const source = await edit(PALETTE, 'ASSET = "#52B69C"', 'ASSET = "#2E8B57"');
+  try {
+    await settled(request, [0, 3]);
+    // The old picture of chapter 1 is replaced; the narration and the timeline stay.
+    await expect(page.locator(".stage > div[data-old]")).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.locator(".stage > div")).toHaveCount(before.chapters.length);
+    expect((await progress(request)).chapters).toEqual(before.chapters);
+    await expect(page.locator("body")).toHaveAttribute("data-mark", "same page");
+  } finally {
+    await writeFile(PALETTE, source);
+  }
+  await settled(request, [0, 4]);
 });

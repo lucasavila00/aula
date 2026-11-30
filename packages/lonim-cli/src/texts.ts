@@ -43,7 +43,7 @@ export async function textsAndWarnings(
   workspace: Workspace,
   project: Project,
 ): Promise<{ texts: ChapterText[]; warnings: Diagnostic[] }> {
-  const results = await Promise.all(project.chapters.map((_, i) => capabilities.runner.chapterText(project, i + 1)));
+  const results = await Promise.all(project.scenes.map((_, i) => capabilities.runner.chapterText(project, i + 1)));
   const problems: Diagnostic[] = [];
   const warnings: Diagnostic[] = [];
   const out: ChapterText[] = [];
@@ -58,13 +58,18 @@ export async function textsAndWarnings(
 }
 
 /** Writes the narration script that `narrate.py` speaks (`script.json`: the title, then each
- * chapter's heading and paragraphs) into the output folder; returns its path. */
+ * chapter's heading and paragraphs, from `chapters` when given) into the output folder;
+ * returns its path. */
 export async function writeScript(
   capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
+  chapters?: readonly ChapterText[],
 ): Promise<string> {
-  const json = capabilities.engine.narrationScript(project.title, await texts(capabilities, workspace, project));
+  const json = capabilities.engine.narrationScript(
+    project.title,
+    chapters ?? (await texts(capabilities, workspace, project)),
+  );
   return writeOutput(capabilities, project, "script.json", json);
 }
 

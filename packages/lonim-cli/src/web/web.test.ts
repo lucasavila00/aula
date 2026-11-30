@@ -16,14 +16,14 @@ describe("lonim web", () => {
 
   test("a seek builds its chapter next, then the rest in order", () => {
     const build = new Build();
-    build.start(["Title", "One", "Two", "Three"], [2, 2, 2, 2]);
+    build.start(["Title", "One", "Two", "Three"], [2, 2, 2, 2], ["T", "1", "2", "3"]);
     expect(build.next()).toBe(0);
-    build.built(0, 3);
+    build.built(0, 3, "{}");
     build.seek(6); // chapter 2: 5 to 7 s, after chapter 0's real 3 s
     expect(build.next()).toBe(2);
-    build.built(2, 2);
+    build.built(2, 2, "{}");
     expect(build.next()).toBe(3);
-    build.built(3, 2);
+    build.built(3, 2, "{}");
     expect(build.next()).toBe(1);
     const progress = build.progress();
     expect(progress.duration).toBe(9);

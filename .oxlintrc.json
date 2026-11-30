@@ -185,6 +185,7 @@
     {
       "files": [
         "packages/lonim-cli/src/cli.ts",
+        "packages/lonim-cli/src/web/child.ts",
         "packages/lonim/scripts/engine-build.ts",
         "packages/web-tests/playwright.config.ts",
         "packages/lonim-app/src/main.ts"
