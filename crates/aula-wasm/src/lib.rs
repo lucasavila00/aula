@@ -30,7 +30,7 @@ mod bindings {
 
 use bindings::aula::engine::types::Diagnostic;
 use bindings::exports::aula::engine::engine::{
-    AnimationBorrow, Checked, Glyph, Guest, GuestAnimation, RateFunc, TimelineLines,
+    AnimationBorrow, CheckFindings, Glyph, Guest, GuestAnimation, RateFunc, TimelineLines,
 };
 
 pub(crate) use convert::err;
@@ -635,10 +635,10 @@ impl Guest for Component {
     fn check(
         texts: Vec<bindings::aula::engine::types::ChapterText>,
         narration: String,
-    ) -> Checked {
+    ) -> CheckFindings {
         match text::check(texts, narration) {
-            Ok(findings) => Checked::Findings(findings),
-            Err(d) => Checked::Failed(d),
+            Ok(findings) => CheckFindings::Findings(findings),
+            Err(d) => CheckFindings::Failed(d),
         }
     }
     fn narration_length(seconds: f64) -> String {

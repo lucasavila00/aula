@@ -321,8 +321,8 @@ interface engine {
   // jco throws the error of a `result` that a function returns, so the text rules that aula
   // code calls (not chapter code) return a variant: the error stays a value.
   /// The findings of `check`, or the error that stopped it (a narration that does not parse).
-  variant checked { findings(list<diagnostic>), failed(diagnostic) }
-  check: func(texts: list<chapter-text>, narration-json: string) -> checked;
+  variant check-findings { findings(list<diagnostic>), failed(diagnostic) }
+  check: func(texts: list<chapter-text>, narration-json: string) -> check-findings;
   narration-length: func(seconds: f64) -> string;
   /// The lines of `timeline`, or the error that stopped it.
   variant timeline-lines { lines(list<string>), failed(diagnostic) }
