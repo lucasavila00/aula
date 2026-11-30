@@ -15,7 +15,7 @@ generated/
 # The compiled npm packages (`pnpm --filter <package> build`).
 dist/
 # The native tool binaries copied into the per-platform packages at release.
-packages/render-*/bin/
+packages/lonim-render-*/bin/
 # Playwright results of the web tests.
 packages/web-tests/test-results/
 packages/web-tests/playwright-report/
