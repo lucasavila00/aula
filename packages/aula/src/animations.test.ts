@@ -24,7 +24,7 @@ function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] 
     metaphor: "a mark",
     rows: () => [
       paragraph(),
-      say`A mark flashes, and a frame goes around it, and then the mark wiggles and fades away from the frame of the picture.`,
+      say`A mark flashes, and a frame goes around it, and then the mark wiggles and fades away from the frame of the picture. Then the words are written again, one letter at a time, and the box is drawn and filled, and the box rocks from side to side, and the box grows and goes back, and lines flash around it, and a frame goes around it two more times before the end of the picture.`,
       show`the marks play`((s) => {
         move(s, (line) => lines.push(line));
       }),
@@ -65,7 +65,20 @@ test("each animation has Manim CE's default run time", () => {
     row("Circumscribe", () => m.Circumscribe(box));
     row("Circumscribe, fades", () => m.Circumscribe(box, m.Circle, { fadeIn: true, fadeOut: true }));
   });
-  expect(lines).toMatchInlineSnapshot();
+  expect(lines).toMatchInlineSnapshot(`
+    [
+      "Write, 5 glyphs: 1.00",
+      "Write, 22 glyphs: 2.00",
+      "Write, runTime 0.5: 0.50",
+      "Write, s.play runTime 0.5: 0.50",
+      "DrawBorderThenFill: 2.00",
+      "Wiggle: 2.00",
+      "Indicate: 1.00",
+      "Flash: 1.00",
+      "Circumscribe: 1.00",
+      "Circumscribe, fades: 1.00",
+    ]
+  `);
 });
 
 test("FadeIn and FadeOut take several mobjects, which fade as one group", () => {
@@ -77,13 +90,23 @@ test("FadeIn and FadeOut take several mobjects, which fade as one group", () => 
     s.play(m.FadeOut(a, b, { scale: 0.5 }));
     log(`after FadeOut: ${String(s.canvas().submobjects.length)} on stage, a is ${a.width.toFixed(2)} wide`);
   });
-  expect(lines).toMatchInlineSnapshot();
+  expect(lines).toMatchInlineSnapshot(`
+    [
+      "after FadeIn: 1 on stage, a at 0.00",
+      "after FadeOut: 0 on stage, a is 2.00 wide",
+    ]
+  `);
 });
 
 test("Indicate takes scaleFactor and color", () => {
   const box = m.Square({ sideLength: 1 });
   m.settle(m.Indicate(box, { scaleFactor: 2, color: m.BLACK, rateFunc: m.linear }));
-  expect([box.width.toFixed(2), box.getStrokeColor()]).toMatchInlineSnapshot();
+  expect([box.width.toFixed(2), box.getStrokeColor()]).toMatchInlineSnapshot(`
+    [
+      "2.00",
+      "#000000",
+    ]
+  `);
 });
 
 test("s.play's rateFunc and lagRatio replace the values of each animation", () => {
@@ -97,5 +120,32 @@ test("s.play's rateFunc and lagRatio replace the values of each animation", () =
     // A lagRatio of 1 on the play makes the LaggedStart play its parts one after another.
     s.play(m.LaggedStart(probe("first"), probe("second"), { rateFunc: m.linear }), { lagRatio: 1, runTime: 1 });
   });
-  expect(lines).toMatchInlineSnapshot();
+  expect(lines).toMatchInlineSnapshot(`
+    [
+      "smooth 0.00",
+      "smooth 0.07",
+      "smooth 0.50",
+      "smooth 0.93",
+      "smooth 1.00",
+      "smooth 1.00",
+      "linear 0.00",
+      "linear 0.25",
+      "linear 0.50",
+      "linear 0.75",
+      "linear 1.00",
+      "linear 1.00",
+      "first 0.00",
+      "second 0.00",
+      "first 0.50",
+      "second 0.00",
+      "first 1.00",
+      "second 0.00",
+      "first 1.00",
+      "second 0.50",
+      "first 1.00",
+      "second 1.00",
+      "first 1.00",
+      "second 1.00",
+    ]
+  `);
 });

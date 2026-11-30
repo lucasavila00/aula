@@ -656,7 +656,7 @@ export function Circumscribe(
 ): Animation {
   const o = typeof shapeOrOpts === "function" ? { ...opts, shape: shapeOrOpts } : shapeOrOpts;
   const {
-    shape = Rectangle,
+    shape: frame = Rectangle,
     fadeIn = false,
     fadeOut = false,
     timeWidth = 0.3,
@@ -666,7 +666,7 @@ export function Circumscribe(
     ...rest
   } = o;
   const options = {
-    shape: shape === Circle ? ("circle" as const) : ("rectangle" as const),
+    shape: frame === Circle ? ("circle" as const) : ("rectangle" as const),
     fadeIn,
     fadeOut,
     timeWidth,
