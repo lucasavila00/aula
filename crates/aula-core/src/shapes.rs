@@ -98,6 +98,32 @@ pub fn line(start: P, end: P) -> Mob {
     shape(Path::polyline(&[start, end], false)).named("Line")
 }
 
+/// Manim `Line(start, end, buff, path_arc)`: with `path_arc`, an arc of that angle from
+/// `start` to `end` (Manim's `ArcBetweenPoints`); `buff` then cuts that length from both
+/// ends, unless the line is shorter than two `buff`s.
+pub fn line_with(start: P, end: P, buff: f64, path_arc: f64) -> Mob {
+    let m = if path_arc == 0.0 {
+        line(start, end)
+    } else {
+        arc(1.0, 0.0, path_arc).put_start_and_end_on(start, end).named("Line")
+    };
+    if buff > 0.0 {
+        let chord = end.sub(start).norm();
+        let length = if path_arc == 0.0 {
+            chord
+        } else {
+            // The arc of a chord `chord` that turns by `path_arc`.
+            chord / (2.0 * (path_arc / 2.0).sin().abs()) * path_arc.abs()
+        };
+        if length >= 2.0 * buff {
+            let k = buff / length;
+            let p = m.node().path.partial(k, 1.0 - k);
+            m.node_mut().path = p;
+        }
+    }
+    m
+}
+
 /// A cubic Bézier curve from `start` to `end` with handles `h1` and `h2` (Manim
 /// `CubicBezier`). Extend it with more points with [`curve_through`].
 pub fn cubic_bezier(start: P, h1: P, h2: P, end: P) -> Mob {
@@ -325,6 +351,23 @@ mod tests {
         assert!((surrounding_rectangle(&r, WHITE, 0.1).width() - 2.2).abs() < 1e-9);
         let s = annular_sector(0.0, 0.24, std::f64::consts::PI, 0.0);
         assert!((s.width() - 0.48).abs() < 1e-9);
+    }
+
+    #[test]
+    fn line_buff_and_path_arc() {
+        let l = line_with([-2.0, 0.0], [2.0, 0.0], 0.5, 0.0);
+        assert!((l.start()[0] + 1.5).abs() < 1e-9 && (l.end()[0] - 1.5).abs() < 1e-9);
+        // Half a turn: a half circle of radius 2 above the chord (counter-clockwise).
+        let a = line_with([2.0, 0.0], [-2.0, 0.0], 0.0, std::f64::consts::PI);
+        assert!((a.top() - 2.0).abs() < 1e-3 && a.bottom().abs() < 1e-9, "{:?}", a.bounds());
+        assert!((a.start()[0] - 2.0).abs() < 1e-9 && (a.end()[0] + 2.0).abs() < 1e-9);
+        // The buff is measured along the arc: a quarter of it is cut from each end.
+        let b =
+            line_with([2.0, 0.0], [-2.0, 0.0], std::f64::consts::PI / 2.0, std::f64::consts::PI);
+        let s = b.start();
+        assert!((s[0] - 2f64.sqrt()).abs() < 1e-6 && (s[1] - 2f64.sqrt()).abs() < 1e-6, "{s:?}");
+        // Too short for its buff: the line stays whole.
+        assert_eq!(line_with([0.0, 0.0], [0.5, 0.0], 0.5, 0.0).end(), [0.5, 0.0]);
     }
 }
 

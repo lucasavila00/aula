@@ -447,13 +447,31 @@ impl Mob {
 
     /// Manim's `next_to(other, direction, buff)` with `aligned_edge=ORIGIN`.
     pub fn next_to(&self, other: &Mob, direction: P, buff: f64) -> Mob {
-        let target = other.critical(direction);
-        self.next_to_point(target, direction, buff)
+        self.next_to_aligned(other, direction, buff, [0.0, 0.0])
+    }
+
+    /// Manim's `next_to(other, direction, buff, aligned_edge)`: the critical point of
+    /// `self` in `aligned_edge - direction` goes `buff` past the critical point of `other`
+    /// in `aligned_edge + direction`.
+    pub fn next_to_aligned(&self, other: &Mob, direction: P, buff: f64, aligned_edge: P) -> Mob {
+        let target = other.critical(aligned_edge.add(direction));
+        self.next_to_point_aligned(target, direction, buff, aligned_edge)
     }
 
     /// Manim's `next_to(point, direction, buff)`.
     pub fn next_to_point(&self, target: P, direction: P, buff: f64) -> Mob {
-        let here = self.critical(direction.mul(-1.0));
+        self.next_to_point_aligned(target, direction, buff, [0.0, 0.0])
+    }
+
+    /// Manim's `next_to(point, direction, buff, aligned_edge)`.
+    pub fn next_to_point_aligned(
+        &self,
+        target: P,
+        direction: P,
+        buff: f64,
+        aligned_edge: P,
+    ) -> Mob {
+        let here = self.critical(aligned_edge.sub(direction));
         self.shift(target.sub(here).add(direction.mul(buff)))
     }
 
@@ -752,25 +770,31 @@ impl Mob {
 
     // --- arranging ------------------------------------------------------------
 
-    /// Places the children one after another along `direction`, `buff` apart, and
-    /// centres the group where it was (Manim `arrange(direction, buff)`).
-    pub fn arrange(&self, direction: P, buff: f64) -> Mob {
-        let centre = self.get_center();
+    /// Places each child next to the one before it along `direction`, `buff` apart, with
+    /// the edges in `aligned_edge` lined up; with `center`, moves the group to the origin
+    /// (Manim `arrange(direction, buff, center, aligned_edge=…)`).
+    pub fn arrange(&self, direction: P, buff: f64, center: bool, aligned_edge: P) -> Mob {
         let children = self.children();
         for w in children.windows(2) {
-            w[1].next_to(&w[0], direction, buff);
+            w[1].next_to_aligned(&w[0], direction, buff, aligned_edge);
         }
-        self.move_to(centre)
+        if center { self.move_to([0.0, 0.0]) } else { self.clone() }
     }
 
     /// Moves so that the edge in `direction` lines up with the same edge of `other`
     /// (Manim `align_to(other, direction)`), per axis where `direction` is not zero.
     pub fn align_to(&self, other: &Mob, direction: P) -> Mob {
-        let (target, here) = (other.critical(direction), self.critical(direction));
+        self.align_to_point(other.critical(direction), direction)
+    }
+
+    /// Moves so that the edge in `direction` lines up with `point` (Manim
+    /// `align_to(point, direction)`), per axis where `direction` is not zero.
+    pub fn align_to_point(&self, point: P, direction: P) -> Mob {
+        let here = self.critical(direction);
         let mut v = [0.0; 2];
         for k in 0..2 {
             if direction[k] != 0.0 {
-                v[k] = target[k] - here[k];
+                v[k] = point[k] - here[k];
             }
         }
         self.shift(v)
@@ -823,6 +847,13 @@ mod tests {
     use crate::shapes::rectangle;
 
     #[test]
+    fn next_to_with_an_aligned_edge() {
+        let r = rectangle(2.0, 2.0);
+        let s = rectangle(1.0, 1.0).next_to_aligned(&r, [1.0, 0.0], 0.25, [0.0, 1.0]);
+        assert!((s.left() - 1.25).abs() < 1e-9 && (s.top() - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
     fn placing() {
         let r = rectangle(2.0, 1.0).move_to([1.0, 1.0]);
         assert_eq!(r.get_center(), [1.0, 1.0]);
@@ -858,9 +889,17 @@ mod tests {
 
     #[test]
     fn arrange_and_align() {
-        let g = Mob::group([rectangle(1.0, 1.0), rectangle(1.0, 1.0)]).arrange([0.0, -1.0], 0.5);
+        let g = Mob::group([rectangle(1.0, 1.0), rectangle(1.0, 1.0)]).shift([3.0, 1.0]);
+        g.arrange([0.0, -1.0], 0.5, true, [0.0, 0.0]);
         assert!((g.height() - 2.5).abs() < 1e-9);
-        assert!(g.get_center()[1].abs() < 1e-9);
+        assert_eq!(g.get_center(), [0.0, 0.0]);
+        // Without `center` the first child stays; `aligned_edge` lines up the left edges.
+        let g = Mob::group([rectangle(1.0, 1.0), rectangle(3.0, 1.0)]).shift([3.0, 1.0]);
+        g.arrange([0.0, -1.0], 0.5, false, [-1.0, 0.0]);
+        assert_eq!(g.child(0).get_center(), [3.0, 1.0]);
+        assert!((g.child(1).left() - g.child(0).left()).abs() < 1e-9);
+        let p = rectangle(1.0, 1.0).align_to_point([2.0, 5.0], [1.0, 0.0]);
+        assert_eq!(p.get_center(), [1.5, 0.0]);
         let a = rectangle(1.0, 1.0).shift([3.0, 2.0]);
         let b = rectangle(2.0, 2.0).align_to(&a, [0.0, 1.0]);
         assert!((b.top() - a.top()).abs() < 1e-9 && b.x().abs() < 1e-9);
@@ -868,6 +907,36 @@ mod tests {
             .put_start_and_end_on([1.0, 1.0], [1.0, 3.0]);
         assert!((l.end()[1] - 3.0).abs() < 1e-9 && (l.end()[0] - 1.0).abs() < 1e-9);
     }
+}
+
+/// Manim's grid size of `arrange_in_grid` for `n` members: a missing count fits all the
+/// members, and with neither the grid is about square (`cols` first). An error when the
+/// grid has fewer cells than members or a count is 0.
+pub fn grid_size(
+    n: usize,
+    rows: Option<usize>,
+    cols: Option<usize>,
+) -> Result<(usize, usize), String> {
+    if rows == Some(0) || cols == Some(0) {
+        return Err("rows and cols must be at least 1".into());
+    }
+    let cols = match (rows, cols) {
+        (None, None) => Some((n as f64).sqrt().ceil().max(1.0) as usize),
+        _ => cols,
+    };
+    let (rows, cols) = match (rows, cols) {
+        (Some(r), Some(c)) => (r, c),
+        (None, Some(c)) => (n.div_ceil(c).max(1), c),
+        (Some(r), None) => (r, n.div_ceil(r).max(1)),
+        (None, None) => unreachable!("cols is set above"),
+    };
+    if rows * cols < n {
+        return Err(format!(
+            "{rows} rows and {cols} cols have room for {} of the {n} submobjects",
+            rows * cols
+        ));
+    }
+    Ok((rows, cols))
 }
 
 impl Mob {
@@ -918,5 +987,15 @@ mod grid_tests {
         // Row by row: child 1 is right of child 0, child 3 below child 0.
         assert!((g.child(1).x() - g.child(0).x() - 1.25).abs() < 1e-9);
         assert!((g.child(0).y() - g.child(3).y() - 0.75).abs() < 1e-9);
+    }
+
+    #[test]
+    fn grid_sizes_as_manim() {
+        assert_eq!(grid_size(6, None, None), Ok((2, 3)));
+        assert_eq!(grid_size(10, None, None), Ok((3, 4)));
+        assert_eq!(grid_size(6, Some(3), None), Ok((3, 2)));
+        assert_eq!(grid_size(5, None, Some(2)), Ok((3, 2)));
+        assert!(grid_size(7, Some(2), Some(3)).is_err());
+        assert!(grid_size(3, Some(0), None).is_err());
     }
 }

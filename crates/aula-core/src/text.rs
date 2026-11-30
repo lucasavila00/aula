@@ -142,15 +142,72 @@ impl OutlineBuilder for Outline {
 
 /// Text (Manim `Text`): glyph shapes in `color`, centred on the origin.
 pub fn text(content: &str, size: f64, color: Color, bold: bool) -> Mob {
+    text_colored(content, size, color, bold, &[])
+}
+
+/// The byte ranges of `content` that a Manim `t2c` key selects: each occurrence of the key,
+/// or for `"[start:end]"` the characters from `start` to `end` (negative from the end,
+/// either one may be left out), whitespace included (Manim's `_find_indexes`).
+pub fn t2c_ranges(key: &str, content: &str) -> Vec<(usize, usize)> {
+    let slice = key.strip_prefix('[').and_then(|k| k.strip_suffix(']')).and_then(|k| {
+        let (a, b) = k.split_once(':')?;
+        let index =
+            |x: &str| x.is_empty().then_some(None).or_else(|| x.parse::<i64>().ok().map(Some));
+        Some((index(a)?, index(b)?))
+    });
+    if let Some((a, b)) = slice {
+        let starts: Vec<usize> =
+            content.char_indices().map(|(i, _)| i).chain([content.len()]).collect();
+        let n = starts.len() as i64 - 1;
+        let at = |x: Option<i64>, default: i64| {
+            let x = x.unwrap_or(default);
+            starts[(if x < 0 { n + x } else { x }).clamp(0, n) as usize]
+        };
+        let (start, end) = (at(a, 0), at(b, n));
+        return if start < end { vec![(start, end)] } else { vec![] };
+    }
+    if key.is_empty() {
+        return vec![];
+    }
+    content.match_indices(key).map(|(i, k)| (i, i + k.len())).collect()
+}
+
+/// Text with Manim's `t2c`: the glyphs of the characters that a key selects (see
+/// [`t2c_ranges`]) take its colour; a later key wins.
+pub fn text_colored(
+    content: &str,
+    size: f64,
+    color: Color,
+    bold: bool,
+    t2c: &[(String, Color)],
+) -> Mob {
     let face = face(bold);
     let scale = EM_PER_SIZE * size / face.units_per_em() as f64;
     let line_height = (face.ascender() - face.descender() + face.line_gap()) as f64 * scale;
     let style = glyph_style(color);
+    let ranges: Vec<(Vec<(usize, usize)>, Color)> =
+        t2c.iter().map(|(key, c)| (t2c_ranges(key, content), *c)).collect();
+    let colour_at = |at: usize| {
+        ranges
+            .iter()
+            .rev()
+            .find(|(rs, _)| rs.iter().any(|&(a, b)| (a..b).contains(&at)))
+            .map_or(color, |(_, c)| *c)
+    };
+    let mut offset = 0;
     let glyphs: Vec<Mob> = content
         .split('\n')
         .enumerate()
-        .flat_map(|(row, line)| shape_line(face, line, scale, [0.0, -(row as f64) * line_height]))
-        .map(|(_, path)| Mob::new(Kind::Shape, path, style).named("VMobjectFromSVGPath"))
+        .flat_map(|(row, line)| {
+            let start = offset;
+            offset += line.len() + 1;
+            shape_line(face, line, scale, [0.0, -(row as f64) * line_height])
+                .into_iter()
+                .map(move |(at, path)| (start + at, path))
+        })
+        .map(|(at, path)| {
+            Mob::new(Kind::Shape, path, glyph_style(colour_at(at))).named("VMobjectFromSVGPath")
+        })
         .collect();
     let info = TextInfo {
         text: content.chars().filter(|c| !c.is_whitespace()).collect(),
@@ -187,5 +244,18 @@ mod tests {
         let eq = text("Hxg equity", 21.0, WHITE, false);
         assert!((eq.width() - 1.4003).abs() < 0.005, "width {}", eq.width());
         assert!((eq.height() - 0.2607).abs() < 0.01, "height {}", eq.height());
+    }
+
+    #[test]
+    fn t2c_keys_as_manim() {
+        assert_eq!(t2c_ranges("o", "Hello world"), vec![(4, 5), (7, 8)]);
+        assert_eq!(t2c_ranges("[3:7]", "Hello World"), vec![(3, 7)]);
+        assert_eq!(t2c_ranges("[:1]", "abc"), vec![(0, 1)]);
+        assert_eq!(t2c_ranges("[-2:]", "日本へ"), vec![(3, 9)]);
+        assert_eq!(t2c_ranges("[2:1]", "abc"), vec![]);
+        let yellow = crate::color::YELLOW;
+        let t = text_colored("a b\nb", 21.0, WHITE, false, &[("b".into(), yellow)]);
+        let fills: Vec<bool> = t.children().iter().map(|g| g.fill_color() == yellow).collect();
+        assert_eq!(fills, vec![false, true, true]);
     }
 }

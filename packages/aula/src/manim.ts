@@ -15,6 +15,7 @@ export type {
   Mobjects,
   Points,
   RateFunc,
+  StyleOptions,
   TexMatch,
   TexOptions,
 } from "./engine.ts";
