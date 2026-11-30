@@ -6,6 +6,7 @@ import { call } from "./errors.ts";
 
 export type { Diagnostic, Location, SectionText };
 export type { Frame, Move, ParagraphText, Related, Say, Severity } from "./generated/interfaces/lonim-engine-types.js";
+export type { Theme } from "./generated/interfaces/lonim-engine-engine.js";
 
 /** `# <title>` and each section's Markdown; with `places`, the scene line of each heading and paragraph. */
 export function scriptMarkdown(title: string, texts: readonly SectionText[], places: boolean): string {

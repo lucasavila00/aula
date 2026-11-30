@@ -4,7 +4,7 @@
 
 import parse from "../generated/parser.js";
 
-import type { Theme } from "@beff/lonim";
+import type { Theme } from "@beff/lonim/text";
 import type { DiagnosticJson } from "./problems.ts";
 import type { Progress, SeekQuery } from "./web/types.ts";
 

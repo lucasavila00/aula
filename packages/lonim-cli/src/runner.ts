@@ -9,8 +9,7 @@ import type { Capabilities } from "@beff/diy";
 
 import * as Engine from "@beff/lonim";
 import { EngineError } from "@beff/lonim/errors";
-import type { Diagnostic, Frame, Location, SectionText } from "@beff/lonim/text";
-import type { Theme } from "@beff/lonim";
+import type { Diagnostic, Frame, Location, SectionText, Theme } from "@beff/lonim/text";
 import { near } from "@beff/lonim/text";
 import type { FsCapability } from "./capabilities.ts";
 import { error, isError, withSources } from "./problems.ts";
@@ -61,10 +60,12 @@ const GLUE = [
   new URL(import.meta.url).pathname,
 ];
 
-/** Names a "did you mean" may suggest: the engine exports and the Mobject methods. */
+/** Names a "did you mean" may suggest: the names on `m` and the Mobject methods. */
+const M_NAMES = Object.keys(Engine.m);
 const NAMES = [
   ...Object.keys(Engine),
-  ...Object.getOwnPropertyNames(Engine.Mobject.prototype).filter((n) => n !== "constructor"),
+  ...M_NAMES,
+  ...Object.getOwnPropertyNames(Engine.m.Mobject.prototype).filter((n) => n !== "constructor"),
 ].toSorted();
 
 let imports = 0;
@@ -169,13 +170,13 @@ export function diagnosticOf(thrown: unknown, root: string, scene: string): Diag
       code = "E-JS-REFERENCE";
       const bare = message.replace(/ is not defined$/, "");
       if (bare !== message) {
-        const n = near(bare, NAMES);
+        const n = near(bare, M_NAMES);
         hint =
           n === bare
-            ? `import it: import { ${n} } from "@beff/lonim"`
+            ? `engine names are on m: m.${n}`
             : n === undefined
               ? "declare it with const before using it, or import it"
-              : `did you mean ${n}? engine names are imported from "@beff/lonim"`;
+              : `did you mean m.${n}? engine names are on m: import { m } from "@beff/lonim"`;
       }
     } else if (thrown.name === "TypeError") {
       code = "E-JS-TYPE";
@@ -183,7 +184,8 @@ export function diagnosticOf(thrown: unknown, root: string, scene: string): Diag
       if (call?.[1] !== undefined) {
         const last = call[1].split(".").at(-1) ?? call[1];
         const n = near(last, NAMES);
-        if (n !== undefined && n !== last) hint = `did you mean ${n}?`;
+        const onM = call[1] === `m.${last}` && n !== undefined && M_NAMES.includes(n);
+        if (n !== undefined && n !== last) hint = `did you mean ${onM ? "m." : ""}${n}?`;
       } else if (message.startsWith("Cannot read properties of")) {
         hint =
           "the value before the dot is undefined or null: check that it was made, or returned by the function that made it";
