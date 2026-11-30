@@ -6,7 +6,11 @@ use std::collections::HashMap;
 use lonim_core::{Mob, P, Vec2Ext};
 
 use crate::chapter::Chapter;
-use crate::labels::py_repr;
+
+/// A text in a message: quoted, with escapes.
+fn debug(text: &str) -> String {
+    format!("{text:?}")
+}
 use crate::text::Place;
 
 /// Text must stay inside |x| ≤ FRAME_X and |y| ≤ FRAME_Y.
@@ -20,7 +24,7 @@ pub const MIN_FONT: f64 = 14.0;
 /// Seconds text must stay readable.
 pub const MIN_VISIBLE: f64 = 1.5;
 
-/// LAYOUT messages by key, in first-insertion order (Python's dict).
+/// LAYOUT messages by key, in the order of their first message.
 /// Each message starts with the chapter line of the call that raised it.
 #[derive(Default, Debug)]
 pub struct Layout {
@@ -43,13 +47,13 @@ fn code(key: &str) -> &'static str {
 }
 
 impl Layout {
-    /// Keeps the first message of a key (`dict.setdefault`).
-    pub fn setdefault(&mut self, key: String, message: String) {
+    /// Keeps the first message of a key.
+    pub fn keep_first(&mut self, key: String, message: String) {
         if !self.entries.iter().any(|(k, _, _)| *k == key) {
             self.entries.push((key, self.place.clone(), message));
         }
     }
-    /// Sets the message of a key, keeping its place (`dict[key] = ...`).
+    /// Sets the message of a key, keeping its order.
     pub fn set(&mut self, key: String, message: String) {
         match self.entries.iter_mut().find(|(k, _, _)| *k == key) {
             Some(entry) => {
@@ -71,7 +75,7 @@ impl Layout {
     }
 }
 
-/// The bounds of one object, measured once per audit (engine.py `Box`).
+/// The bounds of one object, measured once per audit.
 #[derive(Clone, Copy, Debug)]
 pub struct Bx {
     /// Centre x.
@@ -143,12 +147,12 @@ impl Chapter {
             && shown < MIN_VISIBLE
         {
             let message =
-                format!("{} brief: {} visible {shown:.1}s", stamp(self.time()), py_repr(first));
+                format!("{} brief: {} visible {shown:.1}s", stamp(self.time()), debug(first));
             self.layout.set(format!("brief|{}", m.id()), message);
         }
     }
 
-    /// The checks after every animation (engine.py `audit`).
+    /// The checks after every animation.
     pub(crate) fn audit(&mut self) {
         let mut boxes = Boxes::default();
         let time = self.time();
@@ -170,9 +174,9 @@ impl Chapter {
             if visible_ids.contains(&key) {
                 kept.push((key, since, text));
             } else if time - since < MIN_VISIBLE && time > since {
-                self.layout.setdefault(
+                self.layout.keep_first(
                     format!("brief|{key}"),
-                    format!("{s} brief: {} readable {:.1}s", py_repr(&text), time - since),
+                    format!("{s} brief: {} readable {:.1}s", debug(&text), time - since),
                 );
             }
         }
@@ -185,16 +189,16 @@ impl Chapter {
         for t in &texts {
             let size = t.font_size();
             if size < MIN_FONT {
-                self.layout.setdefault(
+                self.layout.keep_first(
                     format!("tiny|{}", t.text()),
-                    format!("{s} tiny text ({size:.0}): {}", py_repr(&t.text())),
+                    format!("{s} tiny text ({size:.0}): {}", debug(&t.text())),
                 );
             }
             let b = boxes.get(t);
             if b.x.abs() + b.width / 2.0 > FRAME_X || b.y.abs() + b.height / 2.0 > FRAME_Y {
-                self.layout.setdefault(
+                self.layout.keep_first(
                     format!("frame|{}", t.text()),
-                    format!("{s} off-frame: {}", py_repr(&t.text())),
+                    format!("{s} off-frame: {}", debug(&t.text())),
                 );
             }
         }
@@ -207,7 +211,7 @@ impl Chapter {
                 {
                     let key = format!("arrow|{}|{:.2}|{:.2}", t.text(), start[0], start[1]);
                     self.layout
-                        .setdefault(key, format!("{s} arrow crosses text: {}", py_repr(&t.text())));
+                        .keep_first(key, format!("{s} arrow crosses text: {}", debug(&t.text())));
                 }
             }
         }
@@ -219,9 +223,9 @@ impl Chapter {
                 if dx > -TEXT_GAP && dy > -TEXT_GAP {
                     let (ta, tb) = (a.text(), b.text());
                     let (lo, hi) = if ta <= tb { (&ta, &tb) } else { (&tb, &ta) };
-                    self.layout.setdefault(
+                    self.layout.keep_first(
                         format!("overlap|{lo}|{hi}"),
-                        format!("{s} text overlap: {} / {}", py_repr(&ta), py_repr(&tb)),
+                        format!("{s} text overlap: {} / {}", debug(&ta), debug(&tb)),
                     );
                 }
             }
@@ -234,7 +238,7 @@ impl Chapter {
         let s = stamp(self.time());
         for m in self.family_members() {
             if let Some(problem) = m.component().and_then(|c| c.still_problem()) {
-                self.layout.setdefault(
+                self.layout.keep_first(
                     format!("sheet|{}|{problem}", m.id()),
                     format!("{s} {problem} for {seconds:.1}s"),
                 );

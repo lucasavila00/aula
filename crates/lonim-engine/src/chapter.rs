@@ -1,4 +1,4 @@
-//! The narration clock: a port of `Narrated` in `engine.py`.
+//! The narration clock.
 //!
 //! A [`Chapter`] is one narration chapter, written in rows, in time order. The JS runner
 //! gives it the rows of a chapter module and, after each `show`, the calls of its move:
@@ -77,7 +77,7 @@ pub struct Options {
     pub text: Option<ChapterText>,
 }
 
-/// Animations played together, with one run time (Python's `*animations, run_time=`).
+/// Animations played together, with one run time.
 pub struct Play {
     /// The animations.
     pub anims: Vec<Anim>,
@@ -401,7 +401,7 @@ impl Chapter {
         if delta > 0.0 {
             self.wait(delta);
         } else if delta < -LATE {
-            self.late = Some((place, crate::labels::py_round(-delta, 2)));
+            self.late = Some((place, -delta));
         }
         Ok(())
     }
@@ -660,9 +660,8 @@ impl Chapter {
                     m.family().iter().filter(|p| p.is_text()).map(Mob::text).collect();
                 let name = words.first().cloned().unwrap_or_else(|| m.class_name().to_string());
                 let message = format!(
-                    "{:6.1}s brief: {} visible {shown:.1}s",
+                    "{:6.1}s brief: {name:?} visible {shown:.1}s",
                     self.time(),
-                    crate::labels::py_repr(&name)
                 );
                 self.layout.set(format!("brief|{}", m.id()), message);
             }
@@ -767,8 +766,7 @@ impl Chapter {
                 Diagnostic::warning(
                     "W-LINT-LATE",
                     format!(
-                        "the move of this say starts {}s after its first word",
-                        crate::labels::py_float(*late)
+                        "the move of this say starts {late:.1}s after its first word"
                     ),
                 )
                 .at(place.clone())

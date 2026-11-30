@@ -273,7 +273,7 @@ fn text_rules() {
         label("tiny", 10.0).move_to([0.0, -1.0]),
         label("edge", 21.0).move_to([7.0, -1.5]),
     ]);
-    let want = ["tiny text (10): 'tiny'", "off-frame: 'edge'"];
+    let want = ["tiny text (10): \"tiny\"", "off-frame: \"edge\""];
     for w in want {
         assert!(lines.iter().any(|l| l.ends_with(w)), "missing {w:?} in {lines:#?}");
     }
@@ -288,7 +288,7 @@ fn overlap_and_crossings() {
         arrow([-3.0, -1.0], [3.0, -1.0], ArrowOpts::default()),
         label("bonds", 21.0).move_to([0.0, -1.0]),
     ]);
-    for w in ["text overlap: 'cash' / 'debt'", "arrow crosses text: 'bonds'"] {
+    for w in ["text overlap: \"cash\" / \"debt\"", "arrow crosses text: \"bonds\""] {
         assert!(lines.iter().any(|l| l.ends_with(w)), "missing {w:?} in {lines:#?}");
     }
 }
@@ -301,7 +301,7 @@ fn brief() {
         s.play(&here!(), fade_out(&note));
     });
     let lines = layout(&s);
-    assert!(lines.iter().any(|l| l.contains("brief: 'cash' visible")), "{lines:#?}");
+    assert!(lines.iter().any(|l| l.contains("brief: \"cash\" visible")), "{lines:#?}");
 }
 
 struct Broken;

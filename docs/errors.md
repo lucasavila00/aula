@@ -147,7 +147,7 @@ The rows of the chapter break a rule of the [chapter format](./chapters.md).
 ### `E-CHAPTER-DEFINE`
 
 - Cause: a field of `defineChapter` is wrong, for example `rows` that is not a function, or `rows` returns an item that is not a row.
-- Fix: write `defineChapter({ heading, metaphor, rows: () => [ … ] })`, and list only `paragraph`, `say` and `show` rows. To change the chapter modules of an older lonim, run `node scripts/codemods/rows.ts <folder>` in a lonim checkout.
+- Fix: write `defineChapter({ heading, metaphor, rows: () => [ … ] })`, and list only `paragraph`, `say` and `show` rows.
 
 ### `E-CHAPTER-NO-PARAGRAPH`
 
