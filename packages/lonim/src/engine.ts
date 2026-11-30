@@ -25,12 +25,12 @@ import type {
   ChapterText as RawChapterText,
   ParagraphText as RawParagraphText,
 } from "./generated/interfaces/lonim-engine-types.js";
-import { EngineError, call } from "./errors.ts";
+import { LonimError, call, fault } from "./errors.ts";
 import { register } from "./host.ts";
 import { LatexError, texGlyphs } from "./tex.ts";
 
 export type { Color, Diagnostic, Location, Point };
-export { EngineError };
+export { LonimError };
 
 // --- constants -------------------------------------------------------------------------
 
@@ -122,24 +122,13 @@ export function describe(v: unknown): string {
 
 /** An argument error (`E-JS-ARGUMENT`) with Manim's name of the function. */
 function wrong(label: string, message: string, hint?: string): never {
-  throw new EngineError({
-    severity: "error",
-    code: "E-JS-ARGUMENT",
-    message: `${label}: ${message}`,
-    stack: [],
-    related: [],
-    ...(hint === undefined ? {} : { hint }),
-  });
-}
-
-function mobjectOf(label: string, v: unknown): RawMobject {
-  if (v instanceof Mobject) return raw(v);
-  return wrong(label, `expected a Mobject (a shape, text, VGroup or kit component); got ${describe(v)}`);
+  return fault("E-JS-ARGUMENT", `${label}: ${message}`, hint);
 }
 
 /** The Mobjects of rest arguments, arrays flattened. */
-function mobjects(label: string, items: readonly unknown[]): RawMobject[] {
-  return items.flat(Infinity).map((m: unknown) => mobjectOf(label, m));
+function mobjects(items: readonly Mobjects[]): RawMobject[] {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Mobjects flattens to Mobject
+  return (items.flat(Infinity) as Mobject[]).map(raw);
 }
 
 /** One node of the picture tree. Handles of one node are different JS objects: compare
@@ -159,11 +148,11 @@ export class Mobject {
       .map((m) => new Mobject(m));
   }
   add(...items: Mobjects[]): this {
-    for (const m of mobjects("Mobject.add", items)) call(() => raw(this).add(m));
+    for (const m of mobjects(items)) call(() => raw(this).add(m));
     return this;
   }
   remove(...items: Mobjects[]): this {
-    for (const m of mobjects("Mobject.remove", items)) call(() => raw(this).remove(m));
+    for (const m of mobjects(items)) call(() => raw(this).remove(m));
     return this;
   }
   /** This node and every descendant, depth first. */
@@ -255,12 +244,7 @@ export class Mobject {
   // placing
   /** Maps every point of the family through `f`. */
   applyFunction(f: (p: Point) => Point): this {
-    const id = register((p: Point) => {
-      const q: unknown = f(p);
-      if (!isPoint(q))
-        wrong("Mobject.applyFunction", `the function must return a point [x, y]; it returned ${describe(q)}`);
-      return q;
-    });
+    const id = register(f);
     call(() => raw(this).applyPoints(id));
     return this;
   }
@@ -524,27 +508,15 @@ function builder(m: Mobject): AnimationBuilder {
 /** Animations as `s.play` and the groups take them: arrays flatten. */
 export type Animations = Animation | readonly Animations[];
 
-function animationOf(label: string, v: unknown, at: string): RawAnimation {
-  if (v instanceof Animation) {
-    if (v[ANIMATION].used()) {
-      throw new EngineError({
-        severity: "error",
-        code: "E-JS-ANIM-USED",
-        message: `${label}: ${at} was already played or put in another animation`,
-        hint: "an Animation plays once: make a new one for each play",
-        stack: [],
-        related: [],
-      });
-    }
-    return v[ANIMATION];
+function animationOf(label: string, v: Animation, at: string): RawAnimation {
+  if (v[ANIMATION].used()) {
+    fault(
+      "E-JS-ANIM-USED",
+      `${label}: ${at} was already played or put in another animation`,
+      "an Animation plays once: make a new one for each play",
+    );
   }
-  const hint =
-    v === undefined
-      ? "an undefined value: did the function that makes it forget to return it?"
-      : v instanceof Mobject
-        ? "a Mobject is not an animation: wrap it, for example m.FadeIn(mob) or m.Create(mob), or use s.add(mob)"
-        : "pass animations made by m.FadeIn, m.Create, mob.animate, a component's to(), …";
-  return wrong(label, `${at} must be an Animation or an array of them; got ${describe(v)}`, hint);
+  return v[ANIMATION];
 }
 
 function isOptions(v: unknown): v is Record<string, unknown> {
@@ -553,19 +525,19 @@ function isOptions(v: unknown): v is Record<string, unknown> {
   );
 }
 
-/** Rest arguments with an optional options object last. */
-function split<O>(args: readonly unknown[]): [unknown[], O | undefined] {
+/** Rest arguments `T` with an optional options object `O` last. */
+function split<T, O>(args: readonly (T | O)[]): [T[], O | undefined] {
   const last = args.at(-1);
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the options object is the caller's declared type O
-  return isOptions(last) ? [args.slice(0, -1), last as O] : [[...args], undefined];
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an options object is the last argument only
+  return isOptions(last) ? [args.slice(0, -1) as T[], last as O] : [[...args] as T[], undefined];
 }
 
 /** The animations of rest arguments (arrays flatten), each checked. */
-function animations(label: string, items: readonly unknown[]): RawAnimation[] {
+function animations(label: string, items: readonly Animations[]): RawAnimation[] {
   const out: RawAnimation[] = [];
-  const walk = (v: unknown, at: string): void => {
+  const walk = (v: Animations, at: string): void => {
     if (Array.isArray(v))
-      v.forEach((x: unknown, i) => {
+      v.forEach((x: Animations, i) => {
         walk(x, `${at}[${String(i)}]`);
       });
     else out.push(animationOf(label, v, at));
@@ -717,13 +689,6 @@ export function TransformMatchingTex(
   target: MathTexMobject,
   opts: AnimationOptions & { pathArc?: number } = {},
 ): Animation {
-  for (const [param, v] of [
-    ["mobject", mobject],
-    ["target", target],
-  ] as const) {
-    if (!(v instanceof MathTexMobject))
-      wrong("TransformMatchingTex", `${param} must be a MathTex or a Tex; got ${describe(v)}`);
-  }
   return anim(
     "TransformMatchingTex",
     () => engine.transformMatching(raw(mobject), raw(target), [...mobject.texStrings], [...target.texStrings]),
@@ -732,16 +697,16 @@ export function TransformMatchingTex(
 }
 /** Plays animations as one. */
 export function AnimationGroup(...args: (Animations | AnimationOptions)[]): Animation {
-  const [items, o] = split<AnimationOptions>(args);
+  const [items, o] = split<Animations, AnimationOptions>(args);
   return anim("AnimationGroup", () => engine.animationGroup(animations("AnimationGroup", items)), o);
 }
 export function LaggedStart(...args: (Animations | AnimationOptions)[]): Animation {
-  const [items, o = {}] = split<AnimationOptions>(args);
+  const [items, o = {}] = split<Animations, AnimationOptions>(args);
   const { lagRatio = 0.05, ...rest } = o;
   return anim("LaggedStart", () => engine.laggedStart(animations("LaggedStart", items), lagRatio), rest);
 }
 export function Succession(...args: (Animations | AnimationOptions)[]): Animation {
-  const [items, o] = split<AnimationOptions>(args);
+  const [items, o] = split<Animations, AnimationOptions>(args);
   return anim("Succession", () => engine.succession(animations("Succession", items)), o);
 }
 /** Plays the animations to their end at once, off stage (not in Manim). */
@@ -900,7 +865,7 @@ export type MathTex = MathTexMobject;
 /** What Tex returns. */
 export type Tex = MathTexMobject;
 
-function formula(name: "MathTex" | "Tex", strings: readonly unknown[], opts: TexOptions): MathTexMobject {
+function formula(name: "MathTex" | "Tex", strings: readonly string[], opts: TexOptions): MathTexMobject {
   const text = name === "Tex";
   const {
     fontSize = 48,
@@ -909,33 +874,26 @@ function formula(name: "MathTex" | "Tex", strings: readonly unknown[], opts: Tex
     substringsToIsolate = [],
     texToColorMap = {},
   } = opts;
-  strings.forEach((s, i) => {
-    if (typeof s !== "string") wrong(name, `argument ${String(i)} must be a LaTeX string; got ${describe(s)}`);
-  });
-  if (!Number.isFinite(fontSize)) wrong(name, `fontSize must be a finite number; got ${describe(fontSize)}`);
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- each argument was checked to be a string
-  const texStrings = texParts(strings as string[], [...substringsToIsolate, ...Object.keys(texToColorMap)]);
+  if (!Number.isFinite(fontSize)) wrong(name, `fontSize must be a finite number; got ${String(fontSize)}`);
+  const texStrings = texParts(strings, [...substringsToIsolate, ...Object.keys(texToColorMap)]);
   let glyphs;
   try {
     glyphs = texGlyphs(texStrings, argSeparator, text, fontSize);
   } catch (e) {
     if (!(e instanceof LatexError)) throw e;
-    throw new EngineError({
-      severity: "error",
-      code: "E-JS-LATEX",
-      message: `${name}: ${e.message}`,
-      hint: "each argument and each {{ }} group must be LaTeX that parses alone (MathJax with the TeX packages of docs/api.md); colour parts with setColorByTex",
-      stack: [],
-      related: [],
-    });
+    fault(
+      "E-JS-LATEX",
+      `${name}: ${e.message}`,
+      "each argument and each {{ }} group must be LaTeX that parses alone (MathJax with the TeX packages of docs/api.md); colour parts with setColorByTex",
+    );
   }
   const handle = call(() => engine.tex(name, glyphs, color));
   const f = new MathTexMobject(handle, texStrings, texStrings.join(argSeparator));
   return f.setColorByTexToColorMap(texToColorMap);
 }
 
-function texArguments(args: readonly unknown[]): [unknown[], TexOptions] {
-  const [strings, o] = split<TexOptions>(args);
+function texArguments(args: readonly (string | TexOptions)[]): [string[], TexOptions] {
+  const [strings, o] = split<string, TexOptions>(args);
   return [strings, o ?? {}];
 }
 
@@ -954,7 +912,7 @@ export function Tex(...args: (string | TexOptions)[]): MathTexMobject {
 export type Mobjects = Mobject | readonly Mobjects[];
 
 export function VGroup(...items: Mobjects[]): Mobject {
-  return new Mobject(engine.vGroup(mobjects("VGroup", items)));
+  return new Mobject(engine.vGroup(mobjects(items)));
 }
 /** Points of rest arguments: points, or arrays of them nested to any depth. */
 export type Points = Point | readonly Points[];
@@ -1069,7 +1027,7 @@ export function Brace(mobject: Mobject, direction: Point = DOWN): Mobject {
 /** Rebuilt by `make` on every frame. */
 export function alwaysRedraw(make: () => Mobject): Mobject {
   const id = register(() => {
-    engine.redrawn(mobjectOf("alwaysRedraw", make()));
+    engine.redrawn(raw(make()));
   });
   return shape(() => engine.alwaysRedraw(id));
 }
@@ -1326,7 +1284,7 @@ export class Scene {
   /** Plays animations together (Manim `self.play`); `runTime` default 1 s. */
   play(...args: (Animations | { runTime?: number })[]): void {
     const at = this.#place();
-    const [items, o] = split<{ runTime?: number }>(args);
+    const [items, o] = split<Animations, { runTime?: number }>(args);
     const runTime = o?.runTime ?? 1;
     const list = animations("s.play", items);
     call(() => {
@@ -1334,14 +1292,14 @@ export class Scene {
     });
   }
   add(...items: Mobjects[]): void {
-    for (const r of mobjects("s.add", items)) {
+    for (const r of mobjects(items)) {
       call(() => {
         this.#raw.add(r);
       });
     }
   }
   remove(...items: Mobjects[]): void {
-    for (const r of mobjects("s.remove", items)) {
+    for (const r of mobjects(items)) {
       call(() => {
         this.#raw.remove(r);
       });
@@ -1357,7 +1315,7 @@ export class Scene {
   /** Fades everything except the docked heading and `keep` (a new canvas). */
   fadeAll(opts: { keep?: Mobjects } = {}): void {
     const at = this.#place();
-    const keep = mobjects("s.fadeAll", [opts.keep ?? []]);
+    const keep = mobjects([opts.keep ?? []]);
     call(() => {
       this.#raw.fadeAll(at, keep);
     });

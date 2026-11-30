@@ -48,10 +48,6 @@ export function paragraphAt(text: ChapterText, line: number): number | undefined
   return engine.paragraphAt(text, line);
 }
 
-/** The allowed name nearest to `got`, if it is close enough to be a misspelling. */
-export function near(got: string, allowed: readonly string[]): string | undefined {
-  return engine.near(got, [...allowed]);
-}
 
 /** The one plain-text form of a diagnostic. */
 export function renderDiagnostic(d: Diagnostic): string {

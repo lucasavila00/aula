@@ -8,7 +8,6 @@
 // never a chapter place.
 import { EngineError } from "./errors.ts";
 import type { Diagnostic, Frame, Location, ChapterText, Theme } from "./text.ts";
-import { near } from "./text.ts";
 import * as Engine from "./index.ts";
 
 /** How a host names the files of stack frames. */
@@ -40,13 +39,8 @@ export function chapterNames(project: Pick<Engine.ProjectDefinition, "chapters">
   return [TITLE, ...project.chapters.map((c, i) => `${String(i + 1).padStart(2, "0")}-${slugOf(c.heading)}`)];
 }
 
-/** Names a "did you mean" may suggest: the names on `m` and the Mobject methods. */
-const M_NAMES = Object.keys(Engine.m);
-const NAMES = [
-  ...Object.keys(Engine),
-  ...M_NAMES,
-  ...Object.getOwnPropertyNames(Engine.m.Mobject.prototype).filter((n) => n !== "constructor"),
-].toSorted();
+/** The hint of a wrong name: `tsc` names the name and its line. */
+const TSC = "run tsc: it finds wrong names before lonim runs";
 
 /** One frame of a stack. */
 interface StackFrame {
@@ -142,35 +136,20 @@ export function diagnosticOf(thrown: unknown, chapterFile: string, host: Host): 
     if (thrown.name === "SyntaxError") {
       const where = syntaxLocation(stack);
       if (where !== undefined) location = { file: named(where.file), line: where.line, col: 0 };
-      const missing = /does not provide an export named '([^']+)'/.exec(message);
-      if (missing?.[1] !== undefined) {
-        const n = near(missing[1], NAMES);
+      if (/does not provide an export named/.test(message)) {
         code = "E-JS-IMPORT";
-        if (n !== undefined) hint = `did you mean ${n}?`;
+        hint = TSC;
       } else {
         code = "E-JS-SYNTAX";
         message = `syntax error: ${message}`;
       }
     } else if (thrown.name === "ReferenceError") {
       code = "E-JS-REFERENCE";
-      const bare = message.replace(/ is not defined$/, "");
-      if (bare !== message) {
-        const n = near(bare, M_NAMES);
-        hint =
-          n === bare
-            ? `engine names are on m: m.${n}`
-            : n === undefined
-              ? "declare it with const before using it, or import it"
-              : `did you mean m.${n}? engine names are on m: import { m } from "@beff/lonim"`;
-      }
+      hint = TSC;
     } else if (thrown.name === "TypeError") {
       code = "E-JS-TYPE";
-      const call = /^(.*) is not a function/.exec(message);
-      if (call?.[1] !== undefined) {
-        const last = call[1].split(".").at(-1) ?? call[1];
-        const n = near(last, NAMES);
-        const onM = call[1] === `m.${last}` && n !== undefined && M_NAMES.includes(n);
-        if (n !== undefined && n !== last) hint = `did you mean ${onM ? "m." : ""}${n}?`;
+      if (/ is not a function/.test(message)) {
+        hint = TSC;
       } else if (message.startsWith("Cannot read properties of")) {
         hint =
           "the value before the dot is undefined or null: check that it was made, or returned by the function that made it";
