@@ -12,6 +12,10 @@ import {
   type Row,
 } from "@beff/aula";
 
+import { record } from "./sources.ts";
+
+export { missingSources, type SourcesWorkspace } from "./sources.ts";
+
 /** The notes of one paragraph. */
 export interface ParagraphNotes {
   /** The sources that support it, in the form that the project gives them (for example, paths
@@ -117,8 +121,11 @@ export function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: Pa
 }
 
 /** A paragraph with its notes: a core paragraph row. Each finding is a warning at the
- * paragraph's line. The default check is `findings`. A kit gives its own check to add or remove
+ * paragraph's line. `missingSources` reads its `sources`. The default check is `findings`. A kit gives its own check to add or remove
  * findings: `paragraph(notes, (p, chapter) => [...findings(p, chapter, notes), ...mine(p)])`. */
 export function paragraph(notes: ParagraphNotes, check: Check = (p, chapter) => findings(p, chapter, notes)): Row {
-  return row(check);
+  return row((p, chapter) => {
+    record(p, notes);
+    return check(p, chapter);
+  });
 }

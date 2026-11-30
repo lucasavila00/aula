@@ -16,6 +16,7 @@
     "lint": "oxlint --type-aware --deny-warnings packages projects",
     "diy:check": "diy-cli -p diy.json",
     "knip": "knip",
+    "check:sources": "node projects/check-sources.ts",
     "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm diy:check && pnpm knip && pnpm test"
   },
   "devDependencies": {
