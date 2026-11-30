@@ -11,7 +11,8 @@ import { engine } from "./generated/aula.js";
 import type {
   Animation as RawAnimation,
   Mobject as RawMobject,
-  RateFunc,
+  Rate as RawRate,
+  RateName,
   Chapter as RawChapter,
   Screen,
   Theme,
@@ -62,14 +63,64 @@ export const LARGE_BUFF = 1;
 export const BOLD = "BOLD";
 export const NORMAL = "NORMAL";
 
-export type { ArrowOptions, RateFunc, Theme };
-export const linear: RateFunc = "linear";
-export const smooth: RateFunc = "smooth";
-export const rushInto: RateFunc = "rush-into";
-export const rushFrom: RateFunc = "rush-from";
-export const slowInto: RateFunc = "slow-into";
-export const doubleSmooth: RateFunc = "double-smooth";
-export const thereAndBack: RateFunc = "there-and-back";
+export type { ArrowOptions, Theme };
+
+/** A rate function (Manim `rate_func`): linear progress 0..1 to eased progress. */
+export type RateFunc = (t: number) => number;
+
+/** The built-in rate functions and their engine names: they run in the engine. */
+const rateNames = new WeakMap<RateFunc, RateName>();
+
+function builtin(name: RateName): RateFunc {
+  const f = (t: number): number => engine.rateAt(name, t);
+  rateNames.set(f, name);
+  return f;
+}
+
+/** The engine's form of `f`: a built-in name, or a JS function in the callback table. */
+function rateFunc(f: RateFunc): RawRate {
+  const name = rateNames.get(f);
+  return name === undefined ? { tag: "custom", val: register(f) } : { tag: "named", val: name };
+}
+
+export const linear: RateFunc = builtin("linear");
+export const smooth: RateFunc = builtin("smooth");
+export const rushInto: RateFunc = builtin("rush-into");
+export const rushFrom: RateFunc = builtin("rush-from");
+export const slowInto: RateFunc = builtin("slow-into");
+export const doubleSmooth: RateFunc = builtin("double-smooth");
+export const thereAndBack: RateFunc = builtin("there-and-back");
+export const thereAndBackWithPause: RateFunc = builtin("there-and-back-with-pause");
+export const easeInSine: RateFunc = builtin("ease-in-sine");
+export const easeOutSine: RateFunc = builtin("ease-out-sine");
+export const easeInOutSine: RateFunc = builtin("ease-in-out-sine");
+export const easeInQuad: RateFunc = builtin("ease-in-quad");
+export const easeOutQuad: RateFunc = builtin("ease-out-quad");
+export const easeInOutQuad: RateFunc = builtin("ease-in-out-quad");
+export const easeInCubic: RateFunc = builtin("ease-in-cubic");
+export const easeOutCubic: RateFunc = builtin("ease-out-cubic");
+export const easeInOutCubic: RateFunc = builtin("ease-in-out-cubic");
+export const easeInQuart: RateFunc = builtin("ease-in-quart");
+export const easeOutQuart: RateFunc = builtin("ease-out-quart");
+export const easeInOutQuart: RateFunc = builtin("ease-in-out-quart");
+export const easeInQuint: RateFunc = builtin("ease-in-quint");
+export const easeOutQuint: RateFunc = builtin("ease-out-quint");
+export const easeInOutQuint: RateFunc = builtin("ease-in-out-quint");
+export const easeInExpo: RateFunc = builtin("ease-in-expo");
+export const easeOutExpo: RateFunc = builtin("ease-out-expo");
+export const easeInOutExpo: RateFunc = builtin("ease-in-out-expo");
+export const easeInCirc: RateFunc = builtin("ease-in-circ");
+export const easeOutCirc: RateFunc = builtin("ease-out-circ");
+export const easeInOutCirc: RateFunc = builtin("ease-in-out-circ");
+export const easeInBack: RateFunc = builtin("ease-in-back");
+export const easeOutBack: RateFunc = builtin("ease-out-back");
+export const easeInOutBack: RateFunc = builtin("ease-in-out-back");
+export const easeInElastic: RateFunc = builtin("ease-in-elastic");
+export const easeOutElastic: RateFunc = builtin("ease-out-elastic");
+export const easeInOutElastic: RateFunc = builtin("ease-in-out-elastic");
+export const easeInBounce: RateFunc = builtin("ease-in-bounce");
+export const easeOutBounce: RateFunc = builtin("ease-out-bounce");
+export const easeInOutBounce: RateFunc = builtin("ease-in-out-bounce");
 
 // --- points ----------------------------------------------------------------------------
 
@@ -567,9 +618,9 @@ export class Animation {
     this[ANIMATION] = handle;
   }
 
-  /** Manim `set_rate_func`. */
-  setRateFunc(rateFunc: RateFunc): this {
-    this[ANIMATION].setRateFunc(rateFunc);
+  /** Manim `set_rate_func`: a built-in rate function such as `m.smooth`, or any `(t) => number`. */
+  setRateFunc(f: RateFunc): this {
+    this[ANIMATION].setRateFunc(rateFunc(f));
     return this;
   }
 }
@@ -665,7 +716,7 @@ function withOptions(
   if (o.shift !== undefined) h.setShift(o.shift);
   if (o.scale !== undefined) h.setScale(o.scale);
   if (o.pathArc !== undefined) h.setPathArc(o.pathArc);
-  if (o.rateFunc !== undefined) h.setRateFunc(o.rateFunc);
+  if (o.rateFunc !== undefined) h.setRateFunc(rateFunc(o.rateFunc));
   if (o.lagRatio !== undefined) h.setLagRatio(o.lagRatio);
   if (o.remover === true) h.setRemover();
   if (o.runTime !== undefined) h.setRunTime(o.runTime);
@@ -736,6 +787,12 @@ export function Uncreate(mobject: Mobject, opts: AnimationOptions = {}): Animati
 export function Write(mobject: Mobject, opts: AnimationOptions = {}): Animation {
   return anim("Write", () => engine.write(raw(mobject)), opts);
 }
+/** `Write` backwards, then removed (Manim `Unwrite`). With `reverse` (the default) the last
+ * part is erased first. */
+export function Unwrite(mobject: Mobject, opts: AnimationOptions & { reverse?: boolean } = {}): Animation {
+  const { reverse = true, ...rest } = opts;
+  return anim("Unwrite", () => engine.unwrite(raw(mobject), reverse), rest);
+}
 export function DrawBorderThenFill(mobject: Mobject, opts: AnimationOptions = {}): Animation {
   return anim("DrawBorderThenFill", () => engine.drawBorderThenFill(raw(mobject)), opts);
 }
@@ -805,6 +862,16 @@ export function TransformMatchingTex(
     () => engine.transformMatching(raw(mobject), raw(target), [...mobject.texStrings], [...target.texStrings]),
     opts,
   );
+}
+/** Parts with the same shape (the same points after each is centred and scaled to height
+ * 1) morph into each other, the others fade; at the end `target` takes the place of
+ * `mobject` (Manim `TransformMatchingShapes`). */
+export function TransformMatchingShapes(
+  mobject: Mobject,
+  target: Mobject,
+  opts: AnimationOptions & { pathArc?: number } = {},
+): Animation {
+  return anim("TransformMatchingShapes", () => engine.transformMatchingShapes(raw(mobject), raw(target)), opts);
 }
 /** Plays animations as one. */
 export function AnimationGroup(...args: (Animations | AnimationOptions)[]): Animation {

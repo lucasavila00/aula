@@ -4,6 +4,7 @@
 // reports the original error, with its own stack, instead of the export's error.
 
 import type { Point } from "./generated/interfaces/aula-engine-types.js";
+import { aulaError } from "./errors.ts";
 import { runUserCode } from "./user-code.ts";
 
 const table = new Map<number, (...args: never[]) => unknown>();
@@ -58,6 +59,20 @@ export function callPoint(id: number, p: Point): Point | undefined {
   if (r === null) return undefined;
   const v = r.value;
   return Array.isArray(v) && typeof v[0] === "number" && typeof v[1] === "number" ? [v[0], v[1]] : undefined;
+}
+
+/** A rate function's value. When it returns no finite number, the error is kept as if it threw. */
+export function callRate(id: number, t: number): number | undefined {
+  const r = run(id, [t]);
+  if (r === null) return undefined;
+  if (typeof r.value === "number" && Number.isFinite(r.value)) return r.value;
+  pending.push(
+    aulaError(
+      `rateFunc: returned ${String(r.value)} for t = ${String(t)}`,
+      "a rate function returns a finite number, like m.smooth or (t) => t * t",
+    ),
+  );
+  return undefined;
 }
 
 export function dropCallback(id: number): void {
