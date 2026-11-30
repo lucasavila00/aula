@@ -83,7 +83,7 @@ Follow [The text review](REVIEW.md#the-text-review). **Exit**: `PASS`, or findin
 
 ## Step 3: apply the text findings
 
-**Role**: writer. **Reads**: the findings. **Edits**: the strings that the findings cite. Run `aula check <project>`. **Exit**: no findings. Then step 2 again, with a new reviewer.
+**Role**: writer. **Reads**: the findings. **Edits**: the strings that the findings cite. Run `aula check <project>`. **Exit**: no findings. Then step 2 again, with a new reviewer, for the changed paragraphs only.
 
 ## Step 4: text gate
 
@@ -142,7 +142,7 @@ The polish agent fixes small, local defects: motion timing, leftovers, overlaps,
 
 ## Loop limits
 
-- **Step 2**: a round fails when a finding repeats a finding of an earlier round. New findings on text that the last round changed are normal. After three rounds that fail, stop. Report the open findings to the person who asked for the video. Do not animate a text that is not approved.
+- **Step 2**: the first round reads the full video. A later round reviews only the paragraphs that step 3 changed. It reads the full output for context, and it gives a finding on other text only when the change made that text wrong. A round fails when a finding repeats a finding of an earlier round. After three rounds that fail, stop. Report the open findings to the person who asked for the video. Do not animate a text that is not approved.
 - **Step 7**: when the same blocking finding stays after two rounds of step 8, open the move again: delete its function, write a new note, and go to step 2 for that paragraph. Do not try a third time.
 
 ## Rewrites

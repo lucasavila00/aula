@@ -35,7 +35,7 @@ A finding that is a matter of taste, with no rule, is not a finding.
 
 ## The text review
 
-Read the output of `aula script <project>` and `aula timeline <project>`, and the sources. Do not open the chapter modules: the text must work as the commands print it.
+Read the output of `aula script <project>` and `aula timeline <project>`, and the sources. Do not open the chapter modules: the text must work as the commands print it. In a later round, the coordinator names the paragraphs that changed. Review only those, and other text only when the change made it wrong.
 
 1. **Script against the sources.** For each paragraph, read its sources. Is each claim, number, date and name in a source, with nothing added? Is the attribution kept (Scripts 3)? Do open questions stay open (Scripts 4)? Is it written for the ear (Scripts 5)?
 2. **Each paragraph:**
