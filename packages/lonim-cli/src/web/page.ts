@@ -1,5 +1,5 @@
-// The page of `lonim web`: the built web player (packages/lonim-app, which Vite builds into
-// web/app/), and the videos it lists.
+// The page of `lonim web`: the built web app (packages/lonim-app, which Vite builds into
+// web/app/).
 
 import type { Capabilities } from "@beff/diy";
 
@@ -12,6 +12,8 @@ const KINDS = new Map([
   [".js", "text/javascript"],
   [".css", "text/css"],
   [".svg", "image/svg+xml"],
+  [".wasm", "application/wasm"],
+  [".json", "application/json"],
 ]);
 
 /** A plain file name: no folders, no `..`. */

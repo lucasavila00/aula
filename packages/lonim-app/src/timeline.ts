@@ -1,6 +1,6 @@
 // The pure parts of the player: times, the seek bar and the WAV samples.
 
-import type { Chapter } from "@beff/lonim-cli/src/web/types.ts";
+import type { Chapter } from "./types.ts";
 
 /** `m:ss` of `seconds`. */
 export function clock(seconds: number): string {

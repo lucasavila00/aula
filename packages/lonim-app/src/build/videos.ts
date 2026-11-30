@@ -1,54 +1,39 @@
-// `files` and `build` in the browser, for the Pages build: the videos of a local checkout,
-// built in the page while they play, like `lonim web` builds them on the server (stream.ts in
-// @beff/lonim-cli).
+// The app's build: `videos` and `build` from the workspace's projects and the narrator. A
+// video is built in the page while it plays.
 //
-// A watch loads the workspace fresh (`load`: the entry module and the kit, bundled from the
-// checkout, so edits show), then narrates and builds one section at a time in the order of a
-// queue: from the start, or, after a seek into a section not built yet, from that section on,
-// then the gaps before it. Until a section is narrated, its length is the engine's estimate
-// from the script, so the timeline spans the whole video from the start.
+// A watch loads the workspace fresh (the entry module and the kit, bundled from the files, so
+// edits show), then narrates and builds one chapter at a time in the order of a queue: from
+// the start, or, after a seek into a chapter not built yet, from that chapter on, then the gaps
+// before it. Until a chapter is narrated, its length is the engine's estimate from the script,
+// so the timeline spans the whole video from the start.
 
 import type { Capabilities, Capability } from "@beff/diy";
 
-import type { Chapter, Progress, Video } from "@beff/lonim-cli/src/web/types.ts";
-import type { BuildLike, FilesLike, NarratorCapability, SectionFiles } from "../capabilities.ts";
-import { type Estimate, narrateSection, renderMeta, type SectionStore } from "../narration.ts";
-import type { LottieAnimation } from "../parsers.ts";
+import type { BuildLike, ChapterFiles, NarratorCapability, VideosLike } from "../capabilities.ts";
+import { Parsers } from "../parsers.ts";
+import type { Chapter, Progress, Video } from "../types.ts";
+import { type ChapterStoreCapability, narrateChapter } from "./narration.ts";
+import type { LocalProject } from "./workspace.ts";
 
-/** One video of the workspace, as the engine runs it. */
-export interface LocalProject {
-  slug: string;
-  title: string;
-  /** Section count, the title card included. */
-  sections: number;
-  /** The script (Markdown) and the engine's estimate of its narration. */
-  script(): Estimate;
-  /** The Lottie JSON of section `index` against its narration `metaJson`; throws a text that
-   * names the failing scene line. */
-  render(index: number, metaJson: string): string;
-}
-
-/** Loads the workspace's projects fresh from the checkout. */
+/** The workspace's projects, loaded fresh on each call. */
 export interface WorkspaceLike {
   projects(): Promise<LocalProject[]>;
 }
 export type WorkspaceCapability = Capability<"workspace", WorkspaceLike>;
 
-export type SectionStoreCapability = Capability<"store", SectionStore>;
-
-export type VideosCapabilities = Capabilities<NarratorCapability | SectionStoreCapability | WorkspaceCapability>;
+export type BuildCapabilities = Capabilities<ChapterStoreCapability | NarratorCapability | WorkspaceCapability>;
 
 /** One build, with its queue: what the player sees of it. */
 class Build {
   titles: string[] = [];
   durations: number[] = [];
-  /** Each built section's files. */
-  files: (SectionFiles | undefined)[] = [];
+  /** Each built chapter's files. */
+  files: (ChapterFiles | undefined)[] = [];
   from = 0;
   doing: { what: "Narrating" | "Building"; index: number } | null = null;
   running = true;
   error: string | null = null;
-  /** Resolves the section requests waiting for the build. */
+  /** Resolves the chapter requests waiting for the build. */
   private waiters: (() => void)[] = [];
 
   next(): number | null {
@@ -100,12 +85,11 @@ class Build {
       : status !== ""
         ? status
         : this.doing
-          ? `${this.doing.what} section ${String(this.doing.index + 1)} of ${String(this.files.length)}…`
+          ? `${this.doing.what} chapter ${String(this.doing.index + 1)} of ${String(this.files.length)}…`
           : "Starting…";
     return {
       building: this.running,
       step: "",
-      sections: this.files.length,
       published: this.files.filter(Boolean).length,
       chapters,
       duration: this.durations.reduce((a, b) => a + b, 0),
@@ -143,28 +127,32 @@ export function wav(samples: Float32Array, rate: number): ArrayBuffer {
 
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
-/** `files` and `build` over the projects of `capabilities.workspace`. */
-export function localVideos(capabilities: VideosCapabilities): { files: FilesLike; build: BuildLike } {
+/** `videos` and `build` over the projects of `capabilities.workspace`. */
+export function localVideos(capabilities: BuildCapabilities): { videos: VideosLike; build: BuildLike } {
   const builds = new Map<string, Build>();
 
   const run = async (slug: string, build: Build): Promise<void> => {
     try {
       const project = (await capabilities.workspace.projects()).find((p) => p.slug === slug);
-      if (!project) throw new Error(`no video ${slug} in the folder you opened`);
+      if (!project) throw new Error(`the workspace has no video ${slug}`);
       const estimate = project.script();
-      build.titles = estimate.sections.map((s) => s.title);
-      build.durations = estimate.sections.map((s) => (s.end_frame - s.start_frame) / estimate.sample_rate);
-      build.files = Array.from({ length: project.sections }, () => undefined);
+      build.titles = estimate.chapters.map((s) => s.title);
+      build.durations = estimate.chapters.map((s) => (s.end_frame - s.start_frame) / estimate.sample_rate);
+      build.files = Array.from({ length: project.chapters }, () => undefined);
       build.changed();
       for (let index = build.next(); index !== null; index = build.next()) {
         build.doing = { what: "Narrating", index };
         build.changed();
-        const narrated = await narrateSection(capabilities.narrator, capabilities.store, estimate, index);
+        const narrated = await narrateChapter(capabilities.narrator, capabilities.store, estimate, index);
         build.doing = { what: "Building", index };
         build.changed();
         const rate = narrated.meta.sample_rate;
-        const lottie = project.render(index, renderMeta(narrated.meta, index, project.sections));
-        build.files[index] = { wav: wav(narrated.samples, rate), animation: JSON.parse(lottie) as LottieAnimation };
+        const lottie = project.render(index, narrated.meta);
+        // Validated, not parsed: lottie-web reads every field, also those the player does not.
+        const animation: unknown = JSON.parse(lottie);
+        if (!Parsers.LottieAnimation.validate(animation))
+          throw new Error(`chapter ${String(index)}: not a Lottie file`);
+        build.files[index] = { wav: wav(narrated.samples, rate), animation };
         build.durations[index] = narrated.samples.length / rate;
         build.changed();
       }
@@ -178,15 +166,15 @@ export function localVideos(capabilities: VideosCapabilities): { files: FilesLik
   };
 
   return {
-    files: {
-      videos: async (): Promise<Video[]> =>
+    videos: {
+      list: async (): Promise<Video[]> =>
         (await capabilities.workspace.projects()).map((p) => ({ slug: p.slug, title: p.title })),
-      section: async (slug, index) => {
+      chapter: async (slug, index) => {
         for (;;) {
           const build = builds.get(slug);
           const files = build?.files[index];
           if (files) return files;
-          if (!build?.running) throw new Error(`section ${String(index)} of ${slug} is not built`);
+          if (!build?.running) throw new Error(`chapter ${String(index)} of ${slug} is not built`);
           await build.change();
         }
       },
@@ -205,9 +193,7 @@ export function localVideos(capabilities: VideosCapabilities): { files: FilesLik
       },
       progress: (slug) => {
         const build = builds.get(slug);
-        return Promise.resolve(
-          build ? build.progress(capabilities.narrator.status()) : { building: false, step: "" },
-        );
+        return Promise.resolve(build ? build.progress(capabilities.narrator.status()) : { building: false, step: "" });
       },
     },
   };

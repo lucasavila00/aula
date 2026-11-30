@@ -23,7 +23,7 @@ export function britishPhonemizer(espeak: Espeak, vocab: ReadonlySet<string>): P
       at = match.index + match[0].length;
     }
     if (at < trimmed.length) pieces.push((await espeak(trimmed.slice(at), "en-gb")).join(" "));
-    return [...pieces.join("")]
+    return Array.from(pieces.join(""))
       .filter((phoneme) => vocab.has(phoneme))
       .join("")
       .trim();

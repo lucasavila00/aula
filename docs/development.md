@@ -18,9 +18,9 @@ pnpm install
 | Folder | Contents |
 | --- | --- |
 | `packages/lonim` | `@beff/lonim` (published): the TypeScript layer over the generated engine component, and GUIDE.md. |
-| `packages/lonim-cli` | `@beff/lonim-cli` (published): the CLI and its commands, media, the native tool and the web server (`src/`), the built web player (`web/app/`), and the narration script (`narration/`, a uv project). |
+| `packages/lonim-cli` | `@beff/lonim-cli` (published): the CLI and its commands, media, the native tool and the web server (`src/`), the built web app (`web/app/`), and the narration script (`narration/`, a uv project). |
 | `packages/lonim-render-<platform>` | `@beff/lonim-render-<platform>` (published): the prebuilt native tool, added at release. |
-| `packages/lonim-app` | The web player of `lonim web`, in TypeScript (private). Vite builds it into `packages/lonim-cli/web/app/`. `pnpm install` and the CLI's `pnpm build` do this. |
+| `packages/lonim-app` | The web app, in TypeScript (private), in two builds: the Node build of `lonim web`, which Vite builds into `packages/lonim-cli/web/app/` (`pnpm install` and the CLI's `pnpm build` do this), and the GitHub Pages build (`pnpm --filter lonim-app build:pages`). See [Web app](./web.md). |
 | `packages/example-kit` | An example userspace kit (private). |
 | `packages/example-videos` | The example videos (private). Refer to [Examples](./examples.md). |
 | `packages/web-tests` | The Playwright tests of the web player (private). |

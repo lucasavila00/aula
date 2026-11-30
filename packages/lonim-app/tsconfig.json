@@ -3,8 +3,8 @@
   "compilerOptions": {
     "module": "esnext",
     "moduleResolution": "bundler",
-    "lib": ["es2024", "dom", "dom.iterable"],
-    "types": []
+    "lib": ["es2024", "dom", "dom.iterable", "dom.asynciterable", "webworker.importscripts"],
+    "types": ["vite/client", "wicg-file-system-access"]
   },
   "include": ["src/**/*.ts", "vite.config.ts"],
   "exclude": ["node_modules"]

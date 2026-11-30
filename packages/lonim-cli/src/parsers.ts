@@ -6,7 +6,7 @@ import parse from "../generated/parser.js";
 
 import type { Theme } from "@beff/lonim/text";
 import type { DiagnosticJson } from "./problems.ts";
-import type { Progress, SeekQuery, Videos } from "./web/types.ts";
+import type { SpeakRequest, SpeechWord } from "./web/types.ts";
 
 /** The "lonim" field of a workspace's package.json; paths relative to that folder. */
 export interface LonimConfig {
@@ -69,10 +69,11 @@ export interface ChapterMeta {
   chapters: NarrationChapter[];
 }
 
-/** A chapter narrated by `narrate.py --serve`: its metadata and the samples file. */
-export interface ChapterEvent {
-  meta: ChapterMeta;
+/** A text spoken by `narrate.py --serve`: the samples file, their rate and the word times. */
+export interface SpeechEvent {
   samples: string;
+  sample_rate: number;
+  words: SpeechWord[];
 }
 
 /** The native tool's report of a video. */
@@ -106,11 +107,9 @@ export const Parsers = parse.buildParsers<{
   NarrationMeta: NarrationMeta;
   ThemeModule: ThemeModule;
   NativeVideoReport: NativeVideoReport;
-  ChapterEvent: ChapterEvent;
+  SpeechEvent: SpeechEvent;
   DiagnosticsDocument: DiagnosticsDocument;
   CheckDocument: CheckDocument;
   ValidateDocument: ValidateDocument;
-  SeekQuery: SeekQuery;
-  Progress: Progress;
-  Videos: Videos;
+  SpeakRequest: SpeakRequest;
 }>();

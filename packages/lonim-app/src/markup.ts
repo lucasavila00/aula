@@ -1,14 +1,11 @@
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Lonim videos</title>
-    <link rel="stylesheet" href="/src/style.css" />
-  </head>
-  <body>
+// The page's markup, the same in both builds: the list of videos (with the files module's
+// controls in `.workspace`), the player, the chapters, the status line and the settings.
+
+export const MARKUP = `
     <nav>
       <h1>Lonim videos</h1>
+      <button class="open-settings">Settings</button>
+      <div class="workspace"></div>
       <p class="muted" hidden>No videos yet.</p>
       <ul></ul>
     </nav>
@@ -44,6 +41,21 @@
       <ol class="chapters" aria-label="Chapters"></ol>
     </main>
     <div class="statusbar" hidden></div>
-    <script type="module" src="/src/main.ts"></script>
-  </body>
-</html>
+    <dialog class="settings">
+      <form method="dialog">
+        <h2>Settings</h2>
+        <fieldset>
+          <legend>Narrator</legend>
+          <label><input type="radio" name="narrator" value="webgpu" /> WebGPU (Kokoro, in this browser)</label>
+          <label><input type="radio" name="narrator" value="server" /> Server</label>
+          <label class="url">Server URL <input type="url" name="url" placeholder="http://127.0.0.1:8080" /></label>
+          <p class="muted current"></p>
+        </fieldset>
+        <menu>
+          <button type="button" value="reset" class="reset">Reset to default</button>
+          <button value="cancel" formnovalidate>Cancel</button>
+          <button value="save" class="save">Save</button>
+        </menu>
+      </form>
+    </dialog>
+`;

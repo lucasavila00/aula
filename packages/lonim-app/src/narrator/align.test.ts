@@ -4,7 +4,7 @@ import { spokenWords, type Timing, wordTimes } from "./align.ts";
 
 /** One timing per character, `step` seconds each (test_align.py's `timed`). */
 const timed = (phonemes: string, step = 0.1): Timing[] =>
-  [...phonemes].map((phoneme, i) => ({ phoneme, start: i * step, end: (i + 1) * step }));
+  Array.from(phonemes).map((phoneme, i) => ({ phoneme, start: i * step, end: (i + 1) * step }));
 
 /** The spoken counts of each source word under `phonemize`. */
 const counts = (text: string, phonemize: (word: string) => string): number[] =>

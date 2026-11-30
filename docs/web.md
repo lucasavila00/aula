@@ -1,92 +1,116 @@
-# Web player
+# Web app
 
-`lonim web` serves a local page that plays any video while it builds.
+The web app builds and plays any video of a workspace in the browser. It has two builds of the same app:
+
+- **`lonim web`** serves it for the workspace on your computer, with the workspace's files and a narration server.
+- **The GitHub Pages build** runs fully in the browser. You open a workspace folder on your computer, and the page builds and plays its videos without a server.
 
 ```bash
 pnpm lonim web
-pnpm lonim web --port 8080 two-columns two-columns-draft
+pnpm lonim web --port 8080
 ```
 
 - `--port N` sets the port. The default is a free port.
-- The arguments are projects, by slug or index. The default is all the projects of the entry module.
 
 The command prints the address (`http://127.0.0.1:<port>/`). It listens only on `127.0.0.1`. Ctrl-C stops it.
 
 ## The page
 
-The page lists the projects. A move that is still `todo` holds the picture, so a draft plays as an animatic. Each page load and each build imports the entry module again, so edits show without a restart.
+The page lists the projects of the workspace's entry module. A move that is still `todo` holds the picture, so a draft plays as an animatic. Each build loads the entry module again, so edits show without a restart.
 
-One click builds and plays the video:
+One click builds and plays the video, in the page:
 
-1. The server narrates the video one chapter at a time.
-2. When the narration of a chapter exists, the server builds the Lottie file of that chapter.
-3. The player plays the whole video as one timeline. The narration audio is the clock.
-4. A seek into a chapter that is not built makes the server build that chapter next.
+1. The page bundles the workspace's entry module and the kit with esbuild-wasm, and runs them on the engine's WebAssembly component.
+2. The narrator speaks the video one chapter at a time. The page keeps each narrated chapter in the browser (OPFS), keyed by its text, so an unchanged chapter is not narrated again.
+3. When the narration of a chapter exists, the page builds its Lottie file.
+4. The player plays the whole video as one timeline. The narration audio is the clock.
+5. A seek into a chapter that is not built makes the page build that chapter next.
 
-The build holds the heavy lock for one chapter at a time, so another heavy job can run between two chapters. The page shows the lock that it waits for. When the build fails, the page shows the last lines of the log.
+When the build fails, the page shows the diagnostic, with the `file:line:col` of the workspace's file, as the CLI does. esbuild strips types a little more permissively than Node's type stripping: the CLI and CI, under Node, stay the authority on what a scene may contain.
 
-## Routes
+## Settings
+
+The Settings button chooses the narrator:
+
+- **WebGPU**: Kokoro v1.0 (ONNX, full precision) with the `bf_emma` voice, in a Web Worker of the page, through Transformers.js. The first use downloads the model (approximately 330 MB) into the browser's cache.
+- **Server**: a narration server at a URL, such as `lonim web` (see [the narration API](#the-narration-api)).
+
+Each build has a default: `lonim web` uses its own narration API, and the Pages build uses WebGPU. Save keeps your choice in the browser. Reset goes back to the default.
+
+## The Pages build
+
+The Pages build is published on each push to `main`. It needs a browser with the File System Access API to open a folder, and WebGPU for the WebGPU narrator: Chrome or Edge. With a local `lonim web`, choose Server in the settings and give its address: the narration API allows any origin.
+
+To build it in a checkout:
+
+```bash
+pnpm --filter lonim-app build:pages
+```
+
+The build goes into `packages/lonim-app/dist-pages/`.
+
+## Routes of `lonim web`
 
 Each `GET` route also answers `HEAD`.
 
 | Route | Description |
 | --- | --- |
-| `GET /` | The page: the web player. |
+| `GET /` | The page: the web app. |
 | `GET /assets/<file>` | The files of the page. |
-| `GET /videos` | The list of videos, as JSON. |
-| `POST /watch/<slug>` | Starts the build of a video. |
-| `POST /watch/<slug>/seek?t=<seconds>` | Builds the chapter at that second next. |
-| `GET /progress/<slug>` | The state of the build, as JSON. |
-| `GET /files/<slug>/watch/<file>` | The narration (`NNNN.wav`) and the Lottie file (`NNNN.json`) of each chapter, with byte ranges. |
+| `GET /files/<path>` | A file of the workspace, by its path from the workspace root. A path with a part that starts with `.` is refused. |
+| `GET /folders/<path>` | The subfolders of a workspace folder, as JSON. |
+| `POST /speak` | The narration API. |
 
-The `/videos` answer:
+## The narration API
 
-<!-- snippet: packages/lonim-cli/src/web/types.ts#Video,Videos -->
+`POST /speak` speaks one text with Kokoro v1.0 and the `bf_emma` voice (MLX on Apple Silicon, ONNX Runtime's CPU provider elsewhere), one text at a time, each under the host's heavy lock. It allows any origin (CORS), so the Pages build can use a local `lonim web`.
+
+The request body:
+
+<!-- snippet: packages/lonim-cli/src/web/types.ts#SpeakRequest -->
 ```ts
-// The data `lonim web` exchanges with the page. src/parsers.ts builds the server's Beff
-// validators; the page (packages/lonim-app) builds its own from these same types.
+// The HTTP API of `lonim web`: the narration route, which the web app (packages/lonim-app)
+// calls in both of its builds, and the workspace's files. src/parsers.ts builds the server's
+// Beff validators; the app builds its own from these same types.
 
-/** One video the page lists: a project. */
-export interface Video {
-  slug: string;
-  title: string;
-}
-
-/** The `/videos` answer. */
-export interface Videos {
-  videos: Video[];
+/** `POST /speak`: the text to speak, and its speed (1 is normal; headings use 0.9). */
+export interface SpeakRequest {
+  text: string;
+  speed: number;
 }
 ```
 
-The `/progress/<slug>` answer:
+The answer:
 
-<!-- snippet: packages/lonim-cli/src/web/types.ts#Chapter,Progress -->
+<!-- snippet: packages/lonim-cli/src/web/types.ts#SpeechWord,SpeakAnswer -->
 ```ts
-/** One chapter of the player's timeline: the title card or a chapter. */
-export interface Chapter {
-  title: string;
-  /** Its start, in video seconds. */
+/** One spoken word: its text, its character offset in the text, and its start and end in
+ * seconds from the start of the audio. */
+export interface SpeechWord {
+  text: string;
+  char: number;
   start: number;
-  /** True once it is built. */
-  ready: boolean;
+  end: number;
 }
 
-/** The `/progress/<slug>` answer. Before a build starts, only `building` and `step`. */
-export interface Progress {
-  building: boolean;
-  step: string;
-  published?: number;
-  chapters?: Chapter[];
-  duration?: number;
-  /** The built spans, in video seconds: `[start, end]`. */
-  ready?: [number, number][];
-  /** The page's status line: what the build does now, empty when it is idle. */
-  status?: string;
-  /** The lock the build waits for. */
-  waiting?: string;
-  /** The last lines of the log, when the build failed. */
-  error?: string;
+/** The answer of `POST /speak`: mono samples at `sample_rate` (base64 of 32-bit little-endian
+ * floats) and each word's time. */
+export interface SpeakAnswer {
+  sample_rate: number;
+  samples: string;
+  words: SpeechWord[];
 }
 ```
 
-The page is a TypeScript app, `packages/lonim-app`. Vite builds it into `packages/lonim-cli/web/app/`, and the CLI package ships the build. The Playwright tests in `packages/web-tests` play an example in Chromium against this server.
+The word times come from Kokoro's phoneme durations, with the rules of [narration](./narration.md). The WebGPU narrator uses the same rules.
+
+## The app
+
+The app is `packages/lonim-app`, in TypeScript. Its two entry files differ only in their files module and their default settings:
+
+| Entry | Files | Default narrator | Output |
+| --- | --- | --- | --- |
+| `src/main.ts` | `lonim web`'s routes (`src/files/http.ts`) | the server's narration API | `packages/lonim-cli/web/app/`, which the CLI package ships |
+| `src/pages.ts` | a folder that you open (`src/files/folder.ts`) | WebGPU | `packages/lonim-app/dist-pages/` |
+
+The Playwright tests in `packages/web-tests` play an example in Chromium in both builds. CI has no WebGPU: the tests of the Pages build choose a narration server and answer it with a fake narrator.

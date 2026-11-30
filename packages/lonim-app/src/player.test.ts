@@ -1,12 +1,12 @@
 import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
-import type { Progress } from "@beff/lonim-cli/src/web/types.ts";
+import type { Progress } from "./types.ts";
 import type {
   AudioCapability,
   BuildCapability,
   ClockCapability,
-  FilesCapability,
+  VideosCapability,
   ChapterFiles,
 } from "./capabilities.ts";
 import { createPlayer, type View } from "./player.ts";
@@ -34,9 +34,9 @@ function setup(chapters: number[]) {
   let wake = noop;
   let time = 0;
   const audio = { time: () => time, advance: (seconds: number) => (time += seconds) };
-  const capabilities = Capabilities.create<AudioCapability | BuildCapability | ClockCapability | FilesCapability>({
-    files: {
-      videos: () => Promise.resolve([]),
+  const capabilities = Capabilities.create<AudioCapability | BuildCapability | ClockCapability | VideosCapability>({
+    videos: {
+      list: () => Promise.resolve([]),
       chapter: (_slug, index): Promise<ChapterFiles> =>
         Promise.resolve({ wav: wav(chapters[index] ?? 0), animation: { fr: 10, layers: [] } }),
     },

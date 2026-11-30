@@ -42,6 +42,7 @@ export function workerNarrator(make: () => Worker): NarratorLike {
       new Promise((resolve, reject) => {
         const id = next++;
         waiting.set(id, { resolve, reject });
+        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
         get().postMessage({ id, text, speed } satisfies SpeakRequest);
       }),
   };

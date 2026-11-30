@@ -47,4 +47,3 @@ export function webAudio(create: () => AudioContext): AudioLike {
     },
   };
 }
-

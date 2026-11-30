@@ -1,18 +1,10 @@
-// The entry file of the page: builds the capabilities once (the Node server's routes, time,
-// Web Audio) and starts the page. Only this file touches the browser's globals.
+// The entry file of the Node build, which `lonim web` serves: the app with the workspace's
+// files from the server's routes, and the server's own narration API as the default narrator.
 
-import { Capabilities } from "@beff/diy";
+import { startApp } from "./browser.ts";
+import { httpFiles } from "./files/http.ts";
 
-import type { AudioCapability, BuildCapability, ClockCapability, FilesCapability } from "./capabilities.ts";
-import { http } from "./http.ts";
-import { start } from "./start.ts";
-import { Page } from "./view.ts";
-import { webAudio } from "./webaudio.ts";
-
-const capabilities = Capabilities.create<AudioCapability | BuildCapability | ClockCapability | FilesCapability>({
-  ...http((url, init) => fetch(url, init)),
-  clock: { sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) },
-  audio: webAudio(() => new AudioContext()),
-});
-
-void start(capabilities, new Page(document), (callback) => requestAnimationFrame(callback)).list();
+startApp(
+  { narrator: { kind: "server", url: location.origin } },
+  httpFiles((url) => fetch(url)),
+);

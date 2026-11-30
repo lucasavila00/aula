@@ -1,14 +1,39 @@
-// The DIY capabilities of the page: every effect (the server, time, sound) is a service that
-// the entry file (src/main.ts) provides once and tests replace with plain fakes.
+// The DIY capabilities of the app: every effect is a service that is made once and that tests
+// replace with plain fakes.
 //
-// `files` and `build` are the page's only ways to the videos. Today the Node server of
-// `lonim web` provides both over HTTP (src/http.ts). A build that runs in the browser
-// (lonim#1) provides them itself, from a local checkout and a narrator in the page.
+// Two kinds come from outside the shared app:
+// - `files`, the workspace's files, is a build-time module that each entry injects: the Node
+//   build reads them over `lonim web`'s HTTP routes (src/files/http.ts), the Pages build from a
+//   folder the viewer opens (src/files/folder.ts, with its picker).
+// - The browser's services (time, sound, the narrator, esbuild, modules, storage) come from
+//   src/browser.ts, the one shared module that touches the browser's globals.
+//
+// From `files` and the narrator, the app's in-browser build (src/build/) makes `videos` and
+// `build`, which the player (src/player.ts) plays.
 
 import type { Capability } from "@beff/diy";
 
-import type { Progress, Video } from "@beff/lonim-cli/src/web/types.ts";
+import type { SpeechWord } from "@beff/lonim-cli/src/web/types.ts";
 import type { LottieAnimation } from "./parsers.ts";
+import type { Progress, Video } from "./types.ts";
+
+/** The files of the workspace, by paths from its root (`/`-separated, no leading `/`). */
+export interface FilesLike {
+  /** The text of `path`, or null when there is no such file. */
+  read(path: string): Promise<string | null>;
+  /** The names of the subfolders of `folder` ("" is the root). */
+  list(folder: string): Promise<string[]>;
+}
+export type FilesCapability = Capability<"files", FilesLike>;
+
+/** The module of an entry that provides `files`, with the view it needs, if any. */
+export interface FilesModule {
+  /** The workspace's files; null while there is none (no folder opened yet). */
+  files(): FilesLike | null;
+  /** Puts the module's controls (a folder picker) into `nav`; calls `changed` when the files
+   * change (another folder), and `fail` with a message. */
+  mount?(nav: HTMLElement, changed: () => void, fail: (message: string) => void): void;
+}
 
 /** One built chapter: its narration (a 16-bit mono PCM WAV file) and its Lottie animation. */
 export interface ChapterFiles {
@@ -17,13 +42,13 @@ export interface ChapterFiles {
 }
 
 /** The videos and the files of their built chapters. */
-export interface FilesLike {
+export interface VideosLike {
   /** The videos to list. */
-  videos(): Promise<Video[]>;
-  /** Chapter `index` of video `slug`; waits while the build has not written it yet. */
+  list(): Promise<Video[]>;
+  /** Chapter `index` of video `slug`; waits while the build has not made it yet. */
   chapter(slug: string, index: number): Promise<ChapterFiles>;
 }
-export type FilesCapability = Capability<"files", FilesLike>;
+export type VideosCapability = Capability<"videos", VideosLike>;
 
 /** The build of a video, which runs while the video plays. */
 export interface BuildLike {
@@ -72,13 +97,8 @@ export interface AudioLike {
 export type AudioCapability = Capability<"audio", AudioLike>;
 
 /** One spoken word: its text, its character offset in the spoken text, and its start and end
- * in seconds from the start of the audio. */
-export interface WordTime {
-  text: string;
-  char: number;
-  start: number;
-  end: number;
-}
+ * in seconds from the start of the audio (the narration API's word). */
+export type WordTime = SpeechWord;
 
 /** Speech of one text: mono samples at `sampleRate`, and each word's time. */
 export interface Speech {
@@ -87,8 +107,8 @@ export interface Speech {
   words: WordTime[];
 }
 
-/** Text to speech with word times. The Pages build configures one implementation
- * (src/narrator/): Kokoro on WebGPU in a worker, or a Kokoro server at a URL. */
+/** Text to speech with word times. The narrator setting picks the implementation
+ * (src/narrator/): Kokoro on WebGPU in a worker, or a narration server at a URL. */
 export interface NarratorLike {
   /** Speaks `text` at `speed` (1 is normal). */
   speak(text: string, speed: number): Promise<Speech>;

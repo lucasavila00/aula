@@ -6,6 +6,7 @@
 import { StyleTextToSpeech2Model, Tensor } from "@huggingface/transformers";
 import { phonemize as espeak } from "phonemizer";
 
+import { Parsers } from "../parsers.ts";
 import { speak, type Infer, type Voice } from "./kokoro.ts";
 import { britishPhonemizer } from "./phonemize.ts";
 import type { SpeakRequest, WorkerMessage } from "./protocol.ts";
@@ -16,6 +17,7 @@ const REVISION = "dd4401a9add81ac692d20e240d22ec9dda82cc29";
 const FILES = `https://huggingface.co/${MODEL}/resolve/${REVISION}`;
 
 const post = (message: WorkerMessage): void => {
+  // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
   self.postMessage(message);
 };
 
@@ -24,6 +26,12 @@ const bytes = async (url: string): Promise<Response> => {
   if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
   return response;
 };
+
+/** The data of output `name` of a model call. */
+function output(outputs: unknown, name: string): unknown {
+  const tensor: unknown = typeof outputs === "object" && outputs !== null ? Reflect.get(outputs, name) : undefined;
+  return tensor instanceof Tensor ? tensor.data : undefined;
+}
 
 async function load(): Promise<{ voice: Voice; infer: Infer }> {
   if (!("gpu" in navigator)) throw new Error("this browser has no WebGPU: narration needs it");
@@ -41,12 +49,12 @@ async function load(): Promise<{ voice: Voice; infer: Infer }> {
         post({ kind: "loading", text: `Loading the narrator (${String(percent)}%)…` });
       },
     }),
-    bytes(`${FILES}/tokenizer.json`).then((r) => r.json() as Promise<{ model: { vocab: Record<string, number> } }>),
+    bytes(`${FILES}/tokenizer.json`).then(async (r) => Parsers.KokoroTokenizer.parse(await r.json())),
     bytes(`${FILES}/voices/bf_emma.bin`).then(async (r) => new Float32Array(await r.arrayBuffer())),
   ]);
   const vocab = new Map(Object.entries(tokenizer.model.vocab));
   const infer: Infer = async (ids, style, speed) => {
-    const outputs = (await model({
+    const outputs: unknown = await model({
       input_ids: new Tensor(
         "int64",
         BigInt64Array.from(ids, (id) => BigInt(id)),
@@ -54,11 +62,14 @@ async function load(): Promise<{ voice: Voice; infer: Infer }> {
       ),
       style: new Tensor("float32", style, [1, style.length]),
       speed: new Tensor("float32", new Float32Array([speed]), [1]),
-    })) as { waveform: Tensor; durations: Tensor };
-    return {
-      audio: new Float32Array(outputs.waveform.data as Float32Array),
-      durations: Array.from(outputs.durations.data as ArrayLike<number | bigint>, Number),
-    };
+    });
+    const waveform = output(outputs, "waveform");
+    const durations = output(outputs, "durations");
+    if (!(waveform instanceof Float32Array)) throw new Error("Kokoro gave no float32 waveform");
+    if (!(durations instanceof BigInt64Array || durations instanceof Int32Array || durations instanceof Float32Array)) {
+      throw new Error("Kokoro gave no durations");
+    }
+    return { audio: new Float32Array(waveform), durations: Array.from(durations, Number) };
   };
   return { voice: { vocab, styles }, infer };
 }

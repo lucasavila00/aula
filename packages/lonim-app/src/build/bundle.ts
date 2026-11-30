@@ -1,6 +1,6 @@
-// Bundles TypeScript modules of a local checkout in the browser with esbuild (WebAssembly):
+// Bundles TypeScript modules of a local workspace in the browser with esbuild (WebAssembly):
 // from one entry module, it follows the relative imports through the `tree` (the files of the
-// checkout), strips the types, and writes one ES module with its source map. `@beff/lonim`
+// workspace), strips the types, and writes one ES module with its source map. `@beff/lonim`
 // and the kit stay external: the import map (`imports`) gives each of them the URL of its
 // module, so every bundle shares one engine and one kit.
 //
@@ -10,11 +10,11 @@
 
 import type { BuildOptions, BuildResult, Plugin } from "esbuild-wasm";
 
-/** The files of the checkout, by paths from its root (`/`-separated, no leading `/`). */
-export interface Tree {
-  /** The text of `path`, or null when there is no such file. */
-  read(path: string): Promise<string | null>;
-}
+import type { FilesLike } from "../capabilities.ts";
+import { type PackageJson, Parsers } from "../parsers.ts";
+
+/** The files of the workspace (the `files` capability's reading part). */
+export type Tree = Pick<FilesLike, "read">;
 
 /** The part of esbuild this module uses. */
 export interface Esbuild {
@@ -22,7 +22,7 @@ export interface Esbuild {
 }
 
 /** A bundle: its code (with an inline source map) and its source map, whose source names are
- * `SOURCE_PREFIX` and a path from the checkout root. */
+ * `SOURCE_PREFIX` and a path from the workspace root. */
 export interface Bundle {
   code: string;
   map: string;
@@ -52,12 +52,15 @@ export function join(from: string, relative: string): string | null {
   return parts.join("/");
 }
 
-const LOADERS = { ts: "ts", mts: "ts", js: "js", mjs: "js", json: "json" } as const;
+const LOADERS = new Map<string, "ts" | "js" | "json">([
+  ["ts", "ts"],
+  ["mts", "ts"],
+  ["js", "js"],
+  ["mjs", "js"],
+  ["json", "json"],
+]);
 
-function loaderOf(path: string): "ts" | "js" | "json" {
-  const extension = path.slice(path.lastIndexOf(".") + 1);
-  return extension in LOADERS ? LOADERS[extension as keyof typeof LOADERS] : "ts";
-}
+const loaderOf = (path: string): "ts" | "js" | "json" => LOADERS.get(path.slice(path.lastIndexOf(".") + 1)) ?? "ts";
 
 /** The plugin that reads modules from `tree` and keeps the `imports` external. */
 export function treePlugin(tree: Tree, imports: ImportMap): Plugin {
@@ -69,13 +72,9 @@ export function treePlugin(tree: Tree, imports: ImportMap): Plugin {
         if (url !== undefined) return { path: url, external: true };
         if (args.kind === "entry-point") return { path: args.path, namespace: "tree" };
         if (!args.path.startsWith("./") && !args.path.startsWith("../")) {
-          return {
-            errors: [
-              {
-                text: `cannot import "${args.path}": in the browser a module imports only relative files, @beff/lonim and the kit (${Object.keys(imports).join(", ")})`,
-              },
-            ],
-          };
+          const found = await resolveBare(tree, args.path, args.importer);
+          if (found !== null) return { path: found, namespace: "tree" };
+          return { errors: [{ text: `cannot find the package "${args.path}" in node_modules` }] };
         }
         const path = join(dirname(args.importer), args.path);
         if (path === null) return { errors: [{ text: `"${args.path}" is outside the folder you opened` }] };
@@ -106,6 +105,10 @@ interface EsbuildMessage {
   location: { file: string; line: number; column: number } | null;
 }
 
+function isMessage(value: unknown): value is EsbuildMessage {
+  return typeof value === "object" && value !== null && typeof Reflect.get(value, "text") === "string";
+}
+
 const message = (m: EsbuildMessage): string => {
   if (!m.location) return m.text;
   const file = m.location.file.startsWith(SOURCE_PREFIX)
@@ -132,8 +135,8 @@ export async function bundle(esbuild: Esbuild, tree: Tree, entry: string, import
       plugins: [treePlugin(tree, imports)],
     });
   } catch (error) {
-    const errors = (error as { errors?: EsbuildMessage[] }).errors;
-    if (Array.isArray(errors)) throw new BundleError(errors.map(message));
+    const errors: unknown = typeof error === "object" && error !== null ? Reflect.get(error, "errors") : undefined;
+    if (Array.isArray(errors) && errors.every(isMessage)) throw new BundleError(errors.map(message));
     throw error;
   }
   const code = result.outputFiles.find((f) => f.path.endsWith(".js"))?.text;
@@ -142,30 +145,57 @@ export async function bundle(esbuild: Esbuild, tree: Tree, entry: string, import
   return { code, map };
 }
 
-/** The part of a package.json that finds its module. */
-interface PackageManifest {
-  name?: unknown;
-  exports?: unknown;
-  module?: unknown;
-  main?: unknown;
-}
-
-function exportTarget(value: unknown): string | null {
-  if (typeof value === "string") return value;
-  if (typeof value !== "object" || value === null) return null;
-  const record = value as Record<string, unknown>;
-  if ("." in record) return exportTarget(record["."]);
+/** The file of `subpath` (`.` or `./x`) in a package.json's `exports`. */
+function exportTarget(exports: unknown, subpath: string): string | null {
+  if (typeof exports === "string") return subpath === "." ? exports : null;
+  if (typeof exports !== "object" || exports === null) return null;
+  const keys = Object.keys(exports);
+  if (keys.some((key) => key.startsWith("."))) {
+    return subpath in exports ? exportTarget(Reflect.get(exports, subpath), ".") : null;
+  }
   for (const key of ["browser", "import", "default"]) {
-    if (key in record) return exportTarget(record[key]);
+    if (key in exports) return exportTarget(Reflect.get(exports, key), ".");
   }
   return null;
 }
 
-function manifest(text: string | null): PackageManifest | null {
+/** A bare specifier's package name and subpath: `@a/b/c` is `@a/b` and `./c`. */
+function packageOf(specifier: string): { name: string; subpath: string } {
+  const parts = specifier.split("/");
+  const size = specifier.startsWith("@") ? 2 : 1;
+  const rest = parts.slice(size).join("/");
+  return { name: parts.slice(0, size).join("/"), subpath: rest === "" ? "." : `./${rest}` };
+}
+
+/** The module file of a package folder's `subpath`, or null without a package.json there. */
+async function packageModule(tree: Tree, folder: string, subpath: string): Promise<string | null> {
+  const found = manifest(await tree.read(`${folder}/package.json`));
+  if (!found) return null;
+  const target =
+    exportTarget(found.exports, subpath) ?? (subpath === "." ? (found.module ?? found.main ?? "index.js") : subpath);
+  return join(folder, target);
+}
+
+/** The module of the bare `specifier` imported by `importer`: in the `node_modules` folders
+ * from the importer's folder up to the root, as Node finds it. */
+export async function resolveBare(tree: Tree, specifier: string, importer: string): Promise<string | null> {
+  const { name, subpath } = packageOf(specifier);
+  for (let dir = dirname(importer); ; dir = dirname(dir)) {
+    const found = await packageModule(
+      tree,
+      dir === "" ? `node_modules/${name}` : `${dir}/node_modules/${name}`,
+      subpath,
+    );
+    if (found !== null) return found;
+    if (dir === "") return null;
+  }
+}
+
+function manifest(text: string | null): PackageJson | null {
   if (text === null) return null;
   try {
-    const value: unknown = JSON.parse(text);
-    return typeof value === "object" && value !== null ? (value as PackageManifest) : null;
+    const parsed = Parsers.PackageJson.safeParse(JSON.parse(text));
+    return parsed.success ? parsed.data : null;
   } catch {
     return null;
   }
@@ -173,7 +203,7 @@ function manifest(text: string | null): PackageManifest | null {
 
 /** The folders of the workspace packages: pnpm-workspace.yaml's `packages` or package.json's
  * `workspaces`, each a folder or `<folder>/*`. */
-async function workspaceFolders(tree: Tree, list: (folder: string) => Promise<string[]>): Promise<string[]> {
+async function workspaceFolders(tree: Tree & Pick<FilesLike, "list">): Promise<string[]> {
   const patterns: string[] = [];
   const pnpm = await tree.read("pnpm-workspace.yaml");
   if (pnpm !== null) {
@@ -187,38 +217,27 @@ async function workspaceFolders(tree: Tree, list: (folder: string) => Promise<st
       }
     }
   }
-  const workspaces = manifest(await tree.read("package.json")) as { workspaces?: unknown } | null;
-  if (Array.isArray(workspaces?.workspaces)) {
-    patterns.push(...workspaces.workspaces.filter((w): w is string => typeof w === "string"));
-  }
+  patterns.push(...(manifest(await tree.read("package.json"))?.workspaces ?? []));
   const folders: string[] = [];
   for (const pattern of patterns) {
     const clean = pattern.replace(/^\.\//, "").replace(/\/$/, "");
     if (clean.endsWith("/*")) {
       const parent = clean.slice(0, -2);
-      folders.push(...(await list(parent)).map((name) => `${parent}/${name}`));
+      folders.push(...(await tree.list(parent)).map((name) => `${parent}/${name}`));
     } else if (!clean.includes("*")) folders.push(clean);
   }
   return folders;
 }
 
-/** The module file of the package `name` in the checkout: under `node_modules`, else among the
- * workspace packages. `list(folder)` names the subfolders of a folder. */
-export async function resolvePackage(
-  tree: Tree,
-  list: (folder: string) => Promise<string[]>,
-  name: string,
-): Promise<string> {
-  const candidates = [`node_modules/${name}`, ...(await workspaceFolders(tree, list))];
-  for (const folder of candidates) {
-    const found = manifest(await tree.read(`${folder}/package.json`));
-    if (!found || (folder !== `node_modules/${name}` && found.name !== name)) continue;
-    const target =
-      exportTarget(found.exports) ??
-      (typeof found.module === "string" ? found.module : null) ??
-      (typeof found.main === "string" ? found.main : "index.ts");
-    const path = join(folder, target);
-    if (path !== null) return path;
+/** The module file of the package `name` in the workspace: under `node_modules`, else among
+ * the workspace packages. */
+export async function resolvePackage(tree: Tree & Pick<FilesLike, "list">, name: string): Promise<string> {
+  const installed = await resolveBare(tree, name, "package.json");
+  if (installed !== null) return installed;
+  for (const folder of await workspaceFolders(tree)) {
+    if (manifest(await tree.read(`${folder}/package.json`))?.name !== name) continue;
+    const found = await packageModule(tree, folder, ".");
+    if (found !== null) return found;
   }
   throw new Error(`cannot find the package "${name}" in node_modules or the workspace packages`);
 }

@@ -16,7 +16,6 @@ export interface Timing {
   end: number;
 }
 
-
 /** The source words, separated by whitespace, with their character offsets. */
 export function tokens(text: string): { text: string; char: number }[] {
   return [...text.matchAll(/\S+/g)].map((match) => ({ text: match[0], char: match.index }));
