@@ -30,8 +30,8 @@ function timings(move: (s: m.Scene, probe: (name: string, opts?: m.AnimationOpti
     metaphor: "a clock",
     rows: () => [
       paragraph(),
-      say("One clock ticks for a long time, and the other clocks tick after it, one at a time, until all stop."),
-      show("the clocks tick", (s) => {
+      say`One clock ticks for a long time, and the other clocks tick after it, one at a time, until all stop.`,
+      show`the clocks tick`((s) => {
         // An updater runs once at each frame, after the animations.
         const clock = m.Dot().addUpdater(() => {
           for (const [name, row] of rows) row.push(now.has(name) ? (now.get(name) ?? 0).toFixed(2) : "  - ");
