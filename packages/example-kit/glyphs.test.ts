@@ -12,8 +12,3 @@ test("glyphs build", () => {
   expect(kit.document(kit.VIOLET, 0.5, 0.62).submobjects[1]?.submobjects.length).toBe(4);
   expect(kit.padlock(DIM, 1.0).height).toBeGreaterThan(0.2);
 });
-
-test("an option is a finite number", () => {
-  expect(() => kit.figure({ scale: Number.NaN })).toThrow("Figure: (scale) expected a finite number, received: NaN");
-  expect(() => kit.figure({ size: Number.POSITIVE_INFINITY })).toThrow("expected a finite number");
-});

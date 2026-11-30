@@ -59,9 +59,6 @@ importers:
 
   packages/example-kit:
     dependencies:
-      '@beff/client':
-        specifier: ^1.0.1
-        version: 1.0.1
       '@beff/lonim':
         specifier: workspace:*
         version: link:../lonim
@@ -77,9 +74,6 @@ importers:
 
   packages/lonim:
     dependencies:
-      '@beff/client':
-        specifier: ^1.0.1
-        version: 1.0.1
       mathjax-full:
         specifier: 3.2.2
         version: 3.2.2

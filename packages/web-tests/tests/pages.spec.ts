@@ -31,16 +31,12 @@ function files(folder: string, keep: (path: string) => boolean, as = folder): { 
 }
 
 /** The workspace the page opens: the root package.json and workspace file, the example
- * projects, the kit and the kit's one npm dependency. */
+ * projects and the kit. */
 const WORKSPACE = [
   { path: "package.json", text: readFileSync(join(ROOT, "package.json"), "utf8") },
   { path: "pnpm-workspace.yaml", text: readFileSync(join(ROOT, "pnpm-workspace.yaml"), "utf8") },
   ...files("packages/example-videos", (p) => p.endsWith(".ts") || p.endsWith("package.json")),
   ...files("packages/example-kit", (p) => !p.endsWith(".test.ts") && /\.(ts|js|json)$/.test(p)),
-  ...files(
-    "packages/example-kit/node_modules/@beff/client",
-    (p) => p.endsWith("package.json") || p.includes("/dist/esm/"),
-  ),
 ];
 
 test.beforeAll(async ({ browser }) => {

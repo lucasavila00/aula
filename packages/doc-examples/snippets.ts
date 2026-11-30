@@ -102,10 +102,10 @@ function declarations(file: string, source: string, names: string[]): string {
     .map((name) => {
       const statement = sf.statements.find((s) => declaredNames(s).includes(name));
       if (statement === undefined) throw new Error(`${file} has no top-level declaration "${name}"`);
-      return statement
-        .getFullText(sf)
-        .replace(/^\s*\n/, "")
-        .trimEnd();
+      // The doc comment only: a comment that a blank line separates (a file header) stays out.
+      const leading = source.slice(statement.getFullStart(), statement.getStart(sf));
+      const doc = leading.slice(leading.lastIndexOf("\n\n") + 1).replace(/^\s*\n/, "");
+      return (doc + source.slice(statement.getStart(sf), statement.end)).trimEnd();
     })
     .join("\n\n");
 }

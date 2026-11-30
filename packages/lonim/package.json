@@ -52,7 +52,6 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@beff/client": "^1.0.1",
     "mathjax-full": "3.2.2"
   }
 }
