@@ -126,7 +126,7 @@ The `figure` example above uses this pattern.
 
 ## Components with methods
 
-`m.component(name, mob, methods)` makes a component. It works as a Mobject (its group `mob`), and it has the `methods`. A read of a property that it does not have is an error (`E-KIT-UNKNOWN-NAME`) with the near names. Type the methods with an exported type:
+A component with methods is its group with the methods added: `Object.assign(group, methods)`. It works as a Mobject, and it has the `methods`. TypeScript checks the names. Type the methods with an exported type:
 
 <!-- snippet: packages/example-kit/flows.ts#StreamComponent,Stream -->
 ```ts
@@ -172,7 +172,7 @@ export function Stream(
     },
     { callUpdater: true },
   );
-  const self: StreamComponent = m.component("Stream", group, {
+  const self: StreamComponent = Object.assign(group, {
     mob: () => group,
     setRate(rate: number) {
       flow.opts.rate = rate;

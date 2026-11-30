@@ -101,7 +101,7 @@ export function Stream(
     },
     { callUpdater: true },
   );
-  const self: StreamComponent = m.component("Stream", group, {
+  const self: StreamComponent = Object.assign(group, {
     mob: () => group,
     setRate(rate: number) {
       flow.opts.rate = rate;

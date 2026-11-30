@@ -2,7 +2,7 @@
 // camelCase, Manim's defaults, keyword arguments in one last options object), over the jco
 // bindings of the WebAssembly component (engine/generated, from crates/lonim-wasm/wit).
 // Besides signatures and defaults it holds only what the design puts here: defineProject,
-// defineChapter and the run functions, options/component/fail, the `.animate` builder and the
+// defineChapter and the run functions, options/fail, the `.animate` builder and the
 // callback table (host.ts). index.ts exports it: the Manim names on the namespace `m`
 // (manim.ts), defineProject and defineChapter.
 import { getCallSites } from "node:util";
@@ -1229,45 +1229,6 @@ export function options<T extends object>(
   for (const [key, v] of Object.entries(given)) if (v !== undefined) out[key] = v;
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- every key is a key of the defaults, its value checked by the parser
   return out as T;
-}
-
-// Names that the runtime itself probes (string conversion, JSON, promises, inspection).
-const PROBED = new Set(["then", "toJSON", "inspect", "constructor"]);
-
-/** A component: `methods` first, then the Mobject methods of `mobject` (its group), which is
- * also what `c.add(component)` and every Mobject argument receive. Reading a property in
- * neither is an error (E-KIT-UNKNOWN-NAME) with the near names. */
-export function component<T extends object>(name: string, mobject: Mobject, methods: T): T & Mobject {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the Proxy forwards every Mobject member to `mobject`
-  return new Proxy(methods, {
-    get(t, key) {
-      if (typeof key === "symbol") return Reflect.get(mobject, key);
-      if (key in t) return Reflect.get(t, key);
-      if (key in mobject) {
-        const v: unknown = Reflect.get(mobject, key);
-        if (typeof v !== "function" || v instanceof Animation) return v;
-        return (...args: unknown[]): unknown => Reflect.apply(v, mobject, args);
-      }
-      if (PROBED.has(key)) return undefined;
-      const own = Object.keys(t);
-      const inherited = Object.getOwnPropertyNames(Mobject.prototype)
-        .filter((n) => n !== "constructor")
-        .toSorted();
-      const all = [...own, ...inherited];
-      const n = near(key, all);
-      throw new KitError(
-        "E-KIT-UNKNOWN-NAME",
-        `${name} has no "${key}"`,
-        n === undefined ? `${name} has: ${all.join(", ")}` : `did you mean ${n}?`,
-      );
-    },
-    has(t, key) {
-      return key in t || key in mobject;
-    },
-    getPrototypeOf() {
-      return Mobject.prototype;
-    },
-  }) as T & Mobject;
 }
 
 // --- chapters --------------------------------------------------------------------------

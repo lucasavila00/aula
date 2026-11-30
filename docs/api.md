@@ -87,7 +87,7 @@ MathJax draws the LaTeX in Node and in the browser. You do not install TeX. The 
 | Rate functions | `linear`, `smooth`, `rushInto`, `rushFrom`, `slowInto`, `doubleSmooth`, `thereAndBack` |
 | Vector helpers | `add`, `sub`, `mul`, `norm`, `lerp` |
 | Not in Manim | `Polyline`, `TippedLine`, `SmoothCurve`, `CurveThrough`, `settle` |
-| Kit helpers | `options`, `component`, `fail`. Refer to [Kits](./kits.md). |
+| Kit helpers | `options`, `fail`. Refer to [Kits](./kits.md). |
 
 The source of the list is [`manim.ts`](../packages/lonim/src/manim.ts). Each name has a doc comment. A name that `m` does not have is an error: `tsc` and `oxlint` find it. At run time, the diagnostic names the near name (`did you mean m.Circle?`).
 

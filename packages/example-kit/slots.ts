@@ -59,7 +59,7 @@ export function Slot(x: number, floor: number, cap: number, unit: number, given:
     s.unit *= scale;
     s.w *= scale;
   });
-  return m.component("Slot", group, {
+  return Object.assign(group, {
     /** The group. */
     mob() {
       return group;

@@ -500,7 +500,7 @@ export function BalanceSheet(
     return b;
   };
 
-  return m.component("BalanceSheet", group, {
+  return Object.assign(group, {
     /** The group of the sheet. */
     mob(): m.Mobject {
       return group;
