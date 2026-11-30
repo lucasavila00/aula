@@ -161,8 +161,8 @@ describe("the player", () => {
   test("the error of a failed import hides once the files import again", async () => {
     const { player, poll, errors } = setup([2]);
     player.choose("a");
-    await poll({ ...timeline([true]), error: "E-JS-ERROR" });
-    expect(errors).toEqual(["E-JS-ERROR"]);
+    await poll({ ...timeline([true]), error: "error: the import failed" });
+    expect(errors).toEqual(["error: the import failed"]);
     await poll(timeline([true]));
     expect(errors).toEqual([]);
   });

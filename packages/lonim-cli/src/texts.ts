@@ -130,6 +130,21 @@ export async function estimateSeconds(
   return n.chapters.map((s) => (s.endFrame - s.startFrame) / n.sampleRate);
 }
 
+/** The spoken texts of a narration's cues, as one string. */
+const spoken = (n: Narration): string => JSON.stringify(n.cues.map((c) => c.text));
+
+/** True when `narration` speaks the chapters' current text: its cues have the texts of the
+ * script that `narrate` would speak now. */
+export async function isCurrent(
+  capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
+  workspace: Workspace,
+  project: Project,
+  narration: Narration,
+): Promise<boolean> {
+  const script = await estimate(capabilities, workspace, project);
+  return spoken(narration) === spoken(script);
+}
+
 /** The narration's timings, or an estimate from the chapters' text when not narrated yet. */
 export async function narrationOrEstimate(
   capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,

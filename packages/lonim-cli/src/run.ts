@@ -75,7 +75,8 @@ export function parse(argv: readonly string[], allowed: readonly string[]): Args
       if (!/^[0-9]+$/.test(value)) throw new Error(`${arg} ${value} is not a number`);
       args.values.set(arg, Number(value));
     } else if (arg.startsWith("--")) {
-      if (!allowed.includes(arg)) throw new Error(`unknown option ${arg}\n\n${USAGE}`);
+      if (!allowed.includes(arg))
+        throw new Error(`unknown option ${arg}: run \`lonim help\` for the options of each command`);
       args.flags.add(arg);
     } else {
       args.positional.push(arg);
@@ -118,8 +119,9 @@ export async function run(
   // The project (first positional) and `min..=max` more positionals.
   const projectOf = async (min: number, max: number): Promise<[Project, string[]]> => {
     const [name, ...rest] = args.positional;
-    if (name === undefined) throw new Error(`missing <project>\n\n${USAGE}`);
-    if (rest.length < min || rest.length > max) throw new Error(`wrong number of arguments\n\n${USAGE}`);
+    if (name === undefined) throw new Error("missing <project>: run `lonim help` for the usage");
+    if (rest.length < min || rest.length > max)
+      throw new Error("wrong number of arguments: run `lonim help` for the usage");
     return [pickProject(await capabilities.runner.projects(), name), rest];
   };
   const project = async (): Promise<Project> => (await projectOf(0, 0))[0];
@@ -131,7 +133,7 @@ export async function run(
     case "check":
       return commands.check(capabilities, workspace, await project(), json);
     case "validate":
-      if (args.positional.length) throw new Error(`wrong number of arguments\n\n${USAGE}`);
+      if (args.positional.length) throw new Error("wrong number of arguments: run `lonim help` for the usage");
       return commands.validate(capabilities, workspace, json);
     case "script":
       return commands.script(capabilities, workspace, await project());
@@ -169,7 +171,7 @@ export async function run(
     }
     case "status": {
       const [name, ...rest] = args.positional;
-      if (rest.length) throw new Error(`wrong number of arguments\n\n${USAGE}`);
+      if (rest.length) throw new Error("wrong number of arguments: run `lonim help` for the usage");
       const all = await capabilities.runner.projects();
       const projects = name === undefined ? all : [pickProject(all, name)];
       return commands.status(capabilities, workspace, projects);
@@ -183,13 +185,13 @@ export async function run(
     case "sheet":
       return commands.sheet(capabilities, await project());
     default:
-      throw new Error(`unknown command ${command}\n\n${USAGE}`);
+      throw new Error(`unknown command ${command}: run \`lonim help\` for the commands`);
   }
 }
 
 /** The options of `web`: the port. */
 export function webOptions(args: Args): { port: number } {
-  if (args.positional.length) throw new Error(`lonim web takes no project: the page lists them all\n\n${USAGE}`);
+  if (args.positional.length) throw new Error("lonim web takes no project: the page lists them all");
   return { port: args.values.get("--port") ?? 0 };
 }
 
