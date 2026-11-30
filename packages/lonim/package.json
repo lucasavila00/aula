@@ -2,7 +2,7 @@
   "name": "@beff/lonim",
   "version": "0.0.0",
   "type": "module",
-  "description": "The lonim engine for narrated explainer videos: the Manim CE API, defineChapter and runChapter over a Rust WebAssembly component. Chapters and kits import it; the lonim command is @beff/lonim-cli.",
+  "description": "The lonim engine for narrated explainer videos: the Manim CE API, defineChapter, its rows, readChapter and renderChapter over a Rust WebAssembly component. Chapters and kits import it; the lonim command is @beff/lonim-cli.",
   "license": "MIT",
   "repository": {
     "type": "git",

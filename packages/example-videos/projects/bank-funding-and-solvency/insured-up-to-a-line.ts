@@ -35,9 +35,10 @@ export default defineChapter({
       labels: ["March 2023", "Bank A", "Bank B", "cat. 1", "cat. 2", "schematic units", "$250,000"],
     });
     c.say("In March twenty twenty-three, standard American");
-    c.show("the date tag sets in the corner; then an empty Bank A slot appears with its $250,000 cap line");
+    c.show("the date tag sets in the corner");
     c.play(m.FadeIn(date), m.FadeIn(schematic), { runTime: 0.8 });
     c.say("deposit insurance from the FDIC covered");
+    c.show("an empty Bank A slot appears with its $250,000 cap line");
     const slotA = slot(-2.6, 1.6);
     const aLabel = m.Text("Bank A", { fontSize: 19, color: kit.INK }).nextTo(slotA, m.DOWN, { buff: 0.12 });
     const capLabel = m

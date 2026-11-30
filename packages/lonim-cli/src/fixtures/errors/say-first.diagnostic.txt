@@ -1,6 +1,6 @@
-error[E-CHAPTER-NO-PARAGRAPH]: c.say: called before the first c.paragraph
- --> packages/lonim-cli/src/fixtures/errors/say-first.ts:7:7
+error[E-CHAPTER-NO-PARAGRAPH]: say: called before the first paragraph()
+ --> packages/lonim-cli/src/fixtures/errors/say-first.ts:6:16
   |
-7 |     c.say("Words before the paragraph.");
-  |       ^
-  = hint: start the paragraph first: c.paragraph()
+6 |   rows: () => [say("Words before the paragraph.")],
+  |                ^
+  = hint: start the paragraph first: paragraph()

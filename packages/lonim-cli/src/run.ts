@@ -28,7 +28,6 @@ index in the list that the workspace's entry module exports (package.json "lonim
 and animations; messages name its lines (file:line:col).
 
 lonim build <project>                  narrate, check, lint, render: the final video
-                                          (stops while a move is still todo)
 lonim web [--port N]                   the web app: watch any video in a browser, built while
                                           it plays; also the narration API (POST /speak)
 

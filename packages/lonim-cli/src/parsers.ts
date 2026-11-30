@@ -84,15 +84,15 @@ export interface DiagnosticsDocument {
   summary: { errors: number; warnings: number };
 }
 
-/** `check --json`: with the open todos and the narration length line. */
+/** `check --json`: with the number of open moves and the narration length line. */
 export type CheckDocument = DiagnosticsDocument & {
-  todos: number;
+  open: number;
   narration: string;
 };
 
 /** `validate --json`: with one row per project. */
 export type ValidateDocument = DiagnosticsDocument & {
-  projects: { project: string; errors: number; warnings: number; todos: number }[];
+  projects: { project: string; errors: number; warnings: number; open: number }[];
 };
 
 export const Parsers = parse.buildParsers<{

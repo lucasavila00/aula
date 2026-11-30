@@ -40,7 +40,7 @@ import {
   storyboardView,
   texts,
   textsAndWarnings,
-  todos,
+  openMoves,
   writeScript,
 } from "./texts.ts";
 
@@ -124,7 +124,8 @@ interface Report {
 }
 
 /** Lints or renders one chapter: builds its Lottie file with every check and, with a `video`,
- * renders it (the Lottie file next to it, `<name>.json`). Throws the problems that stopped it.
+ * renders it (the Lottie file next to it, `<name>.json`). Throws the problems that stopped it,
+ * and an error for each open move.
  * The caller holds the heavy lock around renders. */
 async function buildChapter(
   capabilities: Capabilities<FsCapability | RenderCapability | RunnerCapability>,
@@ -132,9 +133,17 @@ async function buildChapter(
   project: Project,
   index: number,
   narration: Narration,
-  options: { fps: number; video?: string; cues?: string; text?: ChapterText | null } = { fps: FINAL_FPS },
+  options: { fps: number; video?: string; cues?: string } = { fps: FINAL_FPS },
 ): Promise<Report> {
-  const text = index > 0 ? (options.text ?? (await chapterText(capabilities, workspace, project, index))) : null;
+  if (index > 0) {
+    const open = openMoves(await chapterText(capabilities, workspace, project, index)).map((m) =>
+      error("E-CHAPTER-OPEN-MOVE", `show: the move "${m.note}" has no animation yet`, {
+        location: m.place,
+        hint: "give the show its move: show(note, (s) => { … })",
+      }),
+    );
+    if (open.length) throw new Problems(await withSources(capabilities, workspace.root, open));
+  }
   const video = options.video;
   const lottiePath = video === undefined ? null : video.replace(/\.mp4$/, ".json");
   if (video !== undefined) await capabilities.fs.mkdir(path.dirname(video), { recursive: true });
@@ -143,7 +152,6 @@ async function buildChapter(
     fps: LOTTIE_FPS,
     lint: false,
     cues: null,
-    text,
     lottiePath,
   });
   const findings = await withSources(capabilities, workspace.root, built.diagnostics);
@@ -213,7 +221,7 @@ export async function narrate(
 }
 
 /** The findings of `check`: the chapter errors of the text pass, or its kit warnings (`W-KIT-*`)
- * and the engine's rules on its text (`W-CHECK-*`), with the open todos and the narration length
+ * and the engine's rules on its text (`W-CHECK-*`), with the open moves and the narration length
  * line. */
 async function checkFindings(
   capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
@@ -235,7 +243,7 @@ async function checkFindings(
     ...warnings,
     ...(await withSources(capabilities, workspace.root, capabilities.engine.check(all, narration.json))),
   ];
-  const open = all.reduce((sum, t) => sum + todos(t).length, 0);
+  const open = all.reduce((sum, t) => sum + openMoves(t).length, 0);
   return { findings, open, length };
 }
 
@@ -248,14 +256,14 @@ export async function check(
 ): Promise<boolean> {
   const { findings, open, length } = await checkFindings(capabilities, workspace, project);
   if (json) {
-    const doc = { ...document("check", project.slug, findings), todos: open, narration: length };
+    const doc = { ...document("check", project.slug, findings), open, narration: length };
     capabilities.log.out(JSON.stringify(Parsers.CheckDocument.parse(doc, sorted)));
     return findings.length === 0;
   }
   if (length) capabilities.log.out(length);
   printDiagnostics(capabilities, findings);
   const verdict = findings.length === 0 ? "OK" : `${String(findings.length)} problems`;
-  capabilities.log.out(`check ${project.slug}: ${verdict} (${String(open)} moves still todo)`);
+  capabilities.log.out(`check ${project.slug}: ${verdict} (${String(open)} open moves)`);
   return findings.length === 0;
 }
 
@@ -357,7 +365,7 @@ export async function validate(
 ): Promise<boolean> {
   const projects = await capabilities.runner.projects();
   const all: Diagnostic[] = [];
-  const rows: { project: string; errors: number; warnings: number; todos: number }[] = [];
+  const rows: { project: string; errors: number; warnings: number; open: number }[] = [];
   for (const project of projects) {
     const { findings, open } = await checkFindings(capabilities, workspace, project);
     // Lint needs a narration of this text.
@@ -381,11 +389,11 @@ export async function validate(
       }
     }
     const errors = findings.filter(isError).length;
-    rows.push({ project: project.slug, errors, warnings: findings.length - errors, todos: open });
+    rows.push({ project: project.slug, errors, warnings: findings.length - errors, open });
     if (!json) {
       printDiagnostics(capabilities, findings);
       capabilities.log.out(
-        `${project.slug}: ${String(errors)} errors, ${String(findings.length - errors)} warnings, ${String(open)} open todos`,
+        `${project.slug}: ${String(errors)} errors, ${String(findings.length - errors)} warnings, ${String(open)} open moves`,
       );
     }
     all.push(...findings);
@@ -604,7 +612,7 @@ export async function chapter(
   }
   const fps = finalFps ? FINAL_FPS : DRAFT_FPS;
   const work = path.join(n.directory, "polish", line !== null ? `${name}-L${String(line)}` : name);
-  const options = { fps, text, ...(cue === null ? {} : { cues: String(cue) }) };
+  const options = { fps, ...(cue === null ? {} : { cues: String(cue) }) };
   const checked = await buildChapter(capabilities, workspace, project, index, n.narration, options);
   const video = path.join(work, `${name}.mp4`);
   const rendered = await withHeavy(capabilities, () =>
@@ -683,44 +691,43 @@ export async function reviewPack(
   return true;
 }
 
-/** The open `todo` moves of a project as lines; throws when its chapters do not run. */
-async function todoLines(
+/** The open moves of a project as lines; throws when its chapters do not run. */
+async function openLines(
   capabilities: Capabilities<FsCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
 ): Promise<string[]> {
   return (await texts(capabilities, workspace, project)).flatMap((t) =>
-    todos(t).map((m) => `${placeText(m.place)}: todo ${m.note}`),
+    openMoves(t).map((m) => `${placeText(m.place)}: open ${m.note}`),
   );
 }
 
-/** `lonim status`: each project's open todos and stages, and the next step. */
+/** `lonim status`: each project's open moves and stages, and the next step. */
 export async function status(
   capabilities: Capabilities<FsCapability | LogCapability | RunnerCapability>,
   workspace: Workspace,
   projects: readonly Project[],
 ): Promise<boolean> {
-  const stages = ["todo", "narrated", "rendered"];
+  const stages = ["open", "narrated", "rendered"];
   const width = Math.max(6, ...projects.map((r) => r.slug.length));
   capabilities.log.out(`${"project".padEnd(width)}  ${stages.map((s) => s.padEnd(8)).join("  ")}  next`);
-  const opens = await Promise.all(projects.map((r) => todoLines(capabilities, workspace, r).catch(() => null)));
+  const opens = await Promise.all(projects.map((r) => openLines(capabilities, workspace, r).catch(() => null)));
   for (const [i, project] of projects.entries()) {
     const open = opens[i] ?? null;
-    const todo = open === null ? "error" : open.length === 0 ? "ok" : String(open.length);
+    const moves = open === null ? "error" : open.length === 0 ? "ok" : String(open.length);
     const states = [
       await exists(capabilities, path.join(project.output, "narration.meta.json")),
       await exists(capabilities, path.join(project.output, "video.mp4")),
     ];
     const next = ["narrate", "render"];
-    const pending = todo !== "ok" ? "animate" : (next.find((_, k) => !states[k]) ?? "done");
-    const row = [todo.padEnd(8), ...states.map((s) => (s ? "ok" : "-").padEnd(8))];
+    const pending = moves !== "ok" ? "animate" : (next.find((_, k) => !states[k]) ?? "done");
+    const row = [moves.padEnd(8), ...states.map((s) => (s ? "ok" : "-").padEnd(8))];
     capabilities.log.out(`${project.slug.padEnd(width)}  ${row.join("  ")}  ${pending}`);
   }
   return true;
 }
 
-/** `lonim build`: narrate, check, lint, render; it stops at the first failure, and before
- * it starts while a move is still `todo`. */
+/** `lonim build`: narrate, check, lint, render; it stops at the first failure. */
 export async function build(
   capabilities: Capabilities<
     | ClockCapability
@@ -739,16 +746,6 @@ export async function build(
   const slug = project.slug;
   const stop = (step: string, why: string): Problems =>
     new Problems([error(`E-BUILD-${step.toUpperCase()}`, `build ${slug}: stopped at ${step}: ${why}`)]);
-  let open: string[];
-  try {
-    open = await todoLines(capabilities, workspace, project);
-  } catch (e) {
-    throw stop("todo", reason(capabilities, e));
-  }
-  if (open.length) {
-    for (const line of open) capabilities.log.out(line);
-    throw stop("todo", `${String(open.length)} moves have no animation yet`);
-  }
   return withProjectLock(capabilities, slug, async () => {
     const started = seconds(capabilities);
     const elapsed = (): string => clock(seconds(capabilities) - started);

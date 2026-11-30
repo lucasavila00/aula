@@ -1,4 +1,4 @@
-// The text of a project's chapters (the chapters' text pass, in the runner) and what is made from
+// The text of a project's chapters (read in the runner) and what is made from
 // it: the narration script, the review views, the narration or its estimate.
 
 import path from "node:path";
@@ -14,7 +14,7 @@ import { Problems, withSources } from "./problems.ts";
 import type { Workspace, Project } from "./project.ts";
 import { exists, header, writeOutput } from "./project.ts";
 
-/** The text of chapter `index` (from 1): its text pass. Throws Problems. */
+/** The text of chapter `index` (from 1). Throws Problems. */
 export async function chapterText(
   capabilities: Capabilities<FsCapability | RunnerCapability>,
   workspace: Workspace,
@@ -36,7 +36,7 @@ export async function texts(
   return (await textsAndWarnings(capabilities, workspace, project)).texts;
 }
 
-/** The text of every chapter and the warnings of their text passes (kit findings, `c.warn`);
+/** The text of every chapter and the warnings of reading them (text rules and kit findings);
  * throws the problems of all chapters. */
 export async function textsAndWarnings(
   capabilities: Capabilities<FsCapability | RunnerCapability>,
@@ -142,8 +142,8 @@ export async function narrationOrEstimate(
   return estimate(capabilities, workspace, project);
 }
 
-/** The open `todo` moves of a chapter text. */
-export function todos(text: ChapterText): ChapterText["paragraphs"][number]["moves"] {
+/** The open moves of a chapter text: each `show` with no move function. */
+export function openMoves(text: ChapterText): ChapterText["paragraphs"][number]["moves"] {
   return text.paragraphs.flatMap((p) => p.moves).filter((m) => !m.done);
 }
 

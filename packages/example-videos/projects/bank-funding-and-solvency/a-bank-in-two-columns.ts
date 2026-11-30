@@ -13,7 +13,7 @@ const UNIT = 0.062;
 
 const slideOff = (mob: m.Mobject) => mob.animate.shift(m.mul(m.LEFT, 2.8)).setOpacity(0);
 
-const show = (mob: m.Mobject) => mob.animate.setOpacity(1);
+const reveal = (mob: m.Mobject) => mob.animate.setOpacity(1);
 
 export default defineChapter({
   heading: "A bank in two columns",
@@ -62,7 +62,7 @@ export default defineChapter({
     c.play(floor.animate.setStroke({ opacity: 1 }), rise, m.FadeIn(schematic), { runTime: 1.2 });
     c.say("mostly loans, with a slice of cash on top. On the right, what it owes:");
     c.show("the left column fills: a tall loans block, then a thin cash slice settles on top");
-    c.play(show(sheet.block("loans").submobjects[2]), show(sheet.block("cash").submobjects[2]), { runTime: 0.8 });
+    c.play(reveal(sheet.block("loans").submobjects[2]), reveal(sheet.block("cash").submobjects[2]), { runTime: 0.8 });
     c.say("deposits, money it must repay to its customers.");
     c.show(
       "the right column fills with a deposits block, shorter than the left; thin lines run from it to three customer figures",
@@ -72,7 +72,7 @@ export default defineChapter({
       .arrange(m.DOWN, { buff: 0.45 })
       .moveTo([right + 3.4, base + 1.6]);
     const custLabel = m.Text("customers", { fontSize: 19, color: kit.LIAB }).nextTo(customers, m.RIGHT, { buff: 0.25 });
-    c.play(show(sheet.block("deposits").submobjects[2]), { runTime: 0.8 });
+    c.play(reveal(sheet.block("deposits").submobjects[2]), { runTime: 0.8 });
     const ties = m.VGroup(
       ...customers.submobjects.map((item) =>
         m

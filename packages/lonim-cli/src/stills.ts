@@ -52,7 +52,7 @@ export interface Still {
   chapter: number;
   /** The local cue: 0 the heading, n paragraph n. */
   cue: number;
-  /** The move's `todo` or `show` line. */
+  /** The move's `show` line. */
   place: Location | null;
   note: string;
   /** Seconds from the start of the video. */
