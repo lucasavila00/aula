@@ -55,27 +55,17 @@ The chapter or kit code failed in JavaScript. The diagnostic gives the chapter l
 ### `E-JS-IMPORT`
 
 - Cause: a module does not export the imported name.
-- Fix: a chapter imports only `m` and `defineChapter` from `@beff/lonim`. Other engine names are on `m`.
+- Fix: run `tsc`: it names the wrong import. Engine names are on `m`.
 
 ### `E-JS-REFERENCE`
 
 - Cause: a name is not defined.
-- Fix: engine names are on `m` (`m.Circle`), and kit names are on the kit object (`kit.BalanceSheet`).
+- Fix: run `tsc`: it names the wrong name. Engine names are on `m` (`m.Circle`), and kit names are on the kit object (`kit.BalanceSheet`).
 
 ### `E-JS-TYPE`
 
-- Cause: a JS type error, for example a call of something that is not a function. A misspelled name is the usual cause. The hint names the near name.
-- Fix: use the name in the hint.
-
-<!-- snippet: packages/lonim-cli/src/fixtures/errors/misspelled-name.diagnostic.txt -->
-```text
-error[E-JS-TYPE]: m.Circel is not a function
-  --> packages/lonim-cli/src/fixtures/errors/misspelled-name.ts:11:15
-   |
-11 |       s.add(m.Circel()); // oxlint-disable-line import/namespace
-   |               ^
-   = hint: did you mean m.Circle?
-```
+- Cause: a JS type error, for example a call of something that is not a function. A wrong name is the usual cause.
+- Fix: run `tsc`: it names the wrong name.
 
 ### `E-JS-RANGE`
 
@@ -139,11 +129,6 @@ error[E-JS-LATEX]: MathTex: part 2, "\frac{b}", does not parse: Missing argument
 ## Chapter errors
 
 The rows of the chapter break a rule of the [chapter format](./chapters.md).
-
-### `E-CHAPTER-DEFINE`
-
-- Cause: a field of `defineChapter` is wrong, for example `rows` that is not a function, or `rows` returns an item that is not a row.
-- Fix: write `defineChapter({ heading, metaphor, rows: () => [ … ] })`, and list only `paragraph`, `say` and `show` rows.
 
 ### `E-CHAPTER-NO-PARAGRAPH`
 
@@ -222,11 +207,6 @@ error[E-CHAPTER-ROW-IN-MOVE]: say: called while a move runs
 
 - Cause: `narration.meta.json` cannot be read, or the script has no speakable text.
 - Fix: run `lonim narrate` again.
-
-### `E-PROJECT-DEFINE`
-
-- Cause: a field of `defineProject` is wrong, for example a chapter that does not come from `defineChapter`.
-- Fix: list the default exports of the chapter modules in `chapters`, and give a `title`.
 
 ### `E-PROJECT-ENTRY`
 

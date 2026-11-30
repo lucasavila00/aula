@@ -92,13 +92,7 @@ export type StreamComponent = m.Mobject & {
  * (a new Stream with that share of the dots), hide() (stops and hides it). */
 export function Stream(points: m.Point[], color: m.Color, given: Partial<StreamOptions> = {}): StreamComponent {
   const opts = { ...STREAM, ...given };
-  const dots = Array.from({ length: opts.dots }, () =>
-    m
-      .Circle({ radius: opts.radius })
-      .setFill(color, { opacity: 1.0 })
-      .setStroke(color, { width: 0.0, opacity: 1.0 })
-      .named("Dot"),
-  );
+  const dots = Array.from({ length: opts.dots }, () => m.Dot(m.ORIGIN, { radius: opts.radius, color }));
   const group = m.VGroup(...dots);
   const flow: Flow = { path: m.Polyline(...points), color, opts: { ...opts }, phase: 0.0, visible: true };
   group.addUpdater(
@@ -301,13 +295,13 @@ import { expect, test } from "vitest";
 import { readChapter } from "@beff/lonim";
 import { theme } from "example-kit";
 
-import chapter from "../example-videos/examples/two-columns/a-bank-in-two-columns.ts";
+import project from "../example-videos/examples/two-columns/index.ts";
 
 test("the chapter has two paragraphs and three finished moves", () => {
-  const { text, diagnostics } = readChapter(chapter, { theme });
-  expect(text.heading).toBe("A bank in two columns");
-  expect(text.paragraphs.map((p) => p.moves.length)).toEqual([2, 1]);
-  expect(text.paragraphs.flatMap((p) => p.moves).every((move) => move.done)).toBe(true);
+  const { value: text, diagnostics } = readChapter(project, 1, { theme });
+  expect(text?.heading).toBe("A bank in two columns");
+  expect(text?.paragraphs.map((p) => p.moves.length)).toEqual([2, 1]);
+  expect(text?.paragraphs.flatMap((p) => p.moves).every((move) => move.done)).toBe(true);
   expect(diagnostics).toEqual([]);
 });
 ```

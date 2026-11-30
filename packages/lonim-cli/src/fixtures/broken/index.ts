@@ -1,4 +1,2 @@
-// An entry module whose project lists a value that is not a chapter (runner.test.ts).
-import project from "./project.ts";
-
-export default [project];
+// An entry module whose list has a value that defineProject did not make (runner.test.ts).
+export default [{ title: "Broken" }];

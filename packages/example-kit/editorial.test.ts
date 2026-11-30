@@ -34,11 +34,11 @@ test("the editorial rules are kit checks", () => {
   });
   const messages = warnings(chapter);
   for (const want of [
-    "W-KIT-NO-MECHANISM line 28: the paragraph has no mechanism",
+    "W-KIT-NO-MECHANISM line 34: the paragraph has no mechanism",
     "W-KIT-NO-SOURCES",
     'label repeats the narration: "owns its loans"',
     'label over 3 words: "one two three four"',
-    'W-KIT-SLIDE-PATTERN line 34: slide pattern ("caption")',
+    'W-KIT-SLIDE-PATTERN line 40: slide pattern ("caption")',
     "dashed shape without an attribution label",
     "must end with a recap paragraph",
   ]) {

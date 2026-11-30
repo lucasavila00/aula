@@ -60,10 +60,6 @@ describe("lonim CLI", () => {
     expect(pickProject(projects, "0")).toBe(projects[0]);
     expect(() => pickProject(projects, "nope")).toThrow(/^No project 'nope': use one of \[demo-two-columns, other\]/);
     expect(() => projectsOf(workspace, [demo, demo])).toThrow("give each project its own title");
-    // @ts-expect-error -- the runtime check of a value that defineChapter did not make
-    expect(() => defineProject({ title: "T", article: "", chapters: ["01-a/chapter.ts"] })).toThrow(
-      'chapter 1 is the string "01-a/chapter.ts", not a chapter made by defineChapter',
-    );
   });
 
   test("subtitles follow the cue speech", () => {

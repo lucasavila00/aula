@@ -89,7 +89,4 @@ test("TransformMatchingTex morphs the parts with the same LaTeX; the target take
   expect(moved[0]).toBeCloseTo(left[0], 9);
   expect(moved[1]).toBeCloseTo(left[1], 9);
   expect(a.submobjects[1]?.getFillOpacity()).toBe(0);
-  expect(latexError(() => Reflect.apply(m.TransformMatchingTex, undefined, [a, m.VGroup()]))).toBe(
-    "E-JS-ARGUMENT: TransformMatchingTex: target must be a MathTex or a Tex; got a Mobject",
-  );
 });

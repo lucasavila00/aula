@@ -102,7 +102,6 @@ function isPoint(v: unknown): v is Point {
   return Array.isArray(v) && v.length === 2 && typeof v[0] === "number" && typeof v[1] === "number";
 }
 
-
 /** An argument error (`E-JS-ARGUMENT`) with Manim's name of the function. */
 function wrong(label: string, message: string, hint?: string): never {
   return fault("E-JS-ARGUMENT", `${label}: ${message}`, hint);
