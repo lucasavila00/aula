@@ -19,7 +19,7 @@ const twoProcesses = async () => {
 test("a second project lock fails at once, and works after the release", async () => {
   const { a, b } = await twoProcesses();
   const release = await a.project("demo");
-  await expect(b.project("demo")).rejects.toThrow(/^Another narration or render of demo is running/);
+  await expect(b.project("demo")).rejects.toThrow(/^another narration or render of demo is running/);
   await release();
   await (
     await b.project("demo")
