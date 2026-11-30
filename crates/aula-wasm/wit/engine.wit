@@ -185,6 +185,34 @@ interface engine {
   /// path, centred on the origin.
   tex: func(name: string, parts: list<list<glyph>>, color: color) -> result<mobject, diagnostic>;
   text: func(content: string, size: f64, color: color, bold: bool) -> result<mobject, diagnostic>;
+  /// The colour theme of `code` (Manim's `formatter_style`).
+  enum code-style { dark, light }
+  /// The background of `code`.
+  enum code-background { rectangle, window }
+  /// The options of `code` (Manim's `Code`). A colour that is none is the style's.
+  record code-options {
+    /// A language name or file extension; none for plain text.
+    language: option<string>,
+    formatter-style: code-style,
+    tab-width: u32,
+    add-line-numbers: bool,
+    line-numbers-from: s64,
+    background: code-background,
+    buff: f64,
+    fill-color: option<color>,
+    fill-opacity: f64,
+    stroke-color: option<color>,
+    stroke-width: f64,
+    corner-radius: f64,
+    font-size: f64,
+    line-spacing: f64,
+  }
+  /// A code block, and a warning when the engine has no grammar for its language (the code
+  /// is then plain text).
+  record code-block { block: mobject, warning: option<string> }
+  /// Highlighted source code: the children are the background, the line numbers (when
+  /// asked) and the code lines; each line's children are its glyphs.
+  code: func(code: string, options: code-options) -> result<code-block, diagnostic>;
   v-group: func(children: list<borrow<mobject>>) -> mobject;
   polygon: func(points: list<point>) -> result<mobject, diagnostic>;
   polyline: func(points: list<point>) -> result<mobject, diagnostic>;

@@ -3,7 +3,7 @@
 # audits, house theme), aula-diagnostic (the one error format), aula-lottie (a chapter run -> Lottie),
 # aula-render (the renderer component: Lottie -> frames with velato + vello_cpu, contact
 # sheets).
-# aula-wasm (the engine component).
+# aula-highlight (syntax highlighting of m.Code), aula-wasm (the engine component).
 [workspace]
 resolver = "3"
 members = ["crates/*"]
@@ -19,6 +19,7 @@ license = "MIT"
 aula-core = { path = "crates/aula-core" }
 aula-diagnostic = { path = "crates/aula-diagnostic" }
 aula-engine = { path = "crates/aula-engine" }
+aula-highlight = { path = "crates/aula-highlight" }
 aula-project = { path = "crates/aula-project" }
 aula-lottie = { path = "crates/aula-lottie" }
 rustybuzz = "0.20"

@@ -1,0 +1,9 @@
+The grammars of m.Code.
+
+- TypeScript.sublime-syntax: from bat (https://github.com/sharkdp/bat,
+  assets/syntaxes/02_Extra/TypeScript.sublime-syntax), converted from
+  Microsoft's TypeScript-Sublime-Plugin grammar. Apache License 2.0:
+  LICENSE-TypeScript.txt.
+- The other files: from Sublime Text's packages (https://github.com/sublimehq/Packages,
+  commit fa6b8629c95041bf262d4c1dab95c456a0530122, the commit of syntect 5.3's defaults).
+  License: LICENSE-sublimehq-Packages.txt.

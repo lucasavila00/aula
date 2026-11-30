@@ -30,7 +30,7 @@ mod bindings {
 
 use bindings::aula::engine::types::Diagnostic;
 use bindings::exports::aula::engine::engine::{
-    AnimationBorrow, Glyph, Guest, GuestAnimation, RateFunc,
+    AnimationBorrow, CodeBlock, CodeOptions, Glyph, Guest, GuestAnimation, RateFunc,
 };
 
 pub(crate) use convert::err;
@@ -253,6 +253,9 @@ impl Guest for Component {
         bold: bool,
     ) -> Result<mobject::Handle, Diagnostic> {
         mobject::text(content, size, c, bold)
+    }
+    fn code(code: String, options: CodeOptions) -> Result<CodeBlock, Diagnostic> {
+        mobject::code(code, options)
     }
     fn tex(name: String, parts: Vec<Vec<Glyph>>, c: String) -> Result<mobject::Handle, Diagnostic> {
         mobject::tex(name, parts, c)

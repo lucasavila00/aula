@@ -1,0 +1,18 @@
+[package]
+name = "aula-highlight"
+description = "Syntax highlighting of source code for m.Code: syntect with a pre-dumped set of grammars and the two aula themes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+# The pure-Rust regex engine (fancy-regex): it compiles to wasm32.
+syntect = { version = "5.3", default-features = false, features = ["parsing", "regex-fancy", "dump-load"] }
+
+[build-dependencies]
+syntect = { version = "5.3", default-features = false, features = ["yaml-load", "regex-fancy", "dump-create"] }
+
+[lints]
+workspace = true

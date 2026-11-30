@@ -746,6 +746,114 @@ export function Text(
   const { fontSize = 48, color = WHITE, weight = NORMAL } = opts;
   return shape(() => engine.text(text, fontSize, color, weight === BOLD));
 }
+/** The background panel of Code (Manim's `background_config`). Colours default to the
+ * formatter style's panel. */
+export interface CodeBackgroundConfig {
+  buff?: number;
+  fillColor?: Color;
+  fillOpacity?: number;
+  strokeColor?: Color;
+  strokeWidth?: number;
+  cornerRadius?: number;
+}
+
+/** The text of Code (Manim's `paragraph_config`). */
+export interface CodeParagraphConfig {
+  fontSize?: number;
+  /** Extra space between lines, in ems: 0.5 puts the baselines 1.5 ems apart. */
+  lineSpacing?: number;
+}
+
+/** The options of Code (Manim's keyword arguments). */
+export interface CodeOptions {
+  /** The source code. */
+  codeString: string;
+  /** A language name or file extension: typescript (ts), javascript (js), json, rust (rs),
+   * python (py) or bash (sh, shell). Omitted: plain text. */
+  language?: string;
+  /** The colour theme: "dark" (the default) or "light". */
+  formatterStyle?: "dark" | "light";
+  tabWidth?: number;
+  addLineNumbers?: boolean;
+  lineNumbersFrom?: number;
+  background?: "rectangle" | "window";
+  backgroundConfig?: CodeBackgroundConfig;
+  paragraphConfig?: CodeParagraphConfig;
+}
+
+/** Source code with syntax highlighting: Manim's `Code`. Its submobjects are the background,
+ * the line numbers (with `addLineNumbers`) and the code lines. */
+export class CodeMobject extends Mobject {
+  /** The code lines: line `i` is `codeLines.submobjects[i]`, and its submobjects are its
+   * characters that are not whitespace. */
+  get codeLines(): Mobject {
+    return this.#part(-1);
+  }
+  /** The line numbers, one submobject for each line, or undefined without them. */
+  get lineNumbers(): Mobject | undefined {
+    return this.submobjects.length === 3 ? this.#part(1) : undefined;
+  }
+  /** The panel (with the window buttons as its submobjects). */
+  get background(): Mobject {
+    return this.#part(0);
+  }
+  #part(i: number): Mobject {
+    const parts = this.submobjects;
+    const part = parts.at(i);
+    return part ?? wrong("Code", "the code block has lost its parts");
+  }
+  override copy(): CodeMobject {
+    return new CodeMobject(raw(this).copy());
+  }
+}
+
+/** A code block as a type: what Code returns. */
+export type Code = CodeMobject;
+
+/** Warnings of Code calls (a language with no grammar), with their call sites. readRows and
+ * drawRows report them at the chapter line. */
+const codeWarnings: { message: string; sites: Site[] }[] = [];
+
+/** The Code warnings so far, as diagnostics in chapter file `file` (named `name`). */
+function takeCodeWarnings(file: string, name: string): Diagnostic[] {
+  return codeWarnings.splice(0).map((w) => ({
+    severity: "warning",
+    message: w.message,
+    location: placeIn(w.sites, file, name),
+    stack: [],
+    related: [],
+  }));
+}
+
+/** Source code with syntax highlighting (Manim `Code`): `Code({ codeString, language })`. The
+ * engine has grammars for TypeScript, JavaScript, JSON, Rust, Python and Bash. Another
+ * language is plain text, and `aula check` reports a warning. */
+export function Code(opts: CodeOptions): CodeMobject {
+  const style = opts.formatterStyle ?? "dark";
+  const bg = opts.backgroundConfig ?? {};
+  const text = opts.paragraphConfig ?? {};
+  const block = call(() =>
+    engine.code(opts.codeString, {
+      language: opts.language,
+      formatterStyle: style,
+      tabWidth: opts.tabWidth ?? 4,
+      addLineNumbers: opts.addLineNumbers ?? true,
+      lineNumbersFrom: BigInt(opts.lineNumbersFrom ?? 1),
+      background: opts.background ?? "rectangle",
+      buff: bg.buff ?? 0.3,
+      fillColor: bg.fillColor,
+      fillOpacity: bg.fillOpacity ?? 1,
+      strokeColor: bg.strokeColor,
+      strokeWidth: bg.strokeWidth ?? 1,
+      cornerRadius: bg.cornerRadius ?? 0.2,
+      fontSize: text.fontSize ?? 24,
+      lineSpacing: text.lineSpacing ?? 0.5,
+    }),
+  );
+  if (block.warning !== undefined) codeWarnings.push({ message: block.warning, sites: sites() });
+  return new CodeMobject(block.block);
+}
+
 /** The options of MathTex and Tex (Manim's keyword arguments). */
 export interface TexOptions {
   fontSize?: number;
@@ -1338,7 +1446,14 @@ export function readRows(
 ): { text: RawChapterText; diagnostics: Diagnostic[] } {
   const rows = rowsOf(chapter);
   const { text, problems } = textOf(chapter, rows, theme, slot);
-  return { text, diagnostics: [...problems, ...findings(rows, text, slot.number, slot.count)] };
+  return {
+    text,
+    diagnostics: [
+      ...problems,
+      ...takeCodeWarnings(chapter.place.file, slot.file),
+      ...findings(rows, text, slot.number, slot.count),
+    ],
+  };
 }
 
 /** How a chapter is drawn against a narration. */
@@ -1385,7 +1500,11 @@ export function drawRows(chapter: ChapterDefinition, theme: Theme, slot: Chapter
   const scene = new Scene(handle, chapter.place.file, slot.file);
   write(handle, chapter, rows, slot.file, scene);
   const run = finished(handle);
-  run.diagnostics.push(...scene.warnings, ...findings(rows, text, slot.number, slot.count));
+  run.diagnostics.push(
+    ...takeCodeWarnings(chapter.place.file, slot.file),
+    ...scene.warnings,
+    ...findings(rows, text, slot.number, slot.count),
+  );
   return run;
 }
 
