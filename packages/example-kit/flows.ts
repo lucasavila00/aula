@@ -1,7 +1,7 @@
 /** Flows: pipe, flowPipe, Stream, rope, travel. */
 import { m } from "@beff/lonim";
 
-import { Parsers } from "./parsers.ts";
+import { type FiniteNumber, Parsers } from "./parsers.ts";
 import { dimOk } from "./palette.ts";
 
 // Rust `f64::rem_euclid`.
@@ -12,16 +12,16 @@ const remEuclid = (x: number, mo: number): number => {
 
 export interface StreamOptions {
   /** The number of dots. */
-  dots: number;
+  dots: FiniteNumber;
   /** The dot radius. */
-  radius: number;
+  radius: FiniteNumber;
   /** Seconds for a dot to run the path at rate 1. */
-  period: number;
+  period: FiniteNumber;
   /** The speed factor (0: the dots stand still). */
-  rate: number;
+  rate: FiniteNumber;
 }
 
-const STREAM: StreamOptions = {
+const STREAM: m.Plain<StreamOptions> = {
   dots: 6,
   radius: 0.07,
   period: 1.6,
@@ -78,7 +78,11 @@ export type StreamComponent = m.Mobject & {
  * and out at the ends. Methods: mob(), setRate(rate) (0 stops the dots in place),
  * stop() (removes the updater; fade the stream out after it), branch(points, share)
  * (a new Stream with that share of the dots), hide() (stops and hides it). */
-export function Stream(points: m.Point[], color: m.Color, given: Partial<StreamOptions> = {}): StreamComponent {
+export function Stream(
+  points: m.Point[],
+  color: m.Color,
+  given: Partial<m.Plain<StreamOptions>> = {},
+): StreamComponent {
   const opts = m.options("StreamOpts", given, STREAM, Parsers.StreamOptions);
   const dots = Array.from({ length: opts.dots }, () =>
     m

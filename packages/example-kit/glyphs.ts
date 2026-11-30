@@ -1,21 +1,21 @@
 /** Figures and props: figure, actor, padlock, ruler, document. */
 import { m } from "@beff/lonim";
 
-import { Parsers } from "./parsers.ts";
+import { type FiniteNumber, Parsers } from "./parsers.ts";
 import { INK, VIOLET } from "./palette.ts";
 
 export interface FigureOptions {
   color: m.Color;
-  scale: number;
+  scale: FiniteNumber;
   /** The name underneath. `null`: no name. */
   label: string | null;
   /** The font size of the label. */
-  size: number;
+  size: FiniteNumber;
   /** The fill opacity. */
-  fill: number;
+  fill: FiniteNumber;
 }
 
-const FIGURE: FigureOptions = {
+const FIGURE: m.Plain<FigureOptions> = {
   color: VIOLET,
   scale: 1.0,
   label: null,
@@ -24,7 +24,7 @@ const FIGURE: FigureOptions = {
 };
 
 /** A person: head and shoulders, with an optional label underneath. Child 0 is the glyph. */
-export function figure(given: Partial<FigureOptions> = {}): m.Mobject {
+export function figure(given: Partial<m.Plain<FigureOptions>> = {}): m.Mobject {
   const o = m.options("Figure", given, FIGURE, Parsers.FigureOptions);
   const head = m
     .Circle({ radius: 0.13 })

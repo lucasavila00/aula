@@ -49,14 +49,21 @@ const progress = async (request: APIRequestContext): Promise<Progress> => {
   const body: Progress = await (await request.get(`/progress/${slug}`)).json();
   return body;
 };
-// Holds the host's heavy lock with the native tool until the returned function is called.
-const holdHeavy = async (): Promise<() => void> => {
+// Asks for the host's heavy lock with the native tool. `locked` resolves once it is held;
+// `release` frees it and resolves when the lock child has exited (the lock is free).
+const holdHeavy = (): { locked: Promise<void>; release: () => Promise<void> } => {
   const tool = fileURLToPath(new URL("../../../target/release/lonim-render", import.meta.url));
   const child = spawn(tool, ["lock", "heavy"], { stdio: ["pipe", "pipe", "inherit"] });
-  const [line] = await once(child.stdout, "data");
-  expect(String(line).trim()).toBe("locked");
-  return () => {
-    child.stdin.end();
+  const exited = once(child, "exit");
+  const locked = once(child.stdout, "data").then(([line]) => {
+    expect(String(line).trim()).toBe("locked");
+  });
+  return {
+    locked,
+    release: async () => {
+      child.stdin.end();
+      await exited;
+    },
   };
 };
 // Chapter `index` of a progress answer.
@@ -79,7 +86,8 @@ test("autoplay and seeking ahead: one click plays, a seek into an unbuilt sectio
 }) => {
   // Another job holds the heavy lock, so the build waits before it narrates anything and the
   // seek below reaches it first, however fast the narrator loads.
-  const release = await holdHeavy();
+  const gate = holdHeavy();
+  await gate.locked;
   await page.getByRole("button", { name: title, exact: true }).click();
   // The chapters show at once, with estimated times; seek into the last one.
   const chapters = page.getByRole("list", { name: "Chapters" }).getByRole("button");
@@ -91,18 +99,29 @@ test("autoplay and seeking ahead: one click plays, a seek into an unbuilt sectio
   const sought = page.waitForResponse((response) => response.url().includes(`/watch/${slug}/seek`));
   await page.getByRole("slider", { name: "Seek" }).fill(String(chapter({ chapters: estimated }, target).start + 0.5));
   await sought;
-  release();
-  // The sought section is built before the ones before it.
-  let built: Pick<Progress, "chapters"> = { chapters: estimated };
-  await expect
-    .poll(async () => chapter((built = await progress(request)), target).ready, {
-      intervals: [100],
-      timeout: 3 * 60_000,
-    })
-    .toBe(true);
-  expect(chapter(built, 0).ready).toBe(false);
-  await playing();
-  atStart = await progress(request);
+  await gate.release();
+  // The build holds the heavy lock for one section at a time. Ask for it again once the build
+  // has it: the build then waits after the sought section, however fast it narrates, and
+  // playback must start while it waits.
+  await expect.poll(async () => (await progress(request)).waiting, { timeout: 60_000 }).toBeUndefined();
+  const second = holdHeavy();
+  try {
+    // The sought section is built before the ones before it.
+    let built: Pick<Progress, "chapters"> = { chapters: estimated };
+    await expect
+      .poll(async () => chapter((built = await progress(request)), target).ready, {
+        intervals: [100],
+        timeout: 3 * 60_000,
+      })
+      .toBe(true);
+    expect(chapter(built, 0).ready).toBe(false);
+    await second.locked;
+    await expect.poll(async () => (await progress(request)).waiting, { timeout: 60_000 }).toBe("heavy");
+    await playing();
+    atStart = await progress(request);
+  } finally {
+    await second.release();
+  }
   expect(await shownIndex()).toBe(target);
   await expect(page.getByRole("button", { name: "Mute" })).toHaveAttribute("aria-pressed", "false");
   // Playing means the clock moves.

@@ -1,4 +1,5 @@
 {
   "parser": "./parsers.ts",
-  "outputDir": "./generated"
+  "outputDir": "./generated",
+  "numberFormats": [{ "name": "FiniteNumber" }]
 }
