@@ -13,8 +13,7 @@
     ".": "./src/index.ts",
     "./text": "./src/text.ts",
     "./errors": "./src/errors.ts",
-    "./run": "./src/run.ts",
-    "./build": "./scripts/engine-build.ts"
+    "./run": "./src/run.ts"
   },
   "files": [
     "dist",

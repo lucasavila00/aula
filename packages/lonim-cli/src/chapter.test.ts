@@ -9,7 +9,7 @@ import { expect, test } from "vitest";
 
 import type { ChapterText } from "@beff/lonim/text";
 import type { FsCapability } from "./capabilities.ts";
-import { Parsers, type ChapterMeta } from "./parsers.ts";
+import { Parsers } from "./parsers.ts";
 import { findWorkspace, pickProject } from "./project.ts";
 import { buildChapter, loadProjects, chapterText } from "./runner.ts";
 import { chapterMeta } from "@beff/lonim/run";
@@ -19,7 +19,7 @@ const RATE = 24_000;
 const WORD = RATE / 4;
 
 /** A fake narrator: the chapter's heading, then one cue per paragraph, a quarter second a word. */
-function narrate(text: ChapterText): ChapterMeta {
+function narrate(text: ChapterText) {
   let frame = 0;
   const cue = (said: string) => {
     let char = 0;

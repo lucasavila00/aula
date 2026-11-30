@@ -1,6 +1,3 @@
-error: defineProject: chapter 2 is the string "02-intro/chapter.ts", not a chapter made by defineChapter
- --> packages/lonim-cli/src/fixtures/broken/project.ts:4:16
-  |
-4 | export default defineProject({
-  |                ^
-  = hint: import the default export of the chapter module
+error: item 0 of the default export of packages/lonim-cli/src/fixtures/broken/index.ts is not made by defineProject
+ --> packages/lonim-cli/src/fixtures/broken/index.ts:1
+  = hint: list the default exports of the project modules: export default defineProject({ … })

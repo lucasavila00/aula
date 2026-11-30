@@ -34,10 +34,4 @@ The old body API is removed, with no alias:
 - `E-CHAPTER-TEXT-DEPENDS-ON-TIME` and `E-CHAPTER-REENTRANT` are removed. `E-CHAPTER-ROW-IN-MOVE` is a `say`, `show` or `paragraph` call while a move runs, or a scene call from inside an updater.
 - `lonim build` has no `todo` step (`E-BUILD-TODO` is removed). `lint`, `render`, `chapter` and `build` report each open move as `E-CHAPTER-OPEN-MOVE`. `check --json` and `validate --json` give `open` in place of `todos`.
 
-To change your chapter modules, install this version, then run the codemod from a lonim checkout and your formatter:
-
-```bash
-node scripts/codemods/rows.ts <folder> ...
-```
-
-It keeps the statements in their order, so a converted chapter gives the same script and the same Lottie. The statements before the first row stay before `return [`; a `c.` call there moves to the start of the first move. A declaration in a move that a later move uses becomes a `let` before `return [`, with the type that TypeScript infers. The codemod stops with `file:line` for what it cannot convert: code after a `say` with no `show` above it (add a `show` there), a row inside a loop or a condition, a use of `c` outside a move, `c.onEnd`, and a local name `paragraph`, `say` or `show`. Change kits by hand: a kit function that called `c.paragraph()` and `c.warn` becomes a function that returns `paragraph(check)`.
+Change kits by hand: a kit function that called `c.paragraph()` and `c.warn` becomes a function that returns `paragraph(check)`.

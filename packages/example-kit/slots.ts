@@ -5,8 +5,6 @@ import { m } from "@beff/lonim";
 import { follower } from "./follow.ts";
 import { ASSET, DIM, EQUITY, LOSS } from "./palette.ts";
 
-const FILLS = ["existing", "new", "cash"];
-
 export interface SlotOptions {
   /** The inner width. */
   width: number;
@@ -86,15 +84,12 @@ export function Slot(x: number, floor: number, cap: number, unit: number, given:
     },
     /** The stacked contents for `segments` (`[amount, kind]` pairs from the floor up;
      * kind "existing", "new" or "cash"), as a new group of filled rectangles. */
-    contents(segments: readonly (readonly [number, string])[]) {
+    contents(segments: readonly (readonly [number, "existing" | "new" | "cash"])[]) {
       sync();
       const parts = m.VGroup();
       let level = 0.0;
       let cash = 0.0;
       for (const [value, kind] of segments) {
-        if (!FILLS.includes(kind)) {
-          throw new Error(`Slot.contents: unknown fill "${kind}"; use one of ${FILLS.join(", ")}`);
-        }
         const pieces: [number, number, m.Color][] = [];
         if (kind === "existing") {
           pieces.push([level, level + value, DIM]);

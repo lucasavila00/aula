@@ -41,15 +41,6 @@ const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability 
   spawn,
 });
 
-// The engine module is generated: build it before anything imports it.
-// In a checkout, rebuild the engine and renderer components when a crate source changed. The
-// published packages do not export the build script: they ship the components built.
-try {
-  const { ensureEngine } = await import("@beff/lonim/build");
-  await ensureEngine();
-} catch (e) {
-  if (!(e instanceof Error && "code" in e && e.code === "ERR_PACKAGE_PATH_NOT_EXPORTED")) throw e;
-}
 const engine = await import("@beff/lonim/text");
 const { problemsText } = await import("./commands.ts");
 const { findWorkspace } = await import("./project.ts");

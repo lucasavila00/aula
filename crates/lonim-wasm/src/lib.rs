@@ -343,9 +343,6 @@ impl Guest for Component {
             pt("Line", "end", end)?,
         )))
     }
-    fn smooth_curve(points: Vec<(f64, f64)>) -> Result<mobject::Handle, Diagnostic> {
-        Ok(mobject::wrap(lonim_core::shapes::smooth_curve(&pts("SmoothCurve", "points", &points)?)))
-    }
     fn cubic_bezier(
         s: (f64, f64),
         h1: (f64, f64),
@@ -358,22 +355,6 @@ impl Guest for Component {
             pt(l, "startHandle", h1)?,
             pt(l, "endHandle", h2)?,
             pt(l, "endAnchor", e)?,
-        )))
-    }
-    fn curve_through(
-        s: (f64, f64),
-        h1: (f64, f64),
-        h2: (f64, f64),
-        e: (f64, f64),
-        points: Vec<(f64, f64)>,
-    ) -> Result<mobject::Handle, Diagnostic> {
-        let l = "CurveThrough";
-        Ok(mobject::wrap(lonim_core::shapes::curve_through(
-            pt(l, "start", s)?,
-            pt(l, "handle1", h1)?,
-            pt(l, "handle2", h2)?,
-            pt(l, "end", e)?,
-            &pts(l, "points", &points)?,
         )))
     }
     fn dashed(m: mobject::Borrow<'_>, n: u32) -> mobject::Handle {
@@ -419,24 +400,6 @@ impl Guest for Component {
         Ok(mobject::wrap(lonim_core::shapes::vector(
             pt(l, "direction", d)?,
             mobject::arrow_options(l, o)?,
-        )))
-    }
-    fn tipped_line(
-        s: (f64, f64),
-        e: (f64, f64),
-        c: String,
-        width: f64,
-        tip: f64,
-        tip_width: f64,
-    ) -> Result<mobject::Handle, Diagnostic> {
-        let l = "TippedLine";
-        Ok(mobject::wrap(lonim_core::shapes::tipped_line(
-            pt(l, "start", s)?,
-            pt(l, "end", e)?,
-            color(l, "color", &c)?,
-            num(l, "width", width)?,
-            num(l, "tip", tip)?,
-            num(l, "tipWidth", tip_width)?,
         )))
     }
     fn background_rectangle(
@@ -662,7 +625,7 @@ impl Guest for Component {
     fn narration_script(
         title: String,
         texts: Vec<bindings::lonim::engine::types::ChapterText>,
-    ) -> String {
+    ) -> Vec<bindings::exports::lonim::engine::engine::ScriptCue> {
         text::narration_script(title, texts)
     }
     fn storyboard_view(
@@ -695,9 +658,6 @@ impl Guest for Component {
     }
     fn paragraph_at(t: bindings::lonim::engine::types::ChapterText, line: u32) -> Option<u32> {
         convert::chapter_text(t).paragraph_at(line).map(|i| i as u32)
-    }
-    fn near(got: String, allowed: Vec<String>) -> Option<String> {
-        lonim_diagnostic::near(&got, allowed.iter().map(String::as_str)).map(str::to_string)
     }
     fn render_diagnostic(d: Diagnostic) -> String {
         convert::from_wit(d).render()

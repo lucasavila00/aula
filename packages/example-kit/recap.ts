@@ -32,6 +32,7 @@ function targets(where: string, items: readonly m.Mobject[], given: Partial<Reca
   const o = { ...RECAP, ...given };
   const n = items.length;
   const columns = o.columns === null ? items.map(() => 1) : o.columns;
+  // #region columns
   const held = columns.reduce((a, c) => a + c, 0);
   if (held !== n) {
     throw new Error(
@@ -43,6 +44,7 @@ function targets(where: string, items: readonly m.Mobject[], given: Partial<Reca
       `${where}: ${n} objects in columns [${columns.join(", ")}] are too small to read; use at most three objects and at most two per column`,
     );
   }
+  // #endregion columns
   const groups: m.Mobject[][] = [];
   let start = 0;
   for (const count of columns) {

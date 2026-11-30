@@ -4,12 +4,12 @@ import type { Speech } from "./kokoro.ts";
 import { chaptersOf, narrateCues, type ScriptCue } from "./script.ts";
 
 const CUES: ScriptCue[] = [
-  { text: "Title.", kind: "title", lead_in: 0.8, pause: 1.7 },
-  { text: "One heading.", kind: "heading", lead_in: 1.4, pause: 1.1 },
-  { text: "First words.", kind: "paragraph", lead_in: 0, pause: 0.25 },
-  { text: "Second words.", kind: "paragraph", lead_in: 0, pause: 0.25 },
-  { text: "Two heading.", kind: "heading", lead_in: 1.4, pause: 1.1 },
-  { text: "Last words.", kind: "paragraph", lead_in: 0, pause: 0 },
+  { text: "Title.", kind: "title", leadIn: 0.8, pause: 1.7 },
+  { text: "One heading.", kind: "heading", leadIn: 1.4, pause: 1.1 },
+  { text: "First words.", kind: "paragraph", leadIn: 0, pause: 0.25 },
+  { text: "Second words.", kind: "paragraph", leadIn: 0, pause: 0.25 },
+  { text: "Two heading.", kind: "heading", leadIn: 1.4, pause: 1.1 },
+  { text: "Last words.", kind: "paragraph", leadIn: 0, pause: 0 },
 ];
 
 /** Speech of 0.1 s per word, at 10 samples a second, each word one sample long. */

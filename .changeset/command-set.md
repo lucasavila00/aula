@@ -11,7 +11,7 @@ The old commands and flags are removed, with no aliases:
 - `build <project>` → `render <project> <file.mp4>`
 - `render <project>` → `render <project> <file.mp4>`
 - `render --draft` → `preview <project> <folder>` (`preview.mp4`)
-- `render --frames` → `preview <project> <folder>` (`stills/`)
+- `render --stills` (formerly `--frames`) → `preview <project> <folder>` (`stills/`)
 - `render <project> <chapter> ...` → `preview <project> <folder> <chapter> ...`
 - `validate [--json]` → `check [--json]`
 - `check <project> [--json]` → `check <project> [--json]`

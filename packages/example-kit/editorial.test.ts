@@ -1,15 +1,17 @@
 import { expect, test } from "vitest";
-import { defineChapter, m, readChapter, renderChapter, say, show } from "@beff/lonim";
+import { defineChapter, defineProject, m, readChapter, renderChapter, say, show } from "@beff/lonim";
 import { estimateNarration } from "@beff/lonim/text";
 
 import { kit, theme } from "./index.ts";
 
-/** The diagnostics of a one-chapter video: reading it (the text rules of `check`) and running its code
+/** The diagnostics of a one-chapter project: reading it (the text rules of `check`) and running its code
  * on the estimated narration (the chapter checks of `check`), each as `<severity> line <n>: <message>`. */
 function diagnostics(chapter: ReturnType<typeof defineChapter>): { check: string[]; lint: string[] } {
-  const read = readChapter(chapter, { theme });
-  const metaJson = estimateNarration("A video", [read.text]);
-  const render = renderChapter(chapter, { theme, metaJson, lint: true });
+  const project = defineProject({ title: "A project", article: "", chapters: [chapter] });
+  const read = readChapter(project, 1, { theme });
+  if (read.value === undefined) throw new Error("the chapter did not read");
+  const metaJson = estimateNarration(project.title, [read.value]);
+  const render = renderChapter(project, 1, { theme, metaJson, lint: true });
   const lines = (run: { diagnostics: typeof read.diagnostics }): string[] =>
     run.diagnostics.map((d) => `${d.severity} line ${String(d.location?.line)}: ${d.message}`);
   return { check: lines(read), lint: lines(render) };
@@ -30,22 +32,22 @@ test("the editorial rules are kit checks", () => {
   expect(diagnostics(chapter)).toMatchInlineSnapshot(`
     {
       "check": [
-        "warning line 30: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
-        "warning line 30: the paragraph has no sources (give file paths, or ["recap"])",
-        "warning line 30: label repeats the narration: "owns its loans"; use other words",
-        "warning line 30: label over 3 words: "one two three four"; make it shorter",
-        "warning line 36: slide pattern ("caption"): show it, don't write it",
-        "warning line 30: dashed shape without an attribution label: add a label that says whose view it is, such as "Smith's view"",
-        "warning line 30: the video must end with a recap paragraph (sources: ["recap"])",
+        "warning line 36: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
+        "warning line 36: the paragraph has no sources (give file paths, or ["recap"])",
+        "warning line 36: label repeats the narration: "owns its loans"; use other words",
+        "warning line 36: label over 3 words: "one two three four"; make it shorter",
+        "warning line 42: slide pattern ("caption"): show it, don't write it",
+        "warning line 36: dashed shape without an attribution label: add a label that says whose view it is, such as "Smith's view"",
+        "warning line 36: the video must end with a recap paragraph (sources: ["recap"])",
       ],
       "lint": [
-        "warning line 30: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
-        "warning line 30: the paragraph has no sources (give file paths, or ["recap"])",
-        "warning line 30: label repeats the narration: "owns its loans"; use other words",
-        "warning line 30: label over 3 words: "one two three four"; make it shorter",
-        "warning line 36: slide pattern ("caption"): show it, don't write it",
-        "warning line 30: dashed shape without an attribution label: add a label that says whose view it is, such as "Smith's view"",
-        "warning line 30: the video must end with a recap paragraph (sources: ["recap"])",
+        "warning line 36: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
+        "warning line 36: the paragraph has no sources (give file paths, or ["recap"])",
+        "warning line 36: label repeats the narration: "owns its loans"; use other words",
+        "warning line 36: label over 3 words: "one two three four"; make it shorter",
+        "warning line 42: slide pattern ("caption"): show it, don't write it",
+        "warning line 36: dashed shape without an attribution label: add a label that says whose view it is, such as "Smith's view"",
+        "warning line 36: the video must end with a recap paragraph (sources: ["recap"])",
       ],
     }
   `);

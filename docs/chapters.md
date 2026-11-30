@@ -1,6 +1,6 @@
 # Chapters
 
-A chapter is one part of a video, in one module. It holds the spoken script, the storyboard notes and the animations, in rows in time order.
+A chapter is one part of a project, in one module. It holds the spoken script, the storyboard notes and the animations, in rows in time order.
 
 ## The chapter module
 
@@ -45,7 +45,7 @@ The module has imports, plain constants (source paths, numbers) and one `export 
 - A chapter imports `m`, `defineChapter` and the rows (`paragraph`, `say`, `show`) from `@beff/lonim`. It also imports its kit and its own components as ordinary modules.
 - `rows` makes the objects of the chapter and returns the rows in time order.
 - `rows` uses no host API: no `Date`, no `Math.random`, no `console`. Each call must return the same rows.
-- One file is one chapter. The heading of the chapter is the `heading` of `defineChapter`. The project module imports the default export and lists it in the `chapters` of `defineProject`, in order. Refer to [Getting started](./getting-started.md#write-a-first-video).
+- One file is one chapter. The heading of the chapter is the `heading` of `defineChapter`. The project module imports the default export and lists it in the `chapters` of `defineProject`, in order. Refer to [Getting started](./getting-started.md#write-a-first-project).
 
 ## How lonim runs a chapter
 

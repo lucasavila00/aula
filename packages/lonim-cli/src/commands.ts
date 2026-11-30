@@ -26,8 +26,7 @@ import { assemble } from "./media.ts";
 import { narrate as narrateScript } from "./narrate.ts";
 import type { Narration } from "./narration.ts";
 import { LOTTIE_FPS, cueWindow, chapterStart } from "./narration.ts";
-import type { CheckProject } from "./parsers.ts";
-import { Parsers } from "./parsers.ts";
+import type { CheckDocument, CheckProject } from "./parsers.ts";
 import type { Diagnostic } from "./problems.ts";
 import { Problems, diagnosticJson, diagnosticsOf, error, isError, withSources } from "./problems.ts";
 import { Progress } from "./progress.ts";
@@ -82,8 +81,14 @@ function printDiagnostics(
   for (const d of diagnostics) capabilities.log.out(capabilities.engine.renderDiagnostic(d));
 }
 
-/** A JSON document with sorted keys, on one line. */
-const sorted = { objectKeyOrder: "sorted" } as const;
+/** `value` as JSON on one line, with the keys of each object sorted. */
+export function sortedJson(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    typeof v === "object" && v !== null && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  );
+}
 
 /** Runs `f` holding the host's heavy lock. */
 async function withHeavy<T>(capabilities: Capabilities<LocksCapability>, f: () => Promise<T>): Promise<T> {
@@ -119,8 +124,8 @@ async function narrated(
   const cached = await cachedNarration(capabilities, project, chapters);
   if (cached !== null) return cached;
   const folder = narrationFolder(project, chapters);
-  const { file, json } = await writeScript(capabilities, project, chapters);
-  await withHeavy(capabilities, () => narrateScript(capabilities, file, json, folder));
+  const { file, cues } = await writeScript(capabilities, project, chapters);
+  await withHeavy(capabilities, () => narrateScript(capabilities, file, cues, folder));
   const parent = path.dirname(folder);
   for (const name of await capabilities.fs.readdir(parent)) {
     if (name !== path.basename(folder)) {
@@ -173,7 +178,6 @@ async function drawChapter(
   const built = await capabilities.runner.buildChapter(project, index, narration.json, {
     fps: LOTTIE_FPS,
     lint: false,
-    cues: null,
     lottiePath: options === null ? null : options.lottie,
   });
   const findings = await withSources(capabilities, workspace.root, built.diagnostics);
@@ -183,7 +187,7 @@ async function drawChapter(
   let range: [number, number] = [0, built.frames];
   if (options.cue !== null) {
     try {
-      range = cueWindow(narration, index, String(options.cue), built.frames);
+      range = cueWindow(narration, index, options.cue, built.frames);
     } catch (e) {
       throw new Problems([
         error(e instanceof Error ? e.message : String(e), { hint: "give a line of the chapter file" }),
@@ -302,7 +306,7 @@ export async function check(
       diagnostics: all.flatMap((c) => c.findings.map(diagnosticJson)),
       projects: all.map((c) => c.row),
     };
-    capabilities.log.out(JSON.stringify(Parsers.CheckDocument.parse(doc, sorted)));
+    capabilities.log.out(sortedJson(doc satisfies CheckDocument));
   }
   return all.every((c) => c.row.errors === 0);
 }

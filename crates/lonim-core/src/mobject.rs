@@ -1,5 +1,5 @@
-//! The scene tree: [`Mob`] is a shared, mutable handle to one node, like a Python
-//! reference to a Manim `VMobject`. Cloning a `Mob` clones the handle (both names point
+//! The scene tree: [`Mob`] is a shared, mutable handle to one node of the
+//! picture tree. Cloning a `Mob` clones the handle (both names point
 //! at the same node); [`Mob::copy`] makes a deep copy.
 //!
 //! A node has its own points (a [`Path`], possibly empty), a [`Style`], children, a
@@ -175,7 +175,7 @@ impl Mob {
         self.0.borrow_mut()
     }
 
-    /// A stable identity for the node while it lives (Python's `id(m)`).
+    /// A stable identity for the node while it lives.
     pub fn id(&self) -> usize {
         Rc::as_ptr(&self.0) as *const () as usize
     }

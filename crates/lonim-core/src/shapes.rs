@@ -93,47 +93,6 @@ pub fn dot(point: P, radius: f64, color: Color) -> Mob {
     circle(radius).move_to(point).set_fill(color, 1.0).set_stroke(color, 0.0, 1.0).named("Dot")
 }
 
-/// An open smooth curve through `points` (Manim `set_points_smoothly`): cubic pieces
-/// with continuous first and second derivatives and natural ends.
-pub fn smooth_curve(points: &[P]) -> Mob {
-    let n = points.len().saturating_sub(1);
-    if n < 2 {
-        return polyline(points);
-    }
-    // Thomas algorithm for the first handles `a`; the second handles follow.
-    let mut lower = vec![1.0; n];
-    let mut diag = vec![4.0; n];
-    let mut upper = vec![1.0; n];
-    let mut rhs: Vec<P> = (0..n).map(|i| points[i].mul(4.0).add(points[i + 1].mul(2.0))).collect();
-    diag[0] = 2.0;
-    rhs[0] = points[0].add(points[1].mul(2.0));
-    lower[n - 1] = 2.0;
-    diag[n - 1] = 7.0;
-    upper[n - 1] = 0.0;
-    rhs[n - 1] = points[n - 1].mul(8.0).add(points[n]);
-    for i in 1..n {
-        let m = lower[i] / diag[i - 1];
-        diag[i] -= m * upper[i - 1];
-        rhs[i] = rhs[i].sub(rhs[i - 1].mul(m));
-    }
-    let mut a = vec![[0.0, 0.0]; n];
-    a[n - 1] = rhs[n - 1].mul(1.0 / diag[n - 1]);
-    for i in (0..n - 1).rev() {
-        a[i] = rhs[i].sub(a[i + 1].mul(upper[i])).mul(1.0 / diag[i]);
-    }
-    let curves = (0..n)
-        .map(|i| {
-            let b = if i + 1 < n {
-                points[i + 1].mul(2.0).sub(a[i + 1])
-            } else {
-                a[n - 1].add(points[n]).mul(0.5)
-            };
-            [a[i], b, points[i + 1]]
-        })
-        .collect();
-    shape(Path::single(Subpath { start: points[0], curves, closed: false }))
-}
-
 /// A straight line from `start` to `end`.
 pub fn line(start: P, end: P) -> Mob {
     shape(Path::polyline(&[start, end], false)).named("Line")
@@ -144,18 +103,6 @@ pub fn line(start: P, end: P) -> Mob {
 pub fn cubic_bezier(start: P, h1: P, h2: P, end: P) -> Mob {
     shape(Path::single(Subpath { start, curves: vec![[h1, h2, end]], closed: false }))
         .named("CubicBezier")
-}
-
-/// A cubic Bézier curve followed by straight pieces through `points` (Manim's
-/// `add_line_to` after a curve).
-pub fn curve_through(start: P, h1: P, h2: P, end: P, points: &[P]) -> Mob {
-    let mut curves = vec![[h1, h2, end]];
-    let mut last = end;
-    for p in points {
-        curves.push(straight(last, *p));
-        last = *p;
-    }
-    shape(Path::single(Subpath { start, curves, closed: false }))
 }
 
 /// `mobject` cut into `num_dashes` dashes of equal length (Manim `DashedVMobject` with
@@ -371,15 +318,6 @@ mod tests {
     }
 
     #[test]
-    fn smooth_curve_passes_through_points() {
-        let pts: Vec<P> = (0..9).map(|i| [i as f64, (i as f64).sin()]).collect();
-        let c = smooth_curve(&pts);
-        assert_eq!(c.start(), pts[0]);
-        assert_eq!(c.end(), pts[8]);
-        assert!((ellipse(0.42, 0.1).height() - 0.1).abs() < 1e-9);
-    }
-
-    #[test]
     fn marks() {
         let r = rectangle(2.0, 1.0);
         let b = brace(&r, [0.0, -1.0]);
@@ -425,26 +363,6 @@ pub fn star(n: usize, outer_radius: f64) -> Mob {
     polygon(&points).named("Star")
 }
 
-/// Manim `Line(start, end, color=color, stroke_width=width).add_tip(tip_length=tip,
-/// tip_width=tip_width)`: the line shortened by the tip, with a filled triangular tip at
-/// `end`. [`Mob::end`] is the tip point.
-pub fn tipped_line(start: P, end: P, color: Color, width: f64, tip: f64, tip_width: f64) -> Mob {
-    let d = end.sub(start);
-    let full = d.norm();
-    let unit = if full > 0.0 { d.mul(1.0 / full) } else { [1.0, 0.0] };
-    let base = end.sub(unit.mul(tip));
-    let normal = [-unit[1], unit[0]].mul(tip_width / 2.0);
-    let shaft = Mob::new(Kind::Arrow, Path::polyline(&[start, base], false), Style::default());
-    shaft.node_mut().style =
-        Style { stroke: color, stroke_width: width, fill: color, ..Style::default() };
-    let head = polygon(&[end, base.add(normal), base.sub(normal)])
-        .set_fill(color, 1.0)
-        .set_stroke(color, 0.0, 1.0)
-        .named("ArrowTriangleFilledTip");
-    shaft.add(&head);
-    shaft.named("Line")
-}
-
 #[cfg(test)]
 mod polygon_tests {
     use super::*;
@@ -467,13 +385,5 @@ mod polygon_tests {
         let s = star(5, 0.2);
         assert!((s.top() - 0.2).abs() < 1e-9);
         assert!(s.node().path.points().count() > 10);
-    }
-
-    #[test]
-    fn tipped_line_ends_at_tip() {
-        let l = tipped_line([0.0, 0.0], [2.0, 0.0], WHITE, 2.0, 0.2, 0.2);
-        assert_eq!(l.end(), [2.0, 0.0]);
-        assert!((l.start()[0]).abs() < 1e-9);
-        assert!((l.width() - 2.0).abs() < 1e-9);
     }
 }

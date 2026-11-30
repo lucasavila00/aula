@@ -23,7 +23,7 @@ lonim runs these tools. It does not install them:
 
 ## Configure the workspace
 
-The `lonim` field of `package.json` makes its folder a workspace. It names the entry module that lists the videos, and the module that exports the `theme`. The CLI finds the nearest `package.json` with this field, from the working directory upward. This repository's root is an example:
+The `lonim` field of `package.json` makes its folder a workspace. It names the entry module that lists the projects, and the module that exports the `theme`. The CLI finds the nearest `package.json` with this field, from the working directory upward. This repository's root is an example:
 
 <!-- snippet: package.json#lonim -->
 ```json
@@ -35,7 +35,7 @@ The `lonim` field of `package.json` makes its folder a workspace. It names the e
 
 | Field    | Description                                                                                         |
 | -------- | --------------------------------------------------------------------------------------------------- |
-| `entry`  | The entry module. Its default export is the list of the videos (projects), in order. `lonim` imports only this module, and with it everything that it imports. |
+| `entry`  | The entry module. Its default export is the list of the projects, in order. `lonim` imports only this module, and with it everything that it imports. |
 | `theme`  | A module specifier, resolved from the workspace root. Its `theme` export styles the title card, the chapter cards and the docked heading. Refer to [Kits](./kits.md#themes). |
 
 An entry module that lists the two projects of this page:
@@ -51,9 +51,9 @@ export default [firstVideo, firstVideoDraft];
 
 Run each command from the workspace as `pnpm lonim <command>`. lonim keeps its work files, such as the narration, in its cache folder, outside the workspace. A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
 
-## Write a first video
+## Write a first project
 
-A video is a project: one module whose default export comes from `defineProject`. It has a title, a source article, a storyboard header and the chapters in order. Each chapter is one module, with any file name. Commands name a project by the slug of its title (`first-video-draft`).
+A project is one module whose default export comes from `defineProject`. It makes one video. It has a title, a source article, a storyboard header and the chapters in order. Each chapter is one module, with any file name. Commands name a project by the slug of its title (`first-video-draft`).
 
 <!-- snippet: packages/example-videos/examples/first-video-draft/index.ts -->
 ```ts

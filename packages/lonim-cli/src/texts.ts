@@ -5,7 +5,7 @@ import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import type { ChapterText } from "@beff/lonim/text";
+import type { ChapterText, ScriptCue } from "@beff/lonim/text";
 import { hashOf } from "./cache.ts";
 import type { EngineCapability, FsCapability, RunnerCapability } from "./capabilities.ts";
 import type { Narration } from "./narration.ts";
@@ -69,18 +69,18 @@ export function narrationFolder(project: Project, chapters: readonly ChapterText
 }
 
 /** Writes the narration script (`script.json`: the title, then each chapter's heading and
- * paragraphs) into the narration folder of `chapters`; returns its path and text. */
+ * paragraphs) into the narration folder of `chapters`; returns its path and its cues. */
 export async function writeScript(
   capabilities: Capabilities<EngineCapability | FsCapability>,
   project: Project,
   chapters: readonly ChapterText[],
-): Promise<{ file: string; json: string }> {
+): Promise<{ file: string; cues: ScriptCue[] }> {
   const folder = narrationFolder(project, chapters);
   await capabilities.fs.mkdir(folder, { recursive: true });
   const file = path.join(folder, "script.json");
-  const json = capabilities.engine.narrationScript(project.title, chapters);
-  await capabilities.fs.writeFile(file, json);
-  return { file, json };
+  const cues = capabilities.engine.narrationScript(project.title, chapters);
+  await capabilities.fs.writeFile(file, JSON.stringify({ cues }));
+  return { file, cues };
 }
 
 /** The narration of the current text (`chapters`) from the cache, or null when there is none. */
