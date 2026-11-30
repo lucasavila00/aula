@@ -22,8 +22,8 @@ describe("lonim CLI", () => {
   });
 
   test("options: flags, valued options and unknown ones", () => {
-    const args = parse(["bank", "--line", "131", "--final", "02-x"], ["--final", "--line"]);
-    expect(args.positional).toEqual(["bank", "02-x"]);
+    const args = parse(["first-video", "--line", "131", "--final", "02-x"], ["--final", "--line"]);
+    expect(args.positional).toEqual(["first-video", "02-x"]);
     expect(args.values.get("--line")).toBe(131);
     expect(args.flags.has("--final")).toBe(true);
     expect(() => parse(["--line", "x"], ["--line"])).toThrow("--line x is not a number");
@@ -74,12 +74,12 @@ describe("lonim CLI", () => {
         chapters: [{ first_cue: 0 }],
         cues: [
           { text: "Title.", start_frame: 0, end_frame: 1500 },
-          { text: "Banks lend.", start_frame: 1500, speech_start_frame: 2000, end_frame: 3725250 },
+          { text: "Lines end.", start_frame: 1500, speech_start_frame: 2000, end_frame: 3725250 },
         ],
       }),
     );
     expect(subtitles(n)).toBe(
-      "1\n00:00:00,000 --> 00:00:01,500\nTitle.\n\n2\n00:00:02,000 --> 01:02:05,250\nBanks lend.\n",
+      "1\n00:00:00,000 --> 00:00:01,500\nTitle.\n\n2\n00:00:02,000 --> 01:02:05,250\nLines end.\n",
     );
   });
 

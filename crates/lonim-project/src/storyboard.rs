@@ -205,7 +205,10 @@ mod tests {
     #[test]
     fn moves_too_close_and_no_move() {
         let texts = [chapter(vec![
-            paragraph(&["A square", "joins the row."], &[(0, "a square appears"), (1, "a dashed outline")]),
+            paragraph(
+                &["A square", "joins the row."],
+                &[(0, "a square appears"), (1, "a dashed outline")],
+            ),
             paragraph(&["So."], &[]),
         ])];
         let problems = check(&texts, &estimate(&texts));
