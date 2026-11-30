@@ -1,18 +1,19 @@
 import { describe, expect, test } from "vitest";
 
 import type { NarratorLike } from "../capabilities.ts";
-import { chapterCues, type ChapterStore, type Estimate, type NarratedChapter, narrateChapter } from "./narration.ts";
+import {
+  chapterCues,
+  type ChapterStore,
+  type NarratedChapter,
+  type NarrationScript,
+  narrateChapter,
+} from "./narration.ts";
 
-const estimate: Estimate = {
-  sample_rate: 100,
+const script: NarrationScript = {
   cues: [
-    { text: "Title.", heading: true, heading_level: 1, kind: "title" },
-    { text: "One heading.", heading: true, heading_level: 2, kind: "heading" },
-    { text: "Two words.", heading: false, heading_level: 0, kind: "paragraph" },
-  ],
-  chapters: [
-    { title: "Title", first_cue: 0, start_frame: 0, end_frame: 100 },
-    { title: "One heading", first_cue: 1, start_frame: 100, end_frame: 300 },
+    { text: "Title.", kind: "title" },
+    { text: "One heading.", kind: "heading" },
+    { text: "Two words.", kind: "paragraph" },
   ],
 };
 
@@ -44,13 +45,13 @@ function memoryStore(): ChapterStore & { kept: Map<string, NarratedChapter> } {
 
 describe("chapter narration", () => {
   test("the cues of a chapter, and whether it ends the script", () => {
-    expect(chapterCues(estimate, 0)).toEqual({ cues: [estimate.cues[0]], final: false });
-    expect(chapterCues(estimate, 1).final).toBe(true);
+    expect(chapterCues(script, 0)).toEqual({ cues: [script.cues[0]], final: false });
+    expect(chapterCues(script, 1).final).toBe(true);
   });
 
   test("headings at 0.9 with their lead-in, pauses after cues except the script's last", async () => {
     const narrator = fakeNarrator();
-    const chapter = await narrateChapter(narrator, memoryStore(), estimate, 1);
+    const chapter = await narrateChapter(narrator, memoryStore(), script, 1);
     expect(narrator.calls).toEqual([
       ["One heading.", 0.9],
       ["Two words.", 1],
@@ -62,14 +63,14 @@ describe("chapter narration", () => {
     // The body starts after the pause and has none after it: it ends the script.
     expect(body).toMatchObject({ start_frame: 45, speech_start_frame: 45, end_frame: 65 });
     expect(chapter.samples.length).toBe(65);
-    expect(chapter.meta.chapters).toEqual([{ title: "One heading", first_cue: 0, start_frame: 0, end_frame: 65 }]);
+    expect(chapter.meta.chapters).toEqual([{ first_cue: 0, start_frame: 0, end_frame: 65 }]);
   });
 
   test("a chapter whose spoken text did not change comes from the store", async () => {
     const narrator = fakeNarrator();
     const store = memoryStore();
-    const once = await narrateChapter(narrator, store, estimate, 0);
-    const again = await narrateChapter(narrator, store, estimate, 0);
+    const once = await narrateChapter(narrator, store, script, 0);
+    const again = await narrateChapter(narrator, store, script, 0);
     expect(again).toBe(once);
     expect(narrator.calls).toHaveLength(1);
   });

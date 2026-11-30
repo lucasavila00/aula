@@ -224,6 +224,49 @@ function checkSide(side: string, where: string): void {
 }
 ```
 
+### Editorial rules
+
+lonim checks only the structure of the scenes and the timing of their moves. A kit chooses its own style rules, and reports a finding with the scene API:
+
+- `s.warn(code, message, at)` reports the warning `code` (of the form `W-KIT-<PROBLEM>`) at the calling row, or at `at`, a place of the chapter's text (for example a paragraph's). `lonim check` and `lonim lint` print it with its `file:line:col`.
+- `s.onEnd(fn)` runs `fn` after the scene body, in both passes. Then `s.text()` has all the rows of the chapter, and `s.chapter` gives its number and the number of chapters.
+
+Use `setCheck` for a rule on the picture, and `s.warn` for a rule on the text. The example kit wraps `s.paragraph()` with notes about the paragraph, and checks them when the body ends:
+
+<!-- snippet: packages/example-kit/editorial.ts#ParagraphNotes,paragraph -->
+```ts
+/** The notes of one paragraph. */
+export interface ParagraphNotes {
+  /** Files that support it (paths from the workspace root), or `["recap"]` for a paragraph
+   * that only repeats earlier ones. */
+  sources: readonly string[];
+  /** What the viewer must understand, in one sentence. */
+  mechanism: string;
+  /** The words that may be on screen during the paragraph. */
+  labels: readonly string[];
+}
+
+/** Starts a paragraph (`s.paragraph()`) with its notes. When the scene body ends, each broken
+ * rule of each such paragraph is a warning (`s.warn`) at the paragraph's line. */
+export function paragraph(s: Scene, notes: ParagraphNotes): void {
+  s.paragraph();
+  let notesOf = scenes.get(s);
+  if (notesOf === undefined) {
+    const all = new Map<number, ParagraphNotes>();
+    notesOf = all;
+    scenes.set(s, all);
+    s.onEnd(() => {
+      for (const [index, n] of all) {
+        for (const f of findings(s.text(), index, n, s.chapter)) s.warn(f.code, f.message, f.at);
+      }
+    });
+  }
+  notesOf.set(s.text().paragraphs.length - 1, notes);
+}
+```
+
+A scene calls `kit.paragraph(s, { sources, mechanism, labels })` in place of `s.paragraph()`. The codes of the example kit are in [Errors](./errors.md#kit-warnings).
+
 ## Themes
 
 The engine draws the chrome: the title card, the chapter cards and the docked heading. The `theme` gives their colours and text sizes. The `theme` field of the workspace's `lonim` config names the module that exports it. Refer to [Getting started](./getting-started.md#configure-the-workspace).

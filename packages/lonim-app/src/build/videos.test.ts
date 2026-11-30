@@ -2,24 +2,21 @@ import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
 import type { NarratorCapability } from "../capabilities.ts";
-import type { ChapterStoreCapability, Estimate } from "./narration.ts";
+import type { ChapterStoreCapability, Estimate, NarrationScript } from "./narration.ts";
 import { localVideos, type WorkspaceCapability } from "./videos.ts";
 import type { LocalProject } from "./workspace.ts";
 
+const script: NarrationScript = {
+  cues: [
+    { text: "Title.", kind: "title" },
+    { text: "One.", kind: "heading" },
+    { text: "Two.", kind: "heading" },
+    { text: "Three.", kind: "heading" },
+  ],
+};
 const estimate: Estimate = {
   sample_rate: 10,
-  cues: ["Title.", "One.", "Two.", "Three."].map((text, i) => ({
-    text,
-    heading: true,
-    heading_level: i === 0 ? 1 : 2,
-    kind: "heading",
-  })),
-  chapters: ["Title", "One", "Two", "Three"].map((title, i) => ({
-    title,
-    first_cue: i,
-    start_frame: 20 * i,
-    end_frame: 20 * (i + 1),
-  })),
+  chapters: [0, 1, 2, 3].map((i) => ({ first_cue: i, start_frame: 20 * i, end_frame: 20 * (i + 1) })),
 };
 
 /** A build over a fake project and narrator; `rendered` records the build order. */
@@ -29,7 +26,7 @@ function setup(fail?: number) {
     slug: "demo",
     title: "Demo",
     chapters: 4,
-    script: () => estimate,
+    script: () => ({ script, estimate }),
     render: (index) => {
       if (index === fail) throw new Error(`demo.ts:3:5: chapter ${String(index)} broke`);
       rendered.push(index);

@@ -12,7 +12,7 @@ import type { Capabilities, Capability } from "@beff/diy";
 import type { BuildLike, ChapterFiles, NarratorCapability, VideosLike } from "../capabilities.ts";
 import { Parsers } from "../parsers.ts";
 import type { Chapter, Progress, Video } from "../types.ts";
-import { type ChapterStoreCapability, narrateChapter } from "./narration.ts";
+import { type ChapterStoreCapability, chapterRanges, narrateChapter } from "./narration.ts";
 import type { LocalProject } from "./workspace.ts";
 
 /** The workspace's projects, loaded fresh on each call. */
@@ -135,15 +135,15 @@ export function localVideos(capabilities: BuildCapabilities): { videos: VideosLi
     try {
       const project = (await capabilities.workspace.projects()).find((p) => p.slug === slug);
       if (!project) throw new Error(`the workspace has no video ${slug}`);
-      const estimate = project.script();
-      build.titles = estimate.chapters.map((s) => s.title);
+      const { script, estimate } = project.script();
+      build.titles = chapterRanges(script).map(([first]) => (script.cues[first]?.text ?? "").replace(/[.!?]+$/, ""));
       build.durations = estimate.chapters.map((s) => (s.end_frame - s.start_frame) / estimate.sample_rate);
       build.files = Array.from({ length: project.chapters }, () => undefined);
       build.changed();
       for (let index = build.next(); index !== null; index = build.next()) {
         build.doing = { what: "Narrating", index };
         build.changed();
-        const narrated = await narrateChapter(capabilities.narrator, capabilities.store, estimate, index);
+        const narrated = await narrateChapter(capabilities.narrator, capabilities.store, script, index);
         build.doing = { what: "Building", index };
         build.changed();
         const rate = narrated.meta.sample_rate;

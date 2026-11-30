@@ -1,5 +1,5 @@
 //! What a chapter scene writes besides its animations: the heading and metaphor, and
-//! per paragraph its sources, mechanism, labels, spoken lines and moves. The text pass
+//! per paragraph its spoken lines and moves. The text pass
 //! of a scene collects it with no timing. It is the chapter's part of the narration
 //! script and of the storyboard, and every entry knows its `scene.js` line.
 
@@ -35,12 +35,6 @@ pub struct Move {
 pub struct ParagraphText {
     /// Where its `paragraph` call is.
     pub place: Option<Place>,
-    /// Files that support it (relative to the repository root), or `recap`.
-    pub sources: Vec<String>,
-    /// What the viewer must understand, in one sentence.
-    pub mechanism: String,
-    /// The words that may be on screen during the paragraph.
-    pub labels: Vec<String>,
     /// The spoken lines.
     pub says: Vec<Say>,
     /// The moves.
@@ -78,23 +72,16 @@ pub struct ChapterText {
 }
 
 impl ChapterText {
-    /// The chapter's narration script: its `##` heading, then each paragraph followed by
-    /// its `<!-- sources: … -->` comment. With `places`, a comment with the `scene.js`
-    /// line before the heading and each paragraph (the review view; Kokoro reads the
-    /// script without them).
-    pub fn markdown(&self, places: bool) -> String {
+    /// The chapter's script for people to read: its `##` heading, then each paragraph,
+    /// each after a comment with its `scene.js` line. No tool parses it.
+    pub fn markdown(&self) -> String {
         let at = |place: &Option<Place>| match place {
-            Some(p) if places => format!("<!-- {p} -->\n"),
-            _ => String::new(),
+            Some(p) => format!("<!-- {p} -->\n"),
+            None => String::new(),
         };
         let mut parts = vec![format!("{}## {}\n", at(&self.place), self.heading)];
         for p in &self.paragraphs {
-            parts.push(format!(
-                "{}{}\n\n<!-- sources: {} -->\n",
-                at(&p.place),
-                p.text(),
-                p.sources.join(", ")
-            ));
+            parts.push(format!("{}{}\n", at(&p.place), p.text()));
         }
         parts.join("\n")
     }
@@ -134,28 +121,23 @@ mod tests {
     }
 
     #[test]
-    fn markdown_is_the_script_format() {
+    fn markdown_has_the_scene_lines() {
         let text = ChapterText {
             place: Some(at()),
             heading: "A bank".into(),
             metaphor: String::new(),
             paragraphs: vec![
+                ParagraphText { says: vec![say("A bank owns loans.")], ..ParagraphText::default() },
                 ParagraphText {
-                    sources: vec!["a.md".into(), "b.md".into()],
-                    says: vec![say("A bank owns loans.")],
-                    ..ParagraphText::default()
-                },
-                ParagraphText {
-                    sources: vec!["recap".into()],
+                    place: Some(at()),
                     says: vec![say("So.")],
                     ..ParagraphText::default()
                 },
             ],
         };
         assert_eq!(
-            text.markdown(false),
-            "## A bank\n\nA bank owns loans.\n\n<!-- sources: a.md, b.md -->\n\nSo.\n\n<!-- sources: recap -->\n"
+            text.markdown(),
+            "<!-- scene.js:3 -->\n## A bank\n\nA bank owns loans.\n\n<!-- scene.js:3 -->\nSo.\n"
         );
-        assert!(text.markdown(true).starts_with("<!-- scene.js:3 -->\n## A bank\n"));
     }
 }

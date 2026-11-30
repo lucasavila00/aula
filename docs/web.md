@@ -21,7 +21,7 @@ The page lists the projects of the workspace's entry module. A move that is stil
 One click builds and plays the video, in the page:
 
 1. The page bundles the workspace's entry module and the kit with esbuild-wasm, and runs them on the engine's WebAssembly component.
-2. The narrator speaks the video one chapter at a time. The page keeps each narrated chapter in the browser (OPFS), keyed by its text, so an unchanged chapter is not narrated again.
+2. The narrator speaks the video one chapter at a time, from the engine's narration script (the title, then each chapter's heading and paragraphs), the same script that `lonim narrate` speaks. The page keeps each narrated chapter in the browser (OPFS), keyed by its text, so an unchanged chapter is not narrated again.
 3. When the narration of a chapter exists, the page builds its Lottie file.
 4. The player plays the whole video as one timeline. The narration audio is the clock.
 5. A seek into a chapter that is not built makes the page build that chapter next.

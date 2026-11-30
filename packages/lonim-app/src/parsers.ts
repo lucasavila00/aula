@@ -7,7 +7,7 @@ import parse from "../generated/parser.js";
 
 import type { Theme } from "@beff/lonim/text";
 import type { Folders, SpeakAnswer } from "@beff/lonim-cli/src/web/types.ts";
-import type { ChapterMeta, Estimate } from "./build/narration.ts";
+import type { ChapterMeta, Estimate, NarrationScript } from "./build/narration.ts";
 import type { Settings } from "./settings.ts";
 
 /** The part of a chapter's Lottie file that the player reads; lottie-web reads the rest. */
@@ -48,6 +48,7 @@ export const Parsers = parse.buildParsers<{
   KokoroTokenizer: KokoroTokenizer;
   Theme: Theme;
   Estimate: Estimate;
+  NarrationScript: NarrationScript;
   ChapterMeta: ChapterMeta;
   SpeakAnswer: SpeakAnswer;
   Folders: Folders;

@@ -657,9 +657,14 @@ impl Guest for Component {
     fn script_markdown(
         title: String,
         texts: Vec<bindings::lonim::engine::types::ChapterText>,
-        places: bool,
     ) -> String {
-        text::script_markdown(title, texts, places)
+        text::script_markdown(title, texts)
+    }
+    fn narration_script(
+        title: String,
+        texts: Vec<bindings::lonim::engine::types::ChapterText>,
+    ) -> String {
+        text::narration_script(title, texts)
     }
     fn storyboard_view(
         header: String,
@@ -683,8 +688,11 @@ impl Guest for Component {
     ) -> Result<Vec<String>, Diagnostic> {
         text::timeline(narration, index, t)
     }
-    fn estimate_narration(script: String) -> Result<String, Diagnostic> {
-        text::estimate_narration(script)
+    fn estimate_narration(
+        title: String,
+        texts: Vec<bindings::lonim::engine::types::ChapterText>,
+    ) -> String {
+        text::estimate_narration(title, texts)
     }
     fn paragraph_at(t: bindings::lonim::engine::types::ChapterText, line: u32) -> Option<u32> {
         convert::chapter_text(t).paragraph_at(line).map(|i| i as u32)

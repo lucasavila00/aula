@@ -32,11 +32,10 @@ lonim build <project>                  narrate, check, lint, render: the final v
 lonim web [--port N]                   the web app: watch any video in a browser, built while
                                           it plays; also the narration API (POST /speak)
 
-lonim script <project>                 print the narration script with sources and lines
+lonim script <project>                 print the narration script with lines
 lonim storyboard <project>             print the storyboard notes with lines
 lonim check <project> [--json]         check the script and storyboard rules
-lonim guard <project> [<git-ref>]      the spoken text is the same as in <git-ref>
-                                          (default origin/main)
+lonim guard <project> <git-ref>        the spoken text is the same as in <git-ref>
 lonim timeline <project> <chapter>     each say and move with its line and second
 lonim narrate <project>                narrate the script
 lonim lint <project> [--json] [<chapter> ...]
@@ -46,12 +45,10 @@ lonim validate [--json]               every check that does not render, on every
 lonim render <project> [--frames] [--draft] [<chapter> ...]
 lonim chapter <project> <chapter> [--line N] [--final]
                                           render one chapter, or the paragraph of line N
-lonim profile <project> [<chapter>]    one render from scratch: time against video
-                                          length, and where it goes
 lonim status [<project>]               each project's stages
 lonim review-pack <project> [<chapter>]
                                           per chapter: move stills, motion sheets,
-                                          storyboard entry and script with sources
+                                          storyboard entry and script
 lonim stills <project>                 save one review still per storyboard move
 lonim sheet <project>                  make contact sheets of the review stills`;
 
@@ -141,8 +138,8 @@ export async function run(
     case "storyboard":
       return commands.storyboard(capabilities, workspace, await project());
     case "guard": {
-      const [r, more] = await projectOf(0, 1);
-      return commands.guard(capabilities, workspace, r, more[0] ?? "origin/main");
+      const [r, more] = await projectOf(1, 1);
+      return commands.guard(capabilities, workspace, r, more[0] ?? "");
     }
     case "timeline": {
       const [r, more] = await projectOf(1, 1);
@@ -173,10 +170,6 @@ export async function run(
         args.flags.has("--final"),
         args.values.get("--line") ?? null,
       );
-    }
-    case "profile": {
-      const [r, more] = await projectOf(0, 1);
-      return commands.profile(capabilities, workspace, r, more[0] ?? null);
     }
     case "status": {
       const [name, ...rest] = args.positional;

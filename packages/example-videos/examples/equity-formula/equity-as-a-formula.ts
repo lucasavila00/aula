@@ -22,7 +22,7 @@ export default defineScene(
       texToColorMap: COLORS,
     });
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [README],
       mechanism: "what a bank owns pays for what it owes, and the rest is equity.",
       labels: [],
@@ -31,7 +31,7 @@ export default defineScene(
     s.show("the formula writes itself, each word in the colour of its block");
     s.play(m.Write(owns), { runTime: 1.5 });
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: ["recap"],
       mechanism: "equity is the difference between the columns.",
       labels: [],

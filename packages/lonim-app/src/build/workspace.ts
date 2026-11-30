@@ -8,12 +8,12 @@ import type { Capability } from "@beff/diy";
 
 import * as Engine from "@beff/lonim";
 import { chapterMeta, diagnosticOf, type Host, renderPass, slugOf, textPass } from "@beff/lonim/run";
-import { estimateNarration, renderDiagnostic, scriptMarkdown, type Diagnostic, type Theme } from "@beff/lonim/text";
+import { estimateNarration, narrationScript, renderDiagnostic, type Diagnostic, type Theme } from "@beff/lonim/text";
 import type { FilesLike } from "../capabilities.ts";
 import { Parsers } from "../parsers.ts";
 import { bundle, type Bundle, type Esbuild, resolvePackage } from "./bundle.ts";
 import { mapStack } from "./callsites.ts";
-import type { ChapterMeta, Estimate } from "./narration.ts";
+import type { ChapterMeta, Estimate, NarrationScript } from "./narration.ts";
 
 /** Loads a bundle as a module: its exports, and the URL its stack frames carry (whose source
  * map callsites.ts then knows). */
@@ -28,8 +28,8 @@ export interface LocalProject {
   title: string;
   /** Chapter count, the title card included. */
   chapters: number;
-  /** The engine's estimate of the narration of the script. */
-  script(): Estimate;
+  /** The narration script and its estimate, both from the engine, from the chapters' texts. */
+  script(): { script: NarrationScript; estimate: Estimate };
   /** The Lottie JSON of chapter `index` against the narration of that chapter alone; throws
    * the diagnostics' text. */
   render(index: number, meta: ChapterMeta): string;
@@ -98,8 +98,10 @@ function localProject(definition: Engine.ProjectDefinition, theme: Theme): Local
         if (run.value === undefined) throw new Error(texts(run.diagnostics));
         return run.value;
       });
-      const markdown = scriptMarkdown(definition.title, chapters, false);
-      return Parsers.Estimate.parse(JSON.parse(estimateNarration(markdown)));
+      return {
+        script: Parsers.NarrationScript.parse(JSON.parse(narrationScript(definition.title, chapters))),
+        estimate: Parsers.Estimate.parse(JSON.parse(estimateNarration(definition.title, chapters))),
+      };
     },
     render: (index, meta) => {
       const run = renderPass(definition, index, JSON.stringify(chapterMeta(meta, index, count)), theme, HOST);
