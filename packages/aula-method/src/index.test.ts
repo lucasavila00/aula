@@ -165,9 +165,12 @@ test("a dashed shape needs an attribution text near it", () => {
   `);
 });
 
-test("a dashed shape is compared with each attribution text where it is at that moment", () => {
-  const square = () => m.DashedVMobject(m.Square({ sideLength: 2 }).moveTo([3, 0]));
-  const label = (at: m.Point) => m.Text("Smith's view", { fontSize: 24 }).moveTo(at);
+/** A dashed square at the right. */
+const square = () => m.DashedVMobject(m.Square({ sideLength: 2 }).moveTo([3, 0]));
+/** The attribution text "Smith's view" at `at`. */
+const label = (at: m.Point) => m.Text("Smith's view", { fontSize: 24 }).moveTo(at);
+
+test("a dashed shape is compared with each attribution text where it is at that instant", () => {
   expect({
     sameTextTwice: diagnostics(
       onScreen((s) => {
@@ -191,7 +194,7 @@ test("a dashed shape is compared with each attribution text where it is at that 
   }).toMatchInlineSnapshot(`
     {
       "bothTextsFar": [
-        "warning line 157: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
+        "warning line 159: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
       ],
       "sameTextTwice": [],
       "textMovedNear": [],
