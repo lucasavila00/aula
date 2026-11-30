@@ -32,7 +32,7 @@ Each command reads the project's modules. Work files go to aula's cache folder (
 - With no project, it checks every project of the workspace.
 - With chapters, it runs the code of only those chapters. The text rules always run on the whole project.
 - **The clock**: when the cache has a narration of the current text, `check` uses its word times. If not, it estimates the word times from the text. To check on the real clock, run `narrate` first.
-- **Open moves**: a `show(note)` with no move function runs as a hold. It is not a finding. `check` counts the open moves.
+- **Open moves**: a `show(note)` with no move function runs as a hold. It is not a finding. `check` counts the open moves. With chapters, it counts only the open moves of those chapters.
 
 The text rules:
 
@@ -157,7 +157,7 @@ export interface CheckProject {
   project: string;
   errors: number;
   warnings: number;
-  /** The number of open moves: `show(note)` with no move function. */
+  /** The number of open moves (`show(note)` with no move function) of the checked chapters. */
   open: number;
   /** Where the word times come from: the narration of the current text, or an estimate. */
   clock: "narration" | "estimate";

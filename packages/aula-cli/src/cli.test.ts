@@ -5,6 +5,7 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 import { defineProject, defineChapter } from "@beff/aula";
+import type { ChapterText } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
 import { userCache, workspaceCache } from "./cache.ts";
@@ -14,6 +15,7 @@ import { cueWindow, parseNarration } from "./narration.ts";
 import { Progress } from "./progress.ts";
 import { findWorkspace, header, pickProject, projectsOf, chapterIndex } from "./project.ts";
 import { USAGE, parse } from "./run.ts";
+import { openCount } from "./texts.ts";
 
 describe("aula CLI", () => {
   test("a chapter is its name, and the title card is title", () => {
@@ -21,6 +23,31 @@ describe("aula CLI", () => {
     expect(chapterIndex(names, "02-b")).toBe(2);
     expect(chapterIndex(names, "title")).toBe(0);
     expect(() => chapterIndex(names, "1")).toThrow("No chapter '1': use one of [title, 01-a, 02-b]");
+  });
+
+  test("check counts the open moves of the given chapters only", () => {
+    const at = { file: "c.ts", line: 1, col: 1 };
+    const chapter = (done: boolean[]): ChapterText => ({
+      place: at,
+      heading: "h",
+      metaphor: "m",
+      paragraphs: [
+        {
+          place: at,
+          says: [{ place: at, text: "a" }],
+          moves: done.map((d) => ({ place: at, note: "n", done: d, say: 0 })),
+        },
+      ],
+    });
+    // Chapter 1 has two open moves, chapter 2 one; 0 is the title card.
+    const chapters = [chapter([false, false]), chapter([true, false])];
+    expect([openCount(chapters, [0, 1, 2]), openCount(chapters, [2]), openCount(chapters, [0])]).toMatchInlineSnapshot(`
+      [
+        3,
+        1,
+        0,
+      ]
+    `);
   });
 
   test("options: flags, valued options and unknown ones", () => {
