@@ -16,7 +16,7 @@ import type { SectionMeta } from "./parsers.ts";
 import { Parsers } from "./parsers.ts";
 import { status } from "./process.ts";
 
-/** The narration script's folder: a uv project (pyproject.toml, uv.lock) with narrate.py. */
+/** The narration script's folder: a uv workspace (pyproject.toml, uv.lock) with narrate.py. */
 const NARRATION = fileURLToPath(new URL("../narration", import.meta.url));
 
 /** `uv run` arguments for narrate.py; uv makes the locked environment on first use. */
@@ -25,7 +25,7 @@ function uvArgs(script: string, rest: readonly string[], readings: string | null
     "run",
     "--quiet",
     "--locked",
-    "--project",
+    "--workspace",
     NARRATION,
     path.join(NARRATION, "narrate.py"),
     script,

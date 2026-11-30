@@ -7,7 +7,7 @@
 //! lonim-render sheet <cols> <rows> <out-folder> <png>...
 //!     stdout: one written sheet path per line
 //! lonim-render lock heavy
-//! lonim-render lock recipe <slug>
+//! lonim-render lock project <slug>
 //!     stdout: "locked" once held; holds the lock until stdin closes
 //! ```
 //!
@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 
 use player::Player;
 
-const USAGE: &str = "usage: lonim-render video <lottie.json> <out.mp4> <fps> [<from-frame> <to-frame>] | png <lottie.json> <frame> <out.png> | sheet <cols> <rows> <out-folder> <png>... | lock heavy | lock recipe <slug>";
+const USAGE: &str = "usage: lonim-render video <lottie.json> <out.mp4> <fps> [<from-frame> <to-frame>] | png <lottie.json> <frame> <out.png> | sheet <cols> <rows> <out-folder> <png>... | lock heavy | lock project <slug>";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -85,8 +85,8 @@ fn run(args: &[&str]) -> Result<(), String> {
             let _held = lonim_lock::heavy()?;
             hold()
         }
-        ["lock", "recipe", slug] => {
-            let _held = lonim_lock::recipe(slug)?;
+        ["lock", "project", slug] => {
+            let _held = lonim_lock::project(slug)?;
             hold()
         }
         _ => Err(USAGE.into()),

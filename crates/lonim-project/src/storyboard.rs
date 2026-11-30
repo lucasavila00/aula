@@ -1,4 +1,4 @@
-//! The storyboard of a recipe: the notes its scenes write (Chapter metaphor, paragraph
+//! The storyboard of a project: the notes its scenes write (Chapter metaphor, paragraph
 //! mechanism and labels, `todo` and `show` notes), and the checks of GUIDE.md that run
 //! on them and on the narration timings. Every finding names its `scene.js` line. The
 //! reviewer decides whether a storyboard is *good*.
@@ -134,7 +134,7 @@ pub fn repr(text: &str) -> String {
     out
 }
 
-/// The section storyboards as one text for review: the recipe header, then per section
+/// The section storyboards as one text for review: the project header, then per section
 /// its heading and metaphor, and per paragraph its mechanism, labels and moves, each
 /// with its `scene.js` line and the first words of the `say` it starts on.
 pub fn view(header: &str, texts: &[SectionText]) -> String {
@@ -209,7 +209,7 @@ pub fn timeline(narration: &Narration, index: usize, text: &SectionText) -> Vec<
     out
 }
 
-/// The findings of the GUIDE.md rules on the scene texts of a recipe (sections 1 on)
+/// The findings of the GUIDE.md rules on the scene texts of a project (sections 1 on)
 /// against `narration` (the real one or the estimate), each at its scene line
 /// (`W-CHECK-*`). Sources are opaque strings: the check never resolves them.
 pub fn check(texts: &[SectionText], narration: &Narration) -> Vec<Diagnostic> {
@@ -235,7 +235,7 @@ pub fn check(texts: &[SectionText], narration: &Narration) -> Vec<Diagnostic> {
                 "W-CHECK-NARRATION-STALE",
                 &t.place,
                 "the narration is out of date".into(),
-                "run `lonim narrate <recipe>` again",
+                "run `lonim narrate <project>` again",
             );
             continue;
         }

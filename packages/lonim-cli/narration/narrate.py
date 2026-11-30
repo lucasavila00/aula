@@ -211,18 +211,13 @@ def spoken_blocks(markdown, readings=None):
 
 
 def source_blocks(source, path=None):
-    """Speakable blocks of ``source``, with math readings from ``path`` (by default
-    ``narration-readings/<stem>.json``)."""
-    path = Path(path or Path("narration-readings") / (source.stem + ".json"))
-    readings = {}
-    if path.exists():
-        data = json.loads(path.read_text())
-        readings.update(data.get("inline", {}))
-        readings.update({entry["latex"]: entry["speech"] for entry in data.get("equations", [])})
+    """Speakable blocks of ``source``, with math readings from ``path``: a JSON object of
+    LaTeX to its spoken English (the ``readings`` of ``defineProject``)."""
+    readings = json.loads(Path(path).read_text()) if path else {}
     try:
         return spoken_blocks(source.read_text(encoding="utf-8"), readings)
     except ValueError as error:
-        raise ValueError(f"{error}. Edit {path}") from error
+        raise ValueError(f"{error}. Add the reading to the readings of defineProject") from error
 
 
 def model_files(cache):

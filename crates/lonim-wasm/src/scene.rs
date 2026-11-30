@@ -66,7 +66,7 @@ fn seconds(
     Ok(x)
 }
 
-/// The engine form of a project theme, with checked values.
+/// The engine form of a workspace theme, with checked values.
 fn theme(t: Theme) -> Result<theme::Theme, Diagnostic> {
     let l = "theme";
     Ok(theme::Theme {
@@ -109,7 +109,7 @@ impl GuestScene for SceneRes {
             err(
                 "E-NARRATION-PARSE",
                 format!("narration.meta.json: {e}"),
-                Some("run `lonim narrate <recipe>` again"),
+                Some("run `lonim narrate <project>` again"),
             )
         })?;
         let index = section as usize;
@@ -120,7 +120,7 @@ impl GuestScene for SceneRes {
                     "the narration has {} sections; {name} is section {index}",
                     meta.sections.len()
                 ),
-                Some("run `lonim narrate <recipe>`"),
+                Some("run `lonim narrate <project>`"),
             ));
         }
         let fps = num("render", "fps", fps)?;

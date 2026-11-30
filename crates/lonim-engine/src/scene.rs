@@ -256,7 +256,7 @@ impl Scene {
                 "E-NARRATION-MISSING",
                 format!("section {section} is not narrated yet"),
             )
-            .hint("run `lonim narrate <recipe>`")
+            .hint("run `lonim narrate <project>`")
         };
         let info = meta.sections.get(section).ok_or_else(not_narrated)?;
         let start = info.start_frame.ok_or_else(not_narrated)?;
@@ -688,7 +688,7 @@ impl Scene {
         Mob::group(self.stage.mobjects.iter().filter(|m| !kept.contains(&m.id())).cloned())
     }
 
-    /// The title card of section 0: the recipe title, spoken by cue 0.
+    /// The title card of section 0: the project title, spoken by cue 0.
     pub fn title_card(&mut self) {
         let title = self.cues[0].text.trim_end_matches(['.', ':', '!', '?']).to_string();
         self.chapter_card(&title);
@@ -836,7 +836,7 @@ fn check_narration(cues: &[Cue], text: &SectionText, section: usize) -> Result<(
             "E-NARRATION-STALE",
             format!("the narration of section {section} is out of date ({why})"),
         )
-        .hint("run `lonim narrate <recipe>` again"))
+        .hint("run `lonim narrate <project>` again"))
     };
     if cues.len() != text.paragraphs.len() + 1 {
         return stale(format!(

@@ -1,7 +1,5 @@
 // The command line: usage, arguments and the dispatch to the commands.
 
-import path from "node:path";
-
 import type { Capabilities } from "@beff/diy";
 
 import type {
@@ -16,46 +14,47 @@ import type {
   SpawnCapability,
 } from "./capabilities.ts";
 import * as commands from "./commands.ts";
-import type { Project } from "./recipe.ts";
-import { allRecipes, loadRecipe } from "./recipe.ts";
+import type { Project, Workspace } from "./project.ts";
+import { pickProject } from "./project.ts";
 
 export const USAGE = `\
 lonim: storyboard-first narrated lonim videos.
 
-<recipe> is a recipe folder, or the name of one in the recipe folders of the project
-(package.json "lonim": {"recipes": [...], "output": ...}). <section> is a section
-folder name such as 02-how-a-run-feeds-itself, or its number (0 is the title card).
-Each section's scene.ts holds its script, storyboard notes and animations; messages
-name its lines (scene.ts:line:col).
+<project> is the slug of a project's title, such as bank-funding-and-solvency, or its
+index in the list that the workspace's entry module exports (package.json "lonim":
+{"entry": ..., "output": ..., "theme": ...}). <section> is a section name such as
+02-how-a-run-feeds-itself (its number and the slug of its heading), or its number
+(0 is the title card). Each section's scene module holds its script, storyboard notes
+and animations; messages name its lines (file:line:col).
 
-lonim build <recipe>                  narrate, check, lint, render: the final video
+lonim build <project>                  narrate, check, lint, render: the final video
                                           (stops while a move is still todo)
-lonim web [--port N] [<recipes-folder> ...]
+lonim web [--port N] [<project> ...]
                                           watch any video in a browser, building it while it plays
-                                          (the recipes of the given folders, default all)
+                                          (the given projects, default all)
 
-lonim script <recipe>                 print the narration script with sources and lines
-lonim storyboard <recipe>             print the storyboard notes with lines
-lonim check <recipe> [--json]         check the script and storyboard rules
-lonim guard <recipe> [<git-ref>]      the spoken text is the same as in <git-ref>
+lonim script <project>                 print the narration script with sources and lines
+lonim storyboard <project>             print the storyboard notes with lines
+lonim check <project> [--json]         check the script and storyboard rules
+lonim guard <project> [<git-ref>]      the spoken text is the same as in <git-ref>
                                           (default origin/main)
-lonim timeline <recipe> <section>     each say and move with its line and second
-lonim narrate <recipe>                narrate the script
-lonim lint <recipe> [--json] [<section> ...]
+lonim timeline <project> <section>     each say and move with its line and second
+lonim narrate <project>                narrate the script
+lonim lint <project> [--json] [<section> ...]
                                           run the scene code without frames
-lonim validate [--json]               every check that does not render, on every recipe
-                                          of the project; fails on any error
-lonim render <recipe> [--frames] [--draft] [<section> ...]
-lonim section <recipe> <section> [--line N] [--final]
+lonim validate [--json]               every check that does not render, on every project
+                                          of the workspace; fails on any error
+lonim render <project> [--frames] [--draft] [<section> ...]
+lonim section <project> <section> [--line N] [--final]
                                           render one section, or the paragraph of line N
-lonim profile <recipe> [<section>]    one render from scratch: time against video
+lonim profile <project> [<section>]    one render from scratch: time against video
                                           length, and where it goes
-lonim status [<recipe>]               each recipe's stages
-lonim review-pack <recipe> [<section>]
+lonim status [<project>]               each project's stages
+lonim review-pack <project> [<section>]
                                           per section: move stills, motion sheets,
                                           storyboard entry and script with sources
-lonim stills <recipe>                 save one review still per storyboard move
-lonim sheet <recipe>                  make contact sheets of the review stills`;
+lonim stills <project>                 save one review still per storyboard move
+lonim sheet <project>                  make contact sheets of the review stills`;
 
 /** The parsed command line after the command. */
 export interface Args {
@@ -65,7 +64,7 @@ export interface Args {
 }
 
 // The options that take a value, with what the value is.
-const VALUED: Readonly<Record<string, string>> = { "--line": "a scene.ts line number", "--port": "a port number" };
+const VALUED: Readonly<Record<string, string>> = { "--line": "a scene module line number", "--port": "a port number" };
 
 /** Parses the arguments after the command; `allowed` are its options. */
 export function parse(argv: readonly string[], allowed: readonly string[]): Args {
@@ -98,11 +97,11 @@ const OPTIONS: Readonly<Record<string, readonly string[]>> = {
   web: ["--port"],
 };
 
-/** True for the commands that need no project. */
+/** True for the commands that need no workspace. */
 export const isHelp = (command: string | undefined): boolean =>
   command === undefined || command === "help" || command === "-h" || command === "--help";
 
-/** Runs the recipe commands of one command line; resolves true when clean. `web` is cli.ts's. */
+/** Runs the project commands of one command line; resolves true when clean. `web` is cli.ts's. */
 export async function run(
   capabilities: Capabilities<
     | ClockCapability
@@ -115,51 +114,50 @@ export async function run(
     | RunnerCapability
     | SpawnCapability
   >,
-  project: Project,
-  cwd: string,
+  workspace: Workspace,
   command: string,
   args: Args,
 ): Promise<boolean> {
   const json = args.flags.has("--json");
-  // The recipe (first positional) and `min..=max` more positionals.
-  const recipeOf = async (min: number, max: number): Promise<[Awaited<ReturnType<typeof loadRecipe>>, string[]]> => {
+  // The project (first positional) and `min..=max` more positionals.
+  const projectOf = async (min: number, max: number): Promise<[Project, string[]]> => {
     const [name, ...rest] = args.positional;
-    if (name === undefined) throw new Error(`missing <recipe>\n\n${USAGE}`);
+    if (name === undefined) throw new Error(`missing <project>\n\n${USAGE}`);
     if (rest.length < min || rest.length > max) throw new Error(`wrong number of arguments\n\n${USAGE}`);
-    return [await loadRecipe(capabilities, project, name, cwd), rest];
+    return [pickProject(await capabilities.runner.projects(), name), rest];
   };
-  const recipe = async (): Promise<Awaited<ReturnType<typeof loadRecipe>>> => (await recipeOf(0, 0))[0];
+  const project = async (): Promise<Project> => (await projectOf(0, 0))[0];
   switch (command) {
     case "build":
-      return commands.build(capabilities, project, await recipe());
+      return commands.build(capabilities, workspace, await project());
     case "narrate":
-      return commands.narrate(capabilities, project, await recipe());
+      return commands.narrate(capabilities, workspace, await project());
     case "check":
-      return commands.check(capabilities, project, await recipe(), json);
+      return commands.check(capabilities, workspace, await project(), json);
     case "validate":
       if (args.positional.length) throw new Error(`wrong number of arguments\n\n${USAGE}`);
-      return commands.validate(capabilities, project, json);
+      return commands.validate(capabilities, workspace, json);
     case "script":
-      return commands.script(capabilities, project, await recipe());
+      return commands.script(capabilities, workspace, await project());
     case "storyboard":
-      return commands.storyboard(capabilities, project, await recipe());
+      return commands.storyboard(capabilities, workspace, await project());
     case "guard": {
-      const [r, more] = await recipeOf(0, 1);
-      return commands.guard(capabilities, project, r, more[0] ?? "origin/main");
+      const [r, more] = await projectOf(0, 1);
+      return commands.guard(capabilities, workspace, r, more[0] ?? "origin/main");
     }
     case "timeline": {
-      const [r, more] = await recipeOf(1, 1);
-      return commands.timeline(capabilities, project, r, more[0] ?? "");
+      const [r, more] = await projectOf(1, 1);
+      return commands.timeline(capabilities, workspace, r, more[0] ?? "");
     }
     case "lint": {
-      const [r, only] = await recipeOf(0, Infinity);
-      return commands.lint(capabilities, project, r, only, json);
+      const [r, only] = await projectOf(0, Infinity);
+      return commands.lint(capabilities, workspace, r, only, json);
     }
     case "render": {
-      const [r, only] = await recipeOf(0, Infinity);
+      const [r, only] = await projectOf(0, Infinity);
       return commands.renderCommand(
         capabilities,
-        project,
+        workspace,
         r,
         args.flags.has("--frames"),
         only,
@@ -167,10 +165,10 @@ export async function run(
       );
     }
     case "section": {
-      const [r, more] = await recipeOf(1, 1);
+      const [r, more] = await projectOf(1, 1);
       return commands.section(
         capabilities,
-        project,
+        workspace,
         r,
         more[0] ?? "",
         args.flags.has("--final"),
@@ -178,35 +176,32 @@ export async function run(
       );
     }
     case "profile": {
-      const [r, more] = await recipeOf(0, 1);
-      return commands.profile(capabilities, project, r, more[0] ?? null);
+      const [r, more] = await projectOf(0, 1);
+      return commands.profile(capabilities, workspace, r, more[0] ?? null);
     }
     case "status": {
       const [name, ...rest] = args.positional;
       if (rest.length) throw new Error(`wrong number of arguments\n\n${USAGE}`);
-      const recipes =
-        name === undefined
-          ? await allRecipes(capabilities, project)
-          : [await loadRecipe(capabilities, project, name, cwd)];
-      return commands.status(capabilities, project, recipes);
+      const all = await capabilities.runner.projects();
+      const projects = name === undefined ? all : [pickProject(all, name)];
+      return commands.status(capabilities, workspace, projects);
     }
     case "review-pack": {
-      const [r, more] = await recipeOf(0, 1);
-      return commands.reviewPack(capabilities, project, r, more[0] ?? null);
+      const [r, more] = await projectOf(0, 1);
+      return commands.reviewPack(capabilities, workspace, r, more[0] ?? null);
     }
     case "stills":
-      return commands.stills(capabilities, project, await recipe());
+      return commands.stills(capabilities, workspace, await project());
     case "sheet":
-      return commands.sheet(capabilities, await recipe());
+      return commands.sheet(capabilities, await project());
     default:
       throw new Error(`unknown command ${command}\n\n${USAGE}`);
   }
 }
 
-/** The options of `web`: the recipe folders (default all of the project's) and the port. */
-export function webOptions(project: Project, cwd: string, args: Args): { folders: string[]; port: number } {
-  const folders = args.positional.length ? args.positional.map((f) => path.resolve(cwd, f)) : project.recipes;
-  return { folders, port: args.values.get("--port") ?? 0 };
+/** The options of `web`: the projects it lists (default all) and the port. */
+export function webOptions(args: Args): { only: string[]; port: number } {
+  return { only: args.positional, port: args.values.get("--port") ?? 0 };
 }
 
 /** The options of `command`. */

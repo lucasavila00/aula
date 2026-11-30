@@ -1,4 +1,4 @@
-// The engine's pure text rules (crates/lonim-recipe, lonim-narrate): script, storyboard
+// The engine's pure text rules (crates/lonim-project, lonim-narrate): script, storyboard
 // view, check, timeline, narration estimate, and the one diagnostic text format.
 import { engine } from "./generated/lonim.js";
 import type { Diagnostic, Location, SectionText } from "./generated/interfaces/lonim-engine-types.js";

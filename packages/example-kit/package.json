@@ -1,7 +1,7 @@
 {
   "name": "example-kit",
   "private": true,
-  "description": "An example userspace kit for lonim: a palette and theme, BalanceSheet and the few components that the example recipes use. A real project keeps its own kit; this one uses the lonim package like any user.",
+  "description": "An example userspace kit for lonim: a palette and theme, BalanceSheet and the few components that the example projects use. A real workspace keeps its own kit; this one uses the lonim package like any user.",
   "type": "module",
   "exports": {
     ".": "./index.ts"

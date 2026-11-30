@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
+import { defineProject, defineScene } from "@beff/lonim";
 import { describe, expect, test } from "vitest";
 
 import type { FsCapability } from "./capabilities.ts";
@@ -10,11 +11,11 @@ import { spoken } from "./guard.ts";
 import { subtitles } from "./media.ts";
 import { cueWindow, parseNarration } from "./narration.ts";
 import { Progress, clock } from "./progress.ts";
-import { findProject, loadRecipe, sectionIndex } from "./recipe.ts";
+import { findWorkspace, header, pickProject, projectsOf, sectionIndex } from "./project.ts";
 import { parse } from "./run.ts";
 
 describe("lonim CLI", () => {
-  test("a section is a folder name or its number", () => {
+  test("a section is its name or its number", () => {
     const names = ["00-title", "01-a", "02-b"];
     expect(sectionIndex(names, "02-b")).toBe(2);
     expect(sectionIndex(names, "1")).toBe(1);
@@ -30,35 +31,40 @@ describe("lonim CLI", () => {
     expect(() => parse(["--draft"], [])).toThrow(/^unknown option --draft/);
   });
 
-  test("the project is the nearest package.json with an lonim field; a recipe is a name or a folder", async () => {
+  test("the workspace is the nearest package.json with an lonim field; a project is a slug or an index", async () => {
     const capabilities = Capabilities.create<FsCapability>({ fs });
-    const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "lonim-project-")));
-    const recipe = path.join(root, "videos", "recipes", "demo");
-    await fs.mkdir(path.join(recipe, "01-one"), { recursive: true });
+    const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "lonim-workspace-")));
+    await fs.mkdir(path.join(root, "videos"), { recursive: true });
     await fs.writeFile(
       path.join(root, "package.json"),
-      JSON.stringify({ lonim: { recipes: ["videos/recipes"], output: "out", theme: "./theme.ts" } }),
+      JSON.stringify({ lonim: { entry: "videos/index.ts", output: "out", theme: "./theme.ts" } }),
     );
     await fs.writeFile(path.join(root, "videos", "package.json"), "{}");
-    await fs.writeFile(path.join(recipe, "recipe.json"), JSON.stringify({ title: "Demo", article: "a.md" }));
-    const project = await findProject(capabilities, path.join(root, "videos"));
-    expect(project).toEqual({
+    const workspace = await findWorkspace(capabilities, path.join(root, "videos"));
+    expect(workspace).toEqual({
       root,
-      recipes: [path.join(root, "videos", "recipes")],
+      entry: path.join(root, "videos", "index.ts"),
       output: path.join(root, "out"),
       theme: "./theme.ts",
     });
-    const byName = await loadRecipe(capabilities, project, "demo", root);
-    expect(byName.names).toEqual(["00-title", "01-one"]);
-    expect(byName.output).toBe(path.join(root, "out", "demo"));
-    expect(await loadRecipe(capabilities, project, "videos/recipes/demo", root)).toEqual(byName);
-    await fs.writeFile(
-      path.join(recipe, "recipe.json"),
-      JSON.stringify({ title: "Demo", article: "a.md", draft: true }),
-    );
-    await expect(loadRecipe(capabilities, project, "demo", root)).rejects.toThrow("must have the text fields");
-    await expect(loadRecipe(capabilities, project, "nope", root)).rejects.toThrow(/^No recipe 'nope'/);
     await fs.rm(root, { recursive: true });
+
+    const scene = defineScene({ heading: "Who absorbs the loss?", metaphor: "m" }, () => {});
+    const demo = defineProject({ title: "Démo: Two Columns", article: "a.md", sections: [scene] });
+    const [project] = projectsOf(workspace, [demo]);
+    expect(project?.slug).toBe("demo-two-columns");
+    expect(project?.names).toEqual(["00-title", "01-who-absorbs-the-loss"]);
+    expect(project?.output).toBe(path.join(root, "out", "demo-two-columns"));
+    expect(project && header(project)).toBe("# Démo: Two Columns\n");
+    const projects = projectsOf(workspace, [demo, defineProject({ title: "Other", article: "", sections: [scene] })]);
+    expect(pickProject(projects, "other")).toBe(projects[1]);
+    expect(pickProject(projects, "0")).toBe(projects[0]);
+    expect(() => pickProject(projects, "nope")).toThrow(/^No project 'nope': use one of \[demo-two-columns, other\]/);
+    expect(() => projectsOf(workspace, [demo, demo])).toThrow("give each project its own title");
+    // @ts-expect-error -- the runtime check of a section that is not a scene
+    expect(() => defineProject({ title: "T", article: "", sections: ["01-a/scene.ts"] })).toThrow(
+      'section 1 is the string "01-a/scene.ts", not a scene made by defineScene',
+    );
   });
 
   test("the guard reads each paragraph's spoken text without running the scene", () => {

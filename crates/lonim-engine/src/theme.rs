@@ -1,6 +1,6 @@
 //! The chrome of every video: the text constructor [`label`], and the [`Theme`] that a
-//! project gives (its colours and sizes) for the chapter card and the docked section label.
-//! The palette lives in the project's kit, not in the engine.
+//! workspace gives (its colours and sizes) for the chapter card and the docked section label.
+//! The palette lives in the workspace's kit, not in the engine.
 //!
 //! Layout: the frame is 14.2 × 8 units. The docked section label is at the top-left.
 //! Content stays in x ∈ [-6.8, 6.8], y ∈ [-3.5, 2.9]. Text sizes: 24–28 for key labels,
@@ -10,7 +10,7 @@ use lonim_core::shapes::line;
 use lonim_core::text::text;
 use lonim_core::{Color, DOWN, Kind, LEFT, Mob, RIGHT, UL, UP};
 
-/// The chrome a project's theme gives the engine: colours and text sizes of the title card,
+/// The chrome a workspace's theme gives the engine: colours and text sizes of the title card,
 /// the chapter card and the docked section label. The engine owns their layout.
 #[derive(Clone, Copy, Debug)]
 pub struct Theme {

@@ -1,24 +1,16 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-// One build of the first listed example recipe (packages/example-videos/examples), from
-// scratch, followed in one page. The server lists only the examples.
+import { EXAMPLES } from "../examples.ts";
+
+// One build of the first example project (packages/example-videos/examples), from scratch,
+// followed in one page. The server lists only the examples.
 test.describe.configure({ mode: "serial" });
 
-const EXAMPLES = new URL("../../example-videos/examples/", import.meta.url);
-const examples = readdirSync(EXAMPLES)
-  .toSorted()
-  .map((slug) => {
-    const recipe: { title: string } = JSON.parse(readFileSync(new URL(`${slug}/recipe.json`, EXAMPLES), "utf8"));
-    const sections = readdirSync(new URL(`${slug}/`, EXAMPLES)).filter((n) => /^\d\d-/.test(n));
-    const scenes = sections.every((n) => existsSync(new URL(`${slug}/${n}/scene.ts`, EXAMPLES)));
-    return { slug, title: recipe.title, listed: sections.length > 0 && scenes };
-  });
-const first = examples.find((example) => example.listed);
-if (!first) throw new Error("no example recipe has a scene in every section");
+const [first] = EXAMPLES;
+if (!first) throw new Error("no example project");
 const { slug, title } = first;
 let page: Page;
 
@@ -73,9 +65,8 @@ const chapter = (answer: Pick<Progress, "chapters">, index: number): Progress["c
   return found;
 };
 
-test("lists the recipes whose sections all have scenes", async () => {
-  const listed = examples.filter((example) => example.listed).map((example) => example.title);
-  await expect(page.locator("nav button")).toHaveText(listed);
+test("lists the example projects", async () => {
+  await expect(page.locator("nav button")).toHaveText(EXAMPLES.map((example) => example.title));
 });
 
 // The build's progress at the moment playback started.

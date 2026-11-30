@@ -9,8 +9,8 @@ import { expect, test } from "vitest";
 import type { SectionText } from "@beff/lonim/text";
 import type { FsCapability } from "./capabilities.ts";
 import { Parsers, type SectionMeta } from "./parsers.ts";
-import { findProject, loadRecipe } from "./recipe.ts";
-import { buildSection, sectionText } from "./runner.ts";
+import { findWorkspace, pickProject } from "./project.ts";
+import { buildSection, loadProjects, sectionText } from "./runner.ts";
 import { sectionMeta } from "./web/stream.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -37,29 +37,29 @@ function narrate(text: SectionText): SectionMeta {
 // The two-columns example scene runs in Node on the WebAssembly engine, as `lonim web` builds it.
 test("the two-columns scene compiles to Lottie against a fake narration", async () => {
   const capabilities = Capabilities.create<FsCapability>({ fs });
-  const project = await findProject(capabilities, ROOT);
-  const recipe = await loadRecipe(capabilities, project, "two-columns", ROOT);
-  // The project's theme module, found as cli.ts finds it: the CLI imports no userspace package.
-  const themeFile = createRequire(path.join(ROOT, "package.json")).resolve(project.theme);
+  const workspace = await findWorkspace(capabilities, ROOT);
+  // The workspace's theme module, found as cli.ts finds it: the CLI imports no userspace package.
+  const themeFile = createRequire(path.join(ROOT, "package.json")).resolve(workspace.theme);
   const { theme } = Parsers.ThemeModule.parse(await import(pathToFileURL(themeFile).href));
-  const runner = { root: ROOT, theme };
+  const runner = { ...workspace, theme };
+  const project = pickProject(await loadProjects(capabilities, runner), "two-columns");
 
-  const text = await sectionText(capabilities, runner, recipe, 1);
+  const text = await sectionText(capabilities, runner, project, 1);
   expect(text.diagnostics).toEqual([]);
   if (text.text === undefined) throw new Error("no text");
   expect(text.text.heading).toBe("A bank in two columns");
   expect(text.text.paragraphs.map((p) => p.says.length)).toEqual([2, 2]);
 
-  const meta = JSON.stringify(sectionMeta(narrate(text.text), 1, recipe.names.length));
+  const meta = JSON.stringify(sectionMeta(narrate(text.text), 1, project.names.length));
   // The fake narrator starts the first paragraph right after the heading, before the heading
   // animation ends, so lint finds the first play late. (Vitest transforms the scene module, so
   // its lines are not checked here; runner.test.ts checks them under plain Node.)
-  const linted = await buildSection(capabilities, runner, recipe, 1, meta, { lint: true, text: text.text });
+  const linted = await buildSection(capabilities, runner, project, 1, meta, { lint: true, text: text.text });
   expect(linted.diagnostics.map((d) => [d.severity, d.code, d.message])).toEqual([
     ["warning", "W-LINT-LATE", "the code below this say starts 1.0s after its first word"],
   ]);
 
-  const built = await buildSection(capabilities, runner, recipe, 1, meta, { text: text.text });
+  const built = await buildSection(capabilities, runner, project, 1, meta, { text: text.text });
   expect(built.ok).toBe(true);
   // The video covers the fake narration: 22 words at a quarter second.
   expect(built.frames).toBeGreaterThanOrEqual(Math.ceil(5.5 * 15));

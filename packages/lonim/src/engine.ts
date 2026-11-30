@@ -1108,7 +1108,7 @@ export interface Chapter {
   metaphor: string;
 }
 
-/** A paragraph header: `sources` are paths from the project root, or `["recap"]`. */
+/** A paragraph header: `sources` are paths from the workspace root, or `["recap"]`. */
 export interface Paragraph {
   sources: readonly string[];
   mechanism: string;
@@ -1146,6 +1146,75 @@ export function defineScene(chapter: Chapter, body: (s: Scene) => void): SceneDe
 /** True for a value that defineScene made. */
 export function isSceneDefinition(v: unknown): v is SceneDefinition {
   return typeof v === "object" && v !== null && SCENE in v;
+}
+
+const PROJECT = Symbol("lonim.project");
+
+/** The fields of `defineProject`: one video. */
+export interface ProjectFields {
+  /** The video title: the title card (section 0) and, as a slug, the project's name. */
+  title: string;
+  /** The source article: it sets the topic and scope. */
+  article: string;
+  /** The storyboard header: recurring objects, symbols and colour rules. */
+  storyboard?: string;
+  /** Spoken forms of the script's math: LaTeX to English. */
+  readings?: Readonly<Record<string, string>>;
+  /** The sections, in order: the default exports of their scene modules. */
+  sections: readonly SceneDefinition[];
+}
+
+/** What `defineProject` returns. */
+export interface ProjectDefinition extends Required<ProjectFields> {
+  readonly [PROJECT]: true;
+  /** The defineProject call (an absolute file path, line and column). */
+  readonly place: Location;
+}
+
+function projectError(message: string, hint: string): never {
+  throw new KitError("E-PROJECT-DEFINE", message, hint);
+}
+
+/** `export default defineProject({ title, article, storyboard, readings, sections })`: one
+ * video. Makes no engine call. */
+export function defineProject(fields: ProjectFields): ProjectDefinition {
+  const site = getCallSites()[1];
+  const place: Location =
+    site === undefined
+      ? { file: "", line: 0, col: 0 }
+      : { file: sitePath(site.scriptName), line: site.lineNumber, col: site.columnNumber };
+  const { title, article, storyboard = "", readings = {}, sections } = fields;
+  if (typeof title !== "string" || title.trim() === "")
+    projectError("defineProject: title must be a text", "give the video title");
+  if (typeof article !== "string") projectError("defineProject: article must be a text", "name the source article");
+  if (typeof storyboard !== "string")
+    projectError("defineProject: storyboard must be a text", "write the storyboard header as a text");
+  if (typeof readings !== "object" || readings === null || Object.values(readings).some((v) => typeof v !== "string")) {
+    projectError(
+      "defineProject: readings must map LaTeX to spoken English texts",
+      'write readings: { "\\frac{a}{b}": "a over b" }',
+    );
+  }
+  if (!Array.isArray(sections) || sections.length === 0) {
+    projectError(
+      "defineProject: sections must be a list of at least one scene",
+      "import each section's scene module and list them in order",
+    );
+  }
+  sections.forEach((s, i) => {
+    if (!isSceneDefinition(s)) {
+      projectError(
+        `defineProject: section ${String(i + 1)} is ${describe(s)}, not a scene made by defineScene`,
+        "import the default export of the section's scene module",
+      );
+    }
+  });
+  return { [PROJECT]: true, title, article, storyboard, readings, sections, place };
+}
+
+/** True for a value that defineProject made. */
+export function isProjectDefinition(v: unknown): v is ProjectDefinition {
+  return typeof v === "object" && v !== null && PROJECT in v;
 }
 
 /** The section being built: the rows of the scene format. Each row records its place (the

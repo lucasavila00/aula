@@ -41,7 +41,7 @@ export function diagnosticsOf(e: unknown): Diagnostic[] {
   return [error("E-TOOL", e instanceof Error ? e.message : String(e))];
 }
 
-/** `d` with its source line from the file under `root` (the project root), when it has a
+/** `d` with its source line from the file under `root` (the workspace root), when it has a
  * location, no source yet, and the file has that line. */
 export async function withSource(
   capabilities: Capabilities<FsCapability>,

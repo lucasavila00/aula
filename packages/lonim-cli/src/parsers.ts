@@ -8,25 +8,17 @@ import type { Theme } from "@beff/lonim/text";
 import type { DiagnosticJson } from "./problems.ts";
 import type { Progress, SeekQuery, Videos } from "./web/types.ts";
 
-/** `recipe.json`: one video. */
-export interface RecipeJson {
-  /** The video title (section 0). */
-  title: string;
-  /** The source article. */
-  article: string;
-}
-
-/** The "lonim" field of a project's package.json; paths relative to that folder. */
+/** The "lonim" field of a workspace's package.json; paths relative to that folder. */
 export interface LonimConfig {
-  /** The folders of recipes. */
-  recipes: string[];
-  /** The output folder: one subfolder per recipe. */
+  /** The entry module: its default export lists the projects. */
+  entry: string;
+  /** The output folder: one subfolder per project. */
   output: string;
   /** The module (specifier, resolved from this folder) whose `theme` export styles the chrome. */
   theme: string;
 }
 
-/** The theme module of a project: its `theme` export. */
+/** The theme module of a workspace: its `theme` export. */
 export interface ThemeModule {
   theme: Theme;
 }
@@ -93,7 +85,7 @@ export interface NativeVideoReport {
 /** The `--json` document of a command that prints diagnostics. */
 export interface DiagnosticsDocument {
   command: string;
-  recipe: string | null;
+  project: string | null;
   diagnostics: DiagnosticJson[];
   summary: { errors: number; warnings: number };
 }
@@ -104,13 +96,12 @@ export type CheckDocument = DiagnosticsDocument & {
   narration: string;
 };
 
-/** `validate --json`: with one row per recipe. */
+/** `validate --json`: with one row per project. */
 export type ValidateDocument = DiagnosticsDocument & {
-  recipes: { recipe: string; errors: number; warnings: number; todos: number }[];
+  projects: { project: string; errors: number; warnings: number; todos: number }[];
 };
 
 export const Parsers = parse.buildParsers<{
-  RecipeJson: RecipeJson;
   PackageJson: PackageJson;
   NarrationMeta: NarrationMeta;
   ThemeModule: ThemeModule;

@@ -272,7 +272,7 @@ interface engine {
   }
   constants: func() -> engine-constants;
 
-  /// The chrome of a project (its kit exports it): colours and text sizes of the title card,
+  /// The chrome of a workspace (its kit exports it): colours and text sizes of the title card,
   /// the chapter card and the docked section label. The engine owns their layout.
   record theme {
     background: color,

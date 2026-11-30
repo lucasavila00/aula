@@ -1,4 +1,4 @@
-# oxfmt formats our JS and TS only: recipe text, storyboards and JSON stay byte for byte.
+# oxfmt formats our JS and TS only: project text, storyboards and JSON stay byte for byte.
 **/*.md
 **/*.json
 **/*.jsonc

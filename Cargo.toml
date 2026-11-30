@@ -19,7 +19,7 @@ lonim-core = { path = "crates/lonim-core" }
 lonim-diagnostic = { path = "crates/lonim-diagnostic" }
 lonim-engine = { path = "crates/lonim-engine" }
 lonim-lock = { path = "crates/lonim-lock" }
-lonim-recipe = { path = "crates/lonim-recipe" }
+lonim-project = { path = "crates/lonim-project" }
 lonim-lottie = { path = "crates/lonim-lottie" }
 lonim-narrate = { path = "crates/lonim-narrate" }
 rustybuzz = "0.20"

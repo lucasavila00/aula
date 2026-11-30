@@ -1,6 +1,6 @@
 /**
  * The example palette. A userspace kit picks its own colours; these serve only the example
- * recipes. Each colour keeps one meaning in every example:
+ * projects. Each colour keeps one meaning in every example:
  *
  * - ASSET  teal: assets, inflows, protected or safe.
  * - LIAB   blue: liabilities, claims, money owed.

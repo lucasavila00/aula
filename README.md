@@ -1,6 +1,6 @@
 # lonim: narrated explainer videos from scene modules
 
-lonim makes a video from a narrated script. The pictures show the mechanisms that the narrator describes. Each video is a recipe: one TypeScript scene module per section, written with the Manim CE API. Each scene holds the spoken script, the storyboard notes and the animations, in time order.
+lonim makes a video from a narrated script. The pictures show the mechanisms that the narrator describes. Each video is a project: one TypeScript module that lists one scene module per section, written with the Manim CE API. Each scene holds the spoken script, the storyboard notes and the animations, in time order.
 
 - The engine is a Rust WebAssembly component under a thin TypeScript layer (`@beff/lonim`). It runs each scene on the narration clock and records the section as Lottie.
 - The `lonim` command (`@beff/lonim-cli`) narrates with Kokoro, checks and lints the scenes, draws the frames with a native tool, assembles the video with ffmpeg, and serves a web player.
@@ -30,29 +30,52 @@ pnpm install
 
 `pnpm install` builds the engine component and the Beff validators (`generated/`, ignored by Git). In a checkout, the CLI builds the engine again when a crate source changes, and builds the native tool with Cargo on its first use. Scene and kit edits need no compile.
 
-## Project
+## Workspace
 
-A project is a folder whose `package.json` has a `"lonim"` field. It names the recipe folders, the output folder and the theme module (the module whose `theme` export sets the colours and sizes of the title card, chapter card and docked heading). This repository's root is a project:
+A workspace is a folder whose `package.json` has a `"lonim"` field. It names the entry module, the output folder and the theme module (the module whose `theme` export sets the colours and sizes of the title card, chapter card and docked heading). This repository's root is a workspace:
 
 ```json
 "lonim": {
-  "recipes": ["packages/example-videos/recipes", "packages/example-videos/examples"],
+  "entry": "packages/example-videos/index.ts",
   "output": "output",
   "theme": "example-kit"
 }
 ```
 
-Run every command in the project as `pnpm lonim <command>`. `pnpm lonim help` prints the full usage.
+The entry module's default export lists the projects, in order. `lonim` loads only this module, and with it everything that it imports:
 
-## Recipes
+```ts
+import bank from "./projects/bank-funding-and-solvency/index.ts";
+import twoColumns from "./examples/two-columns/index.ts";
 
-Each video is one recipe folder, `<recipes folder>/<slug>/`:
+export default [bank, twoColumns];
+```
 
-- `recipe.json`: the `title` and the source `article`;
-- `storyboard.md`: the storyboard header: recurring objects, symbols and colour rules;
-- `NN-<section>/scene.ts`, one per section, in order;
-- `components.ts`: pictures that only this recipe uses, only if it needs them;
-- `readings.json`: spoken forms for math, only if the script has math.
+Run every command in the workspace as `pnpm lonim <command>`. `pnpm lonim help` prints the full usage.
+
+## Projects
+
+Each video is one project: a module whose default export comes from `defineProject`. It imports everything that it uses:
+
+```ts
+import { defineProject } from "@beff/lonim";
+import twoColumns from "./a-bank-in-two-columns.ts";
+import aRun from "./how-a-run-feeds-itself.ts";
+
+export default defineProject({
+  title: "Bank Funding and Solvency",
+  article: "docs/bank-funding-and-solvency.md",
+  storyboard: "Recurring objects, symbols and colour rules …",
+  readings: { "\\frac{a}{b}": "a over b" },
+  sections: [twoColumns, aRun],
+});
+```
+
+- `title` is the title card. Its slug (`bank-funding-and-solvency`) names the project in commands and outputs.
+- `article` is the source article: it sets the topic and scope.
+- `storyboard` is the storyboard header: recurring objects, symbols and colour rules.
+- `readings` are the spoken forms of math (LaTeX to English), only if the script has math.
+- `sections` are the scene modules, in order. File names are free. Pictures that only this project uses are ordinary imports, such as `./components.ts`.
 
 Voice, narration and render settings are fixed defaults, the same for every video.
 
@@ -88,59 +111,59 @@ export default defineScene(
 
 ## Kits
 
-A kit is a userspace package of components, a palette and a `theme`. lonim ships none: each project writes its own. `packages/example-kit` is an example of a userspace kit, with only what the example recipes need. It exports one namespace object, `kit` (`kit.BalanceSheet`), and imports `m` from `@beff/lonim` like any user.
+A kit is a userspace package of components, a palette and a `theme`. lonim ships none: each workspace writes its own. `packages/example-kit` is an example of a userspace kit, with only what the example projects need. It exports one namespace object, `kit` (`kit.BalanceSheet`), and imports `m` from `@beff/lonim` like any user.
 
 ## Commands
 
-A `<recipe>` argument is a recipe folder, or the name of one in the recipe folders of the project. `<section>` is a section folder name, such as `02-how-a-run-feeds-itself`, or its number (0 is the title card).
+A `<project>` argument is the slug of a project's title, or its index in the entry's list. `<section>` is a section name, such as `02-how-a-run-feeds-itself` (its number and the slug of its heading), or its number (0 is the title card).
 
 ```bash
-lonim build <recipe>       # the final video: narrate, check, lint, render, assemble, verify sync
-lonim validate             # every check that does not render, on all recipes; CI runs it
+lonim build <project>       # the final video: narrate, check, lint, render, assemble, verify sync
+lonim validate             # every check that does not render, on all projects; CI runs it
 lonim web                  # watch any video in a browser, building it while it plays
-lonim check <recipe>       # script and storyboard rules, move spacing; prints narration length
-lonim script <recipe>      # the narration with sources and lines
-lonim storyboard <recipe>  # the storyboard notes with lines
-lonim timeline <recipe> <section>     # each say and move with its line and second
-lonim lint <recipe> [<section> ...]   # all scene code and engine checks, no frames
-lonim section <recipe> <section> [--line N]   # lint and a 5 fps render of one section, with stills
-lonim guard <recipe>       # the spoken text did not change (against origin/main)
-lonim narrate <recipe>
-lonim render <recipe> [--frames] [--draft] [<section> ...]
-lonim stills <recipe>
-lonim sheet <recipe>
-lonim status [<recipe>]
-lonim review-pack <recipe> [<section>]
-lonim profile <recipe> [<section>]
+lonim check <project>       # script and storyboard rules, move spacing; prints narration length
+lonim script <project>      # the narration with sources and lines
+lonim storyboard <project>  # the storyboard notes with lines
+lonim timeline <project> <section>     # each say and move with its line and second
+lonim lint <project> [<section> ...]   # all scene code and engine checks, no frames
+lonim section <project> <section> [--line N]   # lint and a 5 fps render of one section, with stills
+lonim guard <project>       # the spoken text did not change (against origin/main)
+lonim narrate <project>
+lonim render <project> [--frames] [--draft] [<section> ...]
+lonim stills <project>
+lonim sheet <project>
+lonim status [<project>]
+lonim review-pack <project> [<section>]
+lonim profile <project> [<section>]
 ```
 
-`check`, `lint` and `validate` take `--json`. Every problem is a diagnostic with a stable code (`E-*` errors; `W-CHECK-*`, `W-LINT-*` and `W-GUARD-*` warnings) and a `scene.ts:line` address. GUIDE.md lists the codes.
+`check`, `lint` and `validate` take `--json`. Every problem is a diagnostic with a stable code (`E-*` errors; `W-CHECK-*`, `W-LINT-*` and `W-GUARD-*` warnings) and a `file:line:col` address in the module that has the error. GUIDE.md lists the codes.
 
-`build` stops at the first failure and gives the reason. `validate` prints one line per recipe (`<slug>: N errors, M warnings, T open todos`) and a total, and exits non-zero on any error.
+`build` stops at the first failure and gives the reason. `validate` prints one line per project (`<slug>: N errors, M warnings, T open todos`) and a total, and exits non-zero on any error.
 
-`web` prints the address of a local page. The page lists every recipe whose sections all have scenes; a move still `todo` holds the picture, so a written recipe plays as an animatic. One click builds and plays the video: the server narrates section by section and builds each section's Lottie as soon as its narration exists. The narration audio is the clock. A seek into a section not built yet makes the server build that section next.
+`web` prints the address of a local page. The page lists every project (or only the projects that `lonim web <project> ...` names); a move still `todo` holds the picture, so a written project plays as an animatic. Each page load and each build imports the entry again, so edits show without a restart. One click builds and plays the video: the server narrates section by section and builds each section's Lottie as soon as its narration exists. The narration audio is the clock. A seek into a section not built yet makes the server build that section next.
 
 ## Outputs
 
-All output of a recipe goes to `<output>/<slug>/`:
+All output of a project goes to `<output>/<slug>/`:
 
-- `script.md`, `narration.wav`, `narration.mp3` and `narration.meta.json` (the word timings);
+- `script.md`, `readings.json`, `narration.wav`, `narration.mp3` and `narration.meta.json` (the word timings);
 - `video.mp4` and `video-draft.mp4`, with `subtitles.srt`;
 - one Lottie file per section, and `sections-15fps/` and `sections-5fps/`;
-- `frames/`: one still per move, named by section and scene line (`s02-L0131.png`), and contact sheets;
+- `frames/`: one still per move, named by section and scene module line (`s02-L0131.png`), and contact sheets;
 - `polish/<section>/`: the output of `lonim section`;
 - `review/<NN>-<section>/`: the output of `lonim review-pack`.
 
 ## Pipeline
 
 1. `narrate.py` (Python, in `@beff/lonim-cli`, run with `uv run`) speaks the joined script with Kokoro v1.0 and the `bf_emma` voice: on the GPU with MLX on Apple Silicon, on ONNX Runtime's CPU provider elsewhere. It maps Kokoro's phoneme durations to word times.
-2. Each section's `scene.ts` runs in Node on the narration clock, on the engine component. The engine records one Lottie file per section and reports the `W-LINT-*` checks.
+2. Each section's scene module runs in Node on the narration clock, on the engine component. The engine records one Lottie file per section and reports the `W-LINT-*` checks.
 3. The native tool `lonim-render` draws the Lottie frames with velato on vello_cpu, pipes them to ffmpeg, and makes the stills and contact sheets.
 4. The CLI assembles `video.mp4` from the sections with the narration and subtitles, and checks the sync.
 
 ## Locks
 
-`narrate`, `render` and `build` hold a lock for their recipe (`.cache/lonim/<slug>.lock`): a second one for the same recipe fails immediately. Narration and frame renders wait for the host-wide heavy lock (`~/.cache/lonim/heavy.lock`), so one heavy job runs on the machine at a time. `lonim web` holds it for one section at a time. Do not write wait loops around these commands; the locks do the waiting.
+`narrate`, `render` and `build` hold a lock for their project (`.cache/lonim/<slug>.lock`): a second one for the same project fails immediately. Narration and frame renders wait for the host-wide heavy lock (`~/.cache/lonim/heavy.lock`), so one heavy job runs on the machine at a time. `lonim web` holds it for one section at a time. Do not write wait loops around these commands; the locks do the waiting.
 
 ## Reproducibility
 
@@ -157,8 +180,8 @@ Text uses the vendored Nunito Sans (`crates/lonim-core/fonts/`, SIL OFL).
 - `packages/lonim-cli` (`@beff/lonim-cli`, published): the runner, the CLI and its commands, media, the native tool and the web server (`src/`), the built web player (`web/app/`) and the narration script (`narration/`, a uv project).
 - `packages/lonim-render-<platform>` (`@beff/lonim-render-<platform>`, published): the prebuilt native tool, added at release.
 - `packages/lonim-app` (private): the web player of `lonim web`, in TypeScript. Vite builds it into `packages/lonim-cli/web/app/` (`pnpm install` and the CLI's `pnpm build` do this), and the CLI package ships the build.
-- `packages/example-kit`, `packages/example-videos` and `packages/web-tests` (private): an example userspace kit, the example recipes (`bank-funding-and-solvency`, and the small `two-columns` examples), and the Playwright tests of the web player.
-- `crates/`: the Rust engine (`lonim-core`, `-engine`, `-diagnostic`, `-lottie`, `-recipe`, `-narrate`), the engine component (`lonim-wasm`, with its WIT package `lonim:engine`), the native tool (`lonim-render`) and the locks (`lonim-lock`).
+- `packages/example-kit`, `packages/example-videos` and `packages/web-tests` (private): an example userspace kit, the example projects (`projects/bank-funding-and-solvency`, the small `examples/two-columns` examples, and the entry `index.ts`), and the Playwright tests of the web player.
+- `crates/`: the Rust engine (`lonim-core`, `-engine`, `-diagnostic`, `-lottie`, `-project`, `-narrate`), the engine component (`lonim-wasm`, with its WIT package `lonim:engine`), the native tool (`lonim-render`) and the locks (`lonim-lock`).
 
 ## Development
 

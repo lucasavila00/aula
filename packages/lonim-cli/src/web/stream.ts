@@ -28,7 +28,8 @@ import type {
 import { startNarrator, type Narrator } from "../narrate.ts";
 import type { SectionMeta } from "../parsers.ts";
 import { Problems } from "../problems.ts";
-import type { Project, Recipe } from "../recipe.ts";
+import type { Workspace, Project } from "../project.ts";
+import { writeReadings } from "../project.ts";
 import { estimateSeconds, headings, writeScript } from "../texts.ts";
 import type { Chapter, Progress } from "./types.ts";
 
@@ -150,25 +151,25 @@ export class Build extends EventEmitter {
   }
 }
 
-/** Narrates and publishes `recipe` section by section, reporting to `build`. */
+/** Narrates and publishes `project` section by section, reporting to `build`. */
 export async function run(
   capabilities: StreamCapabilities,
+  workspace: Workspace,
   project: Project,
-  recipe: Recipe,
   build: Build,
 ): Promise<void> {
   const started = capabilities.clock.now();
   const say = (text: string): void => {
     const seconds = Math.floor((capabilities.clock.now() - started) / 1000);
     const line = `[${String(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, "0")}] ${text}`;
-    capabilities.log.out(`${recipe.slug}: ${line}`);
+    capabilities.log.out(`${project.slug}: ${line}`);
     build.log.push(line);
   };
   try {
-    await stream(capabilities, project, recipe, build, say);
+    await stream(capabilities, workspace, project, build, say);
   } catch (error) {
     const message = errorText(capabilities, error);
-    capabilities.log.out(`${recipe.slug}: ${message}`);
+    capabilities.log.out(`${project.slug}: ${message}`);
     build.log.push(...message.split("\n"));
     build.error = build.log.slice(-12).join("\n");
   } finally {
@@ -197,24 +198,25 @@ async function stream(
     | RunnerCapability
     | SpawnCapability
   >,
+  workspace: Workspace,
   project: Project,
-  recipe: Recipe,
   build: Build,
   say: (text: string) => void,
 ): Promise<void> {
-  const folder = join(recipe.output, "watch");
+  const folder = join(project.output, "watch");
   await capabilities.fs.rm(folder, { recursive: true, force: true });
   await capabilities.fs.mkdir(folder, { recursive: true });
-  const total = recipe.names.length;
-  const script = await writeScript(capabilities, project, recipe);
-  const titles = [recipe.title, ...(await headings(capabilities, project, recipe))];
-  const estimated = await estimateSeconds(capabilities, script, recipe.readings);
+  const total = project.names.length;
+  const script = await writeScript(capabilities, workspace, project);
+  const titles = [project.title, ...(await headings(capabilities, workspace, project))];
+  const readings = await writeReadings(capabilities, project);
+  const estimated = await estimateSeconds(capabilities, script, readings);
   build.start(
     titles,
-    recipe.names.map((_, i) => estimated[i] ?? 0),
+    project.names.map((_, i) => estimated[i] ?? 0),
   );
 
-  const releaseRecipe = await capabilities.locks.recipe(recipe.slug);
+  const releaseProject = await capabilities.locks.project(project.slug);
   // The heavy lock is held for one section at a time: another heavy job can run between two
   // sections, and a seek made while the build waits for the lock still decides what it builds.
   const heavy = (): Promise<Release> =>
@@ -236,7 +238,7 @@ async function stream(
       try {
         const index = build.next();
         if (index === null) break;
-        narrator ??= await startNarrator(capabilities, script, recipe.readings, join(recipe.output, ".sections"));
+        narrator ??= await startNarrator(capabilities, script, readings, join(project.output, ".sections"));
         doing(build, say, "Narrating", index);
         const section = await narrator.section(index);
         const meta = sectionMeta(section.meta, index, total);
@@ -244,7 +246,7 @@ async function stream(
         doing(build, say, "Building", index);
         // The runner writes the Lottie file atomically.
         const lottiePath = join(folder, `${name(index)}.json`);
-        const result = await capabilities.runner.buildSection(recipe, index, JSON.stringify(meta), {
+        const result = await capabilities.runner.buildSection(project, index, JSON.stringify(meta), {
           fps: 15,
           lint: false,
           cues: null,
@@ -253,7 +255,7 @@ async function stream(
         });
         if (!result.ok) {
           const errors = result.diagnostics.map((d) => capabilities.engine.renderDiagnostic(d)).join("\n");
-          throw new Error(`section ${String(index)} (${recipe.names[index] ?? ""}) failed to compile:\n${errors}`);
+          throw new Error(`section ${String(index)} (${project.names[index] ?? ""}) failed to compile:\n${errors}`);
         }
         build.built(index, section.samples.length / SAMPLE_RATE);
         say(`published section ${String(index)}`);
@@ -264,7 +266,7 @@ async function stream(
     say("done");
   } finally {
     await narrator?.close();
-    await releaseRecipe();
+    await releaseProject();
   }
 }
 

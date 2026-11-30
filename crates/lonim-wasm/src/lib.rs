@@ -644,7 +644,7 @@ impl Guest for Component {
         text::check(texts, narration)
     }
     fn narration_length(seconds: f64) -> String {
-        lonim_recipe::storyboard::narration_length(seconds)
+        lonim_project::storyboard::narration_length(seconds)
     }
     fn timeline(
         narration: String,

@@ -7,7 +7,7 @@ import type { spawn } from "node:child_process";
 import type * as fsPromises from "node:fs/promises";
 
 import type { Diagnostic, SectionText } from "@beff/lonim/text";
-import type { Recipe } from "./recipe.ts";
+import type { Project } from "./project.ts";
 
 /** The file operations the tools use: a subset of `node:fs/promises`. */
 export type FsLike = Pick<
@@ -30,10 +30,10 @@ export type SpawnCapability = Capability<"spawn", typeof spawn>;
 export type Release = () => Promise<void>;
 
 /** The process locks: the host-wide heavy lock (waits; shared inside the process) and the lock
- * of one recipe (fails at once when another process holds it). */
+ * of one project (fails at once when another process holds it). */
 export interface LocksLike {
   heavy(options: { onWait?: () => void }): Promise<Release>;
-  recipe(slug: string): Promise<Release>;
+  project(slug: string): Promise<Release>;
 }
 export type LocksCapability = Capability<"locks", LocksLike>;
 
@@ -64,12 +64,14 @@ export interface RunResult {
   diagnostics: Diagnostic[];
 }
 
-/** The scene runner of the project (node-engine's runner, bound to the project root in cli.ts):
+/** The scene runner of the workspace (node-engine's runner, bound to the workspace root in cli.ts):
  * the text pass and the render pass of a section. */
 export interface RunnerLike {
-  sectionText(recipe: Recipe, index: number): Promise<RunResult & { text?: SectionText | undefined }>;
+  /** The workspace's projects: its entry module, imported fresh. Throws Problems. */
+  projects(): Promise<Project[]>;
+  sectionText(project: Project, index: number): Promise<RunResult & { text?: SectionText | undefined }>;
   buildSection(
-    recipe: Recipe,
+    project: Project,
     index: number,
     metaJson: string,
     options: { fps: number; lint: boolean; cues: string | null; text: SectionText | null; lottiePath: string | null },
@@ -83,7 +85,7 @@ export interface EngineLike {
   scriptMarkdown(title: string, texts: readonly SectionText[], places: boolean): string;
   storyboardView(header: string, texts: readonly SectionText[]): string;
   /** The GUIDE.md rules on the texts against a narration (JSON text); `existing` are the
-   * paragraph sources that exist (paths from the project root). */
+   * paragraph sources that exist (paths from the workspace root). */
   check(texts: readonly SectionText[], narrationJson: string): Diagnostic[];
   narrationLength(seconds: number): string;
   timeline(narrationJson: string, index: number, text: SectionText): string[];

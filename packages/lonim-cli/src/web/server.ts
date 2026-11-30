@@ -1,7 +1,7 @@
 // `lonim web`: watch any lonim video on demand, building it while it plays.
 //
 // A local HTTP server serves the page (page.ts: the web player that packages/lonim-app builds
-// into web/app/) and the videos it lists. The page lists every recipe whose sections all have scenes
+// into web/app/) and the videos it lists. The page lists the projects
 // (moves still `todo` hold the picture: an animatic). Clicking one starts a stream.ts build
 // in this process. As each section is narrated, the build writes its narration and its
 // Lottie animation, and the player plays the whole video as one timeline, with the
@@ -30,8 +30,8 @@ import type {
   SpawnCapability,
 } from "../capabilities.ts";
 import { Parsers } from "../parsers.ts";
-import { allRecipes, loadRecipe, type Project } from "../recipe.ts";
-import { asset, plain, watchable } from "./page.ts";
+import { pickProject, type Project, type Workspace } from "../project.ts";
+import { asset, plain } from "./page.ts";
 import { Build, run } from "./stream.ts";
 import type { Progress, Videos } from "./types.ts";
 
@@ -50,9 +50,11 @@ type WebCapabilities = Capabilities<
 const START = 5;
 
 interface State {
-  project: Project;
-  /** The folders whose recipes the page lists. */
-  folders: readonly string[];
+  workspace: Workspace;
+  /** The projects the page lists, by slug or index; empty for all. */
+  only: readonly string[];
+  /** The projects as last loaded. */
+  projects: Project[];
   /** slug -> the running or finished build this server started. */
   builds: Map<string, Build>;
   /** Emits `slug` when a build of it starts. */
@@ -60,15 +62,15 @@ interface State {
 }
 
 /** Serves the page on `127.0.0.1:<port>` (0 picks a free port) until `stop` aborts (the
- * CLI aborts it on SIGINT or SIGTERM), listing the recipes of `folders` that `watchable`
- * accepts. */
+ * CLI aborts it on SIGINT or SIGTERM), listing the projects `only` names (default all). */
 export async function serve(
   capabilities: WebCapabilities,
-  options: { project: Project; folders: readonly string[]; port: number; stop: AbortSignal },
+  options: { workspace: Workspace; only: readonly string[]; port: number; stop: AbortSignal },
 ): Promise<void> {
   const state: State = {
-    project: options.project,
-    folders: options.folders,
+    workspace: options.workspace,
+    only: options.only,
+    projects: [],
     builds: new Map(),
     started: new EventEmitter().setMaxListeners(0),
   };
@@ -163,27 +165,36 @@ async function answer(
   notFound(request, response);
 }
 
-/** The videos the page lists. */
-async function videos(capabilities: Capabilities<FsCapability>, state: State): Promise<Videos> {
-  const listed = [];
-  for (const folder of state.folders) {
-    for (const recipe of await allRecipes(capabilities, state.project, folder)) {
-      if (await watchable(capabilities, recipe)) listed.push({ slug: recipe.slug, title: recipe.title });
-    }
-  }
-  return Parsers.Videos.parse({ videos: listed });
+/** Loads the projects fresh (scene edits show), and keeps them for the file requests. */
+async function reload(capabilities: Capabilities<RunnerCapability>, state: State): Promise<Project[]> {
+  state.projects = await capabilities.runner.projects();
+  return state.projects;
+}
+
+/** The project `slug` as last loaded. */
+async function known(capabilities: Capabilities<RunnerCapability>, state: State, slug: string): Promise<Project> {
+  const loaded = state.projects.length ? state.projects : await reload(capabilities, state);
+  return pickProject(loaded, slug);
+}
+
+/** The videos the page lists. Moves still `todo` hold the picture, so a project that is only
+ * written plays as an animatic. */
+async function videos(capabilities: Capabilities<RunnerCapability>, state: State): Promise<Videos> {
+  const all = await reload(capabilities, state);
+  const listed = state.only.length ? state.only.map((name) => pickProject(all, name)) : all;
+  return Parsers.Videos.parse({ videos: listed.map((p) => ({ slug: p.slug, title: p.title })) });
 }
 
 /** Starts a build, unless one is running. */
 async function watch(capabilities: WebCapabilities, state: State, slug: string): Promise<void> {
-  const recipe = await loadRecipe(capabilities, state.project, slug, state.project.root);
+  const project = pickProject(await reload(capabilities, state), slug);
   if (state.builds.get(slug)?.running === true) return;
   // The old build's files go first: held requests must not get them.
-  await capabilities.fs.rm(join(recipe.output, "watch"), { recursive: true, force: true });
+  await capabilities.fs.rm(join(project.output, "watch"), { recursive: true, force: true });
   if (state.builds.get(slug)?.running === true) return;
   const build = new Build();
   state.builds.set(slug, build);
-  void run(capabilities, state.project, recipe, build);
+  void run(capabilities, state.workspace, project, build);
   state.started.emit(slug);
 }
 
@@ -198,8 +209,8 @@ function seek(state: State, slug: string, query: URLSearchParams): void {
 
 /** The build's status: sections narrated and rendering, seconds published, the last log
  * line, the lock it waits for and its error. */
-async function progress(capabilities: Capabilities<FsCapability>, state: State, slug: string): Promise<Progress> {
-  await loadRecipe(capabilities, state.project, slug, state.project.root);
+async function progress(capabilities: Capabilities<RunnerCapability>, state: State, slug: string): Promise<Progress> {
+  await known(capabilities, state, slug);
   return Parsers.Progress.parse(state.builds.get(slug)?.progress() ?? { building: false, step: "" });
 }
 
@@ -213,7 +224,7 @@ const KINDS = new Map([
  * written yet waits for it, so the page can give its audio element the next section (and
  * call play() inside the click) before that section exists. */
 async function serveFile(
-  capabilities: Capabilities<ClockCapability | FsCapability>,
+  capabilities: Capabilities<ClockCapability | FsCapability | RunnerCapability>,
   state: State,
   rest: string,
   request: IncomingMessage,
@@ -227,8 +238,8 @@ async function serveFile(
     notFound(request, response);
     return;
   }
-  const recipe = await loadRecipe(capabilities, state.project, slug, state.project.root);
-  const data = await waitFor(capabilities, state, slug, join(recipe.output, "watch", name));
+  const project = await known(capabilities, state, slug);
+  const data = await waitFor(capabilities, state, slug, join(project.output, "watch", name));
   if (!data) {
     notFound(request, response);
     return;

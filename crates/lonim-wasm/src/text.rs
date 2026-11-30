@@ -1,7 +1,7 @@
 //! The text rules: script, storyboard view, check, timeline and the narration estimate.
 
-use lonim_recipe::narration::{Narration, Spoken};
-use lonim_recipe::storyboard;
+use lonim_project::narration::{Narration, Spoken};
+use lonim_project::storyboard;
 
 use crate::bindings::lonim::engine::types::{Diagnostic, SectionText};
 use crate::convert::{diagnostic, section_text};
@@ -16,7 +16,7 @@ fn narration(json: &str) -> Result<Narration, Diagnostic> {
         err(
             "E-NARRATION-PARSE",
             format!("narration.meta.json: {e}"),
-            Some("run `lonim narrate <recipe>` again"),
+            Some("run `lonim narrate <project>` again"),
         )
     })
 }
@@ -51,7 +51,7 @@ pub(crate) fn timeline(
                 "the narration has sections 1 to {}; there is no section {index}",
                 n.sections.len().saturating_sub(1)
             ),
-            Some("run `lonim narrate <recipe>` again"),
+            Some("run `lonim narrate <project>` again"),
         ));
     }
     Ok(storyboard::timeline(&n, index, &section_text(t)))
@@ -63,11 +63,12 @@ pub(crate) fn estimate_narration(
 ) -> Result<String, Diagnostic> {
     let readings = match readings {
         Some(text) => lonim_narrate::readings(&text)
-            .map_err(|e| err("E-READINGS", format!("readings.json: {e}"), None))?,
+            .map_err(|e| err("E-READINGS", format!("readings: {e}"), None))?,
         None => lonim_narrate::Readings::new(),
     };
-    let blocks = lonim_narrate::blocks(&script, &readings)
-        .map_err(|e| err("E-READINGS", e, Some("add the reading to the recipe's readings.json")))?;
+    let blocks = lonim_narrate::blocks(&script, &readings).map_err(|e| {
+        err("E-READINGS", e, Some("add the reading to the readings of defineProject"))
+    })?;
     let n = Narration::estimate(blocks.into_iter().map(|b| Spoken {
         text: b.text,
         heading: b.heading,

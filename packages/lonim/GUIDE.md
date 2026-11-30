@@ -10,7 +10,7 @@ Call classes without `new` (`m.Circle({ radius: 1 })`, `m.FadeIn(mob, { shift: m
 - **Colours** are `"#RRGGBB"` strings. The engine has only `m.WHITE`, `m.BLACK` and `m.YELLOW`. The kit palette (`kit.BG`, `kit.INK`, `kit.DIM`, `kit.FAINT`, `kit.ASSET`, `kit.LIAB`, `kit.CASH`, …) replaces Manim's other colour names.
 - **Text** uses the house font. There is no `Tex` or `MathTex`.
 - **Kit components** (`kit.BalanceSheet`, `kit.figure`, `kit.ruler`, …), `m.options`, `m.component` and `m.fail` are ours.
-- **The chrome** (title card, chapter card, docked heading) is drawn by the engine with the `theme` of the project: the module named by `"theme"` in the `"lonim"` field of the root `package.json` (here `example-kit`).
+- **The chrome** (title card, chapter card, docked heading) is drawn by the engine with the `theme` of the workspace: the module named by `"theme"` in the `"lonim"` field of the root `package.json` (here `example-kit`).
 - **Lint marks** (`markNode`, `markExempt`, `markDimOk`, `markStrike`, `setCheck`) and `setRefit` are ours.
 - **Names with no Manim equivalent:** `left()`, `right()`, `top()`, `bottom()` (numbers), `bounds()`, `fitWidth`, `takePath`, `becomePointsOf`, `m.Polyline`, `m.TippedLine`, `m.SmoothCurve`, `m.CurveThrough` and `m.settle`.
 - **Lottie limits:** the Manim classes and options that the Lottie builder cannot draw are not exported.
@@ -19,7 +19,7 @@ The narrator already says every word. The video has one job: it makes the *mecha
 
 ## Script and pictures are written together
 
-Each video has its own recipe folder, `<recipes folder>/<article-stem>/` (see the [README](https://github.com/lucasavila00/lonim#readme)). Each section of the video is one folder, `NN-<section>/`, with one file, `scene.ts`: the script, the storyboard and the animations (see [Scene format](#scene-format)). These rules apply to its `say` text. Write the script together with its storyboard, for a listener who *watches at the same time*. Do not read the source article aloud and add pictures after: article text is dense, ordered for reading, and never refers to a picture. The article (`article` in `recipe.json`) sets the topic and scope. Build the script from the project's source documents, and use their concrete examples.
+Each video is one project: a module that calls `defineProject` (see the [README](https://github.com/lucasavila00/lonim#readme)). Each section of the video is one scene module, listed in order in `sections`: the script, the storyboard and the animations (see [Scene format](#scene-format)). These rules apply to its `say` text. Write the script together with its storyboard, for a listener who *watches at the same time*. Do not read the source article aloud and add pictures after: article text is dense, ordered for reading, and never refers to a picture. The article (`article` of `defineProject`) sets the topic and scope. Build the script from the workspace's source documents, and use their concrete examples.
 
 The sources are the truth for **content**. Flag ambiguities in them; do not guess. The script is free in **wording, order and emphasis**.
 
@@ -27,7 +27,7 @@ The sources are the truth for **content**. Flag ambiguities in them; do not gues
 - **Spoken:** use short sentences, one idea per paragraph and plain words. Define a term when the picture first shows it.
 - **Paired with the picture:** each paragraph is one narration cue and one visual idea. Put the sentences in the order that the picture changes. Refer to what is on screen when it helps ("watch the cash slice", "the right-hand column", "this gap"); do not describe the abstraction again. Let the picture carry what it shows well. The voice adds the reason.
 - **Paced for the picture:** make a paragraph long enough for its moves (about one move per 2 s of speech), and no longer. A new paragraph adds a short pause. A heading adds a chapter pause.
-- **Sourced:** each paragraph names its sources in `s.paragraph({ sources })`: strings that name the documents behind it (for example, paths). lonim keeps them as opaque annotations: nothing resolves or checks them. A project that wants its sources to exist checks that itself. Write `"recap"` for a paragraph that only repeats earlier paragraphs. `lonim script` prints them after each paragraph. `lonim check` requires them. Reviewers verify each claim against them. Remove a sentence that has no source.
+- **Sourced:** each paragraph names its sources in `s.paragraph({ sources })`: strings that name the documents behind it (for example, paths). lonim keeps them as opaque annotations: nothing resolves or checks them. A workspace that wants its sources to exist checks that itself. Write `"recap"` for a paragraph that only repeats earlier paragraphs. `lonim script` prints them after each paragraph. `lonim check` requires them. Reviewers verify each claim against them. Remove a sentence that has no source.
 - **Do not attach general mechanisms to named institutions.** If the sources explain a mechanism in general (fire sales, the loss loop), draw it on an unnamed bank. Put a name on the picture only for what the sources say happened to that institution. A summary can compress who did what. Before you draw such a sentence as a mechanism for everyone, read the fuller source and draw only the actors that it names. Also, do not draw outcomes that the sources do not state. For example, do not show shareholders wiped out when the sources say only that they were excluded from protection.
 - **Open questions stay open.** The speaker can only ask, doubt, forecast or propose something, or a measure can be only scheduled. Then the picture must not settle it. Draw the uncertain part dashed or partial (an "expected" block, an uncertain end), and tag it with whose view it is. Do the same for magnitudes that nobody gave (no "nearly flat" nets, no "exactly matches").
 - **Dashes mean uncertainty only.** Use a dashed outline only for what is claimed, forecast, proposed, scheduled or unknown. Always tag it with whose view it is. Draw measured gaps and real limits solid.
@@ -37,7 +37,7 @@ The sources are the truth for **content**. Flag ambiguities in them; do not gues
 - **Spatial words match the layout.** If the script says "down the chain", "the step above" or "on the left", lay out the picture that way. Change the layout, not the words.
 - **Abbreviate long names.** Give a name of three or more words a short label (BoE, SVB). Long names break the label rules.
 - **Length:** aim for 4–6 minutes of narration. This is a target, not a rule.
-- **Structure:** each section starts with its heading (the `heading` of `defineScene`; each heading becomes one scene), then paragraphs. The title comes from `recipe.json`. Do not use lists, tables or quotes. If Kokoro can read a number incorrectly, write it as it must be spoken.
+- **Structure:** each section starts with its heading (the `heading` of `defineScene`; each heading becomes one scene), then paragraphs. The title comes from `title` of `defineProject`. Do not use lists, tables or quotes. If Kokoro can read a number incorrectly, write it as it must be spoken.
 
 Do not narrate while writing the script and storyboard. `lonim check` and `lonim timeline` estimate the timings from the script text at Kokoro's measured speaking rate (about 17 characters a second), so they work without narration. Narrate only when the scene is built: `lonim build` narrates first, then checks again with the real timings.
 
@@ -97,7 +97,7 @@ Ask: *"With the sound off, what does a viewer understand from this picture?"* If
 
 ## Scene format
 
-Each section's `scene.ts` holds the script, the storyboard and the animations, in rows in time order. The recipe's `storyboard.md` holds only the header: the recurring objects, symbols and colour rules.
+Each section's scene module holds the script, the storyboard and the animations, in rows in time order. The `storyboard` of `defineProject` holds only the header: the recurring objects, symbols and colour rules.
 
 ```ts
 import { m, defineScene } from "@beff/lonim";
@@ -128,13 +128,13 @@ export default defineScene(
 );
 ```
 
-The file has imports, plain constants (source paths, numbers) and one `export default defineScene(chapter, (s) => { … })`. Put every engine call in the body: the runner calls the body one time for each pass, with a new `s`. The body uses no host API: no `Date`, `Math.random` or `console`. The runner finds the scene by its folder (`NN-<section>/scene.ts`) and checks that the default export comes from `defineScene`.
+The file has imports, plain constants (source paths, numbers) and one `export default defineScene(chapter, (s) => { … })`. Put every engine call in the body: the runner calls the body one time for each pass, with a new `s`. The body uses no host API: no `Date`, `Math.random` or `console`. The project module imports the default export and lists it in `sections`; `defineProject` checks that each one comes from `defineScene`. The file name is free: diagnostics name the module and its line.
 
 Imports:
 
 - `@beff/lonim`: `m` and `defineScene`. `m` holds the Manim names (shapes, `m.Text`, animations, directions, rate functions, vector helpers, `m.WHITE`, `m.BLACK`, `m.YELLOW`), `m.options`, `m.component`, `m.fail`, and the types `m.Mobject`, `m.Animation`, `m.Point`, `m.Color` and `m.Scene`. A scene imports nothing else from `@beff/lonim`.
 - `example-kit`: `kit`, the kit as one namespace object, with the colours `kit.BG`, `kit.INK`, `kit.DIM` and `kit.FAINT` (see [Kit](#kit)).
-- `../components.ts`: the components of this recipe, if it has them.
+- `./components.ts`: the components of this project, if it has them.
 
 A name that `m` or `kit` does not have is an error: `tsc` and `oxlint` find it, and at run time the diagnostic names the near name (`did you mean m.Circle?`).
 
@@ -158,21 +158,21 @@ Rules:
 - Put all code of a move below its note: its `const`, `add`, `play` and `remove`. A move is the lines from its `say` to the next `say`. Objects for the whole section go at the start of the body, before the first `paragraph`.
 - Do not use cue numbers or quoted phrases. To start a move on a later word, split the `say` row there.
 - Write the script and the notes before any animation code: the writer writes `say` and `todo` rows only.
-- A scene agent changes each `todo` to `show` and adds its code. It does not change the words: `lonim guard <recipe>` compares the spoken text with `origin/main`.
+- A scene agent changes each `todo` to `show` and adds its code. It does not change the words: `lonim guard <project>` compares the spoken text with `origin/main`.
 
-`lonim check <recipe>` validates the text. Each paragraph needs a mechanism, sources and at least one move. Labels have a maximum of three words and must not repeat the narration. The check prints the narration length; 4–6 minutes is a target, not a rule. With the word timings (or their estimate), it flags moves of one paragraph less than 1.2 s apart. It also flags slide vocabulary in notes ("bullet", "caption", "pill", "text appears", ...), and a paragraph that draws something dashed but has no attribution label (a label with "view", "claim", "forecast", "estimate", "proposed", "external", "schematic", or a name with "'s"). `lonim lint` flags on-screen text that is not in the paragraph's labels. Every message has a code and names its `scene.ts` line (see [Errors and codes](#errors-and-codes)). A passed check is necessary, but not sufficient: the reviewer agent decides whether the pictures explain.
+`lonim check <project>` validates the text. Each paragraph needs a mechanism, sources and at least one move. Labels have a maximum of three words and must not repeat the narration. The check prints the narration length; 4–6 minutes is a target, not a rule. With the word timings (or their estimate), it flags moves of one paragraph less than 1.2 s apart. It also flags slide vocabulary in notes ("bullet", "caption", "pill", "text appears", ...), and a paragraph that draws something dashed but has no attribution label (a label with "view", "claim", "forecast", "estimate", "proposed", "external", "schematic", or a name with "'s"). `lonim lint` flags on-screen text that is not in the paragraph's labels. Every message has a code and names its scene module line (see [Errors and codes](#errors-and-codes)). A passed check is necessary, but not sufficient: the reviewer agent decides whether the pictures explain.
 
 Types describe shapes only: the chapter, a paragraph, options objects, `m.Point` (a pair of numbers) and `m.Color` (a string). Order and state rules (a `say` before the first `paragraph`, an animation that plays two times) are runtime checks. `lonim check` and `lonim lint` find them with a diagnostic that gives the fix. CI also runs `tsc`.
 
 ## Why flat calls, not JSX
 
-- One `say`, `show` or `todo` is on each line. Thus `grep -n 's\.say(' scene.ts` prints the script, and every finding has one line address.
+- One `say`, `show` or `todo` is on each line. Thus `grep -n 's\.say(' <scene>.ts` prints the script, and every finding has one line address.
 - Animation is sequential and has state: each move changes the objects that the next move uses. JSX describes a tree, so each move would need its own closure.
 - Node runs `.ts` files as they are. It does not run `.tsx` files.
 
 ## Kit
 
-A kit is a userspace package of components, palette and `theme`. Each project writes its own; lonim ships none. This repository's example kit is `example-kit` (`packages/example-kit/*.ts`): only what the example recipes need. `index.ts` exports `kit`, one namespace object of all files (`kit.ts`), and `theme`. The colour meanings are in `palette.ts`. The doc comment of each export says what it draws and its arguments.
+A kit is a userspace package of components, palette and `theme`. Each workspace writes its own; lonim ships none. This repository's example kit is `example-kit` (`packages/example-kit/*.ts`): only what the example projects need. `index.ts` exports `kit`, one namespace object of all files (`kit.ts`), and `theme`. The colour meanings are in `palette.ts`. The doc comment of each export says what it draws and its arguments.
 
 - `palette`: the colour meanings, the house colours `BG`, `INK`, `DIM` and `FAINT`, `theme` (the colours and sizes of the chrome that the engine draws), `exempt` and `dimOk`.
 - `balance_sheet`: `BalanceSheet` and `row`; `to({...})` changes rows, and `only` stages a move.
@@ -216,16 +216,16 @@ export function figure(given: Partial<m.Plain<FigureOptions>> = {}): m.Mobject {
 
 Rules:
 
-- A picture that only one recipe uses goes in that recipe's `components.ts`. A component that a second recipe needs moves to the kit: move the function, and call it as `kit.<Name>`. Recurring metaphors are kit components; do not copy them between scenes.
+- A picture that only one project uses goes in that project's `components.ts`. A component that a second project needs moves to the kit: move the function, and call it as `kit.<Name>`. Recurring metaphors are kit components; do not copy them between scenes.
 - Kit files and `components.ts` import `m` from `@beff/lonim`, as scenes do. Kit files import other kit files with a relative path (`./palette.ts`). A kit exports one namespace object, as `example-kit` exports `kit`.
 - Names follow Manim: functions and methods are camelCase. Components start with a capital letter when they work as a Manim class (`BalanceSheet`, `Slot`).
-- `m.options(name, given, defaults, parser)` reads an options object. `parser` is the Beff validator of the options interface (`Parsers.<Name>Options` from the package's `parsers.ts`; add the interface there). It rejects an unknown key and a wrong type, and names the near key (`E-KIT-OPTION`). A recipe's `components.ts` needs a parser the same way.
+- `m.options(name, given, defaults, parser)` reads an options object. `parser` is the Beff validator of the options interface (`Parsers.<Name>Options` from the package's `parsers.ts`; add the interface there). It rejects an unknown key and a wrong type, and names the near key (`E-KIT-OPTION`). A project's `components.ts` needs a parser the same way.
 - A Beff `number` accepts NaN and Infinity. Type each numeric option as `FiniteNumber`, a Beff number format that `parsers.ts` declares (`NumberFormat<"FiniteNumber">`, listed in `numberFormats` in `beff.json`, with `Number.isFinite` as its validator). Then the parser rejects NaN and Infinity. The format is a branded type: type the options argument as `Partial<m.Plain<Options>>` and the defaults as `m.Plain<Options>`, so that scenes and defaults give plain numbers.
 - `m.component(name, mob, methods)` makes a component. It works as a Mobject (its group `mob`) and has the `methods`. Reading a property that it does not have is an error.
 - `m.fail(code, message, { got, allowed })` stops the scene with a diagnostic at the scene line. The code is `E-KIT-<COMPONENT-PROBLEM>`. Give `got` and `allowed`, so that the hint names the near value.
 - `mob.setCheck(fn)`: a rule on the picture. `lonim lint` calls `fn` at each held still. It returns a string that says the problem, or `null` (`W-LINT-COMPONENT`).
 - `mob.setRefit(fn)`: `fn(scale, oldCenter, newCenter)` updates the component's own geometry when `recap` scales or moves it.
-- Kit tests are `packages/example-kit/*.test.ts` (Vitest). A recipe tests its `components.ts` the same way. Components need no scene, so most tests need no setup. To test a full section, call `runScene(scene, pass)` from `@beff/lonim`, the function that the runner uses (a text pass: `{ kind: "text", theme, section, count }`).
+- Kit tests are `packages/example-kit/*.test.ts` (Vitest). A project tests its `components.ts` the same way. Components need no scene, so most tests need no setup. To test a full section, call `runScene(scene, pass)` from `@beff/lonim`, the function that the runner uses (a text pass: `{ kind: "text", theme, section, count }`).
 - Scene and kit edits need no compile. Only an engine change (`crates/`) needs Rust.
 
 ## Errors and codes
@@ -234,7 +234,7 @@ Every command (JS errors, engine rules, `check`, `lint`, `guard`, `validate`, bu
 
 ```
 error[E-KIT-UNKNOWN-BLOCK]: BalanceSheet.block: no block "lons" on the balance sheet; blocks: loans, equity, shortfall
- --> packages/example-videos/examples/demo/01-demo/scene.ts:6:9
+ --> packages/example-videos/examples/demo/a-demo.ts:6:9
   |
 6 |   sheet.block("lons");
   |         ^
@@ -254,7 +254,6 @@ JS and engine argument errors:
 
 - `E-JS-SYNTAX`: the file does not parse.
 - `E-JS-IMPORT`: a module does not export the imported name (a scene imports only `m` and `defineScene` from `@beff/lonim`).
-- `E-JS-NO-DEFAULT`: the default export of `scene.ts` does not come from `defineScene`.
 - `E-JS-REFERENCE`: a name is not defined; engine names are on `m` (`m.Circle`), kit names on `kit`.
 - `E-JS-TYPE`: a JS type error, such as a call of something that is not a function (a misspelled `m.Circel`).
 - `E-JS-RANGE`: a JS range error, such as too much recursion.
@@ -287,15 +286,15 @@ Scene errors:
 - `E-SCENE-REENTRANT`: a scene row is called from inside an updater or an animation function.
 - `E-SCENE-TEXT-DEPENDS-ON-TIME`: the render pass wrote other text than the text pass (do not use `s.time` in a row).
 
-Recipe, narration and tool errors:
+Project, narration and tool errors:
 
 - `E-NARRATION-STALE`: the narration of a section is out of date; run `lonim narrate`.
-- `E-NARRATION-MISSING`: the recipe has no narration for the section; run `lonim narrate`.
+- `E-NARRATION-MISSING`: the project has no narration for the section; run `lonim narrate`.
 - `E-NARRATION-PARSE`: `narration.meta.json` cannot be read; run `lonim narrate` again.
-- `E-READINGS`: `readings.json` cannot be read, or the script has math with no reading in it.
-- `E-RECIPE-NO-SCENE`: a section folder has no `scene.ts`.
-- `E-RECIPE-SECTION`: the section number or name does not exist.
-- `E-RECIPE-LOAD`: the recipe folder cannot be loaded.
+- `E-READINGS`: the script has math with no reading in the `readings` of `defineProject`.
+- `E-PROJECT-DEFINE`: a `defineProject` field is wrong, such as a section that does not come from `defineScene`.
+- `E-PROJECT-ENTRY`: the default export of the entry module is not a list of `defineProject` values.
+- `E-PROJECT-SECTION`: the section number or name does not exist.
 - `E-BUILD-<STEP>`: `lonim build` stopped at that step.
 - `E-RENDER`: drawing or encoding the frames failed.
 - `E-CLI-CUES`: the paragraph window of `lonim section --line N` is not in the section.
@@ -359,10 +358,10 @@ Script and storyboard review (before code), on `lonim script` and `lonim storybo
    3. Does it use the section metaphor again?
    4. Is something a slide pattern?
    5. Can you build it with the kit at 480p, and is it readable?
-3. Give a verdict: PASS, or a list of concrete changes. Each finding cites its `scene.ts:line`.
+3. Give a verdict: PASS, or a list of concrete changes. Each finding cites its `file:line`.
 
 Render review (after code), on the contact sheets:
 
 1. Do not read the narration first. Describe what each section shows.
 2. Compare with the storyboard notes (`moves.md` in the review pack lists each still with its line and note) and the guide. Does each move agree with its note? Is something cluttered, unreadable, off-metaphor or a slide?
-3. Give a verdict: PASS, or a list of concrete changes. Each finding cites its `scene.ts:line` and says if it is blocking or polish.
+3. Give a verdict: PASS, or a list of concrete changes. Each finding cites its `file:line` and says if it is blocking or polish.

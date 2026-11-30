@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { EXAMPLES } from "./examples.ts";
+
 const port = 8765;
 
 export default defineConfig({
@@ -16,7 +18,7 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     // The Node server from the repository root, listing only the examples.
-    command: `pnpm lonim web --port ${port} packages/example-videos/examples`,
+    command: `pnpm lonim web --port ${port} ${EXAMPLES.map((example) => example.slug).join(" ")}`,
     cwd: "../..",
     url: `http://127.0.0.1:${port}/`,
     reuseExistingServer: false,

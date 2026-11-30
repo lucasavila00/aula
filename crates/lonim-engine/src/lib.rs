@@ -6,7 +6,7 @@
 //! - [`audit`]: the layout checks that print `LAYOUT` lines.
 //! - [`narration`]: `narration.meta.json` and the word clock.
 //! - [`labels`]: the label rules shared with the storyboard check.
-//! - [`theme`]: the chrome: `label` (text), and the project's [`Theme`] for the chapter card
+//! - [`theme`]: the chrome: `label` (text), and the workspace's [`Theme`] for the chapter card
 //!   and the docked label.
 //!
 //! The engine does no I/O: the CLI reads the narration and passes a [`FrameSink`]

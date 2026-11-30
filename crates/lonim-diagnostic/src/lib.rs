@@ -7,7 +7,7 @@
 //!
 //! ```text
 //! error[E-KIT-UNKNOWN-BLOCK]: BalanceSheet.block: no block "lons"; blocks are: loans, cash, deposits
-//!   --> packages/lonim/recipes/bank/01-a-bank/scene.js:58:9
+//!   --> packages/example-videos/projects/bank/a-bank.ts:58:9
 //!    |
 //! 58 |   s.play(reveal(sheet.block("lons")));
 //!    |                 ^
@@ -28,7 +28,7 @@ use serde_json::{Value, json};
 /// findings that block review.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Severity {
-    /// The scene, recipe or command is wrong.
+    /// The scene, project or command is wrong.
     Error,
     /// A finding that a viewer would see (lint) or a rule of GUIDE.md (check).
     Warning,

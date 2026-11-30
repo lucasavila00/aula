@@ -2,7 +2,7 @@
 //! ([`lonim_engine::Scene`]), the [`Recorder`] keeps every frame of the laid-out
 //! objects, and [`Recording::lottie`] writes them as one Lottie document.
 //!
-//! It knows no kit or recipe: the scene runner (`crates/lonim-wasm`) drives the scene.
+//! It knows no kit or project: the scene runner (`crates/lonim-wasm`) drives the scene.
 
 pub mod lottie;
 

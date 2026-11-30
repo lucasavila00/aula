@@ -1,6 +1,6 @@
 [package]
-name = "lonim-recipe"
-description = "Lonim recipes: section folders, the joined script and storyboard, the narration timings and the storyboard check."
+name = "lonim-project"
+description = "Lonim projects: the joined script and storyboard, the narration timings and the storyboard check."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -53,24 +53,10 @@ fn normalize(latex: &str) -> String {
     latex.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// The readings of a `readings.json` text (`inline` and `equations`).
+/// The readings of a JSON object text: LaTeX to its spoken English (the `readings` of
+/// `defineProject`, which the CLI writes as JSON).
 pub fn readings(text: &str) -> Result<Readings, String> {
-    let mut readings = Readings::new();
-    let data: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
-    if let Some(inline) = data.get("inline").and_then(|v| v.as_object()) {
-        for (latex, speech) in inline {
-            let speech = speech.as_str().ok_or("inline readings must be strings")?;
-            readings.insert(latex.clone(), speech.to_string());
-        }
-    }
-    for entry in data.get("equations").and_then(|v| v.as_array()).into_iter().flatten() {
-        let (Some(latex), Some(speech)) = (entry["latex"].as_str(), entry["speech"].as_str())
-        else {
-            return Err("each equation reading needs latex and speech".into());
-        };
-        readings.insert(latex.to_string(), speech.to_string());
-    }
-    Ok(readings)
+    serde_json::from_str(text).map_err(|e| format!("readings must map LaTeX to texts: {e}"))
 }
 
 fn line_of(text: &str, offset: usize) -> usize {
