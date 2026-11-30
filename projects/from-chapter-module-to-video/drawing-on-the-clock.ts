@@ -16,14 +16,13 @@ const CHILD = "packages/aula-cli/src/render-child.ts";
 const LINE_Y = -1.8;
 /** The height of the play bars, under the time line. */
 const BAR_Y = -1.95;
-/** The three says of the time line: the start and the end of their audio, and their word ticks. */
+/** The two says of the time line: the start and the end of their audio, and their word ticks. */
 const SAYS = [
-  { x0: -6.0, x1: -2.4, words: [-6.0, -5.2, -4.5, -3.7, -3.0] },
-  { x0: -2.0, x1: 1.4, words: [-2.0, -1.3, -0.5, 0.2, 0.8] },
-  { x0: 1.8, x1: 5.0, words: [1.8, 2.5, 3.3, 4.0, 4.5] },
+  { x0: -6.0, x1: -0.6, words: [-6.0, -5.0, -4.0, -3.1, -2.2, -1.3] },
+  { x0: -0.2, x1: 5.0, words: [-0.2, 0.8, 1.7, 2.6, 3.5, 4.3] },
 ] as const;
 /** The schematic run time of the play of each move, as a length on the time line. */
-const RUNS = [1.4, 1.2, 2.0] as const;
+const RUNS = [1.6, 2.6] as const;
 /** The end of the narration audio. */
 const AUDIO_END = 5.0;
 
@@ -72,7 +71,7 @@ export default defineChapter({
   metaphor:
     "the time line with its word ticks: move plugs drop onto the ticks, their play bars run along the line, and the engine writes one Lottie file block from it.",
   rows: () => {
-    const column = rowColumn(["paragraph", "say", "show", "say", "show", "say", "show"], {
+    const column = rowColumn(["paragraph", "say", "show", "say", "show"], {
       width: 1.8,
       top: [-4.8, 2.5],
     });
@@ -83,17 +82,13 @@ export default defineChapter({
     const line = timeLine(-6.3, 6.3, LINE_Y);
     const audio = SAYS.map((w) => segment(w.x0, w.x1, LINE_Y));
     const ticks = SAYS.flatMap((w) => w.words.map((x) => tick(x, LINE_Y)));
-    const bars = [
-      playBar(SAYS[0].x0, SAYS[0].x0 + RUNS[0]),
-      playBar(SAYS[1].x0, SAYS[1].x0 + RUNS[1]),
-      playBar(SAYS[2].x0, SAYS[2].x0 + RUNS[2]),
-    ] as const;
-    const [plug0, plug1, plug2] = plugs;
-    if (plug0 === undefined || plug1 === undefined || plug2 === undefined) throw new Error("three show tiles");
+    const bars = [playBar(SAYS[0].x0, SAYS[0].x0 + RUNS[0]), playBar(SAYS[1].x0, SAYS[1].x0 + RUNS[1])] as const;
+    const [plug0, plug1] = plugs;
+    if (plug0 === undefined || plug1 === undefined) throw new Error("two show tiles");
     const lottie = fileBlock(-6.0, -5.95, -3.0, 0.6);
     const lottieName = label("Lottie").moveTo([-0.5, -3.0]);
     const checkName = label("check");
-    const gap = m.Line([SAYS[1].x0, BAR_Y - 0.1], [SAYS[1].x0 + 0.8, BAR_Y - 0.1]);
+    const gap = m.Line([SAYS[0].x0, BAR_Y - 0.1], [SAYS[0].x0 + 0.8, BAR_Y - 0.1]);
     const bracket = m.Brace(gap, m.DOWN).setColor(ERROR);
     const gapName = label("0.6 s", ERROR, 20).nextTo(bracket, m.DOWN, { buff: 0.06 });
     const over = playBar(AUDIO_END, 6.0, ERROR);
@@ -160,10 +155,9 @@ export default defineChapter({
       say("This time each move runs, on the first word of the say above it."),
       show("each amber plug drops from its show tile onto the tick of the first word of the say above it", (s) => {
         s.play(
-          m.LaggedStart(
-            ...[plug0, plug1, plug2].map((p, i) => p.animate.moveTo([(SAYS[i]?.x0 ?? 0) + 0.22, LINE_Y + 0.45])),
-            { lagRatio: 0.35 },
-          ),
+          m.LaggedStart(...[plug0, plug1].map((p, i) => p.animate.moveTo([(SAYS[i]?.x0 ?? 0) + 0.22, LINE_Y + 0.45])), {
+            lagRatio: 0.35,
+          }),
           { runTime: 2.2 },
         );
       }),
@@ -183,17 +177,12 @@ export default defineChapter({
         "one file block labelled Lottie grows out of the time line, from left to right, as the line is played",
         (s) => {
           s.add(lottie);
-          s.play(m.Transform(lottie, fileBlock(-6.0, SAYS[1].x0, -3.0, 0.6), { rateFunc: m.linear }), { runTime: 0.9 });
-          s.play(
-            m.Transform(lottie, fileBlock(-6.0, SAYS[2].x0, -3.0, 0.6), { rateFunc: m.linear }),
-            m.GrowFromEdge(bars[1], m.LEFT, { rateFunc: m.linear }),
-            { runTime: 0.9 },
-          );
+          s.play(m.Transform(lottie, fileBlock(-6.0, SAYS[1].x0, -3.0, 0.6), { rateFunc: m.linear }), { runTime: 1.3 });
           s.play(
             m.Transform(lottie, fileBlock(-6.0, AUDIO_END, -3.0, 0.6), { rateFunc: m.linear }),
-            m.GrowFromEdge(bars[2], m.LEFT, { rateFunc: m.linear }),
+            m.GrowFromEdge(bars[1], m.LEFT, { rateFunc: m.linear }),
             m.FadeIn(lottieName),
-            { runTime: 0.8 },
+            { runTime: 1.3 },
           );
         },
       ),
@@ -217,13 +206,13 @@ export default defineChapter({
       show(
         "one amber bar slides right, away from its tick; a red bracket marks the gap between the tick and the bar",
         (s) => {
-          s.play(bars[1].animate.shift([0.8, 0]), plug1.animate.shift([0.8, 0]), { runTime: 1.0 });
+          s.play(bars[0].animate.shift([0.8, 0]), plug0.animate.shift([0.8, 0]), { runTime: 1.0 });
           s.play(m.GrowFromEdge(bracket, m.LEFT), m.FadeIn(gapName), { runTime: 0.8 });
         },
       ),
       say("And a chapter that plays longer than its narration is an error."),
       show("the last amber bar grows past the end of the green audio, and its part beyond the end turns red", (s) => {
-        s.play(m.Transform(bars[2], playBar(SAYS[2].x0, 6.0), { rateFunc: m.linear }), { runTime: 1.2 });
+        s.play(m.Transform(bars[1], playBar(SAYS[1].x0, 6.0), { rateFunc: m.linear }), { runTime: 1.2 });
         s.play(m.FadeIn(over), { runTime: 0.6 });
       }),
 
@@ -237,17 +226,14 @@ export default defineChapter({
       show(
         "the red marks leave; the Lottie file block enters a grey renderer box, and frames come out of it into a grey ffmpeg box",
         (s) => {
-          s.play(m.FadeOut(m.VGroup(bracket, gapName, over)), { runTime: 0.5 });
+          s.play(m.FadeOut(m.VGroup(bracket, gapName, over)), { runTime: 0.4 });
           s.play(m.FadeOut(m.VGroup(...tileGroups, line, ...audio, ...ticks, ...plugs, ...bars, checkName)), {
+            runTime: 0.5,
+          });
+          s.play(m.Transform(lottie, fileBlock(-6.3, -5.0, LANE_Y, 0.7)), lottieName.animate.moveTo([-5.65, LANE_Y]), {
             runTime: 0.6,
           });
-          s.play(
-            m.Transform(lottie, fileBlock(-6.3, -5.0, LANE_Y, 0.7)),
-            lottieName.animate.moveTo([-5.65, LANE_Y]),
-            m.FadeIn(mid.renderer.group),
-            m.FadeIn(mid.ffmpeg.group),
-            { runTime: 0.8 },
-          );
+          s.play(m.FadeIn(mid.renderer.group), m.FadeIn(mid.ffmpeg.group), { runTime: 0.5 });
           s.play(
             m.FadeOut(m.VGroup(lottie, lottieName), { targetPosition: mid.renderer.frame.getCenter(), scale: 0.3 }),
             { runTime: 0.7 },

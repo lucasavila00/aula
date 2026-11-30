@@ -10,6 +10,7 @@ import {
   HOST,
   INK,
   arrow,
+  box,
   engineBox,
   label,
   rowColumn,
@@ -94,7 +95,9 @@ export default defineChapter({
     "a browser window that holds the same row column, engine box and time line as before; a blue server box at its left hands it files and voice.",
   rows: () => {
     // Paragraph 1: the server at the left, the browser window at the right, three arrows between them.
-    const server = hostBox(1.4, 3.0, [-5.7, -0.4]);
+    const server = box("server", HOST, { width: 1.4, height: 3.0 });
+    server.frame.moveTo([-5.7, -0.4]);
+    server.name.nextTo(server.frame, m.UP, { buff: 0.12 });
     const browser = browserWindow(9.4, 5.8, [1.8, -0.6]);
     const lanes = [0.6, -0.4, -1.4];
     const feeds = lanes.map((y) => arrow([-5.0, y], [-2.9, y], HOST));
@@ -102,15 +105,21 @@ export default defineChapter({
       label(t, INK, 20).moveTo([-3.95, (lanes[i] ?? 0) + 0.3]),
     );
 
-    // Paragraph 2: chapter modules ride the files arrow and become one bundle; the bundle opens into the row column.
+    // Paragraph 2: chapter modules ride the files arrow, pass through the esbuild box and become one
+    // bundle; the bundle opens into the row column.
     const modules = [0, 1, 2].map((i) => moduleTile([-5.7 + (i - 1) * 0.18, 0.6 + (i - 1) * 0.12]));
+    const esbuildFrame = m
+      .RoundedRectangle({ width: 1.3, height: 0.62, cornerRadius: 0.08 })
+      .setStroke(GREY, { width: 2.5 })
+      .setFill(FAINT, { opacity: 1 })
+      .moveTo([-2.0, 0.6]);
+    const esbuild = m.VGroup(esbuildFrame, label("esbuild", INK, 20).moveTo([-2.0, 0.6]));
     const bundle = m
-      .Rectangle({ width: 1.8, height: 1.2 })
+      .Rectangle({ width: 1.6, height: 1.1 })
       .setStroke(GREY, { width: 3 })
       .setFill(FAINT, { opacity: 1 })
-      .moveTo([-1.0, 0.5]);
+      .moveTo([0.4, 0.6]);
     const bundleName = label("bundle", INK, 20).nextTo(bundle, m.UP, { buff: 0.12 });
-    const esbuild = label("esbuild", INK, 20).nextTo(bundle, m.DOWN, { buff: 0.16 });
     const column = rowColumn(["paragraph", "say", "show", "say", "show"], { width: 1.8, top: [-1.0, 1.55] });
     const engine = engineBox(2.4, 2.0);
     engine.group.shift([3.4, 0.3]);
@@ -160,7 +169,9 @@ export default defineChapter({
     const tickX = [-0.7, -0.2, 0.4, 1.0, 1.5, 2.1];
     const ticks = tickX.map((x) => tick(x, recapLineY));
     const recapPlugs = recap.tiles.flatMap((t) => (t.plug === undefined ? [] : [t.plug]));
-    const nodeBox = hostBox(2.4, 1.8, [4.9, 1.0]);
+    // The Node box of chapter 1, with no name: the recap adds no labels.
+    const nodeBox = box("", HOST, { width: 1.8, height: 1.3, fill: 0.35 });
+    nodeBox.frame.moveTo([4.9, 1.0]);
     const browserBox = browserWindow(2.4, 2.0, [4.9, -1.6]);
 
     return [
@@ -171,7 +182,7 @@ export default defineChapter({
       }),
       say("aula web starts a small server on your computer. The page does the build."),
       show("a blue server box appears at the left, and a large blue browser window at the right", (s) => {
-        s.play(m.FadeIn(server), m.FadeIn(browser.group), { runTime: 0.8 });
+        s.play(m.FadeIn(server.group), m.FadeIn(browser.group), { runTime: 0.8 });
       }),
       say(
         "The server gives the page the workspace files, tells it when a file changes, and speaks text when the page asks.",
@@ -193,13 +204,17 @@ export default defineChapter({
       }),
       say("In the page, esbuild, built as WebAssembly, bundles the chapter modules from those files."),
       show("chapter tiles ride the files arrow into the browser and merge into one grey bundle block", (s) => {
-        s.play(...modules.map((t) => m.FadeIn(t)), { runTime: 0.4 });
+        // The names of the first paragraph leave; the arrows stay.
+        s.play(m.FadeOut(server.name), ...feedNames.map((n) => m.FadeOut(n)), { runTime: 0.3 });
+        // The esbuild box comes after the tiles, so the tiles pass under it.
+        s.play(...modules.map((t) => m.FadeIn(t)), m.FadeIn(esbuild), { runTime: 0.4 });
+        s.play(m.LaggedStart(...modules.map((t) => t.animate.moveTo(esbuildFrame.getCenter())), { lagRatio: 0.25 }), {
+          runTime: 1.0,
+        });
         s.play(m.LaggedStart(...modules.map((t) => t.animate.moveTo(bundle.getCenter())), { lagRatio: 0.25 }), {
-          runTime: 1.4,
+          runTime: 0.8,
         });
-        s.play(m.ReplacementTransform(m.VGroup(...modules), bundle), m.FadeIn(bundleName), m.FadeIn(esbuild), {
-          runTime: 0.9,
-        });
+        s.play(m.ReplacementTransform(m.VGroup(...modules), bundle), m.FadeIn(bundleName), { runTime: 0.8 });
       }),
       say("Then the page runs the same read and render functions as the command line tool, on the same engine."),
       show(
@@ -207,8 +222,8 @@ export default defineChapter({
         (s) => {
           s.play(
             m.ReplacementTransform(bundle, m.VGroup(...columnParts(column))),
-            m.FadeOut(bundleName),
             m.FadeOut(esbuild),
+            m.FadeOut(bundleName),
             { runTime: 1.0 },
           );
           s.play(m.FadeIn(engine.group, { shift: m.mul(m.LEFT, 2) }), { runTime: 1.0 });
@@ -224,7 +239,7 @@ export default defineChapter({
       show(
         "a time line of six chapter segments appears in the browser; the segments fill green one by one from the left",
         (s) => {
-          s.play(m.Create(line), ...outlines.map((o) => m.FadeIn(o)), m.FadeIn(webgpu), { runTime: 0.8 });
+          s.play(m.Create(line), ...outlines.map((o) => m.FadeIn(o)), m.FadeOut(engine.name), { runTime: 0.8 });
           segs.slice(0, 4).forEach((g, i) => {
             s.play(m.FadeIn(g), { runTime: 0.5 });
             if (i < 3) s.wait(0.6);
@@ -252,7 +267,7 @@ export default defineChapter({
         (s) => {
           const seg = segs[1];
           if (changed?.words === undefined || seg === undefined) return;
-          s.play(m.FadeIn(saveName), m.Transform(changed.words, newWords), { runTime: 0.6 });
+          s.play(m.FadeIn(saveName), m.FadeOut(lottie), m.Transform(changed.words, newWords), { runTime: 0.6 });
           s.play(m.FadeOut(seg), { runTime: 0.5 });
           s.wait(0.4);
           s.play(m.FadeIn(seg), { runTime: 0.8 });
@@ -267,17 +282,13 @@ export default defineChapter({
       }),
       say("The GitHub Pages build is the same app with no server. You open a workspace folder, and WebGPU speaks."),
       show("the server box and its arrows leave; a grey folder block connects to the browser with one arrow", (s) => {
-        s.play(
-          m.FadeOut(server),
-          ...feeds.map((a) => m.FadeOut(a)),
-          ...feedNames.map((n) => m.FadeOut(n)),
-          m.FadeOut(saveName),
-          m.FadeOut(lottie),
-          {
-            runTime: 0.8,
-          },
-        );
-        s.play(m.FadeIn(folderBlock), m.FadeIn(folderName), m.GrowArrow(folderFeed), m.FadeIn(pages), { runTime: 1.0 });
+        s.play(m.FadeOut(server.frame), ...feeds.map((a) => m.FadeOut(a)), m.FadeOut(saveName), {
+          runTime: 0.8,
+        });
+        s.play(m.FadeIn(folderBlock), m.FadeIn(folderName), m.GrowArrow(folderFeed), m.FadeIn(pages), {
+          runTime: 1.0,
+        });
+        s.play(m.FadeIn(webgpu), { runTime: 0.5 });
       }),
 
       kit.paragraph({
@@ -321,7 +332,7 @@ export default defineChapter({
           });
           s.play(...recapPlugs.map((pl) => pl.animate.shift([0, -0.85])), { runTime: 0.4 });
           const inBrowser = smallEngine([4.9, -1.8]);
-          s.play(m.FadeIn(nodeBox), m.FadeIn(browserBox.group), { runTime: 0.7 });
+          s.play(m.FadeIn(nodeBox.group), m.FadeIn(browserBox.group), { runTime: 0.7 });
           s.play(m.ReplacementTransform(recapEngine, smallEngine([4.9, 1.0])), m.FadeIn(inBrowser), { runTime: 1.0 });
         },
       ),

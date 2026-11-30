@@ -2,7 +2,7 @@ import { m, defineChapter, say, show } from "@beff/aula";
 
 import { kit } from "example-kit";
 
-import { AUDIO, CODE, GREY, INK, TEXT, arrow, box, code, label, tick, timeLine } from "./parts.ts";
+import { AUDIO, CODE, GREY, HOST, INK, TEXT, arrow, box, code, label, tick, timeLine } from "./parts.ts";
 
 const SCRIPT = "packages/aula-narration/src/script.ts";
 const KOKORO = "packages/aula-narration/src/kokoro.ts";
@@ -178,7 +178,9 @@ export default defineChapter({
     const speakLine = panel.codeLines.submobjects[1] ?? panel;
     const wave = waveform();
     const parts = [m.VGroup(...wave.words.slice(0, CUT)), m.VGroup(...wave.words.slice(CUT))];
-    const ticks = wave.starts.map((x) => tick(x, LINE_Y, 0.4));
+    const ticks = wave.starts.map((x) => tick(x - WAVE_GAP / 2, LINE_Y, 0.4));
+    const espeak = box("eSpeak NG", GREY, { width: 1.6, height: 0.7, fill: 0.16, size: 20 });
+    espeak.group.moveTo([5.0, ROW1]);
     const kokoro = box("Kokoro", GREY, { width: 1.6, height: 1.5, fill: 0.16 });
     kokoro.group.moveTo(MODEL);
     const top = lane("MLX", 1.75);
@@ -254,7 +256,7 @@ export default defineChapter({
         "the speak line of the code panel is boxed in amber, and a second amber box labelled web app slides in beside it",
         (s) => {
           highlight = m.SurroundingRectangle(speakLine, { buff: 0.08 }).setStroke(CODE, { width: 3 });
-          const b = box("web app", CODE, { width: 2.2, height: highlight.height });
+          const b = box("web app", HOST, { width: 2.2, height: highlight.height });
           b.group.moveTo([panel.right() + 0.3 + 1.1, 0]);
           b.group.shift([0, highlight.getCenter()[1] - b.frame.getCenter()[1]]);
           webApp = b.group;
@@ -276,8 +278,10 @@ export default defineChapter({
           s.play(m.FadeOut(panel), m.FadeOut(highlight), m.FadeOut(webApp), ...names.map((n) => m.FadeOut(n)), {
             runTime: 0.6,
           });
-          const width = stripWidth(WORDS);
-          s.play(spoken.animate.stretchToFitWidth(width).moveTo([STRIP_X0 + width / 2, ROW1]), { runTime: 1.0 });
+          s.play(m.FadeIn(espeak.group), { runTime: 0.6 });
+          s.play(spoken.animate.stretchToFitWidth(espeak.frame.width - 0.3).moveTo(espeak.frame.getCenter()), {
+            runTime: 1.0,
+          });
           phonemes = strip(WORDS, STRIP_X0, ROW1);
           phonemesName = label("phonemes", TEXT, 20).nextTo(phonemes, m.UP, { buff: 0.2 }).alignTo(phonemes, m.LEFT);
           s.play(m.ReplacementTransform(spoken, phonemes), m.FadeIn(phonemesName), { runTime: 1.0 });
@@ -293,7 +297,7 @@ export default defineChapter({
             m.Line([CAP_X, ROW1 + 0.5], [CAP_X, ROW2 - 0.45]).setStroke(INK, { width: 3 }),
             label("510", INK, 22).moveTo([CAP_X, ROW1 + 0.75]),
           );
-          s.play(m.Create(cap), { runTime: 0.8 });
+          s.play(m.Create(cap), m.FadeOut(espeak.group), { runTime: 0.8 });
           const first = m.VGroup(...phonemes.submobjects.slice(0, CUT));
           const second = m.VGroup(...phonemes.submobjects.slice(CUT));
           const x = (first.right() + second.left()) / 2;
@@ -362,7 +366,7 @@ export default defineChapter({
       show(
         "white ticks drop from the gaps between phoneme groups onto the time line, one tick at the start of each word",
         (s) => {
-          const lift = WAVE_Y - 0.95 - LINE_Y;
+          const lift = 1.15;
           ticks.forEach((t) => t.shift([0, lift]));
           s.play(
             m.FadeOut(kokoro.group),
@@ -370,9 +374,10 @@ export default defineChapter({
             m.FadeOut(top.name),
             m.FadeOut(bottom.name),
             ...arrows.map((a) => m.FadeOut(a)),
-            ...ticks.map((t) => m.FadeIn(t)),
-            { runTime: 0.7 },
+            { runTime: 0.6 },
           );
+          s.play(m.VGroup(...wave.words).animate.shift([0, LINE_Y + 0.45 - WAVE_Y]), { runTime: 1.0 });
+          s.play(...ticks.map((t) => m.FadeIn(t)), { runTime: 0.5 });
           s.play(m.LaggedStart(...ticks.map((t) => t.animate.shift([0, -lift])), { lagRatio: 0.15 }), {
             runTime: 1.6,
           });
@@ -389,8 +394,7 @@ export default defineChapter({
       ),
       show("the time line with its ticks folds into a grey folder block with a short hash on it", (s) => {
         stored = m.VGroup(line, ...cues.slice(0, SPOKEN), ...wave.words, ...ticks);
-        const audio = m.VGroup(...wave.words);
-        s.play(m.FadeIn(old.group), audio.animate.shift([0, LINE_Y + 0.9 - WAVE_Y]), { runTime: 0.8 });
+        s.play(m.FadeIn(old.group), { runTime: 0.8 });
         s.play(stored.animate.scale(4.9 / stored.width).moveTo(m.add(old.frame.getCenter(), [0, 0.2])), {
           runTime: 1.2,
         });
@@ -402,12 +406,14 @@ export default defineChapter({
       show(
         "one word tick turns teal, the hash on the folder changes, and a new empty folder block appears beside the old one",
         (s) => {
-          const changed = ticks[2] ?? line;
-          s.play(changed.animate.setStroke(TEXT, { width: 6 }), { runTime: 0.6 });
-          const moving = oldHash.copy();
-          s.add(moving);
+          const big = stored.copy();
+          s.play(big.animate.scale(10 / big.width).moveTo([0, 2.0]), { runTime: 1.0 });
+          const changed = big.submobjects[1 + SPOKEN + WORDS.length + 2] ?? big;
+          s.play(changed.animate.setStroke(TEXT, { width: 10 }).scale(3.2), { runTime: 0.8 });
+          s.wait(0.6);
           newHash.moveTo(m.add(fresh.frame.getCenter(), [0.35, -0.7]));
-          s.play(m.FadeIn(fresh.group), m.Transform(moving, newHash), { runTime: 1.2 });
+          const newName = hashName.copy().nextTo(newHash, m.LEFT, { buff: 0.2 });
+          s.play(m.FadeIn(fresh.group), m.ReplacementTransform(big, newHash), m.FadeIn(newName), { runTime: 1.4 });
         },
       ),
     ];

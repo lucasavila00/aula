@@ -2,28 +2,34 @@ import { m, defineChapter, say, show } from "@beff/aula";
 
 import { kit } from "example-kit";
 
-import { GREY, HOST, INK, arrow, box, code, label, rowColumn, tag } from "./parts.ts";
+import { GREY, HOST, INK, arrow, box, label, rowColumn, tag } from "./parts.ts";
 
 const ENGINE = "packages/aula/src/engine.ts";
 const CHAPTERS = "docs/agents/chapters.md";
 const RUNNER = "packages/aula-cli/src/runner.ts";
 const PROJECT = "packages/aula-cli/src/project.ts";
 
-/** The defineChapter call of projects/first-video-draft/double-the-side.ts, shortened. */
+/** The defineChapter call of projects/first-video-draft/double-the-side.ts, shortened. Its line
+ * numbers start at the line of the call. */
 const EXCERPT = [
   "export default defineChapter({",
   '  heading: "Double the side",',
   '  metaphor: "a square tiled…",',
   "  rows: () => [",
   "    paragraph(),",
-  '    say("A square with sides…"),',
-  '    show("a yellow unit square…"),',
+  '    say("Now double the length…"),',
+  '    show("three more unit squares…"),',
+  '    say("The new square holds…"),',
+  '    show("the area under…"),',
   "  ],",
   "});",
 ].join("\n");
 
-/** The rows of double-the-side.ts, in order. */
-const DOUBLE_ROWS = ["paragraph", "say", "show", "paragraph", "say", "show", "say", "show"] as const;
+/** The rows of the excerpt, in order. */
+const EXCERPT_ROWS = ["paragraph", "say", "show", "say", "show"] as const;
+
+/** The line of the defineChapter call in double-the-side.ts. */
+const CALL_LINE = 3;
 
 /** A blank video frame with a play bar. */
 function videoFrame(center: m.Point): m.Mobject {
@@ -60,7 +66,13 @@ export default defineChapter({
     "the row column: a chapter's rows as a vertical stack of tiles, grey paragraph bars, teal say tiles and amber show tiles, each show tile with a socket that holds a function plug or stays empty.",
   rows: () => {
     // Paragraph 1: the chapter module and the video.
-    const panel = code(EXCERPT, 20);
+    const panel = m.Code({
+      codeString: EXCERPT,
+      language: "typescript",
+      background: "rectangle",
+      addLineNumbers: false,
+      paragraphConfig: { fontSize: 20 },
+    });
     panel.moveTo([-3.4, -0.4]);
     const panelName = label("chapter module").nextTo(panel, m.UP, { buff: 0.15 });
     const video = videoFrame([4.3, -0.4]);
@@ -83,19 +95,17 @@ export default defineChapter({
       .moveTo([5.2, 2.0]);
     const pkg = m.VGroup(pkgFrame, label("package.json", INK, 20).moveTo([5.2, 2.0]));
     const pkgArrow = arrow([5.2, 1.66], [entry.frame.right() + 0.05, 0.7]);
-    const node = m
-      .RoundedRectangle({ width: 1.8, height: 1.3, cornerRadius: 0.14 })
-      .setStroke(HOST, { width: 3 })
-      .setFill(HOST, { opacity: 0.35 })
-      .moveTo([-3.6, -0.75]);
-    const nodeArrow = arrow([node.right() + 0.05, -0.75], [entry.frame.left() - 0.05, -0.75], HOST);
+    const node = box("Node", HOST, { width: 1.8, height: 1.3, fill: 0.35 });
+    node.frame.moveTo([-3.6, -0.75]);
+    node.name.nextTo(node.frame, m.UP, { buff: 0.12 });
+    const nodeArrow = arrow([node.frame.right() + 0.05, -0.75], [entry.frame.left() - 0.05, -0.75], HOST);
 
     // Paragraph 3: the file-and-line tag on the first line.
     const firstLine = panel.codeLines.submobjects[0] ?? panel;
     let fileLine: m.Mobject;
 
-    // Paragraph 4: the row column of double-the-side.ts.
-    const column = rowColumn(DOUBLE_ROWS, { width: 2.0, top: [4.6, 2.2], moves: [true, true, false] });
+    // Paragraph 4: the row column of the excerpt.
+    const column = rowColumn(EXCERPT_ROWS, { width: 2.0, top: [4.6, 1.2], moves: [true, false] });
     const [bar, firstSay, firstShow] = column.tiles;
     const names = [
       label("paragraph", INK, 18).nextTo(bar?.body ?? column.group, m.LEFT, { buff: 0.2 }),
@@ -160,7 +170,7 @@ export default defineChapter({
       show(
         "a blue Node box at the left sends an arrow into the entry box; the project box, then each chapter tile, turns from outline to solid in import order",
         (s) => {
-          s.play(m.FadeIn(node), { runTime: 0.6 });
+          s.play(m.FadeIn(node.group), { runTime: 0.6 });
           s.play(m.GrowArrow(nodeArrow), { runTime: 0.8 });
           s.play(project.frame.animate.setFill(GREY, { opacity: 0.35 }), { runTime: 0.6 });
           for (const frame of chapterFrames) {
@@ -177,14 +187,17 @@ export default defineChapter({
       say("Define chapter makes no engine call."),
       show("the boxes leave; the defineChapter code panel comes back at the center", (s) => {
         panel.moveTo([0, -0.5]);
-        s.play(...[node, nodeArrow, entry.group, project.group, ...chapters, pkg, pkgArrow].map((x) => m.FadeOut(x)), {
-          runTime: 0.6,
-        });
+        s.play(
+          ...[node.group, nodeArrow, entry.group, project.group, ...chapters, pkg, pkgArrow].map((x) => m.FadeOut(x)),
+          {
+            runTime: 0.6,
+          },
+        );
         s.play(m.FadeIn(panel), { runTime: 0.7 });
       }),
       say("It keeps the fields, and the file and line of its own call, which it reads from the call stack."),
       show("a small grey tag with a file name and a line number clips onto the first line of the code panel", (s) => {
-        fileLine = tag("double-the-side.ts:3", 18);
+        fileLine = tag(`double-the-side.ts:${CALL_LINE}`, 18);
         fileLine.moveTo([firstLine.left() + fileLine.width / 2, panel.top() + fileLine.height / 2 - 0.06]);
         s.play(m.FadeIn(fileLine, { shift: m.mul(m.DOWN, 0.4) }), { runTime: 0.8 });
       }),
@@ -218,14 +231,17 @@ export default defineChapter({
         s.play(m.LaggedStart(...words.map((w) => m.Create(w)), { lagRatio: 0.3 }), { runTime: 1.2 });
       }),
       say("A show row holds a note, and can hold a function that changes the picture."),
-      show("each amber show tile gets an empty socket at its right; amber plugs slide into two of the sockets", (s) => {
-        const sockets = column.tiles.flatMap((t) => (t.socket === undefined ? [] : [t.socket]));
-        const plugs = column.tiles.flatMap((t) => (t.plug === undefined ? [] : [t.plug]));
-        s.play(...sockets.map((x) => m.FadeIn(x)), { runTime: 0.6 });
-        s.play(...plugs.map((x) => m.FadeIn(x, { shift: m.mul(m.LEFT, 0.5) })), { runTime: 0.8 });
-        s.wait(2.8);
-        s.play(m.FadeIn(openName), { runTime: 0.6 });
-      }),
+      show(
+        "each amber show tile gets an empty socket at its right; an amber plug slides into the first socket",
+        (s) => {
+          const sockets = column.tiles.flatMap((t) => (t.socket === undefined ? [] : [t.socket]));
+          const plugs = column.tiles.flatMap((t) => (t.plug === undefined ? [] : [t.plug]));
+          s.play(...sockets.map((x) => m.FadeIn(x)), { runTime: 0.6 });
+          s.play(...plugs.map((x) => m.FadeIn(x, { shift: m.mul(m.LEFT, 0.5) })), { runTime: 0.8 });
+          s.wait(2.8);
+          s.play(m.FadeIn(openName), { runTime: 0.6 });
+        },
+      ),
       say("A show with no function is an open move. Until someone writes it, the picture holds still."),
     ];
   },

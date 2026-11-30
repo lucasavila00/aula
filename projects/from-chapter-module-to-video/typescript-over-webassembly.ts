@@ -71,6 +71,8 @@ export default defineChapter({
     let thread: m.Mobject;
     let tiles: m.Mobject;
     let showTag: m.Mobject;
+    let showBody: m.Mobject;
+    let kept: m.Mobject;
     let refusal: m.Mobject;
     let table: m.Mobject;
     let block: m.Mobject;
@@ -167,22 +169,23 @@ export default defineChapter({
           const [sayTile, showTile] = column.tiles;
           if (sayTile === undefined || showTile === undefined) return;
           const sayGroup = m.VGroup(sayTile.body, ...(sayTile.words ? [sayTile.words] : []));
-          const showGroup = m.VGroup(showTile.body, ...(showTile.socket ? [showTile.socket] : []));
-          // The move function stays on the TypeScript side: only the tiles and their tags cross.
-          const kept = showTile.plug ?? m.VGroup();
+          showBody = showTile.body;
+          // The move function stays on the TypeScript side, in its socket: only the tiles and their tags cross.
+          kept = m.VGroup(...(showTile.socket ? [showTile.socket] : []), ...(showTile.plug ? [showTile.plug] : []));
           const sayTag = tag("chapter.ts:12").nextTo(sayTile.body, m.RIGHT, { buff: 0.62 });
           showTag = tag("chapter.ts:13").nextTo(showTile.body, m.RIGHT, { buff: 0.62 });
-          const crossing = m.VGroup(sayGroup, sayTag, showGroup, showTag);
-          tiles = m.VGroup(crossing, kept);
-          s.play(m.FadeIn(tiles), { runTime: 0.6 });
+          const crossing = m.VGroup(sayGroup, sayTag, showBody, showTag);
+          tiles = crossing;
+          s.play(m.FadeIn(crossing), m.FadeIn(kept), { runTime: 0.6 });
           s.play(crossing.animate.shift([7.2, 0]), kept.animate.shift([-0.5, 0]), { runTime: 1.6 });
         },
       ),
       say("So when the engine refuses a row, its error points at that line of the chapter."),
       show("a red arrow comes back from the engine box and lands on the grey tag of the show tile", (s) => {
-        const from: m.Point = [showTag.getCenter()[0] + 0.4, engine.frame.bottom() + 0.3];
-        refusal = arrow(from, [showTag.getCenter()[0] + 0.4, showTag.bottom()], ERROR);
-        s.play(m.GrowArrow(refusal), { runTime: 1 });
+        s.play(showBody.animate.setStroke(ERROR, { width: 2.5 }).setFill(ERROR, { opacity: 0.22 }), { runTime: 0.6 });
+        const y = showTag.getCenter()[1];
+        refusal = arrow([showBody.right() + 0.04, y], [showTag.left() - 0.04, y], ERROR);
+        s.play(m.GrowArrow(refusal), { runTime: 0.8 });
       }),
 
       kit.paragraph({
@@ -223,7 +226,8 @@ export default defineChapter({
             .setStroke(CODE, { width: 2.5 })
             .setFill(CODE, { opacity: 0.35 });
           block = m.VGroup(blockFrame, label("updater", INK, 18)).moveTo([tsLeft + 1.3, -2.4]);
-          s.play(m.FadeIn(table), m.FadeIn(block), { runTime: 0.8 });
+          // The parked move function becomes the updater block.
+          s.play(m.FadeIn(table), m.ReplacementTransform(kept, block), { runTime: 0.8 });
           s.play(block.animate.moveTo(first.slot.getCenter()), { runTime: 1 });
           parked = first.digit.copy();
           s.play(parked.animate.moveTo([engineLeft + 1.6, slotY]).scale(1.3), { runTime: 1.2 });
@@ -234,10 +238,10 @@ export default defineChapter({
         "an arrow with the number crosses back from the engine box to the table, the function block runs, and a short arrow returns to the engine box",
         (s) => {
           ask = arrow([parked.left() - 0.1, slotY + 0.14], [slotRight - 0.05, slotY + 0.14], ENGINE);
-          askNumber = parked.copy();
-          s.play(m.GrowArrow(ask), askNumber.animate.moveTo([slotRight + 0.6, slotY + 0.5]).scale(0.8), {
-            runTime: 0.9,
-          });
+          askNumber = parked.copy().scale(0.8);
+          askNumber.moveTo([slotRight + 0.6, slotY + 0.5]);
+          s.play(m.GrowArrow(ask), { runTime: 0.9 });
+          s.play(m.FadeIn(askNumber), { runTime: 0.4 });
           run = m
             .Rectangle({ width: blockFrame.width - 0.2, height: 0.07 })
             .setStroke(CODE, { width: 0 })
