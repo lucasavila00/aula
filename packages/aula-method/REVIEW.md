@@ -20,6 +20,8 @@ A **blocking** finding stops the video until it is fixed:
 
 A **polish** finding does not block: a late motion, a bad transition, a small overlap, a leftover, a label that almost does not fit. The reviewer reports it. The polish step fixes it when the fix is cheap.
 
+A picture finding that adds an object, or changes what a move shows, is never polish, also when it is small. Mark it blocking. The animator changes the note of the move with it.
+
 When you do not know if a finding is blocking, ask: "Does the viewer learn something false, or not learn the mechanism?" If yes, it is blocking.
 
 ## Each finding

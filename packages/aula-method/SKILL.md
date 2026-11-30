@@ -111,17 +111,17 @@ When the narration clock gives a finding, for example two moves too close: if th
 
 **Role**: a new reviewer. Run `aula preview <project> <folder>`. **Reads**: the contact sheets first, with no narration, then `moves.md`, `aula timeline <project>`, the notes, RULES.md and REVIEW.md. **Edits**: nothing.
 
-Follow [The picture review](REVIEW.md#the-picture-review). **Exit**: no blocking finding. Each finding is blocking or polish. With blocking findings, go to step 8. Then go to step 9.
+Follow [The picture review](REVIEW.md#the-picture-review). **Exit**: no blocking finding. Each finding is blocking or polish. A finding that adds an object or changes what a move shows is blocking, also when it is small. With blocking findings, go to step 8. Then go to step 9.
 
 ## Step 8: apply the picture findings
 
-**Role**: the animator of the chapter. As in step 6. **Exit**: step 7 again, for the changed chapters only.
+**Role**: the animator of the chapter. As in step 6. When a finding adds an object or changes what a move shows, change the note of that move in the same edit, so that the note says what the picture shows. Do not change the narration. When no word of the narration changes, step 2 does not run again. **Exit**: step 7 again, for the changed chapters only.
 
 ## Step 9: polish
 
 **Role**: one polish agent for each chapter, in parallel, one round. **Reads**: the polish findings, and the stills and motion sheets of its chapter (`aula preview <project> <folder> <chapter>`). **Edits**: the functions of its chapter.
 
-The polish agent fixes small, local defects: motion timing, leftovers, overlaps, a label that does not fit. It reads the sheets, because the checks do not find each collision. It adds no ideas. It does not change the narration, the notes, other chapters or the kit. It reports a problem that needs a larger change, and does not fix it. It previews its chapter again and looks at the new sheets. Polish needs no new review. **Exit**: the chapter has no defect that is cheap to fix, and `aula check <project> <chapter>` has no findings.
+The polish agent fixes small, local defects: motion timing, leftovers, overlaps, a label that does not fit. It adds no object and does not change what a move shows. It reads the sheets, because the checks do not find each collision. It adds no ideas. It does not change the narration, the notes, other chapters or the kit. It reports a problem that needs a larger change, and does not fix it. It previews its chapter again and looks at the new sheets. Polish needs no new review. **Exit**: the chapter has no defect that is cheap to fix, and `aula check <project> <chapter>` has no findings.
 
 ## Step 10: watch
 
@@ -135,6 +135,7 @@ The polish agent fixes small, local defects: motion timing, leftovers, overlaps,
 | --- | --- |
 | Step 5: the narration clock gives a finding, and the words must change | step 3, then step 2 for that paragraph, then step 5 |
 | Step 7: the animation is wrong, and the note is correct | step 8 |
+| Step 7: the picture needs a new object, or a move must show something else, and the words stay | step 8. The animator changes the note in the same edit. No step 2. |
 | Step 7: the note or the words are wrong, or the picture cannot show the mechanism | delete the function, correct the strings (step 3), and do step 2 for that paragraph. An animator does not hide a bad script. |
 | A kit component could prevent the defect in all videos | correct the kit first, then step 8 |
 | aula could prevent it with a check or a better default | open an issue on aula, then continue with step 8 |
