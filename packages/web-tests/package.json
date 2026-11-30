@@ -6,8 +6,5 @@
   "scripts": {
     "test": "pnpm --filter lonim-web-node --filter lonim-web-pages build && playwright test",
     "typecheck": "tsc --noEmit -p ."
-  },
-  "dependencies": {
-    "@beff/lonim": "workspace:*"
   }
 }

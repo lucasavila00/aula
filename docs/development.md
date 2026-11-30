@@ -69,7 +69,7 @@ On the example video (6.1 minutes of audio, Apple A18 Pro), MLX takes 65 seconds
 <!-- snippet: packages/lonim-cli/src/parsers.ts#NarrationWord,NarrationCue,NarrationChapter,NarrationMeta -->
 ```ts
 /** One spoken word of a cue. */
-export interface NarrationWord {
+interface NarrationWord {
   text: string;
   /** Character index of the word in the cue text. */
   char: number;

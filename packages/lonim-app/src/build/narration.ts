@@ -51,7 +51,7 @@ export function chapterCues(script: NarrationScript, index: number): { cues: Scr
 }
 
 /** The cache key of a chapter: everything that changes its audio. */
-export function chapterKey(cues: readonly ScriptCue[], final: boolean): string {
+function chapterKey(cues: readonly ScriptCue[], final: boolean): string {
   return JSON.stringify({ voice: "bf_emma", final, cues: cues.map((c) => [c.text, c.kind]) });
 }
 

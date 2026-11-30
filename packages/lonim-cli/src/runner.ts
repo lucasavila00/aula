@@ -55,9 +55,6 @@ export interface BuildResult extends RunResult {
   lottiePath?: string | undefined;
 }
 
-/** Frames per second of the Lottie files. */
-export const FPS = 15;
-
 /** The glue between a chapter and the engine: its frames are never a chapter place. */
 const GLUE = [
   `${path.dirname(new URL(import.meta.resolve("@beff/lonim")).pathname)}/`,
@@ -81,7 +78,7 @@ function propertyOf(e: unknown, key: string): unknown {
 
 /** The diagnostic of a thrown value: the first frame in the chapter file is the location, the
  * kit frames before it are the stack. */
-export function diagnosticOf(thrown: unknown, root: string, chapter: string): Diagnostic {
+function diagnosticOf(thrown: unknown, root: string, chapter: string): Diagnostic {
   return Run.diagnosticOf(thrown, chapter, host(root));
 }
 

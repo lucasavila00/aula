@@ -19,7 +19,7 @@ export interface LottieAnimation {
 }
 
 /** The "lonim" field of a workspace's package.json; paths relative to that folder. */
-export interface LonimConfig {
+interface LonimConfig {
   /** The module whose default export lists the projects. */
   entry: string;
   output: string;

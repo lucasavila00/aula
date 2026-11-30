@@ -23,7 +23,7 @@ import { type ChapterStoreCapability, narrateChapter } from "./narration.ts";
 import type { LocalProject } from "./workspace.ts";
 
 /** The workspace's projects, loaded fresh on each call. */
-export interface WorkspaceLike {
+interface WorkspaceLike {
   projects(): Promise<LocalProject[]>;
 }
 export type WorkspaceCapability = Capability<"workspace", WorkspaceLike>;
@@ -119,7 +119,7 @@ class Build {
 }
 
 /** The bytes of a mono 16-bit PCM WAV file at `rate` samples per second. */
-export function wav(samples: Float32Array, rate: number): ArrayBuffer {
+function wav(samples: Float32Array, rate: number): ArrayBuffer {
   const bytes = new ArrayBuffer(44 + samples.length * 2);
   const view = new DataView(bytes);
   const text = (at: number, value: string): void => {

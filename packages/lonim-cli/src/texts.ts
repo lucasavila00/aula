@@ -101,33 +101,14 @@ export function chapterMarkdown(
   return capabilities.engine.scriptMarkdown(title, [text]).slice(`# ${title}\n\n`.length);
 }
 
-/** The chapter headings (chapter 1 first). */
-export async function headings(
-  capabilities: Capabilities<FsCapability | RunnerCapability>,
-  workspace: Workspace,
-  project: Project,
-): Promise<string[]> {
-  return (await texts(capabilities, workspace, project)).map((t) => t.heading);
-}
-
 /** The narration timings estimated from the chapters' text, as the narration would read it. */
-export async function estimate(
+async function estimate(
   capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
 ): Promise<Narration> {
   const all = await texts(capabilities, workspace, project);
   return parseNarration(capabilities.engine.estimateNarration(project.title, all));
-}
-
-/** Estimated seconds of each chapter. */
-export async function estimateSeconds(
-  capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
-  workspace: Workspace,
-  project: Project,
-): Promise<number[]> {
-  const n = await estimate(capabilities, workspace, project);
-  return n.chapters.map((s) => (s.endFrame - s.startFrame) / n.sampleRate);
 }
 
 /** The narration's timings, or an estimate from the chapters' text when not narrated yet. */

@@ -109,7 +109,7 @@ It fails while an engine warning remains.
 <!-- snippet: packages/lonim-cli/src/problems.ts#LocationJson,DiagnosticJson -->
 ```ts
 /** A location in the `--json` form. */
-export interface LocationJson {
+interface LocationJson {
   file: string;
   line: number;
   column: number;

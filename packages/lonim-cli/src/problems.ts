@@ -43,11 +43,7 @@ export function diagnosticsOf(e: unknown): Diagnostic[] {
 
 /** `d` with its source line from the file under `root` (the workspace root), when it has a
  * location, no source yet, and the file has that line. */
-export async function withSource(
-  capabilities: Capabilities<FsCapability>,
-  root: string,
-  d: Diagnostic,
-): Promise<Diagnostic> {
+async function withSource(capabilities: Capabilities<FsCapability>, root: string, d: Diagnostic): Promise<Diagnostic> {
   if (d.source !== undefined || d.location === undefined) return d;
   let text: string;
   try {
@@ -71,7 +67,7 @@ export function withSources(
 }
 
 /** A location in the `--json` form. */
-export interface LocationJson {
+interface LocationJson {
   file: string;
   line: number;
   column: number;

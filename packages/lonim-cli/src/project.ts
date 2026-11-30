@@ -20,9 +20,6 @@ import { chapterNames, slugOf } from "@beff/lonim/run";
 import type { FsCapability } from "./capabilities.ts";
 import { Parsers } from "./parsers.ts";
 
-/** The name of chapter 0, the title card. */
-export { TITLE } from "@beff/lonim/run";
-
 /** A workspace: absolute paths, and the specifier of its theme module (resolved from `root`). */
 export interface Workspace {
   root: string;
@@ -105,11 +102,9 @@ export async function findWorkspace(capabilities: Capabilities<FsCapability>, cw
 }
 
 /** A path relative to the workspace root, as diagnostics name files. */
-export function relative(workspace: Pick<Workspace, "root">, file: string): string {
+function relative(workspace: Pick<Workspace, "root">, file: string): string {
   return path.relative(workspace.root, file);
 }
-
-export { slugOf } from "@beff/lonim/run";
 
 /** The projects of the entry module's default export, `definitions` (checked by the caller). */
 export function projectsOf(

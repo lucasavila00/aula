@@ -45,9 +45,9 @@ import {
 } from "./texts.ts";
 
 /** Frames per second of the final video. */
-export const FINAL_FPS = 15;
+const FINAL_FPS = 15;
 /** Frames per second of drafts (`render --draft`, `chapter` without `--final`). */
-export const DRAFT_FPS = 5;
+const DRAFT_FPS = 5;
 
 /** The text of thrown problems: each diagnostic rendered, as the Rust tools printed them. */
 export function problemsText(capabilities: Capabilities<EngineCapability>, e: unknown): string {

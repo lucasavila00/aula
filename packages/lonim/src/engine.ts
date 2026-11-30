@@ -30,7 +30,6 @@ import { register } from "./host.ts";
 import { LatexError, texGlyphs } from "./tex.ts";
 
 export type { Color, Diagnostic, Location, Point };
-export { EngineError };
 
 // --- constants -------------------------------------------------------------------------
 
@@ -103,7 +102,7 @@ function isPoint(v: unknown): v is Point {
 }
 
 /** A value as messages name it. */
-export function describe(v: unknown): string {
+function describe(v: unknown): string {
   if (v === undefined) return "undefined";
   if (v === null) return "null";
   if (Array.isArray(v)) return `an array of ${String(v.length)}`;
@@ -1124,7 +1123,7 @@ export function alwaysRedraw(make: () => Mobject): Mobject {
 // --- kit helpers -----------------------------------------------------------------------
 
 /** An engine error with `code` and an optional hint. */
-export class KitError extends Error {
+class KitError extends Error {
   readonly code: string;
   readonly hint: string | undefined;
 

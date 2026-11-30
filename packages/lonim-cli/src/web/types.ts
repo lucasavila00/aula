@@ -10,7 +10,7 @@ export interface SpeakRequest {
 
 /** One spoken word: its text, its character offset in the text, and its start and end in
  * seconds from the start of the audio. */
-export interface SpeechWord {
+interface SpeechWord {
   text: string;
   char: number;
   start: number;

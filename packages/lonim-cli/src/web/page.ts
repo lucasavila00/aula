@@ -17,7 +17,7 @@ const KINDS = new Map([
 ]);
 
 /** A plain file name: no folders, no `..`. */
-export const plain = (name: string): boolean => name !== "" && !/[/\\]/.test(name) && !name.startsWith(".");
+const plain = (name: string): boolean => name !== "" && !/[/\\]/.test(name) && !name.startsWith(".");
 
 /** The page's own files: `/` (index.html) and `/assets/<file>`, with their content types; null
  * for any other path. */

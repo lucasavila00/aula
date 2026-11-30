@@ -14,7 +14,7 @@ export type PostJson = (
 ) => Promise<Response>;
 
 /** The samples of base64 32-bit little-endian floats. */
-export function floats(base64: string): Float32Array {
+function floats(base64: string): Float32Array {
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
   const view = new DataView(bytes.buffer);
   return Float32Array.from({ length: bytes.length >> 2 }, (_, i) => view.getFloat32(i * 4, true));

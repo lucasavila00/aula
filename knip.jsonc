@@ -1,0 +1,34 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  // Only entry points that knip cannot see. Each has its reason.
+  "ignoreBinaries": [
+    // A system program that the CLI starts; it is not an npm package.
+    "ffmpeg"
+  ],
+  "workspaces": {
+    ".": {
+      // Scripts that people run with `node`.
+      "entry": ["scripts/**/*.ts"],
+      // The "lonim.theme" field of package.json names it; the CLI resolves it at run time.
+      "ignoreDependencies": ["example-kit"]
+    },
+    "packages/lonim": {
+      // The generated engine component imports it for the WIT interface `lonim:engine/host`.
+      "entry": ["src/host.ts"]
+    },
+    "packages/lonim-app": {
+      // Vite aliases `node:util` to it in the browser: @beff/lonim imports `getCallSites`.
+      "entry": ["src/build/callsites.ts"],
+      // The generated Beff validators (generated/, ignored by Git) import it.
+      "ignoreDependencies": ["@beff/client"]
+    },
+    "packages/lonim-cli": {
+      // The renderer's child process: render.ts starts it by its path.
+      "entry": ["src/render-child.ts"]
+    },
+    "packages/doc-examples": {
+      // fill.ts: a script that people run with `node`. entry.ts: docs/getting-started.md copies it.
+      "entry": ["fill.ts", "entry.ts"]
+    }
+  }
+}
