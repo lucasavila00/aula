@@ -119,7 +119,6 @@ async function main(argv: readonly string[]): Promise<number> {
 
 try {
   process.exitCode = await main(process.argv.slice(2));
-  // oxlint-disable-next-line aula/no-catch -- the CLI boundary: it prints the error and sets the exit code
 } catch (e) {
   // An error of a workspace module is at its line, from the workspace root.
   const diagnostics = await withSources(capabilities, root, diagnosticsOf(e, runner.host(root)));

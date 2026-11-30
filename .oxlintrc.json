@@ -113,7 +113,23 @@
       }
     ],
     "no-underscore-dangle": ["error", { "allow": ["_tag"] }],
-    "aula/no-catch": "error"
+    "aula/no-catch": [
+      "error",
+      {
+        "files": [
+          "packages/aula-app/src/build/bundle.ts",
+          "packages/aula-app/src/narrator/worker.ts",
+          "packages/aula-app/src/settings.ts",
+          "packages/aula-app/src/webaudio.ts",
+          "packages/aula-cli/src/cli.ts",
+          "packages/aula-cli/src/locks.ts",
+          "packages/aula-cli/src/render-child.ts",
+          "packages/aula-cli/src/web/server.ts",
+          "packages/aula-web-pages/src/main.ts",
+          "packages/aula/src/user-code.ts"
+        ]
+      }
+    ]
   },
   "ignorePatterns": [
     "**/generated/**",

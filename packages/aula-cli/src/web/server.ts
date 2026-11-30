@@ -103,7 +103,6 @@ export async function serve(
   const narration = narrator(capabilities);
   const watching = changes(capabilities, options.workspace.root);
   const server = createServer((request, response) => {
-    // oxlint-disable-next-line aula/no-catch -- the request boundary of aula web: it answers with the error
     answer(capabilities, options.workspace, narration, watching, request, response).catch((error: unknown) => {
       const fix = error instanceof AulaError && error.hint !== undefined ? `: ${error.hint}` : "";
       const message = `${error instanceof Error ? error.message : String(error)}${fix}`;
