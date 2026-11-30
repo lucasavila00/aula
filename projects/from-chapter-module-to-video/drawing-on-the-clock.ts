@@ -55,7 +55,7 @@ export default defineChapter({
     }),
     say("Preview and render draw the frames with a second WebAssembly component, the renderer."),
     show(
-      "the red marks leave; the Lottie file block enters a violet renderer box, and frames come out of it into a grey ffmpeg box",
+      "the red marks leave; the Lottie file block enters a grey renderer box, and frames come out of it into a grey ffmpeg box",
     ),
     say("Each chapter draws in its own Node child process, and ffmpeg encodes its frames."),
     show(

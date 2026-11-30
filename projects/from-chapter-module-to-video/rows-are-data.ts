@@ -66,6 +66,5 @@ export default defineChapter({
     say("A show row holds a note, and can hold a function that changes the picture."),
     show("each amber show tile gets an empty socket at its right; amber plugs slide into two of the sockets"),
     say("A show with no function is an open move. Until someone writes it, the picture holds still."),
-    show("the third socket stays empty, and the tile of that show turns from solid to outline"),
   ],
 });

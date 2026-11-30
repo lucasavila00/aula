@@ -66,7 +66,6 @@ export default defineChapter({
       "one chapter tile in the row column changes; its segment on the time line empties and fills again, and the play head stays where it was",
     ),
     say("A chapter whose words did not change keeps its narration."),
-    show("the other green segments stay green the whole time"),
 
     kit.paragraph({
       sources: [PAGES, WEB, "packages/aula-web-pages/src/folder.ts"],
@@ -82,7 +81,7 @@ export default defineChapter({
         "a chapter is text and functions: aula reads the text to narrate, then runs the functions on the word times, with one engine in Node and in the browser.",
       labels: [],
     }),
-    say("So a chapter is text and functions. aula reads the text without running anything,"),
+    say("So a chapter is text and functions. aula reads the text without running a single move,"),
     show(
       "the browser leaves; the row column comes back at the left, and its plugs come off as the tiles slide into the engine box",
     ),

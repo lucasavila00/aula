@@ -33,7 +33,7 @@ export default defineChapter({
     kit.paragraph({
       sources: [NARRATE, SCRIPT, DEVELOPMENT],
       mechanism: "the CLI passes only the model call into a narration pipeline that the web app shares.",
-      labels: ["narrateCues", "speak"],
+      labels: ["narrateCues", "speak", "web app"],
     }),
     say("The package aula narration speaks the cues."),
     show("a code panel slides in above the time line: the narrateCues call of the CLI, three lines"),
@@ -41,7 +41,7 @@ export default defineChapter({
       "The command line tool passes in only the call to the model. The web app uses the same pipeline with its own model call.",
     ),
     show(
-      "the speak line of the code panel is boxed in amber, and a second amber box labelled browser slides in beside it",
+      "the speak line of the code panel is boxed in amber, and a second amber box labelled web app slides in beside it",
     ),
 
     kit.paragraph({
@@ -67,7 +67,7 @@ export default defineChapter({
     }),
     say("Each batch is one call to the Kokoro model. It gives back the audio, and how long it speaks each phoneme."),
     show(
-      "each batch passes through a green model box and comes out as a waveform, each phoneme square stretched to its own width",
+      "each batch passes through a blue model box and comes out as a waveform, each phoneme square stretched to its own width",
     ),
     say("On Apple Silicon, the call runs on the GPU with MLX. Elsewhere, ONNX Runtime runs it on the CPU."),
     show("the model box splits into two lanes, MLX on top and ONNX Runtime below, that both end in the same waveform"),

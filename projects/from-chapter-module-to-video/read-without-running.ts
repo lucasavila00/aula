@@ -49,6 +49,5 @@ export default defineChapter({
     say("And the narration starts from it."),
     show("a green arrow leads from the teal stack to a green speaker shape"),
     say("None of these needs animation code, so the script can be finished and narrated before any move exists."),
-    show("the pile of amber plugs stays outside, untouched, while the four arrows stay connected"),
   ],
 });
