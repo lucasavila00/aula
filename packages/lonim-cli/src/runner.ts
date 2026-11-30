@@ -2,18 +2,21 @@
 // chapter's text pass or its render pass on the engine (runScene in @beff/lonim), and turns
 // every failure into a diagnostic at the module line: an engine rule, a kit error, a JS error,
 // an import or syntax error. Scenes run in this process, on the one engine instance.
+import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
 
 import * as Engine from "@beff/lonim";
 import { EngineError } from "@beff/lonim/errors";
 import type { Diagnostic, Frame, Location, ChapterText, Theme } from "@beff/lonim/text";
 import { near } from "@beff/lonim/text";
-import type { FsCapability } from "./capabilities.ts";
+import type { FsCapability, RunnerLike } from "./capabilities.ts";
 import { Problems, error, isError, withSources } from "./problems.ts";
-import { type Project, projectsOf } from "./project.ts";
+import { Parsers } from "./parsers.ts";
+import { type LoadedProject, type Project, type Workspace, pickProject, projectsOf } from "./project.ts";
 
 /** What the runner needs of the workspace: its root (diagnostics name files from it), its entry
  * module and output folder, and the theme of its chrome (the module named by the "theme" key of
@@ -218,7 +221,7 @@ export function diagnosticOf(thrown: unknown, root: string, scene: string): Diag
 type Loaded = { ok: true; scene: Engine.SceneDefinition; file: string } | { ok: false; diagnostics: Diagnostic[] };
 
 /** The scene of chapter `index` (from 1). */
-function load(project: Project, index: number): Loaded {
+function load(project: LoadedProject, index: number): Loaded {
   const scene = project.chapters[index - 1];
   if (scene === undefined) {
     return {
@@ -234,20 +237,18 @@ function load(project: Project, index: number): Loaded {
   return { ok: true, scene, file: scene.place.file };
 }
 
-/** Imports the entry module, and with it every project and scene module, at `version`
- * (`?lonim=N`). cli.ts's resolve hook gives its relative imports their own versions
- * (modules.ts), so only the modules that changed are evaluated again. An import error or a
- * wrong export throws Problems at its `file:line:col`. */
+/** Imports the entry module, and with it every project and scene module. Node keeps the
+ * modules it imported: `lonim web` runs the scenes in a process it starts again after a change
+ * (web/scenes.ts). An import error or a wrong export throws Problems at its `file:line:col`. */
 export async function loadProjects(
   capabilities: Capabilities<FsCapability>,
   workspace: RunnerWorkspace,
-  version = 0,
-): Promise<Project[]> {
+): Promise<LoadedProject[]> {
   const { root, entry } = workspace;
   const rel = path.relative(root, entry);
   let module: unknown;
   try {
-    module = await import(`${pathToFileURL(entry).href}?lonim=${String(version)}`);
+    module = await import(pathToFileURL(entry).href);
   } catch (e) {
     throw new Problems(await withSources(capabilities, root, [diagnosticOf(e, root, entry)]));
   }
@@ -293,7 +294,7 @@ function attempt<T>(
 export async function chapterText(
   capabilities: Capabilities<FsCapability>,
   workspace: RunnerWorkspace,
-  project: Project,
+  project: LoadedProject,
   index: number,
 ): Promise<RunResult & { text?: ChapterText | undefined }> {
   const { root, theme } = workspace;
@@ -313,7 +314,7 @@ export async function chapterText(
 export async function buildChapter(
   capabilities: Capabilities<FsCapability>,
   workspace: RunnerWorkspace,
-  project: Project,
+  project: LoadedProject,
   index: number,
   metaJson: string,
   options: BuildOptions = {},
@@ -374,4 +375,38 @@ export async function buildChapter(
   await capabilities.fs.writeFile(temporary, run.lottie, "utf8");
   await capabilities.fs.rename(temporary, lottiePath);
   return { ...result, lottiePath };
+}
+
+/** The runner of a workspace in this process: it imports the entry module once, on first use.
+ * The commands use it, and so does the scene process of `lonim web` (web/child.ts). */
+export function inProcess(capabilities: Capabilities<FsCapability>, workspace: RunnerWorkspace): RunnerLike {
+  let loaded: Promise<LoadedProject[]> | null = null;
+  const projects = (): Promise<LoadedProject[]> => (loaded ??= loadProjects(capabilities, workspace));
+  const find = async (project: Project): Promise<LoadedProject> => pickProject(await projects(), project.slug);
+  return {
+    projects,
+    chapterText: async (project, index) => chapterText(capabilities, workspace, await find(project), index),
+    buildChapter: async (project, index, metaJson, options) =>
+      buildChapter(capabilities, workspace, await find(project), index, metaJson, options),
+  };
+}
+
+/** What the runner needs of `workspace`: the `theme` export of its theme module. */
+export async function runnerWorkspace(workspace: Workspace): Promise<RunnerWorkspace> {
+  let themeFile: string;
+  try {
+    themeFile = createRequire(path.join(workspace.root, "package.json")).resolve(workspace.theme);
+  } catch (e) {
+    throw new Error(
+      `the theme module "${workspace.theme}" (package.json "lonim".theme) cannot be found from ${workspace.root}: ${e instanceof Error ? e.message : String(e)}`,
+      { cause: e },
+    );
+  }
+  const parsed = Parsers.ThemeModule.safeParse(await import(pathToFileURL(themeFile).href));
+  if (!parsed.success) {
+    throw new Error(
+      `the theme module "${workspace.theme}" must export \`theme\`, a Theme: ${printErrors(parsed.errors)}`,
+    );
+  }
+  return { ...workspace, theme: parsed.data.theme };
 }

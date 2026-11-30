@@ -146,7 +146,7 @@ describe("the player", () => {
     audio.advance(2.53);
     expect(player.tick()?.now).toBeCloseTo(2.5);
     // Chapter 1's scene changed: the build makes it again.
-    const changed: Changed = { type: "changed", version: 1, chapters: [1] };
+    const changed: Changed = { type: "changed", revisions: [0, 1] };
     await poll({ ...timeline([true, false]), changed });
     expect(player.tick()?.playback).toBe("waiting");
     expect(player.tick()?.now).toBeCloseTo(2.5);
@@ -163,7 +163,7 @@ describe("the player", () => {
     player.choose("a");
     await poll({ ...timeline([true]), error: "E-JS-ERROR" });
     expect(errors).toEqual(["E-JS-ERROR"]);
-    await poll({ ...timeline([true]), changed: { type: "changed", version: 1, chapters: [] } });
+    await poll(timeline([true]));
     expect(errors).toEqual([]);
   });
 });

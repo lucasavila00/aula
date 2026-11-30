@@ -8,6 +8,7 @@ import type * as fsPromises from "node:fs/promises";
 
 import type { Diagnostic, ChapterText } from "@beff/lonim/text";
 import type { Project } from "./project.ts";
+import type { SceneRequest } from "./web/protocol.ts";
 
 /** The file operations the tools use: a subset of `node:fs/promises`. */
 export type FsLike = Pick<
@@ -23,10 +24,23 @@ export interface ClockLike {
 }
 export type ClockCapability = Capability<"clock", ClockLike>;
 
-/** Watches `folder` and every folder below it (`node:fs` `watch`, recursive): calls `changed`
- * with the absolute path of each changed file, or null when the system does not name it. */
+/** Watches the files of `folder` (`node:fs` `watch`): calls `changed` with the absolute path of
+ * each changed file, or null when the system does not name it. */
 export type WatchLike = (folder: string, changed: (file: string | null) => void) => { close(): void };
 export type WatchCapability = Capability<"watch", WatchLike>;
+
+/** A scene process of `lonim web` (web/child.ts, started with `node:child_process` `fork`):
+ * typed messages over Node IPC. */
+export interface SceneProcessLike {
+  send(request: SceneRequest): void;
+  /** Calls `listener` with each message; the caller validates it. */
+  onMessage(listener: (message: unknown) => void): void;
+  /** Calls `listener` once the process has exited. */
+  onExit(listener: () => void): void;
+  kill(): void;
+}
+/** Starts a scene process in the workspace root. */
+export type ScenesCapability = Capability<"scenes", () => SceneProcessLike>;
 
 /** Child processes: `node:child_process` `spawn`. */
 export type SpawnCapability = Capability<"spawn", typeof spawn>;
@@ -72,15 +86,8 @@ export interface RunResult {
 /** The scene runner of the workspace (node-engine's runner, bound to the workspace root in cli.ts):
  * the text pass and the render pass of a chapter. */
 export interface RunnerLike {
-  /** The workspace's projects: its entry module, imported again only after a change. Throws
-   * Problems. */
+  /** The workspace's projects: its entry module, imported once. Throws Problems. */
   projects(): Promise<Project[]>;
-  /** Marks `files` (null: any file) as changed; the workspace modules that changed: those of
-   * `files` that the entry module imports, and their importers. The next `projects()` imports
-   * them again. */
-  change(files: readonly string[] | null): string[];
-  /** The workspace modules that the entry module imports, with the entry module. */
-  modules(): string[];
   chapterText(project: Project, index: number): Promise<RunResult & { text?: ChapterText | undefined }>;
   buildChapter(
     project: Project,

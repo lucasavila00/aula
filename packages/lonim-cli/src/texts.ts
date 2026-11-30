@@ -34,7 +34,7 @@ export async function texts(
   project: Project,
 ): Promise<ChapterText[]> {
   const results = await Promise.allSettled(
-    project.chapters.map((_, i) => chapterText(capabilities, workspace, project, i + 1)),
+    project.scenes.map((_, i) => chapterText(capabilities, workspace, project, i + 1)),
   );
   const problems: Diagnostic[] = [];
   const out: ChapterText[] = [];
@@ -47,15 +47,17 @@ export async function texts(
   return out;
 }
 
-/** Writes the narration script that Kokoro reads into the output folder; returns its path. */
+/** Writes the narration script that Kokoro reads into the output folder (from `chapters`, the
+ * texts, when given); returns its path. */
 export async function writeScript(
   capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
+  chapters?: readonly ChapterText[],
 ): Promise<string> {
   const markdown = capabilities.engine.scriptMarkdown(
     project.title,
-    await texts(capabilities, workspace, project),
+    chapters ?? (await texts(capabilities, workspace, project)),
     false,
   );
   return writeOutput(capabilities, project, "script.md", markdown);

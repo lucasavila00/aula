@@ -27,10 +27,10 @@ import type {
 } from "../capabilities.ts";
 import { startNarrator, type Narrator } from "../narrate.ts";
 import type { ChapterMeta } from "../parsers.ts";
-import { Problems } from "../problems.ts";
+import { Problems, type Diagnostic } from "../problems.ts";
 import type { Workspace, Project } from "../project.ts";
-import { estimateSeconds, headings, writeScript } from "../texts.ts";
-import type { Changed, Chapter, Progress } from "./types.ts";
+import { estimateSeconds, texts, writeScript } from "../texts.ts";
+import type { Chapter, Progress } from "./types.ts";
 
 type StreamCapabilities = Capabilities<
   | ClockCapability
@@ -47,7 +47,11 @@ type StreamCapabilities = Capabilities<
 const SAMPLE_RATE = 24_000;
 
 /** What the page sees of one build, and its queue. Emits "change" whenever a file is
- * published or the build ends. */
+ * published or the build ends.
+ *
+ * A build after a change starts from the build before it: a chapter whose text did not change
+ * keeps its narration. Its picture is made again with the new scenes, and replaces the old one
+ * only when it differs. Each chapter has a revision, which grows when its files change. */
 export class Build extends EventEmitter {
   /** The chapters: the video's title, then each chapter's heading. */
   titles: string[] = [];
@@ -55,6 +59,14 @@ export class Build extends EventEmitter {
   durations: number[] = [];
   /** Which chapters are built. */
   done: boolean[] = [];
+  /** Which built chapters have the picture of this build's scenes. */
+  fresh: boolean[] = [];
+  /** The text each chapter was narrated from: the title, then each chapter's text pass. */
+  texts: (string | undefined)[] = [];
+  /** The narration meta (JSON) each built chapter's picture was made with. */
+  metas: (string | undefined)[] = [];
+  /** Each chapter's revision. */
+  revisions: number[] = [];
   /** The chapter the queue builds from (the viewer's last seek). */
   from = 0;
   /** What the build does now. */
@@ -66,42 +78,65 @@ export class Build extends EventEmitter {
   /** True once a newer build replaces this one: it stops before its next chapter. */
   stopping = false;
   error: string | null = null;
-  /** The last change of the workspace files. */
-  changed: Changed | null = null;
 
-  constructor() {
+  /** `previous`: the build before a change. */
+  constructor(previous?: Build) {
     super();
     this.setMaxListeners(0);
+    if (!previous) return;
+    this.titles = [...previous.titles];
+    this.durations = [...previous.durations];
+    this.done = [...previous.done];
+    this.fresh = previous.done.map(() => false);
+    this.texts = [...previous.texts];
+    this.metas = [...previous.metas];
+    this.revisions = [...previous.revisions];
+    this.from = previous.from;
   }
 
-  /** Sets the chapters and their estimated seconds. `kept` holds the seconds of the chapters
-   * that an earlier build made and that did not change: they count as built. */
-  start(titles: readonly string[], durations: readonly number[], kept: ReadonlyMap<number, number> = new Map()): void {
+  /** Sets the chapters, their estimated seconds and their texts. A built chapter whose text
+   * did not change keeps its narration; the others are built again. The chapters it keeps. */
+  start(titles: readonly string[], durations: readonly number[], keys: readonly string[]): Set<number> {
+    const same = this.done.length === durations.length;
+    const kept = new Set(
+      [...durations.keys()].filter(
+        (i) => same && this.done[i] === true && this.texts[i] === keys[i] && this.metas[i] !== undefined,
+      ),
+    );
+    this.revisions = durations.map(
+      (_, i) => (this.revisions[i] ?? 0) + (this.done[i] === true && !kept.has(i) ? 1 : 0),
+    );
     this.titles = [...titles];
+    this.durations = durations.map((seconds, i) => (kept.has(i) ? (this.durations[i] ?? seconds) : seconds));
     this.done = durations.map((_, i) => kept.has(i));
-    this.durations = durations.map((seconds, i) => kept.get(i) ?? seconds);
-  }
-
-  /** The chapters to keep in a newer build: the built ones that are not in `changed`, with
-   * their seconds. */
-  keep(changed: readonly number[]): Map<number, number> {
-    const kept = new Map<number, number>();
-    this.done.forEach((built, i) => {
-      if (built && !changed.includes(i)) kept.set(i, this.durations[i] ?? 0);
-    });
+    this.fresh = durations.map(() => false);
+    this.metas = durations.map((_, i) => (kept.has(i) ? this.metas[i] : undefined));
+    this.texts = [...keys];
+    this.emit("change");
     return kept;
   }
 
-  /** The chapter to build next: the first not built from the viewer's last seek on, then
-   * the first before it. */
+  /** The chapter to work on next: the first not built or not fresh from the viewer's last seek
+   * on, then the first before it. */
   next(): number | null {
     const order = [...this.done.keys()].map((i) => (i + this.from) % this.done.length);
-    return order.find((i) => this.done[i] === false) ?? null;
+    return order.find((i) => !this.done[i] || !this.fresh[i]) ?? null;
   }
 
-  built(index: number, seconds: number): void {
+  /** Chapter `index` is narrated (`seconds` long) and its picture made with `meta`. */
+  built(index: number, seconds: number, meta: string): void {
     this.done[index] = true;
+    this.fresh[index] = true;
     this.durations[index] = seconds;
+    this.metas[index] = meta;
+    this.emit("change");
+  }
+
+  /** The picture of kept chapter `index` is made with this build's scenes; `replaced` when
+   * it differs from the old one. */
+  checked(index: number, replaced: boolean): void {
+    this.fresh[index] = true;
+    if (replaced) this.revisions[index] = (this.revisions[index] ?? 0) + 1;
     this.emit("change");
   }
 
@@ -150,7 +185,9 @@ export class Build extends EventEmitter {
       step: this.log.at(-1) ?? "",
       ...(this.waiting === null ? {} : { waiting: this.waiting }),
       ...(this.error === null ? {} : { error: this.error }),
-      ...(this.changed === null ? {} : { changed: this.changed }),
+      ...(this.revisions.some((revision) => revision > 0)
+        ? { changed: { type: "changed", revisions: this.revisions } as const }
+        : {}),
     };
   }
 
@@ -165,14 +202,12 @@ export class Build extends EventEmitter {
   }
 }
 
-/** Narrates and publishes `project` chapter by chapter, reporting to `build`. The chapters in
- * `kept` stay as an earlier build wrote them. */
+/** Narrates and publishes `project` chapter by chapter, reporting to `build`. */
 export async function run(
   capabilities: StreamCapabilities,
   workspace: Workspace,
   project: Project,
   build: Build,
-  kept: ReadonlyMap<number, number> = new Map(),
 ): Promise<void> {
   const started = capabilities.clock.now();
   const say = (text: string): void => {
@@ -182,7 +217,7 @@ export async function run(
     build.log.push(line);
   };
   try {
-    await stream(capabilities, workspace, project, build, kept, say);
+    await stream(capabilities, workspace, project, build, say);
   } catch (error) {
     const message = errorText(capabilities, error);
     capabilities.log.out(`${project.slug}: ${message}`);
@@ -217,25 +252,24 @@ async function stream(
   workspace: Workspace,
   project: Project,
   build: Build,
-  kept: ReadonlyMap<number, number>,
   say: (text: string) => void,
 ): Promise<void> {
   const folder = join(project.output, "watch");
   const total = project.names.length;
+  const chapters = await texts(capabilities, workspace, project);
+  const script = await writeScript(capabilities, workspace, project, chapters);
+  const estimated = await estimateSeconds(capabilities, script);
+  const kept = build.start(
+    [project.title, ...chapters.map((text) => text.heading)],
+    project.names.map((_, i) => estimated[i] ?? 0),
+    [project.title, ...chapters.map((text) => JSON.stringify(text))],
+  );
   if (kept.size === 0) await capabilities.fs.rm(folder, { recursive: true, force: true });
   for (let i = 0; kept.size > 0 && i < total; i++) {
     if (kept.has(i)) continue;
     for (const kind of ["wav", "json"]) await capabilities.fs.rm(join(folder, `${name(i)}.${kind}`), { force: true });
   }
   await capabilities.fs.mkdir(folder, { recursive: true });
-  const script = await writeScript(capabilities, workspace, project);
-  const titles = [project.title, ...(await headings(capabilities, workspace, project))];
-  const estimated = await estimateSeconds(capabilities, script);
-  build.start(
-    titles,
-    project.names.map((_, i) => estimated[i] ?? 0),
-    kept,
-  );
 
   const releaseProject = await capabilities.locks.project(project.slug);
   // The heavy lock is held for one chapter at a time: another heavy job can run between two
@@ -259,6 +293,12 @@ async function stream(
       try {
         const index = build.next();
         if (index === null || build.stopping) break;
+        const used = build.metas[index];
+        if (build.done[index] && used !== undefined) {
+          doing(build, say, "Building", index);
+          build.checked(index, await rebuild(capabilities, project, folder, index, used));
+          continue;
+        }
         narrator ??= await startNarrator(capabilities, script, join(project.output, ".chapters"));
         doing(build, say, "Narrating", index);
         const chapter = await narrator.chapter(index);
@@ -274,11 +314,8 @@ async function stream(
           text: null,
           lottiePath,
         });
-        if (!result.ok) {
-          const errors = result.diagnostics.map((d) => capabilities.engine.renderDiagnostic(d)).join("\n");
-          throw new Error(`chapter ${String(index)} (${project.names[index] ?? ""}) failed to compile:\n${errors}`);
-        }
-        build.built(index, chapter.samples.length / SAMPLE_RATE);
+        if (!result.ok) throw compileError(capabilities, project, index, result.diagnostics);
+        build.built(index, chapter.samples.length / SAMPLE_RATE, JSON.stringify(meta));
         say(`published chapter ${String(index)}`);
       } finally {
         await releaseHeavy();
@@ -292,6 +329,44 @@ async function stream(
 }
 
 const name = (index: number): string => String(index).padStart(4, "0");
+
+/** Makes the picture of kept chapter `index` again with this build's scenes, and replaces the
+ * old one when it differs; true when it did. */
+async function rebuild(
+  capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
+  project: Project,
+  folder: string,
+  index: number,
+  meta: string,
+): Promise<boolean> {
+  const path = join(folder, `${name(index)}.json`);
+  const next = join(folder, `${name(index)}.next.json`);
+  const result = await capabilities.runner.buildChapter(project, index, meta, {
+    fps: 15,
+    lint: false,
+    cues: null,
+    text: null,
+    lottiePath: next,
+  });
+  if (!result.ok) throw compileError(capabilities, project, index, result.diagnostics);
+  const [made, old] = await Promise.all([capabilities.fs.readFile(next), capabilities.fs.readFile(path)]);
+  if (Buffer.from(made).equals(old)) {
+    await capabilities.fs.rm(next, { force: true });
+    return false;
+  }
+  await capabilities.fs.rename(next, path);
+  return true;
+}
+
+function compileError(
+  capabilities: Capabilities<EngineCapability>,
+  project: Project,
+  index: number,
+  diagnostics: readonly Diagnostic[],
+): Error {
+  const errors = diagnostics.map((d) => capabilities.engine.renderDiagnostic(d)).join("\n");
+  return new Error(`chapter ${String(index)} (${project.names[index] ?? ""}) failed to compile:\n${errors}`);
+}
 
 function doing(build: Build, say: (text: string) => void, what: "Narrating" | "Building", index: number): void {
   build.doing = { what, index };

@@ -96,7 +96,7 @@ export async function guardFindings(
   const listing = (await git(capabilities, ["ls-tree", "-r", "--name-only", reference], root)) ?? "";
   const files = new Set(listing.split("\n").filter(Boolean));
   const out: Diagnostic[] = [];
-  for (const file of new Set(project.chapters.map((scene) => scene.place.file))) {
+  for (const file of new Set(project.scenes)) {
     let now: string;
     try {
       now = await capabilities.fs.readFile(file, "utf8");

@@ -13,15 +13,18 @@
 // `GET /files/<slug>/watch/<file>` (`NNNN.wav` and `NNNN.json`, with byte ranges). Every
 // `GET` route answers `HEAD` too.
 //
-// The server imports the entry module once, and again only when a workspace file changes
-// (reload.ts). Then each build makes again the chapters whose scenes changed, and its progress
-// carries a "changed" event, so the page reloads those chapters.
+// The scenes run in scene processes (scenes.ts): one per project, and one that lists the
+// projects. The server watches the folders of the modules they import (reload.ts). After a
+// change, it stops the processes that imported a changed file and starts each build again from
+// the build before it: chapters whose text and picture are the same stay, the others are built
+// again, and the progress carries a "changed" event with each chapter's revision, so the page
+// loads those chapters again.
 
 import { EventEmitter, once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { join } from "node:path";
 
-import type { Capabilities } from "@beff/diy";
+import { Capabilities } from "@beff/diy";
 
 import type {
   ClockCapability,
@@ -31,13 +34,15 @@ import type {
   LocksCapability,
   LogCapability,
   RunnerCapability,
+  ScenesCapability,
   SpawnCapability,
   WatchCapability,
 } from "../capabilities.ts";
 import { Parsers } from "../parsers.ts";
 import { pickProject, relative, type Project, type Workspace } from "../project.ts";
 import { asset, plain } from "./page.ts";
-import { commonFolder, watcher, type Changes } from "./reload.ts";
+import { watcher, type Changes } from "./reload.ts";
+import { scenes, type Scenes } from "./scenes.ts";
 import { Build, errorText, run } from "./stream.ts";
 import type { Progress, Videos } from "./types.ts";
 
@@ -71,8 +76,7 @@ interface State {
   projects: Project[];
   /** The error of the last import, when it failed. */
   failure: string | null;
-  /** The number of changes so far. */
-  version: number;
+  scenes: Scenes;
   /** slug -> the running or finished build this server started. */
   runs: Map<string, Run>;
   /** Emits `slug` when a build of it starts. */
@@ -82,32 +86,31 @@ interface State {
 /** Serves the page on `127.0.0.1:<port>` (0 picks a free port) until `stop` aborts (the
  * CLI aborts it on SIGINT or SIGTERM), listing the projects `only` names (default all). */
 export async function serve(
-  capabilities: Capabilities<WebCapability | WatchCapability>,
+  capabilities: Capabilities<Exclude<WebCapability, RunnerCapability> | ScenesCapability | WatchCapability>,
   options: { workspace: Workspace; only: readonly string[]; port: number; stop: AbortSignal },
 ): Promise<void> {
+  const files = watcher(capabilities, (changes) =>
+    reload(all, state, changes).catch((error: unknown) => {
+      capabilities.log.err(`lonim web: reload: ${errorText(capabilities, error)}`);
+    }),
+  );
+  // Each answer of a scene process can name modules in new folders.
+  const pool = scenes(capabilities, () => {
+    files.follow(pool.folders());
+  });
+  const all = Capabilities.extend(capabilities, Capabilities.create<RunnerCapability>({ runner: pool.runner }));
   const state: State = {
     workspace: options.workspace,
     only: options.only,
     projects: [],
     failure: null,
-    version: 0,
+    scenes: pool,
     runs: new Map(),
     started: new EventEmitter().setMaxListeners(0),
   };
-  await load(capabilities, state);
-  // A reload can import modules in new folders: the watch then covers them too.
-  const files = watcher(capabilities, (changes) =>
-    reload(capabilities, state, changes)
-      .then(() => {
-        files.follow(commonFolder(capabilities.runner.modules()));
-      })
-      .catch((error: unknown) => {
-        capabilities.log.err(`lonim web: reload: ${errorText(capabilities, error)}`);
-      }),
-  );
-  files.follow(commonFolder(capabilities.runner.modules()));
+  await load(all, state);
   const server = createServer((request, response) => {
-    answer(capabilities, state, request, response).catch((error: unknown) => {
+    answer(all, state, request, response).catch((error: unknown) => {
       const message = error instanceof Error ? error.message : String(error);
       capabilities.log.err(`lonim web: ${request.url ?? ""}: ${message}`);
       if (!response.headersSent) send(request, response, `${message}\n`, "text/plain", 500);
@@ -122,6 +125,7 @@ export async function serve(
   // Stopping closes the server and the requests held open; serve then resolves.
   options.stop.addEventListener("abort", () => {
     files.close();
+    pool.close();
     server.close();
     server.closeAllConnections();
   });
@@ -210,59 +214,30 @@ async function load(capabilities: Capabilities<EngineCapability | RunnerCapabili
   }
 }
 
-/** Workspace files changed: imports the entry module again when it imports one of them, and
- * makes each build make again the chapters that changed. */
+/** Files changed: stops the scene processes that imported one of them, lists the projects
+ * again, and starts each build whose process stopped again, from the build before it. */
 async function reload(capabilities: WebCapabilities, state: State, files: Changes): Promise<void> {
-  const changed = capabilities.runner.change(files);
-  if (changed.length === 0) return;
-  const names = changed.map((file) => relative(state.workspace, file)).join(", ");
-  if (!(await load(capabilities, state))) {
-    capabilities.log.err(`lonim web: ${names} changed; the entry module does not import:\n${state.failure ?? ""}`);
-    return;
-  }
-  state.version += 1;
+  const stopped = state.scenes.change(files);
+  if (stopped.size === 0) return;
+  const names = files === null ? "files" : files.map((file) => relative(state.workspace, file)).join(", ");
   capabilities.log.out(`lonim web: ${names} changed`);
+  if (!(await load(capabilities, state))) {
+    capabilities.log.err(`lonim web: the entry module does not import:\n${state.failure ?? ""}`);
+  }
   for (const [slug, current] of state.runs) {
-    const project = state.projects.find((p) => p.slug === slug);
+    if (!stopped.has(slug)) continue;
+    // When the import failed, the new build shows its error.
+    const project = state.failure === null ? state.projects.find((p) => p.slug === slug) : current.project;
+    current.build.stopping = true;
     if (project === undefined) {
-      current.build.stopping = true;
       state.runs.delete(slug);
       continue;
     }
-    const chapters = changedChapters(current.project, project);
-    if (chapters.length === 0) {
-      current.project = project;
-      current.build.changed = { type: "changed", version: state.version, chapters: [] };
-      current.build.emit("change");
-      continue;
-    }
-    // The new build starts when the old one stops, with the chapters that did not change.
-    const kept = current.build.keep(chapters);
-    const build = new Build();
-    build.start(current.build.titles, current.build.durations, kept);
-    build.changed = {
-      type: "changed",
-      version: state.version,
-      chapters: [...build.done.keys()].filter((i) => !kept.has(i)),
-    };
-    current.build.stopping = true;
-    const finished = current.finished.then(() => run(capabilities, state.workspace, project, build, kept));
+    const build = new Build(current.build);
+    const finished = current.finished.then(() => run(capabilities, state.workspace, project, build));
     state.runs.set(slug, { build, project, finished });
     state.started.emit(slug);
   }
-}
-
-/** The chapters of `next` that differ from `previous`, by index (0 is the title card). An
- * unchanged scene module is not evaluated again, so its scene is the same object. */
-export function changedChapters(
-  previous: { title: string; chapters: readonly unknown[] },
-  next: { title: string; chapters: readonly unknown[] },
-): number[] {
-  const all = [...Array(next.chapters.length + 1).keys()];
-  if (previous.chapters.length !== next.chapters.length) return all;
-  return all.filter((i) =>
-    i === 0 ? previous.title !== next.title : previous.chapters[i - 1] !== next.chapters[i - 1],
-  );
 }
 
 /** The project `slug` as last imported. */
@@ -302,12 +277,11 @@ function seek(state: State, slug: string, query: URLSearchParams): void {
 }
 
 /** The build's status: chapters narrated and rendering, seconds published, the last log
- * line, the lock it waits for, its error or the import's, and the last change. */
+ * line, the lock it waits for, its error, and the chapters' revisions after a change. */
 function progress(state: State, slug: string): Progress {
   const current = state.runs.get(slug)?.build;
   if (current === undefined) known(state, slug);
-  const now = current?.progress() ?? { building: false, step: "" };
-  return Parsers.Progress.parse(state.failure === null ? now : { ...now, error: state.failure });
+  return Parsers.Progress.parse(current?.progress() ?? { building: false, step: "" });
 }
 
 const KINDS = new Map([

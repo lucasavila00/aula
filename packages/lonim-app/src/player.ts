@@ -7,9 +7,10 @@
 // gap, and on every animation frame the view shows the Lottie frame of the chapter at the
 // clock's time. Playback waits where a chapter is not built yet, like a video buffering.
 //
-// The player follows the build also after it ends. When a workspace file changes, the build
-// makes the changed chapters again and its progress carries a "changed" event: the player
-// drops those chapters, loads them again once they are built, and keeps the position.
+// The player follows the build also after it ends. After an edit, the build makes chapters
+// again and its progress carries a "changed" event with each chapter's revision: the player
+// drops each chapter whose revision is new, loads it again once it is built, and keeps the
+// position.
 
 import type { Capabilities } from "@beff/diy";
 
@@ -71,8 +72,8 @@ interface Video {
   ready: [number, number][];
   loaded: (Loaded | undefined)[];
   requested: boolean[];
-  /** The version of the last "changed" event. */
-  version: number;
+  /** The revision of each chapter as loaded (0 when the build has not changed it). */
+  revisions: number[];
   /** True while the page shows the build's error. */
   failed: boolean;
 }
@@ -184,12 +185,12 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
 
   /** Loads built chapter `index`, then plays it if playback waits for it. */
   const load = async (current: Video, index: number): Promise<void> => {
-    const { version } = current;
+    const revision = current.revisions[index] ?? 0;
     const files = await capabilities.files.chapter(current.slug, index);
     const decoded = samples(files.wav);
     if (current !== video) return;
-    if (current.version !== version) {
-      // A file changed meanwhile: these files may be old. Ask again.
+    if ((current.revisions[index] ?? 0) !== revision) {
+      // The chapter changed meanwhile: these files may be old. Ask again.
       current.requested[index] = false;
       return;
     }
@@ -218,17 +219,17 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     for (;;) {
       const progress = await capabilities.build.progress(current.slug);
       if (current !== video) return;
-      const { changed } = progress;
-      if (changed && changed.version !== current.version) {
-        current.version = changed.version;
-        for (const index of changed.chapters) {
-          current.loaded[index] = undefined;
-          current.requested[index] = false;
-        }
-        if (running && changed.chapters.length > 0) {
-          anchor = position();
-          schedule();
-        }
+      let dropped = false;
+      progress.changed?.revisions.forEach((revision, index) => {
+        if (revision === (current.revisions[index] ?? 0)) return;
+        current.revisions[index] = revision;
+        current.loaded[index] = undefined;
+        current.requested[index] = false;
+        dropped = true;
+      });
+      if (running && dropped) {
+        anchor = position();
+        schedule();
       }
       const chapters = progress.chapters ?? [];
       current.duration = progress.duration ?? 0;
@@ -269,7 +270,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         ready: [],
         loaded: [],
         requested: [],
-        version: 0,
+        revisions: [],
         failed: false,
       };
       video = current;

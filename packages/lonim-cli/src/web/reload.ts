@@ -1,8 +1,6 @@
-// The watcher of `lonim web`: when workspace files change, it calls `reload` once with the
+// The watcher of `lonim web`: when files in the watched folders change, it calls `reload` once with the
 // files that changed, after a short quiet time (an editor writes a file in several steps).
 // One reload runs at a time; changes made during a reload give one more reload after it.
-
-import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
@@ -15,8 +13,8 @@ export const QUIET = 0.1;
 export type Changes = string[] | null;
 
 export interface Watcher {
-  /** Watches `folder` and every folder below it, instead of the folder watched before. */
-  follow(folder: string): void;
+  /** Watches the files of `folders`, instead of the folders watched before. */
+  follow(folders: readonly string[]): void;
   /** Stops watching. */
   close(): void;
 }
@@ -31,7 +29,7 @@ export function watcher(
   /** The quiet time that the last change started. */
   let quiet: AbortSignal | null = null;
   let running = false;
-  let watched: { folder: string; close(): void } | null = null;
+  const watched = new Map<string, { close(): void }>();
 
   const fire = (): void => {
     if (running || !dirty) return;
@@ -63,28 +61,19 @@ export function watcher(
   };
 
   return {
-    follow: (folder) => {
-      if (watched?.folder === folder) return;
-      watched?.close();
-      const handle = capabilities.watch(folder, changed);
-      watched = { folder, close: () => handle.close() };
+    follow: (folders) => {
+      for (const [folder, handle] of watched) {
+        if (folders.includes(folder)) continue;
+        handle.close();
+        watched.delete(folder);
+      }
+      for (const folder of folders) {
+        if (!watched.has(folder)) watched.set(folder, capabilities.watch(folder, changed));
+      }
     },
     close: () => {
-      watched?.close();
-      watched = null;
+      for (const handle of watched.values()) handle.close();
+      watched.clear();
     },
   };
-}
-
-/** The deepest folder that holds all of `files`. */
-export function commonFolder(files: readonly string[]): string {
-  const [first, ...rest] = files.map((file) => path.dirname(file));
-  if (first === undefined) throw new Error("no files");
-  let folder = first;
-  for (const other of rest) {
-    while (folder !== path.dirname(folder) && other !== folder && !other.startsWith(folder + path.sep)) {
-      folder = path.dirname(folder);
-    }
-  }
-  return folder;
 }

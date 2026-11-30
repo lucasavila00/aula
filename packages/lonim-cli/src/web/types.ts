@@ -26,14 +26,13 @@ export interface Chapter {
   ready: boolean;
 }
 
-/** The event that tells the page that a workspace file changed: the server imported the
- * entry module again, and builds again the chapters whose scenes changed. */
+/** The event that tells the page that the files of chapters changed: after an edit, the
+ * server runs the scenes again and builds again the chapters whose text or picture differs. */
 export interface Changed {
   type: "changed";
-  /** Grows by one with each change. */
-  version: number;
-  /** The chapters that the build makes again, by index (0 is the title card). */
-  chapters: number[];
+  /** Each chapter's revision, by index (0 is the title card): it grows when the chapter's
+   * files change. The page loads again each chapter whose revision is new. */
+  revisions: number[];
 }
 
 /** The `/progress/<slug>` answer. Before a build starts, only `building` and `step`. */
@@ -49,8 +48,8 @@ export interface Progress {
   status?: string;
   /** The lock the build waits for. */
   waiting?: string;
-  /** The last lines of the log, when the build failed or the entry module did not import. */
+  /** The last lines of the log, when the build failed. */
   error?: string;
-  /** The last change of the workspace files. */
+  /** Present once a change has made chapters again. */
   changed?: Changed;
 }
