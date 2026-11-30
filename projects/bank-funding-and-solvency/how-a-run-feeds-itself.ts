@@ -1,6 +1,7 @@
 import { m, defineChapter, say, show } from "@beff/aula";
 
 import { kit } from "example-kit";
+import { paragraph } from "./paragraph.ts";
 
 const EPISODE_345 = "library/rompiendo-la-banca/2023-03-19-episodio-345-manana-no-abre/summary-en.md";
 const EPISODE_345_TRANSCRIPT = "library/rompiendo-la-banca/2023-03-19-episodio-345-manana-no-abre/transcript.md";
@@ -189,7 +190,7 @@ export default defineChapter({
     let tagged: m.Mobject;
 
     return [
-      kit.paragraph({
+      paragraph({
         sources: [EPISODE_345, EPISODE_345_TRANSCRIPT],
         mechanism: "a few wealthy clients can drain a bank without any mass panic, and they bring others along.",
         labels: ["Credit Suisse", "March 2023", "cash", "loans", "equity", "wealthy clients", "schematic units"],
@@ -228,7 +229,7 @@ export default defineChapter({
         s.play(step(["_d2", "_d1"]), { runTime: 0.8 });
       }),
 
-      kit.paragraph({
+      paragraph({
         sources: [WIKI],
         mechanism:
           "each withdrawal removes cash and an equal deposit; the cushion keeps its thickness; cash is what runs out.",
@@ -285,7 +286,7 @@ export default defineChapter({
         s.remove(bar);
       }),
 
-      kit.paragraph({
+      paragraph({
         sources: [WIKI],
         mechanism:
           "forced sales below value realize a loss that comes out of the cushion, and the thinner cushion itself drives more departures: a loop.",
@@ -352,7 +353,7 @@ export default defineChapter({
         },
       ),
 
-      kit.paragraph({
+      paragraph({
         sources: [EPISODE_345, EPISODE_345_TRANSCRIPT, WIKI],
         mechanism:
           "isolation: rivals limit their dealings, and for any bank, funding that is not renewed drains cash like a withdrawal.",
@@ -396,7 +397,7 @@ export default defineChapter({
         s.remove(names);
       }),
 
-      kit.paragraph({
+      paragraph({
         sources: [WIKI, EPISODE_345, EPISODE_345_TRANSCRIPT],
         mechanism:
           "emergency liquidity refills cash and stops forced sales, but leaves the loss and does not stop funders leaving; the host doubted it would be enough for Credit Suisse.",
@@ -473,7 +474,7 @@ export default defineChapter({
         },
       ),
 
-      kit.paragraph({
+      paragraph({
         sources: [EPISODE_322, WIKI],
         mechanism: "a capital ratio measures the cushion, not the cash today or tomorrow's funding.",
         labels: [
