@@ -25,8 +25,8 @@ test("an error in an updater is rethrown with its own stack", async () => {
   await expect(rendered[3]).toMatchFileSnapshot("fixtures/errors/updater-throws.diagnostic.txt");
 });
 
-test("a kit failure suggests the near value", async () => {
-  await expect(rendered[4]).toMatchFileSnapshot("fixtures/errors/kit-fail.diagnostic.txt");
+test("an Error from kit code is reported at the chapter line", async () => {
+  await expect(rendered[4]).toMatchFileSnapshot("fixtures/errors/kit-error.diagnostic.txt");
 });
 
 test("an engine rule names the line of its row", async () => {

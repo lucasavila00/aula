@@ -4,7 +4,7 @@ import sayFirst from "./say-first.ts";
 import notFinite from "./not-finite.ts";
 import misspelled from "./misspelled.ts";
 import updaterThrows from "./updater-throws.ts";
-import kitFail from "./kit-fail.ts";
+import kitError from "./kit-error.ts";
 import emptyParagraph from "./empty-paragraph.ts";
 import misspelledName from "./misspelled-name.ts";
 import badLatex from "./bad-latex.ts";
@@ -18,7 +18,7 @@ export default defineProject({
     notFinite,
     misspelled,
     updaterThrows,
-    kitFail,
+    kitError,
     emptyParagraph,
     misspelledName,
     badLatex,

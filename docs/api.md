@@ -87,7 +87,6 @@ You do not install TeX. The glyphs are ordinary shapes, so every animation works
 | Rate functions | `linear`, `smooth`, `rushInto`, `rushFrom`, `slowInto`, `doubleSmooth`, `thereAndBack` |
 | Vector helpers | `add`, `sub`, `mul`, `norm`, `lerp` |
 | Not in Manim | `Polyline`, `settle` |
-| Kit helpers | `fail`. Refer to [Kits](./kits.md). |
 
 Each name has a doc comment, which your editor shows. A name that `m` does not have is an error: `tsc` and `oxlint` find it. At run time, the diagnostic names the near name (`did you mean m.Circle?`).
 
