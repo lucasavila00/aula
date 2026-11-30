@@ -113,10 +113,10 @@ mod tests {
     #[test]
     fn says_join_with_one_space() {
         let p = ParagraphText {
-            says: vec![say("A bank owns loans."), say("It owes deposits.")],
+            says: vec![say("A line ends there."), say("It then restarts.")],
             ..ParagraphText::default()
         };
-        assert_eq!(p.text(), "A bank owns loans. It owes deposits.");
+        assert_eq!(p.text(), "A line ends there. It then restarts.");
         assert_eq!(p.say_start(1), 19);
     }
 
@@ -124,10 +124,10 @@ mod tests {
     fn markdown_has_the_chapter_lines() {
         let text = ChapterText {
             place: Some(at()),
-            heading: "A bank".into(),
+            heading: "A line".into(),
             metaphor: String::new(),
             paragraphs: vec![
-                ParagraphText { says: vec![say("A bank owns loans.")], ..ParagraphText::default() },
+                ParagraphText { says: vec![say("A line ends there.")], ..ParagraphText::default() },
                 ParagraphText {
                     place: Some(at()),
                     says: vec![say("So.")],
@@ -137,7 +137,7 @@ mod tests {
         };
         assert_eq!(
             text.markdown(),
-            "<!-- chapter.js:3 -->\n## A bank\n\nA bank owns loans.\n\n<!-- chapter.js:3 -->\nSo.\n"
+            "<!-- chapter.js:3 -->\n## A line\n\nA line ends there.\n\n<!-- chapter.js:3 -->\nSo.\n"
         );
     }
 }

@@ -81,7 +81,7 @@ mod tests {
         let rgba = player.frame(last).to_vec();
         let at = |x: usize, y: usize| &rgba[(y * 854 + x) * 4..(y * 854 + x) * 4 + 3];
         assert_eq!(at(5, 5), &[0x0F, 0x13, 0x18], "background");
-        assert_ne!(at(427 - 105, 330), &[0x0F, 0x13, 0x18], "the loans block is drawn");
+        assert_ne!(at(427 - 105, 330), &[0x0F, 0x13, 0x18], "the first shape is drawn");
         let again = Player::parse(TWO_COLUMNS).unwrap().frame(last).to_vec();
         assert!(rgba == again, "the same frame drawn twice differs");
     }

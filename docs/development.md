@@ -49,6 +49,10 @@ The CLI writes the script to `<output>/<slug>/script.json`: one cue for the titl
 
 On Apple Silicon, Kokoro runs with MLX (`mlx-audio`, pinned weights revision). Elsewhere it runs on ONNX Runtime's CPU provider, with four threads, at full precision. Both paths use kokoro-onnx for the phonemes, the batching, the pauses and the phoneme timings. Only the model inference is different. `narration.meta.json` records the backend.
 
+On Apple Silicon, the MLX path runs on the GPU. It is approximately four times faster than the CPU path, but the CPU path is the reference for reproducibility.
+
+The narration speaks headings at speed 0.9, with a lead-in and a chapter pause, and the body at speed 1.0. A new paragraph adds a short pause.
+
 `align.py` maps Kokoro's phoneme durations to each source word, with no second speech model:
 
 1. Spaces in Kokoro's phoneme stream separate the spoken words.
