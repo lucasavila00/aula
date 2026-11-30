@@ -9,6 +9,7 @@
     "aula": "aula",
     "build:engine": "pnpm --filter @beff/aula build:engine",
     "test": "node scripts/test.ts",
+    "bench": "node scripts/bench.ts",
     "typecheck": "pnpm -r --if-present typecheck",
     "format": "oxfmt --ignore-path=.gitignore --ignore-path=.oxfmtignore packages projects",
     "format:check": "oxfmt --check --ignore-path=.gitignore --ignore-path=.oxfmtignore packages projects",

@@ -175,6 +175,10 @@ Dead code fails CI:
 
 CI runs all of these in one job on each pull request and each push to `main`. Push and let CI run the tests. Run them locally to debug a failure.
 
+## Benchmarks
+
+`pnpm bench [<project>]` (`scripts/bench.ts`) measures one time each, on one project (by default the largest example in `projects/`): `aula check`, a full `aula render` with a warm narration cache (it runs `aula narrate` first, outside the timing), and the CPU narration of one chapter. It records a Node CPU profile (`--cpu-prof`) of the CLI and of each render child. The table gives the wall time of each render step, and the CPU and WebAssembly time of the CLI (the engine) and of the render children (the renderer). ffmpeg is not in the profiles. The command writes the table to `$GITHUB_STEP_SUMMARY` (or to stdout), the numbers to `.cache/bench/bench.json` and the profiles to `.cache/bench/profiles/`. The aula commands hold the heavy lock, and the CPU narration holds it too. The workflow `.github/workflows/bench.yml` runs `pnpm bench` on one CI machine, only by hand: `gh workflow run bench.yml [-f project=<slug>]`. It uploads the JSON file and the profiles as the `bench` artifact. It keeps no history: compare the artifacts of two runs.
+
 ## The documentation
 
 Write the documentation in short, plain [Simplified Technical English](https://www.asd-ste100.org). The pages in `docs/humans/` are for the person who asks for a video and watches it: they have no code. The pages for agents (the README, the other pages in `docs/agents/`, SKILL.md, RULES.md and REVIEW.md) give what to call, its arguments, its result, its errors and their fixes, the commands and their outputs. Internals that contributors need go on this page.

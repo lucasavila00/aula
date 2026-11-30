@@ -1,0 +1,44 @@
+name: Bench
+
+# By hand only: `gh workflow run bench.yml [-f project=<slug>]`. Refer to docs/agents/development.md.
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: The project slug. Empty gives the largest example in projects/.
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      # The same setup and caches as ci.yml.
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/aula/models/kokoro-v1.0-timestamped
+          key: kokoro-v1.0-timestamped-dd4401a9add81ac692d20e240d22ec9dda82cc29
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm bench "$PROJECT"
+        env:
+          PROJECT: ${{ inputs.project }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench
+          path: |
+            .cache/bench/bench.json
+            .cache/bench/profiles/
+          if-no-files-found: ignore
