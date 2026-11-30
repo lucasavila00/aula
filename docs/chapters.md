@@ -4,43 +4,36 @@ A chapter is one part of a video, in one module. It holds the spoken script, the
 
 ## The chapter module
 
-<!-- snippet: packages/example-videos/examples/two-columns/a-bank-in-two-columns.ts -->
+<!-- snippet: packages/example-videos/examples/first-video/double-the-side.ts -->
 ```ts
 import { m, defineChapter, paragraph, say, show } from "@beff/lonim";
-import { kit } from "example-kit";
+
+/** A unit square at `center`. */
+const tile = (center: m.Point) => m.Square({ sideLength: 1 }).setFill(m.YELLOW, { opacity: 0.5 }).moveTo(center);
 
 export default defineChapter({
-  heading: "A bank in two columns",
-  metaphor: "the bank as a two-column balance sheet.",
+  heading: "Double the side",
+  metaphor: "a square tiled with unit squares.",
   rows: () => {
-    const LOANS = [kit.row("loans", 60, kit.ASSET)];
-    const DEPOSITS = [kit.row("deposits", 45, kit.LIAB)];
-
-    const sheet = kit.BalanceSheet([], [], {
-      unit: 0.07,
-      center: [0, 0.2],
-      width: 3,
-      gap: 0.5,
-      headers: false,
-    });
+    const first = tile([-0.5, 0.5]);
+    const more = [tile([0.5, 0.5]), tile([-0.5, -0.5]), tile([0.5, -0.5])];
+    const area = m.Text("area 1", { fontSize: 36 }).moveTo([0, -1.6]);
 
     return [
       paragraph(),
-      say("A bank owns loans. On the other side,"),
-      show("the loans block rises on the left, matched by gold equity on the right", (s) => {
-        s.add(sheet);
-        s.play(sheet.to({ assets: LOANS }), { runTime: 0.8 });
-      }),
-      say("it owes deposits."),
-      show("a deposits block slides under the equity, which shrinks to the gap above it", (s) => {
-        s.play(sheet.to({ assets: LOANS, liabilities: DEPOSITS }), { runTime: 0.8 });
+      say("A square with sides of one unit has an area of one."),
+      show("a yellow unit square fades in, with its area under it", (s) => {
+        s.play(m.FadeIn(first), m.FadeIn(area), { runTime: 0.8 });
       }),
 
       paragraph(),
-      say("So"),
-      say("equity is the gap between them."),
-      show("the gold equity block pulses", (s) => {
-        s.play(m.Indicate(sheet.block("equity")), { runTime: 0.8 });
+      say("Now double the length of each side."),
+      show("three more unit squares grow beside it, into a square of side two", (s) => {
+        s.play(...more.map((t) => m.GrowFromCenter(t)), { runTime: 0.8 });
+      }),
+      say("The new square holds four unit squares, so its area is four."),
+      show("the area under the square changes from one to four", (s) => {
+        s.play(m.Transform(area, m.Text("area 4", { fontSize: 36 }).moveTo([0, -1.6])), { runTime: 0.8 });
       }),
     ];
   },
@@ -59,6 +52,16 @@ The module has imports, plain constants (source paths, numbers) and one `export 
 1. lonim calls `rows` to read the chapter. Each call makes new objects and must return the same rows.
 2. To read the text (`script`, `timeline`, the text rules of `check`, `narrate`, the web app), lonim uses the rows and calls no move.
 3. To make the picture (`check`, `preview`, `render`), lonim then calls the moves in list order, each on the first word of its `say`.
+
+## The title card, the chapter cards and the docked heading
+
+lonim draws these for every video. A chapter does not draw them.
+
+- The title card is chapter 0. It shows the title of the project while the narration speaks it.
+- Each chapter starts with its chapter card: the `heading` of `defineChapter` and the chapter number, such as `01 / 05`.
+- After the card, the heading and the number dock at the top-left, and stay there while the chapter plays. Keep the picture below them.
+
+The `theme` of the workspace gives their colours and text sizes. lonim gives their layout. Refer to [Kits](./kits.md#themes).
 
 ## The calls
 
@@ -105,6 +108,8 @@ The narration is the clock. You do not write times.
 - A move starts on the first word of the `say` above it.
 - To start a move on a later word, split the `say` at that word. Do not use cue numbers or quoted phrases.
 - `s.play` advances the clock by its `runTime`. `lonim check` flags a move that starts more than 0.6 seconds after the first word of its `say` (`W-LINT-LATE`). The chapter must not play longer than its narration (`E-CHAPTER-OVERRUN`).
+- Each paragraph changes the picture: it has a minimum of one `show` (`W-CHECK-NO-MOVE`).
+- The moves of one paragraph start a minimum of 1.2 seconds apart, so that each change is seen (`W-CHECK-MOVE-GAP`). To get more time between two moves, put more words between them.
 - Before narration, `lonim check` and `lonim timeline` estimate the word times from the text, at approximately 17 characters a second. `lonim render` narrates first, then checks again with the real word times. Refer to [Narration](./narration.md#word-timings).
 
 ## Rules

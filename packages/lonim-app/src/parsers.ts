@@ -21,7 +21,6 @@ export interface LottieAnimation {
 export interface LonimConfig {
   /** The module whose default export lists the projects. */
   entry: string;
-  output: string;
   /** The kit: the module (a package name) whose `theme` export styles the chrome. */
   theme: string;
 }

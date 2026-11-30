@@ -6,13 +6,13 @@
 //! the source line with a caret, what is wrong and what is expected:
 //!
 //! ```text
-//! error[E-KIT-UNKNOWN-THING]: BalanceSheet.block: no block "lons"; blocks are: loans, cash, deposits
-//!   --> packages/example-videos/projects/bank/a-bank.ts:58:9
+//! error[E-KIT-UNKNOWN-THING]: shape.part: no part "lbel"; parts are: label, outline
+//!   --> videos/shapes/a-chapter.ts:58:9
 //!    |
-//! 58 |   c.play(reveal(sheet.block("lons")));
-//!    |                 ^
-//!    = in block (packages/lonim/kit/balance_sheet.js:212:13)
-//!    = hint: did you mean "loans"?
+//! 58 |   s.play(m.FadeIn(shape.part("lbel")));
+//!    |                         ^
+//!    = in part (kit/shape.ts:21:13)
+//!    = hint: did you mean "label"?
 //! ```
 //!
 //! [`Diagnostic::json`] gives the same fields for `--json`. A rule in engine code that
@@ -355,25 +355,24 @@ mod tests {
 
     #[test]
     fn renders_plain_text_with_a_caret() {
-        let mut d =
-            Diagnostic::error("E-KIT-UNKNOWN-THING", "BalanceSheet.block: no block \"lons\"")
-                .at(Location::new("chapter.js", 58, 9))
-                .hint("did you mean \"loans\"?");
-        d.source = Some("  c.play(sheet.block(\"lons\"));".into());
-        d.stack.push(Frame { function: "block".into(), location: Location::new("kit/b.js", 3, 5) });
+        let mut d = Diagnostic::error("E-KIT-UNKNOWN-THING", "shape.part: no part \"lbel\"")
+            .at(Location::new("chapter.js", 58, 9))
+            .hint("did you mean \"label\"?");
+        d.source = Some("  c.play(shape.part(\"lbel\"));".into());
+        d.stack.push(Frame { function: "part".into(), location: Location::new("kit/b.js", 3, 5) });
         assert_eq!(
             d.render(),
-            "error[E-KIT-UNKNOWN-THING]: BalanceSheet.block: no block \"lons\"\n  \
-             --> chapter.js:58:9\n   |\n58 |   c.play(sheet.block(\"lons\"));\n   |         ^\n   \
-             = in block (kit/b.js:3:5)\n   = hint: did you mean \"loans\"?\n"
+            "error[E-KIT-UNKNOWN-THING]: shape.part: no part \"lbel\"\n  \
+             --> chapter.js:58:9\n   |\n58 |   c.play(shape.part(\"lbel\"));\n   |         ^\n   \
+             = in part (kit/b.js:3:5)\n   = hint: did you mean \"label\"?\n"
         );
         assert_eq!(d.json()["location"]["column"], 9);
     }
 
     #[test]
     fn near_matches() {
-        assert_eq!(near("lons", ["loans", "cash", "deposits"]), Some("loans"));
+        assert_eq!(near("lbel", ["label", "outline", "arrow"]), Some("label"));
         assert_eq!(near("fade_inn", ["fade_in", "fade_out"]), Some("fade_in"));
-        assert_eq!(near("zzz", ["loans", "cash"]), None);
+        assert_eq!(near("zzz", ["label", "outline"]), None);
     }
 }

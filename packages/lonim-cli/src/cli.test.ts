@@ -10,7 +10,7 @@ import { userCache, workspaceCache } from "./cache.ts";
 import type { FsCapability } from "./capabilities.ts";
 import { subtitles } from "./media.ts";
 import { cueWindow, parseNarration } from "./narration.ts";
-import { Progress, clock } from "./progress.ts";
+import { Progress } from "./progress.ts";
 import { findWorkspace, header, pickProject, projectsOf, chapterIndex } from "./project.ts";
 import { parse } from "./run.ts";
 
@@ -23,8 +23,8 @@ describe("lonim CLI", () => {
   });
 
   test("options: flags, valued options and unknown ones", () => {
-    const args = parse(["bank", "--port", "8080", "--json", "02-x"], ["--json", "--port"]);
-    expect(args.positional).toEqual(["bank", "02-x"]);
+    const args = parse(["first-video", "--port", "8080", "--json", "02-x"], ["--json", "--port"]);
+    expect(args.positional).toEqual(["first-video", "02-x"]);
     expect(args.values.get("--port")).toBe(8080);
     expect(args.flags.has("--json")).toBe(true);
     expect(() => parse(["--port", "x"], ["--port"])).toThrow("--port x is not a number");
@@ -84,22 +84,20 @@ describe("lonim CLI", () => {
         chapters: [{ first_cue: 0 }],
         cues: [
           { text: "Title.", start_frame: 0, end_frame: 1500 },
-          { text: "Banks lend.", start_frame: 1500, speech_start_frame: 2000, end_frame: 3725250 },
+          { text: "Lines end.", start_frame: 1500, speech_start_frame: 2000, end_frame: 3725250 },
         ],
       }),
     );
     expect(subtitles(n)).toBe(
-      "1\n00:00:00,000 --> 00:00:01,500\nTitle.\n\n2\n00:00:02,000 --> 01:02:05,250\nBanks lend.\n",
+      "1\n00:00:00,000 --> 00:00:01,500\nTitle.\n\n2\n00:00:02,000 --> 01:02:05,250\nLines end.\n",
     );
   });
 
-  test("the clock reads minutes and hours, and the estimate follows the rate so far", () => {
-    expect(clock(75.4)).toBe("1:15");
-    expect(clock(3725)).toBe("1:02:05");
-    const p = new Progress(300, 0);
-    expect(p.line(0, "S0")).toBe("[0:00 elapsed, ? left] S0");
-    p.advance(100);
-    expect(p.line(60, "S1")).toBe("[1:00 elapsed, 2:00 left] S1");
+  test("progress counts the items done, with no times", () => {
+    const p = new Progress(3);
+    expect(p.line("S0")).toBe("[0/3] S0");
+    p.advance();
+    expect(p.line("S1")).toBe("[1/3] S1");
   });
 
   test("cues select a frame window of the chapter", () => {

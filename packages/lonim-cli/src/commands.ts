@@ -29,7 +29,7 @@ import type { CheckProject } from "./parsers.ts";
 import { Parsers } from "./parsers.ts";
 import type { Diagnostic } from "./problems.ts";
 import { Problems, diagnosticJson, diagnosticsOf, error, isError, withSources } from "./problems.ts";
-import { clock } from "./progress.ts";
+import { Progress } from "./progress.ts";
 import type { Workspace, Project } from "./project.ts";
 import { chapterIndex, header } from "./project.ts";
 import { grab, motion, parallel, stillTimes, tile } from "./stills.ts";
@@ -265,7 +265,7 @@ async function checkProject(
 
 /** The line of one project in `check`. */
 const rowLine = (r: CheckProject): string =>
-  `${r.project}: ${String(r.errors)} errors, ${String(r.warnings)} warnings, ${String(r.open)} open moves, clock: ${r.clock}, narration ${clock(r.narrationSeconds)}`;
+  `${r.project}: ${String(r.errors)} errors, ${String(r.warnings)} warnings, ${String(r.open)} open moves, clock: ${r.clock}, narration ${(r.narrationSeconds / 60).toFixed(1)} min`;
 
 /** Prints the findings and the line of a checked project. */
 function printChecked(capabilities: Capabilities<EngineCapability | LogCapability>, checked: Checked): void {
@@ -477,7 +477,7 @@ export async function render(
     await capabilities.fs.mkdir(work, { recursive: true });
     try {
       const videos = project.names.map((name) => path.join(work, `${name}.mp4`));
-      let done = 0;
+      const progress = new Progress(project.names.length);
       let failed = false;
       await withHeavy(capabilities, () =>
         parallel(
@@ -499,8 +499,8 @@ export async function render(
             }
           },
           (index, e) => {
-            done += 1;
-            const line = `[${String(done)}/${String(project.names.length)}] ${project.names[index] ?? ""}`;
+            progress.advance();
+            const line = progress.line(project.names[index] ?? "");
             if (e === null) {
               capabilities.log.out(`${line}: drawn`);
             } else {

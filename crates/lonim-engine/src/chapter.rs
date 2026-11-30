@@ -4,13 +4,13 @@
 //! gives it the rows of a chapter module and, after each `show`, the calls of its move:
 //!
 //! ```ignore
-//! c.header(Header { heading: "A bank in two columns", metaphor: "…" });
+//! c.header(Header { heading: "A square and a circle", metaphor: "…" });
 //! c.paragraph();
-//! c.say("Picture a bank as two columns. On the left, what it owns:");
-//! c.show("an empty floor line appears with two column outlines on it");
-//! c.play(create(&floor));
-//! c.say("mostly loans, with a slice of cash on top.");
-//! c.todo("the left column fills: a tall loans block, then a thin cash slice");
+//! c.say("Picture a square. Next to it,");
+//! c.show("a square appears on the left");
+//! c.play(create(&square));
+//! c.say("a circle of the same width.");
+//! c.todo("a circle grows on the right");
 //! c.finish();
 //! ```
 //!

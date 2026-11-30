@@ -1,6 +1,6 @@
 //! Text as glyph outlines in the vendored house font, Nunito Sans (SIL OFL, the same
 //! files in `crates/lonim-core/fonts/`), shaped with rustybuzz
-//! (kerning on, ligatures off, as `kit.T` asks Pango).
+//! (kerning on, ligatures off, as Manim's `Text` asks Pango).
 //!
 //! [`text`] makes a [`Kind::Text`] node whose children are one filled shape per glyph,
 //! centred on the origin. Sizes match Manim's `Text(font_size=...)`: [`EM_PER_SIZE`] is
@@ -155,7 +155,7 @@ mod tests {
     use super::*;
     use crate::color::WHITE;
 
-    // Manim measurements of `kit.T` (Nunito Sans, size 21).
+    // Manim measurements of `Text` (Nunito Sans, size 21).
     #[test]
     fn sizes_match_manim() {
         let h = text("H", 21.0, WHITE, false);

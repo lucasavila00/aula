@@ -38,58 +38,55 @@ The `lonim` field of `package.json` makes its folder a workspace. It names the e
 | `entry`  | The entry module. Its default export is the list of the videos (projects), in order. `lonim` imports only this module, and with it everything that it imports. |
 | `theme`  | A module specifier, resolved from the workspace root. Its `theme` export styles the title card, the chapter cards and the docked heading. Refer to [Kits](./kits.md#themes). |
 
-The entry module of this repository:
+An entry module that lists the two projects of this page:
 
-<!-- snippet: packages/example-videos/index.ts -->
+<!-- snippet: packages/doc-examples/entry.ts -->
 ```ts
-// The projects of this workspace, in order: `lonim` loads this module.
-import bankFundingAndSolvency from "./projects/bank-funding-and-solvency/index.ts";
-import twoColumns from "./examples/two-columns/index.ts";
-import twoColumnsDraft from "./examples/two-columns-draft/index.ts";
-import equityFormula from "./examples/equity-formula/index.ts";
+// An entry module: its default export lists the projects, in order.
+import firstVideo from "../example-videos/examples/first-video/index.ts";
+import firstVideoDraft from "../example-videos/examples/first-video-draft/index.ts";
 
-export default [bankFundingAndSolvency, twoColumns, twoColumnsDraft, equityFormula];
+export default [firstVideo, firstVideoDraft];
 ```
 
 Run each command from the workspace as `pnpm lonim <command>`. lonim keeps its work files, such as the narration, in its cache folder, outside the workspace. A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
 
 ## Write a first video
 
-A video is a project: one module whose default export comes from `defineProject`. It has a title, a source article, a storyboard header and the chapters in order. Each chapter is one module, with any file name. Commands name a project by the slug of its title (`two-columns-draft`) or by its index in the entry's list.
+A video is a project: one module whose default export comes from `defineProject`. It has a title, a source article, a storyboard header and the chapters in order. Each chapter is one module, with any file name. Commands name a project by the slug of its title (`first-video-draft`) or by its index in the entry's list.
 
-<!-- snippet: packages/example-videos/examples/two-columns-draft/index.ts -->
+<!-- snippet: packages/example-videos/examples/first-video-draft/index.ts -->
 ```ts
 import { defineProject } from "@beff/lonim";
-import aBankInTwoColumns from "./a-bank-in-two-columns.ts";
+import doubleTheSide from "./double-the-side.ts";
 
 export default defineProject({
-  title: "Two Columns (draft)",
+  title: "First Video (draft)",
   article: "packages/lonim/README.md",
-  storyboard: `A tiny example project for tests: one balance sheet, a few seconds of video. Units are schematic.`,
-  chapters: [aBankInTwoColumns],
+  storyboard: `The script and the storyboard notes of the first example, with no animation code.`,
+  chapters: [doubleTheSide],
 });
 ```
 
 Write the script and the storyboard notes first, with no animation code. Each `show(note)` with no function is an open move: it has no animation yet:
 
-<!-- snippet: packages/example-videos/examples/two-columns-draft/a-bank-in-two-columns.ts -->
+<!-- snippet: packages/example-videos/examples/first-video-draft/double-the-side.ts -->
 ```ts
 import { defineChapter, paragraph, say, show } from "@beff/lonim";
 
 export default defineChapter({
-  heading: "A bank in two columns",
-  metaphor: "the bank as a two-column balance sheet.",
+  heading: "Double the side",
+  metaphor: "a square tiled with unit squares.",
   rows: () => [
     paragraph(),
-    say("A bank owns loans. On the other side,"),
-    show("the loans block rises on the left, matched by gold equity on the right"),
-    say("it owes deposits."),
-    show("a deposits block slides under the equity, which shrinks to the gap above it"),
+    say("A square with sides of one unit has an area of one."),
+    show("a yellow unit square fades in, with its area under it"),
 
     paragraph(),
-    say("So"),
-    say("equity is the gap between them."),
-    show("the gold equity block pulses"),
+    say("Now double the length of each side."),
+    show("three more unit squares grow beside it, into a square of side two"),
+    say("The new square holds four unit squares, so its area is four."),
+    show("the area under the square changes from one to four"),
   ],
 });
 ```
@@ -99,14 +96,14 @@ Refer to [Chapters](./chapters.md) for each call, and to [GUIDE.md](../packages/
 ## Check the script
 
 ```bash
-pnpm lonim check two-columns-draft
+pnpm lonim check first-video-draft
 ```
 
 `check` runs every check that draws no frames. It needs no narration: it estimates the timings from the text. An open move runs as a hold, so it is not a problem. `check` prints each problem as a diagnostic, then the number of open moves, the clock and the narration length. Refer to [Errors](./errors.md).
 
 ```bash
-pnpm lonim script two-columns-draft
-pnpm lonim timeline two-columns-draft
+pnpm lonim script first-video-draft
+pnpm lonim timeline first-video-draft
 ```
 
 `script` prints the narration text, and `timeline` prints each `say` and move with its line and its second.
@@ -124,20 +121,20 @@ pnpm lonim web
 Give each `show` its move: `show(note, (s) => { … })`. Do not change the strings. Objects for the whole chapter go before `return [` in `rows`. The finished chapter of this example is in the [README](../README.md#example). Check one chapter, then look at its pictures:
 
 ```bash
-pnpm lonim narrate two-columns
-pnpm lonim check two-columns 01-a-bank-in-two-columns
-pnpm lonim preview two-columns /tmp/preview 01-a-bank-in-two-columns
+pnpm lonim narrate first-video
+pnpm lonim check first-video 01-double-the-side
+pnpm lonim preview first-video /tmp/preview 01-double-the-side
 ```
 
-`narrate` speaks the script one time, so that `check` uses the real word times. `preview` draws the chapter at 5 fps into `/tmp/preview/01-a-bank-in-two-columns/`: the video, one still for each move and contact sheets. `01-a-bank-in-two-columns:21` draws only the paragraph of line 21. Refer to [CLI](./cli.md#preview).
+`narrate` speaks the script one time, so that `check` uses the real word times. `preview` draws the chapter at 5 fps into `/tmp/preview/01-double-the-side/`: the video, one still for each move and contact sheets. `01-double-the-side:22` draws only the paragraph that holds line 22. Refer to [CLI](./cli.md#preview).
 
 ## Render the video
 
 ```bash
-pnpm lonim render two-columns out/two-columns.mp4
+pnpm lonim render first-video out/first-video.mp4
 ```
 
-`render` narrates when necessary, checks, draws every chapter at 15 fps, and writes `out/two-columns.mp4` and the subtitles `out/two-columns.srt`. It stops on an error or an open move, and gives the fix. Refer to [CLI](./cli.md#render).
+`render` narrates when necessary, checks, draws every chapter at 15 fps, and writes `out/first-video.mp4` and the subtitles `out/first-video.srt`. It stops on an error or an open move, and gives the fix. Refer to [CLI](./cli.md#render).
 
 ## Next steps
 

@@ -4,8 +4,8 @@ The `lonim` command is in `@beff/lonim-cli`. Run it in a workspace as `pnpm loni
 
 ## Arguments
 
-- `<project>` is the slug of a project's title, such as `bank-funding-and-solvency`, or its index in the list that the entry module exports.
-- `<chapter>` is a chapter name, such as `02-how-a-run-feeds-itself` (its number and the slug of its heading), or its number. Chapter 0 is the title card.
+- `<project>` is the slug of a project's title, such as `first-video`, or its index in the list that the entry module exports.
+- `<chapter>` is a chapter name, such as `01-double-the-side` (its number and the slug of its heading), or its number. Chapter 0 is the title card.
 
 Each command reads the project's modules. Work files go to lonim's cache folder (refer to [Files](#files)). A result goes to the path that the command takes. A command exits with code 1 when it finds an error or cannot run. Warnings are printed, but they do not change the exit code. An error stops `render`; a warning is advice.
 
@@ -40,7 +40,7 @@ The text rules:
 
 Style rules belong to the kit. A kit reports them from a paragraph check or with `s.warn`, and `check` prints them (`W-KIT-*`). Refer to [Kits](./kits.md#editorial-rules).
 
-`check` prints the findings, then one line for each project: `<project>: N errors, M warnings, T open moves, clock: <narration|estimate>, narration <m:ss>`. The narration length of 4 to 6 minutes is a target, not a rule. Refer to [Errors](./errors.md).
+`check` prints the findings, then one line for each project: `<project>: N errors, M warnings, T open moves, clock: <narration|estimate>, narration <minutes> min`. The narration length of 4 to 6 minutes is a target, not a rule. Refer to [Errors](./errors.md).
 
 ## narrate
 

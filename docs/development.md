@@ -49,6 +49,10 @@ The CLI writes the script to `script.json`, in the narration folder of the cache
 
 On Apple Silicon, Kokoro runs with MLX (`mlx-audio`, pinned weights revision). Elsewhere it runs on ONNX Runtime's CPU provider, with four threads, at full precision. Both paths use kokoro-onnx for the phonemes, the batching, the pauses and the phoneme timings. Only the model inference is different. `narration.meta.json` records the backend.
 
+On Apple Silicon, the MLX path runs on the GPU. It is approximately four times faster than the CPU path, but the CPU path is the reference for reproducibility.
+
+The narration speaks headings at speed 0.9, with a lead-in and a chapter pause, and the body at speed 1.0. A new paragraph adds a short pause.
+
 `align.py` maps Kokoro's phoneme durations to each source word, with no second speech model:
 
 1. Spaces in Kokoro's phoneme stream separate the spoken words.
@@ -113,7 +117,10 @@ To build the Pages build: `pnpm --filter lonim-web-pages build`.
 
 A build in the page:
 
-1. The page bundles the workspace's entry module and the kit with esbuild-wasm, and runs them on the engine's WebAssembly component. esbuild strips types a little more permissively than Node's type stripping.
+lonim does not define which TypeScript syntax a chapter can use. The CLI runs chapter modules with the user's Node, and the page bundles them with esbuild. Each accepts what its tool accepts, and that is intended. A user who needs other syntax, for example `enum`, runs Node with a loader of their choice. Do not report the difference as a defect.
+
+
+1. The page bundles the workspace's entry module and the kit with esbuild-wasm, and runs them on the engine's WebAssembly component.
 2. The narrator speaks the video one chapter at a time, from the engine's narration script. The page keeps each narrated chapter in OPFS, keyed by its text.
 3. When the narration of a chapter exists, the page builds its Lottie file. The player plays the whole video as one timeline, with the narration audio as the clock.
 
