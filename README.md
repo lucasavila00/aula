@@ -1,13 +1,13 @@
 # aula
 
-aula is the tool that a coding agent uses to make narrated explainer videos. You ask the agent for a video. The agent writes it with aula and renders it.
+aula is the tool that a coding agent uses to make narrated explainer videos. You ask the agent for a video. The agent writes it with aula. You watch it in the browser.
 
 ## Why aula?
 
 - **Made for agents**: aula has a project format, a production skill and checks. The agent writes, checks and fixes the video without your help.
 - **The script is the clock**: each animation starts on the words that go with it. Nobody sets times.
 - **A voice included**: aula speaks the script with Kokoro, on your machine.
-- **Fast review**: `aula web` plays a draft in the browser. You listen, then ask for changes.
+- **Watch in the browser**: `aula web` plays the video. When you like it, you are done. An MP4 file is optional.
 
 ## A chapter
 
