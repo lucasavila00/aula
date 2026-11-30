@@ -97,7 +97,7 @@ When the narration clock gives a finding, for example two moves too close: if th
 
 ## Step 6: animate
 
-**Role**: one animator for each chapter, in parallel. **Reads**: its chapter module, `aula timeline <project> <chapter>`, the storyboard header, RULES.md (Pictures), the project guide and the kit, and the Chapters and API pages of the [aula documentation](https://github.com/lucasavila00/aula/tree/main/docs): the `m` API, the scene calls (`s.play`, `s.wait`), state across moves and the timing rules. **Edits**: the function of each open move of its chapter.
+**Role**: one animator for each chapter, in parallel. **Reads**: its chapter module, `aula timeline <project> <chapter>`, the storyboard header, RULES.md (Pictures), the project guide and the kit, and the [Chapters](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md) and [API](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md) pages: the `m` API, the scene calls (`s.play`, `s.wait`), state across moves and the timing rules. **Edits**: the function of each open move of its chapter.
 
 1. Give each `show(note)` its function: `show(note, (s) => { … })`. The function makes the picture that the note says, and nothing more.
 2. The frame is approximately 14.2 units wide and 8 units high, with the origin at the center. The chapter heading docks at the top left: keep the picture below it. Objects for the whole chapter go before the `return [` of `rows`. An object that one move makes and a later move uses is a `let` before `return [`.
@@ -187,4 +187,4 @@ A workspace has these files:
 | `projects/<slug>/<chapter>.ts` | One chapter module for each chapter: `export default defineChapter({ heading, metaphor, rows })`. |
 | `notes/` | The sources, if the project skill gives no other place. |
 
-The [aula documentation](https://github.com/lucasavila00/aula/tree/main/docs) has the setup, the chapter format, the `m` API and the commands.
+For the setup, read [Getting started](https://github.com/lucasavila00/aula/blob/main/docs/agents/getting-started.md). [Chapters](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md), [API](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md) and [CLI](https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md) have the chapter format, the `m` API and the commands.
