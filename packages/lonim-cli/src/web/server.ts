@@ -95,10 +95,15 @@ export async function serve(
     started: new EventEmitter().setMaxListeners(0),
   };
   await load(capabilities, state);
+  // A reload can import modules in new folders: the watch then covers them too.
   const files = watcher(capabilities, (changes) =>
-    reload(capabilities, state, changes).catch((error: unknown) => {
-      capabilities.log.err(`lonim web: reload: ${errorText(capabilities, error)}`);
-    }),
+    reload(capabilities, state, changes)
+      .then(() => {
+        files.follow(commonFolder(capabilities.runner.modules()));
+      })
+      .catch((error: unknown) => {
+        capabilities.log.err(`lonim web: reload: ${errorText(capabilities, error)}`);
+      }),
   );
   files.follow(commonFolder(capabilities.runner.modules()));
   const server = createServer((request, response) => {
