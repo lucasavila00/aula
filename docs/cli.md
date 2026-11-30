@@ -4,8 +4,10 @@ The `lonim` command is in `@beff/lonim-cli`. Run it in a workspace as `pnpm loni
 
 ## Arguments
 
-- `<project>` is the slug of a project's title, such as `bank-funding-and-solvency`, or its index in the list that the entry module exports.
-- `<chapter>` is a chapter name, such as `02-how-a-run-feeds-itself` (its number and the slug of its heading), or its number. Chapter 0 is the title card.
+- `<project>` is the slug of a project's title, such as `bank-funding-and-solvency`.
+- `<chapter>` is a chapter name, such as `02-how-a-run-feeds-itself` (its number and the slug of its heading), or `title` for the title card.
+
+A wrong name gives a message that lists the names that you can use.
 
 Each command reads the project's modules and writes only to its output folder, `<output>/<slug>/`. A command exits with code 0 when it finds no problem, and with code 1 when it finds a problem or cannot run.
 

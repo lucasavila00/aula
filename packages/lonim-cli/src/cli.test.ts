@@ -14,11 +14,11 @@ import { findWorkspace, header, pickProject, projectsOf, chapterIndex } from "./
 import { parse } from "./run.ts";
 
 describe("lonim CLI", () => {
-  test("a chapter is its name or its number", () => {
-    const names = ["00-title", "01-a", "02-b"];
+  test("a chapter is its name, and the title card is title", () => {
+    const names = ["title", "01-a", "02-b"];
     expect(chapterIndex(names, "02-b")).toBe(2);
-    expect(chapterIndex(names, "1")).toBe(1);
-    expect(() => chapterIndex(names, "3")).toThrow('3 is not one of ["00-title", "01-a", "02-b"]');
+    expect(chapterIndex(names, "title")).toBe(0);
+    expect(() => chapterIndex(names, "1")).toThrow("No chapter '1': use one of [title, 01-a, 02-b]");
   });
 
   test("options: flags, valued options and unknown ones", () => {
@@ -52,12 +52,12 @@ describe("lonim CLI", () => {
     const demo = defineProject({ title: "Démo: Two Columns", article: "a.md", chapters: [chapter] });
     const [project] = projectsOf(workspace, [demo]);
     expect(project?.slug).toBe("demo-two-columns");
-    expect(project?.names).toEqual(["00-title", "01-who-absorbs-the-loss"]);
+    expect(project?.names).toEqual(["title", "01-who-absorbs-the-loss"]);
     expect(project?.output).toBe(path.join(root, "out", "demo-two-columns"));
     expect(project && header(project)).toBe("# Démo: Two Columns\n");
     const projects = projectsOf(workspace, [demo, defineProject({ title: "Other", article: "", chapters: [chapter] })]);
     expect(pickProject(projects, "other")).toBe(projects[1]);
-    expect(pickProject(projects, "0")).toBe(projects[0]);
+    expect(() => pickProject(projects, "0")).toThrow(/^No project '0'/);
     expect(() => pickProject(projects, "nope")).toThrow(/^No project 'nope': use one of \[demo-two-columns, other\]/);
     expect(() => projectsOf(workspace, [demo, demo])).toThrow("give each project its own title");
     // @ts-expect-error -- the runtime check of a value that defineChapter did not make

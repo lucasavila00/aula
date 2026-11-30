@@ -57,7 +57,7 @@ Run each command from the workspace as `pnpm lonim <command>`.
 
 ## Write a first video
 
-A video is a project: one module whose default export comes from `defineProject`. It has a title, a source article, a storyboard header and the chapters in order. Each chapter is one module, with any file name. Commands name a project by the slug of its title (`two-columns-draft`) or by its index in the entry's list.
+A video is a project: one module whose default export comes from `defineProject`. It has a title, a source article, a storyboard header and the chapters in order. Each chapter is one module, with any file name. Commands name a project by the slug of its title (`two-columns-draft`).
 
 <!-- snippet: packages/example-videos/examples/two-columns-draft/index.ts -->
 ```ts
@@ -120,7 +120,7 @@ Give each `show` its move: `show(note, (s) => { … })`. Do not change the strin
 
 ```bash
 pnpm lonim lint two-columns
-pnpm lonim chapter two-columns 1
+pnpm lonim chapter two-columns 01-a-bank-in-two-columns
 ```
 
 ## Build the video
