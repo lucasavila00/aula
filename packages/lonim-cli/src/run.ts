@@ -3,7 +3,6 @@
 import type { Capabilities } from "@beff/diy";
 
 import type {
-  ClockCapability,
   EngineCapability,
   EnvCapability,
   FsCapability,
@@ -101,7 +100,6 @@ export const isHelp = (command: string | undefined): boolean =>
 /** Runs the project commands of one command line; resolves true when clean. `web` is cli.ts's. */
 export async function run(
   capabilities: Capabilities<
-    | ClockCapability
     | EngineCapability
     | EnvCapability
     | FsCapability
