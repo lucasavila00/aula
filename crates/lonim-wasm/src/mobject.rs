@@ -138,42 +138,20 @@ pub(crate) fn constants() -> EngineConstants {
     }
 }
 
-/// JS hooks of a component: the still check and the refit.
+/// The JS hook of a component: the refit.
 struct JsComponent {
-    check: Option<Rc<Callback>>,
-    refit: Option<Rc<Callback>>,
+    refit: Rc<Callback>,
 }
 
 impl Component for JsComponent {
-    fn still_problem(&self) -> Option<String> {
-        let cb = self.check.as_ref()?;
-        match host::call_check(cb.id()) {
-            host::CheckResult::Fine => None,
-            host::CheckResult::Problem(p) => Some(p),
-            host::CheckResult::Threw => {
-                threw();
-                None
-            }
-        }
-    }
     fn as_any(&self) -> &dyn Any {
         self
     }
     fn refit(&self, scale: f64, old: P, new: P) {
-        if let Some(cb) = &self.refit
-            && !host::call_refit(cb.id(), scale, point(old), point(new))
-        {
+        if !host::call_refit(self.refit.id(), scale, point(old), point(new)) {
             threw();
         }
     }
-}
-
-fn hooks(m: &Mob) -> (Option<Rc<Callback>>, Option<Rc<Callback>>) {
-    m.component()
-        .and_then(|c| {
-            c.as_any().downcast_ref::<JsComponent>().map(|j| (j.check.clone(), j.refit.clone()))
-        })
-        .unwrap_or((None, None))
 }
 
 macro_rules! label {
@@ -575,13 +553,8 @@ impl GuestMobject for MobjectRes {
     fn resume_updating(&self) {
         self.m().resume_updating();
     }
-    fn set_check(&self, f: u32) {
-        let (_, refit) = hooks(self.m());
-        self.m().set_component(Rc::new(JsComponent { check: Some(Rc::new(Callback(f))), refit }));
-    }
     fn set_refit(&self, f: u32) {
-        let (check, _) = hooks(self.m());
-        self.m().set_component(Rc::new(JsComponent { check, refit: Some(Rc::new(Callback(f))) }));
+        self.m().set_component(Rc::new(JsComponent { refit: Rc::new(Callback(f)) }));
     }
     fn refit(&self, scale: f64, old: (f64, f64), new: (f64, f64)) -> Result<(), Diagnostic> {
         let l = label!("refit");

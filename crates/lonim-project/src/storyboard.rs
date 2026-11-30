@@ -1,7 +1,7 @@
 //! The storyboard of a project: the notes its chapters write (the chapter metaphor, the
 //! `todo` and `show` notes), and the engine's checks on them and on the narration
 //! timings: the structure of the chapter and the timing of its moves. Every finding names
-//! its `chapter.js` line. Style rules belong to the kit (`setCheck`); the reviewer decides
+//! its `chapter.js` line. Style rules belong to the kit (`c.warn`); the reviewer decides
 //! whether a storyboard is *good*.
 
 use lonim_engine::narration::sample_at;

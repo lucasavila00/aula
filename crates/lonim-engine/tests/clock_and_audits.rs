@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use lonim_core::anim::{fade_in, fade_out};
 use lonim_core::color::WHITE;
-use lonim_core::mobject::{Component, Kind};
+use lonim_core::mobject::Kind;
 use lonim_core::shapes::{ArrowOpts, arrow, line, rectangle};
 use lonim_core::text::text;
 use lonim_core::{Color, Mob};
@@ -363,29 +363,6 @@ fn brief_and_small_canvas() {
             .iter()
             // The heading is chrome: only the label counts as canvas.
             .any(|l| l.contains("small canvas 0.6×0.2 (reach 8.0×3.6): scale the diagram up")),
-        "{lines:#?}"
-    );
-}
-
-struct Broken;
-impl Component for Broken {
-    fn still_problem(&self) -> Option<String> {
-        Some("balance sheet is unbalanced (column tops differ by 0.50)".into())
-    }
-    fn as_any(&self) -> &dyn std::any::Any {
-        self
-    }
-}
-
-#[test]
-fn component_problems_on_held_frames() {
-    let sheet = Mob::group([rectangle(9.0, 4.0)]).set_component(Rc::new(Broken));
-    let lines = audit(vec![sheet]);
-    assert!(
-        lines
-            .iter()
-            .any(|l| l
-                .ends_with("balance sheet is unbalanced (column tops differ by 0.50) for 2.0s")),
         "{lines:#?}"
     );
 }

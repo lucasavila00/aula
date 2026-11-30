@@ -60,7 +60,6 @@ fn code(key: &str) -> &'static str {
         "line" => "W-LINT-LINE-CROSSES-TEXT",
         "through" => "W-LINT-ARROW-THROUGH-BOX",
         "overlap" => "W-LINT-OVERLAP",
-        "sheet" => "W-LINT-COMPONENT",
         "ghost" => "W-LINT-GHOST",
         "straddle" => "W-LINT-STRADDLE",
         "duplicate" => "W-LINT-DUPLICATE",
@@ -474,19 +473,11 @@ impl Chapter {
         }
     }
 
-    /// Checks for a frame that stays on screen for `seconds`: component problems
-    /// (balance sheets), ghosts, labels straddling boxes, duplicate labels.
+    /// Checks for a frame that stays on screen for `seconds`: ghosts, labels straddling
+    /// boxes, duplicate labels.
     pub(crate) fn audit_still(&mut self, seconds: f64) {
         let mut boxes = Boxes::default();
         let s = stamp(self.time());
-        for m in self.family_members() {
-            if let Some(problem) = m.component().and_then(|c| c.still_problem()) {
-                self.layout.setdefault(
-                    format!("sheet|{}|{problem}", m.id()),
-                    format!("{s} {problem} for {seconds:.1}s"),
-                );
-            }
-        }
         if seconds >= 1.0 {
             for leaf in self.visible_leaves(false) {
                 let opacity = leaf.fill_opacity().max(leaf.stroke_opacity());

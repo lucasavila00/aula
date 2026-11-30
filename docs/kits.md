@@ -141,7 +141,6 @@ export function Stream(points: m.Point[], color: m.Color, given: Partial<StreamO
 A kit knows rules that lonim does not know. Report them with these tools:
 
 - `m.fail(code, message, { got, allowed })` stops the chapter with a diagnostic at the chapter line. Use a code of the form `E-KIT-<COMPONENT-PROBLEM>`. Give `got` and `allowed`, so that the hint names the near value.
-- `mob.setCheck(fn)` adds a rule on the picture. `lonim lint` calls `fn` on each held still. `fn` returns a string that says the problem, or `null`. A problem is the warning `W-LINT-COMPONENT`. For example, the balance sheet of the example kit reports columns that do not balance.
 - `mob.setRefit(fn)`: `fn(scale, oldCenter, newCenter)` updates the component's own geometry when a layout scales or moves it.
 - Marks tell `lonim lint` what an object is:
   - `mob.markExempt()`: structural text, such as a title or a note. The label rules skip it.
@@ -168,7 +167,7 @@ lonim checks only the structure of the chapters and the timing of their moves. A
 - `c.warn(code, message, at)` reports the warning `code` (of the form `W-KIT-<PROBLEM>`) at the calling row, or at `at`, a place of the chapter's text (for example a paragraph's). `lonim check` and `lonim lint` print it with its `file:line:col`.
 - `c.onEnd(fn)` runs `fn` after the chapter body, in both passes. Then `c.text()` has all the rows of the chapter, and `c.position` gives its number and the number of chapters.
 
-Use `setCheck` for a rule on the picture, and `c.warn` for a rule on the text. The example kit wraps `c.paragraph()` with notes about the paragraph, and checks them when the body ends:
+A rule on the picture reads the Mobjects that the kit made, where the kit makes them or in `c.onEnd`, and reports with `c.warn`. A rule on the text reads `c.text()`. The example kit wraps `c.paragraph()` with notes about the paragraph, and checks them when the body ends:
 
 <!-- snippet: packages/example-kit/editorial.ts#ParagraphNotes,paragraph -->
 ```ts

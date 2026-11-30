@@ -106,15 +106,8 @@ pub struct Flags {
     pub strike: bool,
 }
 
-/// Kit data attached to a node (see [`Mob::set_component`]). The engine calls
-/// [`Component::still_problem`] on every component on screen during a held frame.
+/// Kit data attached to a node (see [`Mob::set_component`]).
 pub trait Component: Any {
-    /// A problem a viewer would see if this frame were held, written to follow
-    /// "LAYOUT chapter N <time>s " (for example "balance sheet is unbalanced (column
-    /// tops differ by 0.20)"), or `None`.
-    fn still_problem(&self) -> Option<String> {
-        None
-    }
     /// The component as `Any`, for [`Mob::component`].
     fn as_any(&self) -> &dyn Any;
     /// Keeps the component's own geometry in step after its group was scaled by

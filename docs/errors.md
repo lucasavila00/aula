@@ -437,11 +437,6 @@ A kit reports a finding with `c.warn(code, message, at)`. `lonim check` and `lon
 - Cause: two texts overlap.
 - Fix: move one of them.
 
-### `W-LINT-COMPONENT`
-
-- Cause: a kit's `setCheck` rule fails on a held still, for example an unbalanced balance sheet.
-- Fix: read the message of the kit. Refer to [Kits](./kits.md#domain-checks).
-
 ### `W-LINT-GHOST`
 
 - Cause: an object stays at 5–60% opacity for more than 1 second.

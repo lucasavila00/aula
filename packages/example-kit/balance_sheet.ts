@@ -385,10 +385,6 @@ export function BalanceSheet(
     group.add(b);
   }
   st.blocks = blocks;
-  group.setCheck(() => {
-    const p = sheetProblem(st);
-    return p === null ? null : `balance sheet ${p}`;
-  });
   group.setRefit((scale, old, nw) => {
     const place = (x: number, y: number): m.Point => [(x - old[0]) * scale + nw[0], (y - old[1]) * scale + nw[1]];
     [st.cx, st.cy] = place(st.cx, st.cy);
@@ -635,7 +631,7 @@ export function BalanceSheet(
       group.add(b);
     },
     /** The balance audit now: "balance sheet has a gap ..."/"... is unbalanced ...", or
-     * null for a valid picture (the lint calls the same check at each still). */
+     * null for a valid picture. */
     problem(): string | null {
       const p = sheetProblem(st);
       return p === null ? null : `balance sheet ${p}`;

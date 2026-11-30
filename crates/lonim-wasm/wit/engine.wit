@@ -51,9 +51,6 @@ interface types {
 interface host {
   use types.{point};
 
-  /// The result of a JS check function.
-  variant check-result { fine, problem(string), threw }
-
   /// Each call runs the JS function `id`; false when it threw (the host keeps the error and
   /// the export that ran it returns `E-JS-CALLBACK`).
   call-updater: func(id: u32, dt: f64) -> bool;
@@ -63,7 +60,6 @@ interface host {
   call-redraw: func(id: u32) -> bool;
   /// None when it threw or did not return a point.
   call-point: func(id: u32, p: point) -> option<point>;
-  call-check: func(id: u32) -> check-result;
   /// The engine no longer holds callback `id`.
   drop-callback: func(id: u32);
   /// A Rust panic (an engine bug): the message, before the trap.
@@ -162,7 +158,6 @@ interface engine {
     update: func(dt: f64) -> result<_, diagnostic>;
     suspend-updating: func();
     resume-updating: func();
-    set-check: func(f: u32);
     set-refit: func(f: u32);
     refit: func(scale: f64, old-center: point, new-center: point) -> result<_, diagnostic>;
   }

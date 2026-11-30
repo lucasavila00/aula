@@ -493,17 +493,6 @@ export class Mobject {
   }
 
   // component hooks
-  /** A rule on the picture: lint calls `f()` at each held still frame; a string is a problem
-   * a viewer would see (W-LINT-COMPONENT), null or undefined is fine. */
-  setCheck(f: () => string | null | undefined): this {
-    const id = register(() => {
-      const r: unknown = f();
-      if (r === null || r === undefined || typeof r === "string") return r;
-      return `its setCheck function returned ${describe(r)}, not a string or null`;
-    });
-    raw(this).setCheck(id);
-    return this;
-  }
   /** Called by `refit` after a recap scaled the group by `scale` about `oldCenter` and moved
    * it to `newCenter`, so a component keeps its own geometry in step. */
   setRefit(f: (scale: number, oldCenter: Point, newCenter: Point) => void): this {
