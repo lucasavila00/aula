@@ -1,11 +1,8 @@
 //! The `mobject` and `value-tracker` resources, text, `always-redraw`, the arrow options
 //! and the constants.
 
-use std::any::Any;
-use std::rc::Rc;
 
 use lonim_core::color::{BLACK, WHITE, YELLOW};
-use lonim_core::mobject::Component;
 use lonim_core::shapes::ArrowOpts;
 use lonim_core::{Kind, Mob, P, motion};
 use lonim_engine::theme;
@@ -135,22 +132,6 @@ pub(crate) fn constants() -> EngineConstants {
         white: hex(WHITE),
         black: hex(BLACK),
         yellow: hex(YELLOW),
-    }
-}
-
-/// The JS hook of a component: the refit.
-struct JsComponent {
-    refit: Rc<Callback>,
-}
-
-impl Component for JsComponent {
-    fn as_any(&self) -> &dyn Any {
-        self
-    }
-    fn refit(&self, scale: f64, old: P, new: P) {
-        if !host::call_refit(self.refit.id(), scale, point(old), point(new)) {
-            threw();
-        }
     }
 }
 
@@ -552,20 +533,6 @@ impl GuestMobject for MobjectRes {
     }
     fn resume_updating(&self) {
         self.m().resume_updating();
-    }
-    fn set_refit(&self, f: u32) {
-        self.m().set_component(Rc::new(JsComponent { refit: Rc::new(Callback(f)) }));
-    }
-    fn refit(&self, scale: f64, old: (f64, f64), new: (f64, f64)) -> Result<(), Diagnostic> {
-        let l = label!("refit");
-        let (scale, old, new) =
-            (num(l, "scale", scale)?, pt(l, "oldCenter", old)?, pt(l, "newCenter", new)?);
-        run(|| {
-            if let Some(c) = self.m().component() {
-                c.refit(scale, old, new);
-            }
-            Ok(())
-        })
     }
 }
 

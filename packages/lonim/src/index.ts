@@ -1,26 +1,36 @@
-// `@beff/lonim`: a chapter module imports `m` (the Manim-style API, ./manim.ts) and
-// `defineChapter`; a project module imports `defineProject`:
+// `@beff/lonim`: a chapter module imports `m` (the Manim-style API, ./manim.ts), `defineChapter`
+// and the rows; a project module imports `defineProject`:
 //
-//   import { m, defineChapter } from "@beff/lonim";
+//   import { m, defineChapter, paragraph, say, show } from "@beff/lonim";
 //   import { defineProject } from "@beff/lonim";
 //
-// The other exports are for the runner (runChapter, runTitle) and its types.
+// The other exports are for the runner (readChapter, renderChapter, renderTitle) and its types.
 export * as m from "./manim.ts";
 export {
   defineChapter,
   defineProject,
   isChapterDefinition,
   isProjectDefinition,
-  runChapter,
-  runTitle,
+  paragraph,
+  readChapter,
+  renderChapter,
+  renderTitle,
+  say,
+  show,
 } from "./engine.ts";
 export type {
-  Chapter,
   ChapterDefinition,
   ChapterFields,
+  ChapterRead,
   ChapterRun,
-  Pass,
+  CheckedChapter,
+  CheckedParagraph,
+  Check,
+  Finding,
   ProjectDefinition,
   ProjectFields,
-  TitlePass,
+  ReadOptions,
+  RenderOptions,
+  Row,
+  TitleOptions,
 } from "./engine.ts";

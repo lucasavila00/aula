@@ -1,8 +1,8 @@
 /** The editorial rules of the example videos: each paragraph names its sources, the one
  * mechanism the viewer must understand and the labels that may be on screen. lonim knows
- * none of this: `paragraph` records the notes, and reports each broken rule with `c.warn`
- * (`W-KIT-*`), which `lonim check` and `lonim lint` print. */
-import type { Chapter } from "@beff/lonim";
+ * none of this: `paragraph` returns a paragraph row whose check returns each broken rule as a
+ * finding (`W-KIT-*`), which `lonim check` and `lonim lint` print. */
+import { paragraph as row, type CheckedChapter, type CheckedParagraph, type Finding, type Row } from "@beff/lonim";
 
 /** The notes of one paragraph. */
 export interface ParagraphNotes {
@@ -78,33 +78,16 @@ export function isAttribution(label: string): boolean {
 
 const quote = (s: string): string => JSON.stringify(s);
 
-/** The text that a chapter writes. */
-type Text = ReturnType<Chapter["text"]>;
-
-/** One broken rule: its code, its message and where. */
-export interface Finding {
-  code: string;
-  message: string;
-  at: Text["paragraphs"][number]["place"];
-}
-
-/** The broken rules of paragraph `index` of the finished chapter `text`. */
-export function findings(
-  text: Text,
-  index: number,
-  notes: ParagraphNotes,
-  chapter: { number: number; count: number },
-): Finding[] {
-  const p = text.paragraphs[index];
-  if (p === undefined) return [];
+/** The broken rules of paragraph `p` of the complete chapter text `chapter`. */
+export function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: ParagraphNotes): Finding[] {
   const out: Finding[] = [];
-  const add = (code: string, message: string, at = p.place): void => {
-    out.push({ code, message, at });
+  const add = (code: Finding["code"], message: string, at = p.place): void => {
+    out.push({ code, message, ...(at === undefined ? {} : { at }) });
   };
   if (notes.mechanism.trim() === "") add("W-KIT-NO-MECHANISM", "the paragraph has no mechanism");
   if (notes.sources.length === 0)
     add("W-KIT-NO-SOURCES", 'the paragraph has no sources (give file paths, or ["recap"])');
-  const spoken = text.paragraphs.flatMap((q) => q.says.map((say) => say.text)).join(" ");
+  const spoken = chapter.paragraphs.flatMap((q) => q.says.map((say) => say.text)).join(" ");
   for (const label of notes.labels) {
     if (label.split(/\s+/).filter(Boolean).length > MAX_LABEL_WORDS)
       add("W-KIT-LONG-LABEL", `label over ${String(MAX_LABEL_WORDS)} words: ${quote(label)}`);
@@ -122,29 +105,13 @@ export function findings(
       "W-KIT-UNATTRIBUTED-DASHES",
       'dashed shape without an attribution label, such as "Smith\'s view" (whose view?)',
     );
-  const last = chapter.number === chapter.count && index === text.paragraphs.length - 1;
+  const last = chapter.number === chapter.count && p.index === chapter.paragraphs.length - 1;
   if (last && !(notes.sources.length === 1 && notes.sources[0] === "recap"))
     add("W-KIT-NO-RECAP", 'the video must end with a recap paragraph (sources: ["recap"])');
   return out;
 }
 
-/** The notes of the paragraphs that a chapter started with `paragraph`, by paragraph index. */
-const chapters = new WeakMap<Chapter, Map<number, ParagraphNotes>>();
-
-/** Starts a paragraph (`c.paragraph()`) with its notes. When the chapter body ends, each broken
- * rule of each such paragraph is a warning (`c.warn`) at the paragraph's line. */
-export function paragraph(c: Chapter, notes: ParagraphNotes): void {
-  c.paragraph();
-  let notesOf = chapters.get(c);
-  if (notesOf === undefined) {
-    const all = new Map<number, ParagraphNotes>();
-    notesOf = all;
-    chapters.set(c, all);
-    c.onEnd(() => {
-      for (const [index, n] of all) {
-        for (const f of findings(c.text(), index, n, c.position)) c.warn(f.code, f.message, f.at);
-      }
-    });
-  }
-  notesOf.set(c.text().paragraphs.length - 1, notes);
+/** A paragraph with its notes. Each broken rule is a warning at the paragraph's line. */
+export function paragraph(notes: ParagraphNotes): Row {
+  return row((p, chapter) => findings(p, chapter, notes));
 }

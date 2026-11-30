@@ -1,6 +1,6 @@
 error[E-JS-LATEX]: MathTex: part 2, "\frac{b}", does not parse: Missing argument for \frac
- --> packages/lonim-cli/src/fixtures/errors/bad-latex.ts:9:13
-  |
-9 |     c.add(m.MathTex("a^2", "+", "\\frac{b}"));
-  |             ^
-  = hint: each argument and each {{ }} group must be LaTeX that parses alone (MathJax with the TeX packages of docs/api.md); colour parts with setColorByTex
+  --> packages/lonim-cli/src/fixtures/errors/bad-latex.ts:10:15
+   |
+10 |       s.add(m.MathTex("a^2", "+", "\\frac{b}"));
+   |               ^
+   = hint: each argument and each {{ }} group must be LaTeX that parses alone (MathJax with the TeX packages of docs/api.md); colour parts with setColorByTex

@@ -93,15 +93,15 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 
 ## Differences from Manim CE
 
-- **Narration:** `defineChapter`, `c.paragraph`, `c.say`, `c.show` and `c.todo` are new. The narration clock sets the time of each `c.play`. There is no `construct` method and no `self`. Refer to [Chapters](./chapters.md).
-- **`c.fadeAll({ keep })`** fades the picture out. Manim's `clear` removes it with no animation.
+- **Narration:** `defineChapter`, `paragraph`, `say` and `show` are new. There is no `construct` method: each move is a function of `s`, the scene (`m.Scene`), as `self` in Manim. The narration clock sets the time of each `s.play`. Refer to [Chapters](./chapters.md).
+- **`s.fadeAll({ keep })`** fades the picture out. Manim's `clear` removes it with no animation.
 - **Points** have two dimensions.
 - **Colours** are `"#RRGGBB"` strings. The engine has only `m.WHITE`, `m.BLACK` and `m.YELLOW`. The palette of your kit gives the other colours.
 - **Text** uses the house font, Nunito Sans. `MathTex` and `Tex` use MathJax and its TeX font. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
 - **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the engine with the `theme` of the workspace. Refer to [Kits](./kits.md#themes).
-- **Lint marks:** `markNode`, `markExempt`, `markDimOk` and `markStrike` tell `lonim lint` how to treat an object. `setRefit` lets a component follow a scale or a move. Refer to [Kits](./kits.md#domain-checks).
+- **Lint marks:** `markNode`, `markExempt`, `markDimOk` and `markStrike` tell `lonim lint` how to treat an object. Refer to [Kits](./kits.md#domain-checks).
 - **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `takePath`, `becomePointsOf`, and the names in the "Not in Manim" row.
-- **An animation plays one time.** Make a new animation for each `c.play` (`E-JS-ANIM-USED`).
+- **An animation plays one time.** Make a new animation for each `s.play` (`E-JS-ANIM-USED`).
 
 ## What `m` does not have
 
