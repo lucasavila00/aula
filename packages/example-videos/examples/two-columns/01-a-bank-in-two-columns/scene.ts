@@ -1,5 +1,5 @@
-import { Indicate, defineScene } from "@beff/lonim";
-import { ASSET, BalanceSheet, LIAB, row } from "example-kit";
+import { m, defineScene } from "@beff/lonim";
+import { kit } from "example-kit";
 const README = "packages/lonim/README.md";
 
 export default defineScene(
@@ -8,10 +8,10 @@ export default defineScene(
     metaphor: "the bank as a two-column balance sheet.",
   },
   (s) => {
-    const LOANS = [row("loans", 60, ASSET)];
-    const DEPOSITS = [row("deposits", 45, LIAB)];
+    const LOANS = [kit.row("loans", 60, kit.ASSET)];
+    const DEPOSITS = [kit.row("deposits", 45, kit.LIAB)];
 
-    const sheet = BalanceSheet([], [], {
+    const sheet = kit.BalanceSheet([], [], {
       unit: 0.07,
       center: [0, 0.2],
       width: 3,
@@ -40,6 +40,6 @@ export default defineScene(
     s.say("So");
     s.say("equity is the gap between them.");
     s.show("the gold equity block pulses");
-    s.play(Indicate(sheet.block("equity")), { runTime: 0.8 });
+    s.play(m.Indicate(sheet.block("equity")), { runTime: 0.8 });
   },
 );

@@ -34,7 +34,7 @@ export async function sectionProblems(
   if (await exists(capabilities, file)) return [];
   return [
     error("E-RECIPE-NO-SCENE", `${relative(project, file)} does not exist`, {
-      hint: 'write the section\'s scene: import { defineScene } from "@beff/lonim"; export default defineScene({ heading: "…", metaphor: "…" }, (s) => { … });',
+      hint: 'write the section\'s scene: import { m, defineScene } from "@beff/lonim"; export default defineScene({ heading: "…", metaphor: "…" }, (s) => { … });',
     }),
   ];
 }

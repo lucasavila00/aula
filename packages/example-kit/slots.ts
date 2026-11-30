@@ -1,6 +1,6 @@
 /** Insurance slots: `Slot`, an open-top container with a fixed cap line, filled with
  * segments of kind "existing", "new" or "cash". */
-import { type Color, type Plain, Line, Polyline, Rectangle, VGroup, component, fail, options } from "@beff/lonim";
+import { m } from "@beff/lonim";
 
 import { type FiniteNumber, Parsers } from "./parsers.ts";
 import { ASSET, DIM, EQUITY, LOSS } from "./palette.ts";
@@ -12,14 +12,14 @@ export interface SlotOptions {
   width: FiniteNumber;
   /** The stroke width of the walls. */
   wall: FiniteNumber;
-  color: Color;
+  color: m.Color;
   /** The wall height. `null`: 1.9 times the cap height. */
   depth: FiniteNumber | null;
   /** A lower, thinner cap line for "cash" segments. `null`: none. */
   subCap: FiniteNumber | null;
 }
 
-const SLOT: Plain<SlotOptions> = {
+const SLOT: m.Plain<SlotOptions> = {
   width: 0.9,
   wall: 2.5,
   color: DIM,
@@ -37,21 +37,20 @@ const SLOT: Plain<SlotOptions> = {
  * uncovered red above it), "cash" (insured only up to the sub-cap of cash in total,
  * and below the main cap; without a sub-cap it is like "new").
  */
-export function Slot(x: number, floor: number, cap: number, unit: number, given: Partial<Plain<SlotOptions>> = {}) {
-  const o = options("SlotOpts", given, SLOT, Parsers.SlotOptions);
+export function Slot(x: number, floor: number, cap: number, unit: number, given: Partial<m.Plain<SlotOptions>> = {}) {
+  const o = m.options("SlotOpts", given, SLOT, Parsers.SlotOptions);
   const depth = o.depth === null ? cap * unit * 1.9 : o.depth;
   const left = x - o.width / 2.0;
   const right = x + o.width / 2.0;
-  const walls = Polyline([left, floor + depth], [left, floor], [right, floor], [right, floor + depth]).setStroke(
-    o.color,
-    { width: o.wall, opacity: 1.0 },
-  );
+  const walls = m
+    .Polyline([left, floor + depth], [left, floor], [right, floor], [right, floor + depth])
+    .setStroke(o.color, { width: o.wall, opacity: 1.0 });
   const y = floor + cap * unit;
-  const capLine = Line([left - 0.12, y], [right + 0.12, y]).setStroke(EQUITY, { width: 3.0, opacity: 1.0 });
-  const group = VGroup(walls, capLine);
+  const capLine = m.Line([left - 0.12, y], [right + 0.12, y]).setStroke(EQUITY, { width: 3.0, opacity: 1.0 });
+  const group = m.VGroup(walls, capLine);
   if (o.subCap !== null) {
     const sy = floor + o.subCap * unit;
-    group.add(Line([left, sy], [right, sy]).setStroke(EQUITY, { width: 1.5, opacity: 1.0 }));
+    group.add(m.Line([left, sy], [right, sy]).setStroke(EQUITY, { width: 1.5, opacity: 1.0 }));
   }
   const s = { x0: x, floor, cap, unit, w: o.width, subCap: o.subCap };
   group.setRefit((scale, old, nw) => {
@@ -60,7 +59,7 @@ export function Slot(x: number, floor: number, cap: number, unit: number, given:
     s.unit *= scale;
     s.w *= scale;
   });
-  return component("Slot", group, {
+  return m.component("Slot", group, {
     /** The group. */
     mob() {
       return group;
@@ -84,17 +83,17 @@ export function Slot(x: number, floor: number, cap: number, unit: number, given:
     /** The stacked contents for `segments` (`[amount, kind]` pairs from the floor up;
      * kind "existing", "new" or "cash"), as a new group of filled rectangles. */
     contents(segments: readonly (readonly [number, string])[]) {
-      const parts = VGroup();
+      const parts = m.VGroup();
       let level = 0.0;
       let cash = 0.0;
       for (const [value, kind] of segments) {
         if (!FILLS.includes(kind)) {
-          fail("E-KIT-UNKNOWN-FILL", `Slot.contents: unknown fill "${kind}"; use one of ${FILLS.join(", ")}`, {
+          m.fail("E-KIT-UNKNOWN-FILL", `Slot.contents: unknown fill "${kind}"; use one of ${FILLS.join(", ")}`, {
             got: kind,
             allowed: FILLS,
           });
         }
-        const pieces: [number, number, Color][] = [];
+        const pieces: [number, number, m.Color][] = [];
         if (kind === "existing") {
           pieces.push([level, level + value, DIM]);
         } else if (kind === "cash" && s.subCap !== null) {
@@ -119,7 +118,8 @@ export function Slot(x: number, floor: number, cap: number, unit: number, given:
         for (const [a, b, color] of pieces) {
           const h = (b - a) * s.unit;
           parts.add(
-            Rectangle({ width: s.w - 0.12, height: Math.max(h, 0.001) })
+            m
+              .Rectangle({ width: s.w - 0.12, height: Math.max(h, 0.001) })
               .setStroke(color, { width: 0.0, opacity: 1.0 })
               .setFill(color, { opacity: 0.75 })
               .moveTo([s.x0, s.floor + a * s.unit + h / 2.0]),

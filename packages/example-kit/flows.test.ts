@@ -1,14 +1,14 @@
 import { expect, test } from "vitest";
-import { Rectangle } from "@beff/lonim";
-import { CASH, LIAB, Stream, rope } from "./index.ts";
+import { m } from "@beff/lonim";
+import { kit } from "./index.ts";
 
 test("stream flows and hides", () => {
-  const s = Stream(
+  const s = kit.Stream(
     [
       [0.0, 0.0],
       [4.0, 0.0],
     ],
-    CASH,
+    kit.CASH,
     {},
   );
   const before = s.submobjects[0]!.getX();
@@ -29,11 +29,11 @@ test("stream flows and hides", () => {
 });
 
 test("rope follows", () => {
-  const r = Rectangle({ width: 0.2, height: 0.2 }).moveTo([1.0, 0.0]);
-  const line = rope(
+  const r = m.Rectangle({ width: 0.2, height: 0.2 }).moveTo([1.0, 0.0]);
+  const line = kit.rope(
     () => [0.0, 0.0],
     () => r.getCenter(),
-    LIAB,
+    kit.LIAB,
     1.5,
   );
   r.shift([1.0, 1.0]);

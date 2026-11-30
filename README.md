@@ -59,19 +59,22 @@ Voice, narration and render settings are fixed defaults, the same for every vide
 ## Scene format
 
 ```ts
-import { FadeIn, defineScene } from "@beff/lonim";
-import { ASSET, BalanceSheet, CASH, LIAB, note, row, travel } from "example-kit";
+import { m, defineScene } from "@beff/lonim";
+import { kit } from "example-kit";
 
 export default defineScene(
   { heading: "A bank in two columns", metaphor: "the bank as a balance sheet" },
   (s) => {
-    const sheet = BalanceSheet([row("loans", 55, ASSET), row("cash", 12, CASH)], [row("deposits", 52, LIAB)]);
+    const sheet = kit.BalanceSheet(
+      [kit.row("loans", 55, kit.ASSET), kit.row("cash", 12, kit.CASH)],
+      [kit.row("deposits", 52, kit.LIAB)],
+    );
     s.add(sheet);
 
     s.paragraph({ sources: ["notes/deposits.md"], mechanism: "a deposit grows both sides equally.", labels: ["loans", "cash", "deposits"] });
     s.say("When a customer deposits fifteen,");
     s.show("a +15 chunk travels to the bank");
-    s.play(FadeIn(note("schematic units")));
+    s.play(m.FadeIn(kit.note("schematic units")));
     s.say("cash grows by fifteen, and so does what the bank owes.");
     s.todo("cash and deposits both grow by 15");
   },
@@ -81,11 +84,11 @@ export default defineScene(
 - `s.paragraph({ sources, mechanism, labels })` starts a paragraph. `sources` is an opaque list of strings: `lonim script` prints them, and nothing resolves or checks them. A project that wants its sources to exist checks that itself.
 - `s.say(text)` is the next words of the narration. The code below a `say` starts on its first word.
 - `s.todo(note)` is a move with no animation yet; `s.show(note)` is a finished move, and its animation code follows it.
-- The rest is Manim CE in camelCase: `Circle({ radius: 1 })`, `m.nextTo(a, UP, { buff: 0.1 })`, `s.play(a, b, { runTime: 2 })`.
+- The rest is Manim CE in camelCase. Everything Manim is `m.<ManimName>`, like Vitest's `vi`: `m.Circle({ radius: 1 })`, `mob.nextTo(a, m.UP, { buff: 0.1 })`, `s.play(a, b, { runTime: 2 })`. Types are on `m` too (`m.Mobject`, `m.Point`). A scene imports only `m` and `defineScene` from `@beff/lonim`.
 
 ## Kits
 
-A kit is a userspace package of components, a palette and a `theme`. lonim ships none: each project writes its own. `packages/example-kit` is an example of a userspace kit, with only what the example recipes need. It imports `@beff/lonim` like any user.
+A kit is a userspace package of components, a palette and a `theme`. lonim ships none: each project writes its own. `packages/example-kit` is an example of a userspace kit, with only what the example recipes need. It exports one namespace object, `kit` (`kit.BalanceSheet`), and imports `m` from `@beff/lonim` like any user.
 
 ## Commands
 

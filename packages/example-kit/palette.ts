@@ -13,9 +13,9 @@
  * LOSS_FILL is the fill opacity of a measured loss or shortfall: a solid LOSS outline
  * with a faint LOSS fill, not a dashed outline.
  *
- * Also here: `exempt(m)` and `dimOk(m)`, the two audit marks that kit and scenes use.
+ * Also here: `exempt(mob)` and `dimOk(mob)`, the two audit marks that kit and scenes use.
  */
-import type { Mobject, Theme } from "@beff/lonim";
+import type { m } from "@beff/lonim";
 
 /** The background. */
 export const BG = "#11151B";
@@ -49,7 +49,7 @@ export const VIOLET = "#AA8DE2";
 
 /** The chrome the engine draws (title card, chapter card, docked heading). The root
  * package.json names this package as the "theme" of the lonim config. */
-export const theme: Theme = {
+export const theme: m.Theme = {
   background: BG,
   heading: INK,
   accent: EQUITY,
@@ -63,13 +63,13 @@ export const theme: Theme = {
 /** Fill opacity of a measured loss or shortfall (faint red fill, solid outline, not dashed). */
 export const LOSS_FILL = 0.12;
 
-/** Marks structural text (titles, section labels) as exempt from the label rules. Returns `m`. */
-export function exempt<T extends Mobject>(m: T): T {
-  return m.markExempt();
+/** Marks structural text (titles, section labels) as exempt from the label rules. Returns `mob`. */
+export function exempt<T extends m.Mobject>(mob: T): T {
+  return mob.markExempt();
 }
 
 /** Marks an object as intentionally translucent (a pipe, a background frame): the
- * engine's ghost check ignores it. Returns `m`. */
-export function dimOk<T extends Mobject>(m: T): T {
-  return m.markDimOk();
+ * engine's ghost check ignores it. Returns `mob`. */
+export function dimOk<T extends m.Mobject>(mob: T): T {
+  return mob.markDimOk();
 }

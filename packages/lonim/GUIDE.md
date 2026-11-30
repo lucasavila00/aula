@@ -1,18 +1,18 @@
 # Writing a visual script
 
-The animation API is Manim CE. Classes keep their names; snake_case names are camelCase.
+The animation API is Manim CE. Everything Manim is `m.<ManimName>`: a scene imports only `m` and `defineScene` (`import { m, defineScene } from "@beff/lonim"`). Classes keep their names; snake_case names are camelCase.
 
-Call classes without `new` (`Circle({ radius: 1 })`, `FadeIn(m, { shift: UP })`). Positional arguments keep Manim's order. Keyword arguments go in one last object with Manim's names in camelCase (`m.nextTo(a, UP, { buff: 0.1 })`, `s.play(a, b, { runTime: 2 })`). Omitted arguments have Manim's defaults. `m.animate`, `m.width`, `m.height` and `m.submobjects` work as in Manim. These are the intentional differences:
+Call classes without `new` (`m.Circle({ radius: 1 })`, `m.FadeIn(mob, { shift: m.UP })`). Positional arguments keep Manim's order. Keyword arguments go in one last object with Manim's names in camelCase (`mob.nextTo(a, m.UP, { buff: 0.1 })`, `s.play(a, b, { runTime: 2 })`). Omitted arguments have Manim's defaults. `mob.animate`, `mob.width`, `mob.height` and `mob.submobjects` work as in Manim. These are the intentional differences:
 
 - **Narration:** `defineScene`, `s.paragraph`, `s.say`, `s.show` and `s.todo` are ours. The narration clock sets the time of each `s.play`. There is no `construct` method and no `self`.
 - **`s.fadeAll({ keep })`** fades the picture out. Manim's `clear` removes it with no animation.
-- **Points have two dimensions:** `[x, y]`. JS has no operators for arrays, so `add`, `sub`, `mul`, `norm` and `lerp` are functions.
-- **Colours** are `"#RRGGBB"` strings. The engine exports only `WHITE`, `BLACK` and `YELLOW`. The kit palette (`BG`, `INK`, `DIM`, `FAINT`, `ASSET`, `LIAB`, `CASH`, …) replaces Manim's other colour names.
+- **Points have two dimensions:** `[x, y]`. JS has no operators for arrays, so `m.add`, `m.sub`, `m.mul`, `m.norm` and `m.lerp` are functions.
+- **Colours** are `"#RRGGBB"` strings. The engine has only `m.WHITE`, `m.BLACK` and `m.YELLOW`. The kit palette (`kit.BG`, `kit.INK`, `kit.DIM`, `kit.FAINT`, `kit.ASSET`, `kit.LIAB`, `kit.CASH`, …) replaces Manim's other colour names.
 - **Text** uses the house font. There is no `Tex` or `MathTex`.
-- **Kit components** (`BalanceSheet`, `figure`, `ruler`, …), `options`, `component` and `fail` are ours.
+- **Kit components** (`kit.BalanceSheet`, `kit.figure`, `kit.ruler`, …), `m.options`, `m.component` and `m.fail` are ours.
 - **The chrome** (title card, chapter card, docked heading) is drawn by the engine with the `theme` of the project: the module named by `"theme"` in the `"lonim"` field of the root `package.json` (here `example-kit`).
 - **Lint marks** (`markNode`, `markExempt`, `markDimOk`, `markStrike`, `setCheck`) and `setRefit` are ours.
-- **Names with no Manim equivalent:** `left()`, `right()`, `top()`, `bottom()` (numbers), `bounds()`, `fitWidth`, `takePath`, `becomePointsOf`, `Polyline`, `TippedLine`, `SmoothCurve`, `CurveThrough` and `settle`.
+- **Names with no Manim equivalent:** `left()`, `right()`, `top()`, `bottom()` (numbers), `bounds()`, `fitWidth`, `takePath`, `becomePointsOf`, `m.Polyline`, `m.TippedLine`, `m.SmoothCurve`, `m.CurveThrough` and `m.settle`.
 - **Lottie limits:** the Manim classes and options that the Lottie builder cannot draw are not exported.
 
 The narrator already says every word. The video has one job: it makes the *mechanism* visible. It shows what connects to what, what moves, what grows or drains, what blocks what, and what is bigger than what. A viewer with the sound off must be able to say what happens in each section. A video that puts the key phrases of the narration on screen is a slideshow. It fails, even if its animation is good.
@@ -49,7 +49,7 @@ All videos have the same light frame, so viewers know how to watch them:
 2. **Chapters**: one `##` section per idea. Headings move into the corner and become the section label.
 3. **Recap, always last**: one or two final paragraphs with `sources: ["recap"]`. The check requires the script to end with a recap. The recap:
    - brings back the two or three core objects of the video, not new pictures;
-   - shows them side by side at readable size. Use the kit's `recap(...)` for the layout: it scales each object to fill an equal panel (never miniatures). `columns: [2, 1]` stacks wide pictures, so that they fill the height;
+   - shows them side by side at readable size. Use the kit's `kit.recap(...)` for the layout: it scales each object to fill an equal panel (never miniatures). `columns: [2, 1]` stacks wide pictures, so that they fill the height;
    - plays the key motion of each object again, one time, while its sentence is spoken;
    - adds no new facts and no new labels.
 
@@ -69,7 +69,7 @@ Ask: *"With the sound off, what does a viewer understand from this picture?"* If
 8. **Cause before effect, and no state from nowhere.** Put the picture in the order of the story: causes occur first, then the result. Make resets explicit: the sheet visibly rewinds. Zero equity is a cap of zero height. A hole appears only below the liabilities line.
 9. **One symbol, one meaning; one word, one object.** A recurring device (a thread, a cap line, a dashed outline) has the same meaning each time. Define it one time in the storyboard header, and draw all other things differently. Do not use a word of the narration for two objects: if "cash" is the tank, it is not also the running balance. The numbers in the picture agree with the spoken numbers. Each colour also keeps one meaning in the full video: violet is only for institutions and rules (not companies).
 10. **New objects grow out of existing ones.** When a section needs a new view (a time axis, a claims ladder), derive it visibly from the recurring object. For example, lift the loan block out of the balance sheet onto the time axis, or split the right-hand column into the claims ladder. Actors (regulators, management, courts) are figures or boxes that *do* something to the picture: push, cut, route, pay. They are not stamps.
-11. **Mark illustrative numbers** (`note("schematic units")`). Never show invented figures as data. Never add facts that the narration does not state. Each size, step or ruler that a move draws must agree with one of these: the narration speaks it, it is marked schematic, or it is drawn dashed and tagged with whose view it is. A schematic quantity never has the same value as a guessed number that nobody verified.
+11. **Mark illustrative numbers** (`kit.note("schematic units")`). Never show invented figures as data. Never add facts that the narration does not state. Each size, step or ruler that a move draws must agree with one of these: the narration speaks it, it is marked schematic, or it is drawn dashed and tagged with whose view it is. A schematic quantity never has the same value as a guessed number that nobody verified.
 
 ## Banned
 
@@ -100,8 +100,8 @@ Ask: *"With the sound off, what does a viewer understand from this picture?"* If
 Each section's `scene.ts` holds the script, the storyboard and the animations, in rows in time order. The recipe's `storyboard.md` holds only the header: the recurring objects, symbols and colour rules.
 
 ```ts
-import { FadeIn, defineScene } from "@beff/lonim";
-import { ASSET, BalanceSheet, CASH, LIAB, note, row, travel } from "example-kit";
+import { m, defineScene } from "@beff/lonim";
+import { kit } from "example-kit";
 
 const ARTICLE = "docs/bank-funding-and-solvency.md";
 
@@ -111,14 +111,17 @@ export default defineScene(
     metaphor: "the bank as a balance sheet: loans and a cash slice on the left, deposits and the equity cushion on the right",
   },
   (s) => {
-    const sheet = BalanceSheet([row("loans", 55, ASSET), row("cash", 12, CASH)], [row("deposits", 52, LIAB)]);
-    const schematic = note("schematic units");
+    const sheet = kit.BalanceSheet(
+      [kit.row("loans", 55, kit.ASSET), kit.row("cash", 12, kit.CASH)],
+      [kit.row("deposits", 52, kit.LIAB)],
+    );
+    const schematic = kit.note("schematic units");
     s.add(sheet);
 
     s.paragraph({ sources: [ARTICLE], mechanism: "a deposit grows both sides equally, so equity does not move.", labels: ["loans", "cash", "deposits", "equity", "+15", "schematic units"] });
     s.say("When a customer deposits fifteen,");
     s.show("a +15 chunk leaves a customer figure and travels to the bank");
-    s.play(travel(plus, path), FadeIn(schematic), { runTime: 1.2 });
+    s.play(kit.travel(plus, path), m.FadeIn(schematic), { runTime: 1.2 });
     s.say("cash grows by fifteen, and so does what the bank owes.");
     s.todo("cash and deposits both grow by 15; the equity cap keeps its height");
   },
@@ -129,11 +132,11 @@ The file has imports, plain constants (source paths, numbers) and one `export de
 
 Imports:
 
-- `@beff/lonim`: `defineScene`, the Manim names (shapes, `Text`, animations, directions, rate functions, `WHITE`, `BLACK`, `YELLOW`), `options`, `component`, `fail`, and the types `Mobject`, `Animation`, `Point`, `Color` and `Scene`.
-- `example-kit`: the kit, with the colours `BG`, `INK`, `DIM` and `FAINT` (see [Kit](#kit)).
+- `@beff/lonim`: `m` and `defineScene`. `m` holds the Manim names (shapes, `m.Text`, animations, directions, rate functions, vector helpers, `m.WHITE`, `m.BLACK`, `m.YELLOW`), `m.options`, `m.component`, `m.fail`, and the types `m.Mobject`, `m.Animation`, `m.Point`, `m.Color` and `m.Scene`. A scene imports nothing else from `@beff/lonim`.
+- `example-kit`: `kit`, the kit as one namespace object, with the colours `kit.BG`, `kit.INK`, `kit.DIM` and `kit.FAINT` (see [Kit](#kit)).
 - `../components.ts`: the components of this recipe, if it has them.
 
-Use named imports. A name that a module does not export is an error on the import line.
+A name that `m` or `kit` does not have is an error: `tsc` and `oxlint` find it, and at run time the diagnostic names the near name (`did you mean m.Circle?`).
 
 The chapter and the scene calls:
 
@@ -159,7 +162,7 @@ Rules:
 
 `lonim check <recipe>` validates the text. Each paragraph needs a mechanism, sources and at least one move. Labels have a maximum of three words and must not repeat the narration. The check prints the narration length; 4–6 minutes is a target, not a rule. With the word timings (or their estimate), it flags moves of one paragraph less than 1.2 s apart. It also flags slide vocabulary in notes ("bullet", "caption", "pill", "text appears", ...), and a paragraph that draws something dashed but has no attribution label (a label with "view", "claim", "forecast", "estimate", "proposed", "external", "schematic", or a name with "'s"). `lonim lint` flags on-screen text that is not in the paragraph's labels. Every message has a code and names its `scene.ts` line (see [Errors and codes](#errors-and-codes)). A passed check is necessary, but not sufficient: the reviewer agent decides whether the pictures explain.
 
-Types describe shapes only: the chapter, a paragraph, options objects, `Point` (a pair of numbers) and `Color` (a string). Order and state rules (a `say` before the first `paragraph`, an animation that plays two times) are runtime checks. `lonim check` and `lonim lint` find them with a diagnostic that gives the fix. CI also runs `tsc`.
+Types describe shapes only: the chapter, a paragraph, options objects, `m.Point` (a pair of numbers) and `m.Color` (a string). Order and state rules (a `say` before the first `paragraph`, an animation that plays two times) are runtime checks. `lonim check` and `lonim lint` find them with a diagnostic that gives the fix. CI also runs `tsc`.
 
 ## Why flat calls, not JSX
 
@@ -169,7 +172,7 @@ Types describe shapes only: the chapter, a paragraph, options objects, `Point` (
 
 ## Kit
 
-A kit is a userspace package of components, palette and `theme`. Each project writes its own; lonim ships none. This repository's example kit is `example-kit` (`packages/example-kit/*.ts`): only what the example recipes need. `index.ts` exports each file again. The colour meanings are in `palette.ts`. The doc comment of each export says what it draws and its arguments.
+A kit is a userspace package of components, palette and `theme`. Each project writes its own; lonim ships none. This repository's example kit is `example-kit` (`packages/example-kit/*.ts`): only what the example recipes need. `index.ts` exports `kit`, one namespace object of all files (`kit.ts`), and `theme`. The colour meanings are in `palette.ts`. The doc comment of each export says what it draws and its arguments.
 
 - `palette`: the colour meanings, the house colours `BG`, `INK`, `DIM` and `FAINT`, `theme` (the colours and sizes of the chrome that the engine draws), `exempt` and `dimOk`.
 - `balance_sheet`: `BalanceSheet` and `row`; `to({...})` changes rows, and `only` stages a move.
@@ -182,12 +185,12 @@ A kit is a userspace package of components, palette and `theme`. Each project wr
 A component is an exported function. Its optional arguments are one last options object. An exported options interface gives the names, types and comments, and one defaults object gives the default values. `parsers.ts` lists the interface, and Beff generates its validator.
 
 ```ts
-import { type Color, type Mobject, type Plain, AnnularSector, Circle, DOWN, Text, VGroup, options } from "@beff/lonim";
+import { m } from "@beff/lonim";
 import { type FiniteNumber, Parsers } from "./parsers.ts";
 import { VIOLET } from "./palette.ts";
 
 export interface FigureOptions {
-  color: Color;
+  color: m.Color;
   scale: FiniteNumber;
   /** The name underneath. `null`: no name. */
   label: string | null;
@@ -195,31 +198,31 @@ export interface FigureOptions {
   size: FiniteNumber;
 }
 
-const FIGURE: Plain<FigureOptions> = { color: VIOLET, scale: 1.0, label: null, size: 17.0 };
+const FIGURE: m.Plain<FigureOptions> = { color: VIOLET, scale: 1.0, label: null, size: 17.0 };
 
 /** A person: head and shoulders, with an optional label underneath. Child 0 is the glyph. */
-export function figure(given: Partial<Plain<FigureOptions>> = {}): Mobject {
-  const o = options("Figure", given, FIGURE, Parsers.FigureOptions);
-  const head = Circle({ radius: 0.13 }).setFill(o.color, { opacity: 0.85 });
-  const shoulders = AnnularSector({ innerRadius: 0, outerRadius: 0.24, angle: Math.PI })
+export function figure(given: Partial<m.Plain<FigureOptions>> = {}): m.Mobject {
+  const o = m.options("Figure", given, FIGURE, Parsers.FigureOptions);
+  const head = m.Circle({ radius: 0.13 }).setFill(o.color, { opacity: 0.85 });
+  const shoulders = m.AnnularSector({ innerRadius: 0, outerRadius: 0.24, angle: Math.PI })
     .setFill(o.color, { opacity: 0.85 })
-    .nextTo(head, DOWN, { buff: 0.04 });
-  const body = VGroup(head, shoulders).scale(o.scale);
-  const group = VGroup(body);
-  if (o.label !== null) group.add(Text(o.label, { fontSize: o.size, color: o.color }).nextTo(body, DOWN, { buff: 0.08 }));
+    .nextTo(head, m.DOWN, { buff: 0.04 });
+  const body = m.VGroup(head, shoulders).scale(o.scale);
+  const group = m.VGroup(body);
+  if (o.label !== null) group.add(m.Text(o.label, { fontSize: o.size, color: o.color }).nextTo(body, m.DOWN, { buff: 0.08 }));
   return group;
 }
 ```
 
 Rules:
 
-- A picture that only one recipe uses goes in that recipe's `components.ts`. A component that a second recipe needs moves to the kit: move the function and change one import path. Recurring metaphors are kit components; do not copy them between scenes.
-- Kit files and `components.ts` import engine names from `@beff/lonim`, as scenes do. Kit files import other kit files with a relative path (`./palette.ts`).
+- A picture that only one recipe uses goes in that recipe's `components.ts`. A component that a second recipe needs moves to the kit: move the function, and call it as `kit.<Name>`. Recurring metaphors are kit components; do not copy them between scenes.
+- Kit files and `components.ts` import `m` from `@beff/lonim`, as scenes do. Kit files import other kit files with a relative path (`./palette.ts`). A kit exports one namespace object, as `example-kit` exports `kit`.
 - Names follow Manim: functions and methods are camelCase. Components start with a capital letter when they work as a Manim class (`BalanceSheet`, `Slot`).
-- `options(name, given, defaults, parser)` reads an options object. `parser` is the Beff validator of the options interface (`Parsers.<Name>Options` from the package's `parsers.ts`; add the interface there). It rejects an unknown key and a wrong type, and names the near key (`E-KIT-OPTION`). A recipe's `components.ts` needs a parser the same way.
-- A Beff `number` accepts NaN and Infinity. Type each numeric option as `FiniteNumber`, a Beff number format that `parsers.ts` declares (`NumberFormat<"FiniteNumber">`, listed in `numberFormats` in `beff.json`, with `Number.isFinite` as its validator). Then the parser rejects NaN and Infinity. The format is a branded type: type the options argument as `Partial<Plain<Options>>` and the defaults as `Plain<Options>`, so that scenes and defaults give plain numbers.
-- `component(name, mob, methods)` makes a component. It works as a Mobject (its group `mob`) and has the `methods`. Reading a property that it does not have is an error.
-- `fail(code, message, { got, allowed })` stops the scene with a diagnostic at the scene line. The code is `E-KIT-<COMPONENT-PROBLEM>`. Give `got` and `allowed`, so that the hint names the near value.
+- `m.options(name, given, defaults, parser)` reads an options object. `parser` is the Beff validator of the options interface (`Parsers.<Name>Options` from the package's `parsers.ts`; add the interface there). It rejects an unknown key and a wrong type, and names the near key (`E-KIT-OPTION`). A recipe's `components.ts` needs a parser the same way.
+- A Beff `number` accepts NaN and Infinity. Type each numeric option as `FiniteNumber`, a Beff number format that `parsers.ts` declares (`NumberFormat<"FiniteNumber">`, listed in `numberFormats` in `beff.json`, with `Number.isFinite` as its validator). Then the parser rejects NaN and Infinity. The format is a branded type: type the options argument as `Partial<m.Plain<Options>>` and the defaults as `m.Plain<Options>`, so that scenes and defaults give plain numbers.
+- `m.component(name, mob, methods)` makes a component. It works as a Mobject (its group `mob`) and has the `methods`. Reading a property that it does not have is an error.
+- `m.fail(code, message, { got, allowed })` stops the scene with a diagnostic at the scene line. The code is `E-KIT-<COMPONENT-PROBLEM>`. Give `got` and `allowed`, so that the hint names the near value.
 - `mob.setCheck(fn)`: a rule on the picture. `lonim lint` calls `fn` at each held still. It returns a string that says the problem, or `null` (`W-LINT-COMPONENT`).
 - `mob.setRefit(fn)`: `fn(scale, oldCenter, newCenter)` updates the component's own geometry when `recap` scales or moves it.
 - Kit tests are `packages/example-kit/*.test.ts` (Vitest). A recipe tests its `components.ts` the same way. Components need no scene, so most tests need no setup. To test a full section, call `runScene(scene, pass)` from `@beff/lonim`, the function that the runner uses (a text pass: `{ kind: "text", theme, section, count }`).
@@ -250,21 +253,21 @@ error[E-KIT-UNKNOWN-BLOCK]: BalanceSheet.block: no block "lons" on the balance s
 JS and engine argument errors:
 
 - `E-JS-SYNTAX`: the file does not parse.
-- `E-JS-IMPORT`: a module does not export the imported name.
+- `E-JS-IMPORT`: a module does not export the imported name (a scene imports only `m` and `defineScene` from `@beff/lonim`).
 - `E-JS-NO-DEFAULT`: the default export of `scene.ts` does not come from `defineScene`.
-- `E-JS-REFERENCE`: a name is not defined; import engine and kit names.
-- `E-JS-TYPE`: a JS type error, such as a call of something that is not a function.
+- `E-JS-REFERENCE`: a name is not defined; engine names are on `m` (`m.Circle`), kit names on `kit`.
+- `E-JS-TYPE`: a JS type error, such as a call of something that is not a function (a misspelled `m.Circel`).
 - `E-JS-RANGE`: a JS range error, such as too much recursion.
 - `E-JS-ERROR`: another JS error.
-- `E-JS-THROW`: the code threw a value that is not an Error; kit code uses `fail`.
+- `E-JS-THROW`: the code threw a value that is not an Error; kit code uses `m.fail`.
 - `E-JS-ARGUMENT`: an argument has the wrong type, a number is not finite, or an options object has an unknown or missing key.
 - `E-JS-ANIM-USED`: an animation was played already or is in another animation; make a new one for each play.
 
 Kit errors (the first three come from the engine helpers; the others are the example kit's):
 
 - `E-KIT-UNKNOWN-NAME`: a component or a Mobject has no property with that name.
-- `E-KIT-OPTION`: `options` got a non-object, an unknown option or a wrong type.
-- `E-KIT-FAIL`: `fail`, `options` or `component` was called wrongly.
+- `E-KIT-OPTION`: `m.options` got a non-object, an unknown option or a wrong type.
+- `E-KIT-FAIL`: `m.fail`, `m.options` or `m.component` was called wrongly.
 - `E-KIT-UNKNOWN-BLOCK`: `BalanceSheet.block` names a block that the sheet does not have.
 - `E-KIT-UNKNOWN-ROW`: `BalanceSheet.span` names a row that the sheet does not have.
 - `E-KIT-BLOCK-STYLE`: an unknown block style, or `"hidden"` on a row that is not equity.

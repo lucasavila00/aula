@@ -11,24 +11,7 @@
  * top of the liabilities as assets minus liabilities. When liabilities are more than
  * assets, a solid red shortfall sits on the assets, up to the liabilities line. A block
  * too thin for its label hides the label in place. */
-import {
-  type Animation,
-  type Color,
-  type Mobject,
-  type Plain,
-  type Point,
-  DOWN,
-  DashedVMobject,
-  LEFT,
-  Line,
-  Rectangle,
-  Text,
-  Transform,
-  VGroup,
-  component,
-  fail,
-  options,
-} from "@beff/lonim";
+import { m } from "@beff/lonim";
 
 import { type FiniteNumber, Parsers } from "./parsers.ts";
 import { ruler } from "./glyphs.ts";
@@ -44,7 +27,7 @@ export type Side = "a" | "l";
 export interface Row {
   name: string;
   value: number;
-  color: Color;
+  color: m.Color;
   style: Style;
 }
 
@@ -54,7 +37,7 @@ const SIDES: readonly string[] = ["a", "l"];
 
 function checkStyle(style: string, where: string): void {
   if (!STYLES.includes(style)) {
-    fail("E-KIT-BLOCK-STYLE", `${where}: unknown block style "${style}"; use one of ${STYLES.join(", ")}`, {
+    m.fail("E-KIT-BLOCK-STYLE", `${where}: unknown block style "${style}"; use one of ${STYLES.join(", ")}`, {
       got: style,
       allowed: STYLES,
     });
@@ -63,7 +46,7 @@ function checkStyle(style: string, where: string): void {
 
 function checkSide(side: string, where: string): void {
   if (!SIDES.includes(side)) {
-    fail("E-KIT-SIDE", `${where}: unknown side "${side}"; use "a" (assets) or "l" (liabilities)`, {
+    m.fail("E-KIT-SIDE", `${where}: unknown side "${side}"; use "a" (assets) or "l" (liabilities)`, {
       got: side,
       allowed: SIDES,
     });
@@ -86,11 +69,14 @@ function isRowShape(u: unknown): boolean {
 function copyRows(rows: readonly Row[], where: string): Row[] {
   const given: unknown = rows;
   if (!Array.isArray(given)) {
-    fail("E-KIT-ROWS", `${where}: rows must be an array of row(...) objects; got ${typeof given}`);
+    m.fail("E-KIT-ROWS", `${where}: rows must be an array of row(...) objects; got ${typeof given}`);
   }
   return rows.map((r) => {
     if (!isRowShape(r)) {
-      fail("E-KIT-ROWS", `${where}: a row must be row(name, value, color) or rowStyled(...); got ${JSON.stringify(r)}`);
+      m.fail(
+        "E-KIT-ROWS",
+        `${where}: a row must be row(name, value, color) or rowStyled(...); got ${JSON.stringify(r)}`,
+      );
     }
     checkStyle(r.style, where);
     return { name: r.name, value: r.value, color: r.color, style: r.style };
@@ -110,7 +96,7 @@ function total(rows: readonly Row[]): number {
   return rows.reduce((acc, r) => acc + r.value, -0);
 }
 
-type Block = [key: string, block: Mobject];
+type Block = [key: string, block: m.Mobject];
 
 interface SheetState {
   unit: number;
@@ -127,7 +113,7 @@ interface SheetState {
   equityStyle: Style;
   equityName: string;
   shortfallName: string;
-  equityColor: Color;
+  equityColor: m.Color;
   limit: [ratio: number, name: string, across: boolean] | null;
   blocks: Block[];
 }
@@ -136,7 +122,7 @@ function equityOf(st: SheetState): number {
   return total(st.assets) - total(st.liabilities);
 }
 
-function get(st: SheetState, key: string): Mobject | null {
+function get(st: SheetState, key: string): m.Mobject | null {
   const found = st.blocks.find((b) => b[0] === key);
   return found ? found[1] : null;
 }
@@ -147,35 +133,37 @@ function makeBlock(
   y0: number,
   name: string,
   value: number,
-  color: Color,
+  color: m.Color,
   style: Style,
   show: boolean,
-): Mobject {
+): m.Mobject {
   const h = Math.max(value * st.unit, 0.001);
   const filled = style === "solid";
   const pending = style === "outline";
   const edge = filled || pending ? color : LOSS;
   const fill = filled ? 0.32 : pending ? 0.0 : LOSS_FILL;
-  const rect = Rectangle({ width: st.colW, height: h })
+  const rect = m
+    .Rectangle({ width: st.colW, height: h })
     .setStroke(edge, { width: 2.5, opacity: pending ? 0.0 : 1.0 })
     .setFill(edge, { opacity: fill })
     .moveTo([x, y0 + h / 2.0]);
-  const outline = DashedVMobject(
-    Rectangle({ width: st.colW, height: h }).setStroke(edge, { width: 2.5, opacity: 1.0 }).moveTo(rect),
+  const outline = m.DashedVMobject(
+    m.Rectangle({ width: st.colW, height: h }).setStroke(edge, { width: 2.5, opacity: 1.0 }).moveTo(rect),
     { numDashes: 36 },
   );
   // Only a pending amount is dashed; a measured loss is solid.
   outline.setStroke({ opacity: pending ? 1.0 : 0.0 });
   const text = name.replace(/^_+/, "");
   const content = st.values ? `${text}  ${fmtG(value)}` : text;
-  const label = Text(content, { fontSize: st.labelSize, color: filled ? INK : edge })
+  const label = m
+    .Text(content, { fontSize: st.labelSize, color: filled ? INK : edge })
     .fitWidth(st.colW - 0.2)
     .moveTo(rect);
   if (h < label.height + 0.12 || name.startsWith("_") || value <= 0.0) {
     // Too thin to hold its name: the label stays inside and hides.
     label.setOpacity(0.0);
   }
-  const group = VGroup(rect, outline, label);
+  const group = m.VGroup(rect, outline, label);
   if (!show) {
     group.setOpacity(0.0);
   }
@@ -209,12 +197,12 @@ function build(st: SheetState): Block[] {
     const ly = st.base + ratio * total(st.assets) * st.unit;
     const half = st.colW / 2.0 + 0.15;
     const end = across ? right : left;
-    const l = Line([left - half, ly], [end + half, ly]).setStroke(VIOLET, { width: 3.0, opacity: 1.0 });
-    const label = Text(name, { fontSize: 17.0, color: VIOLET }).nextTo(l, LEFT, { buff: 0.1 });
+    const l = m.Line([left - half, ly], [end + half, ly]).setStroke(VIOLET, { width: 3.0, opacity: 1.0 });
+    const label = m.Text(name, { fontSize: 17.0, color: VIOLET }).nextTo(l, m.LEFT, { buff: 0.1 });
     if (name.length === 0) {
       label.setOpacity(0.0);
     }
-    out.push(["limit", VGroup(l, label)]);
+    out.push(["limit", m.VGroup(l, label)]);
   }
   return out;
 }
@@ -263,7 +251,7 @@ function valueOf(rows: readonly Row[], key: string): number {
 }
 
 /** A solid row `{name, value, color, style: "solid"}` (`name` with a `_` prefix: no label). */
-export function row(name: string, value: number, color: Color): Row {
+export function row(name: string, value: number, color: m.Color): Row {
   return { name, value, color, style: "solid" };
 }
 
@@ -271,10 +259,13 @@ export function row(name: string, value: number, color: Color): Row {
  * A row with a style: "solid", "hole" (unrecognised loss), "wiped" (gone claim) or
  * "outline" (pending, dashed). A row in another colour: `{...r, color: ASSET}`.
  */
-export function rowStyled(name: string, value: number, color: Color, style: Style): Row {
+export function rowStyled(name: string, value: number, color: m.Color, style: Style): Row {
   checkStyle(style, "rowStyled");
   if (style === "hidden") {
-    fail("E-KIT-BLOCK-STYLE", `rowStyled: "hidden" is for the equity cap only; use one of solid, hole, wiped, outline`);
+    m.fail(
+      "E-KIT-BLOCK-STYLE",
+      `rowStyled: "hidden" is for the equity cap only; use one of solid, hole, wiped, outline`,
+    );
   }
   return { name, value, color, style };
 }
@@ -282,7 +273,7 @@ export function rowStyled(name: string, value: number, color: Color, style: Styl
 export interface BalanceSheetOptions {
   /** Height per amount. */
   unit: FiniteNumber;
-  center: Point;
+  center: m.Point;
   /** The column width. */
   width: FiniteNumber;
   /** The gap between the columns. */
@@ -296,10 +287,10 @@ export interface BalanceSheetOptions {
   equityStyle: Style;
   equityName: string;
   shortfallName: string;
-  equityColor: Color;
+  equityColor: m.Color;
 }
 
-const BALANCE_SHEET: Plain<BalanceSheetOptions> = {
+const BALANCE_SHEET: m.Plain<BalanceSheetOptions> = {
   unit: 0.045,
   center: [0.0, -0.3],
   width: 2.1,
@@ -336,7 +327,7 @@ const TO: BalanceSheetChange = {
 /** What `cancel` needs of the other sheet. */
 interface Counterparty {
   rows(side: Side): Row[];
-  to(change: Partial<BalanceSheetChange>): Animation[];
+  to(change: Partial<BalanceSheetChange>): m.Animation[];
 }
 
 /**
@@ -352,21 +343,21 @@ interface Counterparty {
 export function BalanceSheet(
   assets: readonly Row[],
   liabilities: readonly Row[],
-  given: Partial<Plain<BalanceSheetOptions>> = {},
+  given: Partial<m.Plain<BalanceSheetOptions>> = {},
 ) {
-  const o = options("Sheet", given, BALANCE_SHEET, Parsers.BalanceSheetOptions);
+  const o = m.options("Sheet", given, BALANCE_SHEET, Parsers.BalanceSheetOptions);
   checkStyle(o.equityStyle, "BalanceSheet");
   const [cx, cy] = o.center;
   const left = cx - (o.width + o.gap) / 2.0;
   const right = cx + (o.width + o.gap) / 2.0;
   const base = cy - 2.2;
   const headers = o.headers
-    ? VGroup(
-        Text("assets", { fontSize: 17.0, color: DIM }).moveTo([left, base - 0.3]),
-        Text("claims", { fontSize: 17.0, color: DIM }).moveTo([right, base - 0.3]),
+    ? m.VGroup(
+        m.Text("assets", { fontSize: 17.0, color: DIM }).moveTo([left, base - 0.3]),
+        m.Text("claims", { fontSize: 17.0, color: DIM }).moveTo([right, base - 0.3]),
       )
-    : VGroup();
-  const floor = Line([left - o.width / 2.0 - 0.15, base], [right + o.width / 2.0 + 0.15, base]).setStroke(DIM, {
+    : m.VGroup();
+  const floor = m.Line([left - o.width / 2.0 - 0.15, base], [right + o.width / 2.0 + 0.15, base]).setStroke(DIM, {
     width: 2.0,
     opacity: 1.0,
   });
@@ -389,7 +380,7 @@ export function BalanceSheet(
     limit: null,
     blocks: [],
   };
-  const group = VGroup(floor, headers);
+  const group = m.VGroup(floor, headers);
   const blocks = build(st);
   for (const [, b] of blocks) {
     group.add(b);
@@ -400,7 +391,7 @@ export function BalanceSheet(
     return p === null ? null : `balance sheet ${p}`;
   });
   group.setRefit((scale, old, nw) => {
-    const place = (x: number, y: number): Point => [(x - old[0]) * scale + nw[0], (y - old[1]) * scale + nw[1]];
+    const place = (x: number, y: number): m.Point => [(x - old[0]) * scale + nw[0], (y - old[1]) * scale + nw[1]];
     [st.cx, st.cy] = place(st.cx, st.cy);
     st.base = place(0.0, st.base)[1];
     st.columns = [place(st.columns[0], 0.0)[0], place(st.columns[1], 0.0)[0]];
@@ -430,7 +421,7 @@ export function BalanceSheet(
       return [y, y + Math.max(equityOf(st), 0.0) * st.unit];
     }
     const allowed = [...st.assets, ...st.liabilities].map((r) => r.name).concat(["equity"]);
-    return fail(
+    return m.fail(
       "E-KIT-UNKNOWN-ROW",
       `BalanceSheet.span: no row "${name}" on the balance sheet; rows: ${allowed.join(", ")}`,
       { got: name, allowed },
@@ -442,11 +433,11 @@ export function BalanceSheet(
     return copyRows(side === "a" ? st.assets : st.liabilities, "BalanceSheet.rows");
   };
 
-  const block = (key: string): Mobject => {
+  const block = (key: string): m.Mobject => {
     const b = get(st, key);
     if (b === null) {
       const allowed = st.blocks.map((e) => e[0]);
-      return fail(
+      return m.fail(
         "E-KIT-UNKNOWN-BLOCK",
         `BalanceSheet.block: no block "${key}" on the balance sheet; blocks: ${allowed.join(", ")}`,
         { got: key, allowed },
@@ -455,8 +446,8 @@ export function BalanceSheet(
     return b;
   };
 
-  const to = (change: Partial<BalanceSheetChange>): Animation[] => {
-    const c = options("To", change, TO, Parsers.BalanceSheetChange);
+  const to = (change: Partial<BalanceSheetChange>): m.Animation[] => {
+    const c = m.options("To", change, TO, Parsers.BalanceSheetChange);
     if (c.assets !== null) {
       st.assets = copyRows(c.assets, "BalanceSheet.to assets");
     }
@@ -468,7 +459,7 @@ export function BalanceSheet(
       st.equityStyle = c.equityStyle;
     }
     const wanted = (key: string): boolean => c.only === null || c.only.includes(key);
-    const anims: Animation[] = [];
+    const anims: m.Animation[] = [];
     for (const [key, target] of build(st)) {
       if (!wanted(key)) {
         continue;
@@ -476,7 +467,7 @@ export function BalanceSheet(
       let current = get(st, key);
       if (current === null) {
         const start = target.copy().setOpacity(0.0);
-        start.stretch(0.001, 1, { aboutEdge: DOWN });
+        start.stretch(0.001, 1, { aboutEdge: m.DOWN });
         st.blocks.push([key, start]);
         group.add(start);
         current = start;
@@ -484,7 +475,7 @@ export function BalanceSheet(
       if (c.quiet.includes(key)) {
         target.submobjects[2]!.setOpacity(0.0);
       }
-      anims.push(Transform(current, target));
+      anims.push(m.Transform(current, target));
     }
     const present = [...st.assets, ...st.liabilities].map((r) => r.name);
     present.push("equity", "shortfall");
@@ -494,13 +485,13 @@ export function BalanceSheet(
     for (const [key, b] of st.blocks) {
       if (!present.includes(key) && wanted(key)) {
         // A dropped row collapses where it stands.
-        anims.push(b.animate.setOpacity(0.0).stretchToFitHeight(0.001, { aboutEdge: DOWN }));
+        anims.push(b.animate.setOpacity(0.0).stretchToFitHeight(0.001, { aboutEdge: m.DOWN }));
       }
     }
     return anims;
   };
 
-  const detach = (key: string): Mobject => {
+  const detach = (key: string): m.Mobject => {
     const b = block(key);
     st.blocks = st.blocks.filter((e) => e[0] !== key);
     st.assets = st.assets.filter((r) => r.name !== key);
@@ -509,9 +500,9 @@ export function BalanceSheet(
     return b;
   };
 
-  return component("BalanceSheet", group, {
+  return m.component("BalanceSheet", group, {
     /** The group of the sheet. */
-    mob(): Mobject {
+    mob(): m.Mobject {
       return group;
     },
     /** Assets minus liabilities. */
@@ -531,7 +522,7 @@ export function BalanceSheet(
     span,
     /** A point on a row's rectangle now: the centre (`ORIGIN`), or an edge or corner
      * (`UP`, `DR`, ...). */
-    point(name: string, direction: Point): Point {
+    point(name: string, direction: m.Point): m.Point {
       const side = st.assets.some((r) => r.name === name) ? "a" : "l";
       const [y0, y1] = span(name);
       return [x(side) + (direction[0] * st.colW) / 2.0, (y0 + y1) / 2.0 + (direction[1] * (y1 - y0)) / 2.0];
@@ -546,12 +537,12 @@ export function BalanceSheet(
     to,
     /** Animations that draw the violet limit line at `ratio` of the asset value, over the
      * assets column or, with `across`, over both columns; `name` labels it ("" for none). */
-    limit(ratio: number, name: string, across: boolean): Animation[] {
+    limit(ratio: number, name: string, across: boolean): m.Animation[] {
       st.limit = [ratio, name, across];
       return to({ only: ["limit"] });
     },
     /** The floor line. */
-    floor(): Mobject {
+    floor(): m.Mobject {
       return group.submobjects[0]!;
     },
     /** `[assets, liabilities, equityStyle]` now, to restore later with `to`. */
@@ -566,12 +557,12 @@ export function BalanceSheet(
     withdraw(
       keys: readonly string[],
       change: Partial<BalanceSheetChange>,
-      shift: Point,
-      carriers: readonly Mobject[],
-    ): [Mobject, Animation[]] {
-      const gone = VGroup(...keys.map((key) => detach(key)));
-      const movers = VGroup(gone, ...carriers);
-      const anims: Animation[] = [movers.animate.shift(shift).setOpacity(0.0)];
+      shift: m.Point,
+      carriers: readonly m.Mobject[],
+    ): [m.Mobject, m.Animation[]] {
+      const gone = m.VGroup(...keys.map((key) => detach(key)));
+      const movers = m.VGroup(gone, ...carriers);
+      const anims: m.Animation[] = [movers.animate.shift(shift).setOpacity(0.0)];
       return [gone, anims.concat(to(change))];
     },
     /** The floor y. */
@@ -592,13 +583,13 @@ export function BalanceSheet(
     },
     /** A ruler (`ruler`) that measures the equity cap now, `offset` to the right of the
      * right-hand column (usual: 0.35, EQUITY). */
-    cushionRuler(offset: number, color: Color): Mobject {
+    cushionRuler(offset: number, color: m.Color): m.Mobject {
       const [y0, y1] = span("equity");
       return ruler(y0, y1, x("l") + st.colW / 2.0 + offset, color, 0.14);
     },
     /** Animations: this sheet's `assetKey` (a claim on `other`) and `other`'s
      * `liabilityKey` both shrink by the smaller amount; a row at zero goes. */
-    cancel(other: Counterparty, assetKey: string, liabilityKey: string): Animation[] {
+    cancel(other: Counterparty, assetKey: string, liabilityKey: string): m.Animation[] {
       const amount = Math.min(valueOf(rows("a"), assetKey), valueOf(other.rows("l"), liabilityKey));
       const cut = (rs: Row[], key: string): Row[] => {
         const out: Row[] = [];
@@ -619,7 +610,7 @@ export function BalanceSheet(
     },
     /** Animations that rename or recolour one block in place, with the same height
      * (reserves become bills). `name` or `color` null keeps it. */
-    recolor(key: string, name: string | null, color: Color | null): Animation[] {
+    recolor(key: string, name: string | null, color: m.Color | null): m.Animation[] {
       const nm = name ?? key;
       for (const r of [...st.assets, ...st.liabilities]) {
         if (r.name === key) {
@@ -640,7 +631,7 @@ export function BalanceSheet(
      * caller adds it to the scene. */
     detach,
     /** Gives a detached block back; the next `to` that lists its row moves it back. */
-    attach(key: string, b: Mobject): void {
+    attach(key: string, b: m.Mobject): void {
       st.blocks.push([key, b]);
       group.add(b);
     },
