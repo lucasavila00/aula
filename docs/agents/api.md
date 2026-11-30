@@ -36,6 +36,8 @@ const length = m.norm(m.sub(b, a)); // 3
 
 `mob.animate`, `mob.width`, `mob.height` and `mob.submobjects` work as in Manim. `addUpdater`, `ValueTracker` and `alwaysRedraw` work as in Manim.
 
+Each node of the picture has one `m.Mobject`, so `===` compares nodes: `group.submobjects[0] === circle` is true when `circle` is the first submobject of `group`. A copy is a new node. As in Manim, `group[i]` is submobject `i` (a negative `i` counts from the end; out of range, it is undefined), `group.length` is the number of submobjects, and `for (const mob of group)` goes through the submobjects.
+
 `mob.animate` chains the methods of a mobject that return the mobject. They change a copy, and the animation morphs `mob` into the copy:
 
 - Position: `shift`, `moveTo`, `nextTo`, `toEdge`, `toCorner`, `alignTo`, `rotate`, `putStartAndEndOn`, `arrange`, `arrangeInGrid`.
@@ -45,7 +47,7 @@ const length = m.norm(m.sub(b, a)); // 3
 
 There is no `setWidth` or `setHeight`: use `scaleToFitWidth` or `stretchToFitWidth`, and the same for the height. A method that returns a value, such as `getCenter()`, is not in the type of the builder. `tsc` finds a method that the builder does not have. At run time, a method that the mobject does not have is an error: `… is not a function`.
 
-`mob.animate({ rateFunc, lagRatio, pathArc })` sets the options of the animation, then chains the methods. The rate function is `smooth` by default. The run time is the `runTime` of `s.play`, not an option of the animation. `tracker.animate` has only `setValue(value)` and `incrementValue(delta)`.
+`mob.animate({ rateFunc, lagRatio, pathArc })` sets the options of the animation, then chains the methods. The rate function is `smooth` by default. The run time is the `runTime` of `s.play`, not an option of the animation. `tracker.animate` has only `setValue(value)` and `incrementValue(delta)`, and `tracker.animate({ rateFunc })` sets the options first, as `mob.animate` does.
 
 ```ts
 const dot = m.Dot([0, 0]);
@@ -54,6 +56,7 @@ const slide = dot.animate({ rateFunc: m.linear }).shift(m.UP);
 const level = m.ValueTracker(0);
 const bar = m.alwaysRedraw(() => m.Rectangle({ width: 0.4, height: 0.1 + level.getValue() }));
 const grow = level.animate.setValue(2);
+const steady = level.animate({ rateFunc: m.linear }).incrementValue(1);
 ```
 
 `m.settle(...animations)` plays animations to their end at once, off stage. Use it to set up a state with the same code as a move. It is not in Manim.
@@ -147,6 +150,7 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **Text** uses the house font, Nunito Sans. `Code` uses JetBrains Mono. It has no `code_file` (read the file in the chapter), and `formatterStyle` has two of bat's themes, not the Pygments styles. `MathTex` and `Tex` use MathJax and its TeX font. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
 - **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the engine with the `theme` of the workspace. Refer to [Kits](./kits.md#themes).
 - **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `becomePointsOf`, and the names in the "Not in Manim" row.
+- **Indexing:** `group[i]`, `group.length` and iteration use the submobjects only. In Manim CE, a mobject that has points of its own (an arrow, for example) is also item 0 of itself. Here `arrow[0]` is its tip.
 - **An animation plays one time.** Make a new animation for each `s.play`.
 
 ## What `m` does not have

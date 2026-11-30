@@ -81,6 +81,7 @@ The `theme` of the workspace gives their colours and text sizes. aula gives thei
 | --- | --- |
 | `s.play(...animations, { runTime })` | Plays the animations together. `runTime` is in seconds. The default is 1, as in Manim. |
 | `s.add(...mobjects)`, `s.remove(...mobjects)` | Puts objects on screen, or takes them off, with no animation. |
+| `s.bringToFront(...mobjects)`, `s.bringToBack(...mobjects)` | Draws the objects over, or under, all the others, in their order. An object that is not on screen is added. `bringToFront` is the same as `add`, as in Manim. |
 | `s.wait(duration)` | Holds the picture. The default is 1 second. |
 | `s.fadeAll({ keep })` | Fades everything out, except the docked heading and the objects in `keep`. |
 | `s.canvas()` | Everything on screen except the docked heading, as one group. |

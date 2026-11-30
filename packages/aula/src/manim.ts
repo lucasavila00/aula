@@ -17,6 +17,7 @@ export type {
   RateFunc,
   TexMatch,
   TexOptions,
+  TrackerBuilder,
 } from "./engine.ts";
 export {
   BLACK,

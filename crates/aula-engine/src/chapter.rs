@@ -492,6 +492,11 @@ impl Chapter {
         self.stage.remove(m);
     }
 
+    /// Moves objects to the back of the stage now, in their order (Manim `bring_to_back`).
+    pub fn bring_to_back(&mut self, ms: &[Mob]) {
+        self.stage.bring_to_back(ms);
+    }
+
     /// Plays animations together for their run time (whole frames, at least one), then
     /// audits the frame.
     pub fn play(&mut self, place: &Place, play: impl Into<Play>) {

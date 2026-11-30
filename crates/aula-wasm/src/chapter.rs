@@ -191,6 +191,14 @@ impl GuestChapter for ChapterRes {
         })
     }
 
+    fn bring_to_back(&self, ms: Vec<MobjectBorrow<'_>>) -> Result<(), Diagnostic> {
+        let ms: Vec<_> = ms.iter().map(of).collect();
+        self.row("bringToBack", |s| {
+            s.bring_to_back(&ms);
+            Ok(())
+        })
+    }
+
     fn wait(&self, at: Location, duration: f64) -> Result<(), Diagnostic> {
         let duration = seconds("s.wait", "duration", duration, 0.0, "a number of seconds >= 0")?;
         self.row("wait", |s| {

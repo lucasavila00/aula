@@ -111,21 +111,61 @@ function mobjects(items: readonly Mobjects[]): RawMobject[] {
   return items.flatMap((v) => (v instanceof Mobject ? [raw(v)] : mobjects(v)));
 }
 
-/** One node of the picture tree. Handles of one node are different JS objects: compare
- * nodes with `a.id() === b.id()`. Methods that change it return it, so they chain. */
+/** The one wrapper of each live node, by `id()`. A live wrapper holds its node, so the id of a
+ * live wrapper is not used by another node. */
+const wrappers = new Map<number, WeakRef<Mobject>>();
+const collected = new FinalizationRegistry<number>((id) => {
+  if (wrappers.get(id)?.deref() === undefined) wrappers.delete(id);
+});
+
+/** The wrapper of the node of `handle`: the one that exists, or a new Mobject. An unused
+ * handle is freed when it is collected (jco's dispose of a handle from a list frees the
+ * wrong handle). */
+function wrap(handle: RawMobject): Mobject {
+  return wrappers.get(handle.id())?.deref() ?? new Mobject(handle);
+}
+
+/** An integer property key, as Python indexes (negative from the end). */
+const INDEX = /^-?\d+$/;
+
+/** `group[i]`: child `i` (negative from the end), or undefined. */
+const indexing: ProxyHandler<Mobject> = {
+  get(target, key, receiver) {
+    if (typeof key === "string" && INDEX.test(key)) return target.submobjects.at(Number(key));
+    return Reflect.get(target, key, receiver);
+  },
+};
+
+/** One node of the picture tree. Each node has one Mobject: `group[0] === circle` when `circle`
+ * is the first child of `group`. `group[i]` is child `i` (negative from the end), `length` is
+ * the number of children, and `for (const m of group)` goes through the children. Methods
+ * that change it return it, so they chain. */
 export class Mobject {
   readonly [RAW]: RawMobject;
+  /** Child `i` (Manim `group[i]`); negative counts from the end. */
+  readonly [index: number]: Mobject;
 
   constructor(handle: RawMobject) {
     this[RAW] = handle;
+    const self = new Proxy(this, indexing);
+    wrappers.set(handle.id(), new WeakRef(self));
+    collected.register(self, handle.id());
+    // oxlint-disable-next-line no-constructor-return -- the Proxy gives `group[i]`; it is the one wrapper of the node
+    return self;
   }
 
   // tree
   /** The children (Manim `submobjects`). */
   get submobjects(): Mobject[] {
-    return raw(this)
-      .children()
-      .map((m) => new Mobject(m));
+    return raw(this).children().map(wrap);
+  }
+  /** The number of children (Manim `len(group)`). */
+  get length(): number {
+    return this.submobjects.length;
+  }
+  /** The children, in order (Manim `for m in group`). */
+  *[Symbol.iterator](): Iterator<Mobject> {
+    yield* this.submobjects;
   }
   add(...items: Mobjects[]): this {
     for (const m of mobjects(items)) raw(this).add(m);
@@ -137,9 +177,7 @@ export class Mobject {
   }
   /** This node and every descendant, depth first. */
   getFamily(): Mobject[] {
-    return raw(this)
-      .family()
-      .map((m) => new Mobject(m));
+    return raw(this).family().map(wrap);
   }
   /** True when `m` is this node or inside it. */
   contains(m: Mobject): boolean {
@@ -148,12 +186,12 @@ export class Mobject {
   hasPoints(): boolean {
     return raw(this).hasPoints();
   }
-  /** A stable identity while the node lives. */
+  /** A number for the node while it lives. `a === b` also compares nodes. */
   id(): number {
     return raw(this).id();
   }
   copy(): Mobject {
-    return new Mobject(raw(this).copy());
+    return wrap(raw(this).copy());
   }
 
   // measuring
@@ -678,6 +716,16 @@ export function settle(...items: Animations[]): void {
   engine.settle(animations("settle", items));
 }
 
+/** The animations of `tracker.animate`. */
+interface TrackerMethods {
+  setValue(value: number): Animation;
+  incrementValue(delta: number): Animation;
+}
+
+/** `tracker.animate`: `.setValue(v)` and `.incrementValue(d)`, or called with the animation
+ * options first, as `mob.animate`. */
+export type TrackerBuilder = TrackerMethods & ((opts: AnimationOptions) => TrackerMethods);
+
 /** A number that animations change and updaters read. */
 class Tracker {
   readonly #raw: RawTracker;
@@ -696,13 +744,20 @@ class Tracker {
   incrementValue(delta: number): this {
     return this.setValue(this.getValue() + delta);
   }
-  /** `tracker.animate.setValue(v)` or `tracker.animate.incrementValue(d)`. */
-  get animate(): { setValue(value: number): Animation; incrementValue(delta: number): Animation } {
+  /** `tracker.animate.setValue(v)`, `tracker.animate.incrementValue(d)`, or with the
+   * animation options first: `tracker.animate({ rateFunc }).setValue(v)`. */
+  get animate(): TrackerBuilder {
     const t = this.#raw;
-    return {
-      setValue: (value) => new Animation(t.animateTo(value)),
-      incrementValue: (delta) => new Animation(t.animateBy(delta)),
+    let options: AnimationOptions = {};
+    const methods: TrackerMethods = {
+      setValue: (value) => withOptions(new Animation(t.animateTo(value)), "animate", options),
+      incrementValue: (delta) => withOptions(new Animation(t.animateBy(delta)), "animate", options),
     };
+    const call = (opts: AnimationOptions): TrackerMethods => {
+      options = opts;
+      return methods;
+    };
+    return Object.assign(call, methods);
   }
 }
 
@@ -716,7 +771,7 @@ export function ValueTracker(value = 0): ValueTracker {
 // --- shapes ----------------------------------------------------------------------------
 
 function shape(make: () => RawMobject): Mobject {
-  return new Mobject(make());
+  return wrap(make());
 }
 
 /** House-font text. All on-screen words use Text. */
@@ -917,7 +972,7 @@ export class MathTexMobject extends Mobject {
   }
   /** The index of `part` among the parts. */
   indexOfPart(part: Mobject): number {
-    const i = this.submobjects.findIndex((p) => p.id() === part.id());
+    const i = this.submobjects.indexOf(part);
     if (i < 0) wrong("indexOfPart", "the Mobject is not a part of this formula");
     return i;
   }
@@ -976,7 +1031,7 @@ export function Tex(...args: (string | TexOptions)[]): MathTexMobject {
 export type Mobjects = Mobject | readonly Mobjects[];
 
 export function VGroup(...items: Mobjects[]): Mobject {
-  return new Mobject(engine.vGroup(mobjects(items)));
+  return wrap(engine.vGroup(mobjects(items)));
 }
 /** Points of rest arguments: points, or arrays of them nested to any depth. */
 export type Points = Point | readonly Points[];
@@ -1030,7 +1085,7 @@ export function RegularPolygon(n = 6): Mobject {
   return shape(() => engine.regularPolygon(n));
 }
 export function Triangle(): Mobject {
-  return new Mobject(engine.triangle());
+  return wrap(engine.triangle());
 }
 export function Star(n = 5, opts: { outerRadius?: number } = {}): Mobject {
   return shape(() => engine.star(n, opts.outerRadius ?? 1));
@@ -1042,7 +1097,7 @@ export function CubicBezier(startAnchor: Point, startHandle: Point, endHandle: P
   return shape(() => engine.cubicBezier(startAnchor, startHandle, endHandle, endAnchor));
 }
 export function DashedVMobject(mobject: Mobject, opts: { numDashes?: number } = {}): Mobject {
-  return new Mobject(engine.dashed(raw(mobject), opts.numDashes ?? 15));
+  return wrap(engine.dashed(raw(mobject), opts.numDashes ?? 15));
 }
 /** Manim's `DashedLine`; `numDashes` sets the count directly (not in Manim). */
 export function DashedLine(
@@ -1318,6 +1373,16 @@ export class Scene {
       this.#raw.remove(r);
     }
   }
+  /** Moves the mobjects to the front, in order (Manim `self.bring_to_front`, the same as
+   * `add`). A mobject that is not on the stage is added. */
+  bringToFront(...items: Mobjects[]): void {
+    this.add(...items);
+  }
+  /** Moves the mobjects to the back, in order (Manim `self.bring_to_back`). A mobject that is
+   * not on the stage is added at the back. */
+  bringToBack(...items: Mobjects[]): void {
+    this.#raw.bringToBack(mobjects(items));
+  }
   /** Holds the picture for `duration` seconds (Manim `self.wait`). */
   wait(duration = 1): void {
     const at = this.#place();
@@ -1331,7 +1396,7 @@ export class Scene {
   }
   /** Everything on screen except the docked heading, as one group. */
   canvas(): Mobject {
-    return new Mobject(this.#raw.canvas());
+    return wrap(this.#raw.canvas());
   }
   /** A kit finding on the picture: a warning with `message`, at the calling line or at `at`.
    * `aula check` reports it. */
