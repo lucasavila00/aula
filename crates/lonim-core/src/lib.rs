@@ -3,7 +3,7 @@
 //! video.
 //!
 //! - [`mobject`]: [`Mob`], a shared handle to a node of the scene tree (points, style,
-//!   children, flags), with Manim's measuring and placing methods (`move_to`,
+//!   children, kind), with Manim's measuring and placing methods (`move_to`,
 //!   `next_to`, `get_top`, ...).
 //! - [`shapes`], [`text`] and [`svg`]: constructors (rectangles, lines, arrows, glyph text,
 //!   formulas from SVG paths).

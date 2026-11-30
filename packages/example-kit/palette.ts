@@ -12,8 +12,6 @@
  *
  * LOSS_FILL is the fill opacity of a measured loss or shortfall: a solid LOSS outline
  * with a faint LOSS fill, not a dashed outline.
- *
- * Also here: `exempt(mob)` and `dimOk(mob)`, the two audit marks that kit and chapters use.
  */
 import type { m } from "@beff/lonim";
 
@@ -62,14 +60,3 @@ export const theme: m.Theme = {
 
 /** Fill opacity of a measured loss or shortfall (faint red fill, solid outline, not dashed). */
 export const LOSS_FILL = 0.12;
-
-/** Marks structural text (titles, chapter labels) as exempt from the label rules. Returns `mob`. */
-export function exempt<T extends m.Mobject>(mob: T): T {
-  return mob.markExempt();
-}
-
-/** Marks an object as intentionally translucent (a pipe, a background frame): the
- * engine's ghost check ignores it. Returns `mob`. */
-export function dimOk<T extends m.Mobject>(mob: T): T {
-  return mob.markDimOk();
-}

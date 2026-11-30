@@ -309,36 +309,6 @@ A kit reports a finding from a paragraph check, or from a move with `s.warn(code
 - Cause: an object was readable for less than 1.5 seconds.
 - Fix: keep it longer, or remove it.
 
-### `W-LINT-SMALL`
-
-- Cause: the canvas is too small.
-- Fix: scale the diagram up.
-
-### `W-LINT-LOW`
-
-- Cause: the canvas is too low in the frame.
-- Fix: move it up.
-
-### `W-LINT-CROWDED`
-
-- Cause: more than 8 labels are on screen.
-- Fix: remove labels, or split the picture.
-
-### `W-LINT-RAW-TEXT`
-
-- Cause: text that was not made with `m.Text`.
-- Fix: make all words on screen with `m.Text`.
-
-### `W-LINT-LONG-LABEL`
-
-- Cause: a label on screen has more than three words.
-- Fix: use a shorter label.
-
-### `W-LINT-ECHO`
-
-- Cause: a label on screen repeats three consecutive narration words.
-- Fix: label things, not claims.
-
 ### `W-LINT-TINY-TEXT`
 
 - Cause: text that is too small to read.
@@ -354,37 +324,7 @@ A kit reports a finding from a paragraph check, or from a move with `s.warn(code
 - Cause: an arrow crosses text.
 - Fix: move the arrow or the text.
 
-### `W-LINT-LINE-CROSSES-TEXT`
-
-- Cause: a line crosses text.
-- Fix: move the line or the text. If the line strikes its words on purpose, mark it with `markStrike`.
-
-### `W-LINT-ARROW-THROUGH-BOX`
-
-- Cause: an arrow goes through a box.
-- Fix: route the arrow around the box.
-
 ### `W-LINT-OVERLAP`
 
 - Cause: two texts overlap.
 - Fix: move one of them.
-
-### `W-LINT-GHOST`
-
-- Cause: an object stays at 5–60% opacity for more than 1 second.
-- Fix: remove it, or mark it with `markDimOk`.
-
-### `W-LINT-STRADDLE`
-
-- Cause: a label partly overlaps a box that it does not name.
-- Fix: move the label inside or outside the box.
-
-### `W-LINT-DUPLICATE`
-
-- Cause: one label text names two objects on a held still.
-- Fix: give each object its own word.
-
-### `W-LINT-LAYOUT`
-
-- Cause: another layout finding.
-- Fix: read the message.

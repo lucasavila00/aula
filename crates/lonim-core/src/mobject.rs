@@ -3,8 +3,7 @@
 //! at the same node); [`Mob::copy`] makes a deep copy.
 //!
 //! A node has its own points (a [`Path`], possibly empty), a [`Style`], children, a
-//! [`Kind`] (group, shape, text, arrow), audit flags (`exempt`, `dim_ok`, `node`,
-//! `strike`).
+//! [`Kind`] (group, shape, text, arrow).
 //!
 //! Methods follow Manim: measuring (`width`, `get_top`, ...) walks every point of the
 //! family, placing (`move_to`, `next_to`, `to_corner`, `scale`, `stretch`) moves every
@@ -65,14 +64,11 @@ impl Style {
     }
 }
 
-/// Text attributes. Manim's `Text.text` drops whitespace; `source` is what `kit::T`
-/// was given (`None` for raw text, which the audit flags).
+/// Text attributes. Manim's `Text.text` drops whitespace.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextInfo {
     /// The text without whitespace (Manim's `Text.text`).
     pub text: String,
-    /// The text as written, set by `kit::T`.
-    pub source: Option<String>,
     /// The font size the text was made at.
     pub size: f64,
     /// The height the text was made at; `font_size` scales with the height.
@@ -92,19 +88,6 @@ pub enum Kind {
     Arrow,
 }
 
-/// Audit flags (Python attributes set by the kit).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Flags {
-    /// Structural text (titles, notes): skipped by the label rules.
-    pub exempt: bool,
-    /// Intentionally translucent: skipped by the ghost and duplicate checks.
-    pub dim_ok: bool,
-    /// A box that arrows must not pass through and labels must not straddle.
-    pub node: bool,
-    /// A strike line that crosses its words on purpose.
-    pub strike: bool,
-}
-
 /// One node of the scene tree.
 pub struct Node {
     /// Own points.
@@ -117,8 +100,6 @@ pub struct Node {
     pub kind: Kind,
     /// The Manim class it stands for ("Rectangle", "VGroup", ...), for audit messages.
     pub name: &'static str,
-    /// Audit flags.
-    pub flags: Flags,
     /// Functions run on every frame with the frame time (Manim updaters). Not copied by
     /// [`Mob::copy`].
     pub updaters: Vec<Updater>,
@@ -172,7 +153,6 @@ impl Mob {
                 Kind::Arrow => "Arrow",
             },
             kind,
-            flags: Flags::default(),
             updaters: Vec::new(),
             updating_suspended: false,
         })))
@@ -620,32 +600,7 @@ impl Mob {
         self.node().style.fill
     }
 
-    // --- flags and kinds --------------------------------------------------------
-
-    /// The audit flags.
-    pub fn flags(&self) -> Flags {
-        self.node().flags
-    }
-    /// Marks structural text (see `kit::exempt`).
-    pub fn mark_exempt(&self) -> Mob {
-        self.node_mut().flags.exempt = true;
-        self.clone()
-    }
-    /// Marks intentional translucency (see `kit::dim_ok`).
-    pub fn mark_dim_ok(&self) -> Mob {
-        self.node_mut().flags.dim_ok = true;
-        self.clone()
-    }
-    /// Marks a box for the arrow and straddle checks.
-    pub fn mark_node(&self, on: bool) -> Mob {
-        self.node_mut().flags.node = on;
-        self.clone()
-    }
-    /// Marks a strike line.
-    pub fn mark_strike(&self) -> Mob {
-        self.node_mut().flags.strike = true;
-        self.clone()
-    }
+    // --- kinds ----------------------------------------------------------------
 
     /// Sets the Manim class name used in audit messages.
     pub fn named(&self, name: &'static str) -> Mob {
@@ -691,7 +646,7 @@ impl Mob {
 
     // --- copies -------------------------------------------------------------
 
-    /// A deep copy: a new node tree with the same points, styles, kinds and flags.
+    /// A deep copy: a new node tree with the same points, styles and kinds.
     pub fn copy(&self) -> Mob {
         let n = self.node();
         let m = Mob(Rc::new(RefCell::new(Node {
@@ -700,7 +655,6 @@ impl Mob {
             children: n.children.iter().map(Mob::copy).collect(),
             kind: n.kind.clone(),
             name: n.name,
-            flags: n.flags,
             updaters: Vec::new(),
             updating_suspended: false,
         })));
@@ -709,7 +663,7 @@ impl Mob {
     }
 
     /// Takes the points and styles of `other`'s family, member by member (both trees
-    /// must have the same shape). Kinds, flags and text attributes stay, as in Manim's
+    /// must have the same shape). Kinds and text attributes stay, as in Manim's
     /// `Transform`.
     pub fn become_points_of(&self, other: &Mob) {
         for (a, b) in self.family().iter().zip(other.family()) {
@@ -790,7 +744,7 @@ impl Mob {
         self.update(0.0);
     }
 
-    /// Becomes a copy of `other`: points, styles, children, kind and flags (Manim
+    /// Becomes a copy of `other`: points, styles, children and kind (Manim
     /// `become`). Updaters stay.
     pub fn become_copy_of(&self, other: &Mob) -> Mob {
         let c = other.copy();
@@ -801,7 +755,6 @@ impl Mob {
         n.children = std::mem::take(&mut src.children);
         n.kind = src.kind.clone();
         n.name = src.name;
-        n.flags = src.flags;
         drop(n);
         self.clone()
     }

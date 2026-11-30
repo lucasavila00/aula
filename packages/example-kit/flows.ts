@@ -1,8 +1,6 @@
 /** Flows: pipe, flowPipe, Stream, rope, travel. */
 import { m } from "@beff/lonim";
 
-import { dimOk } from "./palette.ts";
-
 // Rust `f64::rem_euclid`.
 const remEuclid = (x: number, mo: number): number => {
   const r = x % mo;
@@ -50,12 +48,12 @@ const place = (group: m.Mobject, f: Flow): void => {
 /** A pipe money flows through (usual: CASH, width 12, opacity 0.25). Animate its stroke
  * width to narrow or widen it. */
 export function pipe(start: m.Point, end: m.Point, color: m.Color, width: number, opacity: number): m.Mobject {
-  return dimOk(m.Line(start, end).setStroke(color, { width, opacity }));
+  return m.Line(start, end).setStroke(color, { width, opacity });
 }
 
 /** A translucent pipe along a polyline (usual: CASH, width 10, opacity 0.25). */
 export function flowPipe(points: m.Point[], color: m.Color, width: number, opacity: number): m.Mobject {
-  return dimOk(m.Polyline(...points).setStroke(color, { width, opacity }));
+  return m.Polyline(...points).setStroke(color, { width, opacity });
 }
 
 /** A stream of dots: the methods of `Stream`. */
@@ -87,7 +85,6 @@ export function Stream(points: m.Point[], color: m.Color, given: Partial<StreamO
       .named("Dot"),
   );
   const group = m.VGroup(...dots);
-  dimOk(group); // dots fade in and out by design
   const flow: Flow = { path: m.Polyline(...points), color, opts: { ...opts }, phase: 0.0, visible: true };
   group.addUpdater(
     (g, dt) => {

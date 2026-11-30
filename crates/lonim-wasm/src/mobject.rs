@@ -4,7 +4,6 @@
 use lonim_core::color::{BLACK, WHITE, YELLOW};
 use lonim_core::shapes::ArrowOpts;
 use lonim_core::{Kind, Mob, P, motion};
-use lonim_engine::theme;
 
 use crate::bindings::exports::lonim::engine::engine::{
     Animation, ArrowOptions, EngineConstants, Glyph, GuestMobject, GuestTracker, Mobject,
@@ -38,7 +37,7 @@ fn point(p: P) -> (f64, f64) {
     (p[0], p[1])
 }
 
-/// House-font text (the theme's label).
+/// House-font text.
 pub(crate) fn text(
     content: String,
     size: f64,
@@ -47,7 +46,7 @@ pub(crate) fn text(
 ) -> Result<Handle, Diagnostic> {
     let size = num("Text", "fontSize", size)?;
     let c = color("Text", "color", &c)?;
-    Ok(wrap(theme::label(&content, size, c, bold)))
+    Ok(wrap(lonim_core::text::text(&content, size, c, bold)))
 }
 
 /// A formula from glyph paths (`m.MathTex`, `m.Tex`).
@@ -485,18 +484,6 @@ impl GuestMobject for MobjectRes {
     }
     fn named(&self, name: String) {
         self.m().named(intern(name));
-    }
-    fn mark_exempt(&self) {
-        self.m().mark_exempt();
-    }
-    fn mark_dim_ok(&self) {
-        self.m().mark_dim_ok();
-    }
-    fn mark_node(&self, on: bool) {
-        self.m().mark_node(on);
-    }
-    fn mark_strike(&self) {
-        self.m().mark_strike();
     }
     fn add_updater(&self, f: u32, call_now: bool) -> Result<(), Diagnostic> {
         let cb = Callback(f);

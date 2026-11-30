@@ -65,7 +65,7 @@ Ask: *"With the sound off, what does a viewer understand from this picture?"* If
 
 ## Banned
 
-- Narration phrases or paraphrases on screen ("payments made", "rights unchanged", "one-off decision ≠ unlimited insurance"). The engine flags labels over three words and labels that repeat three consecutive narration words.
+- Narration phrases or paraphrases on screen ("payments made", "rights unchanged", "one-off decision ≠ unlimited insurance").
 - Pills, cards or boxes that contain only a key point, question or claim ("Does the contract allow a write-down?", "cash for today? not shown"). A box must show a *thing* that takes part in the mechanism: a bank, a depositor, an instrument.
 - Lists of reasons as stacked labels with arrows into a title ("concentrated deposits / interest-rate risk / liquidity risk → SVB failure"). Show each cause as it acts on the bank.
 - Decorative motion: circumscribes, indications and flashes that do not show a change of state.
