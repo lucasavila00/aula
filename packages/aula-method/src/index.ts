@@ -1,4 +1,4 @@
-/** The checks of the lonim method: each paragraph names its sources, the one mechanism that the
+/** The checks of the aula method: each paragraph names its sources, the one mechanism that the
  * viewer must understand and the labels that may be on screen. RULES.md tags these rules
  * [check]. The core never imports this package: `paragraph` returns a core paragraph row whose
  * check returns each broken rule as a finding with a message that says the fix, which

@@ -64,7 +64,7 @@ jobs:
           pnpm --filter @beff/lonim build
           pnpm --filter @beff/lonim-narration build
           pnpm --filter @beff/lonim-cli build
-          pnpm --filter @beff/lonim-method build
+          pnpm --filter @beff/aula-method build
 
       # The web player in Chromium, against the Node server: one build of an example.
       - name: Read the Playwright version

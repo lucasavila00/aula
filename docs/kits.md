@@ -201,9 +201,9 @@ The paragraph is a `CheckedParagraph`: its place, its index, its says and its mo
 
 ### The paragraph of the method
 
-The framework package `@beff/lonim-method` has one set of editorial rules, with the steps of [its skill](../packages/lonim-method/SKILL.md) and [its rules](../packages/lonim-method/RULES.md). Its `paragraph` takes the notes of the paragraph:
+The framework package `@beff/aula-method` has one set of editorial rules, with the steps of [its skill](../packages/aula-method/SKILL.md) and [its rules](../packages/aula-method/RULES.md). Its `paragraph` takes the notes of the paragraph:
 
-<!-- snippet: packages/lonim-method/src/index.ts#ParagraphNotes,paragraph -->
+<!-- snippet: packages/aula-method/src/index.ts#ParagraphNotes,paragraph -->
 ```ts
 /** The notes of one paragraph. */
 export interface ParagraphNotes {

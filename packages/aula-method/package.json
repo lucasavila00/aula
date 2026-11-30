@@ -1,13 +1,13 @@
 {
-  "name": "@beff/lonim-method",
+  "name": "@beff/aula-method",
   "version": "0.0.0",
   "type": "module",
-  "description": "The lonim method: one way to make a narrated explainer video with lonim. SKILL.md has the production steps, RULES.md the rules for scripts, storyboards and pictures, REVIEW.md the review rubric, and `paragraph` the checks of the rules that a program can check.",
+  "description": "The aula method: one way to make a narrated explainer video with aula. SKILL.md has the production steps, RULES.md the rules for scripts, storyboards and pictures, REVIEW.md the review rubric, and `paragraph` the checks of the rules that a program can check.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/lucasavila00/lonim.git",
-    "directory": "packages/lonim-method"
+    "url": "git+https://github.com/lucasavila00/aula.git",
+    "directory": "packages/aula-method"
   },
   "exports": {
     ".": "./src/index.ts"

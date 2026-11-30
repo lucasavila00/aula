@@ -11,6 +11,6 @@
   },
   "dependencies": {
     "@beff/lonim": "workspace:*",
-    "@beff/lonim-method": "workspace:*"
+    "@beff/aula-method": "workspace:*"
   }
 }

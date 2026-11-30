@@ -1,6 +1,6 @@
 # Review
 
-The lonim method has two reviews: the text review (step 2 of [SKILL.md](SKILL.md)), before any animation code, and the picture review (step 7), on the preview stills. [RULES.md](RULES.md) has the rules that the reviews apply.
+The aula method has two reviews: the text review (step 2 of [SKILL.md](SKILL.md)), before any animation code, and the picture review (step 7), on the preview stills. [RULES.md](RULES.md) has the rules that the reviews apply.
 
 ## The reviewer
 
@@ -34,7 +34,7 @@ A finding that is a matter of taste, with no rule, is not a finding.
 
 ## The text review
 
-Read the output of `lonim script <project>` and `lonim timeline <project>`, and the sources. Do not open the chapter modules: the text must work as the commands print it.
+Read the output of `aula script <project>` and `aula timeline <project>`, and the sources. Do not open the chapter modules: the text must work as the commands print it.
 
 1. **Script against the sources.** For each paragraph, read its sources. Is each claim, number, date and name in a source, with nothing added? Is the attribution kept (Scripts 3)? Do open questions stay open (Scripts 4)? Is it written for the ear (Scripts 5)?
 2. **Each paragraph:**
@@ -48,7 +48,7 @@ Read the output of `lonim script <project>` and `lonim timeline <project>`, and 
 
 ## The picture review
 
-Read the folder of `lonim preview <project> <folder>`. Each chapter folder has `moves.md`, the stills (`stills/`), and the contact sheets (`stills/sheet-*.jpg`, `motion/sheet-*.jpg`).
+Read the folder of `aula preview <project> <folder>`. Each chapter folder has `moves.md`, the stills (`stills/`), and the contact sheets (`stills/sheet-*.jpg`, `motion/sheet-*.jpg`).
 
 1. **Look first, with no narration.** Look at the contact sheets of each chapter before you read `moves.md` or the script. Write, for each chapter, what it shows in three sentences or fewer. This is the sound-off test (Storyboards 4).
 2. **Compare.** Read `moves.md` (the line, the second and the note of each still) and RULES.md. For each move: Does the picture agree with its note? Is something crowded, unreadable, a slide, a leftover, or not the metaphor? Does the picture obey its own arithmetic (Pictures 5)?

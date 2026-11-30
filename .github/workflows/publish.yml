@@ -32,12 +32,12 @@ jobs:
           pnpm --filter @beff/lonim build
           pnpm --filter @beff/lonim-narration build
           pnpm --filter @beff/lonim-cli build
-          pnpm --filter @beff/lonim-method build
-          for package in lonim lonim-narration lonim-cli lonim-method; do
+          pnpm --filter @beff/aula-method build
+          for package in lonim lonim-narration lonim-cli aula-method; do
             pnpm --dir "packages/$package" pack --out "$RUNNER_TEMP/$package.tgz"
           done
       - name: Publish with OIDC
         run: |
-          for package in lonim lonim-narration lonim-cli lonim-method; do
+          for package in lonim lonim-narration lonim-cli aula-method; do
             npm publish "$RUNNER_TEMP/$package.tgz" --access public
           done

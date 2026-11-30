@@ -232,17 +232,17 @@
           {
             "paths": [
               {
-                "name": "@beff/lonim-method",
-                "message": "The core never imports the framework (@beff/lonim-method): dependencies go project -> framework -> core."
+                "name": "@beff/aula-method",
+                "message": "The core never imports the framework (@beff/aula-method): dependencies go project -> framework -> core."
               }
             ],
             "patterns": [
               {
                 "group": [
-                  "**/lonim-method/**",
-                  "@beff/lonim-method/*"
+                  "**/aula-method/**",
+                  "@beff/aula-method/*"
                 ],
-                "message": "The core never imports the framework (@beff/lonim-method): dependencies go project -> framework -> core."
+                "message": "The core never imports the framework (@beff/aula-method): dependencies go project -> framework -> core."
               }
             ]
           }

@@ -1,7 +1,7 @@
 /** The paragraph of the example kit: the checks of the lonim method, and one domain check, the
  * accounting rule of GUIDE.md. A project kit extends the method's checks in this way: it calls
  * `findings` and adds its own findings. */
-import { findings, paragraph as row, type ParagraphNotes } from "@beff/lonim-method";
+import { findings, paragraph as row, type ParagraphNotes } from "@beff/aula-method";
 import type { CheckedParagraph, Finding, Row } from "@beff/lonim";
 
 /** Note words that say that cash leaves a balance sheet. */
