@@ -30,11 +30,11 @@ pub struct Cue {
     pub words: Option<Vec<Word>>,
 }
 
-/// One section (a `##` heading and its paragraphs). Sections that are not narrated yet
+/// One chapter (a `##` heading and its paragraphs). Chapters that are not narrated yet
 /// (`lonim web` streams) have only `first_cue`.
 #[derive(Clone, Debug, Deserialize)]
-pub struct SectionMeta {
-    /// Index of the section's first cue.
+pub struct ChapterMeta {
+    /// Index of the chapter's first cue.
     pub first_cue: usize,
     /// First audio sample.
     pub start_frame: Option<i64>,
@@ -49,8 +49,8 @@ pub struct Meta {
     pub sample_rate: f64,
     /// All cues of the video.
     pub cues: Vec<Cue>,
-    /// All sections of the video.
-    pub sections: Vec<SectionMeta>,
+    /// All chapters of the video.
+    pub chapters: Vec<ChapterMeta>,
 }
 
 impl Meta {
@@ -59,10 +59,10 @@ impl Meta {
         serde_json::from_str(json)
     }
 
-    /// The cues of section `index`.
-    pub fn section_cues(&self, index: usize) -> &[Cue] {
-        let first = self.sections[index].first_cue;
-        let stop = self.sections.get(index + 1).map_or(self.cues.len(), |s| s.first_cue);
+    /// The cues of chapter `index`.
+    pub fn chapter_cues(&self, index: usize) -> &[Cue] {
+        let first = self.chapters[index].first_cue;
+        let stop = self.chapters.get(index + 1).map_or(self.cues.len(), |s| s.first_cue);
         &self.cues[first..stop]
     }
 }

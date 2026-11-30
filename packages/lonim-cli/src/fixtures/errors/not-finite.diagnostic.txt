@@ -1,5 +1,5 @@
 error[E-JS-ARGUMENT]: Circle: radius must be a finite number; got the number NaN
- --> packages/lonim-cli/src/fixtures/errors/02-not-finite/scene.ts:6:11
+ --> packages/lonim-cli/src/fixtures/errors/not-finite.ts:6:11
   |
 6 |   s.add(m.Circle({ radius: Number.NaN }));
   |           ^

@@ -1,10 +1,10 @@
-// `narration.meta.json`: the cues and sections of a narration, as the commands read them. The
+// `narration.meta.json`: the cues and chapters of a narration, as the commands read them. The
 // engine's functions take the JSON text itself (`json`).
 
 import type { Capabilities } from "@beff/diy";
 
 import type { FsCapability } from "./capabilities.ts";
-import type { NarrationCue, NarrationSection } from "./parsers.ts";
+import type { NarrationCue, NarrationChapter } from "./parsers.ts";
 import { Parsers } from "./parsers.ts";
 import { roundEven } from "./progress.ts";
 
@@ -18,11 +18,11 @@ export interface Narration {
   sampleRate: number;
   durationSeconds: number;
   cues: NarrationCue[];
-  sections: { firstCue: number; startFrame: number; endFrame: number }[];
+  chapters: { firstCue: number; startFrame: number; endFrame: number }[];
   estimated: boolean;
 }
 
-const section = (s: NarrationSection): Narration["sections"][number] => ({
+const chapter = (s: NarrationChapter): Narration["chapters"][number] => ({
   firstCue: s.first_cue,
   startFrame: s.start_frame ?? 0,
   endFrame: s.end_frame ?? 0,
@@ -36,7 +36,7 @@ export function parseNarration(json: string): Narration {
     sampleRate: data.sample_rate,
     durationSeconds: data.duration_seconds,
     cues: data.cues,
-    sections: data.sections.map(section),
+    chapters: data.chapters.map(chapter),
     estimated: data.estimated ?? false,
   };
 }
@@ -50,36 +50,36 @@ export async function readNarration(capabilities: Capabilities<FsCapability>, fi
   }
 }
 
-/** Section `index`; throws past the last one. */
-export function sectionAt(n: Narration, index: number): Narration["sections"][number] {
-  const s = n.sections[index];
+/** Chapter `index`; throws past the last one. */
+export function chapterAt(n: Narration, index: number): Narration["chapters"][number] {
+  const s = n.chapters[index];
   if (!s)
     throw new Error(
-      `the narration has sections 0 to ${String(n.sections.length - 1)}; there is no section ${String(index)}`,
+      `the narration has chapters 0 to ${String(n.chapters.length - 1)}; there is no chapter ${String(index)}`,
     );
   return s;
 }
 
-/** The cues of section `index`. */
-export function sectionCues(n: Narration, index: number): NarrationCue[] {
-  const stop = n.sections[index + 1]?.firstCue ?? n.cues.length;
-  return n.cues.slice(sectionAt(n, index).firstCue, stop);
+/** The cues of chapter `index`. */
+export function chapterCues(n: Narration, index: number): NarrationCue[] {
+  const stop = n.chapters[index + 1]?.firstCue ?? n.cues.length;
+  return n.cues.slice(chapterAt(n, index).firstCue, stop);
 }
 
-/** The audio seconds of section `index`. */
-export function sectionSeconds(n: Narration, index: number): number {
-  const s = sectionAt(n, index);
+/** The audio seconds of chapter `index`. */
+export function chapterSeconds(n: Narration, index: number): number {
+  const s = chapterAt(n, index);
   return (s.endFrame - s.startFrame) / n.sampleRate;
 }
 
-/** Seconds from the start of the narration where section `index` starts. */
-export function sectionStart(n: Narration, index: number): number {
-  return sectionAt(n, index).startFrame / n.sampleRate;
+/** Seconds from the start of the narration where chapter `index` starts. */
+export function chapterStart(n: Narration, index: number): number {
+  return chapterAt(n, index).startFrame / n.sampleRate;
 }
 
-/** Frames of section `index` at `fps`, as the engine counts them. */
+/** Frames of chapter `index` at `fps`, as the engine counts them. */
 export function expectedFrames(n: Narration, index: number, fps: number): number {
-  const s = sectionAt(n, index);
+  const s = chapterAt(n, index);
   return roundEven((s.endFrame / n.sampleRate) * fps) - roundEven((s.startFrame / n.sampleRate) * fps);
 }
 
@@ -88,7 +88,7 @@ export function speechStart(cue: NarrationCue): number {
   return cue.speech_start_frame ?? cue.start_frame;
 }
 
-/** `[start, end)` Lottie frames of local cues `"a-b"` (or `"a"`) of section `index`. */
+/** `[start, end)` Lottie frames of local cues `"a-b"` (or `"a"`) of chapter `index`. */
 export function cueWindow(n: Narration, index: number, cues: string, frames: number): [number, number] {
   const dash = cues.indexOf("-");
   const a = dash < 0 ? cues : cues.slice(0, dash);
@@ -99,13 +99,13 @@ export function cueWindow(n: Narration, index: number, cues: string, frames: num
   };
   const first = parse(a);
   const last = parse(b === "" ? a : b);
-  const list = sectionCues(n, index);
+  const list = chapterCues(n, index);
   const start = list[first];
   if (!(first <= last && last < list.length) || !start) {
     throw new Error(`Cues ${cues} are not in 0-${String(list.length - 1)}`);
   }
   const frame = (sample: number): number => roundEven((sample / n.sampleRate) * LOTTIE_FPS);
-  const f0 = frame(sectionAt(n, index).startFrame);
+  const f0 = frame(chapterAt(n, index).startFrame);
   const next = list[last + 1];
   return [Math.max(frame(start.start_frame) - f0, 0), next ? Math.max(frame(next.start_frame) - f0, 0) : frames];
 }

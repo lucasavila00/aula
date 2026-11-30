@@ -1,10 +1,10 @@
 # Scenes
 
-A scene is one section of a video. It holds the spoken script, the storyboard notes and the animations, in rows in time order.
+A scene is one chapter of a video. It holds the spoken script, the storyboard notes and the animations, in rows in time order.
 
 ## The scene module
 
-<!-- snippet: packages/example-videos/examples/two-columns/01-a-bank-in-two-columns/scene.ts -->
+<!-- snippet: packages/example-videos/examples/two-columns/a-bank-in-two-columns.ts -->
 ```ts
 import { m, defineScene } from "@beff/lonim";
 import { kit } from "example-kit";
@@ -58,13 +58,13 @@ The module has imports, plain constants (source paths, numbers) and one `export 
 - A scene imports only `m` and `defineScene` from `@beff/lonim`. It also imports its kit and its own components as ordinary modules.
 - Put every engine call in the body. The runner calls the body one time for each pass (the text pass, then the render pass), with a new `s`.
 - The body uses no host API: no `Date`, no `Math.random`, no `console`. Two passes must write the same text.
-- One file is one section. The heading of the section is the `heading` of `defineScene`.
+- One file is one chapter. The heading of the chapter is the `heading` of `defineScene`. The project module imports the default export and lists it in the `chapters` of `defineProject`, in order. Refer to [Getting started](./getting-started.md#write-a-first-video).
 
 ## The calls
 
 | Call                                    | Description                                                                                                                                                       |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `defineScene({ heading, metaphor }, body)` | The section heading, and the metaphor: the one picture that the section is built on.                                                                          |
+| `defineScene({ heading, metaphor }, body)` | The chapter heading, and the metaphor: the one picture that the chapter is built on.                                                                          |
 | `s.paragraph({ sources, mechanism, labels })` | Starts a paragraph: one narration cue and one visual idea. Refer to [Paragraphs](#paragraphs).                                                             |
 | `s.say(text)`                           | The next words of the narration. The rows of a paragraph are joined with one space.                                                                              |
 | `s.todo(note)`                          | A move with no animation yet. The note says what changes on screen. `lonim build` does not start while a `todo` is open.                                         |
@@ -74,7 +74,7 @@ The module has imports, plain constants (source paths, numbers) and one `export 
 | `s.wait(duration)`                      | Holds the picture. The default is 1 second.                                                                                                                       |
 | `s.fadeAll({ keep })`                   | Fades everything out, except the docked heading and the objects in `keep`.                                                                                        |
 | `s.canvas()`                            | Everything on screen except the docked heading, as one group.                                                                                                     |
-| `s.time`                                | The seconds since the section start. It is 0 in the text pass. The text must not depend on it.                                                                     |
+| `s.time`                                | The seconds since the chapter start. It is 0 in the text pass. The text must not depend on it.                                                                     |
 
 ## Paragraphs
 
@@ -90,13 +90,13 @@ The narration is the clock. You do not write times.
 
 - A move is the lines from a `say` to the next `say`. The code of a move starts on the first word of its `say`.
 - To start a move on a later word, split the `say` row at that word. Do not use cue numbers or quoted phrases.
-- `s.play` advances the clock by its `runTime`. `lonim lint` flags code that starts more than 0.6 seconds after its first word (`W-LINT-LATE`). The section must not play longer than its narration (`E-SCENE-OVERRUN`).
+- `s.play` advances the clock by its `runTime`. `lonim lint` flags code that starts more than 0.6 seconds after its first word (`W-LINT-LATE`). The chapter must not play longer than its narration (`E-SCENE-OVERRUN`).
 - Before narration, `lonim check` and `lonim timeline` estimate the word times from the text, at approximately 17 characters a second. `lonim build` narrates first, then checks again with the real word times. Refer to [Narration](./narration.md#word-timings).
 
 ## Rules
 
 - Write each `say`, `todo` and `show` on one line.
-- Put all the code of a move below its note: its `const`, `add`, `play` and `remove`. Objects for the whole section go at the start of the body, before the first `paragraph`.
+- Put all the code of a move below its note: its `const`, `add`, `play` and `remove`. Objects for the whole chapter go at the start of the body, before the first `paragraph`.
 - Write the script and the notes before any animation code. The writer writes `say` and `todo` rows only.
 - The scene author changes each `todo` to `show` and adds its code. The author does not change the words: `lonim guard` compares the spoken text with `origin/main`.
 
@@ -104,6 +104,6 @@ Types describe shapes only: the chapter, a paragraph, options objects, `m.Point`
 
 ## Why flat calls and not JSX
 
-- Each line has one `say`, `show` or `todo`. Thus `grep -n 's\.say(' scene.ts` prints the script, and each finding has one line address.
+- Each line has one `say`, `show` or `todo`. Thus `grep -n 's\.say(' <scene>.ts` prints the script, and each finding has one line address.
 - Animation is sequential and has state: each move changes the objects that the next move uses. JSX describes a tree, so each move would need its own closure.
 - Node runs `.ts` files as they are. It does not run `.tsx` files.

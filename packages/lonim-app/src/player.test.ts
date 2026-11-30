@@ -7,7 +7,7 @@ import type {
   BuildCapability,
   ClockCapability,
   FilesCapability,
-  SectionFiles,
+  ChapterFiles,
 } from "./capabilities.ts";
 import { createPlayer, type View } from "./player.ts";
 
@@ -26,7 +26,7 @@ const wav = (seconds: number): ArrayBuffer => {
 };
 
 /** A fake build and its files, a fake audio clock and a view that records what it shows. */
-function setup(sections: number[]) {
+function setup(chapters: number[]) {
   const progress: Progress[] = [];
   const seeks: number[] = [];
   const started: string[] = [];
@@ -37,8 +37,8 @@ function setup(sections: number[]) {
   const capabilities = Capabilities.create<AudioCapability | BuildCapability | ClockCapability | FilesCapability>({
     files: {
       videos: () => Promise.resolve([]),
-      section: (_slug, index): Promise<SectionFiles> =>
-        Promise.resolve({ wav: wav(sections[index] ?? 0), animation: { fr: 10, layers: [] } }),
+      chapter: (_slug, index): Promise<ChapterFiles> =>
+        Promise.resolve({ wav: wav(chapters[index] ?? 0), animation: { fr: 10, layers: [] } }),
     },
     build: {
       watch: () => Promise.resolve(),
@@ -94,7 +94,7 @@ const timeline = (ready: boolean[]): Progress => ({
 });
 
 describe("the player", () => {
-  test("plays built sections back to back and waits where the build has not reached", async () => {
+  test("plays built chapters back to back and waits where the build has not reached", async () => {
     const { player, poll, started, audio } = setup([2, 2]);
     player.choose("a");
     await settle();
@@ -103,7 +103,7 @@ describe("the player", () => {
     expect(started).toEqual(["0.03+0"]);
     audio.advance(1.03);
     expect(player.tick()).toMatchObject({ now: 1, playback: "playing" });
-    // Past the built part: the clock waits at the next section's start.
+    // Past the built part: the clock waits at the next chapter's start.
     audio.advance(1.5);
     expect(player.tick()).toMatchObject({ now: 2, playback: "waiting" });
     await poll(timeline([true, true]));
@@ -115,7 +115,7 @@ describe("the player", () => {
     expect(player.tick()).toMatchObject({ now: 4, playback: "ended" });
   });
 
-  test("a seek moves the clock, tells the build, and shows that section once built", async () => {
+  test("a seek moves the clock, tells the build, and shows that chapter once built", async () => {
     const { player, poll, seeks, started, shown } = setup([2, 2, 2]);
     player.choose("a");
     await poll(timeline([false, false, false]));

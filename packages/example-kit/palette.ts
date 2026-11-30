@@ -1,6 +1,6 @@
 /**
  * The example palette. A userspace kit picks its own colours; these serve only the example
- * recipes. Each colour keeps one meaning in every example:
+ * projects. Each colour keeps one meaning in every example:
  *
  * - ASSET  teal: assets, inflows, protected or safe.
  * - LIAB   blue: liabilities, claims, money owed.
@@ -63,7 +63,7 @@ export const theme: m.Theme = {
 /** Fill opacity of a measured loss or shortfall (faint red fill, solid outline, not dashed). */
 export const LOSS_FILL = 0.12;
 
-/** Marks structural text (titles, section labels) as exempt from the label rules. Returns `mob`. */
+/** Marks structural text (titles, chapter labels) as exempt from the label rules. Returns `mob`. */
 export function exempt<T extends m.Mobject>(mob: T): T {
   return mob.markExempt();
 }

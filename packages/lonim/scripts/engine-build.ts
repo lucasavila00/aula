@@ -14,7 +14,7 @@ const ROOT = join(PACKAGE, "../..");
 const OUT = join(PACKAGE, "src/generated");
 const MODULE = join(OUT, "lonim.js");
 /** The crates compiled into the component. */
-const CRATES = ["core", "diagnostic", "engine", "lottie", "narrate", "recipe", "wasm"].map((c) =>
+const CRATES = ["core", "diagnostic", "engine", "lottie", "narrate", "project", "wasm"].map((c) =>
   join(ROOT, "crates", `lonim-${c}`),
 );
 

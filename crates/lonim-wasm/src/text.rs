@@ -1,14 +1,14 @@
 //! The text rules: script, storyboard view, check, timeline and the narration estimate.
 
-use lonim_recipe::narration::{Narration, Spoken};
-use lonim_recipe::storyboard;
+use lonim_project::narration::{Narration, Spoken};
+use lonim_project::storyboard;
 
-use crate::bindings::lonim::engine::types::{Diagnostic, SectionText};
-use crate::convert::{diagnostic, section_text};
+use crate::bindings::lonim::engine::types::{ChapterText, Diagnostic};
+use crate::convert::{chapter_text, diagnostic};
 use crate::err;
 
-fn texts(t: Vec<SectionText>) -> Vec<lonim_engine::SectionText> {
-    t.into_iter().map(section_text).collect()
+fn texts(t: Vec<ChapterText>) -> Vec<lonim_engine::ChapterText> {
+    t.into_iter().map(chapter_text).collect()
 }
 
 fn narration(json: &str) -> Result<Narration, Diagnostic> {
@@ -16,23 +16,23 @@ fn narration(json: &str) -> Result<Narration, Diagnostic> {
         err(
             "E-NARRATION-PARSE",
             format!("narration.meta.json: {e}"),
-            Some("run `lonim narrate <recipe>` again"),
+            Some("run `lonim narrate <project>` again"),
         )
     })
 }
 
-/// `# title`, then each section's script.
-pub(crate) fn script_markdown(title: String, t: Vec<SectionText>, places: bool) -> String {
+/// `# title`, then each chapter's script.
+pub(crate) fn script_markdown(title: String, t: Vec<ChapterText>, places: bool) -> String {
     let mut parts = vec![format!("# {title}\n")];
     parts.extend(texts(t).iter().map(|t| t.markdown(places)));
     parts.join("\n")
 }
 
-pub(crate) fn storyboard_view(header: String, t: Vec<SectionText>) -> String {
+pub(crate) fn storyboard_view(header: String, t: Vec<ChapterText>) -> String {
     storyboard::view(&header, &texts(t))
 }
 
-pub(crate) fn check(t: Vec<SectionText>, json: String) -> Result<Vec<Diagnostic>, Diagnostic> {
+pub(crate) fn check(t: Vec<ChapterText>, json: String) -> Result<Vec<Diagnostic>, Diagnostic> {
     let n = narration(&json)?;
     Ok(storyboard::check(&texts(t), &n).iter().map(diagnostic).collect())
 }
@@ -40,34 +40,25 @@ pub(crate) fn check(t: Vec<SectionText>, json: String) -> Result<Vec<Diagnostic>
 pub(crate) fn timeline(
     json: String,
     index: u32,
-    t: SectionText,
+    t: ChapterText,
 ) -> Result<Vec<String>, Diagnostic> {
     let n = narration(&json)?;
     let index = index as usize;
-    if index == 0 || index >= n.sections.len() {
+    if index == 0 || index >= n.chapters.len() {
         return Err(err(
             "E-NARRATION-MISSING",
             format!(
-                "the narration has sections 1 to {}; there is no section {index}",
-                n.sections.len().saturating_sub(1)
+                "the narration has chapters 1 to {}; there is no chapter {index}",
+                n.chapters.len().saturating_sub(1)
             ),
-            Some("run `lonim narrate <recipe>` again"),
+            Some("run `lonim narrate <project>` again"),
         ));
     }
-    Ok(storyboard::timeline(&n, index, &section_text(t)))
+    Ok(storyboard::timeline(&n, index, &chapter_text(t)))
 }
 
-pub(crate) fn estimate_narration(
-    script: String,
-    readings: Option<String>,
-) -> Result<String, Diagnostic> {
-    let readings = match readings {
-        Some(text) => lonim_narrate::readings(&text)
-            .map_err(|e| err("E-READINGS", format!("readings.json: {e}"), None))?,
-        None => lonim_narrate::Readings::new(),
-    };
-    let blocks = lonim_narrate::blocks(&script, &readings)
-        .map_err(|e| err("E-READINGS", e, Some("add the reading to the recipe's readings.json")))?;
+pub(crate) fn estimate_narration(script: String) -> Result<String, Diagnostic> {
+    let blocks = lonim_narrate::blocks(&script).map_err(|e| err("E-NARRATION-PARSE", e, None))?;
     let n = Narration::estimate(blocks.into_iter().map(|b| Spoken {
         text: b.text,
         heading: b.heading,

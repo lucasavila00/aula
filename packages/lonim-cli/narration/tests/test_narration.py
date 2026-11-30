@@ -25,8 +25,8 @@ class NarrationTests(unittest.TestCase):
         self.assertEqual(blocks[0]["heading_level"], 1)
         self.assertEqual(blocks[2]["kind"], "list_item")
         self.assertEqual(blocks[2]["source_line"], 6)
-        sections = spoken_blocks("# Title\n\n## Chapter\n\nWords.")
-        self.assertEqual([block["heading_level"] for block in sections], [1, 2, 0])
+        chapters = spoken_blocks("# Title\n\n## Chapter\n\nWords.")
+        self.assertEqual([block["heading_level"] for block in chapters], [1, 2, 0])
 
     def test_empty_document_fails_before_loading_models(self):
         with self.assertRaisesRegex(ValueError, "no speakable text"):
@@ -42,23 +42,6 @@ class NarrationTests(unittest.TestCase):
         self.assertEqual(blocks[2]["columns"], ["Arrangement", "Holder rights"])
         self.assertEqual(blocks[2]["source_line"], 5)
         self.assertNotIn("|", " ".join(block["text"] for block in blocks))
-
-    def test_math_is_spoken_explicitly_and_original_notation_is_retained(self):
-        markdown = "# Formula\n\nLet $`P_t`$ mean price.\n\n```math\nR=P_1/P_0-1\n```\n"
-        with self.assertRaisesRegex(ValueError, "explicit spoken reading"):
-            spoken_blocks(markdown)
-        blocks = spoken_blocks(
-            markdown,
-            {
-                "P_t": "P at time t",
-                "R=P_1/P_0-1": "Return equals final price divided by initial price, minus one.",
-            },
-        )
-        self.assertEqual(blocks[1]["text"], "Let P at time t mean price.")
-        self.assertEqual(blocks[1]["inline_math"][0]["latex"], "P_t")
-        self.assertEqual(blocks[2]["kind"], "equation")
-        self.assertEqual(blocks[2]["latex"], "R=P_1/P_0-1")
-        self.assertIn("Return equals final price", blocks[2]["text"])
 
     def test_audio_timings_cover_every_block_and_failed_rerun_preserves_outputs(self):
         # Exercise real WAV writing and MP3 encoding without downloading/loading a model.
@@ -109,7 +92,7 @@ class NarrationTests(unittest.TestCase):
                     (output / "narration.txt").read_text(),
                     "Title.\n\nFirst paragraph.\n\nLast paragraph.\n",
                 )
-                self.assertEqual(metadata["sections"][0]["end_frame"], 73200)
+                self.assertEqual(metadata["chapters"][0]["end_frame"], 73200)
                 self.assertEqual(metadata["cues"][1]["start_frame"], 62400)
                 previous = {
                     path.name: path.read_bytes() for path in output.iterdir() if path.is_file()

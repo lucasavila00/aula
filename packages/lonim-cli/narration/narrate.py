@@ -73,34 +73,11 @@ def model_directory():
     return directory
 
 
-def spoken_blocks(markdown, readings=None):
-    """Keep prose, headings and link labels. Remove Markdown syntax and link URLs."""
+def spoken_blocks(markdown):
+    """Keep prose, headings and link labels. Remove Markdown syntax and link URLs. The script
+    is the spoken text: math in it is already words."""
     from markdown_it import MarkdownIt
 
-    readings = {" ".join(key.split()): value for key, value in (readings or {}).items()}
-    inline_math = []
-
-    def read_math(latex):
-        key = " ".join(latex.split())
-        if key not in readings:
-            raise ValueError(f"Add an explicit spoken reading for math: {key}")
-        return readings[key]
-
-    original = markdown
-
-    def replace_inline(match):
-        latex = match.group(1)
-        speech = read_math(latex)
-        inline_math.append(
-            {
-                "latex": latex,
-                "speech": speech,
-                "source_line": original[: match.start()].count("\n") + 1,
-            }
-        )
-        return speech
-
-    markdown = re.sub(r"\$`([^`]+)`\$", replace_inline, markdown)
     blocks = []
     containers = []
     table_row = None
@@ -111,19 +88,6 @@ def spoken_blocks(markdown, readings=None):
             containers.append(token.type)
         elif token.nesting == -1:
             containers.pop()
-        if token.type == "fence" and token.info.strip() == "math":
-            blocks.append(
-                {
-                    "text": read_math(token.content),
-                    "latex": token.content.strip(),
-                    "heading": False,
-                    "heading_level": 0,
-                    "kind": "equation",
-                    "source_line": token.map[0] + 1,
-                    "source_end_line": token.map[1],
-                }
-            )
-            continue
         if token.type == "tr_open":
             table_row = {
                 "cells": [],
@@ -190,19 +154,6 @@ def spoken_blocks(markdown, readings=None):
                 "kind": kind,
                 "source_line": token.map[0] + 1,
                 "source_end_line": token.map[1],
-                **(
-                    {
-                        "inline_math": [
-                            math
-                            for math in inline_math
-                            if token.map[0] < math["source_line"] <= token.map[1]
-                        ]
-                    }
-                    if any(
-                        token.map[0] < math["source_line"] <= token.map[1] for math in inline_math
-                    )
-                    else {}
-                ),
             }
         )
     if not blocks:
@@ -210,19 +161,9 @@ def spoken_blocks(markdown, readings=None):
     return blocks
 
 
-def source_blocks(source, path=None):
-    """Speakable blocks of ``source``, with math readings from ``path`` (by default
-    ``narration-readings/<stem>.json``)."""
-    path = Path(path or Path("narration-readings") / (source.stem + ".json"))
-    readings = {}
-    if path.exists():
-        data = json.loads(path.read_text())
-        readings.update(data.get("inline", {}))
-        readings.update({entry["latex"]: entry["speech"] for entry in data.get("equations", [])})
-    try:
-        return spoken_blocks(source.read_text(encoding="utf-8"), readings)
-    except ValueError as error:
-        raise ValueError(f"{error}. Edit {path}") from error
+def source_blocks(source):
+    """Speakable blocks of the script file ``source``."""
+    return spoken_blocks(source.read_text(encoding="utf-8"))
 
 
 def model_files(cache):
@@ -348,8 +289,8 @@ def backend():
     }
 
 
-def section_ranges(blocks):
-    """Each section's ``(first, stop)`` block indexes: the title, then one section per
+def chapter_ranges(blocks):
+    """Each chapter's ``(first, stop)`` block indexes: the title, then one chapter per
     level 1 or 2 heading."""
     starts = [i for i, block in enumerate(blocks) if i == 0 or block["heading_level"] in (1, 2)]
     return list(zip(starts, starts[1:] + [len(blocks)]))
@@ -358,7 +299,7 @@ def section_ranges(blocks):
 def speak(kokoro, block, final, at):
     """Synthesize one block at audio sample ``at``: its lead-in, its speech and the pause
     after it (none after the script's ``final`` block). Returns the samples and the cue
-    (without its ``section``)."""
+    (without its ``chapter``)."""
     import numpy as np
 
     speed = 0.9 if block["heading"] else 1.0
@@ -391,8 +332,6 @@ def speak(kokoro, block, final, at):
         "kind": block["kind"],
         "source_line": block["source_line"],
         "source_end_line": block["source_end_line"],
-        **({"latex": block["latex"]} if "latex" in block else {}),
-        **({"inline_math": block["inline_math"]} if "inline_math" in block else {}),
         **({"cells": block["cells"], "columns": block["columns"]} if "cells" in block else {}),
         "start_frame": at,
         "speech_start_frame": speech_start_frame,
@@ -412,18 +351,18 @@ def speak(kokoro, block, final, at):
     return [lead, samples, np.zeros(int(pause * SAMPLE_RATE), dtype=np.float32)], cue
 
 
-def serve(source, folder, readings=None):
-    """Narrate the sections of ``source`` that another process (the Node ``lonim
-    web``) asks for, in its order: one section index per line on stdin.
+def serve(source, folder):
+    """Narrate the chapters of ``source`` that another process (the Node ``lonim
+    web``) asks for, in its order: one chapter index per line on stdin.
 
-    Prints ``ready`` once the model is loaded. For each section it writes the samples
-    to ``folder/<index>.f32`` (float32, little-endian) and prints ``section {"meta":
-    ..., "samples": path}``: the section's cues, with audio samples counted from the
-    section's start. A section's audio and cues are those of a whole narration."""
+    Prints ``ready`` once the model is loaded. For each chapter it writes the samples
+    to ``folder/<index>.f32`` (float32, little-endian) and prints ``chapter {"meta":
+    ..., "samples": path}``: the chapter's cues, with audio samples counted from the
+    chapter's start. A chapter's audio and cues are those of a whole narration."""
     import numpy as np
 
-    blocks = source_blocks(source, readings)
-    ranges = section_ranges(blocks)
+    blocks = source_blocks(source)
+    ranges = chapter_ranges(blocks)
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     with job("heavy"):  # Kokoro synthesis: one heavy job at a time on this host
@@ -442,10 +381,10 @@ def serve(source, folder, readings=None):
                     flush=True,
                 )
                 pieces, cue = speak(kokoro, blocks[number], number == len(blocks) - 1, at)
-                cues.append({**cue, "section": slug(heading)})
+                cues.append({**cue, "chapter": slug(heading)})
                 parts += pieces
                 at += sum(len(piece) for piece in pieces)
-            section = {
+            chapter = {
                 "title": heading.rstrip(".!?"),
                 "id": slug(heading),
                 "first_cue": 0,
@@ -454,17 +393,17 @@ def serve(source, folder, readings=None):
             }
             path = folder / f"{index}.f32"
             np.concatenate(parts).astype("<f4").tofile(path)
-            meta = {"sample_rate": SAMPLE_RATE, "cues": cues, "sections": [section]}
-            print("section " + json.dumps({"meta": meta, "samples": str(path)}), flush=True)
+            meta = {"sample_rate": SAMPLE_RATE, "cues": cues, "chapters": [chapter]}
+            print("chapter " + json.dumps({"meta": meta, "samples": str(path)}), flush=True)
 
 
-def narrate(source, destination, readings=None):
+def narrate(source, destination):
     """Narrate ``source`` into the folder ``destination``."""
     # Import inference libraries only when narration runs.
     import imageio_ffmpeg
     import soundfile as sf
 
-    blocks = source_blocks(source, readings)
+    blocks = source_blocks(source)
     destination = Path(destination)
     destination.mkdir(parents=True, exist_ok=True)
     cache = model_directory()
@@ -477,7 +416,7 @@ def narrate(source, destination, readings=None):
         with tempfile.TemporaryDirectory(prefix=".narration-", dir=destination) as temporary:
             draft = Path(temporary)
             cues = []
-            sections = []
+            chapters = []
             with sf.SoundFile(
                 draft / "narration.wav",
                 "w",
@@ -489,10 +428,10 @@ def narrate(source, destination, readings=None):
                 progress = Progress(sum(len(b["text"]) for b in blocks))
                 for index, block in enumerate(blocks, 1):
                     start_frame = audio.tell()
-                    if block["heading_level"] in (1, 2) or not sections:
-                        if sections:
-                            sections[-1]["end_frame"] = start_frame
-                        sections.append(
+                    if block["heading_level"] in (1, 2) or not chapters:
+                        if chapters:
+                            chapters[-1]["end_frame"] = start_frame
+                        chapters.append(
                             {
                                 "title": block["text"].rstrip(".!?"),
                                 "id": slug(block["text"]),
@@ -506,9 +445,9 @@ def narrate(source, destination, readings=None):
                     progress.advance(len(block["text"]))
                     for piece in pieces:
                         audio.write(piece)
-                    cues.append({**cue, "section": sections[-1]["id"]})
+                    cues.append({**cue, "chapter": chapters[-1]["id"]})
                 duration = audio.tell() / SAMPLE_RATE
-                sections[-1]["end_frame"] = audio.tell()
+                chapters[-1]["end_frame"] = audio.tell()
             subprocess.run(
                 [
                     imageio_ffmpeg.get_ffmpeg_exe(),
@@ -543,7 +482,7 @@ def narrate(source, destination, readings=None):
                 "generated_at": datetime.now(timezone.utc).isoformat(),
                 "invocation": [sys.executable, *sys.argv],
                 "cues": cues,
-                "sections": sections,
+                "chapters": chapters,
             }
             (draft / "narration.meta.json").write_text(
                 json.dumps(metadata, ensure_ascii=False, indent=2) + "\n",
@@ -592,21 +531,20 @@ def main(argv=None):
     )
     parser.add_argument("source", type=Path)
     parser.add_argument("--destination", type=Path, help="the output folder")
-    parser.add_argument("--readings", type=Path, help="math readings (JSON)")
     parser.add_argument(
         "--serve",
         type=Path,
         metavar="FOLDER",
-        help="narrate the sections asked for on stdin, writing their samples here",
+        help="narrate the chapters asked for on stdin, writing their samples here",
     )
     args = parser.parse_args(argv)
     if not args.serve and not args.destination:
         parser.error("give --destination or --serve")
     check_environment()
     if args.serve:
-        serve(args.source, args.serve, args.readings)
+        serve(args.source, args.serve)
     else:
-        narrate(args.source, args.destination, args.readings)
+        narrate(args.source, args.destination)
 
 
 if __name__ == "__main__":

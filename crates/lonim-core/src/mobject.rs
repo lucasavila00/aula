@@ -110,7 +110,7 @@ pub struct Flags {
 /// [`Component::still_problem`] on every component on screen during a held frame.
 pub trait Component: Any {
     /// A problem a viewer would see if this frame were held, written to follow
-    /// "LAYOUT section N <time>s " (for example "balance sheet is unbalanced (column
+    /// "LAYOUT chapter N <time>s " (for example "balance sheet is unbalanced (column
     /// tops differ by 0.20)"), or `None`.
     fn still_problem(&self) -> Option<String> {
         None

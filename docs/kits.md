@@ -1,6 +1,6 @@
 # Kits
 
-A kit is a userspace package of components, a palette and a `theme`. lonim ships no kit: each project writes its own. [`packages/example-kit`](../packages/example-kit) is the reference. It has only what the example videos need.
+A kit is a userspace package of components, a palette and a `theme`. lonim ships no kit: each workspace writes its own. [`packages/example-kit`](../packages/example-kit) is the reference. It has only what the example videos need.
 
 A kit imports `m` from `@beff/lonim`, as a scene does. It exports one namespace object, as `example-kit` exports `kit`:
 
@@ -226,7 +226,7 @@ function checkSide(side: string, where: string): void {
 
 ## Themes
 
-The engine draws the chrome: the title card, the chapter cards and the docked heading. The `theme` gives their colours and text sizes. The `theme` field of the project's `lonim` config names the module that exports it. Refer to [Getting started](./getting-started.md#configure-the-project).
+The engine draws the chrome: the title card, the chapter cards and the docked heading. The `theme` gives their colours and text sizes. The `theme` field of the workspace's `lonim` config names the module that exports it. Refer to [Getting started](./getting-started.md#configure-the-workspace).
 
 <!-- snippet: packages/example-kit/palette.ts#theme -->
 ```ts
@@ -281,7 +281,7 @@ test("three panels at most", () => {
 });
 ```
 
-To test a full section, call `runScene` from `@beff/lonim`. The runner uses the same function. The text pass needs no narration and no files:
+To test a full chapter, call `runScene` from `@beff/lonim`. The runner uses the same function. The text pass needs no narration and no files:
 
 <!-- snippet: packages/doc-examples/scene.test.ts#test -->
 ```ts
@@ -289,10 +289,10 @@ import { expect, test } from "vitest";
 import { runScene } from "@beff/lonim";
 import { theme } from "example-kit";
 
-import scene from "../example-videos/examples/two-columns/01-a-bank-in-two-columns/scene.ts";
+import scene from "../example-videos/examples/two-columns/a-bank-in-two-columns.ts";
 
-test("the section has two paragraphs and three finished moves", () => {
-  const run = runScene(scene, { kind: "text", theme, section: 1, count: 1 });
+test("the chapter has two paragraphs and three finished moves", () => {
+  const run = runScene(scene, { kind: "text", theme, chapter: 1, count: 1 });
   expect(run.text.heading).toBe("A bank in two columns");
   expect(run.text.paragraphs.map((p) => p.moves.length)).toEqual([2, 1]);
   expect(run.text.paragraphs.flatMap((p) => p.moves).every((move) => move.done)).toBe(true);

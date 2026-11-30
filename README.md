@@ -1,19 +1,19 @@
 # lonim
 
-lonim makes narrated explainer videos from TypeScript scenes. A scene holds the spoken script, the storyboard notes and the animations, in time order. The animation API is Manim CE in camelCase. The engine records each section as Lottie. Then lonim narrates the script with Kokoro and renders an MP4.
+lonim makes narrated explainer videos from TypeScript scenes. A scene holds the spoken script, the storyboard notes and the animations, in time order. The animation API is Manim CE in camelCase. The engine records each chapter as Lottie. Then lonim narrates the script with Kokoro and renders an MP4.
 
 ## Why lonim?
 
 - **The script is the clock**: each `s.say` is the next words of the narration. The code below a `say` starts on its first spoken word. You do not write times.
 - **Manim names**: everything Manim is `m.<ManimName>`: `m.Circle`, `m.FadeIn`, `m.UP`. If you know Manim, you know the API. Refer to [API](./docs/api.md).
-- **Agent-first**: each `say`, `show` and `todo` is on its own line, so `grep` prints the script. Every problem is a diagnostic with a stable code and a `scene.ts:line:col` address. `--json` gives the same diagnostics as data. Refer to [Errors](./docs/errors.md).
+- **Agent-first**: each `say`, `show` and `todo` is on its own line, so `grep` prints the script. Every problem is a diagnostic with a stable code and a `file:line:col` address. `--json` gives the same diagnostics as data. Refer to [Errors](./docs/errors.md).
 - **Checks for teaching**: `lonim check` and `lonim lint` find slide patterns, labels that repeat the narration, objects that show too briefly, overlaps and late moves. They draw no frames.
 - **Reproducible**: the engine is Rust, compiled to a WebAssembly component. A native tool draws the Lottie frames on the CPU. The CPU paths of narration and rendering give the same output on each run.
-- **Your own kit**: lonim has no domain components. Each project writes a kit of plain functions. Refer to [Kits](./docs/kits.md).
+- **Your own kit**: lonim has no domain components. Each workspace writes a kit of plain functions. Refer to [Kits](./docs/kits.md).
 
 ## Example
 
-<!-- snippet: packages/example-videos/examples/two-columns/01-a-bank-in-two-columns/scene.ts -->
+<!-- snippet: packages/example-videos/examples/two-columns/a-bank-in-two-columns.ts -->
 ```ts
 import { m, defineScene } from "@beff/lonim";
 import { kit } from "example-kit";

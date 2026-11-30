@@ -8,8 +8,8 @@ export function clock(seconds: number): string {
   return `${String(Math.floor(whole / 60))}:${String(whole % 60).padStart(2, "0")}`;
 }
 
-/** The section playing at video second `t`. */
-export function sectionAt(chapters: readonly Chapter[], t: number): number {
+/** The chapter playing at video second `t`. */
+export function chapterAt(chapters: readonly Chapter[], t: number): number {
   return Math.max(
     0,
     chapters.findLastIndex((chapter) => chapter.start <= t),

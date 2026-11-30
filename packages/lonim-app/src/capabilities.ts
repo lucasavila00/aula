@@ -10,18 +10,18 @@ import type { Capability } from "@beff/diy";
 import type { Progress, Video } from "@beff/lonim-cli/src/web/types.ts";
 import type { LottieAnimation } from "./parsers.ts";
 
-/** One built section: its narration (a 16-bit mono PCM WAV file) and its Lottie animation. */
-export interface SectionFiles {
+/** One built chapter: its narration (a 16-bit mono PCM WAV file) and its Lottie animation. */
+export interface ChapterFiles {
   wav: ArrayBuffer;
   animation: LottieAnimation;
 }
 
-/** The videos and the files of their built sections. */
+/** The videos and the files of their built chapters. */
 export interface FilesLike {
   /** The videos to list. */
   videos(): Promise<Video[]>;
-  /** Section `index` of video `slug`; waits while the build has not written it yet. */
-  section(slug: string, index: number): Promise<SectionFiles>;
+  /** Chapter `index` of video `slug`; waits while the build has not written it yet. */
+  chapter(slug: string, index: number): Promise<ChapterFiles>;
 }
 export type FilesCapability = Capability<"files", FilesLike>;
 
@@ -29,7 +29,7 @@ export type FilesCapability = Capability<"files", FilesLike>;
 export interface BuildLike {
   /** Starts the build of `slug`, unless one runs. */
   watch(slug: string): Promise<void>;
-  /** The viewer sought to video second `seconds`: the build makes that section next. */
+  /** The viewer sought to video second `seconds`: the build makes that chapter next. */
   seek(slug: string, seconds: number): Promise<void>;
   /** The timeline, the status line and the error of the build of `slug`. */
   progress(slug: string): Promise<Progress>;

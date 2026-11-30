@@ -10,29 +10,33 @@ const parsed: unknown = JSON.parse(execFileSync("node", [script], { encoding: "u
 const rendered = Array.isArray(parsed) ? parsed.map(String) : [];
 
 test("an engine rule names the scene line", async () => {
-  await expect(rendered[0]).toMatchFileSnapshot("fixtures/errors/01-say-first/diagnostic.txt");
+  await expect(rendered[0]).toMatchFileSnapshot("fixtures/errors/say-first.diagnostic.txt");
 });
 
 test("a wrong argument names the function and the parameter at the scene line", async () => {
-  await expect(rendered[1]).toMatchFileSnapshot("fixtures/errors/02-not-finite/diagnostic.txt");
+  await expect(rendered[1]).toMatchFileSnapshot("fixtures/errors/not-finite.diagnostic.txt");
 });
 
 test("a misspelled method suggests the near one", async () => {
-  await expect(rendered[2]).toMatchFileSnapshot("fixtures/errors/03-misspelled/diagnostic.txt");
+  await expect(rendered[2]).toMatchFileSnapshot("fixtures/errors/misspelled.diagnostic.txt");
 });
 
 test("an error in an updater is rethrown with its own stack", async () => {
-  await expect(rendered[3]).toMatchFileSnapshot("fixtures/errors/04-updater-throws/diagnostic.txt");
+  await expect(rendered[3]).toMatchFileSnapshot("fixtures/errors/updater-throws.diagnostic.txt");
 });
 
 test("a kit failure suggests the near value", async () => {
-  await expect(rendered[4]).toMatchFileSnapshot("fixtures/errors/05-kit-fail/diagnostic.txt");
+  await expect(rendered[4]).toMatchFileSnapshot("fixtures/errors/kit-fail.diagnostic.txt");
 });
 
 test("an engine rule with its own place keeps it, with the call as related", async () => {
-  await expect(rendered[5]).toMatchFileSnapshot("fixtures/errors/06-empty-paragraph/diagnostic.txt");
+  await expect(rendered[5]).toMatchFileSnapshot("fixtures/errors/empty-paragraph.diagnostic.txt");
 });
 
 test("a misspelled name on m suggests the near one", async () => {
-  await expect(rendered[6]).toMatchFileSnapshot("fixtures/errors/07-misspelled-name/diagnostic.txt");
+  await expect(rendered[6]).toMatchFileSnapshot("fixtures/errors/misspelled-name.diagnostic.txt");
+});
+
+test("an error while the entry module loads names the module line", async () => {
+  await expect(rendered[7]).toMatchFileSnapshot("fixtures/broken/diagnostic.txt");
 });

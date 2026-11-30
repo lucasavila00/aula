@@ -2,7 +2,7 @@
 // Python script `narration/narrate.py`, run with `uv run` (MLX on the GPU on Apple Silicon, ONNX Runtime's CPU
 // provider elsewhere) as a child process. It writes `narration.wav`, `narration.mp3`,
 // `narration.txt` and `narration.meta.json`. `startNarrator` keeps one such process to narrate
-// single sections in any order (`lonim web`). The caller holds the host's heavy lock while the
+// single chapters in any order (`lonim web`). The caller holds the host's heavy lock while the
 // child narrates; the child is told so (LONIM_JOB_HEAVY) and does not wait for it.
 
 import path from "node:path";
@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import type { EnvCapability, FsCapability, LogCapability, SpawnCapability } from "./capabilities.ts";
-import type { SectionMeta } from "./parsers.ts";
+import type { ChapterMeta } from "./parsers.ts";
 import { Parsers } from "./parsers.ts";
 import { status } from "./process.ts";
 
@@ -20,30 +20,18 @@ import { status } from "./process.ts";
 const NARRATION = fileURLToPath(new URL("../narration", import.meta.url));
 
 /** `uv run` arguments for narrate.py; uv makes the locked environment on first use. */
-function uvArgs(script: string, rest: readonly string[], readings: string | null): string[] {
-  const args = [
-    "run",
-    "--quiet",
-    "--locked",
-    "--project",
-    NARRATION,
-    path.join(NARRATION, "narrate.py"),
-    script,
-    ...rest,
-  ];
-  if (readings !== null) args.push("--readings", readings);
-  return args;
+function uvArgs(script: string, rest: readonly string[]): string[] {
+  return ["run", "--quiet", "--locked", "--project", NARRATION, path.join(NARRATION, "narrate.py"), script, ...rest];
 }
 
-/** Narrates `script` into `destination` with the math readings in `readings`. A failure leaves
+/** Narrates `script` into `destination`. A failure leaves
  * the previous outputs in place. Run from the repository root. */
 export function narrate(
   capabilities: Capabilities<EnvCapability | SpawnCapability>,
   script: string,
   destination: string,
-  readings: string | null,
 ): Promise<void> {
-  const args = uvArgs(script, ["--destination", destination], readings);
+  const args = uvArgs(script, ["--destination", destination]);
   const env = { ...capabilities.env.variables, LONIM_JOB_HEAVY: String(capabilities.env.pid) };
   return new Promise((resolve, reject) => {
     const child = capabilities.spawn("uv", args, { env, stdio: "inherit" });
@@ -57,30 +45,29 @@ export function narrate(
   });
 }
 
-/** One narrated section: its metadata (with audio samples counted from the section's start)
+/** One narrated chapter: its metadata (with audio samples counted from the chapter's start)
  * and its samples at 24 kHz. */
-export interface NarratedSection {
-  meta: SectionMeta;
+export interface NarratedChapter {
+  meta: ChapterMeta;
   samples: Float32Array;
 }
 
-/** A narration process for the sections of one script. */
+/** A narration process for the chapters of one script. */
 export interface Narrator {
-  /** Narrates section `index` (0 is the title). */
-  section(index: number): Promise<NarratedSection>;
+  /** Narrates chapter `index` (0 is the title). */
+  chapter(index: number): Promise<NarratedChapter>;
   /** Ends the process (closing its stdin) and removes the samples folder. */
   close(): Promise<void>;
 }
 
-/** Starts narrating `script` (math from `readings`) with `narrate.py --serve`, the
- * sections' samples passed through `folder`; resolves once the model is loaded. */
+/** Starts narrating `script` with `narrate.py --serve`, the
+ * chapters' samples passed through `folder`; resolves once the model is loaded. */
 export async function startNarrator(
   capabilities: Capabilities<EnvCapability | FsCapability | LogCapability | SpawnCapability>,
   script: string,
-  readings: string | null,
   folder: string,
 ): Promise<Narrator> {
-  const args = uvArgs(script, ["--serve", folder], readings);
+  const args = uvArgs(script, ["--serve", folder]);
   const env = { ...capabilities.env.variables, LONIM_JOB_HEAVY: String(capabilities.env.pid) };
   const child = capabilities.spawn("uv", args, { env, stdio: ["pipe", "pipe", "inherit"] });
   const lines = readline.createInterface({ input: child.stdout })[Symbol.asyncIterator]();
@@ -104,17 +91,17 @@ export async function startNarrator(
   };
   await read((line) => (line === "ready" ? true : undefined));
   return {
-    async section(index: number): Promise<NarratedSection> {
+    async chapter(index: number): Promise<NarratedChapter> {
       if (!child.stdin.writable) throw new Error("the narrator is closed");
       child.stdin.write(`${String(index)}\n`);
-      const text = await read((line) => (line.startsWith("section ") ? line.slice("section ".length) : undefined));
+      const text = await read((line) => (line.startsWith("chapter ") ? line.slice("chapter ".length) : undefined));
       let event: unknown;
       try {
         event = JSON.parse(text);
       } catch (e) {
-        throw new Error(`bad section event: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
+        throw new Error(`bad chapter event: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
       }
-      const parsed = Parsers.SectionEvent.parse(event);
+      const parsed = Parsers.ChapterEvent.parse(event);
       const bytes = await capabilities.fs.readFile(parsed.samples);
       await capabilities.fs.rm(parsed.samples, { force: true });
       const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

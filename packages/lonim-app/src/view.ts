@@ -28,7 +28,7 @@ export class Page implements View {
   readonly alert: HTMLElement;
   readonly chapterList: HTMLElement;
   readonly statusbar: HTMLElement;
-  /** Each loaded section's picture, by index. */
+  /** Each loaded chapter's picture, by index. */
   private pictures = new Map<number, { element: HTMLElement; animation: AnimationItem }>();
   private shown: number | null = null;
   /** True while the viewer drags the seek bar. */

@@ -9,7 +9,7 @@ import type { Theme } from "@beff/lonim/text";
 import type { Progress, Videos } from "@beff/lonim-cli/src/web/types.ts";
 import type { Estimate, SectionMeta } from "./narration.ts";
 
-/** The part of a section's Lottie file that the player reads; lottie-web reads the rest. */
+/** The part of a chapter's Lottie file that the player reads; lottie-web reads the rest. */
 export interface LottieAnimation {
   /** Frames per second. */
   fr: number;

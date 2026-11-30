@@ -18,11 +18,11 @@ import type {
   Tracker as RawTracker,
   ArrowOptions,
 } from "./generated/interfaces/lonim-engine-engine.js";
-import type { Color, Diagnostic, Location, Point, SectionText } from "./generated/interfaces/lonim-engine-types.js";
+import type { Color, Diagnostic, Location, Point, ChapterText } from "./generated/interfaces/lonim-engine-types.js";
 import { EngineError, call } from "./errors.ts";
 import { register } from "./host.ts";
 
-export type { Color, Diagnostic, Location, Point, SectionText };
+export type { Color, Diagnostic, Location, Point, ChapterText };
 export { EngineError };
 
 // --- constants -------------------------------------------------------------------------
@@ -1102,13 +1102,13 @@ export function component<T extends object>(name: string, mobject: Mobject, meth
 
 // --- scenes ----------------------------------------------------------------------------
 
-/** The section header: the heading (spoken first) and the one recurring picture. */
+/** The chapter header: the heading (spoken first) and the one recurring picture. */
 export interface Chapter {
   heading: string;
   metaphor: string;
 }
 
-/** A paragraph header: `sources` are paths from the project root, or `["recap"]`. */
+/** A paragraph header: `sources` are paths from the workspace root, or `["recap"]`. */
 export interface Paragraph {
   sources: readonly string[];
   mechanism: string;
@@ -1148,7 +1148,68 @@ export function isSceneDefinition(v: unknown): v is SceneDefinition {
   return typeof v === "object" && v !== null && SCENE in v;
 }
 
-/** The section being built: the rows of the scene format. Each row records its place (the
+const PROJECT = Symbol("lonim.project");
+
+/** The fields of `defineProject`: one video. */
+export interface ProjectFields {
+  /** The video title: the title card (chapter 0) and, as a slug, the project's name. */
+  title: string;
+  /** The source article: it sets the topic and scope. */
+  article: string;
+  /** The storyboard header: recurring objects, symbols and colour rules. */
+  storyboard?: string;
+  /** The chapters, in order: the default exports of their scene modules. */
+  chapters: readonly SceneDefinition[];
+}
+
+/** What `defineProject` returns. */
+export interface ProjectDefinition extends Required<ProjectFields> {
+  readonly [PROJECT]: true;
+  /** The defineProject call (an absolute file path, line and column). */
+  readonly place: Location;
+}
+
+function projectError(message: string, hint: string): never {
+  throw new KitError("E-PROJECT-DEFINE", message, hint);
+}
+
+/** `export default defineProject({ title, article, storyboard, chapters })`: one
+ * video. Makes no engine call. */
+export function defineProject(fields: ProjectFields): ProjectDefinition {
+  const site = getCallSites()[1];
+  const place: Location =
+    site === undefined
+      ? { file: "", line: 0, col: 0 }
+      : { file: sitePath(site.scriptName), line: site.lineNumber, col: site.columnNumber };
+  const { title, article, storyboard = "", chapters } = fields;
+  if (typeof title !== "string" || title.trim() === "")
+    projectError("defineProject: title must be a text", "give the video title");
+  if (typeof article !== "string") projectError("defineProject: article must be a text", "name the source article");
+  if (typeof storyboard !== "string")
+    projectError("defineProject: storyboard must be a text", "write the storyboard header as a text");
+  if (!Array.isArray(chapters) || chapters.length === 0) {
+    projectError(
+      "defineProject: chapters must be a list of at least one scene",
+      "import each chapter's scene module and list them in order",
+    );
+  }
+  chapters.forEach((s, i) => {
+    if (!isSceneDefinition(s)) {
+      projectError(
+        `defineProject: chapter ${String(i + 1)} is ${describe(s)}, not a scene made by defineScene`,
+        "import the default export of the chapter's scene module",
+      );
+    }
+  });
+  return { [PROJECT]: true, title, article, storyboard, chapters, place };
+}
+
+/** True for a value that defineProject made. */
+export function isProjectDefinition(v: unknown): v is ProjectDefinition {
+  return typeof v === "object" && v !== null && PROJECT in v;
+}
+
+/** The chapter being built: the rows of the scene format. Each row records its place (the
  * call in the scene file) for the storyboard and the lint findings. */
 export class Scene {
   readonly #raw: RawScene;
@@ -1242,30 +1303,30 @@ export class Scene {
   canvas(): Mobject {
     return new Mobject(call(() => this.#raw.canvas()));
   }
-  /** Seconds since the section start (0 in the text pass). */
+  /** Seconds since the chapter start (0 in the text pass). */
   get time(): number {
     return call(() => this.#raw.time());
   }
 }
 
-/** How runScene runs a section: its text pass, or its render pass against a narration. */
+/** How runScene runs a chapter: its text pass, or its render pass against a narration. */
 export type Pass =
-  | { readonly kind: "text"; readonly theme: Theme; readonly section: number; readonly count: number }
+  | { readonly kind: "text"; readonly theme: Theme; readonly chapter: number; readonly count: number }
   | {
       readonly kind: "render";
       readonly theme: Theme;
       readonly metaJson: string;
-      readonly section: number;
+      readonly chapter: number;
       readonly name: string;
       readonly fps: number;
       readonly lint: boolean;
       readonly cues?: string | undefined;
-      readonly text?: SectionText | undefined;
+      readonly text?: ChapterText | undefined;
     };
 
 /** A scene run: what it wrote, its problems, and (render pass) its Lottie. */
 export interface SceneRun {
-  text: SectionText;
+  text: ChapterText;
   /** Text problems that did not stop the scene, and lint findings (render pass). */
   diagnostics: Diagnostic[];
   lottie: string;
@@ -1275,8 +1336,8 @@ export interface SceneRun {
 }
 
 function pass(p: Pass): RawScene {
-  if (p.kind === "text") return call(() => engine.Scene.textPass(p.section, p.count, p.theme));
-  return call(() => engine.Scene.render(p.metaJson, p.theme, p.section, p.name, p.fps, p.lint, p.cues, p.text));
+  if (p.kind === "text") return call(() => engine.Scene.textPass(p.chapter, p.count, p.theme));
+  return call(() => engine.Scene.render(p.metaJson, p.theme, p.chapter, p.name, p.fps, p.lint, p.cues, p.text));
 }
 
 function finished(handle: RawScene, render: boolean): SceneRun {
@@ -1289,7 +1350,7 @@ function finished(handle: RawScene, render: boolean): SceneRun {
     lottie: render ? handle.lottie() : "",
     frames: handle.frames(),
     windowStart: handle.windowStart(),
-    sceneSeconds: handle.sectionSeconds(),
+    sceneSeconds: handle.chapterSeconds(),
   };
 }
 
@@ -1306,9 +1367,9 @@ export function runScene(scene: SceneDefinition, p: Pass, name: string = scene.p
   return finished(handle, p.kind === "render");
 }
 
-/** Section 0: the title card while the title is spoken. */
+/** Chapter 0: the title card while the title is spoken. */
 export function runTitle(metaJson: string, theme: Theme, name: string, fps: number, lint: boolean): SceneRun {
-  const handle = pass({ kind: "render", theme, metaJson, section: 0, name, fps, lint });
+  const handle = pass({ kind: "render", theme, metaJson, chapter: 0, name, fps, lint });
   call(() => {
     handle.titleCard();
   });

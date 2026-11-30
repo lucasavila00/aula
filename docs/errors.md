@@ -6,7 +6,7 @@ Every command prints problems in one format: JS errors, engine rules, `check`, `
 
 This scene calls `s.say` before the first `s.paragraph`:
 
-<!-- snippet: packages/lonim-cli/src/fixtures/errors/01-say-first/scene.ts -->
+<!-- snippet: packages/lonim-cli/src/fixtures/errors/say-first.ts -->
 ```ts
 import { defineScene } from "@beff/lonim";
 
@@ -17,10 +17,10 @@ export default defineScene({ heading: "Say first", metaphor: "a sheet" }, (s) =>
 
 The diagnostic:
 
-<!-- snippet: packages/lonim-cli/src/fixtures/errors/01-say-first/diagnostic.txt -->
+<!-- snippet: packages/lonim-cli/src/fixtures/errors/say-first.diagnostic.txt -->
 ```text
 error[E-SCENE-NO-PARAGRAPH]: s.say: called before the first s.paragraph
- --> packages/lonim-cli/src/fixtures/errors/01-say-first/scene.ts:4:5
+ --> packages/lonim-cli/src/fixtures/errors/say-first.ts:4:5
   |
 4 |   s.say("Words before the paragraph.");
   |     ^
@@ -55,11 +55,6 @@ The scene or kit code failed in JavaScript. The diagnostic gives the scene line.
 - Cause: a module does not export the imported name.
 - Fix: a scene imports only `m` and `defineScene` from `@beff/lonim`. Other engine names are on `m`.
 
-### `E-JS-NO-DEFAULT`
-
-- Cause: the default export of the scene file does not come from `defineScene`.
-- Fix: write `export default defineScene({ heading, metaphor }, (s) => { … })`.
-
 ### `E-JS-REFERENCE`
 
 - Cause: a name is not defined.
@@ -70,10 +65,10 @@ The scene or kit code failed in JavaScript. The diagnostic gives the scene line.
 - Cause: a JS type error, for example a call of something that is not a function. A misspelled name is the usual cause. The hint names the near name.
 - Fix: use the name in the hint.
 
-<!-- snippet: packages/lonim-cli/src/fixtures/errors/07-misspelled-name/diagnostic.txt -->
+<!-- snippet: packages/lonim-cli/src/fixtures/errors/misspelled-name.diagnostic.txt -->
 ```text
 error[E-JS-TYPE]: m.Circel is not a function
- --> packages/lonim-cli/src/fixtures/errors/07-misspelled-name/scene.ts:7:11
+ --> packages/lonim-cli/src/fixtures/errors/misspelled-name.ts:7:11
   |
 7 |   s.add(m.Circel()); // oxlint-disable-line import/namespace
   |           ^
@@ -100,10 +95,10 @@ error[E-JS-TYPE]: m.Circel is not a function
 - Cause: an argument has the wrong type, a number is not finite, or an options object has an unknown or a missing key. The message names the function and the parameter.
 - Fix: give the value that the message asks for.
 
-<!-- snippet: packages/lonim-cli/src/fixtures/errors/02-not-finite/diagnostic.txt -->
+<!-- snippet: packages/lonim-cli/src/fixtures/errors/not-finite.diagnostic.txt -->
 ```text
 error[E-JS-ARGUMENT]: Circle: radius must be a finite number; got the number NaN
- --> packages/lonim-cli/src/fixtures/errors/02-not-finite/scene.ts:6:11
+ --> packages/lonim-cli/src/fixtures/errors/not-finite.ts:6:11
   |
 6 |   s.add(m.Circle({ radius: Number.NaN }));
   |           ^
@@ -187,15 +182,15 @@ The rows of the scene break a rule of the [scene format](./scenes.md).
 - Cause: a paragraph has no `s.say`.
 - Fix: give each paragraph a minimum of one `s.say`, or delete it.
 
-<!-- snippet: packages/lonim-cli/src/fixtures/errors/06-empty-paragraph/diagnostic.txt -->
+<!-- snippet: packages/lonim-cli/src/fixtures/errors/empty-paragraph.diagnostic.txt -->
 ```text
 error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
- --> packages/lonim-cli/src/fixtures/errors/06-empty-paragraph/scene.ts:4:5
+ --> packages/lonim-cli/src/fixtures/errors/empty-paragraph.ts:4:5
   |
 4 |   s.paragraph({ sources: ["recap"], mechanism: "m", labels: [] });
   |     ^
-  = called at: packages/lonim-cli/src/fixtures/errors/06-empty-paragraph/scene.ts:5:5
-  = next paragraph: packages/lonim-cli/src/fixtures/errors/06-empty-paragraph/scene.ts:5:5
+  = called at: packages/lonim-cli/src/fixtures/errors/empty-paragraph.ts:5:5
+  = next paragraph: packages/lonim-cli/src/fixtures/errors/empty-paragraph.ts:5:5
   = hint: each paragraph is one narration cue: give it at least one s.say
 ```
 
@@ -204,6 +199,11 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 - Cause: an empty heading, `say` or note.
 - Fix: write the words, or delete the row.
 
+### `E-SCENE-SAY-LATEX`
+
+- Cause: a `say` has LaTeX: a backslash command such as `\frac`, or math between `$` signs. The narration speaks `say` text as it is.
+- Fix: write the math as words ("P at time t", "a over b"), and show the formula as a picture. Refer to [Narration](./narration.md#math).
+
 ### `E-SCENE-SAY-SPACES`
 
 - Cause: a `say` starts or ends with spaces.
@@ -211,7 +211,7 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 
 ### `E-SCENE-OVERRUN`
 
-- Cause: the section plays longer than its narration.
+- Cause: the chapter plays longer than its narration.
 - Fix: make the `runTime` and `wait` values shorter, or put fewer moves in the paragraph.
 
 ### `E-SCENE-REENTRANT`
@@ -228,33 +228,33 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 
 ### `E-NARRATION-STALE`
 
-- Cause: the narration of a section does not match its text.
+- Cause: the narration of a chapter does not match its text.
 - Fix: run `lonim narrate`.
 
 ### `E-NARRATION-MISSING`
 
-- Cause: the video has no narration for the section.
+- Cause: the video has no narration for the chapter.
 - Fix: run `lonim narrate`.
 
 ### `E-NARRATION-PARSE`
 
-- Cause: `narration.meta.json` cannot be read.
+- Cause: `narration.meta.json` cannot be read, or the script has no speakable text.
 - Fix: run `lonim narrate` again.
 
-### `E-READINGS`
+### `E-PROJECT-DEFINE`
 
-- Cause: the math readings cannot be read, or the script has math with no reading.
-- Fix: add the reading. Refer to [Narration](./narration.md#math).
+- Cause: a field of `defineProject` is wrong, for example a chapter that does not come from `defineScene`.
+- Fix: list the default exports of the scene modules in `chapters`, and give a `title`.
 
-### `E-RECIPE-NO-SCENE`
+### `E-PROJECT-ENTRY`
 
-- Cause: a section has no scene file.
-- Fix: write the scene. [lonim#12](https://github.com/lucasavila00/lonim/issues/12) removes the section folders and renames this code.
+- Cause: the default export of the entry module is not a list of `defineProject` values.
+- Fix: write `export default [bank, twoColumns];` with the default exports of the project modules.
 
-### `E-RECIPE-SECTION`
+### `E-PROJECT-CHAPTER`
 
-- Cause: the section number or name does not exist.
-- Fix: use a section name or number that `lonim script` shows.
+- Cause: the chapter number or name does not exist.
+- Fix: use a chapter name or number that `lonim script` shows.
 
 ### `E-BUILD-<STEP>`
 
@@ -268,8 +268,8 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 
 ### `E-CLI-CUES`
 
-- Cause: the paragraph window of `lonim section --line N` is not in the section.
-- Fix: give a line of the section's scene file.
+- Cause: the paragraph window of `lonim chapter --line N` is not in the chapter.
+- Fix: give a line of the chapter's scene file.
 
 ### `E-TOOL`
 
@@ -288,7 +288,7 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 ### `W-CHECK-NO-METAPHOR`
 
 - Cause: the `defineScene` chapter has no metaphor.
-- Fix: name the one picture that the section is built on.
+- Fix: name the one picture that the chapter is built on.
 
 ### `W-CHECK-NARRATION-STALE`
 

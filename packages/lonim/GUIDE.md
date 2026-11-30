@@ -7,11 +7,11 @@ This guide has the rules for scripts, pictures and reviews. The other pages have
 - [Kits](../../docs/kits.md): components, options, themes and domain checks.
 - [Errors](../../docs/errors.md): every diagnostic code, with a cause and a fix.
 
-The narrator already says every word. The video has one job: it makes the *mechanism* visible. It shows what connects to what, what moves, what grows or drains, what blocks what, and what is bigger than what. A viewer with the sound off must be able to say what happens in each section. A video that puts the key phrases of the narration on screen is a slideshow. It fails, even if its animation is good.
+The narrator already says every word. The video has one job: it makes the *mechanism* visible. It shows what connects to what, what moves, what grows or drains, what blocks what, and what is bigger than what. A viewer with the sound off must be able to say what happens in each chapter. A video that puts the key phrases of the narration on screen is a slideshow. It fails, even if its animation is good.
 
 ## Script and pictures are written together
 
-Each section of a video is one scene: the script, the storyboard and the animations (see [Scenes](../../docs/scenes.md)). These rules apply to its `say` text. Write the script together with its storyboard, for a listener who *watches at the same time*. Do not read the source article aloud and add pictures after: article text is dense, ordered for reading, and never refers to a picture. The article of the video sets the topic and scope. Build the script from the project's source documents, and use their concrete examples.
+Each chapter of a video is one scene: the script, the storyboard and the animations (see [Scenes](../../docs/scenes.md)). These rules apply to its `say` text. Write the script together with its storyboard, for a listener who *watches at the same time*. Do not read the source article aloud and add pictures after: article text is dense, ordered for reading, and never refers to a picture. The article of the video sets the topic and scope. Build the script from the workspace's source documents, and use their concrete examples.
 
 The sources are the truth for **content**. Flag ambiguities in them; do not guess. The script is free in **wording, order and emphasis**.
 
@@ -29,7 +29,7 @@ The sources are the truth for **content**. Flag ambiguities in them; do not gues
 - **Spatial words match the layout.** If the script says "down the chain", "the step above" or "on the left", lay out the picture that way. Change the layout, not the words.
 - **Abbreviate long names.** Give a name of three or more words a short label (BoE, SVB). Long names break the label rules.
 - **Length:** aim for 4–6 minutes of narration. This is a target, not a rule.
-- **Structure:** each section starts with its heading (the `heading` of `defineScene`; each heading becomes one scene), then paragraphs. The title is the title of the video. Do not use lists, tables or quotes. If Kokoro can read a number incorrectly, write it as it must be spoken.
+- **Structure:** each chapter starts with its heading (the `heading` of `defineScene`; each heading becomes one scene), then paragraphs. The title is the title of the video. Do not use lists, tables or quotes. If Kokoro can read a number incorrectly, write it as it must be spoken.
 
 Do not narrate while writing the script and storyboard: `lonim check` and `lonim timeline` estimate the timings from the text (see [Timing on spoken words](../../docs/scenes.md#timing-on-spoken-words)). Narrate only when the scene is built.
 
@@ -38,7 +38,7 @@ Do not narrate while writing the script and storyboard: `lonim check` and `lonim
 All videos have the same light frame, so viewers know how to watch them:
 
 1. **Title**, then an **opening hook**. The first move shows the central object of the video (the bank's balance sheet, the cost chain) and the question that the video answers. Show the object; do not list an agenda.
-2. **Chapters**: one `##` section per idea. Headings move into the corner and become the section label.
+2. **Chapters**: one `##` chapter per idea. Headings move into the corner and become the chapter label.
 3. **Recap, always last**: one or two final paragraphs with `sources: ["recap"]`. The check requires the script to end with a recap. The recap:
    - brings back the two or three core objects of the video, not new pictures;
    - shows them side by side at readable size. Use the kit's `kit.recap(...)` for the layout: it scales each object to fill an equal panel (never miniatures). `columns: [2, 1]` stacks wide pictures, so that they fill the height;
@@ -60,7 +60,7 @@ Ask: *"With the sound off, what does a viewer understand from this picture?"* If
 7. **Pictures obey their own accounting on every object, not only on balance sheets.** A payment that includes repayment decreases the debt by exactly that part. Draw interest as a separate part of the payment. Piles that show amounts keep their proportions. Countable groups (figures, bars, slices) match the stated proportions. On a balance sheet, each cash outflow removes an equal liability (withdrawals decrease deposits) or an equal amount of equity (losses). Each inflow adds one. A fire sale or a pawn gives less cash than the value of the asset, and equity absorbs the difference. If cash drains and nothing else moves, the picture claims that equity decreased. If the narration says that equity does not change, the geometry must show no change.
 8. **Cause before effect, and no state from nowhere.** Put the picture in the order of the story: causes occur first, then the result. Make resets explicit: the sheet visibly rewinds. Zero equity is a cap of zero height. A hole appears only below the liabilities line.
 9. **One symbol, one meaning; one word, one object.** A recurring device (a thread, a cap line, a dashed outline) has the same meaning each time. Define it one time in the storyboard header, and draw all other things differently. Do not use a word of the narration for two objects: if "cash" is the tank, it is not also the running balance. The numbers in the picture agree with the spoken numbers. Each colour also keeps one meaning in the full video: violet is only for institutions and rules (not companies).
-10. **New objects grow out of existing ones.** When a section needs a new view (a time axis, a claims ladder), derive it visibly from the recurring object. For example, lift the loan block out of the balance sheet onto the time axis, or split the right-hand column into the claims ladder. Actors (regulators, management, courts) are figures or boxes that *do* something to the picture: push, cut, route, pay. They are not stamps.
+10. **New objects grow out of existing ones.** When a chapter needs a new view (a time axis, a claims ladder), derive it visibly from the recurring object. For example, lift the loan block out of the balance sheet onto the time axis, or split the right-hand column into the claims ladder. Actors (regulators, management, courts) are figures or boxes that *do* something to the picture: push, cut, route, pay. They are not stamps.
 11. **Mark illustrative numbers** (`kit.note("schematic units")`). Never show invented figures as data. Never add facts that the narration does not state. Each size, step or ruler that a move draws must agree with one of these: the narration speaks it, it is marked schematic, or it is drawn dashed and tagged with whose view it is. A schematic quantity never has the same value as a guessed number that nobody verified.
 
 ## Banned
@@ -99,13 +99,13 @@ Script and storyboard review (before code), on `lonim script` and `lonim storybo
 2. Then, for each paragraph, answer these questions:
    1. Is the mechanism correct and faithful to the narration?
    2. Does the picture show it without text?
-   3. Does it use the section metaphor again?
+   3. Does it use the chapter metaphor again?
    4. Is something a slide pattern?
    5. Can you build it with the kit at 480p, and is it readable?
-3. Give a verdict: PASS, or a list of concrete changes. Each finding cites its `scene.ts:line`.
+3. Give a verdict: PASS, or a list of concrete changes. Each finding cites its `file:line`.
 
 Render review (after code), on the contact sheets:
 
-1. Do not read the narration first. Describe what each section shows.
+1. Do not read the narration first. Describe what each chapter shows.
 2. Compare with the storyboard notes (`moves.md` in the review pack lists each still with its line and note) and the guide. Does each move agree with its note? Is something cluttered, unreadable, off-metaphor or a slide?
-3. Give a verdict: PASS, or a list of concrete changes. Each finding cites its `scene.ts:line` and says if it is blocking or polish.
+3. Give a verdict: PASS, or a list of concrete changes. Each finding cites its `file:line` and says if it is blocking or polish.
