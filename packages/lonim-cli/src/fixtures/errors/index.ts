@@ -7,9 +7,10 @@ import kitError from "./kit-error.ts";
 import emptyParagraph from "./empty-paragraph.ts";
 import badLatex from "./bad-latex.ts";
 import rowInMove from "./row-in-move.ts";
+import showFirst from "./show-first.ts";
 
 export default defineProject({
   title: "Errors",
   article: "",
-  chapters: [sayFirst, notFinite, updaterThrows, kitError, emptyParagraph, badLatex, rowInMove],
+  chapters: [sayFirst, notFinite, updaterThrows, kitError, emptyParagraph, badLatex, rowInMove, showFirst],
 });

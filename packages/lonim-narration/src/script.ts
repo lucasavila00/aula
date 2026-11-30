@@ -1,6 +1,6 @@
 // The narration of a script (the engine's `narrationScript`: the title, then each chapter's
-// heading and paragraphs): each cue is spoken alone, with a lead-in before the title and the
-// headings and a pause after each cue. The CLI narrates the whole script; the web app narrates
+// heading and paragraphs): each cue is spoken alone, with the silences that the script gives
+// each cue: a lead-in before and a pause after. The CLI narrates the whole script; the web app narrates
 // one chapter at a time.
 
 import type { ScriptCue } from "@beff/lonim/text";
@@ -24,7 +24,7 @@ export interface CueWord {
 
 /** One narrated cue, in audio samples: where its lead-in starts, where its speech starts and
  * ends, and its words. */
-export interface Cue extends ScriptCue {
+export interface Cue extends Pick<ScriptCue, "text" | "kind"> {
   start_frame: number;
   speech_start_frame: number;
   end_frame: number;
@@ -39,18 +39,13 @@ export interface ChapterSpan {
 }
 
 /** Each chapter's `[first, stop)` cue indexes: the title, then one chapter per heading. */
-export function chapterRanges(cues: readonly ScriptCue[]): [number, number][] {
+export function chapterRanges(cues: readonly Pick<ScriptCue, "kind">[]): [number, number][] {
   const starts = cues.flatMap((cue, i) => (i === 0 || cue.kind !== "paragraph" ? [i] : []));
   return starts.map((start, i) => [start, starts[i + 1] ?? cues.length]);
 }
 
 /** The speed of a cue: headings and the title are slower. */
 export const speedOf = (cue: ScriptCue): number => (cue.kind === "paragraph" ? 1.0 : 0.9);
-/** Seconds of silence before a cue. */
-const leadIn = (cue: ScriptCue): number => (cue.kind === "title" ? 0.8 : cue.kind === "heading" ? 1.4 : 0);
-/** Seconds of silence after a cue; none after the script's last one. */
-const pause = (cue: ScriptCue, last: boolean): number =>
-  last ? 0 : cue.kind === "title" ? 1.7 : cue.kind === "heading" ? 1.1 : 0.25;
 
 /** Narrated cues: their samples at `sampleRate`, and the cues in samples from the start. */
 export interface NarratedCues {
@@ -59,12 +54,11 @@ export interface NarratedCues {
   cues: Cue[];
 }
 
-/** Speaks `cues` one after the other with `speak`. `final` says that the last cue ends the
- * script (no pause after it). `onCue(index)` is called before each cue is spoken. */
+/** Speaks `cues` one after the other with `speak`, each with its lead-in and pause.
+ * `onCue(index)` is called before each cue is spoken. */
 export async function narrateCues(
   speak: (text: string, speed: number) => Promise<Speech>,
   cues: readonly ScriptCue[],
-  final: boolean,
   onCue: (index: number) => void = () => undefined,
 ): Promise<NarratedCues> {
   const parts: Float32Array[] = [];
@@ -80,10 +74,10 @@ export async function narrateCues(
     }
     if (rate !== 0 && speech.sampleRate !== rate) throw new Error("the narrator changed its sample rate");
     rate = speech.sampleRate;
-    const lead = Math.round(leadIn(cue) * rate);
+    const lead = Math.round(cue.leadIn * rate);
     const speechStart = at + lead;
     const end = speechStart + speech.samples.length;
-    const after = Math.floor(pause(cue, final && i === cues.length - 1) * rate);
+    const after = Math.floor(cue.pause * rate);
     out.push({
       text: cue.text,
       kind: cue.kind,

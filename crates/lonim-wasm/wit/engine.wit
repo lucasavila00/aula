@@ -31,7 +31,7 @@ interface types {
   /// One `say`: the next words of the narration.
   record say { place: location, text: string }
   /// One move: an open move (done false) or a move with a function (done true), after say number `say`.
-  record move { place: location, note: string, done: bool, say: option<u32> }
+  record move { place: location, note: string, done: bool, say: u32 }
   record paragraph-text {
     place: option<location>,
     says: list<say>,
@@ -311,9 +311,10 @@ interface engine {
   script-markdown: func(title: string, texts: list<chapter-text>) -> string;
   /// What a cue of the narration script is: it sets the speed and the pauses.
   enum cue-kind { title, heading, paragraph }
-  /// One cue of the narration script: its text, its kind and the chapter line (`file:line`) of
-  /// its heading or paragraph (none for the title).
-  record script-cue { text: string, kind: cue-kind, place: option<string> }
+  /// One cue of the narration script: its text, its kind, the chapter line (`file:line`) of
+  /// its heading or paragraph (none for the title), and the seconds of silence before it
+  /// (`lead-in`) and after it (`pause`, none after the script's last cue).
+  record script-cue { text: string, kind: cue-kind, place: option<string>, lead-in: f64, pause: f64 }
   /// The narration script: the title, then each chapter's heading and paragraphs.
   narration-script: func(title: string, texts: list<chapter-text>) -> list<script-cue>;
   storyboard-view: func(header: string, texts: list<chapter-text>) -> string;

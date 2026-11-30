@@ -37,6 +37,10 @@ test("a row made while a move runs names its line", async () => {
   await expect(rendered[6]).toMatchFileSnapshot("fixtures/errors/row-in-move.diagnostic.txt");
 });
 
+test("a show before the first say of its paragraph names its line", async () => {
+  await expect(rendered[7]).toMatchFileSnapshot("fixtures/errors/show-first.diagnostic.txt");
+});
+
 test("an entry module item that defineProject did not make names the module", async () => {
-  await expect(rendered[7]).toMatchFileSnapshot("fixtures/broken/diagnostic.txt");
+  await expect(rendered[8]).toMatchFileSnapshot("fixtures/broken/diagnostic.txt");
 });

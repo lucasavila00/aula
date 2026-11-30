@@ -172,7 +172,7 @@ fn the_text_pass_collects_script_and_storyboard() {
     assert_eq!(p.text(), "A line ends there. It then restarts.");
     assert_eq!(p.moves.len(), 2);
     assert!(p.moves[0].done && !p.moves[1].done);
-    assert_eq!(p.moves[1].say, Some(1));
+    assert_eq!(p.moves[1].say, 1);
     assert_eq!(text.open_moves().len(), 1);
     assert!(text.place.unwrap().file.ends_with("clock_and_audits.rs"));
 }

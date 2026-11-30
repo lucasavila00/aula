@@ -10,10 +10,10 @@ import type { LocalProject } from "./workspace.ts";
 
 const script: NarrationScript = {
   cues: [
-    { text: "Title.", kind: "title" },
-    { text: "One.", kind: "heading" },
-    { text: "Two.", kind: "heading" },
-    { text: "Three.", kind: "heading" },
+    { text: "Title.", kind: "title", leadIn: 0.8, pause: 1.7 },
+    { text: "One.", kind: "heading", leadIn: 1.4, pause: 1.1 },
+    { text: "Two.", kind: "heading", leadIn: 1.4, pause: 1.1 },
+    { text: "Three.", kind: "heading", leadIn: 1.4, pause: 0 },
   ],
 };
 const estimate: Estimate = {

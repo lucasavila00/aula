@@ -394,7 +394,11 @@ impl Chapter {
             );
         }
         let p = self.current("show", &place)?;
-        let say = p.says.len().checked_sub(1);
+        let Some(say) = p.says.len().checked_sub(1) else {
+            return Err(Diagnostic::error("show: called before the first say of its paragraph")
+            .at(place)
+            .hint("a move starts on the first word of the say above it: put this show below the first say"));
+        };
         p.moves.push(Move { place, note: note.to_string(), done, say });
         Ok(())
     }

@@ -7,9 +7,9 @@ import { chapterCues, type ChapterStore, type NarratedChapter, narrateChapter } 
 
 const script: NarrationScript = {
   cues: [
-    { text: "Title.", kind: "title" },
-    { text: "One heading.", kind: "heading" },
-    { text: "Two words.", kind: "paragraph" },
+    { text: "Title.", kind: "title", leadIn: 0.8, pause: 1.7 },
+    { text: "One heading.", kind: "heading", leadIn: 1.4, pause: 1.1 },
+    { text: "Two words.", kind: "paragraph", leadIn: 0, pause: 0 },
   ],
 };
 

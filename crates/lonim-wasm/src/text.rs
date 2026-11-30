@@ -37,6 +37,8 @@ pub(crate) fn narration_script(title: String, t: Vec<ChapterText>) -> Vec<Script
                 narration::Kind::Paragraph => CueKind::Paragraph,
             },
             place: line.place,
+            lead_in: line.lead_in,
+            pause: line.pause,
         })
         .collect()
 }
