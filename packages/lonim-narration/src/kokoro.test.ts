@@ -6,37 +6,64 @@ describe("kokoro", () => {
   test("phonemes split at sentences first, into balanced batches", () => {
     const sentence = `${"a".repeat(300)}.`;
     const batches = splitPhonemes(`${sentence} ${sentence} ${sentence}`, 700);
-    expect(batches).toEqual([`${sentence} ${sentence}`, sentence]);
+    expect(batches.map((batch) => batch.length)).toMatchInlineSnapshot(`
+      [
+        603,
+        301,
+      ]
+    `);
   });
 
   test("a long word is sliced, not dropped", () => {
-    expect(splitPhonemes("x".repeat(25), 10).join("")).toBe("x".repeat(25));
+    expect(splitPhonemes("x".repeat(25), 10)).toMatchInlineSnapshot(`
+      [
+        "xxxxxxxxxx",
+        "xxxxxxxxxx",
+        "xxxxx",
+      ]
+    `);
   });
 
   test("the pause after a batch follows its last mark", () => {
-    expect(pauseAfter("ab.")).toBe(0.25);
-    expect(pauseAfter("ab, ")).toBe(0.1);
-    expect(pauseAfter("ab")).toBe(0);
+    expect(["ab.", "ab, ", "ab"].map(pauseAfter)).toMatchInlineSnapshot(`
+      [
+        0.25,
+        0.1,
+        0,
+      ]
+    `);
   });
 
   test("n phonemes use style row n - 1", () => {
     const styles = Float32Array.from({ length: 3 * 256 }, (_, i) => Math.floor(i / 256));
-    expect(styleFor(styles, 2)[0]).toBe(1);
-    expect(styleFor(styles, 9)[0]).toBe(2);
+    expect([styleFor(styles, 2)[0], styleFor(styles, 9)[0]]).toMatchInlineSnapshot(`
+      [
+        1,
+        2,
+      ]
+    `);
   });
 
   test("token edges spread the frames over the samples", () => {
-    expect(tokenEdges([1, 2, 1], 400)).toEqual([0, 100, 300, 400]);
+    expect(tokenEdges([1, 2, 1], 400)).toMatchInlineSnapshot(`
+      [
+        0,
+        100,
+        300,
+        400,
+      ]
+    `);
   });
 
   test("trimming keeps the loud part", () => {
     const audio = new Float32Array(20_000);
     audio.fill(0.5, 8_000, 12_000);
-    const [start, end] = trimSpan(audio);
-    expect(start).toBeLessThanOrEqual(8_000);
-    expect(start).toBeGreaterThan(5_000);
-    expect(end).toBeGreaterThanOrEqual(12_000);
-    expect(end).toBeLessThan(15_000);
+    expect(trimSpan(audio)).toMatchInlineSnapshot(`
+      [
+        7168,
+        13312,
+      ]
+    `);
   });
 
   test("speak times each word from the model's durations", async () => {
@@ -66,12 +93,36 @@ describe("kokoro", () => {
       "one two",
       1,
     );
-    expect(seen).toEqual([[0, 1, 1, 3, 2, 2, 4, 0]]);
-    expect(speech.words.map((w) => [w.text, w.char])).toEqual([
-      ["one", 0],
-      ["two", 4],
-    ]);
-    expect(speech.words[0]?.start).toBeCloseTo(0.1);
-    expect(speech.words[1]?.start ?? 0).toBeGreaterThan(speech.words[0]?.end ?? 0);
+    expect({ seen, samples: speech.samples.length, words: speech.words }).toMatchInlineSnapshot(`
+      {
+        "samples": 19200,
+        "seen": [
+          [
+            0,
+            1,
+            1,
+            3,
+            2,
+            2,
+            4,
+            0,
+          ],
+        ],
+        "words": [
+          {
+            "char": 0,
+            "end": 0.3,
+            "start": 0.1,
+            "text": "one",
+          },
+          {
+            "char": 4,
+            "end": 0.7,
+            "start": 0.4,
+            "text": "two",
+          },
+        ],
+      }
+    `);
   });
 });

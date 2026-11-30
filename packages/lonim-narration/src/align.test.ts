@@ -15,31 +15,74 @@ const counts = (text: string, phonemize: (word: string) => string): number[] =>
 
 describe("word times", () => {
   test("spoken words split on spaces", () => {
-    expect(spokenWords(timed("ab cd, ef."))).toHaveLength(3);
+    expect(spokenWords(timed("ab cd, ef."))).toMatchInlineSnapshot(`
+      [
+        [
+          0,
+          0.2,
+        ],
+        [
+          0.30000000000000004,
+          0.6000000000000001,
+        ],
+        [
+          0.7000000000000001,
+          1,
+        ],
+      ]
+    `);
   });
 
   test("a source word that spans several spoken words", () => {
     const phonemes: Record<string, string> = { covered: "kv", $250000: "dl tu fi tz", per: "pr" };
     const text = "covered $250000 per";
-    const result = wordTimes(
-      text,
-      timed("kv dl tu fi tz pr"),
-      counts(text, (w) => phonemes[w] ?? ""),
-    );
-    expect(result.map((w) => w.text)).toEqual(["covered", "$250000", "per"]);
-    expect(result[1]?.char).toBe(8);
-    expect(result[1]?.start).toBeCloseTo(0.3);
-    expect(result[1]?.end).toBeCloseTo(1.4);
-    expect(result[2]?.start).toBeCloseTo(1.5);
+    const counted = counts(text, (w) => phonemes[w] ?? "");
+    expect(wordTimes(text, timed("kv dl tu fi tz pr"), counted)).toMatchInlineSnapshot(`
+      [
+        {
+          "char": 0,
+          "end": 0.2,
+          "start": 0,
+          "text": "covered",
+        },
+        {
+          "char": 8,
+          "end": 1.4,
+          "start": 0.3,
+          "text": "$250000",
+        },
+        {
+          "char": 16,
+          "end": 1.7,
+          "start": 1.5,
+          "text": "per",
+        },
+      ]
+    `);
   });
 
   test("a count mismatch spreads the words proportionally", () => {
-    const result = wordTimes("one two", timed("a b c"), [1, 1]);
-    expect(result).toHaveLength(2);
-    expect(result[0]?.end ?? 0).toBeLessThanOrEqual(result[1]?.start ?? 0);
+    expect(wordTimes("one two", timed("a b c"), [1, 1])).toMatchInlineSnapshot(`
+      [
+        {
+          "char": 0,
+          "end": 0.3,
+          "start": 0,
+          "text": "one",
+        },
+        {
+          "char": 4,
+          "end": 0.5,
+          "start": 0.4,
+          "text": "two",
+        },
+      ]
+    `);
   });
 
   test("no timings is an error", () => {
-    expect(() => wordTimes("one", [], [1])).toThrow(/no phoneme timings/);
+    expect(() => wordTimes("one", [], [1])).toThrowErrorMatchingInlineSnapshot(
+      `[Error: Kokoro returned no phoneme timings]`,
+    );
   });
 });
