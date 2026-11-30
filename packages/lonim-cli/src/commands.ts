@@ -19,7 +19,6 @@ import type {
   SpawnCapability,
 } from "./capabilities.ts";
 import type { ChapterText } from "@beff/lonim/text";
-import { guardFindings } from "./guard.ts";
 import { assemble } from "./media.ts";
 import { narrate as narrateScript } from "./narrate.ts";
 import type { Narration } from "./narration.ts";
@@ -294,20 +293,6 @@ export async function timeline(
   if (narration.estimated) capabilities.log.out("(estimated from the script; not narrated yet)");
   for (const line of capabilities.engine.timeline(narration.json, index, text)) capabilities.log.out(line);
   return true;
-}
-
-/** `lonim guard`: the spoken text of each chapter against `reference`. */
-export async function guard(
-  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | RunnerCapability | SpawnCapability>,
-  workspace: Workspace,
-  project: Project,
-  reference: string,
-): Promise<boolean> {
-  const findings = await guardFindings(capabilities, workspace, project, reference);
-  printDiagnostics(capabilities, findings);
-  const same = findings.length === 0;
-  capabilities.log.out(`guard ${project.slug}: ${same ? "the text is unchanged" : "the text changed"}`);
-  return same;
 }
 
 /** The lint findings of chapters `targets` of a narrated project, in parallel, in chapter order;

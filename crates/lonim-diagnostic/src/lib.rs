@@ -1,7 +1,7 @@
 //! The one diagnostic format of the lonim tools.
 //!
 //! Every problem that a tool reports is a [`Diagnostic`]: JS errors in chapters and kit
-//! files, engine rule violations, `check`, `lint`, `guard`, `validate`, and build and web
+//! files, engine rule violations, `check`, `lint`, `validate`, and build and web
 //! failures. Agents read them, so each one is plain text with a stable code, the place,
 //! the source line with a caret, what is wrong and what is expected:
 //!
