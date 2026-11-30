@@ -56,8 +56,8 @@ test("parts are found, indexed and coloured by their LaTeX", () => {
   expect(f.submobjects.map((p) => p.getFillColor())).toEqual([m.WHITE, m.WHITE, m.YELLOW, m.WHITE]);
   const mapped = m.MathTex("a", "+", "b", { texToColorMap: { b: m.YELLOW } });
   expect(mapped.submobjects[2]?.getFillColor()).toBe(m.YELLOW);
-  expect(engineError(() => f.indexOfPart(m.Dot()))).toBe(
-    "MathTex.indexOfPart: the Mobject is not a part of this formula",
+  expect(engineError(() => f.indexOfPart(m.Dot()))).toMatchInlineSnapshot(
+    `"MathTex.indexOfPart: the Mobject is not a part of this formula"`,
   );
 });
 
@@ -90,7 +90,7 @@ test("TransformMatchingTex morphs the parts with the same LaTeX; the target take
   expect(moved[0]).toBeCloseTo(left[0], 9);
   expect(moved[1]).toBeCloseTo(left[1], 9);
   expect(a.submobjects[1]?.getFillOpacity()).toBe(0);
-  expect(engineError(() => Reflect.apply(m.TransformMatchingTex, undefined, [a, m.VGroup()]))).toBe(
-    "TransformMatchingTex: target must be a MathTex or a Tex; got a Mobject",
+  expect(engineError(() => Reflect.apply(m.TransformMatchingTex, undefined, [a, m.VGroup()]))).toMatchInlineSnapshot(
+    `"TransformMatchingTex: target must be a MathTex or a Tex; got a Mobject"`,
   );
 });

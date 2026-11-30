@@ -31,6 +31,7 @@ import type { Workspace, Project } from "./project.ts";
 import { exists, chapterIndex } from "./project.ts";
 import { grab, motion, parallel, pngs, stillTimes, tile } from "./stills.ts";
 import {
+  isCurrent,
   narrationOrEstimate,
   placeText,
   scriptView,
@@ -42,9 +43,6 @@ import {
   openMoves,
   writeScript,
 } from "./texts.ts";
-
-/** The message of a narration of an older text (the engine's `check` gives it too). */
-const STALE = "the narration is older than the text";
 
 /** Frames per second of the final video. */
 export const FINAL_FPS = 15;
@@ -375,10 +373,13 @@ export async function validate(
   for (const project of projects) {
     const { findings, open } = await checkFindings(capabilities, workspace, project);
     // Lint needs a narration of this text.
-    const lintable =
-      !findings.some((d) => isError(d) || d.message === STALE) &&
-      (await exists(capabilities, path.join(project.output, "narration.meta.json")));
-    if (lintable) {
+    const file = path.join(project.output, "narration.meta.json");
+    const narration = (await exists(capabilities, file)) ? await readNarration(capabilities, file) : null;
+    const current = narration !== null && (await isCurrent(capabilities, workspace, project, narration));
+    if (narration !== null && !current) {
+      findings.push(warning("the narration is older than the text", { hint: `run \`lonim narrate ${project.slug}\`` }));
+    }
+    if (current && !findings.some(isError)) {
       try {
         const n = await narrated(capabilities, project);
         const results = await lintFindings(capabilities, workspace, project, n, indexes(n.names, []));
@@ -386,8 +387,7 @@ export async function validate(
         const seen = new Set(findings.map(key));
         findings.push(...results.flatMap(([, f]) => f).filter((d) => !seen.has(key(d))));
       } catch (e) {
-        const why = e instanceof Error ? e.message : String(e);
-        findings.push(warning(`${STALE}: ${why}`, { hint: `run \`lonim narrate ${project.slug}\`` }));
+        findings.push(...diagnosticsOf(e));
       }
     }
     const errors = findings.filter(isError).length;
