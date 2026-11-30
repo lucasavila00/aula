@@ -1,12 +1,12 @@
-# The guide of the example videos
+# The guide of the bank project
 
-This is the project guide of the example videos: the worked example of a project guide. It adds the rules of one subject, banks and money, to the rules of the aula method ([RULES.md](../../packages/aula-method/RULES.md)). The project skill ([example-video](../skills/example-video/SKILL.md)) tells when to read it.
+This is the project guide of `bank-funding-and-solvency`: the worked example of a project guide. It adds the rules of one subject, banks and money, to the rules of the aula method ([RULES.md](../../packages/aula-method/RULES.md)). The project skill ([example-video](../skills/example-video/SKILL.md)) tells when to read it.
 
 A rule here adds to RULES.md. A rule that replaces a rule of RULES.md names it. This guide replaces none.
 
 ## Colours
 
-Each colour keeps one meaning in every example (RULES.md, Storyboards 5). `palette.ts` has the values.
+Each colour keeps one meaning in every chapter (RULES.md, Storyboards 5). The kit's `palette.ts` has the values.
 
 | Colour | Name | Meaning |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ A measured loss or shortfall is a solid red outline with a faint red fill (`LOSS
 
 This rule adds to RULES.md, Pictures 5 (the picture obeys its own arithmetic).
 
-- On a balance sheet, each cash outflow removes an equal liability (withdrawals decrease deposits) or an equal amount of equity (losses). Each cash inflow adds one. `kit.paragraph` reports a paragraph where cash leaves and no note changes a liability or equity.
+- On a balance sheet, each cash outflow removes an equal liability (withdrawals decrease deposits) or an equal amount of equity (losses). Each cash inflow adds one. The project's `paragraph` ([paragraph.ts](./paragraph.ts)) reports a paragraph where cash leaves and no note changes a liability or equity.
 - A fire sale or a pawn gives less cash than the value of the asset. Equity absorbs the difference.
 - If cash drains and nothing else moves, the picture says that equity decreased. If the narration says that equity does not change, the geometry shows no change.
 - A payment that includes repayment decreases the debt by exactly that part. Draw interest as a separate part of the payment.

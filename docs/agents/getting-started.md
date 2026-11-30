@@ -144,7 +144,7 @@ pnpm aula render first-video out/first-video.mp4
 
 ## A project skill
 
-A workspace can have its own short skill. It says "follow the aula skill", and adds the paths, what a source is, the extra review items and the gates of the project. Refer to [How a project adds to this skill](../../packages/aula-method/SKILL.md#how-a-project-adds-to-this-skill). The [example project skill](../../projects/skills/example-video/SKILL.md) and the [example guide](../../projects/kit/GUIDE.md) are models.
+A workspace can have its own short skill. It says "follow the aula skill", and adds the paths, what a source is, the extra review items and the gates of the project. Refer to [How a project adds to this skill](../../packages/aula-method/SKILL.md#how-a-project-adds-to-this-skill). The [example project skill](../../projects/skills/example-video/SKILL.md) and the [bank project's guide](../../projects/bank-funding-and-solvency/GUIDE.md) are models.
 
 ## Next steps
 

@@ -127,6 +127,12 @@ export function openMoves(text: ChapterText): ChapterText["paragraphs"][number][
   return text.paragraphs.flatMap((p) => p.moves).filter((m) => !m.done);
 }
 
+/** The number of open moves of the chapters at `indexes` (0 is the title card, which has
+ * none; chapter `i` is `chapters[i - 1]`). */
+export function openCount(chapters: readonly ChapterText[], indexes: readonly number[]): number {
+  return chapters.filter((_, i) => indexes.includes(i + 1)).reduce((sum, t) => sum + openMoves(t).length, 0);
+}
+
 /** `file:line` of a place. */
 export function placeText(place: { file: string; line: number }): string {
   return `${place.file}:${String(place.line)}`;

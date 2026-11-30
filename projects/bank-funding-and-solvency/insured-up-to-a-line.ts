@@ -1,12 +1,10 @@
 import { m, defineChapter, say, show } from "@beff/aula";
 
 import { kit } from "example-kit";
+import { paragraph } from "./paragraph.ts";
 
-const WIKI = "wiki/rompiendo/bank-funding-and-solvency.md";
-const EPISODE_345 = "library/rompiendo-la-banca/2023-03-19-episodio-345-manana-no-abre/summary-en.md";
-const EPISODE_345_TRANSCRIPT = "library/rompiendo-la-banca/2023-03-19-episodio-345-manana-no-abre/transcript.md";
-const EPISODE_344 = "library/rompiendo-la-banca/2023-03-12-episodio-344-mirandose-al-espejo/summary-en.md";
-const EPISODE_344_TRANSCRIPT = "library/rompiendo-la-banca/2023-03-12-episodio-344-mirandose-al-espejo/transcript.md";
+/** The sources of the chapter: the notes of the project. */
+const NOTES = "projects/bank-funding-and-solvency/notes.md";
 
 // Deposit insurance as slots with a cap line: money below the line is insured (teal),
 // money above it is not (red). Then SVB: its uninsured depositors run, regulators
@@ -68,8 +66,8 @@ export default defineChapter({
     let held: m.Mobject[];
 
     return [
-      kit.paragraph({
-        sources: [WIKI, EPISODE_345],
+      paragraph({
+        sources: [NOTES],
         mechanism: "the $250,000 cap applies per depositor, per bank, per ownership category.",
         labels: ["March 2023", "Bank A", "Bank B", "cat. 1", "cat. 2", "schematic units", "$250,000"],
       }),
@@ -129,8 +127,8 @@ export default defineChapter({
         },
       ),
 
-      kit.paragraph({
-        sources: [WIKI],
+      paragraph({
+        sources: [NOTES],
         mechanism: "the uninsured part has the reason to leave first.",
         labels: ["depositors", "schematic units", "$250,000"],
       }),
@@ -156,8 +154,8 @@ export default defineChapter({
         s.remove(reds);
       }),
 
-      kit.paragraph({
-        sources: [EPISODE_345_TRANSCRIPT, EPISODE_345],
+      paragraph({
+        sources: [NOTES],
         mechanism: "The host's bank advertised much higher coverage by spreading one balance across many banks.",
         labels: ["Host's bank", "$5 million", "network", "schematic units", "$250,000"],
       }),
@@ -224,8 +222,8 @@ export default defineChapter({
         s.play(m.Create(net), m.FadeIn(netLabel), { runTime: 1.2 });
       }),
 
-      kit.paragraph({
-        sources: [EPISODE_345, WIKI],
+      paragraph({
+        sources: [NOTES],
         mechanism: "the network spreads the money; each bank's limit stays where it was.",
         labels: ["Host's bank", "$5 million", "schematic units", "$250,000"],
       }),
@@ -255,8 +253,8 @@ export default defineChapter({
         s.play(m.Create(levels), { runTime: 1.2 });
       }),
 
-      kit.paragraph({
-        sources: [EPISODE_345, EPISODE_344, EPISODE_344_TRANSCRIPT, WIKI],
+      paragraph({
+        sources: [NOTES],
         mechanism:
           "SVB's run in order: uninsured depositors run, cash drains, regulators close it; the Fed review later names the risks and the failures of management and supervisors.",
         labels: [
@@ -420,8 +418,8 @@ export default defineChapter({
         },
       ),
 
-      kit.paragraph({
-        sources: [EPISODE_344, WIKI],
+      paragraph({
+        sources: [NOTES],
         mechanism: "on March 12 the authorities covered every depositor, above the line too, but not shareholders.",
         labels: [
           "SVB",
@@ -492,8 +490,8 @@ export default defineChapter({
         },
       ),
 
-      kit.paragraph({
-        sources: [WIKI],
+      paragraph({
+        sources: [NOTES],
         mechanism: "the rescue covered one bank; other banks still have the same cap line.",
         labels: ["SVB", "other banks", "schematic units", "assets", "deposits", "equity", "shareholders", "$250,000"],
       }),

@@ -213,9 +213,14 @@ export interface ParagraphNotes {
  * paragraph's line. The default check is `findings`. A kit gives its own check to add or remove
  * findings: `paragraph(notes, (p, chapter) => [...findings(p, chapter, notes), ...mine(p)])`. */
 export function paragraph(notes: ParagraphNotes, check: Check = (p, chapter) => findings(p, chapter, notes)): Row {
-  return row(check);
+  return row((p, chapter) => {
+    record(p, notes);
+    return check(p, chapter);
+  });
 }
 ```
+
+`record` keeps the notes for the sources check.
 
 A chapter writes `paragraph({ sources, mechanism, labels })` in place of the core `paragraph()`. The default check, `findings`, gives these warnings:
 
@@ -229,7 +234,7 @@ A chapter writes `paragraph({ sources, mechanism, labels })` in place of the cor
 
 ### Add domain checks to the paragraph
 
-A kit adds its own rules in code. It exports its own `paragraph`, which gives the method's `paragraph` a check. The check calls `findings` and adds findings, or removes them. The method has no settings. The example kit adds its accounting rule:
+A kit or a project adds its own rules in code. It exports its own `paragraph`, which gives the method's `paragraph` a check. The check calls `findings` and adds findings, or removes them. The method has no settings. The bank example project adds its accounting rule, in [paragraph.ts](../../projects/bank-funding-and-solvency/paragraph.ts):
 
 ```ts
 /** A paragraph with its notes: the method's checks and the accounting rule. */
@@ -238,7 +243,24 @@ export function paragraph(notes: ParagraphNotes): Row {
 }
 ```
 
-A chapter of the example videos writes `kit.paragraph({ sources, mechanism, labels })`. The check is a pure function of data, so a kit test reads a chapter with `readChapter` and no narration.
+A chapter of the bank project writes `paragraph({ sources, mechanism, labels })` with this `paragraph`. The check is a pure function of data, so a test reads a chapter with `readChapter` and no narration.
+
+### Check the sources
+
+A chapter check cannot read files. `missingSources` of `@beff/aula-method` checks that each path in a paragraph's `sources` is a file of the workspace. It reads each chapter of each project with `readChapter`, so no move runs. A source is a path when it has no space and no `://`, and it has a `/` or a `.`. So `recap`, URLs and free text are not checked. A path is relative to the workspace root. The function returns one message for each missing path, at the line of the paragraph:
+
+```text
+projects/bank/the-court.ts:56: "notes/court.md": this path is not a file of the workspace: correct the path or add the file
+```
+
+The workspace runs it from its `check` script with a short script. This repository runs [check-sources.ts](../../projects/check-sources.ts) from `pnpm test`:
+
+```ts
+const root = path.dirname(import.meta.dirname);
+const missing = missingSources(projects, { root, theme, exists: (file) => existsSync(path.join(root, file)) });
+for (const message of missing) console.error(message);
+process.exitCode = missing.length > 0 ? 1 : 0;
+```
 
 ## Themes
 

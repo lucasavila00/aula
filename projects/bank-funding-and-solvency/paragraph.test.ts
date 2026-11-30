@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import { defineChapter, defineProject, readChapter, say, show } from "@beff/aula";
 
-import { kit, theme } from "./index.ts";
+import { theme } from "example-kit";
+import { paragraph } from "./paragraph.ts";
 
 /** The findings of `check` on a one-paragraph recap chapter with these notes. */
 function findings(...notes: string[]): string[] {
@@ -9,7 +10,7 @@ function findings(...notes: string[]): string[] {
     heading: "A run",
     metaphor: "the balance sheet",
     rows: () => [
-      kit.paragraph({ sources: ["recap"], mechanism: "a run drains cash.", labels: [] }),
+      paragraph({ sources: ["recap"], mechanism: "a run drains cash.", labels: [] }),
       say("Savers take their money out of the bank, one after the other."),
       ...notes.map((note) => show(note)),
     ],
@@ -21,7 +22,7 @@ function findings(...notes: string[]): string[] {
 test("cash that leaves needs an equal liability or equity change", () => {
   expect(findings("the cash slice drains")).toMatchInlineSnapshot(`
     [
-      "cash leaves and no liability or equity changes in this paragraph: show the equal change (the accounting rule of the example kit's GUIDE.md)",
+      "cash leaves and no liability or equity changes in this paragraph: show the equal change (the accounting rule of the bank project's GUIDE.md)",
     ]
   `);
   expect(findings("the cash slice drains", "the deposits block shrinks by the same amount")).toEqual([]);

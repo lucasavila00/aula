@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "example-kit": "workspace:*",
+    "@beff/aula-method": "workspace:*",
     "@beff/aula": "workspace:*"
   }
 }

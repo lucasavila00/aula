@@ -9,6 +9,7 @@
     "aula": "aula",
     "build:engine": "pnpm --filter @beff/aula build:engine",
     "test": "node scripts/test.ts",
+    "bench": "node scripts/bench.ts",
     "typecheck": "pnpm -r --if-present typecheck",
     "format": "oxfmt --ignore-path=.gitignore --ignore-path=.oxfmtignore packages projects",
     "format:check": "oxfmt --check --ignore-path=.gitignore --ignore-path=.oxfmtignore packages projects",
@@ -16,6 +17,7 @@
     "lint": "oxlint --type-aware --deny-warnings packages projects",
     "diy:check": "diy-cli -p diy.json",
     "knip": "knip",
+    "check:sources": "node projects/check-sources.ts",
     "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm diy:check && pnpm knip && pnpm test"
   },
   "devDependencies": {

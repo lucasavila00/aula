@@ -38,8 +38,11 @@ type_complexity = "allow"
 # Engine rule errors are whole diagnostics (place, hint, related places).
 result_large_err = "allow"
 
+# The release build is the WebAssembly components. No debug info: it makes the engine and the
+# renderer about 4 times larger (the web build downloads them) and no faster
+# (lucasavila00/aula#111). Panic messages keep their file and line.
 [profile.release]
-debug = "line-tables-only"
+strip = "debuginfo"
 codegen-units = 16
 lto = "thin"
 
