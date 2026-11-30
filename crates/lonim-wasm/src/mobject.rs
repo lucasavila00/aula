@@ -1,7 +1,6 @@
 //! The `mobject` and `value-tracker` resources, text, `always-redraw`, the arrow options
 //! and the constants.
 
-
 use lonim_core::color::{BLACK, WHITE, YELLOW};
 use lonim_core::shapes::ArrowOpts;
 use lonim_core::{Kind, Mob, P, motion};
