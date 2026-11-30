@@ -29,7 +29,7 @@ import type {
 } from "./generated/interfaces/aula-engine-types.js";
 import { fault } from "./errors.ts";
 
-export type { Screen, Shown } from "./generated/interfaces/aula-engine-engine.js";
+export type { Instant, Screen, Shown } from "./generated/interfaces/aula-engine-engine.js";
 import { register } from "./host.ts";
 import { texGlyphs } from "./tex.ts";
 
@@ -1745,9 +1745,10 @@ export type Notes = Readonly<Record<string, string | readonly string[]>>;
 export interface CheckedParagraph extends Omit<RawParagraphText, "notes"> {
   index: number;
   notes: Notes;
-  /** The texts (`m.Text`, not `m.Code` or `m.MathTex`) and the dashed shapes on screen while
-   * the paragraph played, each with the line of the call that first showed it. The moves run
-   * only when the chapter is drawn: when it is only read, both lists are empty. */
+  /** What was on screen while the paragraph played: one instant for each animation that changes it, with the
+   * texts (`m.Text`, not `m.Code` or `m.MathTex`) and the dashed shapes on screen at its end,
+   * each with the line of the call that first showed it and its bounds at that instant. The
+   * moves run only when the chapter is drawn: when it is only read, there are no instants. */
   screen: Screen;
 }
 
@@ -2065,7 +2066,7 @@ function findings(
     index += 1;
     const p = text.paragraphs[index];
     if (r.check === undefined || p === undefined) continue;
-    const screen = screens[index] ?? { texts: [], dashed: [] };
+    const screen = screens[index] ?? { instants: [] };
     for (const f of r.check({ ...p, index, notes: r.notes, screen }, chapter)) {
       const location = f.at ?? p.place;
       const key = JSON.stringify([f.message, location]);
