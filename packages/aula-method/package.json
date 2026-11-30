@@ -1,0 +1,41 @@
+{
+  "name": "@beff/aula-method",
+  "version": "0.0.0",
+  "type": "module",
+  "description": "The aula method: one way to make a narrated explainer video with aula. SKILL.md has the production steps, RULES.md the rules for scripts, storyboards and pictures, REVIEW.md the review rubric, and `paragraph` the checks of the rules that a program can check.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucasavila00/aula.git",
+    "directory": "packages/aula-method"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "SKILL.md",
+    "RULES.md",
+    "REVIEW.md"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@beff/aula": "workspace:*"
+  }
+}

@@ -8,15 +8,15 @@ importers:
 
   .:
     devDependencies:
+      '@beff/aula-cli':
+        specifier: workspace:*
+        version: link:packages/aula-cli
       '@beff/cli':
         specifier: ^1.0.1
         version: 1.0.1
       '@beff/diy-cli':
         specifier: ^0.0.36
         version: 0.0.36
-      '@beff/aula-cli':
-        specifier: workspace:*
-        version: link:packages/aula-cli
       '@bytecodealliance/jco':
         specifier: ^1.42.0
         version: 1.42.0
@@ -51,30 +51,6 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
 
-  packages/doc-examples:
-    dependencies:
-      '@beff/aula':
-        specifier: workspace:*
-        version: link:../aula
-      example-kit:
-        specifier: workspace:*
-        version: link:../example-kit
-
-  packages/example-kit:
-    dependencies:
-      '@beff/aula':
-        specifier: workspace:*
-        version: link:../aula
-
-  packages/example-videos:
-    dependencies:
-      '@beff/aula':
-        specifier: workspace:*
-        version: link:../aula
-      example-kit:
-        specifier: workspace:*
-        version: link:../example-kit
-
   packages/aula:
     dependencies:
       mathjax-full:
@@ -83,18 +59,18 @@ importers:
 
   packages/aula-app:
     dependencies:
-      '@beff/client':
-        specifier: ^1.0.1
-        version: 1.0.1
-      '@beff/diy':
-        specifier: ^0.0.36
-        version: 0.0.36
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
       '@beff/aula-narration':
         specifier: workspace:*
         version: link:../aula-narration
+      '@beff/client':
+        specifier: ^1.0.1
+        version: 1.0.1
+      '@beff/diy':
+        specifier: ^0.0.36
+        version: 0.0.36
       '@huggingface/transformers':
         specifier: ^4.3.2
         version: 4.3.2(@types/node@26.6.11)
@@ -129,24 +105,30 @@ importers:
 
   packages/aula-cli:
     dependencies:
-      '@beff/client':
-        specifier: ^1.0.1
-        version: 1.0.1
-      '@beff/diy':
-        specifier: ^0.0.36
-        version: 0.0.36
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
       '@beff/aula-narration':
         specifier: workspace:*
         version: link:../aula-narration
+      '@beff/client':
+        specifier: ^1.0.1
+        version: 1.0.1
+      '@beff/diy':
+        specifier: ^0.0.36
+        version: 0.0.36
       onnxruntime-node:
         specifier: ^1.31.1
         version: 1.31.1
       phonemizer:
         specifier: ^1.2.1
         version: 1.2.1
+
+  packages/aula-method:
+    dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../aula
 
   packages/aula-narration:
     dependencies:
@@ -180,6 +162,33 @@ importers:
       vite:
         specifier: ^8.4.0
         version: 8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)
+
+  packages/doc-examples:
+    dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../aula
+      example-kit:
+        specifier: workspace:*
+        version: link:../example-kit
+
+  packages/example-kit:
+    dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../aula
+      '@beff/aula-method':
+        specifier: workspace:*
+        version: link:../aula-method
+
+  packages/example-videos:
+    dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../aula
+      example-kit:
+        specifier: workspace:*
+        version: link:../example-kit
 
   packages/web-tests: {}
 
