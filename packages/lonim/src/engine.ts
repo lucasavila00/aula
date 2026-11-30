@@ -27,7 +27,7 @@ import type {
 } from "./generated/interfaces/lonim-engine-types.js";
 import { call, fault } from "./errors.ts";
 import { register } from "./host.ts";
-import { LatexError, texGlyphs } from "./tex.ts";
+import { texGlyphs } from "./tex.ts";
 
 export type { Color, Diagnostic, Location, Point };
 
@@ -855,16 +855,7 @@ function formula(name: "MathTex" | "Tex", strings: readonly string[], opts: TexO
   } = opts;
   if (!Number.isFinite(fontSize)) wrong(name, `fontSize must be a finite number; got ${String(fontSize)}`);
   const texStrings = texParts(strings, [...substringsToIsolate, ...Object.keys(texToColorMap)]);
-  let glyphs;
-  try {
-    glyphs = texGlyphs(texStrings, argSeparator, text, fontSize);
-  } catch (e) {
-    if (!(e instanceof LatexError)) throw e;
-    fault(
-      `${name}: ${e.message}`,
-      "each argument and each {{ }} group must be LaTeX that parses alone (MathJax with the TeX packages of docs/api.md); colour parts with setColorByTex",
-    );
-  }
+  const glyphs = texGlyphs(name, texStrings, argSeparator, fontSize);
   const handle = call(() => engine.tex(name, glyphs, color));
   const f = new MathTexMobject(handle, texStrings, texStrings.join(argSeparator));
   return f.setColorByTexToColorMap(texToColorMap);

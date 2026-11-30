@@ -38,12 +38,20 @@ export function folderFiles(access: FolderAccess): FilesModule {
           access.every(callback, ms);
         });
         button.textContent = `Open another folder (now ${folder.name})`;
-        await access.remember(folder).catch(() => undefined);
+        await access.remember(folder);
         changed();
       };
+      /** Runs `work`; the page shows its error (a closed picker is no error). */
+      const run = (work: () => Promise<void>): void => {
+        // oxlint-disable-next-line lonim/no-catch -- the page's top level: it shows the error
+        work().catch((error: unknown) => {
+          if (error instanceof DOMException && error.name === "AbortError") return;
+          fail(`The folder could not open: ${error instanceof Error ? error.message : String(error)}`);
+        });
+      };
       button.addEventListener("click", () => {
-        void (async () => {
-          const last = files ? null : await access.recall().catch(() => null);
+        run(async () => {
+          const last = files ? null : await access.recall();
           if (last && (await access.permitted(last, true))) {
             await open(last);
             return;
@@ -54,19 +62,14 @@ export function folderFiles(access: FolderAccess): FilesModule {
             return;
           }
           await open(await picking);
-        })().catch((error: unknown) => {
-          if (error instanceof DOMException && error.name === "AbortError") return;
-          fail(`The folder could not open: ${error instanceof Error ? error.message : String(error)}`);
         });
       });
-      void access
-        .recall()
-        .then(async (last) => {
-          if (!last) return;
-          if (await access.permitted(last, false)) await open(last);
-          else button.textContent = `Open ${last.name} again`;
-        })
-        .catch(() => undefined);
+      run(async () => {
+        const last = await access.recall();
+        if (!last) return;
+        if (await access.permitted(last, false)) await open(last);
+        else button.textContent = `Open ${last.name} again`;
+      });
     },
   };
 }

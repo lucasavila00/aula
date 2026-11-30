@@ -197,6 +197,7 @@ export function localVideos(capabilities: BuildCapabilities): {
       try {
         await pass(slug, build);
         build.error = null;
+        // oxlint-disable-next-line lonim/no-catch -- the app's top level of a build: the player shows the error
       } catch (error) {
         build.error = message(error);
       }

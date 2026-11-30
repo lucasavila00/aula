@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 
 import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
+import { fault } from "@beff/lonim/errors";
 
 import * as Engine from "@beff/lonim";
 import * as Run from "@beff/lonim/run";
@@ -90,6 +91,7 @@ export async function loadProjects(
   let module: unknown;
   try {
     module = await import(pathToFileURL(entry).href);
+    // oxlint-disable-next-line lonim/no-catch -- the engine host: an error of a project, chapter or kit module becomes a diagnostic at its line
   } catch (e) {
     throw new Problems(await withSources(capabilities, root, [diagnosticOf(e, root, entry)]));
   }
@@ -185,10 +187,11 @@ export async function runnerWorkspace(workspace: Workspace): Promise<RunnerWorks
   let themeFile: string;
   try {
     themeFile = createRequire(path.join(workspace.root, "package.json")).resolve(workspace.theme);
+    // oxlint-disable-next-line lonim/no-catch -- require.resolve throws a bare "Cannot find module"; this error names the package.json field to fix
   } catch (e) {
-    throw new Error(
-      `the theme module "${workspace.theme}" (package.json "lonim".theme) cannot be found from ${workspace.root}: install it, or correct "theme" in package.json (${e instanceof Error ? e.message : String(e)})`,
-      { cause: e },
+    fault(
+      `the theme module "${workspace.theme}" (package.json "lonim".theme) cannot be found from ${workspace.root} (${e instanceof Error ? e.message : String(e)})`,
+      'install it, or correct "theme" in package.json',
     );
   }
   const parsed = Parsers.ThemeModule.safeParse(await import(pathToFileURL(themeFile).href));

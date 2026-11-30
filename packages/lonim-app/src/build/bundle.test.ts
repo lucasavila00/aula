@@ -56,9 +56,9 @@ describe("bundle", () => {
 
   test("a syntax error names the original place", async () => {
     const broken = { ...files, "videos/first.ts": "export default (;\n" };
-    const error = await bundle(esbuild, tree(broken), "videos/index.ts", imports).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(BundleError);
-    expect(String(error)).toMatch(/^BundleError: videos\/first\.ts:1:17: /);
+    const built = bundle(esbuild, tree(broken), "videos/index.ts", imports);
+    await expect(built).rejects.toThrow(BundleError);
+    await expect(built).rejects.toThrow(/^videos\/first\.ts:1:17: /);
   });
 
   test("a bare import resolves in node_modules, with the package's exports", async () => {

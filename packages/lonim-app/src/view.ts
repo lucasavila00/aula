@@ -214,6 +214,7 @@ export class Page implements View {
     });
     this.fullscreen.addEventListener("click", () => {
       const done = this.document.fullscreenElement ? this.document.exitFullscreen() : this.box.requestFullscreen();
+      // oxlint-disable-next-line lonim/no-catch -- the browser can refuse full screen; the button then does nothing
       done.catch(() => undefined);
     });
     loudness();

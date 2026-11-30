@@ -1,6 +1,7 @@
 // Child processes run to completion, with their output captured.
 
 import type { Capabilities } from "@beff/diy";
+import { lonimError } from "@beff/lonim/errors";
 
 import type { SpawnCapability } from "./capabilities.ts";
 
@@ -12,7 +13,8 @@ export interface Ran {
   stderr: string;
 }
 
-/** Runs `command` with `args`; rejects only when it cannot start (with `cannot run <command>`). */
+/** Runs `command` with `args`; rejects only when it cannot start (`<command> is not on the PATH:
+ * install <command>`, or `cannot run <command>`). */
 export function run(
   capabilities: Capabilities<SpawnCapability>,
   command: string,
@@ -28,7 +30,8 @@ export function run(
     child.stdout.on("data", (d: string) => (stdout += d));
     child.stderr.on("data", (d: string) => (stderr += d));
     child.on("error", (e) => {
-      reject(new Error(`cannot run ${command}: ${e.message}`));
+      if ("code" in e && e.code === "ENOENT") reject(lonimError(`${command} is not on the PATH`, `install ${command}`));
+      else reject(new Error(`cannot run ${command}: ${e.message}`));
     });
     child.on("close", (code, signal) => {
       resolve({ code, signal, stdout, stderr });

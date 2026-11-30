@@ -101,6 +101,7 @@ export function runApp(services: Services, defaults: Settings, files: FilesModul
       page.videos(await all.videos.list(), (slug) => {
         player.choose(slug);
       });
+      // oxlint-disable-next-line lonim/no-catch -- the app's top level: it shows the error
     } catch (error) {
       page.fail(`The videos could not load: ${error instanceof Error ? error.message : String(error)}`);
     }

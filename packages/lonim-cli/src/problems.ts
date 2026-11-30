@@ -8,6 +8,7 @@ import type { Capabilities } from "@beff/diy";
 import { LonimError } from "@beff/lonim/errors";
 import type { Diagnostic, Location } from "@beff/lonim/text";
 import type { FsCapability } from "./capabilities.ts";
+import { exists } from "./project.ts";
 
 export type { Diagnostic };
 
@@ -41,12 +42,9 @@ export function diagnosticsOf(e: unknown): Diagnostic[] {
  * location, no source yet, and the file has that line. */
 async function withSource(capabilities: Capabilities<FsCapability>, root: string, d: Diagnostic): Promise<Diagnostic> {
   if (d.source !== undefined || d.location === undefined) return d;
-  let text: string;
-  try {
-    text = await capabilities.fs.readFile(path.resolve(root, d.location.file), "utf8");
-  } catch {
-    return d;
-  }
+  const file = path.resolve(root, d.location.file);
+  if (!(await exists(capabilities, file))) return d;
+  const text = await capabilities.fs.readFile(file, "utf8");
   const lines = text.split("\n");
   if (lines.at(-1) === "") lines.pop();
   const line = lines[d.location.line - 1];

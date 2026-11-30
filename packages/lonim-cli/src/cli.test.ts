@@ -147,6 +147,19 @@ describe("lonim CLI", () => {
         ],
       ]
     `);
-    expect(() => cueWindow(n, 1, 3, 75)).toThrowErrorMatchingInlineSnapshot(`[Error: Cue 3 is not in 0-2]`);
+    expect(() => cueWindow(n, 1, 3, 75)).toThrowErrorMatchingInlineSnapshot(`[LonimError: Cue 3 is not in 0-2]`);
+  });
+
+  test("a narration file that is not valid names the file and the fix", () => {
+    const file = "output/demo/narration.meta.json";
+    expect(() => parseNarration("{", file)).toThrowErrorMatchingInlineSnapshot(
+      `[LonimError: output/demo/narration.meta.json: Expected property name or '}' in JSON at position 1 (line 1 column 2)]`,
+    );
+    expect(() => parseNarration("{}", file)).toThrowErrorMatchingInlineSnapshot(
+      `[LonimError: output/demo/narration.meta.json: #0 (chapters) expected array, received: undefined | #1 (cues) expected array, received: undefined | #2 (duration_seconds) expected number, received: undefined | #3 (sample_rate) expected number, received: undefined]`,
+    );
+    expect(() => parseNarration("{", file)).toThrow(
+      expect.objectContaining({ hint: "run `lonim narrate <project>` to write it again" }),
+    );
   });
 });
