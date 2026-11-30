@@ -8,7 +8,6 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import type {
-  ClockCapability,
   EngineCapability,
   EnvCapability,
   FsCapability,
@@ -26,7 +25,7 @@ import { LOTTIE_FPS, cueWindow, readNarration, chapterAt, chapterSeconds, chapte
 import type { CheckDocument, DiagnosticsDocument, ValidateDocument } from "./parsers.ts";
 import type { Diagnostic } from "./problems.ts";
 import { Problems, diagnosticJson, diagnosticsOf, error, isError, warning, withSources } from "./problems.ts";
-import { Progress, clock } from "./progress.ts";
+import { Progress } from "./progress.ts";
 import type { Workspace, Project } from "./project.ts";
 import { exists, chapterIndex } from "./project.ts";
 import { grab, motion, parallel, pngs, stillTimes, tile } from "./stills.ts";
@@ -47,8 +46,6 @@ import {
 export const FINAL_FPS = 15;
 /** Frames per second of drafts (`render --draft`, `chapter` without `--final`). */
 export const DRAFT_FPS = 5;
-
-const seconds = (capabilities: Capabilities<ClockCapability>): number => capabilities.clock.now() / 1000;
 
 /** The text of thrown problems: each diagnostic rendered, as the Rust tools printed them. */
 export function problemsText(capabilities: Capabilities<EngineCapability>, e: unknown): string {
@@ -418,21 +415,17 @@ export async function validate(
 const chapterVideo = (folder: string, name: string): string => path.join(folder, `${name}.mp4`);
 
 /** Renders chapters `targets` in parallel into `folder`, holding the heavy lock; `done` runs
- * as each one finishes, with its report or the error that stopped it. Resolves with the
- * seconds the renders took. */
+ * as each one finishes, with its report or the error that stopped it. */
 async function renderChapters(
-  capabilities: Capabilities<
-    ClockCapability | EnvCapability | FsCapability | LocksCapability | RenderCapability | RunnerCapability
-  >,
+  capabilities: Capabilities<EnvCapability | FsCapability | LocksCapability | RenderCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
   n: Narrated,
   targets: readonly number[],
   options: { fps: number; folder: string },
   done: (index: number, result: { report: Report } | { error: unknown }) => void,
-): Promise<number> {
+): Promise<void> {
   return withHeavy(capabilities, async () => {
-    const started = seconds(capabilities);
     await parallel(
       targets,
       capabilities.env.parallelism,
@@ -451,7 +444,6 @@ async function renderChapters(
       },
       done,
     );
-    return seconds(capabilities) - started;
   });
 }
 
@@ -460,7 +452,6 @@ async function renderChapters(
  * final video. */
 async function render(
   capabilities: Capabilities<
-    | ClockCapability
     | EngineCapability
     | EnvCapability
     | FsCapability
@@ -480,22 +471,19 @@ async function render(
   const n = await narrated(capabilities, project);
   const folder = path.join(n.directory, `chapters-${String(fps)}fps`);
   const targets = indexes(n.names, only);
-  const progress = new Progress(
-    targets.reduce((sum, i) => sum + chapterSeconds(n.narration, i), 0),
-    seconds(capabilities),
-  );
+  const progress = new Progress(targets.length);
   let failed = false;
   let warnings = 0;
   await renderChapters(capabilities, workspace, project, n, targets, { fps, folder }, (index, result) => {
     const audio = chapterSeconds(n.narration, index);
-    progress.advance(audio);
+    progress.advance();
     const name = n.names[index] ?? "";
     if ("report" in result) {
-      const line = progress.line(seconds(capabilities), `${name}: rendered (${audio.toFixed(0)} s of audio)`);
+      const line = progress.line(`${name}: rendered (${audio.toFixed(0)} s of audio)`);
       printChapter(capabilities, line, result.report.findings);
       warnings += result.report.findings.length;
     } else {
-      capabilities.log.out(progress.line(seconds(capabilities), `${name}: FAILED`));
+      capabilities.log.out(progress.line(`${name}: FAILED`));
       capabilities.log.out(problemsText(capabilities, result.error));
       failed = true;
     }
@@ -517,7 +505,6 @@ async function render(
 /** `lonim render`: `render` holding the project lock. */
 export async function renderCommand(
   capabilities: Capabilities<
-    | ClockCapability
     | EngineCapability
     | EnvCapability
     | FsCapability
@@ -734,7 +721,6 @@ export async function status(
 /** `lonim build`: narrate, check, lint, render; it stops at the first failure. */
 export async function build(
   capabilities: Capabilities<
-    | ClockCapability
     | EngineCapability
     | EnvCapability
     | FsCapability
@@ -751,10 +737,8 @@ export async function build(
   const stop = (step: string, why: string): Problems =>
     new Problems([error(`E-BUILD-${step.toUpperCase()}`, `build ${slug}: stopped at ${step}: ${why}`)]);
   return withProjectLock(capabilities, slug, async () => {
-    const started = seconds(capabilities);
-    const elapsed = (): string => clock(seconds(capabilities) - started);
     const attempt = async <T>(step: string, f: () => Promise<T>): Promise<T> => {
-      capabilities.log.out(`== ${step} (${elapsed()} elapsed)`);
+      capabilities.log.out(`== ${step}`);
       try {
         return await f();
       } catch (e) {
@@ -769,7 +753,7 @@ export async function build(
       throw stop("lint", "fix the chapter problems above");
     }
     const video = await attempt("render", () => render(capabilities, workspace, project, false, [], false));
-    capabilities.log.out(`build ${slug}: ${video} (${elapsed()} elapsed)`);
+    capabilities.log.out(`build ${slug}: ${video}`);
     return true;
   });
 }

@@ -31,16 +31,16 @@ fn meta() -> Meta {
       "cues": [
         {"text": "Title.", "start_frame": 0, "speech_start_frame": 2400, "end_frame": 40000},
         {"text": "A heading.", "start_frame": 48000, "speech_start_frame": 50000, "end_frame": 90000},
-        {"text": "A bank owns loans. It owes deposits.", "start_frame": 96000,
+        {"text": "A line ends there. It then restarts.", "start_frame": 96000,
          "speech_start_frame": 100000, "end_frame": 280000,
          "words": [
            {"text": "A", "char": 0, "start_frame": 100000},
-           {"text": "bank", "char": 2, "start_frame": 110000},
-           {"text": "owns", "char": 7, "start_frame": 130000},
-           {"text": "loans", "char": 12, "start_frame": 150000},
+           {"text": "line", "char": 2, "start_frame": 110000},
+           {"text": "ends", "char": 7, "start_frame": 130000},
+           {"text": "there", "char": 12, "start_frame": 150000},
            {"text": "It", "char": 19, "start_frame": 190000},
-           {"text": "owes", "char": 22, "start_frame": 200000},
-           {"text": "deposits", "char": 27, "start_frame": 220000}
+           {"text": "then", "char": 22, "start_frame": 200000},
+           {"text": "restarts", "char": 27, "start_frame": 220000}
          ]}
       ]
     }"#;
@@ -72,16 +72,16 @@ impl FrameSink for Count {
 }
 
 /// The chapter of `meta()`: the heading, then one paragraph of two `say`
-/// rows. `between` runs after the first `say` ("A bank owns loans.").
+/// rows. `between` runs after the first `say` ("A line ends there.").
 /// Returns what `finish` returned.
 fn written(s: &mut Chapter, between: &dyn Fn(&mut Chapter)) -> Result<(), Diagnostic> {
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
     s.paragraph(&here!()).unwrap();
-    s.say(&here!(), "A bank owns loans.").unwrap();
+    s.say(&here!(), "A line ends there.").unwrap();
     s.show(&here!(), "something appears").unwrap();
     between(s);
-    s.say(&here!(), "It owes deposits.").unwrap();
-    s.open(&here!(), "the deposits block rises").unwrap();
+    s.say(&here!(), "It then restarts.").unwrap();
+    s.open(&here!(), "the second line rises").unwrap();
     s.finish()
 }
 
@@ -125,7 +125,7 @@ fn chapter_has_exactly_its_frames() {
         let mut s =
             Chapter::new(&meta(), 1, theme(), options, Some(Box::new(Count(count.clone()))))
                 .unwrap();
-        written(&mut s, &|s| s.play(&here!(), fade_in(&label("loans", 21.0)))).unwrap();
+        written(&mut s, &|s| s.play(&here!(), fade_in(&label("label", 21.0)))).unwrap();
         // round(288000/24000*fps) - round(48000/24000*fps)
         let expected = (12.0 * fps).round() as usize - (2.0 * fps).round() as usize;
         assert_eq!(*count.borrow(), expected);
@@ -149,10 +149,10 @@ fn code_below_a_say_starts_on_its_first_word() {
     two_passes(&|s| {
         s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
         s.paragraph(&here!()).unwrap();
-        s.say(&here!(), "A bank owns loans.").unwrap();
-        s.say(&here!(), "It owes deposits.").unwrap();
+        s.say(&here!(), "A line ends there.").unwrap();
+        s.say(&here!(), "It then restarts.").unwrap();
         start.set(s.time());
-        s.show(&here!(), "deposits appear").unwrap();
+        s.show(&here!(), "the second line appears").unwrap();
         s.finish().unwrap();
     });
     // "It" at sample 190000 is frame round(118.75) = 119; the chapter starts at frame 30.
@@ -165,7 +165,7 @@ fn the_text_pass_collects_script_and_storyboard() {
     assert_eq!(text.heading, "A heading");
     assert_eq!(text.metaphor, "a sheet");
     let p = &text.paragraphs[0];
-    assert_eq!(p.text(), "A bank owns loans. It owes deposits.");
+    assert_eq!(p.text(), "A line ends there. It then restarts.");
     assert_eq!(p.moves.len(), 2);
     assert!(p.moves[0].done && !p.moves[1].done);
     assert_eq!(p.moves[1].say, Some(1));
@@ -179,11 +179,11 @@ fn late_code_is_reported_at_its_say() {
     let s = two_passes(&|s| {
         s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
         s.paragraph(&here!()).unwrap();
-        s.say(&here!(), "A bank owns loans.").unwrap();
+        s.say(&here!(), "A line ends there.").unwrap();
         s.hold(&here!(), 6.0);
-        s.say(&here!(), "It owes deposits.").unwrap();
-        s.show(&here!(), "loans appear").unwrap();
-        s.play(&here!(), fade_in(&label("loans", 21.0)));
+        s.say(&here!(), "It then restarts.").unwrap();
+        s.show(&here!(), "the label appears").unwrap();
+        s.play(&here!(), fade_in(&label("label", 21.0)));
         s.finish().unwrap();
     });
     assert!(
@@ -213,7 +213,7 @@ fn stale_narration_fails() {
     assert!(error.message.contains("out of date"), "{error:?}");
 }
 
-/// Plays `objects` in after "A bank owns loans.", holds 2 s, and returns the LAYOUT lines.
+/// Plays `objects` in after "A line ends there.", holds 2 s, and returns the LAYOUT lines.
 fn audit(objects: Vec<Mob>) -> Vec<String> {
     let s = run(None, &|s| {
         s.play(&here!(), objects.iter().map(fade_in).collect::<Vec<_>>().run_time(0.5));
@@ -225,7 +225,7 @@ fn audit(objects: Vec<Mob>) -> Vec<String> {
 #[test]
 fn clean_frame_has_no_warnings() {
     let big = rectangle(9.0, 4.0).move_to([0.0, 0.0]);
-    assert!(audit(vec![big, label("loans", 21.0).move_to([0.0, 0.0])]).is_empty());
+    assert!(audit(vec![big, label("label", 21.0).move_to([0.0, 0.0])]).is_empty());
 }
 
 #[test]

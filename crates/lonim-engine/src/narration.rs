@@ -116,16 +116,16 @@ mod tests {
 
     fn cue(words: bool) -> Cue {
         Cue {
-            text: "A bank owns loans.".into(),
+            text: "A line ends there.".into(),
             start_frame: 0,
             speech_start_frame: Some(100),
             end_frame: 1900,
             words: words.then(|| {
                 vec![
                     Word { text: "A".into(), char: 0, start_frame: 100 },
-                    Word { text: "bank".into(), char: 2, start_frame: 300 },
-                    Word { text: "owns".into(), char: 7, start_frame: 800 },
-                    Word { text: "loans".into(), char: 12, start_frame: 1200 },
+                    Word { text: "line".into(), char: 2, start_frame: 300 },
+                    Word { text: "ends".into(), char: 7, start_frame: 800 },
+                    Word { text: "there".into(), char: 12, start_frame: 1200 },
                 ]
             }),
         }
@@ -133,7 +133,7 @@ mod tests {
 
     #[test]
     fn positions_start_on_their_word() {
-        // "owns" starts at character 7; inside "bank" (3) is on "bank".
+        // "ends" starts at character 7; inside "line" (3) is on "line".
         assert_eq!(sample_at(&cue(true), 7), 800);
         assert_eq!(sample_at(&cue(true), 3), 300);
         assert_eq!(sample_at(&cue(true), 18), 1900);

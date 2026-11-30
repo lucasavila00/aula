@@ -40,58 +40,55 @@ The `lonim` field of `package.json` makes its folder a workspace. It names the e
 | `output` | The output folder. Each project writes to `<output>/<slug>/`.                                       |
 | `theme`  | A module specifier, resolved from the workspace root. Its `theme` export styles the title card, the chapter cards and the docked heading. Refer to [Kits](./kits.md#themes). |
 
-The entry module of this repository:
+An entry module that lists the two projects of this page:
 
-<!-- snippet: packages/example-videos/index.ts -->
+<!-- snippet: packages/doc-examples/entry.ts -->
 ```ts
-// The projects of this workspace, in order: `lonim` loads this module.
-import bankFundingAndSolvency from "./projects/bank-funding-and-solvency/index.ts";
-import twoColumns from "./examples/two-columns/index.ts";
-import twoColumnsDraft from "./examples/two-columns-draft/index.ts";
-import equityFormula from "./examples/equity-formula/index.ts";
+// An entry module: its default export lists the projects, in order.
+import firstVideo from "../example-videos/examples/first-video/index.ts";
+import firstVideoDraft from "../example-videos/examples/first-video-draft/index.ts";
 
-export default [bankFundingAndSolvency, twoColumns, twoColumnsDraft, equityFormula];
+export default [firstVideo, firstVideoDraft];
 ```
 
 Run each command from the workspace as `pnpm lonim <command>`.
 
 ## Write a first project
 
-A project is one module whose default export comes from `defineProject`. It makes one video. It has a title, a source article, a storyboard header and the chapters in order. Each chapter is one module, with any file name. Commands name a project by the slug of its title (`two-columns-draft`) or by its index in the entry's list.
+A project is one module whose default export comes from `defineProject`. It makes one video. It has a title, a source article, a storyboard header and the chapters in order. Each chapter is one module, with any file name. Commands name a project by the slug of its title (`first-video-draft`) or by its index in the entry's list.
 
-<!-- snippet: packages/example-videos/examples/two-columns-draft/index.ts -->
+<!-- snippet: packages/example-videos/examples/first-video-draft/index.ts -->
 ```ts
 import { defineProject } from "@beff/lonim";
-import aBankInTwoColumns from "./a-bank-in-two-columns.ts";
+import doubleTheSide from "./double-the-side.ts";
 
 export default defineProject({
-  title: "Two Columns (draft)",
+  title: "First Video (draft)",
   article: "packages/lonim/README.md",
-  storyboard: `A tiny example project for tests: one balance sheet, a few seconds of video. Units are schematic.`,
-  chapters: [aBankInTwoColumns],
+  storyboard: `The script and the storyboard notes of the first example, with no animation code.`,
+  chapters: [doubleTheSide],
 });
 ```
 
 Write the script and the storyboard notes first, with no animation code. Each `show(note)` with no function is an open move: it has no animation yet:
 
-<!-- snippet: packages/example-videos/examples/two-columns-draft/a-bank-in-two-columns.ts -->
+<!-- snippet: packages/example-videos/examples/first-video-draft/double-the-side.ts -->
 ```ts
 import { defineChapter, paragraph, say, show } from "@beff/lonim";
 
 export default defineChapter({
-  heading: "A bank in two columns",
-  metaphor: "the bank as a two-column balance sheet.",
+  heading: "Double the side",
+  metaphor: "a square tiled with unit squares.",
   rows: () => [
     paragraph(),
-    say("A bank owns loans. On the other side,"),
-    show("the loans block rises on the left, matched by gold equity on the right"),
-    say("it owes deposits."),
-    show("a deposits block slides under the equity, which shrinks to the gap above it"),
+    say("A square with sides of one unit has an area of one."),
+    show("a yellow unit square fades in, with its area under it"),
 
     paragraph(),
-    say("So"),
-    say("equity is the gap between them."),
-    show("the gold equity block pulses"),
+    say("Now double the length of each side."),
+    show("three more unit squares grow beside it, into a square of side two"),
+    say("The new square holds four unit squares, so its area is four."),
+    show("the area under the square changes from one to four"),
   ],
 });
 ```
@@ -101,7 +98,7 @@ Refer to [Chapters](./chapters.md) for each call, and to [GUIDE.md](../packages/
 ## Check the script
 
 ```bash
-pnpm lonim check two-columns-draft
+pnpm lonim check first-video-draft
 ```
 
 `check` validates the script and the storyboard notes. It needs no narration: it estimates the timings from the text. It prints each problem as a diagnostic, the narration length, and the number of open moves. Refer to [Errors](./errors.md).
@@ -119,14 +116,14 @@ pnpm lonim web
 Give each `show` its move: `show(note, (s) => { … })`. Do not change the strings. Objects for the whole chapter go before `return [` in `rows`. The finished chapter of this example is in the [README](../README.md#example). Check one chapter with stills, without a full build:
 
 ```bash
-pnpm lonim lint two-columns
-pnpm lonim chapter two-columns 1
+pnpm lonim lint first-video
+pnpm lonim chapter first-video 1
 ```
 
 ## Build the video
 
 ```bash
-pnpm lonim build two-columns
+pnpm lonim build first-video
 ```
 
 `build` narrates, checks, lints, renders and assembles `video.mp4`. It stops at the first failure and gives the reason. Its lint step fails while a move is open. Refer to [CLI](./cli.md#build).

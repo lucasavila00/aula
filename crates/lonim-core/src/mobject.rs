@@ -9,7 +9,7 @@
 //! family, placing (`move_to`, `next_to`, `to_corner`, `scale`, `stretch`) moves every
 //! point, and styling (`set_fill`, `set_opacity`, ...) sets the whole family. Placing
 //! and styling methods return the handle, so they chain:
-//! `T("loans", 20.0).move_to([0.0, 1.0])`.
+//! `T("label", 20.0).move_to([0.0, 1.0])`.
 
 use std::cell::{Ref, RefCell, RefMut};
 use std::rc::Rc;
@@ -407,7 +407,7 @@ impl Mob {
         if w > 0.0 { self.scale(width / w) } else { self.clone() }
     }
 
-    /// Shrinks uniformly to at most `width`; never grows (`kit.T(width=...)`).
+    /// Shrinks uniformly to at most `width`; never grows.
     pub fn fit_width(&self, width: f64) -> Mob {
         if self.width() > width { self.scale_to_fit_width(width) } else { self.clone() }
     }

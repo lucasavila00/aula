@@ -60,7 +60,7 @@ The chapter or kit code failed in JavaScript. The diagnostic gives the chapter l
 ### `E-JS-REFERENCE`
 
 - Cause: a name is not defined.
-- Fix: run `tsc`: it names the wrong name. Engine names are on `m` (`m.Circle`), and kit names are on the kit object (`kit.BalanceSheet`).
+- Fix: run `tsc`: it names the wrong name. Engine names are on `m` (`m.Circle`). Kit names are on the object that the kit exports.
 
 ### `E-JS-TYPE`
 
@@ -211,7 +211,7 @@ error[E-CHAPTER-ROW-IN-MOVE]: say: called while a move runs
 ### `E-PROJECT-ENTRY`
 
 - Cause: the default export of the entry module is not a list of `defineProject` values.
-- Fix: write `export default [bank, twoColumns];` with the default exports of the project modules.
+- Fix: write `export default [firstVideo, secondVideo];` with the default exports of the project modules.
 
 ### `E-PROJECT-CHAPTER`
 
