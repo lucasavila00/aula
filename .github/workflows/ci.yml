@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  pull_request:
+  # Also check main after each merge: a PR can merge before its own run ends.
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # One job: the setup and caches (Rust, uv, pnpm, the Kokoro model, Chromium) happen once.
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      # rustup reads rust-toolchain.toml: the pinned toolchain and the wasm32 target.
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.6"
+          enable-cache: true
+          prune-cache: false
+          cache-dependency-glob: packages/lonim-cli/narration/uv.lock
+      # Narration downloads Kokoro v1.0 on first use, into .cache/lonim/models.
+      - uses: actions/cache@v4
+        with:
+          path: .cache/lonim/models/kokoro-v1.0
+          key: kokoro-v1.0-model-files-v1.1
+      # The CLI encodes the videos and the narration MP3 with ffmpeg.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      # pnpm's version comes from packageManager in the root package.json.
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+      # The install builds the engine component (the prepare script of packages/lonim).
+      - run: pnpm install --frozen-lockfile
+
+      - name: Rust
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo test --workspace --locked
+      - name: Python (narration)
+        working-directory: packages/lonim-cli/narration
+        run: |
+          uv sync --locked
+          uv run --locked ruff check .
+          uv run --locked ruff format --check .
+          uv run --locked python -m unittest discover -s tests -v
+      - name: TypeScript
+        run: |
+          pnpm format:check
+          pnpm typecheck
+          pnpm lint
+          pnpm diy:check
+          pnpm test
+      # Every scene of every recipe and example runs: check, lint when narrated, guard.
+      - run: pnpm lonim validate
+      - name: Pack the npm packages
+        run: |
+          pnpm --filter @beff/lonim build
+          pnpm --filter @beff/lonim-cli build
+
+      # The web player in Chromium, against the Node server: one build of an example.
+      - name: Read the Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-headless-shell-${{ steps.playwright.outputs.version }}
+      - run: pnpm exec playwright install --only-shell chromium
+      # Built before Playwright starts the server, so the server starts within its timeout.
+      - run: cargo build --release --locked -q -p lonim-render
+      - run: pnpm test:web

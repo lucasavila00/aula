@@ -1,0 +1,232 @@
+//! More Manim animations and live values: [`move_along_path`], [`rotate`],
+//! [`fade_transform`], [`fade_out_to`], [`ValueTracker`] and
+//! [`always_redraw`]. Updaters themselves are on [`Mob`] (`add_updater`); the engine
+//! runs them on every frame.
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use crate::anim::{Anim, Animation, Morph, Stage};
+use crate::geometry::P;
+use crate::mobject::Mob;
+use crate::path::Path;
+use crate::rate::{Rate, smooth};
+
+// --- MoveAlongPath -------------------------------------------------------------------
+
+struct AlongPath {
+    mob: Mob,
+    path: Path,
+    rate: Rate,
+}
+
+impl Animation for AlongPath {
+    fn begin(&mut self, _stage: &mut Stage) {}
+    fn interpolate(&mut self, alpha: f64) {
+        self.mob.move_to(self.path.point_from_proportion((self.rate)(alpha)));
+    }
+    fn finish(&mut self, _stage: &mut Stage) {
+        self.interpolate(1.0);
+    }
+    fn mobject(&self) -> Option<Mob> {
+        Some(self.mob.clone())
+    }
+    fn set_rate(&mut self, rate: Rate) {
+        self.rate = rate;
+    }
+    fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
+}
+
+/// Manim `MoveAlongPath(mob, path)`: the centre of `mob` follows `path` by arc length.
+pub fn move_along_path(mob: &Mob, path: &Mob) -> Anim {
+    let path = path.node().path.clone();
+    Anim(Box::new(AlongPath { mob: mob.clone(), path, rate: smooth }))
+}
+
+// --- Rotate --------------------------------------------------------------------------
+
+struct Rotation {
+    mob: Mob,
+    angle: f64,
+    about: P,
+    start: Vec<(Mob, Path)>,
+    rate: Rate,
+}
+
+impl Animation for Rotation {
+    fn begin(&mut self, _stage: &mut Stage) {
+        self.start =
+            self.mob.family().into_iter().map(|m| (m.clone(), m.node().path.clone())).collect();
+    }
+    fn interpolate(&mut self, alpha: f64) {
+        let (s, c) = (self.angle * (self.rate)(alpha)).sin_cos();
+        let o = self.about;
+        for (m, p) in &self.start {
+            let mut p = p.clone();
+            p.map(&|q: P| {
+                let d = [q[0] - o[0], q[1] - o[1]];
+                [o[0] + d[0] * c - d[1] * s, o[1] + d[0] * s + d[1] * c]
+            });
+            m.node_mut().path = p;
+        }
+    }
+    fn finish(&mut self, _stage: &mut Stage) {
+        self.interpolate(1.0);
+    }
+    fn mobject(&self) -> Option<Mob> {
+        Some(self.mob.clone())
+    }
+    fn set_rate(&mut self, rate: Rate) {
+        self.rate = rate;
+    }
+    fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
+}
+
+/// Manim `Rotate(mob, angle, about_point=about)`: turns along the arc.
+pub fn rotate(mob: &Mob, angle: f64, about: P) -> Anim {
+    Anim(Box::new(Rotation { mob: mob.clone(), angle, about, start: vec![], rate: smooth }))
+}
+
+// --- fades ---------------------------------------------------------------------------
+
+/// Manim `FadeTransform(a, b)`: `a` stretches onto `b` while fading out, and `b`
+/// grows from `a`'s box while fading in; then `b` replaces `a`, which is restored.
+pub fn fade_transform(a: &Mob, b: &Mob) -> Anim {
+    let ghost = b.copy();
+    let group = Mob::group([a.clone(), ghost]);
+    let start = Box::new(|g: &Mob| {
+        let s = g.copy();
+        let (from, to) = (s.child(0), s.child(1));
+        to.replace_stretched(&from).set_opacity(0.0);
+        s
+    });
+    let end = Box::new(|g: &Mob| {
+        let e = g.copy();
+        let (from, to) = (e.child(0), e.child(1));
+        from.replace_stretched(&to).set_opacity(0.0);
+        e
+    });
+    let mut m = Morph::new(&group, start, end);
+    m.introducer = true;
+    m.remover = true;
+    m.restore_after_remove = true;
+    m.replace_with = Some(b.clone());
+    Anim(Box::new(m))
+}
+
+/// Manim `FadeOut(m, target_position=point)`: fades out while moving to `point`.
+pub fn fade_out_to(mob: &Mob, point: P) -> Anim {
+    let mut m =
+        Morph::new(mob, Box::new(Mob::copy), Box::new(move |m| m.copy().move_to(point).fade(1.0)));
+    m.remover = true;
+    m.restore_after_remove = true;
+    Anim(Box::new(m))
+}
+
+// --- ValueTracker --------------------------------------------------------------------
+
+/// Manim `ValueTracker`: a number that animations change and updaters read. It is not
+/// drawn and not on stage. Clones share the value.
+#[derive(Clone, Debug)]
+pub struct ValueTracker(Rc<Cell<f64>>);
+
+impl ValueTracker {
+    /// A tracker holding `value`.
+    pub fn new(value: f64) -> ValueTracker {
+        ValueTracker(Rc::new(Cell::new(value)))
+    }
+    /// The value now.
+    pub fn get_value(&self) -> f64 {
+        self.0.get()
+    }
+    /// Sets the value now.
+    pub fn set_value(&self, value: f64) {
+        self.0.set(value);
+    }
+    /// Manim `tracker.animate.set_value(value)`.
+    pub fn animate_to(&self, value: f64) -> Anim {
+        Anim(Box::new(Track { cell: self.0.clone(), from: 0.0, to: value, rate: smooth }))
+    }
+    /// Manim `tracker.animate.increment_value(delta)`.
+    pub fn animate_by(&self, delta: f64) -> Anim {
+        self.animate_to(self.get_value() + delta)
+    }
+}
+
+struct Track {
+    cell: Rc<Cell<f64>>,
+    from: f64,
+    to: f64,
+    rate: Rate,
+}
+
+impl Animation for Track {
+    fn begin(&mut self, _stage: &mut Stage) {
+        self.from = self.cell.get();
+    }
+    fn interpolate(&mut self, alpha: f64) {
+        self.cell.set(self.from + (self.to - self.from) * (self.rate)(alpha));
+    }
+    fn finish(&mut self, _stage: &mut Stage) {
+        self.cell.set(self.to);
+    }
+    fn mobject(&self) -> Option<Mob> {
+        None
+    }
+    fn set_rate(&mut self, rate: Rate) {
+        self.rate = rate;
+    }
+    fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
+}
+
+/// Manim `always_redraw(make)`: an object rebuilt by `make` on every frame.
+pub fn always_redraw(make: impl Fn() -> Mob + 'static) -> Mob {
+    let m = make();
+    let holder = Mob::group([]);
+    holder.become_copy_of(&m);
+    holder.add_updater(move |h, _| {
+        h.become_copy_of(&make());
+    });
+    holder
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::shapes::{line, rectangle};
+
+    fn play(mut a: Anim, stage: &mut Stage, frames: usize) {
+        a.0.begin(stage);
+        for k in 0..frames {
+            a.0.interpolate((k + 1) as f64 / frames as f64);
+        }
+        a.0.finish(stage);
+    }
+
+    #[test]
+    fn motions_and_trackers() {
+        let mut stage = Stage::default();
+        let r = rectangle(0.2, 0.2);
+        play(move_along_path(&r, &line([0.0, 0.0], [2.0, 0.0])), &mut stage, 4);
+        assert!((r.x() - 2.0).abs() < 1e-9);
+
+        let t = ValueTracker::new(0.2);
+        let drawn = always_redraw({
+            let t = t.clone();
+            move || line([0.0, 0.0], [1.0, t.get_value()])
+        });
+        play(t.animate_to(1.0), &mut stage, 3);
+        drawn.update(0.1);
+        assert!((drawn.top() - 1.0).abs() < 1e-9);
+
+        let (a, b) = (rectangle(1.0, 1.0), rectangle(2.0, 2.0).shift([3.0, 0.0]));
+        stage.add(&a);
+        play(
+            crate::anim::succession(vec![fade_transform(&a, &b), crate::anim::fade_out(&b)]),
+            &mut stage,
+            6,
+        );
+        assert!(stage.mobjects.is_empty());
+        assert!((a.width() - 1.0).abs() < 1e-9);
+    }
+}

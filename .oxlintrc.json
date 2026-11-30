@@ -1,0 +1,130 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "typescript",
+    "unicorn",
+    "oxc",
+    "import",
+    "vitest"
+  ],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "typescript/ban-ts-comment": [
+      "error",
+      {
+        "ts-ignore": "allow-with-description",
+        "ts-expect-error": "allow-with-description"
+      }
+    ],
+    "no-restricted-properties": [
+      "error",
+      {
+        "object": "vi",
+        "property": "mock",
+        "message": "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md)."
+      },
+      {
+        "object": "vi",
+        "property": "doMock",
+        "message": "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md)."
+      },
+      {
+        "object": "vi",
+        "property": "doUnmock",
+        "message": "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md)."
+      },
+      {
+        "object": "vi",
+        "property": "unmock",
+        "message": "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md)."
+      },
+      {
+        "object": "vi",
+        "property": "hoisted",
+        "message": "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md)."
+      },
+      {
+        "object": "vi",
+        "property": "spyOn",
+        "message": "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md)."
+      },
+      {
+        "object": "vi",
+        "property": "stubGlobal",
+        "message": "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md)."
+      },
+      {
+        "object": "vi",
+        "property": "stubEnv",
+        "message": "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md)."
+      },
+      {
+        "object": "vi",
+        "property": "useFakeTimers",
+        "message": "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md)."
+      },
+      {
+        "object": "vi",
+        "property": "importMock",
+        "message": "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md)."
+      },
+      {
+        "object": "vi",
+        "property": "importActual",
+        "message": "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md)."
+      },
+      {
+        "object": "vi",
+        "property": "fn",
+        "message": "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md)."
+      },
+      {
+        "object": "vi",
+        "property": "mocked",
+        "message": "Mocks are forbidden: pass a plain fake DIY capability (AGENTS.md)."
+      }
+    ],
+    "no-global-assign": "error",
+    "no-extend-native": "error",
+    "no-restricted-globals": [
+      "error",
+      {
+        "name": "process",
+        "message": "Take it as a DIY capability (fs, clock, spawn, env...) from the entry point; only the entry files touch it."
+      },
+      {
+        "name": "globalThis",
+        "message": "Take it as a DIY capability (fs, clock, spawn, env...) from the entry point; only the entry files touch it."
+      },
+      {
+        "name": "Date",
+        "message": "Take it as a DIY capability (fs, clock, spawn, env...) from the entry point; only the entry files touch it."
+      },
+      {
+        "name": "performance",
+        "message": "Take it as a DIY capability (fs, clock, spawn, env...) from the entry point; only the entry files touch it."
+      }
+    ]
+  },
+  "ignorePatterns": [
+    "**/generated/**",
+    "packages/lonim-cli/web/page/**",
+    "crates/**"
+  ],
+  "overrides": [
+    {
+      "files": [
+        "packages/lonim-cli/src/cli.ts",
+        "packages/lonim/scripts/engine-build.ts",
+        "packages/web-tests/playwright.config.ts"
+      ],
+      "rules": {
+        "no-restricted-globals": "off"
+      }
+    }
+  ]
+}

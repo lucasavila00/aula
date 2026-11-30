@@ -1,0 +1,339 @@
+// The lonim engine as a WebAssembly component: shapes, animations, the narration clock
+// (`scene`), the Lottie recording and the pure text rules. The TypeScript layer
+// (packages/lonim/engine/) gives these Manim CE's names, defaults and option objects;
+// here every argument is required. Every call that can fail returns `result<_, diagnostic>`.
+package lonim:engine;
+
+interface types {
+  /// `[x, y]` in frame units (the frame is 14.2 x 8, y up).
+  type point = tuple<f64, f64>;
+  /// `"#RRGGBB"`.
+  type color = string;
+
+  /// A place in a file: `col` 0 means the whole line.
+  record location { file: string, line: u32, col: u32 }
+  /// A kit frame between the scene line and the failure.
+  record frame { function: string, location: location }
+  /// Another place that matters.
+  record related { label: string, location: location }
+  enum severity { error, warning }
+  /// The one diagnostic format (crates/lonim-diagnostic).
+  record diagnostic {
+    severity: severity,
+    code: string,
+    message: string,
+    location: option<location>,
+    source: option<string>,
+    stack: list<frame>,
+    hint: option<string>,
+    related: list<related>,
+  }
+
+  /// One `say`: the next words of the narration.
+  record say { place: location, text: string }
+  /// One move: a `todo` (done false) or a `show` (done true), after say number `say`.
+  record move { place: location, note: string, done: bool, say: option<u32> }
+  record paragraph-text {
+    place: option<location>,
+    sources: list<string>,
+    mechanism: string,
+    labels: list<string>,
+    says: list<say>,
+    moves: list<move>,
+  }
+  /// What a section scene writes: its part of the script and of the storyboard.
+  record section-text {
+    place: option<location>,
+    heading: string,
+    metaphor: string,
+    paragraphs: list<paragraph-text>,
+  }
+}
+
+/// The JS side: callbacks by id, and the panic report.
+interface host {
+  use types.{point};
+
+  /// The result of a JS check function.
+  variant check-result { fine, problem(string), threw }
+
+  /// Each call runs the JS function `id`; false when it threw (the host keeps the error and
+  /// the export that ran it returns `E-JS-CALLBACK`).
+  call-updater: func(id: u32, dt: f64) -> bool;
+  call-alpha: func(id: u32, alpha: f64) -> bool;
+  call-refit: func(id: u32, scale: f64, old-center: point, new-center: point) -> bool;
+  /// The JS make function of `always-redraw`: it hands its Mobject back through `redrawn`.
+  call-redraw: func(id: u32) -> bool;
+  /// None when it threw or did not return a point.
+  call-point: func(id: u32, p: point) -> option<point>;
+  call-check: func(id: u32) -> check-result;
+  /// The engine no longer holds callback `id`.
+  drop-callback: func(id: u32);
+  /// A Rust panic (an engine bug): the message, before the trap.
+  report-panic: func(message: string);
+}
+
+interface engine {
+  use types.{point, color, diagnostic, location, section-text};
+
+  enum rate-func { linear, smooth, rush-into, rush-from, slow-into, double-smooth, there-and-back }
+
+  /// One node of the picture tree, shared: handles of one node point at the same node.
+  resource mobject {
+    children: func() -> list<mobject>;
+    add: func(m: borrow<mobject>) -> result<_, diagnostic>;
+    remove: func(m: borrow<mobject>) -> result<_, diagnostic>;
+    family: func() -> list<mobject>;
+    contains: func(m: borrow<mobject>) -> bool;
+    has-points: func() -> bool;
+    id: func() -> u32;
+    copy: func() -> mobject;
+    bounds: func() -> option<tuple<point, point>>;
+    critical: func(direction: point) -> result<point, diagnostic>;
+    center: func() -> point;
+    left-point: func() -> point;
+    right-point: func() -> point;
+    top-point: func() -> point;
+    bottom-point: func() -> point;
+    x: func() -> f64;
+    y: func() -> f64;
+    width: func() -> f64;
+    height: func() -> f64;
+    left: func() -> f64;
+    right: func() -> f64;
+    top: func() -> f64;
+    bottom: func() -> f64;
+    start: func() -> result<point, diagnostic>;
+    end: func() -> result<point, diagnostic>;
+    is-closed: func() -> bool;
+    bezier-tuples: func() -> list<tuple<point, point, point, point>>;
+    point-from-proportion: func(alpha: f64) -> result<point, diagnostic>;
+    apply-points: func(f: u32) -> result<_, diagnostic>;
+    shift: func(v: point) -> result<_, diagnostic>;
+    scale: func(k: f64) -> result<_, diagnostic>;
+    scale-about: func(k: f64, about: point) -> result<_, diagnostic>;
+    scale-about-edge: func(k: f64, edge: point) -> result<_, diagnostic>;
+    stretch: func(k: f64, dim: u32, edge: point) -> result<_, diagnostic>;
+    stretch-to-fit-height: func(height: f64, edge: point) -> result<_, diagnostic>;
+    stretch-to-fit-width: func(width: f64, edge: point) -> result<_, diagnostic>;
+    scale-to-fit-width: func(width: f64) -> result<_, diagnostic>;
+    scale-to-fit-height: func(height: f64) -> result<_, diagnostic>;
+    fit-width: func(width: f64) -> result<_, diagnostic>;
+    rotate: func(angle: f64) -> result<_, diagnostic>;
+    rotate-about: func(angle: f64, about: point) -> result<_, diagnostic>;
+    move-to: func(p: point) -> result<_, diagnostic>;
+    move-to-mobject: func(other: borrow<mobject>) -> result<_, diagnostic>;
+    move-to-aligned: func(p: point, edge: point) -> result<_, diagnostic>;
+    next-to: func(other: borrow<mobject>, direction: point, buff: f64) -> result<_, diagnostic>;
+    next-to-point: func(p: point, direction: point, buff: f64) -> result<_, diagnostic>;
+    to-corner: func(direction: point, buff: f64) -> result<_, diagnostic>;
+    to-edge: func(direction: point, buff: f64) -> result<_, diagnostic>;
+    align-to: func(other: borrow<mobject>, direction: point) -> result<_, diagnostic>;
+    replace: func(other: borrow<mobject>, dim: u32, stretch: bool) -> result<_, diagnostic>;
+    put-start-and-end-on: func(start: point, end: point) -> result<_, diagnostic>;
+    arrange: func(direction: point, buff: f64) -> result<_, diagnostic>;
+    arrange-in-grid: func(rows: u32, cols: u32, buff: f64) -> result<_, diagnostic>;
+    set-fill: func(color: option<color>, opacity: option<f64>) -> result<_, diagnostic>;
+    set-stroke: func(color: option<color>, width: option<f64>, opacity: option<f64>) -> result<_, diagnostic>;
+    set-color: func(color: color) -> result<_, diagnostic>;
+    set-opacity: func(opacity: f64) -> result<_, diagnostic>;
+    fade: func(darkness: f64) -> result<_, diagnostic>;
+    fill-opacity: func() -> f64;
+    drawn-fill-opacity: func() -> f64;
+    stroke-opacity: func() -> f64;
+    stroke-width: func() -> f64;
+    fill-color: func() -> color;
+    stroke-color: func() -> color;
+    become-points-of: func(other: borrow<mobject>) -> result<_, diagnostic>;
+    become-copy-of: func(other: borrow<mobject>) -> result<_, diagnostic>;
+    take-path: func(other: borrow<mobject>);
+    kind: func() -> string;
+    is-text: func() -> bool;
+    is-arrow: func() -> bool;
+    text: func() -> string;
+    font-size: func() -> f64;
+    class-name: func() -> string;
+    named: func(name: string);
+    mark-exempt: func();
+    mark-dim-ok: func();
+    mark-node: func(on: bool);
+    mark-strike: func();
+    /// Runs JS function `f` (dt) on every frame; with `call-now`, once now with dt 0.
+    add-updater: func(f: u32, call-now: bool) -> result<_, diagnostic>;
+    clear-updaters: func();
+    has-updaters: func() -> bool;
+    update: func(dt: f64) -> result<_, diagnostic>;
+    suspend-updating: func();
+    resume-updating: func();
+    set-check: func(f: u32);
+    set-refit: func(f: u32);
+    refit: func(scale: f64, old-center: point, new-center: point) -> result<_, diagnostic>;
+  }
+
+  /// One animation, played once.
+  resource animation {
+    /// True once it was played or put in another animation.
+    used: func() -> bool;
+    set-rate-func: func(rate: rate-func) -> result<_, diagnostic>;
+    set-lag-ratio: func(lag-ratio: f64) -> result<_, diagnostic>;
+    set-shift: func(v: point) -> result<_, diagnostic>;
+    set-scale: func(k: f64) -> result<_, diagnostic>;
+    set-remover: func() -> result<_, diagnostic>;
+    set-path-arc: func(angle: f64) -> result<_, diagnostic>;
+  }
+
+  resource tracker {
+    constructor(value: f64);
+    get-value: func() -> f64;
+    set-value: func(value: f64) -> result<_, diagnostic>;
+    animate-to: func(value: f64) -> result<animation, diagnostic>;
+    animate-by: func(delta: f64) -> result<animation, diagnostic>;
+  }
+
+  record arrow-options {
+    color: color,
+    stroke-width: f64,
+    buff: f64,
+    tip-length: f64,
+    max-tip-length-to-length-ratio: f64,
+    max-stroke-width-to-length-ratio: f64,
+  }
+
+  // shapes
+  text: func(content: string, size: f64, color: color, bold: bool) -> result<mobject, diagnostic>;
+  v-group: func(children: list<borrow<mobject>>) -> mobject;
+  polygon: func(points: list<point>) -> result<mobject, diagnostic>;
+  polyline: func(points: list<point>) -> result<mobject, diagnostic>;
+  rectangle: func(width: f64, height: f64) -> result<mobject, diagnostic>;
+  rounded-rectangle: func(width: f64, height: f64, radius: f64) -> result<mobject, diagnostic>;
+  square: func(side: f64) -> result<mobject, diagnostic>;
+  arc: func(radius: f64, start-angle: f64, angle: f64) -> result<mobject, diagnostic>;
+  circle: func(radius: f64) -> result<mobject, diagnostic>;
+  dot: func(p: point, radius: f64, color: color) -> result<mobject, diagnostic>;
+  ellipse: func(width: f64, height: f64) -> result<mobject, diagnostic>;
+  annular-sector: func(inner: f64, outer: f64, angle: f64, start-angle: f64) -> result<mobject, diagnostic>;
+  regular-polygon: func(n: u32) -> result<mobject, diagnostic>;
+  triangle: func() -> mobject;
+  star: func(n: u32, outer-radius: f64) -> result<mobject, diagnostic>;
+  line: func(start: point, end: point) -> result<mobject, diagnostic>;
+  smooth-curve: func(points: list<point>) -> result<mobject, diagnostic>;
+  cubic-bezier: func(start: point, handle1: point, handle2: point, end: point) -> result<mobject, diagnostic>;
+  curve-through: func(start: point, handle1: point, handle2: point, end: point, points: list<point>) -> result<mobject, diagnostic>;
+  dashed: func(m: borrow<mobject>, num-dashes: u32) -> mobject;
+  dashed-line: func(start: point, end: point, num-dashes: u32) -> result<mobject, diagnostic>;
+  arrow: func(start: point, end: point, options: arrow-options) -> result<mobject, diagnostic>;
+  double-arrow: func(start: point, end: point, options: arrow-options) -> result<mobject, diagnostic>;
+  vector: func(direction: point, options: arrow-options) -> result<mobject, diagnostic>;
+  tipped-line: func(start: point, end: point, color: color, width: f64, tip: f64, tip-width: f64) -> result<mobject, diagnostic>;
+  background-rectangle: func(m: borrow<mobject>, color: color, fill-opacity: f64, buff: f64) -> result<mobject, diagnostic>;
+  surrounding-rectangle: func(m: borrow<mobject>, color: color, buff: f64) -> result<mobject, diagnostic>;
+  brace: func(m: borrow<mobject>, direction: point) -> result<mobject, diagnostic>;
+  /// Rebuilt by JS function `make` on every frame (and once now).
+  always-redraw: func(make: u32) -> result<mobject, diagnostic>;
+  /// The Mobject that a `call-redraw` made.
+  redrawn: func(m: borrow<mobject>);
+
+  // animations
+  animate-to: func(m: borrow<mobject>, target: borrow<mobject>) -> animation;
+  transform: func(m: borrow<mobject>, target: borrow<mobject>) -> animation;
+  replacement-transform: func(m: borrow<mobject>, target: borrow<mobject>) -> animation;
+  fade-in: func(m: borrow<mobject>) -> animation;
+  fade-out: func(m: borrow<mobject>) -> animation;
+  fade-out-to: func(m: borrow<mobject>, p: point) -> result<animation, diagnostic>;
+  fade-transform: func(a: borrow<mobject>, b: borrow<mobject>) -> animation;
+  create: func(m: borrow<mobject>) -> animation;
+  uncreate: func(m: borrow<mobject>) -> animation;
+  write: func(m: borrow<mobject>) -> animation;
+  draw-border-then-fill: func(m: borrow<mobject>) -> animation;
+  grow-from-point: func(m: borrow<mobject>, p: point) -> result<animation, diagnostic>;
+  grow-from-edge: func(m: borrow<mobject>, edge: point) -> result<animation, diagnostic>;
+  grow-from-center: func(m: borrow<mobject>) -> animation;
+  grow-arrow: func(arrow: borrow<mobject>) -> animation;
+  indicate: func(m: borrow<mobject>) -> animation;
+  circumscribe: func(m: borrow<mobject>, color: color, buff: f64) -> result<animation, diagnostic>;
+  flash: func(p: point, color: color, num-lines: u32, radius: f64, length: f64) -> result<animation, diagnostic>;
+  wiggle: func(m: borrow<mobject>) -> animation;
+  move-along-path: func(m: borrow<mobject>, path: borrow<mobject>) -> animation;
+  rotate: func(m: borrow<mobject>, angle: f64, about: point) -> result<animation, diagnostic>;
+  /// Calls JS function `f` (alpha) on every frame, rate smooth.
+  update-from-alpha: func(m: borrow<mobject>, f: u32) -> animation;
+  animation-group: func(anims: list<borrow<animation>>) -> result<animation, diagnostic>;
+  lagged-start: func(anims: list<borrow<animation>>, lag-ratio: f64) -> result<animation, diagnostic>;
+  succession: func(anims: list<borrow<animation>>) -> result<animation, diagnostic>;
+  /// Plays the animations to their end at once, off stage.
+  settle: func(anims: list<borrow<animation>>) -> result<_, diagnostic>;
+
+  // constants
+  record engine-constants {
+    origin: point, up: point, down: point, left: point, right: point,
+    ul: point, ur: point, dl: point, dr: point,
+    frame-width: f64, frame-height: f64,
+    white: color, black: color, yellow: color,
+  }
+  constants: func() -> engine-constants;
+
+  /// The chrome of a project (its kit exports it): colours and text sizes of the title card,
+  /// the chapter card and the docked section label. The engine owns their layout.
+  record theme {
+    background: color,
+    heading: color,
+    accent: color,
+    docked: color,
+    heading-size: f64,
+    kicker-size: f64,
+    docked-size: f64,
+    number-size: f64,
+  }
+
+  /// One narration section being built: the rows of the scene format.
+  resource scene {
+    /// The text pass of section `section` of `count`: no narration, no frames, no checks.
+    text-pass: static func(section: u32, count: u32, theme: theme) -> result<scene, diagnostic>;
+    /// The render pass of section `section` (`name` names the Lottie) against the narration
+    /// meta JSON; `text` is the section's text pass (none for the title card); `cues` "a-b".
+    render: static func(meta-json: string, theme: theme, section: u32, name: string, fps: f64, lint: bool, cues: option<string>, text: option<section-text>) -> result<scene, diagnostic>;
+    /// Section 0: the title card while the title is spoken.
+    title-card: func() -> result<_, diagnostic>;
+    chapter: func(place: location, heading: string, metaphor: string) -> result<_, diagnostic>;
+    paragraph: func(place: location, sources: list<string>, mechanism: string, labels: list<string>) -> result<_, diagnostic>;
+    say: func(place: location, text: string) -> result<_, diagnostic>;
+    show: func(place: location, note: string) -> result<_, diagnostic>;
+    todo: func(place: location, note: string) -> result<_, diagnostic>;
+    play: func(place: location, anims: list<borrow<animation>>, run-time: f64) -> result<_, diagnostic>;
+    add: func(m: borrow<mobject>) -> result<_, diagnostic>;
+    remove: func(m: borrow<mobject>) -> result<_, diagnostic>;
+    wait: func(place: location, seconds: f64) -> result<_, diagnostic>;
+    fade-all: func(place: location, keep: list<borrow<mobject>>) -> result<_, diagnostic>;
+    canvas: func() -> result<mobject, diagnostic>;
+    time: func() -> result<f64, diagnostic>;
+    /// Pads to the section end and runs the final checks.
+    finish: func() -> result<_, diagnostic>;
+    text: func() -> section-text;
+    /// Text problems that did not stop the scene.
+    problems: func() -> list<diagnostic>;
+    /// The lint findings, after `finish`.
+    report: func() -> list<diagnostic>;
+    /// The Lottie document (JSON text) of the render pass.
+    lottie: func() -> string;
+    frames: func() -> u32;
+    window-start: func() -> option<f64>;
+    section-seconds: func() -> f64;
+  }
+
+  // text rules (pure)
+  /// `# title`, then each section's script; with `places`, the review view.
+  script-markdown: func(title: string, texts: list<section-text>, places: bool) -> string;
+  storyboard-view: func(header: string, texts: list<section-text>) -> string;
+  check: func(texts: list<section-text>, narration-json: string) -> result<list<diagnostic>, diagnostic>;
+  narration-length: func(seconds: f64) -> string;
+  timeline: func(narration-json: string, index: u32, text: section-text) -> result<list<string>, diagnostic>;
+  estimate-narration: func(script: string, readings-json: option<string>) -> result<string, diagnostic>;
+  paragraph-at: func(text: section-text, line: u32) -> option<u32>;
+  near: func(got: string, allowed: list<string>) -> option<string>;
+  render-diagnostic: func(d: diagnostic) -> string;
+}
+
+world lonim {
+  import host;
+  export engine;
+}

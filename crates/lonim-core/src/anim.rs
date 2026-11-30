@@ -1,0 +1,864 @@
+//! Animations, ported from Manim's semantics.
+//!
+//! An [`Anim`] wraps any [`Animation`]. The engine plays animations together: it calls
+//! `begin` on each, then `interpolate` once per frame with the linear progress
+//! (0..=1, the animation applies its own rate function), then `finish`.
+//!
+//! Most animations are a [`Morph`]: every family member with points moves from a start
+//! state to a target state (Manim's `Transform`, after `align_data`). The constructors
+//! below set the two states:
+//!
+//! | Manim | here |
+//! |---|---|
+//! | `Transform(a, b)` | [`transform`] |
+//! | `ReplacementTransform(a, b)` | [`replacement_transform`] |
+//! | `FadeIn(m, shift=v)` / `FadeOut(m, shift=v)` | [`fade_in`], [`fade_out`] + [`Anim::shift`] |
+//! | `GrowFromEdge(m, edge)`, `GrowFromCenter`, `GrowArrow` | [`grow_from_edge`], [`grow_from_center`], [`grow_arrow`] |
+//! | `m.animate.shift(v).set_opacity(0)` | `animate(&m, \|t\| { t.shift(v); t.set_opacity(0.0); })` |
+//! | `MoveToTarget(m)` | [`move_to_target`] |
+//! | `Indicate(m)` | [`indicate`] |
+//! | `Create(m)` / `Uncreate(m)` | [`create`], [`uncreate`] |
+//! | `LaggedStart(*anims, lag_ratio=r)` / `AnimationGroup` | [`lagged_start`], [`group`] |
+//!
+//! Change the rate function with [`Anim::rate`] and the stagger of family members with
+//! [`Anim::lag_ratio`].
+
+use crate::color::YELLOW;
+use crate::geometry::P;
+use crate::mobject::{Mob, Style};
+use crate::path::Path;
+use crate::rate::{Rate, linear, smooth, there_and_back};
+
+/// The scene's list of top-level objects, in drawing order (Manim's `Scene.mobjects`).
+#[derive(Default, Debug)]
+pub struct Stage {
+    /// Top-level objects.
+    pub mobjects: Vec<Mob>,
+}
+
+fn restructure(list: &[Mob], remove: &[Mob]) -> Vec<Mob> {
+    let mut out = Vec::new();
+    for m in list {
+        if remove.contains(m) {
+            continue;
+        }
+        if m.family().iter().any(|f| remove.contains(f)) {
+            // Manim splits a parent whose member is added or removed on its own.
+            out.extend(restructure(&m.children(), remove));
+        } else {
+            out.push(m.clone());
+        }
+    }
+    out
+}
+
+impl Stage {
+    /// Manim's `Scene.add`: moves `m` to the end; a parent that holds `m` (or any of its
+    /// members) is split into its other members.
+    pub fn add(&mut self, m: &Mob) {
+        let family = m.family();
+        self.mobjects = restructure(&self.mobjects, &family);
+        self.mobjects.push(m.clone());
+    }
+
+    /// Manim's `Scene.remove`.
+    pub fn remove(&mut self, m: &Mob) {
+        self.mobjects = restructure(&self.mobjects, std::slice::from_ref(m));
+    }
+
+    /// Runs the updaters of every object on stage (Manim `update_mobjects(dt)`).
+    pub fn update(&self, dt: f64) {
+        for m in self.mobjects.clone() {
+            m.update(dt);
+        }
+    }
+
+    /// Every object on stage and all their members.
+    pub fn family(&self) -> Vec<Mob> {
+        self.mobjects.iter().flat_map(|m| m.family()).collect()
+    }
+
+    /// True when `m` is on stage, alone or inside another object.
+    pub fn contains(&self, m: &Mob) -> bool {
+        self.mobjects.iter().any(|top| top.contains(m))
+    }
+}
+
+/// One animation. See the module documentation.
+pub trait Animation {
+    /// Prepares the start and target states; adds introduced objects to the stage.
+    fn begin(&mut self, stage: &mut Stage);
+    /// Sets the state at linear progress `alpha` (the rate function is applied inside).
+    fn interpolate(&mut self, alpha: f64);
+    /// Sets the final state and removes removed objects from the stage.
+    fn finish(&mut self, stage: &mut Stage);
+    /// The animated object, which the engine adds to the stage if it is not there.
+    fn mobject(&self) -> Option<Mob>;
+    /// Sets the rate function.
+    fn set_rate(&mut self, rate: Rate);
+    /// Sets the stagger between family members (0: all together).
+    fn set_lag_ratio(&mut self, lag_ratio: f64);
+    /// Moves the start (fade in) or end (fade out) state by `v`; others ignore it.
+    fn set_shift(&mut self, _v: P) {}
+    /// Scales the start (fade in) or end (fade out) state by `k`; others ignore it.
+    fn set_scale(&mut self, _k: f64) {}
+    /// Removes the object from the stage at the end (Manim `remover=True`); others
+    /// ignore it.
+    fn set_remover(&mut self) {}
+    /// Moves points along an arc of `angle` radians (Manim `path_arc`); others ignore it.
+    fn set_path_arc(&mut self, _angle: f64) {}
+}
+
+/// A boxed animation.
+pub struct Anim(pub Box<dyn Animation>);
+
+impl Anim {
+    /// The same animation with rate function `rate`.
+    pub fn rate(mut self, rate: Rate) -> Anim {
+        self.0.set_rate(rate);
+        self
+    }
+    /// The same animation with family members staggered by `lag_ratio`.
+    pub fn lag_ratio(mut self, lag_ratio: f64) -> Anim {
+        self.0.set_lag_ratio(lag_ratio);
+        self
+    }
+    /// A fade that also moves by `v` (Manim's `shift=`).
+    pub fn shift(mut self, v: P) -> Anim {
+        self.0.set_shift(v);
+        self
+    }
+    /// A fade that also scales from (in) or to (out) `k` times the size (Manim's
+    /// `scale=`).
+    pub fn scale(mut self, k: f64) -> Anim {
+        self.0.set_scale(k);
+        self
+    }
+    /// The same animation, removing its object from the stage at the end (Manim
+    /// `remover=True`): a piece that lands somewhere and disappears.
+    pub fn remover(mut self) -> Anim {
+        self.0.set_remover();
+        self
+    }
+    /// The same morph, with points travelling along an arc of `angle` radians (Manim
+    /// `path_arc`; negative is clockwise).
+    pub fn path_arc(mut self, angle: f64) -> Anim {
+        self.0.set_path_arc(angle);
+        self
+    }
+}
+
+/// Manim's `get_sub_alpha`: the progress of member `index` of `count`.
+fn sub_alpha(alpha: f64, index: usize, count: usize, lag_ratio: f64, rate: Rate) -> f64 {
+    let full = (count.saturating_sub(1)) as f64 * lag_ratio + 1.0;
+    let raw = (alpha * full - index as f64 * lag_ratio).clamp(0.0, 1.0);
+    rate(raw)
+}
+
+// --- family alignment (Manim's align_data) -------------------------------------------
+
+fn push_self_into_children(m: &Mob) {
+    let copy = m.copy();
+    copy.node_mut().children.clear();
+    m.node_mut().path = Path::default();
+    m.add(&copy);
+}
+
+fn point_child(m: &Mob) -> Mob {
+    let centre = m.get_center();
+    let p = crate::shapes::path(Path::polyline(&[centre], false));
+    p.node_mut().style = m.style();
+    p
+}
+
+fn add_more_children(m: &Mob, n: usize) {
+    if n == 0 {
+        return;
+    }
+    let current = m.children();
+    if current.is_empty() {
+        let points: Vec<Mob> = (0..n).map(|_| point_child(m)).collect();
+        m.node_mut().children = points;
+        return;
+    }
+    let target = current.len() + n;
+    let mut factors = vec![0usize; current.len()];
+    for i in 0..target {
+        factors[i * current.len() / target] += 1;
+    }
+    let mut children = Vec::with_capacity(target);
+    for (child, factor) in current.iter().zip(factors) {
+        children.push(child.clone());
+        for _ in 1..factor {
+            let copy = child.copy();
+            let s = child.style();
+            if s.fill_opacity < 1.0 {
+                copy.set_fill_opacity(0.0);
+            }
+            if s.stroke_opacity < 1.0 {
+                copy.set_stroke_opacity(0.0);
+            }
+            children.push(copy);
+        }
+    }
+    m.node_mut().children = children;
+}
+
+/// Gives `a` and `b` the same tree shape and point counts (Manim's `align_data`).
+pub fn align_data(a: &Mob, b: &Mob) {
+    for (m1, m2) in [(a, b), (b, a)] {
+        if !m1.has_points() && m2.has_points() {
+            push_self_into_children(m2);
+        }
+    }
+    let (n1, n2) = (a.children().len(), b.children().len());
+    add_more_children(a, n2.saturating_sub(n1));
+    add_more_children(b, n1.saturating_sub(n2));
+    let (ca, cb) = (a.get_center(), b.get_center());
+    {
+        let (mut na, mut nb) = (a.node_mut(), b.node_mut());
+        Path::align(&mut na.path, &mut nb.path, ca, cb);
+    }
+    for (x, y) in a.children().iter().zip(b.children()) {
+        align_data(x, &y);
+    }
+}
+
+// --- Morph ------------------------------------------------------------------------
+
+pub(crate) type Build = Box<dyn FnOnce(&Mob) -> Mob>;
+
+/// A morph of `mob` from a start state to a target state. See the module docs.
+pub struct Morph {
+    pub(crate) mob: Mob,
+    pub(crate) make_target: Option<Build>,
+    pub(crate) make_start: Option<Build>,
+    members: Vec<Mob>,
+    start: Vec<(Path, Style)>,
+    target: Vec<(Path, Style)>,
+    pub(crate) rate: Rate,
+    lag_ratio: f64,
+    pub(crate) introducer: bool,
+    pub(crate) remover: bool,
+    pub(crate) restore_after_remove: bool,
+    pub(crate) replace_with: Option<Mob>,
+    pub(crate) shift: P,
+    pub(crate) shift_start: bool,
+    pub(crate) scale: f64,
+    pub(crate) path_arc: f64,
+}
+
+impl Morph {
+    pub(crate) fn new(mob: &Mob, make_start: Build, make_target: Build) -> Morph {
+        Morph {
+            mob: mob.clone(),
+            make_target: Some(make_target),
+            make_start: Some(make_start),
+            members: vec![],
+            start: vec![],
+            target: vec![],
+            rate: smooth,
+            lag_ratio: 0.0,
+            introducer: false,
+            remover: false,
+            restore_after_remove: false,
+            replace_with: None,
+            shift: [0.0, 0.0],
+            shift_start: false,
+            scale: 1.0,
+            path_arc: 0.0,
+        }
+    }
+
+    fn states(m: &Mob) -> Vec<(Path, Style)> {
+        m.family().iter().map(|f| (f.node().path.clone(), f.style())).collect()
+    }
+}
+
+impl Animation for Morph {
+    fn begin(&mut self, stage: &mut Stage) {
+        if self.introducer {
+            stage.add(&self.mob);
+        }
+        self.mob.suspend_updating();
+        let target = (self.make_target.take().expect("begin twice"))(&self.mob);
+        align_data(&self.mob, &target);
+        let start = (self.make_start.take().expect("begin twice"))(&self.mob);
+        if self.scale != 1.0 {
+            if self.shift_start {
+                start.scale(self.scale);
+            } else {
+                target.scale(self.scale);
+            }
+        }
+        let v = self.shift;
+        if v != [0.0, 0.0] {
+            if self.shift_start {
+                start.shift([-v[0], -v[1]]);
+            } else {
+                target.shift(v);
+            }
+        }
+        self.members = self.mob.family();
+        self.start = Morph::states(&start);
+        self.target = Morph::states(&target);
+        assert_eq!(self.start.len(), self.members.len(), "morph start does not match the object");
+        assert_eq!(self.target.len(), self.members.len(), "morph target does not match the object");
+    }
+
+    fn interpolate(&mut self, alpha: f64) {
+        let moving: Vec<usize> = (0..self.members.len())
+            .filter(|&i| !self.start[i].0.is_empty() || !self.target[i].0.is_empty())
+            .collect();
+        for (k, &i) in moving.iter().enumerate() {
+            let mut t = sub_alpha(alpha, k, moving.len(), self.lag_ratio, self.rate);
+            if (t - 1.0).abs() < 1e-9 {
+                t = 1.0;
+            }
+            let (sp, ss) = &self.start[i];
+            let (tp, ts) = &self.target[i];
+            let mut n = self.members[i].node_mut();
+            n.path = if self.path_arc == 0.0 {
+                Path::lerp(sp, tp, t)
+            } else {
+                let angle = self.path_arc;
+                Path::lerp_by(sp, tp, t, |a, b, t| along_arc(a, b, t, angle))
+            };
+            n.style = ss.lerp(ts, t);
+        }
+        // Members without points (text, groups) still take the style: a text faded with
+        // `animate(.., set_opacity(0))` ends invisible.
+        let t = (self.rate)(alpha.clamp(0.0, 1.0));
+        for i in 0..self.members.len() {
+            if self.start[i].0.is_empty() && self.target[i].0.is_empty() {
+                let (_, ss) = &self.start[i];
+                let (_, ts) = &self.target[i];
+                self.members[i].node_mut().style = ss.lerp(ts, if alpha >= 1.0 { 1.0 } else { t });
+            }
+        }
+    }
+
+    fn finish(&mut self, stage: &mut Stage) {
+        self.interpolate(1.0);
+        self.mob.resume_updating();
+        if self.remover {
+            stage.remove(&self.mob);
+            if self.restore_after_remove {
+                self.interpolate(0.0);
+            }
+        }
+        if let Some(replacement) = &self.replace_with {
+            stage.remove(&self.mob);
+            stage.add(replacement);
+        }
+    }
+
+    fn mobject(&self) -> Option<Mob> {
+        Some(self.mob.clone())
+    }
+    fn set_rate(&mut self, rate: Rate) {
+        self.rate = rate;
+    }
+    fn set_lag_ratio(&mut self, lag_ratio: f64) {
+        self.lag_ratio = lag_ratio;
+    }
+    fn set_shift(&mut self, v: P) {
+        self.shift = v;
+    }
+    fn set_scale(&mut self, k: f64) {
+        self.scale = k;
+    }
+    fn set_remover(&mut self) {
+        self.remover = true;
+    }
+    fn set_path_arc(&mut self, angle: f64) {
+        self.path_arc = angle;
+    }
+}
+
+/// Manim's `path_along_arc`: the point from `a` to `b` at `t` on an arc of `angle`.
+fn along_arc(a: P, b: P, t: f64, angle: f64) -> P {
+    use crate::geometry::Vec2Ext;
+    let v = b.sub(a);
+    let half = v.mul(0.5);
+    let centre = a.add(half).add([-half[1], half[0]].mul(1.0 / (angle / 2.0).tan()));
+    let r = a.sub(centre);
+    let (sin, cos) = (angle * t).sin_cos();
+    centre.add([r[0] * cos - r[1] * sin, r[0] * sin + r[1] * cos])
+}
+
+/// Manim `Transform(mob, target)`: `mob` takes the points and style of `target` (which
+/// is not added). `mob` keeps its identity, kinds and text attributes.
+pub fn transform(mob: &Mob, target: &Mob) -> Anim {
+    let target = target.clone();
+    Anim(Box::new(Morph::new(mob, Box::new(Mob::copy), Box::new(move |_| target.copy()))))
+}
+
+/// Manim `ReplacementTransform(mob, target)`: morphs, then `target` takes `mob`'s place.
+pub fn replacement_transform(mob: &Mob, target: &Mob) -> Anim {
+    let t = target.clone();
+    let mut m = Morph::new(mob, Box::new(Mob::copy), Box::new(move |_| t.copy()));
+    m.replace_with = Some(target.clone());
+    Anim(Box::new(m))
+}
+
+/// Manim `m.animate....`: morphs to a copy of `mob` changed by `change`, applied now.
+pub fn animate(mob: &Mob, change: impl FnOnce(&Mob)) -> Anim {
+    let target = mob.copy();
+    change(&target);
+    animate_to(mob, target)
+}
+
+/// Morphs `mob` to `target`, a changed copy of it that the animation takes (Manim's
+/// `.animate` builder: the copy is made first, the builder's methods change it).
+pub fn animate_to(mob: &Mob, target: Mob) -> Anim {
+    Anim(Box::new(Morph::new(mob, Box::new(Mob::copy), Box::new(move |_| target))))
+}
+
+/// Manim `MoveToTarget(m)`: like [`transform`] to `target`, a prepared copy.
+pub fn move_to_target(mob: &Mob, target: &Mob) -> Anim {
+    transform(mob, target)
+}
+
+/// Manim `FadeIn(m)`: adds `mob` and raises it from transparent. Add a motion with
+/// `.shift(v)`: the object arrives moving by `v`.
+pub fn fade_in(mob: &Mob) -> Anim {
+    let mut m = Morph::new(mob, Box::new(|m| m.copy().fade(1.0)), Box::new(Mob::copy));
+    m.introducer = true;
+    m.shift_start = true;
+    Anim(Box::new(m))
+}
+
+/// Manim `FadeOut(m)`: fades `mob` to transparent, then removes it from the stage and
+/// restores its state (so it can be added again).
+pub fn fade_out(mob: &Mob) -> Anim {
+    let mut m = Morph::new(mob, Box::new(Mob::copy), Box::new(|m| m.copy().fade(1.0)));
+    m.remover = true;
+    m.restore_after_remove = true;
+    Anim(Box::new(m))
+}
+
+/// Manim `GrowFromPoint(m, point)`: adds `mob`, grown from nothing at `point`.
+pub fn grow_from_point(mob: &Mob, point: P) -> Anim {
+    let mut m =
+        Morph::new(mob, Box::new(move |m| m.copy().scale(0.0).move_to(point)), Box::new(Mob::copy));
+    m.introducer = true;
+    Anim(Box::new(m))
+}
+
+/// Manim `GrowFromEdge(m, edge)`: grows from the critical point in direction `edge`.
+pub fn grow_from_edge(mob: &Mob, edge: P) -> Anim {
+    grow_from_point(mob, mob.critical(edge))
+}
+
+/// Manim `GrowFromCenter(m)`.
+pub fn grow_from_center(mob: &Mob) -> Anim {
+    grow_from_point(mob, mob.get_center())
+}
+
+/// Manim `GrowArrow(arrow)`: grows from the arrow's tail.
+pub fn grow_arrow(arrow: &Mob) -> Anim {
+    grow_from_point(arrow, arrow.start())
+}
+
+/// Manim `Indicate(m)`: scales by 1.2 and turns yellow, then back (rate
+/// `there_and_back`).
+pub fn indicate(mob: &Mob) -> Anim {
+    let mut m =
+        Morph::new(mob, Box::new(Mob::copy), Box::new(|m| m.copy().scale(1.2).set_color(YELLOW)));
+    m.rate = there_and_back;
+    Anim(Box::new(m))
+}
+
+// --- Create ----------------------------------------------------------------------
+
+/// Manim `Create` / `Uncreate`: draws (or undraws) each member's path from its start,
+/// members one after another (`lag_ratio` 1).
+pub struct Partial {
+    mob: Mob,
+    members: Vec<(Mob, Path)>,
+    rate: Rate,
+    lag_ratio: f64,
+    reverse: bool,
+}
+
+impl Animation for Partial {
+    fn begin(&mut self, stage: &mut Stage) {
+        if !self.reverse {
+            stage.add(&self.mob);
+        }
+        self.members = self
+            .mob
+            .family_with_points()
+            .into_iter()
+            .map(|m| {
+                let p = m.node().path.clone();
+                (m, p)
+            })
+            .collect();
+    }
+    fn interpolate(&mut self, alpha: f64) {
+        let count = self.members.len();
+        for (i, (m, full)) in self.members.iter().enumerate() {
+            let mut t = sub_alpha(alpha, i, count, self.lag_ratio, self.rate);
+            if self.reverse {
+                t = 1.0 - t;
+            }
+            m.node_mut().path = full.partial(0.0, t);
+        }
+    }
+    fn finish(&mut self, stage: &mut Stage) {
+        self.interpolate(1.0);
+        if self.reverse {
+            stage.remove(&self.mob);
+            for (m, full) in &self.members {
+                m.node_mut().path = full.clone();
+            }
+        }
+    }
+    fn mobject(&self) -> Option<Mob> {
+        Some(self.mob.clone())
+    }
+    fn set_rate(&mut self, rate: Rate) {
+        self.rate = rate;
+    }
+    fn set_lag_ratio(&mut self, lag_ratio: f64) {
+        self.lag_ratio = lag_ratio;
+    }
+}
+
+/// Manim `Create(m)`: adds `mob` and draws its strokes from the start.
+pub fn create(mob: &Mob) -> Anim {
+    Anim(Box::new(Partial {
+        mob: mob.clone(),
+        members: vec![],
+        rate: smooth,
+        lag_ratio: 1.0,
+        reverse: false,
+    }))
+}
+
+/// Manim `Uncreate(m)`: undraws `mob`, then removes it.
+pub fn uncreate(mob: &Mob) -> Anim {
+    Anim(Box::new(Partial {
+        mob: mob.clone(),
+        members: vec![],
+        rate: smooth,
+        lag_ratio: 1.0,
+        reverse: true,
+    }))
+}
+
+// --- groups ----------------------------------------------------------------------
+
+/// Manim `AnimationGroup` / `LaggedStart`: animations of equal length, each starting
+/// `lag_ratio` of a length after the previous one; the group's rate is linear.
+pub struct Group {
+    anims: Vec<Anim>,
+    lag_ratio: f64,
+    rate: Rate,
+}
+
+impl Animation for Group {
+    fn begin(&mut self, stage: &mut Stage) {
+        for a in &mut self.anims {
+            if let Some(m) = a.0.mobject()
+                && !stage.contains(&m)
+            {
+                stage.add(&m);
+            }
+            a.0.begin(stage);
+        }
+    }
+    fn interpolate(&mut self, alpha: f64) {
+        let n = self.anims.len();
+        let total = (n.saturating_sub(1)) as f64 * self.lag_ratio + 1.0;
+        let time = (self.rate)(alpha) * total;
+        for (i, a) in self.anims.iter_mut().enumerate() {
+            let start = i as f64 * self.lag_ratio;
+            a.0.interpolate((time - start).clamp(0.0, 1.0));
+        }
+    }
+    fn finish(&mut self, stage: &mut Stage) {
+        for a in &mut self.anims {
+            a.0.finish(stage);
+        }
+    }
+    fn mobject(&self) -> Option<Mob> {
+        None
+    }
+    fn set_rate(&mut self, rate: Rate) {
+        self.rate = rate;
+    }
+    fn set_lag_ratio(&mut self, lag_ratio: f64) {
+        self.lag_ratio = lag_ratio;
+    }
+}
+
+/// Manim `LaggedStart(*anims, lag_ratio=lag_ratio)` (Manim's default lag is 0.05).
+pub fn lagged_start(anims: Vec<Anim>, lag_ratio: f64) -> Anim {
+    Anim(Box::new(Group { anims, lag_ratio, rate: linear }))
+}
+
+/// Manim `AnimationGroup(*anims)`: all together, as one animation.
+pub fn group(anims: Vec<Anim>) -> Anim {
+    lagged_start(anims, 0.0)
+}
+
+// --- succession and alpha updates ----------------------------------------------------
+
+/// Manim `Succession`: animations one after another, each an equal share of the run
+/// time. Each begins only when its turn comes, so it starts from the state the previous
+/// ones left.
+pub struct Succession {
+    anims: Vec<Anim>,
+    rate: Rate,
+    /// Index of the next animation to begin.
+    begun: usize,
+    /// Index of the next animation to finish.
+    done: usize,
+    /// The stage as the sub-animations see it; its changes go to the real stage at the
+    /// end.
+    scratch: Stage,
+    initial: Vec<Mob>,
+}
+
+impl Succession {
+    fn advance_to(&mut self, index: usize) {
+        while self.done < index.min(self.anims.len()) {
+            if self.begun == self.done {
+                self.anims[self.begun].0.begin(&mut self.scratch);
+                self.begun += 1;
+            }
+            self.anims[self.done].0.finish(&mut self.scratch);
+            self.done += 1;
+        }
+        if index < self.anims.len() && self.begun == index {
+            self.anims[index].0.begin(&mut self.scratch);
+            self.begun += 1;
+        }
+    }
+}
+
+impl Animation for Succession {
+    fn begin(&mut self, stage: &mut Stage) {
+        for a in &self.anims {
+            if let Some(m) = a.0.mobject()
+                && !stage.contains(&m)
+            {
+                stage.add(&m);
+            }
+        }
+        self.initial = stage.mobjects.clone();
+        self.scratch = Stage { mobjects: stage.mobjects.clone() };
+        self.advance_to(0);
+    }
+    fn interpolate(&mut self, alpha: f64) {
+        let n = self.anims.len();
+        if n == 0 {
+            return;
+        }
+        let time = (self.rate)(alpha) * n as f64;
+        let index = (time.floor() as usize).min(n - 1);
+        self.advance_to(index);
+        self.anims[index].0.interpolate((time - index as f64).clamp(0.0, 1.0));
+    }
+    fn finish(&mut self, stage: &mut Stage) {
+        let n = self.anims.len();
+        if n > 0 {
+            self.advance_to(n - 1);
+            self.anims[n - 1].0.interpolate(1.0);
+        }
+        self.advance_to(n);
+        for m in &self.initial {
+            if !self.scratch.mobjects.contains(m) {
+                stage.remove(m);
+            }
+        }
+        for m in &self.scratch.mobjects {
+            if !self.initial.contains(m) {
+                stage.add(m);
+            }
+        }
+    }
+    fn mobject(&self) -> Option<Mob> {
+        None
+    }
+    fn set_rate(&mut self, rate: Rate) {
+        self.rate = rate;
+    }
+    fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
+}
+
+/// Manim `Succession(*anims)`.
+pub fn succession(anims: Vec<Anim>) -> Anim {
+    Anim(Box::new(Succession {
+        anims,
+        rate: linear,
+        begun: 0,
+        done: 0,
+        scratch: Stage::default(),
+        initial: vec![],
+    }))
+}
+
+/// Manim `UpdateFromAlphaFunc(mob, f)`: calls `f(mob, rate(alpha))` every frame.
+pub struct UpdateFromAlpha {
+    mob: Mob,
+    update: Box<dyn FnMut(&Mob, f64)>,
+    rate: Rate,
+}
+
+impl Animation for UpdateFromAlpha {
+    fn begin(&mut self, _stage: &mut Stage) {
+        (self.update)(&self.mob, (self.rate)(0.0));
+    }
+    fn interpolate(&mut self, alpha: f64) {
+        (self.update)(&self.mob, (self.rate)(alpha));
+    }
+    fn finish(&mut self, _stage: &mut Stage) {
+        self.interpolate(1.0);
+    }
+    fn mobject(&self) -> Option<Mob> {
+        Some(self.mob.clone())
+    }
+    fn set_rate(&mut self, rate: Rate) {
+        self.rate = rate;
+    }
+    fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
+}
+
+/// Manim `UpdateFromAlphaFunc(mob, update)` (rate `smooth`).
+pub fn update_from_alpha(mob: &Mob, update: impl FnMut(&Mob, f64) + 'static) -> Anim {
+    Anim(Box::new(UpdateFromAlpha { mob: mob.clone(), update: Box::new(update), rate: smooth }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::shapes::rectangle;
+
+    fn play(mut a: Anim, stage: &mut Stage, frames: usize) {
+        if let Some(m) = a.0.mobject()
+            && !stage.contains(&m)
+        {
+            stage.add(&m);
+        }
+        a.0.begin(stage);
+        for k in 0..frames {
+            a.0.interpolate((k + 1) as f64 / frames as f64);
+        }
+        a.0.finish(stage);
+    }
+
+    #[test]
+    fn transform_takes_target_geometry() {
+        let mut stage = Stage::default();
+        let a = rectangle(1.0, 1.0);
+        let b = rectangle(2.0, 3.0).move_to([1.0, 1.0]);
+        play(transform(&a, &b), &mut stage, 5);
+        assert!((a.width() - 2.0).abs() < 1e-9 && (a.height() - 3.0).abs() < 1e-9);
+        assert_eq!(a.get_center(), [1.0, 1.0]);
+        assert_eq!(stage.mobjects, vec![a]);
+    }
+
+    #[test]
+    fn fade_out_removes_and_restores() {
+        let mut stage = Stage::default();
+        let a = rectangle(1.0, 1.0);
+        stage.add(&a);
+        play(fade_out(&a), &mut stage, 3);
+        assert!(stage.mobjects.is_empty());
+        assert_eq!(a.stroke_opacity(), 1.0);
+    }
+
+    #[test]
+    fn transform_between_groups_of_different_sizes() {
+        let mut stage = Stage::default();
+        let a = Mob::group([rectangle(1.0, 1.0)]);
+        let b = Mob::group([rectangle(1.0, 1.0), rectangle(1.0, 1.0).shift([2.0, 0.0])]);
+        play(transform(&a, &b), &mut stage, 4);
+        assert_eq!(a.children().len(), 2);
+        assert!((a.width() - 3.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn indicate_returns_to_start() {
+        let mut stage = Stage::default();
+        let a = rectangle(1.0, 1.0);
+        play(indicate(&a), &mut stage, 6);
+        assert!((a.width() - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn succession_begins_each_in_turn() {
+        let mut stage = Stage::default();
+        let a = rectangle(1.0, 1.0);
+        stage.add(&a);
+        // The second move starts where the first ended (its start is taken late).
+        let first = transform(&a, &rectangle(1.0, 1.0).move_to([1.0, 0.0]));
+        let second = transform(&a, &rectangle(1.0, 1.0).move_to([1.0, 1.0]));
+        let mut s = succession(vec![first, second]);
+        s.0.begin(&mut stage);
+        s.0.interpolate(0.5);
+        assert!((a.x() - 1.0).abs() < 1e-9 && a.y().abs() < 1e-9, "{:?}", a.get_center());
+        s.0.interpolate(0.75);
+        assert!((a.x() - 1.0).abs() < 1e-9 && a.y() > 0.1, "{:?}", a.get_center());
+        s.0.finish(&mut stage);
+        assert_eq!(a.get_center(), [1.0, 1.0]);
+        let mut stage = Stage::default();
+        let b = rectangle(1.0, 1.0);
+        let c = rectangle(1.0, 1.0);
+        play(succession(vec![create(&b), fade_out(&c)]), &mut stage, 6);
+        assert_eq!(stage.mobjects, vec![b]);
+    }
+
+    #[test]
+    fn update_from_alpha_calls_every_frame() {
+        let mut stage = Stage::default();
+        let a = rectangle(1.0, 1.0);
+        play(
+            update_from_alpha(&a, |m, t| {
+                m.move_to([t, 0.0]);
+            }),
+            &mut stage,
+            4,
+        );
+        assert_eq!(a.get_center(), [1.0, 0.0]);
+        assert_eq!(stage.mobjects, vec![a]);
+    }
+
+    #[test]
+    fn remover_transform_leaves_the_stage() {
+        let mut stage = Stage::default();
+        let a = rectangle(1.0, 1.0);
+        let b = rectangle(1.0, 1.0).move_to([2.0, 0.0]);
+        play(transform(&a, &b).remover(), &mut stage, 3);
+        assert!(stage.mobjects.is_empty());
+        assert_eq!(a.get_center(), [2.0, 0.0]);
+    }
+
+    #[test]
+    fn path_arc_bends_the_motion() {
+        let mut stage = Stage::default();
+        let a = rectangle(1.0, 1.0);
+        let b = rectangle(1.0, 1.0).move_to([2.0, 0.0]);
+        let mut anim = transform(&a, &b).path_arc(std::f64::consts::PI).rate(linear);
+        anim.0.begin(&mut stage);
+        anim.0.interpolate(0.5);
+        // Half a turn: the midpoint of the move is one radius off the straight line.
+        assert!((a.y().abs() - 1.0).abs() < 1e-6, "y {}", a.y());
+        anim.0.finish(&mut stage);
+        assert!((a.x() - 2.0).abs() < 1e-9 && a.y().abs() < 1e-9);
+    }
+
+    #[test]
+    fn adding_a_member_splits_its_parent() {
+        let mut stage = Stage::default();
+        let (x, y) = (rectangle(1.0, 1.0), rectangle(1.0, 1.0));
+        let g = Mob::group([x.clone(), y.clone()]);
+        stage.add(&g);
+        stage.add(&x);
+        assert_eq!(stage.mobjects, vec![y, x]);
+    }
+}

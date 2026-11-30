@@ -1,0 +1,50 @@
+# The Rust engine of lonim: one workspace, one crate per responsibility.
+# Crates: lonim-core (shapes, text, animations), lonim-engine (narration clock,
+# audits, house theme), lonim-diagnostic (the one error format), lonim-lottie (a scene run -> Lottie),
+# lonim-render (the native tool: Lottie -> frames with velato + vello_cpu, MP4, stills,
+# contact sheets, locks).
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+license = "MIT"
+
+[workspace.dependencies]
+lonim-core = { path = "crates/lonim-core" }
+lonim-diagnostic = { path = "crates/lonim-diagnostic" }
+lonim-engine = { path = "crates/lonim-engine" }
+lonim-lock = { path = "crates/lonim-lock" }
+lonim-recipe = { path = "crates/lonim-recipe" }
+lonim-lottie = { path = "crates/lonim-lottie" }
+lonim-narrate = { path = "crates/lonim-narrate" }
+rustybuzz = "0.20"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+libc = "0.2"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+# Engine code mirrors Manim: many-argument constructors and float maths.
+too_many_arguments = "allow"
+type_complexity = "allow"
+# Engine rule errors are whole diagnostics (place, hint, related places).
+result_large_err = "allow"
+
+[profile.release]
+debug = "line-tables-only"
+codegen-units = 16
+lto = "thin"
+
+[profile.dev]
+# Frames are rasterized in debug test runs too: optimize dependencies.
+[profile.dev.package."*"]
+opt-level = 3

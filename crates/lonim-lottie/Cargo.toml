@@ -1,0 +1,18 @@
+[package]
+name = "lonim-lottie"
+description = "A section scene run to Lottie JSON, with the layout checks."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+lonim-core.workspace = true
+lonim-engine.workspace = true
+serde.workspace = true
+lonim-diagnostic.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

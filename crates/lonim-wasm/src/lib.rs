@@ -1,0 +1,673 @@
+//! The lonim engine as a WebAssembly component: `wit/engine.wit` is the interface.
+//!
+//! The TypeScript layer in `packages/lonim/engine/` imports the jco output of this
+//! crate and gives it Manim's names, defaults and option objects. Here every argument is
+//! required and checked (finite numbers, points, colours), and every rule a scene breaks
+//! is a `result` error with its [`Diagnostic`](lonim_diagnostic::Diagnostic).
+//!
+//! JS callbacks (updaters, checks, refits, `always-redraw`, `update-from-alpha`,
+//! `apply-points`) are host calls by id. A callback that throws makes the host call
+//! return a failure; the engine finishes its step with a neutral value, and the export
+//! that ran it returns `E-JS-CALLBACK`, so the JS side rethrows the original error. A
+//! Rust panic is an engine bug: the hook reports it to the host, then the instance traps.
+
+mod convert;
+mod mobject;
+mod scene;
+mod text;
+
+use std::cell::{Cell, RefCell};
+
+use lonim_core::{Anim, Color, Mob, P};
+
+/// The bindings that wit-bindgen generates from `wit/engine.wit`.
+#[allow(unsafe_code, missing_docs, clippy::all)]
+mod bindings {
+    wit_bindgen::generate!({ world: "lonim", path: "wit" });
+    use super::Component;
+    export!(Component with_types_in self);
+}
+
+use bindings::exports::lonim::engine::engine::{AnimationBorrow, Guest, GuestAnimation, RateFunc};
+use bindings::lonim::engine::types::Diagnostic;
+
+pub(crate) use convert::err;
+
+/// The component.
+pub struct Component;
+
+thread_local! {
+    /// Depth of nested export calls (a JS callback can call back in).
+    static DEPTH: Cell<u32> = const { Cell::new(0) };
+    /// True when a JS callback threw during the outermost export call.
+    static THREW: Cell<bool> = const { Cell::new(false) };
+    /// The Mobject that the last `call-redraw` handed back.
+    static REDRAWN: RefCell<Option<Mob>> = const { RefCell::new(None) };
+}
+
+/// Runs an export: installs the panic hook, and turns a JS callback that threw during the
+/// outermost call into `E-JS-CALLBACK` (the JS side rethrows its own error).
+pub(crate) fn run<T>(f: impl FnOnce() -> Result<T, Diagnostic>) -> Result<T, Diagnostic> {
+    let depth = DEPTH.with(|d| {
+        let n = d.get();
+        d.set(n + 1);
+        n
+    });
+    if depth == 0 {
+        hook();
+        THREW.with(|t| t.set(false));
+    }
+    let result = f();
+    DEPTH.with(|d| d.set(depth));
+    if depth == 0 && THREW.with(|t| t.replace(false)) {
+        return Err(err("E-JS-CALLBACK", "a JS callback threw".into(), None));
+    }
+    result
+}
+
+/// Records that a JS callback threw.
+pub(crate) fn threw() {
+    THREW.with(|t| t.set(true));
+}
+
+/// The panic hook: an engine bug is reported to the host before the trap.
+fn hook() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        std::panic::set_hook(Box::new(|info| {
+            bindings::lonim::engine::host::report_panic(&info.to_string());
+        }));
+    });
+}
+
+/// A JS function the engine keeps: dropped with the last Rust owner. Closures call
+/// [`Callback::id`] so that they own the whole value (a field access would capture only
+/// the id, and the function would be dropped at once).
+pub(crate) struct Callback(pub u32);
+
+impl Callback {
+    pub(crate) fn id(&self) -> u32 {
+        self.0
+    }
+}
+
+impl Drop for Callback {
+    fn drop(&mut self) {
+        bindings::lonim::engine::host::drop_callback(self.0);
+    }
+}
+
+// --- argument checks -------------------------------------------------------------------
+
+/// A number as JS prints it.
+pub(crate) fn js_number(x: f64) -> String {
+    if x.is_nan() {
+        "NaN".into()
+    } else if x.is_infinite() {
+        if x > 0.0 { "Infinity".into() } else { "-Infinity".into() }
+    } else {
+        format!("{x}")
+    }
+}
+
+fn wrong(label: &str, param: &str, expected: &str, got: String) -> Diagnostic {
+    err("E-JS-ARGUMENT", format!("{label}: {param} must be {expected}; got {got}"), None)
+}
+
+/// A finite number.
+pub(crate) fn num(label: &str, param: &str, x: f64) -> Result<f64, Diagnostic> {
+    if x.is_finite() {
+        Ok(x)
+    } else {
+        Err(wrong(label, param, "a finite number", format!("the number {}", js_number(x))))
+    }
+}
+
+/// A point of two finite numbers.
+pub(crate) fn pt(label: &str, param: &str, p: (f64, f64)) -> Result<P, Diagnostic> {
+    if p.0.is_finite() && p.1.is_finite() {
+        Ok([p.0, p.1])
+    } else {
+        Err(wrong(
+            label,
+            param,
+            "a point [x, y] of two finite numbers",
+            format!("[{}, {}]", js_number(p.0), js_number(p.1)),
+        ))
+    }
+}
+
+/// Points of two finite numbers each.
+pub(crate) fn pts(label: &str, param: &str, ps: &[(f64, f64)]) -> Result<Vec<P>, Diagnostic> {
+    ps.iter().enumerate().map(|(i, p)| pt(label, &format!("{param}[{i}]"), *p)).collect()
+}
+
+/// `"#RRGGBB"`.
+pub(crate) fn color(label: &str, param: &str, s: &str) -> Result<Color, Diagnostic> {
+    let b = s.as_bytes();
+    if b.len() == 7 && b[0] == b'#' && b[1..].iter().all(u8::is_ascii_hexdigit) {
+        Ok(Color::hex(s))
+    } else {
+        Err(wrong(label, param, "a colour \"#RRGGBB\"", format!("the string {s:?}")))
+    }
+}
+
+/// The hex form of a colour.
+pub(crate) fn hex(c: Color) -> String {
+    let byte = |x: f64| (x * 255.0).round().clamp(0.0, 255.0) as u8;
+    format!("#{:02X}{:02X}{:02X}", byte(c.r), byte(c.g), byte(c.b))
+}
+
+// --- animations ----------------------------------------------------------------------
+
+/// An animation until it is played or put in another one.
+pub struct AnimationRes(RefCell<Option<Anim>>);
+
+impl AnimationRes {
+    pub(crate) fn handle(a: Anim) -> bindings::exports::lonim::engine::engine::Animation {
+        bindings::exports::lonim::engine::engine::Animation::new(AnimationRes(RefCell::new(Some(
+            a,
+        ))))
+    }
+
+    fn edit(&self, label: &str, f: impl FnOnce(Anim) -> Anim) -> Result<(), Diagnostic> {
+        let a = take(self, label, "this animation")?;
+        *self.0.borrow_mut() = Some(f(a));
+        Ok(())
+    }
+}
+
+fn take(a: &AnimationRes, label: &str, what: &str) -> Result<Anim, Diagnostic> {
+    a.0.borrow_mut().take().ok_or_else(|| {
+        err(
+            "E-JS-ANIM-USED",
+            format!("{label}: {what} was already played or put in another animation"),
+            Some("an Animation plays once: make a new one for each play"),
+        )
+    })
+}
+
+/// The animations of a list, each taken.
+pub(crate) fn take_all(
+    label: &str,
+    anims: &[AnimationBorrow<'_>],
+) -> Result<Vec<Anim>, Diagnostic> {
+    anims
+        .iter()
+        .enumerate()
+        .map(|(i, a)| take(a.get::<AnimationRes>(), label, &format!("animation {i}")))
+        .collect()
+}
+
+fn rate(r: RateFunc) -> lonim_core::rate::Rate {
+    use lonim_core::rate;
+    match r {
+        RateFunc::Linear => rate::linear,
+        RateFunc::Smooth => rate::smooth,
+        RateFunc::RushInto => rate::rush_into,
+        RateFunc::RushFrom => rate::rush_from,
+        RateFunc::SlowInto => rate::slow_into,
+        RateFunc::DoubleSmooth => rate::double_smooth,
+        RateFunc::ThereAndBack => rate::there_and_back,
+    }
+}
+
+impl GuestAnimation for AnimationRes {
+    fn used(&self) -> bool {
+        self.0.borrow().is_none()
+    }
+    fn set_rate_func(&self, r: RateFunc) -> Result<(), Diagnostic> {
+        self.edit("rateFunc", |a| a.rate(rate(r)))
+    }
+    fn set_lag_ratio(&self, x: f64) -> Result<(), Diagnostic> {
+        let x = num("lagRatio", "lagRatio", x)?;
+        self.edit("lagRatio", |a| a.lag_ratio(x))
+    }
+    fn set_shift(&self, v: (f64, f64)) -> Result<(), Diagnostic> {
+        let v = pt("shift", "shift", v)?;
+        self.edit("shift", |a| a.shift(v))
+    }
+    fn set_scale(&self, k: f64) -> Result<(), Diagnostic> {
+        let k = num("scale", "scale", k)?;
+        self.edit("scale", |a| a.scale(k))
+    }
+    fn set_remover(&self) -> Result<(), Diagnostic> {
+        self.edit("remover", Anim::remover)
+    }
+    fn set_path_arc(&self, angle: f64) -> Result<(), Diagnostic> {
+        let angle = num("pathArc", "pathArc", angle)?;
+        self.edit("pathArc", |a| a.path_arc(angle))
+    }
+}
+
+impl Guest for Component {
+    type Mobject = mobject::MobjectRes;
+    type Animation = AnimationRes;
+    type Tracker = mobject::TrackerRes;
+    type Scene = scene::SceneRes;
+
+    // shapes, animations and constants: see mobject.rs; text rules: text.rs
+    fn text(
+        content: String,
+        size: f64,
+        c: String,
+        bold: bool,
+    ) -> Result<mobject::Handle, Diagnostic> {
+        mobject::text(content, size, c, bold)
+    }
+    fn v_group(children: Vec<mobject::Borrow<'_>>) -> mobject::Handle {
+        mobject::wrap(Mob::group(children.iter().map(mobject::of)))
+    }
+    fn polygon(points: Vec<(f64, f64)>) -> Result<mobject::Handle, Diagnostic> {
+        Ok(mobject::wrap(lonim_core::shapes::polygon(&pts("Polygon", "vertices", &points)?)))
+    }
+    fn polyline(points: Vec<(f64, f64)>) -> Result<mobject::Handle, Diagnostic> {
+        Ok(mobject::wrap(lonim_core::shapes::polyline(&pts("Polyline", "points", &points)?)))
+    }
+    fn rectangle(w: f64, h: f64) -> Result<mobject::Handle, Diagnostic> {
+        let l = "Rectangle";
+        Ok(mobject::wrap(lonim_core::shapes::rectangle(num(l, "width", w)?, num(l, "height", h)?)))
+    }
+    fn rounded_rectangle(w: f64, h: f64, r: f64) -> Result<mobject::Handle, Diagnostic> {
+        let l = "RoundedRectangle";
+        Ok(mobject::wrap(lonim_core::shapes::rounded_rectangle(
+            num(l, "width", w)?,
+            num(l, "height", h)?,
+            num(l, "cornerRadius", r)?,
+        )))
+    }
+    fn square(side: f64) -> Result<mobject::Handle, Diagnostic> {
+        Ok(mobject::wrap(lonim_core::shapes::square(num("Square", "sideLength", side)?)))
+    }
+    fn arc(r: f64, start: f64, angle: f64) -> Result<mobject::Handle, Diagnostic> {
+        let l = "Arc";
+        Ok(mobject::wrap(lonim_core::shapes::arc(
+            num(l, "radius", r)?,
+            num(l, "startAngle", start)?,
+            num(l, "angle", angle)?,
+        )))
+    }
+    fn circle(r: f64) -> Result<mobject::Handle, Diagnostic> {
+        Ok(mobject::wrap(lonim_core::shapes::circle(num("Circle", "radius", r)?)))
+    }
+    fn dot(p: (f64, f64), r: f64, c: String) -> Result<mobject::Handle, Diagnostic> {
+        let l = "Dot";
+        Ok(mobject::wrap(lonim_core::shapes::dot(
+            pt(l, "point", p)?,
+            num(l, "radius", r)?,
+            color(l, "color", &c)?,
+        )))
+    }
+    fn ellipse(w: f64, h: f64) -> Result<mobject::Handle, Diagnostic> {
+        let l = "Ellipse";
+        Ok(mobject::wrap(lonim_core::shapes::ellipse(num(l, "width", w)?, num(l, "height", h)?)))
+    }
+    fn annular_sector(
+        inner: f64,
+        outer: f64,
+        angle: f64,
+        start: f64,
+    ) -> Result<mobject::Handle, Diagnostic> {
+        let l = "AnnularSector";
+        Ok(mobject::wrap(lonim_core::shapes::annular_sector(
+            num(l, "innerRadius", inner)?,
+            num(l, "outerRadius", outer)?,
+            num(l, "angle", angle)?,
+            num(l, "startAngle", start)?,
+        )))
+    }
+    fn regular_polygon(n: u32) -> Result<mobject::Handle, Diagnostic> {
+        if n < 3 {
+            return Err(wrong(
+                "RegularPolygon",
+                "n",
+                "a whole number >= 3",
+                format!("the number {n}"),
+            ));
+        }
+        Ok(mobject::wrap(lonim_core::shapes::regular_polygon(n as usize)))
+    }
+    fn triangle() -> mobject::Handle {
+        mobject::wrap(lonim_core::shapes::triangle())
+    }
+    fn star(n: u32, outer: f64) -> Result<mobject::Handle, Diagnostic> {
+        Ok(mobject::wrap(lonim_core::shapes::star(n as usize, num("Star", "outerRadius", outer)?)))
+    }
+    fn line(start: (f64, f64), end: (f64, f64)) -> Result<mobject::Handle, Diagnostic> {
+        Ok(mobject::wrap(lonim_core::shapes::line(
+            pt("Line", "start", start)?,
+            pt("Line", "end", end)?,
+        )))
+    }
+    fn smooth_curve(points: Vec<(f64, f64)>) -> Result<mobject::Handle, Diagnostic> {
+        Ok(mobject::wrap(lonim_core::shapes::smooth_curve(&pts("SmoothCurve", "points", &points)?)))
+    }
+    fn cubic_bezier(
+        s: (f64, f64),
+        h1: (f64, f64),
+        h2: (f64, f64),
+        e: (f64, f64),
+    ) -> Result<mobject::Handle, Diagnostic> {
+        let l = "CubicBezier";
+        Ok(mobject::wrap(lonim_core::shapes::cubic_bezier(
+            pt(l, "startAnchor", s)?,
+            pt(l, "startHandle", h1)?,
+            pt(l, "endHandle", h2)?,
+            pt(l, "endAnchor", e)?,
+        )))
+    }
+    fn curve_through(
+        s: (f64, f64),
+        h1: (f64, f64),
+        h2: (f64, f64),
+        e: (f64, f64),
+        points: Vec<(f64, f64)>,
+    ) -> Result<mobject::Handle, Diagnostic> {
+        let l = "CurveThrough";
+        Ok(mobject::wrap(lonim_core::shapes::curve_through(
+            pt(l, "start", s)?,
+            pt(l, "handle1", h1)?,
+            pt(l, "handle2", h2)?,
+            pt(l, "end", e)?,
+            &pts(l, "points", &points)?,
+        )))
+    }
+    fn dashed(m: mobject::Borrow<'_>, n: u32) -> mobject::Handle {
+        mobject::wrap(lonim_core::shapes::dashed(&mobject::of(&m), n as usize))
+    }
+    fn dashed_line(s: (f64, f64), e: (f64, f64), n: u32) -> Result<mobject::Handle, Diagnostic> {
+        let l = "DashedLine";
+        Ok(mobject::wrap(lonim_core::shapes::dashed_line(
+            pt(l, "start", s)?,
+            pt(l, "end", e)?,
+            n as usize,
+        )))
+    }
+    fn arrow(
+        s: (f64, f64),
+        e: (f64, f64),
+        o: bindings::exports::lonim::engine::engine::ArrowOptions,
+    ) -> Result<mobject::Handle, Diagnostic> {
+        let l = "Arrow";
+        Ok(mobject::wrap(lonim_core::shapes::arrow(
+            pt(l, "start", s)?,
+            pt(l, "end", e)?,
+            mobject::arrow_options(l, o)?,
+        )))
+    }
+    fn double_arrow(
+        s: (f64, f64),
+        e: (f64, f64),
+        o: bindings::exports::lonim::engine::engine::ArrowOptions,
+    ) -> Result<mobject::Handle, Diagnostic> {
+        let l = "DoubleArrow";
+        Ok(mobject::wrap(lonim_core::shapes::double_arrow(
+            pt(l, "start", s)?,
+            pt(l, "end", e)?,
+            mobject::arrow_options(l, o)?,
+        )))
+    }
+    fn vector(
+        d: (f64, f64),
+        o: bindings::exports::lonim::engine::engine::ArrowOptions,
+    ) -> Result<mobject::Handle, Diagnostic> {
+        let l = "Vector";
+        Ok(mobject::wrap(lonim_core::shapes::vector(
+            pt(l, "direction", d)?,
+            mobject::arrow_options(l, o)?,
+        )))
+    }
+    fn tipped_line(
+        s: (f64, f64),
+        e: (f64, f64),
+        c: String,
+        width: f64,
+        tip: f64,
+        tip_width: f64,
+    ) -> Result<mobject::Handle, Diagnostic> {
+        let l = "TippedLine";
+        Ok(mobject::wrap(lonim_core::shapes::tipped_line(
+            pt(l, "start", s)?,
+            pt(l, "end", e)?,
+            color(l, "color", &c)?,
+            num(l, "width", width)?,
+            num(l, "tip", tip)?,
+            num(l, "tipWidth", tip_width)?,
+        )))
+    }
+    fn background_rectangle(
+        m: mobject::Borrow<'_>,
+        c: String,
+        opacity: f64,
+        buff: f64,
+    ) -> Result<mobject::Handle, Diagnostic> {
+        let l = "BackgroundRectangle";
+        Ok(mobject::wrap(lonim_core::shapes::background_rectangle(
+            &mobject::of(&m),
+            color(l, "color", &c)?,
+            num(l, "fillOpacity", opacity)?,
+            num(l, "buff", buff)?,
+        )))
+    }
+    fn surrounding_rectangle(
+        m: mobject::Borrow<'_>,
+        c: String,
+        buff: f64,
+    ) -> Result<mobject::Handle, Diagnostic> {
+        let l = "SurroundingRectangle";
+        Ok(mobject::wrap(lonim_core::shapes::surrounding_rectangle(
+            &mobject::of(&m),
+            color(l, "color", &c)?,
+            num(l, "buff", buff)?,
+        )))
+    }
+    fn brace(m: mobject::Borrow<'_>, d: (f64, f64)) -> Result<mobject::Handle, Diagnostic> {
+        Ok(mobject::wrap(lonim_core::shapes::brace(&mobject::of(&m), pt("Brace", "direction", d)?)))
+    }
+    fn always_redraw(make: u32) -> Result<mobject::Handle, Diagnostic> {
+        run(|| Ok(mobject::wrap(mobject::always_redraw(make))))
+    }
+    fn redrawn(m: mobject::Borrow<'_>) {
+        REDRAWN.with(|r| *r.borrow_mut() = Some(mobject::of(&m)));
+    }
+
+    // animations
+    fn animate_to(m: mobject::Borrow<'_>, target: mobject::Borrow<'_>) -> mobject::AnimHandle {
+        AnimationRes::handle(lonim_core::anim::animate_to(&mobject::of(&m), mobject::of(&target)))
+    }
+    fn transform(m: mobject::Borrow<'_>, t: mobject::Borrow<'_>) -> mobject::AnimHandle {
+        AnimationRes::handle(lonim_core::anim::transform(&mobject::of(&m), &mobject::of(&t)))
+    }
+    fn replacement_transform(
+        m: mobject::Borrow<'_>,
+        t: mobject::Borrow<'_>,
+    ) -> mobject::AnimHandle {
+        AnimationRes::handle(lonim_core::anim::replacement_transform(
+            &mobject::of(&m),
+            &mobject::of(&t),
+        ))
+    }
+    fn fade_in(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
+        AnimationRes::handle(lonim_core::anim::fade_in(&mobject::of(&m)))
+    }
+    fn fade_out(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
+        AnimationRes::handle(lonim_core::anim::fade_out(&mobject::of(&m)))
+    }
+    fn fade_out_to(
+        m: mobject::Borrow<'_>,
+        p: (f64, f64),
+    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        let p = pt("FadeOut", "targetPosition", p)?;
+        Ok(AnimationRes::handle(lonim_core::motion::fade_out_to(&mobject::of(&m), p)))
+    }
+    fn fade_transform(a: mobject::Borrow<'_>, b: mobject::Borrow<'_>) -> mobject::AnimHandle {
+        AnimationRes::handle(lonim_core::motion::fade_transform(&mobject::of(&a), &mobject::of(&b)))
+    }
+    fn create(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
+        AnimationRes::handle(lonim_core::anim::create(&mobject::of(&m)))
+    }
+    fn uncreate(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
+        AnimationRes::handle(lonim_core::anim::uncreate(&mobject::of(&m)))
+    }
+    fn write(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
+        AnimationRes::handle(lonim_core::effects::write(&mobject::of(&m)))
+    }
+    fn draw_border_then_fill(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
+        AnimationRes::handle(lonim_core::effects::draw_border_then_fill(&mobject::of(&m)))
+    }
+    fn grow_from_point(
+        m: mobject::Borrow<'_>,
+        p: (f64, f64),
+    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        let p = pt("GrowFromPoint", "point", p)?;
+        Ok(AnimationRes::handle(lonim_core::anim::grow_from_point(&mobject::of(&m), p)))
+    }
+    fn grow_from_edge(
+        m: mobject::Borrow<'_>,
+        e: (f64, f64),
+    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        let e = pt("GrowFromEdge", "edge", e)?;
+        Ok(AnimationRes::handle(lonim_core::anim::grow_from_edge(&mobject::of(&m), e)))
+    }
+    fn grow_from_center(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
+        AnimationRes::handle(lonim_core::anim::grow_from_center(&mobject::of(&m)))
+    }
+    fn grow_arrow(a: mobject::Borrow<'_>) -> mobject::AnimHandle {
+        AnimationRes::handle(lonim_core::anim::grow_arrow(&mobject::of(&a)))
+    }
+    fn indicate(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
+        AnimationRes::handle(lonim_core::anim::indicate(&mobject::of(&m)))
+    }
+    fn circumscribe(
+        m: mobject::Borrow<'_>,
+        c: String,
+        buff: f64,
+    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        let l = "Circumscribe";
+        let (c, buff) = (color(l, "color", &c)?, num(l, "buff", buff)?);
+        Ok(AnimationRes::handle(lonim_core::effects::circumscribe_with(&mobject::of(&m), c, buff)))
+    }
+    fn flash(
+        p: (f64, f64),
+        c: String,
+        n: u32,
+        radius: f64,
+        length: f64,
+    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        let l = "Flash";
+        Ok(AnimationRes::handle(lonim_core::effects::flash_with(
+            pt(l, "point", p)?,
+            color(l, "color", &c)?,
+            n as usize,
+            num(l, "flashRadius", radius)?,
+            num(l, "lineLength", length)?,
+        )))
+    }
+    fn wiggle(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
+        AnimationRes::handle(lonim_core::effects::wiggle(&mobject::of(&m)))
+    }
+    fn move_along_path(m: mobject::Borrow<'_>, path: mobject::Borrow<'_>) -> mobject::AnimHandle {
+        AnimationRes::handle(lonim_core::motion::move_along_path(
+            &mobject::of(&m),
+            &mobject::of(&path),
+        ))
+    }
+    fn rotate(
+        m: mobject::Borrow<'_>,
+        angle: f64,
+        about: (f64, f64),
+    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        let (angle, about) = (num("Rotate", "angle", angle)?, pt("Rotate", "aboutPoint", about)?);
+        Ok(AnimationRes::handle(lonim_core::motion::rotate(&mobject::of(&m), angle, about)))
+    }
+    fn update_from_alpha(m: mobject::Borrow<'_>, f: u32) -> mobject::AnimHandle {
+        let cb = Callback(f);
+        AnimationRes::handle(lonim_core::anim::update_from_alpha(
+            &mobject::of(&m),
+            move |_, alpha| {
+                if !bindings::lonim::engine::host::call_alpha(cb.id(), alpha) {
+                    threw();
+                }
+            },
+        ))
+    }
+    fn animation_group(anims: Vec<AnimationBorrow<'_>>) -> Result<mobject::AnimHandle, Diagnostic> {
+        Ok(AnimationRes::handle(lonim_core::anim::group(take_all("AnimationGroup", &anims)?)))
+    }
+    fn lagged_start(
+        anims: Vec<AnimationBorrow<'_>>,
+        lag: f64,
+    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        let lag = num("LaggedStart", "lagRatio", lag)?;
+        Ok(AnimationRes::handle(lonim_core::anim::lagged_start(
+            take_all("LaggedStart", &anims)?,
+            lag,
+        )))
+    }
+    fn succession(anims: Vec<AnimationBorrow<'_>>) -> Result<mobject::AnimHandle, Diagnostic> {
+        Ok(AnimationRes::handle(lonim_core::anim::succession(take_all("Succession", &anims)?)))
+    }
+    fn settle(anims: Vec<AnimationBorrow<'_>>) -> Result<(), Diagnostic> {
+        run(|| {
+            let mut stage = lonim_core::Stage::default();
+            for mut x in take_all("settle", &anims)? {
+                x.0.begin(&mut stage);
+                x.0.interpolate(1.0);
+                x.0.finish(&mut stage);
+            }
+            Ok(())
+        })
+    }
+
+    fn constants() -> bindings::exports::lonim::engine::engine::EngineConstants {
+        mobject::constants()
+    }
+
+    // text rules
+    fn script_markdown(
+        title: String,
+        texts: Vec<bindings::lonim::engine::types::SectionText>,
+        places: bool,
+    ) -> String {
+        text::script_markdown(title, texts, places)
+    }
+    fn storyboard_view(
+        header: String,
+        texts: Vec<bindings::lonim::engine::types::SectionText>,
+    ) -> String {
+        text::storyboard_view(header, texts)
+    }
+    fn check(
+        texts: Vec<bindings::lonim::engine::types::SectionText>,
+        narration: String,
+    ) -> Result<Vec<Diagnostic>, Diagnostic> {
+        text::check(texts, narration)
+    }
+    fn narration_length(seconds: f64) -> String {
+        lonim_recipe::storyboard::narration_length(seconds)
+    }
+    fn timeline(
+        narration: String,
+        index: u32,
+        t: bindings::lonim::engine::types::SectionText,
+    ) -> Result<Vec<String>, Diagnostic> {
+        text::timeline(narration, index, t)
+    }
+    fn estimate_narration(script: String, readings: Option<String>) -> Result<String, Diagnostic> {
+        text::estimate_narration(script, readings)
+    }
+    fn paragraph_at(t: bindings::lonim::engine::types::SectionText, line: u32) -> Option<u32> {
+        convert::section_text(t).paragraph_at(line).map(|i| i as u32)
+    }
+    fn near(got: String, allowed: Vec<String>) -> Option<String> {
+        lonim_diagnostic::near(&got, allowed.iter().map(String::as_str)).map(str::to_string)
+    }
+    fn render_diagnostic(d: Diagnostic) -> String {
+        convert::from_wit(d).render()
+    }
+}
+
+/// The Mobject that `call-redraw` handed back (an empty group when it threw).
+pub(crate) fn redrawn() -> Mob {
+    REDRAWN.with(|r| r.borrow_mut().take()).unwrap_or_else(|| Mob::group([]))
+}

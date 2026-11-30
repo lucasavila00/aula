@@ -1,0 +1,4 @@
+{
+  "include": ["packages/lonim/**/*.ts", "packages/lonim-cli/**/*.ts", "packages/web-tests/**/*.ts"],
+  "ignore": ["**/node_modules/**", "**/generated/**", "**/dist/**"]
+}

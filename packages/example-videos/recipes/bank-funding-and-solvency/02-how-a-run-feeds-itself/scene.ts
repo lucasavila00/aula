@@ -1,0 +1,534 @@
+import {
+  type Animation,
+  type Mobject,
+  type Point,
+  type Scene,
+  BOLD,
+  Create,
+  DOWN,
+  DashedVMobject,
+  FadeIn,
+  FadeOut,
+  LEFT,
+  ORIGIN,
+  RIGHT,
+  Rectangle,
+  Text,
+  Transform,
+  UP,
+  VGroup,
+  add,
+  defineScene,
+  mul,
+  thereAndBack,
+} from "@beff/lonim";
+
+import {
+  type Row,
+  ASSET,
+  BalanceSheet,
+  CASH,
+  DIM,
+  EQUITY,
+  INK,
+  LIAB,
+  LOSS,
+  Stream,
+  VIOLET,
+  actor,
+  chip,
+  dateTag,
+  figure,
+  flowPipe,
+  note,
+  pipe,
+  rope,
+  row,
+  rowStyled,
+  ruler,
+  travel,
+} from "example-kit";
+
+const EPISODE_345 = "library/rompiendo-la-banca/2023-03-19-episodio-345-manana-no-abre/summary-en.md";
+const EPISODE_345_TRANSCRIPT = "library/rompiendo-la-banca/2023-03-19-episodio-345-manana-no-abre/transcript.md";
+const WIKI = "wiki/rompiendo/bank-funding-and-solvency.md";
+const EPISODE_322 = "library/rompiendo-la-banca/2022-10-09-episodio-322-marge-no-voy-a-mentirte/summary-en.md";
+
+// A run on one bank: every withdrawal takes cash and an equal deposit slab, a forced
+// sale realizes a loss that comes out of the cushion, and emergency money refills cash
+// without repairing the loss.
+
+const UNIT = 0.06;
+const SLABS = ["_d1", "_d2", "_d3", "_d4"];
+
+/** A keyed list: `[key, mobject]` pairs. */
+type Keyed = [string, Mobject][];
+
+const get = (items: Keyed, key: string): Mobject | null => {
+  const found = items.find(([name]) => name === key);
+  return found === undefined ? null : found[1];
+};
+
+/** The mobject of `key`, which the scene knows is in `items`. */
+const need = (items: Keyed, key: string): Mobject => {
+  const found = get(items, key);
+  if (found === null) {
+    throw new Error(`${key} is not in the list`);
+  }
+  return found;
+};
+
+const tidy = (scene: Scene, leaving: Mobject[]) => {
+  for (const m of leaving) {
+    scene.remove(m);
+  }
+};
+
+const shifted = (m: Mobject, v: Point) => m.animate.shift(v);
+
+/** Rope from the right edge of a sheet block to the left of a figure or crowd. */
+const tie = (sheet: BalanceSheet, key: string, who: Mobject) => {
+  const rect = sheet.block(key).submobjects[0];
+  return rope(
+    () => rect.getRight(),
+    () => add(who.getLeft(), mul(LEFT, 0.05)),
+    LIAB,
+    1.5,
+  );
+};
+
+const rivalsBoxes = () =>
+  VGroup(
+    actor("Deutsche Bank", VIOLET, 2.4, 18).moveTo([4.6, 0.7]),
+    actor("SocGen", VIOLET, 2.4, 18).moveTo([4.6, -0.05]),
+  );
+
+const rivalPipes = (sheet: BalanceSheet, boxes: Mobject[], width: number, pull: number) =>
+  VGroup(
+    ...boxes.map((b, i) =>
+      pipe(add(b.getLeft(), mul(RIGHT, pull)), sheet.point(["_f2", "_f1"][i], RIGHT), VIOLET, width, 0.5),
+    ),
+  );
+
+export default defineScene(
+  {
+    heading: "How a run feeds itself",
+    metaphor:
+      "a bank's two-column balance sheet with its funders tied on: large depositor figures roped to deposit slabs, rival banks piped into the right column, and a market box beside the loans where forced sales happen. Every funder who leaves detaches its slab and takes the same amount of cash. The sheet carries the Credit Suisse tag only where the narration speaks about Credit Suisse (cues 1, 4, 5, 6); the general mechanism (cues 2 and 3) plays on the same sheet untagged.",
+  },
+  (s) => {
+    const LOANS = [row("loans", 22, ASSET), row("_l1", 8, ASSET)];
+    const START_ASSETS = [row("loans", 22, ASSET), row("_l1", 8, ASSET), row("_l2", 10, ASSET), row("cash", 32, CASH)];
+    const START_LIAB = [
+      row("_r1", 6, LIAB),
+      row("_r2", 6, LIAB),
+      row("_d1", 6, LIAB),
+      row("_d2", 6, LIAB),
+      row("_d3", 6, LIAB),
+      row("_d4", 6, LIAB),
+      row("_f1", 4, LIAB),
+      row("_f2", 4, LIAB),
+    ];
+
+    /** The starting liabilities `keys`, in order, then `extra`. */
+    const liab = (keys: string[], extra: Row[]) => START_LIAB.filter((r) => keys.includes(r.name)).concat(extra);
+
+    /** The first three starting assets (loans and the sale slab) and `cash`. */
+    const withCash = (cash: number) => START_ASSETS.slice(0, 3).concat([row("cash", cash, CASH)]);
+
+    /** The loans and `cash` (after the sale). */
+    const loansAnd = (cash: number) => LOANS.concat([row("cash", cash, CASH)]);
+
+    const sheet = BalanceSheet(START_ASSETS, START_LIAB, {
+      unit: UNIT,
+      center: [-2.4, -0.7],
+      width: 2.2,
+      gap: 0.4,
+      headers: false,
+      labelSize: 22,
+    });
+    const [left, right] = [sheet.x("a"), sheet.x("l")];
+    const w = sheet.colW() / 2;
+    const schematic = note("schematic units");
+    const cs = Text("Credit Suisse", { fontSize: 22, color: INK, weight: BOLD }).moveTo([left, sheet.top("a") + 0.4]);
+    const date = dateTag("March 2023");
+    const gone: Keyed = [];
+
+    // Depositors: one large figure per slab, beside its own slab, so ropes never cross.
+    const people = SLABS.map((key, n): [string, Mobject] => {
+      const y = sheet.point(key, ORIGIN)[1];
+      const f = figure({ color: LIAB, scale: 0.9 }).moveTo([1.2 + (n % 2) * 1.25, y]);
+      return [key, f];
+    });
+    const home = people.map(([, f]) => f.getCenter());
+    const crowds = ["_r1", "_r2"].map((key): [string, Mobject] => {
+      const c = VGroup(...[0, 1, 2, 3].map(() => figure({ color: LIAB, scale: 0.5 })))
+        .arrange(RIGHT, { buff: 0.06 })
+        .moveTo([3.6, sheet.point(key, ORIGIN)[1]]);
+      return [key, c];
+    });
+    const crowdHome = crowds.map(([, c]) => c.getCenter());
+    const makeRopes = (target: BalanceSheet) =>
+      people.concat(crowds).map(([key, f]): [string, Mobject] => [key, tie(target, key, f)]);
+
+    // Slabs leave with whoever pulls them while cash drops: one coupled move. Returns
+    // the animations and what to remove after the move.
+    const depart = (
+      target: BalanceSheet,
+      tied: Keyed,
+      departed: Keyed,
+      keys: string[],
+      assets: Row[],
+      liabilities: Row[],
+    ): [Animation[], Mobject[]] => {
+      const carriers = keys
+        .flatMap((key) => [get(people, key), get(crowds, key), get(tied, key)])
+        .filter((m) => m !== null);
+      const [blocks, anims] = target.withdraw(keys, { assets, liabilities }, mul(RIGHT, 3.2), carriers);
+      const children = blocks.submobjects;
+      keys.forEach((key, i) => {
+        if (i < children.length) {
+          departed.push([key, children[i]]);
+        }
+      });
+      const leaving = [blocks].concat(carriers);
+      return [anims, leaving];
+    };
+
+    s.paragraph({
+      sources: [EPISODE_345, EPISODE_345_TRANSCRIPT],
+      mechanism: "a few wealthy clients can drain a bank without any mass panic, and they bring others along.",
+      labels: ["Credit Suisse", "March 2023", "cash", "loans", "equity", "wealthy clients", "schematic units"],
+    });
+    s.say("In mid-March twenty twenty-three, discussing Credit Suisse, the host pointed out that");
+    s.show("the date tag and the bank name set; the balance sheet appears with a tall cash slice");
+    s.play(FadeIn(sheet), FadeIn(cs), FadeIn(date), FadeIn(schematic), { runTime: 0.9 });
+    s.say("a bank serving wealthy clients does not need a mass panic.");
+    s.show(
+      "the deposits block splits into a dozen thick slabs, each roped to a large depositor figure; a thin strip at the bottom ropes to a still crowd of small figures",
+    );
+    let ropes = makeRopes(sheet);
+    const clients = Text("wealthy clients", { fontSize: 19, color: LIAB }).moveTo([
+      1.75,
+      sheet.point("_d4", ORIGIN)[1] + 0.55,
+    ]);
+    s.play(
+      people.map(([, f]) => FadeIn(f)),
+      crowds.map(([, c]) => FadeIn(c)),
+      ropes.map(([, r]) => Create(r)),
+      FadeIn(clients),
+      { runTime: 0.9 },
+    );
+    s.say("A dozen worried clients can pull their own money, their companies' money, and");
+    s.show(
+      "several large figures turn and walk right; their ropes pull taut, and their slabs begin to slide out but stay attached to the column",
+    );
+    const step = (keys: string[]) => keys.map((key) => shifted(need(people, key), mul(RIGHT, 0.7)));
+    s.play(step(["_d4", "_d3"]), { runTime: 0.9 });
+    s.say("tell their friends to follow.");
+    s.show("more large figures turn and follow, their ropes taut too; the small crowd stays still");
+    s.play(step(["_d2", "_d1"]), { runTime: 0.8 });
+
+    s.paragraph({
+      sources: [WIKI],
+      mechanism:
+        "each withdrawal removes cash and an equal deposit; the cushion keeps its thickness; cash is what runs out.",
+      labels: ["cash", "loans", "equity", "schematic units"],
+    });
+    s.say("Every withdrawal takes cash from the left column and");
+    s.show(
+      "the Credit Suisse and date tags fade; the pulled slabs leave with their figures and, in the same motion, the cash slice drops by their total",
+    );
+    let [anims, leaving] = depart(
+      sheet,
+      ropes,
+      gone,
+      ["_d4"],
+      withCash(26),
+      liab(["_r1", "_r2", "_d1", "_d2", "_d3", "_f1", "_f2"], []),
+    );
+    s.play(anims, FadeOut(cs), FadeOut(date), FadeOut(clients), { runTime: 1.6 });
+    tidy(s, leaving);
+    s.say("an equal deposit from the right.");
+    s.show("the gaps in the right column close; both columns are now shorter by the same amount");
+    s.say("Watch the cushion: it rides down, but keeps its thickness.");
+    s.show("a ruler beside the cushion shows its old height; the cushion rides down and matches the ruler exactly");
+    const bar = sheet.cushionRuler(0.35, EQUITY);
+    s.play(FadeIn(bar), { runTime: 0.3 });
+    [anims, leaving] = depart(
+      sheet,
+      ropes,
+      gone,
+      ["_d3"],
+      withCash(20),
+      liab(["_r1", "_r2", "_d1", "_d2", "_f1", "_f2"], []),
+    );
+    s.play(anims, shifted(bar, mul(DOWN, 6 * UNIT)), { runTime: 1 });
+    tidy(s, leaving);
+    s.say("What runs out first is cash.");
+    s.show("one more slab leaves with its figure and the cash slice thins to a sliver");
+    [anims, leaving] = depart(sheet, ropes, gone, ["_d2"], withCash(14), liab(["_r1", "_r2", "_d1", "_f1", "_f2"], []));
+    s.play(anims, bar.animate.shift(mul(DOWN, 6 * UNIT)).setOpacity(0), { runTime: 1.2 });
+    tidy(s, leaving);
+    s.remove(bar);
+
+    s.paragraph({
+      sources: [WIKI],
+      mechanism:
+        "forced sales below value realize a loss that comes out of the cushion, and the thinner cushion itself drives more departures: a loop.",
+      labels: ["cash", "loans", "equity", "market", "loss", "schematic units"],
+    });
+    s.say("Short of cash, a bank may have to");
+    s.say("sell loans quickly, below their value.");
+    s.show("a loan block is pushed out to the market box; a smaller cash block comes back into the cash slice");
+    const market = actor("market", DIM, null, 19).moveTo([-6.1, -1.6]);
+    const liab3 = liab(["_r1", "_r2", "_d1", "_f1", "_f2"], []);
+    const atMarket = add(market.getTop(), mul(UP, 0.15 + 5 * UNIT));
+    const sold = sheet.detach("_l2");
+    s.add(sold);
+    const selling = LOANS.concat([rowStyled("_sale", 10, ASSET, "outline"), row("cash", 14, CASH)]);
+    s.play(
+      FadeIn(market),
+      sold.animate.stretchToFitWidth(1.1, { aboutEdge: ORIGIN }).moveTo(atMarket),
+      sheet.to({ assets: selling, liabilities: liab3 }),
+      { runTime: 1 },
+    );
+    const price = chip(4 * UNIT, CASH, { width: 1.1 })
+      .moveTo(sold)
+      .alignTo(sold, DOWN);
+    const red = chip(6 * UNIT, LOSS, { width: 1.1, opacity: 0.85 }).nextTo(price, UP, { buff: 0 });
+    s.add(price);
+    s.add(red);
+    s.remove(sold);
+    const soldAtLoss = LOANS.concat([rowStyled("_sale", 6, LOSS, "hole"), row("cash", 18, CASH)]);
+    const cashPoint = sheet.point("cash", ORIGIN);
+    s.play(price.animate.moveTo(cashPoint).setOpacity(0), sheet.to({ assets: soldAtLoss }), {
+      runTime: 1,
+    });
+    s.remove(price);
+    s.say("That difference is a real loss, and");
+    s.show("the missing part of the loan block stays at the market as a red piece");
+    const lossLabel = Text("loss", { fontSize: 19, color: LOSS }).nextTo(red, UP, { buff: 0.1 });
+    s.play(FadeIn(lossLabel), { runTime: 0.6 });
+    s.say("it comes straight out of the cushion. A thinner cushion frightens more depositors, and");
+    s.show("the red piece flies to the cushion, which thins by exactly that amount");
+    const [, e1] = sheet.span("equity");
+    const sliceTop: Point = [right, e1 - 3 * UNIT];
+    // Over the top of both columns, then down into the cap: never across the cash.
+    const above = e1 + 0.45;
+    const start = red.getCenter();
+    s.play(travel(red, [start, [start[0], above], [right, above]]), FadeOut(lossLabel), { runTime: 0.7 });
+    const colW = sheet.colW();
+    s.play(
+      red.animate.stretchToFitWidth(colW, { aboutEdge: ORIGIN }).moveTo(sliceTop).setOpacity(0),
+      sheet.to({ assets: loansAnd(18) }),
+      { runTime: 0.6 },
+    );
+    s.remove(red);
+    s.say("the loop turns faster.");
+    s.show(
+      "as the cushion thins, the figures nearest it turn and leave at once with their slabs, faster than before; the cash slice drops with them and the next loan block heads to the market",
+    );
+    [anims, leaving] = depart(sheet, ropes, gone, ["_r2"], loansAnd(12), liab(["_r1", "_d1", "_f1", "_f2"], []));
+    s.play(anims, { runTime: 0.8 });
+    tidy(s, leaving);
+
+    s.paragraph({
+      sources: [EPISODE_345, EPISODE_345_TRANSCRIPT, WIKI],
+      mechanism:
+        "isolation: rivals limit their dealings, and for any bank, funding that is not renewed drains cash like a withdrawal.",
+      labels: ["Credit Suisse", "Deutsche Bank", "SocGen", "cash", "loans", "equity", "schematic units", "market"],
+    });
+    s.say("The host's second point was isolation. He reported that rivals, among them");
+    s.show(
+      "the Credit Suisse tag returns; two violet bank boxes stand to the right, each with a pipe into its own slab of the right column",
+    );
+    let rivals = rivalsBoxes();
+    const boxes = VGroup(...rivals.submobjects.map((r) => r.submobjects[0]));
+    const names = VGroup(...rivals.submobjects.map((r) => r.submobjects[1]));
+    names.setOpacity(0);
+    let lines = rivalPipes(sheet, boxes.submobjects, 9, 0);
+    s.play(FadeIn(cs), FadeIn(boxes), FadeIn(lines), { runTime: 0.9 });
+    s.say("Deutsche Bank and Société Générale, were limiting their dealings with Credit Suisse. For any bank,");
+    s.show("the boxes take their names (Deutsche Bank, SocGen) and pull back, narrowing their pipes");
+    const narrowed = rivalPipes(sheet, boxes.submobjects, 3, 0.5);
+    s.play(
+      names.animate.shift(mul(RIGHT, 0.5)).setOpacity(1),
+      shifted(boxes, mul(RIGHT, 0.5)),
+      Transform(lines, narrowed),
+      { runTime: 1.2 },
+    );
+    s.say("funding that is not renewed drains cash");
+    s.show("the pipes close; both of their slabs leave the column");
+    let shut = rivalPipes(sheet, boxes.submobjects, 0.5, 0.5).setOpacity(0);
+    [anims, leaving] = depart(sheet, ropes, gone, ["_f1", "_f2"], loansAnd(4), liab(["_r1", "_d1"], []));
+    s.play(anims, Transform(lines, shut), { runTime: 1.4 });
+    tidy(s, leaving);
+    s.remove(lines);
+    s.say("just like a departing customer.");
+    s.show("the cash slice drops by the same amount as the two slabs");
+    s.play(rivals.animate.shift(mul(RIGHT, 1.6)).setOpacity(0), { runTime: 0.9 });
+    s.remove(rivals);
+    s.remove(boxes);
+    s.remove(names);
+
+    s.paragraph({
+      sources: [WIKI, EPISODE_345, EPISODE_345_TRANSCRIPT],
+      mechanism:
+        "emergency liquidity refills cash and stops forced sales, but leaves the loss and does not stop funders leaving; the host doubted it would be enough for Credit Suisse.",
+      labels: ["Credit Suisse", "cash", "equity", "$54 billion", "Host's view", "schematic units", "loans", "market"],
+    });
+    s.say("Emergency money can refill a bank's cash slice and");
+    s.show(
+      "the Credit Suisse tag from cue 4 fades (any bank again); a violet emergency pipe from above pours into the cash slice; a matching emergency slab joins the right column",
+    );
+    const CENTRAL = row("_cb", 14, VIOLET);
+    const liab5 = liab(["_r1", "_d1"], [CENTRAL]);
+    const cashLo = sheet.base() + 30 * UNIT + 0.18; // just above the loans: the slice's left edge
+    const bend = left - w - 0.7;
+    const route: Point[] = [
+      [-6.7, 1.5],
+      [bend, 1.5],
+      [bend, cashLo],
+      [left - w, cashLo],
+    ];
+    const feed = flowPipe(route, VIOLET, 14, 0.4);
+    const flow = Stream(route, CASH, { dots: 6, period: 1.2 });
+    s.play(FadeOut(cs), FadeIn(feed), sheet.to({ assets: loansAnd(18), liabilities: liab5 }), { runTime: 1 });
+    s.add(flow);
+    s.say("stop the forced sales. But it");
+    s.show("the loan block halfway to the market slides back into the column");
+    s.play(shifted(sheet.block("_l1"), mul(LEFT, 0.6)).setRateFunc(thereAndBack), { runTime: 1.1 });
+    s.say("cannot repair the loss already taken, or");
+    s.show("the cushion stays at its thinned height; a ruler shows the missing piece still missing");
+    const [ey0, ey1] = sheet.span("equity");
+    const full = ruler(ey0, ey1 + 6 * UNIT, right + w + 0.35, EQUITY, 0.14);
+    const missing = DashedVMobject(
+      Rectangle({ width: sheet.colW(), height: 6 * UNIT })
+        .setStroke(LOSS, { width: 2.5, opacity: 1 })
+        .moveTo([right, ey1 + 3 * UNIT]),
+      { numDashes: 12 },
+    );
+    s.play(FadeOut(market), FadeIn(full), Create(missing), { runTime: 1 });
+    s.say("make customers and lenders stay. For Credit Suisse, the host doubted that");
+    s.show("depositor figures keep walking off with their slabs while the pipe runs");
+    const walker = need(people, "_d1");
+    const [blocks, withdrawAnims] = sheet.withdraw(
+      ["_d1"],
+      { assets: loansAnd(12), liabilities: liab(["_r1"], [CENTRAL]) },
+      mul(RIGHT, 3),
+      [],
+    );
+    gone.push(["_d1", blocks.submobjects[0]]);
+    const walkerRope = need(ropes, "_d1");
+    s.play(
+      FadeOut(full),
+      FadeOut(missing),
+      withdrawAnims,
+      shifted(walker, mul(RIGHT, 2.6)),
+      walkerRope.animate.setOpacity(0),
+      { runTime: 1.4 },
+    );
+    s.remove(blocks);
+    s.remove(walkerRope);
+    s.say("about fifty-four billion dollars of emergency liquidity could overcome the collapse in confidence.");
+    s.show(
+      'the Credit Suisse tag returns; the emergency pipe is tagged with the amount; a "Host\'s view" tag sits beside the leaving figures',
+    );
+    const feedStart = feed.getStart();
+    const amount = Text("$54 billion", { fontSize: 20, color: VIOLET }).nextTo(feedStart, UP, { buff: 0.15 });
+    amount.shift([feedStart[0] - amount.left(), 0]);
+    const view = Text("Host's view", { fontSize: 19, color: EQUITY }).nextTo(walker, UP, { buff: 0.2 });
+    s.play(FadeIn(cs), FadeIn(amount), FadeIn(view), { runTime: 0.8 });
+
+    s.paragraph({
+      sources: [EPISODE_322, WIKI],
+      mechanism: "a capital ratio measures the cushion, not the cash today or tomorrow's funding.",
+      labels: [
+        "Credit Suisse",
+        "cash",
+        "equity",
+        "13.5%",
+        "July 2022",
+        "schematic units",
+        "loans",
+        "Deutsche Bank",
+        "SocGen",
+      ],
+    });
+    s.say(
+      "A strong capital figure does not settle this either. In July twenty twenty-two, Credit Suisse reported a core capital ratio of",
+    );
+    s.show(
+      "a visible rewind: slabs, figures and cash fly back and the sheet returns to its starting shape; the cushion is thick",
+    );
+    flow.hide();
+    s.remove(flow);
+    for (const [key, block] of gone) {
+      sheet.attach(key, block);
+    }
+    sheet.attach("_l2", sold);
+    sold.setOpacity(0);
+    const returning: Animation[] = [];
+    people.forEach(([key, f], i) => {
+      if (key !== "_d1") {
+        f.setOpacity(0);
+        s.add(f);
+      }
+      const h = home[i];
+      returning.push(f.animate.moveTo(h).setOpacity(1));
+    });
+    crowds.forEach(([key, c], i) => {
+      if (key !== "_r1") {
+        c.setOpacity(0);
+        s.add(c);
+      }
+      const h = crowdHome[i];
+      returning.push(c.animate.moveTo(h).setOpacity(1));
+    });
+    const oldRope = need(ropes, "_r1");
+    s.play(
+      FadeOut(feed),
+      FadeOut(amount),
+      FadeOut(view),
+      FadeOut(oldRope),
+      sheet.to({ assets: START_ASSETS, liabilities: START_LIAB }),
+      returning,
+      { runTime: 1.4 },
+    );
+    s.remove(oldRope);
+    ropes = makeRopes(sheet);
+    rivals = rivalsBoxes();
+    const frames = rivals.submobjects.map((r) => r.submobjects[0]);
+    lines = rivalPipes(sheet, frames, 9, 0);
+    s.play(
+      ropes.map(([, r]) => Create(r)),
+      FadeIn(rivals),
+      FadeIn(lines),
+      { runTime: 0.8 },
+    );
+    s.say("thirteen and a half percent.");
+    s.show("a 13.5% tag and a July 2022 date attach beside the cushion");
+    const [eb, et] = sheet.span("equity");
+    const ratio = Text("13.5%", { fontSize: 22, color: EQUITY, weight: BOLD }).moveTo([right, et + 0.3]);
+    const july = dateTag("July 2022");
+    s.play(FadeIn(ratio), FadeIn(july), { runTime: 0.8 });
+    s.say("A ratio measures the cushion. It does not show");
+    s.show("a ruler measures the cushion's thickness");
+    const measure = ruler(eb, et, right + w + 0.3, EQUITY, 0.14);
+    s.play(FadeIn(measure), { runTime: 0.6 });
+    const tagged = VGroup(measure, ratio);
+    s.say("the cash on hand today, or");
+    s.show("depositor figures pull slabs and the cash slice drains toward zero; the cushion and its ruler do not move");
+    [anims, leaving] = depart(sheet, ropes, gone, SLABS, withCash(8), liab(["_r1", "_r2", "_f1", "_f2"], []));
+    s.play(anims, shifted(tagged, mul(DOWN, 24 * UNIT)), { runTime: 1.4 });
+    tidy(s, leaving);
+    s.say("whether lenders will keep lending.");
+    s.show("the rival banks' pipes close and their slabs leave; the cushion still does not move");
+    shut = rivalPipes(sheet, frames, 0.5, 0.5).setOpacity(0);
+    [anims, leaving] = depart(sheet, ropes, gone, ["_f1", "_f2"], withCash(0), liab(["_r1", "_r2"], []));
+    s.play(anims, Transform(lines, shut), shifted(tagged, mul(DOWN, 8 * UNIT)), { runTime: 1.2 });
+    tidy(s, leaving);
+    s.remove(lines);
+  },
+);
