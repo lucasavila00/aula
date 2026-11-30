@@ -97,7 +97,8 @@ fn paragraph(lines: &[Vec<(String, Color)>], size: f64, step: f64, x: impl Fn(&s
         .map(|(row, runs)| {
             let text: String = runs.iter().map(|(t, _)| t.as_str()).collect();
             // The colour of each byte of the line.
-            let colors: Vec<Color> = runs.iter().flat_map(|(t, c)| std::iter::repeat_n(*c, t.len())).collect();
+            let colors: Vec<Color> =
+                runs.iter().flat_map(|(t, c)| std::iter::repeat_n(*c, t.len())).collect();
             all.extend(text.chars().filter(|c| !c.is_whitespace()));
             let origin = [x(&text), -(row as f64) * step];
             let line = Mob::group([]).named("VGroup");
@@ -144,10 +145,10 @@ pub fn code(lines: &[Vec<(String, Color)>], o: &CodeOptions) -> Mob {
     let mut parts = vec![];
     if let Some((from, color)) = o.line_numbers {
         let face = mono();
-        let advance = face.glyph_hor_advance(face.glyph_index('0').unwrap_or_default()).unwrap_or(600)
-            as f64
-            * em
-            / face.units_per_em() as f64;
+        let advance =
+            face.glyph_hor_advance(face.glyph_index('0').unwrap_or_default()).unwrap_or(600) as f64
+                * em
+                / face.units_per_em() as f64;
         let numbers: Vec<Vec<(String, Color)>> =
             (0..lines.len()).map(|i| vec![((from + i as i64).to_string(), color)]).collect();
         // Right-aligned, on the baselines of the code, GUTTER_GAP left of the code's pen.
@@ -212,7 +213,10 @@ mod tests {
 
     #[test]
     fn parts_are_background_numbers_and_lines_of_glyphs() {
-        let c = code(&[line("let x = 1;"), vec![], line("  f(x)")], &options(Background::Rectangle, true));
+        let c = code(
+            &[line("let x = 1;"), vec![], line("  f(x)")],
+            &options(Background::Rectangle, true),
+        );
         assert_eq!(c.class_name(), "Code");
         assert_eq!(c.children().len(), 3);
         let (bg, numbers, lines) = (c.child(0), c.child(1), c.child(2));

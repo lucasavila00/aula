@@ -47,3 +47,17 @@ lto = "thin"
 # Frames are rasterized in debug test runs too: optimize dependencies.
 [profile.dev.package."*"]
 opt-level = 3
+
+# The highlighter of m.Code runs on a few lines of code: build it for size, not speed.
+[profile.release.package.syntect]
+opt-level = "s"
+[profile.release.package.fancy-regex]
+opt-level = "s"
+[profile.release.package.regex-automata]
+opt-level = "s"
+[profile.release.package.regex-syntax]
+opt-level = "s"
+[profile.release.package.aho-corasick]
+opt-level = "s"
+[profile.release.package.bincode]
+opt-level = "s"

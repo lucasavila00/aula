@@ -10,7 +10,7 @@ fn main() {
     builder.add_plain_text_syntax();
     builder.add_from_folder("syntaxes", true).expect("the grammars in syntaxes/");
     let set = builder.build();
-    let out = std::path::Path::new(&std::env::var("OUT_DIR").expect("OUT_DIR"))
-        .join("syntaxes.packdump");
+    let out =
+        std::path::Path::new(&std::env::var("OUT_DIR").expect("OUT_DIR")).join("syntaxes.packdump");
     syntect::dumps::dump_to_file(&set, out).expect("the syntax dump");
 }

@@ -10,7 +10,9 @@ use std::str::FromStr;
 use std::sync::OnceLock;
 
 use syntect::easy::HighlightLines;
-use syntect::highlighting::{Color, ScopeSelectors, StyleModifier, Theme, ThemeItem, ThemeSettings};
+use syntect::highlighting::{
+    Color, ScopeSelectors, StyleModifier, Theme, ThemeItem, ThemeSettings,
+};
 use syntect::parsing::{SyntaxReference, SyntaxSet};
 use syntect::util::LinesWithEndings;
 
@@ -137,13 +139,20 @@ fn color([r, g, b]: Rgb) -> Color {
 
 fn theme(p: &Palette) -> Theme {
     Theme {
-        settings: ThemeSettings { foreground: Some(color(p.foreground)), ..ThemeSettings::default() },
+        settings: ThemeSettings {
+            foreground: Some(color(p.foreground)),
+            ..ThemeSettings::default()
+        },
         scopes: p
             .scopes
             .iter()
             .map(|(selector, rgb)| ThemeItem {
                 scope: ScopeSelectors::from_str(selector).expect("a scope selector of the theme"),
-                style: StyleModifier { foreground: Some(color(*rgb)), background: None, font_style: None },
+                style: StyleModifier {
+                    foreground: Some(color(*rgb)),
+                    background: None,
+                    font_style: None,
+                },
             })
             .collect(),
         ..Theme::default()

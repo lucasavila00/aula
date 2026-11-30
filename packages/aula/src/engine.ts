@@ -814,15 +814,20 @@ export type Code = CodeMobject;
  * drawRows report them at the chapter line. */
 const codeWarnings: { message: string; sites: Site[] }[] = [];
 
-/** The Code warnings so far, as diagnostics in chapter file `file` (named `name`). */
+/** The Code warnings made from chapter file `file` (named `name`) so far, as diagnostics.
+ * The others wait for their chapter. */
 function takeCodeWarnings(file: string, name: string): Diagnostic[] {
-  return codeWarnings.splice(0).map((w) => ({
-    severity: "warning",
-    message: w.message,
-    location: placeIn(w.sites, file, name),
-    stack: [],
-    related: [],
-  }));
+  const all = codeWarnings.splice(0);
+  codeWarnings.push(...all.filter((w) => !w.sites.some((s) => s.file === file)));
+  return all
+    .filter((w) => w.sites.some((s) => s.file === file))
+    .map((w) => ({
+      severity: "warning",
+      message: w.message,
+      location: placeIn(w.sites, file, name),
+      stack: [],
+      related: [],
+    }));
 }
 
 /** Source code with syntax highlighting (Manim `Code`): `Code({ codeString, language })`. The
@@ -834,16 +839,16 @@ export function Code(opts: CodeOptions): CodeMobject {
   const text = opts.paragraphConfig ?? {};
   const block = call(() =>
     engine.code(opts.codeString, {
-      language: opts.language,
+      ...(opts.language === undefined ? {} : { language: opts.language }),
       formatterStyle: style,
       tabWidth: opts.tabWidth ?? 4,
       addLineNumbers: opts.addLineNumbers ?? true,
       lineNumbersFrom: BigInt(opts.lineNumbersFrom ?? 1),
       background: opts.background ?? "rectangle",
       buff: bg.buff ?? 0.3,
-      fillColor: bg.fillColor,
+      ...(bg.fillColor === undefined ? {} : { fillColor: bg.fillColor }),
       fillOpacity: bg.fillOpacity ?? 1,
-      strokeColor: bg.strokeColor,
+      ...(bg.strokeColor === undefined ? {} : { strokeColor: bg.strokeColor }),
       strokeWidth: bg.strokeWidth ?? 1,
       cornerRadius: bg.cornerRadius ?? 0.2,
       fontSize: text.fontSize ?? 24,
