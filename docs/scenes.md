@@ -28,7 +28,7 @@ export default defineScene(
     });
     s.add(sheet);
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [README],
       mechanism: "what a bank owns stands on the left, what it owes on the right.",
       labels: ["loans", "deposits", "equity"],
@@ -40,7 +40,7 @@ export default defineScene(
     s.show("a deposits block slides under the equity, which shrinks to the gap above it");
     s.play(sheet.to({ assets: LOANS, liabilities: DEPOSITS }), { runTime: 0.8 });
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: ["recap"],
       mechanism: "equity is the difference between the columns.",
       labels: ["loans", "deposits", "equity"],
@@ -65,7 +65,7 @@ The module has imports, plain constants (source paths, numbers) and one `export 
 | Call                                    | Description                                                                                                                                                       |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `defineScene({ heading, metaphor }, body)` | The chapter heading, and the metaphor: the one picture that the chapter is built on.                                                                          |
-| `s.paragraph({ sources, mechanism, labels })` | Starts a paragraph: one narration cue and one visual idea. Refer to [Paragraphs](#paragraphs).                                                             |
+| `s.paragraph()`                         | Starts a paragraph: one narration cue and one visual idea. Refer to [Paragraphs](#paragraphs).                                                                    |
 | `s.say(text)`                           | The next words of the narration. The rows of a paragraph are joined with one space.                                                                              |
 | `s.todo(note)`                          | A move with no animation yet. The note says what changes on screen. `lonim build` does not start while a `todo` is open.                                         |
 | `s.show(note)`                          | A finished move. Its animation code follows it. A `show` with no `play` is a hold.                                                                                |
@@ -75,14 +75,13 @@ The module has imports, plain constants (source paths, numbers) and one `export 
 | `s.fadeAll({ keep })`                   | Fades everything out, except the docked heading and the objects in `keep`.                                                                                        |
 | `s.canvas()`                            | Everything on screen except the docked heading, as one group.                                                                                                     |
 | `s.time`                                | The seconds since the chapter start. It is 0 in the text pass. The text must not depend on it.                                                                     |
+| `s.text()`, `s.chapter`                 | The chapter's text and its number, for kit checks. In the render pass, `s.text()` has the whole chapter.                                                          |
 
 ## Paragraphs
 
-`s.paragraph` takes three fields:
+A paragraph is one narration cue: its `say` texts joined with one space. `s.paragraph()` takes no fields. The narration speaks the `say` texts as they are: lonim does not read Markdown or LaTeX in them.
 
-- `sources`: strings that name the documents behind the paragraph, for example paths. lonim keeps them as opaque annotations: `lonim script` prints them, and nothing resolves or checks them. Write `["recap"]` for a paragraph that only repeats earlier paragraphs.
-- `mechanism`: what the viewer must understand, in one sentence.
-- `labels`: every word that can be on screen during the paragraph. Each label has a maximum of three words, and it never repeats a narration phrase. `lonim lint` flags text on screen that is not in the labels.
+Notes about a paragraph, such as its sources, are kit data. The example kit's `kit.paragraph(s, { sources, mechanism, labels })` calls `s.paragraph()` and checks its editorial rules: labels of a maximum of three words that do not repeat the narration, no slide words in notes, an attribution label for dashed shapes, a mechanism and sources for each paragraph, and a recap paragraph (`sources: ["recap"]`) at the end of the video. Refer to [Kits](./kits.md#domain-checks).
 
 ## Timing on spoken words
 
@@ -98,7 +97,7 @@ The narration is the clock. You do not write times.
 - Write each `say`, `todo` and `show` on one line.
 - Put all the code of a move below its note: its `const`, `add`, `play` and `remove`. Objects for the whole chapter go at the start of the body, before the first `paragraph`.
 - Write the script and the notes before any animation code. The writer writes `say` and `todo` rows only.
-- The scene author changes each `todo` to `show` and adds its code. The author does not change the words: `lonim guard` compares the spoken text with `origin/main`.
+- The scene author changes each `todo` to `show` and adds its code. The author does not change the words: `lonim guard <project> <git-ref>` compares the spoken text with a Git revision, for example `origin/main`.
 
 Types describe shapes only: the chapter, a paragraph, options objects, `m.Point` and `m.Color`. Order and state rules are runtime checks. Examples are a `say` before the first `paragraph`, and an animation that plays two times. `lonim check` and `lonim lint` find them, with a diagnostic that gives the fix. Refer to [Errors](./errors.md).
 

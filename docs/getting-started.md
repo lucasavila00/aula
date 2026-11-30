@@ -76,6 +76,7 @@ Write the script and the storyboard notes first, with no animation code. Each `s
 <!-- snippet: packages/example-videos/examples/two-columns-draft/a-bank-in-two-columns.ts -->
 ```ts
 import { defineScene } from "@beff/lonim";
+import { kit } from "example-kit";
 const README = "packages/lonim/README.md";
 
 export default defineScene(
@@ -84,7 +85,7 @@ export default defineScene(
     metaphor: "the bank as a two-column balance sheet.",
   },
   (s) => {
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [README],
       mechanism: "what a bank owns stands on the left, what it owes on the right.",
       labels: ["loans", "deposits", "equity"],
@@ -94,7 +95,7 @@ export default defineScene(
     s.say("it owes deposits.");
     s.todo("a deposits block slides under the equity, which shrinks to the gap above it");
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: ["recap"],
       mechanism: "equity is the difference between the columns.",
       labels: ["loans", "deposits", "equity"],

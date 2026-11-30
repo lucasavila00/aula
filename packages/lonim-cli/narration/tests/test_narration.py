@@ -9,50 +9,37 @@ from unittest.mock import Mock, patch
 import numpy as np
 import soundfile as sf
 
-from narrate import SAMPLE_RATE, mlx_kokoro, narrate, spoken_blocks
+from narrate import SAMPLE_RATE, mlx_kokoro, narrate, read_script
+
+
+def write_script(path, *paragraphs):
+    """A narration script: the title, then one paragraph per text."""
+    cues = [{"text": "Title.", "kind": "title", "place": None}]
+    cues += [{"text": text, "kind": "paragraph", "place": "a.ts:3"} for text in paragraphs]
+    path.write_text(json.dumps({"cues": cues}))
 
 
 class NarrationTests(unittest.TestCase):
-    def test_markdown_keeps_prose_including_link_labels_and_list_items(self):
-        blocks = spoken_blocks(
-            "# Title\n\nAn **important** [claim](other.md)\ncontinued here.\n\n"
-            "- First point.\n- Second with `AI`.\n\n```python\nprivate_code()\n```\n"
-        )
-        self.assertEqual(
-            [block["text"] for block in blocks],
-            ["Title.", "An important claim continued here.", "First point.", "Second with AI."],
-        )
-        self.assertEqual(blocks[0]["heading_level"], 1)
-        self.assertEqual(blocks[2]["kind"], "list_item")
-        self.assertEqual(blocks[2]["source_line"], 6)
-        chapters = spoken_blocks("# Title\n\n## Chapter\n\nWords.")
-        self.assertEqual([block["heading_level"] for block in chapters], [1, 2, 0])
-
-    def test_empty_document_fails_before_loading_models(self):
-        with self.assertRaisesRegex(ValueError, "no speakable text"):
-            spoken_blocks("<!-- empty -->")
-
-    def test_table_rows_keep_relationships_without_speaking_markdown_delimiters(self):
-        blocks = spoken_blocks(
-            "# Money\n\n| Arrangement | Holder rights |\n|---|---|\n"
-            "| Bitcoin | No conventional reserves. |\n| Deposit | A bank liability. |\n"
-        )
-        self.assertEqual(blocks[1]["kind"], "table_header")
-        self.assertEqual(blocks[2]["text"], "Bitcoin: No conventional reserves.")
-        self.assertEqual(blocks[2]["columns"], ["Arrangement", "Holder rights"])
-        self.assertEqual(blocks[2]["source_line"], 5)
-        self.assertNotIn("|", " ".join(block["text"] for block in blocks))
+    def test_a_script_needs_cues_with_a_kind(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "script.json"
+            source.write_text(json.dumps({"cues": []}))
+            with self.assertRaisesRegex(ValueError, "no cues"):
+                read_script(source)
+            source.write_text(json.dumps({"cues": [{"text": "T.", "kind": "list"}]}))
+            with self.assertRaisesRegex(ValueError, "kind"):
+                read_script(source)
 
     def test_audio_timings_cover_every_block_and_failed_rerun_preserves_outputs(self):
-        # Exercise real WAV writing and MP3 encoding without downloading/loading a model.
+        # Exercise real WAV writing without downloading or loading a model.
         with tempfile.TemporaryDirectory() as temporary, chdir(temporary):
             home = Path(temporary)
             cache = home / ".cache/lonim/models/kokoro-v1.0"
             cache.mkdir(parents=True)
             for name in ("kokoro-v1.0.onnx", "voices-v1.0.bin"):
                 (cache / name).touch()
-            source = Path("article.md")
-            source.write_text("# Title\n\nFirst paragraph.\n\nLast paragraph.")
+            source = Path("script.json")
+            write_script(source, "First paragraph.", "Last paragraph.")
             # A tenth of a second per block, with a non-silent test signal.
             samples = np.sin(np.arange(2400) / 10).astype(np.float32) * 0.1
             model = Mock()
@@ -72,10 +59,10 @@ class NarrationTests(unittest.TestCase):
                 patch("onnxruntime.InferenceSession"),
                 patch("kokoro_onnx.Kokoro.from_session", return_value=model),
             ):
-                output = Path("out/article")
+                output = Path("out/video")
                 narrate(source, output)
                 metadata = json.loads((output / "narration.meta.json").read_text())
-                self.assertEqual(metadata["cues"][0]["heading_level"], 1)
+                self.assertEqual(metadata["cues"][0]["kind"], "title")
                 self.assertEqual(metadata["cues"][0]["speech_start_frame"], 19200)
                 self.assertEqual(metadata["cues"][1]["kind"], "paragraph")
                 words = metadata["cues"][1]["words"]
@@ -84,20 +71,20 @@ class NarrationTests(unittest.TestCase):
                 self.assertEqual(words[1]["start_frame"], speech + round(0.03 * SAMPLE_RATE))
                 self.assertEqual(metadata["voice"], "bf_emma")
                 self.assertEqual(metadata["language"], "en-gb")
-                self.assertEqual([cue["start_seconds"] for cue in metadata["cues"]], [0, 2.6, 2.95])
+                starts = [cue["start_frame"] / SAMPLE_RATE for cue in metadata["cues"]]
+                self.assertEqual(starts, [0, 2.6, 2.95])
                 self.assertEqual(metadata["duration_seconds"], 3.05)
                 self.assertAlmostEqual(sf.info(output / "narration.wav").duration, 3.05)
-                self.assertGreater((output / "narration.mp3").stat().st_size, 1000)
                 self.assertEqual(
-                    (output / "narration.txt").read_text(),
-                    "Title.\n\nFirst paragraph.\n\nLast paragraph.\n",
+                    sorted(p.name for p in output.iterdir()),
+                    ["narration.meta.json", "narration.wav"],
                 )
                 self.assertEqual(metadata["chapters"][0]["end_frame"], 73200)
                 self.assertEqual(metadata["cues"][1]["start_frame"], 62400)
                 previous = {
                     path.name: path.read_bytes() for path in output.iterdir() if path.is_file()
                 }
-                source.write_text("# Title\n\nChanged paragraph.\n\nLast paragraph.")
+                write_script(source, "Changed paragraph.", "Last paragraph.")
                 model.create_timed.side_effect = RuntimeError("Inference interrupted")
                 with self.assertRaisesRegex(RuntimeError, "Inference interrupted"):
                     narrate(source, output)
@@ -109,8 +96,8 @@ class NarrationTests(unittest.TestCase):
     def test_mlx_backend_narrates_with_timings(self):
         with tempfile.TemporaryDirectory() as temporary, chdir(temporary):
             Path(".cache/lonim/models/kokoro-v1.0").mkdir(parents=True)
-            source = Path("article.md")
-            source.write_text("# Title\n\nFirst paragraph.")
+            source = Path("script.json")
+            write_script(source, "First paragraph.")
             samples = np.sin(np.arange(2400) / 10).astype(np.float32) * 0.1
 
             def create_timed(text, **settings):
@@ -131,12 +118,12 @@ class NarrationTests(unittest.TestCase):
                 patch("narrate.version", return_value="0"),
             ):
                 with patch("narrate.mlx_available", return_value=False):
-                    narrate(source, Path("narrations/article"))
+                    narrate(source, Path("narrations/video"))
                 with patch("narrate.mlx_available", return_value=True):
-                    narrate(source, Path("narrations/article"))
+                    narrate(source, Path("narrations/video"))
             self.assertEqual(models["cpu"].create_timed.call_count, 2)
             self.assertEqual(models["mlx"].create_timed.call_count, 2)
-            metadata = json.loads(Path("narrations/article/narration.meta.json").read_text())
+            metadata = json.loads(Path("narrations/video/narration.meta.json").read_text())
             self.assertEqual(metadata["backend"], "mlx-audio")
             self.assertEqual(metadata["voice"], "bf_emma")
             self.assertEqual(

@@ -224,6 +224,40 @@ function checkSide(side: string, where: string): void {
 }
 ```
 
+### Editorial rules
+
+lonim checks only the structure of the scenes and the timing of their moves. A kit chooses its own style rules. The example kit wraps `s.paragraph()` with notes about the paragraph, and reports each broken rule with `setCheck`. A rule is an empty group whose check returns the problem, so `lonim lint` reports it at the next held still:
+
+<!-- snippet: packages/example-kit/editorial.ts#ParagraphNotes,paragraph -->
+```ts
+/** The notes of one paragraph. */
+export interface ParagraphNotes {
+  /** Files that support it (paths from the workspace root), or `["recap"]` for a paragraph
+   * that only repeats earlier ones. */
+  sources: readonly string[];
+  /** What the viewer must understand, in one sentence. */
+  mechanism: string;
+  /** The words that may be on screen during the paragraph. */
+  labels: readonly string[];
+}
+
+/** Starts a paragraph (`s.paragraph()`) with its notes. Each broken rule is a mark: an
+ * empty group whose `setCheck` reports it at the next held still. Each call adds the marks
+ * of the scene again, so they stay on stage after `s.fadeAll`. Use it for every paragraph
+ * of a scene. */
+export function paragraph(s: Scene, notes: ParagraphNotes): void {
+  s.paragraph();
+  const state = scenes.get(s) ?? { count: 0, marks: [] };
+  scenes.set(s, state);
+  const found = problems(s.text(), state.count, notes, s.chapter);
+  state.count += 1;
+  state.marks.push(...found.map((problem) => m.VGroup().setCheck(() => problem)));
+  for (const mark of state.marks) s.add(mark);
+}
+```
+
+`s.text()` gives the chapter's text: in the render pass, where `lint` runs the checks, it has all the `say` and `show` rows of the chapter. `s.chapter` gives the chapter's number and the number of chapters. A scene calls `kit.paragraph(s, { sources, mechanism, labels })` in place of `s.paragraph()`. `lonim guard` finds the paragraphs of a scene module by their `paragraph(` calls, so such a wrapper keeps that name.
+
 ## Themes
 
 The engine draws the chrome: the title card, the chapter cards and the docked heading. The `theme` gives their colours and text sizes. The `theme` field of the workspace's `lonim` config names the module that exports it. Refer to [Getting started](./getting-started.md#configure-the-workspace).

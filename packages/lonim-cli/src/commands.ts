@@ -28,7 +28,6 @@ import type { DiagnosticsDocument } from "./parsers.ts";
 import { Parsers } from "./parsers.ts";
 import type { Diagnostic } from "./problems.ts";
 import { Problems, diagnosticJson, diagnosticsOf, error, isError, warning, withSources } from "./problems.ts";
-import { run } from "./process.ts";
 import { Progress, clock } from "./progress.ts";
 import type { Workspace, Project } from "./project.ts";
 import { exists, chapterIndex } from "./project.ts";
@@ -122,21 +121,19 @@ interface Report {
   findings: Diagnostic[];
   /** With cues, the chapter time where the video starts. */
   windowStart: number | null;
-  timing: { total: number; raster: number; encode: number };
 }
 
 /** Lints or renders one chapter: builds its Lottie file with every check and, with a `video`,
  * renders it (the Lottie file next to it, `<name>.json`). Throws the problems that stopped it.
  * The caller holds the heavy lock around renders. */
 async function buildChapter(
-  capabilities: Capabilities<ClockCapability | FsCapability | NativeCapability | RunnerCapability>,
+  capabilities: Capabilities<FsCapability | NativeCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
   index: number,
   narration: Narration,
   options: { fps: number; video?: string; cues?: string; text?: ChapterText | null } = { fps: FINAL_FPS },
 ): Promise<Report> {
-  const started = seconds(capabilities);
   const text = index > 0 ? (options.text ?? (await chapterText(capabilities, workspace, project, index))) : null;
   const video = options.video;
   const lottiePath = video === undefined ? null : video.replace(/\.mp4$/, ".json");
@@ -151,7 +148,7 @@ async function buildChapter(
   });
   const findings = await withSources(capabilities, workspace.root, built.diagnostics);
   if (!built.ok) throw new Problems(findings);
-  const report: Report = { findings, windowStart: null, timing: { total: 0, raster: 0, encode: 0 } };
+  const report: Report = { findings, windowStart: null };
   if (video !== undefined && lottiePath !== null) {
     let range: [number, number] = [0, built.frames];
     if (options.cues !== undefined) {
@@ -163,14 +160,11 @@ async function buildChapter(
       report.windowStart = range[0] / LOTTIE_FPS;
     }
     try {
-      const out = await capabilities.native.renderVideo(lottiePath, video, options.fps, range);
-      report.timing.raster = out.raster;
-      report.timing.encode = out.encode;
+      await capabilities.native.renderVideo(lottiePath, video, options.fps, range);
     } catch (e) {
       throw new Problems([error("E-RENDER", e instanceof Error ? e.message : String(e))]);
     }
   }
-  report.timing.total = seconds(capabilities) - started;
   return report;
 }
 
@@ -264,8 +258,7 @@ export async function check(
   return findings.length === 0;
 }
 
-/** `lonim script`: the narration script with sources and the scene line of each heading
- * and paragraph. */
+/** `lonim script`: the narration script with the scene line of each heading and paragraph. */
 export async function script(
   capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | RunnerCapability>,
   workspace: Workspace,
@@ -318,7 +311,7 @@ export async function guard(
 /** The lint findings of chapters `targets` of a narrated project, in parallel, in chapter order;
  * a failed chapter has its errors. */
 function lintFindings(
-  capabilities: Capabilities<ClockCapability | FsCapability | NativeCapability | RunnerCapability>,
+  capabilities: Capabilities<FsCapability | NativeCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
   n: Narrated,
@@ -340,9 +333,7 @@ const indexes = (names: readonly string[], only: readonly string[]): number[] =>
 
 /** `lonim lint`: runs every chapter's scene with all engine checks and no frames. */
 export async function lint(
-  capabilities: Capabilities<
-    ClockCapability | EngineCapability | FsCapability | LogCapability | NativeCapability | RunnerCapability
-  >,
+  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | NativeCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
   only: readonly string[],
@@ -369,22 +360,11 @@ export async function lint(
 
 /** `lonim validate`: every check that does not render, on every project of the workspace. */
 export async function validate(
-  capabilities: Capabilities<
-    | ClockCapability
-    | EngineCapability
-    | FsCapability
-    | LogCapability
-    | NativeCapability
-    | RunnerCapability
-    | SpawnCapability
-  >,
+  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | NativeCapability | RunnerCapability>,
   workspace: Workspace,
   json: boolean,
 ): Promise<boolean> {
   const projects = await capabilities.runner.projects();
-  const main =
-    (await run(capabilities, "git", ["rev-parse", "--verify", "--quiet", "origin/main"], { cwd: workspace.root }))
-      .code === 0;
   const all: Diagnostic[] = [];
   const rows: { project: string; errors: number; warnings: number; todos: number }[] = [];
   for (const project of projects) {
@@ -407,7 +387,6 @@ export async function validate(
         );
       }
     }
-    if (main) findings.push(...(await guardFindings(capabilities, workspace, project, "origin/main")));
     const errors = findings.filter(isError).length;
     rows.push({ project: project.slug, errors, warnings: findings.length - errors, todos: open });
     if (!json) {
@@ -607,7 +586,6 @@ export async function sheet(
  * still at each move, stills every half second and their sheets. */
 export async function chapter(
   capabilities: Capabilities<
-    | ClockCapability
     | EngineCapability
     | EnvCapability
     | FsCapability
@@ -717,81 +695,6 @@ export async function reviewPack(
   return true;
 }
 
-/** `lonim profile`: renders the project (or one chapter) once into an empty `profile/`
- * folder at the final frame rate, holding the heavy lock, and prints the render time against
- * the video length with the split of where the time went. */
-export async function profile(
-  capabilities: Capabilities<
-    | ClockCapability
-    | EngineCapability
-    | EnvCapability
-    | FsCapability
-    | LocksCapability
-    | LogCapability
-    | NativeCapability
-    | RunnerCapability
-  >,
-  workspace: Workspace,
-  project: Project,
-  only: string | null,
-): Promise<boolean> {
-  const n = await narrated(capabilities, project);
-  const targets = only === null ? indexes(n.names, []) : [chapterIndex(n.names, only)];
-  const work = path.join(n.directory, "profile");
-  await capabilities.fs.rm(work, { recursive: true, force: true });
-  await capabilities.fs.mkdir(work, { recursive: true });
-  const reports: Report[] = [];
-  let failed = false;
-  const elapsed = await renderChapters(
-    capabilities,
-    workspace,
-    project,
-    n,
-    targets,
-    { fps: FINAL_FPS, folder: work },
-    (index, result) => {
-      if ("report" in result) reports.push(result.report);
-      else {
-        capabilities.log.out(`${n.names[index] ?? ""}: FAILED\n${problemsText(capabilities, result.error)}`);
-        failed = true;
-      }
-    },
-  );
-  if (failed) return false;
-  const video = targets.reduce((sum, i) => sum + chapterSeconds(n.narration, i), 0);
-  capabilities.log.out(
-    `profile ${project.slug}: ${String(targets.length)} chapter(s) at ${String(FINAL_FPS)} fps: ${clock(elapsed)} for ${clock(video)} of video (${(elapsed / video).toFixed(2)}x real time)`,
-  );
-  const sum = (f: (t: Report["timing"]) => number): number => reports.reduce((s, r) => s + f(r.timing), 0);
-  const parts: [string, number][] = [
-    ["scene, engine and kit", sum((t) => Math.max(t.total - t.raster - t.encode, 0))],
-    ["rasterizing (velato + vello_cpu)", sum((t) => t.raster)],
-    ["encoding (ffmpeg)", sum((t) => t.encode)],
-  ];
-  const summed = parts.reduce((s, [, x]) => s + x, 0);
-  capabilities.log.out(`time summed over the chapters (they render in parallel): ${summed.toFixed(1)} s`);
-  for (const [part, time] of parts) {
-    const share = (100 * time) / (summed > 0 ? summed : 1);
-    capabilities.log.out(`  ${part.padEnd(36)} ${time.toFixed(1).padStart(8)} s ${share.toFixed(0).padStart(4)}%`);
-  }
-  capabilities.log.out(`videos: ${work}`);
-  return true;
-}
-
-const mark = (s: boolean | null | undefined): string => (s === true ? "ok" : s === false ? "changed" : "-");
-
-/** True when the project folder is on `origin/main` unchanged (videos merge only after their
- * review); null while it is not on `origin/main`. */
-async function reviewed(capabilities: Capabilities<SpawnCapability>, project: Project): Promise<boolean | null> {
-  const git = (args: readonly string[]): ReturnType<typeof run> =>
-    run(capabilities, "git", args, { cwd: project.folder });
-  const tracked = await git(["ls-tree", "-r", "--name-only", "origin/main", "--", "."]);
-  if (tracked.stdout.trim() === "") return null;
-  const same = (await git(["diff", "--quiet", "origin/main", "--", "."])).code === 0;
-  const untracked = await git(["ls-files", "--others", "--exclude-standard", "."]);
-  return same && untracked.stdout.trim() === "";
-}
-
 /** The open `todo` moves of a project as lines; throws when its scenes do not run. */
 async function todoLines(
   capabilities: Capabilities<FsCapability | RunnerCapability>,
@@ -805,11 +708,11 @@ async function todoLines(
 
 /** `lonim status`: each project's open todos and stages, and the next step. */
 export async function status(
-  capabilities: Capabilities<FsCapability | LogCapability | RunnerCapability | SpawnCapability>,
+  capabilities: Capabilities<FsCapability | LogCapability | RunnerCapability>,
   workspace: Workspace,
   projects: readonly Project[],
 ): Promise<boolean> {
-  const stages = ["todo", "narrated", "rendered", "reviewed"];
+  const stages = ["todo", "narrated", "rendered"];
   const width = Math.max(6, ...projects.map((r) => r.slug.length));
   capabilities.log.out(`${"project".padEnd(width)}  ${stages.map((s) => s.padEnd(8)).join("  ")}  next`);
   const opens = await Promise.all(projects.map((r) => todoLines(capabilities, workspace, r).catch(() => null)));
@@ -817,12 +720,12 @@ export async function status(
     const open = opens[i] ?? null;
     const todo = open === null ? "error" : open.length === 0 ? "ok" : String(open.length);
     const states = [
-      (await exists(capabilities, path.join(project.output, "narration.meta.json"))) ? true : null,
-      (await exists(capabilities, path.join(project.output, "video.mp4"))) ? true : null,
-      await reviewed(capabilities, project),
+      await exists(capabilities, path.join(project.output, "narration.meta.json")),
+      await exists(capabilities, path.join(project.output, "video.mp4")),
     ];
-    const pending = todo !== "ok" ? "animate" : (stages.slice(1).find((_, k) => states[k] !== true) ?? "done");
-    const row = [todo.padEnd(8), ...states.map((s) => mark(s).padEnd(8))];
+    const next = ["narrate", "render"];
+    const pending = todo !== "ok" ? "animate" : (next.find((_, k) => !states[k]) ?? "done");
+    const row = [todo.padEnd(8), ...states.map((s) => (s ? "ok" : "-").padEnd(8))];
     capabilities.log.out(`${project.slug.padEnd(width)}  ${row.join("  ")}  ${pending}`);
   }
   return true;

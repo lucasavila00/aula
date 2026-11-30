@@ -70,13 +70,13 @@ describe("lonim CLI", () => {
   test("the guard reads each paragraph's spoken text without running the scene", () => {
     const scene = [
       'export default defineScene({ heading: "h", metaphor: "m" }, (s) => {',
-      '  s.paragraph({ sources: [], mechanism: "m", labels: [] });',
+      "  s.paragraph();",
       '  s.say("A \\"bank\\" owns loans.");',
       '  // s.say("not this");',
       "  s.say(",
       "    'It owes deposits.',",
       "  );",
-      '  s.paragraph({ sources: [], mechanism: "m", labels: [] });',
+      '  kit.paragraph(s, { sources: ["recap"] });',
       "  s.say(`So \\u00e9.`);",
       "});",
     ].join("\n");

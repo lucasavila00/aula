@@ -18,8 +18,8 @@ Each command reads the project's modules and writes only to its output folder, `
 | [`validate [--json]`](#validate) | Every check that draws no frames, on all the videos. CI runs it. |
 | [`check <project> [--json]`](#check) | The script and storyboard rules. |
 | [`lint <project> [--json] [<chapter> ...]`](#lint) | All scene code and engine checks, with no frames. |
-| [`guard <project> [<git-ref>]`](#guard) | The spoken text did not change. |
-| [`script <project>`](#script-storyboard-and-timeline) | The narration, with sources and lines. |
+| [`guard <project> <git-ref>`](#guard) | The spoken text did not change. |
+| [`script <project>`](#script-storyboard-and-timeline) | The narration, with lines. |
 | [`storyboard <project>`](#script-storyboard-and-timeline) | The storyboard notes, with lines. |
 | [`timeline <project> <chapter>`](#script-storyboard-and-timeline) | Each `say` and move, with its line and second. |
 | [`narrate <project>`](#narrate) | The narration audio and the word timings. |
@@ -29,7 +29,6 @@ Each command reads the project's modules and writes only to its output folder, `
 | [`sheet <project>`](#stills-sheet-and-review-pack) | Contact sheets of the stills. |
 | [`review-pack <project> [<chapter>]`](#stills-sheet-and-review-pack) | The files for a reviewer, one folder for each chapter. |
 | [`status [<project>]`](#status) | The stages of each video. |
-| [`profile <project> [<chapter>]`](#profile) | One render from the start, with the time of each part. |
 
 ## build
 
@@ -45,18 +44,18 @@ The output is `video.mp4`. Each step prints a line `== <step> (<time> elapsed)`.
 
 ## validate
 
-`validate` runs `check` on each video. When a video has a narration of its current text, it also runs `lint`. When `origin/main` exists, it also runs `guard`. It prints the diagnostics, one line for each video (`<slug>: N errors, M warnings, T open todos`) and a total. It fails on an error. Warnings do not make it fail.
+`validate` runs `check` on each video. When a video has a narration of its current text, it also runs `lint`. It prints the diagnostics, one line for each video (`<slug>: N errors, M warnings, T open todos`) and a total. It fails on an error. Warnings do not make it fail.
 
 ## check
 
-`check` validates the text of the scenes. It needs no narration: without one, it estimates the timings from the text.
+`check` validates the structure of the scenes and the timing of their moves. It needs no narration: without one, it estimates the timings from the text.
 
-- Each paragraph needs a mechanism, sources and a minimum of one move.
-- Labels have a maximum of three words, and they do not repeat the narration.
+- Each chapter has a metaphor.
+- Each paragraph has a minimum of one move.
 - Moves of one paragraph are a minimum of 1.2 seconds apart.
-- Notes do not use slide words ("bullet", "caption", "pill", "text appears").
-- A note that draws something dashed needs an attribution label: a label with "view", "claim", "forecast", "estimate", "proposed", "external", "schematic", or a name with "'s".
-- The video ends with a recap paragraph.
+- The narration is the scenes' current text.
+
+Style rules, such as the length of labels or a final recap, belong to the kit: `lint` runs them as `setCheck` rules. Refer to [Kits](./kits.md#domain-checks).
 
 It prints the narration length (4 to 6 minutes is a target, not a rule) and the number of open `todo` moves. It fails on any finding. Refer to [Errors](./errors.md#check-warnings).
 
@@ -66,17 +65,19 @@ It prints the narration length (4 to 6 minutes is a target, not a rule) and the 
 
 ## guard
 
-`guard` compares the spoken text of each paragraph with `<git-ref>`. The default is `origin/main`. A scene author changes code, not words: a changed paragraph is `W-GUARD-TEXT-CHANGED`.
+`guard` compares the spoken text of each paragraph with the Git revision `<git-ref>`, for example `origin/main`. A scene author changes code, not words: a changed paragraph is `W-GUARD-TEXT-CHANGED`.
+
+Each chapter compares with the scene module of `<git-ref>` that has the same heading, so a moved module still compares. A chapter whose heading is not in `<git-ref>` is a finding too. lonim runs `guard` only when you call it: a workspace that wants it runs `lonim guard <project> <git-ref>` in its own scripts.
 
 ## script, storyboard and timeline
 
-- `script` prints the narration as Markdown, with the sources after each paragraph and the scene line of each heading and paragraph.
+- `script` prints the narration as Markdown for people to read, with the scene line of each heading and paragraph. No tool reads this Markdown.
 - `storyboard` prints the storyboard header and each note, with its line.
 - `timeline` prints each `say` and move of one chapter, with its line and its second. Before narration, the times are an estimate, and the first line says so.
 
 ## narrate
 
-`narrate` speaks the script with Kokoro and writes `narration.wav`, `narration.mp3`, `narration.txt` and `narration.meta.json` (the word timings). A failure keeps the previous outputs. Refer to [Narration](./narration.md).
+`narrate` speaks the `say` texts with Kokoro and writes `narration.wav` and `narration.meta.json` (the word timings). A failure keeps the previous outputs. Refer to [Narration](./narration.md).
 
 ## render
 
@@ -97,15 +98,11 @@ It fails while an engine warning remains.
 
 - `stills` saves one still for each storyboard move in `frames/`. The file name has the chapter and the scene line, for example `s02-L0131.png`.
 - `sheet` makes contact sheets (3 × 3) of the stills in `frames/`.
-- `review-pack` writes `review/<NN>-<chapter>/` for each chapter, or for one chapter: the move stills, the motion sheets, `moves.md` (each still with its line and note), and the chapter's storyboard and script with sources. Give these folders to a reviewer. Refer to [GUIDE.md](../packages/lonim/GUIDE.md#reviewer-rubric).
+- `review-pack` writes `review/<NN>-<chapter>/` for each chapter, or for one chapter: the move stills, the motion sheets, `moves.md` (each still with its line and note), and the chapter's storyboard and script. Give these folders to a reviewer. Refer to [GUIDE.md](../packages/lonim/GUIDE.md#reviewer-rubric).
 
 ## status
 
-`status` prints one row for each video: the number of open `todo` moves, and whether it is narrated, rendered and reviewed. A video is reviewed when its folder is on `origin/main` with no change. The last column is the next step.
-
-## profile
-
-`profile` renders the video, or one chapter, one time into an empty `profile/` folder at 15 fps. It prints the render time against the video length, and the split of the time between the scene code, the rasterizer and ffmpeg.
+`status` prints one row for each video: the number of open `todo` moves, and whether it is narrated and rendered. The last column is the next step.
 
 ## Locks
 
@@ -165,11 +162,10 @@ All the output of a video goes to `<output>/<slug>/`:
 
 | File | Command |
 | --- | --- |
-| `script.md` | `narrate`, `build` |
-| `narration.wav`, `narration.mp3`, `narration.txt`, `narration.meta.json` | `narrate`, `build` |
+| `script.json`: the spoken texts that `narrate.py` reads | `narrate`, `build`, `web` |
+| `narration.wav`, `narration.meta.json` | `narrate`, `build` |
 | `video.mp4`, `video-draft.mp4`, `subtitles.srt` | `render`, `build` |
 | `chapters-15fps/`, `chapters-5fps/`: one video and one Lottie file for each chapter | `render`, `build` |
 | `frames/` | `stills`, `sheet`, `render --frames` |
 | `polish/<chapter>/` | `chapter` |
 | `review/<NN>-<chapter>/` | `review-pack` |
-| `profile/` | `profile` |

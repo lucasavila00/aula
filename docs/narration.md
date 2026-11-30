@@ -2,6 +2,12 @@
 
 `lonim narrate` and `lonim build` speak the script with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) v1.0 and the British English voice `bf_emma`. The narration is the clock of the scenes.
 
+## The script
+
+The script is the spoken text of the scenes, with no Markdown. The CLI writes it to `<output>/<slug>/script.json` for `narrate.py`: one cue for the title, then for each chapter one cue for its heading and one cue for each paragraph (its `say` texts joined with one space). Each cue has its `text`, its `kind` (`title`, `heading` or `paragraph`) and the scene line of its row (`place`). A heading without a final mark ends with a period.
+
+The narration writes only what lonim reads: `narration.wav` and `narration.meta.json` (the cues, the chapters and the word timings).
+
 ## The environment
 
 The narration is a Python script, `narrate.py`, in `@beff/lonim-cli` (`packages/lonim-cli/narration/`, a uv project with a lock file). The CLI runs it with `uv run --locked`. lonim makes these assumptions:
@@ -41,7 +47,7 @@ export interface NarrationWord {
   start_frame: number;
 }
 
-/** One narration cue: a heading, a paragraph, a list item, a table row or an equation. */
+/** One narration cue: the title, a chapter heading or a paragraph. */
 export interface NarrationCue {
   text: string;
   start_frame: number;
@@ -50,14 +56,14 @@ export interface NarrationCue {
   words?: NarrationWord[] | null;
 }
 
-/** One chapter: a `#` or `##` heading and its cues. */
+/** One chapter: its heading (the title for chapter 0) and its cues. */
 export interface NarrationChapter {
   first_cue: number;
   start_frame?: number | null;
   end_frame?: number | null;
 }
 
-/** `narration.meta.json`, or its estimate from the script. */
+/** `narration.meta.json`, or its estimate from the scenes' text. */
 export interface NarrationMeta {
   sample_rate: number;
   duration_seconds: number;

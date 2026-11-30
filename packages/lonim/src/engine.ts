@@ -1108,13 +1108,6 @@ export interface Chapter {
   metaphor: string;
 }
 
-/** A paragraph header: `sources` are paths from the workspace root, or `["recap"]`. */
-export interface Paragraph {
-  sources: readonly string[];
-  mechanism: string;
-  labels: readonly string[];
-}
-
 const SCENE = Symbol("lonim.scene");
 
 /** What `defineScene` returns: the chapter and the body, run once per pass. */
@@ -1215,9 +1208,11 @@ export class Scene {
   readonly #raw: RawScene;
   readonly #file: string;
   readonly #name: string;
+  readonly #text: ChapterText | undefined;
 
-  constructor(handle: RawScene, file: string, name: string) {
+  constructor(handle: RawScene, file: string, name: string, text?: ChapterText) {
     this.#raw = handle;
+    this.#text = text;
     this.#file = file;
     this.#name = name;
   }
@@ -1233,10 +1228,10 @@ export class Scene {
   }
 
   /** Starts a paragraph (one narration cue). */
-  paragraph(paragraph: Paragraph): void {
+  paragraph(): void {
     const at = this.#place();
     call(() => {
-      this.#raw.paragraph(at, [...paragraph.sources], paragraph.mechanism, [...paragraph.labels]);
+      this.#raw.paragraph(at);
     });
   }
   /** The next words of the narration, on one line; the code below starts on its first word. */
@@ -1303,6 +1298,16 @@ export class Scene {
   canvas(): Mobject {
     return new Mobject(call(() => this.#raw.canvas()));
   }
+  /** The chapter's text. In the render pass, all of it (from its text pass); in the text pass,
+   * the rows written so far. Kit checks (`setCheck`) run in the render pass. */
+  text(): ChapterText {
+    return this.#text ?? this.#raw.text();
+  }
+  /** The chapter's number (from 1) and the number of chapters of the video. */
+  get chapter(): { number: number; count: number } {
+    const [n, count] = this.#raw.position();
+    return { number: n, count: count - 1 };
+  }
   /** Seconds since the chapter start (0 in the text pass). */
   get time(): number {
     return call(() => this.#raw.time());
@@ -1358,7 +1363,7 @@ function finished(handle: RawScene, render: boolean): SceneRun {
  * a KitError or the JS error); `name` is the scene file as diagnostics name it. */
 export function runScene(scene: SceneDefinition, p: Pass, name: string = scene.place.file): SceneRun {
   const handle = pass(p);
-  const s = new Scene(handle, scene.place.file, name);
+  const s = new Scene(handle, scene.place.file, name, p.kind === "render" ? p.text : undefined);
   const at = { ...scene.place, file: name };
   call(() => {
     handle.chapter(at, scene.chapter.heading, scene.chapter.metaphor);
