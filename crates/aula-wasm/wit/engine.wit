@@ -62,6 +62,8 @@ interface host {
   call-redraw: func(id: u32) -> bool;
   /// None when it threw or did not return a point.
   call-point: func(id: u32, p: point) -> option<point>;
+  /// A rate function `f(t)`: none when it threw or did not return a finite number.
+  call-rate: func(id: u32, t: f64) -> option<f64>;
   /// The engine no longer holds callback `id`.
   drop-callback: func(id: u32);
   /// A Rust panic (an engine bug): the message, before the trap.
@@ -81,7 +83,23 @@ interface engine {
   /// What was on screen while one paragraph played: its instants in order, each one time.
   record screen { instants: list<instant> }
 
-  enum rate-func { linear, smooth, rush-into, rush-from, slow-into, double-smooth, there-and-back }
+  /// The built-in rate functions (Manim `rate_functions`).
+  enum rate-name {
+    linear, smooth, rush-into, rush-from, slow-into, double-smooth, there-and-back,
+    there-and-back-with-pause,
+    ease-in-sine, ease-out-sine, ease-in-out-sine,
+    ease-in-quad, ease-out-quad, ease-in-out-quad,
+    ease-in-cubic, ease-out-cubic, ease-in-out-cubic,
+    ease-in-quart, ease-out-quart, ease-in-out-quart,
+    ease-in-quint, ease-out-quint, ease-in-out-quint,
+    ease-in-expo, ease-out-expo, ease-in-out-expo,
+    ease-in-circ, ease-out-circ, ease-in-out-circ,
+    ease-in-back, ease-out-back, ease-in-out-back,
+    ease-in-elastic, ease-out-elastic, ease-in-out-elastic,
+    ease-in-bounce, ease-out-bounce, ease-in-out-bounce,
+  }
+  /// A rate function: a built-in one, or JS function `custom` (called through `call-rate`).
+  variant rate { named(rate-name), custom(u32) }
 
   /// One node of the picture tree, shared: handles of one node point at the same node.
   resource mobject {
@@ -188,7 +206,7 @@ interface engine {
   resource animation {
     /// True once it was played or put in another animation.
     used: func() -> bool;
-    set-rate-func: func(rate: rate-func) -> result<_, diagnostic>;
+    set-rate-func: func(rate: rate) -> result<_, diagnostic>;
     set-lag-ratio: func(lag-ratio: f64) -> result<_, diagnostic>;
     set-shift: func(v: point) -> result<_, diagnostic>;
     set-scale: func(k: f64) -> result<_, diagnostic>;
@@ -337,6 +355,8 @@ interface engine {
   create: func(m: borrow<mobject>) -> animation;
   uncreate: func(m: borrow<mobject>) -> animation;
   write: func(m: borrow<mobject>) -> animation;
+  /// Manim `Unwrite(m, reverse)`: `write` with the rate function backwards, then removed.
+  unwrite: func(m: borrow<mobject>, reverse: bool) -> animation;
   draw-border-then-fill: func(m: borrow<mobject>) -> animation;
   grow-from-point: func(m: borrow<mobject>, p: point) -> result<animation, diagnostic>;
   grow-from-edge: func(m: borrow<mobject>, edge: point) -> result<animation, diagnostic>;
@@ -372,6 +392,11 @@ interface engine {
   /// Parts of `source` and `target` with the same key morph, in order; the others fade.
   /// At the end `target` takes the place of `source`. One key for each child.
   transform-matching: func(source: borrow<mobject>, target: borrow<mobject>, source-keys: list<string>, target-keys: list<string>) -> result<animation, diagnostic>;
+  /// Manim `TransformMatchingShapes`: members with points match by their shape.
+  transform-matching-shapes: func(source: borrow<mobject>, target: borrow<mobject>) -> animation;
+  /// The value of built-in rate function `name` at `t` (Manim clamps `t` to 0..1; `there-and-back`
+  /// and `there-and-back-with-pause` are 0 outside it).
+  rate-at: func(name: rate-name, t: f64) -> f64;
   /// Calls JS function `f` (alpha) on every frame, rate smooth.
   update-from-alpha: func(m: borrow<mobject>, f: u32) -> animation;
   animation-group: func(anims: list<borrow<animation>>) -> result<animation, diagnostic>;

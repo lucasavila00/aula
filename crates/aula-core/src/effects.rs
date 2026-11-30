@@ -3,6 +3,7 @@
 //! they only change the objects frame by frame; the Lottie builder samples the result.
 
 use std::f64::consts::{PI, TAU};
+use std::rc::Rc;
 
 use crate::anim::{
     Anim, Animation, Stage, UpdateFromAlpha, create, fade_in, fade_out, succession, uncreate,
@@ -14,7 +15,13 @@ use crate::path::Path;
 use crate::rate::{Rate, double_smooth, linear, smooth, there_and_back};
 use crate::shapes::{circle, line, surrounding_rectangle};
 
-fn sub_alpha(alpha: f64, index: usize, count: usize, lag_ratio: f64, rate: Rate) -> f64 {
+fn sub_alpha(
+    alpha: f64,
+    index: usize,
+    count: usize,
+    lag_ratio: f64,
+    rate: &dyn Fn(f64) -> f64,
+) -> f64 {
     let full = (count.saturating_sub(1)) as f64 * lag_ratio + 1.0;
     rate((alpha * full - index as f64 * lag_ratio).clamp(0.0, 1.0))
 }
@@ -30,11 +37,17 @@ pub(crate) struct BorderThenFill {
     stroke_width: f64,
     /// The run time when none is set.
     run_time: f64,
+    /// Manim `Unwrite`: the rate function runs backwards and the object is removed.
+    erase: bool,
+    /// The members go last to first (Manim `reverse=True`).
+    reverse: bool,
 }
 
 impl Animation for BorderThenFill {
     fn begin(&mut self, stage: &mut Stage) {
-        stage.add(&self.mob);
+        if !self.erase {
+            stage.add(&self.mob);
+        }
         self.members = self
             .mob
             .family_with_points()
@@ -47,12 +60,18 @@ impl Animation for BorderThenFill {
                 (m, p, s)
             })
             .collect();
+        if self.reverse {
+            self.members.reverse();
+        }
         self.interpolate(0.0);
     }
     fn interpolate(&mut self, alpha: f64) {
         let count = self.members.len();
+        let rate = &*self.rate;
+        let backwards = |x: f64| rate(1.0 - x);
+        let rate: &dyn Fn(f64) -> f64 = if self.erase { &backwards } else { rate };
         for (i, (m, path, style)) in self.members.iter().enumerate() {
-            let t = sub_alpha(alpha, i, count, self.lag_ratio, self.rate);
+            let t = sub_alpha(alpha, i, count, self.lag_ratio, rate);
             let border =
                 if style.stroke_width > 0.0 { style.stroke_width } else { self.stroke_width };
             let outline = if style.stroke_width > 0.0 && style.stroke_opacity > 0.0 {
@@ -84,7 +103,10 @@ impl Animation for BorderThenFill {
             }
         }
     }
-    fn finish(&mut self, _stage: &mut Stage) {
+    fn finish(&mut self, stage: &mut Stage) {
+        if self.erase {
+            stage.remove(&self.mob);
+        }
         for (m, path, style) in &self.members {
             let mut n = m.node_mut();
             n.path = path.clone();
@@ -111,10 +133,12 @@ pub fn draw_border_then_fill(mob: &Mob) -> Anim {
     Anim::new(Box::new(BorderThenFill {
         mob: mob.clone(),
         members: vec![],
-        rate: double_smooth,
+        rate: Rc::new(double_smooth),
         lag_ratio: 0.0,
         stroke_width: 2.0,
         run_time: 2.0,
+        erase: false,
+        reverse: false,
     }))
 }
 
@@ -122,15 +146,27 @@ pub fn draw_border_then_fill(mob: &Mob) -> Anim {
 /// Manim's lag `min(4 / max(1, members), 0.2)`, linear rate, and a run time of 1 second, or 2
 /// seconds from 15 members.
 pub fn write(mob: &Mob) -> Anim {
+    Anim::new(Box::new(writing(mob, false, false)))
+}
+
+/// Manim `Unwrite(m, reverse)`: [`write`] backwards (the rate function runs from 1 to 0),
+/// then `mob` is removed. With `reverse` the last member is erased first.
+pub fn unwrite(mob: &Mob, reverse: bool) -> Anim {
+    Anim::new(Box::new(writing(mob, true, reverse)))
+}
+
+fn writing(mob: &Mob, erase: bool, reverse: bool) -> BorderThenFill {
     let count = mob.family_with_points().len();
-    Anim::new(Box::new(BorderThenFill {
+    BorderThenFill {
         mob: mob.clone(),
         members: vec![],
-        rate: linear,
+        rate: Rc::new(linear),
         lag_ratio: (4.0 / (count as f64).max(1.0)).min(0.2),
         stroke_width: 1.0,
         run_time: if count < 15 { 1.0 } else { 2.0 },
-    }))
+        erase,
+        reverse,
+    }
 }
 
 /// The shape of [`circumscribe`] (Manim's `shape` argument).
@@ -189,7 +225,7 @@ pub fn circumscribe(mob: &Mob, o: CircumscribeOpts) -> Anim {
             group: frame,
             members: vec![],
             time_width: o.time_width,
-            rate: smooth,
+            rate: Rc::new(smooth),
         })),
     }
 }
@@ -259,7 +295,7 @@ pub fn flash(
             .set_stroke(color, line_stroke_width, 1.0)
     });
     let group = Mob::group(lines).named("Flash");
-    Anim::new(Box::new(PassingFlash { group, members: vec![], time_width, rate: smooth }))
+    Anim::new(Box::new(PassingFlash { group, members: vec![], time_width, rate: Rc::new(smooth) }))
 }
 
 /// Manim `Wiggle(m)`: `mob` grows by 10 % and rocks six times by ±0.01 turns, then
@@ -275,7 +311,7 @@ pub fn wiggle(mob: &Mob) -> Anim {
             m.scale_about(1.0 + 0.1 * there_and_back(t), centre);
             m.rotate_about(0.01 * TAU * wiggle, centre);
         }),
-        rate: smooth,
+        rate: Rc::new(smooth),
         run_time: 2.0,
     }))
 }
@@ -317,6 +353,21 @@ mod tests {
         assert!((first.start()[0] - 1.1).abs() < 1e-9 && (first.end()[0] - 1.3).abs() < 1e-9);
         assert_eq!(first.stroke_width(), 3.0);
         assert!(stage.mobjects.is_empty());
+    }
+
+    #[test]
+    fn unwrite_erases_the_last_member_first_and_removes_the_object() {
+        let (a, b) = (rectangle(1.0, 1.0), rectangle(1.0, 1.0));
+        let g = Mob::group([a.clone(), b.clone()]);
+        let mut stage = Stage::default();
+        stage.add(&g);
+        let mut anim = unwrite(&g, true);
+        anim.0.begin(&mut stage);
+        // Lag 0.2: at 0.9, `b` is erased and `a` is still partly drawn.
+        anim.0.interpolate(0.9);
+        assert!(!a.points().is_empty() && b.points().is_empty());
+        anim.0.finish(&mut stage);
+        assert!(stage.mobjects.is_empty() && !a.points().is_empty() && !b.points().is_empty());
     }
 
     #[test]
