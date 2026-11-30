@@ -99,9 +99,3 @@ The narration is the clock. You do not write times.
 - The chapter author changes each `todo` to `show` and adds its code. The author does not change the words: `lonim guard <project> <git-ref>` compares the spoken text with a Git revision, for example `origin/main`.
 
 Types describe shapes only: the chapter, a paragraph, options objects, `m.Point` and `m.Color`. Order and state rules are runtime checks. Examples are a `say` before the first `paragraph`, and an animation that plays two times. `lonim check` and `lonim lint` find them, with a diagnostic that gives the fix. Refer to [Errors](./errors.md).
-
-## Why flat calls and not JSX
-
-- Each line has one `say`, `show` or `todo`. Thus `grep -n 'c\.say(' <chapter>.ts` prints the script, and each finding has one line address.
-- Animation is sequential and has state: each move changes the objects that the next move uses. JSX describes a tree, so each move would need its own closure.
-- Node runs `.ts` files as they are. It does not run `.tsx` files.

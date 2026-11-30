@@ -71,7 +71,7 @@ const words = m.Tex("the area is $\\pi r^2$");
 const named = m.MathTex("{{E}} = {{m}}{{c^2}}").getPartByTex("c^2");
 ```
 
-MathJax draws the LaTeX in Node and in the browser. You do not install TeX. The glyphs are ordinary paths, so every animation and the Lottie output work on them. MathJax knows the TeX packages `base`, `ams`, `boldsymbol`, `braket`, `cancel`, `cases`, `centernot`, `extpfeil`, `gensymb`, `html`, `mathtools`, `mhchem`, `newcommand`, `physics`, `textmacros` and `upgreek`. Each part must be LaTeX that parses alone. LaTeX that does not parse, or a character that the TeX font does not have, is the error `E-JS-LATEX` at the chapter line.
+You do not install TeX. The glyphs are ordinary shapes, so every animation works on them. lonim knows the TeX packages `base`, `ams`, `boldsymbol`, `braket`, `cancel`, `cases`, `centernot`, `extpfeil`, `gensymb`, `html`, `mathtools`, `mhchem`, `newcommand`, `physics`, `textmacros` and `upgreek`. Each part must be LaTeX that parses alone. LaTeX that does not parse, or a character that the TeX font does not have, is the error `E-JS-LATEX` at the chapter line.
 
 ## What `m` has
 
@@ -89,7 +89,7 @@ MathJax draws the LaTeX in Node and in the browser. You do not install TeX. The 
 | Not in Manim | `Polyline`, `TippedLine`, `SmoothCurve`, `CurveThrough`, `settle` |
 | Kit helpers | `options`, `component`, `fail`. Refer to [Kits](./kits.md). |
 
-The source of the list is [`manim.ts`](../packages/lonim/src/manim.ts). Each name has a doc comment. A name that `m` does not have is an error: `tsc` and `oxlint` find it. At run time, the diagnostic names the near name (`did you mean m.Circle?`).
+Each name has a doc comment, which your editor shows. A name that `m` does not have is an error: `tsc` and `oxlint` find it. At run time, the diagnostic names the near name (`did you mean m.Circle?`).
 
 ## Differences from Manim CE
 
@@ -103,6 +103,6 @@ The source of the list is [`manim.ts`](../packages/lonim/src/manim.ts). Each nam
 - **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `takePath`, `becomePointsOf`, and the names in the "Not in Manim" row.
 - **An animation plays one time.** Make a new animation for each `c.play` (`E-JS-ANIM-USED`).
 
-## Lottie limits
+## What `m` does not have
 
-The engine records each chapter as Lottie, and the renderer draws the Lottie frames. The Manim classes and options that the Lottie builder cannot draw are not exported: for example, there are no 3D objects and no images. If `m` does not have a name, lonim cannot draw it.
+`m` has only the Manim classes and options that lonim can draw. For example, there are no 3D objects and no images.
