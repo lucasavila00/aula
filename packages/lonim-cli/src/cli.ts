@@ -16,6 +16,7 @@ import type {
   EngineCapability,
   EnvCapability,
   FsCapability,
+  KokoroCapability,
   LocksCapability,
   LogCapability,
   RenderCapability,
@@ -23,6 +24,7 @@ import type {
   SpawnCapability,
   WatchCapability,
 } from "./capabilities.ts";
+import { createKokoro } from "./kokoro.ts";
 import { createLocks } from "./locks.ts";
 import { createRender } from "./render.ts";
 
@@ -58,9 +60,22 @@ const locks = createLocks(base, {
   projects: ".cache/lonim",
 });
 const render = createRender(base, process.execPath);
+// Kokoro's model files: in the workspace root (the working folder of every command). MLX on
+// Apple Silicon.
+const kokoro = createKokoro(
+  base,
+  fetch,
+  ".cache/lonim/models",
+  process.platform === "darwin" && process.arch === "arm64",
+);
 const capabilities = Capabilities.extend(
   base,
-  Capabilities.create<EngineCapability | LocksCapability | RenderCapability>({ engine, locks, render }),
+  Capabilities.create<EngineCapability | KokoroCapability | LocksCapability | RenderCapability>({
+    engine,
+    kokoro,
+    locks,
+    render,
+  }),
 );
 
 async function main(argv: readonly string[]): Promise<number> {

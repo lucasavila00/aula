@@ -2,7 +2,9 @@ import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
 import type { NarratorCapability } from "../capabilities.ts";
-import type { ChapterStoreCapability, Estimate, NarratedChapter, NarrationScript } from "./narration.ts";
+import type { NarrationScript } from "@beff/lonim-narration";
+
+import type { ChapterStoreCapability, Estimate, NarratedChapter } from "./narration.ts";
 import { localVideos, type WorkspaceCapability } from "./videos.ts";
 import type { LocalProject } from "./workspace.ts";
 

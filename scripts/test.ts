@@ -1,4 +1,4 @@
-// `pnpm test`: the Rust tests, the narration's Python tests, then Vitest, with one summary.
+// `pnpm test`: the Rust tests, Vitest, then the narration's reproducibility test, with one summary.
 // Agents and CI run this same command. Every suite runs, also after a failure.
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { createLocks } from "../packages/lonim-cli/src/locks.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-// The narration test runs Kokoro: a heavy job, so it holds the host's heavy lock.
+// The reproducibility test runs Kokoro: a heavy job, so it holds the host's heavy lock.
 const locks = createLocks(
   {
     clock: { now: () => performance.now(), timeout: (seconds: number) => AbortSignal.timeout(seconds * 1000) },
@@ -18,16 +18,17 @@ const locks = createLocks(
   },
   { heavy: path.join(os.homedir(), ".cache/lonim/heavy.lock"), projects: path.join(root, ".cache/lonim") },
 );
+const REPRODUCIBILITY = "packages/lonim-cli/src/reproducibility.test.ts";
 const suites: { name: string; command: string; args: string[]; cwd: string; heavy?: boolean }[] = [
   { name: "Rust", command: "cargo", args: ["test", "--workspace", "--locked"], cwd: root },
+  { name: "Vitest", command: "pnpm", args: ["exec", "vitest", "run", "--exclude", REPRODUCIBILITY], cwd: root },
   {
-    name: "Python (narration)",
-    command: "uv",
-    args: ["run", "--locked", "python", "-m", "unittest", "discover", "-s", "tests"],
-    cwd: `${root}packages/lonim-cli/narration`,
+    name: "Vitest (narration reproducibility)",
+    command: "pnpm",
+    args: ["exec", "vitest", "run", REPRODUCIBILITY],
+    cwd: root,
     heavy: true,
   },
-  { name: "Vitest", command: "pnpm", args: ["exec", "vitest", "run"], cwd: root },
 ];
 
 const results: string[] = [];
