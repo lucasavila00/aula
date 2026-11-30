@@ -2,7 +2,7 @@
 // camelCase, Manim's defaults, keyword arguments in one last options object), over the jco
 // bindings of the WebAssembly component (engine/generated, from crates/lonim-wasm/wit).
 // Besides signatures and defaults it holds only what the design puts here: defineProject,
-// defineChapter and the run functions, component/fail, the `.animate` builder and the
+// defineChapter and the run functions, component, the `.animate` builder and the
 // callback table (host.ts). index.ts exports it: the Manim names on the namespace `m`
 // (manim.ts), defineProject and defineChapter.
 import { getCallSites } from "node:util";
@@ -1160,7 +1160,7 @@ export function alwaysRedraw(make: () => Mobject): Mobject {
 
 // --- kit helpers -----------------------------------------------------------------------
 
-/** An error with `code` and an optional hint (kit and component errors). */
+/** An engine error with `code` and an optional hint. */
 export class KitError extends Error {
   readonly code: string;
   readonly hint: string | undefined;
@@ -1176,20 +1176,6 @@ export class KitError extends Error {
 /** The allowed name nearest to `got`, if it is close enough to be a misspelling. */
 export function near(got: string, allowed: readonly string[]): string | undefined {
   return engine.near(got, [...allowed]);
-}
-
-/** Throws a diagnostic with `code` (E-KIT-...). With `got` and `allowed`, the hint names the
- * near match ("did you mean ...") or lists the allowed values. */
-export function fail(code: string, message: string, choices?: { got: string; allowed: readonly string[] }): never {
-  if (!/^E-[A-Z0-9-]+$/.test(code)) {
-    throw new KitError("E-KIT-FAIL", `fail: the code must look like "E-KIT-SOMETHING"; got ${describe(code)}`);
-  }
-  let hint: string | undefined;
-  if (choices !== undefined) {
-    const n = near(choices.got, choices.allowed);
-    hint = n === undefined ? `use one of: ${choices.allowed.join(", ")}` : `did you mean "${n}"?`;
-  }
-  throw new KitError(code, message, hint);
 }
 
 // Names that the runtime itself probes (string conversion, JSON, promises, inspection).

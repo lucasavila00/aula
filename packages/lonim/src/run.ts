@@ -110,7 +110,7 @@ export function error(code: string, message: string, more: { location?: Location
 export function diagnosticOf(thrown: unknown, chapterFile: string, host: Host): Diagnostic {
   if (!(thrown instanceof Error)) {
     return error("E-JS-THROW", `threw ${typeof thrown === "string" ? thrown : String(thrown)}, not an Error`, {
-      hint: "throw errors with fail(code, message) in kit code",
+      hint: "throw an Error: throw new Error(message)",
     });
   }
   const stack = host.stack?.(thrown) ?? thrown.stack ?? "";
@@ -182,7 +182,7 @@ export function diagnosticOf(thrown: unknown, chapterFile: string, host: Host): 
       code = "E-ENGINE-PANIC";
       hint = "an engine bug, not a chapter error: report it with the chapter line";
     } else {
-      code = "E-JS-ERROR";
+      code = kit.length > 0 && primary >= 0 ? "E-KIT" : "E-JS-ERROR";
     }
   }
   return {

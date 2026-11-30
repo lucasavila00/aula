@@ -34,14 +34,12 @@ function targets(where: string, items: readonly m.Mobject[], given: Partial<Reca
   const columns = o.columns === null ? items.map(() => 1) : o.columns;
   const held = columns.reduce((a, c) => a + c, 0);
   if (held !== n) {
-    m.fail(
-      "E-KIT-RECAP-COLUMNS",
+    throw new Error(
       `${where}: columns [${columns.join(", ")}] hold ${held} objects, but ${n} were given; the column counts must add up to the number of objects`,
     );
   }
   if (n > 3 || !columns.every((c) => c <= 2)) {
-    m.fail(
-      "E-KIT-RECAP-TOO-MANY",
+    throw new Error(
       `${where}: ${n} objects in columns [${columns.join(", ")}] are too small to read; use at most three objects and at most two per column`,
     );
   }
@@ -90,8 +88,7 @@ function targets(where: string, items: readonly m.Mobject[], given: Partial<Reca
  * recap. Each object gets a panel and scales to fill it, so no picture is a miniature.
  * Components that rebuild their own geometry (a sheet's `to`, a tank's level, a
  * curve's `to`) are refit to the new scale and place. Play them on the first phrase of
- * the recap. `items` are Mobjects or components. At most three objects and two per column
- * (E-KIT-RECAP-TOO-MANY).
+ * the recap. `items` are Mobjects or components. At most three objects and two per column.
  */
 export function recap(items: readonly m.Mobject[], given: Partial<RecapOptions> = {}): m.Animation[] {
   return targets("recap", items, given).map((t, i) => m.Transform(items[i]!, t));

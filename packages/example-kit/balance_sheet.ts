@@ -36,19 +36,13 @@ const SIDES: readonly string[] = ["a", "l"];
 
 function checkStyle(style: string, where: string): void {
   if (!STYLES.includes(style)) {
-    m.fail("E-KIT-BLOCK-STYLE", `${where}: unknown block style "${style}"; use one of ${STYLES.join(", ")}`, {
-      got: style,
-      allowed: STYLES,
-    });
+    throw new Error(`${where}: unknown block style "${style}"; use one of ${STYLES.join(", ")}`);
   }
 }
 
 function checkSide(side: string, where: string): void {
   if (!SIDES.includes(side)) {
-    m.fail("E-KIT-SIDE", `${where}: unknown side "${side}"; use "a" (assets) or "l" (liabilities)`, {
-      got: side,
-      allowed: SIDES,
-    });
+    throw new Error(`${where}: unknown side "${side}"; use "a" (assets) or "l" (liabilities)`);
   }
 }
 
@@ -68,14 +62,11 @@ function isRowShape(u: unknown): boolean {
 function copyRows(rows: readonly Row[], where: string): Row[] {
   const given: unknown = rows;
   if (!Array.isArray(given)) {
-    m.fail("E-KIT-ROWS", `${where}: rows must be an array of row(...) objects; got ${typeof given}`);
+    throw new Error(`${where}: rows must be an array of row(...) objects; got ${typeof given}`);
   }
   return rows.map((r) => {
     if (!isRowShape(r)) {
-      m.fail(
-        "E-KIT-ROWS",
-        `${where}: a row must be row(name, value, color) or rowStyled(...); got ${JSON.stringify(r)}`,
-      );
+      throw new Error(`${where}: a row must be row(name, value, color) or rowStyled(...); got ${JSON.stringify(r)}`);
     }
     checkStyle(r.style, where);
     return { name: r.name, value: r.value, color: r.color, style: r.style };
@@ -261,10 +252,7 @@ export function row(name: string, value: number, color: m.Color): Row {
 export function rowStyled(name: string, value: number, color: m.Color, style: Style): Row {
   checkStyle(style, "rowStyled");
   if (style === "hidden") {
-    m.fail(
-      "E-KIT-BLOCK-STYLE",
-      `rowStyled: "hidden" is for the equity cap only; use one of solid, hole, wiped, outline`,
-    );
+    throw new Error(`rowStyled: "hidden" is for the equity cap only; use one of solid, hole, wiped, outline`);
   }
   return { name, value, color, style };
 }
@@ -420,11 +408,7 @@ export function BalanceSheet(
       return [y, y + Math.max(equityOf(st), 0.0) * st.unit];
     }
     const allowed = [...st.assets, ...st.liabilities].map((r) => r.name).concat(["equity"]);
-    return m.fail(
-      "E-KIT-UNKNOWN-ROW",
-      `BalanceSheet.span: no row "${name}" on the balance sheet; rows: ${allowed.join(", ")}`,
-      { got: name, allowed },
-    );
+    throw new Error(`BalanceSheet.span: no row "${name}" on the balance sheet; rows: ${allowed.join(", ")}`);
   };
 
   const rows = (side: Side): Row[] => {
@@ -436,11 +420,7 @@ export function BalanceSheet(
     const b = get(st, key);
     if (b === null) {
       const allowed = st.blocks.map((e) => e[0]);
-      return m.fail(
-        "E-KIT-UNKNOWN-BLOCK",
-        `BalanceSheet.block: no block "${key}" on the balance sheet; blocks: ${allowed.join(", ")}`,
-        { got: key, allowed },
-      );
+      throw new Error(`BalanceSheet.block: no block "${key}" on the balance sheet; blocks: ${allowed.join(", ")}`);
     }
     return b;
   };

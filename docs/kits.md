@@ -140,7 +140,7 @@ export function Stream(points: m.Point[], color: m.Color, given: Partial<StreamO
 
 A kit knows rules that lonim does not know. Report them with these tools:
 
-- `m.fail(code, message, { got, allowed })` stops the chapter with a diagnostic at the chapter line. Use a code of the form `E-KIT-<COMPONENT-PROBLEM>`. Give `got` and `allowed`, so that the hint names the near value.
+- `throw new Error(message)` stops the chapter. The diagnostic is `E-KIT` at the chapter line, with the message and the kit frames. Name the function, the wrong value and the allowed values in the message.
 - `mob.setCheck(fn)` adds a rule on the picture. `lonim lint` calls `fn` on each held still. `fn` returns a string that says the problem, or `null`. A problem is the warning `W-LINT-COMPONENT`. For example, the balance sheet of the example kit reports columns that do not balance.
 - `mob.setRefit(fn)`: `fn(scale, oldCenter, newCenter)` updates the component's own geometry when a layout scales or moves it.
 - Marks tell `lonim lint` what an object is:
@@ -153,10 +153,7 @@ A kit knows rules that lonim does not know. Report them with these tools:
 ```ts
 function checkSide(side: string, where: string): void {
   if (!SIDES.includes(side)) {
-    m.fail("E-KIT-SIDE", `${where}: unknown side "${side}"; use "a" (assets) or "l" (liabilities)`, {
-      got: side,
-      allowed: SIDES,
-    });
+    throw new Error(`${where}: unknown side "${side}"; use "a" (assets) or "l" (liabilities)`);
   }
 }
 ```
@@ -252,12 +249,8 @@ test("three panels at most", () => {
   ];
   expect(kit.recap([a, b, c], {}).length).toBe(3);
   expect(kit.recap([a, b, c], { columns: [2, 1] }).length).toBe(3);
-  expect(() => kit.recap([a, b, c, m.Rectangle({ width: 1.0, height: 1.0 })], {})).toThrow(
-    expect.objectContaining({ code: "E-KIT-RECAP-TOO-MANY" }),
-  );
-  expect(() => kit.recap([a, b], { columns: [2, 1] })).toThrow(
-    expect.objectContaining({ code: "E-KIT-RECAP-COLUMNS" }),
-  );
+  expect(() => kit.recap([a, b, c, m.Rectangle({ width: 1.0, height: 1.0 })], {})).toThrow(/too small to read/);
+  expect(() => kit.recap([a, b], { columns: [2, 1] })).toThrow(/must add up/);
 });
 ```
 

@@ -92,7 +92,7 @@ error[E-JS-TYPE]: m.Circel is not a function
 ### `E-JS-THROW`
 
 - Cause: the code threw a value that is not an `Error`.
-- Fix: in kit code, use `m.fail(code, message)`. Refer to [Kits](./kits.md#domain-checks).
+- Fix: throw an `Error`: `throw new Error(message)`. Refer to [Kits](./kits.md#domain-checks).
 
 ### `E-JS-ARGUMENT`
 
@@ -130,7 +130,22 @@ error[E-JS-LATEX]: MathTex: part 2, "\frac{b}", does not parse: Missing argument
 
 ## Kit errors
 
-The first two codes come from the engine helpers. The other codes come from the example kit. Your kit adds its own `E-KIT-*` codes with `m.fail`.
+Kit code reports a problem with `throw new Error(message)`.
+
+### `E-KIT`
+
+- Cause: kit code threw an `Error`. The message comes from the kit. The `= in` lines give the kit functions.
+- Fix: read the message, and correct the call at the chapter line.
+
+<!-- snippet: packages/lonim-cli/src/fixtures/errors/kit-error.diagnostic.txt -->
+```text
+error[E-KIT]: thing: no "colr"; use color or size
+  --> packages/lonim-cli/src/fixtures/errors/kit-error.ts:11:11
+   |
+11 |     c.add(thing("colr"));
+   |           ^
+   = in thing (packages/lonim-cli/src/fixtures/errors/thing.ts:5:50)
+```
 
 ### `E-KIT-UNKNOWN-NAME`
 
@@ -139,48 +154,8 @@ The first two codes come from the engine helpers. The other codes come from the 
 
 ### `E-KIT-FAIL`
 
-- Cause: `m.fail`, `m.component` or `c.warn` was called incorrectly, for example with a code that does not look like `E-KIT-SOMETHING` (`W-KIT-SOMETHING` for `c.warn`).
+- Cause: `m.component` or `c.warn` was called incorrectly, for example a `c.warn` code that does not look like `W-KIT-SOMETHING`.
 - Fix: correct the call in the kit.
-
-### `E-KIT-UNKNOWN-BLOCK`
-
-- Cause: `BalanceSheet.block` names a block that the sheet does not have.
-- Fix: use a row name of the sheet, or `equity` or `shortfall`.
-
-### `E-KIT-UNKNOWN-ROW`
-
-- Cause: `BalanceSheet.span` names a row that the sheet does not have.
-- Fix: use a row name of the sheet.
-
-### `E-KIT-BLOCK-STYLE`
-
-- Cause: an unknown block style, or `"hidden"` on a row that is not equity.
-- Fix: use `solid`, `hole`, `wiped`, `outline` or `hidden`.
-
-### `E-KIT-SIDE`
-
-- Cause: a balance-sheet side that is not `"a"` or `"l"`.
-- Fix: use `"a"` (assets) or `"l"` (liabilities).
-
-### `E-KIT-ROWS`
-
-- Cause: balance-sheet rows that are not an array of `row(...)`.
-- Fix: make each row with `kit.row(name, value, color)`.
-
-### `E-KIT-RECAP-COLUMNS`
-
-- Cause: the `recap` column counts do not add up to the number of objects.
-- Fix: make `columns` add up to the number of objects.
-
-### `E-KIT-RECAP-TOO-MANY`
-
-- Cause: more than three objects in `recap`, or more than two in a column.
-- Fix: show a maximum of three core objects.
-
-### `E-KIT-UNKNOWN-FILL`
-
-- Cause: `Slot.contents` got an unknown fill kind.
-- Fix: use `existing`, `new` or `cash`.
 
 ## Chapter errors
 

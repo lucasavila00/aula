@@ -11,10 +11,6 @@ test("three panels at most", () => {
   ];
   expect(kit.recap([a, b, c], {}).length).toBe(3);
   expect(kit.recap([a, b, c], { columns: [2, 1] }).length).toBe(3);
-  expect(() => kit.recap([a, b, c, m.Rectangle({ width: 1.0, height: 1.0 })], {})).toThrow(
-    expect.objectContaining({ code: "E-KIT-RECAP-TOO-MANY" }),
-  );
-  expect(() => kit.recap([a, b], { columns: [2, 1] })).toThrow(
-    expect.objectContaining({ code: "E-KIT-RECAP-COLUMNS" }),
-  );
+  expect(() => kit.recap([a, b, c, m.Rectangle({ width: 1.0, height: 1.0 })], {})).toThrow(/too small to read/);
+  expect(() => kit.recap([a, b], { columns: [2, 1] })).toThrow(/must add up/);
 });

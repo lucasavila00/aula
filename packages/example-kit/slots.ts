@@ -87,10 +87,7 @@ export function Slot(x: number, floor: number, cap: number, unit: number, given:
       let cash = 0.0;
       for (const [value, kind] of segments) {
         if (!FILLS.includes(kind)) {
-          m.fail("E-KIT-UNKNOWN-FILL", `Slot.contents: unknown fill "${kind}"; use one of ${FILLS.join(", ")}`, {
-            got: kind,
-            allowed: FILLS,
-          });
+          throw new Error(`Slot.contents: unknown fill "${kind}"; use one of ${FILLS.join(", ")}`);
         }
         const pieces: [number, number, m.Color][] = [];
         if (kind === "existing") {
