@@ -32,18 +32,17 @@ test("the editorial rules are kit checks", () => {
       }),
     ],
   });
-  const messages = warnings(chapter);
-  for (const want of [
-    "W-KIT-NO-MECHANISM line 34: the paragraph has no mechanism",
-    "W-KIT-NO-SOURCES",
-    'label repeats the narration: "owns its loans"',
-    'label over 3 words: "one two three four"',
-    'W-KIT-SLIDE-PATTERN line 40: slide pattern ("caption")',
-    "dashed shape without an attribution label",
-    "must end with a recap paragraph",
-  ]) {
-    expect(messages.join("\n")).toContain(want);
-  }
+  expect(warnings(chapter)).toMatchInlineSnapshot(`
+    [
+      "W-KIT-NO-MECHANISM line 34: the paragraph has no mechanism",
+      "W-KIT-NO-SOURCES line 34: the paragraph has no sources (give file paths, or ["recap"])",
+      "W-KIT-LABEL-ECHO line 34: label repeats the narration: "owns its loans"",
+      "W-KIT-LONG-LABEL line 34: label over 3 words: "one two three four"",
+      "W-KIT-SLIDE-PATTERN line 40: slide pattern ("caption"): show it, don't write it",
+      "W-KIT-UNATTRIBUTED-DASHES line 34: dashed shape without an attribution label, such as "Smith's view" (whose view?)",
+      "W-KIT-NO-RECAP line 34: the video must end with a recap paragraph (sources: ["recap"])",
+    ]
+  `);
 });
 
 test("a clean recap paragraph passes", () => {
@@ -58,7 +57,7 @@ test("a clean recap paragraph passes", () => {
       }),
     ],
   });
-  expect(warnings(chapter)).toEqual([]);
+  expect(warnings(chapter)).toMatchInlineSnapshot(`[]`);
 });
 
 test("attribution labels", () => {

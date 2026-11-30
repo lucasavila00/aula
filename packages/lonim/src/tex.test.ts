@@ -54,8 +54,8 @@ test("parts are found, indexed and coloured by their LaTeX", () => {
   expect(f.submobjects.map((p) => p.getFillColor())).toEqual([m.WHITE, m.WHITE, m.YELLOW, m.WHITE]);
   const mapped = m.MathTex("a", "+", "b", { texToColorMap: { b: m.YELLOW } });
   expect(mapped.submobjects[2]?.getFillColor()).toBe(m.YELLOW);
-  expect(latexError(() => f.indexOfPart(m.Dot()))).toBe(
-    "E-JS-ARGUMENT: indexOfPart: the Mobject is not a part of this formula",
+  expect(latexError(() => f.indexOfPart(m.Dot()))).toMatchInlineSnapshot(
+    `"E-JS-ARGUMENT: indexOfPart: the Mobject is not a part of this formula"`,
   );
 });
 
