@@ -7,102 +7,94 @@ The `lonim` command is in `@beff/lonim-cli`. Run it in a workspace as `pnpm loni
 - `<project>` is the slug of a project's title, such as `bank-funding-and-solvency`, or its index in the list that the entry module exports.
 - `<chapter>` is a chapter name, such as `02-how-a-run-feeds-itself` (its number and the slug of its heading), or its number. Chapter 0 is the title card.
 
-Each command reads the project's modules and writes only to its output folder, `<output>/<slug>/`. A command exits with code 0 when it finds no problem, and with code 1 when it finds a problem or cannot run.
+Each command reads the project's modules. Work files go to lonim's cache folder (refer to [Files](#files)). A result goes to the path that the command takes. A command exits with code 1 when it finds an error or cannot run. Warnings are printed, but they do not change the exit code. An error stops `render`; a warning is advice.
 
 ## Commands
 
 | Command | Description |
 | --- | --- |
-| [`build <project>`](#build) | The final video: narrate, check, lint, render and assemble. |
+| [`check [<project> [<chapter> ...]] [--json]`](#check) | Every check that draws no frames. CI runs it. |
+| [`narrate <project>`](#narrate) | The narration audio and the word times. |
+| [`preview <project> <folder> [<chapter>[:<line>] ...]`](#preview) | Pictures for review at 5 fps: videos, stills and contact sheets. |
+| [`render <project> <file.mp4>`](#render) | The final video at 15 fps. |
 | [`web [--port N]`](./web.md) | The web app: watch any video in a browser, built while it plays. Also the narration API. |
-| [`validate [--json]`](#validate) | Every check that draws no frames, on all the videos. CI runs it. |
-| [`check <project> [--json]`](#check) | The script and storyboard rules. |
-| [`lint <project> [--json] [<chapter> ...]`](#lint) | All chapter code and engine checks, with no frames. |
-| [`script <project>`](#script-storyboard-and-timeline) | The narration, with lines. |
-| [`storyboard <project>`](#script-storyboard-and-timeline) | The storyboard notes, with lines. |
-| [`timeline <project> <chapter>`](#script-storyboard-and-timeline) | Each `say` and move, with its line and second. |
-| [`narrate <project>`](#narrate) | The narration audio and the word timings. |
-| [`render <project> [--frames] [--draft] [<chapter> ...]`](#render) | The chapter videos, then the assembled video. |
-| [`chapter <project> <chapter> [--line N] [--final]`](#chapter) | Lint and a render of one chapter, with stills. |
-| [`stills <project>`](#stills-sheet-and-review-pack) | One still for each storyboard move. |
-| [`sheet <project>`](#stills-sheet-and-review-pack) | Contact sheets of the stills. |
-| [`review-pack <project> [<chapter>]`](#stills-sheet-and-review-pack) | The files for a reviewer, one folder for each chapter. |
-| [`status [<project>]`](#status) | The stages of each video. |
+| [`script <project>`](#script-and-timeline) | Prints the narration text, with lines. |
+| [`timeline <project> [<chapter> ...]`](#script-and-timeline) | Prints each `say` and each move, with its line, its second and its note. |
 
-## build
-
-`build` does these steps in order. It stops at the first failure with `E-BUILD-<STEP>` and the reason:
-
-1. `narrate`: refer to [narrate](#narrate).
-2. `check`: refer to [check](#check).
-3. `lint`: refer to [lint](#lint). It fails on each open move (`E-CHAPTER-OPEN-MOVE`).
-4. `render`: refer to [render](#render).
-
-The output is `video.mp4`. Each step prints a line `== <step> (<time> elapsed)`.
-
-## validate
-
-`validate` runs `check` on each video. When a video has a narration of its current text, it also runs `lint`. It prints the diagnostics, one line for each video (`<slug>: N errors, M warnings, T open moves`) and a total. It fails on an error. Warnings do not make it fail.
+`check`, `script` and `timeline` never narrate. `preview` and `render` narrate first when the cache has no narration of the current text.
 
 ## check
 
-`check` validates the structure of the chapters and the timing of their moves. It needs no narration: without one, it estimates the timings from the text.
+`check` runs the text rules on the chapters, then the code of each chapter with all the engine checks and the kit checks. It draws no frames and writes no files.
+
+- With no project, it checks every project of the workspace.
+- With chapters, it runs the code of only those chapters. The text rules always run on the whole project.
+- **The clock**: when the cache has a narration of the current text, `check` uses its word times. If not, it estimates the word times from the text. To check on the real clock, run `narrate` first.
+- **Open moves**: a `show(note)` with no move function runs as a hold. It is not a finding. `check` counts the open moves.
+
+The text rules:
 
 - Each chapter has a metaphor.
 - Each paragraph has a minimum of one move.
 - Moves of one paragraph are a minimum of 1.2 seconds apart.
-- The narration is the chapters' current text.
 
-Style rules belong to the kit. A kit reports them from a paragraph check or with `s.warn`, and `check` and `lint` print them (`W-KIT-*`). Refer to [Kits](./kits.md#editorial-rules).
+Style rules belong to the kit. A kit reports them from a paragraph check or with `s.warn`, and `check` prints them (`W-KIT-*`). Refer to [Kits](./kits.md#editorial-rules).
 
-It prints the narration length (4 to 6 minutes is a target, not a rule) and the number of open moves (a `show` with no move function). It fails on any finding. Refer to [Errors](./errors.md#check-warnings).
-
-## lint
-
-`lint` runs the code of each chapter, or of the given chapters, on the narration clock. It runs all the engine checks and the checks of the kit (paragraph checks and `s.warn`), and it draws no frames. It needs a narration: run `narrate` first. It fails on any finding. Refer to [Errors](./errors.md#lint-warnings).
-
-## script, storyboard and timeline
-
-- `script` prints the narration as Markdown for people to read, with the chapter line of each heading and paragraph. No tool reads this Markdown.
-- `storyboard` prints the storyboard header and each note, with its line.
-- `timeline` prints each `say` and move of one chapter, with its line and its second. Before narration, the times are an estimate, and the first line says so.
+`check` prints the findings, then one line for each project: `<project>: N errors, M warnings, T open moves, clock: <narration|estimate>, narration <m:ss>`. The narration length of 4 to 6 minutes is a target, not a rule. Refer to [Errors](./errors.md).
 
 ## narrate
 
-`narrate` speaks the `say` texts with Kokoro and writes `narration.wav` and `narration.meta.json` (the word timings). A failure keeps the previous outputs. Refer to [Narration](./narration.md).
+`narrate` speaks the `say` texts with Kokoro, and writes the audio and the word times to the cache. When the cache has the narration of the current text, it does nothing. Refer to [Narration](./narration.md).
+
+## preview
+
+`preview` runs `check` on its chapters and prints the findings. When there is no error, it draws the chapters at 5 fps. An open move is drawn as a hold.
+
+- With no chapter, it draws all the chapters of the project, and it also writes `<folder>/preview.mp4`: the whole video at 5 fps, with the narration and the subtitles.
+- `<chapter>:<line>` draws only the paragraph that holds line `<line>` of the chapter module. This is the cheapest picture of one move.
+- It deletes the old contents of each chapter folder that it writes.
+- It prints the paths that it wrote, one on each line.
+
+For each chapter, it writes the folder `<folder>/<chapter>/`, or `<folder>/<chapter>-L<line>/`:
+
+| File | Contents |
+| --- | --- |
+| `<chapter>.mp4` | The chapter at 5 fps, with no sound. |
+| `moves.md` | Each move: its line, its second, its note and its still. |
+| `stills/L0131.png` | One still for each move. The name is the line of the move in the chapter module. |
+| `stills/sheet-00.jpg` | Contact sheets (3 × 3) of the stills. |
+| `motion/sheet-00.jpg` | Contact sheets (4 × 4) of one frame every 0.5 seconds. |
+
+Give the chapter folders to a reviewer, with the output of `script` and `timeline`. Refer to [GUIDE.md](../packages/lonim/GUIDE.md#reviewer-rubric).
 
 ## render
 
-`render` renders the chapters in parallel, then assembles the video with the narration and subtitles, and checks the sync.
+`render` makes the final video:
 
-- Without `--draft`, it renders at 15 fps into `chapters-15fps/` and writes `video.mp4`.
-- With `--draft`, it renders at 5 fps into `chapters-5fps/` and writes `video-draft.mp4`.
-- With `--frames`, it also saves the stills (refer to [stills](#stills-sheet-and-review-pack)).
-- With chapters, it renders only those chapters. The other chapters must exist from an earlier render.
+1. It narrates, when the cache has no narration of the current text.
+2. It runs `check` on the narration clock. It stops on an error or on an open move (`E-CHAPTER-OPEN-MOVE`).
+3. It draws all the chapters at 15 fps, in parallel.
+4. It assembles the video with the narration, and checks the sync. It writes `<file.mp4>`, and the subtitles next to it as `<file>.srt`.
 
-It fails while an engine warning remains.
+It prints the name of each step, the progress counts and the two paths.
 
-## chapter
+## script and timeline
 
-`chapter` lints one chapter and renders it at 5 fps (15 fps with `--final`), with one still for each move and motion sheets every 0.5 seconds. With `--line N`, it renders only the paragraph that holds chapter line `N`. The output goes to `polish/<chapter>/`, or `polish/<chapter>-L<N>/`. Use it to check a change to one chapter without a full build.
+- `script` prints the narration as Markdown for people to read, with the chapter line of each heading and paragraph. No tool reads this Markdown.
+- `timeline` prints the storyboard header, then for each chapter (all, or the given chapters) its metaphor and each `say` and move, with its line, its second and its note. The first line says which clock the seconds come from, as in `check`.
 
-## stills, sheet and review-pack
+## Files
 
-- `stills` saves one still for each storyboard move in `frames/`. The file name has the chapter number and the line in the chapter module, for example `s02-L0131.png`.
-- `sheet` makes contact sheets (3 × 3) of the stills in `frames/`.
-- `review-pack` writes `review/<NN>-<chapter>/` for each chapter, or for one chapter: the move stills, the motion sheets, `moves.md` (each still with its line and note), and the chapter's storyboard and script. Give these folders to a reviewer. Refer to [GUIDE.md](../packages/lonim/GUIDE.md#reviewer-rubric).
-
-## status
-
-`status` prints one row for each video: the number of open moves, and whether it is narrated and rendered. The last column is the next step.
+- Work files go to lonim's cache folder, one folder for each workspace and project: `~/Library/Caches/lonim/` on macOS, `$XDG_CACHE_HOME/lonim/` or `~/.cache/lonim/` on Linux, and `%LOCALAPPDATA%\lonim\` on Windows. Work files are the narration, the Lottie files and the chapter videos. The narration is kept by its spoken text, so a narration of an older text is never used.
+- Results go to the paths that the commands take: `preview` writes to `<folder>`, and `render` writes `<file.mp4>` and `<file>.srt`.
 
 ## Locks
 
-`narrate`, `render` and `build` hold a lock for their video (`.cache/lonim/<slug>.lock`). A second command for the same video fails immediately. Narration and frame renders wait for the host-wide heavy lock (`~/.cache/lonim/heavy.lock`), so one heavy job runs on the machine at a time. `lonim web` holds it for one narrated text at a time. A command that waits prints the lock that it waits for. Do not write wait loops around these commands: the locks do the waiting. The operating system releases a lock when its process stops for any reason.
+`narrate` and `render` hold a lock for their video (`.cache/lonim/<slug>.lock` in the workspace). `preview` holds it while it narrates. A second command for the same video fails immediately. Narration and frame draws wait for the host-wide heavy lock (`~/.cache/lonim/heavy.lock`), so one heavy job runs on the machine at a time. `lonim web` holds it for one narrated text at a time. A command that waits prints the lock that it waits for. Do not write wait loops around these commands: the locks do the waiting. The operating system releases a lock when its process stops for any reason.
 
 ## JSON output
 
-`check`, `lint` and `validate` take `--json`. Then they print one JSON document on one line, with sorted keys, and no other text. Each diagnostic has the same fields as the text form. Refer to [Errors](./errors.md).
+`check --json` prints one JSON document on one line, with sorted keys, and no other text. The document has the same shape for one project and for all projects. Each diagnostic has the same fields as the text form. Refer to [Errors](./errors.md).
 
 <!-- snippet: packages/lonim-cli/src/problems.ts#LocationJson,DiagnosticJson -->
 ```ts
@@ -126,38 +118,24 @@ export interface DiagnosticJson {
 }
 ```
 
-<!-- snippet: packages/lonim-cli/src/parsers.ts#DiagnosticsDocument,CheckDocument,ValidateDocument -->
+<!-- snippet: packages/lonim-cli/src/parsers.ts#CheckProject,CheckDocument -->
 ```ts
-/** The `--json` document of a command that prints diagnostics. */
-export interface DiagnosticsDocument {
-  command: string;
-  project: string | null;
-  diagnostics: DiagnosticJson[];
-  summary: { errors: number; warnings: number };
+/** One project in `check --json`. */
+export interface CheckProject {
+  project: string;
+  errors: number;
+  warnings: number;
+  /** The number of open moves: `show(note)` with no move function. */
+  open: number;
+  /** Where the word times come from: the narration of the current text, or an estimate. */
+  clock: "narration" | "estimate";
+  /** The length of the narration (or of its estimate), in seconds. */
+  narrationSeconds: number;
 }
 
-/** `check --json`: with the number of open moves and the narration length line. */
-export type CheckDocument = DiagnosticsDocument & {
-  open: number;
-  narration: string;
-};
-
-/** `validate --json`: with one row per project. */
-export type ValidateDocument = DiagnosticsDocument & {
-  projects: { project: string; errors: number; warnings: number; open: number }[];
-};
+/** `check --json`: the same shape for one project and for all projects. */
+export interface CheckDocument {
+  diagnostics: DiagnosticJson[];
+  projects: CheckProject[];
+}
 ```
-
-## Outputs
-
-All the output of a video goes to `<output>/<slug>/`:
-
-| File | Command |
-| --- | --- |
-| `script.json`: the spoken texts | `narrate`, `build`, `web` |
-| `narration.wav`, `narration.meta.json` | `narrate`, `build` |
-| `video.mp4`, `video-draft.mp4`, `subtitles.srt` | `render`, `build` |
-| `chapters-15fps/`, `chapters-5fps/`: one video and one Lottie file for each chapter | `render`, `build` |
-| `frames/` | `stills`, `sheet`, `render --frames` |
-| `polish/<chapter>/` | `chapter` |
-| `review/<NN>-<chapter>/` | `review-pack` |

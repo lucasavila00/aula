@@ -6,6 +6,7 @@ import { Capabilities } from "@beff/diy";
 import { defineProject, defineChapter } from "@beff/lonim";
 import { describe, expect, test } from "vitest";
 
+import { userCache, workspaceCache } from "./cache.ts";
 import type { FsCapability } from "./capabilities.ts";
 import { subtitles } from "./media.ts";
 import { cueWindow, parseNarration } from "./narration.ts";
@@ -22,12 +23,19 @@ describe("lonim CLI", () => {
   });
 
   test("options: flags, valued options and unknown ones", () => {
-    const args = parse(["bank", "--line", "131", "--final", "02-x"], ["--final", "--line"]);
+    const args = parse(["bank", "--port", "8080", "--json", "02-x"], ["--json", "--port"]);
     expect(args.positional).toEqual(["bank", "02-x"]);
-    expect(args.values.get("--line")).toBe(131);
-    expect(args.flags.has("--final")).toBe(true);
-    expect(() => parse(["--line", "x"], ["--line"])).toThrow("--line x is not a number");
+    expect(args.values.get("--port")).toBe(8080);
+    expect(args.flags.has("--json")).toBe(true);
+    expect(() => parse(["--port", "x"], ["--port"])).toThrow("--port x is not a number");
     expect(() => parse(["--draft"], [])).toThrow(/^unknown option --draft/);
+  });
+
+  test("the user cache folder of each platform", () => {
+    expect(userCache("darwin", "/Users/a", {})).toBe("/Users/a/Library/Caches/lonim");
+    expect(userCache("linux", "/home/a", {})).toBe("/home/a/.cache/lonim");
+    expect(userCache("linux", "/home/a", { XDG_CACHE_HOME: "/var/cache/a" })).toBe("/var/cache/a/lonim");
+    expect(userCache("linux", "/home/a", { XDG_CACHE_HOME: "relative" })).toBe("/home/a/.cache/lonim");
   });
 
   test("the workspace is the nearest package.json with an lonim field; a project is a slug or an index", async () => {
@@ -36,16 +44,18 @@ describe("lonim CLI", () => {
     await fs.mkdir(path.join(root, "videos"), { recursive: true });
     await fs.writeFile(
       path.join(root, "package.json"),
-      JSON.stringify({ lonim: { entry: "videos/index.ts", output: "out", theme: "./theme.ts" } }),
+      JSON.stringify({ lonim: { entry: "videos/index.ts", theme: "./theme.ts" } }),
     );
     await fs.writeFile(path.join(root, "videos", "package.json"), "{}");
-    const workspace = await findWorkspace(capabilities, path.join(root, "videos"));
+    const workspace = await findWorkspace(capabilities, path.join(root, "videos"), "/cache/lonim");
     expect(workspace).toEqual({
       root,
       entry: path.join(root, "videos", "index.ts"),
-      output: path.join(root, "out"),
+      cache: workspaceCache("/cache/lonim", root),
       theme: "./theme.ts",
     });
+    expect(path.dirname(workspace.cache)).toBe("/cache/lonim");
+    expect(path.basename(workspace.cache)).toMatch(new RegExp(`^${path.basename(root)}-[0-9a-f]{16}$`));
     await fs.rm(root, { recursive: true });
 
     const chapter = defineChapter({ heading: "Who absorbs the loss?", metaphor: "m", rows: () => [] });
@@ -53,7 +63,7 @@ describe("lonim CLI", () => {
     const [project] = projectsOf(workspace, [demo]);
     expect(project?.slug).toBe("demo-two-columns");
     expect(project?.names).toEqual(["00-title", "01-who-absorbs-the-loss"]);
-    expect(project?.output).toBe(path.join(root, "out", "demo-two-columns"));
+    expect(project?.cache).toBe(path.join(workspace.cache, "demo-two-columns"));
     expect(project && header(project)).toBe("# Démo: Two Columns\n");
     const projects = projectsOf(workspace, [demo, defineProject({ title: "Other", article: "", chapters: [chapter] })]);
     expect(pickProject(projects, "other")).toBe(projects[1]);

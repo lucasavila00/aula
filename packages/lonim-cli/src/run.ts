@@ -1,9 +1,10 @@
 // The command line: usage, arguments and the dispatch to the commands.
 
+import path from "node:path";
+
 import type { Capabilities } from "@beff/diy";
 
 import type {
-  ClockCapability,
   EngineCapability,
   EnvCapability,
   FsCapability,
@@ -22,33 +23,27 @@ lonim: storyboard-first narrated lonim videos.
 
 <project> is the slug of a project's title, such as bank-funding-and-solvency, or its
 index in the list that the workspace's entry module exports (package.json "lonim":
-{"entry": ..., "output": ..., "theme": ...}). <chapter> is a chapter name such as
+{"entry": ..., "theme": ...}). <chapter> is a chapter name such as
 02-how-a-run-feeds-itself (its number and the slug of its heading), or its number
 (0 is the title card). Each chapter module holds its script, storyboard notes
 and animations; messages name its lines (file:line:col).
 
-lonim build <project>                  narrate, check, lint, render: the final video
+lonim check [<project> [<chapter> ...]] [--json]
+                                          every check that draws no frames; with no
+                                          project, on every project of the workspace
+lonim narrate <project>                the narration audio and the word times, in the cache
+lonim preview <project> <folder> [<chapter>[:<line>] ...]
+                                          pictures for review at 5 fps: per chapter, the
+                                          video, stills, contact sheets and moves.md
+lonim render <project> <file.mp4>      the final video at 15 fps, and <file>.srt
 lonim web [--port N]                   the web app: watch any video in a browser, built while
                                           it plays; also the narration API (POST /speak)
+lonim script <project>                 print the narration text with lines
+lonim timeline <project> [<chapter> ...]
+                                          print each say and move with its line, second
+                                          and note
 
-lonim script <project>                 print the narration script with lines
-lonim storyboard <project>             print the storyboard notes with lines
-lonim check <project> [--json]         check the script and storyboard rules
-lonim timeline <project> <chapter>     each say and move with its line and second
-lonim narrate <project>                narrate the script
-lonim lint <project> [--json] [<chapter> ...]
-                                          run the chapter code without frames
-lonim validate [--json]               every check that does not render, on every project
-                                          of the workspace; fails on any error
-lonim render <project> [--frames] [--draft] [<chapter> ...]
-lonim chapter <project> <chapter> [--line N] [--final]
-                                          render one chapter, or the paragraph of line N
-lonim status [<project>]               each project's stages
-lonim review-pack <project> [<chapter>]
-                                          per chapter: move stills, motion sheets,
-                                          storyboard entry and script
-lonim stills <project>                 save one review still per storyboard move
-lonim sheet <project>                  make contact sheets of the review stills`;
+Errors make the exit code 1. Warnings do not change it.`;
 
 /** The parsed command line after the command. */
 export interface Args {
@@ -59,7 +54,6 @@ export interface Args {
 
 // The options that take a value, with what the value is.
 const VALUED: Readonly<Record<string, string>> = {
-  "--line": "a chapter module line number",
   "--port": "a port number",
 };
 
@@ -86,11 +80,7 @@ export function parse(argv: readonly string[], allowed: readonly string[]): Args
 }
 
 const OPTIONS: Readonly<Record<string, readonly string[]>> = {
-  render: ["--frames", "--draft"],
-  chapter: ["--final", "--line"],
   check: ["--json"],
-  lint: ["--json"],
-  validate: ["--json"],
   web: ["--port"],
 };
 
@@ -98,10 +88,10 @@ const OPTIONS: Readonly<Record<string, readonly string[]>> = {
 export const isHelp = (command: string | undefined): boolean =>
   command === undefined || command === "help" || command === "-h" || command === "--help";
 
-/** Runs the project commands of one command line; resolves true when clean. `web` is cli.ts's. */
+/** Runs the project commands of one command line; resolves true when it found no error. `web`
+ * is cli.ts's. `cwd` is the working directory of the command line: paths are relative to it. */
 export async function run(
   capabilities: Capabilities<
-    | ClockCapability
     | EngineCapability
     | EnvCapability
     | FsCapability
@@ -112,10 +102,10 @@ export async function run(
     | SpawnCapability
   >,
   workspace: Workspace,
+  cwd: string,
   command: string,
   args: Args,
 ): Promise<boolean> {
-  const json = args.flags.has("--json");
   // The project (first positional) and `min..=max` more positionals.
   const projectOf = async (min: number, max: number): Promise<[Project, string[]]> => {
     const [name, ...rest] = args.positional;
@@ -125,64 +115,28 @@ export async function run(
   };
   const project = async (): Promise<Project> => (await projectOf(0, 0))[0];
   switch (command) {
-    case "build":
-      return commands.build(capabilities, workspace, await project());
-    case "narrate":
-      return commands.narrate(capabilities, workspace, await project());
-    case "check":
-      return commands.check(capabilities, workspace, await project(), json);
-    case "validate":
-      if (args.positional.length) throw new Error(`wrong number of arguments\n\n${USAGE}`);
-      return commands.validate(capabilities, workspace, json);
-    case "script":
-      return commands.script(capabilities, workspace, await project());
-    case "storyboard":
-      return commands.storyboard(capabilities, workspace, await project());
-    case "timeline": {
-      const [r, more] = await projectOf(1, 1);
-      return commands.timeline(capabilities, workspace, r, more[0] ?? "");
-    }
-    case "lint": {
-      const [r, only] = await projectOf(0, Infinity);
-      return commands.lint(capabilities, workspace, r, only, json);
-    }
-    case "render": {
-      const [r, only] = await projectOf(0, Infinity);
-      return commands.renderCommand(
-        capabilities,
-        workspace,
-        r,
-        args.flags.has("--frames"),
-        only,
-        args.flags.has("--draft"),
-      );
-    }
-    case "chapter": {
-      const [r, more] = await projectOf(1, 1);
-      return commands.chapter(
-        capabilities,
-        workspace,
-        r,
-        more[0] ?? "",
-        args.flags.has("--final"),
-        args.values.get("--line") ?? null,
-      );
-    }
-    case "status": {
-      const [name, ...rest] = args.positional;
-      if (rest.length) throw new Error(`wrong number of arguments\n\n${USAGE}`);
+    case "check": {
+      const [name, ...only] = args.positional;
       const all = await capabilities.runner.projects();
       const projects = name === undefined ? all : [pickProject(all, name)];
-      return commands.status(capabilities, workspace, projects);
+      return commands.check(capabilities, workspace, projects, only, args.flags.has("--json"));
     }
-    case "review-pack": {
-      const [r, more] = await projectOf(0, 1);
-      return commands.reviewPack(capabilities, workspace, r, more[0] ?? null);
+    case "narrate":
+      return commands.narrate(capabilities, workspace, await project());
+    case "preview": {
+      const [r, [folder = "", ...only]] = await projectOf(1, Infinity);
+      return commands.preview(capabilities, workspace, r, path.resolve(cwd, folder), only);
     }
-    case "stills":
-      return commands.stills(capabilities, workspace, await project());
-    case "sheet":
-      return commands.sheet(capabilities, await project());
+    case "render": {
+      const [r, [file = ""]] = await projectOf(1, 1);
+      return commands.render(capabilities, workspace, r, path.resolve(cwd, file));
+    }
+    case "script":
+      return commands.script(capabilities, workspace, await project());
+    case "timeline": {
+      const [r, only] = await projectOf(0, Infinity);
+      return commands.timeline(capabilities, workspace, r, only);
+    }
     default:
       throw new Error(`unknown command ${command}\n\n${USAGE}`);
   }

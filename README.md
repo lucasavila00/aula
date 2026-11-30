@@ -7,7 +7,7 @@ lonim makes narrated explainer videos from TypeScript chapter modules. A chapter
 - **The script is the clock**: each `say` is the next words of the narration. The move of a `say` starts on its first spoken word. You do not write times.
 - **Manim names**: everything Manim is `m.<ManimName>`: `m.Circle`, `m.FadeIn`, `m.UP`. If you know Manim, you know the API. Refer to [API](./docs/api.md).
 - **Agent-first**: each `say` and `show` is on its own line, so `grep` prints the script. The text is data: lonim reads it with no animation code. Every problem is a diagnostic with a stable code and a `file:line:col` address. `--json` gives the same diagnostics as data. Refer to [Errors](./docs/errors.md).
-- **Checks for teaching**: `lonim check` and `lonim lint` find moves that come too close, objects that show too briefly, overlaps and late moves. A kit adds its own rules. They draw no frames.
+- **Checks for teaching**: `lonim check` finds moves that come too close, objects that show too briefly, overlaps and late moves. A kit adds its own rules. They draw no frames.
 - **Reproducible**: the CPU paths of narration and rendering give the same output on each run.
 - **Your own kit**: lonim has no domain components. Each workspace writes a kit of plain functions. Refer to [Kits](./docs/kits.md).
 
@@ -56,10 +56,10 @@ export default defineChapter({
 });
 ```
 
-Build the video:
+Render the video:
 
 ```bash
-pnpm lonim build two-columns
+pnpm lonim render two-columns out/two-columns.mp4
 ```
 
 ## Install
@@ -74,7 +74,7 @@ lonim also needs Node 24, ffmpeg, and [uv](https://docs.astral.sh/uv/) with Pyth
 
 | Page                                         | Contents                                                                         |
 | -------------------------------------------- | -------------------------------------------------------------------------------- |
-| [Getting started](./docs/getting-started.md) | Install, a first video, `lonim check`, `lonim build` and `lonim web`.            |
+| [Getting started](./docs/getting-started.md) | Install, a first video, `lonim check`, `lonim render` and `lonim web`.           |
 | [Chapters](./docs/chapters.md)                   | `defineChapter`, `paragraph`, `say`, `show`, `s.play`, and the timing rules. |
 | [API](./docs/api.md)                         | The `m` namespace, the differences from Manim CE, and what `m` does not have.    |
 | [Kits](./docs/kits.md)                       | Components, options, themes, domain checks and kit tests.                        |

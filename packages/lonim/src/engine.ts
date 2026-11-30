@@ -1154,7 +1154,7 @@ export interface CheckedChapter extends RawChapterText {
   count: number;
 }
 
-/** One kit finding: a warning that `lonim check` and `lonim lint` print. */
+/** One kit finding: a warning that `lonim check` prints. */
 export interface Finding {
   code: `W-KIT-${string}`;
   message: string;
@@ -1395,7 +1395,7 @@ export class Scene {
     return new Mobject(call(() => this.#raw.canvas()));
   }
   /** A kit finding on the picture: the warning `code` with `message`, at the calling line or at
-   * `at`. `lonim lint` reports it. */
+   * `at`. `lonim check` reports it. */
   warn(code: `W-KIT-${string}`, message: string, at?: Location): void {
     const location = at ?? this.#place();
     this.#warnings.push({ severity: "warning", code, message, location, stack: [], related: [] });

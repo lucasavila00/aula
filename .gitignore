@@ -8,8 +8,6 @@ __pycache__/
 target/
 node_modules/
 .pnpm-store/
-# The output folder of the examples ("output" in package.json).
-output/
 # The engine and renderer components (jco output) and the Beff validators, made by `pnpm install`.
 generated/
 # The compiled npm packages (`pnpm --filter <package> build`).

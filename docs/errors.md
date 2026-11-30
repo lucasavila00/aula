@@ -1,6 +1,6 @@
 # Errors
 
-Every command prints problems in one format: JS errors, engine rules, `check`, `lint`, `validate`, and build and web failures. The format is plain text for agents: one header line, the place, and indented notes.
+Every command prints problems in one format: JS errors, engine rules, `check`, and render and web failures. The format is plain text for agents: one header line, the place, and indented notes.
 
 ## The diagnostic format
 
@@ -33,15 +33,15 @@ error[E-CHAPTER-NO-PARAGRAPH]: say: called before the first paragraph()
 - The first place (`-->`) is the chapter line, with the source line and a caret under the called name. When a kit function fails, the kit frames follow as `= in <function> (<file>:<line>:<col>)`.
 - Other places follow as `= <label>: <file>:<line>:<col>`.
 - The hint (`= hint:`) gives the near name or the fix. Read it first.
-- A `check` or `lint` finding points at the `play`, `say`, `show` or `paragraph` line that caused it.
+- A `check` finding points at the `play`, `say`, `show` or `paragraph` line that caused it.
 
 How to fix problems:
 
 1. Fix the first error first. A later error can come from it.
 2. Text problems that do not stop the chapter (for example, an empty `say`) are all reported in one run.
-3. `lonim validate` fails on an error. Warnings do not make it fail. `lonim check` and `lonim lint` fail on any finding, and a render fails while a warning remains.
+3. An error makes the exit code 1, and `lonim render` stops on it. Warnings do not change the exit code.
 
-With `--json`, `check`, `lint` and `validate` print the same diagnostics as data. Refer to [CLI](./cli.md#json-output).
+With `--json`, `check` prints the same diagnostics as data. Refer to [CLI](./cli.md#json-output).
 
 ## JS errors
 
@@ -188,7 +188,7 @@ error[E-CHAPTER-EMPTY-PARAGRAPH]: the paragraph before has no say
 
 ### `E-CHAPTER-OPEN-MOVE`
 
-- Cause: `lonim lint`, `lonim render`, `lonim chapter` or `lonim build` found a `show` with no move function. Each open move is one error at its line.
+- Cause: `lonim render` found a `show` with no move function. Each open move is one error at its line.
 - Fix: give the `show` its move, `show(note, (s) => { … })`, or make it a hold, `show(note, () => {})`.
 
 ### `E-CHAPTER-ROW-IN-MOVE`
@@ -238,11 +238,6 @@ error[E-CHAPTER-ROW-IN-MOVE]: say: called while a move runs
 - Cause: the chapter number or name does not exist.
 - Fix: use a chapter name or number that `lonim script` shows.
 
-### `E-BUILD-<STEP>`
-
-- Cause: `lonim build` stopped at that step: `NARRATE`, `CHECK`, `LINT` or `RENDER`.
-- Fix: read the reason, which follows. Refer to [CLI](./cli.md#build).
-
 ### `E-RENDER`
 
 - Cause: the drawing or the encoding of the frames failed.
@@ -250,7 +245,7 @@ error[E-CHAPTER-ROW-IN-MOVE]: say: called while a move runs
 
 ### `E-CLI-CUES`
 
-- Cause: the paragraph window of `lonim chapter --line N` is not in the chapter.
+- Cause: the paragraph window of `lonim preview <project> <folder> <chapter>:<line>` is not in the chapter.
 - Fix: give a line of the chapter file.
 
 ### `E-TOOL`
@@ -274,7 +269,7 @@ error[E-CHAPTER-ROW-IN-MOVE]: say: called while a move runs
 
 ### `W-CHECK-NARRATION-STALE`
 
-- Cause: the narration does not match the paragraphs, so the check uses an estimate. `validate` also skips `lint`.
+- Cause: the narration does not match the paragraphs.
 - Fix: run `lonim narrate`.
 
 ### `W-CHECK-NO-MOVE`
@@ -289,11 +284,11 @@ error[E-CHAPTER-ROW-IN-MOVE]: say: called while a move runs
 
 ## Kit warnings
 
-A kit reports a finding from a paragraph check, or from a move with `s.warn(code, message, at)`. The code is of the form `W-KIT-<PROBLEM>`, and the kit documents it. `lonim check` and `lonim lint` print it. Refer to [Kits](./kits.md#editorial-rules).
+A kit reports a finding from a paragraph check, or from a move with `s.warn(code, message, at)`. The code is of the form `W-KIT-<PROBLEM>`, and the kit documents it. `lonim check` prints it. Refer to [Kits](./kits.md#editorial-rules).
 
 ## Lint warnings
 
-`lonim lint` gives these warnings. It runs the chapters on the narration clock and examines each held still.
+`lonim check` gives these warnings when it runs the code of the chapters. It runs them on the narration clock, or on the estimate, and examines each held still.
 
 ### `W-LINT-LATE`
 

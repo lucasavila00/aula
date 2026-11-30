@@ -45,7 +45,7 @@ The process locks (`src/locks.ts`) are exclusive SQLite transactions on lock fil
 
 The narration is a Python script, `narrate.py`, in `packages/lonim-cli/narration/` (a uv project with a lock file). The CLI runs it with `uv run --locked`, and holds the heavy lock for it. `narrate.py` examines its environment when it starts.
 
-The CLI writes the script to `<output>/<slug>/script.json`: one cue for the title, then for each chapter one cue for its heading and one cue for each paragraph. Each cue has its `text`, its `kind` (`title`, `heading` or `paragraph`) and the chapter line of its row (`place`).
+The CLI writes the script to `script.json`, in the narration folder of the cache: one cue for the title, then for each chapter one cue for its heading and one cue for each paragraph. Each cue has its `text`, its `kind` (`title`, `heading` or `paragraph`) and the chapter line of its row (`place`).
 
 On Apple Silicon, Kokoro runs with MLX (`mlx-audio`, pinned weights revision). Elsewhere it runs on ONNX Runtime's CPU provider, with four threads, at full precision. Both paths use kokoro-onnx for the phonemes, the batching, the pauses and the phoneme timings. Only the model inference is different. `narration.meta.json` records the backend.
 
@@ -139,7 +139,7 @@ The Playwright tests in `packages/web-tests` play an example in Chromium in both
 ```bash
 pnpm test                  # cargo test, the narration's Python tests, then Vitest, with one summary
 pnpm check                 # format, typecheck, lint, DIY, then pnpm test
-pnpm lonim validate
+pnpm lonim check
 pnpm test:web              # Playwright, against the examples
 ```
 

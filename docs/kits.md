@@ -181,12 +181,12 @@ function checkSide(side: string, where: string): void {
 
 lonim checks only the structure of the chapters and the timing of their moves. A kit chooses its own style rules, and reports them in two ways:
 
-- A rule on the text is a paragraph check. `paragraph(check)` takes one function. lonim calls it one time, when the rows are complete, with the paragraph and the chapter text, and reports the findings that it returns. `lonim check` and `lonim lint` print each finding with its `file:line:col`.
-- A rule on the picture reports from a move with `s.warn(code, message, at?)`. It reads the Mobjects that the kit made. `lonim lint` prints it.
+- A rule on the text is a paragraph check. `paragraph(check)` takes one function. lonim calls it one time, when the rows are complete, with the paragraph and the chapter text, and reports the findings that it returns. `lonim check` prints each finding with its `file:line:col`.
+- A rule on the picture reports from a move with `s.warn(code, message, at?)`. It reads the Mobjects that the kit made. `lonim check` prints it.
 
 <!-- snippet: packages/lonim/src/engine.ts#Finding,Check -->
 ```ts
-/** One kit finding: a warning that `lonim check` and `lonim lint` print. */
+/** One kit finding: a warning that `lonim check` prints. */
 export interface Finding {
   code: `W-KIT-${string}`;
   message: string;

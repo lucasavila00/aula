@@ -100,7 +100,7 @@ export async function serve(
   capabilities: WebCapabilities,
   options: { workspace: Workspace; port: number; stop: AbortSignal },
 ): Promise<void> {
-  const narration = narrator(capabilities, join(options.workspace.output, ".speech"));
+  const narration = narrator(capabilities, join(options.workspace.cache, "speech"));
   const watching = changes(capabilities, options.workspace.root);
   const server = createServer((request, response) => {
     answer(capabilities, options.workspace, narration, watching, request, response).catch((error: unknown) => {

@@ -1,14 +1,16 @@
-// The commands. Each resolves `true` when clean, `false` when it found problems (it printed
-// them), and throws (Problems or Error) with the reason when it could not run.
+// The commands. Each resolves `true` when it found no error, `false` when it found errors (it
+// printed them), and throws (Problems or Error) with the reason when it could not run. Warnings
+// do not change the result.
 //
-// All commands read the project folder and write only its output folder `<output>/<slug>/`.
+// The commands read the project's modules. Work files (the narration, the Lottie files and the
+// chapter videos) go to the project's cache folder (cache.ts). A result goes to the path that
+// the command takes.
 
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
 import type {
-  ClockCapability,
   EngineCapability,
   EnvCapability,
   FsCapability,
@@ -22,34 +24,45 @@ import type { ChapterText } from "@beff/lonim/text";
 import { assemble } from "./media.ts";
 import { narrate as narrateScript } from "./narrate.ts";
 import type { Narration } from "./narration.ts";
-import { LOTTIE_FPS, cueWindow, readNarration, chapterAt, chapterSeconds, chapterStart } from "./narration.ts";
-import type { DiagnosticsDocument } from "./parsers.ts";
+import { LOTTIE_FPS, cueWindow, chapterStart } from "./narration.ts";
+import type { CheckProject } from "./parsers.ts";
 import { Parsers } from "./parsers.ts";
 import type { Diagnostic } from "./problems.ts";
-import { Problems, diagnosticJson, diagnosticsOf, error, isError, warning, withSources } from "./problems.ts";
-import { Progress, clock } from "./progress.ts";
+import { Problems, diagnosticJson, diagnosticsOf, error, isError, withSources } from "./problems.ts";
+import { clock } from "./progress.ts";
 import type { Workspace, Project } from "./project.ts";
-import { exists, chapterIndex } from "./project.ts";
-import { grab, motion, parallel, pngs, stillTimes, tile } from "./stills.ts";
+import { chapterIndex, header } from "./project.ts";
+import { grab, motion, parallel, stillTimes, tile } from "./stills.ts";
 import {
+  cachedNarration,
+  chapterText,
+  estimate,
+  narrationFolder,
   narrationOrEstimate,
+  openMoves,
   placeText,
   scriptView,
-  chapterMarkdown,
-  chapterText,
-  storyboardView,
   texts,
   textsAndWarnings,
-  openMoves,
   writeScript,
 } from "./texts.ts";
 
-/** Frames per second of the final video. */
-export const FINAL_FPS = 15;
-/** Frames per second of drafts (`render --draft`, `chapter` without `--final`). */
-export const DRAFT_FPS = 5;
+/** Frames per second of `render`. */
+export const RENDER_FPS = 15;
+/** Frames per second of `preview`. */
+export const PREVIEW_FPS = 5;
 
-const seconds = (capabilities: Capabilities<ClockCapability>): number => capabilities.clock.now() / 1000;
+/** The capabilities of the commands that draw frames. */
+type Heavy = Capabilities<
+  | EngineCapability
+  | EnvCapability
+  | FsCapability
+  | LocksCapability
+  | LogCapability
+  | RenderCapability
+  | RunnerCapability
+  | SpawnCapability
+>;
 
 /** The text of thrown problems: each diagnostic rendered, as the Rust tools printed them. */
 export function problemsText(capabilities: Capabilities<EngineCapability>, e: unknown): string {
@@ -57,12 +70,6 @@ export function problemsText(capabilities: Capabilities<EngineCapability>, e: un
     .map((d) => capabilities.engine.renderDiagnostic(d))
     .join("\n")
     .trimEnd();
-}
-
-// A reason for `build`'s stop line: the message of a plain error, the rendered problems.
-function reason(capabilities: Capabilities<EngineCapability>, e: unknown): string {
-  if (e instanceof Problems) return problemsText(capabilities, e);
-  return e instanceof Error ? e.message : String(e);
 }
 
 /** Prints diagnostics rendered, one after the other. */
@@ -73,108 +80,8 @@ function printDiagnostics(
   for (const d of diagnostics) capabilities.log.out(capabilities.engine.renderDiagnostic(d));
 }
 
-/** The `--json` document of diagnostics (without the extra fields of a command). */
-function document(command: string, project: string | null, diagnostics: readonly Diagnostic[]): DiagnosticsDocument {
-  const errors = diagnostics.filter(isError).length;
-  return {
-    command,
-    project,
-    diagnostics: diagnostics.map(diagnosticJson),
-    summary: { errors, warnings: diagnostics.length - errors },
-  };
-}
-
 /** A JSON document with sorted keys, on one line. */
 const sorted = { objectKeyOrder: "sorted" } as const;
-
-/** The narration of a project, with the chapter names. */
-interface Narrated {
-  directory: string;
-  narration: Narration;
-  names: string[];
-}
-
-async function narrated(capabilities: Capabilities<FsCapability>, project: Project): Promise<Narrated> {
-  const file = path.join(project.output, "narration.meta.json");
-  if (!(await exists(capabilities, file))) {
-    throw new Error(`No narration in ${project.output}; run \`lonim narrate ${project.slug}\``);
-  }
-  const narration = await readNarration(capabilities, file);
-  if (project.names.length !== narration.chapters.length) {
-    throw new Error(`${String(project.names.length)} chapters for ${String(narration.chapters.length)} chapters`);
-  }
-  return { directory: project.output, narration, names: project.names };
-}
-
-/** A chapter line, then its diagnostics. */
-function printChapter(
-  capabilities: Capabilities<EngineCapability | LogCapability>,
-  head: string,
-  findings: readonly Diagnostic[],
-): void {
-  capabilities.log.out(head);
-  printDiagnostics(capabilities, findings);
-}
-
-/** What a chapter lint or render reports. */
-interface Report {
-  findings: Diagnostic[];
-  /** With cues, the chapter time where the video starts. */
-  windowStart: number | null;
-}
-
-/** Lints or renders one chapter: builds its Lottie file with every check and, with a `video`,
- * renders it (the Lottie file next to it, `<name>.json`). Throws the problems that stopped it,
- * and an error for each open move.
- * The caller holds the heavy lock around renders. */
-async function buildChapter(
-  capabilities: Capabilities<FsCapability | RenderCapability | RunnerCapability>,
-  workspace: Workspace,
-  project: Project,
-  index: number,
-  narration: Narration,
-  options: { fps: number; video?: string; cues?: string } = { fps: FINAL_FPS },
-): Promise<Report> {
-  if (index > 0) {
-    const open = openMoves(await chapterText(capabilities, workspace, project, index)).map((m) =>
-      error("E-CHAPTER-OPEN-MOVE", `show: the move "${m.note}" has no animation yet`, {
-        location: m.place,
-        hint: "give the show its move: show(note, (s) => { … })",
-      }),
-    );
-    if (open.length) throw new Problems(await withSources(capabilities, workspace.root, open));
-  }
-  const video = options.video;
-  const lottiePath = video === undefined ? null : video.replace(/\.mp4$/, ".json");
-  if (video !== undefined) await capabilities.fs.mkdir(path.dirname(video), { recursive: true });
-  // The Lottie file is always at the Lottie rate; `options.fps` is the video's.
-  const built = await capabilities.runner.buildChapter(project, index, narration.json, {
-    fps: LOTTIE_FPS,
-    lint: false,
-    cues: null,
-    lottiePath,
-  });
-  const findings = await withSources(capabilities, workspace.root, built.diagnostics);
-  if (!built.ok) throw new Problems(findings);
-  const report: Report = { findings, windowStart: null };
-  if (video !== undefined && lottiePath !== null) {
-    let range: [number, number] = [0, built.frames];
-    if (options.cues !== undefined) {
-      try {
-        range = cueWindow(narration, index, options.cues, built.frames);
-      } catch (e) {
-        throw new Problems([error("E-CLI-CUES", e instanceof Error ? e.message : String(e))]);
-      }
-      report.windowStart = range[0] / LOTTIE_FPS;
-    }
-    try {
-      await capabilities.render.video(lottiePath, video, options.fps, range);
-    } catch (e) {
-      throw new Problems([error("E-RENDER", e instanceof Error ? e.message : String(e))]);
-    }
-  }
-  return report;
-}
 
 /** Runs `f` holding the host's heavy lock. */
 async function withHeavy<T>(capabilities: Capabilities<LocksCapability>, f: () => Promise<T>): Promise<T> {
@@ -200,71 +107,196 @@ async function withProjectLock<T>(
   }
 }
 
-/** Narrates holding the heavy lock (the caller holds the project lock). */
-async function speak(
-  capabilities: Capabilities<EngineCapability | FsCapability | LocksCapability | RunnerCapability | SpawnCapability>,
-  workspace: Workspace,
+/** The narration of `chapters` from the cache; when there is none, narrates them holding the
+ * heavy lock, and removes the narrations of older texts. The caller holds the project lock. */
+async function narrated(
+  capabilities: Capabilities<EngineCapability | FsCapability | LocksCapability | SpawnCapability>,
   project: Project,
-): Promise<void> {
-  const file = await writeScript(capabilities, workspace, project);
-  await withHeavy(capabilities, () => narrateScript(capabilities, file, project.output));
+  chapters: readonly ChapterText[],
+): Promise<Narration> {
+  const cached = await cachedNarration(capabilities, project, chapters);
+  if (cached !== null) return cached;
+  const folder = narrationFolder(project, chapters);
+  const file = await writeScript(capabilities, project, chapters);
+  await withHeavy(capabilities, () => narrateScript(capabilities, file, folder));
+  const parent = path.dirname(folder);
+  for (const name of await capabilities.fs.readdir(parent)) {
+    if (name !== path.basename(folder)) {
+      await capabilities.fs.rm(path.join(parent, name), { recursive: true, force: true });
+    }
+  }
+  const made = await cachedNarration(capabilities, project, chapters);
+  if (made === null) throw new Error(`narrate.py wrote no narration to ${folder}`);
+  return made;
 }
 
-/** `lonim narrate`: narrates the joined script into the output folder. */
+/** `lonim narrate`: narrates the `say` texts into the cache, when the cache has no narration of
+ * the current text. */
 export async function narrate(
-  capabilities: Capabilities<EngineCapability | FsCapability | LocksCapability | RunnerCapability | SpawnCapability>,
+  capabilities: Capabilities<
+    EngineCapability | FsCapability | LocksCapability | LogCapability | RunnerCapability | SpawnCapability
+  >,
   workspace: Workspace,
   project: Project,
 ): Promise<boolean> {
-  await withProjectLock(capabilities, project.slug, () => speak(capabilities, workspace, project));
+  const chapters = await texts(capabilities, workspace, project);
+  if ((await cachedNarration(capabilities, project, chapters)) !== null) {
+    capabilities.log.out(`${project.slug}: the cache has the narration of the current text`);
+    return true;
+  }
+  await withProjectLock(capabilities, project.slug, () => narrated(capabilities, project, chapters));
   return true;
 }
 
-/** The findings of `check`: the chapter errors of the text pass, or its kit warnings (`W-KIT-*`)
- * and the engine's rules on its text (`W-CHECK-*`), with the open moves and the narration length
- * line. */
-async function checkFindings(
-  capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
+/** What a chapter draw reports. */
+interface Drawn {
+  findings: Diagnostic[];
+  /** With a paragraph window, the chapter time where the video starts. */
+  windowStart: number | null;
+}
+
+/** Runs the code of chapter `index` with every check and, with `options`, draws it at
+ * `options.fps` into `options.video` (its Lottie file at `options.lottie`). An open move runs as
+ * a hold. With `options.cue`, it draws only that paragraph (1 is the first). Throws the problems
+ * that stopped it. The caller holds the heavy lock around draws. */
+async function drawChapter(
+  capabilities: Capabilities<FsCapability | RenderCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
-): Promise<{ findings: Diagnostic[]; open: number; length: string }> {
+  index: number,
+  narration: Narration,
+  options: { fps: number; video: string; lottie: string; cue: number | null } | null = null,
+): Promise<Drawn> {
+  // The Lottie file is always at the Lottie rate; `options.fps` is the video's.
+  const built = await capabilities.runner.buildChapter(project, index, narration.json, {
+    fps: LOTTIE_FPS,
+    lint: false,
+    cues: null,
+    lottiePath: options === null ? null : options.lottie,
+  });
+  const findings = await withSources(capabilities, workspace.root, built.diagnostics);
+  if (!built.ok) throw new Problems(findings);
+  const drawn: Drawn = { findings, windowStart: null };
+  if (options === null) return drawn;
+  let range: [number, number] = [0, built.frames];
+  if (options.cue !== null) {
+    try {
+      range = cueWindow(narration, index, String(options.cue), built.frames);
+    } catch (e) {
+      throw new Problems([error("E-CLI-CUES", e instanceof Error ? e.message : String(e))]);
+    }
+    drawn.windowStart = range[0] / LOTTIE_FPS;
+  }
+  await capabilities.fs.mkdir(path.dirname(options.video), { recursive: true });
+  try {
+    await capabilities.render.video(options.lottie, options.video, options.fps, range);
+  } catch (e) {
+    throw new Problems([error("E-RENDER", e instanceof Error ? e.message : String(e))]);
+  }
+  return drawn;
+}
+
+/** One diagnostic as a text, to drop repeats. */
+const key = (d: Diagnostic): string =>
+  JSON.stringify([d.code, d.message, d.location?.file, d.location?.line, d.location?.col]);
+
+/** The findings of `check` on one project, and its row. */
+interface Checked {
+  findings: Diagnostic[];
+  row: CheckProject;
+}
+
+/** `check` on one project: the text rules on every chapter, then the code of chapters `only`
+ * (all when null) with every engine and kit check, on the narration of the current text from
+ * the cache, or on the estimate. It draws no frames. */
+async function checkProject(
+  capabilities: Capabilities<EngineCapability | FsCapability | RenderCapability | RunnerCapability>,
+  workspace: Workspace,
+  project: Project,
+  only: readonly number[] | null,
+): Promise<Checked> {
+  const result = (findings: Diagnostic[], open: number, n: Narration | null): Checked => {
+    const errors = findings.filter(isError).length;
+    return {
+      findings,
+      row: {
+        project: project.slug,
+        errors,
+        warnings: findings.length - errors,
+        open,
+        clock: n === null || n.estimated ? "estimate" : "narration",
+        narrationSeconds: n === null ? 0 : n.durationSeconds,
+      },
+    };
+  };
   let all: ChapterText[];
   let warnings: Diagnostic[];
   try {
     ({ texts: all, warnings } = await textsAndWarnings(capabilities, workspace, project));
   } catch (e) {
-    if (e instanceof Problems) return { findings: e.diagnostics, open: 0, length: "" };
+    if (e instanceof Problems) return result(e.diagnostics, 0, null);
     throw e;
   }
-  const narration = await narrationOrEstimate(capabilities, workspace, project);
-  const estimate = narration.estimated ? " (estimated from the script; not narrated yet)" : "";
-  const length = `${capabilities.engine.narrationLength(narration.durationSeconds)}${estimate}`;
+  const n = (await cachedNarration(capabilities, project, all)) ?? estimate(capabilities, project, all);
   const findings = [
     ...warnings,
-    ...(await withSources(capabilities, workspace.root, capabilities.engine.check(all, narration.json))),
+    ...(await withSources(capabilities, workspace.root, capabilities.engine.check(all, n.json))),
   ];
   const open = all.reduce((sum, t) => sum + openMoves(t).length, 0);
-  return { findings, open, length };
+  if (findings.some(isError)) return result(findings, open, n);
+  const targets = only ?? project.names.map((_, i) => i);
+  const results = await Promise.all(
+    targets.map(async (index) => {
+      try {
+        return (await drawChapter(capabilities, workspace, project, index, n)).findings;
+      } catch (e) {
+        return diagnosticsOf(e);
+      }
+    }),
+  );
+  // Kit warnings come from both passes: keep one of each.
+  const seen = new Set(findings.map(key));
+  for (const d of results.flat()) {
+    if (!seen.has(key(d))) findings.push(d);
+    seen.add(key(d));
+  }
+  return result(findings, open, n);
 }
 
-/** `lonim check`: the script and storyboard rules of GUIDE.md on the chapters' text. */
+/** The line of one project in `check`. */
+const rowLine = (r: CheckProject): string =>
+  `${r.project}: ${String(r.errors)} errors, ${String(r.warnings)} warnings, ${String(r.open)} open moves, clock: ${r.clock}, narration ${clock(r.narrationSeconds)}`;
+
+/** Prints the findings and the line of a checked project. */
+function printChecked(capabilities: Capabilities<EngineCapability | LogCapability>, checked: Checked): void {
+  printDiagnostics(capabilities, checked.findings);
+  capabilities.log.out(rowLine(checked.row));
+}
+
+/** `lonim check`: every check that draws no frames, on `projects` (on chapters `only` of the
+ * one project, when given). */
 export async function check(
-  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | RunnerCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | RenderCapability | RunnerCapability>,
   workspace: Workspace,
-  project: Project,
+  projects: readonly Project[],
+  only: readonly string[],
   json: boolean,
 ): Promise<boolean> {
-  const { findings, open, length } = await checkFindings(capabilities, workspace, project);
-  if (json) {
-    const doc = { ...document("check", project.slug, findings), open, narration: length };
-    capabilities.log.out(JSON.stringify(Parsers.CheckDocument.parse(doc, sorted)));
-    return findings.length === 0;
+  const all: Checked[] = [];
+  for (const project of projects) {
+    const indexes = only.length === 0 ? null : only.map((name) => chapterIndex(project.names, name));
+    const checked = await checkProject(capabilities, workspace, project, indexes);
+    if (!json) printChecked(capabilities, checked);
+    all.push(checked);
   }
-  if (length) capabilities.log.out(length);
-  printDiagnostics(capabilities, findings);
-  const verdict = findings.length === 0 ? "OK" : `${String(findings.length)} problems`;
-  capabilities.log.out(`check ${project.slug}: ${verdict} (${String(open)} open moves)`);
-  return findings.length === 0;
+  if (json) {
+    const doc = {
+      diagnostics: all.flatMap((c) => c.findings.map(diagnosticJson)),
+      projects: all.map((c) => c.row),
+    };
+    capabilities.log.out(JSON.stringify(Parsers.CheckDocument.parse(doc, sorted)));
+  }
+  return all.every((c) => c.row.errors === 0);
 }
 
 /** `lonim script`: the narration script with the chapter line of each heading and paragraph. */
@@ -277,495 +309,225 @@ export async function script(
   return true;
 }
 
-/** `lonim storyboard`: the storyboard header and every chapter's notes with lines. */
-export async function storyboard(
-  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | RunnerCapability>,
-  workspace: Workspace,
-  project: Project,
-): Promise<boolean> {
-  capabilities.log.write(await storyboardView(capabilities, workspace, project));
-  return true;
-}
-
-/** `lonim timeline`: each say and move of one chapter with its line and second. */
+/** `lonim timeline`: the clock, the storyboard header, then each say and move of the chapters
+ * (all when none is given) with its line, its second and its note. */
 export async function timeline(
   capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
-  name: string,
+  only: readonly string[],
 ): Promise<boolean> {
-  const index = chapterIndex(project.names, name);
-  if (index === 0) throw new Error("chapter 0 is the title card: it has no timeline");
-  const text = await chapterText(capabilities, workspace, project, index);
-  const narration = await narrationOrEstimate(capabilities, workspace, project);
-  if (narration.estimated) capabilities.log.out("(estimated from the script; not narrated yet)");
-  for (const line of capabilities.engine.timeline(narration.json, index, text)) capabilities.log.out(line);
+  const indexes =
+    only.length === 0 ? project.modules.map((_, i) => i + 1) : only.map((name) => chapterIndex(project.names, name));
+  if (indexes.includes(0)) throw new Error("the title card has no timeline");
+  const all = await texts(capabilities, workspace, project);
+  const n = await narrationOrEstimate(capabilities, project, all);
+  capabilities.log.out(`clock: ${n.estimated ? "estimate" : "narration"}`);
+  capabilities.log.write(header(project));
+  for (const index of indexes) {
+    const text = await chapterText(capabilities, workspace, project, index);
+    capabilities.log.out(`\n## ${project.names[index] ?? ""}\nMetaphor: ${text.metaphor}`);
+    for (const line of capabilities.engine.timeline(n.json, index, text)) capabilities.log.out(line);
+  }
   return true;
 }
 
-/** The lint findings of chapters `targets` of a narrated project, in parallel, in chapter order;
- * a failed chapter has its errors. */
-function lintFindings(
-  capabilities: Capabilities<FsCapability | RenderCapability | RunnerCapability>,
-  workspace: Workspace,
-  project: Project,
-  n: Narrated,
-  targets: readonly number[],
-): Promise<[number, Diagnostic[]][]> {
-  return Promise.all(
-    targets.map(async (index): Promise<[number, Diagnostic[]]> => {
-      try {
-        return [index, (await buildChapter(capabilities, workspace, project, index, n.narration)).findings];
-      } catch (e) {
-        return [index, diagnosticsOf(e)];
-      }
-    }),
-  );
+/** One chapter that `preview` draws: the whole chapter, or the paragraph of a line. */
+interface Target {
+  index: number;
+  name: string;
+  /** The chapter module line, for `<chapter>:<line>`. */
+  line: number | null;
 }
 
-const indexes = (names: readonly string[], only: readonly string[]): number[] =>
-  names.flatMap((name, i) => (only.length === 0 || only.includes(name) ? [i] : []));
-
-/** `lonim lint`: runs every chapter with all engine checks and no frames. */
-export async function lint(
-  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | RenderCapability | RunnerCapability>,
-  workspace: Workspace,
-  project: Project,
-  only: readonly string[],
-  json: boolean,
-): Promise<boolean> {
-  const n = await narrated(capabilities, project);
-  const results = await lintFindings(capabilities, workspace, project, n, indexes(n.names, only));
-  const clean = results.every(([, f]) => f.length === 0);
-  if (json) {
-    const doc = document(
-      "lint",
-      project.slug,
-      results.flatMap(([, f]) => f),
-    );
-    capabilities.log.out(JSON.stringify(Parsers.DiagnosticsDocument.parse(doc, sorted)));
-    return clean;
-  }
-  for (const [index, findings] of results) {
-    printChapter(capabilities, `${n.names[index] ?? ""}: ${findings.some(isError) ? "FAILED" : "ok"}`, findings);
-  }
-  capabilities.log.out(clean ? "lint: clean" : "lint: fix the problems above");
-  return clean;
-}
-
-/** One diagnostic as a text, to drop repeats. */
-const key = (d: Diagnostic): string =>
-  JSON.stringify([d.code, d.message, d.location?.file, d.location?.line, d.location?.col]);
-
-/** `lonim validate`: every check that does not render, on every project of the workspace. */
-export async function validate(
-  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | RenderCapability | RunnerCapability>,
-  workspace: Workspace,
-  json: boolean,
-): Promise<boolean> {
-  const projects = await capabilities.runner.projects();
-  const all: Diagnostic[] = [];
-  const rows: { project: string; errors: number; warnings: number; open: number }[] = [];
-  for (const project of projects) {
-    const { findings, open } = await checkFindings(capabilities, workspace, project);
-    // Lint needs a narration of this text.
-    const lintable =
-      !findings.some((d) => isError(d) || d.code === "W-CHECK-NARRATION-STALE") &&
-      (await exists(capabilities, path.join(project.output, "narration.meta.json")));
-    if (lintable) {
-      try {
-        const n = await narrated(capabilities, project);
-        const results = await lintFindings(capabilities, workspace, project, n, indexes(n.names, []));
-        // Kit warnings come from both passes: keep one of each.
-        const seen = new Set(findings.map(key));
-        findings.push(...results.flatMap(([, f]) => f).filter((d) => !seen.has(key(d))));
-      } catch (e) {
-        const why = e instanceof Error ? e.message : String(e);
-        findings.push(
-          warning("W-CHECK-NARRATION-STALE", `lint skipped: ${why}`, {
-            hint: "run `lonim narrate <project>` again",
-          }),
-        );
-      }
-    }
-    const errors = findings.filter(isError).length;
-    rows.push({ project: project.slug, errors, warnings: findings.length - errors, open });
-    if (!json) {
-      printDiagnostics(capabilities, findings);
-      capabilities.log.out(
-        `${project.slug}: ${String(errors)} errors, ${String(findings.length - errors)} warnings, ${String(open)} open moves`,
-      );
-    }
-    all.push(...findings);
-  }
-  const errors = all.filter(isError).length;
-  if (json) {
-    const doc = { ...document("validate", null, all), projects: rows };
-    capabilities.log.out(JSON.stringify(Parsers.ValidateDocument.parse(doc, sorted)));
-  } else {
-    capabilities.log.out(
-      `validate: ${String(projects.length)} projects, ${String(errors)} errors, ${String(all.length - errors)} warnings`,
-    );
-  }
-  return errors === 0;
-}
-
-/** The video of a chapter in a renders folder. */
-const chapterVideo = (folder: string, name: string): string => path.join(folder, `${name}.mp4`);
-
-/** Renders chapters `targets` in parallel into `folder`, holding the heavy lock; `done` runs
- * as each one finishes, with its report or the error that stopped it. Resolves with the
- * seconds the renders took. */
-async function renderChapters(
-  capabilities: Capabilities<
-    ClockCapability | EnvCapability | FsCapability | LocksCapability | RenderCapability | RunnerCapability
-  >,
-  workspace: Workspace,
-  project: Project,
-  n: Narrated,
-  targets: readonly number[],
-  options: { fps: number; folder: string },
-  done: (index: number, result: { report: Report } | { error: unknown }) => void,
-): Promise<number> {
-  return withHeavy(capabilities, async () => {
-    const started = seconds(capabilities);
-    await parallel(
-      targets,
-      capabilities.env.parallelism,
-      async (index): Promise<{ report: Report } | { error: unknown }> => {
-        const video = chapterVideo(options.folder, n.names[index] ?? "");
-        try {
-          return {
-            report: await buildChapter(capabilities, workspace, project, index, n.narration, {
-              fps: options.fps,
-              video,
-            }),
-          };
-        } catch (e) {
-          return { error: e };
-        }
-      },
-      done,
-    );
-    return seconds(capabilities) - started;
+/** The targets of `preview`: `<chapter>` or `<chapter>:<line>`; every chapter when none. */
+function targetsOf(project: Project, given: readonly string[]): Target[] {
+  if (given.length === 0) return project.names.map((name, index) => ({ index, name, line: null }));
+  return given.map((target) => {
+    const m = /^(.*):([0-9]+)$/.exec(target);
+    const index = chapterIndex(project.names, m?.[1] ?? target);
+    return { index, name: project.names[index] ?? target, line: m?.[2] === undefined ? null : Number(m[2]) };
   });
 }
 
-/** `lonim render`: renders the chapters in parallel (all, or `only`), holding the heavy
- * lock, then assembles the video with its audio and subtitles and checks sync. Returns the
- * final video. */
-async function render(
-  capabilities: Capabilities<
-    | ClockCapability
-    | EngineCapability
-    | EnvCapability
-    | FsCapability
-    | LocksCapability
-    | LogCapability
-    | RenderCapability
-    | RunnerCapability
-    | SpawnCapability
-  >,
+/** `lonim preview`: checks the chapters (all, or the given ones), then draws them at 5 fps into
+ * `<folder>/<chapter>/` (or `<chapter>-L<line>/`): the video, one still for each move with
+ * `moves.md`, motion stills every 0.5 seconds, and contact sheets. With no chapter, it also writes
+ * `<folder>/preview.mp4` with the narration and the subtitles. It prints the paths it wrote. */
+export async function preview(
+  capabilities: Heavy,
   workspace: Workspace,
   project: Project,
-  frames: boolean,
-  only: readonly string[],
-  draft: boolean,
-): Promise<string> {
-  const fps = draft ? DRAFT_FPS : FINAL_FPS;
-  const n = await narrated(capabilities, project);
-  const folder = path.join(n.directory, `chapters-${String(fps)}fps`);
-  const targets = indexes(n.names, only);
-  const progress = new Progress(
-    targets.reduce((sum, i) => sum + chapterSeconds(n.narration, i), 0),
-    seconds(capabilities),
-  );
-  let failed = false;
-  let warnings = 0;
-  await renderChapters(capabilities, workspace, project, n, targets, { fps, folder }, (index, result) => {
-    const audio = chapterSeconds(n.narration, index);
-    progress.advance(audio);
-    const name = n.names[index] ?? "";
-    if ("report" in result) {
-      const line = progress.line(seconds(capabilities), `${name}: rendered (${audio.toFixed(0)} s of audio)`);
-      printChapter(capabilities, line, result.report.findings);
-      warnings += result.report.findings.length;
-    } else {
-      capabilities.log.out(progress.line(seconds(capabilities), `${name}: FAILED`));
-      capabilities.log.out(problemsText(capabilities, result.error));
-      failed = true;
+  folder: string,
+  given: readonly string[],
+): Promise<boolean> {
+  const targets = targetsOf(project, given);
+  const all = await texts(capabilities, workspace, project);
+  const n =
+    (await cachedNarration(capabilities, project, all)) ??
+    (await withProjectLock(capabilities, project.slug, () => narrated(capabilities, project, all)));
+  const only = given.length === 0 ? null : [...new Set(targets.map((t) => t.index))];
+  const checked = await checkProject(capabilities, workspace, project, only);
+  printChecked(capabilities, checked);
+  if (checked.row.errors > 0) return false;
+
+  const jobs = targets.map((t) => {
+    const base = t.line === null ? t.name : `${t.name}-L${String(t.line)}`;
+    let cue: number | null = null;
+    if (t.line !== null) {
+      const text = all[t.index - 1];
+      if (t.index === 0 || text === undefined) throw new Error("the title card has no lines");
+      const p = capabilities.engine.paragraphAt(text, t.line);
+      cue = p === undefined ? 0 : p + 1;
     }
+    const out = path.join(folder, base);
+    return { ...t, base, cue, out, video: path.join(out, `${t.name}.mp4`) };
   });
-  if (failed) throw new Error("a chapter failed (see above)");
-  const videos = n.names.map((name) => chapterVideo(folder, name));
-  const present = await Promise.all(videos.map((v) => exists(capabilities, v)));
-  const missing = n.names.filter((_, i) => present[i] !== true);
-  if (missing.length) throw new Error(`Not rendered yet: [${missing.map((m) => JSON.stringify(m)).join(", ")}]`);
-  const suffix = draft ? "-draft" : "";
-  const final = await assemble(capabilities, n.directory, n.narration, videos, fps, suffix);
-  capabilities.log.out(`Saved ${final}`);
-  if (frames)
-    await saveStills(capabilities, workspace, project, n, path.join(n.directory, `video-silent${suffix}.mp4`));
-  if (warnings > 0) throw new Error(`${String(warnings)} engine warnings: fix them before review`);
-  return final;
-}
-
-/** `lonim render`: `render` holding the project lock. */
-export async function renderCommand(
-  capabilities: Capabilities<
-    | ClockCapability
-    | EngineCapability
-    | EnvCapability
-    | FsCapability
-    | LocksCapability
-    | LogCapability
-    | RenderCapability
-    | RunnerCapability
-    | SpawnCapability
-  >,
-  workspace: Workspace,
-  project: Project,
-  frames: boolean,
-  only: readonly string[],
-  draft: boolean,
-): Promise<boolean> {
-  await withProjectLock(capabilities, project.slug, () =>
-    render(capabilities, workspace, project, frames, only, draft),
-  );
-  return true;
-}
-
-async function saveStills(
-  capabilities: Capabilities<
-    EnvCapability | FsCapability | LogCapability | RenderCapability | RunnerCapability | SpawnCapability
-  >,
-  workspace: Workspace,
-  project: Project,
-  n: Narrated,
-  silent: string,
-): Promise<void> {
-  const folder = path.join(n.directory, "frames");
-  const times = stillTimes(n.narration, await texts(capabilities, workspace, project));
-  await grab(capabilities, silent, times, folder, capabilities.env.parallelism);
-  capabilities.log.out(`${String(times.length)} stills in ${folder}`);
-  await sheet(capabilities, project);
-}
-
-/** `lonim stills`: one review still per storyboard move of the final video. */
-export async function stills(
-  capabilities: Capabilities<
-    EnvCapability | FsCapability | LogCapability | RenderCapability | RunnerCapability | SpawnCapability
-  >,
-  workspace: Workspace,
-  project: Project,
-): Promise<boolean> {
-  const n = await narrated(capabilities, project);
-  const silent = path.join(n.directory, "video-silent.mp4");
-  if (!(await exists(capabilities, silent)))
-    throw new Error(`No final render; run \`lonim build ${project.slug}\` first`);
-  await saveStills(capabilities, workspace, project, n, silent);
-  return true;
-}
-
-/** `lonim sheet`: contact sheets of the review stills. */
-export async function sheet(
-  capabilities: Capabilities<FsCapability | LogCapability | RenderCapability>,
-  project: Project,
-): Promise<boolean> {
-  const folder = path.join(project.output, "frames");
-  const frames = await pngs(capabilities, folder);
-  if (frames.length === 0) throw new Error(`No stills in ${folder}; render with --frames first`);
-  for (const out of await tile(capabilities, frames, folder, 3, 3)) capabilities.log.out(out);
-  return true;
-}
-
-/** `lonim chapter`: lints and renders ONE chapter, or with `line` only the paragraph that
- * holds that chapter line, into `polish/<chapter>/` (or `polish/<chapter>-L<line>/`): the video, a
- * still at each move, stills every half second and their sheets. */
-export async function chapter(
-  capabilities: Capabilities<
-    | EngineCapability
-    | EnvCapability
-    | FsCapability
-    | LocksCapability
-    | LogCapability
-    | RenderCapability
-    | RunnerCapability
-    | SpawnCapability
-  >,
-  workspace: Workspace,
-  project: Project,
-  given: string,
-  finalFps: boolean,
-  line: number | null,
-): Promise<boolean> {
-  const n = await narrated(capabilities, project);
-  const index = chapterIndex(n.names, given);
-  const name = n.names[index] ?? given;
-  const all = await texts(capabilities, workspace, project);
-  const text = index > 0 ? (all[index - 1] ?? null) : null;
-  let cue: number | null = null;
-  if (line !== null) {
-    if (text === null) throw new Error("chapter 0 (the title card) has no lines");
-    const p = capabilities.engine.paragraphAt(text, line);
-    cue = p === undefined ? 0 : p + 1;
-  }
-  const fps = finalFps ? FINAL_FPS : DRAFT_FPS;
-  const work = path.join(n.directory, "polish", line !== null ? `${name}-L${String(line)}` : name);
-  const options = { fps, ...(cue === null ? {} : { cues: String(cue) }) };
-  const checked = await buildChapter(capabilities, workspace, project, index, n.narration, options);
-  const video = path.join(work, `${name}.mp4`);
-  const rendered = await withHeavy(capabilities, () =>
-    buildChapter(capabilities, workspace, project, index, n.narration, { ...options, video }),
-  );
-  // A paragraph starts at the first animation at or after its cue.
-  const offset = rendered.windowStart ?? 0;
-  const start = chapterStart(n.narration, index) + offset;
-  const times = stillTimes(n.narration, all)
-    .filter((still) => still.chapter === index && (cue === null || still.cue === cue))
-    .map((still) => ({ name: still.name, seconds: still.seconds - start }));
-  const frames = path.join(work, "frames");
-  const moveStills = await grab(capabilities, video, times, frames, capabilities.env.parallelism);
-  const sheets = await tile(capabilities, moveStills, frames, 3, 3);
-  const motionSheets = await motion(capabilities, video, path.join(work, "motion"), offset);
-  printChapter(capabilities, `${name}: ${checked.findings.length === 0 ? "clean" : "warnings"}`, checked.findings);
-  capabilities.log.out(`video ${video}`);
-  capabilities.log.out(`${String(times.length)} stills; sheets: ${sheets.join(", ")}`);
-  capabilities.log.out(`every 0.5 s: ${String(motionSheets.length)} sheets in ${path.join(work, "motion")}`);
-  return checked.findings.length === 0;
-}
-
-/** `lonim review-pack`: per chapter, from the final render: move stills (with `moves.md`),
- * motion stills, the storyboard notes and the script with its sources. */
-export async function reviewPack(
-  capabilities: Capabilities<
-    | EngineCapability
-    | EnvCapability
-    | FsCapability
-    | LogCapability
-    | RenderCapability
-    | RunnerCapability
-    | SpawnCapability
-  >,
-  workspace: Workspace,
-  project: Project,
-  only: string | null,
-): Promise<boolean> {
-  const n = await narrated(capabilities, project);
-  const onlyIndex = only === null ? null : chapterIndex(n.names, only);
-  const video = path.join(n.directory, "video-silent.mp4");
-  if (!(await exists(capabilities, video)))
-    throw new Error(`No final render; run \`lonim build ${project.slug}\` first`);
-  const all = await texts(capabilities, workspace, project);
-  const stillsOfAll = stillTimes(n.narration, all);
-  for (const [index, name] of n.names.entries()) {
-    if (onlyIndex !== null && onlyIndex !== index) continue;
-    const s = chapterAt(n.narration, index);
-    const start = s.startFrame / n.narration.sampleRate;
-    const length = s.endFrame / n.narration.sampleRate - start;
-    const folder = path.join(n.directory, "review", `${String(index).padStart(2, "0")}-${name}`);
-    await capabilities.fs.rm(folder, { recursive: true, force: true });
-    const mine = stillsOfAll.filter((still) => still.chapter === index);
-    const frames = await grab(capabilities, video, mine, path.join(folder, "frames"), capabilities.env.parallelism);
-    await tile(capabilities, frames, path.join(folder, "frames"), 3, 3);
-    await motion(capabilities, video, path.join(folder, "motion"), 0, [start, length]);
-    const moves = mine
-      .map((still) => `- frames/${still.name}.png ${still.place ? placeText(still.place) : ""}: ${still.note}\n`)
-      .join("");
-    await capabilities.fs.writeFile(path.join(folder, "moves.md"), moves);
-    const text = all[index - 1];
-    if (index > 0 && text) {
-      await capabilities.fs.writeFile(
-        path.join(folder, "storyboard.md"),
-        capabilities.engine.storyboardView("", [text]),
-      );
-      await capabilities.fs.writeFile(
-        path.join(folder, "script.md"),
-        chapterMarkdown(capabilities, project.title, text),
-      );
-    } else {
-      await capabilities.fs.writeFile(path.join(folder, "script.md"), `# ${project.title}\n`);
+  const work = path.join(project.cache, `work-${String(capabilities.env.pid)}`);
+  await capabilities.fs.rm(work, { recursive: true, force: true });
+  await capabilities.fs.mkdir(work, { recursive: true });
+  try {
+    for (const job of jobs) await capabilities.fs.rm(job.out, { recursive: true, force: true });
+    const windows = new Map<string, number>();
+    await withHeavy(capabilities, () =>
+      parallel(jobs, capabilities.env.parallelism, async (job) => {
+        const lottie = path.join(work, `${job.base}.json`);
+        const options = { fps: PREVIEW_FPS, video: job.video, lottie, cue: job.cue };
+        const drawn = await drawChapter(capabilities, workspace, project, job.index, n, options);
+        windows.set(job.out, drawn.windowStart ?? 0);
+      }),
+    );
+    const stills = stillTimes(n, all);
+    for (const job of jobs) {
+      capabilities.log.out(job.video);
+      // A paragraph starts at the first animation at or after its cue.
+      const offset = windows.get(job.out) ?? 0;
+      const start = chapterStart(n, job.index) + offset;
+      const mine = stills
+        .filter((still) => still.chapter === job.index && (job.cue === null || still.cue === job.cue))
+        .map((still) => ({ ...still, seconds: still.seconds - start }));
+      const inside = (name: string): string => path.join(job.out, name);
+      const frames = await grab(capabilities, job.video, mine, inside("stills"), capabilities.env.parallelism);
+      const moves = mine.map((still) => {
+        const at = still.place ? placeText(still.place) : "title card";
+        return `- ${at}, ${(still.seconds + offset).toFixed(1)} s: ${still.note} (stills/${still.name}.png)\n`;
+      });
+      await capabilities.fs.writeFile(inside("moves.md"), moves.join(""));
+      capabilities.log.out(inside("moves.md"));
+      for (const sheet of await tile(capabilities, frames, inside("stills"), 3, 3)) capabilities.log.out(sheet);
+      for (const sheet of await motion(capabilities, job.video, inside("motion"), offset)) capabilities.log.out(sheet);
     }
-    capabilities.log.out(`${folder}: ${String(mine.length)} move stills, motion every 0.5 s`);
+    if (given.length === 0) {
+      const video = path.join(folder, "preview.mp4");
+      await assemble(capabilities, {
+        work,
+        narration: n,
+        audio: path.join(narrationFolder(project, all), "narration.wav"),
+        videos: jobs.map((job) => job.video),
+        fps: PREVIEW_FPS,
+        video,
+        subtitles: path.join(work, "preview.srt"),
+      });
+      capabilities.log.out(video);
+    }
+  } finally {
+    await capabilities.fs.rm(work, { recursive: true, force: true });
   }
   return true;
 }
 
-/** The open moves of a project as lines; throws when its chapters do not run. */
-async function openLines(
-  capabilities: Capabilities<FsCapability | RunnerCapability>,
+/** `lonim render`: narrates when the cache has no narration of the current text, checks on the
+ * narration clock (it stops on an error or an open move), draws every chapter at 15 fps in
+ * parallel, and assembles `file` with the narration, and its subtitles `<file>.srt`. */
+export async function render(
+  capabilities: Heavy,
   workspace: Workspace,
   project: Project,
-): Promise<string[]> {
-  return (await texts(capabilities, workspace, project)).flatMap((t) =>
-    openMoves(t).map((m) => `${placeText(m.place)}: open ${m.note}`),
-  );
-}
-
-/** `lonim status`: each project's open moves and stages, and the next step. */
-export async function status(
-  capabilities: Capabilities<FsCapability | LogCapability | RunnerCapability>,
-  workspace: Workspace,
-  projects: readonly Project[],
+  file: string,
 ): Promise<boolean> {
-  const stages = ["open", "narrated", "rendered"];
-  const width = Math.max(6, ...projects.map((r) => r.slug.length));
-  capabilities.log.out(`${"project".padEnd(width)}  ${stages.map((s) => s.padEnd(8)).join("  ")}  next`);
-  const opens = await Promise.all(projects.map((r) => openLines(capabilities, workspace, r).catch(() => null)));
-  for (const [i, project] of projects.entries()) {
-    const open = opens[i] ?? null;
-    const moves = open === null ? "error" : open.length === 0 ? "ok" : String(open.length);
-    const states = [
-      await exists(capabilities, path.join(project.output, "narration.meta.json")),
-      await exists(capabilities, path.join(project.output, "video.mp4")),
-    ];
-    const next = ["narrate", "render"];
-    const pending = moves !== "ok" ? "animate" : (next.find((_, k) => !states[k]) ?? "done");
-    const row = [moves.padEnd(8), ...states.map((s) => (s ? "ok" : "-").padEnd(8))];
-    capabilities.log.out(`${project.slug.padEnd(width)}  ${row.join("  ")}  ${pending}`);
-  }
-  return true;
-}
-
-/** `lonim build`: narrate, check, lint, render; it stops at the first failure. */
-export async function build(
-  capabilities: Capabilities<
-    | ClockCapability
-    | EngineCapability
-    | EnvCapability
-    | FsCapability
-    | LocksCapability
-    | LogCapability
-    | RenderCapability
-    | RunnerCapability
-    | SpawnCapability
-  >,
-  workspace: Workspace,
-  project: Project,
-): Promise<boolean> {
+  if (!file.endsWith(".mp4")) throw new Error(`the video path must end in .mp4: ${file}`);
+  const srt = `${file.slice(0, -".mp4".length)}.srt`;
   const slug = project.slug;
-  const stop = (step: string, why: string): Problems =>
-    new Problems([error(`E-BUILD-${step.toUpperCase()}`, `build ${slug}: stopped at ${step}: ${why}`)]);
   return withProjectLock(capabilities, slug, async () => {
-    const started = seconds(capabilities);
-    const elapsed = (): string => clock(seconds(capabilities) - started);
-    const attempt = async <T>(step: string, f: () => Promise<T>): Promise<T> => {
-      capabilities.log.out(`== ${step} (${elapsed()} elapsed)`);
-      try {
-        return await f();
-      } catch (e) {
-        throw stop(step, reason(capabilities, e));
-      }
-    };
-    await attempt("narrate", () => speak(capabilities, workspace, project));
-    if (!(await attempt("check", () => check(capabilities, workspace, project, false)))) {
-      throw stop("check", "fix the script and storyboard problems above");
+    capabilities.log.out("== narrate");
+    const all = await texts(capabilities, workspace, project);
+    const n = await narrated(capabilities, project, all);
+
+    capabilities.log.out("== check");
+    const checked = await checkProject(capabilities, workspace, project, null);
+    const open = all.flatMap((t) =>
+      openMoves(t).map((m) =>
+        error("E-CHAPTER-OPEN-MOVE", `show: the move "${m.note}" has no animation yet`, {
+          location: m.place,
+          hint: "give the show its move: show(note, (s) => { … })",
+        }),
+      ),
+    );
+    checked.findings.push(...(await withSources(capabilities, workspace.root, open)));
+    checked.row.errors += open.length;
+    printChecked(capabilities, checked);
+    if (checked.row.errors > 0) {
+      capabilities.log.out(`render ${slug}: stopped at check: fix the errors above`);
+      return false;
     }
-    if (!(await attempt("lint", () => lint(capabilities, workspace, project, [], false)))) {
-      throw stop("lint", "fix the chapter problems above");
+
+    capabilities.log.out("== draw");
+    const work = path.join(project.cache, `work-${String(capabilities.env.pid)}`);
+    await capabilities.fs.rm(work, { recursive: true, force: true });
+    await capabilities.fs.mkdir(work, { recursive: true });
+    try {
+      const videos = project.names.map((name) => path.join(work, `${name}.mp4`));
+      let done = 0;
+      let failed = false;
+      await withHeavy(capabilities, () =>
+        parallel(
+          project.names.map((_, index) => index),
+          capabilities.env.parallelism,
+          async (index): Promise<unknown> => {
+            const video = videos[index] ?? "";
+            const lottie = path.join(work, `${project.names[index] ?? ""}.json`);
+            try {
+              await drawChapter(capabilities, workspace, project, index, n, {
+                fps: RENDER_FPS,
+                video,
+                lottie,
+                cue: null,
+              });
+              return null;
+            } catch (e) {
+              return e;
+            }
+          },
+          (index, e) => {
+            done += 1;
+            const line = `[${String(done)}/${String(project.names.length)}] ${project.names[index] ?? ""}`;
+            if (e === null) {
+              capabilities.log.out(`${line}: drawn`);
+            } else {
+              capabilities.log.out(`${line}: FAILED`);
+              capabilities.log.out(problemsText(capabilities, e));
+              failed = true;
+            }
+          },
+        ),
+      );
+      if (failed) throw new Error(`render ${slug}: a chapter failed (see above)`);
+
+      capabilities.log.out("== assemble");
+      await assemble(capabilities, {
+        work,
+        narration: n,
+        audio: path.join(narrationFolder(project, all), "narration.wav"),
+        videos,
+        fps: RENDER_FPS,
+        video: file,
+        subtitles: srt,
+      });
+    } finally {
+      await capabilities.fs.rm(work, { recursive: true, force: true });
     }
-    const video = await attempt("render", () => render(capabilities, workspace, project, false, [], false));
-    capabilities.log.out(`build ${slug}: ${video} (${elapsed()} elapsed)`);
+    capabilities.log.out(file);
+    capabilities.log.out(srt);
     return true;
   });
 }

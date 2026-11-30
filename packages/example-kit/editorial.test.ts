@@ -4,8 +4,8 @@ import { estimateNarration } from "@beff/lonim/text";
 
 import { kit, theme } from "./index.ts";
 
-/** The kit warnings of a one-chapter video: reading it (`check`) and drawing it on the estimated
- * narration (`lint`) report the same ones. */
+/** The kit warnings of a one-chapter video: reading it (the text rules of `check`) and running its
+ * code on the estimated narration (the chapter checks of `check`) report the same ones. */
 function warnings(chapter: ReturnType<typeof defineChapter>): string[] {
   const read = readChapter(chapter, { theme });
   const metaJson = estimateNarration("A video", [read.text]);

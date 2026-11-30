@@ -6,13 +6,14 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import type { ChapterText } from "@beff/lonim/text";
+import { hashOf } from "./cache.ts";
 import type { EngineCapability, FsCapability, RunnerCapability } from "./capabilities.ts";
 import type { Narration } from "./narration.ts";
 import { parseNarration, readNarration } from "./narration.ts";
 import type { Diagnostic } from "./problems.ts";
 import { Problems, withSources } from "./problems.ts";
 import type { Workspace, Project } from "./project.ts";
-import { exists, header, writeOutput } from "./project.ts";
+import { exists } from "./project.ts";
 
 /** The text of chapter `index` (from 1). Throws Problems. */
 export async function chapterText(
@@ -57,20 +58,38 @@ export async function textsAndWarnings(
   return { texts: out, warnings };
 }
 
-/** Writes the narration script that `narrate.py` speaks (`script.json`: the title, then each
- * chapter's heading and paragraphs, from `chapters` when given) into the output folder;
- * returns its path. */
-export async function writeScript(
-  capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
-  workspace: Workspace,
-  project: Project,
-  chapters?: readonly ChapterText[],
-): Promise<string> {
-  const json = capabilities.engine.narrationScript(
+/** The narration folder of the current text in the project's cache folder:
+ * `narration/<hash of the spoken text>/` (the title, then each chapter's heading and paragraphs). */
+export function narrationFolder(project: Project, chapters: readonly ChapterText[]): string {
+  const spoken = [
     project.title,
-    chapters ?? (await texts(capabilities, workspace, project)),
-  );
-  return writeOutput(capabilities, project, "script.json", json);
+    ...chapters.map((t) => [t.heading, ...t.paragraphs.map((p) => p.says.map((s) => s.text).join(" "))]),
+  ];
+  return path.join(project.cache, "narration", hashOf(JSON.stringify(spoken)));
+}
+
+/** Writes the narration script that `narrate.py` speaks (`script.json`: the title, then each
+ * chapter's heading and paragraphs) into the narration folder of `chapters`; returns its path. */
+export async function writeScript(
+  capabilities: Capabilities<EngineCapability | FsCapability>,
+  project: Project,
+  chapters: readonly ChapterText[],
+): Promise<string> {
+  const folder = narrationFolder(project, chapters);
+  await capabilities.fs.mkdir(folder, { recursive: true });
+  const file = path.join(folder, "script.json");
+  await capabilities.fs.writeFile(file, capabilities.engine.narrationScript(project.title, chapters));
+  return file;
+}
+
+/** The narration of the current text (`chapters`) from the cache, or null when there is none. */
+export async function cachedNarration(
+  capabilities: Capabilities<FsCapability>,
+  project: Project,
+  chapters: readonly ChapterText[],
+): Promise<Narration | null> {
+  const file = path.join(narrationFolder(project, chapters), "narration.meta.json");
+  return (await exists(capabilities, file)) ? readNarration(capabilities, file) : null;
 }
 
 /** The script for review, with the chapter line of each heading and paragraph. */
@@ -80,16 +99,6 @@ export async function scriptView(
   project: Project,
 ): Promise<string> {
   return capabilities.engine.scriptMarkdown(project.title, await texts(capabilities, workspace, project));
-}
-
-/** The storyboard for review: the header, then each chapter's notes with their lines. */
-export async function storyboardView(
-  capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
-  workspace: Workspace,
-  project: Project,
-): Promise<string> {
-  const all = await texts(capabilities, workspace, project);
-  return capabilities.engine.storyboardView(header(project), all);
 }
 
 /** The Markdown of one chapter as in the script, with the chapter line of its heading and paragraphs. */
@@ -102,44 +111,23 @@ export function chapterMarkdown(
   return capabilities.engine.scriptMarkdown(title, [text]).slice(`# ${title}\n\n`.length);
 }
 
-/** The chapter headings (chapter 1 first). */
-export async function headings(
-  capabilities: Capabilities<FsCapability | RunnerCapability>,
-  workspace: Workspace,
-  project: Project,
-): Promise<string[]> {
-  return (await texts(capabilities, workspace, project)).map((t) => t.heading);
-}
-
 /** The narration timings estimated from the chapters' text, as the narration would read it. */
-export async function estimate(
-  capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
-  workspace: Workspace,
+export function estimate(
+  capabilities: Capabilities<EngineCapability>,
   project: Project,
-): Promise<Narration> {
-  const all = await texts(capabilities, workspace, project);
-  return parseNarration(capabilities.engine.estimateNarration(project.title, all));
+  chapters: readonly ChapterText[],
+): Narration {
+  return parseNarration(capabilities.engine.estimateNarration(project.title, chapters));
 }
 
-/** Estimated seconds of each chapter. */
-export async function estimateSeconds(
-  capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
-  workspace: Workspace,
-  project: Project,
-): Promise<number[]> {
-  const n = await estimate(capabilities, workspace, project);
-  return n.chapters.map((s) => (s.endFrame - s.startFrame) / n.sampleRate);
-}
-
-/** The narration's timings, or an estimate from the chapters' text when not narrated yet. */
+/** The narration of the current text (`chapters`) from the cache, or an estimate from the text
+ * when there is none. */
 export async function narrationOrEstimate(
-  capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
-  workspace: Workspace,
+  capabilities: Capabilities<EngineCapability | FsCapability>,
   project: Project,
+  chapters: readonly ChapterText[],
 ): Promise<Narration> {
-  const file = path.join(project.output, "narration.meta.json");
-  if (await exists(capabilities, file)) return readNarration(capabilities, file);
-  return estimate(capabilities, workspace, project);
+  return (await cachedNarration(capabilities, project, chapters)) ?? estimate(capabilities, project, chapters);
 }
 
 /** The open moves of a chapter text: each `show` with no move function. */

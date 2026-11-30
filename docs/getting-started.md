@@ -23,13 +23,12 @@ lonim runs these tools. It does not install them:
 
 ## Configure the workspace
 
-The `lonim` field of `package.json` makes its folder a workspace. It names the entry module that lists the videos, the output folder, and the module that exports the `theme`. The CLI finds the nearest `package.json` with this field, from the working directory upward. This repository's root is an example:
+The `lonim` field of `package.json` makes its folder a workspace. It names the entry module that lists the videos, and the module that exports the `theme`. The CLI finds the nearest `package.json` with this field, from the working directory upward. This repository's root is an example:
 
 <!-- snippet: package.json#lonim -->
 ```json
 "lonim": {
   "entry": "packages/example-videos/index.ts",
-  "output": "output",
   "theme": "example-kit"
 }
 ```
@@ -37,7 +36,6 @@ The `lonim` field of `package.json` makes its folder a workspace. It names the e
 | Field    | Description                                                                                         |
 | -------- | --------------------------------------------------------------------------------------------------- |
 | `entry`  | The entry module. Its default export is the list of the videos (projects), in order. `lonim` imports only this module, and with it everything that it imports. |
-| `output` | The output folder. Each video writes to `<output>/<slug>/`.                                         |
 | `theme`  | A module specifier, resolved from the workspace root. Its `theme` export styles the title card, the chapter cards and the docked heading. Refer to [Kits](./kits.md#themes). |
 
 The entry module of this repository:
@@ -53,7 +51,7 @@ import equityFormula from "./examples/equity-formula/index.ts";
 export default [bankFundingAndSolvency, twoColumns, twoColumnsDraft, equityFormula];
 ```
 
-Run each command from the workspace as `pnpm lonim <command>`.
+Run each command from the workspace as `pnpm lonim <command>`. lonim keeps its work files, such as the narration, in its cache folder, outside the workspace. A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
 
 ## Write a first video
 
@@ -104,7 +102,14 @@ Refer to [Chapters](./chapters.md) for each call, and to [GUIDE.md](../packages/
 pnpm lonim check two-columns-draft
 ```
 
-`check` validates the script and the storyboard notes. It needs no narration: it estimates the timings from the text. It prints each problem as a diagnostic, the narration length, and the number of open moves. Refer to [Errors](./errors.md).
+`check` runs every check that draws no frames. It needs no narration: it estimates the timings from the text. An open move runs as a hold, so it is not a problem. `check` prints each problem as a diagnostic, then the number of open moves, the clock and the narration length. Refer to [Errors](./errors.md).
+
+```bash
+pnpm lonim script two-columns-draft
+pnpm lonim timeline two-columns-draft
+```
+
+`script` prints the narration text, and `timeline` prints each `say` and move with its line and its second.
 
 ## Watch it as an animatic
 
@@ -116,20 +121,23 @@ pnpm lonim web
 
 ## Animate the moves
 
-Give each `show` its move: `show(note, (s) => { … })`. Do not change the strings. Objects for the whole chapter go before `return [` in `rows`. The finished chapter of this example is in the [README](../README.md#example). Check one chapter with stills, without a full build:
+Give each `show` its move: `show(note, (s) => { … })`. Do not change the strings. Objects for the whole chapter go before `return [` in `rows`. The finished chapter of this example is in the [README](../README.md#example). Check one chapter, then look at its pictures:
 
 ```bash
-pnpm lonim lint two-columns
-pnpm lonim chapter two-columns 1
+pnpm lonim narrate two-columns
+pnpm lonim check two-columns 01-a-bank-in-two-columns
+pnpm lonim preview two-columns /tmp/preview 01-a-bank-in-two-columns
 ```
 
-## Build the video
+`narrate` speaks the script one time, so that `check` uses the real word times. `preview` draws the chapter at 5 fps into `/tmp/preview/01-a-bank-in-two-columns/`: the video, one still for each move and contact sheets. `01-a-bank-in-two-columns:21` draws only the paragraph of line 21. Refer to [CLI](./cli.md#preview).
+
+## Render the video
 
 ```bash
-pnpm lonim build two-columns
+pnpm lonim render two-columns out/two-columns.mp4
 ```
 
-`build` narrates, checks, lints, renders and assembles `video.mp4`. It stops at the first failure and gives the reason. Its lint step fails while a move is open. Refer to [CLI](./cli.md#build).
+`render` narrates when necessary, checks, draws every chapter at 15 fps, and writes `out/two-columns.mp4` and the subtitles `out/two-columns.srt`. It stops on an error or an open move, and gives the fix. Refer to [CLI](./cli.md#render).
 
 ## Next steps
 

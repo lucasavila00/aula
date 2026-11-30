@@ -93,7 +93,7 @@ Teaching value is first: a very good, faithful script, and pictures that make ea
 
 ## Reviewer rubric
 
-Script and storyboard review (before code), on `lonim script` and `lonim storyboard`:
+Script and storyboard review (before code), on `lonim script` and `lonim timeline`:
 
 1. Compare the script to its sources. Is each claim supported, with nothing added? Are distinctions and attributions kept? Is the script written for listening?
 2. Then, for each paragraph, answer these questions:
@@ -104,8 +104,8 @@ Script and storyboard review (before code), on `lonim script` and `lonim storybo
    5. Can you build it with the kit at 480p, and is it readable?
 3. Give a verdict: PASS, or a list of concrete changes. Each finding cites its `file:line`.
 
-Render review (after code), on the contact sheets:
+Render review (after code), on the contact sheets of `lonim preview`:
 
 1. Do not read the narration first. Describe what each chapter shows.
-2. Compare with the storyboard notes (`moves.md` in the review pack lists each still with its line and note) and the guide. Does each move agree with its note? Is something cluttered, unreadable, off-metaphor or a slide?
+2. Compare with the storyboard notes (`moves.md` in each chapter folder of `lonim preview` lists each still with its line and note) and the guide. Does each move agree with its note? Is something cluttered, unreadable, off-metaphor or a slide?
 3. Give a verdict: PASS, or a list of concrete changes. Each finding cites its `file:line` and says if it is blocking or polish.

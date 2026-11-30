@@ -51,8 +51,8 @@ jobs:
           pnpm diy:check
       # cargo test, the narration's Python tests, then Vitest: the command agents run.
       - run: pnpm test
-      # Every chapter of every project and example runs: check, and lint when narrated.
-      - run: pnpm lonim validate
+      # Every chapter of every project and example runs, with every check and no frames.
+      - run: pnpm lonim check
       - name: Pack the npm packages
         run: |
           pnpm --filter @beff/lonim build

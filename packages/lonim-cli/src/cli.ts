@@ -23,6 +23,7 @@ import type {
   SpawnCapability,
   WatchCapability,
 } from "./capabilities.ts";
+import { userCache } from "./cache.ts";
 import { createLocks } from "./locks.ts";
 import { createRender } from "./render.ts";
 
@@ -70,7 +71,8 @@ async function main(argv: readonly string[]): Promise<number> {
     capabilities.log.out(USAGE);
     return 0;
   }
-  const workspace = await findWorkspace(capabilities, process.cwd());
+  const cwd = process.cwd();
+  const workspace = await findWorkspace(capabilities, cwd, userCache(process.platform, os.homedir(), process.env));
   process.chdir(workspace.root);
   const args = parse(rest, optionsOf(command));
   if (command === "web") {
@@ -102,7 +104,7 @@ async function main(argv: readonly string[]): Promise<number> {
       runner: runner.inProcess(capabilities, await runner.runnerWorkspace(workspace)),
     }),
   );
-  return (await run(all, workspace, command, args)) ? 0 : 1;
+  return (await run(all, workspace, cwd, command, args)) ? 0 : 1;
 }
 
 try {
