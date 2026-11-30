@@ -1,5 +1,5 @@
-/** The paragraph of the example kit: the checks of the aula method, and one domain check, the
- * accounting rule of GUIDE.md. A project kit extends the method's checks in this way: it calls
+/** The paragraph of the bank project: the checks of the aula method, and one domain check, the
+ * accounting rule of GUIDE.md. A project extends the method's checks in this way: it calls
  * `findings` and adds its own findings. */
 import { findings, paragraph as row, type ParagraphNotes } from "@beff/aula-method";
 import type { CheckedParagraph, Finding, Row } from "@beff/aula";
@@ -18,7 +18,7 @@ function accounting(p: CheckedParagraph): Finding[] {
   return [
     {
       message:
-        "cash leaves and no liability or equity changes in this paragraph: show the equal change (the accounting rule of the example kit's GUIDE.md)",
+        "cash leaves and no liability or equity changes in this paragraph: show the equal change (the accounting rule of the bank project's GUIDE.md)",
       at: out.place,
     },
   ];

@@ -9,7 +9,7 @@ The examples are in [`projects`](../../projects), one folder for each project. T
 | `two-columns-draft` | [`projects/two-columns-draft`](../../projects/two-columns-draft) | A script with storyboard notes and no animation code: each move is an open `show(note)`. `aula web` plays it as an animatic. `aula render` stops on the open moves. |
 | `two-columns` | [`projects/two-columns`](../../projects/two-columns) | The same script, finished: each `show` has its move function. It is a few seconds of video. |
 | `equity-formula` | [`projects/equity-formula`](../../projects/equity-formula) | Formulas: `m.MathTex` with `texToColorMap`, `Write`, and `TransformMatchingTex` with a `pathArc`. |
-| `bank-funding-and-solvency` | [`projects/bank-funding-and-solvency`](../../projects/bank-funding-and-solvency) | A full video of five chapters. It shows one recurring metaphor (the balance sheet) through a bank run, deposit insurance, the loss order and a court case, and it ends with a recap. It also shows kit checks: each paragraph is `kit.paragraph({ sources, mechanism, labels })`, the example kit's paragraph check (refer to [Kits](./kits.md#editorial-rules)). |
+| `bank-funding-and-solvency` | [`projects/bank-funding-and-solvency`](../../projects/bank-funding-and-solvency) | A full video of five chapters. It shows one recurring metaphor (the balance sheet) through a bank run, deposit insurance, the loss order and a court case, and it ends with a recap. It also shows a project guide and a domain check: its [GUIDE.md](../../projects/bank-funding-and-solvency/GUIDE.md) has the bank rules, and each paragraph is `paragraph({ sources, mechanism, labels })` from the project's own [paragraph.ts](../../projects/bank-funding-and-solvency/paragraph.ts), the accounting check (refer to [Kits](./kits.md#add-domain-checks-to-the-paragraph)). |
 
 ## What each chapter of the full video shows
 
@@ -21,4 +21,4 @@ The examples are in [`projects`](../../projects), one folder for each project. T
 | `04-who-absorbs-the-loss` | `Ladder`: the order of claims. `document` and `erased` show a contract and a written-down claim. |
 | `05-the-contract-and-the-court` | An open question stays open (an undecided slot), and the closing `recap` of the core objects at a readable size. |
 
-The chapters are good models for agents: read the chapter and its storyboard notes together. They follow the rules of the aula method ([RULES.md](../../packages/aula-method/RULES.md)) and of the example guide ([GUIDE.md](../../projects/kit/GUIDE.md)).
+The chapters are good models for agents: read the chapter and its storyboard notes together. They follow the rules of the aula method ([RULES.md](../../packages/aula-method/RULES.md)) and, for the bank project, of its guide ([GUIDE.md](../../projects/bank-funding-and-solvency/GUIDE.md)). The other projects give their colours in their storyboard header.

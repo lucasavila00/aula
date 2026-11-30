@@ -1,6 +1,7 @@
 import { m, defineChapter, say, show } from "@beff/aula";
 
 import { kit } from "example-kit";
+import { paragraph } from "./paragraph.ts";
 
 const WIKI = "wiki/rompiendo/bank-funding-and-solvency.md";
 const EPISODE_346 =
@@ -63,7 +64,7 @@ export default defineChapter({
     let bite: (oldLoans: number, newLoans: number) => m.Mobject;
 
     return [
-      kit.paragraph({
+      paragraph({
         sources: [WIKI],
         mechanism: "what a bank owns stands on the left, what it owes on the right.",
         labels: ["loans", "cash", "deposits", "customers", "schematic units"],
@@ -110,7 +111,7 @@ export default defineChapter({
         },
       ),
 
-      kit.paragraph({
+      paragraph({
         sources: [WIKI, EPISODE_346],
         mechanism: "equity is the difference between the columns, a cushion for losses.",
         labels: ["loans", "cash", "deposits", "equity", "schematic units", "customers"],
@@ -129,7 +130,7 @@ export default defineChapter({
         old = sheet.cushionRuler(0.35, kit.EQUITY);
       }),
 
-      kit.paragraph({
+      paragraph({
         sources: [WIKI],
         mechanism: "a deposit adds the same amount to cash and to what is owed, so equity does not move.",
         labels: ["loans", "cash", "deposits", "equity", "+15", "schematic units", "customers"],
@@ -169,7 +170,7 @@ export default defineChapter({
         s.play(m.Transform(old, nw), { runTime: 1 });
       }),
 
-      kit.paragraph({
+      paragraph({
         sources: [WIKI],
         mechanism: "funding pressure acts on the inflow: less comes in, and keeping it costs more, paid out of cash.",
         labels: ["loans", "cash", "deposits", "equity", "funding", "interest", "schematic units"],
@@ -238,7 +239,7 @@ export default defineChapter({
         },
       ),
 
-      kit.paragraph({
+      paragraph({
         sources: [WIKI],
         mechanism:
           "illiquidity is running out of cash for payments due while the balance sheet is solvent: each payment removes cash and an equal deposit slab, equity untouched, loans locked.",
@@ -307,7 +308,7 @@ export default defineChapter({
         },
       ),
 
-      kit.paragraph({
+      paragraph({
         sources: [WIKI],
         mechanism:
           "insolvency is losses eating the loans until assets fall below what is owed; new deposits pass through cash and leave the hole unchanged.",

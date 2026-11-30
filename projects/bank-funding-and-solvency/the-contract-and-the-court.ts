@@ -1,6 +1,7 @@
 import { m, defineChapter, say, show } from "@beff/aula";
 
 import { kit } from "example-kit";
+import { paragraph } from "./paragraph.ts";
 
 const EPISODE_346 =
   "library/rompiendo-la-banca/2023-03-26-episodio-346-es-el-primer-mundo-no-me-van-a-cagar/summary-en.md";
@@ -50,7 +51,7 @@ export default defineChapter({
     let ladder: ReturnType<typeof kit.Ladder>;
 
     return [
-      kit.paragraph({
+      paragraph({
         sources: [EPISODE_346, EPISODE_346_TRANSCRIPT],
         mechanism:
           "The host read the clause as closing every route: the bonds go to zero and holders cannot sue, unlike Argentine holdouts.",
@@ -105,7 +106,7 @@ export default defineChapter({
         });
       }),
 
-      kit.paragraph({
+      paragraph({
         sources: [EPISODE_346, WIKI],
         mechanism:
           "the clause did exist and was applied, but the court route was open: about 230 appeals were recorded.",
@@ -186,7 +187,7 @@ export default defineChapter({
         );
       }),
 
-      kit.paragraph({
+      paragraph({
         sources: [WIKI],
         mechanism: "filing appeals proves the route is open, not that it will succeed; the two outcomes stay empty.",
         labels: ["AT1", "court", "appeal succeeds", "appeal fails", "schematic units", "prospectus", "holders"],
@@ -257,7 +258,7 @@ export default defineChapter({
         },
       ),
 
-      kit.paragraph({
+      paragraph({
         sources: ["recap"],
         mechanism:
           "the three questions sit on different parts of the video's core objects: cash and the cushion on the balance sheet, protection in the insurance slot, investors on the claims ladder.",
