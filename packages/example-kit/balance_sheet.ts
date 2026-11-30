@@ -13,7 +13,6 @@
  * too thin for its label hides the label in place. */
 import { m } from "@beff/lonim";
 
-import { type FiniteNumber, Parsers } from "./parsers.ts";
 import { ruler } from "./glyphs.ts";
 import { DIM, EQUITY, INK, LOSS, LOSS_FILL, VIOLET } from "./palette.ts";
 
@@ -272,15 +271,15 @@ export function rowStyled(name: string, value: number, color: m.Color, style: St
 
 export interface BalanceSheetOptions {
   /** Height per amount. */
-  unit: FiniteNumber;
+  unit: number;
   center: m.Point;
   /** The column width. */
-  width: FiniteNumber;
+  width: number;
   /** The gap between the columns. */
-  gap: FiniteNumber;
+  gap: number;
   /** Labels show the amounts. */
   values: boolean;
-  labelSize: FiniteNumber;
+  labelSize: number;
   /** "assets" and "claims" under the floor. */
   headers: boolean;
   /** The style of the equity cap ("hidden": not drawn). */
@@ -290,7 +289,7 @@ export interface BalanceSheetOptions {
   equityColor: m.Color;
 }
 
-const BALANCE_SHEET: m.Plain<BalanceSheetOptions> = {
+const BALANCE_SHEET: BalanceSheetOptions = {
   unit: 0.045,
   center: [0.0, -0.3],
   width: 2.1,
@@ -343,9 +342,9 @@ interface Counterparty {
 export function BalanceSheet(
   assets: readonly Row[],
   liabilities: readonly Row[],
-  given: Partial<m.Plain<BalanceSheetOptions>> = {},
+  given: Partial<BalanceSheetOptions> = {},
 ) {
-  const o = m.options("Sheet", given, BALANCE_SHEET, Parsers.BalanceSheetOptions);
+  const o = { ...BALANCE_SHEET, ...given };
   checkStyle(o.equityStyle, "BalanceSheet");
   const [cx, cy] = o.center;
   const left = cx - (o.width + o.gap) / 2.0;
@@ -447,7 +446,7 @@ export function BalanceSheet(
   };
 
   const to = (change: Partial<BalanceSheetChange>): m.Animation[] => {
-    const c = m.options("To", change, TO, Parsers.BalanceSheetChange);
+    const c = { ...TO, ...change };
     if (c.assets !== null) {
       st.assets = copyRows(c.assets, "BalanceSheet.to assets");
     }

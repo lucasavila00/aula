@@ -2,12 +2,10 @@
 // camelCase, Manim's defaults, keyword arguments in one last options object), over the jco
 // bindings of the WebAssembly component (engine/generated, from crates/lonim-wasm/wit).
 // Besides signatures and defaults it holds only what the design puts here: defineProject,
-// defineChapter and the run functions, options/component/fail, the `.animate` builder and the
+// defineChapter and the run functions, component/fail, the `.animate` builder and the
 // callback table (host.ts). index.ts exports it: the Manim names on the namespace `m`
 // (manim.ts), defineProject and defineChapter.
 import { getCallSites } from "node:util";
-
-import { type BeffParser, printErrors } from "@beff/client";
 
 import { engine } from "./generated/lonim.js";
 import type {
@@ -1172,43 +1170,6 @@ export function fail(code: string, message: string, choices?: { got: string; all
     hint = n === undefined ? `use one of: ${choices.allowed.join(", ")}` : `did you mean "${n}"?`;
   }
   throw new KitError(code, message, hint);
-}
-
-/** Widens a Beff number format (a branded `number`) to `number`. */
-type Widen<V> = V extends number ? number : V;
-
-/** An options interface with each Beff number format (such as a kit's `FiniteNumber`) widened
- * to `number`: the type of a component's options argument and defaults, so that a chapter passes
- * plain numbers and the parser checks them. */
-export type Plain<T> = { [K in keyof T]: Widen<T[K]> };
-
-/** `given` merged over `defaults`. `parser` (Beff, generated from the options type) checks the
- * value types; an unknown key is an error that names the allowed keys and the near one. Type a
- * numeric option with a finite-number format to reject NaN and Infinity. Every failure is
- * E-KIT-OPTION naming `name`. */
-export function options<T extends object>(
-  name: string,
-  given: Partial<T> | undefined,
-  defaults: T,
-  parser: BeffParser<Partial<T>>,
-): T {
-  const d: Record<string, unknown> = Object.fromEntries(Object.entries(defaults));
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the copy of defaults has the keys and value types of T
-  if (given === undefined) return { ...d } as T;
-  const keys = Object.keys(d);
-  if (!isOptions(given)) {
-    throw new KitError(
-      "E-KIT-OPTION",
-      `${name}: the options must be an object { key: value }; got ${describe(given)}`,
-      `options are: ${keys.join(", ")}`,
-    );
-  }
-  const parsed = parser.safeParse(given, { disallowExtraProperties: true });
-  if (!parsed.success) throw new KitError("E-KIT-OPTION", `${name}: ${printErrors(parsed.errors)}`);
-  const out: Record<string, unknown> = { ...d };
-  for (const [key, v] of Object.entries(given)) if (v !== undefined) out[key] = v;
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- every key is a key of the defaults, its value checked by the parser
-  return out as T;
 }
 
 // Names that the runtime itself probes (string conversion, JSON, promises, inspection).

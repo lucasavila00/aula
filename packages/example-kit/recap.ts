@@ -1,7 +1,6 @@
 /** The recap layout: core objects side by side at readable size. */
 import { m } from "@beff/lonim";
 
-import { type FiniteNumber, Parsers } from "./parsers.ts";
 const size = (mob: m.Mobject): m.Point => {
   const b = mob.bounds();
   return b === undefined ? [0.0, 0.0] : [b[1][0] - b[0][0], b[1][1] - b[0][1]];
@@ -9,18 +8,18 @@ const size = (mob: m.Mobject): m.Point => {
 
 export interface RecapOptions {
   /** The top of the panels. */
-  top: FiniteNumber;
+  top: number;
   /** The bottom of the panels. */
-  bottom: FiniteNumber;
+  bottom: number;
   /** The width of all panels with their gaps. */
-  total: FiniteNumber;
-  gap: FiniteNumber;
+  total: number;
+  gap: number;
   /** Objects per column: `[2, 1]` is two stacked left and one right, and the widest object
    * of a column sets its width. `null`: one object per column. */
   columns: number[] | null;
 }
 
-const RECAP: m.Plain<RecapOptions> = {
+const RECAP: RecapOptions = {
   top: 2.7,
   bottom: -3.3,
   total: 13.6,
@@ -29,8 +28,8 @@ const RECAP: m.Plain<RecapOptions> = {
 };
 
 // The objects moved into their panels (copies), with their components refit.
-function targets(where: string, items: readonly m.Mobject[], given: Partial<m.Plain<RecapOptions>>): m.Mobject[] {
-  const o = m.options("Recap", given, RECAP, Parsers.RecapOptions);
+function targets(where: string, items: readonly m.Mobject[], given: Partial<RecapOptions>): m.Mobject[] {
+  const o = { ...RECAP, ...given };
   const n = items.length;
   const columns = o.columns === null ? items.map(() => 1) : o.columns;
   const held = columns.reduce((a, c) => a + c, 0);
@@ -94,13 +93,13 @@ function targets(where: string, items: readonly m.Mobject[], given: Partial<m.Pl
  * the recap. `items` are Mobjects or components. At most three objects and two per column
  * (E-KIT-RECAP-TOO-MANY).
  */
-export function recap(items: readonly m.Mobject[], given: Partial<m.Plain<RecapOptions>> = {}): m.Animation[] {
+export function recap(items: readonly m.Mobject[], given: Partial<RecapOptions> = {}): m.Animation[] {
   return targets("recap", items, given).map((t, i) => m.Transform(items[i]!, t));
 }
 
 /** `recap` applied at once, for objects that appear already in their recap panels.
  * Same options as `recap`. */
-export function placeRecap(items: readonly m.Mobject[], given: Partial<m.Plain<RecapOptions>> = {}): void {
+export function placeRecap(items: readonly m.Mobject[], given: Partial<RecapOptions> = {}): void {
   targets("placeRecap", items, given).forEach((t, i) => {
     items[i]!.becomePointsOf(t);
   });
