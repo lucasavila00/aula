@@ -1,19 +1,21 @@
-import { m, defineChapter } from "@beff/lonim";
+import { m, defineChapter, paragraph, say, show } from "@beff/lonim";
 
 export default defineChapter({
   heading: "Updater throws",
   metaphor: "a sheet",
-  body: (c) => {
-    c.paragraph();
-    c.say("Words.");
-    const circle = m.Circle();
-    circle.addUpdater(
-      () => {
-        throw new Error("the updater broke");
-      },
-      { callUpdater: true },
-    );
-    c.add(circle);
-    c.wait(1);
-  },
+  rows: () => [
+    paragraph(),
+    say("Words."),
+    show("a circle", (s) => {
+      const circle = m.Circle();
+      circle.addUpdater(
+        () => {
+          throw new Error("the updater broke");
+        },
+        { callUpdater: true },
+      );
+      s.add(circle);
+      s.wait(1);
+    }),
+  ],
 });

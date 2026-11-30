@@ -33,17 +33,16 @@ Each command reads the project's modules and writes only to its output folder, `
 
 `build` does these steps in order. It stops at the first failure with `E-BUILD-<STEP>` and the reason:
 
-1. `todo`: it does not start while a move is still `todo`. It prints each open `todo` with its line.
-2. `narrate`: refer to [narrate](#narrate).
-3. `check`: refer to [check](#check).
-4. `lint`: refer to [lint](#lint).
-5. `render`: refer to [render](#render).
+1. `narrate`: refer to [narrate](#narrate).
+2. `check`: refer to [check](#check).
+3. `lint`: refer to [lint](#lint). It fails on each open move (`E-CHAPTER-OPEN-MOVE`).
+4. `render`: refer to [render](#render).
 
 The output is `video.mp4`. Each step prints a line `== <step> (<time> elapsed)`.
 
 ## validate
 
-`validate` runs `check` on each video. When a video has a narration of its current text, it also runs `lint`. It prints the diagnostics, one line for each video (`<slug>: N errors, M warnings, T open todos`) and a total. It fails on an error. Warnings do not make it fail.
+`validate` runs `check` on each video. When a video has a narration of its current text, it also runs `lint`. It prints the diagnostics, one line for each video (`<slug>: N errors, M warnings, T open moves`) and a total. It fails on an error. Warnings do not make it fail.
 
 ## check
 
@@ -54,9 +53,9 @@ The output is `video.mp4`. Each step prints a line `== <step> (<time> elapsed)`.
 - Moves of one paragraph are a minimum of 1.2 seconds apart.
 - The narration is the chapters' current text.
 
-Style rules, such as the length of labels or a final recap, belong to the kit. A kit reports them with `c.warn`, and `check` and `lint` print them (`W-KIT-*`). Refer to [Kits](./kits.md#editorial-rules).
+Style rules belong to the kit. A kit reports them from a paragraph check or with `s.warn`, and `check` and `lint` print them (`W-KIT-*`). Refer to [Kits](./kits.md#editorial-rules).
 
-It prints the narration length (4 to 6 minutes is a target, not a rule) and the number of open `todo` moves. It fails on any finding. Refer to [Errors](./errors.md#check-warnings).
+It prints the narration length (4 to 6 minutes is a target, not a rule) and the number of open moves (a `show` with no move function). It fails on any finding. Refer to [Errors](./errors.md#check-warnings).
 
 ## lint
 
@@ -95,7 +94,7 @@ It fails while an engine warning remains.
 
 ## status
 
-`status` prints one row for each video: the number of open `todo` moves, and whether it is narrated and rendered. The last column is the next step.
+`status` prints one row for each video: the number of open moves, and whether it is narrated and rendered. The last column is the next step.
 
 ## Locks
 
@@ -137,15 +136,15 @@ export interface DiagnosticsDocument {
   summary: { errors: number; warnings: number };
 }
 
-/** `check --json`: with the open todos and the narration length line. */
+/** `check --json`: with the number of open moves and the narration length line. */
 export type CheckDocument = DiagnosticsDocument & {
-  todos: number;
+  open: number;
   narration: string;
 };
 
 /** `validate --json`: with one row per project. */
 export type ValidateDocument = DiagnosticsDocument & {
-  projects: { project: string; errors: number; warnings: number; todos: number }[];
+  projects: { project: string; errors: number; warnings: number; open: number }[];
 };
 ```
 

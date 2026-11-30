@@ -58,7 +58,6 @@ interface host {
   /// the export that ran it returns `E-JS-CALLBACK`).
   call-updater: func(id: u32, dt: f64) -> bool;
   call-alpha: func(id: u32, alpha: f64) -> bool;
-  call-refit: func(id: u32, scale: f64, old-center: point, new-center: point) -> bool;
   /// The JS make function of `always-redraw`: it hands its Mobject back through `redrawn`.
   call-redraw: func(id: u32) -> bool;
   /// None when it threw or did not return a point.
@@ -159,8 +158,6 @@ interface engine {
     suspend-updating: func();
     resume-updating: func();
     set-check: func(f: u32);
-    set-refit: func(f: u32);
-    refit: func(scale: f64, old-center: point, new-center: point) -> result<_, diagnostic>;
   }
 
   /// One animation, played once.

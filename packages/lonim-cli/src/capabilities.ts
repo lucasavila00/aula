@@ -58,7 +58,7 @@ export interface RunResult {
 }
 
 /** The chapter runner of the workspace (node-engine's runner, bound to the workspace root in cli.ts):
- * the text pass and the render pass of a chapter. */
+ * reads a chapter or draws it. */
 export interface RunnerLike {
   /** The workspace's projects: its entry module, imported once. Throws Problems. */
   projects(): Promise<Project[]>;
@@ -67,7 +67,7 @@ export interface RunnerLike {
     project: Project,
     index: number,
     metaJson: string,
-    options: { fps: number; lint: boolean; cues: string | null; text: ChapterText | null; lottiePath: string | null },
+    options: { fps: number; lint: boolean; cues: string | null; lottiePath: string | null },
   ): Promise<RunResult & { frames: number }>;
 }
 export type RunnerCapability = Capability<"runner", RunnerLike>;

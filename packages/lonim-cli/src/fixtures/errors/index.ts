@@ -8,9 +8,20 @@ import kitFail from "./kit-fail.ts";
 import emptyParagraph from "./empty-paragraph.ts";
 import misspelledName from "./misspelled-name.ts";
 import badLatex from "./bad-latex.ts";
+import rowInMove from "./row-in-move.ts";
 
 export default defineProject({
   title: "Errors",
   article: "",
-  chapters: [sayFirst, notFinite, misspelled, updaterThrows, kitFail, emptyParagraph, misspelledName, badLatex],
+  chapters: [
+    sayFirst,
+    notFinite,
+    misspelled,
+    updaterThrows,
+    kitFail,
+    emptyParagraph,
+    misspelledName,
+    badLatex,
+    rowInMove,
+  ],
 });

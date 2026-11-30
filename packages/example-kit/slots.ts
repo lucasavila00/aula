@@ -2,6 +2,7 @@
  * segments of kind "existing", "new" or "cash". */
 import { m } from "@beff/lonim";
 
+import { follower } from "./follow.ts";
 import { ASSET, DIM, EQUITY, LOSS } from "./palette.ts";
 
 const FILLS = ["existing", "new", "cash"];
@@ -52,7 +53,8 @@ export function Slot(x: number, floor: number, cap: number, unit: number, given:
     group.add(m.Line([left, sy], [right, sy]).setStroke(EQUITY, { width: 1.5, opacity: 1.0 }));
   }
   const s = { x0: x, floor, cap, unit, w: o.width, subCap: o.subCap };
-  group.setRefit((scale, old, nw) => {
+  // A recap scales and moves the drawing: the numbers follow the walls.
+  const sync = follower(walls, (scale, old, nw) => {
     s.x0 = (s.x0 - old[0]) * scale + nw[0];
     s.floor = (s.floor - old[1]) * scale + nw[1];
     s.unit *= scale;
@@ -69,19 +71,23 @@ export function Slot(x: number, floor: number, cap: number, unit: number, given:
     },
     /** The y of the cap line. */
     capY() {
+      sync();
       return s.floor + s.cap * s.unit;
     },
     /** The centre x. */
     x0() {
+      sync();
       return s.x0;
     },
     /** The floor y. */
     floor() {
+      sync();
       return s.floor;
     },
     /** The stacked contents for `segments` (`[amount, kind]` pairs from the floor up;
      * kind "existing", "new" or "cash"), as a new group of filled rectangles. */
     contents(segments: readonly (readonly [number, string])[]) {
+      sync();
       const parts = m.VGroup();
       let level = 0.0;
       let cash = 0.0;

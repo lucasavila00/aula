@@ -1,5 +1,5 @@
-// The chapter runner: imports the workspace's entry module (its projects and their chapters), runs a
-// chapter's text pass or its render pass on the engine (runChapter in @beff/lonim), and turns
+// The chapter runner: imports the workspace's entry module (its projects and their chapters), reads
+// a chapter or draws it on the engine (readChapter and renderChapter in @beff/lonim), and turns
 // every failure into a diagnostic at the module line: an engine rule, a kit error, a JS error,
 // an import or syntax error. Chapters run in this process, on the one engine instance.
 import { createRequire } from "node:module";
@@ -42,8 +42,6 @@ export interface BuildOptions {
   lint?: boolean | undefined;
   /** `"a-b"`: draw only local cues a to b. */
   cues?: string | null | undefined;
-  /** The chapter's text pass; run here when not given. */
-  text?: ChapterText | null | undefined;
   /** Where to write the Lottie JSON (atomically); without it the result carries `lottie`. */
   lottiePath?: string | null | undefined;
 }
@@ -126,7 +124,7 @@ export async function loadProjects(
   return projectsOf(workspace, definitions);
 }
 
-/** The text pass of chapter `index` (from 1): what its chapter writes. */
+/** Reads chapter `index` (from 1): what its chapter writes. */
 export async function chapterText(
   capabilities: Capabilities<FsCapability>,
   workspace: RunnerWorkspace,
@@ -134,12 +132,12 @@ export async function chapterText(
   index: number,
 ): Promise<RunResult & { text?: ChapterText | undefined }> {
   const { root, theme } = workspace;
-  const run = Run.textPass(project, index, theme, host(root));
+  const run = Run.readProjectChapter(project, index, theme, host(root));
   const diagnostics = await withSources(capabilities, root, run.diagnostics);
   return run.value === undefined ? { ok: false, diagnostics } : { ok: run.ok, diagnostics, text: run.value };
 }
 
-/** The render pass of chapter `index` (0 is the title card) against the narration meta JSON:
+/** Draws chapter `index` (0 is the title card) against the narration meta JSON:
  * its Lottie, its length in frames and the lint findings. Only that chapter must be narrated. */
 export async function buildChapter(
   capabilities: Capabilities<FsCapability>,
@@ -150,11 +148,10 @@ export async function buildChapter(
   options: BuildOptions = {},
 ): Promise<BuildResult> {
   const { root, theme } = workspace;
-  const run = Run.renderPass(project, index, metaJson, theme, host(root), {
+  const run = Run.renderProjectChapter(project, index, metaJson, theme, host(root), {
     fps: options.fps ?? undefined,
     lint: options.lint ?? undefined,
     cues: options.cues ?? undefined,
-    text: options.text ?? undefined,
   });
   const diagnostics = await withSources(capabilities, root, run.diagnostics);
   if (run.value === undefined) return { ok: false, diagnostics, frames: 0, chapterSeconds: 0 };
