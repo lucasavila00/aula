@@ -112,9 +112,12 @@ export async function run(
   // The project (first positional) and `min..=max` more positionals.
   const projectOf = async (min: number, max: number): Promise<[Project, string[]]> => {
     const [name, ...rest] = args.positional;
-    if (name === undefined) throw wrongArgument("missing <project>");
-    if (rest.length < min || rest.length > max) throw wrongArgument("wrong number of arguments");
-    return [pickProject(await capabilities.runner.projects(), name), rest];
+    const projects = await capabilities.runner.projects();
+    if (name === undefined)
+      throw wrongArgument(`missing <project>: use one of [${projects.map((p) => p.slug).join(", ")}]`);
+    if (rest.length < min || rest.length > max)
+      throw wrongArgument("wrong number of arguments", "run `aula help` for the usage");
+    return [pickProject(projects, name), rest];
   };
   const project = async (): Promise<Project> => (await projectOf(0, 0))[0];
   switch (command) {

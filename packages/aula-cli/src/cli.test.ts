@@ -38,7 +38,6 @@ describe("aula CLI", () => {
     expect(() => chapterIndex(["title", "01-a", "02-b"], "02-nope")).toThrowErrorMatchingInlineSnapshot(`
       [
         {
-          "hint": "run \`aula help\` for the usage",
           "message": "No chapter '02-nope': use one of [title, 01-a, 02-b]",
           "related": [],
           "severity": "error",
@@ -93,7 +92,6 @@ describe("aula CLI", () => {
     expect(() => parse(["--port", "x"], ["--port"])).toThrowErrorMatchingInlineSnapshot(`
       [
         {
-          "hint": "run \`aula help\` for the usage",
           "message": "--port x is not a number",
           "related": [],
           "severity": "error",
@@ -168,7 +166,6 @@ describe("aula CLI", () => {
     expect(() => pickProject(projects, "nope")).toThrowErrorMatchingInlineSnapshot(`
       [
         {
-          "hint": "run \`aula help\` for the usage",
           "message": "No project 'nope': use one of [demo-two-columns, other]",
           "related": [],
           "severity": "error",
