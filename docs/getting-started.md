@@ -25,7 +25,6 @@ aula runs these tools. It does not install them:
 
 The `aula` field of `package.json` makes its folder a workspace. It names the entry module that lists the projects, and the module that exports the `theme`. The CLI finds the nearest `package.json` with this field, from the working directory upward. This repository's root is an example:
 
-<!-- snippet: package.json#aula -->
 ```json
 "aula": {
   "entry": "packages/example-videos/index.ts",
@@ -40,7 +39,6 @@ The `aula` field of `package.json` makes its folder a workspace. It names the en
 
 An entry module that lists the two projects of this page:
 
-<!-- snippet: packages/doc-examples/entry.ts -->
 ```ts
 // An entry module: its default export lists the projects, in order.
 import firstVideo from "../example-videos/examples/first-video/index.ts";
@@ -55,7 +53,6 @@ Run each command from the workspace as `pnpm aula <command>`. aula keeps its wor
 
 A project is one module whose default export comes from `defineProject`. It makes one video. It has a title, a source article, a storyboard header and the chapters in order. Each chapter is one module, with any file name. Commands name a project by the slug of its title (`first-video-draft`).
 
-<!-- snippet: packages/example-videos/examples/first-video-draft/index.ts -->
 ```ts
 import { defineProject } from "@beff/aula";
 import doubleTheSide from "./double-the-side.ts";
@@ -70,7 +67,6 @@ export default defineProject({
 
 Write the script and the storyboard notes first, with no animation code. Each `show(note)` with no function is an open move: it has no animation yet:
 
-<!-- snippet: packages/example-videos/examples/first-video-draft/double-the-side.ts -->
 ```ts
 import { defineChapter, paragraph, say, show } from "@beff/aula";
 

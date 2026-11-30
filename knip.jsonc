@@ -23,10 +23,6 @@
     "packages/aula-cli": {
       // The renderer's child process: render.ts starts it by its path.
       "entry": ["src/render-child.ts"]
-    },
-    "packages/doc-examples": {
-      // fill.ts: a script that people run with `node`. entry.ts: docs/getting-started.md copies it.
-      "entry": ["fill.ts", "entry.ts"]
     }
   }
 }

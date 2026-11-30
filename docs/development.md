@@ -27,7 +27,6 @@ pnpm install
 | `packages/example-kit` | An example userspace kit (private). |
 | `packages/example-videos` | The example videos (private). Refer to [Examples](./examples.md). |
 | `packages/web-tests` | The Playwright tests of the web player (private). |
-| `packages/doc-examples` | The checks of this documentation, and the code examples that only the documentation uses (private). |
 | `crates/` | The Rust engine (`aula-core`, `aula-engine`, `aula-diagnostic`, `aula-lottie`, `aula-project`), the engine component (`aula-wasm`, with its WIT package `aula:engine`), and the renderer component (`aula-render`, with its WIT package `aula:render`). `.cargo/config.toml` turns on WebAssembly SIMD for both components. |
 
 ## The pipeline
@@ -67,7 +66,6 @@ On the example video (6.1 minutes of audio, Apple A18 Pro), MLX takes 65 seconds
 
 `narration.meta.json` keeps the cues, the chapters and the word times, in audio samples. The estimate from the text has `"estimated": true`:
 
-<!-- snippet: packages/aula-cli/src/parsers.ts#NarrationWord,NarrationCue,NarrationChapter,NarrationMeta -->
 ```ts
 /** One spoken word of a cue. */
 interface NarrationWord {
@@ -173,12 +171,6 @@ Dead code fails CI:
 CI runs all of these in one job on each pull request and each push to `main`. Push and let CI run the tests. Run them locally to debug a failure.
 
 ## The documentation
-
-Each code block in the README, `docs/` and GUIDE.md, except `bash` blocks, is a copy of a checked file. A marker line before the block names the file: `<!-- snippet: <path>[#<fragment>] -->`. A fragment is a `// #region <name>` of the file, a top-level key of a JSON file, or top-level TypeScript declarations by name. `packages/doc-examples/docs.test.ts` checks the copies and the relative links. `packages/doc-examples` also holds the code examples that only the documentation uses. To write the copies again after a code change:
-
-```bash
-node packages/doc-examples/fill.ts
-```
 
 Write the documentation in short, plain [Simplified Technical English](https://www.asd-ste100.org). The user pages (the README, the other pages in `docs/` and GUIDE.md) give what to call, its arguments, its result, its errors and their fixes, the commands and their outputs. Internals that contributors need go on this page.
 

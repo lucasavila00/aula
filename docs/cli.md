@@ -98,7 +98,6 @@ It prints the name of each step, the progress counts and the two paths.
 
 Every command prints problems in one format: JS errors, engine rules, kit findings, and command failures. This chapter has a `say` before the first `paragraph`:
 
-<!-- snippet: packages/aula-cli/src/fixtures/errors/say-first.ts -->
 ```ts
 import { defineChapter, say } from "@beff/aula";
 
@@ -111,7 +110,6 @@ export default defineChapter({
 
 The diagnostic:
 
-<!-- snippet: packages/aula-cli/src/fixtures/errors/say-first.diagnostic.txt -->
 ```text
 error: say: called before the first paragraph()
  --> packages/aula-cli/src/fixtures/errors/say-first.ts:6:16
@@ -133,7 +131,6 @@ Fix the first error first: a later error can come from it. An error stops the ch
 
 `check --json` prints one JSON document on one line, with sorted keys, and no other text. The document has the same shape for one project and for all projects. Each diagnostic has the same fields as the text form.
 
-<!-- snippet: packages/aula-cli/src/problems.ts#LocationJson,DiagnosticJson -->
 ```ts
 /** A location in the `--json` form. */
 interface LocationJson {
@@ -154,7 +151,6 @@ export interface DiagnosticJson {
 }
 ```
 
-<!-- snippet: packages/aula-cli/src/parsers.ts#CheckProject,CheckDocument -->
 ```ts
 /** One project in `check --json`. */
 export interface CheckProject {
