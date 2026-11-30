@@ -30,7 +30,7 @@ import type { ChapterMeta } from "../parsers.ts";
 import { Problems } from "../problems.ts";
 import type { Workspace, Project } from "../project.ts";
 import { estimateSeconds, headings, writeScript } from "../texts.ts";
-import type { Chapter, Progress } from "./types.ts";
+import type { Changed, Chapter, Progress } from "./types.ts";
 
 type StreamCapabilities = Capabilities<
   | ClockCapability
@@ -63,18 +63,33 @@ export class Build extends EventEmitter {
   waiting: string | null = null;
   /** True until the build ends. */
   running = true;
+  /** True once a newer build replaces this one: it stops before its next chapter. */
+  stopping = false;
   error: string | null = null;
+  /** The last change of the workspace files. */
+  changed: Changed | null = null;
 
   constructor() {
     super();
     this.setMaxListeners(0);
   }
 
-  /** Sets the chapters and their estimated seconds. */
-  start(titles: readonly string[], durations: readonly number[]): void {
+  /** Sets the chapters and their estimated seconds. `kept` holds the seconds of the chapters
+   * that an earlier build made and that did not change: they count as built. */
+  start(titles: readonly string[], durations: readonly number[], kept: ReadonlyMap<number, number> = new Map()): void {
     this.titles = [...titles];
-    this.done = durations.map(() => false);
-    this.durations = [...durations];
+    this.done = durations.map((_, i) => kept.has(i));
+    this.durations = durations.map((seconds, i) => kept.get(i) ?? seconds);
+  }
+
+  /** The chapters to keep in a newer build: the built ones that are not in `changed`, with
+   * their seconds. */
+  keep(changed: readonly number[]): Map<number, number> {
+    const kept = new Map<number, number>();
+    this.done.forEach((built, i) => {
+      if (built && !changed.includes(i)) kept.set(i, this.durations[i] ?? 0);
+    });
+    return kept;
   }
 
   /** The chapter to build next: the first not built from the viewer's last seek on, then
@@ -135,6 +150,7 @@ export class Build extends EventEmitter {
       step: this.log.at(-1) ?? "",
       ...(this.waiting === null ? {} : { waiting: this.waiting }),
       ...(this.error === null ? {} : { error: this.error }),
+      ...(this.changed === null ? {} : { changed: this.changed }),
     };
   }
 
@@ -149,12 +165,14 @@ export class Build extends EventEmitter {
   }
 }
 
-/** Narrates and publishes `project` chapter by chapter, reporting to `build`. */
+/** Narrates and publishes `project` chapter by chapter, reporting to `build`. The chapters in
+ * `kept` stay as an earlier build wrote them. */
 export async function run(
   capabilities: StreamCapabilities,
   workspace: Workspace,
   project: Project,
   build: Build,
+  kept: ReadonlyMap<number, number> = new Map(),
 ): Promise<void> {
   const started = capabilities.clock.now();
   const say = (text: string): void => {
@@ -164,7 +182,7 @@ export async function run(
     build.log.push(line);
   };
   try {
-    await stream(capabilities, workspace, project, build, say);
+    await stream(capabilities, workspace, project, build, kept, say);
   } catch (error) {
     const message = errorText(capabilities, error);
     capabilities.log.out(`${project.slug}: ${message}`);
@@ -179,7 +197,7 @@ export async function run(
 }
 
 /** The text of a thrown error: its diagnostics when it carries them. */
-function errorText(capabilities: Capabilities<EngineCapability>, error: unknown): string {
+export function errorText(capabilities: Capabilities<EngineCapability>, error: unknown): string {
   if (error instanceof Problems) {
     return error.diagnostics.map((d) => capabilities.engine.renderDiagnostic(d)).join("\n");
   }
@@ -199,18 +217,24 @@ async function stream(
   workspace: Workspace,
   project: Project,
   build: Build,
+  kept: ReadonlyMap<number, number>,
   say: (text: string) => void,
 ): Promise<void> {
   const folder = join(project.output, "watch");
-  await capabilities.fs.rm(folder, { recursive: true, force: true });
-  await capabilities.fs.mkdir(folder, { recursive: true });
   const total = project.names.length;
+  if (kept.size === 0) await capabilities.fs.rm(folder, { recursive: true, force: true });
+  for (let i = 0; kept.size > 0 && i < total; i++) {
+    if (kept.has(i)) continue;
+    for (const kind of ["wav", "json"]) await capabilities.fs.rm(join(folder, `${name(i)}.${kind}`), { force: true });
+  }
+  await capabilities.fs.mkdir(folder, { recursive: true });
   const script = await writeScript(capabilities, workspace, project);
   const titles = [project.title, ...(await headings(capabilities, workspace, project))];
   const estimated = await estimateSeconds(capabilities, script);
   build.start(
     titles,
     project.names.map((_, i) => estimated[i] ?? 0),
+    kept,
   );
 
   const releaseProject = await capabilities.locks.project(project.slug);
@@ -229,12 +253,12 @@ async function stream(
       });
   let narrator: Narrator | null = null;
   try {
-    while (build.next() !== null) {
+    while (build.next() !== null && !build.stopping) {
       const releaseHeavy = await heavy();
       build.waiting = null;
       try {
         const index = build.next();
-        if (index === null) break;
+        if (index === null || build.stopping) break;
         narrator ??= await startNarrator(capabilities, script, join(project.output, ".chapters"));
         doing(build, say, "Narrating", index);
         const chapter = await narrator.chapter(index);
@@ -260,7 +284,7 @@ async function stream(
         await releaseHeavy();
       }
     }
-    say("done");
+    say(build.stopping ? "stopped: a file changed" : "done");
   } finally {
     await narrator?.close();
     await releaseProject();

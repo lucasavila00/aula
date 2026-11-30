@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
@@ -35,6 +36,7 @@ interface Progress {
   published: number;
   chapters: { title: string; start: number; ready: boolean }[];
   error?: string;
+  changed?: { type: "changed"; version: number; chapters: number[] };
 }
 const progress = async (request: APIRequestContext): Promise<Progress> => {
   const body: Progress = await (await request.get(`/progress/${slug}`)).json();
@@ -171,5 +173,40 @@ test("a clean finish: the video plays to the end, with no build internals shown"
     expect((await range.body()).toString()).toBe("RIFF");
     const lottie: { layers: unknown[] } = await (await request.get(`/files/${slug}/watch/${name}.json`)).json();
     expect(lottie.layers.length).toBeGreaterThan(0);
+  }
+});
+
+// The scene of the first example's chapter 1.
+const SCENE = new URL("../../example-videos/examples/two-columns/a-bank-in-two-columns.ts", import.meta.url);
+
+test("an edit: the server builds the changed chapter again, and the page shows it without a reload", async ({
+  request,
+}) => {
+  const before = await progress(request);
+  const at = chapter(before, 1).start + 0.5;
+  await page.getByRole("slider", { name: "Seek" }).fill(String(at));
+  await expect.poll(position).toBeCloseTo(at, 1);
+  // A reload of the page would lose this mark.
+  await page.evaluate("document.body.dataset.mark = 'same page'");
+  const source = await readFile(SCENE, "utf8");
+  const heading = 'heading: "A bank in two columns"';
+  expect(source).toContain(heading);
+  try {
+    await writeFile(SCENE, source.replace(heading, 'heading: "A bank in two columns, edited"'));
+    const chapters = page.getByRole("list", { name: "Chapters" }).getByRole("button");
+    await expect(chapters.nth(1)).toContainText("edited", { timeout: 60_000 });
+    const changed = await progress(request);
+    expect(changed.changed?.chapters).toEqual([1]);
+    // The title card did not change: it stays built.
+    expect(chapter(changed, 0).ready).toBe(true);
+    await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
+    await expect.poll(shownIndex, { timeout: 30_000 }).toBe(1);
+    // One picture per chapter: the old picture of chapter 1 is gone.
+    await expect(page.locator(".stage > div")).toHaveCount(changed.chapters.length);
+    await expect.poll(position).toBeCloseTo(at, 1);
+    await expect(page.locator("body")).toHaveAttribute("data-mark", "same page");
+    await expect(page.getByRole("alert")).toBeHidden();
+  } finally {
+    await writeFile(SCENE, source);
   }
 });

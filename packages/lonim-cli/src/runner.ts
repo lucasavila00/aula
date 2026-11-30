@@ -71,7 +71,8 @@ const NAMES = [
   ...Object.getOwnPropertyNames(Engine.m.Mobject.prototype).filter((n) => n !== "constructor"),
 ].toSorted();
 
-let imports = 0;
+/** Counts the Lottie files written, for unique temporary names. */
+let writes = 0;
 
 /** One frame of a V8 stack. */
 interface StackFrame {
@@ -233,19 +234,20 @@ function load(project: Project, index: number): Loaded {
   return { ok: true, scene, file: scene.place.file };
 }
 
-/** Imports the entry module, and with it every project and scene module, fresh: a new import
- * of the entry (`?lonim=N`), whose relative imports cli.ts's resolve hook makes new too. An
- * import error or a wrong export throws Problems at its `file:line:col`. */
+/** Imports the entry module, and with it every project and scene module, at `version`
+ * (`?lonim=N`). cli.ts's resolve hook gives its relative imports their own versions
+ * (modules.ts), so only the modules that changed are evaluated again. An import error or a
+ * wrong export throws Problems at its `file:line:col`. */
 export async function loadProjects(
   capabilities: Capabilities<FsCapability>,
   workspace: RunnerWorkspace,
+  version = 0,
 ): Promise<Project[]> {
   const { root, entry } = workspace;
   const rel = path.relative(root, entry);
   let module: unknown;
   try {
-    imports += 1;
-    module = await import(`${pathToFileURL(entry).href}?lonim=${String(imports)}`);
+    module = await import(`${pathToFileURL(entry).href}?lonim=${String(version)}`);
   } catch (e) {
     throw new Problems(await withSources(capabilities, root, [diagnosticOf(e, root, entry)]));
   }
@@ -367,7 +369,8 @@ export async function buildChapter(
   };
   const lottiePath = options.lottiePath ?? undefined;
   if (lottiePath === undefined) return { ...result, lottie: run.lottie };
-  const temporary = `${lottiePath}.${String(imports)}.tmp`;
+  writes += 1;
+  const temporary = `${lottiePath}.${String(writes)}.tmp`;
   await capabilities.fs.writeFile(temporary, run.lottie, "utf8");
   await capabilities.fs.rename(temporary, lottiePath);
   return { ...result, lottiePath };

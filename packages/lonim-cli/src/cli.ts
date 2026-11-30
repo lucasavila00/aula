@@ -4,11 +4,12 @@
 // builds the capabilities once and runs one command.
 
 import { spawn } from "node:child_process";
+import { watch } from "node:fs";
 import * as fs from "node:fs/promises";
 import { createRequire, registerHooks } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { printErrors } from "@beff/client";
 import { Capabilities } from "@beff/diy";
@@ -23,22 +24,31 @@ import type {
   NativeCapability,
   RunnerCapability,
   SpawnCapability,
+  WatchCapability,
 } from "./capabilities.ts";
+import { Modules } from "./modules.ts";
 import { createNative } from "./native.ts";
 import { Parsers } from "./parsers.ts";
 
-// Each load of the entry module (`?lonim=N`, runner.ts) imports the workspace's modules that it
-// reaches by relative imports fresh too, so a long-running `lonim web` sees edits. Packages
-// (the kit, @beff/lonim) stay one instance.
+// The versions of the workspace's modules (modules.ts): each relative import from a workspace
+// module (`?lonim=N`, runner.ts) gets the URL of its file's version, so after a change
+// `lonim web` evaluates only the changed modules again. Packages (the kit, @beff/lonim) stay
+// one instance.
+const modules = new Modules();
 registerHooks({
   resolve(specifier, context, next) {
-    const result = next(specifier, context);
     const parent = context.parentURL;
-    if (parent === undefined || !(specifier.startsWith("./") || specifier.startsWith("../"))) return result;
-    const version = new URL(parent).searchParams.get("lonim");
-    if (version === null || !result.url.startsWith("file:")) return result;
+    const relative = specifier.startsWith("./") || specifier.startsWith("../");
+    if (parent === undefined || !relative || !new URL(parent).searchParams.has("lonim")) {
+      return next(specifier, context);
+    }
+    // Recorded before the import resolves, so a module that does not exist yet reloads once it does.
+    const wanted = new URL(specifier, parent);
+    if (wanted.protocol === "file:") modules.imports(fileURLToPath(parent), fileURLToPath(wanted));
+    const result = next(specifier, context);
+    if (!result.url.startsWith("file:")) return result;
     const url = new URL(result.url);
-    url.searchParams.set("lonim", version);
+    url.searchParams.set("lonim", String(modules.version(fileURLToPath(url))));
     return { ...result, url: url.href };
   },
 });
@@ -108,7 +118,9 @@ async function main(argv: readonly string[]): Promise<number> {
     capabilities,
     Capabilities.create<RunnerCapability>({
       runner: {
-        projects: () => runner.loadProjects(capabilities, runnerWorkspace),
+        projects: () => runner.loadProjects(capabilities, runnerWorkspace, modules.version(workspace.entry)),
+        change: (files) => [...modules.change(files)],
+        modules: () => [workspace.entry, ...modules.files().filter((file) => file !== workspace.entry)],
         chapterText: (project, index) => runner.chapterText(capabilities, runnerWorkspace, project, index),
         buildChapter: (project, index, metaJson, options) =>
           runner.buildChapter(capabilities, runnerWorkspace, project, index, metaJson, options),
@@ -119,7 +131,13 @@ async function main(argv: readonly string[]): Promise<number> {
     const { serve } = await import("./web/server.ts");
     const stop = new AbortController();
     for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => stop.abort());
-    await serve(all, { workspace, ...webOptions(args), stop: stop.signal });
+    const watching = Capabilities.create<WatchCapability>({
+      watch: (folder, changed) =>
+        watch(folder, { recursive: true }, (_event, name) => {
+          changed(name === null ? null : path.join(folder, name));
+        }),
+    });
+    await serve(Capabilities.extend(all, watching), { workspace, ...webOptions(args), stop: stop.signal });
     return 0;
   }
   return (await run(all, workspace, command, args)) ? 0 : 1;

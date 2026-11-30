@@ -14,7 +14,7 @@ The command prints the address (`http://127.0.0.1:<port>/`). It listens only on 
 
 ## The page
 
-The page lists the projects. A move that is still `todo` holds the picture, so a draft plays as an animatic. Each page load and each build imports the entry module again, so edits show without a restart.
+The page lists the projects. A move that is still `todo` holds the picture, so a draft plays as an animatic.
 
 One click builds and plays the video:
 
@@ -24,6 +24,16 @@ One click builds and plays the video:
 4. A seek into a chapter that is not built makes the server build that chapter next.
 
 The build holds the heavy lock for one chapter at a time, so another heavy job can run between two chapters. The page shows the lock that it waits for. When the build fails, the page shows the last lines of the log.
+
+## Edits
+
+The server imports the entry module one time when it starts. Then it watches the folder that holds the entry module and the modules that it imports, with all the folders below it. When a file changes, it waits for 0.1 seconds without changes, then:
+
+1. It imports again only the modules that changed and the modules that import them. An unchanged module stays one instance, so the server knows which chapters changed.
+2. Each build stops after its current chapter. A new build makes again the changed chapters and keeps the other built chapters.
+3. The page gets a `changed` event in the progress answer. It loads the changed chapters again and keeps the playback position. You do not reload the page.
+
+When the entry module does not import, the page shows the error until the next change. Packages, such as the kit, do not reload: restart the server after you change one.
 
 ## Routes
 
@@ -60,7 +70,7 @@ export interface Videos {
 
 The `/progress/<slug>` answer:
 
-<!-- snippet: packages/lonim-cli/src/web/types.ts#Chapter,Progress -->
+<!-- snippet: packages/lonim-cli/src/web/types.ts#Chapter,Changed,Progress -->
 ```ts
 /** One chapter of the player's timeline: the title card or a chapter. */
 export interface Chapter {
@@ -69,6 +79,16 @@ export interface Chapter {
   start: number;
   /** True once it is built. */
   ready: boolean;
+}
+
+/** The event that tells the page that a workspace file changed: the server imported the
+ * entry module again, and builds again the chapters whose scenes changed. */
+export interface Changed {
+  type: "changed";
+  /** Grows by one with each change. */
+  version: number;
+  /** The chapters that the build makes again, by index (0 is the title card). */
+  chapters: number[];
 }
 
 /** The `/progress/<slug>` answer. Before a build starts, only `building` and `step`. */
@@ -84,8 +104,10 @@ export interface Progress {
   status?: string;
   /** The lock the build waits for. */
   waiting?: string;
-  /** The last lines of the log, when the build failed. */
+  /** The last lines of the log, when the build failed or the entry module did not import. */
   error?: string;
+  /** The last change of the workspace files. */
+  changed?: Changed;
 }
 ```
 

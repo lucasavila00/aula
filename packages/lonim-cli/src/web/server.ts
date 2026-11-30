@@ -12,6 +12,10 @@
 // `POST /watch/<slug>/seek?t=<seconds>`, `GET /progress/<slug>`,
 // `GET /files/<slug>/watch/<file>` (`NNNN.wav` and `NNNN.json`, with byte ranges). Every
 // `GET` route answers `HEAD` too.
+//
+// The server imports the entry module once, and again only when a workspace file changes
+// (reload.ts). Then each build makes again the chapters whose scenes changed, and its progress
+// carries a "changed" event, so the page reloads those chapters.
 
 import { EventEmitter, once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -28,14 +32,16 @@ import type {
   LogCapability,
   RunnerCapability,
   SpawnCapability,
+  WatchCapability,
 } from "../capabilities.ts";
 import { Parsers } from "../parsers.ts";
-import { pickProject, type Project, type Workspace } from "../project.ts";
+import { pickProject, relative, type Project, type Workspace } from "../project.ts";
 import { asset, plain } from "./page.ts";
-import { Build, run } from "./stream.ts";
+import { commonFolder, watcher, type Changes } from "./reload.ts";
+import { Build, errorText, run } from "./stream.ts";
 import type { Progress, Videos } from "./types.ts";
 
-type WebCapabilities = Capabilities<
+type WebCapability =
   | ClockCapability
   | EngineCapability
   | EnvCapability
@@ -43,20 +49,32 @@ type WebCapabilities = Capabilities<
   | LocksCapability
   | LogCapability
   | RunnerCapability
-  | SpawnCapability
->;
+  | SpawnCapability;
+
+type WebCapabilities = Capabilities<WebCapability>;
 
 /** How long a file request waits for a build to start, in seconds. */
 const START = 5;
+
+/** One build this server started, the project it builds, and its end. */
+interface Run {
+  build: Build;
+  project: Project;
+  finished: Promise<void>;
+}
 
 interface State {
   workspace: Workspace;
   /** The projects the page lists, by slug or index; empty for all. */
   only: readonly string[];
-  /** The projects as last loaded. */
+  /** The projects of the last import of the entry module that worked. */
   projects: Project[];
+  /** The error of the last import, when it failed. */
+  failure: string | null;
+  /** The number of changes so far. */
+  version: number;
   /** slug -> the running or finished build this server started. */
-  builds: Map<string, Build>;
+  runs: Map<string, Run>;
   /** Emits `slug` when a build of it starts. */
   started: EventEmitter;
 }
@@ -64,16 +82,25 @@ interface State {
 /** Serves the page on `127.0.0.1:<port>` (0 picks a free port) until `stop` aborts (the
  * CLI aborts it on SIGINT or SIGTERM), listing the projects `only` names (default all). */
 export async function serve(
-  capabilities: WebCapabilities,
+  capabilities: Capabilities<WebCapability | WatchCapability>,
   options: { workspace: Workspace; only: readonly string[]; port: number; stop: AbortSignal },
 ): Promise<void> {
   const state: State = {
     workspace: options.workspace,
     only: options.only,
     projects: [],
-    builds: new Map(),
+    failure: null,
+    version: 0,
+    runs: new Map(),
     started: new EventEmitter().setMaxListeners(0),
   };
+  await load(capabilities, state);
+  const files = watcher(capabilities, (changes) =>
+    reload(capabilities, state, changes).catch((error: unknown) => {
+      capabilities.log.err(`lonim web: reload: ${errorText(capabilities, error)}`);
+    }),
+  );
+  files.follow(commonFolder(capabilities.runner.modules()));
   const server = createServer((request, response) => {
     answer(capabilities, state, request, response).catch((error: unknown) => {
       const message = error instanceof Error ? error.message : String(error);
@@ -89,6 +116,7 @@ export async function serve(
   capabilities.log.out(`lonim web: open http://127.0.0.1:${String(port)}/ in a browser (Ctrl-C stops it)`);
   // Stopping closes the server and the requests held open; serve then resolves.
   options.stop.addEventListener("abort", () => {
+    files.close();
     server.close();
     server.closeAllConnections();
   });
@@ -136,7 +164,7 @@ async function answer(
   const path = url.pathname;
   if (request.method === "GET" || request.method === "HEAD") {
     if (path === "/videos") {
-      json(request, response, await videos(capabilities, state));
+      json(request, response, videos(state));
       return;
     }
     const file = await asset(capabilities, path);
@@ -145,7 +173,7 @@ async function answer(
       return;
     }
     if (path.startsWith("/progress/")) {
-      json(request, response, await progress(capabilities, state, path.slice("/progress/".length)));
+      json(request, response, progress(state, path.slice("/progress/".length)));
       return;
     }
     if (path.startsWith("/files/")) {
@@ -165,36 +193,97 @@ async function answer(
   notFound(request, response);
 }
 
-/** Loads the projects fresh (scene edits show), and keeps them for the file requests. */
-async function reload(capabilities: Capabilities<RunnerCapability>, state: State): Promise<Project[]> {
-  state.projects = await capabilities.runner.projects();
-  return state.projects;
+/** Imports the entry module; true when it worked. Its error is kept for the pages. */
+async function load(capabilities: Capabilities<EngineCapability | RunnerCapability>, state: State): Promise<boolean> {
+  try {
+    state.projects = await capabilities.runner.projects();
+    state.failure = null;
+    return true;
+  } catch (error) {
+    state.failure = errorText(capabilities, error);
+    return false;
+  }
 }
 
-/** The project `slug` as last loaded. */
-async function known(capabilities: Capabilities<RunnerCapability>, state: State, slug: string): Promise<Project> {
-  const loaded = state.projects.length ? state.projects : await reload(capabilities, state);
-  return pickProject(loaded, slug);
+/** Workspace files changed: imports the entry module again when it imports one of them, and
+ * makes each build make again the chapters that changed. */
+async function reload(capabilities: WebCapabilities, state: State, files: Changes): Promise<void> {
+  const changed = capabilities.runner.change(files);
+  if (changed.length === 0) return;
+  const names = changed.map((file) => relative(state.workspace, file)).join(", ");
+  if (!(await load(capabilities, state))) {
+    capabilities.log.err(`lonim web: ${names} changed; the entry module does not import:\n${state.failure ?? ""}`);
+    return;
+  }
+  state.version += 1;
+  capabilities.log.out(`lonim web: ${names} changed`);
+  for (const [slug, current] of state.runs) {
+    const project = state.projects.find((p) => p.slug === slug);
+    if (project === undefined) {
+      current.build.stopping = true;
+      state.runs.delete(slug);
+      continue;
+    }
+    const chapters = changedChapters(current.project, project);
+    if (chapters.length === 0) {
+      current.project = project;
+      current.build.changed = { type: "changed", version: state.version, chapters: [] };
+      current.build.emit("change");
+      continue;
+    }
+    // The new build starts when the old one stops, with the chapters that did not change.
+    const kept = current.build.keep(chapters);
+    const build = new Build();
+    build.start(current.build.titles, current.build.durations, kept);
+    build.changed = {
+      type: "changed",
+      version: state.version,
+      chapters: [...build.done.keys()].filter((i) => !kept.has(i)),
+    };
+    current.build.stopping = true;
+    const finished = current.finished.then(() => run(capabilities, state.workspace, project, build, kept));
+    state.runs.set(slug, { build, project, finished });
+    state.started.emit(slug);
+  }
+}
+
+/** The chapters of `next` that differ from `previous`, by index (0 is the title card). An
+ * unchanged scene module is not evaluated again, so its scene is the same object. */
+export function changedChapters(
+  previous: { title: string; chapters: readonly unknown[] },
+  next: { title: string; chapters: readonly unknown[] },
+): number[] {
+  const all = [...Array(next.chapters.length + 1).keys()];
+  if (previous.chapters.length !== next.chapters.length) return all;
+  return all.filter((i) =>
+    i === 0 ? previous.title !== next.title : previous.chapters[i - 1] !== next.chapters[i - 1],
+  );
+}
+
+/** The project `slug` as last imported. */
+function known(state: State, slug: string): Project {
+  if (state.projects.length === 0 && state.failure !== null) throw new Error(state.failure);
+  return pickProject(state.projects, slug);
 }
 
 /** The videos the page lists. Moves still `todo` hold the picture, so a project that is only
  * written plays as an animatic. */
-async function videos(capabilities: Capabilities<RunnerCapability>, state: State): Promise<Videos> {
-  const all = await reload(capabilities, state);
+function videos(state: State): Videos {
+  if (state.failure !== null) throw new Error(state.failure);
+  const all = state.projects;
   const listed = state.only.length ? state.only.map((name) => pickProject(all, name)) : all;
   return Parsers.Videos.parse({ videos: listed.map((p) => ({ slug: p.slug, title: p.title })) });
 }
 
 /** Starts a build, unless one is running. */
 async function watch(capabilities: WebCapabilities, state: State, slug: string): Promise<void> {
-  const project = pickProject(await reload(capabilities, state), slug);
-  if (state.builds.get(slug)?.running === true) return;
+  const project = known(state, slug);
+  if (state.runs.get(slug)?.build.running === true) return;
   // The old build's files go first: held requests must not get them.
   await capabilities.fs.rm(join(project.output, "watch"), { recursive: true, force: true });
-  if (state.builds.get(slug)?.running === true) return;
+  if (state.runs.get(slug)?.build.running === true) return;
   const build = new Build();
-  state.builds.set(slug, build);
-  void run(capabilities, state.workspace, project, build);
+  state.runs.set(slug, { build, project, finished: run(capabilities, state.workspace, project, build) });
   state.started.emit(slug);
 }
 
@@ -204,14 +293,16 @@ function seek(state: State, slug: string, query: URLSearchParams): void {
   const parsed = Parsers.SeekQuery.safeParse(Object.fromEntries(query));
   const seconds = parsed.success && parsed.data.t !== "" ? Number(parsed.data.t) : Number.NaN;
   if (!Number.isFinite(seconds)) throw new Error("seek needs ?t=<seconds>");
-  state.builds.get(slug)?.seek(seconds);
+  state.runs.get(slug)?.build.seek(seconds);
 }
 
 /** The build's status: chapters narrated and rendering, seconds published, the last log
- * line, the lock it waits for and its error. */
-async function progress(capabilities: Capabilities<RunnerCapability>, state: State, slug: string): Promise<Progress> {
-  await known(capabilities, state, slug);
-  return Parsers.Progress.parse(state.builds.get(slug)?.progress() ?? { building: false, step: "" });
+ * line, the lock it waits for, its error or the import's, and the last change. */
+function progress(state: State, slug: string): Progress {
+  const current = state.runs.get(slug)?.build;
+  if (current === undefined) known(state, slug);
+  const now = current?.progress() ?? { building: false, step: "" };
+  return Parsers.Progress.parse(state.failure === null ? now : { ...now, error: state.failure });
 }
 
 const KINDS = new Map([
@@ -224,7 +315,7 @@ const KINDS = new Map([
  * written yet waits for it, so the page can give its audio element the next chapter (and
  * call play() inside the click) before that chapter exists. */
 async function serveFile(
-  capabilities: Capabilities<ClockCapability | FsCapability | RunnerCapability>,
+  capabilities: Capabilities<ClockCapability | FsCapability>,
   state: State,
   rest: string,
   request: IncomingMessage,
@@ -238,7 +329,7 @@ async function serveFile(
     notFound(request, response);
     return;
   }
-  const project = await known(capabilities, state, slug);
+  const project = known(state, slug);
   const data = await waitFor(capabilities, state, slug, join(project.output, "watch", name));
   if (!data) {
     notFound(request, response);
@@ -273,7 +364,7 @@ async function waitFor(
   const deadline = capabilities.clock.now() + START * 1000;
   for (;;) {
     // Listen before looking, so a file written in between is not missed.
-    const build = state.builds.get(slug);
+    const build = state.runs.get(slug)?.build;
     const running = build?.running === true;
     const left = (deadline - capabilities.clock.now()) / 1000;
     const changed = running
