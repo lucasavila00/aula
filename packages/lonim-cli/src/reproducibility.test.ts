@@ -41,8 +41,29 @@ test.skipIf(!present.every(Boolean) && process.env["CI"] === undefined)(
   async () => {
     const first = await createKokoro(capabilities, fetch, MODELS, false).speak(SENTENCE, 1);
     const second = await createKokoro(capabilities, fetch, MODELS, false).speak(SENTENCE, 1);
-    expect(first.samples.length).toBeGreaterThan(0);
-    expect(Buffer.from(second.samples.buffer).equals(Buffer.from(first.samples.buffer))).toBe(true);
-    expect(second.words).toEqual(first.words);
+    // The times depend on the machine; the words and the equality do not.
+    expect({
+      words: first.words.map((w) => `${w.text}@${String(w.char)}`),
+      sameSamples: Buffer.from(second.samples.buffer).equals(Buffer.from(first.samples.buffer)),
+      sameWordTimes: JSON.stringify(second.words) === JSON.stringify(first.words),
+    }).toMatchInlineSnapshot(`
+      {
+        "sameSamples": true,
+        "sameWordTimes": true,
+        "words": [
+          "A@0",
+          "bank@2",
+          "lends@7",
+          "the@13",
+          "deposits@17",
+          "of@26",
+          "savers@29",
+          "to@36",
+          "borrowers,@39",
+          "plus@50",
+          "interest.@55",
+        ],
+      }
+    `);
   },
 );
