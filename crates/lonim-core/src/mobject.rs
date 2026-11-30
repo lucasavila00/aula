@@ -1,0 +1,1011 @@
+//! The scene tree: [`Mob`] is a shared, mutable handle to one node, like a Python
+//! reference to a Manim `VMobject`. Cloning a `Mob` clones the handle (both names point
+//! at the same node); [`Mob::copy`] makes a deep copy.
+//!
+//! A node has its own points (a [`Path`], possibly empty), a [`Style`], children, a
+//! [`Kind`] (group, shape, text, arrow), audit flags (`exempt`, `dim_ok`, `node`,
+//! `strike`) and an optional kit component (see [`Mob::set_component`]).
+//!
+//! Methods follow Manim: measuring (`width`, `get_top`, ...) walks every point of the
+//! family, placing (`move_to`, `next_to`, `to_corner`, `scale`, `stretch`) moves every
+//! point, and styling (`set_fill`, `set_opacity`, ...) sets the whole family. Placing
+//! and styling methods return the handle, so they chain:
+//! `T("loans", 20.0).move_to([0.0, 1.0])`.
+
+use std::any::Any;
+use std::cell::{Ref, RefCell, RefMut};
+use std::rc::Rc;
+
+use crate::color::{Color, WHITE};
+use crate::geometry::{P, Vec2Ext};
+use crate::path::Path;
+use crate::{FRAME_HEIGHT, FRAME_WIDTH};
+
+/// Fill and stroke of one node (Manim's VMobject style attributes).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Style {
+    /// Fill colour.
+    pub fill: Color,
+    /// Fill opacity, 0..=1.
+    pub fill_opacity: f64,
+    /// Stroke colour.
+    pub stroke: Color,
+    /// Stroke opacity, 0..=1.
+    pub stroke_opacity: f64,
+    /// Stroke width in Manim units (1 = 0.01 frame units).
+    pub stroke_width: f64,
+}
+
+impl Default for Style {
+    /// Manim's VMobject default: a white stroke of width 4 and no fill.
+    fn default() -> Self {
+        Style {
+            fill: WHITE,
+            fill_opacity: 0.0,
+            stroke: WHITE,
+            stroke_opacity: 1.0,
+            stroke_width: 4.0,
+        }
+    }
+}
+
+impl Style {
+    /// Interpolation of every field (Manim's `interpolate_color` on rgbas and widths).
+    pub fn lerp(&self, o: &Style, t: f64) -> Style {
+        if t >= 1.0 {
+            return *o;
+        }
+        let f = |a: f64, b: f64| a + (b - a) * t;
+        Style {
+            fill: self.fill.lerp(o.fill, t),
+            fill_opacity: f(self.fill_opacity, o.fill_opacity),
+            stroke: self.stroke.lerp(o.stroke, t),
+            stroke_opacity: f(self.stroke_opacity, o.stroke_opacity),
+            stroke_width: f(self.stroke_width, o.stroke_width),
+        }
+    }
+}
+
+/// Text attributes. Manim's `Text.text` drops whitespace; `source` is what `kit::T`
+/// was given (`None` for raw text, which the audit flags).
+#[derive(Clone, Debug, PartialEq)]
+pub struct TextInfo {
+    /// The text without whitespace (Manim's `Text.text`).
+    pub text: String,
+    /// The text as written, set by `kit::T`.
+    pub source: Option<String>,
+    /// The font size the text was made at.
+    pub size: f64,
+    /// The height the text was made at; `font_size` scales with the height.
+    pub initial_height: f64,
+}
+
+/// What a node is, for the audits.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Kind {
+    /// A container (Manim `VGroup`); its own path is usually empty.
+    Group,
+    /// A drawn shape: rectangle, line, polygon, glyph, dash, ...
+    Shape,
+    /// A text: its children are the glyphs.
+    Text(TextInfo),
+    /// An arrow: its own path is the shaft, its first child the tip.
+    Arrow,
+}
+
+/// Audit flags (Python attributes set by the kit).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Flags {
+    /// Structural text (titles, notes): skipped by the label rules.
+    pub exempt: bool,
+    /// Intentionally translucent: skipped by the ghost and duplicate checks.
+    pub dim_ok: bool,
+    /// A box that arrows must not pass through and labels must not straddle.
+    pub node: bool,
+    /// A strike line that crosses its words on purpose.
+    pub strike: bool,
+}
+
+/// Kit data attached to a node (see [`Mob::set_component`]). The engine calls
+/// [`Component::still_problem`] on every component on screen during a held frame.
+pub trait Component: Any {
+    /// A problem a viewer would see if this frame were held, written to follow
+    /// "LAYOUT section N <time>s " (for example "balance sheet is unbalanced (column
+    /// tops differ by 0.20)"), or `None`.
+    fn still_problem(&self) -> Option<String> {
+        None
+    }
+    /// The component as `Any`, for [`Mob::component`].
+    fn as_any(&self) -> &dyn Any;
+    /// Keeps the component's own geometry in step after its group was scaled by
+    /// `scale` about `old_center` and moved to `new_center` (`kit.recap`).
+    fn refit(&self, _scale: f64, _old_center: P, _new_center: P) {}
+}
+
+/// One node of the scene tree.
+pub struct Node {
+    /// Own points.
+    pub path: Path,
+    /// Own style.
+    pub style: Style,
+    /// Children, drawn after this node, in order.
+    pub children: Vec<Mob>,
+    /// What the node is.
+    pub kind: Kind,
+    /// The Manim class it stands for ("Rectangle", "VGroup", ...), for audit messages.
+    pub name: &'static str,
+    /// Audit flags.
+    pub flags: Flags,
+    /// Kit data attached to the node (for example a balance sheet's state), so engine
+    /// audits can find components in the tree. Not copied by [`Mob::copy`].
+    pub component: Option<Rc<dyn Component>>,
+    /// Functions run on every frame with the frame time (Manim updaters). Not copied by
+    /// [`Mob::copy`].
+    pub updaters: Vec<Updater>,
+    /// Updaters paused while an animation plays the node (Manim `suspend_updating`).
+    pub updating_suspended: bool,
+}
+
+/// A per-frame function of a node and the seconds since the last frame (Manim's
+/// `add_updater` with `dt`; ignore the time for a plain updater).
+pub type Updater = Rc<dyn Fn(&Mob, f64)>;
+
+/// A shared handle to a node. See the module documentation.
+#[derive(Clone)]
+pub struct Mob(Rc<RefCell<Node>>);
+
+impl std::fmt::Debug for Mob {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let n = self.node();
+        write!(f, "Mob({:?}, {} children)", n.kind, n.children.len())
+    }
+}
+
+impl PartialEq for Mob {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+impl Eq for Mob {}
+
+fn axis_value(min: f64, max: f64, d: f64) -> f64 {
+    if d < 0.0 {
+        min
+    } else if d > 0.0 {
+        max
+    } else {
+        (min + max) / 2.0
+    }
+}
+
+impl Mob {
+    /// A node of `kind` with `path` and `style`, without children.
+    pub fn new(kind: Kind, path: Path, style: Style) -> Mob {
+        Mob(Rc::new(RefCell::new(Node {
+            path,
+            style,
+            children: Vec::new(),
+            name: match kind {
+                Kind::Group => "VGroup",
+                Kind::Shape => "VMobject",
+                Kind::Text(_) => "Text",
+                Kind::Arrow => "Arrow",
+            },
+            kind,
+            flags: Flags::default(),
+            component: None,
+            updaters: Vec::new(),
+            updating_suspended: false,
+        })))
+    }
+
+    /// A group of `children` (Manim `VGroup(*children)`).
+    pub fn group<I: IntoIterator<Item = Mob>>(children: I) -> Mob {
+        let g = Mob::new(Kind::Group, Path::default(), Style::default());
+        g.node_mut().children = children.into_iter().collect();
+        g
+    }
+
+    /// The node, read-only.
+    pub fn node(&self) -> Ref<'_, Node> {
+        self.0.borrow()
+    }
+
+    /// The node, writable. Do not hold it across calls that read the same node.
+    pub fn node_mut(&self) -> RefMut<'_, Node> {
+        self.0.borrow_mut()
+    }
+
+    /// A stable identity for the node while it lives (Python's `id(m)`).
+    pub fn id(&self) -> usize {
+        Rc::as_ptr(&self.0) as *const () as usize
+    }
+
+    // --- tree ---------------------------------------------------------------
+
+    /// The children, in drawing order.
+    pub fn children(&self) -> Vec<Mob> {
+        self.node().children.clone()
+    }
+
+    /// Child `i`.
+    pub fn child(&self, i: usize) -> Mob {
+        self.node().children[i].clone()
+    }
+
+    /// Appends `m` as a child (moving it to the end if it is already one).
+    pub fn add(&self, m: &Mob) -> Mob {
+        let mut n = self.node_mut();
+        n.children.retain(|c| c != m);
+        n.children.push(m.clone());
+        drop(n);
+        self.clone()
+    }
+
+    /// Removes the child `m` if present.
+    pub fn remove(&self, m: &Mob) -> Mob {
+        self.node_mut().children.retain(|c| c != m);
+        self.clone()
+    }
+
+    /// This node and all its descendants, depth first (Manim's `get_family`).
+    pub fn family(&self) -> Vec<Mob> {
+        let mut out = Vec::new();
+        fn walk(m: &Mob, out: &mut Vec<Mob>) {
+            out.push(m.clone());
+            for c in m.node().children.iter() {
+                walk(c, out);
+            }
+        }
+        walk(self, &mut out);
+        out
+    }
+
+    /// The family members that have points (what is drawn and morphed).
+    pub fn family_with_points(&self) -> Vec<Mob> {
+        self.family().into_iter().filter(|m| m.has_points()).collect()
+    }
+
+    /// True when `m` is this node or one of its descendants.
+    pub fn contains(&self, m: &Mob) -> bool {
+        self.family().iter().any(|f| f == m)
+    }
+
+    /// True when the node itself has points.
+    pub fn has_points(&self) -> bool {
+        !self.node().path.is_empty()
+    }
+
+    // --- measuring --------------------------------------------------------------
+
+    /// `(min, max)` corners over every point of the family, or `None` without points.
+    pub fn bounds(&self) -> Option<(P, P)> {
+        let mut lo = [f64::INFINITY; 2];
+        let mut hi = [f64::NEG_INFINITY; 2];
+        let mut any = false;
+        fn walk(m: &Mob, lo: &mut P, hi: &mut P, any: &mut bool) {
+            let n = m.node();
+            for p in n.path.points() {
+                *any = true;
+                for k in 0..2 {
+                    lo[k] = lo[k].min(p[k]);
+                    hi[k] = hi[k].max(p[k]);
+                }
+            }
+            for c in &n.children {
+                walk(c, lo, hi, any);
+            }
+        }
+        walk(self, &mut lo, &mut hi, &mut any);
+        any.then_some((lo, hi))
+    }
+
+    /// Manim's `get_critical_point(direction)`: per axis the min, the max or the middle.
+    pub fn critical(&self, direction: P) -> P {
+        match self.bounds() {
+            None => [0.0, 0.0],
+            Some((lo, hi)) => {
+                [axis_value(lo[0], hi[0], direction[0]), axis_value(lo[1], hi[1], direction[1])]
+            }
+        }
+    }
+
+    /// Centre of the bounding box.
+    pub fn get_center(&self) -> P {
+        self.critical([0.0, 0.0])
+    }
+    /// Centre x.
+    pub fn x(&self) -> f64 {
+        self.get_center()[0]
+    }
+    /// Centre y.
+    pub fn y(&self) -> f64 {
+        self.get_center()[1]
+    }
+    /// Bounding-box width.
+    pub fn width(&self) -> f64 {
+        self.bounds().map_or(0.0, |(lo, hi)| hi[0] - lo[0])
+    }
+    /// Bounding-box height.
+    pub fn height(&self) -> f64 {
+        self.bounds().map_or(0.0, |(lo, hi)| hi[1] - lo[1])
+    }
+    /// Midpoint of the left side.
+    pub fn get_left(&self) -> P {
+        self.critical([-1.0, 0.0])
+    }
+    /// Midpoint of the right side.
+    pub fn get_right(&self) -> P {
+        self.critical([1.0, 0.0])
+    }
+    /// Midpoint of the top side.
+    pub fn get_top(&self) -> P {
+        self.critical([0.0, 1.0])
+    }
+    /// Midpoint of the bottom side.
+    pub fn get_bottom(&self) -> P {
+        self.critical([0.0, -1.0])
+    }
+    /// Smallest x.
+    pub fn left(&self) -> f64 {
+        self.get_left()[0]
+    }
+    /// Largest x.
+    pub fn right(&self) -> f64 {
+        self.get_right()[0]
+    }
+    /// Largest y.
+    pub fn top(&self) -> f64 {
+        self.get_top()[1]
+    }
+    /// Smallest y.
+    pub fn bottom(&self) -> f64 {
+        self.get_bottom()[1]
+    }
+
+    /// The first point of the node's own path (an arrow's tail).
+    pub fn start(&self) -> P {
+        self.node().path.first_point().unwrap_or_default()
+    }
+
+    /// The last point: an arrow's tip point, else the last point of its own path.
+    pub fn end(&self) -> P {
+        let n = self.node();
+        if n.kind == Kind::Arrow
+            && let Some(p) = n.children.first().and_then(|t| t.node().path.first_point())
+        {
+            return p;
+        }
+        n.path.last_point().unwrap_or_default()
+    }
+
+    /// Manim's `is_closed` on the node's own path.
+    pub fn is_closed(&self) -> bool {
+        self.node().path.is_closed()
+    }
+
+    /// The node's own curves as `[a0, h0, h1, a1]`.
+    pub fn bezier_tuples(&self) -> Vec<[P; 4]> {
+        self.node().path.tuples()
+    }
+
+    // --- placing ----------------------------------------------------------------
+
+    /// Applies `f` to every point of the family.
+    pub fn apply_points(&self, f: impl Fn(P) -> P) -> Mob {
+        for m in self.family() {
+            m.node_mut().path.map(&f);
+        }
+        self.clone()
+    }
+
+    /// Moves by `v`.
+    pub fn shift(&self, v: P) -> Mob {
+        self.apply_points(|p| p.add(v))
+    }
+
+    /// Scales by `k` about the centre.
+    pub fn scale(&self, k: f64) -> Mob {
+        let c = self.get_center();
+        self.scale_about(k, c)
+    }
+
+    /// Scales by `k` about `point`.
+    pub fn scale_about(&self, k: f64, point: P) -> Mob {
+        self.apply_points(|p| point.add(p.sub(point).mul(k)))
+    }
+
+    /// Scales by `k` about the critical point in `edge` (Manim `about_edge`).
+    pub fn scale_about_edge(&self, k: f64, edge: P) -> Mob {
+        let c = self.critical(edge);
+        self.scale_about(k, c)
+    }
+
+    /// Stretches axis `dim` (0 = x, 1 = y) by `k` about the critical point in `edge`.
+    pub fn stretch(&self, k: f64, dim: usize, edge: P) -> Mob {
+        let c = self.critical(edge);
+        self.apply_points(|mut p| {
+            p[dim] = c[dim] + (p[dim] - c[dim]) * k;
+            p
+        })
+    }
+
+    /// Stretches to `height` about the critical point in `edge`.
+    pub fn stretch_to_fit_height(&self, height: f64, edge: P) -> Mob {
+        let h = self.height();
+        if h > 0.0 { self.stretch(height / h, 1, edge) } else { self.clone() }
+    }
+
+    /// Stretches to `width` about the critical point in `edge`.
+    pub fn stretch_to_fit_width(&self, width: f64, edge: P) -> Mob {
+        let w = self.width();
+        if w > 0.0 { self.stretch(width / w, 0, edge) } else { self.clone() }
+    }
+
+    /// Scales uniformly to `width`.
+    pub fn scale_to_fit_width(&self, width: f64) -> Mob {
+        let w = self.width();
+        if w > 0.0 { self.scale(width / w) } else { self.clone() }
+    }
+
+    /// Shrinks uniformly to at most `width`; never grows (`kit.T(width=...)`).
+    pub fn fit_width(&self, width: f64) -> Mob {
+        if self.width() > width { self.scale_to_fit_width(width) } else { self.clone() }
+    }
+
+    /// Scales uniformly to `height`.
+    pub fn scale_to_fit_height(&self, height: f64) -> Mob {
+        let h = self.height();
+        if h > 0.0 { self.scale(height / h) } else { self.clone() }
+    }
+
+    /// Rotates by `angle` radians about the centre.
+    pub fn rotate(&self, angle: f64) -> Mob {
+        let c = self.get_center();
+        self.rotate_about(angle, c)
+    }
+
+    /// Rotates by `angle` radians about `point`.
+    pub fn rotate_about(&self, angle: f64, point: P) -> Mob {
+        let (s, co) = angle.sin_cos();
+        self.apply_points(|p| {
+            let d = p.sub(point);
+            point.add([d[0] * co - d[1] * s, d[0] * s + d[1] * co])
+        })
+    }
+
+    /// Moves the centre to `point`.
+    pub fn move_to(&self, point: P) -> Mob {
+        let c = self.get_center();
+        self.shift(point.sub(c))
+    }
+
+    /// Moves the centre onto the centre of `other`.
+    pub fn move_to_mob(&self, other: &Mob) -> Mob {
+        let c = other.get_center();
+        self.move_to(c)
+    }
+
+    /// Manim's `next_to(other, direction, buff)` with `aligned_edge=ORIGIN`.
+    pub fn next_to(&self, other: &Mob, direction: P, buff: f64) -> Mob {
+        let target = other.critical(direction);
+        self.next_to_point(target, direction, buff)
+    }
+
+    /// Manim's `next_to(point, direction, buff)`.
+    pub fn next_to_point(&self, target: P, direction: P, buff: f64) -> Mob {
+        let here = self.critical(direction.mul(-1.0));
+        self.shift(target.sub(here).add(direction.mul(buff)))
+    }
+
+    /// Manim's `to_corner(direction, buff)` (also `to_edge` for one-axis directions).
+    pub fn to_corner(&self, direction: P, buff: f64) -> Mob {
+        let half = [FRAME_WIDTH / 2.0, FRAME_HEIGHT / 2.0];
+        let here = self.critical(direction);
+        let mut shift = [0.0; 2];
+        for k in 0..2 {
+            let s = direction[k].signum() * (direction[k] != 0.0) as i32 as f64;
+            let target = s * half[k];
+            shift[k] = (target - here[k] - buff * direction[k]) * s.abs();
+        }
+        self.shift(shift)
+    }
+
+    /// Manim's `to_edge(direction, buff)`.
+    pub fn to_edge(&self, direction: P, buff: f64) -> Mob {
+        self.to_corner(direction, buff)
+    }
+
+    // --- style ----------------------------------------------------------------
+
+    fn each_style(&self, f: impl Fn(&mut Style)) -> Mob {
+        for m in self.family() {
+            f(&mut m.node_mut().style);
+        }
+        self.clone()
+    }
+
+    /// Fill colour and opacity of the family.
+    pub fn set_fill(&self, color: Color, opacity: f64) -> Mob {
+        self.each_style(|s| {
+            s.fill = color;
+            s.fill_opacity = opacity;
+        })
+    }
+
+    /// The given parts of the fill of the family (Manim `set_fill(color, opacity)` with
+    /// either left out).
+    pub fn set_fill_parts(&self, color: Option<Color>, opacity: Option<f64>) -> Mob {
+        self.each_style(|s| {
+            if let Some(c) = color {
+                s.fill = c;
+            }
+            if let Some(o) = opacity {
+                s.fill_opacity = o;
+            }
+        })
+    }
+
+    /// The given parts of the stroke of the family (Manim `set_stroke(color, width,
+    /// opacity)` with any left out).
+    pub fn set_stroke_parts(
+        &self,
+        color: Option<Color>,
+        width: Option<f64>,
+        opacity: Option<f64>,
+    ) -> Mob {
+        self.each_style(|s| {
+            if let Some(c) = color {
+                s.stroke = c;
+            }
+            if let Some(w) = width {
+                s.stroke_width = w;
+            }
+            if let Some(o) = opacity {
+                s.stroke_opacity = o;
+            }
+        })
+    }
+
+    /// Fill opacity of the family.
+    pub fn set_fill_opacity(&self, opacity: f64) -> Mob {
+        self.each_style(|s| s.fill_opacity = opacity)
+    }
+
+    /// Stroke colour, width and opacity of the family.
+    pub fn set_stroke(&self, color: Color, width: f64, opacity: f64) -> Mob {
+        self.each_style(|s| {
+            s.stroke = color;
+            s.stroke_width = width;
+            s.stroke_opacity = opacity;
+        })
+    }
+
+    /// Stroke opacity of the family.
+    pub fn set_stroke_opacity(&self, opacity: f64) -> Mob {
+        self.each_style(|s| s.stroke_opacity = opacity)
+    }
+
+    /// Stroke width of the family.
+    pub fn set_stroke_width(&self, width: f64) -> Mob {
+        self.each_style(|s| s.stroke_width = width)
+    }
+
+    /// Fill and stroke colour of the family (Manim `set_color`).
+    pub fn set_color(&self, color: Color) -> Mob {
+        self.each_style(|s| {
+            s.fill = color;
+            s.stroke = color;
+        })
+    }
+
+    /// Fill and stroke opacity of the family (Manim `set_opacity`).
+    pub fn set_opacity(&self, opacity: f64) -> Mob {
+        self.each_style(|s| {
+            s.fill_opacity = opacity;
+            s.stroke_opacity = opacity;
+        })
+    }
+
+    /// Manim `fade(darkness)`: multiplies both opacities by `1 - darkness`.
+    pub fn fade(&self, darkness: f64) -> Mob {
+        self.each_style(|s| {
+            s.fill_opacity *= 1.0 - darkness;
+            s.stroke_opacity *= 1.0 - darkness;
+        })
+    }
+
+    /// The node's own style.
+    pub fn style(&self) -> Style {
+        self.node().style
+    }
+    /// The node's own fill opacity.
+    pub fn fill_opacity(&self) -> f64 {
+        self.node().style.fill_opacity
+    }
+    /// The highest fill opacity drawn in the family (text: of its glyphs, whatever the
+    /// text node's own style says after a transform).
+    pub fn drawn_fill_opacity(&self) -> f64 {
+        self.family_with_points().iter().map(Mob::fill_opacity).fold(0.0, f64::max)
+    }
+    /// The node's own stroke opacity.
+    pub fn stroke_opacity(&self) -> f64 {
+        self.node().style.stroke_opacity
+    }
+    /// The node's own stroke width.
+    pub fn stroke_width(&self) -> f64 {
+        self.node().style.stroke_width
+    }
+    /// The node's own fill colour.
+    pub fn fill_color(&self) -> Color {
+        self.node().style.fill
+    }
+
+    // --- flags and kinds --------------------------------------------------------
+
+    /// The audit flags.
+    pub fn flags(&self) -> Flags {
+        self.node().flags
+    }
+    /// Marks structural text (see `kit::exempt`).
+    pub fn mark_exempt(&self) -> Mob {
+        self.node_mut().flags.exempt = true;
+        self.clone()
+    }
+    /// Marks intentional translucency (see `kit::dim_ok`).
+    pub fn mark_dim_ok(&self) -> Mob {
+        self.node_mut().flags.dim_ok = true;
+        self.clone()
+    }
+    /// Marks a box for the arrow and straddle checks.
+    pub fn mark_node(&self, on: bool) -> Mob {
+        self.node_mut().flags.node = on;
+        self.clone()
+    }
+    /// Marks a strike line.
+    pub fn mark_strike(&self) -> Mob {
+        self.node_mut().flags.strike = true;
+        self.clone()
+    }
+
+    /// Sets the Manim class name used in audit messages.
+    pub fn named(&self, name: &'static str) -> Mob {
+        self.node_mut().name = name;
+        self.clone()
+    }
+    /// The Manim class name.
+    pub fn class_name(&self) -> &'static str {
+        self.node().name
+    }
+
+    /// The kind.
+    pub fn kind(&self) -> Kind {
+        self.node().kind.clone()
+    }
+    /// True for text.
+    pub fn is_text(&self) -> bool {
+        matches!(self.node().kind, Kind::Text(_))
+    }
+    /// True for an arrow.
+    pub fn is_arrow(&self) -> bool {
+        self.node().kind == Kind::Arrow
+    }
+    /// Text attributes, for text.
+    pub fn text_info(&self) -> Option<TextInfo> {
+        match &self.node().kind {
+            Kind::Text(t) => Some(t.clone()),
+            _ => None,
+        }
+    }
+    /// Manim's `Text.text` (no whitespace), for text.
+    pub fn text(&self) -> String {
+        self.text_info().map(|t| t.text).unwrap_or_default()
+    }
+    /// The font size now: the size it was made at, scaled with its height (Manim).
+    pub fn font_size(&self) -> f64 {
+        match self.text_info() {
+            Some(t) if t.initial_height > 0.0 => self.height() / t.initial_height * t.size,
+            Some(t) => t.size,
+            None => 0.0,
+        }
+    }
+
+    /// Attaches kit data to the node (see [`Node::component`]).
+    pub fn set_component(&self, data: Rc<dyn Component>) -> Mob {
+        self.node_mut().component = Some(data);
+        self.clone()
+    }
+
+    /// The kit data of the node.
+    pub fn component(&self) -> Option<Rc<dyn Component>> {
+        self.node().component.clone()
+    }
+
+    // --- copies -------------------------------------------------------------
+
+    /// A deep copy: a new node tree with the same points, styles, kinds and flags.
+    pub fn copy(&self) -> Mob {
+        let n = self.node();
+        let m = Mob(Rc::new(RefCell::new(Node {
+            path: n.path.clone(),
+            style: n.style,
+            children: n.children.iter().map(Mob::copy).collect(),
+            kind: n.kind.clone(),
+            name: n.name,
+            flags: n.flags,
+            component: None,
+            updaters: Vec::new(),
+            updating_suspended: false,
+        })));
+        drop(n);
+        m
+    }
+
+    /// Takes the points and styles of `other`'s family, member by member (both trees
+    /// must have the same shape). Kinds, flags and text attributes stay, as in Manim's
+    /// `Transform`.
+    pub fn become_points_of(&self, other: &Mob) {
+        for (a, b) in self.family().iter().zip(other.family()) {
+            if a == &b {
+                continue;
+            }
+            let (path, style) = {
+                let n = b.node();
+                (n.path.clone(), n.style)
+            };
+            let mut n = a.node_mut();
+            n.path = path;
+            n.style = style;
+        }
+    }
+}
+
+impl Mob {
+    // --- updaters -------------------------------------------------------------
+
+    /// Adds a per-frame updater and runs it once now (Manim `add_updater` with
+    /// `call_updater=True`). The engine runs the updaters of everything on stage on every
+    /// frame.
+    pub fn add_updater(&self, f: impl Fn(&Mob, f64) + 'static) -> Mob {
+        let f: Updater = Rc::new(f);
+        self.node_mut().updaters.push(f.clone());
+        f(self, 0.0);
+        self.clone()
+    }
+
+    /// Adds a per-frame updater without running it now (Manim CE's `add_updater`
+    /// default, `call_updater=False`).
+    pub fn push_updater(&self, f: impl Fn(&Mob, f64) + 'static) -> Mob {
+        self.node_mut().updaters.push(Rc::new(f));
+        self.clone()
+    }
+
+    /// Removes every updater of the family (Manim `clear_updaters`).
+    pub fn clear_updaters(&self) -> Mob {
+        for m in self.family() {
+            m.node_mut().updaters.clear();
+        }
+        self.clone()
+    }
+
+    /// True when the node or a member has an updater.
+    pub fn has_updaters(&self) -> bool {
+        self.family().iter().any(|m| !m.node().updaters.is_empty())
+    }
+
+    /// Runs the updaters of the node, then of its children (Manim `update(dt)`); a
+    /// suspended node skips itself and its children.
+    pub fn update(&self, dt: f64) {
+        if self.node().updating_suspended {
+            return;
+        }
+        let updaters = self.node().updaters.clone();
+        for f in updaters {
+            f(self, dt);
+        }
+        for c in self.children() {
+            c.update(dt);
+        }
+    }
+
+    /// Pauses the updaters of the family (Manim `suspend_updating`).
+    pub fn suspend_updating(&self) {
+        for m in self.family() {
+            m.node_mut().updating_suspended = true;
+        }
+    }
+
+    /// Resumes the updaters of the family and runs them once (Manim `resume_updating`).
+    pub fn resume_updating(&self) {
+        for m in self.family() {
+            m.node_mut().updating_suspended = false;
+        }
+        self.update(0.0);
+    }
+
+    /// Becomes a copy of `other`: points, styles, children, kind and flags (Manim
+    /// `become`). Updaters and the component stay.
+    pub fn become_copy_of(&self, other: &Mob) -> Mob {
+        let c = other.copy();
+        let mut src = c.node_mut();
+        let mut n = self.node_mut();
+        n.path = std::mem::take(&mut src.path);
+        n.style = src.style;
+        n.children = std::mem::take(&mut src.children);
+        n.kind = src.kind.clone();
+        n.name = src.name;
+        n.flags = src.flags;
+        drop(n);
+        self.clone()
+    }
+
+    // --- arranging ------------------------------------------------------------
+
+    /// Places the children one after another along `direction`, `buff` apart, and
+    /// centres the group where it was (Manim `arrange(direction, buff)`).
+    pub fn arrange(&self, direction: P, buff: f64) -> Mob {
+        let centre = self.get_center();
+        let children = self.children();
+        for w in children.windows(2) {
+            w[1].next_to(&w[0], direction, buff);
+        }
+        self.move_to(centre)
+    }
+
+    /// Moves so that the edge in `direction` lines up with the same edge of `other`
+    /// (Manim `align_to(other, direction)`), per axis where `direction` is not zero.
+    pub fn align_to(&self, other: &Mob, direction: P) -> Mob {
+        let (target, here) = (other.critical(direction), self.critical(direction));
+        let mut v = [0.0; 2];
+        for k in 0..2 {
+            if direction[k] != 0.0 {
+                v[k] = target[k] - here[k];
+            }
+        }
+        self.shift(v)
+    }
+
+    /// Moves so that the critical point in `edge` lands on `point` (Manim
+    /// `move_to(point, aligned_edge=edge)`).
+    pub fn move_to_aligned(&self, point: P, edge: P) -> Mob {
+        let here = self.critical(edge);
+        self.shift(point.sub(here))
+    }
+
+    /// Stretches to the bounding box of `other` and moves onto it (Manim
+    /// `replace(other, stretch=True)`).
+    pub fn replace_stretched(&self, other: &Mob) -> Mob {
+        self.stretch_to_fit_width(other.width(), [0.0, 0.0]);
+        self.stretch_to_fit_height(other.height(), [0.0, 0.0]);
+        self.move_to_mob(other)
+    }
+
+    /// A point at proportion `alpha` of the arc length of the node's own path (Manim
+    /// `point_from_proportion`).
+    pub fn point_from_proportion(&self, alpha: f64) -> P {
+        self.node().path.point_from_proportion(alpha)
+    }
+
+    /// Moves the node's own straight path so it runs from `start` to `end` (Manim
+    /// `put_start_and_end_on`): the path is rotated and scaled about its start.
+    pub fn put_start_and_end_on(&self, start: P, end: P) -> Mob {
+        let (s0, e0) = (self.start(), self.node().path.last_point().unwrap_or_default());
+        let v0 = e0.sub(s0);
+        let v1 = end.sub(start);
+        let n0 = v0.norm();
+        if n0 < 1e-12 {
+            return self.shift(start.sub(s0));
+        }
+        let k = v1.norm() / n0;
+        let angle = v1[1].atan2(v1[0]) - v0[1].atan2(v0[0]);
+        let (s, c) = angle.sin_cos();
+        self.apply_points(|p| {
+            let d = p.sub(s0).mul(k);
+            start.add([d[0] * c - d[1] * s, d[0] * s + d[1] * c])
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::shapes::rectangle;
+
+    #[test]
+    fn placing() {
+        let r = rectangle(2.0, 1.0).move_to([1.0, 1.0]);
+        assert_eq!(r.get_center(), [1.0, 1.0]);
+        let s = rectangle(1.0, 1.0).next_to(&r, [0.0, 1.0], 0.25);
+        assert!((s.bottom() - 1.75).abs() < 1e-9);
+        let c = rectangle(1.0, 1.0).to_corner([-1.0, 1.0], 0.5);
+        assert!((c.left() + FRAME_WIDTH / 2.0 - 0.5).abs() < 1e-9);
+        assert!((c.top() - 3.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn family_order_is_preorder() {
+        let a = rectangle(1.0, 1.0);
+        let b = rectangle(1.0, 1.0);
+        let inner = Mob::group([b.clone()]);
+        let g = Mob::group([inner.clone(), a.clone()]);
+        assert_eq!(g.family(), vec![g.clone(), inner, b, a]);
+    }
+
+    #[test]
+    fn updaters_run_unless_suspended() {
+        let r = rectangle(1.0, 1.0);
+        r.add_updater(|m, dt| {
+            m.shift([dt, 0.0]);
+        });
+        r.update(0.5);
+        assert!((r.x() - 0.5).abs() < 1e-9);
+        r.suspend_updating();
+        r.update(0.5);
+        assert!((r.x() - 0.5).abs() < 1e-9);
+        assert_eq!(r.copy().node().updaters.len(), 0);
+    }
+
+    #[test]
+    fn arrange_and_align() {
+        let g = Mob::group([rectangle(1.0, 1.0), rectangle(1.0, 1.0)]).arrange([0.0, -1.0], 0.5);
+        assert!((g.height() - 2.5).abs() < 1e-9);
+        assert!(g.get_center()[1].abs() < 1e-9);
+        let a = rectangle(1.0, 1.0).shift([3.0, 2.0]);
+        let b = rectangle(2.0, 2.0).align_to(&a, [0.0, 1.0]);
+        assert!((b.top() - a.top()).abs() < 1e-9 && b.x().abs() < 1e-9);
+        let l = crate::shapes::line([0.0, 0.0], [1.0, 0.0])
+            .put_start_and_end_on([1.0, 1.0], [1.0, 3.0]);
+        assert!((l.end()[1] - 3.0).abs() < 1e-9 && (l.end()[0] - 1.0).abs() < 1e-9);
+    }
+}
+
+impl Mob {
+    /// Manim's `arrange_in_grid(rows, cols, buff=buff)`: children fill the grid row by
+    /// row; each row is as tall and each column as wide as its biggest member; members
+    /// are centred in their cells and the grid keeps the group's centre.
+    pub fn arrange_in_grid(&self, rows: usize, cols: usize, buff: f64) -> Mob {
+        let children = self.children();
+        let start = self.get_center();
+        let mut heights = vec![0.0f64; rows];
+        let mut widths = vec![0.0f64; cols];
+        for (i, c) in children.iter().enumerate() {
+            let (r, k) = (i / cols, i % cols);
+            if r >= rows {
+                break;
+            }
+            heights[r] = heights[r].max(c.height());
+            widths[k] = widths[k].max(c.width());
+        }
+        let mut y = 0.0;
+        for (i, c) in children.iter().enumerate() {
+            let (r, k) = (i / cols, i % cols);
+            if r >= rows {
+                break;
+            }
+            if k == 0 && r > 0 {
+                y -= heights[r - 1] / 2.0 + buff + heights[r] / 2.0;
+            }
+            let x: f64 = widths[..k].iter().map(|w| w + buff).sum::<f64>() + widths[k] / 2.0;
+            c.move_to([x, y]);
+        }
+        self.move_to(start)
+    }
+}
+
+#[cfg(test)]
+mod grid_tests {
+    use super::*;
+    use crate::shapes::rectangle;
+
+    #[test]
+    fn grid_rows_and_columns() {
+        let g = Mob::group((0..6).map(|_| rectangle(1.0, 0.5)));
+        g.arrange_in_grid(2, 3, 0.25);
+        assert!((g.width() - 3.5).abs() < 1e-9);
+        assert!((g.height() - 1.25).abs() < 1e-9);
+        assert_eq!(g.get_center(), [0.0, 0.0]);
+        // Row by row: child 1 is right of child 0, child 3 below child 0.
+        assert!((g.child(1).x() - g.child(0).x() - 1.25).abs() < 1e-9);
+        assert!((g.child(0).y() - g.child(3).y() - 0.75).abs() < 1e-9);
+    }
+}

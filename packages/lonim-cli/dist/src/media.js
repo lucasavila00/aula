@@ -1,0 +1,94 @@
+// ffmpeg, and the assembly of a video from its sections with the narration audio and the
+// subtitles, with the length and sync checks. The ffmpeg binary is `ffmpeg` on PATH.
+import path from "node:path";
+import { expectedFrames, speechStart } from "./narration.js";
+import { run } from "./process.js";
+import { roundEven, two } from "./progress.js";
+/** Runs ffmpeg quietly with `args`; the error has ffmpeg's message. */
+export async function ffmpeg(capabilities, args) {
+    const ran = await run(capabilities, "ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", ...args]);
+    if (ran.code !== 0)
+        throw new Error(`ffmpeg failed: ${ran.stderr.trim()}`);
+}
+/** The length of a media file in seconds, as ffmpeg reports it. */
+export async function duration(capabilities, file) {
+    const { stderr } = await run(capabilities, "ffmpeg", ["-i", file]);
+    const stamp = stderr.split("Duration: ")[1]?.split(",")[0];
+    if (stamp === undefined)
+        throw new Error(`${file}: ffmpeg reports no duration`);
+    const [h, m, s, ...rest] = stamp.split(":").map((p) => Number(p.trim()));
+    if (h === undefined || m === undefined || s === undefined || rest.length || [h, m, s].some(Number.isNaN)) {
+        throw new Error(`${file}: unreadable duration ${stamp}`);
+    }
+    return h * 3600 + m * 60 + s;
+}
+/** `HH:MM:SS,mmm`. */
+export function srtTime(seconds) {
+    const ms = roundEven(seconds * 1000);
+    const rest = ms % 3_600_000;
+    return `${two(Math.trunc(ms / 3_600_000))}:${two(Math.trunc(rest / 60_000))}:${two(Math.trunc((rest % 60_000) / 1000))},${String(rest % 1000).padStart(3, "0")}`;
+}
+/** SubRip text with one entry per narration cue, timed to its speech. */
+export function subtitles(narration) {
+    const rate = narration.sampleRate;
+    return narration.cues
+        .map((cue, i) => `${String(i + 1)}\n${srtTime(speechStart(cue) / rate)} --> ${srtTime(cue.end_frame / rate)}\n${cue.text}\n`)
+        .join("\n");
+}
+const signed = (x) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}`;
+/** Checks each section video's length against the narration, joins them, muxes the audio and
+ * subtitles and checks sync: `video-silent{suffix}.mp4` and `video{suffix}.mp4` in `directory`.
+ * Returns the final video. */
+export async function assemble(capabilities, directory, narration, videos, fps, suffix) {
+    const lengths = await Promise.all(videos.map((v) => duration(capabilities, v)));
+    for (const [index, video] of videos.entries()) {
+        const expected = expectedFrames(narration, index, fps) / fps;
+        const actual = lengths[index] ?? 0;
+        if (Math.abs(actual - expected) > 1.5 / fps) {
+            const name = path.basename(video, path.extname(video));
+            throw new Error(`${name}: ${actual.toFixed(3)}s rendered, ${expected.toFixed(3)}s expected`);
+        }
+    }
+    const concat = path.join(directory, `concat${suffix}.txt`);
+    await capabilities.fs.writeFile(concat, videos.map((v) => `file '${v}'\n`).join(""));
+    const srt = path.join(directory, "subtitles.srt");
+    await capabilities.fs.writeFile(srt, subtitles(narration));
+    const silent = path.join(directory, `video-silent${suffix}.mp4`);
+    await ffmpeg(capabilities, ["-f", "concat", "-safe", "0", "-i", concat, "-c", "copy", silent]);
+    const final = path.join(directory, `video${suffix}.mp4`);
+    const audio = path.join(directory, "narration.wav");
+    await ffmpeg(capabilities, [
+        "-i",
+        silent,
+        "-i",
+        audio,
+        "-i",
+        srt,
+        "-map",
+        "0:v:0",
+        "-map",
+        "1:a:0",
+        "-map",
+        "2:0",
+        "-c:v",
+        "copy",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "128k",
+        "-c:s",
+        "mov_text",
+        "-metadata:s:s:0",
+        "language=eng",
+        "-movflags",
+        "+faststart",
+        final,
+    ]);
+    const video = await duration(capabilities, silent);
+    const diff = video - narration.durationSeconds;
+    capabilities.log.out(`video ${video.toFixed(2)}s  audio ${narration.durationSeconds.toFixed(2)}s  diff ${signed(diff)}s`);
+    if (Math.abs(diff) > 1 / fps) {
+        throw new Error(`Out of sync: video and audio differ by more than one frame (${final})`);
+    }
+    return final;
+}

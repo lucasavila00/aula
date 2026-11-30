@@ -1,0 +1,11 @@
+# oxfmt formats our JS and TS only: recipe text, storyboards and JSON stay byte for byte.
+**/*.md
+**/*.json
+**/*.jsonc
+**/*.yaml
+**/*.yml
+**/*.html
+**/*.css
+**/generated/
+packages/lonim-cli/web/page/lottie_light.min.js
+**/*.toml

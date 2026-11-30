@@ -1,0 +1,576 @@
+// The commands. Each resolves `true` when clean, `false` when it found problems (it printed
+// them), and throws (Problems or Error) with the reason when it could not run.
+//
+// All commands read the recipe folder and write only its output folder `<output>/<slug>/`.
+import path from "node:path";
+import { guardFindings } from "./guard.js";
+import { assemble } from "./media.js";
+import { narrate as narrateScript } from "./narrate.js";
+import { LOTTIE_FPS, cueWindow, readNarration, sectionAt, sectionSeconds, sectionStart } from "./narration.js";
+import { Parsers } from "./parsers.js";
+import { Problems, diagnosticJson, diagnosticsOf, error, isError, warning, withSources } from "./problems.js";
+import { run } from "./process.js";
+import { Progress, clock } from "./progress.js";
+import { allRecipes, exists, sectionIndex } from "./recipe.js";
+import { grab, motion, parallel, pngs, stillTimes, tile } from "./stills.js";
+import { narrationOrEstimate, placeText, scriptView, sectionMarkdown, sectionProblems, sectionText, storyboardView, texts, todos, writeScript, } from "./texts.js";
+/** Frames per second of the final video. */
+export const FINAL_FPS = 15;
+/** Frames per second of drafts (`render --draft`, `section` without `--final`). */
+export const DRAFT_FPS = 5;
+const seconds = (capabilities) => capabilities.clock.now() / 1000;
+/** The text of thrown problems: each diagnostic rendered, as the Rust tools printed them. */
+export function problemsText(capabilities, e) {
+    return diagnosticsOf(e)
+        .map((d) => capabilities.engine.renderDiagnostic(d))
+        .join("\n")
+        .trimEnd();
+}
+// A reason for `build`'s stop line: the message of a plain error, the rendered problems.
+function reason(capabilities, e) {
+    if (e instanceof Problems)
+        return problemsText(capabilities, e);
+    return e instanceof Error ? e.message : String(e);
+}
+/** Prints diagnostics rendered, one after the other. */
+function printDiagnostics(capabilities, diagnostics) {
+    for (const d of diagnostics)
+        capabilities.log.out(capabilities.engine.renderDiagnostic(d));
+}
+/** The `--json` document of diagnostics (without the extra fields of a command). */
+function document(command, recipe, diagnostics) {
+    const errors = diagnostics.filter(isError).length;
+    return {
+        command,
+        recipe,
+        diagnostics: diagnostics.map(diagnosticJson),
+        summary: { errors, warnings: diagnostics.length - errors },
+    };
+}
+/** A JSON document with sorted keys, on one line. */
+const sorted = { objectKeyOrder: "sorted" };
+async function narrated(capabilities, recipe) {
+    const file = path.join(recipe.output, "narration.meta.json");
+    if (!(await exists(capabilities, file))) {
+        throw new Error(`No narration in ${recipe.output}; run \`lonim narrate ${recipe.slug}\``);
+    }
+    const narration = await readNarration(capabilities, file);
+    if (recipe.names.length !== narration.sections.length) {
+        throw new Error(`${String(recipe.names.length)} scenes for ${String(narration.sections.length)} sections`);
+    }
+    return { directory: recipe.output, narration, names: recipe.names };
+}
+/** A section line, then its diagnostics. */
+function printSection(capabilities, head, findings) {
+    capabilities.log.out(head);
+    printDiagnostics(capabilities, findings);
+}
+/** Lints or renders one section: builds its Lottie file with every check and, with a `video`,
+ * renders it (the Lottie file next to it, `<name>.json`). Throws the problems that stopped it.
+ * The caller holds the heavy lock around renders. */
+async function buildSection(capabilities, project, recipe, index, narration, options = { fps: FINAL_FPS }) {
+    const started = seconds(capabilities);
+    const early = index > 0 ? await sectionProblems(capabilities, project, recipe, index) : [];
+    if (early.length)
+        throw new Problems(early);
+    const text = index > 0 ? (options.text ?? (await sectionText(capabilities, project, recipe, index))) : null;
+    const video = options.video;
+    const lottiePath = video === undefined ? null : video.replace(/\.mp4$/, ".json");
+    if (video !== undefined)
+        await capabilities.fs.mkdir(path.dirname(video), { recursive: true });
+    // The Lottie file is always at the Lottie rate; `options.fps` is the video's.
+    const built = await capabilities.runner.buildSection(recipe, index, narration.json, {
+        fps: LOTTIE_FPS,
+        lint: false,
+        cues: null,
+        text,
+        lottiePath,
+    });
+    const findings = await withSources(capabilities, project.root, built.diagnostics);
+    if (!built.ok)
+        throw new Problems(findings);
+    const report = { findings, windowStart: null, timing: { total: 0, raster: 0, encode: 0 } };
+    if (video !== undefined && lottiePath !== null) {
+        let range = [0, built.frames];
+        if (options.cues !== undefined) {
+            try {
+                range = cueWindow(narration, index, options.cues, built.frames);
+            }
+            catch (e) {
+                throw new Problems([error("E-CLI-CUES", e instanceof Error ? e.message : String(e))]);
+            }
+            report.windowStart = range[0] / LOTTIE_FPS;
+        }
+        try {
+            const out = await capabilities.native.renderVideo(lottiePath, video, options.fps, range);
+            report.timing.raster = out.raster;
+            report.timing.encode = out.encode;
+        }
+        catch (e) {
+            throw new Problems([error("E-RENDER", e instanceof Error ? e.message : String(e))]);
+        }
+    }
+    report.timing.total = seconds(capabilities) - started;
+    return report;
+}
+/** Runs `f` holding the host's heavy lock. */
+async function withHeavy(capabilities, f) {
+    const release = await capabilities.locks.heavy({});
+    try {
+        return await f();
+    }
+    finally {
+        await release();
+    }
+}
+/** Runs `f` holding the lock of recipe `slug` (a second one fails at once). */
+async function withRecipeLock(capabilities, slug, f) {
+    const release = await capabilities.locks.recipe(slug);
+    try {
+        return await f();
+    }
+    finally {
+        await release();
+    }
+}
+/** Narrates holding the heavy lock (the caller holds the recipe lock). */
+async function speak(capabilities, project, recipe) {
+    const file = await writeScript(capabilities, project, recipe);
+    await withHeavy(capabilities, () => narrateScript(capabilities, file, recipe.output, recipe.readings));
+}
+/** `lonim narrate`: narrates the joined script into the output folder. */
+export async function narrate(capabilities, project, recipe) {
+    await withRecipeLock(capabilities, recipe.slug, () => speak(capabilities, project, recipe));
+    return true;
+}
+/** The findings of `check`: the scene errors of the text pass, or the GUIDE.md rules on its
+ * text (`W-CHECK-*`), with the open todos and the narration length line. */
+async function checkFindings(capabilities, project, recipe) {
+    let all;
+    try {
+        all = await texts(capabilities, project, recipe);
+    }
+    catch (e) {
+        if (e instanceof Problems)
+            return { findings: e.diagnostics, open: 0, length: "" };
+        throw e;
+    }
+    const narration = await narrationOrEstimate(capabilities, project, recipe);
+    const estimate = narration.estimated ? " (estimated from the script; not narrated yet)" : "";
+    const length = `${capabilities.engine.narrationLength(narration.durationSeconds)}${estimate}`;
+    const findings = await withSources(capabilities, project.root, capabilities.engine.check(all, narration.json));
+    const open = all.reduce((sum, t) => sum + todos(t).length, 0);
+    return { findings, open, length };
+}
+/** `lonim check`: the script and storyboard rules of GUIDE.md on the scenes' text. */
+export async function check(capabilities, project, recipe, json) {
+    const { findings, open, length } = await checkFindings(capabilities, project, recipe);
+    if (json) {
+        const doc = { ...document("check", recipe.slug, findings), todos: open, narration: length };
+        capabilities.log.out(JSON.stringify(Parsers.CheckDocument.parse(doc, sorted)));
+        return findings.length === 0;
+    }
+    if (length)
+        capabilities.log.out(length);
+    printDiagnostics(capabilities, findings);
+    const verdict = findings.length === 0 ? "OK" : `${String(findings.length)} problems`;
+    capabilities.log.out(`check ${recipe.slug}: ${verdict} (${String(open)} moves still todo)`);
+    return findings.length === 0;
+}
+/** `lonim script`: the narration script with sources and the scene line of each heading
+ * and paragraph. */
+export async function script(capabilities, project, recipe) {
+    capabilities.log.write(await scriptView(capabilities, project, recipe));
+    return true;
+}
+/** `lonim storyboard`: the storyboard header and every section's notes with lines. */
+export async function storyboard(capabilities, project, recipe) {
+    capabilities.log.write(await storyboardView(capabilities, project, recipe));
+    return true;
+}
+/** `lonim timeline`: each say and move of one section with its line and second. */
+export async function timeline(capabilities, project, recipe, name) {
+    const index = sectionIndex(recipe.names, name);
+    if (index === 0)
+        throw new Error("section 0 is the title card: it has no timeline");
+    const text = await sectionText(capabilities, project, recipe, index);
+    const narration = await narrationOrEstimate(capabilities, project, recipe);
+    if (narration.estimated)
+        capabilities.log.out("(estimated from the script; not narrated yet)");
+    for (const line of capabilities.engine.timeline(narration.json, index, text))
+        capabilities.log.out(line);
+    return true;
+}
+/** `lonim guard`: the spoken text of each section against `reference`. */
+export async function guard(capabilities, project, recipe, reference) {
+    const findings = await guardFindings(capabilities, project, recipe, reference);
+    printDiagnostics(capabilities, findings);
+    const same = findings.length === 0;
+    capabilities.log.out(`guard ${recipe.slug}: ${same ? "the text is unchanged" : "the text changed"}`);
+    return same;
+}
+/** The lint findings of sections `targets` of a narrated recipe, in parallel, in section order;
+ * a failed section has its errors. */
+function lintFindings(capabilities, project, recipe, n, targets) {
+    return Promise.all(targets.map(async (index) => {
+        try {
+            return [index, (await buildSection(capabilities, project, recipe, index, n.narration)).findings];
+        }
+        catch (e) {
+            return [index, diagnosticsOf(e)];
+        }
+    }));
+}
+const indexes = (names, only) => names.flatMap((name, i) => (only.length === 0 || only.includes(name) ? [i] : []));
+/** `lonim lint`: runs every section's scene with all engine checks and no frames. */
+export async function lint(capabilities, project, recipe, only, json) {
+    const n = await narrated(capabilities, recipe);
+    const results = await lintFindings(capabilities, project, recipe, n, indexes(n.names, only));
+    const clean = results.every(([, f]) => f.length === 0);
+    if (json) {
+        const doc = document("lint", recipe.slug, results.flatMap(([, f]) => f));
+        capabilities.log.out(JSON.stringify(Parsers.DiagnosticsDocument.parse(doc, sorted)));
+        return clean;
+    }
+    for (const [index, findings] of results) {
+        printSection(capabilities, `${n.names[index] ?? ""}: ${findings.some(isError) ? "FAILED" : "ok"}`, findings);
+    }
+    capabilities.log.out(clean ? "lint: clean" : "lint: fix the problems above");
+    return clean;
+}
+/** `lonim validate`: every check that does not render, on every recipe of the project. */
+export async function validate(capabilities, project, json) {
+    const recipes = await allRecipes(capabilities, project);
+    const main = (await run(capabilities, "git", ["rev-parse", "--verify", "--quiet", "origin/main"], { cwd: project.root }))
+        .code === 0;
+    const all = [];
+    const rows = [];
+    for (const recipe of recipes) {
+        const { findings, open } = await checkFindings(capabilities, project, recipe);
+        // Lint needs a narration of this text.
+        const lintable = !findings.some((d) => isError(d) || d.code === "W-CHECK-NARRATION-STALE") &&
+            (await exists(capabilities, path.join(recipe.output, "narration.meta.json")));
+        if (lintable) {
+            try {
+                const n = await narrated(capabilities, recipe);
+                const results = await lintFindings(capabilities, project, recipe, n, indexes(n.names, []));
+                findings.push(...results.flatMap(([, f]) => f));
+            }
+            catch (e) {
+                const why = e instanceof Error ? e.message : String(e);
+                findings.push(warning("W-CHECK-NARRATION-STALE", `lint skipped: ${why}`, {
+                    hint: "run `lonim narrate <recipe>` again",
+                }));
+            }
+        }
+        if (main)
+            findings.push(...(await guardFindings(capabilities, project, recipe, "origin/main")));
+        const errors = findings.filter(isError).length;
+        rows.push({ recipe: recipe.slug, errors, warnings: findings.length - errors, todos: open });
+        if (!json) {
+            printDiagnostics(capabilities, findings);
+            capabilities.log.out(`${recipe.slug}: ${String(errors)} errors, ${String(findings.length - errors)} warnings, ${String(open)} open todos`);
+        }
+        all.push(...findings);
+    }
+    const errors = all.filter(isError).length;
+    if (json) {
+        const doc = { ...document("validate", null, all), recipes: rows };
+        capabilities.log.out(JSON.stringify(Parsers.ValidateDocument.parse(doc, sorted)));
+    }
+    else {
+        capabilities.log.out(`validate: ${String(recipes.length)} recipes, ${String(errors)} errors, ${String(all.length - errors)} warnings`);
+    }
+    return errors === 0;
+}
+/** The video of a section in a renders folder. */
+const sectionVideo = (folder, name) => path.join(folder, `${name}.mp4`);
+/** Renders sections `targets` in parallel into `folder`, holding the heavy lock; `done` runs
+ * as each one finishes, with its report or the error that stopped it. Resolves with the
+ * seconds the renders took. */
+async function renderSections(capabilities, project, recipe, n, targets, options, done) {
+    await capabilities.native.ensure();
+    return withHeavy(capabilities, async () => {
+        const started = seconds(capabilities);
+        await parallel(targets, capabilities.env.parallelism, async (index) => {
+            const video = sectionVideo(options.folder, n.names[index] ?? "");
+            try {
+                return {
+                    report: await buildSection(capabilities, project, recipe, index, n.narration, { fps: options.fps, video }),
+                };
+            }
+            catch (e) {
+                return { error: e };
+            }
+        }, done);
+        return seconds(capabilities) - started;
+    });
+}
+/** `lonim render`: renders the sections in parallel (all, or `only`), holding the heavy
+ * lock, then assembles the video with its audio and subtitles and checks sync. Returns the
+ * final video. */
+async function render(capabilities, project, recipe, frames, only, draft) {
+    const fps = draft ? DRAFT_FPS : FINAL_FPS;
+    const n = await narrated(capabilities, recipe);
+    const folder = path.join(n.directory, `sections-${String(fps)}fps`);
+    const targets = indexes(n.names, only);
+    const progress = new Progress(targets.reduce((sum, i) => sum + sectionSeconds(n.narration, i), 0), seconds(capabilities));
+    let failed = false;
+    let warnings = 0;
+    await renderSections(capabilities, project, recipe, n, targets, { fps, folder }, (index, result) => {
+        const audio = sectionSeconds(n.narration, index);
+        progress.advance(audio);
+        const name = n.names[index] ?? "";
+        if ("report" in result) {
+            const line = progress.line(seconds(capabilities), `${name}: rendered (${audio.toFixed(0)} s of audio)`);
+            printSection(capabilities, line, result.report.findings);
+            warnings += result.report.findings.length;
+        }
+        else {
+            capabilities.log.out(progress.line(seconds(capabilities), `${name}: FAILED`));
+            capabilities.log.out(problemsText(capabilities, result.error));
+            failed = true;
+        }
+    });
+    if (failed)
+        throw new Error("a section failed (see above)");
+    const videos = n.names.map((name) => sectionVideo(folder, name));
+    const present = await Promise.all(videos.map((v) => exists(capabilities, v)));
+    const missing = n.names.filter((_, i) => present[i] !== true);
+    if (missing.length)
+        throw new Error(`Not rendered yet: [${missing.map((m) => JSON.stringify(m)).join(", ")}]`);
+    const suffix = draft ? "-draft" : "";
+    const final = await assemble(capabilities, n.directory, n.narration, videos, fps, suffix);
+    capabilities.log.out(`Saved ${final}`);
+    if (frames)
+        await saveStills(capabilities, project, recipe, n, path.join(n.directory, `video-silent${suffix}.mp4`));
+    if (warnings > 0)
+        throw new Error(`${String(warnings)} engine warnings: fix them before review`);
+    return final;
+}
+/** `lonim render`: `render` holding the recipe lock. */
+export async function renderCommand(capabilities, project, recipe, frames, only, draft) {
+    await withRecipeLock(capabilities, recipe.slug, () => render(capabilities, project, recipe, frames, only, draft));
+    return true;
+}
+async function saveStills(capabilities, project, recipe, n, silent) {
+    const folder = path.join(n.directory, "frames");
+    const times = stillTimes(n.narration, await texts(capabilities, project, recipe));
+    await grab(capabilities, silent, times, folder, capabilities.env.parallelism);
+    capabilities.log.out(`${String(times.length)} stills in ${folder}`);
+    await sheet(capabilities, recipe);
+}
+/** `lonim stills`: one review still per storyboard move of the final video. */
+export async function stills(capabilities, project, recipe) {
+    const n = await narrated(capabilities, recipe);
+    const silent = path.join(n.directory, "video-silent.mp4");
+    if (!(await exists(capabilities, silent)))
+        throw new Error(`No final render; run \`lonim build ${recipe.slug}\` first`);
+    await capabilities.native.ensure();
+    await saveStills(capabilities, project, recipe, n, silent);
+    return true;
+}
+/** `lonim sheet`: contact sheets of the review stills. */
+export async function sheet(capabilities, recipe) {
+    const folder = path.join(recipe.output, "frames");
+    const frames = await pngs(capabilities, folder);
+    if (frames.length === 0)
+        throw new Error(`No stills in ${folder}; render with --frames first`);
+    await capabilities.native.ensure();
+    for (const out of await tile(capabilities, frames, folder, 3, 3))
+        capabilities.log.out(out);
+    return true;
+}
+/** `lonim section`: lints and renders ONE section, or with `line` only the paragraph that
+ * holds that scene line, into `polish/<section>/` (or `polish/<section>-L<line>/`): the video, a
+ * still at each move, stills every half second and their sheets. */
+export async function section(capabilities, project, recipe, given, finalFps, line) {
+    const n = await narrated(capabilities, recipe);
+    const index = sectionIndex(n.names, given);
+    const name = n.names[index] ?? given;
+    const all = await texts(capabilities, project, recipe);
+    const text = index > 0 ? (all[index - 1] ?? null) : null;
+    let cue = null;
+    if (line !== null) {
+        if (text === null)
+            throw new Error("section 0 (the title card) has no lines");
+        const p = capabilities.engine.paragraphAt(text, line);
+        cue = p === undefined ? 0 : p + 1;
+    }
+    const fps = finalFps ? FINAL_FPS : DRAFT_FPS;
+    const work = path.join(n.directory, "polish", line !== null ? `${name}-L${String(line)}` : name);
+    const options = { fps, text, ...(cue === null ? {} : { cues: String(cue) }) };
+    const checked = await buildSection(capabilities, project, recipe, index, n.narration, options);
+    const video = path.join(work, `${name}.mp4`);
+    await capabilities.native.ensure();
+    const rendered = await withHeavy(capabilities, () => buildSection(capabilities, project, recipe, index, n.narration, { ...options, video }));
+    // A paragraph starts at the first animation at or after its cue.
+    const offset = rendered.windowStart ?? 0;
+    const start = sectionStart(n.narration, index) + offset;
+    const times = stillTimes(n.narration, all)
+        .filter((still) => still.section === index && (cue === null || still.cue === cue))
+        .map((still) => ({ name: still.name, seconds: still.seconds - start }));
+    const frames = path.join(work, "frames");
+    const moveStills = await grab(capabilities, video, times, frames, capabilities.env.parallelism);
+    const sheets = await tile(capabilities, moveStills, frames, 3, 3);
+    const motionSheets = await motion(capabilities, video, path.join(work, "motion"), offset);
+    printSection(capabilities, `${name}: ${checked.findings.length === 0 ? "clean" : "warnings"}`, checked.findings);
+    capabilities.log.out(`video ${video}`);
+    capabilities.log.out(`${String(times.length)} stills; sheets: ${sheets.join(", ")}`);
+    capabilities.log.out(`every 0.5 s: ${String(motionSheets.length)} sheets in ${path.join(work, "motion")}`);
+    return checked.findings.length === 0;
+}
+/** `lonim review-pack`: per section, from the final render: move stills (with `moves.md`),
+ * motion stills, the storyboard notes and the script with its sources. */
+export async function reviewPack(capabilities, project, recipe, only) {
+    const n = await narrated(capabilities, recipe);
+    const onlyIndex = only === null ? null : sectionIndex(n.names, only);
+    const video = path.join(n.directory, "video-silent.mp4");
+    if (!(await exists(capabilities, video)))
+        throw new Error(`No final render; run \`lonim build ${recipe.slug}\` first`);
+    await capabilities.native.ensure();
+    const all = await texts(capabilities, project, recipe);
+    const stillsOfAll = stillTimes(n.narration, all);
+    for (const [index, name] of n.names.entries()) {
+        if (onlyIndex !== null && onlyIndex !== index)
+            continue;
+        const s = sectionAt(n.narration, index);
+        const start = s.startFrame / n.narration.sampleRate;
+        const length = s.endFrame / n.narration.sampleRate - start;
+        const folder = path.join(n.directory, "review", `${String(index).padStart(2, "0")}-${name}`);
+        await capabilities.fs.rm(folder, { recursive: true, force: true });
+        const mine = stillsOfAll.filter((still) => still.section === index);
+        const frames = await grab(capabilities, video, mine, path.join(folder, "frames"), capabilities.env.parallelism);
+        await tile(capabilities, frames, path.join(folder, "frames"), 3, 3);
+        await motion(capabilities, video, path.join(folder, "motion"), 0, [start, length]);
+        const moves = mine
+            .map((still) => `- frames/${still.name}.png ${still.place ? placeText(still.place) : ""}: ${still.note}\n`)
+            .join("");
+        await capabilities.fs.writeFile(path.join(folder, "moves.md"), moves);
+        const text = all[index - 1];
+        if (index > 0 && text) {
+            await capabilities.fs.writeFile(path.join(folder, "storyboard.md"), capabilities.engine.storyboardView("", [text]));
+            await capabilities.fs.writeFile(path.join(folder, "script.md"), sectionMarkdown(capabilities, recipe.title, text));
+        }
+        else {
+            await capabilities.fs.writeFile(path.join(folder, "script.md"), `# ${recipe.title}\n`);
+        }
+        capabilities.log.out(`${folder}: ${String(mine.length)} move stills, motion every 0.5 s`);
+    }
+    return true;
+}
+/** `lonim profile`: renders the recipe (or one section) once into an empty `profile/`
+ * folder at the final frame rate, holding the heavy lock, and prints the render time against
+ * the video length with the split of where the time went. */
+export async function profile(capabilities, project, recipe, only) {
+    const n = await narrated(capabilities, recipe);
+    const targets = only === null ? indexes(n.names, []) : [sectionIndex(n.names, only)];
+    const work = path.join(n.directory, "profile");
+    await capabilities.fs.rm(work, { recursive: true, force: true });
+    await capabilities.fs.mkdir(work, { recursive: true });
+    const reports = [];
+    let failed = false;
+    const elapsed = await renderSections(capabilities, project, recipe, n, targets, { fps: FINAL_FPS, folder: work }, (index, result) => {
+        if ("report" in result)
+            reports.push(result.report);
+        else {
+            capabilities.log.out(`${n.names[index] ?? ""}: FAILED\n${problemsText(capabilities, result.error)}`);
+            failed = true;
+        }
+    });
+    if (failed)
+        return false;
+    const video = targets.reduce((sum, i) => sum + sectionSeconds(n.narration, i), 0);
+    capabilities.log.out(`profile ${recipe.slug}: ${String(targets.length)} section(s) at ${String(FINAL_FPS)} fps: ${clock(elapsed)} for ${clock(video)} of video (${(elapsed / video).toFixed(2)}x real time)`);
+    const sum = (f) => reports.reduce((s, r) => s + f(r.timing), 0);
+    const parts = [
+        ["scene, engine and kit", sum((t) => Math.max(t.total - t.raster - t.encode, 0))],
+        ["rasterizing (velato + vello_cpu)", sum((t) => t.raster)],
+        ["encoding (ffmpeg)", sum((t) => t.encode)],
+    ];
+    const summed = parts.reduce((s, [, x]) => s + x, 0);
+    capabilities.log.out(`time summed over the sections (they render in parallel): ${summed.toFixed(1)} s`);
+    for (const [part, time] of parts) {
+        const share = (100 * time) / (summed > 0 ? summed : 1);
+        capabilities.log.out(`  ${part.padEnd(36)} ${time.toFixed(1).padStart(8)} s ${share.toFixed(0).padStart(4)}%`);
+    }
+    capabilities.log.out(`videos: ${work}`);
+    return true;
+}
+const mark = (s) => (s === true ? "ok" : s === false ? "changed" : "-");
+/** True when the recipe folder is on `origin/main` unchanged (videos merge only after their
+ * review); null while it is not on `origin/main`. */
+async function reviewed(capabilities, recipe) {
+    const git = (args) => run(capabilities, "git", args, { cwd: recipe.folder });
+    const tracked = await git(["ls-tree", "-r", "--name-only", "origin/main", "--", "."]);
+    if (!tracked.stdout.split("\n").some((l) => l.endsWith("/scene.ts")))
+        return null;
+    const same = (await git(["diff", "--quiet", "origin/main", "--", "."])).code === 0;
+    const untracked = await git(["ls-files", "--others", "--exclude-standard", "."]);
+    return same && untracked.stdout.trim() === "";
+}
+/** The open `todo` moves of a recipe as lines; throws when its scenes do not run. */
+async function todoLines(capabilities, project, recipe) {
+    return (await texts(capabilities, project, recipe)).flatMap((t) => todos(t).map((m) => `${placeText(m.place)}: todo ${m.note}`));
+}
+/** `lonim status`: each recipe's open todos and stages, and the next step. */
+export async function status(capabilities, project, recipes) {
+    const stages = ["todo", "narrated", "rendered", "reviewed"];
+    const width = Math.max(6, ...recipes.map((r) => r.slug.length));
+    capabilities.log.out(`${"recipe".padEnd(width)}  ${stages.map((s) => s.padEnd(8)).join("  ")}  next`);
+    const opens = await Promise.all(recipes.map((r) => todoLines(capabilities, project, r).catch(() => null)));
+    for (const [i, recipe] of recipes.entries()) {
+        const open = opens[i] ?? null;
+        const todo = open === null ? "error" : open.length === 0 ? "ok" : String(open.length);
+        const states = [
+            (await exists(capabilities, path.join(recipe.output, "narration.meta.json"))) ? true : null,
+            (await exists(capabilities, path.join(recipe.output, "video.mp4"))) ? true : null,
+            await reviewed(capabilities, recipe),
+        ];
+        const pending = todo !== "ok" ? "animate" : (stages.slice(1).find((_, k) => states[k] !== true) ?? "done");
+        const row = [todo.padEnd(8), ...states.map((s) => mark(s).padEnd(8))];
+        capabilities.log.out(`${recipe.slug.padEnd(width)}  ${row.join("  ")}  ${pending}`);
+    }
+    return true;
+}
+/** `lonim build`: narrate, check, lint, render; it stops at the first failure, and before
+ * it starts while a move is still `todo`. */
+export async function build(capabilities, project, recipe) {
+    const slug = recipe.slug;
+    const stop = (step, why) => new Problems([error(`E-BUILD-${step.toUpperCase()}`, `build ${slug}: stopped at ${step}: ${why}`)]);
+    let open;
+    try {
+        open = await todoLines(capabilities, project, recipe);
+    }
+    catch (e) {
+        throw stop("todo", reason(capabilities, e));
+    }
+    if (open.length) {
+        for (const line of open)
+            capabilities.log.out(line);
+        throw stop("todo", `${String(open.length)} moves have no animation yet`);
+    }
+    return withRecipeLock(capabilities, slug, async () => {
+        const started = seconds(capabilities);
+        const elapsed = () => clock(seconds(capabilities) - started);
+        const attempt = async (step, f) => {
+            capabilities.log.out(`== ${step} (${elapsed()} elapsed)`);
+            try {
+                return await f();
+            }
+            catch (e) {
+                throw stop(step, reason(capabilities, e));
+            }
+        };
+        await attempt("narrate", () => speak(capabilities, project, recipe));
+        if (!(await attempt("check", () => check(capabilities, project, recipe, false)))) {
+            throw stop("check", "fix the script and storyboard problems above");
+        }
+        if (!(await attempt("lint", () => lint(capabilities, project, recipe, [], false)))) {
+            throw stop("lint", "fix the scene problems above");
+        }
+        const video = await attempt("render", () => render(capabilities, project, recipe, false, [], false));
+        capabilities.log.out(`build ${slug}: ${video} (${elapsed()} elapsed)`);
+        return true;
+    });
+}

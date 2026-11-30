@@ -1,0 +1,21 @@
+[package]
+name = "lonim-render"
+description = "The native tool of lonim: Lottie to frames (velato + vello_cpu) and MP4 (ffmpeg), PNG stills, contact sheets, and the process locks."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "lonim-render"
+path = "src/main.rs"
+
+[dependencies]
+lonim-core.workspace = true
+lonim-lock.workspace = true
+velato = { version = "0.12", default-features = false }
+vello_cpu = { version = "0.4", default-features = false, features = ["std", "png", "u8_pipeline"] }
+
+[lints]
+workspace = true

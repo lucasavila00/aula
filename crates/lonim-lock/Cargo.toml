@@ -1,0 +1,11 @@
+[package]
+name = "lonim-lock"
+description = "The process locks of lonim: the host-wide heavy lock and one render per recipe."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true

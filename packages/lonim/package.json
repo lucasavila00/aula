@@ -1,0 +1,52 @@
+{
+  "name": "@beff/lonim",
+  "version": "0.0.0",
+  "type": "module",
+  "description": "The lonim engine for narrated explainer videos: the Manim CE API, defineScene and runScene over a Rust WebAssembly component. Scenes and kits import it; the lonim command is @beff/lonim-cli.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucasavila00/lonim.git",
+    "directory": "packages/lonim"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./text": "./src/text.ts",
+    "./errors": "./src/errors.ts",
+    "./build": "./scripts/engine-build.ts"
+  },
+  "files": [
+    "dist",
+    "GUIDE.md",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./text": {
+        "types": "./dist/text.d.ts",
+        "default": "./dist/text.js"
+      },
+      "./errors": {
+        "types": "./dist/errors.d.ts",
+        "default": "./dist/errors.js"
+      }
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "prepare": "node scripts/engine-build.ts",
+    "build:engine": "node scripts/engine-build.ts",
+    "build": "tsc -p tsconfig.build.json && node scripts/dist.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@beff/client": "^1.0.1"
+  }
+}

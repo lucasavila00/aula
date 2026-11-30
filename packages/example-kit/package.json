@@ -1,0 +1,18 @@
+{
+  "name": "example-kit",
+  "private": true,
+  "description": "An example userspace kit for lonim: a palette and theme, BalanceSheet and the few components that the example recipes use. A real project keeps its own kit; this one uses the lonim package like any user.",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "prepare": "beff -p beff.json",
+    "build:parsers": "beff -p beff.json",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@beff/client": "^1.0.1",
+    "@beff/lonim": "workspace:*"
+  }
+}

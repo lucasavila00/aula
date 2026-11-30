@@ -1,0 +1,13 @@
+{
+  "name": "web-tests",
+  "private": true,
+  "description": "Playwright tests of the lonim web player, against the examples.",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@beff/lonim": "workspace:*"
+  }
+}

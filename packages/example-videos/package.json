@@ -1,0 +1,13 @@
+{
+  "name": "example-videos",
+  "private": true,
+  "type": "module",
+  "description": "Example videos for lonim: one full recipe (recipes/) and small, fast examples (examples/).",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "example-kit": "workspace:*",
+    "@beff/lonim": "workspace:*"
+  }
+}
