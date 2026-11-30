@@ -17,7 +17,6 @@ import type { Capabilities } from "@beff/diy";
 import type {
   ClockCapability,
   EngineCapability,
-  EnvCapability,
   FsCapability,
   LocksCapability,
   LogCapability,
@@ -35,7 +34,6 @@ import type { Chapter, Progress } from "./types.ts";
 type StreamCapabilities = Capabilities<
   | ClockCapability
   | EngineCapability
-  | EnvCapability
   | FsCapability
   | LocksCapability
   | LogCapability
@@ -188,13 +186,7 @@ function errorText(capabilities: Capabilities<EngineCapability>, error: unknown)
 
 async function stream(
   capabilities: Capabilities<
-    | EngineCapability
-    | EnvCapability
-    | FsCapability
-    | LocksCapability
-    | LogCapability
-    | RunnerCapability
-    | SpawnCapability
+    EngineCapability | FsCapability | LocksCapability | LogCapability | RunnerCapability | SpawnCapability
   >,
   workspace: Workspace,
   project: Project,

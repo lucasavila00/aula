@@ -1,8 +1,9 @@
-import { spawn } from "node:child_process";
-import { once } from "node:events";
-import { fileURLToPath } from "node:url";
+import * as fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
+import { createLocks } from "../../lonim-cli/src/locks.ts";
 import { EXAMPLES } from "../examples.ts";
 
 // One build of the first example project (packages/example-videos/examples), from scratch,
@@ -40,20 +41,20 @@ const progress = async (request: APIRequestContext): Promise<Progress> => {
   const body: Progress = await (await request.get(`/progress/${slug}`)).json();
   return body;
 };
-// Asks for the host's heavy lock with the native tool. `locked` resolves once it is held;
-// `release` frees it and resolves when the lock child has exited (the lock is free).
+// Asks for the host's heavy lock, as another job would. `locked` resolves once it is held;
+// `release` frees it.
 const holdHeavy = (): { locked: Promise<void>; release: () => Promise<void> } => {
-  const tool = fileURLToPath(new URL("../../../target/release/lonim-render", import.meta.url));
-  const child = spawn(tool, ["lock", "heavy"], { stdio: ["pipe", "pipe", "inherit"] });
-  const exited = once(child, "exit");
-  const locked = once(child.stdout, "data").then(([line]) => {
-    expect(String(line).trim()).toBe("locked");
-  });
+  const locks = createLocks(
+    { fs, log: { out: () => undefined, write: () => undefined, err: () => undefined } },
+    { heavy: path.join(os.homedir(), ".cache/lonim/heavy.lock"), projects: ".cache/lonim" },
+  );
+  const held = locks.heavy({});
   return {
-    locked,
+    locked: held.then(() => undefined),
     release: async () => {
-      child.stdin.end();
-      await exited;
+      await (
+        await held
+      )();
     },
   };
 };

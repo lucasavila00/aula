@@ -22,7 +22,6 @@ import type { Capabilities } from "@beff/diy";
 import type {
   ClockCapability,
   EngineCapability,
-  EnvCapability,
   FsCapability,
   LocksCapability,
   LogCapability,
@@ -38,7 +37,6 @@ import type { Progress, Videos } from "./types.ts";
 type WebCapabilities = Capabilities<
   | ClockCapability
   | EngineCapability
-  | EnvCapability
   | FsCapability
   | LocksCapability
   | LogCapability

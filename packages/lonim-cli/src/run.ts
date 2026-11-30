@@ -9,7 +9,7 @@ import type {
   FsCapability,
   LocksCapability,
   LogCapability,
-  NativeCapability,
+  RenderCapability,
   RunnerCapability,
   SpawnCapability,
 } from "./capabilities.ts";
@@ -107,7 +107,7 @@ export async function run(
     | FsCapability
     | LocksCapability
     | LogCapability
-    | NativeCapability
+    | RenderCapability
     | RunnerCapability
     | SpawnCapability
   >,

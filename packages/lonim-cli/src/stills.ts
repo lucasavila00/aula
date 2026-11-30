@@ -1,12 +1,12 @@
 // Review stills: one at each move (named by its scene line), one every half second, and contact
-// sheets (the native tool) that tile them with their names.
+// sheets (the renderer) that tile them with their names.
 
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
 import type { Location, ChapterText } from "@beff/lonim/text";
-import type { FsCapability, NativeCapability, SpawnCapability } from "./capabilities.ts";
+import type { FsCapability, RenderCapability, SpawnCapability } from "./capabilities.ts";
 import { ffmpeg } from "./media.ts";
 import type { Narration } from "./narration.ts";
 import { chapterCues, speechStart } from "./narration.ts";
@@ -178,7 +178,7 @@ export async function grab(
 /** Writes `sheet-NN.jpg` files that tile `frames` `cols`×`rows` with their names into `folder`
  * (old sheets removed); returns their paths. */
 export async function tile(
-  capabilities: Capabilities<FsCapability | NativeCapability>,
+  capabilities: Capabilities<FsCapability | RenderCapability>,
   frames: readonly string[],
   folder: string,
   cols: number,
@@ -186,7 +186,7 @@ export async function tile(
 ): Promise<string[]> {
   await clear(capabilities, folder, (name) => !(name.startsWith("sheet-") && name.endsWith(".jpg")));
   if (frames.length === 0) return [];
-  return capabilities.native.sheets(frames, folder, cols, rows);
+  return capabilities.render.sheets(frames, folder, cols, rows);
 }
 
 /** Stills every half second into `folder` (emptied first), named by chapter time `t<s>s.png`
@@ -194,7 +194,7 @@ export async function tile(
  * miss defects mid-motion and the final state, so reviews also look at these. Returns the
  * sheet paths. */
 export async function motion(
-  capabilities: Capabilities<FsCapability | NativeCapability | SpawnCapability>,
+  capabilities: Capabilities<FsCapability | RenderCapability | SpawnCapability>,
   video: string,
   folder: string,
   offset: number,

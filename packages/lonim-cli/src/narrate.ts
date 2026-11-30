@@ -4,7 +4,7 @@
 // provider elsewhere) as a child process. It writes `narration.wav` and `narration.meta.json`
 // (the word timings). `startNarrator` keeps one such process to narrate
 // single chapters in any order (`lonim web`). The caller holds the host's heavy lock while the
-// child narrates; the child is told so (LONIM_JOB_HEAVY) and does not wait for it.
+// child narrates.
 
 import path from "node:path";
 import readline from "node:readline";
@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
 
-import type { EnvCapability, FsCapability, LogCapability, SpawnCapability } from "./capabilities.ts";
+import type { FsCapability, LogCapability, SpawnCapability } from "./capabilities.ts";
 import type { ChapterMeta } from "./parsers.ts";
 import { Parsers } from "./parsers.ts";
 import { status } from "./process.ts";
@@ -28,14 +28,13 @@ function uvArgs(script: string, rest: readonly string[]): string[] {
 /** Narrates `script` into `destination`. A failure leaves
  * the previous outputs in place. Run from the repository root. */
 export function narrate(
-  capabilities: Capabilities<EnvCapability | SpawnCapability>,
+  capabilities: Capabilities<SpawnCapability>,
   script: string,
   destination: string,
 ): Promise<void> {
   const args = uvArgs(script, ["--destination", destination]);
-  const env = { ...capabilities.env.variables, LONIM_JOB_HEAVY: String(capabilities.env.pid) };
   return new Promise((resolve, reject) => {
-    const child = capabilities.spawn("uv", args, { env, stdio: "inherit" });
+    const child = capabilities.spawn("uv", args, { stdio: "inherit" });
     child.on("error", (e) => {
       reject(new Error(`cannot run uv (narrate.py): ${e.message}`));
     });
@@ -64,13 +63,12 @@ export interface Narrator {
 /** Starts narrating `script` with `narrate.py --serve`, the
  * chapters' samples passed through `folder`; resolves once the model is loaded. */
 export async function startNarrator(
-  capabilities: Capabilities<EnvCapability | FsCapability | LogCapability | SpawnCapability>,
+  capabilities: Capabilities<FsCapability | LogCapability | SpawnCapability>,
   script: string,
   folder: string,
 ): Promise<Narrator> {
   const args = uvArgs(script, ["--serve", folder]);
-  const env = { ...capabilities.env.variables, LONIM_JOB_HEAVY: String(capabilities.env.pid) };
-  const child = capabilities.spawn("uv", args, { env, stdio: ["pipe", "pipe", "inherit"] });
+  const child = capabilities.spawn("uv", args, { stdio: ["pipe", "pipe", "inherit"] });
   const lines = readline.createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   const exit = new Promise<string>((resolve) => {
     child.on("error", (e) => {

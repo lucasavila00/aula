@@ -10,7 +10,7 @@
 - Tests use plain fake capabilities. Mocks are forbidden in TypeScript (`.oxlintrc.json`).
 - Beff validates the data that crosses a boundary (JSON files, child process output, HTTP).
 - Keep inference imports lazy in `narrate.py`.
-- Get process locks only through `lonim-lock` (the native tool) and `narration/heavy.py`.
+- Get process locks only through `packages/lonim-cli/src/locks.ts`.
 - Hard-wire good defaults. Do not add settings, flags or version fields unless something must vary.
 
 ## Work
