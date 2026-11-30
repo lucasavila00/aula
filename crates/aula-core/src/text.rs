@@ -154,6 +154,7 @@ pub fn text(content: &str, size: f64, color: Color, bold: bool) -> Mob {
         .collect();
     let info = TextInfo {
         text: content.chars().filter(|c| !c.is_whitespace()).collect(),
+        content: content.to_string(),
         size,
         initial_height: 0.0,
     };

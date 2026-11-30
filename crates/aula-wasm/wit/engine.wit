@@ -71,6 +71,14 @@ interface host {
 interface engine {
   use types.{point, color, diagnostic, location, note, chapter-text};
 
+  /// One object on screen: the chapter line of the call that first showed it, its text as
+  /// written (empty for a shape) and the corners of its bounds when the paragraph first
+  /// showed it.
+  record shown { place: location, text: string, low: point, high: point }
+  /// What was on screen while one paragraph played: the texts (`Text`, not code or
+  /// formulas), one for each distinct text, and the dashed shapes.
+  record screen { texts: list<shown>, dashed: list<shown> }
+
   enum rate-func { linear, smooth, rush-into, rush-from, slow-into, double-smooth, there-and-back }
 
   /// One node of the picture tree, shared: handles of one node point at the same node.
@@ -330,6 +338,8 @@ interface engine {
     problems: func() -> list<diagnostic>;
     /// The lint findings, after `finish`.
     report: func() -> list<diagnostic>;
+    /// What was on screen while each paragraph played, in order (render pass, after `finish`).
+    screens: func() -> list<screen>;
     /// The Lottie document (JSON text) of the render pass.
     lottie: func() -> string;
     frames: func() -> u32;

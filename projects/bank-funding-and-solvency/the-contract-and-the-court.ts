@@ -189,12 +189,7 @@ export default defineChapter({
           slots = m
             .VGroup(
               ...[0, 1].map(() =>
-                m.DashedVMobject(
-                  m.Rectangle({ width: 1.6, height: 0.75 }).setStroke(kit.INK, { width: 2, opacity: 1 }),
-                  {
-                    numDashes: 20,
-                  },
-                ),
+                m.Rectangle({ width: 1.6, height: 0.75 }).setStroke(kit.INK, { width: 2, opacity: 1 }),
               ),
             )
             .arrange(m.DOWN, { buff: 0.55 })
@@ -307,7 +302,7 @@ export default defineChapter({
         );
       }),
       say`a rescue of the bank can still leave its investors with nothing.`,
-      show`the AT1 rung on the ladder empties to a dashed red outline while the rungs around it stay whole`((s) => {
+      show`the AT1 rung on the ladder empties to a red outline while the rungs around it stay whole`((s) => {
         const size = ladder.rung(1).submobjects[1].fontSize;
         s.play(ladder.erase(1, "AT1", size), { runTime: 1 });
       }),

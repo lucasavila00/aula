@@ -105,3 +105,62 @@ test("a kit adds its own findings", () => {
     ]
   `);
 });
+
+/** A one-paragraph recap chapter whose one move runs `move`. */
+const onScreen = (move: (s: m.Scene) => void) =>
+  defineChapter({
+    heading: "Two squares",
+    metaphor: "a square tiled with unit squares",
+    rows: () => [
+      paragraph`the area grows four times.`({ sources: ["recap"] }),
+      say`So the square with sides of two holds four unit squares.`,
+      show`the square appears with its names`(move),
+    ],
+  });
+
+test("a text on screen has at most three words and does not repeat the narration", () => {
+  const texts = onScreen((s) => {
+    s.play(
+      m.FadeIn(m.Text("area 4", { fontSize: 24 }).moveTo([-4, 2])),
+      m.FadeIn(m.Text("one big square of four", { fontSize: 24 }).moveTo([-4, 0])),
+      m.FadeIn(m.Text("holds four unit", { fontSize: 24 }).moveTo([-4, -2])),
+      m.FadeIn(m.Code({ codeString: "const side = two * one;" }).moveTo([3, 2])),
+      m.FadeIn(m.MathTex("a = s \\cdot s \\text{ for every square}").moveTo([3, -2])),
+      { runTime: 0.5 },
+    );
+  });
+  expect(diagnostics(texts)).toMatchInlineSnapshot(`
+    {
+      "check": [],
+      "lint": [
+        "warning line 108: text on screen over 3 words: "one big square of four"; make it shorter",
+        "warning line 108: text on screen repeats the narration: "holds four unit"; use other words",
+      ],
+    }
+  `);
+});
+
+/** A chapter with a dashed square and the text `label` at `at`. */
+const dashed = (label: string, at: m.Point) =>
+  onScreen((s) => {
+    const square = m.DashedVMobject(m.Square({ sideLength: 2 }));
+    s.play(m.Create(square), m.FadeIn(m.Text(label, { fontSize: 24 }).moveTo(at)), { runTime: 0.5 });
+  });
+
+test("a dashed shape needs an attribution text near it", () => {
+  expect({
+    near: diagnostics(dashed("Smith's view", [0, 1.4])).lint,
+    far: diagnostics(dashed("Smith's view", [5, 3])).lint,
+    other: diagnostics(dashed("side 2", [0, 1.4])).lint,
+  }).toMatchInlineSnapshot(`
+    {
+      "far": [
+        "warning line 123: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
+      ],
+      "near": [],
+      "other": [
+        "warning line 123: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
+      ],
+    }
+  `);
+});
