@@ -9,7 +9,7 @@ import { describe, expect, test } from "vitest";
 import type { FsCapability } from "./capabilities.ts";
 import { subtitles } from "./media.ts";
 import { cueWindow, parseNarration } from "./narration.ts";
-import { Progress, clock } from "./progress.ts";
+import { Progress } from "./progress.ts";
 import { findWorkspace, header, pickProject, projectsOf, chapterIndex } from "./project.ts";
 import { parse } from "./run.ts";
 
@@ -83,13 +83,11 @@ describe("lonim CLI", () => {
     );
   });
 
-  test("the clock reads minutes and hours, and the estimate follows the rate so far", () => {
-    expect(clock(75.4)).toBe("1:15");
-    expect(clock(3725)).toBe("1:02:05");
-    const p = new Progress(300, 0);
-    expect(p.line(0, "S0")).toBe("[0:00 elapsed, ? left] S0");
-    p.advance(100);
-    expect(p.line(60, "S1")).toBe("[1:00 elapsed, 2:00 left] S1");
+  test("progress counts the items done, with no times", () => {
+    const p = new Progress(3);
+    expect(p.line("S0")).toBe("[0/3] S0");
+    p.advance();
+    expect(p.line("S1")).toBe("[1/3] S1");
   });
 
   test("cues select a frame window of the chapter", () => {

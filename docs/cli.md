@@ -38,7 +38,7 @@ Each command reads the project's modules and writes only to its output folder, `
 3. `lint`: refer to [lint](#lint). It fails on each open move (`E-CHAPTER-OPEN-MOVE`).
 4. `render`: refer to [render](#render).
 
-The output is `video.mp4`. Each step prints a line `== <step> (<time> elapsed)`.
+The output is `video.mp4`. Each step prints a line `== <step>`.
 
 ## validate
 
