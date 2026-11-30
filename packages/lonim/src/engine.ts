@@ -389,10 +389,6 @@ export class Mobject {
   getFillOpacity(): number {
     return raw(this).fillOpacity();
   }
-  /** The fill opacity as drawn (the parents' opacity included). */
-  getDrawnFillOpacity(): number {
-    return raw(this).drawnFillOpacity();
-  }
   getStrokeOpacity(): number {
     return raw(this).strokeOpacity();
   }
@@ -417,37 +413,13 @@ export class Mobject {
     call(() => raw(this).becomeCopyOf(raw(other)));
     return this;
   }
-  /** Takes the own path (points only) of `other`. */
-  takePath(other: Mobject): this {
-    raw(this).takePath(raw(other));
-    return this;
-  }
 
-  // kinds and lint marks
-  /** "group" | "shape" | "text" | "arrow". */
-  kind(): string {
-    return raw(this).kind();
-  }
-  isText(): boolean {
-    return raw(this).isText();
-  }
-  isArrow(): boolean {
-    return raw(this).isArrow();
-  }
   /** The text without whitespace ("" for a non-text). */
   text(): string {
     return raw(this).text();
   }
   get fontSize(): number {
     return raw(this).fontSize();
-  }
-  /** The class name used in lint messages ("Rectangle", "VGroup", ...). */
-  className(): string {
-    return raw(this).className();
-  }
-  named(name: string): this {
-    raw(this).named(name);
-    return this;
   }
 
   // updaters
@@ -920,14 +892,14 @@ export class MathTexMobject extends Mobject {
   /** The index of `part` among the parts. */
   indexOfPart(part: Mobject): number {
     const i = this.submobjects.findIndex((p) => p.id() === part.id());
-    if (i < 0) wrong(`${this.className()}.indexOfPart`, "the Mobject is not a part of this formula");
+    if (i < 0) wrong("indexOfPart", "the Mobject is not a part of this formula");
     return i;
   }
   indexOfPartByTex(tex: string, opts: TexMatch = {}): number {
     const part = this.getPartByTex(tex, opts);
     if (part === undefined) {
       return wrong(
-        `${this.className()}.indexOfPartByTex`,
+        "indexOfPartByTex",
         `no part has ${JSON.stringify(tex)}`,
         `the parts are: ${this.texStrings.map((t) => JSON.stringify(t)).join(", ")}`,
       );
@@ -1057,16 +1029,8 @@ export function Star(n = 5, opts: { outerRadius?: number } = {}): Mobject {
 export function Line(start: Point = LEFT, end: Point = RIGHT): Mobject {
   return shape(() => engine.line(start, end));
 }
-/** A smooth curve through `points` (not in Manim). */
-export function SmoothCurve(...items: Points[]): Mobject {
-  return shape(() => engine.smoothCurve(points(items)));
-}
 export function CubicBezier(startAnchor: Point, startHandle: Point, endHandle: Point, endAnchor: Point): Mobject {
   return shape(() => engine.cubicBezier(startAnchor, startHandle, endHandle, endAnchor));
-}
-/** A cubic from `start` to `end` that passes through `points` (not in Manim). */
-export function CurveThrough(start: Point, handle1: Point, handle2: Point, end: Point, through: Point[]): Mobject {
-  return shape(() => engine.curveThrough(start, handle1, handle2, end, through));
 }
 export function DashedVMobject(mobject: Mobject, opts: { numDashes?: number } = {}): Mobject {
   return new Mobject(engine.dashed(raw(mobject), opts.numDashes ?? 15));
@@ -1100,17 +1064,6 @@ export function DoubleArrow(start: Point = LEFT, end: Point = RIGHT, opts: Parti
 }
 export function Vector(direction: Point = RIGHT, opts: Partial<ArrowOptions> = {}): Mobject {
   return shape(() => engine.vector(direction, arrowOptions(opts, MED_SMALL_BUFF)));
-}
-/** A line with a flat triangular tip (not in Manim). */
-export function TippedLine(
-  start: Point,
-  end: Point,
-  color: Color,
-  width: number,
-  tip: number,
-  tipWidth: number,
-): Mobject {
-  return shape(() => engine.tippedLine(start, end, color, width, tip, tipWidth));
 }
 export function BackgroundRectangle(
   mobject: Mobject,

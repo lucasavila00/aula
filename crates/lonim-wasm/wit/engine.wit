@@ -135,21 +135,14 @@ interface engine {
     set-opacity: func(opacity: f64) -> result<_, diagnostic>;
     fade: func(darkness: f64) -> result<_, diagnostic>;
     fill-opacity: func() -> f64;
-    drawn-fill-opacity: func() -> f64;
     stroke-opacity: func() -> f64;
     stroke-width: func() -> f64;
     fill-color: func() -> color;
     stroke-color: func() -> color;
     become-points-of: func(other: borrow<mobject>) -> result<_, diagnostic>;
     become-copy-of: func(other: borrow<mobject>) -> result<_, diagnostic>;
-    take-path: func(other: borrow<mobject>);
-    kind: func() -> string;
-    is-text: func() -> bool;
-    is-arrow: func() -> bool;
     text: func() -> string;
     font-size: func() -> f64;
-    class-name: func() -> string;
-    named: func(name: string);
     /// Runs JS function `f` (dt) on every frame; with `call-now`, once now with dt 0.
     add-updater: func(f: u32, call-now: bool) -> result<_, diagnostic>;
     clear-updaters: func();
@@ -213,15 +206,12 @@ interface engine {
   triangle: func() -> mobject;
   star: func(n: u32, outer-radius: f64) -> result<mobject, diagnostic>;
   line: func(start: point, end: point) -> result<mobject, diagnostic>;
-  smooth-curve: func(points: list<point>) -> result<mobject, diagnostic>;
   cubic-bezier: func(start: point, handle1: point, handle2: point, end: point) -> result<mobject, diagnostic>;
-  curve-through: func(start: point, handle1: point, handle2: point, end: point, points: list<point>) -> result<mobject, diagnostic>;
   dashed: func(m: borrow<mobject>, num-dashes: u32) -> mobject;
   dashed-line: func(start: point, end: point, num-dashes: u32) -> result<mobject, diagnostic>;
   arrow: func(start: point, end: point, options: arrow-options) -> result<mobject, diagnostic>;
   double-arrow: func(start: point, end: point, options: arrow-options) -> result<mobject, diagnostic>;
   vector: func(direction: point, options: arrow-options) -> result<mobject, diagnostic>;
-  tipped-line: func(start: point, end: point, color: color, width: f64, tip: f64, tip-width: f64) -> result<mobject, diagnostic>;
   background-rectangle: func(m: borrow<mobject>, color: color, fill-opacity: f64, buff: f64) -> result<mobject, diagnostic>;
   surrounding-rectangle: func(m: borrow<mobject>, color: color, buff: f64) -> result<mobject, diagnostic>;
   brace: func(m: borrow<mobject>, direction: point) -> result<mobject, diagnostic>;

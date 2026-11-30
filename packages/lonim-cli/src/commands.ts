@@ -23,8 +23,7 @@ import { assemble } from "./media.ts";
 import { narrate as narrateScript } from "./narrate.ts";
 import type { Narration } from "./narration.ts";
 import { LOTTIE_FPS, cueWindow, readNarration, chapterAt, chapterSeconds, chapterStart } from "./narration.ts";
-import type { DiagnosticsDocument } from "./parsers.ts";
-import { Parsers } from "./parsers.ts";
+import type { CheckDocument, DiagnosticsDocument, ValidateDocument } from "./parsers.ts";
 import type { Diagnostic } from "./problems.ts";
 import { Problems, diagnosticJson, diagnosticsOf, error, isError, warning, withSources } from "./problems.ts";
 import { Progress, clock } from "./progress.ts";
@@ -84,8 +83,14 @@ function document(command: string, project: string | null, diagnostics: readonly
   };
 }
 
-/** A JSON document with sorted keys, on one line. */
-const sorted = { objectKeyOrder: "sorted" } as const;
+/** `value` as JSON on one line, with the keys of each object sorted. */
+export function sortedJson(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    typeof v === "object" && v !== null && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  );
+}
 
 /** The narration of a project, with the chapter names. */
 interface Narrated {
@@ -257,7 +262,7 @@ export async function check(
   const { findings, open, length } = await checkFindings(capabilities, workspace, project);
   if (json) {
     const doc = { ...document("check", project.slug, findings), open, narration: length };
-    capabilities.log.out(JSON.stringify(Parsers.CheckDocument.parse(doc, sorted)));
+    capabilities.log.out(sortedJson(doc satisfies CheckDocument));
     return findings.length === 0;
   }
   if (length) capabilities.log.out(length);
@@ -343,7 +348,7 @@ export async function lint(
       project.slug,
       results.flatMap(([, f]) => f),
     );
-    capabilities.log.out(JSON.stringify(Parsers.DiagnosticsDocument.parse(doc, sorted)));
+    capabilities.log.out(sortedJson(doc satisfies DiagnosticsDocument));
     return clean;
   }
   for (const [index, findings] of results) {
@@ -401,7 +406,7 @@ export async function validate(
   const errors = all.filter(isError).length;
   if (json) {
     const doc = { ...document("validate", null, all), projects: rows };
-    capabilities.log.out(JSON.stringify(Parsers.ValidateDocument.parse(doc, sorted)));
+    capabilities.log.out(sortedJson(doc satisfies ValidateDocument));
   } else {
     capabilities.log.out(
       `validate: ${String(projects.length)} projects, ${String(errors)} errors, ${String(all.length - errors)} warnings`,

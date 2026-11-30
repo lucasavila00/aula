@@ -16,11 +16,9 @@ function latexError(f: () => unknown): string {
 
 test("each argument is a part of glyph paths, centred on the origin", () => {
   const f = m.MathTex("a^2", "+", "b^2", "=", "c^2");
-  expect(f.className()).toBe("MathTex");
   expect(f.texStrings).toEqual(["a^2", "+", "b^2", "=", "c^2"]);
   expect(f.texString).toBe("a^2 + b^2 = c^2");
   expect(f.submobjects.map((p) => p.submobjects.length)).toEqual([2, 1, 2, 1, 2]);
-  expect(f.submobjects[0]?.submobjects[0]?.className()).toBe("VMobjectFromSVGPath");
   expect(f.getCenter()[0]).toBeCloseTo(0, 9);
   expect(f.getCenter()[1]).toBeCloseTo(0, 9);
   expect(f.submobjects[0]?.getFillColor()).toBe(m.WHITE);
@@ -57,13 +55,12 @@ test("parts are found, indexed and coloured by their LaTeX", () => {
   const mapped = m.MathTex("a", "+", "b", { texToColorMap: { b: m.YELLOW } });
   expect(mapped.submobjects[2]?.getFillColor()).toBe(m.YELLOW);
   expect(latexError(() => f.indexOfPart(m.Dot()))).toBe(
-    "E-JS-ARGUMENT: MathTex.indexOfPart: the Mobject is not a part of this formula",
+    "E-JS-ARGUMENT: indexOfPart: the Mobject is not a part of this formula",
   );
 });
 
 test("Tex reads text mode, with math between $ signs", () => {
   const t = m.Tex("Area is $\\pi r^2$");
-  expect(t.className()).toBe("Tex");
   // "Areais" (6 letters), then π, r and 2.
   expect(t.submobjects[0]?.submobjects.length).toBe(9);
 });

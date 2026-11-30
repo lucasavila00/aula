@@ -7,7 +7,7 @@ use std::rc::Rc;
 use lonim_core::color::{BLACK, WHITE, YELLOW};
 use lonim_core::mobject::Component;
 use lonim_core::shapes::ArrowOpts;
-use lonim_core::{Kind, Mob, P, motion};
+use lonim_core::{Mob, P, motion};
 
 use crate::bindings::exports::lonim::engine::engine::{
     Animation, ArrowOptions, EngineConstants, Glyph, GuestMobject, GuestTracker, Mobject,
@@ -456,9 +456,6 @@ impl GuestMobject for MobjectRes {
     fn fill_opacity(&self) -> f64 {
         self.m().fill_opacity()
     }
-    fn drawn_fill_opacity(&self) -> f64 {
-        self.m().drawn_fill_opacity()
-    }
     fn stroke_opacity(&self) -> f64 {
         self.m().stroke_opacity()
     }
@@ -479,36 +476,11 @@ impl GuestMobject for MobjectRes {
         self.m().become_copy_of(&of(&other));
         Ok(())
     }
-    fn take_path(&self, other: Borrow<'_>) {
-        let path = of(&other).node().path.clone();
-        self.m().node_mut().path = path;
-    }
-    fn kind(&self) -> String {
-        match self.m().kind() {
-            Kind::Group => "group",
-            Kind::Shape => "shape",
-            Kind::Text(_) => "text",
-            Kind::Arrow => "arrow",
-        }
-        .to_string()
-    }
-    fn is_text(&self) -> bool {
-        self.m().is_text()
-    }
-    fn is_arrow(&self) -> bool {
-        self.m().is_arrow()
-    }
     fn text(&self) -> String {
         self.m().text()
     }
     fn font_size(&self) -> f64 {
         self.m().font_size()
-    }
-    fn class_name(&self) -> String {
-        self.m().class_name().to_string()
-    }
-    fn named(&self, name: String) {
-        self.m().named(intern(name));
     }
     fn add_updater(&self, f: u32, call_now: bool) -> Result<(), Diagnostic> {
         let cb = Callback(f);
