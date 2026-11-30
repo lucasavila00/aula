@@ -24,6 +24,7 @@ jobs:
         with:
           path: ~/.cache/aula/models/kokoro-v1.0-timestamped
           key: kokoro-v1.0-timestamped-dd4401a9add81ac692d20e240d22ec9dda82cc29
+      # aula preview writes the stills and contact sheets with ffmpeg.
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
