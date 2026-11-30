@@ -333,7 +333,7 @@ error[E-CHAPTER-ROW-IN-MOVE]: say: called while a move runs
 
 ## Kit warnings
 
-A kit reports a finding from a paragraph check, or from a move with `s.warn(code, message, at)`. `lonim check` and `lonim lint` print it. Refer to [Kits](./kits.md#editorial-rules). These codes come from the editorial rules of the example kit (`kit.paragraph`). Your kit adds its own `W-KIT-*` codes.
+A kit reports a finding from a paragraph check, or from a move with `s.warn(code, message, at)`. `lonim check` and `lonim lint` print it. Refer to [Kits](./kits.md#editorial-rules). The codes below come from the paragraph check of the example kit, not from lonim. Your kit gives its own `W-KIT-*` codes.
 
 ### `W-KIT-NO-MECHANISM`
 

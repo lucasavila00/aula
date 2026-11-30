@@ -1,6 +1,5 @@
-import { m, defineChapter, say, show } from "@beff/lonim";
+import { m, defineChapter, paragraph, say, show } from "@beff/lonim";
 import { kit } from "example-kit";
-const README = "packages/lonim/README.md";
 
 export default defineChapter({
   heading: "Equity as a formula",
@@ -21,21 +20,13 @@ export default defineChapter({
     });
 
     return [
-      kit.paragraph({
-        sources: [README],
-        mechanism: "what a bank owns pays for what it owes, and the rest is equity.",
-        labels: [],
-      }),
+      paragraph(),
       say("What a bank owns equals what it owes plus its equity."),
       show("the formula writes itself, each word in the colour of its block", (s) => {
         s.play(m.Write(owns), { runTime: 1.5 });
       }),
 
-      kit.paragraph({
-        sources: ["recap"],
-        mechanism: "equity is the difference between the columns.",
-        labels: [],
-      }),
+      paragraph(),
       say("Move the debts across, and equity is the gap between them."),
       show("the words slide to their new places; the plus turns into a minus", (s) => {
         s.play(m.TransformMatchingTex(owns, gap, { pathArc: m.PI / 2 }), { runTime: 1.5 });

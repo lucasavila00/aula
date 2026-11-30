@@ -53,7 +53,7 @@ The output is `video.mp4`. Each step prints a line `== <step> (<time> elapsed)`.
 - Moves of one paragraph are a minimum of 1.2 seconds apart.
 - The narration is the chapters' current text.
 
-Style rules, such as the length of labels or a final recap, belong to the kit. A kit reports them from a paragraph check or with `s.warn`, and `check` and `lint` print them (`W-KIT-*`). Refer to [Kits](./kits.md#editorial-rules).
+Style rules belong to the kit. A kit reports them from a paragraph check or with `s.warn`, and `check` and `lint` print them (`W-KIT-*`). Refer to [Kits](./kits.md#editorial-rules).
 
 It prints the narration length (4 to 6 minutes is a target, not a rule) and the number of open moves (a `show` with no move function). It fails on any finding. Refer to [Errors](./errors.md#check-warnings).
 

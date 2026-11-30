@@ -6,9 +6,8 @@ A chapter is one part of a video, in one module. It holds the spoken script, the
 
 <!-- snippet: packages/example-videos/examples/two-columns/a-bank-in-two-columns.ts -->
 ```ts
-import { m, defineChapter, say, show } from "@beff/lonim";
+import { m, defineChapter, paragraph, say, show } from "@beff/lonim";
 import { kit } from "example-kit";
-const README = "packages/lonim/README.md";
 
 export default defineChapter({
   heading: "A bank in two columns",
@@ -26,11 +25,7 @@ export default defineChapter({
     });
 
     return [
-      kit.paragraph({
-        sources: [README],
-        mechanism: "what a bank owns stands on the left, what it owes on the right.",
-        labels: ["loans", "deposits", "equity"],
-      }),
+      paragraph(),
       say("A bank owns loans. On the other side,"),
       show("the loans block rises on the left, matched by gold equity on the right", (s) => {
         s.add(sheet);
@@ -41,11 +36,7 @@ export default defineChapter({
         s.play(sheet.to({ assets: LOANS, liabilities: DEPOSITS }), { runTime: 0.8 });
       }),
 
-      kit.paragraph({
-        sources: ["recap"],
-        mechanism: "equity is the difference between the columns.",
-        labels: ["loans", "deposits", "equity"],
-      }),
+      paragraph(),
       say("So"),
       say("equity is the gap between them."),
       show("the gold equity block pulses", (s) => {
@@ -105,7 +96,7 @@ lonim calls `rows` again for each run, so no state stays between runs.
 
 A paragraph is one narration cue: its `say` texts joined with one space. The narration speaks the `say` texts as they are: lonim does not read Markdown or LaTeX in them.
 
-Notes about a paragraph, such as its sources, are kit data. The example kit's `kit.paragraph({ sources, mechanism, labels })` returns a `paragraph` row with a check of its editorial rules: labels of a maximum of three words that do not repeat the narration, no slide words in notes, an attribution label for dashed shapes, a mechanism and sources for each paragraph, and a recap paragraph (`sources: ["recap"]`) at the end of the video. Refer to [Kits](./kits.md#editorial-rules).
+`paragraph()` takes no notes. A kit can give it a check: `paragraph(check)`. lonim calls the check when the rows are complete, and prints the findings that it returns. Refer to [Kits](./kits.md#editorial-rules).
 
 ## Timing on spoken words
 

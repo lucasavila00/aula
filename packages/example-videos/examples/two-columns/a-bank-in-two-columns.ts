@@ -1,6 +1,5 @@
-import { m, defineChapter, say, show } from "@beff/lonim";
+import { m, defineChapter, paragraph, say, show } from "@beff/lonim";
 import { kit } from "example-kit";
-const README = "packages/lonim/README.md";
 
 export default defineChapter({
   heading: "A bank in two columns",
@@ -18,11 +17,7 @@ export default defineChapter({
     });
 
     return [
-      kit.paragraph({
-        sources: [README],
-        mechanism: "what a bank owns stands on the left, what it owes on the right.",
-        labels: ["loans", "deposits", "equity"],
-      }),
+      paragraph(),
       say("A bank owns loans. On the other side,"),
       show("the loans block rises on the left, matched by gold equity on the right", (s) => {
         s.add(sheet);
@@ -33,11 +28,7 @@ export default defineChapter({
         s.play(sheet.to({ assets: LOANS, liabilities: DEPOSITS }), { runTime: 0.8 });
       }),
 
-      kit.paragraph({
-        sources: ["recap"],
-        mechanism: "equity is the difference between the columns.",
-        labels: ["loans", "deposits", "equity"],
-      }),
+      paragraph(),
       say("So"),
       say("equity is the gap between them."),
       show("the gold equity block pulses", (s) => {
