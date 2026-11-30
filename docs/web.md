@@ -27,13 +27,15 @@ The build holds the heavy lock for one chapter at a time, so another heavy job c
 
 ## Edits
 
-The server imports the entry module one time when it starts. Then it watches the folder that holds the entry module and the modules that it imports, with all the folders below it. When a file changes, it waits for 0.1 seconds without changes, then:
+The scenes run in scene processes: one for each project, and one that lists the projects. Each process imports the entry module, the scenes and the kit one time. The server watches the folders of all the modules that these processes imported outside `node_modules`: the project files, linked workspace packages such as the kit, and lonim itself when it is linked from a checkout.
 
-1. It imports again only the modules that changed and the modules that import them. An unchanged module stays one instance, so the server knows which chapters changed.
-2. Each build stops after its current chapter. A new build makes again the changed chapters and keeps the other built chapters.
-3. The page gets a `changed` event in the progress answer. It loads the changed chapters again and keeps the playback position. You do not reload the page.
+When a file changes, the server waits for 0.1 seconds without changes. Then:
 
-When the entry module does not import, the page shows the error until the next change. Packages, such as the kit, do not reload: restart the server after you change one.
+1. It stops each process that imported a changed file. The next request starts a new process, so every module loads again.
+2. Each build of a stopped process stops after its current chapter. A new build starts from it. A chapter whose text did not change keeps its narration. Its picture is made again, and replaces the old one only when it is different. The other chapters are narrated again.
+3. Each chapter has a revision, which grows when its files change. The progress answer gives the revisions in a `changed` event. The page loads again each chapter with a new revision and keeps the playback position. You do not reload the page.
+
+When the entry module does not import, the page shows the error until the next change.
 
 ## Routes
 
@@ -81,14 +83,13 @@ export interface Chapter {
   ready: boolean;
 }
 
-/** The event that tells the page that a workspace file changed: the server imported the
- * entry module again, and builds again the chapters whose scenes changed. */
+/** The event that tells the page that the files of chapters changed: after an edit, the
+ * server runs the scenes again and builds again the chapters whose text or picture differs. */
 export interface Changed {
   type: "changed";
-  /** Grows by one with each change. */
-  version: number;
-  /** The chapters that the build makes again, by index (0 is the title card). */
-  chapters: number[];
+  /** Each chapter's revision, by index (0 is the title card): it grows when the chapter's
+   * files change. The page loads again each chapter whose revision is new. */
+  revisions: number[];
 }
 
 /** The `/progress/<slug>` answer. Before a build starts, only `building` and `step`. */
@@ -104,9 +105,9 @@ export interface Progress {
   status?: string;
   /** The lock the build waits for. */
   waiting?: string;
-  /** The last lines of the log, when the build failed or the entry module did not import. */
+  /** The last lines of the log, when the build failed. */
   error?: string;
-  /** The last change of the workspace files. */
+  /** Present once a change has made chapters again. */
   changed?: Changed;
 }
 ```
