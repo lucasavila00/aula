@@ -128,7 +128,7 @@ error[E-JS-LATEX]: MathTex: part 2, "\frac{b}", does not parse: Missing argument
 
 ## Kit errors
 
-The first two codes come from the engine helpers. The other codes come from the example kit. Your kit adds its own `E-KIT-*` codes with `m.fail`.
+These codes come from the engine helpers for kits. A kit adds its own `E-KIT-*` codes with `m.fail`, and documents them.
 
 ### `E-KIT-UNKNOWN-NAME`
 
@@ -139,46 +139,6 @@ The first two codes come from the engine helpers. The other codes come from the 
 
 - Cause: `m.fail` or `m.component` was called incorrectly, for example with a code that does not look like `E-KIT-SOMETHING`.
 - Fix: correct the call in the kit.
-
-### `E-KIT-UNKNOWN-BLOCK`
-
-- Cause: `BalanceSheet.block` names a block that the sheet does not have.
-- Fix: use a row name of the sheet, or `equity` or `shortfall`.
-
-### `E-KIT-UNKNOWN-ROW`
-
-- Cause: `BalanceSheet.span` names a row that the sheet does not have.
-- Fix: use a row name of the sheet.
-
-### `E-KIT-BLOCK-STYLE`
-
-- Cause: an unknown block style, or `"hidden"` on a row that is not equity.
-- Fix: use `solid`, `hole`, `wiped`, `outline` or `hidden`.
-
-### `E-KIT-SIDE`
-
-- Cause: a balance-sheet side that is not `"a"` or `"l"`.
-- Fix: use `"a"` (assets) or `"l"` (liabilities).
-
-### `E-KIT-ROWS`
-
-- Cause: balance-sheet rows that are not an array of `row(...)`.
-- Fix: make each row with `kit.row(name, value, color)`.
-
-### `E-KIT-RECAP-COLUMNS`
-
-- Cause: the `recap` column counts do not add up to the number of objects.
-- Fix: make `columns` add up to the number of objects.
-
-### `E-KIT-RECAP-TOO-MANY`
-
-- Cause: more than three objects in `recap`, or more than two in a column.
-- Fix: show a maximum of three core objects.
-
-### `E-KIT-UNKNOWN-FILL`
-
-- Cause: `Slot.contents` got an unknown fill kind.
-- Fix: use `existing`, `new` or `cash`.
 
 ## Chapter errors
 
@@ -333,42 +293,7 @@ error[E-CHAPTER-ROW-IN-MOVE]: say: called while a move runs
 
 ## Kit warnings
 
-A kit reports a finding from a paragraph check, or from a move with `s.warn(code, message, at)`. `lonim check` and `lonim lint` print it. Refer to [Kits](./kits.md#editorial-rules). The codes below come from the paragraph check of the example kit, not from lonim. Your kit gives its own `W-KIT-*` codes.
-
-### `W-KIT-NO-MECHANISM`
-
-- Cause: a paragraph has no mechanism.
-- Fix: write what the viewer must understand, in one sentence.
-
-### `W-KIT-NO-SOURCES`
-
-- Cause: a paragraph has no sources.
-- Fix: name its sources, or write `["recap"]`.
-
-### `W-KIT-LONG-LABEL`
-
-- Cause: a label has more than three words.
-- Fix: use a shorter noun or an abbreviation.
-
-### `W-KIT-LABEL-ECHO`
-
-- Cause: a label repeats three consecutive words of the narration.
-- Fix: label things, not claims.
-
-### `W-KIT-SLIDE-PATTERN`
-
-- Cause: a note uses slide words, for example "bullet", "caption", "pill" or "text appears".
-- Fix: describe a change in the picture.
-
-### `W-KIT-UNATTRIBUTED-DASHES`
-
-- Cause: a note draws something dashed, and no label says whose view it is.
-- Fix: add an attribution label, for example `"Smith's view"` or `"forecast"`.
-
-### `W-KIT-NO-RECAP`
-
-- Cause: the video does not end with a recap paragraph.
-- Fix: end with a paragraph that has `sources: ["recap"]`.
+A kit reports a finding from a paragraph check, or from a move with `s.warn(code, message, at)`. The code is of the form `W-KIT-<PROBLEM>`, and the kit documents it. `lonim check` and `lonim lint` print it. Refer to [Kits](./kits.md#editorial-rules).
 
 ## Lint warnings
 

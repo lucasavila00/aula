@@ -203,7 +203,17 @@ export function paragraph(notes: ParagraphNotes): Row {
 }
 ```
 
-A chapter writes `kit.paragraph({ sources, mechanism, labels })` in place of `paragraph()`. The codes of the example kit are in [Errors](./errors.md#kit-warnings).
+A chapter writes `kit.paragraph({ sources, mechanism, labels })` in place of `paragraph()`. The check of the example kit gives these warnings:
+
+| Code | Cause |
+| --- | --- |
+| `W-KIT-NO-MECHANISM` | The paragraph has no mechanism. |
+| `W-KIT-NO-SOURCES` | The paragraph has no sources. Give file paths, or `["recap"]`. |
+| `W-KIT-LONG-LABEL` | A label has more than three words. |
+| `W-KIT-LABEL-ECHO` | A label repeats three consecutive words of the narration. |
+| `W-KIT-SLIDE-PATTERN` | A note uses slide words, for example "bullet", "caption" or "text appears". |
+| `W-KIT-UNATTRIBUTED-DASHES` | A note draws something dashed, and no label says whose view it is. |
+| `W-KIT-NO-RECAP` | The video does not end with a recap paragraph (`sources: ["recap"]`). |
 
 ## Themes
 
