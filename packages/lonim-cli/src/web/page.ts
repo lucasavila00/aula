@@ -1,5 +1,5 @@
-// The page of `lonim web`: the built web player (packages/lonim-app, which Vite builds into
-// web/app/), and the videos it lists.
+// The page of `lonim web`: the built web app (packages/lonim-web-node, which Vite builds into
+// web/app/).
 
 import type { Capabilities } from "@beff/diy";
 
@@ -12,6 +12,8 @@ const KINDS = new Map([
   [".js", "text/javascript"],
   [".css", "text/css"],
   [".svg", "image/svg+xml"],
+  [".wasm", "application/wasm"],
+  [".json", "application/json"],
 ]);
 
 /** A plain file name: no folders, no `..`. */
@@ -25,7 +27,7 @@ export async function asset(
 ): Promise<{ body: Uint8Array; kind: string } | null> {
   if (path === "/") {
     const body = await capabilities.fs.readFile(new URL("index.html", APP)).catch((error: unknown) => {
-      throw new Error("the web player is not built: run `pnpm --filter lonim-app build`", { cause: error });
+      throw new Error("the web player is not built: run `pnpm --filter lonim-web-node build`", { cause: error });
     });
     return { body, kind: "text/html; charset=utf-8" };
   }

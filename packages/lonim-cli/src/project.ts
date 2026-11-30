@@ -16,11 +16,12 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import type { ProjectDefinition, SceneDefinition } from "@beff/lonim";
+import { chapterNames, slugOf } from "@beff/lonim/run";
 import type { FsCapability } from "./capabilities.ts";
 import { Parsers } from "./parsers.ts";
 
 /** The name of chapter 0, the title card. */
-export const TITLE = "00-title";
+export { TITLE } from "@beff/lonim/run";
 
 /** A workspace: absolute paths, and the specifier of its theme module (resolved from `root`). */
 export interface Workspace {
@@ -108,15 +109,7 @@ export function relative(workspace: Pick<Workspace, "root">, file: string): stri
   return path.relative(workspace.root, file);
 }
 
-/** The slug of a title or heading: lower-case words joined by `-`. */
-export function slugOf(text: string): string {
-  return text
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-}
+export { slugOf } from "@beff/lonim/run";
 
 /** The projects of the entry module's default export, `definitions` (checked by the caller). */
 export function projectsOf(
@@ -132,7 +125,6 @@ export function projectsOf(
         `${relative(workspace, d.place.file)}:${String(d.place.line)}: the title ${JSON.stringify(d.title)} has the slug ${slug}, like ${JSON.stringify(twin.title)} in ${relative(workspace, twin.file)}: give each project its own title`,
       );
     }
-    const names = d.chapters.map((s, i) => `${String(i + 1).padStart(2, "0")}-${slugOf(s.chapter.heading)}`);
     out.push({
       file: d.place.file,
       folder: path.dirname(d.place.file),
@@ -142,7 +134,7 @@ export function projectsOf(
       storyboard: d.storyboard,
       scenes: d.chapters.map((s) => s.place.file),
       chapters: d.chapters,
-      names: [TITLE, ...names],
+      names: chapterNames(d),
       output: path.join(workspace.output, slug),
     });
   }

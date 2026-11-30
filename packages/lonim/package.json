@@ -13,6 +13,7 @@
     ".": "./src/index.ts",
     "./text": "./src/text.ts",
     "./errors": "./src/errors.ts",
+    "./run": "./src/run.ts",
     "./build": "./scripts/engine-build.ts"
   },
   "files": [
@@ -34,6 +35,10 @@
       "./errors": {
         "types": "./dist/errors.d.ts",
         "default": "./dist/errors.js"
+      },
+      "./run": {
+        "types": "./dist/run.d.ts",
+        "default": "./dist/run.js"
       }
     }
   },

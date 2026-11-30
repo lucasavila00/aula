@@ -124,7 +124,7 @@ pnpm lonim check two-columns-draft
 pnpm lonim web
 ```
 
-`web` prints the address of a local page. The page lists the projects. A `todo` move holds the picture, so a draft plays as an animatic with its narration. Refer to [Web player](./web.md).
+`web` prints the address of a local page. The page lists the projects. A `todo` move holds the picture, so a draft plays as an animatic with its narration. Refer to [Web app](./web.md).
 
 ## Animate the moves
 

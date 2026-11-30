@@ -1,55 +1,39 @@
-// The data `lonim web` exchanges with the page. src/parsers.ts builds the server's Beff
-// validators; the page (packages/lonim-app) builds its own from these same types.
+// The HTTP API of `lonim web`: the narration route, which the web app (packages/lonim-app)
+// calls in both of its builds, and the workspace's files. src/parsers.ts builds the server's
+// Beff validators; the app builds its own from these same types.
 
-/** One video the page lists: a project. */
-export interface Video {
-  slug: string;
-  title: string;
+/** `POST /speak`: the text to speak, and its speed (1 is normal; headings use 0.9). */
+export interface SpeakRequest {
+  text: string;
+  speed: number;
 }
 
-/** The `/videos` answer. */
-export interface Videos {
-  videos: Video[];
-}
-
-/** The query of `POST /watch/<slug>/seek?t=<seconds>`. */
-export interface SeekQuery {
-  t: string;
-}
-
-/** One chapter of the player's timeline: the title card or a chapter. */
-export interface Chapter {
-  title: string;
-  /** Its start, in video seconds. */
+/** One spoken word: its text, its character offset in the text, and its start and end in
+ * seconds from the start of the audio. */
+export interface SpeechWord {
+  text: string;
+  char: number;
   start: number;
-  /** True once it is built. */
-  ready: boolean;
+  end: number;
 }
 
-/** The event that tells the page that the files of chapters changed: after an edit, the
- * server runs the scenes again and builds again the chapters whose text or picture differs. */
-export interface Changed {
+/** The answer of `POST /speak`: mono samples at `sample_rate` (base64 of 32-bit little-endian
+ * floats) and each word's time. */
+export interface SpeakAnswer {
+  sample_rate: number;
+  samples: string;
+  words: SpeechWord[];
+}
+
+/** The answer of `GET /folders/<path>`: the names of the folder's subfolders. */
+export interface Folders {
+  folders: string[];
+}
+
+/** An event of `GET /changes` (server-sent events, one JSON object per event): files of the
+ * workspace that the page read have changed. `paths` are from the workspace root, or null when
+ * the system did not name them (any file may have changed). */
+export interface ChangeEvent {
   type: "changed";
-  /** Each chapter's revision, by index (0 is the title card): it grows when the chapter's
-   * files change. The page loads again each chapter whose revision is new. */
-  revisions: number[];
-}
-
-/** The `/progress/<slug>` answer. Before a build starts, only `building` and `step`. */
-export interface Progress {
-  building: boolean;
-  step: string;
-  published?: number;
-  chapters?: Chapter[];
-  duration?: number;
-  /** The built spans, in video seconds: `[start, end]`. */
-  ready?: [number, number][];
-  /** The page's status line: what the build does now, empty when it is idle. */
-  status?: string;
-  /** The lock the build waits for. */
-  waiting?: string;
-  /** The last lines of the log, when the build failed. */
-  error?: string;
-  /** Present once a change has made chapters again. */
-  changed?: Changed;
+  paths: string[] | null;
 }

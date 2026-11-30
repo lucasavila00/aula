@@ -87,7 +87,7 @@ lonim also needs Node 24, ffmpeg, and [uv](https://docs.astral.sh/uv/) with Pyth
 | [CLI](./docs/cli.md)                         | Every command, its options and its output.                                       |
 | [Errors](./docs/errors.md)                   | The diagnostic format, and the cause and fix of each code.                       |
 | [Narration](./docs/narration.md)             | Kokoro, the environment, word timings and reproducibility.                       |
-| [Web player](./docs/web.md)                  | `lonim web` and its routes.                                                      |
+| [Web app](./docs/web.md)                     | `lonim web`, the GitHub Pages build, the settings and the narration API.         |
 | [Examples](./docs/examples.md)               | The example videos and what each one shows.                                      |
 | [Development](./docs/development.md)         | The repository layout, the checks and the releases.                              |
 | [GUIDE.md](./packages/lonim/GUIDE.md)        | The rules for scripts, pictures and reviews.                                     |

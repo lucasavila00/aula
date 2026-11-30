@@ -3,7 +3,7 @@
 
 import lottie, { type AnimationItem } from "lottie-web/build/player/lottie_light";
 
-import type { Chapter, Video } from "@beff/lonim-cli/src/web/types.ts";
+import type { Chapter, Video } from "./types.ts";
 import type { LottieAnimation } from "./parsers.ts";
 import type { Moment, Player, View } from "./player.ts";
 import { bar, clock } from "./timeline.ts";
@@ -158,7 +158,7 @@ export class Page implements View {
   /** The list of videos; a click on one calls `choose` with its slug. */
   videos(videos: readonly Video[], choose: (slug: string) => void): void {
     const nav = find(this.document, "nav", HTMLElement);
-    find(nav, ".muted", HTMLElement).hidden = videos.length > 0;
+    find(nav, ":scope > .muted", HTMLElement).hidden = videos.length > 0;
     const buttons = videos.map((video) => {
       const button = this.document.createElement("button");
       button.dataset["slug"] = video.slug;
@@ -173,7 +173,7 @@ export class Page implements View {
         choose(button.dataset["slug"] ?? "");
       });
     }
-    find(nav, "ul", HTMLElement).replaceChildren(
+    find(nav, ":scope > ul", HTMLElement).replaceChildren(
       ...buttons.map((button) => {
         const item = this.document.createElement("li");
         item.append(button);

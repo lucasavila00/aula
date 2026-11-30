@@ -3,7 +3,9 @@
     "packages/lonim/**/*.ts",
     "packages/lonim-cli/**/*.ts",
     "packages/lonim-app/**/*.ts",
-    "packages/web-tests/**/*.ts"
+    "packages/web-tests/**/*.ts",
+    "packages/lonim-web-node/**/*.ts",
+    "packages/lonim-web-pages/**/*.ts"
   ],
   "ignore": [
     "**/node_modules/**",

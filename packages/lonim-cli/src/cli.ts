@@ -3,12 +3,11 @@
 // whose package.json has an "lonim" field) as `pnpm lonim <command>`. This entry point
 // builds the capabilities once and runs one command.
 
-import { fork, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { watch } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 
@@ -21,7 +20,6 @@ import type {
   LogCapability,
   RenderCapability,
   RunnerCapability,
-  ScenesCapability,
   SpawnCapability,
   WatchCapability,
 } from "./capabilities.ts";
@@ -79,18 +77,8 @@ async function main(argv: readonly string[]): Promise<number> {
     const { serve } = await import("./web/server.ts");
     const stop = new AbortController();
     for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => stop.abort());
-    // The scenes run in scene processes (web/child.ts), which start again after a change.
-    const child = fileURLToPath(new URL(`./web/child${path.extname(import.meta.url)}`, import.meta.url));
-    const web = Capabilities.create<ScenesCapability | WatchCapability>({
-      scenes: () => {
-        const scene = fork(child, [], { cwd: workspace.root, serialization: "advanced" });
-        return {
-          send: (request) => scene.send(request),
-          onMessage: (listener) => scene.on("message", listener),
-          onExit: (listener) => scene.once("exit", listener),
-          kill: () => scene.kill(),
-        };
-      },
+    // The server watches the folders of the files that the page reads.
+    const web = Capabilities.create<WatchCapability>({
       watch: (folder, changed) => {
         try {
           const watcher = watch(folder, (_event, name) => {

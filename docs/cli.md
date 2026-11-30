@@ -14,7 +14,7 @@ Each command reads the project's modules and writes only to its output folder, `
 | Command | Description |
 | --- | --- |
 | [`build <project>`](#build) | The final video: narrate, check, lint, render and assemble. |
-| [`web [--port N] [<folder> ...]`](./web.md) | A local page that plays any video while it builds. |
+| [`web [--port N]`](./web.md) | The web app: watch any video in a browser, built while it plays. Also the narration API. |
 | [`validate [--json]`](#validate) | Every check that draws no frames, on all the videos. CI runs it. |
 | [`check <project> [--json]`](#check) | The script and storyboard rules. |
 | [`lint <project> [--json] [<chapter> ...]`](#lint) | All scene code and engine checks, with no frames. |
@@ -106,7 +106,7 @@ It fails while an engine warning remains.
 
 ## Locks
 
-`narrate`, `render` and `build` hold a lock for their video (`.cache/lonim/<slug>.lock`). A second command for the same video fails immediately. Narration and frame renders wait for the host-wide heavy lock (`~/.cache/lonim/heavy.lock`), so one heavy job runs on the machine at a time. `lonim web` holds it for one chapter at a time. A command that waits prints the lock that it waits for. Do not write wait loops around these commands: the locks do the waiting. The operating system releases a lock when its process stops for any reason.
+`narrate`, `render` and `build` hold a lock for their video (`.cache/lonim/<slug>.lock`). A second command for the same video fails immediately. Narration and frame renders wait for the host-wide heavy lock (`~/.cache/lonim/heavy.lock`), so one heavy job runs on the machine at a time. `lonim web` holds it for one narrated text at a time. A command that waits prints the lock that it waits for. Do not write wait loops around these commands: the locks do the waiting. The operating system releases a lock when its process stops for any reason.
 
 ## JSON output
 

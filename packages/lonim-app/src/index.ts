@@ -1,0 +1,10 @@
+// lonim-app: the web app, shared by its two builds (packages/lonim-web-node for `lonim web`,
+// packages/lonim-web-pages for GitHub Pages). A build's entry file calls `startApp` with
+// `window`, its default settings and its files module.
+// oxlint-disable-next-line import/no-unassigned-import -- the stylesheet is imported for its effect
+import "./app.css";
+
+export { startApp, type Platform } from "./services.ts";
+export type { FilesLike, FilesModule } from "./capabilities.ts";
+export type { Settings, NarratorSetting } from "./settings.ts";
+export { Parsers } from "./parsers.ts";

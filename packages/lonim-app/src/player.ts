@@ -14,12 +14,12 @@
 
 import type { Capabilities } from "@beff/diy";
 
-import type { Chapter } from "@beff/lonim-cli/src/web/types.ts";
+import type { Chapter } from "./types.ts";
 import type {
   AudioCapability,
   BuildCapability,
   ClockCapability,
-  FilesCapability,
+  VideosCapability,
   Sound,
   Voice,
 } from "./capabilities.ts";
@@ -31,7 +31,7 @@ const POLL_MS = 500;
 /** Seconds between scheduling and the first sample, so no chapter starts late. */
 const LEAD = 0.03;
 
-export type PlayerCapabilities = Capabilities<AudioCapability | BuildCapability | ClockCapability | FilesCapability>;
+export type PlayerCapabilities = Capabilities<AudioCapability | BuildCapability | ClockCapability | VideosCapability>;
 
 /** What the player shows: the pictures, the chapters, the status line and errors. */
 export interface View {
@@ -186,7 +186,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   /** Loads built chapter `index`, then plays it if playback waits for it. */
   const load = async (current: Video, index: number): Promise<void> => {
     const revision = current.revisions[index] ?? 0;
-    const files = await capabilities.files.chapter(current.slug, index);
+    const files = await capabilities.videos.chapter(current.slug, index);
     const decoded = samples(files.wav);
     if (current !== video) return;
     if ((current.revisions[index] ?? 0) !== revision) {

@@ -11,7 +11,7 @@ import type { FsCapability } from "./capabilities.ts";
 import { Parsers, type ChapterMeta } from "./parsers.ts";
 import { findWorkspace, pickProject } from "./project.ts";
 import { buildChapter, loadProjects, chapterText } from "./runner.ts";
-import { chapterMeta } from "./web/stream.ts";
+import { chapterMeta } from "@beff/lonim/run";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = 24_000;

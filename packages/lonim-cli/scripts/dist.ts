@@ -11,8 +11,8 @@ const copy = (from: string): void => {
   cpSync(join(PACKAGE, from), join(DIST, from), { recursive: true });
 };
 
-// The Beff validators, the renderer component (jco output) and the web player
-// (packages/lonim-app's build, made by `pnpm build`).
+// The Beff validators, the renderer component (jco output) and the web app
+// (packages/lonim-web-node's build, made by `pnpm build`).
 copy("generated");
 copy("src/generated");
 copy("web/app");

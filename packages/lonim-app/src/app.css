@@ -1,3 +1,12 @@
+/* The app's one stylesheet: Tailwind CSS, built once per build of the app, with the classes of
+ * this package and of both build packages. */
+@import "tailwindcss";
+@source "./";
+@source "../../lonim-web-node/src";
+@source "../../lonim-web-pages/src";
+
+/* The page's own rules, under Tailwind's utilities. */
+@layer components {
 :root {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: #1d1d1f;
@@ -77,3 +86,4 @@ main[data-playback="playing"] .play .icon-pause, main[data-playback="waiting"] .
 .chapters button:hover { background: #f2f2f7; }
 .chapters .at { color: #0b57d0; font-variant-numeric: tabular-nums; min-width: 3rem; }
 .chapters .pending { opacity: 0.45; }
+}

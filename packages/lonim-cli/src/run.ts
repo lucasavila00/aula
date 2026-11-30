@@ -29,9 +29,8 @@ and animations; messages name its lines (file:line:col).
 
 lonim build <project>                  narrate, check, lint, render: the final video
                                           (stops while a move is still todo)
-lonim web [--port N] [<project> ...]
-                                          watch any video in a browser, building it while it plays
-                                          (the given projects, default all)
+lonim web [--port N]                   the web app: watch any video in a browser, built while
+                                          it plays; also the narration API (POST /speak)
 
 lonim script <project>                 print the narration script with lines
 lonim storyboard <project>             print the storyboard notes with lines
@@ -192,9 +191,10 @@ export async function run(
   }
 }
 
-/** The options of `web`: the projects it lists (default all) and the port. */
-export function webOptions(args: Args): { only: string[]; port: number } {
-  return { only: args.positional, port: args.values.get("--port") ?? 0 };
+/** The options of `web`: the port. */
+export function webOptions(args: Args): { port: number } {
+  if (args.positional.length) throw new Error(`lonim web takes no project: the page lists them all\n\n${USAGE}`);
+  return { port: args.values.get("--port") ?? 0 };
 }
 
 /** The options of `command`. */

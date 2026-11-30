@@ -1,0 +1,186 @@
+import * as fs from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+
+import { createLocks } from "../../lonim-cli/src/locks.ts";
+import { EXAMPLES } from "../examples.ts";
+
+// The Node build, served by `lonim web`: one build of the first example project, from
+// scratch, in the page, narrated by the server's own narration API (its default narrator).
+test.describe.configure({ mode: "serial" });
+
+const [first] = EXAMPLES;
+if (!first) throw new Error("no example project");
+const { title } = first;
+let page: Page;
+
+/** The texts the page asked the server to speak, in order. */
+const spoken: string[] = [];
+
+test.beforeAll(async ({ browser }) => {
+  page = await browser.newPage();
+  page.on("request", (request) => {
+    if (request.url().endsWith("/speak") && request.method() === "POST") {
+      const body: { text: string } = request.postDataJSON();
+      spoken.push(body.text);
+    }
+  });
+  await page.goto("/");
+});
+
+test.afterAll(async () => {
+  await page.close();
+});
+
+// The player's clock: the seek bar's value, in video seconds.
+const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
+const playing = () => expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 3 * 60_000 });
+// The Lottie picture on show: one container per loaded chapter.
+const shownIndex = () => page.locator(".stage > div:not([hidden])").getAttribute("data-index").then(Number);
+const chapters = () => page.getByRole("list", { name: "Chapters" }).getByRole("button");
+// Holds the host's heavy lock, with the CLI's locks (locks.ts). `locked` resolves once it is
+// held; `release` frees it.
+const holdHeavy = (): { locked: Promise<void>; release: () => Promise<void> } => {
+  const locks = createLocks(
+    {
+      clock: { now: () => 0, timeout: () => new AbortController().signal },
+      fs,
+      log: { out: () => undefined, write: () => undefined, err: () => undefined },
+    },
+    { heavy: path.join(os.homedir(), ".cache/lonim/heavy.lock"), projects: ".cache/lonim" },
+  );
+  const held = locks.heavy({});
+  return {
+    locked: held.then(() => undefined),
+    release: async () => {
+      await (
+        await held
+      )();
+    },
+  };
+};
+
+test("lists the workspace's projects", async () => {
+  for (const example of EXAMPLES) {
+    await expect(page.locator("nav ul button", { hasText: example.title }).first()).toBeVisible();
+  }
+});
+
+test("the narration API speaks a text with word times, for any origin", async ({ request }) => {
+  const answer = await request.post("/speak", { data: { text: "A bank in two columns.", speed: 1 } });
+  expect(answer.status()).toBe(200);
+  expect(answer.headers()["access-control-allow-origin"]).toBe("*");
+  const body: { sample_rate: number; samples: string; words: { text: string; start: number }[] } = await answer.json();
+  expect(body.sample_rate).toBe(24_000);
+  expect(Buffer.from(body.samples, "base64").length).toBeGreaterThan(24_000);
+  expect(body.words.map((w) => w.text)).toEqual(["A", "bank", "in", "two", "columns."]);
+  const preflight = await request.fetch("/speak", { method: "OPTIONS" });
+  expect(preflight.status()).toBe(204);
+});
+
+test("the workspace's files: only inside it, no hidden files", async ({ request }) => {
+  expect((await request.get("/files/package.json")).status()).toBe(200);
+  expect((await request.get("/files/.git/config")).status()).toBe(404);
+  expect((await request.get("/files/..%2Fsecret")).status()).toBe(404);
+  const listing: { folders: string[] } = await (await request.get("/folders/packages")).json();
+  expect(listing.folders).toContain("example-kit");
+});
+
+test("one click plays; a seek into an unbuilt chapter builds and plays it", async () => {
+  // Another job holds the heavy lock, so the narration waits and the seek below comes first.
+  const gate = holdHeavy();
+  await gate.locked;
+  try {
+    await page.locator("nav ul button", { hasText: title }).first().click();
+    // The chapters show at once, with estimated times; seek into the last one.
+    await expect(chapters()).not.toHaveCount(0);
+    const target = (await chapters().count()) - 1;
+    expect(target).toBeGreaterThan(0);
+    await chapters().nth(target).click();
+  } finally {
+    await gate.release();
+  }
+  await playing();
+  expect(await shownIndex()).toBe((await chapters().count()) - 1);
+  await expect(page.getByRole("button", { name: "Mute" })).toHaveAttribute("aria-pressed", "false");
+  const before = await position();
+  await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(before + 1);
+  await expect(page.getByRole("alert")).toBeHidden();
+});
+
+test("seeking back to 0 waits for the title, then plays it", async () => {
+  await page.getByRole("slider", { name: "Seek" }).fill("0");
+  await expect.poll(shownIndex, { timeout: 3 * 60_000 }).toBe(0);
+  await playing();
+  await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(0.5);
+});
+
+test("a clean finish: the video plays to the end, with no build internals shown", async () => {
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 3 * 60_000 });
+  await expect(page.getByRole("alert")).toBeHidden();
+  await expect(page.locator("main")).not.toContainText(/Built|Narrating|\d+ chapters?\b|\d+ of \d+/i);
+  await expect(page.locator(".statusbar")).toBeHidden();
+  await expect(page.locator(".chapters button.pending")).toHaveCount(0);
+});
+
+test("settings: the default narrator is this server", async () => {
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.getByRole("radio", { name: "Server" })).toBeChecked();
+  await expect(page.getByRole("textbox", { name: "Server URL" })).toHaveValue(new URL(page.url()).origin);
+  await page.getByRole("button", { name: "Cancel" }).click();
+});
+
+// The scene of the first example's chapter 1, and the kit's palette (a linked workspace package).
+const SCENE = new URL("../../example-videos/examples/two-columns/a-bank-in-two-columns.ts", import.meta.url);
+const PALETTE = new URL("../../example-kit/palette.ts", import.meta.url);
+
+/** Replaces `from` with `to` in `file`; returns the old text. */
+const edit = async (file: URL, from: string, to: string): Promise<string> => {
+  const source = await readFile(file, "utf8");
+  expect(source).toContain(from);
+  await writeFile(file, source.replace(from, to));
+  return source;
+};
+
+test("an edit: the page builds the changed chapter again and shows it without a reload", async () => {
+  // A reload of the page would lose this mark.
+  await page.evaluate("document.body.dataset.mark = 'same page'");
+  const pictures = await page.locator(".stage > div").count();
+  spoken.length = 0;
+  const source = await edit(SCENE, 'heading: "A bank in two columns"', 'heading: "A bank in two columns, edited"');
+  try {
+    await expect(chapters().nth(1)).toContainText("edited", { timeout: 60_000 });
+    await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
+    // Only chapter 1 is narrated again: the title card keeps its narration.
+    expect(spoken.some((text) => text.includes("A bank in two columns, edited"))).toBe(true);
+    expect(spoken.some((text) => text.startsWith(title))).toBe(false);
+    // One picture per chapter: the old picture of chapter 1 is gone.
+    await expect(page.locator(".stage > div")).toHaveCount(pictures);
+    await expect(page.locator("body")).toHaveAttribute("data-mark", "same page");
+    await expect(page.getByRole("alert")).toBeHidden();
+  } finally {
+    await writeFile(SCENE, source);
+  }
+  await expect(chapters().nth(1)).not.toContainText("edited", { timeout: 60_000 });
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
+});
+
+test("an edit of the kit: the chapter keeps its narration and gets the new picture", async () => {
+  await page.evaluate("document.querySelector('.stage > div[data-index=\"1\"]').dataset.old = 'yes'");
+  const pictures = await page.locator(".stage > div").count();
+  spoken.length = 0;
+  const source = await edit(PALETTE, 'ASSET = "#52B69C"', 'ASSET = "#2E8B57"');
+  try {
+    await expect(page.locator(".stage > div[data-old]")).toHaveCount(0, { timeout: 60_000 });
+    await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
+    await expect(page.locator(".stage > div")).toHaveCount(pictures);
+    expect(spoken).toEqual([]);
+    await expect(page.locator("body")).toHaveAttribute("data-mark", "same page");
+  } finally {
+    await writeFile(PALETTE, source);
+  }
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
+});

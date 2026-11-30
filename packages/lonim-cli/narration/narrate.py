@@ -206,11 +206,23 @@ def backend():
     }
 
 
-def chapter_ranges(cues):
-    """Each chapter's ``(first, stop)`` cue indexes: the title, then one chapter per
-    heading."""
-    starts = [i for i, cue in enumerate(cues) if i == 0 or cue["kind"] != "paragraph"]
-    return list(zip(starts, starts[1:] + [len(cues)]))
+def synthesize(kokoro, text, speed):
+    """Speak ``text`` at ``speed``: the samples at ``SAMPLE_RATE`` and each word's
+    ``start`` and ``end`` in seconds."""
+    import numpy as np
+
+    samples, sample_rate, timings = kokoro.create_timed(
+        text,
+        voice=VOICE,
+        speed=speed,
+        lang=LANGUAGE,
+    )
+    words = word_timings(text, timings, lambda word: kokoro.tokenizer.phonemize(word, LANGUAGE))
+    if sample_rate != SAMPLE_RATE or not len(samples):
+        raise ValueError("Kokoro returned empty audio or an unexpected sample rate")
+    if not np.isfinite(samples).all():
+        raise ValueError("Kokoro returned invalid audio samples")
+    return samples, words
 
 
 def speak(kokoro, block, final, at):
@@ -221,22 +233,7 @@ def speak(kokoro, block, final, at):
 
     title = block["kind"] == "title"
     heading = block["kind"] != "paragraph"
-    speed = 0.9 if heading else 1.0
-    samples, sample_rate, timings = kokoro.create_timed(
-        block["text"],
-        voice=VOICE,
-        speed=speed,
-        lang=LANGUAGE,
-    )
-    words = word_timings(
-        block["text"],
-        timings,
-        lambda word: kokoro.tokenizer.phonemize(word, LANGUAGE),
-    )
-    if sample_rate != SAMPLE_RATE or not len(samples):
-        raise ValueError("Kokoro returned empty audio or an unexpected sample rate")
-    if not np.isfinite(samples).all():
-        raise ValueError("Kokoro returned invalid audio samples")
+    samples, words = synthesize(kokoro, block["text"], 0.9 if heading else 1.0)
     lead_in = 0.8 if title else 1.4 if heading else 0
     lead = np.zeros(round(lead_in * SAMPLE_RATE), dtype=np.float32)
     speech_start_frame = at + len(lead)
@@ -261,47 +258,34 @@ def speak(kokoro, block, final, at):
     return [lead, samples, np.zeros(int(pause * SAMPLE_RATE), dtype=np.float32)], cue
 
 
-def serve(source, folder):
-    """Narrate the chapters of ``source`` that another process (the Node ``lonim
-    web``) asks for, in its order: one chapter index per line on stdin.
+def serve(folder):
+    """Speak the texts that another process (the Node ``lonim web``, for its ``POST /speak``
+    route) asks for: one JSON object ``{"text": ..., "speed": ...}`` per line on stdin.
 
-    Prints ``ready`` once the model is loaded. For each chapter it writes the samples
-    to ``folder/<index>.f32`` (float32, little-endian) and prints ``chapter {"meta":
-    ..., "samples": path}``: the chapter's cues, with audio samples counted from the
-    chapter's start. A chapter's audio and cues are those of a whole narration."""
+    Prints ``ready`` once the model is loaded. For each text it writes the samples to
+    ``folder/<n>.f32`` (float32, little-endian) and prints ``speech {"samples": path,
+    "sample_rate": ..., "words": [...]}``, each word with its ``text``, ``char``, ``start`` and
+    ``end`` in seconds. A failure prints ``failed <message>`` and the process goes on."""
     import numpy as np
 
-    blocks = read_script(source)
-    ranges = chapter_ranges(blocks)
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    # Kokoro synthesis: a heavy job (the CLI holds the heavy lock)
+    # Kokoro synthesis: a heavy job (the CLI holds the heavy lock for each text)
     kokoro = (load_mlx_model if backend()["backend"] == "mlx-audio" else load_model)(
         model_directory()
     )
     print("ready", flush=True)
-    for line in sys.stdin:
-        index = int(line)
-        first, stop = ranges[index]
-        cues, parts, at = [], [], 0
-        for number in range(first, stop):
-            print(
-                f"Narrating {number + 1}/{len(blocks)}: {blocks[number]['text'][:70]}",
-                flush=True,
-            )
-            pieces, cue = speak(kokoro, blocks[number], number == len(blocks) - 1, at)
-            cues.append(cue)
-            parts += pieces
-            at += sum(len(piece) for piece in pieces)
-        chapter = {
-            "first_cue": 0,
-            "start_frame": 0,
-            "end_frame": at,
-        }
-        path = folder / f"{index}.f32"
-        np.concatenate(parts).astype("<f4").tofile(path)
-        meta = {"sample_rate": SAMPLE_RATE, "cues": cues, "chapters": [chapter]}
-        print("chapter " + json.dumps({"meta": meta, "samples": str(path)}), flush=True)
+    for number, line in enumerate(sys.stdin):
+        try:
+            request = json.loads(line)
+            samples, words = synthesize(kokoro, request["text"], float(request["speed"]))
+        except Exception as error:  # noqa: BLE001 - reported to the caller, which goes on
+            print(f"failed {error}", flush=True)
+            continue
+        path = folder / f"{number}.f32"
+        np.asarray(samples).astype("<f4").tofile(path)
+        answer = {"samples": str(path), "sample_rate": SAMPLE_RATE, "words": words}
+        print("speech " + json.dumps(answer), flush=True)
 
 
 def narrate(source, destination):
@@ -404,20 +388,20 @@ def main(argv=None):
         prog="narrate.py",
         description="Narrate the JSON script of a lonim video locally with Kokoro",
     )
-    parser.add_argument("source", type=Path)
+    parser.add_argument("source", type=Path, nargs="?")
     parser.add_argument("--destination", type=Path, help="the output folder")
     parser.add_argument(
         "--serve",
         type=Path,
         metavar="FOLDER",
-        help="narrate the chapters asked for on stdin, writing their samples here",
+        help="speak the texts asked for on stdin, writing their samples here",
     )
     args = parser.parse_args(argv)
-    if not args.serve and not args.destination:
-        parser.error("give --destination or --serve")
+    if not args.serve and not (args.source and args.destination):
+        parser.error("give a source and --destination, or --serve")
     check_environment()
     if args.serve:
-        serve(args.source, args.serve)
+        serve(args.serve)
     else:
         narrate(args.source, args.destination)
 

@@ -18,8 +18,10 @@ pnpm install
 | Folder | Contents |
 | --- | --- |
 | `packages/lonim` | `@beff/lonim` (published): the TypeScript layer over the generated engine component, and GUIDE.md. |
-| `packages/lonim-cli` | `@beff/lonim-cli` (published): the CLI and its commands, media, the renderer, the locks and the web server (`src/`), the built web player (`web/app/`), and the narration script (`narration/`, a uv project). |
-| `packages/lonim-app` | The web player of `lonim web`, in TypeScript (private). Vite builds it into `packages/lonim-cli/web/app/`. `pnpm install` and the CLI's `pnpm build` do this. |
+| `packages/lonim-cli` | `@beff/lonim-cli` (published): the CLI and its commands, media, the renderer, the locks and the web server (`src/`), the built web app (`web/app/`), and the narration script (`narration/`, a uv project). |
+| `packages/lonim-app` | The web app, in TypeScript (private): the player, the in-browser build, the settings, the narrators and the stylesheet (Tailwind CSS). It has no entry file. See [Web app](./web.md). |
+| `packages/lonim-web-node` | The web app's build for `lonim web` (private): its entry file and its files module. Vite builds it into `packages/lonim-cli/web/app/`; `pnpm install` and the CLI's `pnpm build` do this. |
+| `packages/lonim-web-pages` | The web app's GitHub Pages build (private): its entry file and its folder files module. `pnpm --filter lonim-web-pages build` builds it into `dist/`. |
 | `packages/example-kit` | An example userspace kit (private). |
 | `packages/example-videos` | The example videos (private). Refer to [Examples](./examples.md). |
 | `packages/web-tests` | The Playwright tests of the web player (private). |

@@ -1,117 +1,112 @@
-// `lonim web`: watch any lonim video on demand, building it while it plays.
+// `lonim web`: the web app (packages/lonim-web-node, which Vite builds into web/app/) for the
+// workspace, served on 127.0.0.1. The app builds and plays the videos in the browser; this
+// server gives it the workspace's files and the narration.
 //
-// A local HTTP server serves the page (page.ts: the web player that packages/lonim-app builds
-// into web/app/) and the videos it lists. The page lists the projects
-// (moves still `todo` hold the picture: an animatic). Clicking one starts a stream.ts build
-// in this process. As each chapter is narrated, the build writes its narration and its
-// Lottie animation, and the player plays the whole video as one timeline, with the
-// narration audio as the clock, while the rest are built. A seek into a chapter not built
-// yet makes the build do that chapter next.
-//
-// Routes: `GET /` (the page), `GET /assets/<file>`, `GET /videos`, `POST /watch/<slug>`,
-// `POST /watch/<slug>/seek?t=<seconds>`, `GET /progress/<slug>`,
-// `GET /files/<slug>/watch/<file>` (`NNNN.wav` and `NNNN.json`, with byte ranges). Every
-// `GET` route answers `HEAD` too.
-//
-// The scenes run in scene processes (scenes.ts): one per project, and one that lists the
-// projects. The server watches the folders of the modules they import (reload.ts). After a
-// change, it stops the processes that imported a changed file and starts each build again from
-// the build before it: chapters whose text and picture are the same stay, the others are built
-// again, and the progress carries a "changed" event with each chapter's revision, so the page
-// loads those chapters again.
+// Routes (every `GET` route answers `HEAD` too):
+// - `GET /` and `GET /assets/<file>`: the app.
+// - `GET /files/<path>`: a file of the workspace, by its path from the workspace root. Paths
+//   with a part that starts with `.` are refused.
+// - `GET /folders/<path>`: the names of a workspace folder's subfolders (`Folders`, JSON).
+// - `GET /changes`: server-sent events, one `ChangeEvent` (JSON) each time files that the page
+//   read change. The server watches the folders of the files it served, and waits until no file
+//   changed for 0.1 seconds (reload.ts).
+// - `POST /speak`: the narration API. The body is a `SpeakRequest` (JSON: `text`, `speed`); the
+//   answer is a `SpeakAnswer` (JSON: `sample_rate`, `samples` as base64 32-bit little-endian
+//   floats, `words` with their start and end in seconds). Kokoro v1.0 with the `bf_emma` voice
+//   speaks it (narrate.py), one text at a time, each under the host's heavy lock. The route
+//   allows any origin (CORS), so the GitHub Pages build of the app can narrate with a local
+//   `lonim web`.
 
-import { EventEmitter, once } from "node:events";
+import { once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { join } from "node:path";
+import { dirname, join, relative } from "node:path";
 
-import { Capabilities } from "@beff/diy";
+import type { Capabilities } from "@beff/diy";
 
 import type {
   ClockCapability,
-  EngineCapability,
   FsCapability,
   LocksCapability,
   LogCapability,
-  RunnerCapability,
-  ScenesCapability,
   SpawnCapability,
   WatchCapability,
 } from "../capabilities.ts";
+import { type Speaker, startSpeaker } from "../narrate.ts";
 import { Parsers } from "../parsers.ts";
-import { pickProject, relative, type Project, type Workspace } from "../project.ts";
-import { asset, plain } from "./page.ts";
-import { watcher, type Changes } from "./reload.ts";
-import { scenes, type Scenes } from "./scenes.ts";
-import { Build, errorText, run } from "./stream.ts";
-import type { Progress, Videos } from "./types.ts";
+import type { Workspace } from "../project.ts";
+import { asset } from "./page.ts";
+import { watcher } from "./reload.ts";
+import type { ChangeEvent, Folders, SpeakAnswer } from "./types.ts";
 
-type WebCapability =
-  | ClockCapability
-  | EngineCapability
-  | FsCapability
-  | LocksCapability
-  | LogCapability
-  | RunnerCapability
-  | SpawnCapability;
+type WebCapabilities = Capabilities<
+  ClockCapability | FsCapability | LocksCapability | LogCapability | SpawnCapability | WatchCapability
+>;
 
-type WebCapabilities = Capabilities<WebCapability>;
-
-/** How long a file request waits for a build to start, in seconds. */
-const START = 5;
-
-/** One build this server started, the project it builds, and its end. */
-interface Run {
-  build: Build;
-  project: Project;
-  finished: Promise<void>;
+/** The change events: the open `GET /changes` streams, and the folders of the files served. */
+interface Changes {
+  /** Starts watching the folder of a served file. */
+  served(file: string): void;
+  /** Answers a `GET /changes` request with an event stream. */
+  stream(response: ServerResponse): void;
+  close(): void;
 }
 
-interface State {
-  workspace: Workspace;
-  /** The projects the page lists, by slug or index; empty for all. */
-  only: readonly string[];
-  /** The projects of the last import of the entry module that worked. */
-  projects: Project[];
-  /** The error of the last import, when it failed. */
-  failure: string | null;
-  scenes: Scenes;
-  /** slug -> the running or finished build this server started. */
-  runs: Map<string, Run>;
-  /** Emits `slug` when a build of it starts. */
-  started: EventEmitter;
-}
-
-/** Serves the page on `127.0.0.1:<port>` (0 picks a free port) until `stop` aborts (the
- * CLI aborts it on SIGINT or SIGTERM), listing the projects `only` names (default all). */
-export async function serve(
-  capabilities: Capabilities<Exclude<WebCapability, RunnerCapability> | ScenesCapability | WatchCapability>,
-  options: { workspace: Workspace; only: readonly string[]; port: number; stop: AbortSignal },
-): Promise<void> {
-  const files = watcher(capabilities, (changes) =>
-    reload(all, state, changes).catch((error: unknown) => {
-      capabilities.log.err(`lonim web: reload: ${errorText(capabilities, error)}`);
-    }),
-  );
-  // Each answer of a scene process can name modules in new folders.
-  const pool = scenes(capabilities, () => {
-    files.follow(pool.folders());
+function changes(capabilities: Capabilities<ClockCapability | WatchCapability>, root: string): Changes {
+  const streams = new Set<ServerResponse>();
+  const folders = new Set<string>();
+  const files = watcher(capabilities, (changed) => {
+    const event: ChangeEvent = {
+      type: "changed",
+      paths: changed === null ? null : changed.map((file) => relative(root, file)),
+    };
+    for (const response of streams) response.write(`data: ${JSON.stringify(event)}\n\n`);
+    return Promise.resolve();
   });
-  const all = Capabilities.extend(capabilities, Capabilities.create<RunnerCapability>({ runner: pool.runner }));
-  const state: State = {
-    workspace: options.workspace,
-    only: options.only,
-    projects: [],
-    failure: null,
-    scenes: pool,
-    runs: new Map(),
-    started: new EventEmitter().setMaxListeners(0),
+  return {
+    served: (file) => {
+      const folder = dirname(file);
+      if (folders.has(folder)) return;
+      folders.add(folder);
+      files.follow([...folders]);
+    },
+    stream: (response) => {
+      response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
+      response.write(": watching\n\n");
+      streams.add(response);
+      response.on("close", () => streams.delete(response));
+    },
+    close: () => {
+      files.close();
+      for (const response of streams) response.end();
+      streams.clear();
+    },
   };
-  await load(all, state);
+}
+
+/** The largest `POST /speak` body, in bytes. */
+const MAX_BODY = 1 << 20;
+
+/** The CORS headers of the narration route. */
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Allow-Private-Network": "true",
+};
+
+/** Serves the app on `127.0.0.1:<port>` (0 picks a free port) until `stop` aborts (the CLI
+ * aborts it on SIGINT or SIGTERM). */
+export async function serve(
+  capabilities: WebCapabilities,
+  options: { workspace: Workspace; port: number; stop: AbortSignal },
+): Promise<void> {
+  const narration = narrator(capabilities, join(options.workspace.output, ".speech"));
+  const watching = changes(capabilities, options.workspace.root);
   const server = createServer((request, response) => {
-    answer(all, state, request, response).catch((error: unknown) => {
+    answer(capabilities, options.workspace, narration, watching, request, response).catch((error: unknown) => {
       const message = error instanceof Error ? error.message : String(error);
       capabilities.log.err(`lonim web: ${request.url ?? ""}: ${message}`);
-      if (!response.headersSent) send(request, response, `${message}\n`, "text/plain", 500);
+      if (!response.headersSent) send(request, response, `${message}\n`, "text/plain", 500, CORS);
       else response.destroy();
     });
   });
@@ -122,12 +117,47 @@ export async function serve(
   capabilities.log.out(`lonim web: open http://127.0.0.1:${String(port)}/ in a browser (Ctrl-C stops it)`);
   // Stopping closes the server and the requests held open; serve then resolves.
   options.stop.addEventListener("abort", () => {
-    files.close();
-    pool.close();
+    watching.close();
     server.close();
     server.closeAllConnections();
   });
   await once(server, "close");
+  await narration.close();
+}
+
+/** The narration: one Kokoro process, started on the first request; one text at a time,
+ * each under the heavy lock, so other heavy jobs can run between two texts. */
+function narrator(
+  capabilities: Capabilities<FsCapability | LocksCapability | LogCapability | SpawnCapability>,
+  folder: string,
+): { speak(text: string, speed: number): Promise<SpeakAnswer>; close(): Promise<void> } {
+  let speaker: Speaker | null = null;
+  let queue: Promise<unknown> = Promise.resolve();
+  const speak = async (text: string, speed: number): Promise<SpeakAnswer> => {
+    const release = await capabilities.locks.heavy({
+      onWait: () => {
+        capabilities.log.out("lonim web: waiting for lock 'heavy'");
+      },
+    });
+    try {
+      speaker ??= await startSpeaker(capabilities, folder);
+      const spoken = await speaker.speak(text, speed);
+      const bytes = new Uint8Array(spoken.samples.buffer, spoken.samples.byteOffset, spoken.samples.byteLength);
+      return { sample_rate: spoken.sampleRate, samples: Buffer.from(bytes).toString("base64"), words: spoken.words };
+    } finally {
+      await release();
+    }
+  };
+  return {
+    speak: (text, speed) => {
+      const next = queue.then(() => speak(text, speed));
+      queue = next.catch(() => undefined);
+      return next;
+    },
+    close: async () => {
+      await speaker?.close();
+    },
+  };
 }
 
 function send(
@@ -153,222 +183,106 @@ const notFound = (request: IncomingMessage, response: ServerResponse): void => {
   send(request, response, "Not found\n", "text/plain", 404);
 };
 
-const json = (
+/** The parts of a workspace path (`a/b/c.ts`), or null when one is empty or starts with `.`
+ * (no `..`, no hidden files). */
+export function pathParts(path: string): string[] | null {
+  const parts = decodeURIComponent(path).split("/");
+  return parts.every((part) => part !== "" && !part.startsWith(".") && !part.includes("\\")) ? parts : null;
+}
+
+async function readBody(request: IncomingMessage): Promise<string> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request) {
+    const piece = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+    size += piece.length;
+    if (size > MAX_BODY) throw new Error("the request is too large");
+    chunks.push(piece);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+/** `GET /files/<path>` and `GET /folders/<path>`: true when `path` is one of them. */
+async function workspaceFile(
+  capabilities: Capabilities<FsCapability>,
+  root: string,
+  path: string,
   request: IncomingMessage,
   response: ServerResponse,
-  value: Progress | Videos | Record<string, never>,
-): void => {
-  send(request, response, JSON.stringify(value), "application/json", 200);
-};
+  served: (file: string) => void,
+): Promise<boolean> {
+  const folder = path.startsWith("/folders/") || path === "/folders";
+  if (!folder && !path.startsWith("/files/")) return false;
+  const rest = path.replace(/^\/(files|folders)\/?/, "");
+  const parts = rest === "" && folder ? [] : pathParts(rest);
+  if (parts === null) {
+    notFound(request, response);
+    return true;
+  }
+  const target = join(root, ...parts);
+  if (folder) {
+    const entries = await capabilities.fs.readdir(target, { withFileTypes: true }).catch(() => null);
+    if (!entries) notFound(request, response);
+    else {
+      const names = entries
+        .filter((e) => (e.isDirectory() || e.isSymbolicLink()) && !e.name.startsWith("."))
+        .map((e) => e.name);
+      const listing: Folders = { folders: names.toSorted() };
+      send(request, response, JSON.stringify(listing), "application/json", 200);
+    }
+    return true;
+  }
+  const data = await capabilities.fs.readFile(target).catch(() => null);
+  if (data) {
+    served(target);
+    send(request, response, data, "text/plain; charset=utf-8", 200);
+  } else notFound(request, response);
+  return true;
+}
 
 async function answer(
-  capabilities: WebCapabilities,
-  state: State,
+  capabilities: Capabilities<FsCapability>,
+  workspace: Workspace,
+  narration: ReturnType<typeof narrator>,
+  watching: Changes,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {
-  const url = new URL(request.url ?? "/", "http://localhost");
-  const path = url.pathname;
-  if (request.method === "GET" || request.method === "HEAD") {
-    if (path === "/videos") {
-      json(request, response, videos(state));
+  const path = new URL(request.url ?? "/", "http://localhost").pathname;
+  if (path === "/speak") {
+    if (request.method === "OPTIONS") {
+      send(request, response, "", "text/plain", 204, CORS);
       return;
     }
-    const file = await asset(capabilities, path);
-    if (file) {
-      send(request, response, file.body, file.kind, 200);
+    if (request.method !== "POST") {
+      send(request, response, "Use POST\n", "text/plain", 405, CORS);
       return;
     }
-    if (path.startsWith("/progress/")) {
-      json(request, response, progress(state, path.slice("/progress/".length)));
+    const parsed = Parsers.SpeakRequest.safeParse(JSON.parse(await readBody(request)));
+    if (!parsed.success) {
+      send(request, response, 'The body must be {"text": <text>, "speed": <number>}\n', "text/plain", 400, CORS);
       return;
     }
-    if (path.startsWith("/files/")) {
-      await serveFile(capabilities, state, path.slice("/files/".length), request, response);
-      return;
-    }
+    const spoken = await narration.speak(parsed.data.text, parsed.data.speed);
+    send(request, response, JSON.stringify(spoken), "application/json", 200, CORS);
+    return;
+  }
+  if (request.method !== "GET" && request.method !== "HEAD") {
     notFound(request, response);
     return;
   }
-  if (request.method === "POST" && path.startsWith("/watch/")) {
-    const rest = path.slice("/watch/".length);
-    if (rest.endsWith("/seek")) seek(state, rest.slice(0, -"/seek".length), url.searchParams);
-    else await watch(capabilities, state, rest);
-    json(request, response, {});
+  if (path === "/changes") {
+    watching.stream(response);
     return;
   }
+  const file = await asset(capabilities, path);
+  if (file) {
+    send(request, response, file.body, file.kind, 200);
+    return;
+  }
+  const served = (target: string): void => {
+    watching.served(target);
+  };
+  if (await workspaceFile(capabilities, workspace.root, path, request, response, served)) return;
   notFound(request, response);
-}
-
-/** Imports the entry module; true when it worked. Its error is kept for the pages. */
-async function load(capabilities: Capabilities<EngineCapability | RunnerCapability>, state: State): Promise<boolean> {
-  try {
-    state.projects = await capabilities.runner.projects();
-    state.failure = null;
-    return true;
-  } catch (error) {
-    state.failure = errorText(capabilities, error);
-    return false;
-  }
-}
-
-/** Files changed: stops the scene processes that imported one of them, lists the projects
- * again, and starts each build whose process stopped again, from the build before it. */
-async function reload(capabilities: WebCapabilities, state: State, files: Changes): Promise<void> {
-  const stopped = state.scenes.change(files);
-  if (stopped.size === 0) return;
-  const names = files === null ? "files" : files.map((file) => relative(state.workspace, file)).join(", ");
-  capabilities.log.out(`lonim web: ${names} changed`);
-  if (!(await load(capabilities, state))) {
-    capabilities.log.err(`lonim web: the entry module does not import:\n${state.failure ?? ""}`);
-  }
-  for (const [slug, current] of state.runs) {
-    if (!stopped.has(slug)) continue;
-    // When the import failed, the new build shows its error.
-    const project = state.failure === null ? state.projects.find((p) => p.slug === slug) : current.project;
-    current.build.stopping = true;
-    if (project === undefined) {
-      state.runs.delete(slug);
-      continue;
-    }
-    const build = new Build(current.build);
-    const finished = current.finished.then(() => run(capabilities, state.workspace, project, build));
-    state.runs.set(slug, { build, project, finished });
-    state.started.emit(slug);
-  }
-}
-
-/** The project `slug` as last imported. */
-function known(state: State, slug: string): Project {
-  if (state.projects.length === 0 && state.failure !== null) throw new Error(state.failure);
-  return pickProject(state.projects, slug);
-}
-
-/** The videos the page lists. Moves still `todo` hold the picture, so a project that is only
- * written plays as an animatic. */
-function videos(state: State): Videos {
-  if (state.failure !== null) throw new Error(state.failure);
-  const all = state.projects;
-  const listed = state.only.length ? state.only.map((name) => pickProject(all, name)) : all;
-  return Parsers.Videos.parse({ videos: listed.map((p) => ({ slug: p.slug, title: p.title })) });
-}
-
-/** Starts a build, unless one is running. */
-async function watch(capabilities: WebCapabilities, state: State, slug: string): Promise<void> {
-  const project = known(state, slug);
-  if (state.runs.get(slug)?.build.running === true) return;
-  // The old build's files go first: held requests must not get them.
-  await capabilities.fs.rm(join(project.output, "watch"), { recursive: true, force: true });
-  if (state.runs.get(slug)?.build.running === true) return;
-  const build = new Build();
-  state.runs.set(slug, { build, project, finished: run(capabilities, state.workspace, project, build) });
-  state.started.emit(slug);
-}
-
-/** `POST /watch/<slug>/seek?t=<seconds>`: the viewer sought there; the build makes that
- * chapter next. */
-function seek(state: State, slug: string, query: URLSearchParams): void {
-  const parsed = Parsers.SeekQuery.safeParse(Object.fromEntries(query));
-  const seconds = parsed.success && parsed.data.t !== "" ? Number(parsed.data.t) : Number.NaN;
-  if (!Number.isFinite(seconds)) throw new Error("seek needs ?t=<seconds>");
-  state.runs.get(slug)?.build.seek(seconds);
-}
-
-/** The build's status: chapters narrated and rendering, seconds published, the last log
- * line, the lock it waits for, its error, and the chapters' revisions after a change. */
-function progress(state: State, slug: string): Progress {
-  const current = state.runs.get(slug)?.build;
-  if (current === undefined) known(state, slug);
-  return Parsers.Progress.parse(current?.progress() ?? { building: false, step: "" });
-}
-
-const KINDS = new Map([
-  [".wav", "audio/wav"],
-  [".json", "application/json"],
-]);
-
-/** A file of the build's `watch/` folder: each chapter's narration (`NNNN.wav`) and Lottie
- * animation (`NNNN.json`), with byte ranges. While the build runs, a request for a file not
- * written yet waits for it, so the page can give its audio element the next chapter (and
- * call play() inside the click) before that chapter exists. */
-async function serveFile(
-  capabilities: Capabilities<ClockCapability | FsCapability>,
-  state: State,
-  rest: string,
-  request: IncomingMessage,
-  response: ServerResponse,
-): Promise<void> {
-  const at = rest.indexOf("/watch/");
-  const slug = rest.slice(0, at);
-  const name = rest.slice(at + "/watch/".length);
-  const kind = KINDS.get(name.slice(name.lastIndexOf(".")));
-  if (at < 0 || !plain(name) || kind === undefined) {
-    notFound(request, response);
-    return;
-  }
-  const project = known(state, slug);
-  const data = await waitFor(capabilities, state, slug, join(project.output, "watch", name));
-  if (!data) {
-    notFound(request, response);
-    return;
-  }
-  const wanted = request.headers.range ?? "";
-  if (!wanted.startsWith("bytes=")) {
-    send(request, response, data, kind, 200, { "Accept-Ranges": "bytes" });
-    return;
-  }
-  const span = range(wanted.slice("bytes=".length), data.length);
-  if (!span) {
-    send(request, response, new Uint8Array(), kind, 416, { "Content-Range": `bytes */${String(data.length)}` });
-    return;
-  }
-  const [start, end] = span;
-  send(request, response, data.subarray(start, end + 1), kind, 206, {
-    "Content-Range": `bytes ${String(start)}-${String(end)}/${String(data.length)}`,
-    "Accept-Ranges": "bytes",
-  });
-}
-
-/** The bytes of `path`, once the build of `slug` has written it; null when the build ends
- * without it. Without a running build it waits a few seconds, for a request that arrives
- * just before the click's `POST /watch` starts one. */
-async function waitFor(
-  capabilities: Capabilities<ClockCapability | FsCapability>,
-  state: State,
-  slug: string,
-  path: string,
-): Promise<Uint8Array | null> {
-  const deadline = capabilities.clock.now() + START * 1000;
-  for (;;) {
-    // Listen before looking, so a file written in between is not missed.
-    const build = state.runs.get(slug)?.build;
-    const running = build?.running === true;
-    const left = (deadline - capabilities.clock.now()) / 1000;
-    const changed = running
-      ? once(build, "change")
-      : once(state.started, slug, { signal: capabilities.clock.timeout(Math.max(0, left)) }).catch(() => []);
-    const data = await capabilities.fs.readFile(path).catch(() => null);
-    if (data) return data;
-    if (!running && left <= 0) return null;
-    await changed;
-  }
-}
-
-/** The first and last byte of a `Range: bytes=` spec (`A-B`, `A-` or `-N`) in a file of
- * `length` bytes, or null when it is not satisfiable. */
-export function range(spec: string, length: number): [number, number] | null {
-  const match = /^(\d*)-(\d*)$/.exec(spec);
-  if (!match || length === 0) return null;
-  const [, first = "", last = ""] = match;
-  let start: number;
-  let end: number;
-  if (first === "") {
-    if (last === "") return null;
-    start = length - Math.min(Number(last), length);
-    end = length - 1;
-  } else {
-    start = Number(first);
-    end = last === "" ? length - 1 : Math.min(Number(last), length - 1);
-  }
-  return start <= end ? [start, end] : null;
 }
