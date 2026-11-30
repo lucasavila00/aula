@@ -68,7 +68,7 @@ test("a clean recap paragraph passes", () => {
     {
       "check": [],
       "lint": [
-        "warning line 56: the move of this say starts 1.07s after its first word",
+        "warning line 78: the move of this say starts 1.07s after its first word",
       ],
     }
   `);
