@@ -47,18 +47,15 @@ export async function texts(
   return out;
 }
 
-/** Writes the narration script that Kokoro reads into the output folder; returns its path. */
+/** Writes the narration script that `narrate.py` speaks (`script.json`: the title, then each
+ * chapter's heading and paragraphs) into the output folder; returns its path. */
 export async function writeScript(
   capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
 ): Promise<string> {
-  const markdown = capabilities.engine.scriptMarkdown(
-    project.title,
-    await texts(capabilities, workspace, project),
-    false,
-  );
-  return writeOutput(capabilities, project, "script.md", markdown);
+  const json = capabilities.engine.narrationScript(project.title, await texts(capabilities, workspace, project));
+  return writeOutput(capabilities, project, "script.json", json);
 }
 
 /** The script for review, with the scene line of each heading and paragraph. */
@@ -67,7 +64,7 @@ export async function scriptView(
   workspace: Workspace,
   project: Project,
 ): Promise<string> {
-  return capabilities.engine.scriptMarkdown(project.title, await texts(capabilities, workspace, project), true);
+  return capabilities.engine.scriptMarkdown(project.title, await texts(capabilities, workspace, project));
 }
 
 /** The storyboard for review: the header, then each chapter's notes with their lines. */
@@ -87,7 +84,7 @@ export function chapterMarkdown(
   text: ChapterText,
 ): string {
   // The script is `# <title>`, a blank line, then each chapter's Markdown.
-  return capabilities.engine.scriptMarkdown(title, [text], true).slice(`# ${title}\n\n`.length);
+  return capabilities.engine.scriptMarkdown(title, [text]).slice(`# ${title}\n\n`.length);
 }
 
 /** The chapter headings (chapter 1 first). */
@@ -99,25 +96,27 @@ export async function headings(
   return (await texts(capabilities, workspace, project)).map((t) => t.heading);
 }
 
-/** The narration timings estimated from a script file, as the narration would read it. */
+/** The narration timings estimated from the scenes' text, as the narration would read it. */
 export async function estimate(
-  capabilities: Capabilities<EngineCapability | FsCapability>,
-  script: string,
+  capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
+  workspace: Workspace,
+  project: Project,
 ): Promise<Narration> {
-  const markdown = await capabilities.fs.readFile(script, "utf8");
-  return parseNarration(capabilities.engine.estimateNarration(markdown));
+  const all = await texts(capabilities, workspace, project);
+  return parseNarration(capabilities.engine.estimateNarration(project.title, all));
 }
 
-/** Estimated seconds of each chapter of a script file. */
+/** Estimated seconds of each chapter. */
 export async function estimateSeconds(
-  capabilities: Capabilities<EngineCapability | FsCapability>,
-  script: string,
+  capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
+  workspace: Workspace,
+  project: Project,
 ): Promise<number[]> {
-  const n = await estimate(capabilities, script);
+  const n = await estimate(capabilities, workspace, project);
   return n.chapters.map((s) => (s.endFrame - s.startFrame) / n.sampleRate);
 }
 
-/** The narration's timings, or an estimate from the script when not narrated yet. */
+/** The narration's timings, or an estimate from the scenes' text when not narrated yet. */
 export async function narrationOrEstimate(
   capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
   workspace: Workspace,
@@ -125,7 +124,7 @@ export async function narrationOrEstimate(
 ): Promise<Narration> {
   const file = path.join(project.output, "narration.meta.json");
   if (await exists(capabilities, file)) return readNarration(capabilities, file);
-  return estimate(capabilities, await writeScript(capabilities, workspace, project));
+  return estimate(capabilities, workspace, project);
 }
 
 /** The open `todo` moves of a chapter text. */

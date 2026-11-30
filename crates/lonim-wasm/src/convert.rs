@@ -80,9 +80,6 @@ pub(crate) fn wit_text(x: &t::ChapterText) -> ChapterText {
             .iter()
             .map(|p| ParagraphText {
                 place: p.place.as_ref().map(location),
-                sources: p.sources.clone(),
-                mechanism: p.mechanism.clone(),
-                labels: p.labels.clone(),
                 says: p
                     .says
                     .iter()
@@ -114,9 +111,6 @@ pub(crate) fn chapter_text(x: ChapterText) -> t::ChapterText {
             .into_iter()
             .map(|p| t::ParagraphText {
                 place: p.place.as_ref().map(place),
-                sources: p.sources,
-                mechanism: p.mechanism,
-                labels: p.labels,
                 says: p
                     .says
                     .into_iter()

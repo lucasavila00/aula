@@ -21,7 +21,6 @@ lonim-engine = { path = "crates/lonim-engine" }
 lonim-lock = { path = "crates/lonim-lock" }
 lonim-project = { path = "crates/lonim-project" }
 lonim-lottie = { path = "crates/lonim-lottie" }
-lonim-narrate = { path = "crates/lonim-narrate" }
 rustybuzz = "0.20"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

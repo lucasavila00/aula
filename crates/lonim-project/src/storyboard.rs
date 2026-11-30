@@ -1,141 +1,24 @@
-//! The storyboard of a project: the notes its scenes write (Chapter metaphor, paragraph
-//! mechanism and labels, `todo` and `show` notes), and the checks of GUIDE.md that run
-//! on them and on the narration timings. Every finding names its `scene.js` line. The
-//! reviewer decides whether a storyboard is *good*.
+//! The storyboard of a project: the notes its scenes write (the chapter metaphor, the
+//! `todo` and `show` notes), and the engine's checks on them and on the narration
+//! timings: the structure of the scene and the timing of its moves. Every finding names
+//! its `scene.js` line. Style rules belong to the kit (`setCheck`); the reviewer decides
+//! whether a storyboard is *good*.
 
 use lonim_engine::narration::sample_at;
 use lonim_engine::{ChapterText, Diagnostic, ParagraphText, Place};
 
 use crate::narration::Narration;
 
-/// The most words of one label.
-pub const MAX_LABEL_WORDS: usize = 3;
 /// The least seconds between consecutive moves in one cue.
 pub const MIN_MOVE_GAP: f64 = lonim_engine::scene::MIN_GAP;
-/// Consecutive narration words that make a label an echo.
-pub const ECHO_WORDS: usize = 3;
-/// Storyboard words that describe a slide, not a picture.
-pub const SLIDE_HINTS: &[&str] = &[
-    "bullet",
-    "caption",
-    "text appears",
-    "text reads",
-    "list of",
-    "pill",
-    "card with",
-    "title card",
-    "quote",
-    "question mark",
-    "stamp",
-    "knob",
-    "gauge",
-    "lever",
-    "glows",
-    "highlight",
-];
-/// Label words that say whose view a dashed shape is.
-pub const ATTRIBUTION_WORDS: &[&str] = &[
-    "view",
-    "claim",
-    "forecast",
-    "estimate",
-    "proposed",
-    "external",
-    "schematic",
-    "not measured",
-    "expected",
-    "alleged",
-];
-
-fn is_word_char(c: char) -> bool {
-    c.is_alphanumeric() || c == '_'
-}
-
-/// A capitalised name with a possessive `'s` ("Smith's", "IMF’s").
-fn possessive_name(label: &str) -> bool {
-    let chars: Vec<char> = label.chars().collect();
-    let run = |c: char| is_word_char(c) || matches!(c, '.' | '&' | '-');
-    for start in 0..chars.len() {
-        if !chars[start].is_ascii_uppercase() || (start > 0 && is_word_char(chars[start - 1])) {
-            continue;
-        }
-        let mut j = start + 1;
-        loop {
-            if j + 1 < chars.len()
-                && matches!(chars[j], '\'' | '’')
-                && chars[j + 1] == 's'
-                && chars.get(j + 2).is_none_or(|c| !is_word_char(*c))
-            {
-                return true;
-            }
-            if j < chars.len() && run(chars[j]) {
-                j += 1;
-            } else {
-                break;
-            }
-        }
-    }
-    false
-}
-
-/// True if the label says whose view a dashed shape is ("Smith's view", "IMF forecast").
-pub fn is_attribution(label: &str) -> bool {
-    let lower = label.to_lowercase();
-    ATTRIBUTION_WORDS.iter().any(|w| lower.contains(w)) || possessive_name(label)
-}
-
-/// True if a paragraph's notes draw something dashed but none of its labels is an
-/// attribution tag.
-pub fn unattributed_dashes(p: &ParagraphText) -> bool {
-    p.moves.iter().any(|m| m.note.to_lowercase().contains("dashed"))
-        && !p.labels.iter().any(|l| is_attribution(l))
-}
 
 /// The narration length line `check` prints (4–6 min is a target, not a rule).
 pub fn narration_length(seconds: f64) -> String {
     format!("Narration: {:.1} min ({:.0} s)", seconds / 60.0, seconds)
 }
 
-/// The lowercase words of `text`: runs of `[a-z0-9$%]`.
-pub fn words(text: &str) -> Vec<String> {
-    let lower = text.to_lowercase();
-    lower
-        .split(|c: char| !(c.is_ascii_lowercase() || c.is_ascii_digit() || c == '$' || c == '%'))
-        .filter(|w| !w.is_empty())
-        .map(str::to_string)
-        .collect()
-}
-
-/// True if the label repeats [`ECHO_WORDS`] or more consecutive words of the narration.
-pub fn echoes(label: &str, narration: &str) -> bool {
-    let tokens = words(label);
-    let spoken = words(narration).join(" ");
-    tokens.windows(ECHO_WORDS).any(|w| spoken.contains(&w.join(" ")))
-}
-
-/// A string as Python's `repr` writes it, as the check messages always have.
-pub fn repr(text: &str) -> String {
-    let quote = if text.contains('\'') && !text.contains('"') { '"' } else { '\'' };
-    let mut out = String::from(quote);
-    for c in text.chars() {
-        match c {
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if c == quote => {
-                out.push('\\');
-                out.push(c);
-            }
-            c => out.push(c),
-        }
-    }
-    out.push(quote);
-    out
-}
-
 /// The chapter storyboards as one text for review: the project header, then per chapter
-/// its heading and metaphor, and per paragraph its mechanism, labels and moves, each
+/// its heading and metaphor, and per paragraph its moves, each
 /// with its `scene.js` line and the first words of the `say` it starts on.
 pub fn view(header: &str, texts: &[ChapterText]) -> String {
     let mut out = header.trim_end().to_string() + "\n";
@@ -144,11 +27,7 @@ pub fn view(header: &str, texts: &[ChapterText]) -> String {
         out += &format!("\n## Chapter {}: {}\n{at}\nMetaphor: {}\n", n + 1, t.heading, t.metaphor);
         for p in &t.paragraphs {
             let at = p.place.as_ref().map(|p| p.to_string()).unwrap_or_default();
-            out += &format!(
-                "\n### {at}\nMechanism: {}\nLabels: {}\n",
-                p.mechanism,
-                p.labels.join(", ")
-            );
+            out += &format!("\n### {at}\n");
             for m in &p.moves {
                 let word = m.say.map(|k| head(&p.says[k].text, 40)).unwrap_or_default();
                 let state = if m.done { "show" } else { "todo" };
@@ -209,9 +88,9 @@ pub fn timeline(narration: &Narration, index: usize, text: &ChapterText) -> Vec<
     out
 }
 
-/// The findings of the GUIDE.md rules on the scene texts of a project (chapters 1 on)
+/// The findings of the engine's rules on the scene texts of a project (chapters 1 on)
 /// against `narration` (the real one or the estimate), each at its scene line
-/// (`W-CHECK-*`). Sources are opaque strings: the check never resolves them.
+/// (`W-CHECK-*`).
 pub fn check(texts: &[ChapterText], narration: &Narration) -> Vec<Diagnostic> {
     let mut problems = Vec::new();
     let mut push = |code: &str, at: &Option<Place>, message: String, hint: &str| {
@@ -239,18 +118,8 @@ pub fn check(texts: &[ChapterText], narration: &Narration) -> Vec<Diagnostic> {
             );
             continue;
         }
-        let spoken: Vec<String> = t.paragraphs.iter().map(ParagraphText::text).collect();
-        let spoken = spoken.join(" ");
         for (k, p) in t.paragraphs.iter().enumerate() {
             let at = &p.place;
-            if p.mechanism.trim().is_empty() {
-                push(
-                    "W-CHECK-NO-MECHANISM",
-                    at,
-                    "s.paragraph: no mechanism".into(),
-                    "say in one sentence what the viewer must understand",
-                );
-            }
             if p.moves.is_empty() {
                 push(
                     "W-CHECK-NO-MOVE",
@@ -258,53 +127,6 @@ pub fn check(texts: &[ChapterText], narration: &Narration) -> Vec<Diagnostic> {
                     "the paragraph has no move".into(),
                     "add an s.todo(\"…\") with what changes on screen",
                 );
-            }
-            if p.sources.is_empty() {
-                push(
-                    "W-CHECK-NO-SOURCES",
-                    at,
-                    "s.paragraph: no sources".into(),
-                    "give the repository paths of the files that support it, or [\"recap\"]",
-                );
-            }
-            if unattributed_dashes(p) {
-                push(
-                    "W-CHECK-UNATTRIBUTED-DASHES",
-                    at,
-                    "dashed shape without an attribution label (whose view?)".into(),
-                    "add a label such as \"Smith's view\" or \"IMF forecast\"",
-                );
-            }
-            for label in &p.labels {
-                if label.split_whitespace().count() > MAX_LABEL_WORDS {
-                    push(
-                        "W-CHECK-LONG-LABEL",
-                        at,
-                        format!("label over {MAX_LABEL_WORDS} words: {}", repr(label)),
-                        "",
-                    );
-                }
-                if echoes(label, &spoken) {
-                    push(
-                        "W-CHECK-LABEL-ECHO",
-                        at,
-                        format!("label repeats the narration: {}", repr(label)),
-                        "a label names a thing; it does not repeat the words spoken",
-                    );
-                }
-            }
-            for m in &p.moves {
-                let note = m.note.to_lowercase();
-                for hint in SLIDE_HINTS {
-                    if note.contains(hint) {
-                        push(
-                            "W-CHECK-SLIDE-PATTERN",
-                            &Some(m.place.clone()),
-                            format!("slide pattern ({}) — show it, don't write it", repr(hint)),
-                            "",
-                        );
-                    }
-                }
             }
             let times = move_times(narration, index, k + 1, p);
             for (pair, m) in times.windows(2).zip(p.moves.iter().skip(1)) {
@@ -319,16 +141,6 @@ pub fn check(texts: &[ChapterText], narration: &Narration) -> Vec<Diagnostic> {
                 }
             }
         }
-    }
-    let last = texts.last().and_then(|t| t.paragraphs.last());
-    if !last.is_some_and(|p| p.sources == ["recap"]) {
-        let at = last.and_then(|p| p.place.clone());
-        push(
-            "W-CHECK-NO-RECAP",
-            &at,
-            "the video must end with a recap paragraph (sources: [\"recap\"])".into(),
-            "see GUIDE.md, Recap",
-        );
     }
     problems
 }
@@ -346,12 +158,9 @@ mod tests {
         Place::new("scene.js", 7, 3)
     }
 
-    fn paragraph(says: &[&str], moves: &[(usize, &str)], sources: &[&str]) -> ParagraphText {
+    fn paragraph(says: &[&str], moves: &[(usize, &str)]) -> ParagraphText {
         ParagraphText {
             place: Some(at()),
-            sources: sources.iter().map(|s| s.to_string()).collect(),
-            mechanism: "a deposit grows both sides.".into(),
-            labels: vec!["cash".into(), "deposits".into()],
             says: says.iter().map(|t| Say { place: at(), text: t.to_string() }).collect(),
             moves: moves
                 .iter()
@@ -375,29 +184,7 @@ mod tests {
     }
 
     fn estimate(texts: &[ChapterText]) -> Narration {
-        let mut blocks = vec![crate::narration::Spoken {
-            text: "T.".into(),
-            heading: true,
-            heading_level: 1,
-            kind: "title".into(),
-        }];
-        for t in texts {
-            blocks.push(crate::narration::Spoken {
-                text: t.heading.clone(),
-                heading: true,
-                heading_level: 2,
-                kind: "heading".into(),
-            });
-            for p in &t.paragraphs {
-                blocks.push(crate::narration::Spoken {
-                    text: p.text(),
-                    heading: false,
-                    heading_level: 0,
-                    kind: "paragraph".into(),
-                });
-            }
-        }
-        Narration::estimate(blocks)
+        Narration::estimate(&crate::narration::script("T", texts))
     }
 
     #[test]
@@ -409,53 +196,25 @@ mod tests {
                     "and adds the same to what the bank owes, so equity stays.",
                 ],
                 &[(0, "cash grows"), (1, "deposits grow")],
-                &["Cargo.toml"],
             ),
-            paragraph(&["So equity stays."], &[(0, "the cap holds")], &["recap"]),
+            paragraph(&["So equity stays."], &[(0, "the cap holds")]),
         ])];
         assert_eq!(check(&texts, &estimate(&texts)), Vec::<Diagnostic>::new());
     }
 
     #[test]
-    fn moves_too_close_sources_and_recap() {
-        let texts = [chapter(vec![paragraph(
-            &["A deposit", "adds cash."],
-            &[(0, "cash grows"), (1, "a dashed slab")],
-            &["nowhere.md"],
-        )])];
+    fn moves_too_close_and_no_move() {
+        let texts = [chapter(vec![
+            paragraph(&["A deposit", "adds cash."], &[(0, "cash grows"), (1, "a dashed slab")]),
+            paragraph(&["So."], &[]),
+        ])];
         let problems = check(&texts, &estimate(&texts));
         let codes: Vec<&str> = problems.iter().map(|p| p.code.as_str()).collect();
-        for want in ["W-CHECK-MOVE-GAP", "W-CHECK-NO-RECAP", "W-CHECK-UNATTRIBUTED-DASHES"] {
-            assert!(codes.contains(&want), "{want}: {codes:?}");
-        }
-    }
-
-    #[test]
-    fn echo_detects_repeated_narration() {
-        let narration =
-            "Higher deposit rates can also squeeze margins on existing fixed-rate loans.";
-        assert!(echoes("existing fixed-rate loans", narration));
-        assert!(!echoes("deposit rate", narration));
-    }
-
-    #[test]
-    fn attribution_labels() {
-        for label in
-            ["Smith's view", "IMF’s", "expected forecast", "schematic units", "alleged fraud"]
-        {
-            assert!(is_attribution(label), "{label}");
-        }
-        assert!(!is_attribution("deposits"));
+        assert_eq!(codes, ["W-CHECK-MOVE-GAP", "W-CHECK-NO-MOVE"]);
     }
 
     #[test]
     fn narration_length_is_printed_not_judged() {
         assert_eq!(narration_length(363.0), "Narration: 6.0 min (363 s)");
-    }
-
-    #[test]
-    fn repr_quotes_as_python() {
-        assert_eq!(repr("a b"), "'a b'");
-        assert_eq!(repr("Ann's"), "\"Ann's\"");
     }
 }

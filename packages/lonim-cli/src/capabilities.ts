@@ -81,16 +81,17 @@ export type RunnerCapability = Capability<"runner", RunnerLike>;
 
 /** The engine's pure text functions (the WebAssembly component). */
 export interface EngineLike {
-  /** `# <title>` and each chapter's Markdown; with `places`, the scene line of each heading and paragraph. */
-  scriptMarkdown(title: string, texts: readonly ChapterText[], places: boolean): string;
+  /** `# <title>` and each chapter's Markdown, with the scene line of each heading and paragraph. */
+  scriptMarkdown(title: string, texts: readonly ChapterText[]): string;
+  /** The narration script (JSON text) that `narrate.py` speaks. */
+  narrationScript(title: string, texts: readonly ChapterText[]): string;
   storyboardView(header: string, texts: readonly ChapterText[]): string;
-  /** The GUIDE.md rules on the texts against a narration (JSON text); `existing` are the
-   * paragraph sources that exist (paths from the workspace root). */
+  /** The engine's rules on the texts against a narration (JSON text). */
   check(texts: readonly ChapterText[], narrationJson: string): Diagnostic[];
   narrationLength(seconds: number): string;
   timeline(narrationJson: string, index: number, text: ChapterText): string[];
-  /** The narration estimated from a script (JSON text, `"estimated": true`). */
-  estimateNarration(markdown: string): string;
+  /** The narration estimated from the texts (JSON text, `"estimated": true`). */
+  estimateNarration(title: string, texts: readonly ChapterText[]): string;
   paragraphAt(text: ChapterText, line: number): number | undefined;
   /** The one plain-text form of a diagnostic. */
   renderDiagnostic(diagnostic: Diagnostic): string;

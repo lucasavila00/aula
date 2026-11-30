@@ -4,7 +4,7 @@ use std::cell::{RefCell, RefMut};
 use std::rc::Rc;
 
 use lonim_core::Mob;
-use lonim_engine::{Chapter, Meta, Options, Paragraph, Play, Scene, theme};
+use lonim_engine::{Chapter, Meta, Options, Play, Scene, theme};
 use lonim_lottie::{Recorder, Recording};
 
 use crate::bindings::exports::lonim::engine::engine::{
@@ -151,21 +151,8 @@ impl GuestScene for SceneRes {
         })
     }
 
-    fn paragraph(
-        &self,
-        at: Location,
-        sources: Vec<String>,
-        mechanism: String,
-        labels: Vec<String>,
-    ) -> Result<(), Diagnostic> {
-        let sources: Vec<&str> = sources.iter().map(String::as_str).collect();
-        let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
-        self.row("paragraph", |s| {
-            s.paragraph(
-                &place(&at),
-                Paragraph { sources: &sources, mechanism: &mechanism, labels: &labels },
-            )
-        })
+    fn paragraph(&self, at: Location) -> Result<(), Diagnostic> {
+        self.row("paragraph", |s| s.paragraph(&place(&at)))
     }
 
     fn say(&self, at: Location, text: String) -> Result<(), Diagnostic> {
@@ -268,5 +255,10 @@ impl GuestScene for SceneRes {
 
     fn chapter_seconds(&self) -> f64 {
         self.scene.borrow().chapter_seconds()
+    }
+
+    fn position(&self) -> (u32, u32) {
+        let (chapter, count) = self.scene.borrow().position();
+        (chapter as u32, count as u32)
     }
 }

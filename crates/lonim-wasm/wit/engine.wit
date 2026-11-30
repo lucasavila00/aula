@@ -35,9 +35,6 @@ interface types {
   record move { place: location, note: string, done: bool, say: option<u32> }
   record paragraph-text {
     place: option<location>,
-    sources: list<string>,
-    mechanism: string,
-    labels: list<string>,
     says: list<say>,
     moves: list<move>,
   }
@@ -295,7 +292,7 @@ interface engine {
     /// Chapter 0: the title card while the title is spoken.
     title-card: func() -> result<_, diagnostic>;
     chapter: func(place: location, heading: string, metaphor: string) -> result<_, diagnostic>;
-    paragraph: func(place: location, sources: list<string>, mechanism: string, labels: list<string>) -> result<_, diagnostic>;
+    paragraph: func(place: location) -> result<_, diagnostic>;
     say: func(place: location, text: string) -> result<_, diagnostic>;
     show: func(place: location, note: string) -> result<_, diagnostic>;
     todo: func(place: location, note: string) -> result<_, diagnostic>;
@@ -318,16 +315,21 @@ interface engine {
     frames: func() -> u32;
     window-start: func() -> option<f64>;
     chapter-seconds: func() -> f64;
+    /// The chapter number (0 is the title card) and the number of chapters with the title card.
+    position: func() -> tuple<u32, u32>;
   }
 
   // text rules (pure)
-  /// `# title`, then each chapter's script; with `places`, the review view.
-  script-markdown: func(title: string, texts: list<chapter-text>, places: bool) -> string;
+  /// `# title`, then each chapter's script with its scene lines: for people to read.
+  script-markdown: func(title: string, texts: list<chapter-text>) -> string;
+  /// The narration script (JSON text): the title, then each chapter's heading and paragraphs.
+  narration-script: func(title: string, texts: list<chapter-text>) -> string;
   storyboard-view: func(header: string, texts: list<chapter-text>) -> string;
   check: func(texts: list<chapter-text>, narration-json: string) -> result<list<diagnostic>, diagnostic>;
   narration-length: func(seconds: f64) -> string;
   timeline: func(narration-json: string, index: u32, text: chapter-text) -> result<list<string>, diagnostic>;
-  estimate-narration: func(script: string) -> result<string, diagnostic>;
+  /// The narration estimated from the script (JSON text, `"estimated": true`).
+  estimate-narration: func(title: string, texts: list<chapter-text>) -> string;
   paragraph-at: func(text: chapter-text, line: u32) -> option<u32>;
   near: func(got: string, allowed: list<string>) -> option<string>;
   render-diagnostic: func(d: diagnostic) -> string;

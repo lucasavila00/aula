@@ -16,7 +16,6 @@ lonim-engine.workspace = true
 lonim-diagnostic.workspace = true
 lonim-lottie.workspace = true
 lonim-project.workspace = true
-lonim-narrate.workspace = true
 serde_json.workspace = true
 wit-bindgen = "0.46"
 

@@ -207,7 +207,7 @@ async function stream(
   const total = project.names.length;
   const script = await writeScript(capabilities, workspace, project);
   const titles = [project.title, ...(await headings(capabilities, workspace, project))];
-  const estimated = await estimateSeconds(capabilities, script);
+  const estimated = await estimateSeconds(capabilities, workspace, project);
   build.start(
     titles,
     project.names.map((_, i) => estimated[i] ?? 0),
