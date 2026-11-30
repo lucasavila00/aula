@@ -34,7 +34,7 @@ const length = m.norm(m.sub(b, a)); // 3
 
 ## `animate`, updaters and trackers
 
-`mob.animate`, `mob.width`, `mob.height` and `mob.submobjects` work as in Manim. `mob.animate({ rateFunc })` sets the options of the animation. `addUpdater`, `ValueTracker` and `alwaysRedraw` work as in Manim.
+`mob.animate`, `mob.width`, `mob.height` and `mob.submobjects` work as in Manim. `mob.animate` chains each `Mobject` method that returns the mobject: `shift`, `scale`, `stretch`, `stretchToFitWidth`, `stretchToFitHeight`, `scaleToFitWidth`, `scaleToFitHeight`, `fitWidth`, `rotate`, `moveTo`, `nextTo`, `toCorner`, `toEdge`, `alignTo`, `replace`, `arrange`, `arrangeInGrid`, `setFill`, `setStroke`, `setColor`, `setOpacity`, `fade` and `become`. There is no `setWidth`: use `scaleToFitWidth` or `stretchToFitWidth`. `tsc` finds a method that the builder does not have. `mob.animate({ rateFunc, pathArc })` sets the options of the animation. `addUpdater`, `ValueTracker` and `alwaysRedraw` work as in Manim.
 
 ```ts
 const dot = m.Dot([0, 0]);
@@ -106,12 +106,14 @@ const dim = listing.codeLines.submobjects.filter((line) => line !== body).map((l
 | Vector helpers | `add`, `sub`, `mul`, `norm`, `lerp` |
 | Not in Manim | `Polyline`, `settle` |
 
+Each animation takes `{ rateFunc, lagRatio, remover }`. `FadeIn` also takes `{ shift, scale }`. `FadeOut` also takes `{ shift, scale, targetPosition }`. `LaggedStart(...animations, { lagRatio })` starts each animation when the one before it is `lagRatio` done (default 0.05). The run time is an option of `s.play(...animations, { runTime })`, not of one animation.
+
 Each name has a doc comment, which your editor shows. A name that `m` does not have is an error: `tsc` and `oxlint` find it.
 
 ## Differences from Manim CE
 
 - **Narration:** `defineChapter`, `paragraph`, `say` and `show` are new. There is no `construct` method: each move is a function of `s`, the scene (`m.Scene`), as `self` in Manim. The narration clock sets the time of each `s.play`. Refer to [Chapters](./chapters.md).
-- **`s.fadeAll({ keep })`** fades the picture out. Manim's `clear` removes it with no animation.
+- **`s.fadeAll({ keep })`** fades out everything except the docked heading and `keep`, in 0.5 seconds. It has no other option. Manim's `clear` removes it with no animation.
 - **Points** have two dimensions.
 - **Colours** are `"#RRGGBB"` strings. The engine has only `m.WHITE`, `m.BLACK` and `m.YELLOW`. The palette of your kit gives the other colours.
 - **Text** uses the house font, Nunito Sans. `Code` uses JetBrains Mono. It has no `code_file` (read the file in the chapter), and `formatterStyle` has two of bat's themes, not the Pygments styles. `MathTex` and `Tex` use MathJax and its TeX font. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
