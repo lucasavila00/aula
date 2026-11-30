@@ -41,12 +41,10 @@ test("withdraw detaches", () => {
 
 test("wrong names fail with the allowed values", () => {
   const sheet = kit.BalanceSheet(loans(), deposits(), {});
-  expect(() => sheet.block("lons")).toThrow(expect.objectContaining({ code: "E-KIT-UNKNOWN-BLOCK" }));
-  expect(() => sheet.span("lons")).toThrow(expect.objectContaining({ code: "E-KIT-UNKNOWN-ROW" }));
+  expect(() => sheet.block("lons")).toThrow(/no block "lons"/);
+  expect(() => sheet.span("lons")).toThrow(/no row "lons"/);
   // @ts-expect-error -- a wrong side must fail at run time too
-  expect(() => sheet.top("x")).toThrow(expect.objectContaining({ code: "E-KIT-SIDE" }));
+  expect(() => sheet.top("x")).toThrow(/unknown side "x"/);
   // @ts-expect-error -- a wrong style must fail at run time too
-  expect(() => kit.rowStyled("loss", 5.0, kit.LOSS, "holes")).toThrow(
-    expect.objectContaining({ code: "E-KIT-BLOCK-STYLE" }),
-  );
+  expect(() => kit.rowStyled("loss", 5.0, kit.LOSS, "holes")).toThrow(/block style/);
 });

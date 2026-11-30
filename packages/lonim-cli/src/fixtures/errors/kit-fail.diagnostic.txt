@@ -1,6 +1,0 @@
-error[E-KIT-UNKNOWN-THING]: thing: no "colr"
-  --> packages/lonim-cli/src/fixtures/errors/kit-fail.ts:10:9
-   |
-10 |       m.fail("E-KIT-UNKNOWN-THING", 'thing: no "colr"', { got: "colr", allowed: ["color", "size"] });
-   |         ^
-   = hint: did you mean "color"?

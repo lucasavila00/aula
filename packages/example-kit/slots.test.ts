@@ -8,5 +8,5 @@ test("overflow is red", () => {
   expect(filled.submobjects.length).toBe(2);
   expect(filled.submobjects[1]?.getFillColor()).toBe(kit.LOSS);
   expect(filled.submobjects[0]?.top()).toBeCloseTo(slot.capY(), 9);
-  expect(() => slot.contents([[10.0, "neww"]])).toThrow(expect.objectContaining({ code: "E-KIT-UNKNOWN-FILL" }));
+  expect(() => slot.contents([[10.0, "neww"]])).toThrow(/unknown fill "neww"/);
 });
