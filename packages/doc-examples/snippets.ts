@@ -14,6 +14,10 @@ export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 export const PAGES = [
   "README.md",
   "packages/aula/GUIDE.md",
+  "packages/aula-method/README.md",
+  "packages/aula-method/SKILL.md",
+  "packages/aula-method/RULES.md",
+  "packages/aula-method/REVIEW.md",
   ...["humans", "agents"].flatMap((reader) =>
     readdirSync(path.join(ROOT, "docs", reader))
       .filter((f) => f.endsWith(".md"))

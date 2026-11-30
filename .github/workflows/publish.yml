@@ -32,11 +32,12 @@ jobs:
           pnpm --filter @beff/aula build
           pnpm --filter @beff/aula-narration build
           pnpm --filter @beff/aula-cli build
-          for package in aula aula-narration aula-cli; do
+          pnpm --filter @beff/aula-method build
+          for package in aula aula-narration aula-cli aula-method; do
             pnpm --dir "packages/$package" pack --out "$RUNNER_TEMP/$package.tgz"
           done
       - name: Publish with OIDC
         run: |
-          for package in aula aula-narration aula-cli; do
+          for package in aula aula-narration aula-cli aula-method; do
             npm publish "$RUNNER_TEMP/$package.tgz" --access public
           done
