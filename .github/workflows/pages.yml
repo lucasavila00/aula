@@ -1,0 +1,42 @@
+name: Pages
+
+# The GitHub Pages build of the web app (packages/lonim-web-pages), published on each
+# push to main. It runs fully in the browser: see docs/web.md.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      # rustup reads rust-toolchain.toml: the pinned toolchain and the wasm32 target.
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+      # The install builds the engine component (the prepare script of packages/lonim).
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter lonim-web-pages build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: packages/lonim-web-pages/dist
+      - id: deploy
+        uses: actions/deploy-pages@v4
