@@ -3,10 +3,8 @@ import { m, defineChapter, say, show } from "@beff/aula";
 import { kit } from "example-kit";
 import { paragraph } from "./paragraph.ts";
 
-const EPISODE_345 = "library/rompiendo-la-banca/2023-03-19-episodio-345-manana-no-abre/summary-en.md";
-const EPISODE_345_TRANSCRIPT = "library/rompiendo-la-banca/2023-03-19-episodio-345-manana-no-abre/transcript.md";
-const WIKI = "wiki/rompiendo/bank-funding-and-solvency.md";
-const EPISODE_322 = "library/rompiendo-la-banca/2022-10-09-episodio-322-marge-no-voy-a-mentirte/summary-en.md";
+/** The sources of the chapter: the notes of the project. */
+const NOTES = "projects/bank-funding-and-solvency/notes.md";
 
 // A run on one bank: every withdrawal takes cash and an equal deposit slab, a forced
 // sale realizes a loss that comes out of the cushion, and emergency money refills cash
@@ -191,7 +189,7 @@ export default defineChapter({
 
     return [
       paragraph`a few wealthy clients can drain a bank without any mass panic, and they bring others along.`({
-        sources: [EPISODE_345, EPISODE_345_TRANSCRIPT],
+        sources: [NOTES],
       }),
       say`In mid-March twenty twenty-three, discussing Credit Suisse, the host pointed out that`,
       show`the date tag and the bank name set; the balance sheet appears with a tall cash slice`((s) => {
@@ -226,7 +224,7 @@ export default defineChapter({
       }),
 
       paragraph`each withdrawal removes cash and an equal deposit; the cushion keeps its thickness; cash is what runs out.`(
-        { sources: [WIKI] },
+        { sources: [NOTES] },
       ),
       say`Every withdrawal takes cash from the left column and`,
       show`the Credit Suisse and date tags fade; the pulled slabs leave with their figures and, in the same motion, the cash slice drops by their total`(
@@ -278,7 +276,7 @@ export default defineChapter({
       }),
 
       paragraph`forced sales below value realize a loss that comes out of the cushion, and the thinner cushion itself drives more departures: a loop.`(
-        { sources: [WIKI] },
+        { sources: [NOTES] },
       ),
       say`Short of cash, a bank may have to`,
       say`sell loans quickly, below their value.`,
@@ -341,9 +339,7 @@ export default defineChapter({
       ),
 
       paragraph`isolation: rivals limit their dealings, and for any bank, funding that is not renewed drains cash like a withdrawal.`(
-        {
-          sources: [EPISODE_345, EPISODE_345_TRANSCRIPT, WIKI],
-        },
+        { sources: [NOTES] },
       ),
       say`The host's second point was isolation. He reported that rivals, among them`,
       show`the Credit Suisse tag returns; two violet bank boxes stand to the right, each with a pipe into its own slab of the right column`(
@@ -383,9 +379,7 @@ export default defineChapter({
       }),
 
       paragraph`emergency liquidity refills cash and stops forced sales, but leaves the loss and does not stop funders leaving; the host doubted it would be enough for Credit Suisse.`(
-        {
-          sources: [WIKI, EPISODE_345, EPISODE_345_TRANSCRIPT],
-        },
+        { sources: [NOTES] },
       ),
       say`Emergency money can refill a bank's cash slice and`,
       show`the Credit Suisse tag from cue 4 fades (any bank again); a violet emergency pipe from above pours into the cash slice; a matching emergency slab joins the right column`(
@@ -456,9 +450,7 @@ export default defineChapter({
         },
       ),
 
-      paragraph`a capital ratio measures the cushion, not the cash today or tomorrow's funding.`({
-        sources: [EPISODE_322, WIKI],
-      }),
+      paragraph`a capital ratio measures the cushion, not the cash today or tomorrow's funding.`({ sources: [NOTES] }),
       say`A strong capital figure does not settle this either. In July twenty twenty-two, Credit Suisse reported a core capital ratio of`,
       show`a visible rewind: slabs, figures and cash fly back and the sheet returns to its starting shape; the cushion is thick`(
         (s) => {

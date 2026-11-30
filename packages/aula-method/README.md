@@ -8,5 +8,6 @@ The aula method: one way to make a narrated explainer video with [aula](https://
 | [RULES.md](RULES.md) | The rules for scripts, storyboards and pictures. |
 | [REVIEW.md](REVIEW.md) | What blocks a review, what is polish, and the steps of the text and picture reviews. |
 | `index.ts` | ``paragraph`mechanism`({ sources })``: the checks of the rules that a program can check. |
+| `sources.ts` | `missingSources(projects, { root, theme, exists })`: each path in a paragraph's `sources` that is not a file of the workspace. |
 
 A project writes a short skill that says "follow the aula skill", and adds its sources, its guide, its extra rubric items and its gates. Its kit can wrap `paragraph` to add its own checks. Refer to [Kits](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md#editorial-rules).

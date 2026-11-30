@@ -157,8 +157,9 @@ Each process has one top-level handler: the CLI entry, the render child, the `au
 ## Checks
 
 ```bash
-pnpm test                  # cargo test, Vitest, then the narration's reproducibility test, with one summary
+pnpm test                  # cargo test, Vitest, the sources check, then the narration's reproducibility test, with one summary
 pnpm check                 # format, typecheck, lint, DIY, knip, then pnpm test
+pnpm check:sources         # each path in a paragraph's sources is a file (projects/check-sources.ts)
 pnpm knip                  # unused files, exports, types and dependencies of the TypeScript packages
 cargo shear                # unused dependencies of the Rust crates
 pnpm aula check
@@ -173,7 +174,11 @@ Dead code fails CI:
 
 `knip.jsonc` lists only the entry points that knip cannot see, each with its reason. Add no other exceptions.
 
-CI runs all of these in one job on each pull request and each push to `main`. Push and let CI run the tests. Run them locally to debug a failure.
+CI runs all of these on each pull request and each push to `main`, with the Playwright tests in a second job in parallel. Push and let CI run the tests. Run them locally to debug a failure.
+
+## Benchmarks
+
+`pnpm bench [<project>]` (`scripts/bench.ts`) measures one time each, on one project (by default the largest example in `projects/`): `aula check`, a full `aula render` with a warm narration cache (it runs `aula narrate` first, outside the timing), and the CPU narration of one chapter. It records a Node CPU profile (`--cpu-prof`) of the CLI and of each render child. The table gives the wall time of each render step, and the CPU and WebAssembly time of the CLI (the engine) and of the render children (the renderer). ffmpeg is not in the profiles. The command writes the table to `$GITHUB_STEP_SUMMARY` (or to stdout), the numbers to `.cache/bench/bench.json` and the profiles to `.cache/bench/profiles/`. The aula commands hold the heavy lock, and the CPU narration holds it too. The workflow `.github/workflows/bench.yml` runs `pnpm bench` on one CI machine, only by hand: `gh workflow run bench.yml [-f project=<slug>]`. It uploads the JSON file and the profiles as the `bench` artifact. It keeps no history: compare the artifacts of two runs.
 
 ## The documentation
 

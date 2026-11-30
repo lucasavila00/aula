@@ -3,13 +3,8 @@ import { m, defineChapter, say, show } from "@beff/aula";
 import { kit } from "example-kit";
 import { paragraph } from "./paragraph.ts";
 
-const EPISODE_346 =
-  "library/rompiendo-la-banca/2023-03-26-episodio-346-es-el-primer-mundo-no-me-van-a-cagar/summary-en.md";
-const EPISODE_346_TRANSCRIPT =
-  "library/rompiendo-la-banca/2023-03-26-episodio-346-es-el-primer-mundo-no-me-van-a-cagar/transcript.md";
-const EPISODE_345 = "library/rompiendo-la-banca/2023-03-19-episodio-345-manana-no-abre/summary-en.md";
-const EPISODE_345_TRANSCRIPT = "library/rompiendo-la-banca/2023-03-19-episodio-345-manana-no-abre/transcript.md";
-const WIKI = "wiki/rompiendo/bank-funding-and-solvency.md";
+/** The sources of the chapter: the notes of the project. */
+const NOTES = "projects/bank-funding-and-solvency/notes.md";
 
 // The right-hand column splits into a claims ladder: losses hit the top rung first.
 // General Motors: the business survives, the old shares do not. Credit Suisse: the host's
@@ -85,7 +80,7 @@ export default defineChapter({
 
     return [
       paragraph`depositors are paid first and shareholders last; losses hit the bottom of the order first.`({
-        sources: [EPISODE_346, EPISODE_346_TRANSCRIPT],
+        sources: [NOTES],
       }),
       say`Protecting depositors is not the same as protecting investors. The host set out his simplified order of claims in a bank:`,
       show`a balance sheet appears; its right column slides out and separates into rungs`((s) => {
@@ -142,9 +137,7 @@ export default defineChapter({
         s.remove(hit);
       }),
 
-      paragraph`a business can survive while its old shares are cancelled.`({
-        sources: [EPISODE_346, EPISODE_346_TRANSCRIPT],
-      }),
+      paragraph`a business can survive while its old shares are cancelled.`({ sources: [NOTES] }),
       say`His example was`,
       say`General Motors after two thousand eight.`,
       show`the ladder is tagged General Motors, with its business block beside it`((s) => {
@@ -208,9 +201,7 @@ export default defineChapter({
       }),
 
       paragraph`The host's plan split Credit Suisse into pieces for several buyers, to avoid one oversized Swiss bank.`(
-        {
-          sources: [EPISODE_345, EPISODE_345_TRANSCRIPT],
-        },
+        { sources: [NOTES] },
       ),
       say`Before the decisive weekend,`,
       say`the host argued for breaking Credit Suisse up:`,
@@ -275,9 +266,7 @@ export default defineChapter({
         s.play(m.Create(level), { runTime: 1 });
       }),
 
-      paragraph`FINMA moved the whole bank into UBS, with public money, and services continued.`({
-        sources: [EPISODE_345, WIKI],
-      }),
+      paragraph`FINMA moved the whole bank into UBS, with public money, and services continued.`({ sources: [NOTES] }),
       say`On the nineteenth of March, the Swiss supervisor, FINMA,`,
       show`the split pieces fade; a March 19 tag; Credit Suisse stands whole in the row`((s) => {
         march = kit.dateTag("March 19");
@@ -331,9 +320,7 @@ export default defineChapter({
       }),
 
       paragraph`the AT1 rung was erased to zero by FINMA acting on a clause in those bonds' own contract, while Tier 2 stayed whole; rank alone did not decide the loss.`(
-        {
-          sources: [EPISODE_345, EPISODE_346, WIKI],
-        },
+        { sources: [NOTES] },
       ),
       say`Then came the write-down. About sixteen billion francs of Credit Suisse's Additional Tier One bonds, known as AT1,`,
       show`the Credit Suisse part slides out of the merged block as a balance sheet; its right column separates into four rungs: deposits, Tier 2, AT1, and a grey shares rung; a contract sheet is clipped to AT1`(

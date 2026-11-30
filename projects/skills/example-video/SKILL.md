@@ -10,7 +10,7 @@ Read `packages/aula-method/SKILL.md` and do its steps. This file adds only the r
 - Rules: the aula method's RULES.md, and the project's own `GUIDE.md` when the project has one (`projects/bank-funding-and-solvency/GUIDE.md`). A project with no guide gives its colours in its storyboard header.
 - Bank project: its chapters use its own `paragraph` (`projects/bank-funding-and-solvency/paragraph.ts`, the accounting check) in place of the method's `paragraph`.
 - Commands: `pnpm aula <command>`, from the repository root.
-- Step 1, sources: files of this repository, as paths from the repository root.
-- Step 2, more blocking items: each path in `sources` is a file. When the project has a guide, each picture obeys it: for the bank project, each balance sheet obeys the accounting rule, and a general mechanism is drawn on an unnamed institution.
+- Step 1, sources: files of this repository, as paths from the repository root. `pnpm check:sources` checks that each path is a file.
+- Step 2, more blocking items: when the project has a guide, each picture obeys it: for the bank project, each balance sheet obeys the accounting rule, and a general mechanism is drawn on an unnamed institution.
 - Step 4, text gate: none.
 - Step 10, watch gate: a maintainer watches the video in `pnpm aula web` on the branch of the pull request that changes it.

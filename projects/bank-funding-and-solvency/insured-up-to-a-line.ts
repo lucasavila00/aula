@@ -3,11 +3,8 @@ import { m, defineChapter, say, show } from "@beff/aula";
 import { kit } from "example-kit";
 import { paragraph } from "./paragraph.ts";
 
-const WIKI = "wiki/rompiendo/bank-funding-and-solvency.md";
-const EPISODE_345 = "library/rompiendo-la-banca/2023-03-19-episodio-345-manana-no-abre/summary-en.md";
-const EPISODE_345_TRANSCRIPT = "library/rompiendo-la-banca/2023-03-19-episodio-345-manana-no-abre/transcript.md";
-const EPISODE_344 = "library/rompiendo-la-banca/2023-03-12-episodio-344-mirandose-al-espejo/summary-en.md";
-const EPISODE_344_TRANSCRIPT = "library/rompiendo-la-banca/2023-03-12-episodio-344-mirandose-al-espejo/transcript.md";
+/** The sources of the chapter: the notes of the project. */
+const NOTES = "projects/bank-funding-and-solvency/notes.md";
 
 // Deposit insurance as slots with a cap line: money below the line is insured (teal),
 // money above it is not (red). Then SVB: its uninsured depositors run, regulators
@@ -69,9 +66,7 @@ export default defineChapter({
     let held: m.Mobject[];
 
     return [
-      paragraph`the $250,000 cap applies per depositor, per bank, per ownership category.`({
-        sources: [WIKI, EPISODE_345],
-      }),
+      paragraph`the $250,000 cap applies per depositor, per bank, per ownership category.`({ sources: [NOTES] }),
       say`In March twenty twenty-three, standard American`,
       show`the date tag sets in the corner`((s) => {
         s.play(m.FadeIn(date), m.FadeIn(schematic), { runTime: 0.8 });
@@ -126,9 +121,7 @@ export default defineChapter({
         },
       ),
 
-      paragraph`the uninsured part has the reason to leave first.`({
-        sources: [WIKI],
-      }),
+      paragraph`the uninsured part has the reason to leave first.`({ sources: [NOTES] }),
       say`Uninsured balances give large depositors a reason to`,
       show`two more large balances appear in their own slots: each is mostly red above the line`((s) => {
         const slotC = slot(4.4, 1.6);
@@ -152,7 +145,7 @@ export default defineChapter({
       }),
 
       paragraph`The host's bank advertised much higher coverage by spreading one balance across many banks.`({
-        sources: [EPISODE_345_TRANSCRIPT, EPISODE_345],
+        sources: [NOTES],
       }),
       say`The host described`,
       say`a bank he uses raising the coverage it advertised,`,
@@ -216,9 +209,7 @@ export default defineChapter({
         s.play(m.Create(net), m.FadeIn(netLabel), { runTime: 1.2 });
       }),
 
-      paragraph`the network spreads the money; each bank's limit stays where it was.`({
-        sources: [EPISODE_345, WIKI],
-      }),
+      paragraph`the network spreads the money; each bank's limit stays where it was.`({ sources: [NOTES] }),
       say`The FDIC describes these networks more narrowly. They`,
       say`split one large balance into pieces at many banks,`,
       show`the twenty pieces settle, one in each slot`((s) => {
@@ -246,9 +237,7 @@ export default defineChapter({
       }),
 
       paragraph`SVB's run in order: uninsured depositors run, cash drains, regulators close it; the Fed review later names the risks and the failures of management and supervisors.`(
-        {
-          sources: [EPISODE_345, EPISODE_344, EPISODE_344_TRANSCRIPT, WIKI],
-        },
+        { sources: [NOTES] },
       ),
       say`Silicon Valley Bank showed what the line meant in a run.`,
       show`SVB's balance sheet builds: an assets block and a thin cash slice; deposit slabs, each red above the cap line, roped to depositor figures at the right`(
@@ -392,7 +381,7 @@ export default defineChapter({
       ),
 
       paragraph`on March 12 the authorities covered every depositor, above the line too, but not shareholders.`({
-        sources: [EPISODE_344, WIKI],
+        sources: [NOTES],
       }),
       say`On the twelfth of March, the authorities announced that`,
       show`the management and supervisors boxes and the rate line retire; a March 12 tag replaces April 2023`((s) => {
@@ -449,9 +438,7 @@ export default defineChapter({
         },
       ),
 
-      paragraph`the rescue covered one bank; other banks still have the same cap line.`({
-        sources: [WIKI],
-      }),
+      paragraph`the rescue covered one bank; other banks still have the same cap line.`({ sources: [NOTES] }),
       say`That rescue covered one failed bank. It did not create an ordinary right to`,
       show`SVB slides left; three other bank slots appear with their cap lines at $250,000`((s) => {
         const svbGroup = m.VGroup(sheet.mob(), frame, svb, barrier, capLine, owners);

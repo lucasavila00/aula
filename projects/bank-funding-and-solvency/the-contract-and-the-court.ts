@@ -3,11 +3,8 @@ import { m, defineChapter, say, show } from "@beff/aula";
 import { kit } from "example-kit";
 import { paragraph } from "./paragraph.ts";
 
-const EPISODE_346 =
-  "library/rompiendo-la-banca/2023-03-26-episodio-346-es-el-primer-mundo-no-me-van-a-cagar/summary-en.md";
-const EPISODE_346_TRANSCRIPT =
-  "library/rompiendo-la-banca/2023-03-26-episodio-346-es-el-primer-mundo-no-me-van-a-cagar/transcript.md";
-const WIKI = "wiki/rompiendo/bank-funding-and-solvency.md";
+/** The sources of the chapter: the notes of the project. */
+const NOTES = "projects/bank-funding-and-solvency/notes.md";
 
 const fadedShift = (mo: m.Mobject, v: m.Point) => mo.animate.shift(v).setOpacity(0);
 
@@ -52,9 +49,7 @@ export default defineChapter({
 
     return [
       paragraph`The host read the clause as closing every route: the bonds go to zero and holders cannot sue, unlike Argentine holdouts.`(
-        {
-          sources: [EPISODE_346, EPISODE_346_TRANSCRIPT],
-        },
+        { sources: [NOTES] },
       ),
       say`The host's lesson was to`,
       say`read the prospectus before buying. In his account, holders had accepted a contingency clause that could`,
@@ -106,7 +101,7 @@ export default defineChapter({
       }),
 
       paragraph`the clause did exist and was applied, but the court route was open: about 230 appeals were recorded.`({
-        sources: [EPISODE_346, WIKI],
+        sources: [NOTES],
       }),
       say`The clause was real: FINMA invoked it. But the claim that holders`,
       show`a violet FINMA arrow runs along the prospectus line into the erased rung`((s) => {
@@ -172,7 +167,7 @@ export default defineChapter({
       }),
 
       paragraph`filing appeals proves the route is open, not that it will succeed; the two outcomes stay empty.`({
-        sources: [WIKI],
+        sources: [NOTES],
       }),
       say`Those appeals showed only that`,
       say`the door was open. They established`,
@@ -237,9 +232,7 @@ export default defineChapter({
       ),
 
       paragraph`the three questions sit on different parts of the video's core objects: cash and the cushion on the balance sheet, protection in the insurance slot, investors on the claims ladder.`(
-        {
-          sources: ["recap"],
-        },
+        { sources: ["recap"] },
       ),
       say`So`,
       say`cash, solvency and protection are separate questions. Confidence can`,

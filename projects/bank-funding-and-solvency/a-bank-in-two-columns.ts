@@ -3,9 +3,8 @@ import { m, defineChapter, say, show } from "@beff/aula";
 import { kit } from "example-kit";
 import { paragraph } from "./paragraph.ts";
 
-const WIKI = "wiki/rompiendo/bank-funding-and-solvency.md";
-const EPISODE_346 =
-  "library/rompiendo-la-banca/2023-03-26-episodio-346-es-el-primer-mundo-no-me-van-a-cagar/summary-en.md";
+/** The sources of the chapter: the notes of the project. */
+const NOTES = "projects/bank-funding-and-solvency/notes.md";
 
 // Every balance sheet obeys the accounting rule: cash out removes an equal liability,
 // cash in adds one, and equity (derived by `BalanceSheet`) moves only with losses.
@@ -64,9 +63,7 @@ export default defineChapter({
     let bite: (oldLoans: number, newLoans: number) => m.Mobject;
 
     return [
-      paragraph`what a bank owns stands on the left, what it owes on the right.`({
-        sources: [WIKI],
-      }),
+      paragraph`what a bank owns stands on the left, what it owes on the right.`({ sources: [NOTES] }),
       say`Picture a bank as two columns. On the left, what it owns:`,
       show`an empty floor line appears with two column outlines on it`((s) => {
         // Opening hook: the whole balance sheet, the video's central object, rises at once;
@@ -108,9 +105,7 @@ export default defineChapter({
         },
       ),
 
-      paragraph`equity is the difference between the columns, a cushion for losses.`({
-        sources: [WIKI, EPISODE_346],
-      }),
+      paragraph`equity is the difference between the columns, a cushion for losses.`({ sources: [NOTES] }),
       say`The gap at the top of the right-hand column is equity. It is simply`,
       show`a dashed outline traces the empty space between the top of deposits and the height of the left column`(
         (s) => {
@@ -125,7 +120,7 @@ export default defineChapter({
       }),
 
       paragraph`a deposit adds the same amount to cash and to what is owed, so equity does not move.`({
-        sources: [WIKI],
+        sources: [NOTES],
       }),
       say`When a customer deposits fifteen,`,
       show`a +15 chunk leaves a customer figure and travels to the bank`((s) => {
@@ -163,7 +158,7 @@ export default defineChapter({
       }),
 
       paragraph`funding pressure acts on the inflow: less comes in, and keeping it costs more, paid out of cash.`({
-        sources: [WIKI],
+        sources: [NOTES],
       }),
       say`That leaves`,
       say`three different kinds of trouble.`,
@@ -228,7 +223,7 @@ export default defineChapter({
       ),
 
       paragraph`illiquidity is running out of cash for payments due while the balance sheet is solvent: each payment removes cash and an equal deposit slab, equity untouched, loans locked.`(
-        { sources: [WIKI] },
+        { sources: [NOTES] },
       ),
       say`The second is illiquidity. Payments fall due, and`,
       show`the funding pipe fades; a queue of four payment blocks slides in from the right above the columns`((s) => {
@@ -292,9 +287,7 @@ export default defineChapter({
       ),
 
       paragraph`insolvency is losses eating the loans until assets fall below what is owed; new deposits pass through cash and leave the hole unchanged.`(
-        {
-          sources: [WIKI],
-        },
+        { sources: [NOTES] },
       ),
       say`The third is insolvency.`,
       show`a visible rewind: the queue, padlocks and ruler fade, the paid payments and their deposit slabs fly back, and the sheet returns to its cue-3 shape`(

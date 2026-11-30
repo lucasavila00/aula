@@ -13,6 +13,8 @@ import {
   type Row,
 } from "@beff/aula";
 
+export { missingSources, type SourcesWorkspace } from "./sources.ts";
+
 /** The notes of one paragraph. */
 export interface ParagraphNotes {
   /** The sources that support it, in the form that the project gives them (for example, paths
