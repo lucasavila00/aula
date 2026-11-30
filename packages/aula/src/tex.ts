@@ -29,7 +29,7 @@ import { PhysicsConfiguration } from "mathjax-full/js/input/tex/physics/PhysicsC
 import { TextMacrosConfiguration } from "mathjax-full/js/input/tex/textmacros/TextMacrosConfiguration.js";
 import { UpgreekConfiguration } from "mathjax-full/js/input/tex/upgreek/UpgreekConfiguration.js";
 
-/** The TeX packages that MathTex and Tex know (docs/api.md lists them). */
+/** The TeX packages that MathTex and Tex know (docs/agents/api.md lists them). */
 const PACKAGES: readonly string[] = [
   BaseConfiguration,
   AmsConfiguration,
@@ -61,7 +61,7 @@ export type Formula = "MathTex" | "Tex";
 function fail(name: Formula, message: string): never {
   return fault(
     `${name}: ${message}`,
-    "each argument and each {{ }} group must be LaTeX that parses alone (MathJax with the TeX packages of docs/api.md); colour parts with setColorByTex",
+    "each argument and each {{ }} group must be LaTeX that parses alone (MathJax with the TeX packages of docs/agents/api.md); colour parts with setColorByTex",
   );
 }
 
