@@ -1,4 +1,4 @@
-// ffmpeg, and the assembly of a video from its sections with the narration audio and the
+// ffmpeg, and the assembly of a video from its chapters with the narration audio and the
 // subtitles, with the length and sync checks. The ffmpeg binary is `ffmpeg` on PATH.
 
 import path from "node:path";
@@ -49,7 +49,7 @@ export function subtitles(narration: Narration): string {
 
 const signed = (x: number): string => `${x >= 0 ? "+" : ""}${x.toFixed(2)}`;
 
-/** Checks each section video's length against the narration, joins them, muxes the audio and
+/** Checks each chapter video's length against the narration, joins them, muxes the audio and
  * subtitles and checks sync: `video-silent{suffix}.mp4` and `video{suffix}.mp4` in `directory`.
  * Returns the final video. */
 export async function assemble(

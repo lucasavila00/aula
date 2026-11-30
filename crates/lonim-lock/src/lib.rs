@@ -4,7 +4,7 @@
 //! - [`heavy`]: one heavy job on this host at a time (a narration or the frame renders
 //!   of one command). It waits. `lonim-render lock heavy` holds it for the Node
 //!   process, which shares it among its jobs. Lint, checks and tests take no lock.
-//! - [`recipe`]: one narration or render of a recipe at a time, in this checkout. A
+//! - [`project`]: one narration or render of a project at a time, in this checkout. A
 //!   second one fails at once.
 
 use std::fs::{File, OpenOptions, TryLockError};
@@ -17,8 +17,8 @@ pub fn heavy_path() -> PathBuf {
     home.join(".cache/lonim/heavy.lock")
 }
 
-/// The lock file of one recipe: `.cache/lonim/<slug>.lock` in the working directory.
-pub fn recipe_path(slug: &str) -> PathBuf {
+/// The lock file of one project: `.cache/lonim/<slug>.lock` in the working directory.
+pub fn project_path(slug: &str) -> PathBuf {
     Path::new(".cache/lonim").join(format!("{slug}.lock"))
 }
 
@@ -50,16 +50,16 @@ pub fn heavy() -> Result<Heavy, String> {
     Ok(Heavy(file))
 }
 
-/// Holds the recipe lock until dropped.
-pub struct RecipeLock(#[allow(dead_code)] File);
+/// Holds the project lock until dropped.
+pub struct ProjectLock(#[allow(dead_code)] File);
 
-/// Holds the lock of recipe `slug`, or fails at once when another narration or render
+/// Holds the lock of project `slug`, or fails at once when another narration or render
 /// of it runs.
-pub fn recipe(slug: &str) -> Result<RecipeLock, String> {
-    let path = recipe_path(slug);
+pub fn project(slug: &str) -> Result<ProjectLock, String> {
+    let path = project_path(slug);
     let file = open(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     match file.try_lock() {
-        Ok(()) => Ok(RecipeLock(file)),
+        Ok(()) => Ok(ProjectLock(file)),
         Err(TryLockError::WouldBlock) => Err(format!(
             "Another narration or render of {slug} is running (lock 'lonim-render' is held by another process: {})",
             path.display()
@@ -73,13 +73,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_second_recipe_lock_fails_at_once() {
+    fn a_second_project_lock_fails_at_once() {
         let slug = format!("lock-test-{}", std::process::id());
-        let first = recipe(&slug).unwrap();
-        let second = recipe(&slug).err().unwrap();
+        let first = project(&slug).unwrap();
+        let second = project(&slug).err().unwrap();
         assert!(second.starts_with(&format!("Another narration or render of {slug}")), "{second}");
         drop(first);
-        recipe(&slug).unwrap();
-        std::fs::remove_file(recipe_path(&slug)).ok();
+        project(&slug).unwrap();
+        std::fs::remove_file(project_path(&slug)).ok();
     }
 }

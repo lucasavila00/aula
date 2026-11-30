@@ -4,4 +4,4 @@
 
 pub mod blocks;
 
-pub use blocks::{Block, InlineMath, Readings, blocks, readings};
+pub use blocks::{Block, blocks};

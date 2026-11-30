@@ -4,7 +4,6 @@
 import type { Capabilities } from "@beff/diy";
 
 import type { FsCapability } from "../capabilities.ts";
-import { sceneFile, type Recipe } from "../recipe.ts";
 
 const APP = new URL("../../web/app/", import.meta.url);
 
@@ -36,19 +35,4 @@ export async function asset(
   if (!plain(name) || kind === undefined) return null;
   const body = await capabilities.fs.readFile(new URL(`assets/${name}`, APP)).catch(() => null);
   return body ? { body, kind } : null;
-}
-
-/** A recipe the page lists: every section has its scene. Moves still `todo` hold the
- * picture, so a recipe that is only written plays as an animatic. */
-export async function watchable(capabilities: Capabilities<FsCapability>, recipe: Recipe): Promise<boolean> {
-  if (recipe.sections.length === 0) return false;
-  const found = await Promise.all(
-    recipe.sections.map((section) =>
-      capabilities.fs.access(sceneFile(section)).then(
-        () => true,
-        () => false,
-      ),
-    ),
-  );
-  return found.every(Boolean);
 }

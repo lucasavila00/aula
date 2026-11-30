@@ -1,7 +1,7 @@
-// The scene runner: imports a section's scene.ts, runs its text pass or its render pass on the
-// engine (runScene in @beff/lonim), and turns every failure into a diagnostic at the scene
-// line: an engine rule, a kit error, a JS error, an import or syntax error. Scenes run in this
-// process, on the one engine instance; each run imports the scene module fresh.
+// The scene runner: imports the workspace's entry module (its projects and their scenes), runs a
+// chapter's text pass or its render pass on the engine (runScene in @beff/lonim), and turns
+// every failure into a diagnostic at the module line: an engine rule, a kit error, a JS error,
+// an import or syntax error. Scenes run in this process, on the one engine instance.
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -9,16 +9,19 @@ import type { Capabilities } from "@beff/diy";
 
 import * as Engine from "@beff/lonim";
 import { EngineError } from "@beff/lonim/errors";
-import type { Diagnostic, Frame, Location, SectionText, Theme } from "@beff/lonim/text";
+import type { Diagnostic, Frame, Location, ChapterText, Theme } from "@beff/lonim/text";
 import { near } from "@beff/lonim/text";
 import type { FsCapability } from "./capabilities.ts";
-import { error, isError, withSources } from "./problems.ts";
-import { type Recipe, sceneFile } from "./recipe.ts";
+import { Problems, error, isError, withSources } from "./problems.ts";
+import { type Project, projectsOf } from "./project.ts";
 
-/** What the runner needs of the project: its root (diagnostics name files from it) and the
- * theme of its chrome (the module named by the "theme" key of its "lonim" config). */
-export interface RunnerProject {
+/** What the runner needs of the workspace: its root (diagnostics name files from it), its entry
+ * module and output folder, and the theme of its chrome (the module named by the "theme" key of
+ * its "lonim" config). */
+export interface RunnerWorkspace {
   root: string;
+  entry: string;
+  output: string;
   theme: Theme;
 }
 
@@ -36,13 +39,13 @@ export interface BuildOptions {
   lint?: boolean | undefined;
   /** `"a-b"`: draw only local cues a to b. */
   cues?: string | null | undefined;
-  /** The section's text pass; run here when not given. */
-  text?: SectionText | null | undefined;
+  /** The chapter's text pass; run here when not given. */
+  text?: ChapterText | null | undefined;
   /** Where to write the Lottie JSON (atomically); without it the result carries `lottie`. */
   lottiePath?: string | null | undefined;
 }
 
-/** A built section. */
+/** A built chapter. */
 export interface BuildResult extends RunResult {
   frames: number;
   windowStart?: number | undefined;
@@ -213,59 +216,62 @@ export function diagnosticOf(thrown: unknown, root: string, scene: string): Diag
 
 type Loaded = { ok: true; scene: Engine.SceneDefinition; file: string } | { ok: false; diagnostics: Diagnostic[] };
 
-/** Imports the scene of section `index` (from 1). */
-async function load(
-  capabilities: Capabilities<FsCapability>,
-  root: string,
-  recipe: Recipe,
-  index: number,
-): Promise<Loaded> {
-  const folder = recipe.sections[index - 1];
-  if (folder === undefined) {
+/** The scene of chapter `index` (from 1). */
+function load(project: Project, index: number): Loaded {
+  const scene = project.chapters[index - 1];
+  if (scene === undefined) {
     return {
       ok: false,
       diagnostics: [
         error(
-          "E-RECIPE-SECTION",
-          `${recipe.slug} has sections 1 to ${String(recipe.sections.length)}; there is no section ${String(index)}`,
+          "E-PROJECT-CHAPTER",
+          `${project.slug} has chapters 1 to ${String(project.chapters.length)}; there is no chapter ${String(index)}`,
         ),
       ],
     };
   }
-  const file = sceneFile(folder);
-  const rel = path.relative(root, file);
-  try {
-    await capabilities.fs.access(file);
-  } catch {
-    return {
-      ok: false,
-      diagnostics: [
-        error("E-RECIPE-NO-SCENE", `${rel} does not exist`, {
-          hint: "write the section's scene: export default defineScene({ heading, metaphor }, (s) => { … })",
-        }),
-      ],
-    };
-  }
+  return { ok: true, scene, file: scene.place.file };
+}
+
+/** Imports the entry module, and with it every project and scene module, fresh: a new import
+ * of the entry (`?lonim=N`), whose relative imports cli.ts's resolve hook makes new too. An
+ * import error or a wrong export throws Problems at its `file:line:col`. */
+export async function loadProjects(
+  capabilities: Capabilities<FsCapability>,
+  workspace: RunnerWorkspace,
+): Promise<Project[]> {
+  const { root, entry } = workspace;
+  const rel = path.relative(root, entry);
   let module: unknown;
   try {
     imports += 1;
-    module = await import(`${pathToFileURL(file).href}?run=${String(imports)}`);
+    module = await import(`${pathToFileURL(entry).href}?lonim=${String(imports)}`);
   } catch (e) {
-    return { ok: false, diagnostics: [diagnosticOf(e, root, file)] };
+    throw new Problems(await withSources(capabilities, root, [diagnosticOf(e, root, entry)]));
   }
-  const scene: unknown = propertyOf(module, "default");
-  if (!Engine.isSceneDefinition(scene)) {
-    return {
-      ok: false,
-      diagnostics: [
-        error("E-JS-NO-DEFAULT", `${rel} has no default export made by defineScene`, {
-          location: { file: rel, line: 1, col: 0 },
-          hint: "write `export default defineScene({ heading, metaphor }, (s) => { … })`",
+  const list: unknown = propertyOf(module, "default");
+  const at = { file: rel, line: 1, col: 0 };
+  if (!Array.isArray(list)) {
+    throw new Problems([
+      error("E-PROJECT-ENTRY", `${rel} has no default export that lists the projects`, {
+        location: at,
+        hint: "write `export default [bank, twoColumns];` with the default exports of the project modules",
+      }),
+    ]);
+  }
+  const definitions: Engine.ProjectDefinition[] = [];
+  for (const [i, d] of list.entries()) {
+    if (!Engine.isProjectDefinition(d)) {
+      throw new Problems([
+        error("E-PROJECT-ENTRY", `item ${String(i)} of the default export of ${rel} is not made by defineProject`, {
+          location: at,
+          hint: "list the default exports of the project modules: export default defineProject({ … })",
         }),
-      ],
-    };
+      ]);
+    }
+    definitions.push(d);
   }
-  return { ok: true, scene, file };
+  return projectsOf(workspace, definitions);
 }
 
 /** Runs `f` (a scene pass); a throw is a diagnostic at the scene line. */
@@ -281,18 +287,18 @@ function attempt<T>(
   }
 }
 
-/** The text pass of section `index` (from 1): what its scene writes. */
-export async function sectionText(
+/** The text pass of chapter `index` (from 1): what its scene writes. */
+export async function chapterText(
   capabilities: Capabilities<FsCapability>,
-  project: RunnerProject,
-  recipe: Recipe,
+  workspace: RunnerWorkspace,
+  project: Project,
   index: number,
-): Promise<RunResult & { text?: SectionText | undefined }> {
-  const { root, theme } = project;
-  const loaded = await load(capabilities, root, recipe, index);
+): Promise<RunResult & { text?: ChapterText | undefined }> {
+  const { root, theme } = workspace;
+  const loaded = load(project, index);
   if (!loaded.ok) return { ok: false, diagnostics: await withSources(capabilities, root, loaded.diagnostics) };
   const rel = path.relative(root, loaded.file);
-  const pass: Engine.Pass = { kind: "text", theme, section: index, count: recipe.sections.length + 1 };
+  const pass: Engine.Pass = { kind: "text", theme, chapter: index, count: project.chapters.length + 1 };
   const run = attempt(root, loaded.file, () => Engine.runScene(loaded.scene, pass, rel));
   if (!run.ok) return { ok: false, diagnostics: await withSources(capabilities, root, [run.diagnostic]) };
   const diagnostics = await withSources(capabilities, root, run.value.diagnostics);
@@ -300,20 +306,20 @@ export async function sectionText(
   return ok ? { ok, diagnostics, text: run.value.text } : { ok, diagnostics };
 }
 
-/** The render pass of section `index` (0 is the title card) against the narration meta JSON:
- * its Lottie, its length in frames and the lint findings. Only that section must be narrated. */
-export async function buildSection(
+/** The render pass of chapter `index` (0 is the title card) against the narration meta JSON:
+ * its Lottie, its length in frames and the lint findings. Only that chapter must be narrated. */
+export async function buildChapter(
   capabilities: Capabilities<FsCapability>,
-  project: RunnerProject,
-  recipe: Recipe,
+  workspace: RunnerWorkspace,
+  project: Project,
   index: number,
   metaJson: string,
   options: BuildOptions = {},
 ): Promise<BuildResult> {
-  const { root, theme } = project;
+  const { root, theme } = workspace;
   const fps = options.fps ?? FPS;
   const lint = options.lint ?? false;
-  const name = recipe.names[index] ?? "";
+  const name = project.names[index] ?? "";
   const failed = async (diagnostics: Diagnostic[]): Promise<BuildResult> => ({
     ok: false,
     diagnostics: await withSources(capabilities, root, diagnostics),
@@ -328,18 +334,18 @@ export async function buildSection(
   } else {
     let text = options.text ?? undefined;
     if (text === undefined) {
-      const t = await sectionText(capabilities, project, recipe, index);
+      const t = await chapterText(capabilities, workspace, project, index);
       if (t.text === undefined) return { ...t, frames: 0, sceneSeconds: 0 };
       text = t.text;
     }
-    const loaded = await load(capabilities, root, recipe, index);
+    const loaded = load(project, index);
     if (!loaded.ok) return failed(loaded.diagnostics);
     const rel = path.relative(root, loaded.file);
     const pass: Engine.Pass = {
       kind: "render",
       theme,
       metaJson,
-      section: index,
+      chapter: index,
       name,
       fps,
       lint,

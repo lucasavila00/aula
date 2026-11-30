@@ -1,4 +1,4 @@
-//! `narration.meta.json`: the cues and sections of a narration, as the commands read
+//! `narration.meta.json`: the cues and chapters of a narration, as the commands read
 //! them, or an estimate from the script when it is not narrated yet.
 
 use serde::{Deserialize, Serialize};
@@ -22,7 +22,7 @@ pub struct Cue {
     /// True for a heading.
     #[serde(default)]
     pub heading: bool,
-    /// 1 for the title, 2 for a section heading, 0 for body text.
+    /// 1 for the title, 2 for a chapter heading, 0 for body text.
     #[serde(default)]
     pub heading_level: u8,
     /// `title`, `heading`, `paragraph`, `list_item`, `table_row`, …
@@ -67,9 +67,9 @@ impl Cue {
     }
 }
 
-/// One section: a `#` or `##` heading and its cues.
+/// One chapter: a `#` or `##` heading and its cues.
 #[derive(Clone, Debug, Deserialize, Serialize)]
-pub struct Section {
+pub struct Chapter {
     /// The heading without its final punctuation.
     #[serde(default)]
     pub title: String,
@@ -92,8 +92,8 @@ pub struct Narration {
     pub duration_seconds: f64,
     /// All cues.
     pub cues: Vec<Cue>,
-    /// All sections.
-    pub sections: Vec<Section>,
+    /// All chapters.
+    pub chapters: Vec<Chapter>,
     /// True for an estimate from the script text.
     #[serde(default)]
     pub estimated: bool,
@@ -105,7 +105,7 @@ pub struct Spoken {
     pub text: String,
     /// True for a heading.
     pub heading: bool,
-    /// 1 for the title, 2 for a section heading, 0 for body text.
+    /// 1 for the title, 2 for a chapter heading, 0 for body text.
     pub heading_level: u8,
     /// The block kind.
     pub kind: String,
@@ -126,10 +126,10 @@ impl Narration {
     /// heading speed follow the narration. Good enough for `check` and `cues`; the
     /// real narration replaces it when the video is built.
     pub fn estimate(blocks: impl IntoIterator<Item = Spoken>) -> Narration {
-        let (mut cues, mut sections, mut frame) = (Vec::new(), Vec::<Section>::new(), 0.0f64);
+        let (mut cues, mut chapters, mut frame) = (Vec::new(), Vec::<Chapter>::new(), 0.0f64);
         for (index, block) in blocks.into_iter().enumerate() {
-            if matches!(block.heading_level, 1 | 2) || sections.is_empty() {
-                sections.push(Section {
+            if matches!(block.heading_level, 1 | 2) || chapters.is_empty() {
+                chapters.push(Chapter {
                     title: block.text.trim_end_matches(['.', '!', '?']).to_string(),
                     first_cue: index,
                     start_frame: 0,
@@ -157,31 +157,31 @@ impl Narration {
                 words: None,
             });
         }
-        let starts: Vec<i64> = sections.iter().map(|s| cues[s.first_cue].start_frame).collect();
+        let starts: Vec<i64> = chapters.iter().map(|s| cues[s.first_cue].start_frame).collect();
         let end = cues.last().map_or(0, |c| c.end_frame);
-        for (i, section) in sections.iter_mut().enumerate() {
-            section.start_frame = starts[i];
-            section.end_frame = starts.get(i + 1).copied().unwrap_or(end);
+        for (i, chapter) in chapters.iter_mut().enumerate() {
+            chapter.start_frame = starts[i];
+            chapter.end_frame = starts.get(i + 1).copied().unwrap_or(end);
         }
         Narration {
             sample_rate: ESTIMATE_RATE,
             duration_seconds: frame,
             cues,
-            sections,
+            chapters,
             estimated: true,
         }
     }
 
-    /// The cues of section `index`.
-    pub fn section_cues(&self, index: usize) -> &[Cue] {
-        let first = self.sections[index].first_cue;
-        let stop = self.sections.get(index + 1).map_or(self.cues.len(), |s| s.first_cue);
+    /// The cues of chapter `index`.
+    pub fn chapter_cues(&self, index: usize) -> &[Cue] {
+        let first = self.chapters[index].first_cue;
+        let stop = self.chapters.get(index + 1).map_or(self.cues.len(), |s| s.first_cue);
         &self.cues[first..stop]
     }
 
-    /// The audio seconds of section `index`.
-    pub fn section_seconds(&self, index: usize) -> f64 {
-        let s = &self.sections[index];
+    /// The audio seconds of chapter `index`.
+    pub fn chapter_seconds(&self, index: usize) -> f64 {
+        let s = &self.chapters[index];
         (s.end_frame - s.start_frame) as f64 / self.sample_rate
     }
 }
@@ -214,14 +214,14 @@ mod tests {
         let n =
             Narration::estimate([spoken("Title.", 1), spoken("A bank.", 0), spoken("Next.", 2)]);
         assert!(n.estimated);
-        assert_eq!(n.sections.len(), 2);
-        assert_eq!(n.sections[0].title, "Title");
-        assert_eq!(n.sections[1].first_cue, 2);
+        assert_eq!(n.chapters.len(), 2);
+        assert_eq!(n.chapters[0].title, "Title");
+        assert_eq!(n.chapters[1].first_cue, 2);
         // 0.8 s lead-in, then 6 characters at 17.4 × 0.9 per second.
         assert_eq!(n.cues[0].start_frame, 80);
         assert_eq!(n.cues[0].end_frame, ((0.8 + 6.0 / 17.4 / 0.9) * 100.0f64).round() as i64);
-        assert_eq!(n.section_cues(0).len(), 2);
-        assert_eq!(n.sections[0].end_frame, n.sections[1].start_frame);
+        assert_eq!(n.chapter_cues(0).len(), 2);
+        assert_eq!(n.chapters[0].end_frame, n.chapters[1].start_frame);
     }
 
     #[test]

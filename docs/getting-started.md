@@ -21,37 +21,59 @@ lonim runs these tools. It does not install them:
 - ffmpeg on the `PATH` (`brew install ffmpeg`, `apt-get install ffmpeg`).
 - [uv](https://docs.astral.sh/uv/) and Python 3.11 or later, for the narration. Refer to [Narration](./narration.md).
 
-## Configure the project
+## Configure the workspace
 
-The `lonim` field of `package.json` tells the CLI where the videos are, where the output goes, and which module exports the `theme`. The CLI finds the nearest `package.json` with this field, from the working directory upward. This repository's root is an example:
+The `lonim` field of `package.json` makes its folder a workspace. It names the entry module that lists the videos, the output folder, and the module that exports the `theme`. The CLI finds the nearest `package.json` with this field, from the working directory upward. This repository's root is an example:
 
 <!-- snippet: package.json#lonim -->
 ```json
 "lonim": {
-  "recipes": [
-    "packages/example-videos/recipes",
-    "packages/example-videos/examples"
-  ],
+  "entry": "packages/example-videos/index.ts",
   "output": "output",
   "theme": "example-kit"
 }
 ```
 
-| Field     | Description                                                                                         |
-| --------- | --------------------------------------------------------------------------------------------------- |
-| `recipes` | The folders that contain the videos.                                                                |
-| `output`  | The output folder. Each video writes to `<output>/<slug>/`.                                         |
-| `theme`   | A module specifier, resolved from the project root. Its `theme` export styles the title card, the chapter cards and the docked heading. Refer to [Kits](./kits.md#themes). |
+| Field    | Description                                                                                         |
+| -------- | --------------------------------------------------------------------------------------------------- |
+| `entry`  | The entry module. Its default export is the list of the videos (projects), in order. `lonim` imports only this module, and with it everything that it imports. |
+| `output` | The output folder. Each video writes to `<output>/<slug>/`.                                         |
+| `theme`  | A module specifier, resolved from the workspace root. Its `theme` export styles the title card, the chapter cards and the docked heading. Refer to [Kits](./kits.md#themes). |
 
-Run each command from the project as `pnpm lonim <command>`.
+The entry module of this repository:
+
+<!-- snippet: packages/example-videos/index.ts -->
+```ts
+// The projects of this workspace, in order: `lonim` loads this module.
+import bankFundingAndSolvency from "./projects/bank-funding-and-solvency/index.ts";
+import twoColumns from "./examples/two-columns/index.ts";
+import twoColumnsDraft from "./examples/two-columns-draft/index.ts";
+
+export default [bankFundingAndSolvency, twoColumns, twoColumnsDraft];
+```
+
+Run each command from the workspace as `pnpm lonim <command>`.
 
 ## Write a first video
 
-A video has a title, a source article, a storyboard header and a list of sections. Each section is one scene module. [lonim#12](https://github.com/lucasavila00/lonim/issues/12) makes a video one TypeScript module, `defineProject({ title, article, storyboard, readings, sections })`, with the sections in list order. Until #12 is merged, a video is a folder: `recipe.json` (`title`, `article`), `storyboard.md`, and one `NN-<section>/scene.ts` for each section.
+A video is a project: one module whose default export comes from `defineProject`. It has a title, a source article, a storyboard header and the chapters in order. Each chapter is one scene module, with any file name. Commands name a project by the slug of its title (`two-columns-draft`) or by its index in the entry's list.
+
+<!-- snippet: packages/example-videos/examples/two-columns-draft/index.ts -->
+```ts
+import { defineProject } from "@beff/lonim";
+import aBankInTwoColumns from "./a-bank-in-two-columns.ts";
+
+export default defineProject({
+  title: "Two Columns (draft)",
+  article: "packages/lonim/README.md",
+  storyboard: `A tiny example project for tests: one balance sheet, a few seconds of video. Units are schematic.`,
+  chapters: [aBankInTwoColumns],
+});
+```
 
 Write the script and the storyboard notes first, with no animation code. Each `s.todo` is a move that has no animation yet:
 
-<!-- snippet: packages/example-videos/examples/two-columns-draft/01-a-bank-in-two-columns/scene.ts -->
+<!-- snippet: packages/example-videos/examples/two-columns-draft/a-bank-in-two-columns.ts -->
 ```ts
 import { defineScene } from "@beff/lonim";
 const README = "packages/lonim/README.md";
@@ -100,15 +122,15 @@ pnpm lonim check two-columns-draft
 pnpm lonim web
 ```
 
-`web` prints the address of a local page. The page lists each video whose sections all have scenes. A `todo` move holds the picture, so a draft plays as an animatic with its narration. Refer to [Web player](./web.md).
+`web` prints the address of a local page. The page lists the projects. A `todo` move holds the picture, so a draft plays as an animatic with its narration. Refer to [Web player](./web.md).
 
 ## Animate the moves
 
-Change each `s.todo` to `s.show`, and put its animation code below it. The finished scene of this example is in the [README](../README.md#example). Check one section with stills, without a full build:
+Change each `s.todo` to `s.show`, and put its animation code below it. The finished scene of this example is in the [README](../README.md#example). Check one chapter with stills, without a full build:
 
 ```bash
 pnpm lonim lint two-columns
-pnpm lonim section two-columns 1
+pnpm lonim chapter two-columns 1
 ```
 
 ## Build the video

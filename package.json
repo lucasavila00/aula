@@ -2,10 +2,7 @@
   "private": true,
   "packageManager": "pnpm@10.34.9",
   "lonim": {
-    "recipes": [
-      "packages/example-videos/recipes",
-      "packages/example-videos/examples"
-    ],
+    "entry": "packages/example-videos/index.ts",
     "output": "output",
     "theme": "example-kit"
   },

@@ -1,7 +1,7 @@
 // The commands. Each resolves `true` when clean, `false` when it found problems (it printed
 // them), and throws (Problems or Error) with the reason when it could not run.
 //
-// All commands read the recipe folder and write only its output folder `<output>/<slug>/`.
+// All commands read the project folder and write only its output folder `<output>/<slug>/`.
 
 import path from "node:path";
 
@@ -18,28 +18,27 @@ import type {
   RunnerCapability,
   SpawnCapability,
 } from "./capabilities.ts";
-import type { SectionText } from "@beff/lonim/text";
+import type { ChapterText } from "@beff/lonim/text";
 import { guardFindings } from "./guard.ts";
 import { assemble } from "./media.ts";
 import { narrate as narrateScript } from "./narrate.ts";
 import type { Narration } from "./narration.ts";
-import { LOTTIE_FPS, cueWindow, readNarration, sectionAt, sectionSeconds, sectionStart } from "./narration.ts";
+import { LOTTIE_FPS, cueWindow, readNarration, chapterAt, chapterSeconds, chapterStart } from "./narration.ts";
 import type { DiagnosticsDocument } from "./parsers.ts";
 import { Parsers } from "./parsers.ts";
 import type { Diagnostic } from "./problems.ts";
 import { Problems, diagnosticJson, diagnosticsOf, error, isError, warning, withSources } from "./problems.ts";
 import { run } from "./process.ts";
 import { Progress, clock } from "./progress.ts";
-import type { Project, Recipe } from "./recipe.ts";
-import { allRecipes, exists, sectionIndex } from "./recipe.ts";
+import type { Workspace, Project } from "./project.ts";
+import { exists, chapterIndex } from "./project.ts";
 import { grab, motion, parallel, pngs, stillTimes, tile } from "./stills.ts";
 import {
   narrationOrEstimate,
   placeText,
   scriptView,
-  sectionMarkdown,
-  sectionProblems,
-  sectionText,
+  chapterMarkdown,
+  chapterText,
   storyboardView,
   texts,
   todos,
@@ -48,7 +47,7 @@ import {
 
 /** Frames per second of the final video. */
 export const FINAL_FPS = 15;
-/** Frames per second of drafts (`render --draft`, `section` without `--final`). */
+/** Frames per second of drafts (`render --draft`, `chapter` without `--final`). */
 export const DRAFT_FPS = 5;
 
 const seconds = (capabilities: Capabilities<ClockCapability>): number => capabilities.clock.now() / 1000;
@@ -76,11 +75,11 @@ function printDiagnostics(
 }
 
 /** The `--json` document of diagnostics (without the extra fields of a command). */
-function document(command: string, recipe: string | null, diagnostics: readonly Diagnostic[]): DiagnosticsDocument {
+function document(command: string, project: string | null, diagnostics: readonly Diagnostic[]): DiagnosticsDocument {
   const errors = diagnostics.filter(isError).length;
   return {
     command,
-    recipe,
+    project,
     diagnostics: diagnostics.map(diagnosticJson),
     summary: { errors, warnings: diagnostics.length - errors },
   };
@@ -89,27 +88,27 @@ function document(command: string, recipe: string | null, diagnostics: readonly 
 /** A JSON document with sorted keys, on one line. */
 const sorted = { objectKeyOrder: "sorted" } as const;
 
-/** The narration of a recipe, with the section names. */
+/** The narration of a project, with the chapter names. */
 interface Narrated {
   directory: string;
   narration: Narration;
   names: string[];
 }
 
-async function narrated(capabilities: Capabilities<FsCapability>, recipe: Recipe): Promise<Narrated> {
-  const file = path.join(recipe.output, "narration.meta.json");
+async function narrated(capabilities: Capabilities<FsCapability>, project: Project): Promise<Narrated> {
+  const file = path.join(project.output, "narration.meta.json");
   if (!(await exists(capabilities, file))) {
-    throw new Error(`No narration in ${recipe.output}; run \`lonim narrate ${recipe.slug}\``);
+    throw new Error(`No narration in ${project.output}; run \`lonim narrate ${project.slug}\``);
   }
   const narration = await readNarration(capabilities, file);
-  if (recipe.names.length !== narration.sections.length) {
-    throw new Error(`${String(recipe.names.length)} scenes for ${String(narration.sections.length)} sections`);
+  if (project.names.length !== narration.chapters.length) {
+    throw new Error(`${String(project.names.length)} scenes for ${String(narration.chapters.length)} chapters`);
   }
-  return { directory: recipe.output, narration, names: recipe.names };
+  return { directory: project.output, narration, names: project.names };
 }
 
-/** A section line, then its diagnostics. */
-function printSection(
+/** A chapter line, then its diagnostics. */
+function printChapter(
   capabilities: Capabilities<EngineCapability | LogCapability>,
   head: string,
   findings: readonly Diagnostic[],
@@ -118,41 +117,39 @@ function printSection(
   printDiagnostics(capabilities, findings);
 }
 
-/** What a section lint or render reports. */
+/** What a chapter lint or render reports. */
 interface Report {
   findings: Diagnostic[];
-  /** With cues, the section time where the video starts. */
+  /** With cues, the chapter time where the video starts. */
   windowStart: number | null;
   timing: { total: number; raster: number; encode: number };
 }
 
-/** Lints or renders one section: builds its Lottie file with every check and, with a `video`,
+/** Lints or renders one chapter: builds its Lottie file with every check and, with a `video`,
  * renders it (the Lottie file next to it, `<name>.json`). Throws the problems that stopped it.
  * The caller holds the heavy lock around renders. */
-async function buildSection(
+async function buildChapter(
   capabilities: Capabilities<ClockCapability | FsCapability | NativeCapability | RunnerCapability>,
+  workspace: Workspace,
   project: Project,
-  recipe: Recipe,
   index: number,
   narration: Narration,
-  options: { fps: number; video?: string; cues?: string; text?: SectionText | null } = { fps: FINAL_FPS },
+  options: { fps: number; video?: string; cues?: string; text?: ChapterText | null } = { fps: FINAL_FPS },
 ): Promise<Report> {
   const started = seconds(capabilities);
-  const early = index > 0 ? await sectionProblems(capabilities, project, recipe, index) : [];
-  if (early.length) throw new Problems(early);
-  const text = index > 0 ? (options.text ?? (await sectionText(capabilities, project, recipe, index))) : null;
+  const text = index > 0 ? (options.text ?? (await chapterText(capabilities, workspace, project, index))) : null;
   const video = options.video;
   const lottiePath = video === undefined ? null : video.replace(/\.mp4$/, ".json");
   if (video !== undefined) await capabilities.fs.mkdir(path.dirname(video), { recursive: true });
   // The Lottie file is always at the Lottie rate; `options.fps` is the video's.
-  const built = await capabilities.runner.buildSection(recipe, index, narration.json, {
+  const built = await capabilities.runner.buildChapter(project, index, narration.json, {
     fps: LOTTIE_FPS,
     lint: false,
     cues: null,
     text,
     lottiePath,
   });
-  const findings = await withSources(capabilities, project.root, built.diagnostics);
+  const findings = await withSources(capabilities, workspace.root, built.diagnostics);
   if (!built.ok) throw new Problems(findings);
   const report: Report = { findings, windowStart: null, timing: { total: 0, raster: 0, encode: 0 } };
   if (video !== undefined && lottiePath !== null) {
@@ -187,13 +184,13 @@ async function withHeavy<T>(capabilities: Capabilities<LocksCapability>, f: () =
   }
 }
 
-/** Runs `f` holding the lock of recipe `slug` (a second one fails at once). */
-async function withRecipeLock<T>(
+/** Runs `f` holding the lock of project `slug` (a second one fails at once). */
+async function withProjectLock<T>(
   capabilities: Capabilities<LocksCapability>,
   slug: string,
   f: () => Promise<T>,
 ): Promise<T> {
-  const release = await capabilities.locks.recipe(slug);
+  const release = await capabilities.locks.project(slug);
   try {
     return await f();
   } finally {
@@ -201,16 +198,16 @@ async function withRecipeLock<T>(
   }
 }
 
-/** Narrates holding the heavy lock (the caller holds the recipe lock). */
+/** Narrates holding the heavy lock (the caller holds the project lock). */
 async function speak(
   capabilities: Capabilities<
     EngineCapability | EnvCapability | FsCapability | LocksCapability | RunnerCapability | SpawnCapability
   >,
+  workspace: Workspace,
   project: Project,
-  recipe: Recipe,
 ): Promise<void> {
-  const file = await writeScript(capabilities, project, recipe);
-  await withHeavy(capabilities, () => narrateScript(capabilities, file, recipe.output, recipe.readings));
+  const file = await writeScript(capabilities, workspace, project);
+  await withHeavy(capabilities, () => narrateScript(capabilities, file, project.output));
 }
 
 /** `lonim narrate`: narrates the joined script into the output folder. */
@@ -218,10 +215,10 @@ export async function narrate(
   capabilities: Capabilities<
     EngineCapability | EnvCapability | FsCapability | LocksCapability | RunnerCapability | SpawnCapability
   >,
+  workspace: Workspace,
   project: Project,
-  recipe: Recipe,
 ): Promise<boolean> {
-  await withRecipeLock(capabilities, recipe.slug, () => speak(capabilities, project, recipe));
+  await withProjectLock(capabilities, project.slug, () => speak(capabilities, workspace, project));
   return true;
 }
 
@@ -229,20 +226,20 @@ export async function narrate(
  * text (`W-CHECK-*`), with the open todos and the narration length line. */
 async function checkFindings(
   capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
+  workspace: Workspace,
   project: Project,
-  recipe: Recipe,
 ): Promise<{ findings: Diagnostic[]; open: number; length: string }> {
-  let all: SectionText[];
+  let all: ChapterText[];
   try {
-    all = await texts(capabilities, project, recipe);
+    all = await texts(capabilities, workspace, project);
   } catch (e) {
     if (e instanceof Problems) return { findings: e.diagnostics, open: 0, length: "" };
     throw e;
   }
-  const narration = await narrationOrEstimate(capabilities, project, recipe);
+  const narration = await narrationOrEstimate(capabilities, workspace, project);
   const estimate = narration.estimated ? " (estimated from the script; not narrated yet)" : "";
   const length = `${capabilities.engine.narrationLength(narration.durationSeconds)}${estimate}`;
-  const findings = await withSources(capabilities, project.root, capabilities.engine.check(all, narration.json));
+  const findings = await withSources(capabilities, workspace.root, capabilities.engine.check(all, narration.json));
   const open = all.reduce((sum, t) => sum + todos(t).length, 0);
   return { findings, open, length };
 }
@@ -250,20 +247,20 @@ async function checkFindings(
 /** `lonim check`: the script and storyboard rules of GUIDE.md on the scenes' text. */
 export async function check(
   capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | RunnerCapability>,
+  workspace: Workspace,
   project: Project,
-  recipe: Recipe,
   json: boolean,
 ): Promise<boolean> {
-  const { findings, open, length } = await checkFindings(capabilities, project, recipe);
+  const { findings, open, length } = await checkFindings(capabilities, workspace, project);
   if (json) {
-    const doc = { ...document("check", recipe.slug, findings), todos: open, narration: length };
+    const doc = { ...document("check", project.slug, findings), todos: open, narration: length };
     capabilities.log.out(JSON.stringify(Parsers.CheckDocument.parse(doc, sorted)));
     return findings.length === 0;
   }
   if (length) capabilities.log.out(length);
   printDiagnostics(capabilities, findings);
   const verdict = findings.length === 0 ? "OK" : `${String(findings.length)} problems`;
-  capabilities.log.out(`check ${recipe.slug}: ${verdict} (${String(open)} moves still todo)`);
+  capabilities.log.out(`check ${project.slug}: ${verdict} (${String(open)} moves still todo)`);
   return findings.length === 0;
 }
 
@@ -271,66 +268,66 @@ export async function check(
  * and paragraph. */
 export async function script(
   capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | RunnerCapability>,
+  workspace: Workspace,
   project: Project,
-  recipe: Recipe,
 ): Promise<boolean> {
-  capabilities.log.write(await scriptView(capabilities, project, recipe));
+  capabilities.log.write(await scriptView(capabilities, workspace, project));
   return true;
 }
 
-/** `lonim storyboard`: the storyboard header and every section's notes with lines. */
+/** `lonim storyboard`: the storyboard header and every chapter's notes with lines. */
 export async function storyboard(
   capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | RunnerCapability>,
+  workspace: Workspace,
   project: Project,
-  recipe: Recipe,
 ): Promise<boolean> {
-  capabilities.log.write(await storyboardView(capabilities, project, recipe));
+  capabilities.log.write(await storyboardView(capabilities, workspace, project));
   return true;
 }
 
-/** `lonim timeline`: each say and move of one section with its line and second. */
+/** `lonim timeline`: each say and move of one chapter with its line and second. */
 export async function timeline(
   capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | RunnerCapability>,
+  workspace: Workspace,
   project: Project,
-  recipe: Recipe,
   name: string,
 ): Promise<boolean> {
-  const index = sectionIndex(recipe.names, name);
-  if (index === 0) throw new Error("section 0 is the title card: it has no timeline");
-  const text = await sectionText(capabilities, project, recipe, index);
-  const narration = await narrationOrEstimate(capabilities, project, recipe);
+  const index = chapterIndex(project.names, name);
+  if (index === 0) throw new Error("chapter 0 is the title card: it has no timeline");
+  const text = await chapterText(capabilities, workspace, project, index);
+  const narration = await narrationOrEstimate(capabilities, workspace, project);
   if (narration.estimated) capabilities.log.out("(estimated from the script; not narrated yet)");
   for (const line of capabilities.engine.timeline(narration.json, index, text)) capabilities.log.out(line);
   return true;
 }
 
-/** `lonim guard`: the spoken text of each section against `reference`. */
+/** `lonim guard`: the spoken text of each chapter against `reference`. */
 export async function guard(
   capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | SpawnCapability>,
+  workspace: Workspace,
   project: Project,
-  recipe: Recipe,
   reference: string,
 ): Promise<boolean> {
-  const findings = await guardFindings(capabilities, project, recipe, reference);
+  const findings = await guardFindings(capabilities, workspace, project, reference);
   printDiagnostics(capabilities, findings);
   const same = findings.length === 0;
-  capabilities.log.out(`guard ${recipe.slug}: ${same ? "the text is unchanged" : "the text changed"}`);
+  capabilities.log.out(`guard ${project.slug}: ${same ? "the text is unchanged" : "the text changed"}`);
   return same;
 }
 
-/** The lint findings of sections `targets` of a narrated recipe, in parallel, in section order;
- * a failed section has its errors. */
+/** The lint findings of chapters `targets` of a narrated project, in parallel, in chapter order;
+ * a failed chapter has its errors. */
 function lintFindings(
   capabilities: Capabilities<ClockCapability | FsCapability | NativeCapability | RunnerCapability>,
+  workspace: Workspace,
   project: Project,
-  recipe: Recipe,
   n: Narrated,
   targets: readonly number[],
 ): Promise<[number, Diagnostic[]][]> {
   return Promise.all(
     targets.map(async (index): Promise<[number, Diagnostic[]]> => {
       try {
-        return [index, (await buildSection(capabilities, project, recipe, index, n.narration)).findings];
+        return [index, (await buildChapter(capabilities, workspace, project, index, n.narration)).findings];
       } catch (e) {
         return [index, diagnosticsOf(e)];
       }
@@ -341,36 +338,36 @@ function lintFindings(
 const indexes = (names: readonly string[], only: readonly string[]): number[] =>
   names.flatMap((name, i) => (only.length === 0 || only.includes(name) ? [i] : []));
 
-/** `lonim lint`: runs every section's scene with all engine checks and no frames. */
+/** `lonim lint`: runs every chapter's scene with all engine checks and no frames. */
 export async function lint(
   capabilities: Capabilities<
     ClockCapability | EngineCapability | FsCapability | LogCapability | NativeCapability | RunnerCapability
   >,
+  workspace: Workspace,
   project: Project,
-  recipe: Recipe,
   only: readonly string[],
   json: boolean,
 ): Promise<boolean> {
-  const n = await narrated(capabilities, recipe);
-  const results = await lintFindings(capabilities, project, recipe, n, indexes(n.names, only));
+  const n = await narrated(capabilities, project);
+  const results = await lintFindings(capabilities, workspace, project, n, indexes(n.names, only));
   const clean = results.every(([, f]) => f.length === 0);
   if (json) {
     const doc = document(
       "lint",
-      recipe.slug,
+      project.slug,
       results.flatMap(([, f]) => f),
     );
     capabilities.log.out(JSON.stringify(Parsers.DiagnosticsDocument.parse(doc, sorted)));
     return clean;
   }
   for (const [index, findings] of results) {
-    printSection(capabilities, `${n.names[index] ?? ""}: ${findings.some(isError) ? "FAILED" : "ok"}`, findings);
+    printChapter(capabilities, `${n.names[index] ?? ""}: ${findings.some(isError) ? "FAILED" : "ok"}`, findings);
   }
   capabilities.log.out(clean ? "lint: clean" : "lint: fix the problems above");
   return clean;
 }
 
-/** `lonim validate`: every check that does not render, on every recipe of the project. */
+/** `lonim validate`: every check that does not render, on every project of the workspace. */
 export async function validate(
   capabilities: Capabilities<
     | ClockCapability
@@ -381,70 +378,70 @@ export async function validate(
     | RunnerCapability
     | SpawnCapability
   >,
-  project: Project,
+  workspace: Workspace,
   json: boolean,
 ): Promise<boolean> {
-  const recipes = await allRecipes(capabilities, project);
+  const projects = await capabilities.runner.projects();
   const main =
-    (await run(capabilities, "git", ["rev-parse", "--verify", "--quiet", "origin/main"], { cwd: project.root }))
+    (await run(capabilities, "git", ["rev-parse", "--verify", "--quiet", "origin/main"], { cwd: workspace.root }))
       .code === 0;
   const all: Diagnostic[] = [];
-  const rows: { recipe: string; errors: number; warnings: number; todos: number }[] = [];
-  for (const recipe of recipes) {
-    const { findings, open } = await checkFindings(capabilities, project, recipe);
+  const rows: { project: string; errors: number; warnings: number; todos: number }[] = [];
+  for (const project of projects) {
+    const { findings, open } = await checkFindings(capabilities, workspace, project);
     // Lint needs a narration of this text.
     const lintable =
       !findings.some((d) => isError(d) || d.code === "W-CHECK-NARRATION-STALE") &&
-      (await exists(capabilities, path.join(recipe.output, "narration.meta.json")));
+      (await exists(capabilities, path.join(project.output, "narration.meta.json")));
     if (lintable) {
       try {
-        const n = await narrated(capabilities, recipe);
-        const results = await lintFindings(capabilities, project, recipe, n, indexes(n.names, []));
+        const n = await narrated(capabilities, project);
+        const results = await lintFindings(capabilities, workspace, project, n, indexes(n.names, []));
         findings.push(...results.flatMap(([, f]) => f));
       } catch (e) {
         const why = e instanceof Error ? e.message : String(e);
         findings.push(
           warning("W-CHECK-NARRATION-STALE", `lint skipped: ${why}`, {
-            hint: "run `lonim narrate <recipe>` again",
+            hint: "run `lonim narrate <project>` again",
           }),
         );
       }
     }
-    if (main) findings.push(...(await guardFindings(capabilities, project, recipe, "origin/main")));
+    if (main) findings.push(...(await guardFindings(capabilities, workspace, project, "origin/main")));
     const errors = findings.filter(isError).length;
-    rows.push({ recipe: recipe.slug, errors, warnings: findings.length - errors, todos: open });
+    rows.push({ project: project.slug, errors, warnings: findings.length - errors, todos: open });
     if (!json) {
       printDiagnostics(capabilities, findings);
       capabilities.log.out(
-        `${recipe.slug}: ${String(errors)} errors, ${String(findings.length - errors)} warnings, ${String(open)} open todos`,
+        `${project.slug}: ${String(errors)} errors, ${String(findings.length - errors)} warnings, ${String(open)} open todos`,
       );
     }
     all.push(...findings);
   }
   const errors = all.filter(isError).length;
   if (json) {
-    const doc = { ...document("validate", null, all), recipes: rows };
+    const doc = { ...document("validate", null, all), projects: rows };
     capabilities.log.out(JSON.stringify(Parsers.ValidateDocument.parse(doc, sorted)));
   } else {
     capabilities.log.out(
-      `validate: ${String(recipes.length)} recipes, ${String(errors)} errors, ${String(all.length - errors)} warnings`,
+      `validate: ${String(projects.length)} projects, ${String(errors)} errors, ${String(all.length - errors)} warnings`,
     );
   }
   return errors === 0;
 }
 
-/** The video of a section in a renders folder. */
-const sectionVideo = (folder: string, name: string): string => path.join(folder, `${name}.mp4`);
+/** The video of a chapter in a renders folder. */
+const chapterVideo = (folder: string, name: string): string => path.join(folder, `${name}.mp4`);
 
-/** Renders sections `targets` in parallel into `folder`, holding the heavy lock; `done` runs
+/** Renders chapters `targets` in parallel into `folder`, holding the heavy lock; `done` runs
  * as each one finishes, with its report or the error that stopped it. Resolves with the
  * seconds the renders took. */
-async function renderSections(
+async function renderChapters(
   capabilities: Capabilities<
     ClockCapability | EnvCapability | FsCapability | LocksCapability | NativeCapability | RunnerCapability
   >,
+  workspace: Workspace,
   project: Project,
-  recipe: Recipe,
   n: Narrated,
   targets: readonly number[],
   options: { fps: number; folder: string },
@@ -457,10 +454,13 @@ async function renderSections(
       targets,
       capabilities.env.parallelism,
       async (index): Promise<{ report: Report } | { error: unknown }> => {
-        const video = sectionVideo(options.folder, n.names[index] ?? "");
+        const video = chapterVideo(options.folder, n.names[index] ?? "");
         try {
           return {
-            report: await buildSection(capabilities, project, recipe, index, n.narration, { fps: options.fps, video }),
+            report: await buildChapter(capabilities, workspace, project, index, n.narration, {
+              fps: options.fps,
+              video,
+            }),
           };
         } catch (e) {
           return { error: e };
@@ -472,7 +472,7 @@ async function renderSections(
   });
 }
 
-/** `lonim render`: renders the sections in parallel (all, or `only`), holding the heavy
+/** `lonim render`: renders the chapters in parallel (all, or `only`), holding the heavy
  * lock, then assembles the video with its audio and subtitles and checks sync. Returns the
  * final video. */
 async function render(
@@ -487,29 +487,29 @@ async function render(
     | RunnerCapability
     | SpawnCapability
   >,
+  workspace: Workspace,
   project: Project,
-  recipe: Recipe,
   frames: boolean,
   only: readonly string[],
   draft: boolean,
 ): Promise<string> {
   const fps = draft ? DRAFT_FPS : FINAL_FPS;
-  const n = await narrated(capabilities, recipe);
-  const folder = path.join(n.directory, `sections-${String(fps)}fps`);
+  const n = await narrated(capabilities, project);
+  const folder = path.join(n.directory, `chapters-${String(fps)}fps`);
   const targets = indexes(n.names, only);
   const progress = new Progress(
-    targets.reduce((sum, i) => sum + sectionSeconds(n.narration, i), 0),
+    targets.reduce((sum, i) => sum + chapterSeconds(n.narration, i), 0),
     seconds(capabilities),
   );
   let failed = false;
   let warnings = 0;
-  await renderSections(capabilities, project, recipe, n, targets, { fps, folder }, (index, result) => {
-    const audio = sectionSeconds(n.narration, index);
+  await renderChapters(capabilities, workspace, project, n, targets, { fps, folder }, (index, result) => {
+    const audio = chapterSeconds(n.narration, index);
     progress.advance(audio);
     const name = n.names[index] ?? "";
     if ("report" in result) {
       const line = progress.line(seconds(capabilities), `${name}: rendered (${audio.toFixed(0)} s of audio)`);
-      printSection(capabilities, line, result.report.findings);
+      printChapter(capabilities, line, result.report.findings);
       warnings += result.report.findings.length;
     } else {
       capabilities.log.out(progress.line(seconds(capabilities), `${name}: FAILED`));
@@ -517,20 +517,21 @@ async function render(
       failed = true;
     }
   });
-  if (failed) throw new Error("a section failed (see above)");
-  const videos = n.names.map((name) => sectionVideo(folder, name));
+  if (failed) throw new Error("a chapter failed (see above)");
+  const videos = n.names.map((name) => chapterVideo(folder, name));
   const present = await Promise.all(videos.map((v) => exists(capabilities, v)));
   const missing = n.names.filter((_, i) => present[i] !== true);
   if (missing.length) throw new Error(`Not rendered yet: [${missing.map((m) => JSON.stringify(m)).join(", ")}]`);
   const suffix = draft ? "-draft" : "";
   const final = await assemble(capabilities, n.directory, n.narration, videos, fps, suffix);
   capabilities.log.out(`Saved ${final}`);
-  if (frames) await saveStills(capabilities, project, recipe, n, path.join(n.directory, `video-silent${suffix}.mp4`));
+  if (frames)
+    await saveStills(capabilities, workspace, project, n, path.join(n.directory, `video-silent${suffix}.mp4`));
   if (warnings > 0) throw new Error(`${String(warnings)} engine warnings: fix them before review`);
   return final;
 }
 
-/** `lonim render`: `render` holding the recipe lock. */
+/** `lonim render`: `render` holding the project lock. */
 export async function renderCommand(
   capabilities: Capabilities<
     | ClockCapability
@@ -543,13 +544,15 @@ export async function renderCommand(
     | RunnerCapability
     | SpawnCapability
   >,
+  workspace: Workspace,
   project: Project,
-  recipe: Recipe,
   frames: boolean,
   only: readonly string[],
   draft: boolean,
 ): Promise<boolean> {
-  await withRecipeLock(capabilities, recipe.slug, () => render(capabilities, project, recipe, frames, only, draft));
+  await withProjectLock(capabilities, project.slug, () =>
+    render(capabilities, workspace, project, frames, only, draft),
+  );
   return true;
 }
 
@@ -557,16 +560,16 @@ async function saveStills(
   capabilities: Capabilities<
     EnvCapability | FsCapability | LogCapability | NativeCapability | RunnerCapability | SpawnCapability
   >,
+  workspace: Workspace,
   project: Project,
-  recipe: Recipe,
   n: Narrated,
   silent: string,
 ): Promise<void> {
   const folder = path.join(n.directory, "frames");
-  const times = stillTimes(n.narration, await texts(capabilities, project, recipe));
+  const times = stillTimes(n.narration, await texts(capabilities, workspace, project));
   await grab(capabilities, silent, times, folder, capabilities.env.parallelism);
   capabilities.log.out(`${String(times.length)} stills in ${folder}`);
-  await sheet(capabilities, recipe);
+  await sheet(capabilities, project);
 }
 
 /** `lonim stills`: one review still per storyboard move of the final video. */
@@ -574,24 +577,24 @@ export async function stills(
   capabilities: Capabilities<
     EnvCapability | FsCapability | LogCapability | NativeCapability | RunnerCapability | SpawnCapability
   >,
+  workspace: Workspace,
   project: Project,
-  recipe: Recipe,
 ): Promise<boolean> {
-  const n = await narrated(capabilities, recipe);
+  const n = await narrated(capabilities, project);
   const silent = path.join(n.directory, "video-silent.mp4");
   if (!(await exists(capabilities, silent)))
-    throw new Error(`No final render; run \`lonim build ${recipe.slug}\` first`);
+    throw new Error(`No final render; run \`lonim build ${project.slug}\` first`);
   await capabilities.native.ensure();
-  await saveStills(capabilities, project, recipe, n, silent);
+  await saveStills(capabilities, workspace, project, n, silent);
   return true;
 }
 
 /** `lonim sheet`: contact sheets of the review stills. */
 export async function sheet(
   capabilities: Capabilities<FsCapability | LogCapability | NativeCapability>,
-  recipe: Recipe,
+  project: Project,
 ): Promise<boolean> {
-  const folder = path.join(recipe.output, "frames");
+  const folder = path.join(project.output, "frames");
   const frames = await pngs(capabilities, folder);
   if (frames.length === 0) throw new Error(`No stills in ${folder}; render with --frames first`);
   await capabilities.native.ensure();
@@ -599,10 +602,10 @@ export async function sheet(
   return true;
 }
 
-/** `lonim section`: lints and renders ONE section, or with `line` only the paragraph that
- * holds that scene line, into `polish/<section>/` (or `polish/<section>-L<line>/`): the video, a
+/** `lonim chapter`: lints and renders ONE chapter, or with `line` only the paragraph that
+ * holds that scene line, into `polish/<chapter>/` (or `polish/<chapter>-L<line>/`): the video, a
  * still at each move, stills every half second and their sheets. */
-export async function section(
+export async function chapter(
   capabilities: Capabilities<
     | ClockCapability
     | EngineCapability
@@ -614,50 +617,50 @@ export async function section(
     | RunnerCapability
     | SpawnCapability
   >,
+  workspace: Workspace,
   project: Project,
-  recipe: Recipe,
   given: string,
   finalFps: boolean,
   line: number | null,
 ): Promise<boolean> {
-  const n = await narrated(capabilities, recipe);
-  const index = sectionIndex(n.names, given);
+  const n = await narrated(capabilities, project);
+  const index = chapterIndex(n.names, given);
   const name = n.names[index] ?? given;
-  const all = await texts(capabilities, project, recipe);
+  const all = await texts(capabilities, workspace, project);
   const text = index > 0 ? (all[index - 1] ?? null) : null;
   let cue: number | null = null;
   if (line !== null) {
-    if (text === null) throw new Error("section 0 (the title card) has no lines");
+    if (text === null) throw new Error("chapter 0 (the title card) has no lines");
     const p = capabilities.engine.paragraphAt(text, line);
     cue = p === undefined ? 0 : p + 1;
   }
   const fps = finalFps ? FINAL_FPS : DRAFT_FPS;
   const work = path.join(n.directory, "polish", line !== null ? `${name}-L${String(line)}` : name);
   const options = { fps, text, ...(cue === null ? {} : { cues: String(cue) }) };
-  const checked = await buildSection(capabilities, project, recipe, index, n.narration, options);
+  const checked = await buildChapter(capabilities, workspace, project, index, n.narration, options);
   const video = path.join(work, `${name}.mp4`);
   await capabilities.native.ensure();
   const rendered = await withHeavy(capabilities, () =>
-    buildSection(capabilities, project, recipe, index, n.narration, { ...options, video }),
+    buildChapter(capabilities, workspace, project, index, n.narration, { ...options, video }),
   );
   // A paragraph starts at the first animation at or after its cue.
   const offset = rendered.windowStart ?? 0;
-  const start = sectionStart(n.narration, index) + offset;
+  const start = chapterStart(n.narration, index) + offset;
   const times = stillTimes(n.narration, all)
-    .filter((still) => still.section === index && (cue === null || still.cue === cue))
+    .filter((still) => still.chapter === index && (cue === null || still.cue === cue))
     .map((still) => ({ name: still.name, seconds: still.seconds - start }));
   const frames = path.join(work, "frames");
   const moveStills = await grab(capabilities, video, times, frames, capabilities.env.parallelism);
   const sheets = await tile(capabilities, moveStills, frames, 3, 3);
   const motionSheets = await motion(capabilities, video, path.join(work, "motion"), offset);
-  printSection(capabilities, `${name}: ${checked.findings.length === 0 ? "clean" : "warnings"}`, checked.findings);
+  printChapter(capabilities, `${name}: ${checked.findings.length === 0 ? "clean" : "warnings"}`, checked.findings);
   capabilities.log.out(`video ${video}`);
   capabilities.log.out(`${String(times.length)} stills; sheets: ${sheets.join(", ")}`);
   capabilities.log.out(`every 0.5 s: ${String(motionSheets.length)} sheets in ${path.join(work, "motion")}`);
   return checked.findings.length === 0;
 }
 
-/** `lonim review-pack`: per section, from the final render: move stills (with `moves.md`),
+/** `lonim review-pack`: per chapter, from the final render: move stills (with `moves.md`),
  * motion stills, the storyboard notes and the script with its sources. */
 export async function reviewPack(
   capabilities: Capabilities<
@@ -669,26 +672,26 @@ export async function reviewPack(
     | RunnerCapability
     | SpawnCapability
   >,
+  workspace: Workspace,
   project: Project,
-  recipe: Recipe,
   only: string | null,
 ): Promise<boolean> {
-  const n = await narrated(capabilities, recipe);
-  const onlyIndex = only === null ? null : sectionIndex(n.names, only);
+  const n = await narrated(capabilities, project);
+  const onlyIndex = only === null ? null : chapterIndex(n.names, only);
   const video = path.join(n.directory, "video-silent.mp4");
   if (!(await exists(capabilities, video)))
-    throw new Error(`No final render; run \`lonim build ${recipe.slug}\` first`);
+    throw new Error(`No final render; run \`lonim build ${project.slug}\` first`);
   await capabilities.native.ensure();
-  const all = await texts(capabilities, project, recipe);
+  const all = await texts(capabilities, workspace, project);
   const stillsOfAll = stillTimes(n.narration, all);
   for (const [index, name] of n.names.entries()) {
     if (onlyIndex !== null && onlyIndex !== index) continue;
-    const s = sectionAt(n.narration, index);
+    const s = chapterAt(n.narration, index);
     const start = s.startFrame / n.narration.sampleRate;
     const length = s.endFrame / n.narration.sampleRate - start;
     const folder = path.join(n.directory, "review", `${String(index).padStart(2, "0")}-${name}`);
     await capabilities.fs.rm(folder, { recursive: true, force: true });
-    const mine = stillsOfAll.filter((still) => still.section === index);
+    const mine = stillsOfAll.filter((still) => still.chapter === index);
     const frames = await grab(capabilities, video, mine, path.join(folder, "frames"), capabilities.env.parallelism);
     await tile(capabilities, frames, path.join(folder, "frames"), 3, 3);
     await motion(capabilities, video, path.join(folder, "motion"), 0, [start, length]);
@@ -704,17 +707,17 @@ export async function reviewPack(
       );
       await capabilities.fs.writeFile(
         path.join(folder, "script.md"),
-        sectionMarkdown(capabilities, recipe.title, text),
+        chapterMarkdown(capabilities, project.title, text),
       );
     } else {
-      await capabilities.fs.writeFile(path.join(folder, "script.md"), `# ${recipe.title}\n`);
+      await capabilities.fs.writeFile(path.join(folder, "script.md"), `# ${project.title}\n`);
     }
     capabilities.log.out(`${folder}: ${String(mine.length)} move stills, motion every 0.5 s`);
   }
   return true;
 }
 
-/** `lonim profile`: renders the recipe (or one section) once into an empty `profile/`
+/** `lonim profile`: renders the project (or one chapter) once into an empty `profile/`
  * folder at the final frame rate, holding the heavy lock, and prints the render time against
  * the video length with the split of where the time went. */
 export async function profile(
@@ -728,21 +731,21 @@ export async function profile(
     | NativeCapability
     | RunnerCapability
   >,
+  workspace: Workspace,
   project: Project,
-  recipe: Recipe,
   only: string | null,
 ): Promise<boolean> {
-  const n = await narrated(capabilities, recipe);
-  const targets = only === null ? indexes(n.names, []) : [sectionIndex(n.names, only)];
+  const n = await narrated(capabilities, project);
+  const targets = only === null ? indexes(n.names, []) : [chapterIndex(n.names, only)];
   const work = path.join(n.directory, "profile");
   await capabilities.fs.rm(work, { recursive: true, force: true });
   await capabilities.fs.mkdir(work, { recursive: true });
   const reports: Report[] = [];
   let failed = false;
-  const elapsed = await renderSections(
+  const elapsed = await renderChapters(
     capabilities,
+    workspace,
     project,
-    recipe,
     n,
     targets,
     { fps: FINAL_FPS, folder: work },
@@ -755,9 +758,9 @@ export async function profile(
     },
   );
   if (failed) return false;
-  const video = targets.reduce((sum, i) => sum + sectionSeconds(n.narration, i), 0);
+  const video = targets.reduce((sum, i) => sum + chapterSeconds(n.narration, i), 0);
   capabilities.log.out(
-    `profile ${recipe.slug}: ${String(targets.length)} section(s) at ${String(FINAL_FPS)} fps: ${clock(elapsed)} for ${clock(video)} of video (${(elapsed / video).toFixed(2)}x real time)`,
+    `profile ${project.slug}: ${String(targets.length)} chapter(s) at ${String(FINAL_FPS)} fps: ${clock(elapsed)} for ${clock(video)} of video (${(elapsed / video).toFixed(2)}x real time)`,
   );
   const sum = (f: (t: Report["timing"]) => number): number => reports.reduce((s, r) => s + f(r.timing), 0);
   const parts: [string, number][] = [
@@ -766,7 +769,7 @@ export async function profile(
     ["encoding (ffmpeg)", sum((t) => t.encode)],
   ];
   const summed = parts.reduce((s, [, x]) => s + x, 0);
-  capabilities.log.out(`time summed over the sections (they render in parallel): ${summed.toFixed(1)} s`);
+  capabilities.log.out(`time summed over the chapters (they render in parallel): ${summed.toFixed(1)} s`);
   for (const [part, time] of parts) {
     const share = (100 * time) / (summed > 0 ? summed : 1);
     capabilities.log.out(`  ${part.padEnd(36)} ${time.toFixed(1).padStart(8)} s ${share.toFixed(0).padStart(4)}%`);
@@ -777,50 +780,50 @@ export async function profile(
 
 const mark = (s: boolean | null | undefined): string => (s === true ? "ok" : s === false ? "changed" : "-");
 
-/** True when the recipe folder is on `origin/main` unchanged (videos merge only after their
+/** True when the project folder is on `origin/main` unchanged (videos merge only after their
  * review); null while it is not on `origin/main`. */
-async function reviewed(capabilities: Capabilities<SpawnCapability>, recipe: Recipe): Promise<boolean | null> {
+async function reviewed(capabilities: Capabilities<SpawnCapability>, project: Project): Promise<boolean | null> {
   const git = (args: readonly string[]): ReturnType<typeof run> =>
-    run(capabilities, "git", args, { cwd: recipe.folder });
+    run(capabilities, "git", args, { cwd: project.folder });
   const tracked = await git(["ls-tree", "-r", "--name-only", "origin/main", "--", "."]);
-  if (!tracked.stdout.split("\n").some((l) => l.endsWith("/scene.ts"))) return null;
+  if (tracked.stdout.trim() === "") return null;
   const same = (await git(["diff", "--quiet", "origin/main", "--", "."])).code === 0;
   const untracked = await git(["ls-files", "--others", "--exclude-standard", "."]);
   return same && untracked.stdout.trim() === "";
 }
 
-/** The open `todo` moves of a recipe as lines; throws when its scenes do not run. */
+/** The open `todo` moves of a project as lines; throws when its scenes do not run. */
 async function todoLines(
   capabilities: Capabilities<FsCapability | RunnerCapability>,
+  workspace: Workspace,
   project: Project,
-  recipe: Recipe,
 ): Promise<string[]> {
-  return (await texts(capabilities, project, recipe)).flatMap((t) =>
+  return (await texts(capabilities, workspace, project)).flatMap((t) =>
     todos(t).map((m) => `${placeText(m.place)}: todo ${m.note}`),
   );
 }
 
-/** `lonim status`: each recipe's open todos and stages, and the next step. */
+/** `lonim status`: each project's open todos and stages, and the next step. */
 export async function status(
   capabilities: Capabilities<FsCapability | LogCapability | RunnerCapability | SpawnCapability>,
-  project: Project,
-  recipes: readonly Recipe[],
+  workspace: Workspace,
+  projects: readonly Project[],
 ): Promise<boolean> {
   const stages = ["todo", "narrated", "rendered", "reviewed"];
-  const width = Math.max(6, ...recipes.map((r) => r.slug.length));
-  capabilities.log.out(`${"recipe".padEnd(width)}  ${stages.map((s) => s.padEnd(8)).join("  ")}  next`);
-  const opens = await Promise.all(recipes.map((r) => todoLines(capabilities, project, r).catch(() => null)));
-  for (const [i, recipe] of recipes.entries()) {
+  const width = Math.max(6, ...projects.map((r) => r.slug.length));
+  capabilities.log.out(`${"project".padEnd(width)}  ${stages.map((s) => s.padEnd(8)).join("  ")}  next`);
+  const opens = await Promise.all(projects.map((r) => todoLines(capabilities, workspace, r).catch(() => null)));
+  for (const [i, project] of projects.entries()) {
     const open = opens[i] ?? null;
     const todo = open === null ? "error" : open.length === 0 ? "ok" : String(open.length);
     const states = [
-      (await exists(capabilities, path.join(recipe.output, "narration.meta.json"))) ? true : null,
-      (await exists(capabilities, path.join(recipe.output, "video.mp4"))) ? true : null,
-      await reviewed(capabilities, recipe),
+      (await exists(capabilities, path.join(project.output, "narration.meta.json"))) ? true : null,
+      (await exists(capabilities, path.join(project.output, "video.mp4"))) ? true : null,
+      await reviewed(capabilities, project),
     ];
     const pending = todo !== "ok" ? "animate" : (stages.slice(1).find((_, k) => states[k] !== true) ?? "done");
     const row = [todo.padEnd(8), ...states.map((s) => mark(s).padEnd(8))];
-    capabilities.log.out(`${recipe.slug.padEnd(width)}  ${row.join("  ")}  ${pending}`);
+    capabilities.log.out(`${project.slug.padEnd(width)}  ${row.join("  ")}  ${pending}`);
   }
   return true;
 }
@@ -839,15 +842,15 @@ export async function build(
     | RunnerCapability
     | SpawnCapability
   >,
+  workspace: Workspace,
   project: Project,
-  recipe: Recipe,
 ): Promise<boolean> {
-  const slug = recipe.slug;
+  const slug = project.slug;
   const stop = (step: string, why: string): Problems =>
     new Problems([error(`E-BUILD-${step.toUpperCase()}`, `build ${slug}: stopped at ${step}: ${why}`)]);
   let open: string[];
   try {
-    open = await todoLines(capabilities, project, recipe);
+    open = await todoLines(capabilities, workspace, project);
   } catch (e) {
     throw stop("todo", reason(capabilities, e));
   }
@@ -855,7 +858,7 @@ export async function build(
     for (const line of open) capabilities.log.out(line);
     throw stop("todo", `${String(open.length)} moves have no animation yet`);
   }
-  return withRecipeLock(capabilities, slug, async () => {
+  return withProjectLock(capabilities, slug, async () => {
     const started = seconds(capabilities);
     const elapsed = (): string => clock(seconds(capabilities) - started);
     const attempt = async <T>(step: string, f: () => Promise<T>): Promise<T> => {
@@ -866,14 +869,14 @@ export async function build(
         throw stop(step, reason(capabilities, e));
       }
     };
-    await attempt("narrate", () => speak(capabilities, project, recipe));
-    if (!(await attempt("check", () => check(capabilities, project, recipe, false)))) {
+    await attempt("narrate", () => speak(capabilities, workspace, project));
+    if (!(await attempt("check", () => check(capabilities, workspace, project, false)))) {
       throw stop("check", "fix the script and storyboard problems above");
     }
-    if (!(await attempt("lint", () => lint(capabilities, project, recipe, [], false)))) {
+    if (!(await attempt("lint", () => lint(capabilities, workspace, project, [], false)))) {
       throw stop("lint", "fix the scene problems above");
     }
-    const video = await attempt("render", () => render(capabilities, project, recipe, false, [], false));
+    const video = await attempt("render", () => render(capabilities, workspace, project, false, [], false));
     capabilities.log.out(`build ${slug}: ${video} (${elapsed()} elapsed)`);
     return true;
   });

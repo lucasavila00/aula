@@ -178,8 +178,8 @@ export function createNative(capabilities: Capabilities<LogCapability | SpawnCap
           await heavy.closing;
         };
       },
-      async recipe(slug): Promise<Release> {
-        const child = await lockChild(["lock", "recipe", slug]);
+      async project(slug): Promise<Release> {
+        const child = await lockChild(["lock", "project", slug]);
         let released: Promise<void> | null = null;
         return () => (released ??= unlock(child));
       },

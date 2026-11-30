@@ -4,7 +4,7 @@ use lonim_diagnostic as d;
 use lonim_engine::text as t;
 
 use crate::bindings::lonim::engine::types::{
-    Diagnostic, Frame, Location, Move, ParagraphText, Related, Say, SectionText, Severity,
+    ChapterText, Diagnostic, Frame, Location, Move, ParagraphText, Related, Say, Severity,
 };
 
 /// An error with `code`, `message` and `hint`.
@@ -69,9 +69,9 @@ pub(crate) fn from_wit(x: Diagnostic) -> d::Diagnostic {
     }
 }
 
-/// The WIT form of a section text.
-pub(crate) fn wit_text(x: &t::SectionText) -> SectionText {
-    SectionText {
+/// The WIT form of a chapter text.
+pub(crate) fn wit_text(x: &t::ChapterText) -> ChapterText {
+    ChapterText {
         place: x.place.as_ref().map(location),
         heading: x.heading.clone(),
         metaphor: x.metaphor.clone(),
@@ -103,9 +103,9 @@ pub(crate) fn wit_text(x: &t::SectionText) -> SectionText {
     }
 }
 
-/// The Rust form of a WIT section text.
-pub(crate) fn section_text(x: SectionText) -> t::SectionText {
-    t::SectionText {
+/// The Rust form of a WIT chapter text.
+pub(crate) fn chapter_text(x: ChapterText) -> t::ChapterText {
+    t::ChapterText {
         place: x.place.as_ref().map(place),
         heading: x.heading,
         metaphor: x.metaphor,

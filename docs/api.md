@@ -79,11 +79,11 @@ The source of the list is [`manim.ts`](../packages/lonim/src/manim.ts). Each nam
 - **Points** have two dimensions.
 - **Colours** are `"#RRGGBB"` strings. The engine has only `m.WHITE`, `m.BLACK` and `m.YELLOW`. The palette of your kit gives the other colours.
 - **Text** uses the house font, Nunito Sans. There is no `Tex` and no `MathTex`.
-- **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the engine with the `theme` of the project. Refer to [Kits](./kits.md#themes).
+- **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the engine with the `theme` of the workspace. Refer to [Kits](./kits.md#themes).
 - **Lint marks:** `markNode`, `markExempt`, `markDimOk`, `markStrike` and `setCheck` tell `lonim lint` how to treat an object. `setRefit` lets a component follow a scale or a move. Refer to [Kits](./kits.md#domain-checks).
 - **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `takePath`, `becomePointsOf`, and the names in the "Not in Manim" row.
 - **An animation plays one time.** Make a new animation for each `s.play` (`E-JS-ANIM-USED`).
 
 ## Lottie limits
 
-The engine records each section as Lottie, and a native tool draws the Lottie frames. The Manim classes and options that the Lottie builder cannot draw are not exported: for example, there are no 3D objects, no images and no LaTeX. If `m` does not have a name, lonim cannot draw it.
+The engine records each chapter as Lottie, and a native tool draws the Lottie frames. The Manim classes and options that the Lottie builder cannot draw are not exported: for example, there are no 3D objects, no images and no LaTeX. If `m` does not have a name, lonim cannot draw it.

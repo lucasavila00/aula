@@ -9,8 +9,8 @@ import type { FsCapability, SpawnCapability } from "./capabilities.ts";
 import type { Diagnostic } from "./problems.ts";
 import { warning, withSource } from "./problems.ts";
 import { run } from "./process.ts";
-import type { Project, Recipe } from "./recipe.ts";
-import { relative, sceneFile } from "./recipe.ts";
+import type { Workspace, Project } from "./project.ts";
+import { relative } from "./project.ts";
 
 // The string literal at the start of `text` (after spaces), unescaped, or null: JS `"…"`, `'…'`
 // or `` `…` `` (or a Rust `"…"` of a revision from before the JS scenes).
@@ -82,43 +82,29 @@ async function git(
   return ran.code === 0 ? ran.stdout : null;
 }
 
-/** The scene file of section folder `<slug>/<section>` in the files of a revision: the same
- * path, or one that ends in `<slug>/<section>/scene.{ts,js,rs}` (recipes moved between
- * folders, and scenes were Rust, then JS, then TypeScript). */
-function oldScene(files: ReadonlySet<string>, file: string): string | null {
-  if (files.has(file)) return file;
-  const tail = path.posix.dirname(file).split("/").slice(-2).join("/");
-  for (const name of ["scene.ts", "scene.js", "scene.rs"]) {
-    const end = `/${tail}/${name}`;
-    for (const f of files) if (f.endsWith(end)) return f;
-  }
-  return null;
-}
-
-/** The guard findings of a recipe against the Git revision `reference`
+/** The guard findings of a project against the Git revision `reference`
  * (`W-GUARD-TEXT-CHANGED`, each at its paragraph line). */
 export async function guardFindings(
   capabilities: Capabilities<FsCapability | SpawnCapability>,
+  workspace: Workspace,
   project: Project,
-  recipe: Recipe,
   reference: string,
 ): Promise<Diagnostic[]> {
-  const top = await git(capabilities, ["rev-parse", "--show-toplevel"], recipe.folder);
-  if (top === null) throw new Error(`${recipe.folder}: not in a Git checkout`);
+  const top = await git(capabilities, ["rev-parse", "--show-toplevel"], project.folder);
+  if (top === null) throw new Error(`${project.folder}: not in a Git checkout`);
   const root = await capabilities.fs.realpath(top.trim());
   const listing = (await git(capabilities, ["ls-tree", "-r", "--name-only", reference], root)) ?? "";
   const files = new Set(listing.split("\n").filter(Boolean));
   const out: Diagnostic[] = [];
-  for (const folder of recipe.sections) {
-    const file = sceneFile(folder);
+  for (const file of new Set(project.chapters.map((scene) => scene.place.file))) {
     let now: string;
     try {
       now = await capabilities.fs.readFile(file, "utf8");
     } catch (e) {
       throw new Error(`${file}: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
     }
-    const before = oldScene(files, path.relative(root, file).split(path.sep).join("/"));
-    const old = before === null ? null : await git(capabilities, ["show", `${reference}:${before}`], root);
+    const before = path.relative(root, file).split(path.sep).join("/");
+    const old = files.has(before) ? await git(capabilities, ["show", `${reference}:${before}`], root) : null;
     if (old === null) continue;
     const was = spoken(old);
     const after = spoken(now);
@@ -135,9 +121,9 @@ export async function guardFindings(
     out.push(
       await withSource(
         capabilities,
-        project.root,
+        workspace.root,
         warning("W-GUARD-TEXT-CHANGED", message, {
-          location: { file: relative(project, file), line, col: 0 },
+          location: { file: relative(workspace, file), line, col: 0 },
           hint: "adding animations must not change the spoken text: restore it, or narrate again if the change is meant",
         }),
       ),

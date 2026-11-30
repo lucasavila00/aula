@@ -5,11 +5,11 @@ import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import type { Location, SectionText } from "@beff/lonim/text";
+import type { Location, ChapterText } from "@beff/lonim/text";
 import type { FsCapability, NativeCapability, SpawnCapability } from "./capabilities.ts";
 import { ffmpeg } from "./media.ts";
 import type { Narration } from "./narration.ts";
-import { sectionCues, speechStart } from "./narration.ts";
+import { chapterCues, speechStart } from "./narration.ts";
 import type { NarrationCue } from "./parsers.ts";
 
 const PAUSE: Readonly<Record<string, number>> = { ",": 3, ";": 5, ":": 5, ".": 7, "?": 7, "!": 7 };
@@ -36,7 +36,7 @@ export function sampleAt(cue: NarrationCue, index: number): number {
   return Math.trunc(start + (at / running) * (cue.end_frame - start));
 }
 
-type Paragraph = SectionText["paragraphs"][number];
+type Paragraph = ChapterText["paragraphs"][number];
 
 // The character index where move `m` of paragraph `p` starts: after the says before it.
 function moveStart(p: Paragraph, m: Paragraph["moves"][number]): number {
@@ -46,10 +46,10 @@ function moveStart(p: Paragraph, m: Paragraph["moves"][number]): number {
 
 /** One review still. */
 export interface Still {
-  /** `s<section>-L<line>` (`s00` for the title card). */
+  /** `s<chapter>-L<line>` (`s00` for the title card). */
   name: string;
-  /** The section (0 is the title card). */
-  section: number;
+  /** The chapter (0 is the title card). */
+  chapter: number;
   /** The local cue: 0 the heading, n paragraph n. */
   cue: number;
   /** The move's `todo` or `show` line. */
@@ -59,18 +59,18 @@ export interface Still {
   seconds: number;
 }
 
-/** One still per move of every section (`texts`, section 1 first), just before the next move
+/** One still per move of every chapter (`texts`, chapter 1 first), just before the next move
  * starts (the move has stopped); the title card gets one at 60 % of its speech. */
-export function stillTimes(narration: Narration, texts: readonly SectionText[]): Still[] {
+export function stillTimes(narration: Narration, texts: readonly ChapterText[]): Still[] {
   const rate = narration.sampleRate;
   const stills: Still[] = [];
-  const title = sectionCues(narration, 0)[0];
+  const title = chapterCues(narration, 0)[0];
   if (title) {
     const start = speechStart(title) / rate;
     const end = title.end_frame / rate;
     stills.push({
       name: "s00",
-      section: 0,
+      chapter: 0,
       cue: 0,
       place: null,
       note: "title card",
@@ -78,8 +78,8 @@ export function stillTimes(narration: Narration, texts: readonly SectionText[]):
     });
   }
   for (const [n, text] of texts.entries()) {
-    const section = n + 1;
-    const cues = sectionCues(narration, section);
+    const chapter = n + 1;
+    const cues = chapterCues(narration, chapter);
     for (const [k, p] of text.paragraphs.entries()) {
       const cue = cues[k + 1];
       if (!cue) break;
@@ -89,8 +89,8 @@ export function stillTimes(narration: Narration, texts: readonly SectionText[]):
         const t = at[i] ?? end;
         const following = at[i + 1] ?? end;
         stills.push({
-          name: `s${String(section).padStart(2, "0")}-L${String(m.place.line).padStart(4, "0")}`,
-          section,
+          name: `s${String(chapter).padStart(2, "0")}-L${String(m.place.line).padStart(4, "0")}`,
+          chapter,
           cue: k + 1,
           place: m.place,
           note: m.note,
@@ -189,7 +189,7 @@ export async function tile(
   return capabilities.native.sheets(frames, folder, cols, rows);
 }
 
-/** Stills every half second into `folder` (emptied first), named by section time `t<s>s.png`
+/** Stills every half second into `folder` (emptied first), named by chapter time `t<s>s.png`
  * from `offset`, with 4×4 sheets. `window` is `[start, length]` seconds of `video`. Move stills
  * miss defects mid-motion and the final state, so reviews also look at these. Returns the
  * sheet paths. */

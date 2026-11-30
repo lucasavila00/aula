@@ -8,7 +8,7 @@ The narration is a Python script, `narrate.py`, in `@beff/lonim-cli` (`packages/
 
 - [uv](https://docs.astral.sh/uv/) is on the `PATH`. lonim does not install it.
 - uv can get Python 3.11 or later. On first use, uv makes the locked environment.
-- The first narration can download files. The script downloads the Kokoro model files into `.cache/lonim/models/` in the project root.
+- The first narration can download files. The script downloads the Kokoro model files into `.cache/lonim/models/` in the workspace root.
 
 `narrate.py` examines its environment when it starts. When the Python version is too old or a package is missing, it stops with a message that gives the fix. You need no API key.
 
@@ -29,9 +29,9 @@ Kokoro reports when it speaks each phoneme. `align.py` maps these phoneme durati
 2. Each source word is phonemized alone, to count its spoken words. For example, "2023," gives five spoken words.
 3. The two sequences are walked in order, to give each source word a start and an end.
 
-`narration.meta.json` keeps the cues, the sections and the word times, in audio samples:
+`narration.meta.json` keeps the cues, the chapters and the word times, in audio samples:
 
-<!-- snippet: packages/lonim-cli/src/parsers.ts#NarrationWord,NarrationCue,NarrationSection,NarrationMeta -->
+<!-- snippet: packages/lonim-cli/src/parsers.ts#NarrationWord,NarrationCue,NarrationChapter,NarrationMeta -->
 ```ts
 /** One spoken word of a cue. */
 export interface NarrationWord {
@@ -50,8 +50,8 @@ export interface NarrationCue {
   words?: NarrationWord[] | null;
 }
 
-/** One section: a `#` or `##` heading and its cues. */
-export interface NarrationSection {
+/** One chapter: a `#` or `##` heading and its cues. */
+export interface NarrationChapter {
   first_cue: number;
   start_frame?: number | null;
   end_frame?: number | null;
@@ -62,7 +62,7 @@ export interface NarrationMeta {
   sample_rate: number;
   duration_seconds: number;
   cues: NarrationCue[];
-  sections: NarrationSection[];
+  chapters: NarrationChapter[];
   estimated?: boolean;
 }
 ```
@@ -73,12 +73,7 @@ Before narration, `lonim check`, `lonim timeline` and `lonim web` estimate the w
 
 ## Math
 
-Kokoro must not read raw LaTeX. A script with math needs a reviewed spoken form for each expression. The readings have two parts:
-
-- `inline`: a map from each inline expression to its spoken form.
-- `equations`: a list of entries, each with the original `latex` and the English `speech`.
-
-When a reading is missing, the narration stops with `E-READINGS`. lonim does not omit an equation silently. Until [lonim#12](https://github.com/lucasavila00/lonim/issues/12) is merged, the readings are in `readings.json` in the video folder. #12 makes them the `readings` field of the video module.
+The text of `s.say` is the spoken text, and the narration reads it as it is. Write math as words ("P at time t", "return equals the final price over the first price, minus one"), and show the formula as a picture. A `say` with LaTeX (a backslash command such as `\frac`, or math between `$` signs) is an error, `E-SCENE-SAY-LATEX`, so Kokoro never reads raw notation.
 
 ## Reproducibility
 

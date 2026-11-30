@@ -118,7 +118,7 @@ struct Span {
     changes: Vec<(usize, Rc<Look>)>,
 }
 
-/// Everything recorded about one section.
+/// Everything recorded about one chapter.
 #[derive(Default)]
 pub struct Recording {
     frames: usize,

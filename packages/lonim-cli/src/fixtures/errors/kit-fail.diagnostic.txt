@@ -1,5 +1,5 @@
 error[E-KIT-UNKNOWN-THING]: thing: no "colr"
- --> packages/lonim-cli/src/fixtures/errors/05-kit-fail/scene.ts:6:5
+ --> packages/lonim-cli/src/fixtures/errors/kit-fail.ts:6:5
   |
 6 |   m.fail("E-KIT-UNKNOWN-THING", 'thing: no "colr"', { got: "colr", allowed: ["color", "size"] });
   |     ^

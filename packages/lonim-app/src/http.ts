@@ -17,14 +17,14 @@ export function http(fetch: Fetch): { files: FilesLike; build: BuildLike } {
   return {
     files: {
       videos: async () => Parsers.Videos.parse(await (await ok(await fetch("/videos"))).json()).videos,
-      section: async (slug, index) => {
+      chapter: async (slug, index) => {
         const name = `/files/${slug}/watch/${String(index).padStart(4, "0")}`;
         const [wav, json] = await Promise.all([fetch(`${name}.wav`), fetch(`${name}.json`)]);
         if (!wav.ok || !json.ok)
-          throw new Error(`section ${String(index)}: HTTP ${String(wav.status)} ${String(json.status)}`);
+          throw new Error(`chapter ${String(index)}: HTTP ${String(wav.status)} ${String(json.status)}`);
         const animation: unknown = await json.json();
         if (!Parsers.LottieAnimation.validate(animation))
-          throw new Error(`section ${String(index)}: not a Lottie animation`);
+          throw new Error(`chapter ${String(index)}: not a Lottie animation`);
         return { wav: await wav.arrayBuffer(), animation };
       },
     },

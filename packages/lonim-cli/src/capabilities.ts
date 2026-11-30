@@ -6,8 +6,8 @@ import type { Capability } from "@beff/diy";
 import type { spawn } from "node:child_process";
 import type * as fsPromises from "node:fs/promises";
 
-import type { Diagnostic, SectionText } from "@beff/lonim/text";
-import type { Recipe } from "./recipe.ts";
+import type { Diagnostic, ChapterText } from "@beff/lonim/text";
+import type { Project } from "./project.ts";
 
 /** The file operations the tools use: a subset of `node:fs/promises`. */
 export type FsLike = Pick<
@@ -30,10 +30,10 @@ export type SpawnCapability = Capability<"spawn", typeof spawn>;
 export type Release = () => Promise<void>;
 
 /** The process locks: the host-wide heavy lock (waits; shared inside the process) and the lock
- * of one recipe (fails at once when another process holds it). */
+ * of one project (fails at once when another process holds it). */
 export interface LocksLike {
   heavy(options: { onWait?: () => void }): Promise<Release>;
-  recipe(slug: string): Promise<Release>;
+  project(slug: string): Promise<Release>;
 }
 export type LocksCapability = Capability<"locks", LocksLike>;
 
@@ -64,32 +64,34 @@ export interface RunResult {
   diagnostics: Diagnostic[];
 }
 
-/** The scene runner of the project (node-engine's runner, bound to the project root in cli.ts):
- * the text pass and the render pass of a section. */
+/** The scene runner of the workspace (node-engine's runner, bound to the workspace root in cli.ts):
+ * the text pass and the render pass of a chapter. */
 export interface RunnerLike {
-  sectionText(recipe: Recipe, index: number): Promise<RunResult & { text?: SectionText | undefined }>;
-  buildSection(
-    recipe: Recipe,
+  /** The workspace's projects: its entry module, imported fresh. Throws Problems. */
+  projects(): Promise<Project[]>;
+  chapterText(project: Project, index: number): Promise<RunResult & { text?: ChapterText | undefined }>;
+  buildChapter(
+    project: Project,
     index: number,
     metaJson: string,
-    options: { fps: number; lint: boolean; cues: string | null; text: SectionText | null; lottiePath: string | null },
+    options: { fps: number; lint: boolean; cues: string | null; text: ChapterText | null; lottiePath: string | null },
   ): Promise<RunResult & { frames: number }>;
 }
 export type RunnerCapability = Capability<"runner", RunnerLike>;
 
 /** The engine's pure text functions (the WebAssembly component). */
 export interface EngineLike {
-  /** `# <title>` and each section's Markdown; with `places`, the scene line of each heading and paragraph. */
-  scriptMarkdown(title: string, texts: readonly SectionText[], places: boolean): string;
-  storyboardView(header: string, texts: readonly SectionText[]): string;
+  /** `# <title>` and each chapter's Markdown; with `places`, the scene line of each heading and paragraph. */
+  scriptMarkdown(title: string, texts: readonly ChapterText[], places: boolean): string;
+  storyboardView(header: string, texts: readonly ChapterText[]): string;
   /** The GUIDE.md rules on the texts against a narration (JSON text); `existing` are the
-   * paragraph sources that exist (paths from the project root). */
-  check(texts: readonly SectionText[], narrationJson: string): Diagnostic[];
+   * paragraph sources that exist (paths from the workspace root). */
+  check(texts: readonly ChapterText[], narrationJson: string): Diagnostic[];
   narrationLength(seconds: number): string;
-  timeline(narrationJson: string, index: number, text: SectionText): string[];
+  timeline(narrationJson: string, index: number, text: ChapterText): string[];
   /** The narration estimated from a script (JSON text, `"estimated": true`). */
-  estimateNarration(markdown: string, readingsJson: string | undefined): string;
-  paragraphAt(text: SectionText, line: number): number | undefined;
+  estimateNarration(markdown: string): string;
+  paragraphAt(text: ChapterText, line: number): number | undefined;
   /** The one plain-text form of a diagnostic. */
   renderDiagnostic(diagnostic: Diagnostic): string;
 }

@@ -1,13 +1,13 @@
 # CLI
 
-The `lonim` command is in `@beff/lonim-cli`. Run it in a project as `pnpm lonim <command>`. `pnpm lonim help` prints the usage.
+The `lonim` command is in `@beff/lonim-cli`. Run it in a workspace as `pnpm lonim <command>`. `pnpm lonim help` prints the usage.
 
 ## Arguments
 
-- `<project>` is the folder of one video, or its name in the folders of the `lonim` config. [lonim#12](https://github.com/lucasavila00/lonim/issues/12) changes this argument to the slug of the video's title, or its index. Until #12 is merged, the usage calls this argument `<recipe>`.
-- `<section>` is a section folder name, such as `02-how-a-run-feeds-itself`, or its number. Section 0 is the title card.
+- `<project>` is the slug of a project's title, such as `bank-funding-and-solvency`, or its index in the list that the entry module exports.
+- `<chapter>` is a chapter name, such as `02-how-a-run-feeds-itself` (its number and the slug of its heading), or its number. Chapter 0 is the title card.
 
-Each command reads the video's files and writes only to its output folder, `<output>/<slug>/`. A command exits with code 0 when it finds no problem, and with code 1 when it finds a problem or cannot run.
+Each command reads the project's modules and writes only to its output folder, `<output>/<slug>/`. A command exits with code 0 when it finds no problem, and with code 1 when it finds a problem or cannot run.
 
 ## Commands
 
@@ -17,19 +17,19 @@ Each command reads the video's files and writes only to its output folder, `<out
 | [`web [--port N] [<folder> ...]`](./web.md) | A local page that plays any video while it builds. |
 | [`validate [--json]`](#validate) | Every check that draws no frames, on all the videos. CI runs it. |
 | [`check <project> [--json]`](#check) | The script and storyboard rules. |
-| [`lint <project> [--json] [<section> ...]`](#lint) | All scene code and engine checks, with no frames. |
+| [`lint <project> [--json] [<chapter> ...]`](#lint) | All scene code and engine checks, with no frames. |
 | [`guard <project> [<git-ref>]`](#guard) | The spoken text did not change. |
 | [`script <project>`](#script-storyboard-and-timeline) | The narration, with sources and lines. |
 | [`storyboard <project>`](#script-storyboard-and-timeline) | The storyboard notes, with lines. |
-| [`timeline <project> <section>`](#script-storyboard-and-timeline) | Each `say` and move, with its line and second. |
+| [`timeline <project> <chapter>`](#script-storyboard-and-timeline) | Each `say` and move, with its line and second. |
 | [`narrate <project>`](#narrate) | The narration audio and the word timings. |
-| [`render <project> [--frames] [--draft] [<section> ...]`](#render) | The section videos, then the assembled video. |
-| [`section <project> <section> [--line N] [--final]`](#section) | Lint and a render of one section, with stills. |
+| [`render <project> [--frames] [--draft] [<chapter> ...]`](#render) | The chapter videos, then the assembled video. |
+| [`chapter <project> <chapter> [--line N] [--final]`](#chapter) | Lint and a render of one chapter, with stills. |
 | [`stills <project>`](#stills-sheet-and-review-pack) | One still for each storyboard move. |
 | [`sheet <project>`](#stills-sheet-and-review-pack) | Contact sheets of the stills. |
-| [`review-pack <project> [<section>]`](#stills-sheet-and-review-pack) | The files for a reviewer, one folder for each section. |
+| [`review-pack <project> [<chapter>]`](#stills-sheet-and-review-pack) | The files for a reviewer, one folder for each chapter. |
 | [`status [<project>]`](#status) | The stages of each video. |
-| [`profile <project> [<section>]`](#profile) | One render from the start, with the time of each part. |
+| [`profile <project> [<chapter>]`](#profile) | One render from the start, with the time of each part. |
 
 ## build
 
@@ -62,7 +62,7 @@ It prints the narration length (4 to 6 minutes is a target, not a rule) and the 
 
 ## lint
 
-`lint` runs the scene code of each section, or of the given sections, on the narration clock. It runs all the engine checks and the `setCheck` rules of the kit, and it draws no frames. It needs a narration: run `narrate` first. It fails on any finding. Refer to [Errors](./errors.md#lint-warnings).
+`lint` runs the scene code of each chapter, or of the given chapters, on the narration clock. It runs all the engine checks and the `setCheck` rules of the kit, and it draws no frames. It needs a narration: run `narrate` first. It fails on any finding. Refer to [Errors](./errors.md#lint-warnings).
 
 ## guard
 
@@ -72,7 +72,7 @@ It prints the narration length (4 to 6 minutes is a target, not a rule) and the 
 
 - `script` prints the narration as Markdown, with the sources after each paragraph and the scene line of each heading and paragraph.
 - `storyboard` prints the storyboard header and each note, with its line.
-- `timeline` prints each `say` and move of one section, with its line and its second. Before narration, the times are an estimate, and the first line says so.
+- `timeline` prints each `say` and move of one chapter, with its line and its second. Before narration, the times are an estimate, and the first line says so.
 
 ## narrate
 
@@ -80,24 +80,24 @@ It prints the narration length (4 to 6 minutes is a target, not a rule) and the 
 
 ## render
 
-`render` renders the sections in parallel, then assembles the video with the narration and subtitles, and checks the sync.
+`render` renders the chapters in parallel, then assembles the video with the narration and subtitles, and checks the sync.
 
-- Without `--draft`, it renders at 15 fps into `sections-15fps/` and writes `video.mp4`.
-- With `--draft`, it renders at 5 fps into `sections-5fps/` and writes `video-draft.mp4`.
+- Without `--draft`, it renders at 15 fps into `chapters-15fps/` and writes `video.mp4`.
+- With `--draft`, it renders at 5 fps into `chapters-5fps/` and writes `video-draft.mp4`.
 - With `--frames`, it also saves the stills (refer to [stills](#stills-sheet-and-review-pack)).
-- With sections, it renders only those sections. The other sections must exist from an earlier render.
+- With chapters, it renders only those chapters. The other chapters must exist from an earlier render.
 
 It fails while an engine warning remains.
 
-## section
+## chapter
 
-`section` lints one section and renders it at 5 fps (15 fps with `--final`), with one still for each move and motion sheets every 0.5 seconds. With `--line N`, it renders only the paragraph that holds scene line `N`. The output goes to `polish/<section>/`, or `polish/<section>-L<N>/`. Use it to check a change to one section without a full build.
+`chapter` lints one chapter and renders it at 5 fps (15 fps with `--final`), with one still for each move and motion sheets every 0.5 seconds. With `--line N`, it renders only the paragraph that holds scene line `N`. The output goes to `polish/<chapter>/`, or `polish/<chapter>-L<N>/`. Use it to check a change to one chapter without a full build.
 
 ## stills, sheet and review-pack
 
-- `stills` saves one still for each storyboard move in `frames/`. The file name has the section and the scene line, for example `s02-L0131.png`.
+- `stills` saves one still for each storyboard move in `frames/`. The file name has the chapter and the scene line, for example `s02-L0131.png`.
 - `sheet` makes contact sheets (3 × 3) of the stills in `frames/`.
-- `review-pack` writes `review/<NN>-<section>/` for each section, or for one section: the move stills, the motion sheets, `moves.md` (each still with its line and note), and the section's storyboard and script with sources. Give these folders to a reviewer. Refer to [GUIDE.md](../packages/lonim/GUIDE.md#reviewer-rubric).
+- `review-pack` writes `review/<NN>-<chapter>/` for each chapter, or for one chapter: the move stills, the motion sheets, `moves.md` (each still with its line and note), and the chapter's storyboard and script with sources. Give these folders to a reviewer. Refer to [GUIDE.md](../packages/lonim/GUIDE.md#reviewer-rubric).
 
 ## status
 
@@ -105,11 +105,11 @@ It fails while an engine warning remains.
 
 ## profile
 
-`profile` renders the video, or one section, one time into an empty `profile/` folder at 15 fps. It prints the render time against the video length, and the split of the time between the scene code, the rasterizer and ffmpeg.
+`profile` renders the video, or one chapter, one time into an empty `profile/` folder at 15 fps. It prints the render time against the video length, and the split of the time between the scene code, the rasterizer and ffmpeg.
 
 ## Locks
 
-`narrate`, `render` and `build` hold a lock for their video (`.cache/lonim/<slug>.lock`). A second command for the same video fails immediately. Narration and frame renders wait for the host-wide heavy lock (`~/.cache/lonim/heavy.lock`), so one heavy job runs on the machine at a time. `lonim web` holds it for one section at a time. A command that waits prints the lock that it waits for. Do not write wait loops around these commands: the locks do the waiting.
+`narrate`, `render` and `build` hold a lock for their video (`.cache/lonim/<slug>.lock`). A second command for the same video fails immediately. Narration and frame renders wait for the host-wide heavy lock (`~/.cache/lonim/heavy.lock`), so one heavy job runs on the machine at a time. `lonim web` holds it for one chapter at a time. A command that waits prints the lock that it waits for. Do not write wait loops around these commands: the locks do the waiting.
 
 ## JSON output
 
@@ -142,7 +142,7 @@ export interface DiagnosticJson {
 /** The `--json` document of a command that prints diagnostics. */
 export interface DiagnosticsDocument {
   command: string;
-  recipe: string | null;
+  project: string | null;
   diagnostics: DiagnosticJson[];
   summary: { errors: number; warnings: number };
 }
@@ -153,9 +153,9 @@ export type CheckDocument = DiagnosticsDocument & {
   narration: string;
 };
 
-/** `validate --json`: with one row per recipe. */
+/** `validate --json`: with one row per project. */
 export type ValidateDocument = DiagnosticsDocument & {
-  recipes: { recipe: string; errors: number; warnings: number; todos: number }[];
+  projects: { project: string; errors: number; warnings: number; todos: number }[];
 };
 ```
 
@@ -168,8 +168,8 @@ All the output of a video goes to `<output>/<slug>/`:
 | `script.md` | `narrate`, `build` |
 | `narration.wav`, `narration.mp3`, `narration.txt`, `narration.meta.json` | `narrate`, `build` |
 | `video.mp4`, `video-draft.mp4`, `subtitles.srt` | `render`, `build` |
-| `sections-15fps/`, `sections-5fps/`: one video and one Lottie file for each section | `render`, `build` |
+| `chapters-15fps/`, `chapters-5fps/`: one video and one Lottie file for each chapter | `render`, `build` |
 | `frames/` | `stills`, `sheet`, `render --frames` |
-| `polish/<section>/` | `section` |
-| `review/<NN>-<section>/` | `review-pack` |
+| `polish/<chapter>/` | `chapter` |
+| `review/<NN>-<chapter>/` | `review-pack` |
 | `profile/` | `profile` |

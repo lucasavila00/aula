@@ -26,15 +26,15 @@ describe("the Node server's routes", () => {
     await expect(build.progress("a")).rejects.toThrow("building");
   });
 
-  test("a section is its WAV bytes and its Lottie animation", async () => {
+  test("a chapter is its WAV bytes and its Lottie animation", async () => {
     const fake = server({
       "/files/a/watch/0002.wav": () => new Response(new Uint8Array([1, 2])),
       "/files/a/watch/0002.json": () => Response.json({ fr: 15, layers: [], op: 30 }),
     });
-    const section = await http(fake.fetch).files.section("a", 2);
-    expect(section.wav.byteLength).toBe(2);
-    expect(section.animation).toEqual({ fr: 15, layers: [], op: 30 });
-    await expect(http(fake.fetch).files.section("a", 3)).rejects.toThrow("section 3: HTTP 404 404");
+    const chapter = await http(fake.fetch).files.chapter("a", 2);
+    expect(chapter.wav.byteLength).toBe(2);
+    expect(chapter.animation).toEqual({ fr: 15, layers: [], op: 30 });
+    await expect(http(fake.fetch).files.chapter("a", 3)).rejects.toThrow("chapter 3: HTTP 404 404");
   });
 
   test("watch and seek post; an error answer throws its text", async () => {
