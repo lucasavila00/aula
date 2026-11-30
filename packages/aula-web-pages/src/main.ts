@@ -23,7 +23,6 @@ const folders = (): Promise<IDBObjectStore> =>
 async function pick(): Promise<FileSystemDirectoryHandle | null> {
   try {
     return await window.showDirectoryPicker({ mode: "read" });
-    // oxlint-disable-next-line aula/no-catch -- a platform adapter: showDirectoryPicker reports a closed picker only by a rejection
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") return null;
     throw error;
