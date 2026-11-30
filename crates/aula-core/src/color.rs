@@ -46,7 +46,7 @@ impl Color {
 pub const WHITE: Color = Color::hex("#FFFFFF");
 /// Manim's `BLACK`.
 pub const BLACK: Color = Color::hex("#000000");
-/// Manim's `YELLOW` (`YELLOW_C`), the colour of `Indicate`.
+/// Manim's `PURE_YELLOW` (`#FFFF00`), the default colour of `Indicate`. Manim's `YELLOW` is `#F7D96F`.
 pub const YELLOW: Color = Color::hex("#FFFF00");
 
 #[cfg(test)]
