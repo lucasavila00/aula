@@ -104,8 +104,8 @@ describe("lonim CLI", () => {
         cues: [0, 1000, 2000, 4000].map((s) => ({ text: "x", start_frame: s, end_frame: s + 900 })),
       }),
     );
-    expect(cueWindow(n, 1, "1", 75)).toEqual([15, 45]);
-    expect(cueWindow(n, 1, "1-2", 75)).toEqual([15, 75]);
-    expect(() => cueWindow(n, 1, "3", 75)).toThrow("Cues 3 are not in 0-2");
+    expect(cueWindow(n, 1, 1, 75)).toEqual([15, 45]);
+    expect(cueWindow(n, 1, 2, 75)).toEqual([45, 75]);
+    expect(() => cueWindow(n, 1, 3, 75)).toThrow("Cue 3 is not in 0-2");
   });
 });

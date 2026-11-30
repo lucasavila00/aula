@@ -102,7 +102,6 @@ impl GuestChapter for ChapterRes {
         name: String,
         fps: f64,
         lint: bool,
-        cues: Option<String>,
         text: Option<ChapterText>,
     ) -> Result<crate::bindings::exports::lonim::engine::engine::Chapter, Diagnostic> {
         let meta = Meta::parse(&meta).map_err(|e| {
@@ -125,7 +124,7 @@ impl GuestChapter for ChapterRes {
         }
         let fps = num("render", "fps", fps)?;
         let recording = Rc::new(RefCell::new(Recording::default()));
-        let options = Options { fps, lint, cues, text: text.map(chapter_text) };
+        let options = Options { fps, lint, text: text.map(chapter_text) };
         let sink = Box::new(Recorder(recording.clone()));
         let chapter = Chapter::new(&meta, index, theme(t)?, options, Some(sink))
             .map_err(|d| diagnostic(&d))?;
@@ -163,8 +162,8 @@ impl GuestChapter for ChapterRes {
         self.row("show", |c| c.show(&place(&at), &note))
     }
 
-    fn todo(&self, at: Location, note: String) -> Result<(), Diagnostic> {
-        self.row("todo", |c| c.todo(&place(&at), &note))
+    fn open(&self, at: Location, note: String) -> Result<(), Diagnostic> {
+        self.row("open", |c| c.open(&place(&at), &note))
     }
 
     fn play(
@@ -249,9 +248,6 @@ impl GuestChapter for ChapterRes {
         self.recording.borrow().frames() as u32
     }
 
-    fn window_start(&self) -> Option<f64> {
-        self.inner.borrow().window_start()
-    }
 
     fn chapter_seconds(&self) -> f64 {
         self.inner.borrow().chapter_seconds()

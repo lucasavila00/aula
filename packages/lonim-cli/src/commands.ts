@@ -138,7 +138,7 @@ async function buildChapter(
   project: Project,
   index: number,
   narration: Narration,
-  options: { fps: number; video?: string; cues?: string } = { fps: FINAL_FPS },
+  options: { fps: number; video?: string; cue?: number } = { fps: FINAL_FPS },
 ): Promise<Report> {
   if (index > 0) {
     const open = openMoves(await chapterText(capabilities, workspace, project, index)).map((m) =>
@@ -156,7 +156,6 @@ async function buildChapter(
   const built = await capabilities.runner.buildChapter(project, index, narration.json, {
     fps: LOTTIE_FPS,
     lint: false,
-    cues: null,
     lottiePath,
   });
   const findings = await withSources(capabilities, workspace.root, built.diagnostics);
@@ -164,9 +163,9 @@ async function buildChapter(
   const report: Report = { findings, windowStart: null };
   if (video !== undefined && lottiePath !== null) {
     let range: [number, number] = [0, built.frames];
-    if (options.cues !== undefined) {
+    if (options.cue !== undefined) {
       try {
-        range = cueWindow(narration, index, options.cues, built.frames);
+        range = cueWindow(narration, index, options.cue, built.frames);
       } catch (e) {
         throw new Problems([error("E-CLI-CUES", e instanceof Error ? e.message : String(e))]);
       }
@@ -617,7 +616,7 @@ export async function chapter(
   }
   const fps = finalFps ? FINAL_FPS : DRAFT_FPS;
   const work = path.join(n.directory, "polish", line !== null ? `${name}-L${String(line)}` : name);
-  const options = { fps, ...(cue === null ? {} : { cues: String(cue) }) };
+  const options = { fps, ...(cue === null ? {} : { cue }) };
   const checked = await buildChapter(capabilities, workspace, project, index, n.narration, options);
   const video = path.join(work, `${name}.mp4`);
   const rendered = await withHeavy(capabilities, () =>

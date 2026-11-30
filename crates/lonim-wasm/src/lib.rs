@@ -660,9 +660,6 @@ impl Guest for Component {
     fn paragraph_at(t: bindings::lonim::engine::types::ChapterText, line: u32) -> Option<u32> {
         convert::chapter_text(t).paragraph_at(line).map(|i| i as u32)
     }
-    fn near(got: String, allowed: Vec<String>) -> Option<String> {
-        lonim_diagnostic::near(&got, allowed.iter().map(String::as_str)).map(str::to_string)
-    }
     fn render_diagnostic(d: Diagnostic) -> String {
         convert::from_wit(d).render()
     }

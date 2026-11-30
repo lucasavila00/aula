@@ -10,12 +10,12 @@
 //! c.show("an empty floor line appears with two column outlines on it");
 //! c.play(create(&floor));
 //! c.say("mostly loans, with a slice of cash on top.");
-//! c.todo("the left column fills: a tall loans block, then a thin cash slice");
+//! c.open("the left column fills: a tall loans block, then a thin cash slice");
 //! c.finish();
 //! ```
 //!
 //! `say` gives the next words of the narration: the move after it starts on its first
-//! word. A paragraph's `say` texts are joined with one space. `todo` is an open move (a
+//! word. A paragraph's `say` texts are joined with one space. `open` is an open move (a
 //! `show` with no animation yet); `show` is a move with its calls after it. A chapter is
 //! written twice:
 //!
@@ -69,8 +69,6 @@ pub struct Options {
     pub fps: f64,
     /// Lint: run every check, draw no frames (animations jump to their end).
     pub lint: bool,
-    /// `"a-b"`: draw only local cues a to b (cue 0 is the heading, cue n paragraph n).
-    pub cues: Option<String>,
     /// The chapter's text from its text pass (`None` only for the title card).
     pub text: Option<ChapterText>,
 }
@@ -153,8 +151,6 @@ pub struct Chapter {
     chapter_count: usize,
     frame: i64,
     pub(crate) lint: bool,
-    window: Option<(i64, i64)>,
-    window_started: Option<f64>,
     pub(crate) header: Vec<Mob>,
     lags: Vec<(Place, f64, Place)>,
     pub(crate) layout: Layout,
@@ -203,8 +199,6 @@ impl Chapter {
             chapter_count,
             frame: 0,
             lint: true,
-            window: None,
-            window_started: None,
             header: vec![],
             lags: vec![],
             layout: Layout::default(),
@@ -249,7 +243,7 @@ impl Chapter {
         if let Some(text) = &options.text {
             check_narration(meta.chapter_cues(chapter), text, chapter)?;
         }
-        let mut c = Chapter {
+        Ok(Chapter {
             cues: meta.chapter_cues(chapter).to_vec(),
             rate,
             fps,
@@ -258,9 +252,7 @@ impl Chapter {
             lint: options.lint,
             sink,
             ..Chapter::blank(chapter, meta.chapters.len(), theme)
-        };
-        c.window = options.cues.as_deref().map(|text| c.cue_window(text)).transpose()?;
-        Ok(c)
+        })
     }
 
     /// The text pass of chapter `chapter` of `chapter_count`: the chapter runs with no
@@ -421,7 +413,7 @@ impl Chapter {
 
     /// An open move (a `show` with no move function): its text is the storyboard note.
     /// `lonim lint` and `lonim render` stop while one is open.
-    pub fn todo(&mut self, place: &Place, note: &str) -> Result<(), Diagnostic> {
+    pub fn open(&mut self, place: &Place, note: &str) -> Result<(), Diagnostic> {
         let place = self.here(place);
         self.note(place, note, false)
     }
@@ -434,29 +426,6 @@ impl Chapter {
     }
 
     // --- frames ---------------------------------------------------------------
-
-    /// `(start, end)` chapter frames of local cues `"a-b"`.
-    fn cue_window(&self, text: &str) -> Result<(i64, i64), Diagnostic> {
-        let (first, last) = text.split_once('-').unwrap_or((text, text));
-        let parse = |s: &str| {
-            s.trim().parse::<usize>().map_err(|_| {
-                Diagnostic::error("E-CLI-CUES", format!("cues {text} are not numbers"))
-            })
-        };
-        let (first, last) = (parse(first)?, parse(if last.is_empty() { first } else { last })?);
-        if !(first <= last && last < self.cues.len()) {
-            return Err(Diagnostic::error(
-                "E-CLI-CUES",
-                format!("cues {text} are not in 0-{}", self.cues.len() - 1),
-            ));
-        }
-        let start = self.frame_of(self.cues[first].start_frame) - self.f0;
-        let end = match self.cues.get(last + 1) {
-            Some(next) => self.frame_of(next.start_frame) - self.f0,
-            None => self.chapter_frames,
-        };
-        Ok((start, end))
-    }
 
     fn frame_of(&self, sample: i64) -> i64 {
         round(sample as f64 / self.rate * self.fps)
@@ -487,11 +456,6 @@ impl Chapter {
         self.frames_drawn
     }
 
-    /// Chapter seconds where a cue window starts, once its first frame is drawn.
-    pub fn window_start(&self) -> Option<f64> {
-        self.window_started
-    }
-
     /// True after [`Chapter::finish`].
     pub fn finished(&self) -> bool {
         self.finished
@@ -504,15 +468,10 @@ impl Chapter {
 
     fn advance(&mut self, draw: bool) {
         self.stage.update(1.0 / self.fps);
-        let inside = self.window.is_none_or(|(a, b)| self.frame >= a && self.frame < b);
         if draw
-            && inside
             && !self.lint
             && let Some(sink) = self.sink.as_mut()
         {
-            if self.window.is_some() && self.window_started.is_none() {
-                self.window_started = Some(self.frame as f64 / self.fps);
-            }
             sink.frame(&self.stage.mobjects);
             self.frames_drawn += 1;
         }

@@ -6,9 +6,10 @@
 // absolute paths from the workspace root; the browser maps the bundle's frames back to the
 // checkout's files first (`stack`). Frames that `name` drops (the engine, the runner) are glue,
 // never a chapter place.
-import { EngineError } from "./errors.ts";
+import type { ChapterDefinition, ChapterRun, ProjectDefinition } from "./engine.ts";
+import { drawRows, drawTitle, readRows } from "./engine.ts";
+import { LonimError } from "./errors.ts";
 import type { Diagnostic, Frame, Location, ChapterText, Theme } from "./text.ts";
-import * as Engine from "./index.ts";
 
 /** How a host names the files of stack frames. */
 export interface Host {
@@ -35,7 +36,7 @@ export function slugOf(text: string): string {
 }
 
 /** The chapter names of a project in narration order: the title card, then `NN-<heading slug>`. */
-export function chapterNames(project: Pick<Engine.ProjectDefinition, "chapters">): string[] {
+export function chapterNames(project: Pick<ProjectDefinition, "chapters">): string[] {
   return [TITLE, ...project.chapters.map((c, i) => `${String(i + 1).padStart(2, "0")}-${slugOf(c.heading)}`)];
 }
 
@@ -111,7 +112,7 @@ export function diagnosticOf(thrown: unknown, chapterFile: string, host: Host): 
   const named = (file: string): string => host.name(file) ?? file;
   const all = frames(stack).filter((f) => host.name(f.file) !== undefined);
   const primary = all.findIndex((f) => f.file === chapterFile);
-  const at = primary >= 0 ? all[primary] : thrown instanceof EngineError ? undefined : all[0];
+  const at = primary >= 0 ? all[primary] : thrown instanceof LonimError ? undefined : all[0];
   const kit: Frame[] = (primary >= 0 ? all.slice(0, primary) : all.slice(1)).map((f) => ({
     function: f.function,
     location: { file: named(f.file), line: f.line, col: f.col },
@@ -122,7 +123,7 @@ export function diagnosticOf(thrown: unknown, chapterFile: string, host: Host): 
   let code = stringOf(thrown, "code");
   let hint = stringOf(thrown, "hint");
   const related: { label: string; location: Location }[] = [];
-  if (thrown instanceof EngineError) {
+  if (thrown instanceof LonimError) {
     const own = thrown.diagnostic.location;
     if (own !== undefined) {
       if (location !== undefined && (own.line !== location.line || own.file !== location.file)) {
@@ -196,11 +197,11 @@ function attempt<T extends { diagnostics: Diagnostic[] }>(file: string, host: Ho
   return { ok: !run.diagnostics.some(isError), diagnostics: run.diagnostics, value: run };
 }
 
-/** The chapter of chapter `index` (from 1) of `project`. */
+/** Chapter `index` (from 1) of `project`. */
 function chapterOf(
-  project: Pick<Engine.ProjectDefinition, "title" | "chapters">,
+  project: Pick<ProjectDefinition, "title" | "chapters">,
   index: number,
-): Engine.ChapterDefinition | Diagnostic {
+): ChapterDefinition | Diagnostic {
   return (
     project.chapters[index - 1] ??
     error(
@@ -210,63 +211,61 @@ function chapterOf(
   );
 }
 
-/** Reads chapter `index` (from 1): its text, with no move run. */
-export function readProjectChapter(
-  project: Pick<Engine.ProjectDefinition, "title" | "chapters">,
+/** A host that names each file by its path. */
+const PATHS: Host = { name: (file) => file };
+
+/** How lonim reads a chapter. */
+export interface ReadOptions {
+  theme: Theme;
+  /** How diagnostics name files (default: by their paths). */
+  host?: Host | undefined;
+}
+
+/** Reads chapter `index` (from 1) of `project`: its text, with no move run. */
+export function readChapter(
+  project: Pick<ProjectDefinition, "title" | "chapters">,
   index: number,
-  theme: Theme,
-  host: Host,
+  options: ReadOptions,
 ): ChapterResult<ChapterText> {
+  const host = options.host ?? PATHS;
   const chapter = chapterOf(project, index);
   if (!("place" in chapter)) return { ok: false, diagnostics: [chapter] };
   const file = chapter.place.file;
-  const options = { theme, chapter: index, chapters: project.chapters.length, file: host.name(file) ?? file };
-  const run = attempt(file, host, () => Engine.readChapter(chapter, options));
-  return run.ok
-    ? { ok: true, diagnostics: run.diagnostics, value: run.value?.text }
-    : { ok: false, diagnostics: run.diagnostics };
+  const slot = { number: index, count: project.chapters.length, file: host.name(file) ?? file };
+  const run = attempt(file, host, () => readRows(chapter, options.theme, slot));
+  return { ok: run.ok, diagnostics: run.diagnostics, value: run.value?.text };
 }
 
-/** Options of a drawing. */
-export interface RenderOptions {
+/** How lonim draws a chapter against a narration. */
+export interface RenderOptions extends ReadOptions {
+  /** The narration meta (JSON text). Only this chapter must be narrated. */
+  metaJson: string;
   /** Frames per second (default 15, the Lottie rate). */
   fps?: number | undefined;
   /** Run every check and draw no frames. */
   lint?: boolean | undefined;
-  /** `"a-b"`: draw only local cues a to b. */
-  cues?: string | undefined;
 }
 
-/** Draws chapter `index` (0 is the title card) against the narration meta JSON: its Lottie, its
- * length in frames and the lint findings. Only that chapter must be narrated. */
-export function renderProjectChapter(
-  project: Pick<Engine.ProjectDefinition, "title" | "chapters">,
+/** Draws chapter `index` (0 is the title card) of `project`: its Lottie, its length in frames
+ * and the lint findings. */
+export function renderChapter(
+  project: Pick<ProjectDefinition, "title" | "chapters">,
   index: number,
-  metaJson: string,
-  theme: Theme,
-  host: Host,
-  options: RenderOptions = {},
-): ChapterResult<Engine.ChapterRun> {
-  const fps = options.fps ?? FPS;
-  const lint = options.lint ?? false;
-  const name = chapterNames(project)[index] ?? "";
-  if (index === 0) return attempt("", host, () => Engine.renderTitle({ metaJson, theme, name, fps, lint }));
+  options: RenderOptions,
+): ChapterResult<ChapterRun> {
+  const host = options.host ?? PATHS;
+  const drawing = {
+    metaJson: options.metaJson,
+    name: chapterNames(project)[index] ?? "",
+    fps: options.fps ?? FPS,
+    lint: options.lint ?? false,
+  };
+  if (index === 0) return attempt("", host, () => drawTitle(options.theme, drawing));
   const chapter = chapterOf(project, index);
   if (!("place" in chapter)) return { ok: false, diagnostics: [chapter] };
   const file = chapter.place.file;
-  return attempt(file, host, () =>
-    Engine.renderChapter(chapter, {
-      theme,
-      chapter: index,
-      chapters: project.chapters.length,
-      file: host.name(file) ?? file,
-      metaJson,
-      name,
-      fps,
-      lint,
-      cues: options.cues,
-    }),
-  );
+  const slot = { number: index, count: project.chapters.length, file: host.name(file) ?? file };
+  return attempt(file, host, () => drawRows(chapter, options.theme, slot, drawing));
 }
 
 /** The narration meta of chapter `index` narrated alone (its cues, audio samples counted from

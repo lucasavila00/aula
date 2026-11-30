@@ -2,13 +2,13 @@
 import { expect, test } from "vitest";
 
 import { m } from "./index.ts";
-import { EngineError } from "./errors.ts";
+import { LonimError } from "./errors.ts";
 
 function latexError(f: () => unknown): string {
   try {
     f();
   } catch (e) {
-    if (e instanceof EngineError) return `${e.code}: ${e.message}`;
+    if (e instanceof LonimError) return `${e.code}: ${e.message}`;
     throw e;
   }
   return "no error";

@@ -77,9 +77,7 @@ export type StreamComponent = m.Mobject & {
  * (a new Stream with that share of the dots), hide() (stops and hides it). */
 export function Stream(points: m.Point[], color: m.Color, given: Partial<StreamOptions> = {}): StreamComponent {
   const opts = { ...STREAM, ...given };
-  const dots = Array.from({ length: opts.dots }, () =>
-    m.Dot(m.ORIGIN, { radius: opts.radius, color }),
-  );
+  const dots = Array.from({ length: opts.dots }, () => m.Dot(m.ORIGIN, { radius: opts.radius, color }));
   const group = m.VGroup(...dots);
   const flow: Flow = { path: m.Polyline(...points), color, opts: { ...opts }, phase: 0.0, visible: true };
   group.addUpdater(

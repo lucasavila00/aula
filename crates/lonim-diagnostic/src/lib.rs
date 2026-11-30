@@ -12,7 +12,7 @@
 //! 58 |   c.play(reveal(sheet.block("lons")));
 //!    |                 ^
 //!    = in block (packages/lonim/kit/balance_sheet.js:212:13)
-//!    = hint: did you mean "loans"?
+//!    = hint: the blocks are loans, cash and deposits
 //! ```
 //!
 //! [`Diagnostic::json`] gives the same fields for `--json`. A rule in engine code that
@@ -106,7 +106,7 @@ pub struct Diagnostic {
     pub source: Option<String>,
     /// Kit frames between the chapter line and the failure, innermost first.
     pub stack: Vec<Frame>,
-    /// The fix, or the near match of a misspelled name.
+    /// The fix.
     pub hint: Option<String>,
     /// Other places that matter, with a label each.
     pub related: Vec<(String, Location)>,
@@ -312,44 +312,6 @@ pub fn from_panic(payload: &(dyn std::any::Any + Send)) -> Diagnostic {
         .hint("an engine bug, not a chapter error: report it with the chapter line")
 }
 
-/// The edit distance of two names (insertions, deletions, substitutions, swaps).
-fn distance(a: &str, b: &str) -> usize {
-    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
-    let mut d = vec![vec![0usize; b.len() + 1]; a.len() + 1];
-    for (i, row) in d.iter_mut().enumerate() {
-        row[0] = i;
-    }
-    for (j, cell) in d[0].iter_mut().enumerate() {
-        *cell = j;
-    }
-    for i in 1..=a.len() {
-        for j in 1..=b.len() {
-            let cost = usize::from(a[i - 1] != b[j - 1]);
-            d[i][j] = (d[i - 1][j] + 1).min(d[i][j - 1] + 1).min(d[i - 1][j - 1] + cost);
-            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
-                d[i][j] = d[i][j].min(d[i - 2][j - 2] + 1);
-            }
-        }
-    }
-    d[a.len()][b.len()]
-}
-
-/// The allowed name nearest to `got`, if it is close enough to be a misspelling (the
-/// first of equal ones, in the order given).
-pub fn near<'a>(got: &str, allowed: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
-    let limit = (got.chars().count() / 3).clamp(1, 3);
-    let lower = got.to_lowercase();
-    let mut best: Option<(usize, &str)> = None;
-    for name in allowed {
-        let d = if name.to_lowercase() == lower { 0 } else { distance(got, name) };
-        let close = d <= limit || (got.len() >= 3 && name.contains(got));
-        if close && best.is_none_or(|(b, _)| d < b) {
-            best = Some((d, name));
-        }
-    }
-    best.map(|(_, n)| n)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -359,22 +321,15 @@ mod tests {
         let mut d =
             Diagnostic::error("E-KIT-UNKNOWN-THING", "BalanceSheet.block: no block \"lons\"")
                 .at(Location::new("chapter.js", 58, 9))
-                .hint("did you mean \"loans\"?");
+                .hint("the blocks are loans, cash and deposits");
         d.source = Some("  c.play(sheet.block(\"lons\"));".into());
         d.stack.push(Frame { function: "block".into(), location: Location::new("kit/b.js", 3, 5) });
         assert_eq!(
             d.render(),
             "error[E-KIT-UNKNOWN-THING]: BalanceSheet.block: no block \"lons\"\n  \
              --> chapter.js:58:9\n   |\n58 |   c.play(sheet.block(\"lons\"));\n   |         ^\n   \
-             = in block (kit/b.js:3:5)\n   = hint: did you mean \"loans\"?\n"
+             = in block (kit/b.js:3:5)\n   = hint: the blocks are loans, cash and deposits\n"
         );
         assert_eq!(d.json()["location"]["column"], 9);
-    }
-
-    #[test]
-    fn near_matches() {
-        assert_eq!(near("lons", ["loans", "cash", "deposits"]), Some("loans"));
-        assert_eq!(near("fade_inn", ["fade_in", "fade_out"]), Some("fade_in"));
-        assert_eq!(near("zzz", ["loans", "cash"]), None);
     }
 }

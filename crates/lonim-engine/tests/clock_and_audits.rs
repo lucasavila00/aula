@@ -81,7 +81,7 @@ fn written(s: &mut Chapter, between: &dyn Fn(&mut Chapter)) -> Result<(), Diagno
     s.show(&here!(), "something appears").unwrap();
     between(s);
     s.say(&here!(), "It owes deposits.").unwrap();
-    s.todo(&here!(), "the deposits block rises").unwrap();
+    s.open(&here!(), "the deposits block rises").unwrap();
     s.finish()
 }
 
@@ -97,25 +97,22 @@ fn text_of() -> ChapterText {
 
 /// Runs `between` in the render pass of [`written`] (lint mode unless `sink`).
 fn run(
-    cues: Option<&str>,
     sink: Option<Box<dyn FrameSink>>,
     between: &dyn Fn(&mut Chapter),
 ) -> Chapter {
-    let (s, finished) = run_finish(cues, sink, between);
+    let (s, finished) = run_finish(sink, between);
     finished.unwrap();
     s
 }
 
 /// [`run`], returning what `finish` returned.
 fn run_finish(
-    cues: Option<&str>,
     sink: Option<Box<dyn FrameSink>>,
     between: &dyn Fn(&mut Chapter),
 ) -> (Chapter, Result<(), Diagnostic>) {
     let options = Options {
         fps: 15.0,
         lint: sink.is_none(),
-        cues: cues.map(String::from),
         text: Some(text_with(between)),
     };
     let mut s = Chapter::new(&meta(), 1, theme(), options, sink).unwrap();
@@ -131,7 +128,7 @@ fn layout(s: &Chapter) -> Vec<String> {
 fn chapter_has_exactly_its_frames() {
     for fps in [15.0, 5.0] {
         let count = Rc::new(RefCell::new(0));
-        let options = Options { fps, lint: false, cues: None, text: Some(text_of()) };
+        let options = Options { fps, lint: false, text: Some(text_of()) };
         let mut s =
             Chapter::new(&meta(), 1, theme(), options, Some(Box::new(Count(count.clone()))))
                 .unwrap();
@@ -147,7 +144,7 @@ fn chapter_has_exactly_its_frames() {
 fn two_passes(body: &dyn Fn(&mut Chapter)) -> Chapter {
     let mut t = Chapter::text_pass(1, 2, theme());
     body(&mut t);
-    let options = Options { fps: 15.0, lint: true, cues: None, text: Some(t.text().clone()) };
+    let options = Options { fps: 15.0, lint: true, text: Some(t.text().clone()) };
     let mut s = Chapter::new(&meta(), 1, theme(), options, None).unwrap();
     body(&mut s);
     s
@@ -179,7 +176,7 @@ fn the_text_pass_collects_script_and_storyboard() {
     assert_eq!(p.moves.len(), 2);
     assert!(p.moves[0].done && !p.moves[1].done);
     assert_eq!(p.moves[1].say, Some(1));
-    assert_eq!(text.todos().len(), 1);
+    assert_eq!(text.open_moves().len(), 1);
     assert!(text.place.unwrap().file.ends_with("clock_and_audits.rs"));
 }
 
@@ -205,7 +202,7 @@ fn late_code_is_reported_at_its_say() {
 
 #[test]
 fn overrun_fails() {
-    let (_, finished) = run_finish(None, None, &|s| s.hold(&here!(), 20.0));
+    let (_, finished) = run_finish(None, &|s| s.hold(&here!(), 20.0));
     let error = finished.unwrap_err();
     assert_eq!(error.code, "E-CHAPTER-OVERRUN", "{error:?}");
     assert!(error.message.contains("overran its narration"), "{error:?}");
@@ -215,7 +212,7 @@ fn overrun_fails() {
 fn stale_narration_fails() {
     let mut text = text_of();
     text.paragraphs[0].says[1].text.push_str(" More.");
-    let options = Options { fps: 15.0, lint: true, cues: None, text: Some(text) };
+    let options = Options { fps: 15.0, lint: true, text: Some(text) };
     let Err(error) = Chapter::new(&meta(), 1, theme(), options, None) else {
         panic!("a stale narration must fail");
     };
@@ -223,18 +220,9 @@ fn stale_narration_fails() {
     assert!(error.message.contains("out of date"), "{error:?}");
 }
 
-#[test]
-fn cue_window_draws_only_its_cues() {
-    let count = Rc::new(RefCell::new(0));
-    let s = run(Some("1"), Some(Box::new(Count(count.clone()))), &|_| {});
-    // cue 1 starts at sample 96000 (frame 60, chapter frame 30) and runs to the end (150).
-    assert_eq!(*count.borrow(), 150 - 30);
-    assert_eq!(s.window_start(), Some(2.0));
-}
-
 /// Plays `objects` in after "A bank owns loans.", holds 2 s, and returns the LAYOUT lines.
 fn audit(objects: Vec<Mob>) -> Vec<String> {
-    let s = run(None, None, &|s| {
+    let s = run(None, &|s| {
         s.play(&here!(), objects.iter().map(fade_in).collect::<Vec<_>>().run_time(0.5));
         s.hold(&here!(), 2.0);
     });
@@ -249,7 +237,7 @@ fn clean_frame_has_no_warnings() {
 
 #[test]
 fn messages_name_the_chapter_line() {
-    let s = run(None, None, &|s| {
+    let s = run(None, &|s| {
         let objects = [rectangle(9.0, 4.0), label("edge", 21.0).move_to([7.0, -1.5])];
         s.play(&here!(), objects.iter().map(fade_in).collect::<Vec<_>>().run_time(0.5));
         s.hold(&here!(), 2.0);
@@ -294,7 +282,7 @@ fn overlap_and_crossings() {
 
 #[test]
 fn brief() {
-    let s = run(None, None, &|s| {
+    let s = run(None, &|s| {
         let note = label("cash", 21.0);
         s.play(&here!(), fade_in(&note));
         s.play(&here!(), fade_out(&note));

@@ -293,7 +293,7 @@ test("a sheet follows its recap panel", () => {
 });
 ```
 
-To test a full chapter, call `readChapter` from `@beff/lonim`, as the CLI does. It needs no narration and no files, and it calls no move. The default is chapter 1 of 1. To draw the chapter, call `renderChapter(chapter, { theme, metaJson })` with a narration meta, for example `estimateNarration` of `@beff/lonim/text`:
+To test a full chapter, call `readChapter(project, number, { theme })` from `@beff/lonim`, as the CLI does. It needs no narration and no files, and it calls no move. It gives `{ ok, diagnostics, value }`: `value` is the chapter's text. To draw the chapter, call `renderChapter(project, number, { theme, metaJson })` with a narration meta, for example `estimateNarration` of `@beff/lonim/text`:
 
 <!-- snippet: packages/doc-examples/chapter.test.ts#test -->
 ```ts

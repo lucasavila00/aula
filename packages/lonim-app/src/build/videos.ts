@@ -40,7 +40,7 @@ class Build {
   /** Each chapter's revision: it grows when its files change after an edit. */
   revisions: number[] = [];
   /** The chapters this pass still has to make. */
-  todo: boolean[] = [];
+  pending: boolean[] = [];
   /** True when an edit came during a pass: the build starts again after the current chapter. */
   stale = false;
   from = 0;
@@ -52,7 +52,7 @@ class Build {
 
   next(): number | null {
     const order = [...this.files.keys()].map((i) => (i + this.from) % this.files.length);
-    return order.find((i) => this.todo[i] === true) ?? null;
+    return order.find((i) => this.pending[i] === true) ?? null;
   }
 
   changed(): void {
@@ -165,7 +165,7 @@ export function localVideos(capabilities: BuildCapabilities): {
       build.made = [];
       build.revisions = Array.from({ length: project.chapters }, () => 0);
     }
-    build.todo = Array.from({ length: project.chapters }, () => true);
+    build.pending = Array.from({ length: project.chapters }, () => true);
     build.changed();
     for (let index = build.next(); index !== null && !build.stale; index = build.next()) {
       build.doing = { what: "Narrating", index };
@@ -176,7 +176,7 @@ export function localVideos(capabilities: BuildCapabilities): {
       const rate = narrated.meta.sample_rate;
       const lottie = project.render(index, narrated.meta);
       const made = JSON.stringify([narrated.meta, lottie]);
-      build.todo[index] = false;
+      build.pending[index] = false;
       if (made === build.made[index]) continue;
       // Validated, not parsed: lottie-web reads every field, also those the player does not.
       const animation: unknown = JSON.parse(lottie);

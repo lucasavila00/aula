@@ -5,7 +5,7 @@ import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import { EngineError } from "@beff/lonim/errors";
+import { LonimError } from "@beff/lonim/errors";
 import type { Diagnostic, Location } from "@beff/lonim/text";
 import type { FsCapability } from "./capabilities.ts";
 
@@ -37,7 +37,7 @@ export class Problems extends Error {
 /** The diagnostics of anything thrown: Problems as they are, any other error as `E-TOOL`. */
 export function diagnosticsOf(e: unknown): Diagnostic[] {
   if (e instanceof Problems) return e.diagnostics;
-  if (e instanceof EngineError) return [e.diagnostic];
+  if (e instanceof LonimError) return [e.diagnostic];
   return [error("E-TOOL", e instanceof Error ? e.message : String(e))];
 }
 

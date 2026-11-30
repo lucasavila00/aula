@@ -31,7 +31,7 @@ interface types {
 
   /// One `say`: the next words of the narration.
   record say { place: location, text: string }
-  /// One move: a `todo` (done false) or a `show` (done true), after say number `say`.
+  /// One move: an open move (done false) or a move with a function (done true), after say number `say`.
   record move { place: location, note: string, done: bool, say: option<u32> }
   record paragraph-text {
     place: option<location>,
@@ -275,8 +275,8 @@ interface engine {
     /// The text pass of chapter `chapter` of `count`: no narration, no frames, no checks.
     text-pass: static func(chapter: u32, count: u32, theme: theme) -> result<chapter, diagnostic>;
     /// The render pass of chapter `chapter` (`name` names the Lottie) against the narration
-    /// meta JSON; `text` is the chapter's text pass (none for the title card); `cues` "a-b".
-    render: static func(meta-json: string, theme: theme, chapter: u32, name: string, fps: f64, lint: bool, cues: option<string>, text: option<chapter-text>) -> result<chapter, diagnostic>;
+    /// meta JSON; `text` is the chapter's text pass (none for the title card).
+    render: static func(meta-json: string, theme: theme, chapter: u32, name: string, fps: f64, lint: bool, text: option<chapter-text>) -> result<chapter, diagnostic>;
     /// Chapter 0: the title card while the title is spoken.
     title-card: func() -> result<_, diagnostic>;
     /// The chapter header: its heading and metaphor, before the body.
@@ -284,7 +284,7 @@ interface engine {
     paragraph: func(place: location) -> result<_, diagnostic>;
     say: func(place: location, text: string) -> result<_, diagnostic>;
     show: func(place: location, note: string) -> result<_, diagnostic>;
-    todo: func(place: location, note: string) -> result<_, diagnostic>;
+    open: func(place: location, note: string) -> result<_, diagnostic>;
     play: func(place: location, anims: list<borrow<animation>>, run-time: f64) -> result<_, diagnostic>;
     add: func(m: borrow<mobject>) -> result<_, diagnostic>;
     remove: func(m: borrow<mobject>) -> result<_, diagnostic>;
@@ -302,7 +302,6 @@ interface engine {
     /// The Lottie document (JSON text) of the render pass.
     lottie: func() -> string;
     frames: func() -> u32;
-    window-start: func() -> option<f64>;
     chapter-seconds: func() -> f64;
     /// The chapter number (0 is the title card) and the number of chapters with the title card.
     position: func() -> tuple<u32, u32>;
@@ -320,7 +319,6 @@ interface engine {
   /// The narration estimated from the script (JSON text, `"estimated": true`).
   estimate-narration: func(title: string, texts: list<chapter-text>) -> string;
   paragraph-at: func(text: chapter-text, line: u32) -> option<u32>;
-  near: func(got: string, allowed: list<string>) -> option<string>;
   render-diagnostic: func(d: diagnostic) -> string;
 }
 

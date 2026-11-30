@@ -1,7 +1,7 @@
 //! The engine of the lonim videos.
 //!
 //! - [`chapter`]: [`Chapter`], the narration clock with frame-exact timing, written in rows:
-//!   `chapter`, `paragraph`, `say`, `todo`, `show` and `play`.
+//!   `chapter`, `paragraph`, `say`, `open`, `show` and `play`.
 //! - [`text`]: [`ChapterText`], the script and storyboard a chapter writes (its text pass).
 //! - [`audit`]: the layout checks that print `LAYOUT` lines.
 //! - [`narration`]: `narration.meta.json` and the word clock.

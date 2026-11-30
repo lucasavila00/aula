@@ -1,15 +1,17 @@
 import { expect, test } from "vitest";
-import { defineChapter, m, readChapter, renderChapter, say, show } from "@beff/lonim";
+import { defineChapter, defineProject, m, readChapter, renderChapter, say, show } from "@beff/lonim";
 import { estimateNarration } from "@beff/lonim/text";
 
 import { kit, theme } from "./index.ts";
 
-/** The kit warnings of a one-chapter video: reading it (`check`) and drawing it on the estimated
- * narration (`lint`) report the same ones. */
+/** The kit warnings of a one-chapter project: reading it (`check`) and drawing it on the
+ * estimated narration (`lint`) report the same ones. */
 function warnings(chapter: ReturnType<typeof defineChapter>): string[] {
-  const read = readChapter(chapter, { theme });
-  const metaJson = estimateNarration("A video", [read.text]);
-  const render = renderChapter(chapter, { theme, metaJson, lint: true });
+  const project = defineProject({ title: "A project", article: "", chapters: [chapter] });
+  const read = readChapter(project, 1, { theme });
+  if (read.value === undefined) throw new Error("the chapter did not read");
+  const metaJson = estimateNarration(project.title, [read.value]);
+  const render = renderChapter(project, 1, { theme, metaJson, lint: true });
   const kitOf = (run: { diagnostics: typeof read.diagnostics }): string[] =>
     run.diagnostics
       .filter((d) => d.code.startsWith("W-KIT-"))

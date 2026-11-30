@@ -102,23 +102,6 @@ function isPoint(v: unknown): v is Point {
   return Array.isArray(v) && v.length === 2 && typeof v[0] === "number" && typeof v[1] === "number";
 }
 
-/** A value as messages name it. */
-export function describe(v: unknown): string {
-  if (v === undefined) return "undefined";
-  if (v === null) return "null";
-  if (Array.isArray(v)) return `an array of ${String(v.length)}`;
-  if (typeof v === "string") return `the string ${JSON.stringify(v.length > 40 ? `${v.slice(0, 40)}…` : v)}`;
-  if (typeof v === "number" || typeof v === "boolean") return `the ${typeof v} ${String(v)}`;
-  if (typeof v === "function") return `a function${v.name === "" ? "" : ` ${v.name}`}`;
-  if (v instanceof Mobject) return "a Mobject";
-  if (v instanceof Animation) return "an Animation";
-  if (v instanceof Tracker) return "a ValueTracker";
-  if (typeof v === "object") {
-    const keys = Object.keys(v);
-    return `an object { ${keys.slice(0, 6).join(", ")}${keys.length > 6 ? ", …" : ""} }`;
-  }
-  return typeof v;
-}
 
 /** An argument error (`E-JS-ARGUMENT`) with Manim's name of the function. */
 function wrong(label: string, message: string, hint?: string): never {
@@ -127,8 +110,7 @@ function wrong(label: string, message: string, hint?: string): never {
 
 /** The Mobjects of rest arguments, arrays flattened. */
 function mobjects(items: readonly Mobjects[]): RawMobject[] {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Mobjects flattens to Mobject
-  return (items.flat(Infinity) as Mobject[]).map(raw);
+  return items.flatMap((v) => (v instanceof Mobject ? [raw(v)] : mobjects(v)));
 }
 
 /** One node of the picture tree. Handles of one node are different JS objects: compare
@@ -536,11 +518,11 @@ function split<T, O>(args: readonly (T | O)[]): [T[], O | undefined] {
 function animations(label: string, items: readonly Animations[]): RawAnimation[] {
   const out: RawAnimation[] = [];
   const walk = (v: Animations, at: string): void => {
-    if (Array.isArray(v))
-      v.forEach((x: Animations, i) => {
+    if (v instanceof Animation) out.push(animationOf(label, v, at));
+    else
+      v.forEach((x, i) => {
         walk(x, `${at}[${String(i)}]`);
       });
-    else out.push(animationOf(label, v, at));
   };
   items.forEach((v, i) => {
     walk(v, `animations[${String(i)}]`);
@@ -1032,24 +1014,8 @@ export function alwaysRedraw(make: () => Mobject): Mobject {
   return shape(() => engine.alwaysRedraw(id));
 }
 
-// --- kit helpers -----------------------------------------------------------------------
-
-/** An engine error with `code` and an optional hint. */
-export class KitError extends Error {
-  readonly code: string;
-  readonly hint: string | undefined;
-
-  constructor(code: string, message: string, hint?: string) {
-    super(message);
-    this.name = "KitError";
-    this.code = code;
-    this.hint = hint;
-  }
-}
-
 // --- chapters --------------------------------------------------------------------------
 
-const CHAPTER = Symbol("lonim.chapter");
 const ROW = Symbol("lonim.row");
 
 /** A paragraph of the chapter's text, for a kit check: its place, its says and moves, and
@@ -1107,7 +1073,6 @@ export interface ChapterFields {
 
 /** What `defineChapter` returns. */
 export interface ChapterDefinition extends Readonly<ChapterFields> {
-  readonly [CHAPTER]: true;
   /** The defineChapter call (an absolute file path, line and column). */
   readonly place: Location;
 }
@@ -1131,40 +1096,18 @@ function definePlace(): Location {
   return sites()[2] ?? { file: "", line: 0, col: 0 };
 }
 
-function chapterError(message: string, hint: string): never {
-  throw new KitError("E-CHAPTER-DEFINE", message, hint);
-}
-
-function projectError(message: string, hint: string): never {
-  throw new KitError("E-PROJECT-DEFINE", message, hint);
-}
-
 /** `export default defineChapter({ heading, metaphor, rows: () => [ … ] })`: one chapter.
  * Makes no engine call. */
 export function defineChapter(fields: ChapterFields): ChapterDefinition {
   const place = definePlace();
-  const { heading, metaphor, rows } = fields;
-  if (typeof heading !== "string") chapterError("defineChapter: heading must be a text", "give the chapter heading");
-  if (typeof metaphor !== "string") chapterError("defineChapter: metaphor must be a text", "give the chapter metaphor");
-  if (typeof rows !== "function") {
-    chapterError(
-      `defineChapter: rows must be a function; got ${describe(rows)}`,
-      "return the rows from rows: () => [paragraph(), say(…), show(…)]",
-    );
-  }
-  return { [CHAPTER]: true, heading, metaphor, rows, place };
-}
-
-/** True for a value that defineChapter made. */
-export function isChapterDefinition(v: unknown): v is ChapterDefinition {
-  return typeof v === "object" && v !== null && CHAPTER in v;
+  return { ...fields, place };
 }
 
 const PROJECT = Symbol("lonim.project");
 
-/** The fields of `defineProject`: one video. */
+/** The fields of `defineProject`: one project. */
 export interface ProjectFields {
-  /** The video title: the title card (chapter 0) and, as a slug, the project's name. */
+  /** The project title: the title card (chapter 0) and, as a slug, the project's name. */
   title: string;
   /** The source article: it sets the topic and scope. */
   article: string;
@@ -1182,30 +1125,10 @@ export interface ProjectDefinition extends Required<ProjectFields> {
 }
 
 /** `export default defineProject({ title, article, storyboard, chapters })`: one
- * video. Makes no engine call. */
+ * project. Makes no engine call. */
 export function defineProject(fields: ProjectFields): ProjectDefinition {
   const place = definePlace();
-  const { title, article, storyboard = "", chapters } = fields;
-  if (typeof title !== "string" || title.trim() === "")
-    projectError("defineProject: title must be a text", "give the video title");
-  if (typeof article !== "string") projectError("defineProject: article must be a text", "name the source article");
-  if (typeof storyboard !== "string")
-    projectError("defineProject: storyboard must be a text", "write the storyboard header as a text");
-  if (!Array.isArray(chapters) || chapters.length === 0) {
-    projectError(
-      "defineProject: chapters must be a list of at least one chapter",
-      "import each chapter module and list them in order",
-    );
-  }
-  chapters.forEach((s, i) => {
-    if (!isChapterDefinition(s)) {
-      projectError(
-        `defineProject: chapter ${String(i + 1)} is ${describe(s)}, not a chapter made by defineChapter`,
-        "import the default export of the chapter module",
-      );
-    }
-  });
-  return { [PROJECT]: true, title, article, storyboard, chapters, place };
+  return { [PROJECT]: true, storyboard: "", ...fields, place };
 }
 
 /** True for a value that defineProject made. */
@@ -1218,7 +1141,7 @@ let moving = false;
 
 function row(name: string, data: (sites: Site[]) => RowData): Row {
   if (moving) {
-    throw new KitError(
+    fault(
       "E-CHAPTER-ROW-IN-MOVE",
       `${name}: called while a move runs`,
       "rows are the items of the list that rows returns; a move only changes the picture",
@@ -1327,43 +1250,17 @@ function placeIn(all: readonly Site[], file: string, name: string): Location {
   return site === undefined ? { file: name, line: 0, col: 0 } : { ...site, file: name };
 }
 
-/** How lonim reads a chapter. */
-export interface ReadOptions {
-  theme: Theme;
-  /** The chapter's number, from 1 (default 1). */
-  chapter?: number | undefined;
-  /** The number of chapters of the video (default 1). */
-  chapters?: number | undefined;
-  /** The chapter file as diagnostics name it (default: its path). */
-  file?: string | undefined;
-}
-
-/** What `readChapter` gives: the chapter's text, and its problems that did not stop it (text
- * rules and kit findings). */
-export interface ChapterRead {
-  text: RawChapterText;
-  diagnostics: Diagnostic[];
+/** Where a chapter runs: its number (from 1), the number of chapters of the project, and its
+ * file as diagnostics name it. */
+export interface ChapterSlot {
+  number: number;
+  count: number;
+  file: string;
 }
 
 /** The rows of a chapter: a new call of its `rows`. */
 function rowsOf(chapter: ChapterDefinition): RowData[] {
-  const list: unknown = chapter.rows();
-  if (!Array.isArray(list)) {
-    chapterError(
-      `rows must return a list of rows; got ${describe(list)}`,
-      "return [paragraph(), say(…), show(…)] from rows",
-    );
-  }
-  return list.map((item: unknown, i) => {
-    if (typeof item !== "object" || item === null || !(ROW in item)) {
-      chapterError(
-        `rows: item ${String(i)} is ${describe(item)}, not a row`,
-        "list only paragraph(…), say(…) and show(…) calls",
-      );
-    }
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only row() makes an object with ROW
-    return (item as Row)[ROW];
-  });
+  return chapter.rows().map((r) => r[ROW]);
 }
 
 /** Gives the rows to the engine in order; with a scene, it runs each move after its `show`. */
@@ -1390,7 +1287,7 @@ function write(
       });
     } else if (r.move === undefined) {
       call(() => {
-        handle.todo(at, r.note);
+        handle.open(at, r.note);
       });
     } else {
       call(() => {
@@ -1437,49 +1334,46 @@ function findings(rows: readonly RowData[], text: RawChapterText, number: number
 function textOf(
   chapter: ChapterDefinition,
   rows: readonly RowData[],
-  options: ReadOptions,
+  theme: Theme,
+  slot: ChapterSlot,
 ): { text: RawChapterText; problems: Diagnostic[] } {
-  const handle = call(() => engine.Chapter.textPass(options.chapter ?? 1, (options.chapters ?? 1) + 1, options.theme));
-  write(handle, chapter, rows, options.file ?? chapter.place.file);
+  const handle = call(() => engine.Chapter.textPass(slot.number, slot.count + 1, theme));
+  write(handle, chapter, rows, slot.file);
   call(() => {
     handle.finish();
   });
   return { text: handle.text(), problems: handle.problems() };
 }
 
-/** Reads a chapter: calls `rows` and no move. A chapter error is thrown (an EngineError, a
- * KitError or the JS error). */
-export function readChapter(chapter: ChapterDefinition, options: ReadOptions): ChapterRead {
+/** Reads a chapter: calls `rows` and no move. A chapter error is thrown (a LonimError or the JS
+ * error). */
+export function readRows(
+  chapter: ChapterDefinition,
+  theme: Theme,
+  slot: ChapterSlot,
+): { text: RawChapterText; diagnostics: Diagnostic[] } {
   const rows = rowsOf(chapter);
-  const { text, problems } = textOf(chapter, rows, options);
-  return {
-    text,
-    diagnostics: [...problems, ...findings(rows, text, options.chapter ?? 1, options.chapters ?? 1)],
-  };
+  const { text, problems } = textOf(chapter, rows, theme, slot);
+  return { text, diagnostics: [...problems, ...findings(rows, text, slot.number, slot.count)] };
 }
 
-/** How lonim draws a chapter against a narration. */
-export interface RenderOptions extends ReadOptions {
+/** How a chapter is drawn against a narration. */
+export interface Drawing {
   /** The narration meta (JSON text). */
   metaJson: string;
-  /** Frames per second (default 15, the Lottie rate). */
-  fps?: number | undefined;
+  /** The name of the Lottie animation. */
+  name: string;
+  fps: number;
   /** Run every check and draw no frames. */
-  lint?: boolean | undefined;
-  /** `"a-b"`: draw only local cues a to b. */
-  cues?: string | undefined;
-  /** The name of the Lottie animation (default: the heading). */
-  name?: string | undefined;
+  lint: boolean;
 }
 
 /** A drawn chapter: its text, its problems and lint findings, and its Lottie. */
 export interface ChapterRun {
-  text: RawChapterText;
   /** Text problems that did not stop the chapter, kit findings and lint findings. */
   diagnostics: Diagnostic[];
   lottie: string;
   frames: number;
-  windowStart: number | undefined;
   chapterSeconds: number;
 }
 
@@ -1488,64 +1382,33 @@ function finished(handle: RawChapter): ChapterRun {
     handle.finish();
   });
   return {
-    text: handle.text(),
     diagnostics: [...handle.problems(), ...handle.report()],
     lottie: handle.lottie(),
     frames: handle.frames(),
-    windowStart: handle.windowStart(),
     chapterSeconds: handle.chapterSeconds(),
   };
 }
 
 /** Draws a chapter on the narration clock: calls `rows`, then each move in list order, on the
- * first word of its `say`. An open move holds the picture. A chapter error is thrown (an
- * EngineError, a KitError or the JS error). */
-export function renderChapter(chapter: ChapterDefinition, options: RenderOptions): ChapterRun {
+ * first word of its `say`. An open move holds the picture. A chapter error is thrown (a
+ * LonimError or the JS error). */
+export function drawRows(chapter: ChapterDefinition, theme: Theme, slot: ChapterSlot, drawing: Drawing): ChapterRun {
   const rows = rowsOf(chapter);
-  const { text } = textOf(chapter, rows, options);
-  const number = options.chapter ?? 1;
-  const name = options.file ?? chapter.place.file;
+  const { text } = textOf(chapter, rows, theme, slot);
   const handle = call(() =>
-    engine.Chapter.render(
-      options.metaJson,
-      options.theme,
-      number,
-      options.name ?? chapter.heading,
-      options.fps ?? 15,
-      options.lint ?? false,
-      options.cues,
-      text,
-    ),
+    engine.Chapter.render(drawing.metaJson, theme, slot.number, drawing.name, drawing.fps, drawing.lint, text),
   );
-  const scene = new Scene(handle, chapter.place.file, name);
-  write(handle, chapter, rows, name, scene);
+  const scene = new Scene(handle, chapter.place.file, slot.file);
+  write(handle, chapter, rows, slot.file, scene);
   const run = finished(handle);
-  run.diagnostics.push(...scene.warnings, ...findings(rows, text, number, options.chapters ?? 1));
+  run.diagnostics.push(...scene.warnings, ...findings(rows, text, slot.number, slot.count));
   return run;
 }
 
-/** How lonim draws chapter 0, the title card. */
-export interface TitleOptions {
-  theme: Theme;
-  metaJson: string;
-  name: string;
-  fps?: number | undefined;
-  lint?: boolean | undefined;
-}
-
 /** Draws chapter 0: the title card while the title is spoken. */
-export function renderTitle(options: TitleOptions): ChapterRun {
+export function drawTitle(theme: Theme, drawing: Drawing): ChapterRun {
   const handle = call(() =>
-    engine.Chapter.render(
-      options.metaJson,
-      options.theme,
-      0,
-      options.name,
-      options.fps ?? 15,
-      options.lint ?? false,
-      undefined,
-      undefined,
-    ),
+    engine.Chapter.render(drawing.metaJson, theme, 0, drawing.name, drawing.fps, drawing.lint, undefined),
   );
   call(() => {
     handle.titleCard();

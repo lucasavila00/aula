@@ -48,7 +48,6 @@ export function paragraphAt(text: ChapterText, line: number): number | undefined
   return engine.paragraphAt(text, line);
 }
 
-
 /** The one plain-text form of a diagnostic. */
 export function renderDiagnostic(d: Diagnostic): string {
   return engine.renderDiagnostic(d);
