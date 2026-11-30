@@ -3,7 +3,8 @@
 //   a path outside its own package;
 // - no hand-written TypeScript type or interface mirrors a WIT type: the engine-facing types
 //   come only from the jco output of crates/aula-wasm/wit/engine.wit.
-import { readdirSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -13,11 +14,13 @@ const PACKAGES = fileURLToPath(new URL("../..", import.meta.url));
 const PUBLIC = ["aula", "aula-narration", "aula-cli"].map((name) => path.join(PACKAGES, name));
 const WIT = path.join(PACKAGES, "../crates/aula-wasm/wit/engine.wit");
 
+// Only the TypeScript files in Git: no node_modules, build output or Python environments.
 function sources(folder: string): string[] {
-  return readdirSync(folder, { withFileTypes: true, recursive: true })
-    .filter((e) => e.isFile() && e.name.endsWith(".ts"))
-    .map((e) => path.join(e.parentPath, e.name))
-    .filter((f) => !["node_modules", "generated", "dist"].some((skip) => f.includes(`${path.sep}${skip}${path.sep}`)));
+  return execFileSync("git", ["ls-files", "-z", "--", "*.ts"], { cwd: folder, encoding: "utf8" })
+    .split("\0")
+    .filter((f) => f !== "")
+    .map((f) => path.join(folder, f))
+    .filter((f) => !["generated", "dist"].some((skip) => f.includes(`${path.sep}${skip}${path.sep}`)));
 }
 
 function pascal(kebab: string): string {
