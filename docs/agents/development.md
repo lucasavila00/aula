@@ -17,7 +17,7 @@ pnpm install
 
 | Folder | Contents |
 | --- | --- |
-| `packages/aula` | `@beff/aula` (published): the TypeScript layer over the generated engine component, and GUIDE.md. |
+| `packages/aula` | `@beff/aula` (published): the TypeScript layer over the generated engine component. |
 | `packages/aula-cli` | `@beff/aula-cli` (published): the CLI and its commands, media, the renderer, the locks and the web server (`src/`), the built web app (`web/app/`), and the MLX model runner of the narration (`narration/`, a uv project). |
 | `packages/aula-narration` | `@beff/aula-narration` (published): the narration pipeline that the CLI and the web app share. |
 | `packages/aula-app` | The web app, in TypeScript (private): the player, the in-browser build, the settings, the narrators and the stylesheet (Tailwind CSS). It has no entry file. See [Web app](./web.md). |
@@ -26,8 +26,8 @@ pnpm install
 | `packages/aula-method` | `@beff/aula-method` (published): the framework over the core. SKILL.md, RULES.md, REVIEW.md and the checks of `paragraph`. No core package imports it: a lint rule in `.oxlintrc.json` fails on such an import. |
 | `packages/web-tests` | The Playwright tests of the web player (private). |
 | `packages/doc-examples` | The checks of this documentation, and the code examples that only the documentation uses (private). |
-| `projects` | The example videos (private), one folder for each project, and `index.ts`, which lists them. Refer to [Examples](./examples.md). |
-| `projects/kit` | An example userspace kit (private). |
+| `projects` | The example videos (private), one folder for each project, and `index.ts`, which lists them. `skills/example-video/SKILL.md` is the example of a project skill. Refer to [Examples](./examples.md). |
+| `projects/kit` | An example userspace kit (private), and GUIDE.md: the example of a project guide. |
 | `crates/` | The Rust engine (`aula-core`, `aula-engine`, `aula-diagnostic`, `aula-lottie`, `aula-project`), the engine component (`aula-wasm`, with its WIT package `aula:engine`), and the renderer component (`aula-render`, with its WIT package `aula:render`). `.cargo/config.toml` turns on WebAssembly SIMD for both components. |
 
 ## The pipeline
@@ -174,13 +174,13 @@ CI runs all of these in one job on each pull request and each push to `main`. Pu
 
 ## The documentation
 
-Each code block in the README, `docs/humans/`, `docs/agents/` and GUIDE.md, except `bash` blocks, is a copy of a checked file. A marker line before the block names the file: `<!-- snippet: <path>[#<fragment>] -->`. A fragment is a `// #region <name>` of the file, a top-level key of a JSON file, or top-level TypeScript declarations by name. `packages/doc-examples/docs.test.ts` checks the copies and the relative links. `packages/doc-examples` also holds the code examples that only the documentation uses. To write the copies again after a code change:
+Each code block in the README, `docs/humans/`, `docs/agents/` and the Markdown files of `packages/aula-method`, except `bash` blocks, is a copy of a checked file. A marker line before the block names the file: `<!-- snippet: <path>[#<fragment>] -->`. A fragment is a `// #region <name>` of the file, a top-level key of a JSON file, or top-level TypeScript declarations by name. `packages/doc-examples/docs.test.ts` checks the copies and the relative links. `packages/doc-examples` also holds the code examples that only the documentation uses. To write the copies again after a code change:
 
 ```bash
 node packages/doc-examples/fill.ts
 ```
 
-Write the documentation in short, plain [Simplified Technical English](https://www.asd-ste100.org). The pages in `docs/humans/` are for the person who asks for a video and watches it: they have no code. The pages for agents (the README, the other pages in `docs/agents/` and GUIDE.md) give what to call, its arguments, its result, its errors and their fixes, the commands and their outputs. Internals that contributors need go on this page.
+Write the documentation in short, plain [Simplified Technical English](https://www.asd-ste100.org). The pages in `docs/humans/` are for the person who asks for a video and watches it: they have no code. The pages for agents (the README, the other pages in `docs/agents/`, SKILL.md, RULES.md and REVIEW.md) give what to call, its arguments, its result, its errors and their fixes, the commands and their outputs. Internals that contributors need go on this page.
 
 ## Releases
 

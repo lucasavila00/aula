@@ -1,6 +1,6 @@
 # Repository instructions
 
-[README.md](README.md) has what aula is and links to the docs. [docs/humans/](docs/humans/) is for the person who asks for a video. [docs/agents/](docs/agents/) is for the agent: the setup, the chapter format, the API, kits, the commands and the layout ([Development](docs/agents/development.md)). [GUIDE.md](packages/aula/GUIDE.md) has the rules for scripts, pictures and reviews.
+[README.md](README.md) has what aula is and links to the docs. [docs/humans/](docs/humans/) is for the person who asks for a video. [docs/agents/](docs/agents/) is for the agent: the setup, the chapter format, the API, kits, the commands and the layout ([Development](docs/agents/development.md)). The framework [`packages/aula-method`](packages/aula-method) has the production skill and the rules for scripts, pictures and reviews. The core packages never import it.
 
 ## Code
 

@@ -16,4 +16,8 @@ The agent writes the script from your sources: your notes, articles, transcripts
 
 A video is only as correct as its sources. The agent names a source for each paragraph, and it removes a sentence that has no source.
 
+## Your own rules (optional)
+
+When you make many videos about one subject, ask the agent to write a short project skill for them. It says where your sources are, the extra things a review must check (for example, "units are SI"), and when the agent must stop for your approval: after the script, after the video, or never. The agent can also keep a guide with the rules of your subject, and a kit with the pictures that your videos share.
+
 Next: [Ask for a video](./ask-for-a-video.md).

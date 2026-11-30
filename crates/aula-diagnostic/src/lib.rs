@@ -22,7 +22,7 @@ use std::fmt;
 pub enum Severity {
     /// The chapter, project or command is wrong.
     Error,
-    /// A finding that a viewer would see (lint) or a rule of GUIDE.md (check).
+    /// A finding that a viewer would see (lint) or a rule of a chapter or a kit (check).
     Warning,
 }
 
