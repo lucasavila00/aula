@@ -1,7 +1,7 @@
 name: Pages
 
 # The GitHub Pages build of the web app (packages/aula-web-pages), published on each
-# push to main. It runs fully in the browser: see docs/web.md.
+# push to main. It runs fully in the browser: see docs/agents/web.md.
 on:
   push:
     branches: [main]

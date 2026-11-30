@@ -1,7 +1,7 @@
 // The local oxlint rules (`.oxlintrc.json` "jsPlugins").
 //
 // `aula/no-catch`: a failure that goes up to the top is thrown where it happens, and nothing
-// between catches it; a failure that a caller handles is an `Either` (docs/development.md#errors).
+// between catches it; a failure that a caller handles is an `Either` (docs/agents/development.md#errors).
 // Only the files of the rule's `files` option may catch: the top-level handler of each process,
 // `user-code.ts` (chapter and kit code) and the adapters of platform APIs that report a handled
 // failure only by a throw. A new catch needs a change to that list, not a comment. The rule also
@@ -22,7 +22,8 @@ interface Context {
 }
 
 const MESSAGE =
-  "do not catch: throw where the failure happens and let it go up, or return an Either that the caller branches on (docs/development.md#errors)";
+<<<<<<< HEAD
+  "do not catch: throw where the failure happens and let it go up, or return an Either that the caller branches on (docs/agents/development.md#errors)";
 
 /** The files that may catch: the `files` option, paths from the workspace root. */
 function allowed(context: Context): readonly string[] {
@@ -30,6 +31,9 @@ function allowed(context: Context): readonly string[] {
   const files: unknown = typeof first === "object" && first !== null ? Reflect.get(first, "files") : undefined;
   return Array.isArray(files) ? files.filter((f): f is string => typeof f === "string") : [];
 }
+=======
+  "do not catch: throw the error where the problem is, with the fix in its message, and let the boundary report it (docs/agents/development.md#errors)";
+>>>>>>> either-engine
 
 export default {
   meta: { name: "aula" },
