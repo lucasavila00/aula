@@ -1,4 +1,4 @@
-// `lonim web`: the web app (packages/lonim-app, which Vite builds into web/app/) for the
+// `lonim web`: the web app (packages/lonim-web-node, which Vite builds into web/app/) for the
 // workspace, served on 127.0.0.1. The app builds and plays the videos in the browser; this
 // server gives it the workspace's files and the narration.
 //

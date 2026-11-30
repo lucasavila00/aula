@@ -1,3 +1,12 @@
+/* The app's one stylesheet: Tailwind CSS, built once per build of the app, with the classes of
+ * this package and of both build packages. */
+@import "tailwindcss";
+@source "./";
+@source "../../lonim-web-node/src";
+@source "../../lonim-web-pages/src";
+
+/* The page's own rules, under Tailwind's utilities. */
+@layer components {
 :root {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: #1d1d1f;
@@ -77,16 +86,4 @@ main[data-playback="playing"] .play .icon-pause, main[data-playback="waiting"] .
 .chapters button:hover { background: #f2f2f7; }
 .chapters .at { color: #0b57d0; font-variant-numeric: tabular-nums; min-width: 3rem; }
 .chapters .pending { opacity: 0.45; }
-
-/* The settings dialog and the files module's controls. */
-nav .open-settings, nav .workspace button { color: #0b57d0; }
-nav .workspace { padding: 0 0.5rem; }
-nav .workspace p { margin: 0.25rem 0.75rem; font-size: 0.85rem; }
-dialog.settings { border: 1px solid #e5e5ea; border-radius: 12px; padding: 1.25rem 1.5rem; min-width: 26rem; }
-dialog.settings h2 { margin: 0 0 1rem; font-size: 1.1rem; }
-dialog.settings fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
-dialog.settings legend { font-weight: 600; margin-bottom: 0.25rem; }
-dialog.settings .url input { width: 100%; box-sizing: border-box; margin-top: 0.25rem; font: inherit; }
-dialog.settings .current { margin: 0.25rem 0 0; font-size: 0.85rem; }
-dialog.settings menu { display: flex; gap: 0.5rem; justify-content: flex-end; padding: 0; margin: 1rem 0 0; }
-dialog.settings menu .reset { margin-right: auto; }
+}

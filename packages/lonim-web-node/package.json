@@ -1,0 +1,17 @@
+{
+  "name": "lonim-web-node",
+  "private": true,
+  "description": "The web app's build for `lonim web`: the workspace's files over the server's routes, and the server's narration API as the default narrator. Vite builds it into packages/lonim-cli/web/app.",
+  "type": "module",
+  "scripts": {
+    "prepare": "vite build",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "lonim-app": "workspace:*"
+  },
+  "devDependencies": {
+    "vite": "^8.4.0"
+  }
+}

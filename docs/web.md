@@ -44,10 +44,10 @@ The Pages build is published on each push to `main`. It needs a browser with the
 To build it in a checkout:
 
 ```bash
-pnpm --filter lonim-app build:pages
+pnpm --filter lonim-web-pages build
 ```
 
-The build goes into `packages/lonim-app/dist-pages/`.
+The build goes into `packages/lonim-web-pages/dist/`.
 
 ## Routes of `lonim web`
 
@@ -104,13 +104,15 @@ export interface SpeakAnswer {
 
 The word times come from Kokoro's phoneme durations, with the rules of [narration](./narration.md). The WebGPU narrator uses the same rules.
 
-## The app
+## The packages
 
-The app is `packages/lonim-app`, in TypeScript. Its two entry files differ only in their files module and their default settings:
+The app is `packages/lonim-app`, in TypeScript: the player, the in-browser build, the settings page, the narrators, the capability interfaces and one Tailwind CSS stylesheet. It has no entry file and does not touch the browser's globals: `startApp(window, defaults, files)` takes them from the entry file.
 
-| Entry | Files | Default narrator | Output |
+Each build is a package with only its entry file and its platform modules. The two differ only in their files module and their default settings:
+
+| Package | Files module | Default narrator | Output |
 | --- | --- | --- | --- |
-| `src/main.ts` | `lonim web`'s routes (`src/files/http.ts`) | the server's narration API | `packages/lonim-cli/web/app/`, which the CLI package ships |
-| `src/pages.ts` | a folder that you open (`src/files/folder.ts`) | WebGPU | `packages/lonim-app/dist-pages/` |
+| `packages/lonim-web-node` | `lonim web`'s routes (`src/files.ts`) | the server's narration API | `packages/lonim-cli/web/app/`, which the CLI package ships |
+| `packages/lonim-web-pages` | a folder that you open, with its button (`src/folder.ts`) | WebGPU | `packages/lonim-web-pages/dist/` |
 
 The Playwright tests in `packages/web-tests` play an example in Chromium in both builds. CI has no WebGPU: the tests of the Pages build choose a narration server and answer it with a fake narrator.

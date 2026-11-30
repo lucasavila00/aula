@@ -28,7 +28,7 @@
   "scripts": {
     "prepare": "beff -p beff.json",
     "build:parsers": "beff -p beff.json",
-    "build": "pnpm --filter lonim-app build && tsc -p tsconfig.build.json && node scripts/dist.ts",
+    "build": "pnpm --filter lonim-web-node build && tsc -p tsconfig.build.json && node scripts/dist.ts",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {

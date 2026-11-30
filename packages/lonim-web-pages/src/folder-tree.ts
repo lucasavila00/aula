@@ -1,7 +1,7 @@
 // The files of a folder that the viewer opened, through the File System Access API, by paths
 // from its root. The app reads only the files a build needs; it writes nothing there.
 
-import type { FilesLike } from "../capabilities.ts";
+import type { FilesLike } from "lonim-app";
 
 /** The files in `root`. */
 export function folderTree(root: FileSystemDirectoryHandle): FilesLike {

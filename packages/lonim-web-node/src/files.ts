@@ -2,8 +2,7 @@
 // (`GET /files/<path>`, `GET /folders/<path>`), from the server that serves the page. It has
 // no controls: the server's workspace is the one.
 
-import type { FilesLike, FilesModule } from "../capabilities.ts";
-import { Parsers } from "../parsers.ts";
+import { type FilesLike, type FilesModule, Parsers } from "lonim-app";
 
 /** The part of `fetch` this module uses. */
 export type Get = (url: string) => Promise<Response>;

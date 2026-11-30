@@ -2,8 +2,9 @@
 // opens (File System Access, remembered in IndexedDB), and Kokoro on WebGPU as the default
 // narrator.
 
-import { startApp } from "./browser.ts";
-import { folderFiles } from "./files/folder.ts";
+import { startApp } from "lonim-app";
+
+import { folderFiles } from "./folder.ts";
 
 /** The folder opened last, in IndexedDB. */
 const folders = (): Promise<IDBObjectStore> =>
@@ -19,6 +20,7 @@ const folders = (): Promise<IDBObjectStore> =>
   });
 
 startApp(
+  window,
   { narrator: { kind: "webgpu" } },
   folderFiles({
     pick: () => ("showDirectoryPicker" in window ? window.showDirectoryPicker({ mode: "read" }) : null),

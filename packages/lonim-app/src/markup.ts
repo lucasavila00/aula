@@ -4,8 +4,8 @@
 export const MARKUP = `
     <nav>
       <h1>Lonim videos</h1>
-      <button class="open-settings">Settings</button>
-      <div class="workspace"></div>
+      <button class="open-settings text-[#0b57d0]">Settings</button>
+      <div class="workspace px-2"></div>
       <p class="muted" hidden>No videos yet.</p>
       <ul></ul>
     </nav>
@@ -41,20 +41,22 @@ export const MARKUP = `
       <ol class="chapters" aria-label="Chapters"></ol>
     </main>
     <div class="statusbar" hidden></div>
-    <dialog class="settings">
+    <dialog class="settings m-auto min-w-[26rem] rounded-xl border border-[#e5e5ea] px-6 py-5">
       <form method="dialog">
-        <h2>Settings</h2>
-        <fieldset>
-          <legend>Narrator</legend>
+        <h2 class="mb-4 text-lg font-semibold">Settings</h2>
+        <fieldset class="grid gap-2">
+          <legend class="mb-1 font-semibold">Narrator</legend>
           <label><input type="radio" name="narrator" value="webgpu" /> WebGPU (Kokoro, in this browser)</label>
           <label><input type="radio" name="narrator" value="server" /> Server</label>
-          <label class="url">Server URL <input type="url" name="url" placeholder="http://127.0.0.1:8080" /></label>
-          <p class="muted current"></p>
+          <label class="grid gap-1">Server URL
+            <input type="url" name="url" placeholder="http://127.0.0.1:8080" class="rounded border border-[#c7c7cc] px-2 py-1" />
+          </label>
+          <p class="current text-sm text-[#6e6e73]"></p>
         </fieldset>
-        <menu>
-          <button type="button" value="reset" class="reset">Reset to default</button>
-          <button value="cancel" formnovalidate>Cancel</button>
-          <button value="save" class="save">Save</button>
+        <menu class="mt-4 flex justify-end gap-2">
+          <button type="button" value="reset" class="reset mr-auto rounded px-3 py-1 hover:bg-[#f2f2f7]">Reset to default</button>
+          <button value="cancel" formnovalidate class="rounded px-3 py-1 hover:bg-[#f2f2f7]">Cancel</button>
+          <button value="save" class="save rounded bg-[#0b57d0] px-3 py-1 text-white">Save</button>
         </menu>
       </form>
     </dialog>

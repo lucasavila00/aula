@@ -6,6 +6,6 @@
     "lib": ["es2024", "dom", "dom.iterable", "dom.asynciterable", "webworker.importscripts"],
     "types": ["vite/client", "wicg-file-system-access"]
   },
-  "include": ["src/**/*.ts", "vite.config.ts"],
+  "include": ["src/**/*.ts", "vite.ts"],
   "exclude": ["node_modules"]
 }

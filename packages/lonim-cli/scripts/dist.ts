@@ -11,7 +11,7 @@ const copy = (from: string): void => {
   cpSync(join(PACKAGE, from), join(DIST, from), { recursive: true });
 };
 
-// The Beff validators and the web player (packages/lonim-app's build, made by `pnpm build`).
+// The Beff validators and the web player (packages/lonim-web-node's build, made by `pnpm build`).
 copy("generated");
 copy("web/app");
 // The narration script: a uv project, without its local environment.

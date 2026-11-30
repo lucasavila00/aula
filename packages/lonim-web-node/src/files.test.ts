@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { httpFiles } from "./http.ts";
+import { httpFiles } from "./files.ts";
 
 /** A `lonim web` server in memory: its files and folders. */
 const server = (files: Record<string, string>, folders: Record<string, string[]>) => {

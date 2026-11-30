@@ -125,59 +125,75 @@
           "error",
           {
             "name": "process",
-            "message": "Take it as a DIY capability or a service of src/browser.ts; only it and the entry files (src/main.ts, src/pages.ts, src/narrator/worker.ts) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "globalThis",
-            "message": "Take it as a DIY capability or a service of src/browser.ts; only it and the entry files (src/main.ts, src/pages.ts, src/narrator/worker.ts) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "Date",
-            "message": "Take it as a DIY capability or a service of src/browser.ts; only it and the entry files (src/main.ts, src/pages.ts, src/narrator/worker.ts) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "performance",
-            "message": "Take it as a DIY capability or a service of src/browser.ts; only it and the entry files (src/main.ts, src/pages.ts, src/narrator/worker.ts) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "window",
-            "message": "Take it as a DIY capability or a service of src/browser.ts; only it and the entry files (src/main.ts, src/pages.ts, src/narrator/worker.ts) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "document",
-            "message": "Take it as a DIY capability or a service of src/browser.ts; only it and the entry files (src/main.ts, src/pages.ts, src/narrator/worker.ts) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "fetch",
-            "message": "Take it as a DIY capability or a service of src/browser.ts; only it and the entry files (src/main.ts, src/pages.ts, src/narrator/worker.ts) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "requestAnimationFrame",
-            "message": "Take it as a DIY capability or a service of src/browser.ts; only it and the entry files (src/main.ts, src/pages.ts, src/narrator/worker.ts) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "setTimeout",
-            "message": "Take it as a DIY capability or a service of src/browser.ts; only it and the entry files (src/main.ts, src/pages.ts, src/narrator/worker.ts) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "setInterval",
-            "message": "Take it as a DIY capability or a service of src/browser.ts; only it and the entry files (src/main.ts, src/pages.ts, src/narrator/worker.ts) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "AudioContext",
-            "message": "Take it as a DIY capability or a service of src/browser.ts; only it and the entry files (src/main.ts, src/pages.ts, src/narrator/worker.ts) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "navigator",
-            "message": "Take it as a DIY capability or a service of src/browser.ts; only it and the entry files (src/main.ts, src/pages.ts, src/narrator/worker.ts) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "location",
-            "message": "Take it as a DIY capability or a service of src/browser.ts; only it and the entry files (src/main.ts, src/pages.ts, src/narrator/worker.ts) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "localStorage",
-            "message": "Take it as a DIY capability or a service of src/browser.ts; only it and the entry files (src/main.ts, src/pages.ts, src/narrator/worker.ts) touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
+          },
+          {
+            "name": "Worker",
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
+          },
+          {
+            "name": "indexedDB",
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
+          },
+          {
+            "name": "crypto",
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
+          },
+          {
+            "name": "self",
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
           }
         ]
       }
@@ -187,9 +203,8 @@
         "packages/lonim-cli/src/cli.ts",
         "packages/lonim/scripts/engine-build.ts",
         "packages/web-tests/playwright.config.ts",
-        "packages/lonim-app/src/main.ts",
-        "packages/lonim-app/src/pages.ts",
-        "packages/lonim-app/src/browser.ts",
+        "packages/lonim-web-node/src/**/*.ts",
+        "packages/lonim-web-pages/src/**/*.ts",
         "packages/lonim-app/src/narrator/worker.ts"
       ],
       "rules": {

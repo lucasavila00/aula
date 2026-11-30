@@ -2,7 +2,7 @@
 // File System Access API. Its control is the "Open a lonim folder" button; the page remembers
 // the folder, so a reload asks only for permission.
 
-import type { FilesLike, FilesModule } from "../capabilities.ts";
+import type { FilesLike, FilesModule } from "lonim-app";
 import { folderTree } from "./folder-tree.ts";
 
 /** The browser's folder access, from the entry file. */
@@ -24,11 +24,11 @@ export function folderFiles(access: FolderAccess): FilesModule {
     mount: (box, changed, fail) => {
       const document = box.ownerDocument;
       const about = document.createElement("p");
-      about.className = "muted";
+      about.className = "mx-3 my-1 text-sm text-[#6e6e73]";
       about.textContent =
         "Builds and plays the videos of a lonim workspace on your computer, in this browser. Opening a folder needs Chrome or Edge.";
       const button = document.createElement("button");
-      button.className = "open";
+      button.className = "open text-[#0b57d0]";
       button.textContent = "Open a lonim folder";
       box.append(about, button);
       const open = async (folder: FileSystemDirectoryHandle): Promise<void> => {
