@@ -1,6 +1,6 @@
 ---
 name: aula-video
-description: Make or change one narrated explainer video with aula - write the script and the storyboard, review them, narrate, animate each move, review the pictures, polish, and have the person watch it. Use when asked to make a new aula video, to continue one, or to change the script or the pictures of a video.
+description: Make or change one narrated explainer video with aula - write the script and the storyboard, review them, animate each move, review the pictures, polish, and have the person watch it. Use when asked to make a new aula video, to continue one, or to change the script or the pictures of a video.
 ---
 
 # Make a video with aula
@@ -17,15 +17,15 @@ A project uses this skill through its own short skill. The project skill gives i
 - **Imports**: a chapter module imports `m`, `defineChapter`, `say` and `show` from `@beff/aula`, and `paragraph` from `@beff/aula-method` (or `kit.paragraph` from the project's kit). A project module imports `defineProject` from `@beff/aula`.
 - **The paragraph of the method**: ``paragraph`mechanism`({ sources })`` of `@beff/aula-method`, or the `paragraph` of the project's kit, which wraps it. Do not use the core `paragraph()` of `@beff/aula`: it has no checks of the method.
 - **Address**: `<chapter file>:<line>`. Each command prints it, and each finding cites it. Lines move when an animator adds functions. When a later step uses an earlier finding, find the row by its quoted text, not by its old line.
-- **Clock**: the word times. Before narration, `check` and `timeline` estimate them from the text (`clock: estimate`). After `aula narrate`, they use the real word times (`clock: narration`).
+- **Clock**: the word times. `check`, `timeline` and `preview` estimate them from the text. `aula web` and `aula render` narrate, and use the real word times. The pacing rules are approximate: a finding near a limit can change on the narration, and the person sees real pacing problems when they watch.
 
 ## Roles
 
-- The **coordinator** starts the other agents, runs the commands of steps 0, 5 and 10, and runs the gates.
+- The **coordinator** starts the other agents, runs the commands of steps 0 and 9, and runs the gates.
 - The **writer** writes the texts: the project module, and in each chapter the `heading`, the `metaphor` and the rows, with no functions.
 - One **animator** for each chapter writes the function of each `show` of its chapter.
 - A **reviewer** has a new context, edits nothing, and is a new agent in each round. Refer to [REVIEW.md](REVIEW.md).
-- One **polish** agent for each chapter does step 9.
+- One **polish** agent for each chapter does step 8.
 
 The coordinator starts each agent with its brief (refer to [Briefs](#briefs)). It does not wait for a group of agents: each chapter goes to its next step when its agent finishes.
 
@@ -35,13 +35,12 @@ The roles are a default. The coordinator can also take the writer, animator and 
 
 | Command | Use |
 | --- | --- |
-| `aula check [<project> [<chapter> ...]]` | Every check that draws no frames. It prints the findings, then `<project>: N errors, M warnings, T open moves, clock: <estimate or narration>, narration <minutes> min`. With chapters, T counts only the open moves of those chapters. |
+| `aula check [<project> [<chapter> ...]]` | Every check that draws no frames. It prints the findings, then `<project>: N errors, M warnings, T open moves, narration <minutes> min`. With chapters, T counts only the open moves of those chapters. |
 | `aula script <project>` | The narration text, with the line of each paragraph. |
 | `aula timeline <project> [<chapter> ...]` | The storyboard header, then each chapter file and metaphor, each paragraph with its notes, and each `say` and move, with its line, its second and its note. |
-| `aula narrate <project>` | The narration audio and the real word times. It does nothing when the narration of the current text exists. |
 | `aula preview <project> <folder> [<chapter>[:<line>] ...]` | Pictures at 5 fps: for each chapter a folder with `moves.md`, one still for each move (its end state, just before the next move) and contact sheets. `<chapter>:<line>` draws only the paragraph that holds that line. |
 | `aula web` | A local page that plays each video in a browser, with its narration. It builds a chapter again when its files change. A move with no animation holds its picture. The person watches the video here. |
-| `aula render <project> <file.mp4>` | An MP4 file of the video and its subtitles, only when a file is necessary. It stops on an error or an open move. |
+| `aula render <project> <file.mp4>` | An MP4 file of the video and its subtitles, only when a file is necessary. It narrates in its own run. It stops on an error or an open move. |
 | `aula bundle <project> <file.zip>` | The project zip: the source files that the video uses, its kit and its assets. The page of `aula web` or of the Pages site plays it when the person drops it. Use it to send or host the video. |
 
 Run the commands from the workspace, as `pnpm aula <command>` (or with the package runner of the workspace). Do not write wait loops around them: they wait for their locks.
@@ -54,11 +53,10 @@ Run `aula check <project>`. Continue at the step that its output gives:
 | --- | --- |
 | `No project '<slug>'`, with exit code 1 | step 1. In a new workspace, first make the workspace (refer to [Set up a workspace](#set-up-a-workspace)). |
 | Findings, and each move is open | step 1 (step 3, if a review gave findings) |
-| No findings, each move is open, `clock: estimate` | step 2 |
-| No findings, each move is open, `clock: narration` | step 6 |
-| Some moves are open | step 6, for the chapters that have open moves |
-| No move is open, with findings | step 8 |
-| No move is open, no findings | step 7 |
+| No findings, each move is open | step 2 |
+| Some moves are open | step 5, for the chapters that have open moves |
+| No move is open, with findings | step 7 |
+| No move is open, no findings | step 6 |
 
 "Findings" are errors and warnings. `check` cannot know if a review passed. When you do not know, do the review again: a review is cheap and edits nothing.
 
@@ -92,13 +90,7 @@ Follow [The text review](REVIEW.md#the-text-review). **Exit**: `PASS`, or findin
 
 **Role**: coordinator. The project approves the text, if its skill gives a text gate. With no gate, continue. The person listens to the script in `aula web`: it plays the video with its narration, and each move with no animation holds its picture.
 
-## Step 5: narrate
-
-**Role**: coordinator. Run `aula narrate <project>`, then `aula check <project>`. **Exit**: no findings, on the narration clock.
-
-When the narration clock gives a finding, for example two moves too close: if the words must change, go to step 3 for that paragraph, then step 2 for that paragraph, then narrate again.
-
-## Step 6: animate
+## Step 5: animate
 
 **Role**: one animator for each chapter, in parallel. **Reads**: this step, its chapter module, `aula timeline <project> <chapter>`, the storyboard header, RULES.md (Pictures), the project guide and the kit, the timing rules ([Timing on spoken words](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#timing-on-spoken-words) and [Run times](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md#run-times)), and the type declarations in `node_modules/@beff/aula`. Read or `grep` the declarations for the names and signatures of `m` and of the scene `s`. Do not read all of the Chapters and API pages. **Edits**: the function of each open move of its chapter.
 
@@ -108,29 +100,29 @@ When the narration clock gives a finding, for example two moves too close: if th
 4. Run `aula check <project> <chapter>` and fix each finding. Its line gives the open moves of your chapter only.
 5. Run `aula preview <project> <folder> <chapter>:<line>` for one paragraph, or `<chapter>` for the chapter. Look at the stills and the contact sheets yourself before you report.
 
-**Exit**: no open move and no findings in the chapter, and the animator looked at its sheets. Then step 7 for that chapter, also when other animators did not finish.
+**Exit**: no open move and no findings in the chapter, and the animator looked at its sheets. Then step 6 for that chapter, also when other animators did not finish.
 
-## Step 7: review the pictures
+## Step 6: review the pictures
 
 **Role**: a new reviewer for each chapter, as soon as its animator finishes. Run `aula preview <project> <folder> <chapter>`. **Reads**: the contact sheets first, with no narration, then `moves.md`, `aula timeline <project> <chapter>`, the notes, RULES.md and REVIEW.md. **Edits**: nothing.
 
-Follow [The picture review](REVIEW.md#the-picture-review). **Exit**: no blocking finding. Each finding is blocking or polish. A finding that adds an object or changes what a move shows is blocking, also when it is small. With blocking findings, go to step 8. Then go to step 9 for that chapter.
+Follow [The picture review](REVIEW.md#the-picture-review). **Exit**: no blocking finding. Each finding is blocking or polish. A finding that adds an object or changes what a move shows is blocking, also when it is small. With blocking findings, go to step 7. Then go to step 8 for that chapter.
 
-When each chapter passed this step, one more new reviewer reviews the whole video, only for what crosses chapters (refer to [The picture review](REVIEW.md#the-picture-review)). Polish does not wait for it. A blocking finding goes to step 8 for its chapter.
+When each chapter passed this step, one more new reviewer reviews the whole video, only for what crosses chapters (refer to [The picture review](REVIEW.md#the-picture-review)). Polish does not wait for it. A blocking finding goes to step 7 for its chapter.
 
-## Step 8: apply the picture findings
+## Step 7: apply the picture findings
 
-**Role**: the animator of the chapter. As in step 6. When a finding adds an object or changes what a move shows, change the note of that move in the same edit, so that the note says what the picture shows. Do not change the narration. When no word of the narration changes, step 2 does not run again. **Exit**: step 7 again, for the changed chapters only.
+**Role**: the animator of the chapter. As in step 5. When a finding adds an object or changes what a move shows, change the note of that move in the same edit, so that the note says what the picture shows. Do not change the narration. When no word of the narration changes, step 2 does not run again. **Exit**: step 6 again, for the changed chapters only.
 
-## Step 9: polish
+## Step 8: polish
 
 **Role**: one polish agent for each chapter, as soon as the review of its chapter ends, one round. **Reads**: the polish findings, and the stills and motion sheets of its chapter (`aula preview <project> <folder> <chapter>`). **Edits**: the functions of its chapter.
 
 The polish agent fixes small, local defects: motion timing, leftovers, overlaps, a label that does not fit. It adds no object and does not change what a move shows. It reads the sheets, because the checks do not find each collision. It adds no ideas. It does not change the narration, the notes, other chapters or the kit. It reports a problem that needs a larger change, and does not fix it. It previews its chapter again and looks at the new sheets. Polish needs no new review. **Exit**: the chapter has no defect that is cheap to fix, and `aula check <project> <chapter>` has no findings.
 
-## Step 10: watch
+## Step 9: watch
 
-**Role**: coordinator. Run `aula web` and give its address to the person. The person watches the video in `aula web`, and approves it or asks for changes. A change starts a rewrite (refer to [Rewrites](#rewrites)). The project skill can give a different watch gate. With no person and no gate, the video is done when step 9 is done.
+**Role**: coordinator. Run `aula web` and give its address to the person. The person watches the video in `aula web`, and approves it or asks for changes. A change starts a rewrite (refer to [Rewrites](#rewrites)). The project skill can give a different watch gate. With no person and no gate, the video is done when step 8 is done.
 
 **Render, only when a file is necessary**: run `aula render <project> <file.mp4>`. It writes the MP4 file and its subtitles. The video is done without it.
 
@@ -148,36 +140,35 @@ Copy the brief of the role. Put the names in place of `<project>`, `<chapter>`, 
 
 > You review the changes to the text of the aula video `<project>`. You edit nothing. Read REVIEW.md, RULES.md and the sources of the changed paragraphs: `<sources>`. The changed paragraphs are: `<address and first words of each>`. The findings of the earlier round are: `<findings>`. Run `aula timeline <project> <chapter> ...` for the chapters that changed, and read only the changed paragraphs. Do not open the chapter modules. Follow "The text review" of REVIEW.md for a later round. Give `PASS`, or the findings.
 
-**Animator** (step 6):
+**Animator** (step 5):
 
-> You animate chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 6 of SKILL.md and only what it lists, then do step 6. For names and signatures, read or `grep` the type declarations in `node_modules/@beff/aula`. Edit only the functions of the open moves in `<file>`. Preview into `<folder>`. Report when `aula check <project> <chapter>` has no findings and you looked at the sheets.
+> You animate chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 5 of SKILL.md and only what it lists, then do step 5. For names and signatures, read or `grep` the type declarations in `node_modules/@beff/aula`. Edit only the functions of the open moves in `<file>`. Preview into `<folder>`. Report when `aula check <project> <chapter>` has no findings and you looked at the sheets.
 
-**Picture reviewer** (step 7):
+**Picture reviewer** (step 6):
 
 > You review the pictures of chapter `<chapter>` of the aula video `<project>`. You edit nothing. Read REVIEW.md and RULES.md. Run `aula preview <project> <folder> <chapter>`. Look at its contact sheets first, with no narration. Then read `moves.md` and `aula timeline <project> <chapter>`. Follow "The picture review" of REVIEW.md. Give no blocking finding, or the findings, each blocking or polish.
 
 For the review of the whole video, use the same brief with "the whole video" in place of the chapter, `aula preview <project> <folder>` and `aula timeline <project>`. It follows "The whole video" in REVIEW.md.
 
-**Polish** (step 9):
+**Polish** (step 8):
 
-> You polish chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 9 of SKILL.md and do it. The polish findings are: `<findings>`. Run `aula preview <project> <folder> <chapter>` and look at the stills and the motion sheets. Edit only the functions in `<file>`. Report a problem that needs a larger change, and do not fix it. Report when `aula check <project> <chapter>` has no findings.
+> You polish chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 8 of SKILL.md and do it. The polish findings are: `<findings>`. Run `aula preview <project> <folder> <chapter>` and look at the stills and the motion sheets. Edit only the functions in `<file>`. Report a problem that needs a larger change, and do not fix it. Report when `aula check <project> <chapter>` has no findings.
 
 ## Where a finding goes
 
 | Finding | Go to |
 | --- | --- |
-| Step 5: the narration clock gives a finding, and the words must change | step 3, then step 2 for that paragraph, then step 5 |
-| Step 7: the animation is wrong, and the note is correct | step 8 |
-| Step 7: the picture needs a new object, or a move must show something else, and the words stay | step 8. The animator changes the note in the same edit. No step 2. |
-| Step 7: the note or the words are wrong, or the picture cannot show the mechanism | delete the function, correct the texts (step 3), and do step 2 for that paragraph. An animator does not hide a bad script. |
-| A kit component could prevent the defect in all videos | correct the kit first, then step 8 |
-| aula could prevent it with a check or a better default | open an issue on aula, then continue with step 8 |
-| A polish finding | step 9. It does not block. |
+| Step 6: the animation is wrong, and the note is correct | step 7 |
+| Step 6: the picture needs a new object, or a move must show something else, and the words stay | step 7. The animator changes the note in the same edit. No step 2. |
+| Step 6: the note or the words are wrong, or the picture cannot show the mechanism | delete the function, correct the texts (step 3), and do step 2 for that paragraph. An animator does not hide a bad script. |
+| A kit component could prevent the defect in all videos | correct the kit first, then step 7 |
+| aula could prevent it with a check or a better default | open an issue on aula, then continue with step 7 |
+| A polish finding | step 8. It does not block. |
 
 ## Loop limits
 
 - **Step 2**: the first round reads the full video. A later round reviews only the paragraphs that step 3 changed (refer to [The text review](REVIEW.md#the-text-review)). A round fails when a finding repeats a finding of an earlier round. After three rounds that fail, stop. Report the open findings to the person who asked for the video. Do not animate a text that is not approved.
-- **Step 7**: when the same blocking finding stays after two rounds of step 8, open the move again: delete its function, write a new note, and go to step 2 for that paragraph. Do not try a third time.
+- **Step 6**: when the same blocking finding stays after two rounds of step 7, open the move again: delete its function, write a new note, and go to step 2 for that paragraph. Do not try a third time.
 
 ## Rewrites
 
@@ -185,11 +176,11 @@ A rewrite uses the same steps. The size of the change selects the first step.
 
 | Change | Edit | Do again |
 | --- | --- | --- |
-| The words of a sentence | the `say` text | step 2 for the paragraph; step 5; `check` and `preview <chapter>:<line>`, because the timing moved |
-| One animation | the function of one `show` | `check` and `preview <chapter>:<line>`; step 7 for the chapter |
-| The picture of one move | delete the function, write a new note | step 2 for the note; steps 6 and 7 for the chapter |
-| Move or remove paragraphs | the rows from one `paragraph` to the next | step 2 for the chapter; step 5; step 7 for the moved paragraphs and each later paragraph of the chapter, because the picture state moves with them |
-| Move or remove chapters | the `chapters` list | step 2 for the recap and for each sentence that refers to another chapter; step 5 |
+| The words of a sentence | the `say` text | step 2 for the paragraph; `check` and `preview <chapter>:<line>`, because the timing moved |
+| One animation | the function of one `show` | `check` and `preview <chapter>:<line>`; step 6 for the chapter |
+| The picture of one move | delete the function, write a new note | step 2 for the note; steps 5 and 6 for the chapter |
+| Move or remove paragraphs | the rows from one `paragraph` to the next | step 2 for the chapter; step 6 for the moved paragraphs and each later paragraph of the chapter, because the picture state moves with them |
+| Move or remove chapters | the `chapters` list | step 2 for the recap and for each sentence that refers to another chapter |
 | A new script for a chapter | delete each function, then write | from step 2 |
 | A new video | a new project | from step 1 |
 
@@ -202,7 +193,7 @@ A project writes its own short skill. It says "follow the aula skill", and adds 
 - **Rules**: the project guide adds rules. A rule that replaces a rule of RULES.md names it.
 - **Rubric**: extra review items. Each item is blocking or polish.
 - **Pipeline**: extra inputs, commands or gates for a step, by the number of the step. The order of the steps does not change.
-- **Gates**: what the text gate (step 4) and the watch gate (step 10) are. With no gate, the step continues.
+- **Gates**: what the text gate (step 4) and the watch gate (step 9) are. With no gate, the step continues.
 
 The project's kit can add checks in code: its `paragraph` calls ``paragraph`…`(notes, check)`` of `@beff/aula-method` with a check that calls `findings(p, chapter, notes)` and adds or removes findings. The method has no settings.
 

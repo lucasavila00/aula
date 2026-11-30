@@ -7,7 +7,7 @@ This page is for the agent that makes a video. The person asks for the video and
 aula has three packages:
 
 - `@beff/aula` is the engine. Chapters and kits import it.
-- `@beff/aula-cli` is the `aula` command. It narrates, checks, renders, serves the web player and makes project zips.
+- `@beff/aula-cli` is the `aula` command. It checks, renders (and narrates), serves the web player and makes project zips.
 - `@beff/aula-method` is the production method: the skill (`SKILL.md`), the rules, the review rubric and the ``paragraph`mechanism`({ sources })`` checks.
 
 ```bash
@@ -52,7 +52,7 @@ import firstVideoDraft from "../../projects/first-video-draft/index.ts";
 export default [firstVideo, firstVideoDraft];
 ```
 
-Run each command from the workspace as `pnpm aula <command>`. aula keeps its work files, such as the narration, in its cache folder, outside the workspace. A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
+Run each command from the workspace as `pnpm aula <command>`. aula keeps no narration on disk. A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
 
 ## Make a first project
 
@@ -99,7 +99,7 @@ Refer to [Chapters](./chapters.md) for each call, and to [RULES.md](../../packag
 pnpm aula check first-video-draft
 ```
 
-`check` runs every check that draws no frames. It needs no narration: it estimates the timings from the text. An open move runs as a hold, so it is not a problem. `check` prints each problem as a diagnostic, then the number of open moves, the clock and the narration length. Refer to [CLI](./cli.md#diagnostics).
+`check` runs every check that draws no frames. It needs no narration: it estimates the timings from the text. An open move runs as a hold, so it is not a problem. `check` prints each problem as a diagnostic, then the number of open moves and the narration length. Refer to [CLI](./cli.md#diagnostics).
 
 ```bash
 pnpm aula script first-video-draft
@@ -121,12 +121,11 @@ pnpm aula web
 Give each `show` its move: ``show`note`((s) => { … })``. Do not change the texts. Objects for the whole chapter go before `return [` in `rows`. The finished chapter of this example is in the [README](../../README.md#a-chapter). Check one chapter, then look at its pictures:
 
 ```bash
-pnpm aula narrate first-video
 pnpm aula check first-video 01-double-the-side
 pnpm aula preview first-video /tmp/preview 01-double-the-side
 ```
 
-`narrate` speaks the script one time, so that `check` uses the real word times. `preview` draws the chapter at 5 fps into `/tmp/preview/01-double-the-side/`: the video, one still for each move and contact sheets. `01-double-the-side:22` draws only the paragraph that holds line 22. Refer to [CLI](./cli.md#preview).
+`check` and `preview` use the word times that aula estimates from the text: they do not narrate. `preview` draws the chapter at 5 fps into `/tmp/preview/01-double-the-side/`: the video, one still for each move and contact sheets. `01-double-the-side:22` draws only the paragraph that holds line 22. Refer to [CLI](./cli.md#preview).
 
 ## Give the video to the person
 
@@ -148,7 +147,7 @@ An MP4 is optional. Make one only when the person asks for it:
 pnpm aula render first-video out/first-video.mp4
 ```
 
-`render` narrates when necessary, checks, draws every chapter at 15 fps, and writes `out/first-video.mp4` and the subtitles `out/first-video.srt`. It stops on an error or an open move, and gives the fix. Refer to [CLI](./cli.md#render).
+`render` checks, narrates, draws every chapter at 15 fps, and writes `out/first-video.mp4` and the subtitles `out/first-video.srt`. It stops on an error or an open move, and gives the fix. Refer to [CLI](./cli.md#render).
 
 ## A project skill
 

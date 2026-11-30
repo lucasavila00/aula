@@ -162,8 +162,8 @@ pub struct Chapter {
     pub(crate) last_play_start: f64,
     /// What was on screen while each paragraph played (the render pass).
     pub(crate) screens: Vec<Screen>,
-    /// The chapter line that first showed each text (by its text) or dashed shape (by id).
-    pub(crate) first_shown: HashMap<String, Place>,
+    /// The chapter line that first showed each text or dashed shape, by mobject id and text.
+    pub(crate) first_shown: HashMap<(usize, String), Place>,
     theme: Theme,
     sink: Option<Box<dyn FrameSink>>,
     frames_drawn: usize,
@@ -242,7 +242,7 @@ impl Chapter {
             Diagnostic::error(format!(
                 "the narration is older than the text: chapter {chapter} has no narration"
             ))
-            .hint("run `aula narrate <project>`")
+            .hint("narrate the current text: run the command again")
         };
         let info = meta.chapters.get(chapter).ok_or_else(not_narrated)?;
         let start = info.start_frame.ok_or_else(not_narrated)?;
@@ -501,6 +501,11 @@ impl Chapter {
         self.stage.remove(m);
     }
 
+    /// Moves objects to the back of the stage now, in their order (Manim `bring_to_back`).
+    pub fn bring_to_back(&mut self, ms: &[Mob]) {
+        self.stage.bring_to_back(ms);
+    }
+
     /// Plays animations together, each for its run time (whole frames, at least one), until
     /// the longest ends, then audits the frame.
     pub fn play(&mut self, place: &Place, play: impl Into<Play>) {
@@ -744,7 +749,7 @@ fn check_narration(cues: &[Cue], text: &ChapterText, chapter: usize) -> Result<(
         Err(Diagnostic::error(format!(
             "the narration of chapter {chapter} is older than the text ({why})"
         ))
-        .hint("run `aula narrate <project>`"))
+        .hint("narrate the current text: run the command again"))
     };
     if cues.len() != text.paragraphs.len() + 1 {
         return stale(format!(

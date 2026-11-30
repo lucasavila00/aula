@@ -9,22 +9,21 @@ The `aula` command is in `@beff/aula-cli`. Run it in a workspace as `pnpm aula <
 
 A wrong name gives a message that lists the names that you can use.
 
-Each command reads the project's modules. Work files go to aula's cache folder (refer to [Files](#files)). A result goes to the path that the command takes. A command exits with code 1 when it finds an error or cannot run. Warnings are printed, but they do not change the exit code. An error stops `render`; a warning is advice.
+Each command reads the project's modules. A result goes to the path that the command takes. A command exits with code 1 when it finds an error or cannot run. Warnings are printed, but they do not change the exit code. An error stops `render`; a warning is advice.
 
 ## Commands
 
 | Command | Description |
 | --- | --- |
 | [`check [<project> [<chapter> ...]] [--json]`](#check) | Every check that draws no frames. CI runs it. |
-| [`narrate <project>`](#narrate) | The narration audio and the word times. |
 | [`preview <project> <folder> [<chapter>[:<line>] ...]`](#preview) | Pictures for review at 5 fps: videos, stills and contact sheets. |
-| [`render <project> <file.mp4>`](#render) | The final video at 15 fps. |
+| [`render <project> <file.mp4>`](#render) | The final video at 15 fps, narrated in the same run. |
 | [`web [--port N]`](./web.md) | The web app: watch any video in a browser, built while it plays. Also the narration API. |
 | [`bundle <project> <file.zip>`](#bundle) | The project zip: the source files that the project uses, its kit and its assets. Share or host it. |
 | [`script <project>`](#script-and-timeline) | Prints the narration text, with lines. |
 | [`timeline <project> [<chapter> ...]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note. |
 
-`check`, `script` and `timeline` never narrate. `preview` and `render` narrate first when the cache has no narration of the current text.
+`render` narrates in its own run. `check`, `preview` and `timeline` do not narrate. They use the estimated clock, which has the word times that aula estimates from the text. aula keeps no narration on disk. `aula web` narrates on demand, and the browser keeps its narrations. Refer to [Narration](./narration.md).
 
 ## check
 
@@ -32,7 +31,7 @@ Each command reads the project's modules. Work files go to aula's cache folder (
 
 - With no project, it checks every project of the workspace.
 - With chapters, it runs the code of only those chapters. The text rules always run on the whole project.
-- **The clock**: when the cache has a narration of the current text, `check` uses its word times. If not, it estimates the word times from the text. To check on the real clock, run `narrate` first.
+- **The clock**: `check` estimates the word times from the text. The pacing rules are approximate, so a finding near a limit can change on the narration. A person sees real pacing problems when they watch.
 - **Open moves**: a ``show`note` `` with no move function runs as a hold. It is not a finding. `check` counts the open moves. With chapters, it counts only the open moves of those chapters.
 
 The text rules:
@@ -43,17 +42,13 @@ The text rules:
 
 Style rules belong to the kit. A kit reports them from a paragraph check or with `s.warn`, and `check` prints them. Refer to [Kits](./kits.md#editorial-rules).
 
-`check` prints the findings, then one line for each project: `<project>: N errors, M warnings, T open moves, clock: <narration|estimate>, narration <minutes> min`. The narration length of 4 to 6 minutes is a target, not a rule.
-
-## narrate
-
-`narrate` speaks the `say` texts with Kokoro, and writes the audio and the word times to the cache. When the cache has the narration of the current text, it does nothing. Refer to [Narration](./narration.md).
+`check` prints the findings, then one line for each project: `<project>: N errors, M warnings, T open moves, narration <minutes> min`. The narration length of 4 to 6 minutes is a target, not a rule.
 
 ## preview
 
-`preview` runs `check` on its chapters and prints the findings. When there is no error, it draws the chapters at 5 fps. An open move is drawn as a hold.
+`preview` runs `check` on its chapters and prints the findings. When there is no error, it draws the chapters at 5 fps on the estimated clock. It does not narrate. An open move is drawn as a hold.
 
-- With no chapter, it draws all the chapters of the project, and it also writes `<folder>/preview.mp4`: the whole video at 5 fps, with the narration and the subtitles.
+- With no chapter, it draws all the chapters of the project, and it also writes `<folder>/preview.mp4`: the whole video at 5 fps, with the subtitles and no sound.
 - `<chapter>:<line>` draws only the paragraph that holds line `<line>` of the chapter module. This is the cheapest picture of one move.
 - It deletes the old contents of each chapter folder that it writes.
 - It prints the paths that it wrote, one on each line.
@@ -74,10 +69,12 @@ Give the chapter folders to a reviewer, with the output of `script` and `timelin
 
 `render` makes the final video:
 
-1. It narrates, when the cache has no narration of the current text.
-2. It runs `check` on the narration clock. It stops on an error or on an open move.
-3. It draws all the chapters at 15 fps, in parallel.
+1. It runs `check`. It stops on an error or on an open move.
+2. It narrates the script with Kokoro. Refer to [Narration](./narration.md).
+3. It draws all the chapters at 15 fps, in parallel, on the narration clock.
 4. It assembles the video with the narration, and checks the sync. It writes `<file.mp4>`, and the subtitles next to it as `<file>.srt`.
+
+It keeps no narration: each `render` narrates again.
 
 It prints the name of each step, the progress counts and the two paths.
 
@@ -105,16 +102,17 @@ To edit a zip that you get, unzip it and open the folder: `aula web`, or the fol
 ## script and timeline
 
 - `script` prints the narration as Markdown for people to read, with the chapter line of each heading and paragraph. No tool reads this Markdown.
-- `timeline` prints the storyboard header, then for each chapter (all, or the given chapters) its file and its metaphor, and each paragraph with its notes, each `say` and each move, with its line, its second and its note. The first line says which clock the seconds come from, as in `check`.
+- `timeline` prints the storyboard header, then for each chapter (all, or the given chapters) its file and its metaphor, and each paragraph with its notes, each `say` and each move, with its line, its second and its note.. The seconds are on the estimated clock, as in `check`.
 
 ## Files
 
-- Work files go to aula's cache folder, one folder for each workspace and project: `~/Library/Caches/aula/` on macOS, `$XDG_CACHE_HOME/aula/` or `~/.cache/aula/` on Linux, and `%LOCALAPPDATA%\aula\` on Windows. Work files are the narration, the Lottie files, the chapter videos and the Kokoro model files. The narration is kept by its spoken text, so a narration of an older text is never used.
+- Work files (the narration audio of `render`, the Lottie files and the chapter videos) go to a new folder in the system's temporary folder. The command deletes it when it ends.
+- The Kokoro model files go to the `models/` folder of aula's cache folder: `~/Library/Caches/aula/` on macOS, `$XDG_CACHE_HOME/aula/` or `~/.cache/aula/` on Linux, and `%LOCALAPPDATA%\aula\` on Windows.
 - Results go to the paths that the commands take: `preview` writes to `<folder>`, `render` writes `<file.mp4>` and `<file>.srt`, and `bundle` writes `<file.zip>`.
 
 ## Locks
 
-`narrate` and `render` hold a lock for their video (`.cache/aula/<slug>.lock` in the workspace). `preview` holds it while it narrates. A second command for the same video fails immediately. Narration and frame draws wait for the host-wide heavy lock (`~/.cache/aula/heavy.lock`), so one heavy job runs on the machine at a time. `aula web` holds it for one narrated text at a time. A command that waits prints the lock that it waits for. Do not write wait loops around these commands: the locks do the waiting. The operating system releases a lock when its process stops for any reason.
+Narration and frame draws wait for the host-wide heavy lock (`~/.cache/aula/heavy.lock`), so one heavy job runs on the machine at a time. `aula web` holds it for one narrated text at a time. A command that waits prints the lock that it waits for. Do not write wait loops around these commands: the locks do the waiting. The operating system releases a lock when its process stops for any reason.
 
 ## Diagnostics
 
@@ -181,9 +179,7 @@ export interface CheckProject {
   warnings: number;
   /** The number of open moves (``show`note` `` with no move function) of the checked chapters. */
   open: number;
-  /** Where the word times come from: the narration of the current text, or an estimate. */
-  clock: "narration" | "estimate";
-  /** The length of the narration (or of its estimate), in seconds. */
+  /** The length of the estimated narration, in seconds. */
   narrationSeconds: number;
 }
 

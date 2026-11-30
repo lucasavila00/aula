@@ -107,14 +107,27 @@ export function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: Pa
     add("the paragraph has no mechanism: name the one mechanism that the viewer must understand");
   if (notes.sources.length === 0) add('the paragraph has no sources (give its sources, or ["recap"])');
   const spoken = chapter.paragraphs.flatMap((q) => q.says.map((say) => say.text)).join(" ");
-  for (const shown of p.screen.texts) {
+  const texts = new Map<string, Shown>();
+  for (const instant of p.screen.instants) {
+    for (const shown of instant.texts) texts.set(JSON.stringify([shown.place, shown.text]), shown);
+  }
+  for (const shown of texts.values()) {
     if (shown.text.split(/\s+/).filter(Boolean).length > MAX_TEXT_WORDS)
       add(`text on screen over ${String(MAX_TEXT_WORDS)} words: ${quote(shown.text)}; make it shorter`, shown.place);
     if (echoes(shown.text, spoken))
       add(`text on screen repeats the narration: ${quote(shown.text)}; use other words`, shown.place);
   }
-  for (const dashed of p.screen.dashed) {
-    if (!p.screen.texts.some((shown) => isAttribution(shown.text) && near(shown, dashed)))
+  // A dashed shape needs an attribution text near it at one instant at least.
+  const unattributed = new Map<number, Shown>();
+  const attributed = new Set<number>();
+  for (const instant of p.screen.instants) {
+    for (const dashed of instant.dashed) {
+      if (instant.texts.some((shown) => isAttribution(shown.text) && near(shown, dashed))) attributed.add(dashed.id);
+      else unattributed.set(dashed.id, dashed);
+    }
+  }
+  for (const [id, dashed] of unattributed) {
+    if (!attributed.has(id))
       add(
         'dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith\'s view", next to it',
         dashed.place,

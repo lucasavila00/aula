@@ -1,4 +1,4 @@
-//! `narration.meta.json` (written by `aula narrate`) and the word clock: the audio
+//! A narration (from `aula render` or the web app, or its estimate) and the word clock: the audio
 //! sample of a character position in a cue.
 
 use serde::Deserialize;
@@ -54,7 +54,7 @@ pub struct Meta {
 }
 
 impl Meta {
-    /// Parses `narration.meta.json`.
+    /// Parses the narration JSON.
     pub fn parse(json: &str) -> Result<Meta, serde_json::Error> {
         serde_json::from_str(json)
     }

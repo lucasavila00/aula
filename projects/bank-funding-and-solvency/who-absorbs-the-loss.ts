@@ -225,7 +225,7 @@ export default defineChapter({
           buyersLabel = m.Text("buyers", { fontSize: 19, color: kit.INK }).moveTo([2.7, FLOOR - 0.3]);
           const copy = bankBlock(1.8, -0.6, 0.6);
           view = m.Text("Host's view", { fontSize: 19, color: kit.EQUITY }).nextTo(copy, m.UP, { buff: 0.15 });
-          const leaving = s.canvas().submobjects.filter((mob) => mob.id() !== schematic.id());
+          const leaving = s.canvas().submobjects.filter((mob) => mob !== schematic);
           s.play(
             leaving.map((mob) => m.FadeOut(mob)),
             m.FadeIn(ground),

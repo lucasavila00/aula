@@ -1,12 +1,10 @@
 // The process locks. Each lock is an exclusive transaction on a lock file, with Node's SQLite
 // (`node:sqlite`, which locks the file with the OS's POSIX locks). The OS releases a lock when
 // its process ends for any reason, so a crash leaves no stale lock.
-// - heavy (`~/.cache/aula/heavy.lock`): one heavy job on this host at a time (a narration or
-//   the frame renders of one command). It waits, and asks again every RETRY ms. The jobs of one
-//   process share it. A process that released it waits YIELD ms before it asks again, so that
-//   a waiting process gets it between two jobs (`aula web` takes it for each chapter).
-// - project (`.cache/aula/<slug>.lock` in the working directory): one narration or render of a
-//   project at a time. A second one fails at once.
+// The heavy lock (`~/.cache/aula/heavy.lock`): one heavy job on this host at a time (a narration
+// or the frame renders of one command). It waits, and asks again every RETRY ms. The jobs of one
+// process share it. A process that released it waits YIELD ms before it asks again, so that a
+// waiting process gets it between two jobs (`aula web` takes it for each chapter).
 
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -39,10 +37,10 @@ function tryLock(file: string): DatabaseSync | null {
   }
 }
 
-/** The locks of one process: the heavy lock at `heavy`, the project locks in `projects`. */
+/** The locks of one process: the heavy lock at the file `file`. */
 export function createLocks(
   capabilities: Capabilities<ClockCapability | FsCapability | LogCapability>,
-  files: { heavy: string; projects: string },
+  file: string,
 ): LocksLike {
   // The heavy lock is shared inside this process: held while any holder remains.
   const heavy = {
@@ -55,20 +53,20 @@ export function createLocks(
   };
 
   const acquireHeavy = async (): Promise<DatabaseSync> => {
-    await capabilities.fs.mkdir(path.dirname(files.heavy), { recursive: true });
+    await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
     if (heavy.released !== null) {
       const left = heavy.released + YIELD - capabilities.clock.now();
       if (left > 0) await sleep(left);
     }
     for (;;) {
-      const db = tryLock(files.heavy);
+      const db = tryLock(file);
       if (db !== null) {
         if (heavy.waiting) capabilities.log.err("Acquired lock 'heavy'");
         return db;
       }
       if (!heavy.waiting) {
         heavy.waiting = true;
-        capabilities.log.err(`Waiting for lock 'heavy': ${files.heavy}`);
+        capabilities.log.err(`Waiting for lock 'heavy': ${file}`);
         for (const f of heavy.waiters) f();
         heavy.waiters.clear();
       }
@@ -105,22 +103,6 @@ export function createLocks(
         heavy.waiting = false;
         (await held).close();
         heavy.released = capabilities.clock.now();
-      };
-    },
-    async project(slug): Promise<Release> {
-      await capabilities.fs.mkdir(files.projects, { recursive: true });
-      const file = path.join(files.projects, `${slug}.lock`);
-      const db = tryLock(file);
-      if (db === null) {
-        throw new Error(
-          `another narration or render of ${slug} is running (another process holds the lock ${file}): wait for it to end, then run the command again`,
-        );
-      }
-      let released = false;
-      return () => {
-        if (!released) db.close();
-        released = true;
-        return Promise.resolve();
       };
     },
   };

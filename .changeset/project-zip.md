@@ -7,4 +7,4 @@ A project has a file format: the project zip. `aula bundle <project> <file.zip>`
 
 The web app opens a zip as it opens a folder. Drop the zip on the page of `aula web` or of the Pages site, or click "Open a .zip file". The Pages site also opens `?src=<URL of the zip>`, after one click that names the host. The Pages examples are zips that the build makes with `aula bundle`.
 
-The default export of the entry module can be one project, not only a list of projects. aula has eight commands. The aula skill names `aula bundle` for a video that the person wants to send or host.
+The default export of the entry module can be one project, not only a list of projects. aula has seven commands. The aula skill names `aula bundle` for a video that the person wants to send or host.

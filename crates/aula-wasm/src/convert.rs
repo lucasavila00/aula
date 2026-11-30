@@ -6,7 +6,7 @@ use aula_engine::text as t;
 use crate::bindings::aula::engine::types::{
     ChapterText, Diagnostic, Frame, Location, Move, Note, ParagraphText, Related, Say, Severity,
 };
-use crate::bindings::exports::aula::engine::engine::{Screen, Shown};
+use crate::bindings::exports::aula::engine::engine::{Instant, Screen, Shown};
 
 /// An error with `message` and `hint`.
 pub(crate) fn err(message: String, hint: Option<&str>) -> Diagnostic {
@@ -68,15 +68,17 @@ pub(crate) fn from_wit(x: Diagnostic) -> d::Diagnostic {
 /// The WIT form of what was on screen while a paragraph played.
 pub(crate) fn wit_screen(x: &aula_engine::Screen) -> Screen {
     let shown = |s: &aula_engine::Shown| Shown {
+        id: s.id as u32,
         place: location(&s.place),
         text: s.text.clone(),
         low: (s.low[0], s.low[1]),
         high: (s.high[0], s.high[1]),
     };
-    Screen {
-        texts: x.texts.iter().map(shown).collect(),
-        dashed: x.dashed.iter().map(shown).collect(),
-    }
+    let instant = |m: &aula_engine::Instant| Instant {
+        texts: m.texts.iter().map(shown).collect(),
+        dashed: m.dashed.iter().map(shown).collect(),
+    };
+    Screen { instants: x.instants.iter().map(instant).collect() }
 }
 
 /// The WIT form of a chapter text.

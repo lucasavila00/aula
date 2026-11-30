@@ -10,21 +10,41 @@ import { defineProject, defineChapter } from "@beff/aula";
 import type { ChapterText } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
-import { userCache, workspaceCache } from "./cache.ts";
+import { userCache } from "./cache.ts";
 import type { FsCapability } from "./capabilities.ts";
 import { subtitles } from "./media.ts";
 import { cueWindow, parseNarration } from "./narration.ts";
+import { Problems } from "./problems.ts";
 import { Progress } from "./progress.ts";
 import { findWorkspace, header, pickProject, projectsOf, chapterIndex } from "./project.ts";
 import { USAGE, parse } from "./run.ts";
 import { openCount } from "./texts.ts";
+
+// A wrong argument throws Problems: the snapshot is its diagnostics.
+expect.addSnapshotSerializer({
+  test: (value: unknown) => value instanceof Problems,
+  serialize: (value: Problems, config, indentation, depth, refs, printer) =>
+    printer(value.diagnostics, config, indentation, depth, refs),
+});
 
 describe("aula CLI", () => {
   test("a chapter is its name, and the title card is title", () => {
     const names = ["title", "01-a", "02-b"];
     expect(chapterIndex(names, "02-b")).toBe(2);
     expect(chapterIndex(names, "title")).toBe(0);
-    expect(() => chapterIndex(names, "1")).toThrow("No chapter '1': use one of [title, 01-a, 02-b]");
+  });
+
+  test("a wrong chapter name is the message and the hint, with no location or frames", () => {
+    expect(() => chapterIndex(["title", "01-a", "02-b"], "02-nope")).toThrowErrorMatchingInlineSnapshot(`
+      [
+        {
+          "message": "No chapter '02-nope': use one of [title, 01-a, 02-b]",
+          "related": [],
+          "severity": "error",
+          "stack": [],
+        },
+      ]
+    `);
   });
 
   test("check counts the open moves of the given chapters only", () => {
@@ -69,10 +89,27 @@ describe("aula CLI", () => {
         },
       }
     `);
-    expect(() => parse(["--port", "x"], ["--port"])).toThrowErrorMatchingInlineSnapshot(
-      `[Error: --port x is not a number]`,
-    );
-    expect(() => parse(["--draft"], [])).toThrowErrorMatchingSnapshot();
+    expect(() => parse(["--port", "x"], ["--port"])).toThrowErrorMatchingInlineSnapshot(`
+      [
+        {
+          "message": "--port x is not a number",
+          "related": [],
+          "severity": "error",
+          "stack": [],
+        },
+      ]
+    `);
+    expect(() => parse(["--draft"], [])).toThrowErrorMatchingInlineSnapshot(`
+      [
+        {
+          "hint": "run \`aula help\` for the options of each command",
+          "message": "unknown option --draft",
+          "related": [],
+          "severity": "error",
+          "stack": [],
+        },
+      ]
+    `);
   });
 
   test("the usage", () => {
@@ -93,9 +130,6 @@ describe("aula CLI", () => {
         "/home/a/.cache/aula",
       ]
     `);
-    expect(workspaceCache("/Users/a/Library/Caches/aula", "/work/videos")).toMatchInlineSnapshot(
-      `"/Users/a/Library/Caches/aula/videos-5498ffac8d92cb45"`,
-    );
   });
 
   test("the workspace is the nearest package.json with an aula field; a project is a slug or an index", async () => {
@@ -107,11 +141,10 @@ describe("aula CLI", () => {
       JSON.stringify({ aula: { entry: "videos/index.ts", theme: "./theme.ts" } }),
     );
     await fs.writeFile(path.join(root, "videos", "package.json"), "{}");
-    const workspace = await findWorkspace(capabilities, path.join(root, "videos"), "/cache/aula");
+    const workspace = await findWorkspace(capabilities, path.join(root, "videos"));
     expect(workspace).toEqual({
       root,
       entry: path.join(root, "videos", "index.ts"),
-      cache: workspaceCache("/cache/aula", root),
       theme: "./theme.ts",
     });
     await fs.rm(root, { recursive: true });
@@ -121,12 +154,20 @@ describe("aula CLI", () => {
     const [project] = projectsOf(workspace, [demo]);
     expect(project?.slug).toBe("demo-two-columns");
     expect(project?.names).toEqual(["title", "01-who-absorbs-the-loss"]);
-    expect(project && path.relative(workspace.cache, project.cache)).toMatchInlineSnapshot(`"demo-two-columns"`);
     expect(project && header(project)).toBe("# Démo: Two Columns\n");
     const projects = projectsOf(workspace, [demo, defineProject({ title: "Other", chapters: [chapter] })]);
     expect(pickProject(projects, "other")).toBe(projects[1]);
     expect(() => pickProject(projects, "0")).toThrow(/^No project '0'/);
-    expect(() => pickProject(projects, "nope")).toThrow(/^No project 'nope': use one of \[demo-two-columns, other\]/);
+    expect(() => pickProject(projects, "nope")).toThrowErrorMatchingInlineSnapshot(`
+      [
+        {
+          "message": "No project 'nope': use one of [demo-two-columns, other]",
+          "related": [],
+          "severity": "error",
+          "stack": [],
+        },
+      ]
+    `);
     expect(() => projectsOf(workspace, [demo, demo])).toThrow("give each project its own title");
   });
 
@@ -179,19 +220,6 @@ describe("aula CLI", () => {
       ]
     `);
     expect(() => cueWindow(n, 1, 3, 75)).toThrowErrorMatchingInlineSnapshot(`[AulaError: Cue 3 is not in 0-2]`);
-  });
-
-  test("a narration file that is not valid: JSON.parse's error, or one that names the file and the fix", () => {
-    const file = "output/demo/narration.meta.json";
-    expect(() => parseNarration("{", file)).toThrowErrorMatchingInlineSnapshot(
-      `[SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)]`,
-    );
-    expect(() => parseNarration("{}", file)).toThrowErrorMatchingInlineSnapshot(
-      `[AulaError: output/demo/narration.meta.json: #0 (chapters) expected array, received: undefined | #1 (cues) expected array, received: undefined | #2 (duration_seconds) expected number, received: undefined | #3 (sample_rate) expected number, received: undefined]`,
-    );
-    expect(() => parseNarration("{}", file)).toThrow(
-      expect.objectContaining({ hint: "run `aula narrate <project>` to write it again" }),
-    );
   });
 
   test(

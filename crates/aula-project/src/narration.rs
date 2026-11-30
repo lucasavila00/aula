@@ -1,7 +1,7 @@
-//! The narration script (what `aula narrate` speaks: the title, then each chapter's
-//! heading and paragraphs) and `narration.meta.json` (the cues and chapters of a
+//! The narration script (what `aula render` and the web app speak: the title, then each
+//! chapter's heading and paragraphs) and the narration JSON (the cues and chapters of a
 //! narration, as the commands read them), or an estimate from the script when it is not
-//! narrated yet.
+//! narrated.
 
 use aula_engine::ChapterText;
 use serde::{Deserialize, Serialize};
@@ -161,7 +161,7 @@ pub(crate) const CHARS_PER_SECOND: f64 = 17.4;
 pub(crate) const ESTIMATE_RATE: f64 = 100.0;
 
 impl Narration {
-    /// Parses the JSON of `narration.meta.json`.
+    /// Parses the narration JSON.
     pub fn parse(json: &str) -> Result<Narration, serde_json::Error> {
         serde_json::from_str(json)
     }
