@@ -18,7 +18,6 @@ Each command reads the project's modules and writes only to its output folder, `
 | [`validate [--json]`](#validate) | Every check that draws no frames, on all the videos. CI runs it. |
 | [`check <project> [--json]`](#check) | The script and storyboard rules. |
 | [`lint <project> [--json] [<chapter> ...]`](#lint) | All chapter code and engine checks, with no frames. |
-| [`guard <project> <git-ref>`](#guard) | The spoken text did not change. |
 | [`script <project>`](#script-storyboard-and-timeline) | The narration, with lines. |
 | [`storyboard <project>`](#script-storyboard-and-timeline) | The storyboard notes, with lines. |
 | [`timeline <project> <chapter>`](#script-storyboard-and-timeline) | Each `say` and move, with its line and second. |
@@ -62,14 +61,6 @@ It prints the narration length (4 to 6 minutes is a target, not a rule) and the 
 ## lint
 
 `lint` runs the code of each chapter, or of the given chapters, on the narration clock. It runs all the engine checks and the `setCheck` rules of the kit, and it draws no frames. It needs a narration: run `narrate` first. It fails on any finding. Refer to [Errors](./errors.md#lint-warnings).
-
-## guard
-
-`guard` compares the spoken text of each paragraph with the Git revision `<git-ref>`, for example `origin/main`. A chapter author changes code, not words: a changed paragraph is `W-GUARD-TEXT-CHANGED`.
-
-- The project matches by its slug, and each chapter by its heading, so a moved chapter module still compares. A chapter that only one side has is a finding too.
-- The chapters of `<git-ref>` run with the installed lonim and kit. A revision with an older API of lonim or of the kit is the error `E-GUARD-REVISION`.
-- No other command runs `guard`. To use it, run `lonim guard <project> <git-ref>` in the workspace's own scripts.
 
 ## script, storyboard and timeline
 
