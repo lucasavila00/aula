@@ -26,16 +26,16 @@ test("the still of a move is just before the next move", () => {
     metaphor: "the floor",
     rows: () => [
       paragraph(),
-      say("The tiles arrive one by one, while we count them from the left wall to the right wall of the room."),
-      show("the tiles arrive one by one", (s) => {
+      say`The tiles arrive one by one, while we count them from the left wall to the right wall of the room.`,
+      show`the tiles arrive one by one`((s) => {
         const tiles = Array.from({ length: 8 }, (_, i) => m.Square({ sideLength: 0.5 }).shift([i - 4, 0]));
         s.play(m.LaggedStart(...tiles.map((t) => m.FadeIn(t)), { lagRatio: 1 }), { runTime: 8 });
       }),
-      say("Then the floor is done."),
-      show("the floor flashes"),
+      say`Then the floor is done.`,
+      show`the floor flashes`,
       paragraph(),
-      say("It holds."),
-      show("the floor dims"),
+      say`It holds.`,
+      show`the floor dims`,
     ],
   });
   const { value: text } = readChapter(defineProject({ title: "Floors", chapters: [chapter] }), 1, { theme });
