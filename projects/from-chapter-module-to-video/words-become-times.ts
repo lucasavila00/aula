@@ -266,7 +266,7 @@ export default defineChapter({
       ),
 
       paragraph({
-        sources: [PHONEMIZE, KOKORO],
+        sources: [SCRIPT, PHONEMIZE, KOKORO],
         mechanism: "each cue becomes phonemes, cut into batches that fit the model.",
         labels: ["eSpeak NG", "phonemes", "510"],
       }),
@@ -404,12 +404,13 @@ export default defineChapter({
       }),
       say("Change one word, and the hash changes. The old narration is never used for the new text."),
       show(
-        "one word tick turns teal; a new empty folder block appears beside the old one, with a new hash, and the old folder does not change",
+        "a large copy of the stored line rises; one teal cue block in it changes length, and a new empty folder block with a new hash grows from it, beside the old folder, which does not change",
         (s) => {
           const big = stored.copy();
           s.play(big.animate.scale(10 / big.width).moveTo([0, 2.0]), { runTime: 1.0 });
-          const changed = big.submobjects[1 + SPOKEN + WORDS.length + 2] ?? big;
-          s.play(changed.animate.setStroke(TEXT, { width: 10 }).scale(3.2), { runTime: 0.8 });
+          // The text changes, not the timing: one teal cue block of the stored text gets longer.
+          const changed = big.submobjects[SPOKEN] ?? big;
+          s.play(changed.animate.stretch(1.35, 0).setStroke(TEXT, { width: 6 }), { runTime: 0.8 });
           s.wait(0.6);
           newHash.moveTo(m.add(fresh.frame.getCenter(), [0.35, -0.7]));
           const newName = hashName.copy().nextTo(newHash, m.LEFT, { buff: 0.2 });
