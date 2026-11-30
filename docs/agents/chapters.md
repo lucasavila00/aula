@@ -22,18 +22,18 @@ export default defineChapter({
 
     return [
       paragraph(),
-      say("A square with sides of one unit has an area of one."),
-      show("a yellow unit square fades in, with its area under it", (s) => {
+      say`A square with sides of one unit has an area of one.`,
+      show`a yellow unit square fades in, with its area under it`((s) => {
         s.play(m.FadeIn(first), m.FadeIn(area), { runTime: 0.8 });
       }),
 
       paragraph(),
-      say("Now double the length of each side."),
-      show("three more unit squares grow beside it, into a square of side two", (s) => {
+      say`Now double the length of each side.`,
+      show`three more unit squares grow beside it, into a square of side two`((s) => {
         s.play(...more.map((t) => m.GrowFromCenter(t)), { runTime: 0.8 });
       }),
-      say("The new square holds four unit squares, so its area is four."),
-      show("the area under the square changes from one to four", (s) => {
+      say`The new square holds four unit squares, so its area is four.`,
+      show`the area under the square changes from one to four`((s) => {
         s.play(m.Transform(area, m.Text("area 4", { fontSize: 36 }).moveTo([0, -1.6])), { runTime: 0.8 });
       }),
     ];
@@ -69,11 +69,11 @@ The `theme` of the workspace gives their colours and text sizes. aula gives thei
 | Call | Description |
 | --- | --- |
 | `defineChapter({ heading, metaphor, rows })` | The chapter heading, the metaphor (the one picture that the chapter is built on), and `rows`: a function with no parameters that makes the objects of the chapter and returns the rows. |
-| `paragraph(check?)` | Starts a paragraph: one narration cue and one visual idea. `check` is for kits. Refer to [Paragraphs](#paragraphs). |
-| `say(text)` | The next words of the narration. The says of a paragraph are joined with one space. |
-| `show(note, (s) => { … })` | A move. The note says what changes on screen. The function changes it. The move belongs to the `say` above it. |
-| `show(note)` | An open move: no animation yet. It runs as a hold. `aula check` counts the open moves, and `aula render` stops while a move is open. |
-| `show(note, () => {})` | A hold: the picture does not change. |
+| `paragraph(notes?, check?)` | Starts a paragraph: one narration cue and one visual idea. `notes` and `check` are for kits. Refer to [Paragraphs](#paragraphs). |
+| ``say`text` `` | The next words of the narration. The says of a paragraph are joined with one space. |
+| ``show`note`((s) => { … })`` | A move. The note says what changes on screen. The function changes it. The move belongs to the `say` above it. |
+| ``show`note` `` | An open move: no animation yet. It runs as a hold. `aula check` counts the open moves, and `aula render` stops while a move is open. |
+| ``show`note`(() => {})`` | A hold: the picture does not change. |
 
 `s` is the scene of a move, as `self` in a Manim `construct`. Its type is `m.Scene`. A helper that plays takes it as a parameter: `const tidy = (s: m.Scene, leaving: m.Mobject[]) => …`.
 
@@ -100,7 +100,7 @@ aula calls `rows` again for each run, so no state stays between runs.
 
 A paragraph is one narration cue: its `say` texts joined with one space. The narration speaks the `say` texts as they are: aula does not read Markdown or LaTeX in them.
 
-`paragraph()` takes no notes. A kit can give it a check: `paragraph(check)`. The `paragraph({ sources, mechanism, labels })` of `@beff/aula-method` is such a row, with the checks of the method. aula calls the check when the rows are complete, and prints the findings that it returns. Refer to [Kits](./kits.md#editorial-rules).
+`paragraph()` takes no notes. A kit can give it notes (a record of strings and lists of strings, which `timeline` prints) and a check. The ``paragraph`mechanism`({ sources })`` of `@beff/aula-method` is such a row, with the checks of the method. aula calls the check when the rows are complete, and prints the findings that it returns. Refer to [Kits](./kits.md#editorial-rules).
 
 ## Timing on spoken words
 
@@ -117,7 +117,7 @@ The narration is the clock. You do not write times.
 
 ## Rules
 
-- Write each `paragraph`, `say` and `show` at the start of a line, with one string literal. Then `grep -n 'say("'` prints the script, `grep -n 'show("'` prints the storyboard, and `grep -n 'show(".*"),$'` prints the open moves.
-- The strings (`say` texts and notes) come first, and the functions after. The [production skill](../../packages/aula-method/SKILL.md) gives the steps and who edits what.
+- The text of a row is a tagged template on one line: ``say`…` ``, ``show`…` ``, ``show`…`((s) => { … })``. Write no `${…}` and no line break in it. Escape only a backtick, a backslash and `${`. A formatter does not move or change a template, so ``grep -n 'say`'`` prints the script, ``grep -n 'show`'`` prints the storyboard, and ``grep -n 'show`.*`,$'`` prints the open moves.
+- The texts (`say` texts and notes) come first, and the functions after. The [production skill](../../packages/aula-method/SKILL.md) gives the steps and who edits what.
 
-The types give the shapes: `rows` returns `Row[]`, and `s` exists only in a move. The order rules are `check` findings: a `say` or `show` before the first `paragraph`, a `show` between a `paragraph` and its first `say`, and a paragraph with no `say`. A `say`, `show` or `paragraph` call while a move runs is an error. `aula check` and `aula render` stop on these problems, with a diagnostic that gives the fix. Refer to [CLI](./cli.md#diagnostics).
+The types give the shapes: `rows` returns `Row[]`, `s` exists only in a move, and a row tag takes only a template: `say("…")` and ``say`…${x}…` `` do not compile. A `${…}` or a line break in the text is also an error when aula reads the chapter. The order rules are `check` findings: a `say` or `show` before the first `paragraph`, a `show` between a `paragraph` and its first `say`, and a paragraph with no `say`. A `say`, `show` or `paragraph` call while a move runs is an error. `aula check` and `aula render` stop on these problems, with a diagnostic that gives the fix. Refer to [CLI](./cli.md#diagnostics).

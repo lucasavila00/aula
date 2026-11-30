@@ -4,6 +4,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use aula_core::anim::{fade_in, fade_out};
+use aula_core::code::{Background, CodeOptions, Panel, code};
 use aula_core::color::WHITE;
 use aula_core::shapes::{ArrowOpts, arrow, rectangle};
 use aula_core::text::text;
@@ -76,7 +77,7 @@ impl FrameSink for Count {
 /// Returns what `finish` returned.
 fn written(s: &mut Chapter, between: &dyn Fn(&mut Chapter)) -> Result<(), Diagnostic> {
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
-    s.paragraph(&here!()).unwrap();
+    s.paragraph(&here!(), vec![]).unwrap();
     s.say(&here!(), "A line ends there.").unwrap();
     s.show(&here!(), "something appears").unwrap();
     between(s);
@@ -152,7 +153,7 @@ fn code_below_a_say_starts_on_its_first_word() {
     let start = std::cell::Cell::new(0.0);
     two_passes(&|s| {
         s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
-        s.paragraph(&here!()).unwrap();
+        s.paragraph(&here!(), vec![]).unwrap();
         s.say(&here!(), "A line ends there.").unwrap();
         s.say(&here!(), "It then restarts.").unwrap();
         start.set(s.time());
@@ -182,7 +183,7 @@ fn late_code_is_reported_at_its_say() {
     // "It" (frame 119, 5.9 s) comes while the 6 s hold runs; the play after it is late.
     let s = two_passes(&|s| {
         s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
-        s.paragraph(&here!()).unwrap();
+        s.paragraph(&here!(), vec![]).unwrap();
         s.say(&here!(), "A line ends there.").unwrap();
         s.hold(&here!(), 6.0);
         s.say(&here!(), "It then restarts.").unwrap();
@@ -269,6 +270,42 @@ fn overlap_and_crossings() {
     for w in ["text overlap: \"cash\" / \"debt\"", "arrow crosses text: \"bonds\""] {
         assert!(lines.iter().any(|l| l.ends_with(w)), "missing {w:?} in {lines:#?}");
     }
+}
+
+/// A code block with a long line 1 and a short line 2 (no line numbers), centred on the origin.
+fn code_block() -> Mob {
+    let line = |s: &str| vec![(s.to_string(), WHITE)];
+    let panel = Panel {
+        buff: 0.3,
+        fill: Color::hex("#222222"),
+        fill_opacity: 1.0,
+        stroke: WHITE,
+        stroke_width: 1.0,
+        corner_radius: 0.2,
+    };
+    let options = CodeOptions {
+        font_size: 24.0,
+        line_spacing: 0.5,
+        line_numbers: None,
+        background: Background::Rectangle,
+        panel,
+    };
+    code(&[line("export default defineChapter({"), line("f(x)")], &options)
+}
+
+#[test]
+fn a_label_in_the_empty_space_of_a_code_line_does_not_overlap() {
+    let block = code_block();
+    let lines = block.child(1);
+    let second = lines.child(1);
+    // Right of the short line 2, below the long line 1: inside the bounds of the code text.
+    let tag = label("tag", 18.0).next_to(&second, aula_core::RIGHT, 0.5);
+    assert!(tag.right() < lines.right(), "the tag must be inside the code text");
+    assert!(audit(vec![block.clone(), tag]).iter().all(|l| !l.contains("text overlap")));
+    // On the characters of line 2: an overlap.
+    let over = label("over", 18.0).move_to_mob(&second);
+    let found = audit(vec![block, over]);
+    assert!(found.iter().any(|l| l.contains("text overlap")), "{found:#?}");
 }
 
 #[test]

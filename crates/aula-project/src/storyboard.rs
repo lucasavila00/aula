@@ -51,13 +51,15 @@ fn move_times(narration: &Narration, index: usize, cue: usize, p: &ParagraphText
         .collect()
 }
 
-/// The timeline of chapter `index`: each `say` and move with its `chapter.js` line and
-/// its second after the chapter start.
+/// The timeline of chapter `index`: its heading and file, then each paragraph with its notes,
+/// and each `say` and move with its `chapter.js` line and its second after the chapter start.
 pub fn timeline(narration: &Narration, index: usize, text: &ChapterText) -> Vec<String> {
     let rate = narration.sample_rate;
     let start = narration.chapters[index].start_frame;
     let cues = narration.chapter_cues(index);
-    let mut out = vec![format!("{} ({:.1} s)", text.heading, narration.chapter_seconds(index))];
+    let file = text.place.as_ref().map_or("", |p| p.file.as_str());
+    let mut out =
+        vec![format!("{} ({:.1} s)  {file}", text.heading, narration.chapter_seconds(index))];
     for (n, p) in text.paragraphs.iter().enumerate() {
         let Some(cue) = cues.get(n + 1) else { break };
         let engine = cue.engine();
@@ -67,6 +69,9 @@ pub fn timeline(narration: &Narration, index: usize, text: &ChapterText) -> Vec<
             "{line:>5} {:6.1}s paragraph",
             (cue.speech_start() - start) as f64 / rate
         ));
+        for (key, values) in &p.notes {
+            out.push(format!("        {key}: {}", values.join(", ")));
+        }
         for (k, say) in p.says.iter().enumerate() {
             out.push(format!(
                 "{:>5} {:6.1}s   say  {}",
@@ -121,7 +126,7 @@ pub fn check(texts: &[ChapterText], narration: &Narration) -> Vec<Diagnostic> {
                 push(
                     at,
                     "the paragraph has no move".into(),
-                    "add a show(\"…\") with what changes on screen",
+                    "add a show`…` with what changes on screen",
                 );
             }
             let times = move_times(narration, index, k + 1, p);
@@ -156,6 +161,7 @@ mod tests {
     fn paragraph(says: &[&str], moves: &[(usize, &str)]) -> ParagraphText {
         ParagraphText {
             place: Some(at()),
+            notes: vec![],
             says: says.iter().map(|t| Say { place: at(), text: t.to_string() }).collect(),
             moves: moves
                 .iter()
@@ -206,6 +212,22 @@ mod tests {
         assert!(messages[0].contains("after the move before"), "{messages:?}");
         assert_eq!(messages[1], "the paragraph has no move");
         assert_eq!(messages.len(), 2);
+    }
+
+    #[test]
+    fn timeline_prints_the_file_and_the_notes() {
+        let mut p = paragraph(&["A square joins the row."], &[(0, "a square appears")]);
+        p.notes = vec![
+            ("mechanism".into(), vec!["the row grows.".into()]),
+            ("labels".into(), vec!["row".into(), "$250,000".into()]),
+        ];
+        let texts = [chapter(vec![p])];
+        let lines = timeline(&estimate(&texts), 1, &texts[0]);
+        assert!(lines[0].starts_with("Funding ("), "{lines:?}");
+        assert!(lines[0].ends_with(")  chapter.js"), "{lines:?}");
+        assert!(lines[1].ends_with("s paragraph"), "{lines:?}");
+        assert_eq!(lines[2], "        mechanism: the row grows.");
+        assert_eq!(lines[3], "        labels: row, $250,000");
     }
 
     #[test]

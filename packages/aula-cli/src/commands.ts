@@ -39,6 +39,7 @@ import {
   estimate,
   narrationFolder,
   narrationOrEstimate,
+  openCount,
   openMoves,
   placeText,
   scriptView,
@@ -205,7 +206,8 @@ interface Checked {
 
 /** `check` on one project: the text rules on every chapter, then the code of chapters `only`
  * (all when null) with every engine and kit check, on the narration of the current text from
- * the cache, or on the estimate. It draws no frames. */
+ * the cache, or on the estimate. It counts the open moves of chapters `only`. It draws no
+ * frames. */
 async function checkProject(
   capabilities: Capabilities<EngineCapability | FsCapability | RenderCapability | RunnerCapability>,
   workspace: Workspace,
@@ -234,9 +236,9 @@ async function checkProject(
     ...warnings,
     ...(await withSources(capabilities, workspace.root, capabilities.engine.check(all, n.json))),
   ];
-  const open = all.reduce((sum, t) => sum + openMoves(t).length, 0);
-  if (findings.some(isError)) return result(findings, open, n);
   const targets = only ?? project.names.map((_, i) => i);
+  const open = openCount(all, targets);
+  if (findings.some(isError)) return result(findings, open, n);
   // Each chapter reports its own errors.
   const drawn = await Promise.all(targets.map((index) => drawChapter(capabilities, workspace, project, index, n)));
   const results = drawn.map((d) => d.findings);
@@ -454,7 +456,7 @@ export async function render(
       openMoves(t).map((m) =>
         error(`show: the move "${m.note}" has no animation yet`, {
           location: m.place,
-          hint: "give the show its move, show(note, (s) => { … }), or make it a hold, show(note, () => {})",
+          hint: "give the show its move, show`note`((s) => { … }), or make it a hold, show`note`(() => {})",
         }),
       ),
     );

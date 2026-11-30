@@ -23,9 +23,9 @@ function check(sources: string[]): string[] {
     heading: "Two squares",
     metaphor: "a square tiled with unit squares",
     rows: () => [
-      paragraph({ sources, mechanism: "the area grows four times.", labels: [] }),
-      say("A square with sides of two holds four unit squares."),
-      show("a square appears", (s) => {
+      paragraph`the area grows four times.`({ sources }),
+      say`A square with sides of two holds four unit squares.`,
+      show`a square appears`((s) => {
         s.play(m.FadeIn(m.Square({ sideLength: 2 })), { runTime: 0.5 });
       }),
     ],
