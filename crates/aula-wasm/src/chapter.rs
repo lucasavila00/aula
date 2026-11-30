@@ -7,7 +7,7 @@ use aula_core::Mob;
 use aula_engine::{Chapter, Header, Meta, Options, Play, theme};
 use aula_lottie::{Recorder, Recording};
 
-use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location};
+use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note};
 use crate::bindings::exports::aula::engine::engine::{
     AnimationBorrow, GuestChapter, MobjectBorrow, Theme,
 };
@@ -143,8 +143,9 @@ impl GuestChapter for ChapterRes {
         })
     }
 
-    fn paragraph(&self, at: Location) -> Result<(), Diagnostic> {
-        self.row("paragraph", |c| c.paragraph(&place(&at)))
+    fn paragraph(&self, at: Location, notes: Vec<Note>) -> Result<(), Diagnostic> {
+        let notes = notes.into_iter().map(|n| (n.key, n.values)).collect();
+        self.row("paragraph", |c| c.paragraph(&place(&at), notes))
     }
 
     fn say(&self, at: Location, text: String) -> Result<(), Diagnostic> {

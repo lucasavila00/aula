@@ -456,7 +456,7 @@ export async function render(
       openMoves(t).map((m) =>
         error(`show: the move "${m.note}" has no animation yet`, {
           location: m.place,
-          hint: "give the show its move, show(note, (s) => { … }), or make it a hold, show(note, () => {})",
+          hint: "give the show its move, show`note`((s) => { … }), or make it a hold, show`note`(() => {})",
         }),
       ),
     );

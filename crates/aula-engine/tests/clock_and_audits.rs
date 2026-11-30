@@ -77,7 +77,7 @@ impl FrameSink for Count {
 /// Returns what `finish` returned.
 fn written(s: &mut Chapter, between: &dyn Fn(&mut Chapter)) -> Result<(), Diagnostic> {
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
-    s.paragraph(&here!()).unwrap();
+    s.paragraph(&here!(), vec![]).unwrap();
     s.say(&here!(), "A line ends there.").unwrap();
     s.show(&here!(), "something appears").unwrap();
     between(s);
@@ -153,7 +153,7 @@ fn code_below_a_say_starts_on_its_first_word() {
     let start = std::cell::Cell::new(0.0);
     two_passes(&|s| {
         s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
-        s.paragraph(&here!()).unwrap();
+        s.paragraph(&here!(), vec![]).unwrap();
         s.say(&here!(), "A line ends there.").unwrap();
         s.say(&here!(), "It then restarts.").unwrap();
         start.set(s.time());
@@ -183,7 +183,7 @@ fn late_code_is_reported_at_its_say() {
     // "It" (frame 119, 5.9 s) comes while the 6 s hold runs; the play after it is late.
     let s = two_passes(&|s| {
         s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
-        s.paragraph(&here!()).unwrap();
+        s.paragraph(&here!(), vec![]).unwrap();
         s.say(&here!(), "A line ends there.").unwrap();
         s.hold(&here!(), 6.0);
         s.say(&here!(), "It then restarts.").unwrap();

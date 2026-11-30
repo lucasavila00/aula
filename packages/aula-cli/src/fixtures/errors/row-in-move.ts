@@ -5,9 +5,10 @@ export default defineChapter({
   metaphor: "a sheet",
   rows: () => [
     paragraph(),
-    say("Words."),
-    show("a hold", () => {
-      say("More words.");
+    say`Words.`,
+    show`a hold`(() => {
+      // oxlint-disable-next-line no-unused-expressions -- the error of this fixture: a row in a move
+      say`More words.`;
     }),
   ],
 });

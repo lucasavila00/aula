@@ -8,7 +8,7 @@ aula has three packages:
 
 - `@beff/aula` is the engine. Chapters and kits import it.
 - `@beff/aula-cli` is the `aula` command. It narrates, checks, renders and serves the web player.
-- `@beff/aula-method` is the production method: the skill (`SKILL.md`), the rules, the review rubric and the `paragraph({ sources, mechanism, labels })` checks.
+- `@beff/aula-method` is the production method: the skill (`SKILL.md`), the rules, the review rubric and the ``paragraph`mechanism`({ sources })`` checks.
 
 ```bash
 pnpm add @beff/aula @beff/aula-cli @beff/aula-method
@@ -69,7 +69,7 @@ export default defineProject({
 });
 ```
 
-Write the script and the storyboard notes first, with no animation code. Each `show(note)` with no function is an open move: it has no animation yet:
+Write the script and the storyboard notes first, with no animation code. Each ``show`note` `` with no function is an open move: it has no animation yet:
 
 ```ts
 import { defineChapter, paragraph, say, show } from "@beff/aula";
@@ -79,14 +79,14 @@ export default defineChapter({
   metaphor: "a square tiled with unit squares.",
   rows: () => [
     paragraph(),
-    say("A square with sides of one unit has an area of one."),
-    show("a yellow unit square fades in, with its area under it"),
+    say`A square with sides of one unit has an area of one.`,
+    show`a yellow unit square fades in, with its area under it`,
 
     paragraph(),
-    say("Now double the length of each side."),
-    show("three more unit squares grow beside it, into a square of side two"),
-    say("The new square holds four unit squares, so its area is four."),
-    show("the area under the square changes from one to four"),
+    say`Now double the length of each side.`,
+    show`three more unit squares grow beside it, into a square of side two`,
+    say`The new square holds four unit squares, so its area is four.`,
+    show`the area under the square changes from one to four`,
   ],
 });
 ```
@@ -106,7 +106,7 @@ pnpm aula script first-video-draft
 pnpm aula timeline first-video-draft
 ```
 
-`script` prints the narration text, and `timeline` prints each `say` and move with its line and its second.
+`script` prints the narration text, and `timeline` prints each paragraph with its notes, and each `say` and move with its line and its second.
 
 ## Play it in the web player
 
@@ -118,7 +118,7 @@ pnpm aula web
 
 ## Animate the moves
 
-Give each `show` its move: `show(note, (s) => { … })`. Do not change the strings. Objects for the whole chapter go before `return [` in `rows`. The finished chapter of this example is in the [README](../../README.md#a-chapter). Check one chapter, then look at its pictures:
+Give each `show` its move: ``show`note`((s) => { … })``. Do not change the texts. Objects for the whole chapter go before `return [` in `rows`. The finished chapter of this example is in the [README](../../README.md#a-chapter). Check one chapter, then look at its pictures:
 
 ```bash
 pnpm aula narrate first-video

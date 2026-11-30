@@ -32,8 +32,12 @@ interface types {
   record say { place: location, text: string }
   /// One move: an open move (done false) or a move with a function (done true), after say number `say`.
   record move { place: location, note: string, done: bool, say: u32 }
+  /// One note of a paragraph: a key and its values, which `timeline` prints.
+  record note { key: string, values: list<string> }
   record paragraph-text {
     place: option<location>,
+    /// The notes of the `paragraph` row, in order.
+    notes: list<note>,
     says: list<say>,
     moves: list<move>,
   }
@@ -65,7 +69,7 @@ interface host {
 }
 
 interface engine {
-  use types.{point, color, diagnostic, location, chapter-text};
+  use types.{point, color, diagnostic, location, note, chapter-text};
 
   enum rate-func { linear, smooth, rush-into, rush-from, slow-into, double-smooth, there-and-back }
 
@@ -308,7 +312,7 @@ interface engine {
     title-card: func() -> result<_, diagnostic>;
     /// The chapter header: its heading and metaphor, before the body.
     header: func(place: location, heading: string, metaphor: string) -> result<_, diagnostic>;
-    paragraph: func(place: location) -> result<_, diagnostic>;
+    paragraph: func(place: location, notes: list<note>) -> result<_, diagnostic>;
     say: func(place: location, text: string) -> result<_, diagnostic>;
     show: func(place: location, note: string) -> result<_, diagnostic>;
     open: func(place: location, note: string) -> result<_, diagnostic>;

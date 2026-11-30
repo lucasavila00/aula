@@ -5,8 +5,8 @@ export default defineChapter({
   metaphor: "a sheet",
   rows: () => [
     paragraph(),
-    say("Words."),
-    show("a circle", (s) => {
+    say`Words.`,
+    show`a circle`((s) => {
       const circle = m.Circle();
       circle.addUpdater(
         () => {
