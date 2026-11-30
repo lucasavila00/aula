@@ -99,7 +99,6 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **Colours** are `"#RRGGBB"` strings. The engine has only `m.WHITE`, `m.BLACK` and `m.YELLOW`. The palette of your kit gives the other colours.
 - **Text** uses the house font, Nunito Sans. `MathTex` and `Tex` use MathJax and its TeX font. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
 - **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the engine with the `theme` of the workspace. Refer to [Kits](./kits.md#themes).
-- **Kit hooks:** `setCheck` adds a kit rule on the picture. Refer to [Kits](./kits.md#domain-checks).
 - **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `takePath`, `becomePointsOf`, and the names in the "Not in Manim" row.
 - **An animation plays one time.** Make a new animation for each `s.play` (`E-JS-ANIM-USED`).
 

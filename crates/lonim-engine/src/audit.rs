@@ -1,5 +1,5 @@
-//! The layout audits: `audit` after every animation, `audit_still` on held frames, and
-//! the BRIEF check (`note_removed`).
+//! The layout audits: `audit` after every animation, and the BRIEF check
+//! (`note_removed`).
 
 use std::collections::HashMap;
 
@@ -37,7 +37,6 @@ fn code(key: &str) -> &'static str {
         "frame" => "W-LINT-OFF-FRAME",
         "arrow" => "W-LINT-ARROW-CROSSES-TEXT",
         "overlap" => "W-LINT-OVERLAP",
-        "sheet" => "W-LINT-COMPONENT",
         _ => unreachable!("no code for the layout key {key}"),
     }
 }
@@ -224,20 +223,6 @@ impl Chapter {
                         format!("{s} text overlap: {} / {}", py_repr(&ta), py_repr(&tb)),
                     );
                 }
-            }
-        }
-    }
-
-    /// Checks for a frame that stays on screen for `seconds`: component problems
-    /// (balance sheets).
-    pub(crate) fn audit_still(&mut self, seconds: f64) {
-        let s = stamp(self.time());
-        for m in self.family_members() {
-            if let Some(problem) = m.component().and_then(|c| c.still_problem()) {
-                self.layout.setdefault(
-                    format!("sheet|{}|{problem}", m.id()),
-                    format!("{s} {problem} for {seconds:.1}s"),
-                );
             }
         }
     }
