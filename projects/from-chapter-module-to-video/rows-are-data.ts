@@ -37,7 +37,9 @@ export default defineChapter({
     show(
       "the project box sits inside a larger entry box, and a small package.json tile points an arrow at the entry box",
     ),
-    say("The command line tool imports only that entry module, and with it every module that it imports."),
+    say(
+      "To find the chapters, the command line tool imports that entry module, and with it every module that it imports.",
+    ),
     show(
       "a blue Node box at the left sends an arrow into the entry box; the project box, then each chapter tile, turns from outline to solid in import order",
     ),
