@@ -10,7 +10,7 @@ use lonim_core::shapes::{ArrowOpts, arrow, line, rectangle};
 use lonim_core::text::text;
 use lonim_core::{Color, Mob};
 use lonim_engine::{
-    Chapter, ChapterText, Diagnostic, FrameSink, Meta, Options, Paragraph, Scene, Theme, Timed,
+    Chapter, ChapterText, Diagnostic, FrameSink, Meta, Options, Scene, Theme, Timed,
 };
 
 /// The place of the call: this test file and line.
@@ -79,13 +79,9 @@ impl FrameSink for Count {
 /// The chapter of `meta()` as a scene: the heading, then one paragraph of two `say`
 /// rows. `between` runs after the first `say` ("A bank owns loans.").
 /// Returns what `finish` returned.
-fn written(s: &mut Scene, labels: &[&str], between: &dyn Fn(&mut Scene)) -> Result<(), Diagnostic> {
+fn written(s: &mut Scene, between: &dyn Fn(&mut Scene)) -> Result<(), Diagnostic> {
     s.chapter(&here!(), Chapter { heading: "A heading", metaphor: "a sheet" });
-    s.paragraph(
-        &here!(),
-        Paragraph { sources: &["a.md"], mechanism: "loans and deposits", labels },
-    )
-    .unwrap();
+    s.paragraph(&here!()).unwrap();
     s.say(&here!(), "A bank owns loans.").unwrap();
     s.show(&here!(), "something appears").unwrap();
     between(s);
@@ -94,31 +90,29 @@ fn written(s: &mut Scene, labels: &[&str], between: &dyn Fn(&mut Scene)) -> Resu
     s.finish()
 }
 
-fn text_with(labels: &[&str], between: &dyn Fn(&mut Scene)) -> ChapterText {
+fn text_with(between: &dyn Fn(&mut Scene)) -> ChapterText {
     let mut s = Scene::text_pass(1, 2, theme());
-    written(&mut s, labels, between).unwrap();
+    written(&mut s, between).unwrap();
     s.text().clone()
 }
 
-fn text_of(labels: &[&str]) -> ChapterText {
-    text_with(labels, &|_| {})
+fn text_of() -> ChapterText {
+    text_with(&|_| {})
 }
 
 /// Runs `between` in the render pass of [`written`] (lint mode unless `sink`).
 fn run(
-    labels: &[&str],
     cues: Option<&str>,
     sink: Option<Box<dyn FrameSink>>,
     between: &dyn Fn(&mut Scene),
 ) -> Scene {
-    let (s, finished) = run_finish(labels, cues, sink, between);
+    let (s, finished) = run_finish(cues, sink, between);
     finished.unwrap();
     s
 }
 
 /// [`run`], returning what `finish` returned.
 fn run_finish(
-    labels: &[&str],
     cues: Option<&str>,
     sink: Option<Box<dyn FrameSink>>,
     between: &dyn Fn(&mut Scene),
@@ -127,33 +121,12 @@ fn run_finish(
         fps: 15.0,
         lint: sink.is_none(),
         cues: cues.map(String::from),
-        text: Some(text_with(labels, between)),
+        text: Some(text_with(between)),
     };
     let mut s = Scene::new(&meta(), 1, theme(), options, sink).unwrap();
-    let finished = written(&mut s, labels, between);
+    let finished = written(&mut s, between);
     (s, finished)
 }
-
-const ALL: &[&str] = &[
-    "loans",
-    "cash",
-    "debt",
-    "bonds",
-    "stock",
-    "x0",
-    "x1",
-    "x2",
-    "x3",
-    "x4",
-    "x5",
-    "x6",
-    "x7",
-    "tiny",
-    "edge",
-    "raw",
-    "one two three four",
-    "owns loans it",
-];
 
 fn layout(s: &Scene) -> Vec<String> {
     s.report().iter().filter(|d| d.code != "W-LINT-LATE").map(|d| d.message.clone()).collect()
@@ -163,10 +136,10 @@ fn layout(s: &Scene) -> Vec<String> {
 fn chapter_has_exactly_its_frames() {
     for fps in [15.0, 5.0] {
         let count = Rc::new(RefCell::new(0));
-        let options = Options { fps, lint: false, cues: None, text: Some(text_of(&["loans"])) };
+        let options = Options { fps, lint: false, cues: None, text: Some(text_of()) };
         let mut s =
             Scene::new(&meta(), 1, theme(), options, Some(Box::new(Count(count.clone())))).unwrap();
-        written(&mut s, &["loans"], &|s| s.play(&here!(), fade_in(&label("loans", 21.0)))).unwrap();
+        written(&mut s, &|s| s.play(&here!(), fade_in(&label("loans", 21.0)))).unwrap();
         // round(288000/24000*fps) - round(48000/24000*fps)
         let expected = (12.0 * fps).round() as usize - (2.0 * fps).round() as usize;
         assert_eq!(*count.borrow(), expected);
@@ -189,8 +162,7 @@ fn code_below_a_say_starts_on_its_first_word() {
     let start = std::cell::Cell::new(0.0);
     two_passes(&|s| {
         s.chapter(&here!(), Chapter { heading: "A heading", metaphor: "a sheet" });
-        s.paragraph(&here!(), Paragraph { sources: &["a.md"], mechanism: "m", labels: ALL })
-            .unwrap();
+        s.paragraph(&here!()).unwrap();
         s.say(&here!(), "A bank owns loans.").unwrap();
         s.say(&here!(), "It owes deposits.").unwrap();
         start.set(s.time());
@@ -203,12 +175,11 @@ fn code_below_a_say_starts_on_its_first_word() {
 
 #[test]
 fn the_text_pass_collects_script_and_storyboard() {
-    let text = text_of(&["loans"]);
+    let text = text_of();
     assert_eq!(text.heading, "A heading");
     assert_eq!(text.metaphor, "a sheet");
     let p = &text.paragraphs[0];
     assert_eq!(p.text(), "A bank owns loans. It owes deposits.");
-    assert_eq!(p.sources, ["a.md"]);
     assert_eq!(p.moves.len(), 2);
     assert!(p.moves[0].done && !p.moves[1].done);
     assert_eq!(p.moves[1].say, Some(1));
@@ -221,8 +192,7 @@ fn late_code_is_reported_at_its_say() {
     // "It" (frame 119, 5.9 s) comes while the 6 s hold runs; the play after it is late.
     let s = two_passes(&|s| {
         s.chapter(&here!(), Chapter { heading: "A heading", metaphor: "a sheet" });
-        s.paragraph(&here!(), Paragraph { sources: &["a.md"], mechanism: "m", labels: ALL })
-            .unwrap();
+        s.paragraph(&here!()).unwrap();
         s.say(&here!(), "A bank owns loans.").unwrap();
         s.hold(&here!(), 6.0);
         s.say(&here!(), "It owes deposits.").unwrap();
@@ -239,7 +209,7 @@ fn late_code_is_reported_at_its_say() {
 
 #[test]
 fn overrun_fails() {
-    let (_, finished) = run_finish(ALL, None, None, &|s| s.hold(&here!(), 20.0));
+    let (_, finished) = run_finish(None, None, &|s| s.hold(&here!(), 20.0));
     let error = finished.unwrap_err();
     assert_eq!(error.code, "E-SCENE-OVERRUN", "{error:?}");
     assert!(error.message.contains("overran its narration"), "{error:?}");
@@ -247,7 +217,7 @@ fn overrun_fails() {
 
 #[test]
 fn stale_narration_fails() {
-    let mut text = text_of(ALL);
+    let mut text = text_of();
     text.paragraphs[0].says[1].text.push_str(" More.");
     let options = Options { fps: 15.0, lint: true, cues: None, text: Some(text) };
     let Err(error) = Scene::new(&meta(), 1, theme(), options, None) else {
@@ -260,23 +230,19 @@ fn stale_narration_fails() {
 #[test]
 fn cue_window_draws_only_its_cues() {
     let count = Rc::new(RefCell::new(0));
-    let s = run(ALL, Some("1"), Some(Box::new(Count(count.clone()))), &|_| {});
+    let s = run(Some("1"), Some(Box::new(Count(count.clone()))), &|_| {});
     // cue 1 starts at sample 96000 (frame 60, chapter frame 30) and runs to the end (150).
     assert_eq!(*count.borrow(), 150 - 30);
     assert_eq!(s.window_start(), Some(2.0));
 }
 
 /// Plays `objects` in after "A bank owns loans.", holds 2 s, and returns the LAYOUT lines.
-fn audit_with(labels: &[&str], objects: Vec<Mob>) -> Vec<String> {
-    let s = run(labels, None, None, &|s| {
+fn audit(objects: Vec<Mob>) -> Vec<String> {
+    let s = run(None, None, &|s| {
         s.play(&here!(), objects.iter().map(fade_in).collect::<Vec<_>>().run_time(0.5));
         s.hold(&here!(), 2.0);
     });
     layout(&s)
-}
-
-fn audit(objects: Vec<Mob>) -> Vec<String> {
-    audit_with(ALL, objects)
 }
 
 #[test]
@@ -287,7 +253,7 @@ fn clean_frame_has_no_warnings() {
 
 #[test]
 fn messages_name_the_scene_line() {
-    let s = run(ALL, None, None, &|s| {
+    let s = run(None, None, &|s| {
         let objects = [rectangle(9.0, 4.0), label("edge", 21.0).move_to([7.0, -1.5])];
         s.play(&here!(), objects.iter().map(fade_in).collect::<Vec<_>>().run_time(0.5));
         s.hold(&here!(), 2.0);
@@ -300,15 +266,6 @@ fn messages_name_the_scene_line() {
             .is_some_and(|l| l.file.ends_with("clock_and_audits.rs") && l.line > 0)),
         "{:#?}",
         s.report()
-    );
-}
-
-#[test]
-fn labels_must_be_in_the_paragraph() {
-    let lines = audit_with(&["loans"], vec![rectangle(9.0, 4.0), label("cash", 21.0)]);
-    assert!(
-        lines.iter().any(|l| l.ends_with("label not in the paragraph's labels: 'cash'")),
-        "{lines:#?}"
     );
 }
 
@@ -393,7 +350,7 @@ fn ghosts_duplicates_and_crowds() {
 
 #[test]
 fn brief_and_small_canvas() {
-    let s = run(ALL, None, None, &|s| {
+    let s = run(None, None, &|s| {
         let note = label("cash", 21.0);
         s.play(&here!(), fade_in(&note));
         s.play(&here!(), fade_out(&note));

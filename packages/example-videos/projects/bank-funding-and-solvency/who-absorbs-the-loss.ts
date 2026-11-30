@@ -48,7 +48,7 @@ export default defineScene(
   (s) => {
     const schematic = kit.note("schematic units");
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [EPISODE_346, EPISODE_346_TRANSCRIPT],
       mechanism: "depositors are paid first and shareholders last; losses hit the bottom of the order first.",
       labels: [
@@ -113,7 +113,7 @@ export default defineScene(
     );
     s.remove(hit);
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [EPISODE_346, EPISODE_346_TRANSCRIPT],
       mechanism: "a business can survive while its old shares are cancelled.",
       labels: ["General Motors", "business", "old shares", "holder", "schematic units", "Host's order", "shareholders"],
@@ -176,7 +176,7 @@ export default defineScene(
     s.show("a holder figure linked to the old shares rung receives nothing; the link drops");
     s.play(link.animate.shift(m.mul(m.DOWN, 0.4)).setOpacity(0), { runTime: 0.8 });
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [EPISODE_345, EPISODE_345_TRANSCRIPT],
       mechanism:
         "The host's plan split Credit Suisse into pieces for several buyers, to avoid one oversized Swiss bank.",
@@ -241,7 +241,7 @@ export default defineScene(
     });
     s.play(m.Create(level), { runTime: 1 });
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [EPISODE_345, WIKI],
       mechanism: "FINMA moved the whole bank into UBS, with public money, and services continued.",
       labels: ["FINMA", "UBS", "March 19", "public support", "customers", "schematic units", "Credit Suisse"],
@@ -294,7 +294,7 @@ export default defineScene(
     s.play(m.FadeIn(cust), { runTime: 0.6 });
     s.add(service);
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [EPISODE_345, EPISODE_346, WIKI],
       mechanism:
         "the AT1 rung was erased to zero by FINMA acting on a clause in those bonds' own contract, while Tier 2 stayed whole; rank alone did not decide the loss.",

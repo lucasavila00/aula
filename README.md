@@ -7,7 +7,7 @@ lonim makes narrated explainer videos from TypeScript scenes. A scene holds the 
 - **The script is the clock**: each `s.say` is the next words of the narration. The code below a `say` starts on its first spoken word. You do not write times.
 - **Manim names**: everything Manim is `m.<ManimName>`: `m.Circle`, `m.FadeIn`, `m.UP`. If you know Manim, you know the API. Refer to [API](./docs/api.md).
 - **Agent-first**: each `say`, `show` and `todo` is on its own line, so `grep` prints the script. Every problem is a diagnostic with a stable code and a `file:line:col` address. `--json` gives the same diagnostics as data. Refer to [Errors](./docs/errors.md).
-- **Checks for teaching**: `lonim check` and `lonim lint` find slide patterns, labels that repeat the narration, objects that show too briefly, overlaps and late moves. They draw no frames.
+- **Checks for teaching**: `lonim check` and `lonim lint` find moves that come too close, objects that show too briefly, overlaps and late moves. A kit adds its own rules, for example labels that repeat the narration. They draw no frames.
 - **Reproducible**: the engine is Rust, compiled to a WebAssembly component. A native tool draws the Lottie frames on the CPU. The CPU paths of narration and rendering give the same output on each run.
 - **Your own kit**: lonim has no domain components. Each workspace writes a kit of plain functions. Refer to [Kits](./docs/kits.md).
 
@@ -37,7 +37,7 @@ export default defineScene(
     });
     s.add(sheet);
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [README],
       mechanism: "what a bank owns stands on the left, what it owes on the right.",
       labels: ["loans", "deposits", "equity"],
@@ -49,7 +49,7 @@ export default defineScene(
     s.show("a deposits block slides under the equity, which shrinks to the gap above it");
     s.play(sheet.to({ assets: LOANS, liabilities: DEPOSITS }), { runTime: 0.8 });
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: ["recap"],
       mechanism: "equity is the difference between the columns.",
       labels: ["loans", "deposits", "equity"],

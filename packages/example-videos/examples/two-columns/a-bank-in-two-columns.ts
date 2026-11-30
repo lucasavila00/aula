@@ -20,7 +20,7 @@ export default defineScene(
     });
     s.add(sheet);
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [README],
       mechanism: "what a bank owns stands on the left, what it owes on the right.",
       labels: ["loans", "deposits", "equity"],
@@ -32,7 +32,7 @@ export default defineScene(
     s.show("a deposits block slides under the equity, which shrinks to the gap above it");
     s.play(sheet.to({ assets: LOANS, liabilities: DEPOSITS }), { runTime: 0.8 });
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: ["recap"],
       mechanism: "equity is the difference between the columns.",
       labels: ["loans", "deposits", "equity"],

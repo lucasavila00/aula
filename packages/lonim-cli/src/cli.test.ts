@@ -7,7 +7,6 @@ import { defineProject, defineScene } from "@beff/lonim";
 import { describe, expect, test } from "vitest";
 
 import type { FsCapability } from "./capabilities.ts";
-import { spoken } from "./guard.ts";
 import { subtitles } from "./media.ts";
 import { cueWindow, parseNarration } from "./narration.ts";
 import { Progress, clock } from "./progress.ts";
@@ -65,25 +64,6 @@ describe("lonim CLI", () => {
     expect(() => defineProject({ title: "T", article: "", chapters: ["01-a/scene.ts"] })).toThrow(
       'chapter 1 is the string "01-a/scene.ts", not a scene made by defineScene',
     );
-  });
-
-  test("the guard reads each paragraph's spoken text without running the scene", () => {
-    const scene = [
-      'export default defineScene({ heading: "h", metaphor: "m" }, (s) => {',
-      '  s.paragraph({ sources: [], mechanism: "m", labels: [] });',
-      '  s.say("A \\"bank\\" owns loans.");',
-      '  // s.say("not this");',
-      "  s.say(",
-      "    'It owes deposits.',",
-      "  );",
-      '  s.paragraph({ sources: [], mechanism: "m", labels: [] });',
-      "  s.say(`So \\u00e9.`);",
-      "});",
-    ].join("\n");
-    expect(spoken(scene)).toEqual([
-      { line: 2, text: 'A "bank" owns loans. It owes deposits.' },
-      { line: 8, text: "So é." },
-    ]);
   });
 
   test("subtitles follow the cue speech", () => {

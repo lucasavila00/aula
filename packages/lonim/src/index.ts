@@ -7,12 +7,4 @@
 // The other exports are for the runner (runScene, runTitle) and its types.
 export * as m from "./manim.ts";
 export { defineProject, defineScene, isProjectDefinition, isSceneDefinition, runScene, runTitle } from "./engine.ts";
-export type {
-  Chapter,
-  Paragraph,
-  Pass,
-  ProjectDefinition,
-  ProjectFields,
-  SceneDefinition,
-  SceneRun,
-} from "./engine.ts";
+export type { Chapter, Pass, ProjectDefinition, ProjectFields, Scene, SceneDefinition, SceneRun } from "./engine.ts";

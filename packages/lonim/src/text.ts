@@ -1,4 +1,4 @@
-// The engine's pure text rules (crates/lonim-project, lonim-narrate): script, storyboard
+// The engine's pure text rules (crates/lonim-project): script, narration script, storyboard
 // view, check, timeline, narration estimate, and the one diagnostic text format.
 import { engine } from "./generated/lonim.js";
 import type { Diagnostic, Location, ChapterText } from "./generated/interfaces/lonim-engine-types.js";
@@ -8,16 +8,23 @@ export type { Diagnostic, Location, ChapterText };
 export type { Frame, Move, ParagraphText, Related, Say, Severity } from "./generated/interfaces/lonim-engine-types.js";
 export type { Theme } from "./generated/interfaces/lonim-engine-engine.js";
 
-/** `# <title>` and each chapter's Markdown; with `places`, the scene line of each heading and paragraph. */
-export function scriptMarkdown(title: string, texts: readonly ChapterText[], places: boolean): string {
-  return engine.scriptMarkdown(title, [...texts], places);
+/** `# <title>` and each chapter's Markdown, with the scene line of each heading and paragraph:
+ * for people to read. */
+export function scriptMarkdown(title: string, texts: readonly ChapterText[]): string {
+  return engine.scriptMarkdown(title, [...texts]);
+}
+
+/** The narration script (JSON text): `{"cues": [{"text", "kind", "place"}]}`, the title, then
+ * each chapter's heading and paragraphs. */
+export function narrationScript(title: string, texts: readonly ChapterText[]): string {
+  return engine.narrationScript(title, [...texts]);
 }
 
 export function storyboardView(header: string, texts: readonly ChapterText[]): string {
   return engine.storyboardView(header, [...texts]);
 }
 
-/** The GUIDE.md rules on the texts against a narration (JSON text). */
+/** The engine's rules on the texts against a narration (JSON text). */
 export function check(texts: readonly ChapterText[], narrationJson: string): Diagnostic[] {
   return call(() => engine.check([...texts], narrationJson));
 }
@@ -31,9 +38,9 @@ export function timeline(narrationJson: string, index: number, text: ChapterText
   return call(() => engine.timeline(narrationJson, index, text));
 }
 
-/** The narration estimated from a script (JSON text, `"estimated": true`). */
-export function estimateNarration(markdown: string): string {
-  return call(() => engine.estimateNarration(markdown));
+/** The narration estimated from the texts (JSON text, `"estimated": true`). */
+export function estimateNarration(title: string, texts: readonly ChapterText[]): string {
+  return engine.estimateNarration(title, [...texts]);
 }
 
 /** The index of the paragraph that holds scene line `line`. */

@@ -32,7 +32,7 @@ export default defineScene(
       .moveTo([-4.8, 2.15]);
     const holdersLabel = m.Text("holders", { fontSize: 19, color: kit.INK }).nextTo(holders, m.RIGHT, { buff: 0.2 });
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [EPISODE_346, EPISODE_346_TRANSCRIPT],
       mechanism:
         "The host read the clause as closing every route: the bonds go to zero and holders cannot sue, unlike Argentine holdouts.",
@@ -83,7 +83,7 @@ export default defineScene(
       runTime: 0.7,
     });
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [EPISODE_346, WIKI],
       mechanism: "the clause did exist and was applied, but the court route was open: about 230 appeals were recorded.",
       labels: [
@@ -153,7 +153,7 @@ export default defineScene(
       { runTime: 1 },
     );
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [WIKI],
       mechanism: "filing appeals proves the route is open, not that it will succeed; the two outcomes stay empty.",
       labels: ["AT1", "court", "appeal succeeds", "appeal fails", "schematic units", "prospectus", "holders"],
@@ -208,7 +208,7 @@ export default defineScene(
       runTime: 0.8,
     });
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: ["recap"],
       mechanism:
         "the three questions sit on different parts of the video's core objects: cash and the cushion on the balance sheet, protection in the insurance slot, investors on the claims ladder.",

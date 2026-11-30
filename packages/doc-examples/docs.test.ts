@@ -37,7 +37,7 @@ test("relative links point to files that exist", () => {
 
 // Codes in the code that are not diagnostics a user sees: the engine's internal callback
 // signal, the placeholder in a message and the test fixture's own code.
-const NOT_LISTED = new Set(["E-JS-CALLBACK", "E-KIT-SOMETHING", "E-KIT-UNKNOWN-THING"]);
+const NOT_LISTED = new Set(["E-JS-CALLBACK", "E-KIT-SOMETHING", "E-KIT-UNKNOWN-THING", "W-KIT-SOMETHING"]);
 
 function codeFiles(folder: string, extension: string): string[] {
   return readdirSync(path.join(ROOT, folder), { withFileTypes: true, recursive: true })

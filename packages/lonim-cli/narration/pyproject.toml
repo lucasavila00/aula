@@ -6,9 +6,7 @@ version = "0.0.0"
 description = "Kokoro narration with word timings for lonim."
 requires-python = ">=3.11"
 dependencies = [
-    "imageio-ffmpeg>=0.6,<0.7",
     "kokoro-onnx>=0.6.1,<0.7",
-    "markdown-it-py>=4,<5",
     "mlx-audio>=0.6.8,<0.7; sys_platform == 'darwin' and platform_machine == 'arm64'",
     "soundfile>=0.13,<0.14",
 ]

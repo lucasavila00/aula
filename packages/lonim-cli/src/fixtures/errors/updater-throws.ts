@@ -1,7 +1,7 @@
 import { m, defineScene } from "@beff/lonim";
 
 export default defineScene({ heading: "Updater throws", metaphor: "a sheet" }, (s) => {
-  s.paragraph({ sources: ["recap"], mechanism: "m", labels: [] });
+  s.paragraph();
   s.say("Words.");
   const c = m.Circle();
   c.addUpdater(
