@@ -33,6 +33,11 @@ export interface ClockLike {
 }
 export type ClockCapability = Capability<"clock", ClockLike>;
 
+/** Watches the files of `folder` (`node:fs` `watch`): calls `changed` with the absolute path of
+ * each changed file, or null when the system does not name it. */
+export type WatchLike = (folder: string, changed: (file: string | null) => void) => { close(): void };
+export type WatchCapability = Capability<"watch", WatchLike>;
+
 /** Child processes: `node:child_process` `spawn`. */
 export type SpawnCapability = Capability<"spawn", typeof spawn>;
 
@@ -77,7 +82,7 @@ export interface RunResult {
 /** The scene runner of the workspace (node-engine's runner, bound to the workspace root in cli.ts):
  * the text pass and the render pass of a chapter. */
 export interface RunnerLike {
-  /** The workspace's projects: its entry module, imported fresh. Throws Problems. */
+  /** The workspace's projects: its entry module, imported once. Throws Problems. */
   projects(): Promise<Project[]>;
   /** The projects of another workspace (a Git revision's, for the guard). Throws Problems. */
   projectsAt(workspace: Workspace): Promise<Project[]>;

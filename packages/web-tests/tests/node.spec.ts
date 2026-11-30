@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -14,8 +15,17 @@ if (!first) throw new Error("no example project");
 const { title } = first;
 let page: Page;
 
+/** The texts the page asked the server to speak, in order. */
+const spoken: string[] = [];
+
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
+  page.on("request", (request) => {
+    if (request.url().endsWith("/speak") && request.method() === "POST") {
+      const body: { text: string } = request.postDataJSON();
+      spoken.push(body.text);
+    }
+  });
   await page.goto("/");
 });
 
@@ -116,4 +126,56 @@ test("settings: the default narrator is this server", async () => {
   await expect(page.getByRole("radio", { name: "Server" })).toBeChecked();
   await expect(page.getByRole("textbox", { name: "Server URL" })).toHaveValue(new URL(page.url()).origin);
   await page.getByRole("button", { name: "Cancel" }).click();
+});
+
+// The scene of the first example's chapter 1, and the kit's palette (a linked workspace package).
+const SCENE = new URL("../../example-videos/examples/two-columns/a-bank-in-two-columns.ts", import.meta.url);
+const PALETTE = new URL("../../example-kit/palette.ts", import.meta.url);
+
+/** Replaces `from` with `to` in `file`; returns the old text. */
+const edit = async (file: URL, from: string, to: string): Promise<string> => {
+  const source = await readFile(file, "utf8");
+  expect(source).toContain(from);
+  await writeFile(file, source.replace(from, to));
+  return source;
+};
+
+test("an edit: the page builds the changed chapter again and shows it without a reload", async () => {
+  // A reload of the page would lose this mark.
+  await page.evaluate("document.body.dataset.mark = 'same page'");
+  const pictures = await page.locator(".stage > div").count();
+  spoken.length = 0;
+  const source = await edit(SCENE, 'heading: "A bank in two columns"', 'heading: "A bank in two columns, edited"');
+  try {
+    await expect(chapters().nth(1)).toContainText("edited", { timeout: 60_000 });
+    await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
+    // Only chapter 1 is narrated again: the title card keeps its narration.
+    expect(spoken.some((text) => text.includes("A bank in two columns, edited"))).toBe(true);
+    expect(spoken.some((text) => text.startsWith(title))).toBe(false);
+    // One picture per chapter: the old picture of chapter 1 is gone.
+    await expect(page.locator(".stage > div")).toHaveCount(pictures);
+    await expect(page.locator("body")).toHaveAttribute("data-mark", "same page");
+    await expect(page.getByRole("alert")).toBeHidden();
+  } finally {
+    await writeFile(SCENE, source);
+  }
+  await expect(chapters().nth(1)).not.toContainText("edited", { timeout: 60_000 });
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
+});
+
+test("an edit of the kit: the chapter keeps its narration and gets the new picture", async () => {
+  await page.evaluate("document.querySelector('.stage > div[data-index=\"1\"]').dataset.old = 'yes'");
+  const pictures = await page.locator(".stage > div").count();
+  spoken.length = 0;
+  const source = await edit(PALETTE, 'ASSET = "#52B69C"', 'ASSET = "#2E8B57"');
+  try {
+    await expect(page.locator(".stage > div[data-old]")).toHaveCount(0, { timeout: 60_000 });
+    await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
+    await expect(page.locator(".stage > div")).toHaveCount(pictures);
+    expect(spoken).toEqual([]);
+    await expect(page.locator("body")).toHaveAttribute("data-mark", "same page");
+  } finally {
+    await writeFile(PALETTE, source);
+  }
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
 });

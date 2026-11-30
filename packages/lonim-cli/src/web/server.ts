@@ -7,6 +7,9 @@
 // - `GET /files/<path>`: a file of the workspace, by its path from the workspace root. Paths
 //   with a part that starts with `.` are refused.
 // - `GET /folders/<path>`: the names of a workspace folder's subfolders (`Folders`, JSON).
+// - `GET /changes`: server-sent events, one `ChangeEvent` (JSON) each time files that the page
+//   read change. The server watches the folders of the files it served, and waits until no file
+//   changed for 0.1 seconds (reload.ts).
 // - `POST /speak`: the narration API. The body is a `SpeakRequest` (JSON: `text`, `speed`); the
 //   answer is a `SpeakAnswer` (JSON: `sample_rate`, `samples` as base64 32-bit little-endian
 //   floats, `words` with their start and end in seconds). Kokoro v1.0 with the `bf_emma` voice
@@ -16,18 +19,70 @@
 
 import { once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { join } from "node:path";
+import { dirname, join, relative } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import type { EnvCapability, FsCapability, LocksCapability, LogCapability, SpawnCapability } from "../capabilities.ts";
+import type {
+  ClockCapability,
+  EnvCapability,
+  FsCapability,
+  LocksCapability,
+  LogCapability,
+  SpawnCapability,
+  WatchCapability,
+} from "../capabilities.ts";
 import { type Speaker, startSpeaker } from "../narrate.ts";
 import { Parsers } from "../parsers.ts";
 import type { Workspace } from "../project.ts";
 import { asset } from "./page.ts";
-import type { Folders, SpeakAnswer } from "./types.ts";
+import { watcher } from "./reload.ts";
+import type { ChangeEvent, Folders, SpeakAnswer } from "./types.ts";
 
-type WebCapabilities = Capabilities<EnvCapability | FsCapability | LocksCapability | LogCapability | SpawnCapability>;
+type WebCapabilities = Capabilities<
+  ClockCapability | EnvCapability | FsCapability | LocksCapability | LogCapability | SpawnCapability | WatchCapability
+>;
+
+/** The change events: the open `GET /changes` streams, and the folders of the files served. */
+interface Changes {
+  /** Starts watching the folder of a served file. */
+  served(file: string): void;
+  /** Answers a `GET /changes` request with an event stream. */
+  stream(response: ServerResponse): void;
+  close(): void;
+}
+
+function changes(capabilities: Capabilities<ClockCapability | WatchCapability>, root: string): Changes {
+  const streams = new Set<ServerResponse>();
+  const folders = new Set<string>();
+  const files = watcher(capabilities, (changed) => {
+    const event: ChangeEvent = {
+      type: "changed",
+      paths: changed === null ? null : changed.map((file) => relative(root, file)),
+    };
+    for (const response of streams) response.write(`data: ${JSON.stringify(event)}\n\n`);
+    return Promise.resolve();
+  });
+  return {
+    served: (file) => {
+      const folder = dirname(file);
+      if (folders.has(folder)) return;
+      folders.add(folder);
+      files.follow([...folders]);
+    },
+    stream: (response) => {
+      response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
+      response.write(": watching\n\n");
+      streams.add(response);
+      response.on("close", () => streams.delete(response));
+    },
+    close: () => {
+      files.close();
+      for (const response of streams) response.end();
+      streams.clear();
+    },
+  };
+}
 
 /** The largest `POST /speak` body, in bytes. */
 const MAX_BODY = 1 << 20;
@@ -47,8 +102,9 @@ export async function serve(
   options: { workspace: Workspace; port: number; stop: AbortSignal },
 ): Promise<void> {
   const narration = narrator(capabilities, join(options.workspace.output, ".speech"));
+  const watching = changes(capabilities, options.workspace.root);
   const server = createServer((request, response) => {
-    answer(capabilities, options.workspace, narration, request, response).catch((error: unknown) => {
+    answer(capabilities, options.workspace, narration, watching, request, response).catch((error: unknown) => {
       const message = error instanceof Error ? error.message : String(error);
       capabilities.log.err(`lonim web: ${request.url ?? ""}: ${message}`);
       if (!response.headersSent) send(request, response, `${message}\n`, "text/plain", 500, CORS);
@@ -62,6 +118,7 @@ export async function serve(
   capabilities.log.out(`lonim web: open http://127.0.0.1:${String(port)}/ in a browser (Ctrl-C stops it)`);
   // Stopping closes the server and the requests held open; serve then resolves.
   options.stop.addEventListener("abort", () => {
+    watching.close();
     server.close();
     server.closeAllConnections();
   });
@@ -72,7 +129,7 @@ export async function serve(
 /** The narration: one Kokoro process, started on the first request; one text at a time,
  * each under the heavy lock, so other heavy jobs can run between two texts. */
 function narrator(
-  capabilities: WebCapabilities,
+  capabilities: Capabilities<EnvCapability | FsCapability | LocksCapability | LogCapability | SpawnCapability>,
   folder: string,
 ): { speak(text: string, speed: number): Promise<SpeakAnswer>; close(): Promise<void> } {
   let speaker: Speaker | null = null;
@@ -153,6 +210,7 @@ async function workspaceFile(
   path: string,
   request: IncomingMessage,
   response: ServerResponse,
+  served: (file: string) => void,
 ): Promise<boolean> {
   const folder = path.startsWith("/folders/") || path === "/folders";
   if (!folder && !path.startsWith("/files/")) return false;
@@ -176,8 +234,10 @@ async function workspaceFile(
     return true;
   }
   const data = await capabilities.fs.readFile(target).catch(() => null);
-  if (data) send(request, response, data, "text/plain; charset=utf-8", 200);
-  else notFound(request, response);
+  if (data) {
+    served(target);
+    send(request, response, data, "text/plain; charset=utf-8", 200);
+  } else notFound(request, response);
   return true;
 }
 
@@ -185,6 +245,7 @@ async function answer(
   capabilities: Capabilities<FsCapability>,
   workspace: Workspace,
   narration: ReturnType<typeof narrator>,
+  watching: Changes,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {
@@ -211,11 +272,18 @@ async function answer(
     notFound(request, response);
     return;
   }
+  if (path === "/changes") {
+    watching.stream(response);
+    return;
+  }
   const file = await asset(capabilities, path);
   if (file) {
     send(request, response, file.body, file.kind, 200);
     return;
   }
-  if (await workspaceFile(capabilities, workspace.root, path, request, response)) return;
+  const served = (target: string): void => {
+    watching.served(target);
+  };
+  if (await workspaceFile(capabilities, workspace.root, path, request, response, served)) return;
   notFound(request, response);
 }

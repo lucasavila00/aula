@@ -6,6 +6,12 @@
 // the start, or, after a seek into a chapter not built yet, from that chapter on, then the gaps
 // before it. Until a chapter is narrated, its length is the engine's estimate from the script,
 // so the timeline spans the whole video from the start.
+//
+// After an edit (`refresh`), the build loads the workspace again and goes over every chapter
+// again, from the viewer's position on. A chapter whose spoken text did not change keeps its
+// narration (the store has it); its picture is made again. A chapter's files are replaced, and
+// its revision grows, only when its narration or its picture differs; the player loads again
+// each chapter whose revision is new and keeps the position.
 
 import type { Capabilities, Capability } from "@beff/diy";
 
@@ -29,6 +35,14 @@ class Build {
   durations: number[] = [];
   /** Each built chapter's files. */
   files: (ChapterFiles | undefined)[] = [];
+  /** What each chapter's files were made from: its narration meta and its Lottie, as JSON. */
+  made: (string | undefined)[] = [];
+  /** Each chapter's revision: it grows when its files change after an edit. */
+  revisions: number[] = [];
+  /** The chapters this pass still has to make. */
+  todo: boolean[] = [];
+  /** True when an edit came during a pass: the build starts again after the current chapter. */
+  stale = false;
   from = 0;
   doing: { what: "Narrating" | "Building"; index: number } | null = null;
   running = true;
@@ -38,7 +52,7 @@ class Build {
 
   next(): number | null {
     const order = [...this.files.keys()].map((i) => (i + this.from) % this.files.length);
-    return order.find((i) => this.files[i] === undefined) ?? null;
+    return order.find((i) => this.todo[i] === true) ?? null;
   }
 
   changed(): void {
@@ -96,6 +110,9 @@ class Build {
       ready,
       status: line,
       ...(this.error === null ? {} : { error: this.error }),
+      ...(this.revisions.some((r) => r > 0)
+        ? { changed: { type: "changed" as const, revisions: [...this.revisions] } }
+        : {}),
     };
   }
 }
@@ -128,41 +145,65 @@ export function wav(samples: Float32Array, rate: number): ArrayBuffer {
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /** `videos` and `build` over the projects of `capabilities.workspace`. */
-export function localVideos(capabilities: BuildCapabilities): { videos: VideosLike; build: BuildLike } {
+export function localVideos(capabilities: BuildCapabilities): {
+  videos: VideosLike;
+  build: BuildLike;
+  /** Files changed: each build makes its chapters again, and replaces those that differ. */
+  refresh(): void;
+} {
   const builds = new Map<string, Build>();
 
-  const run = async (slug: string, build: Build): Promise<void> => {
-    try {
-      const project = (await capabilities.workspace.projects()).find((p) => p.slug === slug);
-      if (!project) throw new Error(`the workspace has no video ${slug}`);
-      const { script, estimate } = project.script();
-      build.titles = chapterRanges(script).map(([first]) => (script.cues[first]?.text ?? "").replace(/[.!?]+$/, ""));
+  /** One pass over the chapters still to make. */
+  const pass = async (slug: string, build: Build): Promise<void> => {
+    const project = (await capabilities.workspace.projects()).find((p) => p.slug === slug);
+    if (!project) throw new Error(`the workspace has no video ${slug}`);
+    const { script, estimate } = project.script();
+    build.titles = chapterRanges(script).map(([first]) => (script.cues[first]?.text ?? "").replace(/[.!?]+$/, ""));
+    if (build.files.length !== project.chapters) {
       build.durations = estimate.chapters.map((s) => (s.end_frame - s.start_frame) / estimate.sample_rate);
       build.files = Array.from({ length: project.chapters }, () => undefined);
+      build.made = [];
+      build.revisions = Array.from({ length: project.chapters }, () => 0);
+    }
+    build.todo = Array.from({ length: project.chapters }, () => true);
+    build.changed();
+    for (let index = build.next(); index !== null && !build.stale; index = build.next()) {
+      build.doing = { what: "Narrating", index };
       build.changed();
-      for (let index = build.next(); index !== null; index = build.next()) {
-        build.doing = { what: "Narrating", index };
-        build.changed();
-        const narrated = await narrateChapter(capabilities.narrator, capabilities.store, script, index);
-        build.doing = { what: "Building", index };
-        build.changed();
-        const rate = narrated.meta.sample_rate;
-        const lottie = project.render(index, narrated.meta);
-        // Validated, not parsed: lottie-web reads every field, also those the player does not.
-        const animation: unknown = JSON.parse(lottie);
-        if (!Parsers.LottieAnimation.validate(animation))
-          throw new Error(`chapter ${String(index)}: not a Lottie file`);
-        build.files[index] = { wav: wav(narrated.samples, rate), animation };
-        build.durations[index] = narrated.samples.length / rate;
-        build.changed();
-      }
-    } catch (error) {
-      build.error = message(error);
-    } finally {
-      build.running = false;
-      build.doing = null;
+      const narrated = await narrateChapter(capabilities.narrator, capabilities.store, script, index);
+      build.doing = { what: "Building", index };
+      build.changed();
+      const rate = narrated.meta.sample_rate;
+      const lottie = project.render(index, narrated.meta);
+      const made = JSON.stringify([narrated.meta, lottie]);
+      build.todo[index] = false;
+      if (made === build.made[index]) continue;
+      // Validated, not parsed: lottie-web reads every field, also those the player does not.
+      const animation: unknown = JSON.parse(lottie);
+      if (!Parsers.LottieAnimation.validate(animation)) throw new Error(`chapter ${String(index)}: not a Lottie file`);
+      if (build.made[index] !== undefined) build.revisions[index] = (build.revisions[index] ?? 0) + 1;
+      build.made[index] = made;
+      build.files[index] = { wav: wav(narrated.samples, rate), animation };
+      build.durations[index] = narrated.samples.length / rate;
       build.changed();
     }
+  };
+
+  const run = async (slug: string, build: Build): Promise<void> => {
+    build.running = true;
+    for (;;) {
+      build.stale = false;
+      try {
+        await pass(slug, build);
+        build.error = null;
+      } catch (error) {
+        build.error = message(error);
+      }
+      build.doing = null;
+      if (!build.stale) break;
+    }
+    build.running = false;
+    build.changed();
   };
 
   return {
@@ -178,6 +219,12 @@ export function localVideos(capabilities: BuildCapabilities): { videos: VideosLi
           await build.change();
         }
       },
+    },
+    refresh: () => {
+      for (const [slug, build] of builds) {
+        if (build.running) build.stale = true;
+        else void run(slug, build);
+      }
     },
     build: {
       watch: (slug) => {

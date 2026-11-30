@@ -1,7 +1,7 @@
 import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
-import type { Progress } from "./types.ts";
+import type { Changed, Progress } from "./types.ts";
 import type {
   AudioCapability,
   BuildCapability,
@@ -31,14 +31,18 @@ function setup(chapters: number[]) {
   const seeks: number[] = [];
   const started: string[] = [];
   const shown: (number | null)[] = [];
+  const loads: number[] = [];
+  const errors: string[] = [];
   let wake = noop;
   let time = 0;
   const audio = { time: () => time, advance: (seconds: number) => (time += seconds) };
   const capabilities = Capabilities.create<AudioCapability | BuildCapability | ClockCapability | VideosCapability>({
     videos: {
       list: () => Promise.resolve([]),
-      chapter: (_slug, index): Promise<ChapterFiles> =>
-        Promise.resolve({ wav: wav(chapters[index] ?? 0), animation: { fr: 10, layers: [] } }),
+      chapter: (_slug, index): Promise<ChapterFiles> => {
+        loads.push(index);
+        return Promise.resolve({ wav: wav(chapters[index] ?? 0), animation: { fr: 10, layers: [] } });
+      },
     },
     build: {
       watch: () => Promise.resolve(),
@@ -71,8 +75,12 @@ function setup(chapters: number[]) {
     clear: () => undefined,
     chapters: () => undefined,
     status: () => undefined,
-    fail: (message) => {
-      throw new Error(message);
+    fail: (message, detail) => {
+      if (detail === undefined) throw new Error(message);
+      errors.push(detail);
+    },
+    recover: () => {
+      errors.length = 0;
     },
     build: () => undefined,
   };
@@ -83,7 +91,7 @@ function setup(chapters: number[]) {
     wake();
     await settle();
   };
-  return { player, poll, seeks, started, shown, audio };
+  return { player, poll, seeks, started, shown, audio, loads, errors };
 }
 
 const timeline = (ready: boolean[]): Progress => ({
@@ -128,5 +136,34 @@ describe("the player", () => {
     expect(started).toEqual(["0.03+0.5"]);
     player.tick();
     expect(shown.at(-1)).toBe(2);
+  });
+
+  test("a change drops the changed chapters, loads them again and keeps the position", async () => {
+    const { player, poll, started, audio, loads } = setup([2, 2]);
+    player.choose("a");
+    await poll(timeline([true, true]));
+    expect(loads).toEqual([0, 1]);
+    audio.advance(2.53);
+    expect(player.tick()?.now).toBeCloseTo(2.5);
+    // Chapter 1's scene changed: the build makes it again.
+    const changed: Changed = { type: "changed", revisions: [0, 1] };
+    await poll({ ...timeline([true, false]), changed });
+    expect(player.tick()?.playback).toBe("waiting");
+    expect(player.tick()?.now).toBeCloseTo(2.5);
+    expect(loads).toEqual([0, 1]);
+    await poll({ ...timeline([true, true]), changed });
+    expect(loads).toEqual([0, 1, 1]);
+    // Chapter 1 plays again from the same second.
+    expect(Number(started.at(-1)?.split("+")[1])).toBeCloseTo(0.5);
+    expect(player.tick()?.playback).toBe("playing");
+  });
+
+  test("the error of a failed import hides once the files import again", async () => {
+    const { player, poll, errors } = setup([2]);
+    player.choose("a");
+    await poll({ ...timeline([true]), error: "E-JS-ERROR" });
+    expect(errors).toEqual(["E-JS-ERROR"]);
+    await poll(timeline([true]));
+    expect(errors).toEqual([]);
   });
 });

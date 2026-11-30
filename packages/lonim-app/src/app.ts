@@ -81,7 +81,10 @@ export function runApp(services: Services, defaults: Settings, files: FilesModul
       }),
     ),
   );
-  const all = Capabilities.extend(capabilities, Capabilities.create<BuildCapability | VideosCapability>(built));
+  const all = Capabilities.extend(
+    capabilities,
+    Capabilities.create<BuildCapability | VideosCapability>({ videos: built.videos, build: built.build }),
+  );
   const page = new Page(document);
   const player = createPlayer(all, page);
   page.wire(player, (level) => {
@@ -112,15 +115,29 @@ export function runApp(services: Services, defaults: Settings, files: FilesModul
       narration.use(settings.narrator);
     },
   );
+  // After an edit, the builds make their chapters again.
+  const watched = new WeakSet<FilesLike>();
+  const watch = (): void => {
+    const current = files.files();
+    if (!current || watched.has(current)) return;
+    watched.add(current);
+    current.watch(() => {
+      if (files.files() === current) built.refresh();
+    });
+  };
   const workspace = document.querySelector("nav .workspace");
   if (workspace instanceof HTMLElement) {
     files.mount?.(
       workspace,
-      () => void list(),
+      () => {
+        watch();
+        void list();
+      },
       (message) => {
         page.fail(message);
       },
     );
   }
+  watch();
   void list();
 }

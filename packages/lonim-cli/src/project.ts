@@ -32,7 +32,7 @@ export interface Workspace {
   theme: string;
 }
 
-/** One video. Paths are absolute. */
+/** One video, as plain data. Paths are absolute. */
 export interface Project {
   /** The module that calls defineProject. */
   file: string;
@@ -46,12 +46,17 @@ export interface Project {
   article: string;
   /** The storyboard header. */
   storyboard: string;
-  /** The chapter scenes, chapter 1 first. */
-  chapters: readonly SceneDefinition[];
+  /** The module of each chapter scene, chapter 1 first. */
+  scenes: string[];
   /** The chapter names in narration order: the title card, then `NN-<heading slug>`. */
   names: string[];
   /** The output folder `<output>/<slug>`. */
   output: string;
+}
+
+/** A project of an imported entry module: with its chapter scenes, chapter 1 first. */
+export interface LoadedProject extends Project {
+  chapters: readonly SceneDefinition[];
 }
 
 /** True when `file` exists. */
@@ -110,8 +115,8 @@ export { slugOf } from "@beff/lonim/run";
 export function projectsOf(
   workspace: Pick<Workspace, "root" | "output">,
   definitions: readonly ProjectDefinition[],
-): Project[] {
-  const out: Project[] = [];
+): LoadedProject[] {
+  const out: LoadedProject[] = [];
   for (const d of definitions) {
     const slug = slugOf(d.title);
     const twin = out.find((p) => p.slug === slug);
@@ -127,6 +132,7 @@ export function projectsOf(
       title: d.title,
       article: d.article,
       storyboard: d.storyboard,
+      scenes: d.chapters.map((s) => s.place.file),
       chapters: d.chapters,
       names: chapterNames(d),
       output: path.join(workspace.output, slug),
@@ -136,7 +142,7 @@ export function projectsOf(
 }
 
 /** The project `name`: the slug of its title, or its index in the entry's list. */
-export function pickProject(projects: readonly Project[], name: string): Project {
+export function pickProject<P extends Project>(projects: readonly P[], name: string): P {
   const found = projects.find((p) => p.slug === name) ?? (/^[0-9]+$/.test(name) ? projects[Number(name)] : undefined);
   if (found === undefined) {
     throw new Error(

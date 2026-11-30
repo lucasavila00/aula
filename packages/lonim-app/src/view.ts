@@ -68,7 +68,10 @@ export class Page implements View {
       animationData: animation,
       rendererSettings: { preserveAspectRatio: "xMidYMid meet" },
     });
-    this.pictures.get(index)?.animation.destroy();
+    const old = this.pictures.get(index);
+    old?.animation.destroy();
+    old?.element.remove();
+    if (this.shown === index) this.shown = null;
     this.pictures.set(index, { element, animation: item });
     return item.totalFrames;
   }
@@ -133,6 +136,10 @@ export class Page implements View {
       this.alert.append(log);
     }
     this.alert.hidden = false;
+  }
+
+  recover(): void {
+    this.alert.hidden = true;
   }
 
   build(state: "running" | "failed" | "done"): void {

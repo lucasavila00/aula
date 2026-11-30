@@ -38,6 +38,9 @@ startApp(
     remember: async (folder) => {
       (await folders()).put(folder, "last");
     },
+    every: (callback, ms) => {
+      setInterval(callback, ms);
+    },
     permitted: async (folder, ask) =>
       (await (ask ? folder.requestPermission({ mode: "read" }) : folder.queryPermission({ mode: "read" }))) ===
       "granted",

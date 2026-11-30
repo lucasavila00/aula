@@ -28,6 +28,16 @@ One click builds and plays the video, in the page:
 
 When the build fails, the page shows the diagnostic, with the `file:line:col` of the workspace's file, as the CLI does. esbuild strips types a little more permissively than Node's type stripping: the CLI and CI, under Node, stay the authority on what a scene may contain.
 
+## Edits
+
+The page rebuilds after you save a file, without a reload:
+
+1. `lonim web` watches the folders of the files that the page read, also linked packages such as the kit. When files change, it waits for 0.1 seconds without changes, then sends a `changed` event with the changed paths over server-sent events (`GET /changes`). The Pages build checks the files that it read once a second.
+2. The page bundles the workspace again and goes over every chapter again, from the playback position. A chapter whose spoken text did not change keeps its narration. Its picture is made again.
+3. A chapter is replaced only when its narration or its picture differs. The player loads it again and keeps the playback position.
+
+When the workspace does not load, the page shows the error until the next change.
+
 ## Settings
 
 The Settings button chooses the narrator:
@@ -59,6 +69,7 @@ Each `GET` route also answers `HEAD`.
 | `GET /assets/<file>` | The files of the page. |
 | `GET /files/<path>` | A file of the workspace, by its path from the workspace root. A path with a part that starts with `.` is refused. |
 | `GET /folders/<path>` | The subfolders of a workspace folder, as JSON. |
+| `GET /changes` | Server-sent events: a `ChangeEvent` (JSON) each time files that the page read change. |
 | `POST /speak` | The narration API. |
 
 ## The narration API

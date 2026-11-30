@@ -14,6 +14,8 @@ export interface FolderAccess {
   remember(folder: FileSystemDirectoryHandle): Promise<void>;
   /** True when the page may read `folder`; `ask` asks the viewer (inside a click). */
   permitted(folder: FileSystemDirectoryHandle, ask: boolean): Promise<boolean>;
+  /** Calls `callback` every `ms` milliseconds (`setInterval`). */
+  every(callback: () => void, ms: number): void;
 }
 
 /** The files of the folder the viewer opens. */
@@ -32,7 +34,9 @@ export function folderFiles(access: FolderAccess): FilesModule {
       button.textContent = "Open a lonim folder";
       box.append(about, button);
       const open = async (folder: FileSystemDirectoryHandle): Promise<void> => {
-        files = folderTree(folder);
+        files = folderTree(folder, (callback, ms) => {
+          access.every(callback, ms);
+        });
         button.textContent = `Open another folder (now ${folder.name})`;
         await access.remember(folder).catch(() => undefined);
         changed();

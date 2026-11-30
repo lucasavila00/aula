@@ -134,3 +134,22 @@ test("settings: the saved narrator, and reset to the build's default (WebGPU)", 
     .poll(async () => JSON.parse((await page.evaluate(() => localStorage.getItem("lonim.settings"))) ?? "null"))
     .toEqual({ narrator: { kind: "server", url: NARRATOR } });
 });
+
+test("an edit in the folder: the page builds the changed chapter again", async () => {
+  await page.locator("nav ul button", { hasText: first.title }).first().click();
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  const chapters = page.getByRole("list", { name: "Chapters" }).getByRole("button");
+  await page.evaluate(async () => {
+    let folder = await (await navigator.storage.getDirectory()).getDirectoryHandle("workspace");
+    for (const part of ["packages", "example-videos", "examples", "two-columns"])
+      folder = await folder.getDirectoryHandle(part);
+    const handle = await folder.getFileHandle("a-bank-in-two-columns.ts");
+    const text = await (await handle.getFile()).text();
+    const writable = await handle.createWritable();
+    await writable.write(text.replace('heading: "A bank in two columns"', 'heading: "A bank in two columns, edited"'));
+    await writable.close();
+  });
+  await expect(chapters.nth(1)).toContainText("edited", { timeout: 30_000 });
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(page.getByRole("alert")).toBeHidden();
+});

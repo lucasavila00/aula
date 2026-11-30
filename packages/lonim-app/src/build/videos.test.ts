@@ -2,7 +2,7 @@ import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
 import type { NarratorCapability } from "../capabilities.ts";
-import type { ChapterStoreCapability, Estimate, NarrationScript } from "./narration.ts";
+import type { ChapterStoreCapability, Estimate, NarratedChapter, NarrationScript } from "./narration.ts";
 import { localVideos, type WorkspaceCapability } from "./videos.ts";
 import type { LocalProject } from "./workspace.ts";
 
@@ -22,6 +22,8 @@ const estimate: Estimate = {
 /** A build over a fake project and narrator; `rendered` records the build order. */
 function setup(fail?: number) {
   const rendered: number[] = [];
+  /** Each chapter's picture: a test edits it. */
+  const pictures: string[] = [];
   const project: LocalProject = {
     slug: "demo",
     title: "Demo",
@@ -30,10 +32,11 @@ function setup(fail?: number) {
     render: (index) => {
       if (index === fail) throw new Error(`demo.ts:3:5: chapter ${String(index)} broke`);
       rendered.push(index);
-      return JSON.stringify({ fr: 15, layers: [] });
+      return JSON.stringify({ fr: 15, layers: [], nm: pictures[index] ?? "" });
     },
   };
   let gate: (() => void) | null = null;
+  const kept = new Map<string, NarratedChapter>();
   const capabilities = Capabilities.create<ChapterStoreCapability | NarratorCapability | WorkspaceCapability>({
     workspace: { projects: () => Promise.resolve([project]) },
     narrator: {
@@ -44,9 +47,15 @@ function setup(fail?: number) {
         return { samples: new Float32Array(10), sampleRate: 10, words: [{ text, char: 0, start: 0, end: 1 }] };
       },
     },
-    store: { get: () => Promise.resolve(null), put: () => Promise.resolve() },
+    store: {
+      get: (key) => Promise.resolve(kept.get(key) ?? null),
+      put: (key, chapter) => {
+        kept.set(key, chapter);
+        return Promise.resolve();
+      },
+    },
   });
-  return { rendered, built: localVideos(capabilities), open: () => gate?.() };
+  return { rendered, pictures, built: localVideos(capabilities), open: () => gate?.() };
 }
 
 const settle = async (): Promise<void> => {
@@ -81,5 +90,25 @@ describe("the app's build", () => {
     await expect(built.videos.chapter("demo", 2)).rejects.toThrow(/not built/);
     const done = await built.build.progress("demo");
     expect(done.error).toBe("demo.ts:3:5: chapter 1 broke");
+  });
+
+  test("after an edit, only the chapters whose picture differs get a new revision", async () => {
+    const { rendered, pictures, built, open } = setup();
+    await built.build.watch("demo");
+    await settle();
+    open();
+    await built.videos.chapter("demo", 3);
+    await settle();
+    const before = await built.videos.chapter("demo", 1);
+    expect((await built.build.progress("demo")).changed).toBeUndefined();
+    rendered.length = 0;
+    pictures[2] = "edited";
+    built.refresh();
+    await settle();
+    const after = await built.build.progress("demo");
+    expect(after.building).toBe(false);
+    expect(rendered.toSorted((a, b) => a - b)).toEqual([0, 1, 2, 3]);
+    expect(after.changed).toEqual({ type: "changed", revisions: [0, 0, 1, 0] });
+    expect(await built.videos.chapter("demo", 1)).toBe(before);
   });
 });

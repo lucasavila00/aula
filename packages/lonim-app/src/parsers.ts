@@ -6,7 +6,7 @@
 import parse from "../generated/parser.js";
 
 import type { Theme } from "@beff/lonim/text";
-import type { Folders, SpeakAnswer } from "@beff/lonim-cli/src/web/types.ts";
+import type { ChangeEvent, Folders, SpeakAnswer } from "@beff/lonim-cli/src/web/types.ts";
 import type { ChapterMeta, Estimate, NarrationScript } from "./build/narration.ts";
 import type { Settings } from "./settings.ts";
 
@@ -52,5 +52,6 @@ export const Parsers = parse.buildParsers<{
   ChapterMeta: ChapterMeta;
   SpeakAnswer: SpeakAnswer;
   Folders: Folders;
+  ChangeEvent: ChangeEvent;
   Settings: Settings;
 }>();

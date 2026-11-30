@@ -2,18 +2,21 @@
 // chapter's text pass or its render pass on the engine (runScene in @beff/lonim), and turns
 // every failure into a diagnostic at the module line: an engine rule, a kit error, a JS error,
 // an import or syntax error. Scenes run in this process, on the one engine instance.
+import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
 
 import * as Engine from "@beff/lonim";
 import * as Run from "@beff/lonim/run";
 import type { Host } from "@beff/lonim/run";
 import type { Diagnostic, ChapterText, Theme } from "@beff/lonim/text";
-import type { FsCapability } from "./capabilities.ts";
+import type { FsCapability, RunnerLike } from "./capabilities.ts";
 import { Problems, error, withSources } from "./problems.ts";
-import { type Project, projectsOf } from "./project.ts";
+import { Parsers } from "./parsers.ts";
+import { type LoadedProject, type Project, type Workspace, pickProject, projectsOf } from "./project.ts";
 
 /** What the runner needs of the workspace: its root (diagnostics name files from it), its entry
  * module and output folder, and the theme of its chrome (the module named by the "theme" key of
@@ -54,13 +57,17 @@ export interface BuildResult extends RunResult {
   lottiePath?: string | undefined;
 }
 
+/** Frames per second of the Lottie files. */
+export const FPS = 15;
+
 /** The glue between a scene and the engine: its frames are never a scene place. */
 const GLUE = [
   `${path.dirname(new URL(import.meta.resolve("@beff/lonim")).pathname)}/`,
   new URL(import.meta.url).pathname,
 ];
 
-let imports = 0;
+/** Counts the Lottie files written, for unique temporary names. */
+let writes = 0;
 
 /** How the runner names stack frames: absolute paths of the workspace, from its root. */
 function host(root: string): Host {
@@ -80,19 +87,17 @@ export function diagnosticOf(thrown: unknown, root: string, scene: string): Diag
   return Run.diagnosticOf(thrown, scene, host(root));
 }
 
-/** Imports the entry module, and with it every project and scene module, fresh: a new import
- * of the entry (`?lonim=N`), whose relative imports cli.ts's resolve hook makes new too. An
- * import error or a wrong export throws Problems at its `file:line:col`. */
+/** Imports the entry module, and with it every project and scene module. An import error or a
+ * wrong export throws Problems at its `file:line:col`. */
 export async function loadProjects(
   capabilities: Capabilities<FsCapability>,
   workspace: RunnerWorkspace,
-): Promise<Project[]> {
+): Promise<LoadedProject[]> {
   const { root, entry } = workspace;
   const rel = path.relative(root, entry);
   let module: unknown;
   try {
-    imports += 1;
-    module = await import(`${pathToFileURL(entry).href}?lonim=${String(imports)}`);
+    module = await import(pathToFileURL(entry).href);
   } catch (e) {
     throw new Problems(await withSources(capabilities, root, [diagnosticOf(e, root, entry)]));
   }
@@ -125,7 +130,7 @@ export async function loadProjects(
 export async function chapterText(
   capabilities: Capabilities<FsCapability>,
   workspace: RunnerWorkspace,
-  project: Project,
+  project: LoadedProject,
   index: number,
 ): Promise<RunResult & { text?: ChapterText | undefined }> {
   const { root, theme } = workspace;
@@ -139,7 +144,7 @@ export async function chapterText(
 export async function buildChapter(
   capabilities: Capabilities<FsCapability>,
   workspace: RunnerWorkspace,
-  project: Project,
+  project: LoadedProject,
   index: number,
   metaJson: string,
   options: BuildOptions = {},
@@ -162,9 +167,51 @@ export async function buildChapter(
   };
   const lottiePath = options.lottiePath ?? undefined;
   if (lottiePath === undefined) return { ...result, lottie: run.value.lottie };
-  imports += 1;
-  const temporary = `${lottiePath}.${String(imports)}.tmp`;
+  writes += 1;
+  const temporary = `${lottiePath}.${String(writes)}.tmp`;
   await capabilities.fs.writeFile(temporary, run.value.lottie, "utf8");
   await capabilities.fs.rename(temporary, lottiePath);
   return { ...result, lottiePath };
+}
+
+/** The runner of a workspace in this process: it imports the entry module once, on first use.
+ * The commands use it. */
+export function inProcess(capabilities: Capabilities<FsCapability>, workspace: RunnerWorkspace): RunnerLike {
+  let loaded: Promise<LoadedProject[]> | null = null;
+  /** Each project this runner gave, with its scenes: also those of another workspace. */
+  const scenes = new WeakMap<Project, LoadedProject>();
+  const remember = (list: LoadedProject[]): LoadedProject[] => {
+    for (const project of list) scenes.set(project, project);
+    return list;
+  };
+  const projects = (): Promise<LoadedProject[]> => (loaded ??= loadProjects(capabilities, workspace).then(remember));
+  const find = async (project: Project): Promise<LoadedProject> =>
+    scenes.get(project) ?? pickProject(await projects(), project.slug);
+  return {
+    projects,
+    projectsAt: async (other) => remember(await loadProjects(capabilities, { ...other, theme: workspace.theme })),
+    chapterText: async (project, index) => chapterText(capabilities, workspace, await find(project), index),
+    buildChapter: async (project, index, metaJson, options) =>
+      buildChapter(capabilities, workspace, await find(project), index, metaJson, options),
+  };
+}
+
+/** What the runner needs of `workspace`: the `theme` export of its theme module. */
+export async function runnerWorkspace(workspace: Workspace): Promise<RunnerWorkspace> {
+  let themeFile: string;
+  try {
+    themeFile = createRequire(path.join(workspace.root, "package.json")).resolve(workspace.theme);
+  } catch (e) {
+    throw new Error(
+      `the theme module "${workspace.theme}" (package.json "lonim".theme) cannot be found from ${workspace.root}: ${e instanceof Error ? e.message : String(e)}`,
+      { cause: e },
+    );
+  }
+  const parsed = Parsers.ThemeModule.safeParse(await import(pathToFileURL(themeFile).href));
+  if (!parsed.success) {
+    throw new Error(
+      `the theme module "${workspace.theme}" must export \`theme\`, a Theme: ${printErrors(parsed.errors)}`,
+    );
+  }
+  return { ...workspace, theme: parsed.data.theme };
 }

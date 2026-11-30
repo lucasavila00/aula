@@ -1,10 +1,20 @@
 // The files of a folder that the viewer opened, through the File System Access API, by paths
-// from its root. The app reads only the files a build needs; it writes nothing there.
+// from its root. The app reads only the files a build needs; it writes nothing there. Changes
+// are found by polling: once a second, the modification time of each file read so far
+// (FileSystemObserver is not in every browser yet).
 
 import type { FilesLike } from "lonim-app";
 
-/** The files in `root`. */
-export function folderTree(root: FileSystemDirectoryHandle): FilesLike {
+/** How often the files read are checked for changes, in milliseconds. */
+const POLL_MS = 1000;
+
+/** The files in `root`. `every(callback, ms)` calls `callback` every `ms` milliseconds. */
+export function folderTree(
+  root: FileSystemDirectoryHandle,
+  every: (callback: () => void, ms: number) => void,
+): FilesLike {
+  /** Each file read, with its modification time then. */
+  const seen = new Map<string, number>();
   const folder = async (parts: readonly string[]): Promise<FileSystemDirectoryHandle | null> => {
     let at = root;
     for (const part of parts) {
@@ -23,7 +33,9 @@ export function folderTree(root: FileSystemDirectoryHandle): FilesLike {
       const parent = name === undefined ? null : await folder(parts);
       if (!parent || name === undefined) return null;
       try {
-        return await (await (await parent.getFileHandle(name)).getFile()).text();
+        const file = await (await parent.getFileHandle(name)).getFile();
+        seen.set(path, file.lastModified);
+        return await file.text();
       } catch {
         return null;
       }
@@ -36,6 +48,32 @@ export function folderTree(root: FileSystemDirectoryHandle): FilesLike {
         if (handle.kind === "directory") names.push(name);
       }
       return names.toSorted();
+    },
+    watch: (changed) => {
+      let checking = false;
+      every(() => {
+        if (checking) return;
+        checking = true;
+        void (async () => {
+          const paths: string[] = [];
+          for (const [path, time] of seen) {
+            const parts = path.split("/");
+            const name = parts.pop() ?? "";
+            const now = await folder(parts)
+              .then(async (parent) =>
+                parent ? (await (await parent.getFileHandle(name)).getFile()).lastModified : null,
+              )
+              .catch(() => null);
+            if (now === time) continue;
+            paths.push(path);
+            if (now === null) seen.delete(path);
+            else seen.set(path, now);
+          }
+          if (paths.length) changed(paths);
+        })().finally(() => {
+          checking = false;
+        });
+      }, POLL_MS);
     },
   };
 }
