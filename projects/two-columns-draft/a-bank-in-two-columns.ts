@@ -5,14 +5,14 @@ export default defineChapter({
   metaphor: "the bank as a two-column balance sheet.",
   rows: () => [
     paragraph(),
-    say("A bank owns loans. On the other side,"),
-    show("the loans block rises on the left, matched by gold equity on the right"),
-    say("it owes deposits."),
-    show("a deposits block slides under the equity, which shrinks to the gap above it"),
+    say`A bank owns loans. On the other side,`,
+    show`the loans block rises on the left, matched by gold equity on the right`,
+    say`it owes deposits.`,
+    show`a deposits block slides under the equity, which shrinks to the gap above it`,
 
     paragraph(),
-    say("So"),
-    say("equity is the gap between them."),
-    show("the gold equity block pulses"),
+    say`So`,
+    say`equity is the gap between them.`,
+    show`the gold equity block pulses`,
   ],
 });

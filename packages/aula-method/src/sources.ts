@@ -1,17 +1,7 @@
 /** The sources check: each path in a paragraph's `sources` is a file of the workspace. It reads
- * each chapter with `readChapter`, so no move runs, and collects the notes of each `paragraph`
- * of the method (also the ones that a kit wraps). */
-import { readChapter, type CheckedParagraph, type m, type ProjectDefinition } from "@beff/aula";
-
-import type { ParagraphNotes } from "./index.ts";
-
-/** The notes of each paragraph that the current read meets, or undefined outside a read. */
-let seen: { p: CheckedParagraph; notes: ParagraphNotes }[] | undefined;
-
-/** Called by the check of each `paragraph`: keeps its notes during a `missingSources` read. */
-export function record(p: CheckedParagraph, notes: ParagraphNotes): void {
-  seen?.push({ p, notes });
-}
+ * each chapter with `readChapter`, so no move runs, and reads the `sources` note of each
+ * paragraph (the `paragraph` of the method, also the ones that a kit wraps). */
+import { readChapter, type m, type ProjectDefinition } from "@beff/aula";
 
 /** True for a source that is a path: it has no space and no `://`, and it has a `/` or a `.`.
  * So `recap`, URLs and free text are not paths. */
@@ -40,21 +30,17 @@ export function missingSources(projects: readonly ProjectDefinition[], workspace
   const out: string[] = [];
   for (const project of projects) {
     for (let index = 1; index <= project.chapters.length; index++) {
-      seen = [];
-      try {
-        readChapter(project, index, { theme, host });
-        for (const { p, notes } of seen) {
-          const at = p.place === undefined ? "" : `${p.place.file}:${String(p.place.line)}: `;
-          for (const source of notes.sources) {
-            if (isPath(source) && !exists(source)) {
-              out.push(
-                `${at}${JSON.stringify(source)}: this path is not a file of the workspace: correct the path or add the file`,
-              );
-            }
+      const text = readChapter(project, index, { theme, host }).value;
+      for (const p of text?.paragraphs ?? []) {
+        const at = p.place === undefined ? "" : `${p.place.file}:${String(p.place.line)}: `;
+        const sources = p.notes.find((note) => note.key === "sources")?.values ?? [];
+        for (const source of sources) {
+          if (isPath(source) && !exists(source)) {
+            out.push(
+              `${at}${JSON.stringify(source)}: this path is not a file of the workspace: correct the path or add the file`,
+            );
           }
         }
-      } finally {
-        seen = undefined;
       }
     }
   }

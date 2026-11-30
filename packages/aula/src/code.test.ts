@@ -60,7 +60,7 @@ test("an unknown language is plain text, and check reports it at the chapter lin
     rows: () => {
       listing = m.Code({ codeString: "PRINT 1", language: "klingon" });
       const shown = listing;
-      return [paragraph(), say("A listing."), show("the listing", (s) => s.add(shown))];
+      return [paragraph(), say`A listing.`, show`the listing`((s) => s.add(shown))];
     },
   });
   const theme = { background: "#000000", heading: m.WHITE, accent: m.YELLOW, docked: m.WHITE };

@@ -5,8 +5,8 @@ export default defineChapter({
   metaphor: "a formula",
   rows: () => [
     paragraph(),
-    say("Words."),
-    show("a formula", (s) => {
+    say`Words.`,
+    show`a formula`((s) => {
       s.add(m.MathTex("a^2", "+", "\\frac{b}"));
     }),
   ],

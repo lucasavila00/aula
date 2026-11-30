@@ -34,6 +34,7 @@ describe("aula CLI", () => {
       paragraphs: [
         {
           place: at,
+          notes: [],
           says: [{ place: at, text: "a" }],
           moves: done.map((d) => ({ place: at, note: "n", done: d, say: 0 })),
         },

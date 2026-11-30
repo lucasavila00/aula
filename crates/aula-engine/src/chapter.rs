@@ -5,7 +5,7 @@
 //!
 //! ```ignore
 //! c.header(Header { heading: "A square and a circle", metaphor: "…" });
-//! c.paragraph();
+//! c.paragraph(vec![]);
 //! c.say("Picture a square. Next to it,");
 //! c.show("a square appears on the left");
 //! c.play(create(&square));
@@ -316,8 +316,12 @@ impl Chapter {
         }
     }
 
-    /// Starts a paragraph (one narration cue).
-    pub fn paragraph(&mut self, place: &Place) -> Result<(), Diagnostic> {
+    /// Starts a paragraph (one narration cue) with its notes.
+    pub fn paragraph(
+        &mut self,
+        place: &Place,
+        notes: Vec<(String, Vec<String>)>,
+    ) -> Result<(), Diagnostic> {
         let place = self.here(place);
         if let Some(before) = self.written.paragraphs.last().filter(|p| p.says.is_empty()) {
             let at = before.place.clone().unwrap_or_default();
@@ -328,6 +332,7 @@ impl Chapter {
         }
         self.written.paragraphs.push(ParagraphText {
             place: Some(place),
+            notes,
             says: vec![],
             moves: vec![],
         });

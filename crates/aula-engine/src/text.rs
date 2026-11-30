@@ -35,6 +35,8 @@ pub struct Move {
 pub struct ParagraphText {
     /// Where its `paragraph` call is.
     pub place: Option<Place>,
+    /// The notes of its `paragraph` row: each key with its values, in order.
+    pub notes: Vec<(String, Vec<String>)>,
     /// The spoken lines.
     pub says: Vec<Say>,
     /// The moves.
