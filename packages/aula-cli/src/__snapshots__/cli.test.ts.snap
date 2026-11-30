@@ -1,7 +1,5 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`aula CLI > options: flags, valued options and unknown ones 3`] = `[Error: unknown option --draft: run \`aula help\` for the options of each command]`;
-
 exports[`aula CLI > the usage 1`] = `
 "aula: storyboard-first narrated aula videos.
 

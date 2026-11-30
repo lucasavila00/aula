@@ -17,6 +17,7 @@ import type {
 } from "./capabilities.ts";
 import * as commands from "./commands.ts";
 import type { Project, Workspace } from "./project.ts";
+import { wrongArgument } from "./problems.ts";
 import { pickProject } from "./project.ts";
 
 export const USAGE = `\
@@ -66,12 +67,12 @@ export function parse(argv: readonly string[], allowed: readonly string[]): Args
     if (what !== undefined && allowed.includes(arg)) {
       i += 1;
       const value = argv[i];
-      if (value === undefined) throw new Error(`${arg} needs ${what}`);
-      if (!/^[0-9]+$/.test(value)) throw new Error(`${arg} ${value} is not a number`);
+      if (value === undefined) throw wrongArgument(`${arg} needs ${what}`);
+      if (!/^[0-9]+$/.test(value)) throw wrongArgument(`${arg} ${value} is not a number`);
       args.values.set(arg, Number(value));
     } else if (arg.startsWith("--")) {
       if (!allowed.includes(arg))
-        throw new Error(`unknown option ${arg}: run \`aula help\` for the options of each command`);
+        throw wrongArgument(`unknown option ${arg}`, "run `aula help` for the options of each command");
       args.flags.add(arg);
     } else {
       args.positional.push(arg);
@@ -111,9 +112,8 @@ export async function run(
   // The project (first positional) and `min..=max` more positionals.
   const projectOf = async (min: number, max: number): Promise<[Project, string[]]> => {
     const [name, ...rest] = args.positional;
-    if (name === undefined) throw new Error("missing <project>: run `aula help` for the usage");
-    if (rest.length < min || rest.length > max)
-      throw new Error("wrong number of arguments: run `aula help` for the usage");
+    if (name === undefined) throw wrongArgument("missing <project>");
+    if (rest.length < min || rest.length > max) throw wrongArgument("wrong number of arguments");
     return [pickProject(await capabilities.runner.projects(), name), rest];
   };
   const project = async (): Promise<Project> => (await projectOf(0, 0))[0];
@@ -141,13 +141,13 @@ export async function run(
       return commands.timeline(capabilities, workspace, r, only);
     }
     default:
-      throw new Error(`unknown command ${command}: run \`aula help\` for the commands`);
+      throw wrongArgument(`unknown command ${command}`, "run `aula help` for the commands");
   }
 }
 
 /** The options of `web`: the port. */
 export function webOptions(args: Args): { port: number } {
-  if (args.positional.length) throw new Error("aula web takes no project: the page lists them all");
+  if (args.positional.length) throw wrongArgument("aula web takes no project: the page lists them all");
   return { port: args.values.get("--port") ?? 0 };
 }
 
