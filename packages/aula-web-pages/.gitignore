@@ -1,1 +1,3 @@
 dist/
+# narrate.ts writes it.
+public/

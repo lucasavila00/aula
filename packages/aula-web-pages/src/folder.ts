@@ -1,5 +1,6 @@
-// The Pages build's files module: a workspace folder on the viewer's computer, opened with the
-// File System Access API. Its control is the "Open a aula folder" button; the page remembers
+// The Pages build's files module: until the viewer opens a folder, the examples that ship with
+// the build (examples.ts); then a workspace folder on the viewer's computer, opened with the File
+// System Access API. Its control is the large "Open your own folder" button; the page remembers
 // the folder, so a reload asks only for permission.
 
 import type { FilesLike, FilesModule } from "aula-app";
@@ -19,26 +20,30 @@ export interface FolderAccess {
   every(callback: () => void, ms: number): void;
 }
 
-/** The files of the folder the viewer opens. */
-export function folderFiles(access: FolderAccess): FilesModule {
+/** The files of the folder the viewer opens; `examples` before that. `narration` is the URL of
+ * the examples' narrated chapters. */
+export function folderFiles(access: FolderAccess, examples: FilesLike, narration: string): FilesModule {
   let files: FilesLike | null = null;
   return {
-    files: () => files,
+    narration,
+    files: () => files ?? examples,
     mount: (box, changed, fail) => {
       const document = box.ownerDocument;
       const about = document.createElement("p");
-      about.className = "mx-3 my-1 text-sm text-[#6e6e73]";
+      about.className = "mx-1 my-2 text-sm text-[#6e6e73]";
       about.textContent =
-        "Builds and plays the videos of a aula workspace on your computer, in this browser. Opening a folder needs Chrome or Edge.";
+        "These examples play in this browser. Open your own aula workspace to build and play its videos here. Opening a folder needs Chrome or Edge.";
       const button = document.createElement("button");
-      button.className = "open text-[#0b57d0]";
-      button.textContent = "Open a aula folder";
-      box.append(about, button);
+      button.className =
+        "open w-full rounded-xl bg-[#0b57d0] px-4 py-3 text-base font-semibold text-white hover:bg-[#0842a0]";
+      button.textContent = "Open your own folder";
+      box.append(button, about);
       const open = async (folder: FileSystemDirectoryHandle): Promise<void> => {
         files = folderTree(folder, (callback, ms) => {
           access.every(callback, ms);
         });
         button.textContent = `Open another folder (now ${folder.name})`;
+        about.textContent = `The videos of ${folder.name}, built in this browser.`;
         await access.remember(folder);
         changed();
       };
