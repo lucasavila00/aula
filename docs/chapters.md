@@ -8,12 +8,13 @@ A chapter is one part of a video, in one module. It holds the spoken script, the
 ```ts
 import { m, defineChapter, paragraph, say, show } from "@beff/lonim";
 
+/** A unit square at `center`. */
+const tile = (center: m.Point) => m.Square({ sideLength: 1 }).setFill(m.YELLOW, { opacity: 0.5 }).moveTo(center);
+
 export default defineChapter({
   heading: "Double the side",
   metaphor: "a square tiled with unit squares.",
   rows: () => {
-    const tile = (center: m.Point) =>
-      m.Square({ sideLength: 1 }).setFill(m.YELLOW, { opacity: 0.5 }).moveTo(center);
     const first = tile([-0.5, 0.5]);
     const more = [tile([0.5, 0.5]), tile([-0.5, -0.5]), tile([0.5, -0.5])];
     const area = m.Text("area 1", { fontSize: 36 }).moveTo([0, -1.6]);
