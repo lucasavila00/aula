@@ -22,7 +22,6 @@ interface Context {
 }
 
 const MESSAGE =
-<<<<<<< HEAD
   "do not catch: throw where the failure happens and let it go up, or return an Either that the caller branches on (docs/agents/development.md#errors)";
 
 /** The files that may catch: the `files` option, paths from the workspace root. */
@@ -31,9 +30,6 @@ function allowed(context: Context): readonly string[] {
   const files: unknown = typeof first === "object" && first !== null ? Reflect.get(first, "files") : undefined;
   return Array.isArray(files) ? files.filter((f): f is string => typeof f === "string") : [];
 }
-=======
-  "do not catch: throw the error where the problem is, with the fix in its message, and let the boundary report it (docs/agents/development.md#errors)";
->>>>>>> either-engine
 
 export default {
   meta: { name: "aula" },
