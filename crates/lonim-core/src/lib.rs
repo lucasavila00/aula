@@ -5,7 +5,8 @@
 //! - [`mobject`]: [`Mob`], a shared handle to a node of the scene tree (points, style,
 //!   children, flags), with Manim's measuring and placing methods (`move_to`,
 //!   `next_to`, `get_top`, ...).
-//! - [`shapes`] and [`text`]: constructors (rectangles, lines, arrows, glyph text).
+//! - [`shapes`], [`text`] and [`svg`]: constructors (rectangles, lines, arrows, glyph text,
+//!   formulas from SVG paths).
 //! - [`anim`] and [`rate`]: animations (fade, grow, create, transform, `animate`,
 //!   lagged start) and rate functions; [`effects`]: Write, DrawBorderThenFill,
 //!   Circumscribe, Flash, Wiggle.
@@ -22,6 +23,7 @@ pub mod motion;
 pub mod path;
 pub mod rate;
 pub mod shapes;
+pub mod svg;
 pub mod text;
 
 pub use anim::{Anim, Animation, Stage};

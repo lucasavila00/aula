@@ -389,7 +389,7 @@ impl Scene {
                 "E-SCENE-SAY-LATEX",
                 format!("s.say: the text has LaTeX ({found}); the narration speaks say text as it is"),
                 &place,
-                "write the math as words (\"P at time t\", \"a over b\"), and show the formula as a picture",
+                "write the math as words (\"P at time t\", \"a over b\"), and draw the formula with m.MathTex",
             );
         } else if text.trim() != text {
             self.problem(
