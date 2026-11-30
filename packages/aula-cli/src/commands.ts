@@ -50,17 +50,15 @@ const RENDER_FPS = 15;
 const PREVIEW_FPS = 5;
 
 /** The capabilities of the commands that draw frames. */
-type Heavy = Capabilities<
+type Draw =
   | EngineCapability
   | EnvCapability
   | FsCapability
-  | KokoroCapability
   | LocksCapability
   | LogCapability
   | RenderCapability
   | RunnerCapability
-  | SpawnCapability
->;
+  | SpawnCapability;
 
 /** The text of diagnostics: each one rendered, as the Rust tools printed them. */
 export function problemsText(capabilities: Capabilities<EngineCapability>, diagnostics: readonly Diagnostic[]): string {
@@ -295,7 +293,7 @@ function targetsOf(project: Project, given: readonly string[]): Target[] {
  * chapter, it also writes `<folder>/preview.mp4` with the subtitles (no audio). It prints the
  * paths it wrote. */
 export async function preview(
-  capabilities: Heavy,
+  capabilities: Capabilities<Draw>,
   workspace: Workspace,
   project: Project,
   folder: string,
@@ -382,7 +380,7 @@ export async function preview(
  * narrates the script, draws every chapter at 15 fps in parallel on the narration, and assembles
  * `file` with the narration audio, and its subtitles `<file>.srt`. It keeps no narration. */
 export async function render(
-  capabilities: Heavy,
+  capabilities: Capabilities<Draw | KokoroCapability>,
   workspace: Workspace,
   project: Project,
   file: string,
