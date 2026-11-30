@@ -118,6 +118,24 @@ pub(crate) fn inside(point: P, b: &Bx, margin: f64) -> bool {
         && (point[1] - b.y).abs() < b.height / 2.0 + margin
 }
 
+/// The boxes of a text for the overlap test: one for each line of a paragraph (the code lines
+/// and the line numbers of `Code`), so that a label can sit in the empty space of a line. Any
+/// other text is one box. A line with no characters has no box.
+fn pieces(boxes: &mut Boxes, t: &Mob) -> Vec<Bx> {
+    if t.class_name() == "Paragraph" {
+        t.children().iter().filter(|l| l.bounds().is_some()).map(|l| boxes.get(l)).collect()
+    } else {
+        vec![boxes.get(t)]
+    }
+}
+
+/// `p` and `q` are nearer than [`TEXT_GAP`].
+fn touch(p: &Bx, q: &Bx) -> bool {
+    let dx = (p.width + q.width) / 2.0 - (p.x - q.x).abs();
+    let dy = (p.height + q.height) / 2.0 - (p.y - q.y).abs();
+    dx > -TEXT_GAP && dy > -TEXT_GAP
+}
+
 fn stamp(time: f64) -> String {
     format!("{time:6.1}s")
 }
@@ -215,12 +233,10 @@ impl Chapter {
                 }
             }
         }
+        let parts: Vec<Vec<Bx>> = texts.iter().map(|t| pieces(&mut boxes, t)).collect();
         for (i, a) in texts.iter().enumerate() {
-            for b in &texts[i + 1..] {
-                let (p, q) = (boxes.get(a), boxes.get(b));
-                let dx = (p.width + q.width) / 2.0 - (p.x - q.x).abs();
-                let dy = (p.height + q.height) / 2.0 - (p.y - q.y).abs();
-                if dx > -TEXT_GAP && dy > -TEXT_GAP {
+            for (j, b) in texts.iter().enumerate().skip(i + 1) {
+                if parts[i].iter().any(|p| parts[j].iter().any(|q| touch(p, q))) {
                     let (ta, tb) = (a.text(), b.text());
                     let (lo, hi) = if ta <= tb { (&ta, &tb) } else { (&tb, &ta) };
                     self.layout.keep_first(
