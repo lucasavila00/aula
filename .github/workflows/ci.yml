@@ -9,16 +9,17 @@ on:
 permissions:
   contents: read
 
+# Two jobs in parallel: the checks and unit tests, and the web player in Chromium. Both set up the
+# checkout with .github/actions/setup. Narration runs on the CPU here.
 jobs:
-  # One job: the setup and caches (Rust, uv, pnpm, the Kokoro model, Chromium) happen once.
-  # uv only lints the MLX runner (narration/kokoro_mlx.py): narration runs on the CPU here.
   checks:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      # rustup reads rust-toolchain.toml: the pinned toolchain and the wasm32 target.
-      - run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/setup
+        with:
+          rust: "true"
+      # uv only lints the MLX runner (narration/kokoro_mlx.py).
       - uses: astral-sh/setup-uv@v6
         with:
           version: "0.13.6"
@@ -30,16 +31,6 @@ jobs:
         with:
           path: ~/.cache/aula/models/kokoro-v1.0-timestamped
           key: kokoro-v1.0-timestamped-dd4401a9add81ac692d20e240d22ec9dda82cc29
-      # The CLI encodes the videos and the narration MP3 with ffmpeg.
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
-      # pnpm's version comes from packageManager in the root package.json.
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-          cache: pnpm
-      # The install builds the engine component (the prepare script of packages/aula).
-      - run: pnpm install --frozen-lockfile
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-shear
@@ -66,7 +57,17 @@ jobs:
           pnpm --filter @beff/aula-cli build
           pnpm --filter @beff/aula-method build
 
-      # The web player in Chromium, against the Node server: one build of an example.
+  # The web player in Chromium, against the Node server: one build of an example.
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      # The Node server narrates with Kokoro v1.0.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/aula/models/kokoro-v1.0-timestamped
+          key: kokoro-v1.0-timestamped-dd4401a9add81ac692d20e240d22ec9dda82cc29
       - name: Read the Playwright version
         id: playwright
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"

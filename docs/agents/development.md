@@ -173,7 +173,7 @@ Dead code fails CI:
 
 `knip.jsonc` lists only the entry points that knip cannot see, each with its reason. Add no other exceptions.
 
-CI runs all of these in one job on each pull request and each push to `main`. Push and let CI run the tests. Run them locally to debug a failure.
+CI runs all of these on each pull request and each push to `main`, with the Playwright tests in a second job in parallel. Push and let CI run the tests. Run them locally to debug a failure.
 
 ## The documentation
 
