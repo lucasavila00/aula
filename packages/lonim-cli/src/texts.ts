@@ -57,20 +57,19 @@ export async function textsAndWarnings(
   return { texts: out, warnings };
 }
 
-/** Writes the narration script that `narrate.py` speaks (`script.json`: the title, then each
- * chapter's heading and paragraphs, from `chapters` when given) into the output folder;
- * returns its path. */
+/** Writes the narration script (`script.json`: the title, then each chapter's heading and
+ * paragraphs, from `chapters` when given) into the output folder; returns its path and text. */
 export async function writeScript(
   capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
   chapters?: readonly ChapterText[],
-): Promise<string> {
+): Promise<{ file: string; json: string }> {
   const json = capabilities.engine.narrationScript(
     project.title,
     chapters ?? (await texts(capabilities, workspace, project)),
   );
-  return writeOutput(capabilities, project, "script.json", json);
+  return { file: await writeOutput(capabilities, project, "script.json", json), json };
 }
 
 /** The script for review, with the chapter line of each heading and paragraph. */

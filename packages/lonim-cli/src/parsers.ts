@@ -5,8 +5,9 @@
 import parse from "../generated/parser.js";
 
 import type { Theme } from "@beff/lonim/text";
+import type { KokoroTokenizer, NarrationScript } from "@beff/lonim-narration";
 import type { DiagnosticJson } from "./problems.ts";
-import type { SpeakRequest, SpeechWord } from "./web/types.ts";
+import type { SpeakRequest } from "./web/types.ts";
 
 /** The "lonim" field of a workspace's package.json; paths relative to that folder. */
 export interface LonimConfig {
@@ -69,12 +70,9 @@ export interface ChapterMeta {
   chapters: NarrationChapter[];
 }
 
-/** A text spoken by `narrate.py --serve`: the samples file, their rate and the word times. */
-export interface SpeechEvent {
-  samples: string;
-  sample_rate: number;
-  words: SpeechWord[];
-}
+/** One answer of the MLX runner (narration/kokoro_mlx.py): the audio (base64 of 32-bit little-endian
+ * floats) and each token's duration in frames, or a failure. */
+export type MlxAnswer = { audio: string; durations: number[] } | { error: string };
 
 /** The `--json` document of a command that prints diagnostics. */
 export interface DiagnosticsDocument {
@@ -99,7 +97,9 @@ export const Parsers = parse.buildParsers<{
   PackageJson: PackageJson;
   NarrationMeta: NarrationMeta;
   ThemeModule: ThemeModule;
-  SpeechEvent: SpeechEvent;
+  KokoroTokenizer: KokoroTokenizer;
+  MlxAnswer: MlxAnswer;
+  NarrationScript: NarrationScript;
   DiagnosticsDocument: DiagnosticsDocument;
   CheckDocument: CheckDocument;
   ValidateDocument: ValidateDocument;

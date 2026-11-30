@@ -16,7 +16,7 @@ const copy = (from: string): void => {
 copy("generated");
 copy("src/generated");
 copy("web/app");
-// The narration script: a uv project, without its local environment.
-for (const name of [".python-version", "pyproject.toml", "uv.lock", "narrate.py", "align.py", "timing.py"]) {
+// The MLX runner of the narration: a uv project, without its local environment.
+for (const name of [".python-version", "pyproject.toml", "uv.lock", "kokoro_mlx.py"]) {
   copy(join("narration", name));
 }

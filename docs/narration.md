@@ -10,11 +10,11 @@ The narration speaks the title, then for each chapter its heading and its paragr
 
 ## Requirements
 
-- [uv](https://docs.astral.sh/uv/) is on the `PATH`. lonim does not install it.
-- uv can get Python 3.11 or later. On first use, uv makes the narration environment.
 - The first narration downloads the Kokoro model files into `.cache/lonim/models/` in the workspace root.
+- On Apple Silicon, [uv](https://docs.astral.sh/uv/) is on the `PATH`, and uv can get Python 3.11 or later. lonim does not install uv. On first use, uv makes the environment of the MLX model.
+- On other machines, narration needs only Node.
 
-When the Python version is too old or a package is missing, the narration stops with a message that gives the fix. You need no API key.
+You need no API key.
 
 ## Word timings
 

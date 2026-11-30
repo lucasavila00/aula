@@ -18,7 +18,8 @@ pnpm install
 | Folder | Contents |
 | --- | --- |
 | `packages/lonim` | `@beff/lonim` (published): the TypeScript layer over the generated engine component, and GUIDE.md. |
-| `packages/lonim-cli` | `@beff/lonim-cli` (published): the CLI and its commands, media, the renderer, the locks and the web server (`src/`), the built web app (`web/app/`), and the narration script (`narration/`, a uv project). |
+| `packages/lonim-cli` | `@beff/lonim-cli` (published): the CLI and its commands, media, the renderer, the locks and the web server (`src/`), the built web app (`web/app/`), and the MLX model runner of the narration (`narration/`, a uv project). |
+| `packages/lonim-narration` | `@beff/lonim-narration` (published): the narration pipeline that the CLI and the web app share. |
 | `packages/lonim-app` | The web app, in TypeScript (private): the player, the in-browser build, the settings, the narrators and the stylesheet (Tailwind CSS). It has no entry file. See [Web app](./web.md). |
 | `packages/lonim-web-node` | The web app's build for `lonim web` (private): its entry file and its files module. Vite builds it into `packages/lonim-cli/web/app/`; `pnpm install` and the CLI's `pnpm build` do this. |
 | `packages/lonim-web-pages` | The web app's GitHub Pages build (private): its entry file and its folder files module. `pnpm --filter lonim-web-pages build` builds it into `dist/`. |
@@ -30,7 +31,7 @@ pnpm install
 
 ## The pipeline
 
-1. `narrate.py` speaks the script with Kokoro and maps the phoneme durations to word times. Refer to [Narration](./narration.md).
+1. The CLI speaks the script with Kokoro (`@beff/lonim-narration`) and maps the phoneme durations to word times. Refer to [Narration](./narration.md).
 2. Each chapter runs in Node on the engine component, on the narration clock. The engine records one Lottie file for each chapter and reports the lint checks.
 3. The renderer component draws the Lottie frames with velato on vello_cpu, in one Node child process for each chapter (`src/render-child.ts`). Node writes the frames to `ffmpeg`. The renderer also makes the contact sheets. The `two-columns` example is the fixture of the tests of the CLI, the renderer and the web player.
 4. The CLI assembles `video.mp4` from the chapters with the narration and the subtitles, and checks the sync.
@@ -43,21 +44,25 @@ The process locks (`src/locks.ts`) are exclusive SQLite transactions on lock fil
 
 ## The narration
 
-The narration is a Python script, `narrate.py`, in `packages/lonim-cli/narration/` (a uv project with a lock file). The CLI runs it with `uv run --locked`, and holds the heavy lock for it. `narrate.py` examines its environment when it starts.
+One TypeScript pipeline, `@beff/lonim-narration` (`packages/lonim-narration`), does the narration for the CLI, for the `POST /speak` route of `lonim web` and for the web app. Each narrator gives it only the model call: token ids, a style and a speed in, audio and the duration of each token out.
+
+- `phonemize.ts`: eSpeak NG (the `phonemizer` package, WebAssembly) gives the British English phonemes. Only the phonemes in the model's vocabulary stay.
+- `kokoro.ts`: the phonemes are split into batches of at most 510, at a sentence, a clause or a word. Each batch is one model call. Its leading and trailing silence is cut, and the pause after a sentence or a clause mark is made longer.
+- `align.ts`: Kokoro's phoneme durations give each source word a start and an end, with no second speech model:
+  1. Spaces in Kokoro's phoneme stream separate the spoken words.
+  2. Each source word is phonemized alone, to count its spoken words. For example, "2023," gives five spoken words.
+  3. The two sequences are walked in order, to give each source word a start and an end.
+- `script.ts`: each cue is spoken alone. Headings use speed 0.9, with a lead-in and a chapter pause. The body uses speed 1.0. A new paragraph adds a short pause.
+- `model.ts`: the pinned model files (`onnx-community/Kokoro-82M-v1.0-ONNX-timestamped`, full precision, the `bf_emma` voice).
 
 The CLI writes the script to `<output>/<slug>/script.json`: one cue for the title, then for each chapter one cue for its heading and one cue for each paragraph. Each cue has its `text`, its `kind` (`title`, `heading` or `paragraph`) and the chapter line of its row (`place`).
 
-On Apple Silicon, Kokoro runs with MLX (`mlx-audio`, pinned weights revision). Elsewhere it runs on ONNX Runtime's CPU provider, with four threads, at full precision. Both paths use kokoro-onnx for the phonemes, the batching, the pauses and the phoneme timings. Only the model inference is different. `narration.meta.json` records the backend.
+The model call of the CLI (`packages/lonim-cli/src/kokoro.ts`):
 
-On Apple Silicon, the MLX path runs on the GPU. It is approximately four times faster than the CPU path, but the CPU path is the reference for reproducibility.
+- On Apple Silicon, MLX runs it on the GPU. `narration/kokoro_mlx.py` (a uv project with a lock file, `mlx-audio`, pinned weights revision) takes the phonemes and the style on stdin and gives the audio and the durations on stdout. The CLI starts it with `uv run --locked` on the first text and keeps it open.
+- Elsewhere, onnxruntime-node runs it in the CLI process, on the CPU provider, with four threads. This is the reproducible reference.
 
-The narration speaks headings at speed 0.9, with a lead-in and a chapter pause, and the body at speed 1.0. A new paragraph adds a short pause.
-
-`align.py` maps Kokoro's phoneme durations to each source word, with no second speech model:
-
-1. Spaces in Kokoro's phoneme stream separate the spoken words.
-2. Each source word is phonemized alone, to count its spoken words. For example, "2023," gives five spoken words.
-3. The two sequences are walked in order, to give each source word a start and an end.
+On the example video (6.1 minutes of audio, Apple A18 Pro), MLX takes 65 seconds and the CPU takes 394 seconds. Refer to [#71](https://github.com/lucasavila00/lonim/issues/71). The web app's WebGPU narrator runs the same ONNX file in the browser. `narration.meta.json` records the backend.
 
 `narration.meta.json` keeps the cues, the chapters and the word times, in audio samples. The estimate from the text has `"estimated": true`:
 
@@ -99,7 +104,7 @@ export interface NarrationMeta {
 
 Two tests examine the determinism on one machine, and CI runs both:
 
-- `packages/lonim-cli/narration/tests/test_reproducibility.py` narrates one sentence two times on the CPU, and compares the samples and the word timings.
+- `packages/lonim-cli/src/reproducibility.test.ts` narrates one sentence two times on the CPU, with two new sessions, and compares the samples and the word timings. `pnpm test` runs it alone, under the heavy lock.
 - `crates/lonim-render` draws one frame of the `two-columns` example two times, and compares the pixels.
 
 The font is in `crates/lonim-core/fonts/` (SIL OFL).
@@ -126,7 +131,7 @@ lonim does not define which TypeScript syntax a chapter can use. The CLI runs ch
 
 Edits: `lonim web` watches the folders of the files that the page read, also linked packages such as the kit. When files change, it waits for 0.1 seconds without changes, then sends a `changed` event with the changed paths over server-sent events (`GET /changes`). The Pages build checks the files that it read once a second. The page bundles the workspace again and goes over every chapter again, from the playback position. A chapter is replaced only when its narration or its picture differs.
 
-The WebGPU narrator runs Kokoro (ONNX, full precision) in a Web Worker through Transformers.js.
+The WebGPU narrator runs Kokoro (ONNX, full precision) in a Web Worker through Transformers.js, with the pipeline of `@beff/lonim-narration`.
 
 The routes of `lonim web` (each `GET` route also answers `HEAD`):
 
@@ -144,7 +149,7 @@ The Playwright tests in `packages/web-tests` play an example in Chromium in both
 ## Checks
 
 ```bash
-pnpm test                  # cargo test, the narration's Python tests, then Vitest, with one summary
+pnpm test                  # cargo test, Vitest, then the narration's reproducibility test, with one summary
 pnpm check                 # format, typecheck, lint, DIY, then pnpm test
 pnpm lonim validate
 pnpm test:web              # Playwright, against the examples
