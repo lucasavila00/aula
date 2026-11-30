@@ -7,12 +7,9 @@ use crate::bindings::lonim::engine::types::{
     ChapterText, Diagnostic, Frame, Location, Move, ParagraphText, Related, Say, Severity,
 };
 
-/// An error with `code`, `message` and `hint`.
-pub(crate) fn err(code: &str, message: String, hint: Option<&str>) -> Diagnostic {
-    diagnostic(&d::Diagnostic {
-        hint: hint.map(str::to_string),
-        ..d::Diagnostic::error(code, message)
-    })
+/// An error with `message` and `hint`.
+pub(crate) fn err(message: String, hint: Option<&str>) -> Diagnostic {
+    diagnostic(&d::Diagnostic { hint: hint.map(str::to_string), ..d::Diagnostic::error(message) })
 }
 
 pub(crate) fn location(l: &d::Location) -> Location {
@@ -30,7 +27,6 @@ pub(crate) fn diagnostic(x: &d::Diagnostic) -> Diagnostic {
             d::Severity::Error => Severity::Error,
             d::Severity::Warning => Severity::Warning,
         },
-        code: x.code.clone(),
         message: x.message.clone(),
         location: x.location.as_ref().map(location),
         source: x.source.clone(),
@@ -55,7 +51,6 @@ pub(crate) fn from_wit(x: Diagnostic) -> d::Diagnostic {
             Severity::Error => d::Severity::Error,
             Severity::Warning => d::Severity::Warning,
         },
-        code: x.code,
         message: x.message,
         location: x.location.as_ref().map(place),
         source: x.source,

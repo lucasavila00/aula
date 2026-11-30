@@ -71,7 +71,7 @@ The `theme` of the workspace gives their colours and text sizes. lonim gives the
 | `paragraph(check?)` | Starts a paragraph: one narration cue and one visual idea. `check` is for kits. Refer to [Paragraphs](#paragraphs). |
 | `say(text)` | The next words of the narration. The says of a paragraph are joined with one space. |
 | `show(note, (s) => { … })` | A move. The note says what changes on screen. The function changes it. The move belongs to the `say` above it. |
-| `show(note)` | An open move: no animation yet. `lonim lint`, `lonim render` and `lonim build` stop while a move is open (`E-CHAPTER-OPEN-MOVE`). |
+| `show(note)` | An open move: no animation yet. `lonim lint`, `lonim render` and `lonim build` stop while a move is open. |
 | `show(note, () => {})` | A hold: the picture does not change. |
 
 `s` is the scene of a move, as `self` in a Manim `construct`. Its type is `m.Scene`. A helper that plays takes it as a parameter: `const tidy = (s: m.Scene, leaving: m.Mobject[]) => …`.
@@ -84,7 +84,7 @@ The `theme` of the workspace gives their colours and text sizes. lonim gives the
 | `s.fadeAll({ keep })` | Fades everything out, except the docked heading and the objects in `keep`. |
 | `s.canvas()` | Everything on screen except the docked heading, as one group. |
 | `s.time` | The seconds since the chapter start. |
-| `s.warn(code, message, at)` | A kit finding on the picture (`W-KIT-*`). `lonim lint` prints it. Refer to [Kits](./kits.md#editorial-rules). |
+| `s.warn(message, at)` | A kit finding on the picture: a warning with a message that says the fix. `lonim lint` prints it. Refer to [Kits](./kits.md#editorial-rules). |
 
 ## State across moves
 
@@ -108,9 +108,9 @@ The narration is the clock. You do not write times.
 - A move starts on the first word of the `say` above it. This rule has no exception.
 - Each `show` is below a `say` of its paragraph. A chapter has no move before its first `say`. The opening picture is the `show` below the first `say`.
 - To start a move on a later word, split the `say` at that word. Do not use cue numbers or quoted phrases.
-- `s.play` advances the clock by its `runTime`. `lonim lint` flags a move that starts more than 0.6 seconds after the first word of its `say` (`W-LINT-LATE`). The chapter must not play longer than its narration (`E-CHAPTER-OVERRUN`).
-- Each paragraph changes the picture: it has a minimum of one `show` (`W-CHECK-NO-MOVE`).
-- The moves of one paragraph start a minimum of 1.2 seconds apart, so that each change is seen (`W-CHECK-MOVE-GAP`). To get more time between two moves, put more words between them.
+- `s.play` advances the clock by its `runTime`. `lonim lint` flags a move that starts more than 0.6 seconds after the first word of its `say`. The chapter must not play longer than its narration: that is an error.
+- Each paragraph changes the picture: it has a minimum of one `show`.
+- The moves of one paragraph start a minimum of 1.2 seconds apart, so that each change is seen. To get more time between two moves, put more words between them.
 - The start of a chapter is not empty. The screen holds for a 1.4-second lead-in, then the heading card fades in while the heading is spoken. The card is docked 1.0 second after the heading ends. The first word of the first paragraph comes 1.1 seconds after the heading ends. So the first move starts 0.1 second after the card is docked. If the first word comes before the card is docked, the first move starts when the card is docked.
 - Before narration, `lonim check` and `lonim timeline` estimate the word times from the text, at approximately 17 characters a second. The estimate adds the same pauses as the narration: 1.7 seconds after the title, 1.1 seconds after a heading and 0.25 second after a paragraph. `lonim build` narrates first, then checks again with the real word times. Refer to [Narration](./narration.md#word-timings).
 
@@ -120,4 +120,4 @@ The narration is the clock. You do not write times.
 - Write the script and the notes before any animation code. The writer writes `paragraph`, `say` and `show(note)` rows only.
 - The animator adds the function to each `show`. The animator does not change the strings. To do a picture again, delete the function and change the note.
 
-The types give the shapes: `rows` returns `Row[]`, and `s` exists only in a move. The order rules are `check` findings: a `say` or `show` before the first `paragraph`, or a `show` between a `paragraph` and its first `say` (`E-CHAPTER-NO-PARAGRAPH`), and a paragraph with no `say` (`E-CHAPTER-EMPTY-PARAGRAPH`). A `say`, `show` or `paragraph` call while a move runs is the error `E-CHAPTER-ROW-IN-MOVE`. `lonim check`, `lonim lint` and `lonim render` stop on these problems, with a diagnostic that gives the fix. Refer to [Errors](./errors.md).
+The types give the shapes: `rows` returns `Row[]`, and `s` exists only in a move. The order rules are `check` findings: a `say` or `show` before the first `paragraph`, a `show` between a `paragraph` and its first `say`, and a paragraph with no `say`. A `say`, `show` or `paragraph` call while a move runs is an error. `lonim check`, `lonim lint` and `lonim render` stop on these problems, with a diagnostic that gives the fix. Refer to [CLI](./cli.md#diagnostics).

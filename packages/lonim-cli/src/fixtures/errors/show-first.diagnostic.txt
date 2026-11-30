@@ -1,4 +1,4 @@
-error[E-CHAPTER-NO-PARAGRAPH]: show: called before the first say of its paragraph
+error: show: called before the first say of its paragraph
  --> packages/lonim-cli/src/fixtures/errors/show-first.ts:6:29
   |
 6 |   rows: () => [paragraph(), show("the sheet appears", () => {}), say("A bank owns loans.")],

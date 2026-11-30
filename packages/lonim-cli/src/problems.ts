@@ -11,14 +11,14 @@ import type { FsCapability } from "./capabilities.ts";
 
 export type { Diagnostic };
 
-/** An error diagnostic with `code`. */
-export function error(code: string, message: string, more: { location?: Location; hint?: string } = {}): Diagnostic {
-  return { severity: "error", code, message, ...more, stack: [], related: [] };
+/** An error diagnostic. */
+export function error(message: string, more: { location?: Location; hint?: string } = {}): Diagnostic {
+  return { severity: "error", message, ...more, stack: [], related: [] };
 }
 
-/** A warning diagnostic with `code`. */
-export function warning(code: string, message: string, more: { location?: Location; hint?: string } = {}): Diagnostic {
-  return { severity: "warning", code, message, ...more, stack: [], related: [] };
+/** A warning diagnostic. */
+export function warning(message: string, more: { location?: Location; hint?: string } = {}): Diagnostic {
+  return { severity: "warning", message, ...more, stack: [], related: [] };
 }
 
 /** True for an error. */
@@ -34,11 +34,12 @@ export class Problems extends Error {
   }
 }
 
-/** The diagnostics of anything thrown: Problems as they are, any other error as `E-TOOL`. */
+/** The diagnostics of anything thrown: Problems as they are, any other error as an error with
+ * its message. */
 export function diagnosticsOf(e: unknown): Diagnostic[] {
   if (e instanceof Problems) return e.diagnostics;
   if (e instanceof EngineError) return [e.diagnostic];
-  return [error("E-TOOL", e instanceof Error ? e.message : String(e))];
+  return [error(e instanceof Error ? e.message : String(e))];
 }
 
 /** `d` with its source line from the file under `root` (the workspace root), when it has a
@@ -80,7 +81,6 @@ export interface LocationJson {
 /** A diagnostic in the `--json` form. */
 export interface DiagnosticJson {
   severity: "error" | "warning";
-  code: string;
   message: string;
   location: LocationJson | null;
   source: string | null;
@@ -95,7 +95,6 @@ const locationJson = (p: Location): LocationJson => ({ file: p.file, line: p.lin
 export function diagnosticJson(d: Diagnostic): DiagnosticJson {
   return {
     severity: d.severity,
-    code: d.code,
     message: d.message,
     location: d.location ? locationJson(d.location) : null,
     source: d.source ?? null,

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
 // The fixture chapters run under plain Node (fixtures/errors/render.ts), as the CLI runs them.
-// docs/errors.md shows the diagnostic.txt files.
+// docs/cli.md shows say-first.diagnostic.txt.
 const script = fileURLToPath(new URL("fixtures/errors/render.ts", import.meta.url));
 const parsed: unknown = JSON.parse(execFileSync("node", [script], { encoding: "utf8" }));
 const rendered = Array.isArray(parsed) ? parsed.map(String) : [];

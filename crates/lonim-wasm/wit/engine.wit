@@ -20,7 +20,6 @@ interface types {
   /// The one diagnostic format (crates/lonim-diagnostic).
   record diagnostic {
     severity: severity,
-    code: string,
     message: string,
     location: option<location>,
     source: option<string>,
@@ -52,7 +51,7 @@ interface host {
   use types.{point};
 
   /// Each call runs the JS function `id`; false when it threw (the host keeps the error and
-  /// the export that ran it returns `E-JS-CALLBACK`).
+  /// the export that ran it returns an error, and the JS side rethrows the callback's own error).
   call-updater: func(id: u32, dt: f64) -> bool;
   call-alpha: func(id: u32, alpha: f64) -> bool;
   /// The JS make function of `always-redraw`: it hands its Mobject back through `redrawn`.

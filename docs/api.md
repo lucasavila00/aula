@@ -71,7 +71,7 @@ const words = m.Tex("the area is $\\pi r^2$");
 const named = m.MathTex("{{E}} = {{m}}{{c^2}}").getPartByTex("c^2");
 ```
 
-You do not install TeX. The glyphs are ordinary shapes, so every animation works on them. lonim knows the TeX packages `base`, `ams`, `boldsymbol`, `braket`, `cancel`, `cases`, `centernot`, `extpfeil`, `gensymb`, `html`, `mathtools`, `mhchem`, `newcommand`, `physics`, `textmacros` and `upgreek`. Each part must be LaTeX that parses alone. LaTeX that does not parse, or a character that the TeX font does not have, is the error `E-JS-LATEX` at the chapter line.
+You do not install TeX. The glyphs are ordinary shapes, so every animation works on them. lonim knows the TeX packages `base`, `ams`, `boldsymbol`, `braket`, `cancel`, `cases`, `centernot`, `extpfeil`, `gensymb`, `html`, `mathtools`, `mhchem`, `newcommand`, `physics`, `textmacros` and `upgreek`. Each part must be LaTeX that parses alone. LaTeX that does not parse, or a character that the TeX font does not have, is an error at the chapter line.
 
 ## What `m` has
 
@@ -99,7 +99,7 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **Text** uses the house font, Nunito Sans. `MathTex` and `Tex` use MathJax and its TeX font. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
 - **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the engine with the `theme` of the workspace. Refer to [Kits](./kits.md#themes).
 - **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `takePath`, `becomePointsOf`, and the names in the "Not in Manim" row.
-- **An animation plays one time.** Make a new animation for each `s.play` (`E-JS-ANIM-USED`).
+- **An animation plays one time.** Make a new animation for each `s.play`.
 
 ## What `m` does not have
 

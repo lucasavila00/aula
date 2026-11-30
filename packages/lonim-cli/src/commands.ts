@@ -32,6 +32,7 @@ import type { Workspace, Project } from "./project.ts";
 import { exists, chapterIndex } from "./project.ts";
 import { grab, motion, parallel, pngs, stillTimes, tile } from "./stills.ts";
 import {
+  isCurrent,
   narrationOrEstimate,
   placeText,
   scriptView,
@@ -135,9 +136,9 @@ async function buildChapter(
 ): Promise<Report> {
   if (index > 0) {
     const open = openMoves(await chapterText(capabilities, workspace, project, index)).map((m) =>
-      error("E-CHAPTER-OPEN-MOVE", `show: the move "${m.note}" has no animation yet`, {
+      error(`show: the move "${m.note}" has no animation yet`, {
         location: m.place,
-        hint: "give the show its move: show(note, (s) => { … })",
+        hint: "give the show its move, show(note, (s) => { … }), or make it a hold, show(note, () => {})",
       }),
     );
     if (open.length) throw new Problems(await withSources(capabilities, workspace.root, open));
@@ -161,14 +162,20 @@ async function buildChapter(
       try {
         range = cueWindow(narration, index, options.cues, built.frames);
       } catch (e) {
-        throw new Problems([error("E-CLI-CUES", e instanceof Error ? e.message : String(e))]);
+        throw new Problems([
+          error(e instanceof Error ? e.message : String(e), { hint: "give a line of the chapter file" }),
+        ]);
       }
       report.windowStart = range[0] / LOTTIE_FPS;
     }
     try {
       await capabilities.render.video(lottiePath, video, options.fps, range);
     } catch (e) {
-      throw new Problems([error("E-RENDER", e instanceof Error ? e.message : String(e))]);
+      throw new Problems([
+        error(`the render failed: ${e instanceof Error ? e.message : String(e)}`, {
+          hint: "make sure that ffmpeg is on the PATH",
+        }),
+      ]);
     }
   }
   return report;
@@ -227,8 +234,8 @@ export async function narrate(
   return true;
 }
 
-/** The findings of `check`: the chapter errors of the text pass, or its kit warnings (`W-KIT-*`)
- * and the engine's rules on its text (`W-CHECK-*`), with the open moves and the narration length
+/** The findings of `check`: the chapter errors of the text pass, or its kit warnings and the
+ * engine's rules on its text, with the open moves and the narration length
  * line. */
 async function checkFindings(
   capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
@@ -362,7 +369,7 @@ export async function lint(
 
 /** One diagnostic as a text, to drop repeats. */
 const key = (d: Diagnostic): string =>
-  JSON.stringify([d.code, d.message, d.location?.file, d.location?.line, d.location?.col]);
+  JSON.stringify([d.severity, d.message, d.location?.file, d.location?.line, d.location?.col]);
 
 /** `lonim validate`: every check that does not render, on every project of the workspace. */
 export async function validate(
@@ -376,10 +383,13 @@ export async function validate(
   for (const project of projects) {
     const { findings, open } = await checkFindings(capabilities, workspace, project);
     // Lint needs a narration of this text.
-    const lintable =
-      !findings.some((d) => isError(d) || d.code === "W-CHECK-NARRATION-STALE") &&
-      (await exists(capabilities, path.join(project.output, "narration.meta.json")));
-    if (lintable) {
+    const file = path.join(project.output, "narration.meta.json");
+    const narration = (await exists(capabilities, file)) ? await readNarration(capabilities, file) : null;
+    const current = narration !== null && (await isCurrent(capabilities, workspace, project, narration));
+    if (narration !== null && !current) {
+      findings.push(warning("the narration is older than the text", { hint: `run \`lonim narrate ${project.slug}\`` }));
+    }
+    if (current && !findings.some(isError)) {
       try {
         const n = await narrated(capabilities, project);
         const results = await lintFindings(capabilities, workspace, project, n, indexes(n.names, []));
@@ -387,12 +397,7 @@ export async function validate(
         const seen = new Set(findings.map(key));
         findings.push(...results.flatMap(([, f]) => f).filter((d) => !seen.has(key(d))));
       } catch (e) {
-        const why = e instanceof Error ? e.message : String(e);
-        findings.push(
-          warning("W-CHECK-NARRATION-STALE", `lint skipped: ${why}`, {
-            hint: "run `lonim narrate <project>` again",
-          }),
-        );
+        findings.push(...diagnosticsOf(e));
       }
     }
     const errors = findings.filter(isError).length;
@@ -742,7 +747,7 @@ export async function build(
 ): Promise<boolean> {
   const slug = project.slug;
   const stop = (step: string, why: string): Problems =>
-    new Problems([error(`E-BUILD-${step.toUpperCase()}`, `build ${slug}: stopped at ${step}: ${why}`)]);
+    new Problems([error(`build ${slug}: stopped at ${step}: ${why}`)]);
   return withProjectLock(capabilities, slug, async () => {
     const attempt = async <T>(step: string, f: () => Promise<T>): Promise<T> => {
       capabilities.log.out(`== ${step}`);
