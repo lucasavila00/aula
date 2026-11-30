@@ -1,7 +1,9 @@
+import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { defineProject, defineChapter } from "@beff/aula";
@@ -191,4 +193,22 @@ describe("aula CLI", () => {
       expect.objectContaining({ hint: "run `aula narrate <project>` to write it again" }),
     );
   });
+
+  test(
+    "a closed output pipe does not stop a command: it runs to the end, with no error",
+    { timeout: 60_000 },
+    async () => {
+      // As `aula timeline first-video | head -0`: the reader closes stdout before the first line.
+      const child = spawn("node", [fileURLToPath(new URL("cli.ts", import.meta.url)), "timeline", "first-video"], {
+        cwd: fileURLToPath(new URL("../../..", import.meta.url)),
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      child.stdout.destroy();
+      let stderr = "";
+      child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
+      const code = await new Promise<number | null>((resolve) => child.on("close", resolve));
+      expect(stderr).not.toContain("EPIPE");
+      expect(code).toBe(0);
+    },
+  );
 });

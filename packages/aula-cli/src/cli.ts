@@ -29,6 +29,12 @@ import { createKokoro } from "./kokoro.ts";
 import { createLocks } from "./locks.ts";
 import { createRender } from "./render.ts";
 
+// A closed output pipe (`aula preview … | head -1`) does not stop the work: the command
+// finishes and writes its files. Its later output goes nowhere.
+process.stdout.on("error", (e: NodeJS.ErrnoException) => {
+  if (e.code !== "EPIPE") throw e;
+});
+
 const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
   clock: { now: () => performance.now(), timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)) },
   env: { variables: process.env, pid: process.pid, parallelism: os.availableParallelism() },
