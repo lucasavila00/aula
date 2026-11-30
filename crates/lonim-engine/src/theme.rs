@@ -81,12 +81,12 @@ mod tests {
     // Positions measured from the Python kit (Manim).
     #[test]
     fn chapter_layout_matches_manim() {
-        let card = theme().chapter_card("A bank in two columns", "01 / 01");
+        let card = theme().chapter_card("A square and a circle", "01 / 01");
         let big = card.child(0);
         assert!((big.y() - 0.2).abs() < 1e-9);
         let tag = card.child(1);
         assert!((tag.y() - 0.921).abs() < 0.01, "kicker y {}", tag.y());
-        let docked = theme().docked_label("A bank in two columns", "01 / 01");
+        let docked = theme().docked_label("A square and a circle", "01 / 01");
         let small = docked.child(0);
         assert!((small.x() + 5.032).abs() < 0.02, "docked x {}", small.x());
         assert!((small.y() - 3.531).abs() < 0.01, "docked y {}", small.y());

@@ -233,18 +233,18 @@ mod tests {
     fn the_script_is_the_title_then_each_heading_and_paragraph() {
         use lonim_engine::{ParagraphText, Place, Say};
         let at = Place::new("a.ts", 4, 3);
-        let says = ["A bank owns loans.", "It owes deposits."]
+        let says = ["A line ends there.", "It then restarts."]
             .map(|t| Say { place: at.clone(), text: t.into() })
             .to_vec();
         let text = ChapterText {
             place: Some(at.clone()),
-            heading: "A bank".into(),
+            heading: "A line".into(),
             metaphor: String::new(),
             paragraphs: vec![ParagraphText { place: Some(at), says, moves: vec![] }],
         };
-        let lines = script("Banks!", &[text]);
+        let lines = script("Lines!", &[text]);
         let texts: Vec<&str> = lines.iter().map(|l| l.text.as_str()).collect();
-        assert_eq!(texts, ["Banks!", "A bank.", "A bank owns loans. It owes deposits."]);
+        assert_eq!(texts, ["Lines!", "A line.", "A line ends there. It then restarts."]);
         assert_eq!(lines[2].kind, Kind::Paragraph);
         assert_eq!(lines[1].place.as_deref(), Some("a.ts:4"));
         assert_eq!(lines[0].place, None);
@@ -254,7 +254,7 @@ mod tests {
     fn the_estimate_follows_the_lead_ins_and_heading_speed() {
         let n = Narration::estimate(&[
             line("Title.", Kind::Title),
-            line("A bank.", Kind::Paragraph),
+            line("A line.", Kind::Paragraph),
             line("Next.", Kind::Heading),
         ]);
         assert!(n.estimated);
@@ -271,16 +271,16 @@ mod tests {
     #[test]
     fn word_times_are_relative_to_speech_start() {
         let cue = Cue {
-            text: "A bank".into(),
+            text: "A line".into(),
             start_frame: 0,
             speech_start_frame: Some(24000),
             end_frame: 48000,
             words: Some(vec![
                 Word { text: "A".into(), char: 0, start_frame: 24000 },
-                Word { text: "bank".into(), char: 2, start_frame: 36000 },
+                Word { text: "line".into(), char: 2, start_frame: 36000 },
             ]),
         };
-        assert_eq!(word_times(&cue, 24000.0), [(0.0, "A".to_string()), (0.5, "bank".to_string())]);
+        assert_eq!(word_times(&cue, 24000.0), [(0.0, "A".to_string()), (0.5, "line".to_string())]);
         assert!(word_times(&Cue { words: None, ..cue }, 24000.0).is_empty());
     }
 }

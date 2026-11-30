@@ -192,12 +192,12 @@ mod tests {
         let texts = [chapter(vec![
             paragraph(
                 &[
-                    "A new deposit adds cash",
-                    "and adds the same to what the bank owes, so equity stays.",
+                    "A new square joins the row",
+                    "and the row grows by the same width, so its height stays.",
                 ],
-                &[(0, "cash grows"), (1, "deposits grow")],
+                &[(0, "a square appears"), (1, "the row grows")],
             ),
-            paragraph(&["So equity stays."], &[(0, "the cap holds")]),
+            paragraph(&["So the height stays."], &[(0, "the top line holds")]),
         ])];
         assert_eq!(check(&texts, &estimate(&texts)), Vec::<Diagnostic>::new());
     }
@@ -205,7 +205,7 @@ mod tests {
     #[test]
     fn moves_too_close_and_no_move() {
         let texts = [chapter(vec![
-            paragraph(&["A deposit", "adds cash."], &[(0, "cash grows"), (1, "a dashed slab")]),
+            paragraph(&["A square", "joins the row."], &[(0, "a square appears"), (1, "a dashed outline")]),
             paragraph(&["So."], &[]),
         ])];
         let problems = check(&texts, &estimate(&texts));
