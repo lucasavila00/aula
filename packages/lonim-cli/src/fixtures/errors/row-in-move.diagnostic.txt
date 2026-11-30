@@ -1,4 +1,4 @@
-error[E-CHAPTER-ROW-IN-MOVE]: say: called while a move runs
+error: say: called while a move runs
   --> packages/lonim-cli/src/fixtures/errors/row-in-move.ts:10:7
    |
 10 |       say("More words.");

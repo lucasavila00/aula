@@ -3,8 +3,7 @@
 // - Each code block in README.md, docs/*.md and GUIDE.md is a copy of a checked file
 //   (snippets.ts). When this check fails, run `node packages/doc-examples/fill.ts`.
 // - Each relative link points to a file that exists.
-// - docs/errors.md lists every diagnostic code of the code, and no other code.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { describe, expect, test } from "vitest";
@@ -33,35 +32,4 @@ test("relative links point to files that exist", () => {
     }
   }
   expect(broken).toEqual([]);
-});
-
-// The codes of lonim: the engine, the CLI, the web app and the core packages. Not listed: codes
-// that are not diagnostics a user sees (the engine's internal callback signal, the placeholder
-// in a message and the diagnostic crate's example code).
-const NOT_LISTED = new Set(["E-JS-CALLBACK", "E-KIT-UNKNOWN-THING", "W-KIT-SOMETHING"]);
-
-function codeFiles(folder: string, extension: string): string[] {
-  return readdirSync(path.join(ROOT, folder), { withFileTypes: true, recursive: true })
-    .filter((e) => e.isFile() && e.name.endsWith(extension))
-    .map((e) => path.join(e.parentPath, e.name))
-    .filter(
-      (f) => !["node_modules", "generated", "dist", "target"].some((s) => f.includes(`${path.sep}${s}${path.sep}`)),
-    );
-}
-
-test("docs/errors.md lists every code of lonim, and no other code", () => {
-  const sources = [
-    ...codeFiles("crates", ".rs"),
-    ...["packages/lonim", "packages/lonim-cli", "packages/lonim-app"].flatMap((p) => codeFiles(p, ".ts")),
-  ];
-  const inCode = new Set<string>();
-  for (const file of sources) {
-    for (const m of readFileSync(file, "utf8").matchAll(/"([EW]-[A-Z0-9]+(?:-[A-Z0-9]+)*)"/g)) {
-      if (!NOT_LISTED.has(m[1] ?? "")) inCode.add(m[1] ?? "");
-    }
-  }
-  const page = readFileSync(path.join(ROOT, "docs/errors.md"), "utf8");
-  const listed = new Set([...page.matchAll(/^### `([EW]-[A-Z0-9-]+)`/gm)].map((m) => m[1] ?? ""));
-  expect([...inCode].filter((c) => !listed.has(c)).toSorted(), "codes in the code, not in docs/errors.md").toEqual([]);
-  expect([...listed].filter((c) => !inCode.has(c)).toSorted(), "codes in docs/errors.md, not in the code").toEqual([]);
 });

@@ -1,4 +1,4 @@
-error[E-PROJECT-DEFINE]: defineProject: chapter 2 is the string "02-intro/chapter.ts", not a chapter made by defineChapter
+error: defineProject: chapter 2 is the string "02-intro/chapter.ts", not a chapter made by defineChapter
  --> packages/lonim-cli/src/fixtures/broken/project.ts:4:16
   |
 4 | export default defineProject({

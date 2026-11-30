@@ -71,7 +71,7 @@ The `theme` of the workspace gives their colours and text sizes. lonim gives the
 | `paragraph(check?)` | Starts a paragraph: one narration cue and one visual idea. `check` is for kits. Refer to [Paragraphs](#paragraphs). |
 | `say(text)` | The next words of the narration. The says of a paragraph are joined with one space. |
 | `show(note, (s) => { … })` | A move. The note says what changes on screen. The function changes it. The move belongs to the `say` above it. |
-| `show(note)` | An open move: no animation yet. `lonim lint`, `lonim render` and `lonim build` stop while a move is open (`E-CHAPTER-OPEN-MOVE`). |
+| `show(note)` | An open move: no animation yet. `lonim lint`, `lonim render` and `lonim build` stop while a move is open. |
 | `show(note, () => {})` | A hold: the picture does not change. |
 
 `s` is the scene of a move, as `self` in a Manim `construct`. Its type is `m.Scene`. A helper that plays takes it as a parameter: `const tidy = (s: m.Scene, leaving: m.Mobject[]) => …`.
@@ -84,7 +84,7 @@ The `theme` of the workspace gives their colours and text sizes. lonim gives the
 | `s.fadeAll({ keep })` | Fades everything out, except the docked heading and the objects in `keep`. |
 | `s.canvas()` | Everything on screen except the docked heading, as one group. |
 | `s.time` | The seconds since the chapter start. |
-| `s.warn(code, message, at)` | A kit finding on the picture (`W-KIT-*`). `lonim lint` prints it. Refer to [Kits](./kits.md#editorial-rules). |
+| `s.warn(message, at)` | A kit finding on the picture: a warning with a message that says the fix. `lonim lint` prints it. Refer to [Kits](./kits.md#editorial-rules). |
 
 ## State across moves
 
@@ -107,9 +107,9 @@ The narration is the clock. You do not write times.
 
 - A move starts on the first word of the `say` above it.
 - To start a move on a later word, split the `say` at that word. Do not use cue numbers or quoted phrases.
-- `s.play` advances the clock by its `runTime`. `lonim lint` flags a move that starts more than 0.6 seconds after the first word of its `say` (`W-LINT-LATE`). The chapter must not play longer than its narration (`E-CHAPTER-OVERRUN`).
-- Each paragraph changes the picture: it has a minimum of one `show` (`W-CHECK-NO-MOVE`).
-- The moves of one paragraph start a minimum of 1.2 seconds apart, so that each change is seen (`W-CHECK-MOVE-GAP`). To get more time between two moves, put more words between them.
+- `s.play` advances the clock by its `runTime`. `lonim lint` flags a move that starts more than 0.6 seconds after the first word of its `say`. The chapter must not play longer than its narration: that is an error.
+- Each paragraph changes the picture: it has a minimum of one `show`.
+- The moves of one paragraph start a minimum of 1.2 seconds apart, so that each change is seen. To get more time between two moves, put more words between them.
 - Before narration, `lonim check` and `lonim timeline` estimate the word times from the text, at approximately 17 characters a second. `lonim build` narrates first, then checks again with the real word times. Refer to [Narration](./narration.md#word-timings).
 
 ## Rules
@@ -118,4 +118,4 @@ The narration is the clock. You do not write times.
 - Write the script and the notes before any animation code. The writer writes `paragraph`, `say` and `show(note)` rows only.
 - The animator adds the function to each `show`. The animator does not change the strings. To do a picture again, delete the function and change the note.
 
-The types give the shapes: `rows` returns `Row[]`, and `s` exists only in a move. The order rules are `check` findings: a `say` or `show` before the first `paragraph` (`E-CHAPTER-NO-PARAGRAPH`), and a paragraph with no `say` (`E-CHAPTER-EMPTY-PARAGRAPH`). A `say`, `show` or `paragraph` call while a move runs is the error `E-CHAPTER-ROW-IN-MOVE`. `lonim check` and `lonim lint` find these problems, with a diagnostic that gives the fix. Refer to [Errors](./errors.md).
+The types give the shapes: `rows` returns `Row[]`, and `s` exists only in a move. The order rules are `check` findings: a `say` or `show` before the first `paragraph`, and a paragraph with no `say`. A `say`, `show` or `paragraph` call while a move runs is an error. `lonim check` and `lonim lint` find these problems, with a diagnostic that gives the fix. Refer to [CLI](./cli.md#diagnostics).
