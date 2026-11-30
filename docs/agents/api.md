@@ -97,7 +97,7 @@ const dim = listing.codeLines.submobjects.filter((line) => line !== body).map((l
 | --- | --- |
 | Shapes | `AnnularSector`, `Arc`, `Arrow`, `BackgroundRectangle`, `Brace`, `Circle`, `CubicBezier`, `DashedLine`, `DashedVMobject`, `Dot`, `DoubleArrow`, `Ellipse`, `Line`, `Polygon`, `Rectangle`, `RegularPolygon`, `RoundedRectangle`, `Square`, `Star`, `SurroundingRectangle`, `Triangle`, `Vector` |
 | Text and groups | `Code`, `MathTex`, `Tex`, `Text`, `VGroup`, `alwaysRedraw` |
-| Animations | `AnimationGroup`, `Circumscribe`, `Create`, `DrawBorderThenFill`, `FadeIn`, `FadeOut`, `FadeTransform`, `Flash`, `GrowArrow`, `GrowFromCenter`, `GrowFromEdge`, `GrowFromPoint`, `Indicate`, `LaggedStart`, `MoveAlongPath`, `ReplacementTransform`, `Rotate`, `Succession`, `Transform`, `TransformMatchingTex`, `Uncreate`, `UpdateFromAlphaFunc`, `Wiggle`, `Write` |
+| Animations | `AnimationGroup`, `Circumscribe`, `Create`, `DrawBorderThenFill`, `FadeIn`, `FadeOut`, `FadeTransform`, `Flash`, `GrowArrow`, `GrowFromCenter`, `GrowFromEdge`, `GrowFromPoint`, `Indicate`, `LaggedStart`, `MoveAlongPath`, `ReplacementTransform`, `Rotate`, `Succession`, `Transform`, `TransformMatchingTex`, `Uncreate`, `UpdateFromAlphaFunc`, `Wait`, `Wiggle`, `Write` |
 | Classes | `Mobject`, `Animation`, `ValueTracker` |
 | Directions | `ORIGIN`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `UL`, `UR`, `DL`, `DR` |
 | Constants | `FRAME_WIDTH`, `FRAME_HEIGHT`, `PI`, `TAU`, `DEGREES`, `SMALL_BUFF`, `MED_SMALL_BUFF`, `MED_LARGE_BUFF`, `LARGE_BUFF`, `BOLD`, `NORMAL` |
@@ -106,7 +106,24 @@ const dim = listing.codeLines.submobjects.filter((line) => line !== body).map((l
 | Vector helpers | `add`, `sub`, `mul`, `norm`, `lerp` |
 | Not in Manim | `Polyline`, `settle` |
 
-Each animation takes `{ rateFunc, lagRatio, remover }`. `FadeIn` also takes `{ shift, scale }`. `FadeOut` also takes `{ shift, scale, targetPosition }`. `LaggedStart(...animations, { lagRatio })` starts each animation when the one before it is `lagRatio` done (default 0.05). The run time is an option of `s.play(...animations, { runTime })`, not of one animation.
+Each animation takes `{ rateFunc, lagRatio, remover, runTime }`. `FadeIn` also takes `{ shift, scale }`. `FadeOut` also takes `{ shift, scale, targetPosition }`.
+
+## Run times
+
+Run times are in seconds, as in Manim CE:
+
+- `runTime` is an option of each animation. An animation with no `runTime` plays for 1 second.
+- `s.play(...animations, { runTime })` sets the run time of the animations that have none. The play ends when its longest animation ends.
+- `AnimationGroup` plays each animation for its own run time. The group is as long as its longest animation.
+- `LaggedStart(...animations, { lagRatio })` starts each animation when the one before it is `lagRatio` done (default 0.05). The group ends when its last animation ends.
+- `Succession` plays the animations one after another, each for its own run time. `m.Wait(runTime)` is an animation that changes nothing: a pause in a `Succession`.
+- A `runTime` on a group (also from `s.play`) stretches the whole group to that time. The parts keep their proportions.
+
+```ts
+const bars = [m.GrowFromEdge(a, m.DOWN, { runTime: 2 }), m.GrowFromEdge(b, m.DOWN, { runTime: 0.5 })];
+s.play(m.AnimationGroup(...bars), m.FadeIn(label)); // 2 seconds: the label fades in 1 second
+s.play(m.Succession(m.FadeIn(c, { runTime: 0.5 }), m.Wait(1), m.Indicate(c, { runTime: 0.5 }))); // 2 seconds
+```
 
 Each name has a doc comment, which your editor shows. A name that `m` does not have is an error: `tsc` and `oxlint` find it.
 
@@ -119,6 +136,7 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **Text** uses the house font, Nunito Sans. `Code` uses JetBrains Mono. It has no `code_file` (read the file in the chapter), and `formatterStyle` has two of bat's themes, not the Pygments styles. `MathTex` and `Tex` use MathJax and its TeX font. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
 - **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the engine with the `theme` of the workspace. Refer to [Kits](./kits.md#themes).
 - **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `becomePointsOf`, and the names in the "Not in Manim" row.
+- **`s.play(..., { runTime })`** sets the run time of the animations that have none. Manim sets it on all of them.
 - **An animation plays one time.** Make a new animation for each `s.play`.
 
 ## What `m` does not have

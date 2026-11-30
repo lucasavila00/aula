@@ -79,7 +79,7 @@ The `theme` of the workspace gives their colours and text sizes. aula gives thei
 
 | Scene call | Description |
 | --- | --- |
-| `s.play(...animations, { runTime })` | Plays the animations together. `runTime` is in seconds. The default is 1, as in Manim. |
+| `s.play(...animations, { runTime })` | Plays the animations together, until the longest ends. `runTime` is in seconds: the run time of the animations that have none. Refer to [Run times](./api.md#run-times). |
 | `s.add(...mobjects)`, `s.remove(...mobjects)` | Puts objects on screen, or takes them off, with no animation. |
 | `s.wait(duration)` | Holds the picture. The default is 1 second. |
 | `s.fadeAll({ keep })` | Fades everything out, except the docked heading and the objects in `keep`. |
@@ -109,7 +109,7 @@ The narration is the clock. You do not write times.
 - A move starts on the first word of the `say` above it. This rule has no exception.
 - Each `show` is below a `say` of its paragraph. A chapter has no move before its first `say`. The opening picture is the `show` below the first `say`.
 - To start a move on a later word, split the `say` at that word. Do not use cue numbers or quoted phrases.
-- `s.play` advances the clock by its `runTime`. `aula check` flags a move that starts more than 0.6 seconds after the first word of its `say`. The chapter must not play longer than its narration: that is an error.
+- `s.play` advances the clock by the run time of its longest animation. `aula check` flags a move that starts more than 0.6 seconds after the first word of its `say`. The chapter must not play longer than its narration: that is an error.
 - Each paragraph changes the picture: it has a minimum of one `show`.
 - The moves of one paragraph start a minimum of 1.2 seconds apart, so that each change is seen. To get more time between two moves, put more words between them.
 - The start of a chapter is not empty. The screen holds for a 1.4-second lead-in, then the heading card fades in while the heading is spoken. The card is docked 1.0 second after the heading ends. The first word of the first paragraph comes 1.1 seconds after the heading ends. So the first move starts 0.1 second after the card is docked. If the first word comes before the card is docked, the first move starts when the card is docked.

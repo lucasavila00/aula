@@ -428,6 +428,9 @@ export interface AnimationOptions {
   rateFunc?: RateFunc;
   lagRatio?: number;
   remover?: boolean;
+  /** Seconds (Manim `run_time`). With none, the run time of `s.play`, or 1 second, or the length
+   * of a group. */
+  runTime?: number;
 }
 
 /** One animation: it plays once. */
@@ -539,6 +542,7 @@ function withOptions(
   if (o.rateFunc !== undefined) h.setRateFunc(o.rateFunc);
   if (o.lagRatio !== undefined) h.setLagRatio(o.lagRatio);
   if (o.remover === true) h.setRemover();
+  if (o.runTime !== undefined) h.setRunTime(o.runTime);
   if (label === "") return a;
   return a;
 }
@@ -672,6 +676,11 @@ export function LaggedStart(...args: (Animations | AnimationOptions)[]): Animati
 export function Succession(...args: (Animations | AnimationOptions)[]): Animation {
   const [items, o] = split<Animations, AnimationOptions>(args);
   return anim("Succession", () => engine.succession(animations("Succession", items)), o);
+}
+/** Holds the picture for `runTime` seconds, as an animation (Manim `Wait`): a pause in a
+ * `Succession`. With no `runTime`, the run time of `s.play`, or 1 second. */
+export function Wait(runTime?: number): Animation {
+  return anim("Wait", () => engine.wait(), runTime === undefined ? {} : { runTime });
 }
 /** Plays the animations to their end at once, off stage (not in Manim). */
 export function settle(...items: Animations[]): void {
@@ -1263,13 +1272,13 @@ export class Scene {
     return placeIn(sites(), this.#file, this.#name);
   }
 
-  /** Plays animations together (Manim `self.play`); `runTime` default 1 s. */
+  /** Plays animations together (Manim `self.play`) until the longest ends. `runTime` is the
+   * run time of the animations that have none. */
   play(...args: (Animations | { runTime?: number })[]): void {
     const at = this.#place();
     const [items, o] = split<Animations, { runTime?: number }>(args);
-    const runTime = o?.runTime ?? 1;
     const list = animations("s.play", items);
-    this.#raw.play(at, list, runTime);
+    this.#raw.play(at, list, o?.runTime);
   }
   add(...items: Mobjects[]): void {
     for (const r of mobjects(items)) {

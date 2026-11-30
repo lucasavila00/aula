@@ -157,6 +157,8 @@ interface engine {
     set-scale: func(k: f64) -> result<_, diagnostic>;
     set-remover: func() -> result<_, diagnostic>;
     set-path-arc: func(angle: f64) -> result<_, diagnostic>;
+    /// Manim's `run_time`, in seconds.
+    set-run-time: func(seconds: f64) -> result<_, diagnostic>;
   }
 
   resource tracker {
@@ -272,6 +274,8 @@ interface engine {
   animation-group: func(anims: list<borrow<animation>>) -> result<animation, diagnostic>;
   lagged-start: func(anims: list<borrow<animation>>, lag-ratio: f64) -> result<animation, diagnostic>;
   succession: func(anims: list<borrow<animation>>) -> result<animation, diagnostic>;
+  /// Manim `Wait()`: changes nothing for its run time.
+  wait: func() -> animation;
   /// Plays the animations to their end at once, off stage.
   settle: func(anims: list<borrow<animation>>) -> result<_, diagnostic>;
 
@@ -312,7 +316,7 @@ interface engine {
     say: func(place: location, text: string) -> result<_, diagnostic>;
     show: func(place: location, note: string) -> result<_, diagnostic>;
     open: func(place: location, note: string) -> result<_, diagnostic>;
-    play: func(place: location, anims: list<borrow<animation>>, run-time: f64) -> result<_, diagnostic>;
+    play: func(place: location, anims: list<borrow<animation>>, run-time: option<f64>) -> result<_, diagnostic>;
     add: func(m: borrow<mobject>) -> result<_, diagnostic>;
     remove: func(m: borrow<mobject>) -> result<_, diagnostic>;
     wait: func(place: location, seconds: f64) -> result<_, diagnostic>;

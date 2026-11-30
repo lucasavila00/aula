@@ -40,7 +40,7 @@ impl Animation for AlongPath {
 /// Manim `MoveAlongPath(mob, path)`: the centre of `mob` follows `path` by arc length.
 pub fn move_along_path(mob: &Mob, path: &Mob) -> Anim {
     let path = path.node().path.clone();
-    Anim(Box::new(AlongPath { mob: mob.clone(), path, rate: smooth }))
+    Anim::new(Box::new(AlongPath { mob: mob.clone(), path, rate: smooth }))
 }
 
 // --- Rotate --------------------------------------------------------------------------
@@ -84,7 +84,7 @@ impl Animation for Rotation {
 
 /// Manim `Rotate(mob, angle, about_point=about)`: turns along the arc.
 pub fn rotate(mob: &Mob, angle: f64, about: P) -> Anim {
-    Anim(Box::new(Rotation { mob: mob.clone(), angle, about, start: vec![], rate: smooth }))
+    Anim::new(Box::new(Rotation { mob: mob.clone(), angle, about, start: vec![], rate: smooth }))
 }
 
 // --- fades ---------------------------------------------------------------------------
@@ -111,7 +111,7 @@ pub fn fade_transform(a: &Mob, b: &Mob) -> Anim {
     m.remover = true;
     m.restore_after_remove = true;
     m.replace_with = Some(b.clone());
-    Anim(Box::new(m))
+    Anim::new(Box::new(m))
 }
 
 /// Manim `FadeOut(m, target_position=point)`: fades out while moving to `point`.
@@ -120,7 +120,7 @@ pub fn fade_out_to(mob: &Mob, point: P) -> Anim {
         Morph::new(mob, Box::new(Mob::copy), Box::new(move |m| m.copy().move_to(point).fade(1.0)));
     m.remover = true;
     m.restore_after_remove = true;
-    Anim(Box::new(m))
+    Anim::new(Box::new(m))
 }
 
 // --- ValueTracker --------------------------------------------------------------------
@@ -145,7 +145,7 @@ impl ValueTracker {
     }
     /// Manim `tracker.animate.set_value(value)`.
     pub fn animate_to(&self, value: f64) -> Anim {
-        Anim(Box::new(Track { cell: self.0.clone(), from: 0.0, to: value, rate: smooth }))
+        Anim::new(Box::new(Track { cell: self.0.clone(), from: 0.0, to: value, rate: smooth }))
     }
     /// Manim `tracker.animate.increment_value(delta)`.
     pub fn animate_by(&self, delta: f64) -> Anim {

@@ -80,6 +80,7 @@ export {
   TransformMatchingTex,
   Uncreate,
   UpdateFromAlphaFunc,
+  Wait,
   Wiggle,
   Write,
   settle,

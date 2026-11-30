@@ -237,6 +237,16 @@ impl GuestAnimation for AnimationRes {
         let angle = num("pathArc", "pathArc", angle)?;
         self.edit("pathArc", |a| a.path_arc(angle))
     }
+    fn set_run_time(&self, x: f64) -> Result<(), Diagnostic> {
+        let x = chapter::seconds(
+            "runTime",
+            "runTime",
+            x,
+            f64::MIN_POSITIVE,
+            "a number of seconds > 0",
+        )?;
+        self.edit("runTime", |a| a.with_run_time(x))
+    }
 }
 
 impl Guest for Component {
@@ -599,6 +609,9 @@ impl Guest for Component {
     }
     fn succession(anims: Vec<AnimationBorrow<'_>>) -> Result<mobject::AnimHandle, Diagnostic> {
         Ok(AnimationRes::handle(aula_core::anim::succession(take_all("Succession", &anims)?)))
+    }
+    fn wait() -> mobject::AnimHandle {
+        AnimationRes::handle(aula_core::anim::wait())
     }
     fn settle(anims: Vec<AnimationBorrow<'_>>) -> Result<(), Diagnostic> {
         run(|| {
