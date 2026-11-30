@@ -1,13 +1,13 @@
-// The narrator worker, an entry file: Kokoro v1.0 (ONNX, full precision) with the `bf_emma`
-// voice on WebGPU, through Transformers.js. Like kokoro-js, it calls the model directly, here
-// the export that also returns each token's duration, so kokoro.ts can time every phoneme
-// and align.ts every word. One implementation: without WebGPU it fails with the reason.
+// The narrator worker (webgpu.ts starts it), an entry file: Kokoro v1.0 (ONNX, full precision)
+// with the `bf_emma` voice on WebGPU, through Transformers.js. Like kokoro-js, it calls the
+// model directly, here the export that also returns each token's duration, so kokoro.ts can
+// time every phoneme and align.ts every word. Without WebGPU it fails with the reason.
 
 import { StyleTextToSpeech2Model, Tensor } from "@huggingface/transformers";
 import { phonemize as espeak } from "phonemizer";
 
-import { speak, type Infer, type Voice } from "../kokoro.ts";
-import { britishPhonemizer } from "../phonemize.ts";
+import { speak, type Infer, type Voice } from "./kokoro.ts";
+import { britishPhonemizer } from "./phonemize.ts";
 import type { SpeakRequest, WorkerMessage } from "./protocol.ts";
 
 /** Kokoro v1.0 with a duration output, pinned. */

@@ -1,7 +1,6 @@
-// The messages between the page and the narrator worker (narrator-worker.ts): Kokoro v1.0 on
-// WebGPU, in its own thread so the page keeps playing while it speaks.
+// The messages between the page and the narrator worker (worker.ts).
 
-import type { WordTime } from "../align.ts";
+import type { Speech } from "../capabilities.ts";
 
 /** Page to worker: speak `text` at `speed`. */
 export interface SpeakRequest {
@@ -12,6 +11,6 @@ export interface SpeakRequest {
 
 /** Worker to page: the answer to request `id`, the model's loading progress, or a failure. */
 export type WorkerMessage =
-  | { kind: "speech"; id: number; samples: Float32Array; words: WordTime[] }
+  | ({ kind: "speech"; id: number } & Speech)
   | { kind: "failed"; id: number; error: string }
   | { kind: "loading"; text: string };

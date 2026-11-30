@@ -5,10 +5,11 @@
 // frames, which places every phoneme in time; the pauses after marks are then topped up with
 // those timings. `align.ts` turns the timings into word times.
 //
-// This module is pure: the worker (narrator-worker.ts) passes in the model run and the
+// This module is pure: the worker (worker.ts) passes in the model run and the
 // phonemizer.
 
-import { type Timing, type WordTime, tokens, wordTimes } from "./align.ts";
+import type { Speech } from "../capabilities.ts";
+import { type Timing, tokens, wordTimes } from "./align.ts";
 
 /** Audio samples per second (fixed by Kokoro). */
 export const SAMPLE_RATE = 24_000;
@@ -38,12 +39,6 @@ export interface Voice {
   vocab: ReadonlyMap<string, number>;
   /** The voice file: one style row per phoneme count. */
   styles: Float32Array;
-}
-
-/** Speech of one text: samples at 24 kHz and each source word's time. */
-export interface Speech {
-  samples: Float32Array;
-  words: WordTime[];
 }
 
 const escape = (marks: string): string => marks.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -285,5 +280,5 @@ export async function speak(
   for (const word of tokens(text)) {
     counts.push((await phonemize(word.text)).split(/\s+/).filter(Boolean).length);
   }
-  return { samples: paused.audio, words: wordTimes(text, timings, counts) };
+  return { samples: paused.audio, sampleRate: SAMPLE_RATE, words: wordTimes(text, timings, counts) };
 }

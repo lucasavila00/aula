@@ -70,3 +70,29 @@ export interface AudioLike {
   volume(level: number): void;
 }
 export type AudioCapability = Capability<"audio", AudioLike>;
+
+/** One spoken word: its text, its character offset in the spoken text, and its start and end
+ * in seconds from the start of the audio. */
+export interface WordTime {
+  text: string;
+  char: number;
+  start: number;
+  end: number;
+}
+
+/** Speech of one text: mono samples at `sampleRate`, and each word's time. */
+export interface Speech {
+  samples: Float32Array;
+  sampleRate: number;
+  words: WordTime[];
+}
+
+/** Text to speech with word times. The Pages build configures one implementation
+ * (src/narrator/): Kokoro on WebGPU in a worker, or a Kokoro server at a URL. */
+export interface NarratorLike {
+  /** Speaks `text` at `speed` (1 is normal). */
+  speak(text: string, speed: number): Promise<Speech>;
+  /** What the narrator does while it gets ready (loading a model); empty when ready. */
+  status(): string;
+}
+export type NarratorCapability = Capability<"narrator", NarratorLike>;

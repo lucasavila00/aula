@@ -7,6 +7,8 @@
 // and an end. When context changes the total count, the source words are spread
 // proportionally over the spoken words.
 
+import type { WordTime } from "../capabilities.ts";
+
 /** When Kokoro speaks one phoneme, in seconds from the start of the audio. */
 export interface Timing {
   phoneme: string;
@@ -14,14 +16,6 @@ export interface Timing {
   end: number;
 }
 
-/** One source word with its spoken start and end, in seconds. */
-export interface WordTime {
-  text: string;
-  /** Its character offset in the text. */
-  char: number;
-  start: number;
-  end: number;
-}
 
 /** The source words, separated by whitespace, with their character offsets. */
 export function tokens(text: string): { text: string; char: number }[] {

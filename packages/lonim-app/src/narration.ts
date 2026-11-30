@@ -5,8 +5,7 @@
 // The audio and cues of a section are cached, keyed by the section's spoken text, so a section
 // whose words did not change is not narrated again.
 
-import type { WordTime } from "./align.ts";
-import { SAMPLE_RATE } from "./kokoro.ts";
+import type { NarratorLike } from "./capabilities.ts";
 
 /** One cue of the engine's estimate (`estimateNarration`): what to speak, and how. */
 export interface EstimatedCue {
@@ -47,15 +46,10 @@ export interface SectionMeta {
   sections: { title: string; first_cue: number; start_frame: number; end_frame: number }[];
 }
 
-/** A narrated section: its samples at 24 kHz and its cues. */
+/** A narrated section: its samples (at `meta.sample_rate`) and its cues. */
 export interface NarratedSection {
   samples: Float32Array;
   meta: SectionMeta;
-}
-
-/** Text to speech: the samples of `text` at `speed` and each word's time. */
-export interface Speaker {
-  speak(text: string, speed: number): Promise<{ samples: Float32Array; words: WordTime[] }>;
 }
 
 /** Narrated sections by key. */
@@ -85,7 +79,7 @@ const pause = (cue: EstimatedCue, last: boolean): number =>
 
 /** Narrates section `index` of `estimate`, or takes it from `store`. */
 export async function narrateSection(
-  speaker: Speaker,
+  narrator: Pick<NarratorLike, "speak">,
   store: SectionStore,
   estimate: Estimate,
   index: number,
@@ -97,15 +91,18 @@ export async function narrateSection(
   const parts: Float32Array[] = [];
   const out: Cue[] = [];
   let at = 0;
+  let rate = 0;
   for (const [i, cue] of cues.entries()) {
-    const speech = await speaker.speak(cue.text, cue.heading ? 0.9 : 1.0);
+    const speech = await narrator.speak(cue.text, cue.heading ? 0.9 : 1.0);
     if (!speech.samples.length || speech.samples.some((s) => !Number.isFinite(s))) {
-      throw new Error(`Kokoro returned empty or invalid audio for ${JSON.stringify(cue.text.slice(0, 60))}`);
+      throw new Error(`the narrator returned empty or invalid audio for ${JSON.stringify(cue.text.slice(0, 60))}`);
     }
-    const lead = Math.round(leadIn(cue) * SAMPLE_RATE);
+    if (rate !== 0 && speech.sampleRate !== rate) throw new Error("the narrator changed its sample rate");
+    rate = speech.sampleRate;
+        const lead = Math.round(leadIn(cue) * rate);
     const speechStart = at + lead;
     const end = speechStart + speech.samples.length;
-    const after = Math.floor(pause(cue, final && i === cues.length - 1) * SAMPLE_RATE);
+    const after = Math.floor(pause(cue, final && i === cues.length - 1) * rate);
     out.push({
       ...cue,
       start_frame: at,
@@ -114,8 +111,8 @@ export async function narrateSection(
       words: speech.words.map((w) => ({
         text: w.text,
         char: w.char,
-        start_frame: speechStart + Math.round(w.start * SAMPLE_RATE),
-        end_frame: speechStart + Math.round(w.end * SAMPLE_RATE),
+        start_frame: speechStart + Math.round(w.start * rate),
+        end_frame: speechStart + Math.round(w.end * rate),
       })),
     });
     parts.push(new Float32Array(lead), speech.samples, new Float32Array(after));
@@ -130,7 +127,7 @@ export async function narrateSection(
   const title = (cues[0]?.text ?? "").replace(/[.!?]+$/, "");
   const narrated: NarratedSection = {
     samples,
-    meta: { sample_rate: SAMPLE_RATE, cues: out, sections: [{ title, first_cue: 0, start_frame: 0, end_frame: at }] },
+    meta: { sample_rate: rate, cues: out, sections: [{ title, first_cue: 0, start_frame: 0, end_frame: at }] },
   };
   await store.put(key, narrated);
   return narrated;

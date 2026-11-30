@@ -1,0 +1,48 @@
+// The narrator as Kokoro v1.0 on WebGPU, in a Web Worker (worker.ts) so the page keeps playing
+// while it speaks. The entry file makes the worker; the model loads on the first request.
+
+import type { NarratorLike, Speech } from "../capabilities.ts";
+import type { SpeakRequest, WorkerMessage } from "./protocol.ts";
+
+/** The narrator over the worker that `make` starts. */
+export function workerNarrator(make: () => Worker): NarratorLike {
+  let worker: Worker | null = null;
+  let status = "";
+  let next = 0;
+  const waiting = new Map<number, { resolve: (speech: Speech) => void; reject: (error: Error) => void }>();
+  const get = (): Worker => {
+    if (worker) return worker;
+    status = "Loading the narrator…";
+    const made = make();
+    made.addEventListener("message", (event: MessageEvent<WorkerMessage>) => {
+      const message = event.data;
+      if (message.kind === "loading") {
+        status = message.text;
+        return;
+      }
+      status = "";
+      const request = waiting.get(message.id);
+      waiting.delete(message.id);
+      if (message.kind === "speech") {
+        request?.resolve({ samples: message.samples, sampleRate: message.sampleRate, words: message.words });
+      } else request?.reject(new Error(`narration failed: ${message.error}`));
+    });
+    made.addEventListener("error", (event) => {
+      for (const request of waiting.values()) request.reject(new Error(`the narrator stopped: ${event.message}`));
+      waiting.clear();
+      status = "";
+      worker = null;
+    });
+    worker = made;
+    return made;
+  };
+  return {
+    status: () => status,
+    speak: (text, speed) =>
+      new Promise((resolve, reject) => {
+        const id = next++;
+        waiting.set(id, { resolve, reject });
+        get().postMessage({ id, text, speed } satisfies SpeakRequest);
+      }),
+  };
+}
