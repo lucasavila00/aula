@@ -191,8 +191,16 @@ export class Mobject {
   get width(): number {
     return raw(this).width();
   }
+  /** Scales the mobject to this width (Manim's `width` setter: `scaleToFitWidth`). */
+  set width(value: number) {
+    this.scaleToFitWidth(value);
+  }
   get height(): number {
     return raw(this).height();
+  }
+  /** Scales the mobject to this height (Manim's `height` setter: `scaleToFitHeight`). */
+  set height(value: number) {
+    this.scaleToFitHeight(value);
   }
   /** The x of the left edge. */
   left(): number {
@@ -284,12 +292,16 @@ export class Mobject {
     else raw(this).moveToAligned(pointOrMobject, edge);
     return this;
   }
-  nextTo(mobjectOrPoint: Mobject | Point, direction: Point = RIGHT, opts: { buff?: number } = {}): this {
-    const buff = opts.buff ?? MED_SMALL_BUFF;
-    if (mobjectOrPoint instanceof Mobject) {
-      const other = mobjectOrPoint;
-      raw(this).nextTo(raw(other), direction, buff);
-    } else raw(this).nextToPoint(mobjectOrPoint, direction, buff);
+  /** Puts the mobject `buff` away from `mobjectOrPoint` in `direction`. With `alignedEdge`,
+   * the edges of both in that direction line up (Manim `aligned_edge`). */
+  nextTo(
+    mobjectOrPoint: Mobject | Point,
+    direction: Point = RIGHT,
+    opts: { buff?: number; alignedEdge?: Point } = {},
+  ): this {
+    const { buff = MED_SMALL_BUFF, alignedEdge = ORIGIN } = opts;
+    if (mobjectOrPoint instanceof Mobject) raw(this).nextTo(raw(mobjectOrPoint), direction, buff, alignedEdge);
+    else raw(this).nextToPoint(mobjectOrPoint, direction, buff, alignedEdge);
     return this;
   }
   toCorner(corner: Point = DL, opts: { buff?: number } = {}): this {
@@ -300,8 +312,11 @@ export class Mobject {
     raw(this).toEdge(edge, opts.buff ?? MED_LARGE_BUFF);
     return this;
   }
-  alignTo(mobject: Mobject, direction: Point): this {
-    raw(this).alignTo(raw(mobject), direction);
+  /** Moves the mobject so that its edge in `direction` lines up with the same edge of
+   * `mobjectOrPoint` (or with the point), on each axis where `direction` is not 0. */
+  alignTo(mobjectOrPoint: Mobject | Point, direction: Point = ORIGIN): this {
+    if (mobjectOrPoint instanceof Mobject) raw(this).alignTo(raw(mobjectOrPoint), direction);
+    else raw(this).alignToPoint(mobjectOrPoint, direction);
     return this;
   }
   replace(mobject: Mobject, opts: { dimToMatch?: number; stretch?: boolean } = {}): this {
@@ -313,12 +328,18 @@ export class Mobject {
     raw(this).putStartAndEndOn(start, end);
     return this;
   }
-  arrange(direction: Point = RIGHT, opts: { buff?: number } = {}): this {
-    raw(this).arrange(direction, opts.buff ?? MED_SMALL_BUFF);
+  /** Puts each submobject next to the one before it in `direction`. `center` (true) then
+   * moves the group to the origin; `alignedEdge` lines up the edges of the submobjects. */
+  arrange(direction: Point = RIGHT, opts: { buff?: number; center?: boolean; alignedEdge?: Point } = {}): this {
+    const { buff = MED_SMALL_BUFF, center = true, alignedEdge = ORIGIN } = opts;
+    raw(this).arrange(direction, buff, center, alignedEdge);
     return this;
   }
-  arrangeInGrid(rows: number, cols: number, opts: { buff?: number } = {}): this {
-    raw(this).arrangeInGrid(rows, cols, opts.buff ?? MED_SMALL_BUFF);
+  /** Puts the submobjects in a grid, row by row, and keeps the center of the group. With no
+   * `rows` and `cols`, the grid is about square; with one of them, the other fits all the
+   * submobjects. */
+  arrangeInGrid(opts: { rows?: number; cols?: number; buff?: number } = {}): this {
+    raw(this).arrangeInGrid(opts.rows, opts.cols, opts.buff ?? MED_SMALL_BUFF);
     return this;
   }
 
@@ -804,17 +825,40 @@ export function ValueTracker(value = 0): ValueTracker {
 
 // --- shapes ----------------------------------------------------------------------------
 
-function shape(make: () => RawMobject): Mobject {
-  return new Mobject(make());
+/** The style options of every shape (Manim's VMobject keyword arguments). `color` sets the
+ * fill and stroke colours; `fillColor` and `strokeColor` then replace one of them. */
+export interface StyleOptions {
+  color?: Color;
+  fillColor?: Color;
+  fillOpacity?: number;
+  strokeColor?: Color;
+  strokeWidth?: number;
+  strokeOpacity?: number;
+}
+
+/** A new shape with the style options applied, in Manim's order. */
+function shape(make: () => RawMobject, style: StyleOptions = {}): Mobject {
+  const m = new Mobject(make());
+  if (style.color !== undefined) raw(m).setColor(style.color);
+  raw(m).setFill(style.fillColor, style.fillOpacity);
+  raw(m).setStroke(style.strokeColor, style.strokeWidth, style.strokeOpacity);
+  return m;
 }
 
 /** House-font text. All on-screen words use Text. */
 export function Text(
   text: string,
-  opts: { fontSize?: number; color?: Color; weight?: typeof BOLD | typeof NORMAL } = {},
+  opts: {
+    fontSize?: number;
+    color?: Color;
+    weight?: typeof BOLD | typeof NORMAL;
+    /** A colour for each occurrence of a substring, or for a slice `"[start:end]"` of the
+     * text (spaces count). A later key wins where two overlap. */
+    t2c?: Readonly<Record<string, Color>>;
+  } = {},
 ): Mobject {
-  const { fontSize = 48, color = WHITE, weight = NORMAL } = opts;
-  return shape(() => engine.text(text, fontSize, color, weight === BOLD));
+  const { fontSize = 48, color = WHITE, weight = NORMAL, t2c = {} } = opts;
+  return new Mobject(engine.text(text, fontSize, color, weight === BOLD, Object.entries(t2c)));
 }
 
 /** The background panel of Code (Manim's `background_config`). Colours default to the
@@ -1080,55 +1124,85 @@ function points(items: readonly Points[]): Point[] {
   return out;
 }
 
-export function Polygon(...vertices: Points[]): Mobject {
-  return shape(() => engine.polygon(points(vertices)));
+/** `Polygon(...vertices, opts)`: the vertices are points or arrays of points. */
+export function Polygon(...args: (Points | StyleOptions)[]): Mobject {
+  const [vertices, style] = split<Points, StyleOptions>(args);
+  return shape(() => engine.polygon(points(vertices)), style);
 }
-/** An open polyline through `points` (not in Manim). */
-export function Polyline(...items: Points[]): Mobject {
-  return shape(() => engine.polyline(points(items)));
+/** An open polyline through `points` (not in Manim): `Polyline(...points, opts)`. */
+export function Polyline(...args: (Points | StyleOptions)[]): Mobject {
+  const [items, style] = split<Points, StyleOptions>(args);
+  return shape(() => engine.polyline(points(items)), style);
 }
-export function Rectangle(opts: { width?: number; height?: number } = {}): Mobject {
-  return shape(() => engine.rectangle(opts.width ?? 4, opts.height ?? 2));
+export function Rectangle(opts: StyleOptions & { width?: number; height?: number } = {}): Mobject {
+  const { width = 4, height = 2, ...style } = opts;
+  return shape(() => engine.rectangle(width, height), style);
 }
-export function RoundedRectangle(opts: { width?: number; height?: number; cornerRadius?: number } = {}): Mobject {
-  return shape(() => engine.roundedRectangle(opts.width ?? 4, opts.height ?? 2, opts.cornerRadius ?? 0.5));
-}
-export function Square(opts: { sideLength?: number } = {}): Mobject {
-  return shape(() => engine.square(opts.sideLength ?? 2));
-}
-export function Arc(opts: { radius?: number; startAngle?: number; angle?: number } = {}): Mobject {
-  return shape(() => engine.arc(opts.radius ?? 1, opts.startAngle ?? 0, opts.angle ?? TAU / 4));
-}
-export function Circle(opts: { radius?: number } = {}): Mobject {
-  return shape(() => engine.circle(opts.radius ?? 1));
-}
-export function Dot(point: Point = ORIGIN, opts: { radius?: number; color?: Color } = {}): Mobject {
-  return shape(() => engine.dot(point, opts.radius ?? 0.08, opts.color ?? WHITE));
-}
-export function Ellipse(opts: { width?: number; height?: number } = {}): Mobject {
-  return shape(() => engine.ellipse(opts.width ?? 2, opts.height ?? 1));
-}
-export function AnnularSector(
-  opts: { innerRadius?: number; outerRadius?: number; angle?: number; startAngle?: number } = {},
+export function RoundedRectangle(
+  opts: StyleOptions & { width?: number; height?: number; cornerRadius?: number } = {},
 ): Mobject {
-  return shape(() =>
-    engine.annularSector(opts.innerRadius ?? 1, opts.outerRadius ?? 2, opts.angle ?? TAU / 4, opts.startAngle ?? 0),
-  );
+  const { width = 4, height = 2, cornerRadius = 0.5, ...style } = opts;
+  return shape(() => engine.roundedRectangle(width, height, cornerRadius), style);
 }
-export function RegularPolygon(n = 6): Mobject {
-  return shape(() => engine.regularPolygon(n));
+export function Square(opts: StyleOptions & { sideLength?: number } = {}): Mobject {
+  const { sideLength = 2, ...style } = opts;
+  return shape(() => engine.square(sideLength), style);
 }
-export function Triangle(): Mobject {
-  return new Mobject(engine.triangle());
+/** An arc of `radius` about `arcCenter`, counter-clockwise from `startAngle` by `angle`. */
+export function Arc(
+  opts: StyleOptions & { radius?: number; startAngle?: number; angle?: number; arcCenter?: Point } = {},
+): Mobject {
+  const { radius = 1, startAngle = 0, angle = TAU / 4, arcCenter = ORIGIN, ...style } = opts;
+  return shape(() => engine.arc(radius, startAngle, angle), style).shift(arcCenter);
 }
-export function Star(n = 5, opts: { outerRadius?: number } = {}): Mobject {
-  return shape(() => engine.star(n, opts.outerRadius ?? 1));
+export function Circle(opts: StyleOptions & { radius?: number } = {}): Mobject {
+  const { radius = 1, ...style } = opts;
+  return shape(() => engine.circle(radius), style);
 }
-export function Line(start: Point = LEFT, end: Point = RIGHT): Mobject {
-  return shape(() => engine.line(start, end));
+/** A filled dot: Manim's `fillOpacity` 1 and `strokeWidth` 0. */
+export function Dot(point: Point = ORIGIN, opts: StyleOptions & { radius?: number } = {}): Mobject {
+  const { radius = 0.08, ...style } = opts;
+  return shape(() => engine.dot(point, radius, WHITE), style);
 }
-export function CubicBezier(startAnchor: Point, startHandle: Point, endHandle: Point, endAnchor: Point): Mobject {
-  return shape(() => engine.cubicBezier(startAnchor, startHandle, endHandle, endAnchor));
+export function Ellipse(opts: StyleOptions & { width?: number; height?: number } = {}): Mobject {
+  const { width = 2, height = 1, ...style } = opts;
+  return shape(() => engine.ellipse(width, height), style);
+}
+/** A filled ring piece: Manim's `fillOpacity` 1 and `strokeWidth` 0. */
+export function AnnularSector(
+  opts: StyleOptions & { innerRadius?: number; outerRadius?: number; angle?: number; startAngle?: number } = {},
+): Mobject {
+  const { innerRadius = 1, outerRadius = 2, angle = TAU / 4, startAngle = 0, ...style } = opts;
+  return shape(() => engine.annularSector(innerRadius, outerRadius, angle, startAngle), style);
+}
+export function RegularPolygon(n = 6, opts: StyleOptions = {}): Mobject {
+  return shape(() => engine.regularPolygon(n), opts);
+}
+export function Triangle(opts: StyleOptions = {}): Mobject {
+  return shape(() => engine.triangle(), opts);
+}
+export function Star(n = 5, opts: StyleOptions & { outerRadius?: number } = {}): Mobject {
+  const { outerRadius = 1, ...style } = opts;
+  return shape(() => engine.star(n, outerRadius), style);
+}
+/** A line from `start` to `end`. `buff` leaves a gap at both ends; `pathArc` bends it into an
+ * arc of that angle (counter-clockwise for a positive angle). */
+export function Line(
+  start: Point = LEFT,
+  end: Point = RIGHT,
+  opts: StyleOptions & { buff?: number; pathArc?: number } = {},
+): Mobject {
+  const { buff = 0, pathArc = 0, ...style } = opts;
+  return shape(() => engine.line(start, end, buff, pathArc), style);
+}
+export function CubicBezier(
+  startAnchor: Point,
+  startHandle: Point,
+  endHandle: Point,
+  endAnchor: Point,
+  opts: StyleOptions = {},
+): Mobject {
+  return shape(() => engine.cubicBezier(startAnchor, startHandle, endHandle, endAnchor), opts);
 }
 export function DashedVMobject(mobject: Mobject, opts: { numDashes?: number } = {}): Mobject {
   return new Mobject(engine.dashed(raw(mobject), opts.numDashes ?? 15));
@@ -1137,10 +1211,11 @@ export function DashedVMobject(mobject: Mobject, opts: { numDashes?: number } = 
 export function DashedLine(
   start: Point = LEFT,
   end: Point = RIGHT,
-  opts: { dashLength?: number; numDashes?: number } = {},
+  opts: StyleOptions & { dashLength?: number; numDashes?: number } = {},
 ): Mobject {
-  const n = opts.numDashes ?? Math.max(2, Math.ceil((norm(sub(end, start)) / (opts.dashLength ?? 0.05)) * 0.5));
-  return shape(() => engine.dashedLine(start, end, n));
+  const { dashLength = 0.05, numDashes, ...style } = opts;
+  const n = numDashes ?? Math.max(2, Math.ceil((norm(sub(end, start)) / dashLength) * 0.5));
+  return shape(() => engine.dashedLine(start, end, n), style);
 }
 
 function arrowOptions(o: Partial<ArrowOptions>, buff: number): ArrowOptions {

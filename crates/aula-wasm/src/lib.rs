@@ -262,8 +262,9 @@ impl Guest for Component {
         size: f64,
         c: String,
         bold: bool,
+        t2c: Vec<(String, String)>,
     ) -> Result<mobject::Handle, Diagnostic> {
-        mobject::text(content, size, c, bold)
+        mobject::text(content, size, c, bold, t2c)
     }
     fn code(code: String, settings: CodeSettings) -> Result<CodeBlock, Diagnostic> {
         mobject::code(code, settings)
@@ -349,10 +350,18 @@ impl Guest for Component {
     fn star(n: u32, outer: f64) -> Result<mobject::Handle, Diagnostic> {
         Ok(mobject::wrap(aula_core::shapes::star(n as usize, num("Star", "outerRadius", outer)?)))
     }
-    fn line(start: (f64, f64), end: (f64, f64)) -> Result<mobject::Handle, Diagnostic> {
-        Ok(mobject::wrap(aula_core::shapes::line(
-            pt("Line", "start", start)?,
-            pt("Line", "end", end)?,
+    fn line(
+        start: (f64, f64),
+        end: (f64, f64),
+        buff: f64,
+        path_arc: f64,
+    ) -> Result<mobject::Handle, Diagnostic> {
+        let l = "Line";
+        Ok(mobject::wrap(aula_core::shapes::line_with(
+            pt(l, "start", start)?,
+            pt(l, "end", end)?,
+            num(l, "buff", buff)?,
+            num(l, "pathArc", path_arc)?,
         )))
     }
     fn cubic_bezier(
