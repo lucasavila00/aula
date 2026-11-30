@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 
-import type { Theme } from "@beff/lonim";
+import type { Theme } from "@beff/lonim/text";
 import { renderDiagnostic } from "@beff/lonim/text";
 import type { FsCapability } from "../../capabilities.ts";
 import type { Recipe } from "../../recipe.ts";
