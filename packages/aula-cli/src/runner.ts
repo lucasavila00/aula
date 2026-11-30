@@ -77,10 +77,7 @@ function propertyOf(e: unknown, key: string): unknown {
 
 /** Imports the entry module, and with it every project and chapter module. A wrong export throws
  * Problems; an import error goes up as it is, and the CLI reports it at its line. */
-export async function loadProjects(
-  capabilities: Capabilities<FsCapability>,
-  workspace: RunnerWorkspace,
-): Promise<LoadedProject[]> {
+export async function loadProjects(workspace: RunnerWorkspace): Promise<LoadedProject[]> {
   const { root, entry } = workspace;
   const rel = path.relative(root, entry);
   const module: unknown = await import(pathToFileURL(entry).href);
@@ -161,7 +158,7 @@ export async function buildChapter(
  * The commands use it. */
 export function inProcess(capabilities: Capabilities<FsCapability>, workspace: RunnerWorkspace): RunnerLike {
   let loaded: Promise<LoadedProject[]> | null = null;
-  const projects = (): Promise<LoadedProject[]> => (loaded ??= loadProjects(capabilities, workspace));
+  const projects = (): Promise<LoadedProject[]> => (loaded ??= loadProjects(workspace));
   const find = async (project: Project): Promise<LoadedProject> => pickProject(await projects(), project.slug);
   return {
     projects,

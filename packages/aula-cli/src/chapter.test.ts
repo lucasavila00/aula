@@ -44,7 +44,7 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
   const themeFile = createRequire(path.join(ROOT, "package.json")).resolve(workspace.theme);
   const { theme } = Parsers.ThemeModule.parse(await import(pathToFileURL(themeFile).href));
   const runner = { ...workspace, theme };
-  const project = pickProject(await loadProjects(capabilities, runner), "two-columns");
+  const project = pickProject(await loadProjects(runner), "two-columns");
 
   const text = await chapterText(capabilities, runner, project, 1);
   expect(text.diagnostics).toEqual([]);

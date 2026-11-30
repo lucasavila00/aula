@@ -47,6 +47,6 @@ for (const chapter of errors.chapters) {
 // An error while the entry module loads names its module line too.
 const entry = fileURLToPath(new URL("../broken/index.ts", import.meta.url));
 // The CLI entry reports it as this does.
-const loaded = await importUserModule(() => loadProjects(capabilities, { root: ROOT, entry, cache: "", theme }));
+const loaded = await importUserModule(() => loadProjects({ root: ROOT, entry, cache: "", theme }));
 out.push(loaded._tag === "Right" ? "loaded" : diagnosticsOf(loaded.left, host(ROOT)).map(renderDiagnostic).join("\n"));
 console.log(JSON.stringify(out));
