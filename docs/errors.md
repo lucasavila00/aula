@@ -128,16 +128,11 @@ error[E-JS-LATEX]: MathTex: part 2, "\frac{b}", does not parse: Missing argument
 
 ## Kit errors
 
-These codes come from the engine helpers for kits. A kit adds its own `E-KIT-*` codes with `m.fail`, and documents them.
-
-### `E-KIT-UNKNOWN-NAME`
-
-- Cause: a component or a Mobject has no property with that name.
-- Fix: use the name in the hint. The hint lists the names when no name is near.
+This code comes from the engine helper for kits. A kit adds its own `E-KIT-*` codes with `m.fail`, and documents them.
 
 ### `E-KIT-FAIL`
 
-- Cause: `m.fail` or `m.component` was called incorrectly, for example with a code that does not look like `E-KIT-SOMETHING`.
+- Cause: `m.fail` was called incorrectly, for example with a code that does not look like `E-KIT-SOMETHING`.
 - Fix: correct the call in the kit.
 
 ## Chapter errors
