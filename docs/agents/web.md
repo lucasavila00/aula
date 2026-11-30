@@ -5,7 +5,7 @@ This page is the technical reference. For how the person watches the video, refe
 The web app builds and plays the video of any project of a workspace in the browser. It has two builds of the same app:
 
 - **`aula web`** serves it for the workspace on your computer, with the workspace's files and a narration server.
-- **The GitHub Pages build** runs fully in the browser. You open a workspace folder on your computer, and the page builds and plays its projects without a server.
+- **The GitHub Pages build** (https://lucasavila00.github.io/aula/) runs fully in the browser. It shows some example videos of this repository first. You can open a workspace folder on your computer, and the page builds and plays its projects without a server.
 
 ```bash
 pnpm aula web
@@ -43,7 +43,23 @@ Each build has a default: `aula web` uses its own narration API, and the Pages b
 
 ## The Pages build
 
-The Pages build is published on each push to `main`. It needs a browser with the File System Access API to open a folder, and WebGPU for the WebGPU narrator: Chrome or Edge. With a local `aula web`, choose Server in the settings and give its address: the narration API allows any origin.
+The Pages build is published on each push to `main`.
+
+Before you open a folder, the page lists some example projects of this repository and plays them at once. Their files and their narration (the audio and the word times) are in the build, so no narrator runs and no model is downloaded. The list `EXAMPLES` in `packages/aula-web-pages/src/examples.ts` names the examples, by their folder in `projects/`. To change the examples, change the list.
+
+The large **Open your own folder** button opens a workspace folder. Then the page lists the projects of that folder in place of the examples. The page remembers the folder.
+
+To open a folder, the browser must have the File System Access API. The WebGPU narrator needs WebGPU. Use Chrome or Edge. With a local `aula web`, choose Server in the settings and give its address: the narration API allows any origin.
+
+### The narration of the examples
+
+`pnpm --filter aula-web-pages build` runs `narrate.ts` first, then Vite. `narrate.ts` loads the examples as the page does, narrates each chapter with Kokoro v1.0 (MLX on Apple Silicon, else the CPU, under the heavy lock), and writes it into `public/narration/`. Git ignores this folder. Vite copies it into the build.
+
+- Each chapter has two files: the samples as 16-bit PCM (`<name>.pcm`) and the cues (`<name>.json`). The name is the SHA-256 of the chapter's text, as in the page's own store.
+- A chapter whose files exist is not narrated again. The files of other chapters are removed.
+- The page takes a chapter from these files before it narrates it. This applies also to a folder that you open, when a chapter has the same text.
+
+The Pages workflow and the web job of CI narrate on the CPU. The folder is in the GitHub Actions cache, so CI narrates again only the chapters whose text changed.
 
 ## The narration API
 

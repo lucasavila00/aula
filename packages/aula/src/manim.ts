@@ -25,6 +25,7 @@ export type {
   Mobjects,
   Points,
   RateFunc,
+  StyleOptions,
   TexMatch,
   TexOptions,
 } from "./engine.ts";
@@ -93,6 +94,7 @@ export {
   TransformMatchingTex,
   Uncreate,
   UpdateFromAlphaFunc,
+  Wait,
   Wiggle,
   Write,
   settle,

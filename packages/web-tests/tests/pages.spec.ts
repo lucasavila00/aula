@@ -5,11 +5,12 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { EXAMPLES } from "../examples.ts";
 
-// The GitHub Pages build, served as static files: the viewer opens a workspace folder and the
-// page builds and plays a video by itself. The folder is this repository's examples and kit,
-// copied into the origin private file system (the folder picker returns it). CI has no WebGPU:
-// the settings choose a narration server, and a fake one answers with silence and even word
-// times.
+// The GitHub Pages build, served as static files. Before the viewer opens a folder, the page
+// lists the examples that ship with the build and plays them with their narration, which ships
+// too. Then the viewer opens a workspace folder and the page builds and plays its videos by
+// itself. The folder is this repository's examples and kit, copied into the origin private file
+// system (the folder picker returns it). CI has no WebGPU: the settings choose a narration
+// server, and a fake one answers with silence and even word times.
 test.describe.configure({ mode: "serial" });
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -17,6 +18,12 @@ const NARRATOR = "http://narrator.test";
 const [first] = EXAMPLES;
 if (!first) throw new Error("no example project");
 let page: Page;
+
+/** The texts the page asked the fake narrator to speak. */
+const spoken: string[] = [];
+
+/** The examples of the build (packages/aula-web-pages/src/examples.ts), by title. */
+const BUILT_IN = ["From Chapter Module to Video", "Two Columns", "Equity Formula"];
 
 /** The files of `folder` (followed through links), as paths from the repository root. */
 function files(folder: string, keep: (path: string) => boolean, as = folder): { path: string; text: string }[] {
@@ -54,6 +61,7 @@ test.beforeAll(async ({ browser }) => {
       return;
     }
     const { text }: { text: string } = route.request().postDataJSON();
+    spoken.push(text);
     const words = [...text.matchAll(/\S+/g)].map((m, i) => ({
       text: m[0],
       char: m.index,
@@ -93,12 +101,27 @@ test.afterAll(async () => {
   await page.close();
 });
 
-test("opening a folder lists its projects", async () => {
-  await expect(page.locator("nav ul button")).toHaveCount(0);
-  await page.getByRole("button", { name: "Open a aula folder" }).click();
+test("with no folder, the page lists the examples and plays one with its own narration", async () => {
+  await expect(page.locator("nav ul button")).toHaveCount(BUILT_IN.length);
+  for (const title of BUILT_IN) {
+    await expect(page.locator("nav ul button", { hasText: title }).first()).toBeVisible();
+  }
+  await expect(page.getByRole("button", { name: "Open your own folder" })).toBeVisible();
+  await page.locator("nav ul button", { hasText: "Two Columns" }).first().click();
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
+  await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(1);
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(page.getByRole("alert")).toBeHidden();
+  expect(spoken).toEqual([]);
+});
+
+test("opening a folder replaces the examples with its projects", async () => {
+  await page.getByRole("button", { name: "Open your own folder" }).click();
   for (const example of EXAMPLES) {
     await expect(page.locator("nav ul button", { hasText: example.title }).first()).toBeVisible();
   }
+  await expect(page.locator("nav ul button", { hasText: "Bank Funding and Solvency" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Open another folder \(now workspace\)/ })).toBeVisible();
 });
 

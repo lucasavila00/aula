@@ -1,6 +1,6 @@
 # Examples
 
-The examples are in [`projects`](../../projects), one folder for each project. The `first-video` examples use only `m`. The other examples use the components of the example kit, [`projects/kit`](../../projects/kit). The small examples use the core rows only: `paragraph()`, `say` and `show`. `pnpm aula check` checks all of them in CI.
+The examples are in [`projects`](../../projects), one folder for each project. The `first-video` examples use only `m`. The other examples use the components of the example kit, [`projects/kit`](../../projects/kit). The small examples use the core rows only: `paragraph()`, `say` and `show`. CI checks each of them with `pnpm aula check` and the checks of `pnpm check`: format, typecheck, lint, knip, and the tests, with the sources check. Before you push a new example, run `pnpm format`. knip fails on an export that only its own file uses.
 
 | Example | Folder | What it shows |
 | --- | --- | --- |

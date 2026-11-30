@@ -63,7 +63,7 @@ For each chapter, it writes the folder `<folder>/<chapter>/`, or `<folder>/<chap
 | --- | --- |
 | `<chapter>.mp4` | The chapter at 5 fps, with no sound. |
 | `moves.md` | Each move: its line, its second, its note and its still. |
-| `stills/L0131.png` | One still for each move. The name is the line of the move in the chapter module. |
+| `stills/L0131.png` | One still for each move, at its end state: the last frame before the next move starts, or before the end of the chapter. The name is the line of the move in the chapter module. |
 | `stills/sheet-00.jpg` | Contact sheets (3 × 3) of the stills. |
 | `motion/sheet-00.jpg` | Contact sheets (4 × 4) of one frame every 0.5 seconds. |
 

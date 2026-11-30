@@ -43,10 +43,15 @@ pub(crate) fn text(
     size: f64,
     c: String,
     bold: bool,
+    t2c: Vec<(String, String)>,
 ) -> Result<Handle, Diagnostic> {
     let size = num("Text", "fontSize", size)?;
     let c = color("Text", "color", &c)?;
-    Ok(wrap(aula_core::text::text(&content, size, c, bold)))
+    let t2c = t2c
+        .into_iter()
+        .map(|(key, value)| Ok((key.clone(), color("Text", &format!("t2c[{key:?}]"), &value)?)))
+        .collect::<Result<Vec<_>, Diagnostic>>()?;
+    Ok(wrap(aula_core::text::text_colored(&content, size, c, bold, &t2c)))
 }
 
 /// Highlighted source code (`m.Code`). An unknown language is plain text and a warning.
@@ -368,17 +373,35 @@ impl GuestMobject for MobjectRes {
         self.m().move_to_aligned(pt(l, "pointOrMobject", p)?, pt(l, "alignedEdge", edge)?);
         Ok(())
     }
-    fn next_to(&self, other: Borrow<'_>, d: (f64, f64), buff: f64) -> Result<(), Diagnostic> {
+    fn next_to(
+        &self,
+        other: Borrow<'_>,
+        d: (f64, f64),
+        buff: f64,
+        edge: (f64, f64),
+    ) -> Result<(), Diagnostic> {
         let l = label!("nextTo");
-        self.m().next_to(&of(&other), pt(l, "direction", d)?, num(l, "buff", buff)?);
+        self.m().next_to_aligned(
+            &of(&other),
+            pt(l, "direction", d)?,
+            num(l, "buff", buff)?,
+            pt(l, "alignedEdge", edge)?,
+        );
         Ok(())
     }
-    fn next_to_point(&self, p: (f64, f64), d: (f64, f64), buff: f64) -> Result<(), Diagnostic> {
+    fn next_to_point(
+        &self,
+        p: (f64, f64),
+        d: (f64, f64),
+        buff: f64,
+        edge: (f64, f64),
+    ) -> Result<(), Diagnostic> {
         let l = label!("nextTo");
-        self.m().next_to_point(
+        self.m().next_to_point_aligned(
             pt(l, "mobjectOrPoint", p)?,
             pt(l, "direction", d)?,
             num(l, "buff", buff)?,
+            pt(l, "alignedEdge", edge)?,
         );
         Ok(())
     }
@@ -394,6 +417,11 @@ impl GuestMobject for MobjectRes {
     }
     fn align_to(&self, other: Borrow<'_>, d: (f64, f64)) -> Result<(), Diagnostic> {
         self.m().align_to(&of(&other), pt(label!("alignTo"), "direction", d)?);
+        Ok(())
+    }
+    fn align_to_point(&self, p: (f64, f64), d: (f64, f64)) -> Result<(), Diagnostic> {
+        let l = label!("alignTo");
+        self.m().align_to_point(pt(l, "mobjectOrPoint", p)?, pt(l, "direction", d)?);
         Ok(())
     }
     fn replace(&self, other: Borrow<'_>, dim: u32, stretch: bool) -> Result<(), Diagnostic> {
@@ -423,17 +451,35 @@ impl GuestMobject for MobjectRes {
         self.m().put_start_and_end_on(pt(l, "start", s)?, pt(l, "end", e)?);
         Ok(())
     }
-    fn arrange(&self, d: (f64, f64), buff: f64) -> Result<(), Diagnostic> {
+    fn arrange(
+        &self,
+        d: (f64, f64),
+        buff: f64,
+        center: bool,
+        edge: (f64, f64),
+    ) -> Result<(), Diagnostic> {
         let l = label!("arrange");
-        self.m().arrange(pt(l, "direction", d)?, num(l, "buff", buff)?);
+        self.m().arrange(
+            pt(l, "direction", d)?,
+            num(l, "buff", buff)?,
+            center,
+            pt(l, "alignedEdge", edge)?,
+        );
         Ok(())
     }
-    fn arrange_in_grid(&self, rows: u32, cols: u32, buff: f64) -> Result<(), Diagnostic> {
-        self.m().arrange_in_grid(
-            rows as usize,
-            cols as usize,
-            num(label!("arrangeInGrid"), "buff", buff)?,
-        );
+    fn arrange_in_grid(
+        &self,
+        rows: Option<u32>,
+        cols: Option<u32>,
+        buff: f64,
+    ) -> Result<(), Diagnostic> {
+        let l = label!("arrangeInGrid");
+        let buff = num(l, "buff", buff)?;
+        let n = self.m().children().len();
+        let (rows, cols) =
+            aula_core::mobject::grid_size(n, rows.map(|r| r as usize), cols.map(|c| c as usize))
+                .map_err(|e| err(format!("{l}: {e}"), None))?;
+        self.m().arrange_in_grid(rows, cols, buff);
         Ok(())
     }
     fn set_fill(&self, c: Option<String>, opacity: Option<f64>) -> Result<(), Diagnostic> {

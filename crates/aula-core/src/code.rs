@@ -12,7 +12,7 @@ use crate::mobject::{Kind, Mob, TextInfo};
 use crate::path::Path;
 use crate::shapes::{dot, rectangle, rounded_rectangle};
 use crate::text::{EM_PER_SIZE, glyph_style, mono, shape_line};
-use crate::{LEFT, RIGHT, UP};
+use crate::{LEFT, ORIGIN, RIGHT, UP};
 
 /// The background of a code block (Manim's `background`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -91,6 +91,7 @@ fn paragraph(lines: &[Vec<(String, Color)>], size: f64, step: f64, x: impl Fn(&s
     let face = mono();
     let scale = EM_PER_SIZE * size / face.units_per_em() as f64;
     let mut all = String::new();
+    let mut written = Vec::new();
     let rows: Vec<Mob> = lines
         .iter()
         .enumerate()
@@ -100,6 +101,7 @@ fn paragraph(lines: &[Vec<(String, Color)>], size: f64, step: f64, x: impl Fn(&s
             let colors: Vec<Color> =
                 runs.iter().flat_map(|(t, c)| std::iter::repeat_n(*c, t.len())).collect();
             all.extend(text.chars().filter(|c| !c.is_whitespace()));
+            written.push(text.clone());
             let origin = [x(&text), -(row as f64) * step];
             let line = Mob::group([]).named("VGroup");
             line.node_mut().children = shape_line(face, &text, scale, origin)
@@ -113,7 +115,13 @@ fn paragraph(lines: &[Vec<(String, Color)>], size: f64, step: f64, x: impl Fn(&s
         })
         .collect();
     let first = lines.first().and_then(|l| l.first()).map(|(_, c)| *c).unwrap_or(WHITE);
-    let info = TextInfo { text: all, size, initial_height: 0.0, number: None };
+    let info = TextInfo {
+        text: all,
+        content: written.join("\n"),
+        size,
+        initial_height: 0.0,
+        number: None,
+    };
     let p = Mob::new(Kind::Text(info), Path::default(), glyph_style(first)).named("Paragraph");
     p.node_mut().children = rows;
     let height = p.height();
@@ -164,7 +172,7 @@ pub fn code(lines: &[Vec<(String, Color)>], o: &CodeOptions) -> Mob {
             let buttons = Mob::group(
                 ["#ff5f56", "#ffbd2e", "#27c93f"].map(|c| dot([0.0, 0.0], 0.1, Color::hex(c))),
             )
-            .arrange(RIGHT, 0.1)
+            .arrange(RIGHT, 0.1, true, ORIGIN)
             .next_to(&body, UP, 0.1)
             .align_to(&body, LEFT)
             .shift([-0.1, 0.0]);

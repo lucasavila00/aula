@@ -21,5 +21,7 @@ export type {
   ProjectDefinition,
   ProjectFields,
   Row,
+  Screen,
+  Shown,
 } from "./engine.ts";
 export type { ChapterResult, Host, ReadOptions, RenderOptions } from "./run.ts";

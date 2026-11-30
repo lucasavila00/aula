@@ -36,6 +36,9 @@ export interface FilesModule {
   /** Puts the module's controls (a folder picker) into `nav`; calls `changed` when the files
    * change (another folder), and `fail` with a message. */
   mount?(nav: HTMLElement, changed: () => void, fail: (message: string) => void): void;
+  /** The URL of narrated chapters that ship with the files (src/build/store.ts, `servedStore`),
+   * relative to the page: the build takes a chapter from there before it narrates it. */
+  narration?: string;
 }
 
 /** One built chapter: its narration (a 16-bit mono PCM WAV file) and its Lottie animation. */
