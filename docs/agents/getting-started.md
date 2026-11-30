@@ -29,7 +29,7 @@ The `aula` field of `package.json` makes its folder a workspace. It names the en
 
 ```json
 "aula": {
-  "entry": "packages/example-videos/index.ts",
+  "entry": "projects/index.ts",
   "theme": "example-kit"
 }
 ```
@@ -43,8 +43,8 @@ An entry module that lists the two projects of this page:
 
 ```ts
 // An entry module: its default export lists the projects, in order.
-import firstVideo from "../example-videos/examples/first-video/index.ts";
-import firstVideoDraft from "../example-videos/examples/first-video-draft/index.ts";
+import firstVideo from "../../projects/first-video/index.ts";
+import firstVideoDraft from "../../projects/first-video-draft/index.ts";
 
 export default [firstVideo, firstVideoDraft];
 ```
