@@ -1,6 +1,6 @@
 ---
 name: aula-video
-description: Make or change one narrated explainer video with aula - write the script and the storyboard, review them, narrate, animate each move, review the pictures, polish and render. Use when asked to make a new aula video, to continue one, or to change the script or the pictures of a video.
+description: Make or change one narrated explainer video with aula - write the script and the storyboard, review them, narrate, animate each move, review the pictures, polish, and have the person watch it. Use when asked to make a new aula video, to continue one, or to change the script or the pictures of a video.
 ---
 
 # Make a video with aula
@@ -37,8 +37,8 @@ The roles are a default. A project can join or split them. One rule does not cha
 | `aula timeline <project> [<chapter> ...]` | The storyboard header, then each metaphor, `say` and move, with its line, its second and its note. |
 | `aula narrate <project>` | The narration audio and the real word times. It does nothing when the narration of the current text exists. |
 | `aula preview <project> <folder> [<chapter>[:<line>] ...]` | Pictures at 5 fps: for each chapter a folder with `moves.md`, one still for each move and contact sheets. `<chapter>:<line>` draws only the paragraph that holds that line. |
-| `aula render <project> <file.mp4>` | The final video and its subtitles. It stops on an error or an open move. |
-| `aula web` | A local page that plays each project in a browser. An open move holds the picture, so a draft plays as an animatic. |
+| `aula web` | A local page that plays each video in a browser, with its narration. It builds a chapter again when its files change. A move with no animation holds its picture. The person watches the video here. |
+| `aula render <project> <file.mp4>` | An MP4 file of the video and its subtitles, only when a file is necessary. It stops on an error or an open move. |
 
 Run the commands from the workspace, as `pnpm aula <command>` (or with the package runner of the workspace). Do not write wait loops around them: they wait for their locks.
 
@@ -84,7 +84,7 @@ Follow [The text review](REVIEW.md#the-text-review). **Exit**: `PASS`, or findin
 
 ## Step 4: text gate
 
-**Role**: coordinator. The project approves the text, if its skill gives a text gate. With no gate, continue. To let a person watch the draft, run `aula web`: it plays the narration with the open moves held.
+**Role**: coordinator. The project approves the text, if its skill gives a text gate. With no gate, continue. The person listens to the script in `aula web`: it plays the video with its narration, and each move with no animation holds its picture.
 
 ## Step 5: narrate
 
@@ -120,13 +120,11 @@ Follow [The picture review](REVIEW.md#the-picture-review). **Exit**: no blocking
 
 The polish agent fixes small, local defects: motion timing, leftovers, overlaps, a label that does not fit. It reads the sheets, because the checks do not find each collision. It adds no ideas. It does not change the narration, the notes, other chapters or the kit. It reports a problem that needs a larger change, and does not fix it. **Exit**: the chapter has no defect that is cheap to fix, and `aula check <project> <chapter>` has no findings.
 
-## Step 10: render
+## Step 10: watch
 
-**Role**: coordinator. Run `aula render <project> <file.mp4>`. **Exit**: the video file and its subtitles.
+**Role**: coordinator. Run `aula web` and give its address to the person. The person watches the video in `aula web`, and approves it or asks for changes. A change starts a rewrite (refer to [Rewrites](#rewrites)). The project skill can give a different watch gate. With no person and no gate, the video is done when step 9 is done.
 
-## Step 11: watch gate
-
-The project approves the video, if its skill gives a watch gate. Feedback starts a rewrite (refer to [Rewrites](#rewrites)).
+**Render, only when a file is necessary**: run `aula render <project> <file.mp4>`. It writes the MP4 file and its subtitles. The video is done without it.
 
 ## Where a finding goes
 
@@ -167,7 +165,7 @@ A project writes its own short skill. It says "follow the aula skill", and adds 
 - **Rules**: the project guide adds rules. A rule that replaces a rule of RULES.md names it.
 - **Rubric**: extra review items. Each item is blocking or polish.
 - **Pipeline**: extra inputs, commands or gates for a step, by the number of the step. The order of the steps does not change.
-- **Gates**: what the text gate (step 4) and the watch gate (step 11) are. With no gate, the step continues.
+- **Gates**: what the text gate (step 4) and the watch gate (step 10) are. With no gate, the step continues.
 
 The project's kit can add checks in code: its `paragraph` calls `paragraph(notes, check)` of `@beff/aula-method` with a check that calls `findings(p, chapter, notes)` and adds or removes findings. The method has no settings.
 
