@@ -1,45 +1,36 @@
 # Web app
 
-The web app plays the videos of a workspace in the browser, with their narration. Use it to review the work of your agent.
+This page is the technical reference. For how the person watches the video, refer to [Watch the video](../humans/watch.md).
 
-## Watch the video
+The web app builds and plays the video of any project of a workspace in the browser. It has two builds of the same app:
+
+- **`aula web`** serves it for the workspace on your computer, with the workspace's files and a narration server.
+- **The GitHub Pages build** runs fully in the browser. You open a workspace folder on your computer, and the page builds and plays its projects without a server.
 
 ```bash
 pnpm aula web
-```
-
-The command prints the address of a local page (`http://127.0.0.1:<port>/`). Open it. The page lists the videos of the workspace. One click builds and plays a video.
-
-1. **Listen to the script.** When the agent has written the script and the storyboard, play the video. You hear the narration. A picture that is not animated yet holds still.
-2. **Ask for changes.** Tell the agent what to change in plain words: a sentence, a fact, the order of two ideas. The agent finds the line and changes it.
-3. **See the changes.** When a file changes, the page builds the video again, without a reload, and keeps the playback position. A chapter whose words did not change keeps its narration.
-4. **Watch the animated video.** When the agent has animated the pictures, play the video again. When you like it, the video is done. `aula render` exports an MP4 file only when you need one.
-
-When a build fails, the page shows the problem with the file and the line, as the CLI does. Give it to the agent.
-
-## The two builds
-
-The web app has two builds of the same app:
-
-- **`aula web`** serves it for the workspace on your computer, with the workspace's files and a narration server.
-- **The GitHub Pages build** runs fully in the browser. You open a workspace folder on your computer, and the page builds and plays its videos without a server.
-
-```bash
 pnpm aula web --port 8080
 ```
 
 - `--port N` sets the port. The default is a free port.
 
-`aula web` listens only on `127.0.0.1`. Ctrl-C stops it.
+The command prints the address (`http://127.0.0.1:<port>/`). It listens only on `127.0.0.1`. Ctrl-C stops it.
 
-## How the page builds
+## The page
+
+The page lists the projects of the workspace's entry module. An open move (a `show` with no move function) holds the picture.
+
+One click builds and plays the video in the page:
 
 - The page narrates the video one chapter at a time, with the same script as `aula narrate`. It keeps each narrated chapter in the browser, so an unchanged chapter is not narrated again.
 - It plays the whole video as one timeline. A seek into a chapter that is not built makes the page build that chapter next.
-- An open move (a `show` with no move function) holds the picture.
-- When the workspace does not load, the page shows the error until the next change.
+- When the build fails, the page shows the diagnostic with the `file:line:col` of the workspace file, as the CLI does.
 
 The page accepts some TypeScript that Node does not run. `aula check` and CI are the authority on what a chapter can contain.
+
+## Edits
+
+When you save a file, the page builds the workspace again, without a reload, and keeps the playback position. A chapter whose spoken text did not change keeps its narration. When the workspace does not load, the page shows the error until the next change.
 
 ## Settings
 
