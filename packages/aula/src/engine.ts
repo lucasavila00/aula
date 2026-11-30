@@ -169,21 +169,61 @@ function mobjects(items: readonly Mobjects[]): RawMobject[] {
 /** The callback ids of each updater function, for `removeUpdater`. */
 const updaterIds = new WeakMap<object, number[]>();
 
-/** One node of the picture tree. Handles of one node are different JS objects: compare
- * nodes with `a.id() === b.id()`. Methods that change it return it, so they chain. */
+/** The one wrapper of each live node, by `id()`. A live wrapper holds its node, so the id of a
+ * live wrapper is not used by another node. */
+const wrappers = new Map<number, WeakRef<Mobject>>();
+const collected = new FinalizationRegistry<number>((id) => {
+  if (wrappers.get(id)?.deref() === undefined) wrappers.delete(id);
+});
+
+/** The wrapper of the node of `handle`: the one that exists, or a new Mobject. An unused
+ * handle is freed when it is collected (jco's dispose of a handle from a list frees the
+ * wrong handle). */
+function wrap(handle: RawMobject): Mobject {
+  return wrappers.get(handle.id())?.deref() ?? new Mobject(handle);
+}
+
+/** An integer property key, as Python indexes (negative from the end). */
+const INDEX = /^-?\d+$/;
+
+/** `group[i]`: child `i` (negative from the end), or undefined. */
+const indexing: ProxyHandler<Mobject> = {
+  get(target, key, receiver) {
+    if (typeof key === "string" && INDEX.test(key)) return target.submobjects.at(Number(key));
+    return Reflect.get(target, key, receiver);
+  },
+};
+
+/** One node of the picture tree. Each node has one Mobject: `group[0] === circle` when `circle`
+ * is the first child of `group`. `group[i]` is child `i` (negative from the end), `length` is
+ * the number of children, and `for (const m of group)` goes through the children. Methods
+ * that change it return it, so they chain. */
 export class Mobject {
   readonly [RAW]: RawMobject;
+  /** Child `i` (Manim `group[i]`); negative counts from the end. */
+  readonly [index: number]: Mobject;
 
   constructor(handle: RawMobject) {
     this[RAW] = handle;
+    const self = new Proxy(this, indexing);
+    wrappers.set(handle.id(), new WeakRef(self));
+    collected.register(self, handle.id());
+    // oxlint-disable-next-line no-constructor-return -- the Proxy gives `group[i]`; it is the one wrapper of the node
+    return self;
   }
 
   // tree
   /** The children (Manim `submobjects`). */
   get submobjects(): Mobject[] {
-    return raw(this)
-      .children()
-      .map((m) => new Mobject(m));
+    return raw(this).children().map(wrap);
+  }
+  /** The number of children (Manim `len(group)`). */
+  get length(): number {
+    return this.submobjects.length;
+  }
+  /** The children, in order (Manim `for m in group`). */
+  *[Symbol.iterator](): Iterator<Mobject> {
+    yield* this.submobjects;
   }
   add(...items: Mobjects[]): this {
     for (const m of mobjects(items)) raw(this).add(m);
@@ -195,9 +235,7 @@ export class Mobject {
   }
   /** This node and every descendant, depth first. */
   getFamily(): Mobject[] {
-    return raw(this)
-      .family()
-      .map((m) => new Mobject(m));
+    return raw(this).family().map(wrap);
   }
   /** True when `m` is this node or inside it. */
   contains(m: Mobject): boolean {
@@ -206,12 +244,12 @@ export class Mobject {
   hasPoints(): boolean {
     return raw(this).hasPoints();
   }
-  /** A stable identity while the node lives. */
+  /** A number for the node while it lives. `a === b` also compares nodes. */
   id(): number {
     return raw(this).id();
   }
   copy(): Mobject {
-    return new Mobject(raw(this).copy());
+    return wrap(raw(this).copy());
   }
 
   // measuring
@@ -498,7 +536,7 @@ export class Mobject {
   /** Keeps a copy as `target` and returns it (Manim `generate_target`). Change the target,
    * then play `m.MoveToTarget(mob)`. */
   generateTarget(): Mobject {
-    return new Mobject(raw(this).generateTarget());
+    return wrap(raw(this).generateTarget());
   }
   /** The target of `generateTarget` (Manim `target`). Reading it without a target is an error. */
   get target(): Mobject {
@@ -506,7 +544,7 @@ export class Mobject {
     if (t === undefined) {
       return wrong("target", "the Mobject has no target", "call mob.generateTarget() first");
     }
-    return new Mobject(t);
+    return wrap(t);
   }
   set target(target: Mobject) {
     raw(this).setTarget(raw(target));
@@ -763,16 +801,29 @@ export function MoveToTarget(mobject: Mobject, opts: AnimationOptions & { pathAr
 export function Restore(mobject: Mobject, opts: AnimationOptions & { pathArc?: number } = {}): Animation {
   return anim("Restore", () => engine.restore(raw(mobject)), opts);
 }
-export function FadeIn(mobject: Mobject, opts: AnimationOptions & { shift?: Point; scale?: number } = {}): Animation {
-  return anim("FadeIn", () => engine.fadeIn(raw(mobject)), opts);
+/** The options of FadeIn (Manim's keyword arguments). */
+export type FadeInOptions = AnimationOptions & { shift?: Point; scale?: number };
+/** The options of FadeOut (Manim's keyword arguments). */
+export type FadeOutOptions = AnimationOptions & { shift?: Point; scale?: number; targetPosition?: Point };
+
+/** The mobject that a fade plays: the one mobject, or a group of them (Manim `Group`). */
+function faded(first: Mobject, others: readonly Mobject[]): Mobject {
+  return others.length === 0 ? first : VGroup(first, ...others);
 }
-export function FadeOut(
-  mobject: Mobject,
-  opts: AnimationOptions & { shift?: Point; scale?: number; targetPosition?: Point } = {},
-): Animation {
-  const { targetPosition, ...rest } = opts;
-  if (targetPosition !== undefined) return anim("FadeOut", () => engine.fadeOutTo(raw(mobject), targetPosition), rest);
-  return anim("FadeOut", () => engine.fadeOut(raw(mobject)), rest);
+
+/** Fades in one or more mobjects: `FadeIn(a, b, { shift })`. Several fade in as one group. */
+export function FadeIn(mobject: Mobject, ...more: (Mobject | FadeInOptions)[]): Animation {
+  const [others, o] = split<Mobject, FadeInOptions>(more);
+  return anim("FadeIn", () => engine.fadeIn(raw(faded(mobject, others))), o);
+}
+/** Fades out one or more mobjects, then removes them: `FadeOut(a, b, { shift })`. Several fade
+ * out as one group. */
+export function FadeOut(mobject: Mobject, ...more: (Mobject | FadeOutOptions)[]): Animation {
+  const [others, o = {}] = split<Mobject, FadeOutOptions>(more);
+  const { targetPosition, ...rest } = o;
+  const target = faded(mobject, others);
+  if (targetPosition !== undefined) return anim("FadeOut", () => engine.fadeOutTo(raw(target), targetPosition), rest);
+  return anim("FadeOut", () => engine.fadeOut(raw(target)), rest);
 }
 /** `a` stretches onto `b` while fading out, and `b` fades in. */
 export function FadeTransform(mobject: Mobject, target: Mobject, opts: AnimationOptions = {}): Animation {
@@ -784,6 +835,8 @@ export function Create(mobject: Mobject, opts: AnimationOptions = {}): Animation
 export function Uncreate(mobject: Mobject, opts: AnimationOptions = {}): Animation {
   return anim("Uncreate", () => engine.uncreate(raw(mobject)), opts);
 }
+/** Draws the mobject part by part, outline then fill: 1 second by default, or 2 seconds from 15
+ * parts with points. */
 export function Write(mobject: Mobject, opts: AnimationOptions = {}): Animation {
   return anim("Write", () => engine.write(raw(mobject)), opts);
 }
@@ -793,6 +846,7 @@ export function Unwrite(mobject: Mobject, opts: AnimationOptions & { reverse?: b
   const { reverse = true, ...rest } = opts;
   return anim("Unwrite", () => engine.unwrite(raw(mobject), reverse), rest);
 }
+/** Draws the outlines, then fills them (2 seconds by default). */
 export function DrawBorderThenFill(mobject: Mobject, opts: AnimationOptions = {}): Animation {
   return anim("DrawBorderThenFill", () => engine.drawBorderThenFill(raw(mobject)), opts);
 }
@@ -808,23 +862,84 @@ export function GrowFromCenter(mobject: Mobject, opts: AnimationOptions = {}): A
 export function GrowArrow(arrow: Mobject, opts: AnimationOptions = {}): Animation {
   return anim("GrowArrow", () => engine.growArrow(raw(arrow)), opts);
 }
-export function Indicate(mobject: Mobject, opts: AnimationOptions = {}): Animation {
-  return anim("Indicate", () => engine.indicate(raw(mobject)), opts);
+/** Scales the mobject by `scaleFactor` and gives it `color`, then goes back (rate
+ * `thereAndBack`). The default colour is Manim's `PURE_YELLOW`, `m.YELLOW`. */
+export function Indicate(
+  mobject: Mobject,
+  opts: AnimationOptions & { scaleFactor?: number; color?: Color } = {},
+): Animation {
+  const { scaleFactor = 1.2, color = YELLOW, ...rest } = opts;
+  return anim("Indicate", () => engine.indicate(raw(mobject), scaleFactor, color), rest);
 }
+/** The shape of Circumscribe: `m.Rectangle` or `m.Circle`. */
+export type CircumscribeShape = typeof Rectangle | typeof Circle;
+/** The options of Circumscribe (Manim's keyword arguments). */
+export type CircumscribeOptions = AnimationOptions & {
+  shape?: CircumscribeShape;
+  fadeIn?: boolean;
+  fadeOut?: boolean;
+  timeWidth?: number;
+  buff?: number;
+  color?: Color;
+  strokeWidth?: number;
+};
+/** A temporary line around the mobject: `Circumscribe(mob, m.Circle, opts)` or
+ * `Circumscribe(mob, opts)`. With no fades, a flash of `timeWidth` passes around the shape.
+ * `fadeIn` fades the shape in (else it is drawn), and `fadeOut` fades it out (else it is
+ * undrawn), each in half the run time. */
 export function Circumscribe(
   mobject: Mobject,
-  opts: AnimationOptions & { color?: Color; buff?: number } = {},
+  shapeOrOpts: CircumscribeShape | CircumscribeOptions = {},
+  opts: CircumscribeOptions = {},
 ): Animation {
-  const { color = YELLOW, buff = SMALL_BUFF, ...rest } = opts;
-  return anim("Circumscribe", () => engine.circumscribe(raw(mobject), color, buff), rest);
+  const o = typeof shapeOrOpts === "function" ? { ...opts, shape: shapeOrOpts } : shapeOrOpts;
+  const {
+    shape: frame = Rectangle,
+    fadeIn = false,
+    fadeOut = false,
+    timeWidth = 0.3,
+    buff = SMALL_BUFF,
+    color = YELLOW,
+    strokeWidth = 4,
+    ...rest
+  } = o;
+  const options = {
+    shape: frame === Circle ? ("circle" as const) : ("rectangle" as const),
+    fadeIn,
+    fadeOut,
+    timeWidth,
+    buff,
+    color,
+    strokeWidth,
+  };
+  return anim("Circumscribe", () => engine.circumscribe(raw(mobject), options), rest);
 }
-export function Flash(
-  point: Point,
-  opts: AnimationOptions & { color?: Color; numLines?: number; flashRadius?: number; lineLength?: number } = {},
-): Animation {
-  const { color = YELLOW, numLines = 12, flashRadius = 0.3, lineLength = 0.2, ...rest } = opts;
-  return anim("Flash", () => engine.flash(point, color, numLines, flashRadius, lineLength), rest);
+/** The options of Flash (Manim's keyword arguments). */
+export type FlashOptions = AnimationOptions & {
+  lineLength?: number;
+  numLines?: number;
+  flashRadius?: number;
+  lineStrokeWidth?: number;
+  color?: Color;
+  timeWidth?: number;
+};
+/** Lines that flash outward around a point, or around the center of a mobject. Each line runs
+ * from `flashRadius` to `flashRadius + lineLength` from the center. */
+export function Flash(pointOrMobject: Point | Mobject, opts: FlashOptions = {}): Animation {
+  const {
+    lineLength = 0.2,
+    numLines = 12,
+    flashRadius = 0.1,
+    lineStrokeWidth = 3,
+    color = YELLOW,
+    timeWidth = 1,
+    ...rest
+  } = opts;
+  const point = pointOrMobject instanceof Mobject ? pointOrMobject.getCenter() : pointOrMobject;
+  const options = { lineLength, numLines, flashRadius, lineStrokeWidth, color, timeWidth };
+  return anim("Flash", () => engine.flash(point, options), rest);
 }
+/** Grows the mobject a little and rocks it, then settles back (2 seconds by default). */
 export function Wiggle(mobject: Mobject, opts: AnimationOptions = {}): Animation {
   return anim("Wiggle", () => engine.wiggle(raw(mobject)), opts);
 }
@@ -897,6 +1012,16 @@ export function settle(...items: Animations[]): void {
   engine.settle(animations("settle", items));
 }
 
+/** The animations of `tracker.animate`. */
+interface TrackerMethods {
+  setValue(value: number): Animation;
+  incrementValue(delta: number): Animation;
+}
+
+/** `tracker.animate`: `.setValue(v)` and `.incrementValue(d)`, or called with the animation
+ * options first, as `mob.animate`. */
+export type TrackerBuilder = TrackerMethods & ((opts: AnimationOptions) => TrackerMethods);
+
 /** A number that animations change and updaters read. */
 class Tracker {
   readonly #raw: RawTracker;
@@ -915,13 +1040,20 @@ class Tracker {
   incrementValue(delta: number): this {
     return this.setValue(this.getValue() + delta);
   }
-  /** `tracker.animate.setValue(v)` or `tracker.animate.incrementValue(d)`. */
-  get animate(): { setValue(value: number): Animation; incrementValue(delta: number): Animation } {
+  /** `tracker.animate.setValue(v)`, `tracker.animate.incrementValue(d)`, or with the
+   * animation options first: `tracker.animate({ rateFunc }).setValue(v)`. */
+  get animate(): TrackerBuilder {
     const t = this.#raw;
-    return {
-      setValue: (value) => new Animation(t.animateTo(value)),
-      incrementValue: (delta) => new Animation(t.animateBy(delta)),
+    let options: AnimationOptions = {};
+    const methods: TrackerMethods = {
+      setValue: (value) => withOptions(new Animation(t.animateTo(value)), "animate", options),
+      incrementValue: (delta) => withOptions(new Animation(t.animateBy(delta)), "animate", options),
     };
+    const call = (opts: AnimationOptions): TrackerMethods => {
+      options = opts;
+      return methods;
+    };
+    return Object.assign(call, methods);
   }
 }
 
@@ -947,7 +1079,7 @@ export interface StyleOptions {
 
 /** A new shape with the style options applied, in Manim's order. */
 function shape(make: () => RawMobject, style: StyleOptions = {}): Mobject {
-  const m = new Mobject(make());
+  const m = wrap(make());
   if (style.color !== undefined) raw(m).setColor(style.color);
   raw(m).setFill(style.fillColor, style.fillOpacity);
   raw(m).setStroke(style.strokeColor, style.strokeWidth, style.strokeOpacity);
@@ -967,7 +1099,7 @@ export function Text(
   } = {},
 ): Mobject {
   const { fontSize = 48, color = WHITE, weight = NORMAL, t2c = {} } = opts;
-  return new Mobject(engine.text(text, fontSize, color, weight === BOLD, Object.entries(t2c)));
+  return wrap(engine.text(text, fontSize, color, weight === BOLD, Object.entries(t2c)));
 }
 
 /** The background panel of Code (Manim's `background_config`). Colours default to the
@@ -1159,7 +1291,7 @@ export class MathTexMobject extends Mobject {
   }
   /** The index of `part` among the parts. */
   indexOfPart(part: Mobject): number {
-    const i = this.submobjects.findIndex((p) => p.id() === part.id());
+    const i = this.submobjects.indexOf(part);
     if (i < 0) wrong("indexOfPart", "the Mobject is not a part of this formula");
     return i;
   }
@@ -1218,7 +1350,7 @@ export function Tex(...args: (string | TexOptions)[]): MathTexMobject {
 export type Mobjects = Mobject | readonly Mobjects[];
 
 export function VGroup(...items: Mobjects[]): Mobject {
-  return new Mobject(engine.vGroup(mobjects(items)));
+  return wrap(engine.vGroup(mobjects(items)));
 }
 /** Points of rest arguments: points, or arrays of them nested to any depth. */
 export type Points = Point | readonly Points[];
@@ -1314,7 +1446,7 @@ export function CubicBezier(
   return shape(() => engine.cubicBezier(startAnchor, startHandle, endHandle, endAnchor), opts);
 }
 export function DashedVMobject(mobject: Mobject, opts: { numDashes?: number } = {}): Mobject {
-  return new Mobject(engine.dashed(raw(mobject), opts.numDashes ?? 15));
+  return wrap(engine.dashed(raw(mobject), opts.numDashes ?? 15));
 }
 /** Manim's `DashedLine`; `numDashes` sets the count directly (not in Manim). */
 export function DashedLine(
@@ -1672,6 +1804,12 @@ function shiftOntoScreen(mobject: Mobject, buff: number): void {
   }
 }
 
+/** The NumberLine of an axis node: the one that Axes made, while it lives, or a new one (a copy). */
+function axisOf(h: RawMobject, range: readonly [number, number, number]): NumberLineMobject {
+  const w = wrap(h);
+  return w instanceof NumberLineMobject ? w : new NumberLineMobject(h, range);
+}
+
 /** Two number lines: Manim's `Axes`. Its submobjects are the x axis and the y axis. */
 export class AxesMobject extends Mobject {
   readonly xRange: readonly [number, number, number];
@@ -1692,8 +1830,8 @@ export class AxesMobject extends Mobject {
     this.yRange = yRange;
     const [x, y] = handle.children();
     if (x === undefined || y === undefined) wrong("Axes", "the axes have lost an axis");
-    this.xAxis = new NumberLineMobject(x, xRange);
-    this.yAxis = new NumberLineMobject(y, yRange);
+    this.xAxis = axisOf(x, xRange);
+    this.yAxis = axisOf(y, yRange);
   }
   override copy(): AxesMobject {
     return new AxesMobject(raw(this).copy(), this.xRange, this.yRange);
@@ -2008,13 +2146,17 @@ export class Scene {
     return placeIn(sites(), this.#file, this.#name);
   }
 
-  /** Plays animations together (Manim `self.play`) until the longest ends. `runTime`
-   * replaces the run time of every animation, as in Manim. */
-  play(...args: (Animations | { runTime?: number })[]): void {
+  /** Plays animations together (Manim `self.play`) until the longest ends. `runTime`,
+   * `rateFunc` and `lagRatio` replace the values of every animation, as in Manim. */
+  play(...args: (Animations | { runTime?: number; rateFunc?: RateFunc; lagRatio?: number })[]): void {
     const at = this.#place();
-    const [items, o] = split<Animations, { runTime?: number }>(args);
+    const [items, o = {}] = split<Animations, { runTime?: number; rateFunc?: RateFunc; lagRatio?: number }>(args);
     const list = animations("s.play", items);
-    this.#raw.play(at, list, o?.runTime);
+    for (const a of list) {
+      if (o.rateFunc !== undefined) a.setRateFunc(rateFunc(o.rateFunc));
+      if (o.lagRatio !== undefined) a.setLagRatio(o.lagRatio);
+    }
+    this.#raw.play(at, list, o.runTime);
   }
   add(...items: Mobjects[]): void {
     for (const r of mobjects(items)) {
@@ -2025,6 +2167,16 @@ export class Scene {
     for (const r of mobjects(items)) {
       this.#raw.remove(r);
     }
+  }
+  /** Moves the mobjects to the front, in order (Manim `self.bring_to_front`, the same as
+   * `add`). A mobject that is not on the stage is added. */
+  bringToFront(...items: Mobjects[]): void {
+    this.add(...items);
+  }
+  /** Moves the mobjects to the back, in order (Manim `self.bring_to_back`). A mobject that is
+   * not on the stage is added at the back. */
+  bringToBack(...items: Mobjects[]): void {
+    this.#raw.bringToBack(mobjects(items));
   }
   /** Holds the picture for `duration` seconds (Manim `self.wait`). */
   wait(duration = 1): void {
@@ -2039,7 +2191,7 @@ export class Scene {
   }
   /** Everything on screen except the docked heading, as one group. */
   canvas(): Mobject {
-    return new Mobject(this.#raw.canvas());
+    return wrap(this.#raw.canvas());
   }
   /** A kit finding on the picture: a warning with `message`, at the calling line or at `at`.
    * `aula check` reports it. */

@@ -21,6 +21,7 @@ import { chapterNames, slugOf } from "@beff/aula/run";
 import type { FsCapability } from "./capabilities.ts";
 import { workspaceCache } from "./cache.ts";
 import { Parsers } from "./parsers.ts";
+import { wrongArgument } from "./problems.ts";
 
 /** A workspace: absolute paths, and the specifier of its theme module (resolved from `root`). */
 export interface Workspace {
@@ -135,7 +136,7 @@ export function projectsOf(
 export function pickProject<P extends Project>(projects: readonly P[], name: string): P {
   const found = projects.find((p) => p.slug === name);
   if (found === undefined) {
-    throw new Error(`No project '${name}': use one of [${projects.map((p) => p.slug).join(", ")}]`);
+    throw wrongArgument(`No project '${name}': use one of [${projects.map((p) => p.slug).join(", ")}]`);
   }
   return found;
 }
@@ -150,5 +151,5 @@ export function header(project: Project): string {
 export function chapterIndex(names: readonly string[], name: string): number {
   const at = names.indexOf(name);
   if (at >= 0) return at;
-  throw new Error(`No chapter '${name}': use one of [${names.join(", ")}]`);
+  throw wrongArgument(`No chapter '${name}': use one of [${names.join(", ")}]`);
 }

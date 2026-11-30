@@ -1,0 +1,161 @@
+// Manim's Python habits in JS: one Mobject for each node (`===`), group indexing, `length` and
+// iteration, `tracker.animate(opts)`, and `s.bringToFront` / `s.bringToBack`.
+import { expect, test } from "vitest";
+
+import { defineChapter, defineProject, m, paragraph, readChapter, renderChapter, say, show } from "./index.ts";
+import { estimateNarration } from "./text.ts";
+
+const theme: m.Theme = {
+  background: "#000000",
+  heading: "#FFFFFF",
+  accent: "#FFFF00",
+  docked: "#888888",
+  headingSize: 52,
+  kickerSize: 20,
+  dockedSize: 24,
+  numberSize: 16,
+};
+
+/** Draws a chapter with `move` as its one move. */
+function runMove(move: (s: m.Scene) => void): void {
+  const project = defineProject({
+    title: "Ergonomics",
+    chapters: [
+      defineChapter({
+        heading: "Layers",
+        metaphor: "a stack of cards",
+        rows: () => [paragraph(), say`The cards change places.`, show`the cards change places`(move)],
+      }),
+    ],
+  });
+  const read = readChapter(project, 1, { theme });
+  if (read.value === undefined) throw new Error("the chapter did not read");
+  const render = renderChapter(project, 1, { theme, metaJson: estimateNarration(project.title, [read.value]) });
+  if (!render.ok) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));
+}
+
+test("each node has one Mobject, so === compares nodes", () => {
+  const circle = m.Circle();
+  const square = m.Square();
+  const group = m.VGroup(circle, square);
+  expect(group.submobjects[0] === circle).toBe(true);
+  expect(group.getFamily().map((x) => [circle, square, group].indexOf(x))).toMatchInlineSnapshot(`
+    [
+      2,
+      0,
+      1,
+    ]
+  `);
+  expect(group.submobjects.filter((x) => x !== circle)).toEqual([square]);
+  const copy = circle.copy();
+  expect(copy === circle).toBe(false);
+  expect(m.VGroup(copy)[0] === copy).toBe(true);
+  const formula = m.MathTex("a", "+", "b");
+  expect(m.VGroup(formula)[0] === formula).toBe(true);
+  expect(formula.indexOfPart(formula.getPartByTex("b") ?? formula)).toMatchInlineSnapshot(`2`);
+});
+
+test("targets and the axes of Axes keep one Mobject per node", () => {
+  const dot = m.Dot();
+  const made = dot.generateTarget();
+  const axes = m.Axes();
+  expect({
+    target: made === dot.target,
+    xAxis: axes.xAxis === axes[0],
+    yAxis: axes.yAxis === axes[1],
+  }).toMatchInlineSnapshot(`
+    {
+      "target": true,
+      "xAxis": true,
+      "yAxis": true,
+    }
+  `);
+});
+
+test("a group indexes, counts and iterates its submobjects", () => {
+  const dots = [m.Dot([0, 0]), m.Dot([1, 0]), m.Dot([2, 0])];
+  const group = m.VGroup(...dots);
+  expect([group[0] === dots[0], group[2] === dots[2], group[-1] === dots[2], group[3]]).toMatchInlineSnapshot(`
+    [
+      true,
+      true,
+      true,
+      undefined,
+    ]
+  `);
+  expect(group.length).toBe(3);
+  expect([...group].map((x) => x.getX())).toMatchInlineSnapshot(`
+    [
+      0,
+      1,
+      2,
+    ]
+  `);
+  let n = 0;
+  for (const dot of group) n += dot === dots[n] ? 1 : 0;
+  expect(n).toBe(3);
+  // A shape with points indexes its children too: an arrow's [0] is its tip.
+  const arrow = m.Arrow([0, 0], [2, 0], { buff: 0 });
+  expect([arrow.length, arrow[0]?.getX().toFixed(2)]).toMatchInlineSnapshot(`
+    [
+      1,
+      "1.82",
+    ]
+  `);
+});
+
+test("tracker.animate takes the animation options, as mob.animate does", () => {
+  const level = m.ValueTracker(0);
+  const values: string[] = [];
+  runMove((s) => {
+    s.add(m.Dot().addUpdater(() => values.push(level.getValue().toFixed(2))));
+    s.play(level.animate({ rateFunc: m.linear }).setValue(3));
+  });
+  // Linear: the same step on each frame, up to 3.
+  expect(values.join(" ")).toMatchInlineSnapshot(
+    `"0.20 0.40 0.60 0.80 1.00 1.20 1.40 1.60 1.80 2.00 2.20 2.40 2.60 2.80 3.00 3.00 3.00 3.00 3.00 3.00 3.00"`,
+  );
+  m.settle(level.animate.incrementValue(1));
+  expect(level.getValue()).toBe(4);
+});
+
+test("bringToFront and bringToBack change the drawing order", () => {
+  const [a, b, c] = [m.Square(), m.Circle(), m.Triangle()];
+  const order: string[][] = [];
+  const names = (s: m.Scene) => [...s.canvas()].map((x) => (x === a ? "a" : x === b ? "b" : x === c ? "c" : "?"));
+  runMove((s) => {
+    s.add(a, b, c);
+    order.push(names(s));
+    s.bringToFront(a);
+    order.push(names(s));
+    s.bringToBack(c, b);
+    order.push(names(s));
+    s.remove(a);
+    s.bringToBack(a);
+    order.push(names(s));
+  });
+  expect(order).toMatchInlineSnapshot(`
+    [
+      [
+        "a",
+        "b",
+        "c",
+      ],
+      [
+        "b",
+        "c",
+        "a",
+      ],
+      [
+        "c",
+        "b",
+        "a",
+      ],
+      [
+        "a",
+        "c",
+        "b",
+      ],
+    ]
+  `);
+});

@@ -28,7 +28,7 @@ import type { Narration } from "./narration.ts";
 import { LOTTIE_FPS, cueWindow, chapterStart } from "./narration.ts";
 import type { CheckDocument, CheckProject } from "./parsers.ts";
 import type { Diagnostic } from "./problems.ts";
-import { diagnosticJson, error, isError, withSources } from "./problems.ts";
+import { diagnosticJson, error, isError, withSources, wrongArgument } from "./problems.ts";
 import { Progress } from "./progress.ts";
 import type { Workspace, Project } from "./project.ts";
 import { chapterIndex, header } from "./project.ts";
@@ -307,7 +307,7 @@ export async function timeline(
 ): Promise<boolean> {
   const indexes =
     only.length === 0 ? project.modules.map((_, i) => i + 1) : only.map((name) => chapterIndex(project.names, name));
-  if (indexes.includes(0)) throw new Error("the title card has no timeline: give a chapter name");
+  if (indexes.includes(0)) throw wrongArgument("the title card has no timeline: give a chapter name");
   const all = await texts(capabilities, workspace, project);
   const n = await narrationOrEstimate(capabilities, project, all);
   capabilities.log.out(`clock: ${n.estimated ? "estimate" : "narration"}`);
@@ -334,6 +334,7 @@ function targetsOf(project: Project, given: readonly string[]): Target[] {
   return given.map((target) => {
     const m = /^(.*):([0-9]+)$/.exec(target);
     const index = chapterIndex(project.names, m?.[1] ?? target);
+    if (index === 0 && m !== null) throw wrongArgument("the title card has no lines: give a chapter name with :<line>");
     return { index, name: project.names[index] ?? target, line: m?.[2] === undefined ? null : Number(m[2]) };
   });
 }
@@ -364,8 +365,7 @@ export async function preview(
     let cue: number | null = null;
     if (t.line !== null) {
       const text = all[t.index - 1];
-      if (t.index === 0 || text === undefined)
-        throw new Error("the title card has no lines: give a chapter name with :<line>");
+      if (text === undefined) throw new Error(`no text of chapter ${t.name}`);
       const p = capabilities.engine.paragraphAt(text, t.line);
       cue = p === undefined ? 0 : p + 1;
     }
@@ -442,7 +442,7 @@ export async function render(
   project: Project,
   file: string,
 ): Promise<boolean> {
-  if (!file.endsWith(".mp4")) throw new Error(`the video path must end in .mp4: ${file}`);
+  if (!file.endsWith(".mp4")) throw wrongArgument(`the video path must end in .mp4: ${file}`);
   const srt = `${file.slice(0, -".mp4".length)}.srt`;
   const slug = project.slug;
   return withProjectLock(capabilities, slug, async () => {

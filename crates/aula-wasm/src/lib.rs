@@ -30,7 +30,8 @@ mod bindings {
 
 use bindings::aula::engine::types::Diagnostic;
 use bindings::exports::aula::engine::engine::{
-    AnimationBorrow, CodeBlock, CodeSettings, Glyph, Guest, GuestAnimation, Rate, RateName,
+    AnimationBorrow, CircumscribeFrame, CircumscribeSettings, CodeBlock, CodeSettings,
+    FlashSettings, Glyph, Guest, GuestAnimation, Rate, RateName,
 };
 
 pub(crate) use convert::err;
@@ -657,32 +658,45 @@ impl Guest for Component {
     fn grow_arrow(a: mobject::Borrow<'_>) -> mobject::AnimHandle {
         AnimationRes::handle(aula_core::anim::grow_arrow(&mobject::of(&a)))
     }
-    fn indicate(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
-        AnimationRes::handle(aula_core::anim::indicate(&mobject::of(&m)))
+    fn indicate(
+        m: mobject::Borrow<'_>,
+        scale_factor: f64,
+        c: String,
+    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        let l = "Indicate";
+        let (k, c) = (num(l, "scaleFactor", scale_factor)?, color(l, "color", &c)?);
+        Ok(AnimationRes::handle(aula_core::anim::indicate(&mobject::of(&m), k, c)))
     }
     fn circumscribe(
         m: mobject::Borrow<'_>,
-        c: String,
-        buff: f64,
+        o: CircumscribeSettings,
     ) -> Result<mobject::AnimHandle, Diagnostic> {
+        use aula_core::effects::{CircumscribeOpts, Frame};
         let l = "Circumscribe";
-        let (c, buff) = (color(l, "color", &c)?, num(l, "buff", buff)?);
-        Ok(AnimationRes::handle(aula_core::effects::circumscribe_with(&mobject::of(&m), c, buff)))
+        let o = CircumscribeOpts {
+            shape: match o.shape {
+                CircumscribeFrame::Rectangle => Frame::Rectangle,
+                CircumscribeFrame::Circle => Frame::Circle,
+            },
+            fade_in: o.fade_in,
+            fade_out: o.fade_out,
+            time_width: num(l, "timeWidth", o.time_width)?,
+            buff: num(l, "buff", o.buff)?,
+            color: color(l, "color", &o.color)?,
+            stroke_width: num(l, "strokeWidth", o.stroke_width)?,
+        };
+        Ok(AnimationRes::handle(aula_core::effects::circumscribe(&mobject::of(&m), o)))
     }
-    fn flash(
-        p: (f64, f64),
-        c: String,
-        n: u32,
-        radius: f64,
-        length: f64,
-    ) -> Result<mobject::AnimHandle, Diagnostic> {
+    fn flash(p: (f64, f64), o: FlashSettings) -> Result<mobject::AnimHandle, Diagnostic> {
         let l = "Flash";
-        Ok(AnimationRes::handle(aula_core::effects::flash_with(
+        Ok(AnimationRes::handle(aula_core::effects::flash(
             pt(l, "point", p)?,
-            color(l, "color", &c)?,
-            n as usize,
-            num(l, "flashRadius", radius)?,
-            num(l, "lineLength", length)?,
+            num(l, "lineLength", o.line_length)?,
+            o.num_lines as usize,
+            num(l, "flashRadius", o.flash_radius)?,
+            num(l, "lineStrokeWidth", o.line_stroke_width)?,
+            color(l, "color", &o.color)?,
+            num(l, "timeWidth", o.time_width)?,
         )))
     }
     fn wiggle(m: mobject::Borrow<'_>) -> mobject::AnimHandle {

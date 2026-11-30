@@ -14,17 +14,37 @@ import { userCache, workspaceCache } from "./cache.ts";
 import type { FsCapability } from "./capabilities.ts";
 import { subtitles } from "./media.ts";
 import { cueWindow, parseNarration } from "./narration.ts";
+import { Problems } from "./problems.ts";
 import { Progress } from "./progress.ts";
 import { findWorkspace, header, pickProject, projectsOf, chapterIndex } from "./project.ts";
 import { USAGE, parse } from "./run.ts";
 import { openCount } from "./texts.ts";
+
+// A wrong argument throws Problems: the snapshot is its diagnostics.
+expect.addSnapshotSerializer({
+  test: (value: unknown) => value instanceof Problems,
+  serialize: (value: Problems, config, indentation, depth, refs, printer) =>
+    printer(value.diagnostics, config, indentation, depth, refs),
+});
 
 describe("aula CLI", () => {
   test("a chapter is its name, and the title card is title", () => {
     const names = ["title", "01-a", "02-b"];
     expect(chapterIndex(names, "02-b")).toBe(2);
     expect(chapterIndex(names, "title")).toBe(0);
-    expect(() => chapterIndex(names, "1")).toThrow("No chapter '1': use one of [title, 01-a, 02-b]");
+  });
+
+  test("a wrong chapter name is the message and the hint, with no location or frames", () => {
+    expect(() => chapterIndex(["title", "01-a", "02-b"], "02-nope")).toThrowErrorMatchingInlineSnapshot(`
+      [
+        {
+          "message": "No chapter '02-nope': use one of [title, 01-a, 02-b]",
+          "related": [],
+          "severity": "error",
+          "stack": [],
+        },
+      ]
+    `);
   });
 
   test("check counts the open moves of the given chapters only", () => {
@@ -69,10 +89,27 @@ describe("aula CLI", () => {
         },
       }
     `);
-    expect(() => parse(["--port", "x"], ["--port"])).toThrowErrorMatchingInlineSnapshot(
-      `[Error: --port x is not a number]`,
-    );
-    expect(() => parse(["--draft"], [])).toThrowErrorMatchingSnapshot();
+    expect(() => parse(["--port", "x"], ["--port"])).toThrowErrorMatchingInlineSnapshot(`
+      [
+        {
+          "message": "--port x is not a number",
+          "related": [],
+          "severity": "error",
+          "stack": [],
+        },
+      ]
+    `);
+    expect(() => parse(["--draft"], [])).toThrowErrorMatchingInlineSnapshot(`
+      [
+        {
+          "hint": "run \`aula help\` for the options of each command",
+          "message": "unknown option --draft",
+          "related": [],
+          "severity": "error",
+          "stack": [],
+        },
+      ]
+    `);
   });
 
   test("the usage", () => {
@@ -126,7 +163,16 @@ describe("aula CLI", () => {
     const projects = projectsOf(workspace, [demo, defineProject({ title: "Other", chapters: [chapter] })]);
     expect(pickProject(projects, "other")).toBe(projects[1]);
     expect(() => pickProject(projects, "0")).toThrow(/^No project '0'/);
-    expect(() => pickProject(projects, "nope")).toThrow(/^No project 'nope': use one of \[demo-two-columns, other\]/);
+    expect(() => pickProject(projects, "nope")).toThrowErrorMatchingInlineSnapshot(`
+      [
+        {
+          "message": "No project 'nope': use one of [demo-two-columns, other]",
+          "related": [],
+          "severity": "error",
+          "stack": [],
+        },
+      ]
+    `);
     expect(() => projectsOf(workspace, [demo, demo])).toThrow("give each project its own title");
   });
 
