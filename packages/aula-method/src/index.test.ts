@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { defineChapter, defineProject, m, readChapter, renderChapter, say, show, type Row } from "@beff/lonim";
-import { estimateNarration } from "@beff/lonim/text";
+import { defineChapter, defineProject, m, readChapter, renderChapter, say, show, type Row } from "@beff/aula";
+import { estimateNarration } from "@beff/aula/text";
 
 import { findings, paragraph, type ParagraphNotes } from "./index.ts";
 

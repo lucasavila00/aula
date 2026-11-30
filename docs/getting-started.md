@@ -2,20 +2,20 @@
 
 ## Install the packages
 
-lonim has two packages:
+aula has two packages:
 
-- `@beff/lonim` is the engine. Chapters and kits import it.
-- `@beff/lonim-cli` is the `lonim` command. It narrates, checks, renders and serves the web player.
+- `@beff/aula` is the engine. Chapters and kits import it.
+- `@beff/aula-cli` is the `aula` command. It narrates, checks, renders and serves the web player.
 
 ```bash
-pnpm add @beff/lonim @beff/lonim-cli
+pnpm add @beff/aula @beff/aula-cli
 ```
 
 The CLI runs on each platform that has Node. You do not need Rust.
 
 ## Install the tools
 
-lonim runs these tools. It does not install them:
+aula runs these tools. It does not install them:
 
 - Node 24 or later.
 - ffmpeg on the `PATH` (`brew install ffmpeg`, `apt-get install ffmpeg`).
@@ -23,11 +23,11 @@ lonim runs these tools. It does not install them:
 
 ## Configure the workspace
 
-The `lonim` field of `package.json` makes its folder a workspace. It names the entry module that lists the projects, and the module that exports the `theme`. The CLI finds the nearest `package.json` with this field, from the working directory upward. This repository's root is an example:
+The `aula` field of `package.json` makes its folder a workspace. It names the entry module that lists the projects, and the module that exports the `theme`. The CLI finds the nearest `package.json` with this field, from the working directory upward. This repository's root is an example:
 
-<!-- snippet: package.json#lonim -->
+<!-- snippet: package.json#aula -->
 ```json
-"lonim": {
+"aula": {
   "entry": "packages/example-videos/index.ts",
   "theme": "example-kit"
 }
@@ -35,7 +35,7 @@ The `lonim` field of `package.json` makes its folder a workspace. It names the e
 
 | Field    | Description                                                                                         |
 | -------- | --------------------------------------------------------------------------------------------------- |
-| `entry`  | The entry module. Its default export is the list of the projects, in order. `lonim` imports only this module, and with it everything that it imports. |
+| `entry`  | The entry module. Its default export is the list of the projects, in order. `aula` imports only this module, and with it everything that it imports. |
 | `theme`  | A module specifier, resolved from the workspace root. Its `theme` export styles the title card, the chapter cards and the docked heading. Refer to [Kits](./kits.md#themes). |
 
 An entry module that lists the two projects of this page:
@@ -49,7 +49,7 @@ import firstVideoDraft from "../example-videos/examples/first-video-draft/index.
 export default [firstVideo, firstVideoDraft];
 ```
 
-Run each command from the workspace as `pnpm lonim <command>`. lonim keeps its work files, such as the narration, in its cache folder, outside the workspace. A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
+Run each command from the workspace as `pnpm aula <command>`. aula keeps its work files, such as the narration, in its cache folder, outside the workspace. A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
 
 ## Write a first project
 
@@ -57,12 +57,12 @@ A project is one module whose default export comes from `defineProject`. It make
 
 <!-- snippet: packages/example-videos/examples/first-video-draft/index.ts -->
 ```ts
-import { defineProject } from "@beff/lonim";
+import { defineProject } from "@beff/aula";
 import doubleTheSide from "./double-the-side.ts";
 
 export default defineProject({
   title: "First Video (draft)",
-  article: "packages/lonim/README.md",
+  article: "packages/aula/README.md",
   storyboard: `The script and the storyboard notes of the first example, with no animation code.`,
   chapters: [doubleTheSide],
 });
@@ -72,7 +72,7 @@ Write the script and the storyboard notes first, with no animation code. Each `s
 
 <!-- snippet: packages/example-videos/examples/first-video-draft/double-the-side.ts -->
 ```ts
-import { defineChapter, paragraph, say, show } from "@beff/lonim";
+import { defineChapter, paragraph, say, show } from "@beff/aula";
 
 export default defineChapter({
   heading: "Double the side",
@@ -91,19 +91,19 @@ export default defineChapter({
 });
 ```
 
-Refer to [Chapters](./chapters.md) for each call, and to [GUIDE.md](../packages/lonim/GUIDE.md) for the rules of a good script.
+Refer to [Chapters](./chapters.md) for each call, and to [GUIDE.md](../packages/aula/GUIDE.md) for the rules of a good script.
 
 ## Check the script
 
 ```bash
-pnpm lonim check first-video-draft
+pnpm aula check first-video-draft
 ```
 
 `check` runs every check that draws no frames. It needs no narration: it estimates the timings from the text. An open move runs as a hold, so it is not a problem. `check` prints each problem as a diagnostic, then the number of open moves, the clock and the narration length. Refer to [CLI](./cli.md#diagnostics).
 
 ```bash
-pnpm lonim script first-video-draft
-pnpm lonim timeline first-video-draft
+pnpm aula script first-video-draft
+pnpm aula timeline first-video-draft
 ```
 
 `script` prints the narration text, and `timeline` prints each `say` and move with its line and its second.
@@ -111,7 +111,7 @@ pnpm lonim timeline first-video-draft
 ## Watch it as an animatic
 
 ```bash
-pnpm lonim web
+pnpm aula web
 ```
 
 `web` prints the address of a local page. The page lists the projects. An open move holds the picture, so a draft plays as an animatic with its narration. Refer to [Web app](./web.md).
@@ -121,9 +121,9 @@ pnpm lonim web
 Give each `show` its move: `show(note, (s) => { … })`. Do not change the strings. Objects for the whole chapter go before `return [` in `rows`. The finished chapter of this example is in the [README](../README.md#example). Check one chapter, then look at its pictures:
 
 ```bash
-pnpm lonim narrate first-video
-pnpm lonim check first-video 01-double-the-side
-pnpm lonim preview first-video /tmp/preview 01-double-the-side
+pnpm aula narrate first-video
+pnpm aula check first-video 01-double-the-side
+pnpm aula preview first-video /tmp/preview 01-double-the-side
 ```
 
 `narrate` speaks the script one time, so that `check` uses the real word times. `preview` draws the chapter at 5 fps into `/tmp/preview/01-double-the-side/`: the video, one still for each move and contact sheets. `01-double-the-side:22` draws only the paragraph that holds line 22. Refer to [CLI](./cli.md#preview).
@@ -131,7 +131,7 @@ pnpm lonim preview first-video /tmp/preview 01-double-the-side
 ## Render the video
 
 ```bash
-pnpm lonim render first-video out/first-video.mp4
+pnpm aula render first-video out/first-video.mp4
 ```
 
 `render` narrates when necessary, checks, draws every chapter at 15 fps, and writes `out/first-video.mp4` and the subtitles `out/first-video.srt`. It stops on an error or an open move, and gives the fix. Refer to [CLI](./cli.md#render).

@@ -1,6 +1,6 @@
 /** Insurance slots: `Slot`, an open-top container with a fixed cap line, filled with
  * segments of kind "existing", "new" or "cash". */
-import { m } from "@beff/lonim";
+import { m } from "@beff/aula";
 
 import { follower } from "./follow.ts";
 import { ASSET, DIM, EQUITY, LOSS } from "./palette.ts";

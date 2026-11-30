@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { defineChapter, defineProject, readChapter, say, show } from "@beff/lonim";
+import { defineChapter, defineProject, readChapter, say, show } from "@beff/aula";
 
 import { kit, theme } from "./index.ts";
 

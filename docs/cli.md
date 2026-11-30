@@ -1,6 +1,6 @@
 # CLI
 
-The `lonim` command is in `@beff/lonim-cli`. Run it in a workspace as `pnpm lonim <command>`. `pnpm lonim help` prints the usage.
+The `aula` command is in `@beff/aula-cli`. Run it in a workspace as `pnpm aula <command>`. `pnpm aula help` prints the usage.
 
 ## Arguments
 
@@ -9,7 +9,7 @@ The `lonim` command is in `@beff/lonim-cli`. Run it in a workspace as `pnpm loni
 
 A wrong name gives a message that lists the names that you can use.
 
-Each command reads the project's modules. Work files go to lonim's cache folder (refer to [Files](#files)). A result goes to the path that the command takes. A command exits with code 1 when it finds an error or cannot run. Warnings are printed, but they do not change the exit code. An error stops `render`; a warning is advice.
+Each command reads the project's modules. Work files go to aula's cache folder (refer to [Files](#files)). A result goes to the path that the command takes. A command exits with code 1 when it finds an error or cannot run. Warnings are printed, but they do not change the exit code. An error stops `render`; a warning is advice.
 
 ## Commands
 
@@ -67,7 +67,7 @@ For each chapter, it writes the folder `<folder>/<chapter>/`, or `<folder>/<chap
 | `stills/sheet-00.jpg` | Contact sheets (3 × 3) of the stills. |
 | `motion/sheet-00.jpg` | Contact sheets (4 × 4) of one frame every 0.5 seconds. |
 
-Give the chapter folders to a reviewer, with the output of `script` and `timeline`. Refer to [GUIDE.md](../packages/lonim/GUIDE.md#reviewer-rubric).
+Give the chapter folders to a reviewer, with the output of `script` and `timeline`. Refer to [GUIDE.md](../packages/aula/GUIDE.md#reviewer-rubric).
 
 ## render
 
@@ -87,20 +87,20 @@ It prints the name of each step, the progress counts and the two paths.
 
 ## Files
 
-- Work files go to lonim's cache folder, one folder for each workspace and project: `~/Library/Caches/lonim/` on macOS, `$XDG_CACHE_HOME/lonim/` or `~/.cache/lonim/` on Linux, and `%LOCALAPPDATA%\lonim\` on Windows. Work files are the narration, the Lottie files, the chapter videos and the Kokoro model files. The narration is kept by its spoken text, so a narration of an older text is never used.
+- Work files go to aula's cache folder, one folder for each workspace and project: `~/Library/Caches/aula/` on macOS, `$XDG_CACHE_HOME/aula/` or `~/.cache/aula/` on Linux, and `%LOCALAPPDATA%\aula\` on Windows. Work files are the narration, the Lottie files, the chapter videos and the Kokoro model files. The narration is kept by its spoken text, so a narration of an older text is never used.
 - Results go to the paths that the commands take: `preview` writes to `<folder>`, and `render` writes `<file.mp4>` and `<file>.srt`.
 
 ## Locks
 
-`narrate` and `render` hold a lock for their video (`.cache/lonim/<slug>.lock` in the workspace). `preview` holds it while it narrates. A second command for the same video fails immediately. Narration and frame draws wait for the host-wide heavy lock (`~/.cache/lonim/heavy.lock`), so one heavy job runs on the machine at a time. `lonim web` holds it for one narrated text at a time. A command that waits prints the lock that it waits for. Do not write wait loops around these commands: the locks do the waiting. The operating system releases a lock when its process stops for any reason.
+`narrate` and `render` hold a lock for their video (`.cache/aula/<slug>.lock` in the workspace). `preview` holds it while it narrates. A second command for the same video fails immediately. Narration and frame draws wait for the host-wide heavy lock (`~/.cache/aula/heavy.lock`), so one heavy job runs on the machine at a time. `aula web` holds it for one narrated text at a time. A command that waits prints the lock that it waits for. Do not write wait loops around these commands: the locks do the waiting. The operating system releases a lock when its process stops for any reason.
 
 ## Diagnostics
 
 Every command prints problems in one format: JS errors, engine rules, kit findings, and command failures. This chapter has a `say` before the first `paragraph`:
 
-<!-- snippet: packages/lonim-cli/src/fixtures/errors/say-first.ts -->
+<!-- snippet: packages/aula-cli/src/fixtures/errors/say-first.ts -->
 ```ts
-import { defineChapter, say } from "@beff/lonim";
+import { defineChapter, say } from "@beff/aula";
 
 export default defineChapter({
   heading: "Say first",
@@ -111,10 +111,10 @@ export default defineChapter({
 
 The diagnostic:
 
-<!-- snippet: packages/lonim-cli/src/fixtures/errors/say-first.diagnostic.txt -->
+<!-- snippet: packages/aula-cli/src/fixtures/errors/say-first.diagnostic.txt -->
 ```text
 error: say: called before the first paragraph()
- --> packages/lonim-cli/src/fixtures/errors/say-first.ts:6:16
+ --> packages/aula-cli/src/fixtures/errors/say-first.ts:6:16
   |
 6 |   rows: () => [say("Words before the paragraph.")],
   |                ^
@@ -133,7 +133,7 @@ Fix the first error first: a later error can come from it. An error stops the ch
 
 `check --json` prints one JSON document on one line, with sorted keys, and no other text. The document has the same shape for one project and for all projects. Each diagnostic has the same fields as the text form.
 
-<!-- snippet: packages/lonim-cli/src/problems.ts#LocationJson,DiagnosticJson -->
+<!-- snippet: packages/aula-cli/src/problems.ts#LocationJson,DiagnosticJson -->
 ```ts
 /** A location in the `--json` form. */
 interface LocationJson {
@@ -154,7 +154,7 @@ export interface DiagnosticJson {
 }
 ```
 
-<!-- snippet: packages/lonim-cli/src/parsers.ts#CheckProject,CheckDocument -->
+<!-- snippet: packages/aula-cli/src/parsers.ts#CheckProject,CheckDocument -->
 ```ts
 /** One project in `check --json`. */
 export interface CheckProject {

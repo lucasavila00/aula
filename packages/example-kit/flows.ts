@@ -1,5 +1,5 @@
 /** Flows: pipe, flowPipe, Stream, rope, travel. */
-import { m } from "@beff/lonim";
+import { m } from "@beff/aula";
 
 // Rust `f64::rem_euclid`.
 const remEuclid = (x: number, mo: number): number => {

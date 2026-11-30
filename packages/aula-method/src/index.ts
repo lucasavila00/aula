@@ -2,7 +2,7 @@
  * viewer must understand and the labels that may be on screen. RULES.md tags these rules
  * [check]. The core never imports this package: `paragraph` returns a core paragraph row whose
  * check returns each broken rule as a finding with a message that says the fix, which
- * `lonim check` prints. */
+ * `aula check` prints. */
 import {
   paragraph as row,
   type Check,
@@ -10,7 +10,7 @@ import {
   type CheckedParagraph,
   type Finding,
   type Row,
-} from "@beff/lonim";
+} from "@beff/aula";
 
 /** The notes of one paragraph. */
 export interface ParagraphNotes {

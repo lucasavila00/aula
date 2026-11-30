@@ -1,10 +1,10 @@
 {
   "name": "web-tests",
   "private": true,
-  "description": "Playwright tests of the lonim web player, against the examples.",
+  "description": "Playwright tests of the aula web player, against the examples.",
   "type": "module",
   "scripts": {
-    "test": "pnpm --filter lonim-web-node --filter lonim-web-pages build && playwright test",
+    "test": "pnpm --filter aula-web-node --filter aula-web-pages build && playwright test",
     "typecheck": "tsc --noEmit -p ."
   }
 }

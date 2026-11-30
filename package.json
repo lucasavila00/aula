@@ -1,13 +1,13 @@
 {
   "private": true,
   "packageManager": "pnpm@10.34.9",
-  "lonim": {
+  "aula": {
     "entry": "packages/example-videos/index.ts",
     "theme": "example-kit"
   },
   "scripts": {
-    "lonim": "lonim",
-    "build:engine": "pnpm --filter @beff/lonim build:engine",
+    "aula": "aula",
+    "build:engine": "pnpm --filter @beff/aula build:engine",
     "test": "node scripts/test.ts",
     "typecheck": "pnpm -r --if-present typecheck",
     "format": "oxfmt --ignore-path=.gitignore --ignore-path=.oxfmtignore packages",
@@ -21,7 +21,7 @@
   "devDependencies": {
     "@beff/cli": "^1.0.1",
     "@beff/diy-cli": "^0.0.36",
-    "@beff/lonim-cli": "workspace:*",
+    "@beff/aula-cli": "workspace:*",
     "@bytecodealliance/jco": "^1.42.0",
     "@changesets/cli": "^2.29.0",
     "@playwright/test": "^1.65.1",

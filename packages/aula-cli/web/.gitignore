@@ -1,0 +1,2 @@
+# The web player, built from packages/aula-app (`pnpm --filter aula-app build`).
+app/

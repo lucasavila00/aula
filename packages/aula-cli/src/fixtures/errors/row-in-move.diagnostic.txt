@@ -1,0 +1,6 @@
+error: say: called while a move runs
+  --> packages/aula-cli/src/fixtures/errors/row-in-move.ts:10:7
+   |
+10 |       say("More words.");
+   |       ^
+   = hint: rows are the items of the list that rows returns; a move only changes the picture

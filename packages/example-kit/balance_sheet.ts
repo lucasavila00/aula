@@ -11,7 +11,7 @@
  * top of the liabilities as assets minus liabilities. When liabilities are more than
  * assets, a solid red shortfall sits on the assets, up to the liabilities line. A block
  * too thin for its label hides the label in place. */
-import { m } from "@beff/lonim";
+import { m } from "@beff/aula";
 
 import { follower } from "./follow.ts";
 import { ruler } from "./glyphs.ts";

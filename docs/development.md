@@ -1,6 +1,6 @@
 # Development
 
-This page is for people and agents that change lonim itself. Read [AGENTS.md](../AGENTS.md) for the rules of this repository.
+This page is for people and agents that change aula itself. Read [AGENTS.md](../AGENTS.md) for the rules of this repository.
 
 ## Setup
 
@@ -17,22 +17,22 @@ pnpm install
 
 | Folder | Contents |
 | --- | --- |
-| `packages/lonim` | `@beff/lonim` (published): the TypeScript layer over the generated engine component, and GUIDE.md. |
-| `packages/lonim-cli` | `@beff/lonim-cli` (published): the CLI and its commands, media, the renderer, the locks and the web server (`src/`), the built web app (`web/app/`), and the MLX model runner of the narration (`narration/`, a uv project). |
-| `packages/lonim-narration` | `@beff/lonim-narration` (published): the narration pipeline that the CLI and the web app share. |
-| `packages/lonim-app` | The web app, in TypeScript (private): the player, the in-browser build, the settings, the narrators and the stylesheet (Tailwind CSS). It has no entry file. See [Web app](./web.md). |
-| `packages/lonim-web-node` | The web app's build for `lonim web` (private): its entry file and its files module. Vite builds it into `packages/lonim-cli/web/app/`; `pnpm install` and the CLI's `pnpm build` do this. |
-| `packages/lonim-web-pages` | The web app's GitHub Pages build (private): its entry file and its folder files module. `pnpm --filter lonim-web-pages build` builds it into `dist/`. |
+| `packages/aula` | `@beff/aula` (published): the TypeScript layer over the generated engine component, and GUIDE.md. |
+| `packages/aula-cli` | `@beff/aula-cli` (published): the CLI and its commands, media, the renderer, the locks and the web server (`src/`), the built web app (`web/app/`), and the MLX model runner of the narration (`narration/`, a uv project). |
+| `packages/aula-narration` | `@beff/aula-narration` (published): the narration pipeline that the CLI and the web app share. |
+| `packages/aula-app` | The web app, in TypeScript (private): the player, the in-browser build, the settings, the narrators and the stylesheet (Tailwind CSS). It has no entry file. See [Web app](./web.md). |
+| `packages/aula-web-node` | The web app's build for `aula web` (private): its entry file and its files module. Vite builds it into `packages/aula-cli/web/app/`; `pnpm install` and the CLI's `pnpm build` do this. |
+| `packages/aula-web-pages` | The web app's GitHub Pages build (private): its entry file and its folder files module. `pnpm --filter aula-web-pages build` builds it into `dist/`. |
 | `packages/aula-method` | `@beff/aula-method` (published): the framework over the core. SKILL.md, RULES.md, REVIEW.md and the checks of `paragraph`. No core package imports it: a lint rule in `.oxlintrc.json` fails on such an import. |
 | `packages/example-kit` | An example userspace kit (private). |
 | `packages/example-videos` | The example videos (private). Refer to [Examples](./examples.md). |
 | `packages/web-tests` | The Playwright tests of the web player (private). |
 | `packages/doc-examples` | The checks of this documentation, and the code examples that only the documentation uses (private). |
-| `crates/` | The Rust engine (`lonim-core`, `lonim-engine`, `lonim-diagnostic`, `lonim-lottie`, `lonim-project`), the engine component (`lonim-wasm`, with its WIT package `lonim:engine`), and the renderer component (`lonim-render`, with its WIT package `lonim:render`). `.cargo/config.toml` turns on WebAssembly SIMD for both components. |
+| `crates/` | The Rust engine (`aula-core`, `aula-engine`, `aula-diagnostic`, `aula-lottie`, `aula-project`), the engine component (`aula-wasm`, with its WIT package `aula:engine`), and the renderer component (`aula-render`, with its WIT package `aula:render`). `.cargo/config.toml` turns on WebAssembly SIMD for both components. |
 
 ## The pipeline
 
-1. The CLI speaks the script with Kokoro (`@beff/lonim-narration`) and maps the phoneme durations to word times. Refer to [Narration](./narration.md).
+1. The CLI speaks the script with Kokoro (`@beff/aula-narration`) and maps the phoneme durations to word times. Refer to [Narration](./narration.md).
 2. Each chapter runs in Node on the engine component, on the narration clock. The engine records one Lottie file for each chapter and reports the lint checks.
 3. The renderer component draws the Lottie frames with velato on vello_cpu, in one Node child process for each chapter (`src/render-child.ts`). Node writes the frames to `ffmpeg`. The renderer also makes the contact sheets. The `two-columns` example is the fixture of the tests of the CLI, the renderer and the web player.
 4. The CLI assembles `video.mp4` from the chapters with the narration and the subtitles, and checks the sync.
@@ -41,11 +41,11 @@ The process locks (`src/locks.ts`) are exclusive SQLite transactions on lock fil
 
 ## Design notes
 
-- Chapters use flat calls, not JSX. A chapter is a list of rows that `rows` returns. Each line starts one `paragraph`, `say` or `show`, so `grep -n 'say("' <chapter>.ts` prints the script and each finding has one line address. The text and the notes are data, and each move is a function: lonim reads the text with no animation code. Animation is sequential and has state: the moves run in list order, and an object that a move makes for a later move is a `let` before the list. Node runs `.ts` files as they are, but not `.tsx` files.
+- Chapters use flat calls, not JSX. A chapter is a list of rows that `rows` returns. Each line starts one `paragraph`, `say` or `show`, so `grep -n 'say("' <chapter>.ts` prints the script and each finding has one line address. The text and the notes are data, and each move is a function: aula reads the text with no animation code. Animation is sequential and has state: the moves run in list order, and an object that a move makes for a later move is a `let` before the list. Node runs `.ts` files as they are, but not `.tsx` files.
 
 ## The narration
 
-One TypeScript pipeline, `@beff/lonim-narration` (`packages/lonim-narration`), does the narration for the CLI, for the `POST /speak` route of `lonim web` and for the web app. Each narrator gives it only the model call: token ids, a style and a speed in, audio and the duration of each token out.
+One TypeScript pipeline, `@beff/aula-narration` (`packages/aula-narration`), does the narration for the CLI, for the `POST /speak` route of `aula web` and for the web app. Each narrator gives it only the model call: token ids, a style and a speed in, audio and the duration of each token out.
 
 - `phonemize.ts`: eSpeak NG (the `phonemizer` package, WebAssembly) gives the British English phonemes. Only the phonemes in the model's vocabulary stay.
 - `kokoro.ts`: the phonemes are split into batches of at most 510, at a sentence, a clause or a word. Each batch is one model call. Its leading and trailing silence is cut, and the pause after a sentence or a clause mark is made longer.
@@ -58,16 +58,16 @@ One TypeScript pipeline, `@beff/lonim-narration` (`packages/lonim-narration`), d
 
 The CLI writes the script to `script.json`, in the narration folder of the cache: one cue for the title, then for each chapter one cue for its heading and one cue for each paragraph. Each cue has its `text`, its `kind` (`title`, `heading` or `paragraph`) and the chapter line of its row (`place`).
 
-The model call of the CLI (`packages/lonim-cli/src/kokoro.ts`):
+The model call of the CLI (`packages/aula-cli/src/kokoro.ts`):
 
 - On Apple Silicon, MLX runs it on the GPU. `narration/kokoro_mlx.py` (a uv project with a lock file, `mlx-audio`, pinned weights revision) takes the phonemes and the style on stdin and gives the audio and the durations on stdout. The CLI starts it with `uv run --locked` on the first text and keeps it open.
 - Elsewhere, onnxruntime-node runs it in the CLI process, on the CPU provider, with four threads. This is the reproducible reference.
 
-On the example video (6.1 minutes of audio, Apple A18 Pro), MLX takes 65 seconds and the CPU takes 394 seconds. Refer to [#71](https://github.com/lucasavila00/lonim/issues/71). The web app's WebGPU narrator runs the same ONNX file in the browser. `narration.meta.json` records the backend.
+On the example video (6.1 minutes of audio, Apple A18 Pro), MLX takes 65 seconds and the CPU takes 394 seconds. Refer to [#71](https://github.com/lucasavila00/aula/issues/71). The web app's WebGPU narrator runs the same ONNX file in the browser. `narration.meta.json` records the backend.
 
 `narration.meta.json` keeps the cues, the chapters and the word times, in audio samples. The estimate from the text has `"estimated": true`:
 
-<!-- snippet: packages/lonim-cli/src/parsers.ts#NarrationWord,NarrationCue,NarrationChapter,NarrationMeta -->
+<!-- snippet: packages/aula-cli/src/parsers.ts#NarrationWord,NarrationCue,NarrationChapter,NarrationMeta -->
 ```ts
 /** One spoken word of a cue. */
 interface NarrationWord {
@@ -105,36 +105,36 @@ export interface NarrationMeta {
 
 Two tests examine the determinism on one machine, and CI runs both:
 
-- `packages/lonim-cli/src/reproducibility.test.ts` narrates one sentence two times on the CPU, with two new sessions, and compares the samples and the word timings. `pnpm test` runs it alone, under the heavy lock.
-- `crates/lonim-render` draws one frame of the `two-columns` example two times, and compares the pixels.
+- `packages/aula-cli/src/reproducibility.test.ts` narrates one sentence two times on the CPU, with two new sessions, and compares the samples and the word timings. `pnpm test` runs it alone, under the heavy lock.
+- `crates/aula-render` draws one frame of the `two-columns` example two times, and compares the pixels.
 
-The font is in `crates/lonim-core/fonts/` (SIL OFL).
+The font is in `crates/aula-core/fonts/` (SIL OFL).
 
 ## The web app
 
-The app is `packages/lonim-app`, in TypeScript: the player, the in-browser build, the settings page, the narrators, the capability interfaces and one Tailwind CSS stylesheet. It has no entry file and does not touch the browser's globals: `startApp(window, defaults, files)` takes them from the entry file. Each build is a package with only its entry file and its platform modules. The two differ only in their files module and their default settings:
+The app is `packages/aula-app`, in TypeScript: the player, the in-browser build, the settings page, the narrators, the capability interfaces and one Tailwind CSS stylesheet. It has no entry file and does not touch the browser's globals: `startApp(window, defaults, files)` takes them from the entry file. Each build is a package with only its entry file and its platform modules. The two differ only in their files module and their default settings:
 
 | Package | Files module | Default narrator | Output |
 | --- | --- | --- | --- |
-| `packages/lonim-web-node` | `lonim web`'s routes (`src/files.ts`) | the server's narration API | `packages/lonim-cli/web/app/`, which the CLI package ships |
-| `packages/lonim-web-pages` | a folder that you open, with its button (`src/folder.ts`) | WebGPU | `packages/lonim-web-pages/dist/` |
+| `packages/aula-web-node` | `aula web`'s routes (`src/files.ts`) | the server's narration API | `packages/aula-cli/web/app/`, which the CLI package ships |
+| `packages/aula-web-pages` | a folder that you open, with its button (`src/folder.ts`) | WebGPU | `packages/aula-web-pages/dist/` |
 
-To build the Pages build: `pnpm --filter lonim-web-pages build`.
+To build the Pages build: `pnpm --filter aula-web-pages build`.
 
 A build in the page:
 
-lonim does not define which TypeScript syntax a chapter can use. The CLI runs chapter modules with the user's Node, and the page bundles them with esbuild. Each accepts what its tool accepts, and that is intended. A user who needs other syntax, for example `enum`, runs Node with a loader of their choice. Do not report the difference as a defect.
+aula does not define which TypeScript syntax a chapter can use. The CLI runs chapter modules with the user's Node, and the page bundles them with esbuild. Each accepts what its tool accepts, and that is intended. A user who needs other syntax, for example `enum`, runs Node with a loader of their choice. Do not report the difference as a defect.
 
 
 1. The page bundles the workspace's entry module and the kit with esbuild-wasm, and runs them on the engine's WebAssembly component.
 2. The narrator speaks the video one chapter at a time, from the engine's narration script. The page keeps each narrated chapter in OPFS, keyed by its text.
 3. When the narration of a chapter exists, the page builds its Lottie file. The player plays the whole video as one timeline, with the narration audio as the clock.
 
-Edits: `lonim web` watches the folders of the files that the page read, also linked packages such as the kit. When files change, it waits for 0.1 seconds without changes, then sends a `changed` event with the changed paths over server-sent events (`GET /changes`). The Pages build checks the files that it read once a second. The page bundles the workspace again and goes over every chapter again, from the playback position. A chapter is replaced only when its narration or its picture differs.
+Edits: `aula web` watches the folders of the files that the page read, also linked packages such as the kit. When files change, it waits for 0.1 seconds without changes, then sends a `changed` event with the changed paths over server-sent events (`GET /changes`). The Pages build checks the files that it read once a second. The page bundles the workspace again and goes over every chapter again, from the playback position. A chapter is replaced only when its narration or its picture differs.
 
-The WebGPU narrator runs Kokoro (ONNX, full precision) in a Web Worker through Transformers.js, with the pipeline of `@beff/lonim-narration`.
+The WebGPU narrator runs Kokoro (ONNX, full precision) in a Web Worker through Transformers.js, with the pipeline of `@beff/aula-narration`.
 
-The routes of `lonim web` (each `GET` route also answers `HEAD`):
+The routes of `aula web` (each `GET` route also answers `HEAD`):
 
 | Route | Description |
 | --- | --- |
@@ -149,7 +149,7 @@ The Playwright tests in `packages/web-tests` play an example in Chromium in both
 
 ## Errors
 
-The code that finds a problem throws the error, with the message and the fix: `fault(message, fix)` of `@beff/lonim/errors` throws a `LonimError`. For example, a capability that cannot start ffmpeg throws "ffmpeg is not on the PATH" with the fix "install ffmpeg", and a file that is not valid JSON names the file (`parseJson`). Commands do not catch the error and wrap it again. Only the boundaries catch: the CLI entry, the `lonim web` request handler, the app's top level, and the engine host, where an error of a chapter or a kit becomes a diagnostic at its line. A catch also stays where it handles the error. A missing file needs no catch: check it with `exists` (the CLI) or `fileIn` (the app). To run several tasks and report each failure, use `Promise.allSettled`. The rule `lonim/no-catch` (`scripts/lint-plugin.ts`) rejects every `catch` and `.catch(`. Each boundary and handler has an `oxlint-disable-next-line lonim/no-catch -- <why>` comment.
+The code that finds a problem throws the error, with the message and the fix: `fault(message, fix)` of `@beff/aula/errors` throws a `AulaError`. For example, a capability that cannot start ffmpeg throws "ffmpeg is not on the PATH" with the fix "install ffmpeg", and a file that is not valid JSON names the file (`parseJson`). Commands do not catch the error and wrap it again. Only the boundaries catch: the CLI entry, the `aula web` request handler, the app's top level, and the engine host, where an error of a chapter or a kit becomes a diagnostic at its line. A catch also stays where it handles the error. A missing file needs no catch: check it with `exists` (the CLI) or `fileIn` (the app). To run several tasks and report each failure, use `Promise.allSettled`. The rule `aula/no-catch` (`scripts/lint-plugin.ts`) rejects every `catch` and `.catch(`. Each boundary and handler has an `oxlint-disable-next-line aula/no-catch -- <why>` comment.
 
 ## Checks
 
@@ -158,7 +158,7 @@ pnpm test                  # cargo test, Vitest, then the narration's reproducib
 pnpm check                 # format, typecheck, lint, DIY, knip, then pnpm test
 pnpm knip                  # unused files, exports, types and dependencies of the TypeScript packages
 cargo shear                # unused dependencies of the Rust crates
-pnpm lonim check
+pnpm aula check
 pnpm test:web              # Playwright, against the examples
 ```
 

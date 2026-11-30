@@ -36,6 +36,6 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@beff/lonim": "workspace:*"
+    "@beff/aula": "workspace:*"
   }
 }

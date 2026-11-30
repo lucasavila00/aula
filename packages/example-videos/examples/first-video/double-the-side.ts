@@ -1,4 +1,4 @@
-import { m, defineChapter, paragraph, say, show } from "@beff/lonim";
+import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 
 /** A unit square at `center`. */
 const tile = (center: m.Point) => m.Square({ sideLength: 1 }).setFill(m.YELLOW, { opacity: 0.5 }).moveTo(center);

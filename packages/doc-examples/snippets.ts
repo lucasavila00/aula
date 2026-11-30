@@ -13,7 +13,7 @@ import ts from "typescript";
 export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 export const PAGES = [
   "README.md",
-  "packages/lonim/GUIDE.md",
+  "packages/aula/GUIDE.md",
   "packages/aula-method/README.md",
   "packages/aula-method/SKILL.md",
   "packages/aula-method/RULES.md",

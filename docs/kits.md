@@ -1,15 +1,15 @@
 # Kits
 
-A kit is a userspace package of components, a palette and a `theme`. lonim ships no kit: each workspace writes its own. [`packages/example-kit`](../packages/example-kit) is the reference. It has only what the example projects need.
+A kit is a userspace package of components, a palette and a `theme`. aula ships no kit: each workspace writes its own. [`packages/example-kit`](../packages/example-kit) is the reference. It has only what the example projects need.
 
-A kit imports `m` from `@beff/lonim`, as a chapter does. It exports one namespace object, as `example-kit` exports `kit`:
+A kit imports `m` from `@beff/aula`, as a chapter does. It exports one namespace object, as `example-kit` exports `kit`:
 
 <!-- snippet: packages/example-kit/index.ts -->
 ```ts
-// The example kit: one namespace object, `kit`, like `m` of @beff/lonim. A chapter writes
+// The example kit: one namespace object, `kit`, like `m` of @beff/aula. A chapter writes
 // `import { kit } from "example-kit"` and `kit.BalanceSheet(...)`.
 export * as kit from "./kit.ts";
-// The theme module of the lonim config (package.json "lonim".theme) exports `theme`.
+// The theme module of the aula config (package.json "aula".theme) exports `theme`.
 export { theme } from "./palette.ts";
 ```
 
@@ -158,7 +158,7 @@ export function follower(
 
 ## Domain checks
 
-A kit knows rules that lonim does not know. Report them with these tools:
+A kit knows rules that aula does not know. Report them with these tools:
 
 - `throw new Error(message)` stops the chapter. The diagnostic is an error at the chapter line, with the message and the kit frames. Name the function, the wrong value and the rule in the message. Check only what the types cannot say: TypeScript checks the types of the arguments. For example, a recap must hold its objects in its columns, and each panel must stay readable:
 
@@ -179,21 +179,21 @@ if (n > 3 || !columns.every((c) => c <= 2)) {
 
 ### Editorial rules
 
-lonim checks only the structure of the chapters and the timing of their moves. A kit chooses its own style rules, and reports them in two ways:
+aula checks only the structure of the chapters and the timing of their moves. A kit chooses its own style rules, and reports them in two ways:
 
-- A rule on the text is a paragraph check. `paragraph(check)` takes one function. lonim calls it one time, when the rows are complete, with the paragraph and the chapter text, and reports the findings that it returns. `lonim check` prints each finding with its `file:line:col`.
-- A rule on the picture reports from a move with `s.warn(message, at?)`. It reads the Mobjects that the kit made. `lonim check` prints it.
+- A rule on the text is a paragraph check. `paragraph(check)` takes one function. aula calls it one time, when the rows are complete, with the paragraph and the chapter text, and reports the findings that it returns. `aula check` prints each finding with its `file:line:col`.
+- A rule on the picture reports from a move with `s.warn(message, at?)`. It reads the Mobjects that the kit made. `aula check` prints it.
 
-<!-- snippet: packages/lonim/src/engine.ts#Finding,Check -->
+<!-- snippet: packages/aula/src/engine.ts#Finding,Check -->
 ```ts
-/** One kit finding: a warning that `lonim check` prints. */
+/** One kit finding: a warning that `aula check` prints. */
 export interface Finding {
   message: string;
   /** The default is the line of the paragraph. */
   at?: Location;
 }
 
-/** A kit's rules on one paragraph: lonim calls it one time, when the rows are complete. */
+/** A kit's rules on one paragraph: aula calls it one time, when the rows are complete. */
 export type Check = (p: CheckedParagraph, chapter: CheckedChapter) => Finding[];
 ```
 
@@ -250,12 +250,12 @@ A chapter of the example videos writes `kit.paragraph({ sources, mechanism, labe
 
 ## Themes
 
-The engine draws the chrome: the title card, the chapter cards and the docked heading. The `theme` gives their colours and text sizes. The `theme` field of the workspace's `lonim` config names the module that exports it. Refer to [Getting started](./getting-started.md#configure-the-workspace).
+The engine draws the chrome: the title card, the chapter cards and the docked heading. The `theme` gives their colours and text sizes. The `theme` field of the workspace's `aula` config names the module that exports it. Refer to [Getting started](./getting-started.md#configure-the-workspace).
 
 <!-- snippet: packages/example-kit/palette.ts#theme -->
 ```ts
 /** The chrome the engine draws (title card, chapter card, docked heading). The root
- * package.json names this package as the "theme" of the lonim config. */
+ * package.json names this package as the "theme" of the aula config. */
 export const theme: m.Theme = {
   background: BG,
   heading: INK,
@@ -284,7 +284,7 @@ Kit tests use [Vitest](https://vitest.dev). A component needs no chapter, so mos
 <!-- snippet: packages/example-kit/recap.test.ts -->
 ```ts
 import { expect, test } from "vitest";
-import { m } from "@beff/lonim";
+import { m } from "@beff/aula";
 
 import { kit } from "./index.ts";
 
@@ -310,12 +310,12 @@ test("a sheet follows its recap panel", () => {
 });
 ```
 
-To test a full chapter, call `readChapter(project, number, { theme })` from `@beff/lonim`, as the CLI does. It needs no narration and no files, and it calls no move. It gives `{ ok, diagnostics, value }`: `value` is the chapter's text. To draw the chapter, call `renderChapter(project, number, { theme, metaJson })` with a narration meta, for example `estimateNarration` of `@beff/lonim/text`:
+To test a full chapter, call `readChapter(project, number, { theme })` from `@beff/aula`, as the CLI does. It needs no narration and no files, and it calls no move. It gives `{ ok, diagnostics, value }`: `value` is the chapter's text. To draw the chapter, call `renderChapter(project, number, { theme, metaJson })` with a narration meta, for example `estimateNarration` of `@beff/aula/text`:
 
 <!-- snippet: packages/doc-examples/chapter.test.ts#test -->
 ```ts
 import { expect, test } from "vitest";
-import { readChapter } from "@beff/lonim";
+import { readChapter } from "@beff/aula";
 import { theme } from "example-kit";
 
 import project from "../example-videos/examples/two-columns/index.ts";

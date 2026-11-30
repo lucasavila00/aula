@@ -1,4 +1,4 @@
 # WebAssembly SIMD for the two components: vello_cpu draws the frames about 3 times faster
-# with it (lucasavila00/lonim#14). Node 24 and current browsers support it.
+# with it (lucasavila00/aula#14). Node 24 and current browsers support it.
 [target.wasm32-unknown-unknown]
 rustflags = ["-C", "target-feature=+simd128"]
