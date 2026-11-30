@@ -381,10 +381,18 @@ export async function buildChapter(
  * The commands use it, and so does the scene process of `lonim web` (web/child.ts). */
 export function inProcess(capabilities: Capabilities<FsCapability>, workspace: RunnerWorkspace): RunnerLike {
   let loaded: Promise<LoadedProject[]> | null = null;
-  const projects = (): Promise<LoadedProject[]> => (loaded ??= loadProjects(capabilities, workspace));
-  const find = async (project: Project): Promise<LoadedProject> => pickProject(await projects(), project.slug);
+  /** Each project this runner gave, with its scenes: also those of another workspace. */
+  const scenes = new WeakMap<Project, LoadedProject>();
+  const remember = (list: LoadedProject[]): LoadedProject[] => {
+    for (const project of list) scenes.set(project, project);
+    return list;
+  };
+  const projects = (): Promise<LoadedProject[]> => (loaded ??= loadProjects(capabilities, workspace).then(remember));
+  const find = async (project: Project): Promise<LoadedProject> =>
+    scenes.get(project) ?? pickProject(await projects(), project.slug);
   return {
     projects,
+    projectsAt: async (other) => remember(await loadProjects(capabilities, { ...other, theme: workspace.theme })),
     chapterText: async (project, index) => chapterText(capabilities, workspace, await find(project), index),
     buildChapter: async (project, index, metaJson, options) =>
       buildChapter(capabilities, workspace, await find(project), index, metaJson, options),

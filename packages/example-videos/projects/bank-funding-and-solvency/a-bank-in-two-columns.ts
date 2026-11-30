@@ -43,7 +43,7 @@ export default defineScene(
     const w = colW / 2;
     const schematic = kit.note("schematic units");
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [WIKI],
       mechanism: "what a bank owns stands on the left, what it owes on the right.",
       labels: ["loans", "cash", "deposits", "customers", "schematic units"],
@@ -84,7 +84,7 @@ export default defineScene(
     );
     s.play(m.FadeIn(customers), m.Create(ties), m.FadeIn(custLabel), { runTime: 0.7 });
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [WIKI, EPISODE_346],
       mechanism: "equity is the difference between the columns, a cushion for losses.",
       labels: ["loans", "cash", "deposits", "equity", "schematic units", "customers"],
@@ -98,7 +98,7 @@ export default defineScene(
     s.play(sheet.to({ equityStyle: "solid" }), m.FadeOut(gap), { runTime: 1 });
     const old = sheet.cushionRuler(0.35, kit.EQUITY);
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [WIKI],
       mechanism: "a deposit adds the same amount to cash and to what is owed, so equity does not move.",
       labels: ["loans", "cash", "deposits", "equity", "+15", "schematic units", "customers"],
@@ -135,7 +135,7 @@ export default defineScene(
     s.play(m.FadeIn(old), { runTime: 0.4 });
     s.play(m.Transform(old, nw), { runTime: 1 });
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [WIKI],
       mechanism: "funding pressure acts on the inflow: less comes in, and keeping it costs more, paid out of cash.",
       labels: ["loans", "cash", "deposits", "equity", "funding", "interest", "schematic units"],
@@ -197,7 +197,7 @@ export default defineScene(
     );
     s.add(interest);
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [WIKI],
       mechanism:
         "illiquidity is running out of cash for payments due while the balance sheet is solvent: each payment removes cash and an equal deposit slab, equity untouched, loans locked.",
@@ -261,7 +261,7 @@ export default defineScene(
     const held = sheet.cushionRuler(0.35, kit.EQUITY);
     s.play(m.FadeIn(locks), m.FadeIn(held), { runTime: 0.8 });
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [WIKI],
       mechanism:
         "insolvency is losses eating the loans until assets fall below what is owed; new deposits pass through cash and leave the hole unchanged.",

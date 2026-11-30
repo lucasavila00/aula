@@ -25,7 +25,7 @@ pnpm install
 | `packages/example-videos` | The example videos (private). Refer to [Examples](./examples.md). |
 | `packages/web-tests` | The Playwright tests of the web player (private). |
 | `packages/doc-examples` | The checks of this documentation, and the code examples that only the documentation uses (private). |
-| `crates/` | The Rust engine (`lonim-core`, `lonim-engine`, `lonim-diagnostic`, `lonim-lottie`, `lonim-project`, `lonim-narrate`), the engine component (`lonim-wasm`, with its WIT package `lonim:engine`), the native tool (`lonim-render`) and the locks (`lonim-lock`). |
+| `crates/` | The Rust engine (`lonim-core`, `lonim-engine`, `lonim-diagnostic`, `lonim-lottie`, `lonim-project`), the engine component (`lonim-wasm`, with its WIT package `lonim:engine`), the native tool (`lonim-render`) and the locks (`lonim-lock`). |
 
 ## The pipeline
 

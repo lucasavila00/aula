@@ -64,7 +64,6 @@ fn code(key: &str) -> &'static str {
         "ghost" => "W-LINT-GHOST",
         "straddle" => "W-LINT-STRADDLE",
         "duplicate" => "W-LINT-DUPLICATE",
-        "label" => "W-LINT-LABEL",
         _ => "W-LINT-LAYOUT",
     }
 }
@@ -185,15 +184,6 @@ fn round1(x: f64) -> String {
 }
 
 impl Scene {
-    /// The text on screen that a viewer reads: drawn, and not chrome (`exempt`).
-    pub(crate) fn screen_texts(&self) -> Vec<String> {
-        self.family_members()
-            .into_iter()
-            .filter(|p| p.is_text() && p.drawn_fill_opacity() > 0.2 && !p.flags().exempt)
-            .map(|t| source_or_text(&t))
-            .collect()
-    }
-
     fn family_members(&self) -> Vec<Mob> {
         self.stage.family()
     }

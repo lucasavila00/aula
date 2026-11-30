@@ -31,7 +31,7 @@ export default defineScene(
     const schematic = kit.note("schematic units");
     const date = kit.dateTag("March 2023");
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [WIKI, EPISODE_345],
       mechanism: "the $250,000 cap applies per depositor, per bank, per ownership category.",
       labels: ["March 2023", "Bank A", "Bank B", "cat. 1", "cat. 2", "schematic units", "$250,000"],
@@ -81,7 +81,7 @@ export default defineScene(
     });
     s.play(balance.submobjects[1].animate.setFill(kit.LOSS, { opacity: 1 }), { runTime: 0.5 });
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [WIKI],
       mechanism: "the uninsured part has the reason to leave first.",
       labels: ["depositors", "schematic units", "$250,000"],
@@ -106,7 +106,7 @@ export default defineScene(
     s.play(faded(reds, m.add(m.mul(m.RIGHT, 1.2), m.mul(m.UP, 0.8))), { runTime: 1.4 });
     s.remove(reds);
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [EPISODE_345_TRANSCRIPT, EPISODE_345],
       mechanism: "The host's bank advertised much higher coverage by spreading one balance across many banks.",
       labels: ["Host's bank", "$5 million", "network", "schematic units", "$250,000"],
@@ -167,7 +167,7 @@ export default defineScene(
       .alignTo(net, m.RIGHT);
     s.play(m.Create(net), m.FadeIn(netLabel), { runTime: 1.2 });
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [EPISODE_345, WIKI],
       mechanism: "the network spreads the money; each bank's limit stays where it was.",
       labels: ["Host's bank", "$5 million", "schematic units", "$250,000"],
@@ -195,7 +195,7 @@ export default defineScene(
     );
     s.play(m.Create(levels), { runTime: 1.2 });
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [EPISODE_345, EPISODE_344, EPISODE_344_TRANSCRIPT, WIKI],
       mechanism:
         "SVB's run in order: uninsured depositors run, cash drains, regulators close it; the Fed review later names the risks and the failures of management and supervisors.",
@@ -349,7 +349,7 @@ export default defineScene(
     const sups = kit.actor("supervisors", kit.VIOLET, null, 17).moveTo([4.6, 1.3]);
     s.play(m.FadeIn(mgmt), m.FadeIn(sups), { runTime: 0.8 });
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [EPISODE_344, WIKI],
       mechanism: "on March 12 the authorities covered every depositor, above the line too, but not shareholders.",
       labels: [
@@ -410,7 +410,7 @@ export default defineScene(
     });
     s.play(m.FadeIn(owners), { runTime: 0.8 });
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [WIKI],
       mechanism: "the rescue covered one bank; other banks still have the same cap line.",
       labels: ["SVB", "other banks", "schematic units", "assets", "deposits", "equity", "shareholders", "$250,000"],

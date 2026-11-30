@@ -3,4 +3,4 @@ error[E-SCENE-NO-PARAGRAPH]: s.say: called before the first s.paragraph
   |
 4 |   s.say("Words before the paragraph.");
   |     ^
-  = hint: start the paragraph first: s.paragraph({ sources, mechanism, labels })
+  = hint: start the paragraph first: s.paragraph()

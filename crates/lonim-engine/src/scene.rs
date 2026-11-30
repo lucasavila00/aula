@@ -4,7 +4,7 @@
 //!
 //! ```ignore
 //! s.chapter(Chapter { heading: "A bank in two columns", metaphor: "…" });
-//! s.paragraph(Paragraph { sources: &[WIKI], mechanism: "…", labels: &["loans"] });
+//! s.paragraph();
 //! s.say("Picture a bank as two columns. On the left, what it owns:");
 //! s.show("an empty floor line appears with two column outlines on it");
 //! s.play(create(&floor));
@@ -53,17 +53,6 @@ pub struct Chapter<'a> {
     pub heading: &'a str,
     /// The one recurring picture this chapter is built on.
     pub metaphor: &'a str,
-}
-
-/// A paragraph header: `s.paragraph(Paragraph { sources, mechanism, labels })`.
-pub struct Paragraph<'a> {
-    /// Files that support its claims (relative to the repository root), or `["recap"]`
-    /// for a paragraph that only repeats earlier ones.
-    pub sources: &'a [&'a str],
-    /// What the viewer must understand, in one sentence.
-    pub mechanism: &'a str,
-    /// Every word that may be on screen during the paragraph, each at most 3 words.
-    pub labels: &'a [&'a str],
 }
 
 /// Receives each drawn frame (the CLI rasterizes and encodes it).
@@ -286,6 +275,12 @@ impl Scene {
         Scene { text_pass: true, ..Scene::blank(chapter, chapter_count, theme) }
     }
 
+    /// The chapter number (0 is the title card) and the number of chapters with the title
+    /// card.
+    pub fn position(&self) -> (usize, usize) {
+        (self.chapter, self.chapter_count)
+    }
+
     /// What the scene wrote: heading, metaphor and paragraphs.
     pub fn text(&self) -> &ChapterText {
         &self.written
@@ -313,7 +308,7 @@ impl Scene {
                 format!("s.{call}: called before the first s.paragraph"),
             )
             .at(place.clone())
-            .hint("start the paragraph first: s.paragraph({ sources, mechanism, labels })"));
+            .hint("start the paragraph first: s.paragraph()"));
         }
         Ok(self.written.paragraphs.last_mut().unwrap())
     }
@@ -340,8 +335,8 @@ impl Scene {
         }
     }
 
-    /// Starts a paragraph (one narration cue) with its sources, mechanism and labels.
-    pub fn paragraph(&mut self, place: &Place, paragraph: Paragraph) -> Result<(), Diagnostic> {
+    /// Starts a paragraph (one narration cue).
+    pub fn paragraph(&mut self, place: &Place) -> Result<(), Diagnostic> {
         let place = self.here(place);
         if let Some(before) = self.written.paragraphs.last().filter(|p| p.says.is_empty()) {
             let at = before.place.clone().unwrap_or_default();
@@ -355,9 +350,6 @@ impl Scene {
         }
         self.written.paragraphs.push(ParagraphText {
             place: Some(place),
-            sources: paragraph.sources.iter().map(|s| s.to_string()).collect(),
-            mechanism: paragraph.mechanism.to_string(),
-            labels: paragraph.labels.iter().map(|s| s.to_string()).collect(),
             says: vec![],
             moves: vec![],
         });
@@ -640,7 +632,6 @@ impl Scene {
         }
         self.measure();
         self.audit();
-        self.audit_labels();
     }
 
     /// New canvas now: fades everything except the header.
@@ -759,7 +750,7 @@ impl Scene {
         if self.chapter > 0 && self.written.paragraphs.is_empty() {
             return Err(Diagnostic::error("E-SCENE-NO-PARAGRAPH", "the scene has no s.paragraph")
                 .at_opt(self.written.place.clone())
-                .hint("add s.paragraph({ sources, mechanism, labels }) and its s.say rows"));
+                .hint("add s.paragraph() and its s.say rows"));
         }
         if self.text_pass {
             self.finished = true;
@@ -807,31 +798,6 @@ impl Scene {
     /// The background colour of the theme.
     pub fn background(&self) -> Color {
         self.theme.background
-    }
-
-    /// The labels of the current paragraph, lowercase.
-    fn allowed_labels(&self) -> Option<Vec<String>> {
-        let p = self.written.paragraphs.last()?;
-        Some(p.labels.iter().map(|l| l.trim().to_lowercase()).collect())
-    }
-
-    /// Text on screen that is not in the current paragraph's labels.
-    fn audit_labels(&mut self) {
-        let Some(allowed) = self.allowed_labels() else { return };
-        let paragraph = self.written.paragraphs.len();
-        for text in self.screen_texts() {
-            let key = text.trim().to_lowercase();
-            if !key.is_empty() && !allowed.contains(&key) {
-                self.layout.setdefault(
-                    format!("label|{paragraph}|{key}"),
-                    format!(
-                        "{:6.1}s label not in the paragraph's labels: {}",
-                        self.time(),
-                        crate::labels::py_repr(text.trim())
-                    ),
-                );
-            }
-        }
     }
 }
 

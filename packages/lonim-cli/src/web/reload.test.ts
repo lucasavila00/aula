@@ -138,6 +138,7 @@ describe("lonim web reloads", () => {
   test("a scene process answers each request with the runner, and errors as results", async () => {
     const runner: RunnerLike = {
       projects: () => Promise.resolve([{ ...PROJECT, chapters: [() => undefined] }]),
+      projectsAt: () => Promise.resolve([]),
       chapterText: () => Promise.resolve({ ok: true, diagnostics: [] }),
       buildChapter: () => Promise.reject(new Problems([])),
     };

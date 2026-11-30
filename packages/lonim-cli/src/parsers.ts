@@ -37,7 +37,7 @@ export interface NarrationWord {
   start_frame: number;
 }
 
-/** One narration cue: a heading, a paragraph, a list item, a table row or an equation. */
+/** One narration cue: the title, a chapter heading or a paragraph. */
 export interface NarrationCue {
   text: string;
   start_frame: number;
@@ -46,14 +46,14 @@ export interface NarrationCue {
   words?: NarrationWord[] | null;
 }
 
-/** One chapter: a `#` or `##` heading and its cues. */
+/** One chapter: its heading (the title for chapter 0) and its cues. */
 export interface NarrationChapter {
   first_cue: number;
   start_frame?: number | null;
   end_frame?: number | null;
 }
 
-/** `narration.meta.json`, or its estimate from the script. */
+/** `narration.meta.json`, or its estimate from the scenes' text. */
 export interface NarrationMeta {
   sample_rate: number;
   duration_seconds: number;

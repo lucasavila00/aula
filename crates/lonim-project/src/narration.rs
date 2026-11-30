@@ -1,7 +1,57 @@
-//! `narration.meta.json`: the cues and chapters of a narration, as the commands read
-//! them, or an estimate from the script when it is not narrated yet.
+//! The narration script (what `narrate.py` speaks: the title, then each chapter's
+//! heading and paragraphs) and `narration.meta.json` (the cues and chapters of a
+//! narration, as the commands read them), or an estimate from the script when it is not
+//! narrated yet.
 
+use lonim_engine::ChapterText;
 use serde::{Deserialize, Serialize};
+
+/// What a cue of the narration script is: it sets the speed and the pauses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    /// The video title (the title card).
+    Title,
+    /// A chapter heading.
+    Heading,
+    /// A paragraph: its `say` texts joined with one space.
+    Paragraph,
+}
+
+/// One cue of the narration script.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Line {
+    /// The spoken text.
+    pub text: String,
+    /// What it is.
+    pub kind: Kind,
+    /// The scene line of its `chapter` or `paragraph` row (`file:line`), none for the title.
+    pub place: Option<String>,
+}
+
+/// Ends a heading that has no final mark with a period, as it is spoken.
+fn with_stop(text: &str) -> String {
+    let text = text.trim();
+    if text.ends_with(['.', '!', '?']) { text.to_string() } else { format!("{text}.") }
+}
+
+/// The narration script of a video: the title, then for each chapter its heading and the
+/// text of each paragraph.
+pub fn script(title: &str, texts: &[ChapterText]) -> Vec<Line> {
+    let mut lines = vec![Line { text: with_stop(title), kind: Kind::Title, place: None }];
+    for t in texts {
+        let place = |p: &Option<lonim_engine::Place>| p.as_ref().map(ToString::to_string);
+        lines.push(Line {
+            text: with_stop(&t.heading),
+            kind: Kind::Heading,
+            place: place(&t.place),
+        });
+        for p in &t.paragraphs {
+            lines.push(Line { text: p.text(), kind: Kind::Paragraph, place: place(&p.place) });
+        }
+    }
+    lines
+}
 
 /// One spoken word of a cue.
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -14,20 +64,11 @@ pub struct Word {
     pub start_frame: i64,
 }
 
-/// One narration cue: a heading, a paragraph, a list item, a table row or an equation.
+/// One narration cue: the title, a chapter heading or a paragraph.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Cue {
     /// The spoken text.
     pub text: String,
-    /// True for a heading.
-    #[serde(default)]
-    pub heading: bool,
-    /// 1 for the title, 2 for a chapter heading, 0 for body text.
-    #[serde(default)]
-    pub heading_level: u8,
-    /// `title`, `heading`, `paragraph`, `list_item`, `table_row`, …
-    #[serde(default)]
-    pub kind: String,
     /// First audio sample of the cue (with its lead-in pause).
     pub start_frame: i64,
     /// Where speech starts, if after `start_frame`.
@@ -99,18 +140,6 @@ pub struct Narration {
     pub estimated: bool,
 }
 
-/// One spoken block of a script, as the estimate needs it.
-pub struct Spoken {
-    /// The spoken text.
-    pub text: String,
-    /// True for a heading.
-    pub heading: bool,
-    /// 1 for the title, 2 for a chapter heading, 0 for body text.
-    pub heading_level: u8,
-    /// The block kind.
-    pub kind: String,
-}
-
 /// Characters per second of Kokoro bf_emma at speed 1.0, measured on two narrations.
 pub const CHARS_PER_SECOND: f64 = 17.4;
 /// Frames per second of the estimated timeline.
@@ -122,35 +151,31 @@ impl Narration {
         serde_json::from_str(json)
     }
 
-    /// Timings estimated from the spoken blocks, without running Kokoro. Lead-ins and
-    /// heading speed follow the narration. Good enough for `check` and `cues`; the
+    /// Timings estimated from the narration script, without running Kokoro. Lead-ins
+    /// and heading speed follow the narration. Good enough for `check` and `cues`; the
     /// real narration replaces it when the video is built.
-    pub fn estimate(blocks: impl IntoIterator<Item = Spoken>) -> Narration {
+    pub fn estimate(lines: &[Line]) -> Narration {
         let (mut cues, mut chapters, mut frame) = (Vec::new(), Vec::<Chapter>::new(), 0.0f64);
-        for (index, block) in blocks.into_iter().enumerate() {
-            if matches!(block.heading_level, 1 | 2) || chapters.is_empty() {
+        for (index, line) in lines.iter().enumerate() {
+            let heading = line.kind != Kind::Paragraph;
+            if heading || chapters.is_empty() {
                 chapters.push(Chapter {
-                    title: block.text.trim_end_matches(['.', '!', '?']).to_string(),
+                    title: line.text.trim_end_matches(['.', '!', '?']).to_string(),
                     first_cue: index,
                     start_frame: 0,
                     end_frame: 0,
                 });
             }
-            frame += if block.heading_level == 1 {
-                0.8
-            } else if block.heading {
-                1.4
-            } else {
-                0.0
+            frame += match line.kind {
+                Kind::Title => 0.8,
+                Kind::Heading => 1.4,
+                Kind::Paragraph => 0.0,
             };
             let start = frame;
-            let speed = if block.heading { 0.9 } else { 1.0 };
-            frame += block.text.chars().count() as f64 / CHARS_PER_SECOND / speed;
+            let speed = if heading { 0.9 } else { 1.0 };
+            frame += line.text.chars().count() as f64 / CHARS_PER_SECOND / speed;
             cues.push(Cue {
-                text: block.text,
-                heading: block.heading,
-                heading_level: block.heading_level,
-                kind: block.kind,
+                text: line.text.clone(),
                 start_frame: (start * ESTIMATE_RATE).round_ties_even() as i64,
                 speech_start_frame: None,
                 end_frame: (frame * ESTIMATE_RATE).round_ties_even() as i64,
@@ -200,19 +225,38 @@ pub fn word_times(cue: &Cue, rate: f64) -> Vec<(f64, String)> {
 mod tests {
     use super::*;
 
-    fn spoken(text: &str, level: u8) -> Spoken {
-        Spoken {
-            text: text.into(),
-            heading: level > 0,
-            heading_level: level,
-            kind: if level > 0 { "heading" } else { "paragraph" }.into(),
-        }
+    fn line(text: &str, kind: Kind) -> Line {
+        Line { text: text.into(), kind, place: None }
+    }
+
+    #[test]
+    fn the_script_is_the_title_then_each_heading_and_paragraph() {
+        use lonim_engine::{ParagraphText, Place, Say};
+        let at = Place::new("a.ts", 4, 3);
+        let says = ["A bank owns loans.", "It owes deposits."]
+            .map(|t| Say { place: at.clone(), text: t.into() })
+            .to_vec();
+        let text = ChapterText {
+            place: Some(at.clone()),
+            heading: "A bank".into(),
+            metaphor: String::new(),
+            paragraphs: vec![ParagraphText { place: Some(at), says, moves: vec![] }],
+        };
+        let lines = script("Banks!", &[text]);
+        let texts: Vec<&str> = lines.iter().map(|l| l.text.as_str()).collect();
+        assert_eq!(texts, ["Banks!", "A bank.", "A bank owns loans. It owes deposits."]);
+        assert_eq!(lines[2].kind, Kind::Paragraph);
+        assert_eq!(lines[1].place.as_deref(), Some("a.ts:4"));
+        assert_eq!(lines[0].place, None);
     }
 
     #[test]
     fn the_estimate_follows_the_lead_ins_and_heading_speed() {
-        let n =
-            Narration::estimate([spoken("Title.", 1), spoken("A bank.", 0), spoken("Next.", 2)]);
+        let n = Narration::estimate(&[
+            line("Title.", Kind::Title),
+            line("A bank.", Kind::Paragraph),
+            line("Next.", Kind::Heading),
+        ]);
         assert!(n.estimated);
         assert_eq!(n.chapters.len(), 2);
         assert_eq!(n.chapters[0].title, "Title");
@@ -228,9 +272,6 @@ mod tests {
     fn word_times_are_relative_to_speech_start() {
         let cue = Cue {
             text: "A bank".into(),
-            heading: false,
-            heading_level: 0,
-            kind: "paragraph".into(),
             start_frame: 0,
             speech_start_frame: Some(24000),
             end_frame: 48000,

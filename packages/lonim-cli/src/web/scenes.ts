@@ -135,6 +135,8 @@ export function scenes(capabilities: Capabilities<ScenesCapability>, answered: (
         if (result.kind === "projects") return result.projects;
         throw thrown(result);
       },
+      // The guard's; `lonim web` does not compare revisions.
+      projectsAt: () => Promise.reject(new Error("lonim web reads only the projects of its workspace")),
       chapterText: async (project, index) => {
         const result = await request(project.slug, { kind: "chapterText", slug: project.slug, index });
         if (result.kind === "chapterText") return result;

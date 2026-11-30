@@ -1,4 +1,9 @@
-"""Narrate an English Markdown article locally with Kokoro.
+"""Narrate the script of a lonim video locally with Kokoro.
+
+The script is a JSON file that the CLI writes: ``{"cues": [{"text", "kind", "place"}]}``,
+the title, then each chapter's heading and paragraphs (``kind`` is ``title``, ``heading``
+or ``paragraph``). The narration writes ``narration.wav`` and ``narration.meta.json``
+(the cues, the chapters and the word timings).
 
 On Apple Silicon, Kokoro runs on the GPU with MLX, about four times faster than on the
 CPU. Elsewhere, and in the reproducibility test, it runs on ONNX Runtime's CPU
@@ -9,13 +14,10 @@ batching, pauses and phoneme timings; only the model inference differs.
 import importlib.util
 import json
 import platform
-import re
 import shutil
-import subprocess
 import sys
 import tempfile
 import time
-import unicodedata
 from datetime import datetime, timezone
 from importlib.metadata import version
 from pathlib import Path
@@ -51,11 +53,6 @@ MLX_CACHE_BYTES = 256 * 2**20
 CACHE_ROOT = Path(".cache/lonim")
 
 
-def slug(text):
-    ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
-    return re.sub(r"[^a-z0-9]+", "-", ascii_text.lower()).strip("-") or "untitled"
-
-
 def download(url, destination):
     temporary = destination.with_suffix(destination.suffix + ".part")
     request = Request(url, headers={"User-Agent": "lonim-narrate"})
@@ -73,97 +70,18 @@ def model_directory():
     return directory
 
 
-def spoken_blocks(markdown):
-    """Keep prose, headings and link labels. Remove Markdown syntax and link URLs. The script
-    is the spoken text: math in it is already words."""
-    from markdown_it import MarkdownIt
-
-    blocks = []
-    containers = []
-    table_row = None
-    table_columns = []
-    tokens = MarkdownIt().enable("table").parse(markdown)
-    for index, token in enumerate(tokens):
-        if token.nesting == 1:
-            containers.append(token.type)
-        elif token.nesting == -1:
-            containers.pop()
-        if token.type == "tr_open":
-            table_row = {
-                "cells": [],
-                "header": "thead_open" in containers,
-                "source_line": token.map[0] + 1,
-                "source_end_line": token.map[1],
-            }
-        elif token.type == "tr_close":
-            if table_row["header"]:
-                table_columns = table_row["cells"]
-            cells = table_row["cells"]
-            text = (
-                ". ".join(cells) if table_row["header"] else cells[0] + ": " + "; ".join(cells[1:])
-            )
-            if text[-1] not in ".!?":
-                text += "."
-            blocks.append(
-                {
-                    "text": text,
-                    "heading": False,
-                    "heading_level": 0,
-                    "kind": "table_header" if table_row["header"] else "table_row",
-                    "source_line": table_row["source_line"],
-                    "source_end_line": table_row["source_end_line"],
-                    "cells": cells,
-                    "columns": table_columns,
-                }
-            )
-            table_row = None
-        if token.type != "inline":
-            continue
-        text = "".join(
-            child.content
-            if child.type in {"text", "code_inline"}
-            else " "
-            if child.type in {"softbreak", "hardbreak"}
-            else ""
-            for child in token.children or []
-        )
-        text = " ".join(text.split())
-        if table_row is not None:
-            table_row["cells"].append(text)
-            continue
-        if not text:
-            continue
-        heading = tokens[index - 1].type == "heading_open"
-        if heading and text[-1] not in ".!?":
-            text += "."
-        level = int(tokens[index - 1].tag[1:]) if heading else 0
-        kind = (
-            "title"
-            if level == 1
-            else "heading"
-            if heading
-            else "list_item"
-            if "list_item_open" in containers
-            else "paragraph"
-        )
-        blocks.append(
-            {
-                "text": text,
-                "heading": heading,
-                "heading_level": level,
-                "kind": kind,
-                "source_line": token.map[0] + 1,
-                "source_end_line": token.map[1],
-            }
-        )
-    if not blocks:
-        raise ValueError("The Markdown file contains no speakable text")
-    return blocks
+KINDS = ("title", "heading", "paragraph")
 
 
-def source_blocks(source):
-    """Speakable blocks of the script file ``source``."""
-    return spoken_blocks(source.read_text(encoding="utf-8"))
+def read_script(source):
+    """The cues of the script file ``source``, checked."""
+    cues = json.loads(Path(source).read_text(encoding="utf-8"))["cues"]
+    if not cues:
+        raise ValueError(f"{source}: the script has no cues")
+    for cue in cues:
+        if cue["kind"] not in KINDS or not cue["text"].strip():
+            raise ValueError(f"{source}: a cue needs a text and a kind in {KINDS}: {cue}")
+    return cues
 
 
 def model_files(cache):
@@ -289,20 +207,22 @@ def backend():
     }
 
 
-def chapter_ranges(blocks):
-    """Each chapter's ``(first, stop)`` block indexes: the title, then one chapter per
-    level 1 or 2 heading."""
-    starts = [i for i, block in enumerate(blocks) if i == 0 or block["heading_level"] in (1, 2)]
-    return list(zip(starts, starts[1:] + [len(blocks)]))
+def chapter_ranges(cues):
+    """Each chapter's ``(first, stop)`` cue indexes: the title, then one chapter per
+    heading."""
+    starts = [i for i, cue in enumerate(cues) if i == 0 or cue["kind"] != "paragraph"]
+    return list(zip(starts, starts[1:] + [len(cues)]))
 
 
 def speak(kokoro, block, final, at):
-    """Synthesize one block at audio sample ``at``: its lead-in, its speech and the pause
-    after it (none after the script's ``final`` block). Returns the samples and the cue
-    (without its ``chapter``)."""
+    """Synthesize one cue of the script at audio sample ``at``: its lead-in, its speech
+    and the pause after it (none after the script's ``final`` cue). Returns the samples
+    and the cue with its timings."""
     import numpy as np
 
-    speed = 0.9 if block["heading"] else 1.0
+    title = block["kind"] == "title"
+    heading = block["kind"] != "paragraph"
+    speed = 0.9 if heading else 1.0
     samples, sample_rate, timings = kokoro.create_timed(
         block["text"],
         voice=VOICE,
@@ -318,21 +238,14 @@ def speak(kokoro, block, final, at):
         raise ValueError("Kokoro returned empty audio or an unexpected sample rate")
     if not np.isfinite(samples).all():
         raise ValueError("Kokoro returned invalid audio samples")
-    lead_in = 0.8 if block["heading_level"] == 1 else 1.4 if block["heading"] else 0
+    lead_in = 0.8 if title else 1.4 if heading else 0
     lead = np.zeros(round(lead_in * SAMPLE_RATE), dtype=np.float32)
     speech_start_frame = at + len(lead)
     end_frame = speech_start_frame + len(samples)
-    pause = (
-        0 if final else 1.7 if block["heading_level"] == 1 else 1.1 if block["heading"] else 0.25
-    )
+    pause = 0 if final else 1.7 if title else 1.1 if heading else 0.25
     cue = {
         "text": block["text"],
-        "heading": block["heading"],
-        "heading_level": block["heading_level"],
         "kind": block["kind"],
-        "source_line": block["source_line"],
-        "source_end_line": block["source_end_line"],
-        **({"cells": block["cells"], "columns": block["columns"]} if "cells" in block else {}),
         "start_frame": at,
         "speech_start_frame": speech_start_frame,
         "end_frame": end_frame,
@@ -345,8 +258,6 @@ def speak(kokoro, block, final, at):
             }
             for word in words
         ],
-        "start_seconds": round(at / SAMPLE_RATE, 3),
-        "end_seconds": round(end_frame / SAMPLE_RATE, 3),
     }
     return [lead, samples, np.zeros(int(pause * SAMPLE_RATE), dtype=np.float32)], cue
 
@@ -361,7 +272,7 @@ def serve(source, folder):
     chapter's start. A chapter's audio and cues are those of a whole narration."""
     import numpy as np
 
-    blocks = source_blocks(source)
+    blocks = read_script(source)
     ranges = chapter_ranges(blocks)
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
@@ -373,7 +284,6 @@ def serve(source, folder):
         for line in sys.stdin:
             index = int(line)
             first, stop = ranges[index]
-            heading = blocks[first]["text"]
             cues, parts, at = [], [], 0
             for number in range(first, stop):
                 print(
@@ -381,12 +291,10 @@ def serve(source, folder):
                     flush=True,
                 )
                 pieces, cue = speak(kokoro, blocks[number], number == len(blocks) - 1, at)
-                cues.append({**cue, "chapter": slug(heading)})
+                cues.append(cue)
                 parts += pieces
                 at += sum(len(piece) for piece in pieces)
             chapter = {
-                "title": heading.rstrip(".!?"),
-                "id": slug(heading),
                 "first_cue": 0,
                 "start_frame": 0,
                 "end_frame": at,
@@ -400,10 +308,9 @@ def serve(source, folder):
 def narrate(source, destination):
     """Narrate ``source`` into the folder ``destination``."""
     # Import inference libraries only when narration runs.
-    import imageio_ffmpeg
     import soundfile as sf
 
-    blocks = source_blocks(source)
+    blocks = read_script(source)
     destination = Path(destination)
     destination.mkdir(parents=True, exist_ok=True)
     cache = model_directory()
@@ -428,53 +335,23 @@ def narrate(source, destination):
                 progress = Progress(sum(len(b["text"]) for b in blocks))
                 for index, block in enumerate(blocks, 1):
                     start_frame = audio.tell()
-                    if block["heading_level"] in (1, 2) or not chapters:
+                    if block["kind"] != "paragraph" or not chapters:
                         if chapters:
                             chapters[-1]["end_frame"] = start_frame
-                        chapters.append(
-                            {
-                                "title": block["text"].rstrip(".!?"),
-                                "id": slug(block["text"]),
-                                "first_cue": index - 1,
-                                "start_frame": start_frame,
-                            }
-                        )
+                        chapters.append({"first_cue": index - 1, "start_frame": start_frame})
                     line = f"Narrating {index}/{len(blocks)}: {block['text'][:70]}"
                     print(progress.line(line), flush=True)
                     pieces, cue = speak(kokoro, block, index == len(blocks), start_frame)
                     progress.advance(len(block["text"]))
                     for piece in pieces:
                         audio.write(piece)
-                    cues.append({**cue, "chapter": chapters[-1]["id"]})
+                    cues.append(cue)
                 duration = audio.tell() / SAMPLE_RATE
                 chapters[-1]["end_frame"] = audio.tell()
-            subprocess.run(
-                [
-                    imageio_ffmpeg.get_ffmpeg_exe(),
-                    "-hide_banner",
-                    "-loglevel",
-                    "error",
-                    "-nostdin",
-                    "-y",
-                    "-i",
-                    str(draft / "narration.wav"),
-                    "-codec:a",
-                    "libmp3lame",
-                    "-b:a",
-                    "128k",
-                    str(draft / "narration.mp3"),
-                ],
-                check=True,
-            )
-            (draft / "narration.txt").write_text(
-                "\n\n".join(block["text"] for block in blocks) + "\n",
-                encoding="utf-8",
-            )
             metadata = {
                 **SETTINGS,
                 "source": str(source),
                 "heading_speed": 0.9,
-                "structure": "Markdown headings retain level, lead-in and chapter pauses",
                 **narrator,
                 "word_timings": WORD_TIMINGS,
                 "duration_seconds": round(duration, 3),
@@ -491,7 +368,7 @@ def narrate(source, destination):
             for path in draft.iterdir():
                 path.replace(destination / path.name)
     print(
-        f"Saved {destination / 'narration.mp3'} "
+        f"Saved {destination / 'narration.wav'} "
         f"({duration / 60:.1f} minutes; {time.monotonic() - started:.1f}s elapsed)",
         flush=True,
     )
@@ -499,9 +376,7 @@ def narrate(source, destination):
 
 # The modules narration imports, with the distribution that provides each.
 REQUIRED = {
-    "imageio_ffmpeg": "imageio-ffmpeg",
     "kokoro_onnx": "kokoro-onnx",
-    "markdown_it": "markdown-it-py",
     "numpy": "numpy",
     "onnxruntime": "onnxruntime",
     "soundfile": "soundfile",
@@ -527,7 +402,8 @@ def main(argv=None):
     import argparse
 
     parser = argparse.ArgumentParser(
-        prog="narrate.py", description="Narrate an English Markdown script locally with Kokoro"
+        prog="narrate.py",
+        description="Narrate the JSON script of a lonim video locally with Kokoro",
     )
     parser.add_argument("source", type=Path)
     parser.add_argument("--destination", type=Path, help="the output folder")

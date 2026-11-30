@@ -24,6 +24,6 @@ pub use lonim_core::Anim;
 pub use lonim_diagnostic::{Diagnostic, Location, Severity};
 pub use narration::Meta;
 pub use scene::{
-    Chapter, DEFAULT_RUN_TIME, FrameSink, IntoAnims, Options, Paragraph, Play, Scene, Theme, Timed,
+    Chapter, DEFAULT_RUN_TIME, FrameSink, IntoAnims, Options, Play, Scene, Theme, Timed,
 };
 pub use text::{ChapterText, Move, ParagraphText, Place, Say};

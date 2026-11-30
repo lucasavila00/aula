@@ -29,7 +29,8 @@ import { startNarrator, type Narrator } from "../narrate.ts";
 import type { ChapterMeta } from "../parsers.ts";
 import { Problems, type Diagnostic } from "../problems.ts";
 import type { Workspace, Project } from "../project.ts";
-import { estimateSeconds, texts, writeScript } from "../texts.ts";
+import { parseNarration } from "../narration.ts";
+import { texts, writeScript } from "../texts.ts";
 import type { Chapter, Progress } from "./types.ts";
 
 type StreamCapabilities = Capabilities<
@@ -258,7 +259,8 @@ async function stream(
   const total = project.names.length;
   const chapters = await texts(capabilities, workspace, project);
   const script = await writeScript(capabilities, workspace, project, chapters);
-  const estimated = await estimateSeconds(capabilities, script);
+  const estimate = parseNarration(capabilities.engine.estimateNarration(project.title, chapters));
+  const estimated = estimate.chapters.map((c) => (c.endFrame - c.startFrame) / estimate.sampleRate);
   const kept = build.start(
     [project.title, ...chapters.map((text) => text.heading)],
     project.names.map((_, i) => estimated[i] ?? 0),

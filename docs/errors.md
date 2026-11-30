@@ -24,7 +24,7 @@ error[E-SCENE-NO-PARAGRAPH]: s.say: called before the first s.paragraph
   |
 4 |   s.say("Words before the paragraph.");
   |     ^
-  = hint: start the paragraph first: s.paragraph({ sources, mechanism, labels })
+  = hint: start the paragraph first: s.paragraph()
 ```
 
 - The header is `<severity>[<code>]: <message>`. The severity is `error` or `warning`. The code is stable.
@@ -140,7 +140,7 @@ The first three codes come from the engine helpers. The other codes come from th
 
 ### `E-KIT-FAIL`
 
-- Cause: `m.fail`, `m.options` or `m.component` was called incorrectly, for example with a code that does not look like `E-KIT-SOMETHING`.
+- Cause: `m.fail`, `m.options`, `m.component` or `s.warn` was called incorrectly, for example with a code that does not look like `E-KIT-SOMETHING` (`W-KIT-SOMETHING` for `s.warn`).
 - Fix: correct the call in the kit.
 
 ### `E-KIT-UNKNOWN-BLOCK`
@@ -190,7 +190,7 @@ The rows of the scene break a rule of the [scene format](./scenes.md).
 ### `E-SCENE-NO-PARAGRAPH`
 
 - Cause: the scene has no `s.paragraph`, or a `say`, `todo` or `show` comes before the first one.
-- Fix: start each paragraph with `s.paragraph({ sources, mechanism, labels })`.
+- Fix: start each paragraph with `s.paragraph()`.
 
 ### `E-SCENE-EMPTY-PARAGRAPH`
 
@@ -202,7 +202,7 @@ The rows of the scene break a rule of the [scene format](./scenes.md).
 error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
  --> packages/lonim-cli/src/fixtures/errors/empty-paragraph.ts:4:5
   |
-4 |   s.paragraph({ sources: ["recap"], mechanism: "m", labels: [] });
+4 |   s.paragraph();
   |     ^
   = called at: packages/lonim-cli/src/fixtures/errors/empty-paragraph.ts:5:5
   = next paragraph: packages/lonim-cli/src/fixtures/errors/empty-paragraph.ts:5:5
@@ -298,7 +298,7 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 
 ## Check warnings
 
-`lonim check` gives these warnings. Refer to [CLI](./cli.md#check) and [GUIDE.md](../packages/lonim/GUIDE.md).
+`lonim check` gives these warnings: the structure of the scenes and the timing of their moves. Style rules are kit warnings (`W-KIT-*`). Refer to [CLI](./cli.md#check).
 
 ### `W-CHECK-NO-METAPHOR`
 
@@ -310,47 +310,51 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 - Cause: the narration does not match the paragraphs, so the check uses an estimate. `validate` also skips `lint`.
 - Fix: run `lonim narrate`.
 
-### `W-CHECK-NO-MECHANISM`
-
-- Cause: a paragraph has no mechanism.
-- Fix: write what the viewer must understand, in one sentence.
-
 ### `W-CHECK-NO-MOVE`
 
 - Cause: a paragraph has no `todo` or `show`.
 - Fix: add a move. Each paragraph changes the picture.
-
-### `W-CHECK-NO-SOURCES`
-
-- Cause: a paragraph has no sources.
-- Fix: name its sources, or write `["recap"]`.
-
-### `W-CHECK-UNATTRIBUTED-DASHES`
-
-- Cause: a note draws something dashed, and no label says whose view it is.
-- Fix: add an attribution label, for example `"Smith's view"` or `"forecast"`.
-
-### `W-CHECK-LONG-LABEL`
-
-- Cause: a label has more than three words.
-- Fix: use a shorter noun or an abbreviation.
-
-### `W-CHECK-LABEL-ECHO`
-
-- Cause: a label repeats the narration.
-- Fix: label things, not claims.
-
-### `W-CHECK-SLIDE-PATTERN`
-
-- Cause: a note uses slide words, for example "bullet", "caption", "pill" or "text appears".
-- Fix: describe a change in the picture.
 
 ### `W-CHECK-MOVE-GAP`
 
 - Cause: a move starts less than 1.2 seconds after the move before it.
 - Fix: join the moves, or put more words between them.
 
-### `W-CHECK-NO-RECAP`
+## Kit warnings
+
+A kit reports a finding with `s.warn(code, message, at)`. `lonim check` and `lonim lint` print it. Refer to [Kits](./kits.md#editorial-rules). These codes come from the editorial rules of the example kit (`kit.paragraph`). Your kit adds its own `W-KIT-*` codes.
+
+### `W-KIT-NO-MECHANISM`
+
+- Cause: a paragraph has no mechanism.
+- Fix: write what the viewer must understand, in one sentence.
+
+### `W-KIT-NO-SOURCES`
+
+- Cause: a paragraph has no sources.
+- Fix: name its sources, or write `["recap"]`.
+
+### `W-KIT-LONG-LABEL`
+
+- Cause: a label has more than three words.
+- Fix: use a shorter noun or an abbreviation.
+
+### `W-KIT-LABEL-ECHO`
+
+- Cause: a label repeats three consecutive words of the narration.
+- Fix: label things, not claims.
+
+### `W-KIT-SLIDE-PATTERN`
+
+- Cause: a note uses slide words, for example "bullet", "caption", "pill" or "text appears".
+- Fix: describe a change in the picture.
+
+### `W-KIT-UNATTRIBUTED-DASHES`
+
+- Cause: a note draws something dashed, and no label says whose view it is.
+- Fix: add an attribution label, for example `"Smith's view"` or `"forecast"`.
+
+### `W-KIT-NO-RECAP`
 
 - Cause: the video does not end with a recap paragraph.
 - Fix: end with a paragraph that has `sources: ["recap"]`.
@@ -431,7 +435,7 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 
 ### `W-LINT-COMPONENT`
 
-- Cause: a component's `setCheck` rule fails on a held still, for example an unbalanced balance sheet.
+- Cause: a kit's `setCheck` rule fails on a held still, for example an unbalanced balance sheet.
 - Fix: read the message of the kit. Refer to [Kits](./kits.md#domain-checks).
 
 ### `W-LINT-GHOST`
@@ -449,19 +453,19 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 - Cause: one label text names two objects on a held still.
 - Fix: give each object its own word.
 
-### `W-LINT-LABEL`
-
-- Cause: text on screen is not in the paragraph's `labels`.
-- Fix: add it to `labels`, or remove the text.
-
 ### `W-LINT-LAYOUT`
 
 - Cause: another layout finding.
 - Fix: read the message.
 
-## Guard warnings
+## Guard
+
+### `E-GUARD-REVISION`
+
+- Cause: the scene modules of the reference revision do not run with the installed packages, for example because the revision uses an older API of lonim or of the kit. The diagnostics after it give the reason.
+- Fix: compare with a revision that uses the same API.
 
 ### `W-GUARD-TEXT-CHANGED`
 
-- Cause: the spoken text of a paragraph is different from the reference revision.
+- Cause: the spoken text of a paragraph is different from the reference revision, or no chapter of the reference revision has the chapter's heading.
 - Fix: restore the words. A scene author changes code, not words. Refer to [CLI](./cli.md#guard).

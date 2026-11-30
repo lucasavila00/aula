@@ -1,6 +1,6 @@
 //! The text rules: script, storyboard view, check, timeline and the narration estimate.
 
-use lonim_project::narration::{Narration, Spoken};
+use lonim_project::narration::{self, Narration};
 use lonim_project::storyboard;
 
 use crate::bindings::lonim::engine::types::{ChapterText, Diagnostic};
@@ -21,11 +21,17 @@ fn narration(json: &str) -> Result<Narration, Diagnostic> {
     })
 }
 
-/// `# title`, then each chapter's script.
-pub(crate) fn script_markdown(title: String, t: Vec<ChapterText>, places: bool) -> String {
+/// `# title`, then each chapter's script with its scene lines.
+pub(crate) fn script_markdown(title: String, t: Vec<ChapterText>) -> String {
     let mut parts = vec![format!("# {title}\n")];
-    parts.extend(texts(t).iter().map(|t| t.markdown(places)));
+    parts.extend(texts(t).iter().map(|t| t.markdown()));
     parts.join("\n")
+}
+
+/// The narration script as JSON: `{"cues": [{"text", "kind", "place"}]}`.
+pub(crate) fn narration_script(title: String, t: Vec<ChapterText>) -> String {
+    let cues = narration::script(&title, &texts(t));
+    serde_json::to_string(&serde_json::json!({ "cues": cues })).expect("script JSON")
 }
 
 pub(crate) fn storyboard_view(header: String, t: Vec<ChapterText>) -> String {
@@ -57,13 +63,7 @@ pub(crate) fn timeline(
     Ok(storyboard::timeline(&n, index, &chapter_text(t)))
 }
 
-pub(crate) fn estimate_narration(script: String) -> Result<String, Diagnostic> {
-    let blocks = lonim_narrate::blocks(&script).map_err(|e| err("E-NARRATION-PARSE", e, None))?;
-    let n = Narration::estimate(blocks.into_iter().map(|b| Spoken {
-        text: b.text,
-        heading: b.heading,
-        heading_level: b.heading_level,
-        kind: b.kind.to_string(),
-    }));
-    Ok(serde_json::to_string(&n).expect("narration JSON"))
+pub(crate) fn estimate_narration(title: String, t: Vec<ChapterText>) -> String {
+    let n = Narration::estimate(&narration::script(&title, &texts(t)));
+    serde_json::to_string(&n).expect("narration JSON")
 }

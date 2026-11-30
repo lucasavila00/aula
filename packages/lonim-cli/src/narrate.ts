@@ -1,7 +1,8 @@
-// Narration of an English Markdown script with Kokoro v1.0 and the `bf_emma` voice, by the
-// Python script `narration/narrate.py`, run with `uv run` (MLX on the GPU on Apple Silicon, ONNX Runtime's CPU
-// provider elsewhere) as a child process. It writes `narration.wav`, `narration.mp3`,
-// `narration.txt` and `narration.meta.json`. `startNarrator` keeps one such process to narrate
+// Narration of a video's script (`script.json`: the title, then each chapter's heading and
+// paragraphs) with Kokoro v1.0 and the `bf_emma` voice, by the Python script
+// `narration/narrate.py`, run with `uv run` (MLX on the GPU on Apple Silicon, ONNX Runtime's CPU
+// provider elsewhere) as a child process. It writes `narration.wav` and `narration.meta.json`
+// (the word timings). `startNarrator` keeps one such process to narrate
 // single chapters in any order (`lonim web`). The caller holds the host's heavy lock while the
 // child narrates; the child is told so (LONIM_JOB_HEAVY) and does not wait for it.
 

@@ -1,7 +1,7 @@
 error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
  --> packages/lonim-cli/src/fixtures/errors/empty-paragraph.ts:4:5
   |
-4 |   s.paragraph({ sources: ["recap"], mechanism: "m", labels: [] });
+4 |   s.paragraph();
   |     ^
   = called at: packages/lonim-cli/src/fixtures/errors/empty-paragraph.ts:5:5
   = next paragraph: packages/lonim-cli/src/fixtures/errors/empty-paragraph.ts:5:5

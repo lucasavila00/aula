@@ -162,7 +162,7 @@ export default defineScene(
       return [anims, leaving];
     };
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [EPISODE_345, EPISODE_345_TRANSCRIPT],
       mechanism: "a few wealthy clients can drain a bank without any mass panic, and they bring others along.",
       labels: ["Credit Suisse", "March 2023", "cash", "loans", "equity", "wealthy clients", "schematic units"],
@@ -195,7 +195,7 @@ export default defineScene(
     s.show("more large figures turn and follow, their ropes taut too; the small crowd stays still");
     s.play(step(["_d2", "_d1"]), { runTime: 0.8 });
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [WIKI],
       mechanism:
         "each withdrawal removes cash and an equal deposit; the cushion keeps its thickness; cash is what runs out.",
@@ -238,7 +238,7 @@ export default defineScene(
     tidy(s, leaving);
     s.remove(bar);
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [WIKI],
       mechanism:
         "forced sales below value realize a loss that comes out of the cushion, and the thinner cushion itself drives more departures: a loop.",
@@ -300,7 +300,7 @@ export default defineScene(
     s.play(anims, { runTime: 0.8 });
     tidy(s, leaving);
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [EPISODE_345, EPISODE_345_TRANSCRIPT, WIKI],
       mechanism:
         "isolation: rivals limit their dealings, and for any bank, funding that is not renewed drains cash like a withdrawal.",
@@ -339,7 +339,7 @@ export default defineScene(
     s.remove(boxes);
     s.remove(names);
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [WIKI, EPISODE_345, EPISODE_345_TRANSCRIPT],
       mechanism:
         "emergency liquidity refills cash and stops forced sales, but leaves the loss and does not stop funders leaving; the host doubted it would be enough for Credit Suisse.",
@@ -409,7 +409,7 @@ export default defineScene(
     const view = m.Text("Host's view", { fontSize: 19, color: kit.EQUITY }).nextTo(walker, m.UP, { buff: 0.2 });
     s.play(m.FadeIn(cs), m.FadeIn(amount), m.FadeIn(view), { runTime: 0.8 });
 
-    s.paragraph({
+    kit.paragraph(s, {
       sources: [EPISODE_322, WIKI],
       mechanism: "a capital ratio measures the cushion, not the cash today or tomorrow's funding.",
       labels: [
