@@ -127,15 +127,17 @@ interface engine {
     move-to: func(p: point) -> result<_, diagnostic>;
     move-to-mobject: func(other: borrow<mobject>) -> result<_, diagnostic>;
     move-to-aligned: func(p: point, edge: point) -> result<_, diagnostic>;
-    next-to: func(other: borrow<mobject>, direction: point, buff: f64) -> result<_, diagnostic>;
-    next-to-point: func(p: point, direction: point, buff: f64) -> result<_, diagnostic>;
+    next-to: func(other: borrow<mobject>, direction: point, buff: f64, aligned-edge: point) -> result<_, diagnostic>;
+    next-to-point: func(p: point, direction: point, buff: f64, aligned-edge: point) -> result<_, diagnostic>;
     to-corner: func(direction: point, buff: f64) -> result<_, diagnostic>;
     to-edge: func(direction: point, buff: f64) -> result<_, diagnostic>;
     align-to: func(other: borrow<mobject>, direction: point) -> result<_, diagnostic>;
+    align-to-point: func(p: point, direction: point) -> result<_, diagnostic>;
     replace: func(other: borrow<mobject>, dim: u32, stretch: bool) -> result<_, diagnostic>;
     put-start-and-end-on: func(start: point, end: point) -> result<_, diagnostic>;
-    arrange: func(direction: point, buff: f64) -> result<_, diagnostic>;
-    arrange-in-grid: func(rows: u32, cols: u32, buff: f64) -> result<_, diagnostic>;
+    arrange: func(direction: point, buff: f64, center: bool, aligned-edge: point) -> result<_, diagnostic>;
+    /// A missing count fits all the children (Manim's `arrange_in_grid`).
+    arrange-in-grid: func(rows: option<u32>, cols: option<u32>, buff: f64) -> result<_, diagnostic>;
     set-fill: func(color: option<color>, opacity: option<f64>) -> result<_, diagnostic>;
     set-stroke: func(color: option<color>, width: option<f64>, opacity: option<f64>) -> result<_, diagnostic>;
     set-color: func(color: color) -> result<_, diagnostic>;
@@ -198,7 +200,8 @@ interface engine {
   /// A formula (`name` is "MathTex" or "Tex"): one child per part, one filled glyph per
   /// path, centred on the origin.
   tex: func(name: string, parts: list<list<glyph>>, color: color) -> result<mobject, diagnostic>;
-  text: func(content: string, size: f64, color: color, bold: bool) -> result<mobject, diagnostic>;
+  /// `t2c`: Manim's keys (a substring or a slice `"[start:end]"`) and their colours, in order.
+  text: func(content: string, size: f64, color: color, bold: bool, t2c: list<tuple<string, color>>) -> result<mobject, diagnostic>;
   /// The colour theme of `code` (Manim's `formatter_style`).
   enum code-style { dark, light }
   /// The background of `code`.
@@ -241,7 +244,7 @@ interface engine {
   regular-polygon: func(n: u32) -> result<mobject, diagnostic>;
   triangle: func() -> mobject;
   star: func(n: u32, outer-radius: f64) -> result<mobject, diagnostic>;
-  line: func(start: point, end: point) -> result<mobject, diagnostic>;
+  line: func(start: point, end: point, buff: f64, path-arc: f64) -> result<mobject, diagnostic>;
   cubic-bezier: func(start: point, handle1: point, handle2: point, end: point) -> result<mobject, diagnostic>;
   dashed: func(m: borrow<mobject>, num-dashes: u32) -> mobject;
   dashed-line: func(start: point, end: point, num-dashes: u32) -> result<mobject, diagnostic>;

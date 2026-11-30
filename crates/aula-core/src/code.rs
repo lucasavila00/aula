@@ -12,7 +12,7 @@ use crate::mobject::{Kind, Mob, TextInfo};
 use crate::path::Path;
 use crate::shapes::{dot, rectangle, rounded_rectangle};
 use crate::text::{EM_PER_SIZE, glyph_style, mono, shape_line};
-use crate::{LEFT, RIGHT, UP};
+use crate::{LEFT, ORIGIN, RIGHT, UP};
 
 /// The background of a code block (Manim's `background`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -166,7 +166,7 @@ pub fn code(lines: &[Vec<(String, Color)>], o: &CodeOptions) -> Mob {
             let buttons = Mob::group(
                 ["#ff5f56", "#ffbd2e", "#27c93f"].map(|c| dot([0.0, 0.0], 0.1, Color::hex(c))),
             )
-            .arrange(RIGHT, 0.1)
+            .arrange(RIGHT, 0.1, true, ORIGIN)
             .next_to(&body, UP, 0.1)
             .align_to(&body, LEFT)
             .shift([-0.1, 0.0]);

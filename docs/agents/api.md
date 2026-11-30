@@ -43,7 +43,7 @@ const length = m.norm(m.sub(b, a)); // 3
 - Style: `setColor`, `setFill`, `setStroke`, `setOpacity`, `fade`.
 - Shape: `become`, `becomePointsOf`, `applyFunction`.
 
-There is no `setWidth` or `setHeight`: use `scaleToFitWidth` or `stretchToFitWidth`, and the same for the height. A method that returns a value, such as `getCenter()`, is not in the type of the builder. `tsc` finds a method that the builder does not have. At run time, a method that the mobject does not have is an error: `… is not a function`.
+There is no `setWidth` or `setHeight`: set `mob.width = 3` (Manim's setter, `scaleToFitWidth`), or use `scaleToFitWidth` or `stretchToFitWidth`, and the same for the height. A method that returns a value, such as `getCenter()`, is not in the type of the builder. `tsc` finds a method that the builder does not have. At run time, a method that the mobject does not have is an error: `… is not a function`.
 
 `mob.animate({ rateFunc, lagRatio, pathArc, runTime })` sets the options of the animation, then chains the methods. The rate function is `smooth` by default. Refer to [Run times](#run-times). `tracker.animate` has only `setValue(value)` and `incrementValue(delta)`.
 
@@ -61,6 +61,26 @@ const grow = level.animate.setValue(2);
 ```ts
 const box = m.Square({ sideLength: 1 });
 m.settle(box.animate.moveTo([2, 0]));
+```
+
+## Shapes and layout
+
+Every shape takes Manim's style options with its geometry options: `color` (the fill and stroke colour), then `fillColor`, `fillOpacity`, `strokeColor`, `strokeWidth` and `strokeOpacity`. A shape with no style options has a white stroke of width 4 and no fill; `Dot` and `AnnularSector` have a white fill and no stroke.
+
+- `m.Line(start, end, { buff, pathArc })`: `buff` cuts a gap from both ends. `pathArc` bends the line into an arc of that angle, counter-clockwise for a positive angle.
+- `m.Arc({ radius, startAngle, angle, arcCenter })`.
+- `m.Text(text, { t2c })`: each key is a substring, and every match takes its colour. A key `"[start:end]"` is a slice of the text, spaces included. Where two keys overlap, the later key wins.
+- `nextTo(mobjectOrPoint, direction, { buff, alignedEdge })`: with `alignedEdge`, the two edges in that direction line up.
+- `arrange(direction, { buff, center, alignedEdge })`: `center` (true) moves the group to the origin, as in Manim. Give `center: false` to keep the first submobject where it is.
+- `arrangeInGrid({ rows, cols, buff })`: a missing count fits all the submobjects. With neither, the grid is about square. Too few cells is an error.
+- `alignTo(mobjectOrPoint, direction)`: the edge in `direction` lines up with the same edge of the mobject, or with the point.
+
+```ts
+const card = m.RoundedRectangle({ width: 3, height: 2, color: m.YELLOW, fillOpacity: 0.2 });
+const bent = m.Line(m.LEFT, m.RIGHT, { pathArc: m.PI / 3, buff: 0.1, strokeWidth: 2 });
+const list = m.VGroup(m.Text("cash"), m.Text("loans"), m.Text("bonds")).arrange(m.DOWN, { alignedEdge: m.LEFT });
+const sum = m.Text("assets = loans + cash", { t2c: { loans: m.YELLOW } });
+card.width = 4;
 ```
 
 ## Fades and groups
@@ -161,9 +181,11 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **`s.fadeAll({ keep })`** fades out everything except the docked heading and `keep`, in 0.5 seconds. It has no other option. Manim's `clear` removes it with no animation.
 - **Points** have two dimensions.
 - **Colours** are `"#RRGGBB"` strings. The engine has only `m.WHITE`, `m.BLACK` and `m.YELLOW`. The palette of your kit gives the other colours.
+- **The default shape style** is a white stroke of width 4 and no fill, for every shape. In Manim, `Circle` is red. Give `color` for another colour.
+- **`Rectangle`'s colour** is the `color` option. In Manim, `color` is also its first positional argument.
 - **Text** uses the house font, Nunito Sans. `Code` uses JetBrains Mono. It has no `code_file` (read the file in the chapter), and `formatterStyle` has two of bat's themes, not the Pygments styles. `MathTex` and `Tex` use MathJax and its TeX font. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
 - **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the engine with the `theme` of the workspace. Refer to [Kits](./kits.md#themes).
-- **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `becomePointsOf`, and the names in the "Not in Manim" row.
+- **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `becomePointsOf`, the `numDashes` option of `DashedLine` (the number of dashes, in place of `dashLength`), and the names in the "Not in Manim" row.
 - **An animation plays one time.** Make a new animation for each `s.play`.
 
 ## What `m` does not have
