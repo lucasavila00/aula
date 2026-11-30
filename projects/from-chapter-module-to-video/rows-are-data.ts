@@ -130,7 +130,7 @@ export default defineChapter({
       kit.paragraph({
         sources: [RUNNER, PROJECT, "docs/agents/getting-started.md"],
         mechanism: "the command line tool finds every chapter by importing one entry module.",
-        labels: ["package.json", "entry", "project", "chapter"],
+        labels: ["package.json", "entry", "project", "chapter", "Node"],
       }),
       say("A project module lists its chapters in order."),
       show(

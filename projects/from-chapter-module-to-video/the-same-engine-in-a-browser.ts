@@ -167,7 +167,7 @@ export default defineChapter({
       kit.paragraph({
         sources: [SERVER, WEB, "packages/aula-web-node/src/files.ts"],
         mechanism: "aula web serves the workspace files, change events and speech; the page does the build.",
-        labels: ["files", "changes", "speak"],
+        labels: ["files", "changes", "speak", "server"],
       }),
       say("aula web starts a small server on your computer. The page does the build."),
       show("a blue server box appears at the left, and a large blue browser window at the right", (s) => {

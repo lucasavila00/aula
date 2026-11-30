@@ -167,16 +167,15 @@ export default defineChapter({
           const [sayTile, showTile] = column.tiles;
           if (sayTile === undefined || showTile === undefined) return;
           const sayGroup = m.VGroup(sayTile.body, ...(sayTile.words ? [sayTile.words] : []));
-          const showGroup = m.VGroup(
-            showTile.body,
-            ...(showTile.socket ? [showTile.socket] : []),
-            ...(showTile.plug ? [showTile.plug] : []),
-          );
+          const showGroup = m.VGroup(showTile.body, ...(showTile.socket ? [showTile.socket] : []));
+          // The move function stays on the TypeScript side: only the tiles and their tags cross.
+          const kept = showTile.plug ?? m.VGroup();
           const sayTag = tag("chapter.ts:12").nextTo(sayTile.body, m.RIGHT, { buff: 0.62 });
           showTag = tag("chapter.ts:13").nextTo(showTile.body, m.RIGHT, { buff: 0.62 });
-          tiles = m.VGroup(sayGroup, sayTag, showGroup, showTag);
+          const crossing = m.VGroup(sayGroup, sayTag, showGroup, showTag);
+          tiles = m.VGroup(crossing, kept);
           s.play(m.FadeIn(tiles), { runTime: 0.6 });
-          s.play(tiles.animate.shift([7.2, 0]), { runTime: 1.6 });
+          s.play(crossing.animate.shift([7.2, 0]), kept.animate.shift([-0.5, 0]), { runTime: 1.6 });
         },
       ),
       say("So when the engine refuses a row, its error points at that line of the chapter."),
