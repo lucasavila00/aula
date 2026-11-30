@@ -5,7 +5,7 @@ The examples are in [`packages/example-videos`](../packages/example-videos). The
 | Example | Folder | What it shows |
 | --- | --- | --- |
 | `two-columns-draft` | [`examples/two-columns-draft`](../packages/example-videos/examples/two-columns-draft) | A script with storyboard notes and no animation code: each move is `c.todo`. `lonim web` plays it as an animatic. `lonim build` does not start. |
-| `two-columns` | [`examples/two-columns`](../packages/example-videos/examples/two-columns) | The same script, finished: each `todo` is a `show` with its `play`. It is a few seconds of video. The tests of the CLI, the render tool and the web player use it. |
+| `two-columns` | [`examples/two-columns`](../packages/example-videos/examples/two-columns) | The same script, finished: each `todo` is a `show` with its `play`. It is a few seconds of video. |
 | `equity-formula` | [`examples/equity-formula`](../packages/example-videos/examples/equity-formula) | Formulas: `m.MathTex` with `texToColorMap`, `Write`, and `TransformMatchingTex` with a `pathArc`. |
 | `bank-funding-and-solvency` | [`projects/bank-funding-and-solvency`](../packages/example-videos/projects/bank-funding-and-solvency) | A full video of five chapters. It shows one recurring metaphor (the balance sheet) through a bank run, deposit insurance, the loss order and a court case, and it ends with a recap. |
 
@@ -20,5 +20,3 @@ The examples are in [`packages/example-videos`](../packages/example-videos). The
 | `05-the-contract-and-the-court` | An open question stays open (an undecided slot), and the closing `recap` of the core objects at a readable size. |
 
 The chapters are good models for agents: read the chapter and its storyboard notes together. [GUIDE.md](../packages/lonim/GUIDE.md) gives the rules that they follow.
-
-Code from the documentation that has no other home is in [`packages/doc-examples`](../packages/doc-examples). Its tests run it.

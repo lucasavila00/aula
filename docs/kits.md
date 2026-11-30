@@ -261,7 +261,7 @@ test("three panels at most", () => {
 });
 ```
 
-To test a full chapter, call `runChapter` from `@beff/lonim`. The runner uses the same function. The text pass needs no narration and no files:
+To test a full chapter, call `runChapter` from `@beff/lonim`, as the CLI does. The text pass needs no narration and no files:
 
 <!-- snippet: packages/doc-examples/chapter.test.ts#test -->
 ```ts
@@ -279,5 +279,3 @@ test("the chapter has two paragraphs and three finished moves", () => {
   expect(run.diagnostics).toEqual([]);
 });
 ```
-
-Kit code has no effects. If code needs an effect (files, time, child processes), take it as a [DIY](https://github.com/lucasavila00/diy) capability, and pass a plain fake capability in the test. Mocks are forbidden in this repository.

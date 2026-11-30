@@ -32,10 +32,108 @@ pnpm install
 
 1. `narrate.py` speaks the script with Kokoro and maps the phoneme durations to word times. Refer to [Narration](./narration.md).
 2. Each chapter runs in Node on the engine component, on the narration clock. The engine records one Lottie file for each chapter and reports the `W-LINT-*` checks.
-3. The renderer component draws the Lottie frames with velato on vello_cpu, in one Node child process for each chapter (`src/render-child.ts`). Node writes the frames to `ffmpeg`. The renderer also makes the contact sheets.
+3. The renderer component draws the Lottie frames with velato on vello_cpu, in one Node child process for each chapter (`src/render-child.ts`). Node writes the frames to `ffmpeg`. The renderer also makes the contact sheets. The `two-columns` example is the fixture of the tests of the CLI, the renderer and the web player.
 4. The CLI assembles `video.mp4` from the chapters with the narration and the subtitles, and checks the sync.
 
 The process locks (`src/locks.ts`) are exclusive SQLite transactions on lock files, with Node's `node:sqlite`. Refer to [CLI](./cli.md#locks).
+
+## Design notes
+
+- Chapters use flat calls, not JSX. Each line has one `say`, `show` or `todo`, so `grep -n 'c\.say(' <chapter>.ts` prints the script and each finding has one line address. Animation is sequential and has state: each move changes the objects that the next move uses, and a JSX tree would need a closure for each move. Node runs `.ts` files as they are, but not `.tsx` files.
+- `lonim guard` extracts the module files of `<git-ref>` into a temporary folder in `.cache/lonim/`, with the `node_modules` of the checkout, and loads the workspace's entry module there. The text pass of each chapter gives the texts that `lonim script` uses.
+
+## The narration
+
+The narration is a Python script, `narrate.py`, in `packages/lonim-cli/narration/` (a uv project with a lock file). The CLI runs it with `uv run --locked`, and holds the heavy lock for it. `narrate.py` examines its environment when it starts.
+
+The CLI writes the script to `<output>/<slug>/script.json`: one cue for the title, then for each chapter one cue for its heading and one cue for each paragraph. Each cue has its `text`, its `kind` (`title`, `heading` or `paragraph`) and the chapter line of its row (`place`).
+
+On Apple Silicon, Kokoro runs with MLX (`mlx-audio`, pinned weights revision). Elsewhere it runs on ONNX Runtime's CPU provider, with four threads, at full precision. Both paths use kokoro-onnx for the phonemes, the batching, the pauses and the phoneme timings. Only the model inference is different. `narration.meta.json` records the backend.
+
+`align.py` maps Kokoro's phoneme durations to each source word, with no second speech model:
+
+1. Spaces in Kokoro's phoneme stream separate the spoken words.
+2. Each source word is phonemized alone, to count its spoken words. For example, "2023," gives five spoken words.
+3. The two sequences are walked in order, to give each source word a start and an end.
+
+`narration.meta.json` keeps the cues, the chapters and the word times, in audio samples. The estimate from the text has `"estimated": true`:
+
+<!-- snippet: packages/lonim-cli/src/parsers.ts#NarrationWord,NarrationCue,NarrationChapter,NarrationMeta -->
+```ts
+/** One spoken word of a cue. */
+export interface NarrationWord {
+  text: string;
+  /** Character index of the word in the cue text. */
+  char: number;
+  start_frame: number;
+}
+
+/** One narration cue: the title, a chapter heading or a paragraph. */
+export interface NarrationCue {
+  text: string;
+  start_frame: number;
+  speech_start_frame?: number | null;
+  end_frame: number;
+  words?: NarrationWord[] | null;
+}
+
+/** One chapter: its heading (the title for chapter 0) and its cues. */
+export interface NarrationChapter {
+  first_cue: number;
+  start_frame?: number | null;
+  end_frame?: number | null;
+}
+
+/** `narration.meta.json`, or its estimate from the chapters' text. */
+export interface NarrationMeta {
+  sample_rate: number;
+  duration_seconds: number;
+  cues: NarrationCue[];
+  chapters: NarrationChapter[];
+  estimated?: boolean;
+}
+```
+
+Two tests examine the determinism on one machine, and CI runs both:
+
+- `packages/lonim-cli/narration/tests/test_reproducibility.py` narrates one sentence two times on the CPU, and compares the samples and the word timings.
+- `crates/lonim-render` draws one frame of the `two-columns` example two times, and compares the pixels.
+
+The font is in `crates/lonim-core/fonts/` (SIL OFL).
+
+## The web app
+
+The app is `packages/lonim-app`, in TypeScript: the player, the in-browser build, the settings page, the narrators, the capability interfaces and one Tailwind CSS stylesheet. It has no entry file and does not touch the browser's globals: `startApp(window, defaults, files)` takes them from the entry file. Each build is a package with only its entry file and its platform modules. The two differ only in their files module and their default settings:
+
+| Package | Files module | Default narrator | Output |
+| --- | --- | --- | --- |
+| `packages/lonim-web-node` | `lonim web`'s routes (`src/files.ts`) | the server's narration API | `packages/lonim-cli/web/app/`, which the CLI package ships |
+| `packages/lonim-web-pages` | a folder that you open, with its button (`src/folder.ts`) | WebGPU | `packages/lonim-web-pages/dist/` |
+
+To build the Pages build: `pnpm --filter lonim-web-pages build`.
+
+A build in the page:
+
+1. The page bundles the workspace's entry module and the kit with esbuild-wasm, and runs them on the engine's WebAssembly component. esbuild strips types a little more permissively than Node's type stripping.
+2. The narrator speaks the video one chapter at a time, from the engine's narration script. The page keeps each narrated chapter in OPFS, keyed by its text.
+3. When the narration of a chapter exists, the page builds its Lottie file. The player plays the whole video as one timeline, with the narration audio as the clock.
+
+Edits: `lonim web` watches the folders of the files that the page read, also linked packages such as the kit. When files change, it waits for 0.1 seconds without changes, then sends a `changed` event with the changed paths over server-sent events (`GET /changes`). The Pages build checks the files that it read once a second. The page bundles the workspace again and goes over every chapter again, from the playback position. A chapter is replaced only when its narration or its picture differs.
+
+The WebGPU narrator runs Kokoro (ONNX, full precision) in a Web Worker through Transformers.js.
+
+The routes of `lonim web` (each `GET` route also answers `HEAD`):
+
+| Route | Description |
+| --- | --- |
+| `GET /` | The page: the web app. |
+| `GET /assets/<file>` | The files of the page. |
+| `GET /files/<path>` | A file of the workspace, by its path from the workspace root. A path with a part that starts with `.` is refused. |
+| `GET /folders/<path>` | The subfolders of a workspace folder, as JSON. |
+| `GET /changes` | Server-sent events: a `ChangeEvent` (JSON) each time files that the page read change. |
+| `POST /speak` | The narration API. Refer to [Web app](./web.md#the-narration-api). |
+
+The Playwright tests in `packages/web-tests` play an example in Chromium in both builds. CI has no WebGPU: the tests of the Pages build choose a narration server and answer it with a fake narrator.
 
 ## Checks
 
@@ -50,13 +148,13 @@ CI runs all of these in one job on each pull request and each push to `main`. Pu
 
 ## The documentation
 
-Each code block in the README, `docs/` and GUIDE.md, except `bash` blocks, is a copy of a checked file. A marker line before the block names the file: `<!-- snippet: <path>[#<fragment>] -->`. A fragment is a `// #region <name>` of the file, a top-level key of a JSON file, or top-level TypeScript declarations by name. `packages/doc-examples/docs.test.ts` checks the copies, the relative links, and that [Errors](./errors.md) lists every diagnostic code. To write the copies again after a code change:
+Each code block in the README, `docs/` and GUIDE.md, except `bash` blocks, is a copy of a checked file. A marker line before the block names the file: `<!-- snippet: <path>[#<fragment>] -->`. A fragment is a `// #region <name>` of the file, a top-level key of a JSON file, or top-level TypeScript declarations by name. `packages/doc-examples/docs.test.ts` checks the copies, the relative links, and that [Errors](./errors.md) lists every diagnostic code. `packages/doc-examples` also holds the code examples that only the documentation uses. To write the copies again after a code change:
 
 ```bash
 node packages/doc-examples/fill.ts
 ```
 
-Write the documentation in short, plain [Simplified Technical English](https://www.asd-ste100.org).
+Write the documentation in short, plain [Simplified Technical English](https://www.asd-ste100.org). The user pages (the README, the other pages in `docs/` and GUIDE.md) give what to call, its arguments, its result, its errors and their fixes, the commands and their outputs. Internals that contributors need go on this page.
 
 ## Releases
 

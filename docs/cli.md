@@ -67,7 +67,9 @@ It prints the narration length (4 to 6 minutes is a target, not a rule) and the 
 
 `guard` compares the spoken text of each paragraph with the Git revision `<git-ref>`, for example `origin/main`. A chapter author changes code, not words: a changed paragraph is `W-GUARD-TEXT-CHANGED`.
 
-`guard` extracts the module files of `<git-ref>` into a temporary folder in `.cache/lonim/`, with the `node_modules` of this checkout, and loads the workspace's entry module there. The text pass of each chapter gives the texts that `lonim script` uses. The project matches by its slug, and each chapter by its heading, so a moved chapter module still compares. A chapter that only one side has is a finding too. The chapters of `<git-ref>` run with the installed lonim and kit: a revision with an older API is the error `E-GUARD-REVISION`. lonim runs `guard` only when you call it: a workspace that wants it runs `lonim guard <project> <git-ref>` in its own scripts.
+- The project matches by its slug, and each chapter by its heading, so a moved chapter module still compares. A chapter that only one side has is a finding too.
+- The chapters of `<git-ref>` run with the installed lonim and kit. A revision with an older API of lonim or of the kit is the error `E-GUARD-REVISION`.
+- No other command runs `guard`. To use it, run `lonim guard <project> <git-ref>` in the workspace's own scripts.
 
 ## script, storyboard and timeline
 
@@ -162,7 +164,7 @@ All the output of a video goes to `<output>/<slug>/`:
 
 | File | Command |
 | --- | --- |
-| `script.json`: the spoken texts that `narrate.py` reads | `narrate`, `build`, `web` |
+| `script.json`: the spoken texts | `narrate`, `build`, `web` |
 | `narration.wav`, `narration.meta.json` | `narrate`, `build` |
 | `video.mp4`, `video-draft.mp4`, `subtitles.srt` | `render`, `build` |
 | `chapters-15fps/`, `chapters-5fps/`: one video and one Lottie file for each chapter | `render`, `build` |
