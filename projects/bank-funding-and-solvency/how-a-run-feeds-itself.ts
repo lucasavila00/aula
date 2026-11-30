@@ -408,13 +408,11 @@ export default defineChapter({
       show`the cushion stays at its thinned height; a ruler shows the missing piece still missing`((s) => {
         const [ey0, ey1] = sheet.span("equity");
         full = kit.ruler(ey0, ey1 + 6 * UNIT, right + w + 0.35, kit.EQUITY, 0.14);
-        missing = m.DashedVMobject(
-          m
-            .Rectangle({ width: sheet.colW(), height: 6 * UNIT })
-            .setStroke(kit.LOSS, { width: 2.5, opacity: 1 })
-            .moveTo([right, ey1 + 3 * UNIT]),
-          { numDashes: 12 },
-        );
+        missing = m
+          .Rectangle({ width: sheet.colW(), height: 6 * UNIT })
+          .setStroke(kit.LOSS, { width: 2.5, opacity: 1 })
+          .setFill(kit.LOSS, { opacity: kit.LOSS_FILL })
+          .moveTo([right, ey1 + 3 * UNIT]);
         s.play(m.FadeOut(market), m.FadeIn(full), m.Create(missing), { runTime: 1 });
       }),
       say`make customers and lenders stay. For Credit Suisse, the host doubted that`,

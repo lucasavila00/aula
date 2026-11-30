@@ -1,5 +1,5 @@
-/** The checks of the aula method: each paragraph names its sources, the one mechanism that the
- * viewer must understand. RULES.md tags these rules
+/** The checks of the aula method: each paragraph names its sources and the one mechanism that
+ * the viewer must understand, and the texts on screen name things. RULES.md tags these rules
  * [check]. The core never imports this package: `paragraph` returns a core paragraph row whose
  * check returns each broken rule as a finding with a message that says the fix, which
  * `aula check` prints. */
@@ -11,6 +11,7 @@ import {
   type CheckedParagraph,
   type Finding,
   type Row,
+  type Shown,
 } from "@beff/aula";
 
 export { missingSources, type SourcesWorkspace } from "./sources.ts";
@@ -43,7 +44,57 @@ const SLIDE_WORDS = [
   "glows",
   "highlight",
 ];
+/** The most words of one text on screen. */
+const MAX_TEXT_WORDS = 3;
+/** Consecutive narration words that make a text on screen an echo. */
+const ECHO_WORDS = 3;
+/** Text words that say whose view a dashed shape is. */
+const ATTRIBUTION_WORDS = [
+  "view",
+  "claim",
+  "forecast",
+  "estimate",
+  "proposed",
+  "external",
+  "schematic",
+  "not measured",
+  "expected",
+  "alleged",
+];
+/** The largest gap, in frame units, between a dashed shape and its attribution text. */
+const NEAR = 1;
 const quote = (s: string): string => JSON.stringify(s);
+
+/** The lowercase words of `text`: runs of `[a-z0-9$%]`. */
+function words(text: string): string[] {
+  return text.toLowerCase().match(/[a-z0-9$%]+/g) ?? [];
+}
+
+/** True if `text` repeats three or more consecutive words of the narration. */
+function echoes(text: string, narration: string): boolean {
+  const tokens = words(text);
+  const spoken = ` ${words(narration).join(" ")} `;
+  for (let i = 0; i + ECHO_WORDS <= tokens.length; i++) {
+    if (spoken.includes(` ${tokens.slice(i, i + ECHO_WORDS).join(" ")} `)) return true;
+  }
+  return false;
+}
+
+/** True if `text` says whose view a dashed shape is ("Smith's view", "IMF forecast"). */
+function isAttribution(text: string): boolean {
+  const lower = text.toLowerCase();
+  return (
+    ATTRIBUTION_WORDS.some((w) => lower.includes(w)) ||
+    /(^|[^\p{L}\p{N}_])\p{Lu}[\p{L}\p{N}_.&-]*['’]s(?![\p{L}\p{N}_])/u.test(text)
+  );
+}
+
+/** True if the bounds of `a` and `b` are at most `NEAR` apart. */
+function near(a: Shown, b: Shown): boolean {
+  const dx = Math.max(a.low[0] - b.high[0], b.low[0] - a.high[0], 0);
+  const dy = Math.max(a.low[1] - b.high[1], b.low[1] - a.high[1], 0);
+  return Math.hypot(dx, dy) <= NEAR;
+}
 
 /** The broken rules of paragraph `p` of the complete chapter text `chapter`. A kit that adds
  * its own rules calls it and adds its findings (refer to `paragraph`). */
@@ -55,6 +106,20 @@ export function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: Pa
   if (notes.mechanism.trim() === "")
     add("the paragraph has no mechanism: name the one mechanism that the viewer must understand");
   if (notes.sources.length === 0) add('the paragraph has no sources (give its sources, or ["recap"])');
+  const spoken = chapter.paragraphs.flatMap((q) => q.says.map((say) => say.text)).join(" ");
+  for (const shown of p.screen.texts) {
+    if (shown.text.split(/\s+/).filter(Boolean).length > MAX_TEXT_WORDS)
+      add(`text on screen over ${String(MAX_TEXT_WORDS)} words: ${quote(shown.text)}; make it shorter`, shown.place);
+    if (echoes(shown.text, spoken))
+      add(`text on screen repeats the narration: ${quote(shown.text)}; use other words`, shown.place);
+  }
+  for (const dashed of p.screen.dashed) {
+    if (!p.screen.texts.some((shown) => isAttribution(shown.text) && near(shown, dashed)))
+      add(
+        'dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith\'s view", next to it',
+        dashed.place,
+      );
+  }
   for (const move of p.moves) {
     const note = move.note.toLowerCase();
     for (const word of SLIDE_WORDS) {

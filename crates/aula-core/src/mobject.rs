@@ -69,6 +69,8 @@ impl Style {
 pub struct TextInfo {
     /// The text without whitespace (Manim's `Text.text`).
     pub(crate) text: String,
+    /// The text as written, with its whitespace.
+    pub(crate) content: String,
     /// The font size the text was made at.
     pub(crate) size: f64,
     /// The height the text was made at; `font_size` scales with the height.
@@ -625,6 +627,10 @@ impl Mob {
     /// Manim's `Text.text` (no whitespace), for text.
     pub fn text(&self) -> String {
         self.text_info().map(|t| t.text).unwrap_or_default()
+    }
+    /// The text as written, with its whitespace, for text.
+    pub fn content(&self) -> String {
+        self.text_info().map(|t| t.content).unwrap_or_default()
     }
     /// The font size now: the size it was made at, scaled with its height (Manim).
     pub fn font_size(&self) -> f64 {

@@ -9,9 +9,9 @@ use aula_lottie::{Recorder, Recording};
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note};
 use crate::bindings::exports::aula::engine::engine::{
-    AnimationBorrow, GuestChapter, MobjectBorrow, Theme,
+    AnimationBorrow, GuestChapter, MobjectBorrow, Screen, Theme,
 };
-use crate::convert::{chapter_text, diagnostic, place, wit_text};
+use crate::convert::{chapter_text, diagnostic, place, wit_screen, wit_text};
 use crate::mobject::{Handle, of, wrap};
 use crate::{color, err, num, run, take_all};
 
@@ -230,6 +230,10 @@ impl GuestChapter for ChapterRes {
 
     fn report(&self) -> Vec<Diagnostic> {
         self.inner.borrow().report().iter().map(diagnostic).collect()
+    }
+
+    fn screens(&self) -> Vec<Screen> {
+        self.inner.borrow().screens().iter().map(wit_screen).collect()
     }
 
     fn lottie(&self) -> String {
