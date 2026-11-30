@@ -112,106 +112,106 @@
         "message": "Take it as a DIY capability (fs, clock, spawn, env...) from the entry point; only the entry files touch it."
       }
     ],
-    "lonim/no-catch": "error"
+    "aula/no-catch": "error"
   },
   "ignorePatterns": [
     "**/generated/**",
-    "packages/lonim-cli/web/app/**",
+    "packages/aula-cli/web/app/**",
     "crates/**"
   ],
   "overrides": [
     {
       "files": [
-        "packages/lonim-app/src/**/*.ts"
+        "packages/aula-app/src/**/*.ts"
       ],
       "rules": {
         "no-restricted-globals": [
           "error",
           {
             "name": "process",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "globalThis",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "Date",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "performance",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "window",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "document",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "fetch",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "requestAnimationFrame",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "setTimeout",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "setInterval",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "AudioContext",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "navigator",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "location",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "localStorage",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "Worker",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "indexedDB",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "crypto",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the narrator worker touch the browser's globals."
           },
           {
             "name": "self",
-            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (lonim-web-node, lonim-web-pages) and the narrator worker touch the browser's globals."
+            "message": "Take it as a DIY capability or from the Platform that the entry file passes to startApp; only the build packages (aula-web-node, aula-web-pages) and the narrator worker touch the browser's globals."
           }
         ]
       }
     },
     {
       "files": [
-        "packages/lonim-cli/src/cli.ts",
-        "packages/lonim-cli/src/render-child.ts",
-        "packages/lonim-cli/src/reproducibility.test.ts",
-        "packages/lonim/scripts/engine-build.ts",
+        "packages/aula-cli/src/cli.ts",
+        "packages/aula-cli/src/render-child.ts",
+        "packages/aula-cli/src/reproducibility.test.ts",
+        "packages/aula/scripts/engine-build.ts",
         "packages/web-tests/playwright.config.ts",
-        "packages/lonim-web-node/src/**/*.ts",
-        "packages/lonim-web-pages/src/**/*.ts",
-        "packages/lonim-app/src/narrator/worker.ts"
+        "packages/aula-web-node/src/**/*.ts",
+        "packages/aula-web-pages/src/**/*.ts",
+        "packages/aula-app/src/narrator/worker.ts"
       ],
       "rules": {
         "no-restricted-globals": "off"

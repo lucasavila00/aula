@@ -1,6 +1,0 @@
-error: say: called before the first paragraph()
- --> packages/lonim-cli/src/fixtures/errors/say-first.ts:6:16
-  |
-6 |   rows: () => [say("Words before the paragraph.")],
-  |                ^
-  = hint: start the paragraph first: paragraph()

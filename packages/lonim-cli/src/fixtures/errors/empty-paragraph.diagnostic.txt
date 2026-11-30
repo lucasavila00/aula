@@ -1,7 +1,0 @@
-error: the paragraph before has no say
- --> packages/lonim-cli/src/fixtures/errors/empty-paragraph.ts:6:16
-  |
-6 |   rows: () => [paragraph(), paragraph(), say("Words.")],
-  |                ^
-  = next paragraph: packages/lonim-cli/src/fixtures/errors/empty-paragraph.ts:6:29
-  = hint: each paragraph is one narration cue: give it at least one say

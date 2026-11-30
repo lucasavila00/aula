@@ -1,5 +1,5 @@
 ---
-"@beff/lonim": minor
+"@beff/aula": minor
 ---
 
 `m.component` and its code `E-KIT-UNKNOWN-NAME` are removed. TypeScript finds an unknown name.

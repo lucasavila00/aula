@@ -1,0 +1,40 @@
+{
+  "name": "@beff/aula-narration",
+  "version": "0.0.0",
+  "type": "module",
+  "description": "The narration pipeline of aula, shared by the aula command and the web app: Kokoro v1.0 phonemes, batching, pauses and word times around one model call.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucasavila00/aula.git",
+    "directory": "packages/aula-narration"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@beff/aula": "workspace:*"
+  },
+  "devDependencies": {
+    "phonemizer": "^1.2.1"
+  }
+}

@@ -1,0 +1,17 @@
+[package]
+name = "aula-lottie"
+description = "A chapter run to Lottie JSON, with the layout checks."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+aula-core.workspace = true
+aula-engine.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

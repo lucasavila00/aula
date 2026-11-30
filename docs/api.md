@@ -1,6 +1,6 @@
 # API
 
-A chapter and a kit import one namespace object, `m`, from `@beff/lonim`: `import { m } from "@beff/lonim"`. Everything Manim is `m.<ManimName>`, like Vitest's `vi`. The types are on `m` too: `m.Mobject`, `m.Animation`, `m.Point`, `m.Color`, `m.Theme`.
+A chapter and a kit import one namespace object, `m`, from `@beff/aula`: `import { m } from "@beff/aula"`. Everything Manim is `m.<ManimName>`, like Vitest's `vi`. The types are on `m` too: `m.Mobject`, `m.Animation`, `m.Point`, `m.Color`, `m.Theme`.
 
 ## Calls
 
@@ -71,7 +71,7 @@ const words = m.Tex("the area is $\\pi r^2$");
 const named = m.MathTex("{{E}} = {{m}}{{c^2}}").getPartByTex("c^2");
 ```
 
-You do not install TeX. The glyphs are ordinary shapes, so every animation works on them. lonim knows the TeX packages `base`, `ams`, `boldsymbol`, `braket`, `cancel`, `cases`, `centernot`, `extpfeil`, `gensymb`, `html`, `mathtools`, `mhchem`, `newcommand`, `physics`, `textmacros` and `upgreek`. Each part must be LaTeX that parses alone. LaTeX that does not parse, or a character that the TeX font does not have, is an error at the chapter line.
+You do not install TeX. The glyphs are ordinary shapes, so every animation works on them. aula knows the TeX packages `base`, `ams`, `boldsymbol`, `braket`, `cancel`, `cases`, `centernot`, `extpfeil`, `gensymb`, `html`, `mathtools`, `mhchem`, `newcommand`, `physics`, `textmacros` and `upgreek`. Each part must be LaTeX that parses alone. LaTeX that does not parse, or a character that the TeX font does not have, is an error at the chapter line.
 
 ## What `m` has
 
@@ -103,4 +103,4 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 
 ## What `m` does not have
 
-`m` has only the Manim classes and options that lonim can draw. For example, there are no 3D objects and no images.
+`m` has only the Manim classes and options that aula can draw. For example, there are no 3D objects and no images.

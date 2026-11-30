@@ -1,6 +1,6 @@
 ---
-"@beff/lonim": minor
-"@beff/lonim-cli": minor
+"@beff/aula": minor
+"@beff/aula-cli": minor
 ---
 
 `setCheck` and the warning `W-LINT-COMPONENT` are removed. A kit reports a problem in one way for each kind:
