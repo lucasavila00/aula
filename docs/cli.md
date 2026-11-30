@@ -1,5 +1,7 @@
 # CLI
 
+This page is for the agent that makes the video. A person usually runs only `aula web`, to listen to a draft, and `aula render`. Refer to [Getting started](./getting-started.md).
+
 The `aula` command is in `@beff/aula-cli`. Run it in a workspace as `pnpm aula <command>`. `pnpm aula help` prints the usage.
 
 ## Arguments
@@ -67,7 +69,7 @@ For each chapter, it writes the folder `<folder>/<chapter>/`, or `<folder>/<chap
 | `stills/sheet-00.jpg` | Contact sheets (3 × 3) of the stills. |
 | `motion/sheet-00.jpg` | Contact sheets (4 × 4) of one frame every 0.5 seconds. |
 
-Give the chapter folders to a reviewer, with the output of `script` and `timeline`. Refer to [GUIDE.md](../packages/aula/GUIDE.md#reviewer-rubric).
+Give the chapter folders to a reviewer, with the output of `script` and `timeline`. Refer to the picture review of [REVIEW.md](../packages/aula-method/REVIEW.md#the-picture-review).
 
 ## render
 

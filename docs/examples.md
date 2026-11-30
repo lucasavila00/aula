@@ -4,7 +4,7 @@ The examples are in [`packages/example-videos`](../packages/example-videos). The
 
 | Example | Folder | What it shows |
 | --- | --- | --- |
-| `first-video-draft` | [`examples/first-video-draft`](../packages/example-videos/examples/first-video-draft) | The first example of the docs, as a script with storyboard notes and open moves. It uses only `m` and the chapter calls. |
+| `first-video-draft` | [`examples/first-video-draft`](../packages/example-videos/examples/first-video-draft) | The first example, as a script with storyboard notes and open moves. It uses only `m` and the chapter calls. |
 | `first-video` | [`examples/first-video`](../packages/example-videos/examples/first-video) | The same script, finished, with only `m`. |
 | `two-columns-draft` | [`examples/two-columns-draft`](../packages/example-videos/examples/two-columns-draft) | A script with storyboard notes and no animation code: each move is an open `show(note)`. `aula web` plays it as an animatic. `aula render` stops on the open moves. |
 | `two-columns` | [`examples/two-columns`](../packages/example-videos/examples/two-columns) | The same script, finished: each `show` has its move function. It is a few seconds of video. |
@@ -21,4 +21,4 @@ The examples are in [`packages/example-videos`](../packages/example-videos). The
 | `04-who-absorbs-the-loss` | `Ladder`: the order of claims. `document` and `erased` show a contract and a written-down claim. |
 | `05-the-contract-and-the-court` | An open question stays open (an undecided slot), and the closing `recap` of the core objects at a readable size. |
 
-The chapters are good models for agents: read the chapter and its storyboard notes together. [GUIDE.md](../packages/aula/GUIDE.md) gives the rules that they follow.
+The chapters are good models for agents: read the chapter and its storyboard notes together. They follow the rules of the aula method ([RULES.md](../packages/aula-method/RULES.md)) and of the example guide ([GUIDE.md](../packages/example-kit/GUIDE.md)).

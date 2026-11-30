@@ -1,6 +1,6 @@
 // The documentation cannot drift from the code:
 //
-// - Each code block in README.md, docs/*.md and GUIDE.md is a copy of a checked file
+// - Each code block in README.md, docs/*.md and the method and example guides is a copy of a checked file
 //   (snippets.ts). When this check fails, run `node packages/doc-examples/fill.ts`.
 // - Each relative link points to a file that exists.
 import { existsSync, readFileSync } from "node:fs";

@@ -1,6 +1,6 @@
 # Repository instructions
 
-[README.md](README.md) has what aula is and links to the pages in [docs/](docs/): the chapter format, the API, kits, the commands and the layout ([Development](docs/development.md)). [GUIDE.md](packages/aula/GUIDE.md) has the rules for scripts, pictures and reviews.
+[README.md](README.md) has what aula is and links to the pages in [docs/](docs/): the chapter format, the API, kits, the commands and the layout ([Development](docs/development.md)). The framework [`packages/aula-method`](packages/aula-method) has the production skill and the rules for scripts, pictures and reviews. The core packages never import it.
 
 ## Code
 

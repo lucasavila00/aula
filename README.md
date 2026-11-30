@@ -70,7 +70,7 @@ pnpm aula render first-video out/first-video.mp4
 ## Install
 
 ```bash
-pnpm add @beff/aula @beff/aula-cli
+pnpm add @beff/aula @beff/aula-cli @beff/aula-method
 ```
 
 You also need Node 24 and ffmpeg. On Apple Silicon, the voice also needs [uv](https://docs.astral.sh/uv/) with Python 3.11. [Getting started](./docs/getting-started.md) sets up a project for your agent.
@@ -85,14 +85,25 @@ You also need Node 24 and ffmpeg. On Apple Silicon, the voice also needs [uv](ht
 - Diagnostics are messages with the fix, with `--json` for machines. Refer to [CLI](./docs/cli.md#diagnostics).
 - Commands: `check`, `narrate`, `preview`, `render`, `web`, `script`, `timeline`.
 - Kits are plain TypeScript functions. A kit adds its own checks. aula has no domain components.
+- The production steps are in [SKILL.md](./packages/aula-method/SKILL.md) of `@beff/aula-method`, with [RULES.md](./packages/aula-method/RULES.md) and [REVIEW.md](./packages/aula-method/REVIEW.md).
 
 </details>
+
+## Layers
+
+| Layer | Packages | What it has |
+| --- | --- | --- |
+| Core | `@beff/aula`, `@beff/aula-cli` | The engine and `m`. The rows (`paragraph`, `say`, `show`), the `metaphor` and `storyboard` fields. The seven commands. The structure and timing checks. |
+| Framework | `@beff/aula-method` | One way to make a video: the production skill, the rules for scripts, storyboards and pictures, the review rubric, and the `paragraph({ sources, mechanism, labels })` checks. |
+| Project | yours | Your kit and theme, your domain checks, your sources, your guide, and a short skill with your review items and gates. The [example videos](./packages/example-videos) and the [example kit](./packages/example-kit) are a complete example. |
+
+Dependencies go in one direction: project, then framework, then core. The core never imports the framework.
 
 ## Documentation
 
 | Page                                         | Contents                                                                         |
 | -------------------------------------------- | -------------------------------------------------------------------------------- |
-| [Getting started](./docs/getting-started.md) | Install, a first project, `aula check`, `aula render` and `aula web`.            |
+| [Getting started](./docs/getting-started.md) | Set up a project for your agent, ask for a first video, review it and watch it. |
 | [Chapters](./docs/chapters.md)                   | `defineChapter`, `paragraph`, `say`, `show`, `s.play`, and the timing rules. |
 | [API](./docs/api.md)                         | The `m` namespace, the differences from Manim CE, and what `m` does not have.    |
 | [Kits](./docs/kits.md)                       | Components, options, themes, domain checks and kit tests.                        |
@@ -101,7 +112,9 @@ You also need Node 24 and ffmpeg. On Apple Silicon, the voice also needs [uv](ht
 | [Web app](./docs/web.md)                     | `aula web`, the GitHub Pages build, the settings and the narration API.         |
 | [Examples](./docs/examples.md)               | The example videos and what each one shows.                                      |
 | [Development](./docs/development.md)         | The repository layout, the checks and the releases.                              |
-| [GUIDE.md](./packages/aula/GUIDE.md)        | The rules for scripts, pictures and reviews.                                     |
+| [SKILL.md](./packages/aula-method/SKILL.md)  | The production steps that the agent follows.                                    |
+| [RULES.md](./packages/aula-method/RULES.md)  | The rules for scripts, storyboards and pictures.                                 |
+| [REVIEW.md](./packages/aula-method/REVIEW.md) | The review rubric: what blocks and what is polish.                              |
 
 ## Contributing
 

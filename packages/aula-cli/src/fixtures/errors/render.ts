@@ -31,9 +31,7 @@ const capabilities = Capabilities.create<FsCapability>({ fs });
 const out: string[] = [];
 const workspace = { root: ROOT, entry: "", cache: "", theme };
 for (const chapter of errors.chapters) {
-  const [alone] = projectsOf({ root: ROOT, cache: "" }, [
-    defineProject({ title: "Errors", article: "", chapters: [chapter] }),
-  ]);
+  const [alone] = projectsOf({ root: ROOT, cache: "" }, [defineProject({ title: "Errors", chapters: [chapter] })]);
   if (alone === undefined) throw new Error("no fixture project");
   const read = await chapterText(capabilities, workspace, alone, 1);
   const result =

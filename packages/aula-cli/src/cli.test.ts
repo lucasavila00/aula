@@ -86,13 +86,13 @@ describe("aula CLI", () => {
     await fs.rm(root, { recursive: true });
 
     const chapter = defineChapter({ heading: "Who absorbs the loss?", metaphor: "m", rows: () => [] });
-    const demo = defineProject({ title: "Démo: Two Columns", article: "a.md", chapters: [chapter] });
+    const demo = defineProject({ title: "Démo: Two Columns", chapters: [chapter] });
     const [project] = projectsOf(workspace, [demo]);
     expect(project?.slug).toBe("demo-two-columns");
     expect(project?.names).toEqual(["title", "01-who-absorbs-the-loss"]);
     expect(project && path.relative(workspace.cache, project.cache)).toMatchInlineSnapshot(`"demo-two-columns"`);
     expect(project && header(project)).toBe("# Démo: Two Columns\n");
-    const projects = projectsOf(workspace, [demo, defineProject({ title: "Other", article: "", chapters: [chapter] })]);
+    const projects = projectsOf(workspace, [demo, defineProject({ title: "Other", chapters: [chapter] })]);
     expect(pickProject(projects, "other")).toBe(projects[1]);
     expect(() => pickProject(projects, "0")).toThrow(/^No project '0'/);
     expect(() => pickProject(projects, "nope")).toThrow(/^No project 'nope': use one of \[demo-two-columns, other\]/);

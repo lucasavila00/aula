@@ -18,7 +18,7 @@ const theme: m.Theme = {
 /** The diagnostics of a one-chapter project: reading it (the text rules of `check`) and running its code
  * on the estimated narration (the chapter checks of `check`), each as `<severity> line <n>: <message>`. */
 function diagnostics(chapter: ReturnType<typeof defineChapter>): { check: string[]; lint: string[] } {
-  const project = defineProject({ title: "A project", article: "", chapters: [chapter] });
+  const project = defineProject({ title: "A project", chapters: [chapter] });
   const read = readChapter(project, 1, { theme });
   if (read.value === undefined) throw new Error("the chapter did not read");
   const metaJson = estimateNarration(project.title, [read.value]);
@@ -51,22 +51,22 @@ test("each broken rule is a warning", () => {
   expect(diagnostics(broken)).toMatchInlineSnapshot(`
     {
       "check": [
-        "warning line 54: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
-        "warning line 54: the paragraph has no sources (give its sources, or ["recap"])",
-        "warning line 54: label repeats the narration: "area of one"; use other words",
-        "warning line 54: label over 3 words: "one two three four"; make it shorter",
-        "warning line 48: slide pattern ("caption"): show it, don't write it",
-        "warning line 54: dashed shape without an attribution label: add a label that says whose view it is, such as "Smith's view"",
-        "warning line 54: the video must end with a recap paragraph (sources: ["recap"])",
+        "warning line 53: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
+        "warning line 53: the paragraph has no sources (give its sources, or ["recap"])",
+        "warning line 53: label repeats the narration: "area of one"; use other words",
+        "warning line 53: label over 3 words: "one two three four"; make it shorter",
+        "warning line 47: slide pattern ("caption"): show it, don't write it",
+        "warning line 53: dashed shape without an attribution label: add a label that says whose view it is, such as "Smith's view"",
+        "warning line 53: the video must end with a recap paragraph (sources: ["recap"])",
       ],
       "lint": [
-        "warning line 54: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
-        "warning line 54: the paragraph has no sources (give its sources, or ["recap"])",
-        "warning line 54: label repeats the narration: "area of one"; use other words",
-        "warning line 54: label over 3 words: "one two three four"; make it shorter",
-        "warning line 48: slide pattern ("caption"): show it, don't write it",
-        "warning line 54: dashed shape without an attribution label: add a label that says whose view it is, such as "Smith's view"",
-        "warning line 54: the video must end with a recap paragraph (sources: ["recap"])",
+        "warning line 53: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
+        "warning line 53: the paragraph has no sources (give its sources, or ["recap"])",
+        "warning line 53: label repeats the narration: "area of one"; use other words",
+        "warning line 53: label over 3 words: "one two three four"; make it shorter",
+        "warning line 47: slide pattern ("caption"): show it, don't write it",
+        "warning line 53: dashed shape without an attribution label: add a label that says whose view it is, such as "Smith's view"",
+        "warning line 53: the video must end with a recap paragraph (sources: ["recap"])",
       ],
     }
   `);
@@ -102,7 +102,7 @@ test("a kit adds its own findings", () => {
   ]);
   expect(diagnostics(chapter(wrapped, "The square grows.", "the square grows")).check).toMatchInlineSnapshot(`
     [
-      "warning line 48: name the unit",
+      "warning line 47: name the unit",
     ]
   `);
 });
