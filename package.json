@@ -12,7 +12,7 @@
   "scripts": {
     "lonim": "lonim",
     "build:engine": "pnpm --filter @beff/lonim build:engine",
-    "test": "vitest run",
+    "test": "node scripts/test.ts",
     "typecheck": "pnpm -r --if-present typecheck",
     "format": "oxfmt --ignore-path=.gitignore --ignore-path=.oxfmtignore packages",
     "format:check": "oxfmt --check --ignore-path=.gitignore --ignore-path=.oxfmtignore packages",

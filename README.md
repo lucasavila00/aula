@@ -162,9 +162,8 @@ Text uses the vendored Nunito Sans (`crates/lonim-core/fonts/`, SIL OFL).
 ## Development
 
 ```bash
-pnpm check                 # format, typecheck, lint, DIY, Vitest
-cargo test --workspace     # the engine, Lottie and lint rules
-(cd packages/lonim-cli/narration && uv run python -m unittest discover -s tests)
+pnpm test                  # cargo test, the narration's Python tests, then Vitest, with one summary
+pnpm check                 # format, typecheck, lint, DIY, then pnpm test
 pnpm lonim validate
 pnpm test:web              # Playwright, against the examples
 ```
