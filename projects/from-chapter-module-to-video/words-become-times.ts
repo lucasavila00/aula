@@ -67,9 +67,11 @@ export default defineChapter({
     }),
     say("Each batch is one call to the Kokoro model. It gives back the audio, and how long it speaks each phoneme."),
     show(
-      "each batch passes through a blue model box and comes out as a waveform, each phoneme square stretched to its own width",
+      "each batch passes through a grey model box and comes out as a waveform, each phoneme square stretched to its own width",
     ),
-    say("On Apple Silicon, the call runs on the GPU with MLX. Elsewhere, ONNX Runtime runs it on the CPU."),
+    say(
+      "In the command line tool, on Apple Silicon, the call runs on the GPU with MLX. Elsewhere, ONNX Runtime runs it on the CPU.",
+    ),
     show("the model box splits into two lanes, MLX on top and ONNX Runtime below, that both end in the same waveform"),
 
     kit.paragraph({
