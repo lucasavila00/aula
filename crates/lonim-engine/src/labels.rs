@@ -1,36 +1,4 @@
-//! Label rules shared with the storyboard check (`words`, `echoes`), and the number and
-//! string formatting of audit messages.
-
-/// Most words in a label.
-pub const MAX_LABEL_WORDS: usize = 3;
-/// Consecutive narration words that make a label an echo.
-pub const ECHO_WORDS: usize = 3;
-
-/// Lower-case tokens `[a-z0-9$%]+` (storyboard `words`).
-pub fn words(text: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut current = String::new();
-    for c in text.to_lowercase().chars() {
-        if c.is_ascii_lowercase() || c.is_ascii_digit() || c == '$' || c == '%' {
-            current.push(c);
-        } else if !current.is_empty() {
-            out.push(std::mem::take(&mut current));
-        }
-    }
-    if !current.is_empty() {
-        out.push(current);
-    }
-    out
-}
-
-/// True if the label repeats [`ECHO_WORDS`]+ consecutive words of the narration.
-pub fn echoes(label: &str, narration: &str) -> bool {
-    let tokens = words(label);
-    let spoken = words(narration).join(" ");
-    tokens.len() >= ECHO_WORDS
-        && (0..=tokens.len() - ECHO_WORDS)
-            .any(|i| spoken.contains(&tokens[i..i + ECHO_WORDS].join(" ")))
-}
+//! The number and string formatting of audit messages.
 
 /// Python's `repr` of a string.
 pub fn py_repr(s: &str) -> String {
@@ -69,10 +37,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rules() {
-        assert_eq!(words("Bank's $5 cash"), vec!["bank", "s", "$5", "cash"]);
-        assert!(echoes("it owes deposits", "On the other side, it owes deposits."));
-        assert!(!echoes("deposits", "it owes deposits"));
+    fn formatting() {
         assert_eq!(py_repr("it's"), "\"it's\"");
         assert_eq!(py_repr("loans"), "'loans'");
         assert_eq!(py_float(1.0), "1.0");

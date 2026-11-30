@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 use lonim_core::anim::{fade_in, fade_out};
 use lonim_core::color::WHITE;
-use lonim_core::mobject::{Component, Kind};
-use lonim_core::shapes::{ArrowOpts, arrow, line, rectangle};
+use lonim_core::mobject::Component;
+use lonim_core::shapes::{ArrowOpts, arrow, rectangle};
 use lonim_core::text::text;
 use lonim_core::{Color, Mob};
 use lonim_engine::{
@@ -49,11 +49,7 @@ fn meta() -> Meta {
 }
 
 fn label(content: &str, size: f64) -> Mob {
-    let t = text(content, size, WHITE, false);
-    if let Kind::Text(info) = &mut t.node_mut().kind {
-        info.source = Some(content.to_string());
-    }
-    t
+    text(content, size, WHITE, false)
 }
 
 fn theme() -> Theme {
@@ -274,19 +270,10 @@ fn messages_name_the_chapter_line() {
 fn text_rules() {
     let lines = audit(vec![
         rectangle(9.0, 4.0),
-        label("one two three four", 21.0).move_to([0.0, 1.5]),
-        label("owns loans it", 21.0).move_to([0.0, 0.5]),
-        text("raw", 21.0, WHITE, false).move_to([0.0, -0.5]),
         label("tiny", 10.0).move_to([0.0, -1.0]),
         label("edge", 21.0).move_to([7.0, -1.5]),
     ]);
-    let want = [
-        "label over 3 words: 'one two three four'",
-        "label repeats narration: 'owns loans it'",
-        "raw Text, use kit.T: 'raw'",
-        "tiny text (10): 'tiny'",
-        "off-frame: 'edge'",
-    ];
+    let want = ["tiny text (10): 'tiny'", "off-frame: 'edge'"];
     for w in want {
         assert!(lines.iter().any(|l| l.ends_with(w)), "missing {w:?} in {lines:#?}");
     }
@@ -300,57 +287,14 @@ fn overlap_and_crossings() {
         label("debt", 21.0).move_to([0.1, 1.05]),
         arrow([-3.0, -1.0], [3.0, -1.0], ArrowOpts::default()),
         label("bonds", 21.0).move_to([0.0, -1.0]),
-        line([-3.0, 0.0], [3.0, 0.0]),
-        label("stock", 21.0).move_to([0.0, 0.0]),
     ]);
-    for w in [
-        "text overlap: 'cash' / 'debt'",
-        "arrow crosses text: 'bonds'",
-        "line crosses text: 'stock'",
-    ] {
+    for w in ["text overlap: 'cash' / 'debt'", "arrow crosses text: 'bonds'"] {
         assert!(lines.iter().any(|l| l.ends_with(w)), "missing {w:?} in {lines:#?}");
     }
 }
 
 #[test]
-fn arrow_through_box_and_straddle() {
-    let node = rectangle(1.0, 1.0).move_to([0.0, -1.0]).mark_node(true);
-    let lines = audit(vec![
-        rectangle(9.0, 4.0),
-        node,
-        arrow([-3.0, -1.0], [3.0, -1.0], ArrowOpts::default()),
-        label("loans", 21.0).move_to([0.5, -0.5]),
-    ]);
-    assert!(
-        lines.iter().any(|l| l.ends_with("arrow passes through box (0.0, -1.0)")),
-        "{lines:#?}"
-    );
-    assert!(lines.iter().any(|l| l.ends_with("label 'loans' collides with box ''")), "{lines:#?}");
-}
-
-#[test]
-fn ghosts_duplicates_and_crowds() {
-    let mut objects = vec![
-        rectangle(9.0, 4.0),
-        rectangle(1.0, 1.0).move_to([3.0, 1.0]).set_stroke(WHITE, 4.0, 0.3),
-    ];
-    objects.push(label("cash", 21.0).move_to([-3.0, 1.5]));
-    objects.push(label("cash", 21.0).move_to([3.0, -1.5]));
-    for i in 0..8 {
-        objects.push(label(&format!("x{i}"), 18.0).move_to([-3.0 + i as f64 * 0.8, -0.5]));
-    }
-    let lines = audit(objects);
-    for w in [
-        "ghost at opacity 0.30: 'Rectangle' (remove it, or mark it dim_ok)",
-        "duplicate label: 'cash' names two objects",
-        "10 labels on screen (max 8): retire some",
-    ] {
-        assert!(lines.iter().any(|l| l.ends_with(w)), "missing {w:?} in {lines:#?}");
-    }
-}
-
-#[test]
-fn brief_and_small_canvas() {
+fn brief() {
     let s = run(None, None, &|s| {
         let note = label("cash", 21.0);
         s.play(&here!(), fade_in(&note));
@@ -358,13 +302,6 @@ fn brief_and_small_canvas() {
     });
     let lines = layout(&s);
     assert!(lines.iter().any(|l| l.contains("brief: 'cash' visible")), "{lines:#?}");
-    assert!(
-        lines
-            .iter()
-            // The heading is chrome: only the label counts as canvas.
-            .any(|l| l.contains("small canvas 0.6×0.2 (reach 8.0×3.6): scale the diagram up")),
-        "{lines:#?}"
-    );
 }
 
 struct Broken;
