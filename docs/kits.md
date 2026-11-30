@@ -163,12 +163,26 @@ function checkSide(side: string, where: string): void {
 
 ### Editorial rules
 
-lonim checks only the structure of the chapters and the timing of their moves. A kit chooses its own style rules, and reports a finding with the chapter API:
+lonim checks only the structure of the chapters and the timing of their moves. A kit chooses its own style rules, and reports them in two ways:
 
-- `c.warn(code, message, at)` reports the warning `code` (of the form `W-KIT-<PROBLEM>`) at the calling row, or at `at`, a place of the chapter's text (for example a paragraph's). `lonim check` and `lonim lint` print it with its `file:line:col`.
-- `c.onEnd(fn)` runs `fn` after the chapter body, in both passes. Then `c.text()` has all the rows of the chapter, and `c.position` gives its number and the number of chapters.
+- A rule on the text is a paragraph check. `paragraph(check)` takes one function. lonim calls it one time, when the rows are complete, with the paragraph and the chapter text, and reports the findings that it returns. `lonim check` and `lonim lint` print each finding with its `file:line:col`.
+- A rule on the picture reports from a move with `s.warn(code, message, at?)`. `lonim lint` prints it.
 
-Use `setCheck` for a rule on the picture, and `c.warn` for a rule on the text. The example kit wraps `c.paragraph()` with notes about the paragraph, and checks them when the body ends:
+<!-- snippet: packages/lonim/src/engine.ts#Finding,Check -->
+```ts
+/** One kit finding: a warning that `lonim check` and `lonim lint` print. */
+export interface Finding {
+  code: `W-KIT-${string}`;
+  message: string;
+  /** The default is the line of the paragraph. */
+  at?: Location;
+}
+
+/** A kit's rules on one paragraph: lonim calls it one time, when the rows are complete. */
+export type Check = (p: CheckedParagraph, chapter: CheckedChapter) => Finding[];
+```
+
+The paragraph is a `CheckedParagraph`: its place, its index, its says and its moves. The chapter is a `CheckedChapter`: its text, its number and the number of chapters. A code is of the form `W-KIT-<PROBLEM>`. The example kit wraps `paragraph` with notes about the paragraph. The check is a pure function of data, so a kit test calls `findings` with no chapter and no engine:
 
 <!-- snippet: packages/example-kit/editorial.ts#ParagraphNotes,paragraph -->
 ```ts
@@ -183,26 +197,23 @@ export interface ParagraphNotes {
   labels: readonly string[];
 }
 
-/** Starts a paragraph (`c.paragraph()`) with its notes. When the chapter body ends, each broken
- * rule of each such paragraph is a warning (`c.warn`) at the paragraph's line. */
-export function paragraph(c: Chapter, notes: ParagraphNotes): void {
-  c.paragraph();
-  let notesOf = chapters.get(c);
-  if (notesOf === undefined) {
-    const all = new Map<number, ParagraphNotes>();
-    notesOf = all;
-    chapters.set(c, all);
-    c.onEnd(() => {
-      for (const [index, n] of all) {
-        for (const f of findings(c.text(), index, n, c.position)) c.warn(f.code, f.message, f.at);
-      }
-    });
-  }
-  notesOf.set(c.text().paragraphs.length - 1, notes);
+/** A paragraph with its notes. Each broken rule is a warning at the paragraph's line. */
+export function paragraph(notes: ParagraphNotes): Row {
+  return row((p, chapter) => findings(p, chapter, notes));
 }
 ```
 
-A chapter calls `kit.paragraph(c, { sources, mechanism, labels })` in place of `c.paragraph()`. The codes of the example kit are in [Errors](./errors.md#kit-warnings).
+A chapter writes `kit.paragraph({ sources, mechanism, labels })` in place of `paragraph()`. The check of the example kit gives these warnings:
+
+| Code | Cause |
+| --- | --- |
+| `W-KIT-NO-MECHANISM` | The paragraph has no mechanism. |
+| `W-KIT-NO-SOURCES` | The paragraph has no sources. Give file paths, or `["recap"]`. |
+| `W-KIT-LONG-LABEL` | A label has more than three words. |
+| `W-KIT-LABEL-ECHO` | A label repeats three consecutive words of the narration. |
+| `W-KIT-SLIDE-PATTERN` | A note uses slide words, for example "bullet", "caption" or "text appears". |
+| `W-KIT-UNATTRIBUTED-DASHES` | A note draws something dashed, and no label says whose view it is. |
+| `W-KIT-NO-RECAP` | The video does not end with a recap paragraph (`sources: ["recap"]`). |
 
 ## Themes
 
@@ -261,21 +272,21 @@ test("three panels at most", () => {
 });
 ```
 
-To test a full chapter, call `runChapter` from `@beff/lonim`, as the CLI does. The text pass needs no narration and no files:
+To test a full chapter, call `readChapter` from `@beff/lonim`, as the CLI does. It needs no narration and no files, and it calls no move. The default is chapter 1 of 1. To draw the chapter, call `renderChapter(chapter, { theme, metaJson })` with a narration meta, for example `estimateNarration` of `@beff/lonim/text`:
 
 <!-- snippet: packages/doc-examples/chapter.test.ts#test -->
 ```ts
 import { expect, test } from "vitest";
-import { runChapter } from "@beff/lonim";
+import { readChapter } from "@beff/lonim";
 import { theme } from "example-kit";
 
 import chapter from "../example-videos/examples/two-columns/a-bank-in-two-columns.ts";
 
 test("the chapter has two paragraphs and three finished moves", () => {
-  const run = runChapter(chapter, { kind: "text", theme, chapter: 1, count: 1 });
-  expect(run.text.heading).toBe("A bank in two columns");
-  expect(run.text.paragraphs.map((p) => p.moves.length)).toEqual([2, 1]);
-  expect(run.text.paragraphs.flatMap((p) => p.moves).every((move) => move.done)).toBe(true);
-  expect(run.diagnostics).toEqual([]);
+  const { text, diagnostics } = readChapter(chapter, { theme });
+  expect(text.heading).toBe("A bank in two columns");
+  expect(text.paragraphs.map((p) => p.moves.length)).toEqual([2, 1]);
+  expect(text.paragraphs.flatMap((p) => p.moves).every((move) => move.done)).toBe(true);
+  expect(diagnostics).toEqual([]);
 });
 ```

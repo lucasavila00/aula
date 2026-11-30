@@ -29,7 +29,7 @@ test("a kit failure suggests the near value", async () => {
   await expect(rendered[4]).toMatchFileSnapshot("fixtures/errors/kit-fail.diagnostic.txt");
 });
 
-test("an engine rule with its own place keeps it, with the call as related", async () => {
+test("an engine rule names the line of its row", async () => {
   await expect(rendered[5]).toMatchFileSnapshot("fixtures/errors/empty-paragraph.diagnostic.txt");
 });
 
@@ -41,6 +41,10 @@ test("LaTeX that does not parse names the part at the chapter line", async () =>
   await expect(rendered[7]).toMatchFileSnapshot("fixtures/errors/bad-latex.diagnostic.txt");
 });
 
+test("a row made while a move runs names its line", async () => {
+  await expect(rendered[8]).toMatchFileSnapshot("fixtures/errors/row-in-move.diagnostic.txt");
+});
+
 test("an error while the entry module loads names the module line", async () => {
-  await expect(rendered[8]).toMatchFileSnapshot("fixtures/broken/diagnostic.txt");
+  await expect(rendered[9]).toMatchFileSnapshot("fixtures/broken/diagnostic.txt");
 });

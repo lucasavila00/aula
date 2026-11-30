@@ -24,13 +24,13 @@ pub struct ChapterRes {
 }
 
 impl ChapterRes {
-    /// The chapter, unless a callback of one of its own rows is running.
+    /// The chapter, unless one of its own updaters or animation functions is running.
     fn inner(&self, call: &str) -> Result<RefMut<'_, Chapter>, Diagnostic> {
         self.inner.try_borrow_mut().map_err(|_| {
             err(
-                "E-CHAPTER-REENTRANT",
-                format!("c.{call}: called from inside an updater or an animation function"),
-                Some("chapter rows run in the body, not in callbacks"),
+                "E-CHAPTER-ROW-IN-MOVE",
+                format!("s.{call}: called from inside an updater or an animation function"),
+                Some("an updater or an animation function changes only its objects: call it in the move"),
             )
         })
     }
@@ -174,8 +174,8 @@ impl GuestChapter for ChapterRes {
         run_time: f64,
     ) -> Result<(), Diagnostic> {
         let run_time =
-            seconds("c.play", "runTime", run_time, f64::MIN_POSITIVE, "a number of seconds > 0")?;
-        let anims = take_all("c.play", &anims)?;
+            seconds("s.play", "runTime", run_time, f64::MIN_POSITIVE, "a number of seconds > 0")?;
+        let anims = take_all("s.play", &anims)?;
         self.row("play", |s| {
             s.play(&place(&at), Play { anims, run_time });
             Ok(())
@@ -199,7 +199,7 @@ impl GuestChapter for ChapterRes {
     }
 
     fn wait(&self, at: Location, duration: f64) -> Result<(), Diagnostic> {
-        let duration = seconds("c.wait", "duration", duration, 0.0, "a number of seconds >= 0")?;
+        let duration = seconds("s.wait", "duration", duration, 0.0, "a number of seconds >= 0")?;
         self.row("wait", |s| {
             s.hold(&place(&at), duration);
             Ok(())

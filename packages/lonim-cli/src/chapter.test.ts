@@ -54,12 +54,12 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
   // The fake narrator starts the first paragraph right after the heading, before the heading
   // animation ends, so lint finds the first play late. (Vitest transforms the chapter module, so
   // its lines are not checked here; runner.test.ts checks them under plain Node.)
-  const linted = await buildChapter(capabilities, runner, project, 1, meta, { lint: true, text: text.text });
+  const linted = await buildChapter(capabilities, runner, project, 1, meta, { lint: true });
   expect(linted.diagnostics.map((d) => [d.severity, d.code, d.message])).toEqual([
-    ["warning", "W-LINT-LATE", "the code below this say starts 1.0s after its first word"],
+    ["warning", "W-LINT-LATE", "the move of this say starts 1.0s after its first word"],
   ]);
 
-  const built = await buildChapter(capabilities, runner, project, 1, meta, { text: text.text });
+  const built = await buildChapter(capabilities, runner, project, 1, meta);
   expect(built.ok).toBe(true);
   // The video covers the fake narration: 22 words at a quarter second.
   expect(built.frames).toBeGreaterThanOrEqual(Math.ceil(5.5 * 15));

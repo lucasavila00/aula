@@ -39,7 +39,7 @@ The process locks (`src/locks.ts`) are exclusive SQLite transactions on lock fil
 
 ## Design notes
 
-- Chapters use flat calls, not JSX. Each line has one `say`, `show` or `todo`, so `grep -n 'c\.say(' <chapter>.ts` prints the script and each finding has one line address. Animation is sequential and has state: each move changes the objects that the next move uses, and a JSX tree would need a closure for each move. Node runs `.ts` files as they are, but not `.tsx` files.
+- Chapters use flat calls, not JSX. A chapter is a list of rows that `rows` returns. Each line starts one `paragraph`, `say` or `show`, so `grep -n 'say("' <chapter>.ts` prints the script and each finding has one line address. The text and the notes are data, and each move is a function: lonim reads the text with no animation code. Animation is sequential and has state: the moves run in list order, and an object that a move makes for a later move is a `let` before the list. Node runs `.ts` files as they are, but not `.tsx` files.
 
 ## The narration
 
