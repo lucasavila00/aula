@@ -132,10 +132,6 @@ impl Anim {
         self.1 = Some(seconds);
         self
     }
-    /// The run time that was set, if one was.
-    pub fn given_run_time(&self) -> Option<f64> {
-        self.1
-    }
     /// The run time: the one that was set, or the default of the animation.
     pub fn length(&self) -> f64 {
         self.1.unwrap_or_else(|| self.0.default_run_time())

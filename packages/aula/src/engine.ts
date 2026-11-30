@@ -428,8 +428,8 @@ export interface AnimationOptions {
   rateFunc?: RateFunc;
   lagRatio?: number;
   remover?: boolean;
-  /** Seconds (Manim `run_time`). With none, the run time of `s.play`, or 1 second, or the length
-   * of a group. */
+  /** Seconds (Manim `run_time`): 1 by default, the length of its animations for a group. The
+   * `runTime` of `s.play` replaces it. */
   runTime?: number;
 }
 
@@ -755,9 +755,9 @@ export function Succession(...args: (Animations | AnimationOptions)[]): Animatio
   return anim("Succession", () => engine.succession(animations("Succession", items)), o);
 }
 /** Holds the picture for `runTime` seconds, as an animation (Manim `Wait`): a pause in a
- * `Succession`. With no `runTime`, the run time of `s.play`, or 1 second. */
-export function Wait(runTime?: number): Animation {
-  return anim("Wait", () => engine.wait(), runTime === undefined ? {} : { runTime });
+ * `Succession`. */
+export function Wait(runTime = 1): Animation {
+  return anim("Wait", () => engine.wait(), { runTime });
 }
 /** Plays the animations to their end at once, off stage (not in Manim). */
 export function settle(...items: Animations[]): void {
@@ -1386,9 +1386,8 @@ export class Scene {
     return placeIn(sites(), this.#file, this.#name);
   }
 
-  /** Plays animations together (Manim `self.play`) until the longest ends. `runTime` is the
-   * run time of the animations that have none. `rateFunc` and `lagRatio` replace the values of
-   * each animation, as in Manim. */
+  /** Plays animations together (Manim `self.play`) until the longest ends. `runTime`,
+   * `rateFunc` and `lagRatio` replace the values of every animation, as in Manim. */
   play(...args: (Animations | { runTime?: number; rateFunc?: RateFunc; lagRatio?: number })[]): void {
     const at = this.#place();
     const [items, o = {}] = split<Animations, { runTime?: number; rateFunc?: RateFunc; lagRatio?: number }>(args);

@@ -29,6 +29,9 @@ importers:
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
+      esbuild-wasm:
+        specifier: ^0.28.2
+        version: 0.28.2
       example-kit:
         specifier: workspace:*
         version: link:projects/kit
