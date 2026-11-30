@@ -34,7 +34,18 @@ const length = m.norm(m.sub(b, a)); // 3
 
 ## `animate`, updaters and trackers
 
-`mob.animate`, `mob.width`, `mob.height` and `mob.submobjects` work as in Manim. `mob.animate` chains each `Mobject` method that returns the mobject: `shift`, `scale`, `stretch`, `stretchToFitWidth`, `stretchToFitHeight`, `scaleToFitWidth`, `scaleToFitHeight`, `fitWidth`, `rotate`, `moveTo`, `nextTo`, `toCorner`, `toEdge`, `alignTo`, `replace`, `arrange`, `arrangeInGrid`, `setFill`, `setStroke`, `setColor`, `setOpacity`, `fade` and `become`. There is no `setWidth`: use `scaleToFitWidth` or `stretchToFitWidth`. `tsc` finds a method that the builder does not have. `mob.animate({ rateFunc, pathArc })` sets the options of the animation. `addUpdater`, `ValueTracker` and `alwaysRedraw` work as in Manim.
+`mob.animate`, `mob.width`, `mob.height` and `mob.submobjects` work as in Manim. `addUpdater`, `ValueTracker` and `alwaysRedraw` work as in Manim.
+
+`mob.animate` chains the methods of a mobject that return the mobject. They change a copy, and the animation morphs `mob` into the copy:
+
+- Position: `shift`, `moveTo`, `nextTo`, `toEdge`, `toCorner`, `alignTo`, `rotate`, `putStartAndEndOn`, `arrange`, `arrangeInGrid`.
+- Size: `scale`, `stretch`, `scaleToFitWidth`, `scaleToFitHeight`, `stretchToFitWidth`, `stretchToFitHeight`, `fitWidth`, `replace`.
+- Style: `setColor`, `setFill`, `setStroke`, `setOpacity`, `fade`.
+- Shape: `become`, `becomePointsOf`, `applyFunction`.
+
+There is no `setWidth` or `setHeight`: use `scaleToFitWidth` or `stretchToFitWidth`, and the same for the height. A method that returns a value, such as `getCenter()`, is not in the type of the builder. `tsc` finds a method that the builder does not have. At run time, a method that the mobject does not have is an error: `… is not a function`.
+
+`mob.animate({ rateFunc, lagRatio, pathArc, runTime })` sets the options of the animation, then chains the methods. The rate function is `smooth` by default. Refer to [Run times](#run-times). `tracker.animate` has only `setValue(value)` and `incrementValue(delta)`.
 
 ```ts
 const dot = m.Dot([0, 0]);
@@ -50,6 +61,42 @@ const grow = level.animate.setValue(2);
 ```ts
 const box = m.Square({ sideLength: 1 });
 m.settle(box.animate.moveTo([2, 0]));
+```
+
+## Fades and groups
+
+Every animation takes `rateFunc`, `lagRatio`, `remover` and `runTime`. `lagRatio` staggers the parts of the mobject. In a fade, a transform and `.animate`, the default 0 moves all the parts together. Refer to [Run times](#run-times) for `runTime`.
+
+| Call | Options |
+| --- | --- |
+| `m.FadeIn(mob, opts)` | `shift`: a vector. The mobject starts at its place minus `shift`, and moves to its place. `scale`: the size at the start, as a factor. The rate function is `smooth` by default. |
+| `m.FadeOut(mob, opts)` | `shift`: a vector. The mobject moves by `shift` while it fades. `scale`: the size at the end, as a factor. `targetPosition`: a point. The mobject moves its center to the point while it fades. At the end, the mobject is off the stage. |
+| `m.LaggedStart(...animations, opts)` | `lagRatio`: each animation starts when the one before it is this fraction done. The default is 0.05, as in Manim. `rateFunc`: the rate of the whole group. The default is `linear`. |
+| `m.AnimationGroup(...animations, opts)` | As `LaggedStart`, with `lagRatio` 0 by default: all together. |
+
+```ts
+const enter = m.FadeIn(label, { shift: m.UP, scale: 0.5 });
+const leave = m.FadeOut(coin, { targetPosition: [3, -2] });
+const cascade = m.LaggedStart(...bars.map((b) => m.GrowFromEdge(b, m.DOWN)), { lagRatio: 0.2 });
+```
+
+`s.fadeAll({ keep })` fades out each object on the stage, except the docked heading and the objects in `keep` (a mobject or an array of mobjects). The fade takes 0.5 seconds and advances the clock by 0.5 seconds. When no object leaves, it takes no time. `keep` is its only option.
+
+## Run times
+
+Run times are in seconds, as in Manim CE:
+
+- `runTime` is an option of each animation. An animation with no `runTime` plays for 1 second.
+- `s.play(...animations, { runTime })` sets the run time of the animations that have none. The play ends when its longest animation ends.
+- `AnimationGroup` plays each animation for its own run time. The group is as long as its longest animation.
+- `LaggedStart(...animations, { lagRatio })` starts each animation when the one before it is `lagRatio` done (default 0.05). The group ends when its last animation ends.
+- `Succession` plays the animations one after another, each for its own run time. `m.Wait(runTime)` is an animation that changes nothing: a pause in a `Succession`.
+- A `runTime` on a group (also from `s.play`) stretches the whole group to that time. The parts keep their proportions.
+
+```ts
+const bars = [m.GrowFromEdge(a, m.DOWN, { runTime: 2 }), m.GrowFromEdge(b, m.DOWN, { runTime: 0.5 })];
+s.play(m.AnimationGroup(...bars), m.FadeIn(label)); // 2 seconds: the label fades in 1 second
+s.play(m.Succession(m.FadeIn(c, { runTime: 0.5 }), m.Wait(1), m.Indicate(c, { runTime: 0.5 }))); // 2 seconds
 ```
 
 ## Formulas
@@ -105,25 +152,6 @@ const dim = listing.codeLines.submobjects.filter((line) => line !== body).map((l
 | Rate functions | `linear`, `smooth`, `rushInto`, `rushFrom`, `slowInto`, `doubleSmooth`, `thereAndBack` |
 | Vector helpers | `add`, `sub`, `mul`, `norm`, `lerp` |
 | Not in Manim | `Polyline`, `settle` |
-
-Each animation takes `{ rateFunc, lagRatio, remover, runTime }`. `FadeIn` also takes `{ shift, scale }`. `FadeOut` also takes `{ shift, scale, targetPosition }`.
-
-## Run times
-
-Run times are in seconds, as in Manim CE:
-
-- `runTime` is an option of each animation. An animation with no `runTime` plays for 1 second.
-- `s.play(...animations, { runTime })` sets the run time of the animations that have none. The play ends when its longest animation ends.
-- `AnimationGroup` plays each animation for its own run time. The group is as long as its longest animation.
-- `LaggedStart(...animations, { lagRatio })` starts each animation when the one before it is `lagRatio` done (default 0.05). The group ends when its last animation ends.
-- `Succession` plays the animations one after another, each for its own run time. `m.Wait(runTime)` is an animation that changes nothing: a pause in a `Succession`.
-- A `runTime` on a group (also from `s.play`) stretches the whole group to that time. The parts keep their proportions.
-
-```ts
-const bars = [m.GrowFromEdge(a, m.DOWN, { runTime: 2 }), m.GrowFromEdge(b, m.DOWN, { runTime: 0.5 })];
-s.play(m.AnimationGroup(...bars), m.FadeIn(label)); // 2 seconds: the label fades in 1 second
-s.play(m.Succession(m.FadeIn(c, { runTime: 0.5 }), m.Wait(1), m.Indicate(c, { runTime: 0.5 }))); // 2 seconds
-```
 
 Each name has a doc comment, which your editor shows. A name that `m` does not have is an error: `tsc` and `oxlint` find it.
 
