@@ -1,4 +1,4 @@
-// The examples of docs/api.md. Each region is one code block of the page.
+// The examples of docs/agents/api.md. Each region is one code block of the page.
 import { expect, test } from "vitest";
 import { m } from "@beff/aula";
 

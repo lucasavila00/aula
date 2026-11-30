@@ -1,5 +1,7 @@
 # Web app
 
+This page is the technical reference. For how the person watches the video, refer to [Watch the video](../humans/watch.md).
+
 The web app builds and plays the video of any project of a workspace in the browser. It has two builds of the same app:
 
 - **`aula web`** serves it for the workspace on your computer, with the workspace's files and a narration server.
@@ -16,7 +18,7 @@ The command prints the address (`http://127.0.0.1:<port>/`). It listens only on 
 
 ## The page
 
-The page lists the projects of the workspace's entry module. An open move (a `show` with no move function) holds the picture, so a draft plays as an animatic.
+The page lists the projects of the workspace's entry module. An open move (a `show` with no move function) holds the picture, so a script with open moves plays as an animatic.
 
 One click builds and plays the video in the page:
 

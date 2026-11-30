@@ -16,7 +16,7 @@ interface Context {
 }
 
 const MESSAGE =
-  "do not catch: throw the error where the problem is, with the fix in its message, and let the boundary report it (docs/development.md#errors)";
+  "do not catch: throw the error where the problem is, with the fix in its message, and let the boundary report it (docs/agents/development.md#errors)";
 
 export default {
   meta: { name: "aula" },

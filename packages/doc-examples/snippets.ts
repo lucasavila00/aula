@@ -18,9 +18,11 @@ export const PAGES = [
   "packages/aula-method/SKILL.md",
   "packages/aula-method/RULES.md",
   "packages/aula-method/REVIEW.md",
-  ...readdirSync(path.join(ROOT, "docs"))
-    .filter((f) => f.endsWith(".md"))
-    .map((f) => `docs/${f}`),
+  ...["humans", "agents"].flatMap((reader) =>
+    readdirSync(path.join(ROOT, "docs", reader))
+      .filter((f) => f.endsWith(".md"))
+      .map((f) => `docs/${reader}/${f}`),
+  ),
 ];
 
 export interface Block {

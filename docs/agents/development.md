@@ -1,6 +1,6 @@
 # Development
 
-This page is for people and agents that change aula itself. Read [AGENTS.md](../AGENTS.md) for the rules of this repository.
+This page is for people and agents that change aula itself. Read [AGENTS.md](../../AGENTS.md) for the rules of this repository.
 
 ## Setup
 
@@ -174,14 +174,14 @@ CI runs all of these in one job on each pull request and each push to `main`. Pu
 
 ## The documentation
 
-Each code block in the README, `docs/` and GUIDE.md, except `bash` blocks, is a copy of a checked file. A marker line before the block names the file: `<!-- snippet: <path>[#<fragment>] -->`. A fragment is a `// #region <name>` of the file, a top-level key of a JSON file, or top-level TypeScript declarations by name. `packages/doc-examples/docs.test.ts` checks the copies and the relative links. `packages/doc-examples` also holds the code examples that only the documentation uses. To write the copies again after a code change:
+Each code block in the README, `docs/humans/`, `docs/agents/` and GUIDE.md, except `bash` blocks, is a copy of a checked file. A marker line before the block names the file: `<!-- snippet: <path>[#<fragment>] -->`. A fragment is a `// #region <name>` of the file, a top-level key of a JSON file, or top-level TypeScript declarations by name. `packages/doc-examples/docs.test.ts` checks the copies and the relative links. `packages/doc-examples` also holds the code examples that only the documentation uses. To write the copies again after a code change:
 
 ```bash
 node packages/doc-examples/fill.ts
 ```
 
-Write the documentation in short, plain [Simplified Technical English](https://www.asd-ste100.org). The user pages (the README, the other pages in `docs/` and GUIDE.md) give what to call, its arguments, its result, its errors and their fixes, the commands and their outputs. Internals that contributors need go on this page.
+Write the documentation in short, plain [Simplified Technical English](https://www.asd-ste100.org). The pages in `docs/humans/` are for the person who asks for a video and watches it: they have no code. The pages for agents (the README, the other pages in `docs/agents/` and GUIDE.md) give what to call, its arguments, its result, its errors and their fixes, the commands and their outputs. Internals that contributors need go on this page.
 
 ## Releases
 
-All the published packages are one fixed version group in [changesets](../.changeset/README.md). Add a changeset (`pnpm changeset`) to each PR that changes a published package. A GitHub release runs `.github/workflows/publish.yml`: it builds the packages, then publishes them to npm with OIDC.
+All the published packages are one fixed version group in [changesets](../../.changeset/README.md). Add a changeset (`pnpm changeset`) to each PR that changes a published package. A GitHub release runs `.github/workflows/publish.yml`: it builds the packages, then publishes them to npm with OIDC.
