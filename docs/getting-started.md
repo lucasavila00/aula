@@ -7,9 +7,9 @@ You do not write the video yourself. You ask your coding agent for it, and the a
 | You | The agent |
 | --- | --- |
 | Give the subject and the sources. | Writes the script and the storyboard from the sources, and cites a source for each paragraph. |
-| Read the script, or listen to a draft in the browser. Ask for changes in plain words. | Has new reviewers check the text, and applies the changes. |
+| Read the script, or listen to the video in the browser. Ask for changes in plain words. | Has new reviewers check the text, and applies the changes. |
 | | Narrates, animates each chapter, has the frames reviewed, and polishes them. |
-| Watch the video. Ask for changes. | Renders the video, and changes the sentence or the picture that you name. |
+| Watch the video in the browser. Approve it, or ask for changes. | Changes the sentence or the picture that you name. Renders an MP4 file when you need one. |
 
 The agent follows the production skill of `@beff/aula-method`. The checks of aula, not the agent's word, decide when a step is done.
 
@@ -68,7 +68,7 @@ Write a short project skill in the skills folder of your agent (for Claude Code,
 - where the videos, the kit and your guide are;
 - what a source is, and how a paragraph names it;
 - extra review items, each blocking or polish;
-- your gates: how you approve the script (step 4) and the video (step 11). With no gate, the agent continues.
+- your gates: how you approve the script (step 4) and the video (step 10). With no gate, the agent continues.
 
 The project skill of this repository's example videos:
 
@@ -88,7 +88,7 @@ Read `packages/aula-method/SKILL.md` and do its steps. This file adds only the r
 - Step 1, sources: files of this repository, as paths from the repository root.
 - Step 2, more blocking items: each path in `sources` is a file. Each balance sheet obeys the accounting rule of GUIDE.md. A general mechanism is drawn on an unnamed institution.
 - Step 4, text gate: none.
-- Step 11, watch gate: a maintainer watches the video on the pull request that changes it.
+- Step 10, watch gate: a maintainer watches the video in `pnpm aula web` on the branch of the pull request that changes it.
 ```
 
 Refer to [How a project adds to this skill](../packages/aula-method/SKILL.md#how-a-project-adds-to-this-skill).
@@ -118,7 +118,7 @@ Read the script, with the line of each paragraph:
 pnpm aula script <project>
 ```
 
-Or listen to a draft in the browser:
+Or listen to the video in the browser:
 
 ```bash
 pnpm aula web
@@ -130,13 +130,15 @@ Ask for changes in plain words: "Say that the area is four times bigger, not twi
 
 ## Watch the video
 
-When the agent has animated and reviewed the pictures, it renders the video:
+When the agent has animated and reviewed the pictures, play the video again in `aula web`. When you like it, the video is done. Ask for changes in plain words: the agent knows where each sentence and each picture is.
+
+To get a file, for example to share the video, ask the agent for an MP4, or run:
 
 ```bash
 pnpm aula render <project> out/<project>.mp4
 ```
 
-`render` writes the video and its subtitles (`out/<project>.srt`). Watch it, and ask for changes. The agent knows where each sentence and each picture is.
+`render` writes the video and its subtitles (`out/<project>.srt`).
 
 ## Next steps
 

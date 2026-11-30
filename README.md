@@ -8,7 +8,7 @@ You tell your coding agent what the video must teach and where the facts come fr
 
 1. **You ask.** For example: "Make a 5-minute video that explains why doubling a square's side makes its area four times bigger. Use my notes in `notes/`."
 2. **The agent writes the script and the storyboard.** It follows aula's production skill: what the voice says, and under each sentence, what the viewer sees.
-3. **You review the script.** Read it, or listen to a draft in the browser with `aula web`. Ask for changes in plain words.
+3. **You review the script.** Read it, or listen to the video in the browser with `aula web`. Ask for changes in plain words.
 4. **The agent animates and checks.** aula's checks find problems that a person would see in the video: moves that come too fast, text that shows too briefly, things that overlap. The agent fixes them before you see the video.
 5. **You watch the video.** `aula render` writes the MP4 and its subtitles. Ask for changes; the agent knows where each sentence and picture is.
 
@@ -18,7 +18,7 @@ You tell your coding agent what the video must teach and where the facts come fr
 - **A production skill.** The steps from a subject to a finished video: write, review, narrate, animate, review the pictures, polish, render.
 - **Checks.** `aula check` reports each problem with its line and the fix.
 - **A voice.** The narration uses Kokoro and runs on your machine. The narration is the clock: each animation starts on the words that go with it.
-- **A renderer and a player.** `aula render` writes the video. `aula web` plays a draft in the browser and updates when the files change.
+- **A renderer and a player.** `aula web` plays the video in the browser and updates when the files change. `aula render` exports an MP4 when you need a file.
 - **Your own pictures.** Pictures you use again and again (a chart, a diagram, a character) go in a small kit of your own. [Kits](./docs/kits.md) shows how.
 
 ## What a chapter looks like

@@ -2,7 +2,7 @@
 
 The web app plays the videos of a workspace in the browser, with their narration. Use it to review the work of your agent.
 
-## Listen to a draft and watch
+## Watch the video
 
 ```bash
 pnpm aula web
@@ -10,10 +10,10 @@ pnpm aula web
 
 The command prints the address of a local page (`http://127.0.0.1:<port>/`). Open it. The page lists the videos of the workspace. One click builds and plays a video.
 
-1. **Listen to the script.** When the agent has written the script and the storyboard, play the video. You hear the narration. A picture that is not animated yet holds still, so the draft plays as an animatic.
+1. **Listen to the script.** When the agent has written the script and the storyboard, play the video. You hear the narration. A picture that is not animated yet holds still.
 2. **Ask for changes.** Tell the agent what to change in plain words: a sentence, a fact, the order of two ideas. The agent finds the line and changes it.
 3. **See the changes.** When a file changes, the page builds the video again, without a reload, and keeps the playback position. A chapter whose words did not change keeps its narration.
-4. **Watch the animated video.** When the agent has animated the pictures, play the video again, or watch the MP4 that `aula render` writes.
+4. **Watch the animated video.** When the agent has animated the pictures, play the video again. When you like it, the video is done. `aula render` exports an MP4 file only when you need one.
 
 When a build fails, the page shows the problem with the file and the line, as the CLI does. Give it to the agent.
 

@@ -12,4 +12,4 @@ Read `packages/aula-method/SKILL.md` and do its steps. This file adds only the r
 - Step 1, sources: files of this repository, as paths from the repository root.
 - Step 2, more blocking items: each path in `sources` is a file. Each balance sheet obeys the accounting rule of GUIDE.md. A general mechanism is drawn on an unnamed institution.
 - Step 4, text gate: none.
-- Step 11, watch gate: a maintainer watches the video on the pull request that changes it.
+- Step 10, watch gate: a maintainer watches the video in `pnpm aula web` on the branch of the pull request that changes it.

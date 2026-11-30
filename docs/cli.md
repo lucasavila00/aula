@@ -1,6 +1,6 @@
 # CLI
 
-This page is for the agent that makes the video. A person usually runs only `aula web`, to listen to a draft, and `aula render`. Refer to [Getting started](./getting-started.md).
+This page is for the agent that makes the video. A person usually runs only `aula web`, to watch the video, and sometimes `aula render`, to export a file. Refer to [Getting started](./getting-started.md).
 
 The `aula` command is in `@beff/aula-cli`. Run it in a workspace as `pnpm aula <command>`. `pnpm aula help` prints the usage.
 
