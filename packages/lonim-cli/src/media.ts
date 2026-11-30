@@ -49,17 +49,22 @@ export function subtitles(narration: Narration): string {
 
 const signed = (x: number): string => `${x >= 0 ? "+" : ""}${x.toFixed(2)}`;
 
-/** Checks each chapter video's length against the narration, joins them, muxes the audio and
- * subtitles and checks sync: `video-silent{suffix}.mp4` and `video{suffix}.mp4` in `directory`.
- * Returns the final video. */
+/** Checks each chapter video's length against the narration, joins them (in the folder `work`),
+ * muxes the narration audio `audio` and the subtitles, and checks sync. Writes the subtitles to
+ * `subtitles` and the video to `video`. */
 export async function assemble(
   capabilities: Capabilities<FsCapability | LogCapability | SpawnCapability>,
-  directory: string,
-  narration: Narration,
-  videos: readonly string[],
-  fps: number,
-  suffix: string,
-): Promise<string> {
+  options: {
+    work: string;
+    narration: Narration;
+    audio: string;
+    videos: readonly string[];
+    fps: number;
+    video: string;
+    subtitles: string;
+  },
+): Promise<void> {
+  const { work, narration, videos, fps } = options;
   const lengths = await Promise.all(videos.map((v) => duration(capabilities, v)));
   for (const [index, video] of videos.entries()) {
     const expected = expectedFrames(narration, index, fps) / fps;
@@ -69,14 +74,16 @@ export async function assemble(
       throw new Error(`${name}: ${actual.toFixed(3)}s rendered, ${expected.toFixed(3)}s expected`);
     }
   }
-  const concat = path.join(directory, `concat${suffix}.txt`);
+  const concat = path.join(work, "concat.txt");
   await capabilities.fs.writeFile(concat, videos.map((v) => `file '${v}'\n`).join(""));
-  const srt = path.join(directory, "subtitles.srt");
+  const srt = options.subtitles;
+  await capabilities.fs.mkdir(path.dirname(srt), { recursive: true });
+  await capabilities.fs.mkdir(path.dirname(options.video), { recursive: true });
   await capabilities.fs.writeFile(srt, subtitles(narration));
-  const silent = path.join(directory, `video-silent${suffix}.mp4`);
+  const silent = path.join(work, "video-silent.mp4");
   await ffmpeg(capabilities, ["-f", "concat", "-safe", "0", "-i", concat, "-c", "copy", silent]);
-  const final = path.join(directory, `video${suffix}.mp4`);
-  const audio = path.join(directory, "narration.wav");
+  const final = options.video;
+  const audio = options.audio;
   await ffmpeg(capabilities, [
     "-i",
     silent,
@@ -112,5 +119,4 @@ export async function assemble(
   if (Math.abs(diff) > 1 / fps) {
     throw new Error(`Out of sync: video and audio differ by more than one frame (${final})`);
   }
-  return final;
 }

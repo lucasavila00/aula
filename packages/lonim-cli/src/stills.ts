@@ -45,7 +45,7 @@ function moveStart(p: Paragraph, m: Paragraph["moves"][number]): number {
 
 /** One review still. */
 export interface Still {
-  /** `s<chapter>-L<line>` (`s00` for the title card). */
+  /** `L<line>`, the line of the move in its chapter module (`title` for the title card). */
   name: string;
   /** The chapter (0 is the title card). */
   chapter: number;
@@ -68,7 +68,7 @@ export function stillTimes(narration: Narration, texts: readonly ChapterText[]):
     const start = speechStart(title) / rate;
     const end = title.end_frame / rate;
     stills.push({
-      name: "s00",
+      name: "title",
       chapter: 0,
       cue: 0,
       place: null,
@@ -88,7 +88,7 @@ export function stillTimes(narration: Narration, texts: readonly ChapterText[]):
         const t = at[i] ?? end;
         const following = at[i + 1] ?? end;
         stills.push({
-          name: `s${String(chapter).padStart(2, "0")}-L${String(m.place.line).padStart(4, "0")}`,
+          name: `L${String(m.place.line).padStart(4, "0")}`,
           chapter,
           cue: k + 1,
           place: m.place,
@@ -114,7 +114,7 @@ async function clear(
 }
 
 /** The PNG files of `folder`, sorted. */
-export async function pngs(capabilities: Capabilities<FsCapability>, folder: string): Promise<string[]> {
+async function pngs(capabilities: Capabilities<FsCapability>, folder: string): Promise<string[]> {
   let names: string[];
   try {
     names = await capabilities.fs.readdir(folder);

@@ -1,16 +1,16 @@
 # Narration
 
-`lonim narrate` and `lonim build` speak the script with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) v1.0 and the British English voice `bf_emma`. The narration is the clock of the chapters.
+`lonim narrate`, `lonim preview` and `lonim render` speak the script with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) v1.0 and the British English voice `bf_emma`. The narration is the clock of the chapters.
 
 ## The script
 
 The narration speaks the title, then for each chapter its heading and its paragraphs. A paragraph is its `say` texts joined with one space. A heading without a final mark ends with a period.
 
-`narrate` writes `narration.wav` and `narration.meta.json` (the word timings) to `<output>/<slug>/`.
+`narrate` writes the audio and the word times to lonim's cache folder, keyed by the spoken text. When the cache has the narration of the current text, `narrate` does nothing. Refer to [CLI](./cli.md#files).
 
 ## Requirements
 
-- The first narration downloads the Kokoro model files into `.cache/lonim/models/` in the workspace root.
+- The first narration downloads the Kokoro model files into the `models/` folder of lonim's cache folder. Refer to [CLI](./cli.md#files).
 - On Apple Silicon, [uv](https://docs.astral.sh/uv/) is on the `PATH`, and uv can get Python 3.11 or later. lonim does not install uv. On first use, uv makes the environment of the MLX model.
 - On other machines, narration needs only Node.
 

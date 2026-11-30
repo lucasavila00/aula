@@ -55,7 +55,7 @@ One TypeScript pipeline, `@beff/lonim-narration` (`packages/lonim-narration`), d
 - `script.ts`: each cue is spoken alone. Headings use speed 0.9. The body uses speed 1.0. Each cue of the engine's script gives its silences: its lead-in (`lead_in`) and the pause after it (`pause`). The engine's estimate uses the same silences.
 - `model.ts`: the pinned model files (`onnx-community/Kokoro-82M-v1.0-ONNX-timestamped`, full precision, the `bf_emma` voice).
 
-The CLI writes the script to `<output>/<slug>/script.json`: one cue for the title, then for each chapter one cue for its heading and one cue for each paragraph. Each cue has its `text`, its `kind` (`title`, `heading` or `paragraph`) and the chapter line of its row (`place`).
+The CLI writes the script to `script.json`, in the narration folder of the cache: one cue for the title, then for each chapter one cue for its heading and one cue for each paragraph. Each cue has its `text`, its `kind` (`title`, `heading` or `paragraph`) and the chapter line of its row (`place`).
 
 The model call of the CLI (`packages/lonim-cli/src/kokoro.ts`):
 
@@ -153,7 +153,7 @@ pnpm test                  # cargo test, Vitest, then the narration's reproducib
 pnpm check                 # format, typecheck, lint, DIY, knip, then pnpm test
 pnpm knip                  # unused files, exports, types and dependencies of the TypeScript packages
 cargo shear                # unused dependencies of the Rust crates
-pnpm lonim validate
+pnpm lonim check
 pnpm test:web              # Playwright, against the examples
 ```
 

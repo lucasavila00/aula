@@ -15,7 +15,7 @@
 
 ## Work
 
-- Check a change to one chapter with `lonim chapter` stills and `lonim lint`. Build a whole video only when someone will watch it, or when an engine change affects every chapter.
+- Check a change to one chapter with `lonim check <project> <chapter>` and `lonim preview` stills. Build a whole video only when someone will watch it, or when an engine change affects every chapter.
 - Do not write wait or poll loops. Run a command in the foreground, or in the background and wait for its completion notice. The heavy lock makes heavy jobs wait.
 - Push and let CI run the test suites. Run tests locally to debug a failure.
 - Each code block in the docs is a copy of a checked file. After a code change, run `node packages/doc-examples/fill.ts` (refer to [Development](docs/development.md#the-documentation)).

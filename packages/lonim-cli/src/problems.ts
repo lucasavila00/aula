@@ -16,11 +16,6 @@ export function error(message: string, more: { location?: Location; hint?: strin
   return { severity: "error", message, ...more, stack: [], related: [] };
 }
 
-/** A warning diagnostic. */
-export function warning(message: string, more: { location?: Location; hint?: string } = {}): Diagnostic {
-  return { severity: "warning", message, ...more, stack: [], related: [] };
-}
-
 /** True for an error. */
 export const isError = (d: Diagnostic): boolean => d.severity === "error";
 

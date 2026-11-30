@@ -13,8 +13,6 @@ import type { SpeakRequest } from "./web/types.ts";
 interface LonimConfig {
   /** The entry module: its default export lists the projects. */
   entry: string;
-  /** The output folder: one subfolder per project. */
-  output: string;
   /** The module (specifier, resolved from this folder) whose `theme` export styles the chrome. */
   theme: string;
 }
@@ -72,24 +70,24 @@ export interface NarrationMeta {
  * floats) and each token's duration in frames, or a failure. */
 export type MlxAnswer = { audio: string; durations: number[] } | { error: string };
 
-/** The `--json` document of a command that prints diagnostics. */
-export interface DiagnosticsDocument {
-  command: string;
-  project: string | null;
-  diagnostics: DiagnosticJson[];
-  summary: { errors: number; warnings: number };
+/** One project in `check --json`. */
+export interface CheckProject {
+  project: string;
+  errors: number;
+  warnings: number;
+  /** The number of open moves: `show(note)` with no move function. */
+  open: number;
+  /** Where the word times come from: the narration of the current text, or an estimate. */
+  clock: "narration" | "estimate";
+  /** The length of the narration (or of its estimate), in seconds. */
+  narrationSeconds: number;
 }
 
-/** `check --json`: with the number of open moves and the narration length line. */
-export type CheckDocument = DiagnosticsDocument & {
-  open: number;
-  narration: string;
-};
-
-/** `validate --json`: with one row per project. */
-export type ValidateDocument = DiagnosticsDocument & {
-  projects: { project: string; errors: number; warnings: number; open: number }[];
-};
+/** `check --json`: the same shape for one project and for all projects. */
+export interface CheckDocument {
+  diagnostics: DiagnosticJson[];
+  projects: CheckProject[];
+}
 
 export const Parsers = parse.buildParsers<{
   PackageJson: PackageJson;

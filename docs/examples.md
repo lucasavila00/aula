@@ -1,12 +1,12 @@
 # Examples
 
-The examples are in [`packages/example-videos`](../packages/example-videos). The `first-video` examples use only `m`. The other examples use the components of the example kit, [`packages/example-kit`](../packages/example-kit). The small examples use the core rows only: `paragraph()`, `say` and `show`. `pnpm lonim validate` checks all of them in CI.
+The examples are in [`packages/example-videos`](../packages/example-videos). The `first-video` examples use only `m`. The other examples use the components of the example kit, [`packages/example-kit`](../packages/example-kit). The small examples use the core rows only: `paragraph()`, `say` and `show`. `pnpm lonim check` checks all of them in CI.
 
 | Example | Folder | What it shows |
 | --- | --- | --- |
 | `first-video-draft` | [`examples/first-video-draft`](../packages/example-videos/examples/first-video-draft) | The first example of the docs, as a script with storyboard notes and open moves. It uses only `m` and the chapter calls. |
 | `first-video` | [`examples/first-video`](../packages/example-videos/examples/first-video) | The same script, finished, with only `m`. |
-| `two-columns-draft` | [`examples/two-columns-draft`](../packages/example-videos/examples/two-columns-draft) | A script with storyboard notes and no animation code: each move is an open `show(note)`. `lonim web` plays it as an animatic. `lonim lint` and `lonim build` stop on the open moves. |
+| `two-columns-draft` | [`examples/two-columns-draft`](../packages/example-videos/examples/two-columns-draft) | A script with storyboard notes and no animation code: each move is an open `show(note)`. `lonim web` plays it as an animatic. `lonim render` stops on the open moves. |
 | `two-columns` | [`examples/two-columns`](../packages/example-videos/examples/two-columns) | The same script, finished: each `show` has its move function. It is a few seconds of video. |
 | `equity-formula` | [`examples/equity-formula`](../packages/example-videos/examples/equity-formula) | Formulas: `m.MathTex` with `texToColorMap`, `Write`, and `TransformMatchingTex` with a `pathArc`. |
 | `bank-funding-and-solvency` | [`projects/bank-funding-and-solvency`](../packages/example-videos/projects/bank-funding-and-solvency) | A full video of five chapters. It shows one recurring metaphor (the balance sheet) through a bank run, deposit insurance, the loss order and a court case, and it ends with a recap. It also shows kit checks: each paragraph is `kit.paragraph({ sources, mechanism, labels })`, the example kit's paragraph check (refer to [Kits](./kits.md#editorial-rules)). |

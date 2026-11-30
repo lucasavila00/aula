@@ -3,7 +3,6 @@
   "packageManager": "pnpm@10.34.9",
   "lonim": {
     "entry": "packages/example-videos/index.ts",
-    "output": "output",
     "theme": "example-kit"
   },
   "scripts": {

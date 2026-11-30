@@ -10,8 +10,6 @@ const pages = 8766;
 //   choose a narration server in the settings and answer it with a fake narrator.
 export default defineConfig({
   testDir: "tests",
-  // The examples build from scratch: their outputs go first.
-  globalSetup: "./clean.ts",
   // One build from scratch: Kokoro narration takes a while.
   timeout: 5 * 60_000,
   workers: 1,

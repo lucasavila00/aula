@@ -2,14 +2,15 @@
 // made by `defineProject` (in @beff/lonim), with its chapters in order.
 //
 // The workspace root is the nearest folder, from the working directory upward, whose
-// `package.json` has an "lonim" field: {"entry": <module>, "output": <folder>, "theme":
-// <module>}, paths relative to that folder. The entry module's default export is the list of
-// the workspace's projects. Outputs, lock files and the file names in diagnostics are relative
-// to the workspace root; the CLI runs from it.
+// `package.json` has an "lonim" field: {"entry": <module>, "theme": <module>}, paths relative to
+// that folder. The entry module's default export is the list of the workspace's projects. Lock
+// files and the file names in diagnostics are relative to the workspace root; the CLI runs from
+// it.
 //
 // A command names a project by the slug of its title, and a chapter by its name.
-// The title card (`title`) has no chapter: its heading is the project title. All outputs of a
-// project go to `<output>/<slug>/`.
+// The title card (`title`) has no chapter: its heading is the project title. The work files of
+// a project (the narration, the Lottie files and chapter videos) go to its cache folder
+// `<cache>/<slug>/` (cache.ts); a result goes to the path that the command takes.
 
 import path from "node:path";
 
@@ -18,6 +19,7 @@ import type { Capabilities } from "@beff/diy";
 import type { ProjectDefinition, ChapterDefinition } from "@beff/lonim";
 import { chapterNames, slugOf } from "@beff/lonim/run";
 import type { FsCapability } from "./capabilities.ts";
+import { workspaceCache } from "./cache.ts";
 import { Parsers } from "./parsers.ts";
 
 /** A workspace: absolute paths, and the specifier of its theme module (resolved from `root`). */
@@ -25,7 +27,8 @@ export interface Workspace {
   root: string;
   /** The entry module: its default export lists the projects. */
   entry: string;
-  output: string;
+  /** The cache folder of the workspace (cache.ts): one subfolder for each project. */
+  cache: string;
   theme: string;
 }
 
@@ -35,7 +38,7 @@ export interface Project {
   file: string;
   /** The folder of that module. */
   folder: string;
-  /** The slug of the title: the project's name in commands and outputs. */
+  /** The slug of the title: the project's name in commands and in its cache folder. */
   slug: string;
   /** The project title (chapter 0). */
   title: string;
@@ -47,8 +50,8 @@ export interface Project {
   modules: string[];
   /** The chapter names in narration order: the title card, then `NN-<heading slug>`. */
   names: string[];
-  /** The output folder `<output>/<slug>`. */
-  output: string;
+  /** The cache folder of the project, `<cache>/<slug>`: its work files. */
+  cache: string;
 }
 
 /** A project of an imported entry module: with its chapters, chapter 1 first. */
@@ -66,8 +69,13 @@ export async function exists(capabilities: Capabilities<FsCapability>, file: str
   }
 }
 
-/** The workspace of `cwd`: the nearest folder upward whose package.json has an "lonim" field. */
-export async function findWorkspace(capabilities: Capabilities<FsCapability>, cwd: string): Promise<Workspace> {
+/** The workspace of `cwd`: the nearest folder upward whose package.json has an "lonim" field.
+ * Its cache folder is in `cacheRoot`, lonim's user cache folder (cache.ts). */
+export async function findWorkspace(
+  capabilities: Capabilities<FsCapability>,
+  cwd: string,
+  cacheRoot: string,
+): Promise<Workspace> {
   for (let dir = cwd; ; dir = path.dirname(dir)) {
     const file = path.join(dir, "package.json");
     if (await exists(capabilities, file)) {
@@ -80,7 +88,7 @@ export async function findWorkspace(capabilities: Capabilities<FsCapability>, cw
       const parsed = Parsers.PackageJson.safeParse(data);
       if (!parsed.success) {
         throw new Error(
-          `${file}: the "lonim" field must be {"entry": <module that lists the projects>, "output": <folder>, "theme": <module with a \`theme\` export>}, paths relative to this folder`,
+          `${file}: the "lonim" field must be {"entry": <module that lists the projects>, "theme": <module with a \`theme\` export>}, paths relative to this folder`,
         );
       }
       const config = parsed.data.lonim;
@@ -88,14 +96,14 @@ export async function findWorkspace(capabilities: Capabilities<FsCapability>, cw
         return {
           root: dir,
           entry: path.resolve(dir, config.entry),
-          output: path.resolve(dir, config.output),
+          cache: workspaceCache(cacheRoot, dir),
           theme: config.theme,
         };
       }
     }
     if (path.dirname(dir) === dir) {
       throw new Error(
-        `No lonim workspace in ${cwd} or above: add an "lonim" field to the workspace's package.json: {"entry": "videos.ts", "output": "narration", "theme": "<module with a \`theme\` export>"}`,
+        `No lonim workspace in ${cwd} or above: add an "lonim" field to the workspace's package.json: {"entry": "videos.ts", "theme": "<module with a \`theme\` export>"}`,
       );
     }
   }
@@ -108,7 +116,7 @@ function relative(workspace: Pick<Workspace, "root">, file: string): string {
 
 /** The projects of the entry module's default export, `definitions` (checked by the caller). */
 export function projectsOf(
-  workspace: Pick<Workspace, "root" | "output">,
+  workspace: Pick<Workspace, "root" | "cache">,
   definitions: readonly ProjectDefinition[],
 ): LoadedProject[] {
   const out: LoadedProject[] = [];
@@ -130,7 +138,7 @@ export function projectsOf(
       modules: d.chapters.map((c) => c.place.file),
       chapters: d.chapters,
       names: chapterNames(d),
-      output: path.join(workspace.output, slug),
+      cache: path.join(workspace.cache, slug),
     });
   }
   return out;
@@ -149,25 +157,6 @@ export function pickProject<P extends Project>(projects: readonly P[], name: str
 export function header(project: Project): string {
   const body = project.storyboard.trim();
   return body === "" ? `# ${project.title}\n` : `# ${project.title}\n\n${body}\n`;
-}
-
-/** Writes `text` into the project's output folder as `file` if it changed; returns its path. */
-export async function writeOutput(
-  capabilities: Capabilities<FsCapability>,
-  project: Project,
-  file: string,
-  text: string,
-): Promise<string> {
-  const target = path.join(project.output, file);
-  await capabilities.fs.mkdir(path.dirname(target), { recursive: true });
-  let old: string | null = null;
-  try {
-    old = await capabilities.fs.readFile(target, "utf8");
-  } catch {
-    old = null;
-  }
-  if (old !== text) await capabilities.fs.writeFile(target, text);
-  return target;
 }
 
 /** The chapter index of `name`: a chapter name such as `02-the-run`, or `title`. */

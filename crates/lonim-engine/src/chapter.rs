@@ -404,7 +404,7 @@ impl Chapter {
     }
 
     /// An open move (a `show` with no move function): its text is the storyboard note.
-    /// `lonim lint` and `lonim render` stop while one is open.
+    /// It runs as a hold; `lonim render` stops while one is open.
     pub fn open(&mut self, place: &Place, note: &str) -> Result<(), Diagnostic> {
         let place = self.here(place);
         self.note(place, note, false)

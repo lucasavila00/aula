@@ -25,10 +25,10 @@ jobs:
           enable-cache: true
           prune-cache: false
           cache-dependency-glob: packages/lonim-cli/narration/uv.lock
-      # Narration downloads Kokoro v1.0 on first use, into .cache/lonim/models.
+      # Narration downloads Kokoro v1.0 on first use, into the models folder of lonim's user cache.
       - uses: actions/cache@v4
         with:
-          path: .cache/lonim/models/kokoro-v1.0-timestamped
+          path: ~/.cache/lonim/models/kokoro-v1.0-timestamped
           key: kokoro-v1.0-timestamped-dd4401a9add81ac692d20e240d22ec9dda82cc29
       # The CLI encodes the videos and the narration MP3 with ffmpeg.
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
@@ -57,8 +57,8 @@ jobs:
           pnpm knip
       # cargo test, Vitest, then the narration's reproducibility test: the command agents run.
       - run: pnpm test
-      # Every chapter of every project and example runs: check, and lint when narrated.
-      - run: pnpm lonim validate
+      # Every chapter of every project and example runs, with every check and no frames.
+      - run: pnpm lonim check
       - name: Pack the npm packages
         run: |
           pnpm --filter @beff/lonim build

@@ -1,7 +1,7 @@
 //! The one diagnostic format of the lonim tools.
 //!
 //! Every problem that a tool reports is a [`Diagnostic`]: JS errors in chapters and kit
-//! files, engine rule violations, `check`, `lint`, `validate`, and build and web
+//! files, engine rule violations, `check`, and render and web
 //! failures. Agents read them, so each one is plain text: the severity, what is wrong,
 //! the place, the source line with a caret, and the fix:
 //!
@@ -17,8 +17,7 @@
 
 use std::fmt;
 
-/// Error or warning. Errors stop a build and fail `validate`; warnings are lint
-/// findings that block review.
+/// Error or warning. Errors stop a render and fail `check`; warnings are advice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Severity {
     /// The chapter, project or command is wrong.

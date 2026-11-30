@@ -6,6 +6,7 @@
 
 import { spawn } from "node:child_process";
 import * as fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
@@ -13,9 +14,10 @@ import { FILES, REVISION } from "@beff/lonim-narration";
 import { expect, test } from "vitest";
 
 import type { FsCapability, LogCapability, SpawnCapability } from "./capabilities.ts";
+import { userCache } from "./cache.ts";
 import { createKokoro } from "./kokoro.ts";
 
-const MODELS = ".cache/lonim/models";
+const MODELS = path.join(userCache(process.platform, os.homedir(), process.env), "models");
 const SENTENCE = "A bank lends the deposits of savers to borrowers, plus interest.";
 
 const capabilities = Capabilities.create<FsCapability | LogCapability | SpawnCapability>({
