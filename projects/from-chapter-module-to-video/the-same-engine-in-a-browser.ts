@@ -262,7 +262,7 @@ export default defineChapter({
       say`A chapter whose words did not change keeps its narration.`,
 
       paragraph`the GitHub Pages build is the same app with no server: it opens a folder and narrates with WebGPU.`({
-        sources: [PAGES, WEB, "packages/aula-web-pages/src/folder.ts"],
+        sources: [PAGES, WEB, "packages/aula-web-pages/src/files.ts"],
       }),
       say`The GitHub Pages build is the same app with no server. You open a workspace folder, and WebGPU speaks.`,
       show`the server box and its arrows leave; a grey folder block connects to the browser with one arrow`((s) => {
