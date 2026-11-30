@@ -42,8 +42,6 @@ export interface Project {
   slug: string;
   /** The project title (chapter 0). */
   title: string;
-  /** The source article. */
-  article: string;
   /** The storyboard header. */
   storyboard: string;
   /** The file of each chapter module, chapter 1 first. */
@@ -123,7 +121,6 @@ export function projectsOf(
       folder: path.dirname(d.place.file),
       slug,
       title: d.title,
-      article: d.article,
       storyboard: d.storyboard,
       modules: d.chapters.map((c) => c.place.file),
       chapters: d.chapters,

@@ -1076,8 +1076,6 @@ const PROJECT = Symbol("aula.project");
 export interface ProjectFields {
   /** The project title: the title card (chapter 0) and, as a slug, the project's name. */
   title: string;
-  /** The source article: it sets the topic and scope. */
-  article: string;
   /** The storyboard header: recurring objects, symbols and colour rules. */
   storyboard?: string;
   /** The chapters, in order: the default exports of their chapter modules. */
@@ -1091,7 +1089,7 @@ export interface ProjectDefinition extends Required<ProjectFields> {
   readonly place: Location;
 }
 
-/** `export default defineProject({ title, article, storyboard, chapters })`: one
+/** `export default defineProject({ title, storyboard, chapters })`: one
  * project. Makes no engine call. */
 export function defineProject(fields: ProjectFields): ProjectDefinition {
   const place = definePlace();

@@ -17,7 +17,7 @@ pnpm install
 
 | Folder | Contents |
 | --- | --- |
-| `packages/aula` | `@beff/aula` (published): the TypeScript layer over the generated engine component, and GUIDE.md. |
+| `packages/aula` | `@beff/aula` (published): the TypeScript layer over the generated engine component. |
 | `packages/aula-cli` | `@beff/aula-cli` (published): the CLI and its commands, media, the renderer, the locks and the web server (`src/`), the built web app (`web/app/`), and the MLX model runner of the narration (`narration/`, a uv project). |
 | `packages/aula-narration` | `@beff/aula-narration` (published): the narration pipeline that the CLI and the web app share. |
 | `packages/aula-app` | The web app, in TypeScript (private): the player, the in-browser build, the settings, the narrators and the stylesheet (Tailwind CSS). It has no entry file. See [Web app](./web.md). |
@@ -25,9 +25,8 @@ pnpm install
 | `packages/aula-web-pages` | The web app's GitHub Pages build (private): its entry file and its folder files module. `pnpm --filter aula-web-pages build` builds it into `dist/`. |
 | `packages/aula-method` | `@beff/aula-method` (published): the framework over the core. SKILL.md, RULES.md, REVIEW.md and the checks of `paragraph`. No core package imports it: a lint rule in `.oxlintrc.json` fails on such an import. |
 | `packages/web-tests` | The Playwright tests of the web player (private). |
-| `packages/doc-examples` | The checks of this documentation, and the code examples that only the documentation uses (private). |
-| `projects` | The example videos (private), one folder for each project, and `index.ts`, which lists them. Refer to [Examples](./examples.md). |
-| `projects/kit` | An example userspace kit (private). |
+| `projects` | The example videos (private), one folder for each project, and `index.ts`, which lists them. `skills/example-video/SKILL.md` is the example of a project skill. Refer to [Examples](./examples.md). |
+| `projects/kit` | An example userspace kit (private), and GUIDE.md: the example of a project guide. |
 | `crates/` | The Rust engine (`aula-core`, `aula-engine`, `aula-diagnostic`, `aula-lottie`, `aula-project`), the engine component (`aula-wasm`, with its WIT package `aula:engine`), and the renderer component (`aula-render`, with its WIT package `aula:render`). `.cargo/config.toml` turns on WebAssembly SIMD for both components. |
 
 ## The pipeline
@@ -67,7 +66,6 @@ On the example video (6.1 minutes of audio, Apple A18 Pro), MLX takes 65 seconds
 
 `narration.meta.json` keeps the cues, the chapters and the word times, in audio samples. The estimate from the text has `"estimated": true`:
 
-<!-- snippet: packages/aula-cli/src/parsers.ts#NarrationWord,NarrationCue,NarrationChapter,NarrationMeta -->
 ```ts
 /** One spoken word of a cue. */
 interface NarrationWord {
@@ -154,7 +152,7 @@ An error is one of two kinds:
 - **A failure that goes up to the top.** The code where it happens throws it, with its message and its fix (`fault(message, fix)` of `@beff/aula/errors` throws an `AulaError`), or lets the library's own error go (a file that is not there, JSON that does not parse, a program that is not on the PATH). Nothing between that place and the one top-level handler of the process touches it: no catch, no `Either`, no new message.
 - **A failure that a caller handles.** The function that finds it returns an `Either` (the type of `@beff/aula/errors`: `{ _tag: "Left"; left: E } | { _tag: "Right"; right: A }`, fp-ts's layout, with no library), or `null` when the failure needs no message, and the caller branches. For example, `check` reports the chapter errors as its findings, `render` reports a chapter that failed and draws the others, a lock that another process holds makes the heavy lock wait, and the app's build shows an error of the workspace's code until the next edit.
 
-Each process has one top-level handler: the CLI entry, the render child, the `aula web` request handler and the narrator worker. The app has none: its `error` and `unhandledrejection` listeners show the error on the page. Chapter, kit and theme code is not aula code: `packages/aula/src/user-code.ts` runs it, and changes its throw into a `Left` that becomes a diagnostic at its line. A platform API that reports a failure that a caller handles only by a throw has one adapter that catches at the call: `tryLock` (SQLite's `SQLITE_BUSY`), `bundle` (esbuild's messages), the folder picker of the Pages build (a closed picker), the saved settings (JSON that does not parse gives the defaults), and Web Audio's `resume()`. The rule `aula/no-catch` (`scripts/lint-plugin.ts`) rejects a `catch`, a `.catch(`, a `.then(onDone, onFail)` and `Promise.allSettled` in every other file. Its `files` option in `.oxlintrc.json` lists the files that may catch: a new catch needs a change to that list.
+Each process has one top-level handler: the CLI entry, the render child, the `aula web` request handler and the narrator worker. The app has none: its `error` and `unhandledrejection` listeners show the error on the page. Chapter, kit and theme code is not aula code: `packages/aula/src/user-code.ts` runs it, and changes its throw into a `Left` that becomes a diagnostic at its line. A platform API that reports a failure that a caller handles only by a throw has one adapter that catches at the call: `tryLock` (SQLite's `SQLITE_BUSY`), `bundle` (esbuild's messages), the folder picker of the Pages build (a closed picker), the saved settings (JSON that does not parse gives the defaults), and Web Audio's `resume()`. The rule `aula/no-catch` (`scripts/lint-plugin.ts`) rejects every other `catch` and `.catch(`. Each of these has an `oxlint-disable-next-line aula/no-catch -- <why>` comment.
 
 ## Checks
 
@@ -179,13 +177,7 @@ CI runs all of these in one job on each pull request and each push to `main`. Pu
 
 ## The documentation
 
-Each code block in the README, `docs/humans/`, `docs/agents/` and GUIDE.md, except `bash` blocks, is a copy of a checked file. A marker line before the block names the file: `<!-- snippet: <path>[#<fragment>] -->`. A fragment is a `// #region <name>` of the file, a top-level key of a JSON file, or top-level TypeScript declarations by name. `packages/doc-examples/docs.test.ts` checks the copies and the relative links. `packages/doc-examples` also holds the code examples that only the documentation uses. To write the copies again after a code change:
-
-```bash
-node packages/doc-examples/fill.ts
-```
-
-Write the documentation in short, plain [Simplified Technical English](https://www.asd-ste100.org). The pages in `docs/humans/` are for the person who asks for a video and watches it: they have no code. The pages for agents (the README, the other pages in `docs/agents/` and GUIDE.md) give what to call, its arguments, its result, its errors and their fixes, the commands and their outputs. Internals that contributors need go on this page.
+Write the documentation in short, plain [Simplified Technical English](https://www.asd-ste100.org). The pages in `docs/humans/` are for the person who asks for a video and watches it: they have no code. The pages for agents (the README, the other pages in `docs/agents/`, SKILL.md, RULES.md and REVIEW.md) give what to call, its arguments, its result, its errors and their fixes, the commands and their outputs. Internals that contributors need go on this page.
 
 ## Releases
 

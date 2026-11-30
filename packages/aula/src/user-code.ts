@@ -9,6 +9,7 @@ export function runUserCode<T>(f: () => T): Either<unknown, T> {
   try {
     const value = f();
     return { _tag: "Right", right: value };
+    // oxlint-disable-next-line aula/no-catch -- the user-code boundary: a chapter or kit throw becomes a Left
   } catch (e) {
     return { _tag: "Left", left: e };
   }
@@ -19,6 +20,7 @@ export async function importUserModule<T>(load: () => Promise<T>): Promise<Eithe
   try {
     const module = await load();
     return { _tag: "Right", right: module };
+    // oxlint-disable-next-line aula/no-catch -- the user-code boundary: an import or module error becomes a Left
   } catch (e) {
     return { _tag: "Left", left: e };
   }

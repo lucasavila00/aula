@@ -1,6 +1,6 @@
 # Repository instructions
 
-[README.md](README.md) has what aula is and links to the docs. [docs/humans/](docs/humans/) is for the person who asks for a video. [docs/agents/](docs/agents/) is for the agent: the setup, the chapter format, the API, kits, the commands and the layout ([Development](docs/agents/development.md)). [GUIDE.md](packages/aula/GUIDE.md) has the rules for scripts, pictures and reviews.
+[README.md](README.md) has what aula is and links to the docs. [docs/humans/](docs/humans/) is for the person who asks for a video. [docs/agents/](docs/agents/) is for the agent: the setup, the chapter format, the API, kits, the commands and the layout ([Development](docs/agents/development.md)). The framework [`packages/aula-method`](packages/aula-method) has the production skill and the rules for scripts, pictures and reviews. The core packages never import it.
 
 ## Code
 
@@ -18,7 +18,6 @@
 - Check a change to one chapter with `aula check <project> <chapter>` and `aula preview` stills. Build a whole video only when someone will watch it, or when an engine change affects every chapter.
 - Do not write wait or poll loops. Run a command in the foreground, or in the background and wait for its completion notice. The heavy lock makes heavy jobs wait.
 - Push and let CI run the test suites. Run tests locally to debug a failure.
-- Each code block in the docs is a copy of a checked file. After a code change, run `node packages/doc-examples/fill.ts` (refer to [Development](docs/agents/development.md#the-documentation)).
 - Add a changeset (`pnpm changeset`) to each PR that changes a published package.
 - Write issues and PR descriptions for a reader who does not know the conversation.
 - Do not force push to `main` or rewrite its history.

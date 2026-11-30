@@ -30,7 +30,7 @@ test("the estimated narration pauses after each cue as the narration does", () =
       show("a deposits block slides in", () => {}),
     ],
   });
-  const { value: text } = readChapter(defineProject({ title: "Banks", article: "", chapters: [chapter] }), 1, {
+  const { value: text } = readChapter(defineProject({ title: "Banks", chapters: [chapter] }), 1, {
     theme,
   });
   if (text === undefined) throw new Error("the chapter did not read");

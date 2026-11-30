@@ -1,10 +1,11 @@
 # Chapters
 
+This page is for the agent that writes chapters. The production steps are in the [skill of `@beff/aula-method`](../../packages/aula-method/SKILL.md).
+
 A chapter is one part of a project, in one module. It holds the spoken script, the storyboard notes and the animations, in rows in time order.
 
 ## The chapter module
 
-<!-- snippet: projects/first-video/double-the-side.ts -->
 ```ts
 import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 
@@ -99,7 +100,7 @@ aula calls `rows` again for each run, so no state stays between runs.
 
 A paragraph is one narration cue: its `say` texts joined with one space. The narration speaks the `say` texts as they are: aula does not read Markdown or LaTeX in them.
 
-`paragraph()` takes no notes. A kit can give it a check: `paragraph(check)`. aula calls the check when the rows are complete, and prints the findings that it returns. Refer to [Kits](./kits.md#editorial-rules).
+`paragraph()` takes no notes. A kit can give it a check: `paragraph(check)`. The `paragraph({ sources, mechanism, labels })` of `@beff/aula-method` is such a row, with the checks of the method. aula calls the check when the rows are complete, and prints the findings that it returns. Refer to [Kits](./kits.md#editorial-rules).
 
 ## Timing on spoken words
 
@@ -117,7 +118,6 @@ The narration is the clock. You do not write times.
 ## Rules
 
 - Write each `paragraph`, `say` and `show` at the start of a line, with one string literal. Then `grep -n 'say("'` prints the script, `grep -n 'show("'` prints the storyboard, and `grep -n 'show(".*"),$'` prints the open moves.
-- Write the script and the notes before any animation code. The writer writes `paragraph`, `say` and `show(note)` rows only.
-- The animator adds the function to each `show`. The animator does not change the strings. To do a picture again, delete the function and change the note.
+- The strings (`say` texts and notes) come first, and the functions after. The [production skill](../../packages/aula-method/SKILL.md) gives the steps and who edits what.
 
 The types give the shapes: `rows` returns `Row[]`, and `s` exists only in a move. The order rules are `check` findings: a `say` or `show` before the first `paragraph`, a `show` between a `paragraph` and its first `say`, and a paragraph with no `say`. A `say`, `show` or `paragraph` call while a move runs is an error. `aula check` and `aula render` stop on these problems, with a diagnostic that gives the fix. Refer to [CLI](./cli.md#diagnostics).

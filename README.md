@@ -13,7 +13,6 @@ aula is the tool that a coding agent uses to make narrated explainer videos. You
 
 The agent writes chapters such as this one.
 
-<!-- snippet: projects/first-video/double-the-side.ts -->
 ```ts
 import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 
@@ -64,8 +63,19 @@ Tell your coding agent: "Install the aula skill from https://github.com/lucasavi
 - Diagnostics are messages with the fix, with `--json` for machines. Refer to [CLI](./docs/agents/cli.md#diagnostics).
 - Commands: `check`, `narrate`, `preview`, `render`, `web`, `script`, `timeline`.
 - Kits are plain TypeScript functions. A kit adds its own checks. aula has no domain components.
+- The production steps are in [SKILL.md](./packages/aula-method/SKILL.md) of `@beff/aula-method`, with [RULES.md](./packages/aula-method/RULES.md) and [REVIEW.md](./packages/aula-method/REVIEW.md).
 
 </details>
+
+## Layers
+
+| Layer | Packages | What it has |
+| --- | --- | --- |
+| Core | `@beff/aula`, `@beff/aula-cli` | The engine and `m`. The rows (`paragraph`, `say`, `show`), the `metaphor` and `storyboard` fields. The seven commands. The structure and timing checks. |
+| Framework | `@beff/aula-method` | One way to make a video: the production skill, the rules for scripts, storyboards and pictures, the review rubric, and the `paragraph({ sources, mechanism, labels })` checks. |
+| Project | yours | Your kit and theme, your domain checks, your sources, your guide, and a short skill with your review items and gates. The [example videos](./projects) and the [example kit](./projects/kit) are a complete example. |
+
+Dependencies go in one direction: project, then framework, then core. The core never imports the framework.
 
 ## Documentation
 
@@ -91,7 +101,9 @@ Tell your coding agent: "Install the aula skill from https://github.com/lucasavi
 | [Web app](./docs/agents/web.md)                     | `aula web`, the GitHub Pages build, the settings and the narration API.          |
 | [Examples](./docs/agents/examples.md)               | The example videos and what each one shows.                                      |
 | [Development](./docs/agents/development.md)         | The repository layout, the checks and the releases.                              |
-| [GUIDE.md](./packages/aula/GUIDE.md)                | The rules for scripts, pictures and reviews.                                     |
+| [SKILL.md](./packages/aula-method/SKILL.md)         | The production steps that the agent follows.                                     |
+| [RULES.md](./packages/aula-method/RULES.md)         | The rules for scripts, storyboards and pictures.                                 |
+| [REVIEW.md](./packages/aula-method/REVIEW.md)       | The review rubric: what blocks and what is polish.                               |
 
 ## Contributing
 

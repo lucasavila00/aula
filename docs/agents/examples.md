@@ -21,4 +21,4 @@ The examples are in [`projects`](../../projects), one folder for each project. T
 | `04-who-absorbs-the-loss` | `Ladder`: the order of claims. `document` and `erased` show a contract and a written-down claim. |
 | `05-the-contract-and-the-court` | An open question stays open (an undecided slot), and the closing `recap` of the core objects at a readable size. |
 
-The chapters are good models for agents: read the chapter and its storyboard notes together. [GUIDE.md](../../packages/aula/GUIDE.md) gives the rules that they follow.
+The chapters are good models for agents: read the chapter and its storyboard notes together. They follow the rules of the aula method ([RULES.md](../../packages/aula-method/RULES.md)) and of the example guide ([GUIDE.md](../../projects/kit/GUIDE.md)).
