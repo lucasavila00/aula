@@ -3,6 +3,7 @@
 use lonim_project::narration::{self, Narration};
 use lonim_project::storyboard;
 
+use crate::bindings::exports::lonim::engine::engine::{CueKind, ScriptCue};
 use crate::bindings::lonim::engine::types::{ChapterText, Diagnostic};
 use crate::convert::{chapter_text, diagnostic};
 use crate::err;
@@ -24,10 +25,22 @@ pub(crate) fn script_markdown(title: String, t: Vec<ChapterText>) -> String {
     parts.join("\n")
 }
 
-/// The narration script as JSON: `{"cues": [{"text", "kind", "place"}]}`.
-pub(crate) fn narration_script(title: String, t: Vec<ChapterText>) -> String {
-    let cues = narration::script(&title, &texts(t));
-    serde_json::to_string(&serde_json::json!({ "cues": cues })).expect("script JSON")
+/// The narration script: the title, then each chapter's heading and paragraphs.
+pub(crate) fn narration_script(title: String, t: Vec<ChapterText>) -> Vec<ScriptCue> {
+    narration::script(&title, &texts(t))
+        .into_iter()
+        .map(|line| ScriptCue {
+            text: line.text,
+            kind: match line.kind {
+                narration::Kind::Title => CueKind::Title,
+                narration::Kind::Heading => CueKind::Heading,
+                narration::Kind::Paragraph => CueKind::Paragraph,
+            },
+            place: line.place,
+            lead_in: line.lead_in,
+            pause: line.pause,
+        })
+        .collect()
 }
 
 pub(crate) fn storyboard_view(header: String, t: Vec<ChapterText>) -> String {

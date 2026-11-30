@@ -67,7 +67,7 @@ lonim also needs Node 24 and ffmpeg. On Apple Silicon, the narration also needs 
 
 | Page                                         | Contents                                                                         |
 | -------------------------------------------- | -------------------------------------------------------------------------------- |
-| [Getting started](./docs/getting-started.md) | Install, a first video, `lonim check`, `lonim build` and `lonim web`.            |
+| [Getting started](./docs/getting-started.md) | Install, a first project, `lonim check`, `lonim build` and `lonim web`.            |
 | [Chapters](./docs/chapters.md)                   | `defineChapter`, `paragraph`, `say`, `show`, `s.play`, and the timing rules. |
 | [API](./docs/api.md)                         | The `m` namespace, the differences from Manim CE, and what `m` does not have.    |
 | [Kits](./docs/kits.md)                       | Components, options, themes, domain checks and kit tests.                        |

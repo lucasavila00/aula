@@ -1,4 +1,4 @@
-//! `narration.meta.json` (written by `narrate.py`) and the word clock: the audio
+//! `narration.meta.json` (written by `lonim narrate`) and the word clock: the audio
 //! sample of a character position in a cue.
 
 use serde::Deserialize;
@@ -47,9 +47,9 @@ pub struct ChapterMeta {
 pub struct Meta {
     /// Audio samples per second.
     pub sample_rate: f64,
-    /// All cues of the video.
+    /// All cues of the project.
     pub cues: Vec<Cue>,
-    /// All chapters of the video.
+    /// All chapters of the project.
     pub chapters: Vec<ChapterMeta>,
 }
 

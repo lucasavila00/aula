@@ -16,14 +16,14 @@ pub struct Say {
     pub text: String,
 }
 
-/// One move: a `todo` (no animation yet) or a `show` (animated below it).
+/// One move: an open move (no animation yet) or a `show` (animated below it).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Move {
     /// Where it is.
     pub place: Place,
     /// The storyboard note: what changes on screen.
     pub note: String,
-    /// True for `show`, false for `todo`.
+    /// True for a move with a function, false for an open move.
     pub done: bool,
     /// The index of the `say` it follows in its paragraph: it starts on that say's
     /// first word.
@@ -87,7 +87,7 @@ impl ChapterText {
     }
 
     /// The moves that have no animation yet.
-    pub fn todos(&self) -> Vec<&Move> {
+    pub fn open_moves(&self) -> Vec<&Move> {
         self.paragraphs.iter().flat_map(|p| &p.moves).filter(|m| !m.done).collect()
     }
 

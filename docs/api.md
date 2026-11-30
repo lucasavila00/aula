@@ -86,9 +86,9 @@ You do not install TeX. The glyphs are ordinary shapes, so every animation works
 | Colours | `WHITE`, `BLACK`, `YELLOW` |
 | Rate functions | `linear`, `smooth`, `rushInto`, `rushFrom`, `slowInto`, `doubleSmooth`, `thereAndBack` |
 | Vector helpers | `add`, `sub`, `mul`, `norm`, `lerp` |
-| Not in Manim | `Polyline`, `TippedLine`, `SmoothCurve`, `CurveThrough`, `settle` |
+| Not in Manim | `Polyline`, `settle` |
 
-Each name has a doc comment, which your editor shows. A name that `m` does not have is an error: `tsc` and `oxlint` find it. At run time, the diagnostic names the near name (`did you mean m.Circle?`).
+Each name has a doc comment, which your editor shows. A name that `m` does not have is an error: `tsc` and `oxlint` find it.
 
 ## Differences from Manim CE
 
@@ -98,7 +98,7 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **Colours** are `"#RRGGBB"` strings. The engine has only `m.WHITE`, `m.BLACK` and `m.YELLOW`. The palette of your kit gives the other colours.
 - **Text** uses the house font, Nunito Sans. `MathTex` and `Tex` use MathJax and its TeX font. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
 - **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the engine with the `theme` of the workspace. Refer to [Kits](./kits.md#themes).
-- **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `takePath`, `becomePointsOf`, and the names in the "Not in Manim" row.
+- **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `becomePointsOf`, and the names in the "Not in Manim" row.
 - **An animation plays one time.** Make a new animation for each `s.play`.
 
 ## What `m` does not have

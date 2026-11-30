@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { defineChapter, paragraph, readChapter, say, show } from "@beff/lonim";
+import { defineChapter, defineProject, paragraph, readChapter, say, show } from "@beff/lonim";
 import { estimateNarration, type Theme } from "@beff/lonim/text";
 
 const theme: Theme = {
@@ -30,7 +30,10 @@ test("the estimated narration pauses after each cue as the narration does", () =
       show("a deposits block slides in", () => {}),
     ],
   });
-  const { text } = readChapter(chapter, { theme });
+  const { value: text } = readChapter(defineProject({ title: "Banks", article: "", chapters: [chapter] }), 1, {
+    theme,
+  });
+  if (text === undefined) throw new Error("the chapter did not read");
   const parsed: unknown = JSON.parse(estimateNarration("Banks", [text]));
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the engine's narration JSON
   const { cues } = parsed as { cues: { text: string; start_frame: number; end_frame: number }[] };

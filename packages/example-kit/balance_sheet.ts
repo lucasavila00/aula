@@ -31,47 +31,9 @@ export interface Row {
   style: Style;
 }
 
-const STYLES: readonly string[] = ["solid", "hole", "wiped", "outline", "hidden"];
-
-const SIDES: readonly string[] = ["a", "l"];
-
-function checkStyle(style: string, where: string): void {
-  if (!STYLES.includes(style)) {
-    throw new Error(`${where}: unknown block style "${style}"; use one of ${STYLES.join(", ")}`);
-  }
-}
-
-function checkSide(side: string, where: string): void {
-  if (!SIDES.includes(side)) {
-    throw new Error(`${where}: unknown side "${side}"; use "a" (assets) or "l" (liabilities)`);
-  }
-}
-
-// A plain object with a string name and a number value.
-function isRowShape(u: unknown): boolean {
-  return (
-    typeof u === "object" &&
-    u !== null &&
-    "name" in u &&
-    typeof u.name === "string" &&
-    "value" in u &&
-    typeof u.value === "number"
-  );
-}
-
-// Copies rows (the sheet keeps its own rows, like Rust's `toVec`) and checks them.
-function copyRows(rows: readonly Row[], where: string): Row[] {
-  const given: unknown = rows;
-  if (!Array.isArray(given)) {
-    throw new Error(`${where}: rows must be an array of row(...) objects; got ${typeof given}`);
-  }
-  return rows.map((r) => {
-    if (!isRowShape(r)) {
-      throw new Error(`${where}: a row must be row(name, value, color) or rowStyled(...); got ${JSON.stringify(r)}`);
-    }
-    checkStyle(r.style, where);
-    return { name: r.name, value: r.value, color: r.color, style: r.style };
-  });
+// Copies rows: the sheet keeps its own rows.
+function copyRows(rows: readonly Row[]): Row[] {
+  return rows.map((r) => ({ ...r }));
 }
 
 // Rust `{v}` for an amount: integers without a decimal point.
@@ -250,11 +212,7 @@ export function row(name: string, value: number, color: m.Color): Row {
  * A row with a style: "solid", "hole" (unrecognised loss), "wiped" (gone claim) or
  * "outline" (pending, dashed). A row in another colour: `{...r, color: ASSET}`.
  */
-export function rowStyled(name: string, value: number, color: m.Color, style: Style): Row {
-  checkStyle(style, "rowStyled");
-  if (style === "hidden") {
-    throw new Error(`rowStyled: "hidden" is for the equity cap only; use one of solid, hole, wiped, outline`);
-  }
+export function rowStyled(name: string, value: number, color: m.Color, style: Exclude<Style, "hidden">): Row {
   return { name, value, color, style };
 }
 
@@ -334,7 +292,6 @@ export function BalanceSheet(
   given: Partial<BalanceSheetOptions> = {},
 ) {
   const o = { ...BALANCE_SHEET, ...given };
-  checkStyle(o.equityStyle, "BalanceSheet");
   const [cx, cy] = o.center;
   const left = cx - (o.width + o.gap) / 2.0;
   const right = cx + (o.width + o.gap) / 2.0;
@@ -359,8 +316,8 @@ export function BalanceSheet(
     cy,
     base,
     columns: [left, right],
-    assets: copyRows(assets, "BalanceSheet assets"),
-    liabilities: copyRows(liabilities, "BalanceSheet liabilities"),
+    assets: copyRows(assets),
+    liabilities: copyRows(liabilities),
     equityStyle: o.equityStyle,
     equityName: o.equityName,
     shortfallName: o.shortfallName,
@@ -388,7 +345,6 @@ export function BalanceSheet(
 
   const x = (side: Side): number => {
     sync();
-    checkSide(side, "BalanceSheet.x");
     return side === "a" ? st.columns[0] : st.columns[1];
   };
 
@@ -412,8 +368,7 @@ export function BalanceSheet(
   };
 
   const rows = (side: Side): Row[] => {
-    checkSide(side, "BalanceSheet.rows");
-    return copyRows(side === "a" ? st.assets : st.liabilities, "BalanceSheet.rows");
+    return copyRows(side === "a" ? st.assets : st.liabilities);
   };
 
   const block = (key: string): m.Mobject => {
@@ -429,13 +384,12 @@ export function BalanceSheet(
     sync();
     const c = { ...TO, ...change };
     if (c.assets !== null) {
-      st.assets = copyRows(c.assets, "BalanceSheet.to assets");
+      st.assets = copyRows(c.assets);
     }
     if (c.liabilities !== null) {
-      st.liabilities = copyRows(c.liabilities, "BalanceSheet.to liabilities");
+      st.liabilities = copyRows(c.liabilities);
     }
     if (c.equityStyle !== null) {
-      checkStyle(c.equityStyle, "BalanceSheet.to");
       st.equityStyle = c.equityStyle;
     }
     const wanted = (key: string): boolean => c.only === null || c.only.includes(key);
@@ -494,7 +448,6 @@ export function BalanceSheet(
     /** Top of a column now (equity included on the right): side "a" or "l". */
     top(side: Side): number {
       sync();
-      checkSide(side, "BalanceSheet.top");
       const a = total(st.assets);
       const l = total(st.liabilities);
       return st.base + (side === "a" ? a : Math.max(a, l)) * st.unit;
@@ -528,7 +481,7 @@ export function BalanceSheet(
     },
     /** `[assets, liabilities, equityStyle]` now, to restore later with `to`. */
     snapshot(): [Row[], Row[], Style] {
-      return [copyRows(st.assets, "snapshot"), copyRows(st.liabilities, "snapshot"), st.equityStyle];
+      return [copyRows(st.assets), copyRows(st.liabilities), st.equityStyle];
     },
     /** Coupled departure: the `keys` blocks (and `carriers`, Mobjects that pull them) move
      * by `shift` and fade while the sheet moves to `change` (as in `to`), so every frame

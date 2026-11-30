@@ -39,12 +39,8 @@ test("withdraw detaches", () => {
   expect(sheet.equity()).toBe(60.0);
 });
 
-test("wrong names fail with the allowed values", () => {
+test("a wrong row or block name fails with the names", () => {
   const sheet = kit.BalanceSheet(loans(), deposits(), {});
   expect(() => sheet.block("lons")).toThrow(/no block "lons"/);
   expect(() => sheet.span("lons")).toThrow(/no row "lons"/);
-  // @ts-expect-error -- a wrong side must fail at run time too
-  expect(() => sheet.top("x")).toThrow(/unknown side "x"/);
-  // @ts-expect-error -- a wrong style must fail at run time too
-  expect(() => kit.rowStyled("loss", 5.0, kit.LOSS, "holes")).toThrow(/block style/);
 });
