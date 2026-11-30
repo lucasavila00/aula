@@ -67,6 +67,4 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-headless-shell-${{ steps.playwright.outputs.version }}
       - run: pnpm exec playwright install --only-shell chromium
-      # Built before Playwright starts the server, so the server starts within its timeout.
-      - run: cargo build --release --locked -q -p lonim-render
       - run: pnpm test:web

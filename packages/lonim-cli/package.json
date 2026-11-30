@@ -35,10 +35,5 @@
     "@beff/client": "^1.0.1",
     "@beff/diy": "^0.0.36",
     "@beff/lonim": "workspace:*"
-  },
-  "optionalDependencies": {
-    "@beff/lonim-render-darwin-arm64": "workspace:*",
-    "@beff/lonim-render-linux-arm64": "workspace:*",
-    "@beff/lonim-render-linux-x64": "workspace:*"
   }
 }

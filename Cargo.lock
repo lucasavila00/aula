@@ -381,10 +381,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "lonim-lock"
-version = "0.1.0"
-
-[[package]]
 name = "lonim-lottie"
 version = "0.1.0"
 dependencies = [
@@ -409,9 +405,9 @@ name = "lonim-render"
 version = "0.1.0"
 dependencies = [
  "lonim-core",
- "lonim-lock",
  "velato",
  "vello_cpu",
+ "wit-bindgen",
 ]
 
 [[package]]

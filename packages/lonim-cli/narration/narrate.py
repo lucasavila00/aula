@@ -24,7 +24,6 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 from align import WORD_TIMINGS, word_timings
-from heavy import job
 from timing import Progress
 
 MODEL = "hexgrad/Kokoro-82M"
@@ -276,33 +275,33 @@ def serve(source, folder):
     ranges = chapter_ranges(blocks)
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    with job("heavy"):  # Kokoro synthesis: one heavy job at a time on this host
-        kokoro = (load_mlx_model if backend()["backend"] == "mlx-audio" else load_model)(
-            model_directory()
-        )
-        print("ready", flush=True)
-        for line in sys.stdin:
-            index = int(line)
-            first, stop = ranges[index]
-            cues, parts, at = [], [], 0
-            for number in range(first, stop):
-                print(
-                    f"Narrating {number + 1}/{len(blocks)}: {blocks[number]['text'][:70]}",
-                    flush=True,
-                )
-                pieces, cue = speak(kokoro, blocks[number], number == len(blocks) - 1, at)
-                cues.append(cue)
-                parts += pieces
-                at += sum(len(piece) for piece in pieces)
-            chapter = {
-                "first_cue": 0,
-                "start_frame": 0,
-                "end_frame": at,
-            }
-            path = folder / f"{index}.f32"
-            np.concatenate(parts).astype("<f4").tofile(path)
-            meta = {"sample_rate": SAMPLE_RATE, "cues": cues, "chapters": [chapter]}
-            print("chapter " + json.dumps({"meta": meta, "samples": str(path)}), flush=True)
+    # Kokoro synthesis: a heavy job (the CLI holds the heavy lock)
+    kokoro = (load_mlx_model if backend()["backend"] == "mlx-audio" else load_model)(
+        model_directory()
+    )
+    print("ready", flush=True)
+    for line in sys.stdin:
+        index = int(line)
+        first, stop = ranges[index]
+        cues, parts, at = [], [], 0
+        for number in range(first, stop):
+            print(
+                f"Narrating {number + 1}/{len(blocks)}: {blocks[number]['text'][:70]}",
+                flush=True,
+            )
+            pieces, cue = speak(kokoro, blocks[number], number == len(blocks) - 1, at)
+            cues.append(cue)
+            parts += pieces
+            at += sum(len(piece) for piece in pieces)
+        chapter = {
+            "first_cue": 0,
+            "start_frame": 0,
+            "end_frame": at,
+        }
+        path = folder / f"{index}.f32"
+        np.concatenate(parts).astype("<f4").tofile(path)
+        meta = {"sample_rate": SAMPLE_RATE, "cues": cues, "chapters": [chapter]}
+        print("chapter " + json.dumps({"meta": meta, "samples": str(path)}), flush=True)
 
 
 def narrate(source, destination):
@@ -316,57 +315,57 @@ def narrate(source, destination):
     cache = model_directory()
     started = time.monotonic()
     narrator = backend()
-    with job("heavy"):  # Kokoro synthesis: one heavy job at a time on this host
-        mlx = narrator["backend"] == "mlx-audio"
-        kokoro = (load_mlx_model if mlx else load_model)(cache)
-        # Publish only a complete rendition; a failure leaves previous outputs available.
-        with tempfile.TemporaryDirectory(prefix=".narration-", dir=destination) as temporary:
-            draft = Path(temporary)
-            cues = []
-            chapters = []
-            with sf.SoundFile(
-                draft / "narration.wav",
-                "w",
-                samplerate=SAMPLE_RATE,
-                channels=1,
-                subtype="PCM_16",
-            ) as audio:
-                # The text still to synthesize stands in for the audio still to narrate.
-                progress = Progress(sum(len(b["text"]) for b in blocks))
-                for index, block in enumerate(blocks, 1):
-                    start_frame = audio.tell()
-                    if block["kind"] != "paragraph" or not chapters:
-                        if chapters:
-                            chapters[-1]["end_frame"] = start_frame
-                        chapters.append({"first_cue": index - 1, "start_frame": start_frame})
-                    line = f"Narrating {index}/{len(blocks)}: {block['text'][:70]}"
-                    print(progress.line(line), flush=True)
-                    pieces, cue = speak(kokoro, block, index == len(blocks), start_frame)
-                    progress.advance(len(block["text"]))
-                    for piece in pieces:
-                        audio.write(piece)
-                    cues.append(cue)
-                duration = audio.tell() / SAMPLE_RATE
-                chapters[-1]["end_frame"] = audio.tell()
-            metadata = {
-                **SETTINGS,
-                "source": str(source),
-                "heading_speed": 0.9,
-                **narrator,
-                "word_timings": WORD_TIMINGS,
-                "duration_seconds": round(duration, 3),
-                "elapsed_seconds": round(time.monotonic() - started, 3),
-                "generated_at": datetime.now(timezone.utc).isoformat(),
-                "invocation": [sys.executable, *sys.argv],
-                "cues": cues,
-                "chapters": chapters,
-            }
-            (draft / "narration.meta.json").write_text(
-                json.dumps(metadata, ensure_ascii=False, indent=2) + "\n",
-                encoding="utf-8",
-            )
-            for path in draft.iterdir():
-                path.replace(destination / path.name)
+    # Kokoro synthesis: a heavy job (the CLI holds the heavy lock)
+    mlx = narrator["backend"] == "mlx-audio"
+    kokoro = (load_mlx_model if mlx else load_model)(cache)
+    # Publish only a complete rendition; a failure leaves previous outputs available.
+    with tempfile.TemporaryDirectory(prefix=".narration-", dir=destination) as temporary:
+        draft = Path(temporary)
+        cues = []
+        chapters = []
+        with sf.SoundFile(
+            draft / "narration.wav",
+            "w",
+            samplerate=SAMPLE_RATE,
+            channels=1,
+            subtype="PCM_16",
+        ) as audio:
+            # The text still to synthesize stands in for the audio still to narrate.
+            progress = Progress(sum(len(b["text"]) for b in blocks))
+            for index, block in enumerate(blocks, 1):
+                start_frame = audio.tell()
+                if block["kind"] != "paragraph" or not chapters:
+                    if chapters:
+                        chapters[-1]["end_frame"] = start_frame
+                    chapters.append({"first_cue": index - 1, "start_frame": start_frame})
+                line = f"Narrating {index}/{len(blocks)}: {block['text'][:70]}"
+                print(progress.line(line), flush=True)
+                pieces, cue = speak(kokoro, block, index == len(blocks), start_frame)
+                progress.advance(len(block["text"]))
+                for piece in pieces:
+                    audio.write(piece)
+                cues.append(cue)
+            duration = audio.tell() / SAMPLE_RATE
+            chapters[-1]["end_frame"] = audio.tell()
+        metadata = {
+            **SETTINGS,
+            "source": str(source),
+            "heading_speed": 0.9,
+            **narrator,
+            "word_timings": WORD_TIMINGS,
+            "duration_seconds": round(duration, 3),
+            "elapsed_seconds": round(time.monotonic() - started, 3),
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "invocation": [sys.executable, *sys.argv],
+            "cues": cues,
+            "chapters": chapters,
+        }
+        (draft / "narration.meta.json").write_text(
+            json.dumps(metadata, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        for path in draft.iterdir():
+            path.replace(destination / path.name)
     print(
         f"Saved {destination / 'narration.wav'} "
         f"({duration / 60:.1f} minutes; {time.monotonic() - started:.1f}s elapsed)",

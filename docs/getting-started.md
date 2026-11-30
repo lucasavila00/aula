@@ -11,7 +11,7 @@ lonim has two packages:
 pnpm add @beff/lonim @beff/lonim-cli
 ```
 
-The native render tool comes prebuilt in `@beff/lonim-render-<platform>` (darwin-arm64, linux-x64, linux-arm64), an optional dependency of the CLI. You do not need Rust.
+The renderer is WebAssembly inside the CLI, so it runs on each platform that has Node. You do not need Rust.
 
 ## Install the tools
 

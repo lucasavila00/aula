@@ -19,13 +19,14 @@ import type {
   FsCapability,
   LocksCapability,
   LogCapability,
-  NativeCapability,
+  RenderCapability,
   RunnerCapability,
   ScenesCapability,
   SpawnCapability,
   WatchCapability,
 } from "./capabilities.ts";
-import { createNative } from "./native.ts";
+import { createLocks } from "./locks.ts";
+import { createRender } from "./render.ts";
 
 const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
   clock: { now: () => performance.now(), timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)) },
@@ -40,8 +41,8 @@ const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability 
 });
 
 // The engine module is generated: build it before anything imports it.
-// In a checkout, rebuild the engine component when a crate source changed. The published
-// package does not export its build script: it ships the component built.
+// In a checkout, rebuild the engine and renderer components when a crate source changed. The
+// published packages do not export the build script: they ship the components built.
 try {
   const { ensureEngine } = await import("@beff/lonim/build");
   await ensureEngine();
@@ -54,10 +55,14 @@ const { findWorkspace } = await import("./project.ts");
 const { USAGE, isHelp, optionsOf, parse, run, webOptions } = await import("./run.ts");
 const runner = await import("./runner.ts");
 
-const { native, locks } = createNative(base);
+const locks = createLocks(base, {
+  heavy: path.join(os.homedir(), ".cache/lonim/heavy.lock"),
+  projects: ".cache/lonim",
+});
+const render = createRender(base, process.execPath);
 const capabilities = Capabilities.extend(
   base,
-  Capabilities.create<EngineCapability | LocksCapability | NativeCapability>({ engine, locks, native }),
+  Capabilities.create<EngineCapability | LocksCapability | RenderCapability>({ engine, locks, render }),
 );
 
 async function main(argv: readonly string[]): Promise<number> {
