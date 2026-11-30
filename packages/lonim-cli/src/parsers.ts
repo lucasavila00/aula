@@ -6,7 +6,7 @@ import parse from "../generated/parser.js";
 
 import type { Theme } from "@beff/lonim/text";
 import type { DiagnosticJson } from "./problems.ts";
-import type { Progress, SeekQuery } from "./web/types.ts";
+import type { Progress, SeekQuery, Videos } from "./web/types.ts";
 
 /** `recipe.json`: one video. */
 export interface RecipeJson {
@@ -121,4 +121,5 @@ export const Parsers = parse.buildParsers<{
   ValidateDocument: ValidateDocument;
   SeekQuery: SeekQuery;
   Progress: Progress;
+  Videos: Videos;
 }>();

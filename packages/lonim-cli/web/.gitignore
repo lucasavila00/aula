@@ -1,3 +1,2 @@
-node_modules/
-test-results/
-playwright-report/
+# The web player, built from packages/lonim-app (`pnpm --filter lonim-app build`).
+app/

@@ -4,7 +4,7 @@
   "description": "Playwright tests of the lonim web player, against the examples.",
   "type": "module",
   "scripts": {
-    "test": "playwright test",
+    "test": "pnpm --filter lonim-app build && playwright test",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {

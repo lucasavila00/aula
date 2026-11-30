@@ -31,12 +31,32 @@ Each `GET` route also answers `HEAD`.
 
 | Route | Description |
 | --- | --- |
-| `GET /` | The page: the list of videos and the player. |
-| `GET /page/<file>` | The files of the page (`web/page/` in `@beff/lonim-cli`). |
+| `GET /` | The page: the web player. |
+| `GET /assets/<file>` | The files of the page. |
+| `GET /videos` | The list of videos, as JSON. |
 | `POST /watch/<slug>` | Starts the build of a video. |
 | `POST /watch/<slug>/seek?t=<seconds>` | Builds the section at that second next. |
 | `GET /progress/<slug>` | The state of the build, as JSON. |
 | `GET /files/<slug>/watch/<file>` | The narration (`NNNN.wav`) and the Lottie file (`NNNN.json`) of each section, with byte ranges. |
+
+The `/videos` answer:
+
+<!-- snippet: packages/lonim-cli/src/web/types.ts#Video,Videos -->
+```ts
+// The data `lonim web` exchanges with the page. src/parsers.ts builds the server's Beff
+// validators; the page (packages/lonim-app) builds its own from these same types.
+
+/** One video the page lists: a recipe whose sections all have scenes. */
+export interface Video {
+  slug: string;
+  title: string;
+}
+
+/** The `/videos` answer. */
+export interface Videos {
+  videos: Video[];
+}
+```
 
 The `/progress/<slug>` answer:
 
@@ -70,4 +90,4 @@ export interface Progress {
 }
 ```
 
-The Playwright tests in `packages/web-tests` play an example in Chromium against this server.
+The page is a TypeScript app, `packages/lonim-app`. Vite builds it into `packages/lonim-cli/web/app/`, and the CLI package ships the build. The Playwright tests in `packages/web-tests` play an example in Chromium against this server.

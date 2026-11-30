@@ -18,8 +18,9 @@ pnpm install
 | Folder | Contents |
 | --- | --- |
 | `packages/lonim` | `@beff/lonim` (published): the TypeScript layer over the generated engine component, and GUIDE.md. |
-| `packages/lonim-cli` | `@beff/lonim-cli` (published): the CLI and its commands, media, the native tool and the web server (`src/`), the player (`web/page/`), and the narration script (`narration/`, a uv project). |
+| `packages/lonim-cli` | `@beff/lonim-cli` (published): the CLI and its commands, media, the native tool and the web server (`src/`), the built web player (`web/app/`), and the narration script (`narration/`, a uv project). |
 | `packages/lonim-render-<platform>` | `@beff/lonim-render-<platform>` (published): the prebuilt native tool, added at release. |
+| `packages/lonim-app` | The web player of `lonim web`, in TypeScript (private). Vite builds it into `packages/lonim-cli/web/app/`. `pnpm install` and the CLI's `pnpm build` do this. |
 | `packages/example-kit` | An example userspace kit (private). |
 | `packages/example-videos` | The example videos (private). Refer to [Examples](./examples.md). |
 | `packages/web-tests` | The Playwright tests of the web player (private). |
@@ -36,9 +37,8 @@ pnpm install
 ## Checks
 
 ```bash
-pnpm check                 # format, typecheck, lint, DIY, Vitest
-cargo test --workspace     # the engine, Lottie and lint rules
-(cd packages/lonim-cli/narration && uv run python -m unittest discover -s tests)
+pnpm test                  # cargo test, the narration's Python tests, then Vitest, with one summary
+pnpm check                 # format, typecheck, lint, DIY, then pnpm test
 pnpm lonim validate
 pnpm test:web              # Playwright, against the examples
 ```
