@@ -174,7 +174,7 @@ CI runs all of these in one job on each pull request and each push to `main`. Pu
 
 ## The documentation
 
-Each code block in the README, `docs/`, the Markdown files of `packages/aula-method` and the example guide and skill, except `bash` blocks, is a copy of a checked file. A marker line before the block names the file: `<!-- snippet: <path>[#<fragment>] -->`. A fragment is a `// #region <name>` of the file, a top-level key of a JSON file, or top-level TypeScript declarations by name. `packages/doc-examples/docs.test.ts` checks the copies and the relative links. `packages/doc-examples` also holds the code examples that only the documentation uses. To write the copies again after a code change:
+Each code block in the README, `docs/` and the Markdown files of `packages/aula-method`, except `bash` blocks, is a copy of a checked file. A marker line before the block names the file: `<!-- snippet: <path>[#<fragment>] -->`. A fragment is a `// #region <name>` of the file, a top-level key of a JSON file, or top-level TypeScript declarations by name. `packages/doc-examples/docs.test.ts` checks the copies and the relative links. `packages/doc-examples` also holds the code examples that only the documentation uses. To write the copies again after a code change:
 
 ```bash
 node packages/doc-examples/fill.ts
