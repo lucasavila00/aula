@@ -36,15 +36,8 @@ test("relative links point to files that exist", () => {
 });
 
 // Codes in the code that are not diagnostics a user sees: the engine's internal callback
-// signal, the placeholder in a message, the test fixture's own code, and the chapter codes
-// that runScene cannot reach (it always calls the chapter row first).
-const NOT_LISTED = new Set([
-  "E-JS-CALLBACK",
-  "E-KIT-SOMETHING",
-  "E-KIT-UNKNOWN-THING",
-  "E-SCENE-CHAPTER",
-  "E-SCENE-NO-CHAPTER",
-]);
+// signal, the placeholder in a message and the test fixture's own code.
+const NOT_LISTED = new Set(["E-JS-CALLBACK", "E-KIT-SOMETHING", "E-KIT-UNKNOWN-THING"]);
 
 function codeFiles(folder: string, extension: string): string[] {
   return readdirSync(path.join(ROOT, folder), { withFileTypes: true, recursive: true })

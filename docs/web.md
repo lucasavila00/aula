@@ -23,7 +23,7 @@ One click builds and plays the video:
 3. The player plays the whole video as one timeline. The narration audio is the clock.
 4. A seek into a section that is not built makes the server build that section next.
 
-The build uses the heavy lock, so it waits while another heavy job runs. The page shows the lock that it waits for. When the build fails, the page shows the last lines of the log.
+The build holds the heavy lock for one section at a time, so another heavy job can run between two sections. The page shows the lock that it waits for. When the build fails, the page shows the last lines of the log.
 
 ## Routes
 

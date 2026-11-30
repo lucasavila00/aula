@@ -146,7 +146,8 @@ impl GuestScene for SceneRes {
 
     fn chapter(&self, at: Location, heading: String, metaphor: String) -> Result<(), Diagnostic> {
         self.row("chapter", |s| {
-            s.chapter(&place(&at), Chapter { heading: &heading, metaphor: &metaphor })
+            s.chapter(&place(&at), Chapter { heading: &heading, metaphor: &metaphor });
+            Ok(())
         })
     }
 

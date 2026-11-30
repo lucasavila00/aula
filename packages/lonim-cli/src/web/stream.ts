@@ -21,6 +21,7 @@ import type {
   FsCapability,
   LocksCapability,
   LogCapability,
+  Release,
   RunnerCapability,
   SpawnCapability,
 } from "../capabilities.ts";
@@ -214,10 +215,10 @@ async function stream(
   );
 
   const releaseRecipe = await capabilities.locks.recipe(recipe.slug);
-  let releaseHeavy: (() => Promise<void>) | null = null;
-  let narrator: Narrator | null = null;
-  try {
-    releaseHeavy = await capabilities.locks
+  // The heavy lock is held for one section at a time: another heavy job can run between two
+  // sections, and a seek made while the build waits for the lock still decides what it builds.
+  const heavy = (): Promise<Release> =>
+    capabilities.locks
       .heavy({
         onWait: () => {
           say("Waiting for lock 'heavy'");
@@ -227,34 +228,42 @@ async function stream(
       .catch((error: unknown) => {
         throw new Error(`heavy lock: ${errorText(capabilities, error)}`);
       });
-    build.waiting = null;
-    narrator = await startNarrator(capabilities, script, recipe.readings, join(recipe.output, ".sections"));
-    for (let index = build.next(); index !== null; index = build.next()) {
-      doing(build, say, "Narrating", index);
-      const section = await narrator.section(index);
-      const meta = sectionMeta(section.meta, index, total);
-      await write(capabilities, join(folder, `${name(index)}.wav`), wav(section.samples));
-      doing(build, say, "Building", index);
-      // The runner writes the Lottie file atomically.
-      const lottiePath = join(folder, `${name(index)}.json`);
-      const result = await capabilities.runner.buildSection(recipe, index, JSON.stringify(meta), {
-        fps: 15,
-        lint: false,
-        cues: null,
-        text: null,
-        lottiePath,
-      });
-      if (!result.ok) {
-        const errors = result.diagnostics.map((d) => capabilities.engine.renderDiagnostic(d)).join("\n");
-        throw new Error(`section ${String(index)} (${recipe.names[index] ?? ""}) failed to compile:\n${errors}`);
+  let narrator: Narrator | null = null;
+  try {
+    while (build.next() !== null) {
+      const releaseHeavy = await heavy();
+      build.waiting = null;
+      try {
+        const index = build.next();
+        if (index === null) break;
+        narrator ??= await startNarrator(capabilities, script, recipe.readings, join(recipe.output, ".sections"));
+        doing(build, say, "Narrating", index);
+        const section = await narrator.section(index);
+        const meta = sectionMeta(section.meta, index, total);
+        await write(capabilities, join(folder, `${name(index)}.wav`), wav(section.samples));
+        doing(build, say, "Building", index);
+        // The runner writes the Lottie file atomically.
+        const lottiePath = join(folder, `${name(index)}.json`);
+        const result = await capabilities.runner.buildSection(recipe, index, JSON.stringify(meta), {
+          fps: 15,
+          lint: false,
+          cues: null,
+          text: null,
+          lottiePath,
+        });
+        if (!result.ok) {
+          const errors = result.diagnostics.map((d) => capabilities.engine.renderDiagnostic(d)).join("\n");
+          throw new Error(`section ${String(index)} (${recipe.names[index] ?? ""}) failed to compile:\n${errors}`);
+        }
+        build.built(index, section.samples.length / SAMPLE_RATE);
+        say(`published section ${String(index)}`);
+      } finally {
+        await releaseHeavy();
       }
-      build.built(index, section.samples.length / SAMPLE_RATE);
-      say(`published section ${String(index)}`);
     }
     say("done");
   } finally {
     await narrator?.close();
-    await releaseHeavy?.();
     await releaseRecipe();
   }
 }

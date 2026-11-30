@@ -125,7 +125,7 @@ The first three codes come from the engine helpers. The other codes come from th
 
 ### `E-KIT-OPTION`
 
-- Cause: `m.options` got a value that is not an object, an unknown option, a wrong type or a number that is not finite.
+- Cause: `m.options` got a value that is not an object, an unknown option, a wrong type, or a value that a number format rejects (for example, NaN for a `FiniteNumber` option).
 - Fix: use the option names and types of the component's options interface.
 
 ### `E-KIT-FAIL`

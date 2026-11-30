@@ -1,7 +1,7 @@
 /** Layouts and small pieces: note, dateTag, houseArrow, pill, card, box, chip, erased, Ladder. */
 import { m } from "@beff/lonim";
 
-import { Parsers } from "./parsers.ts";
+import { type FiniteNumber, Parsers } from "./parsers.ts";
 import { DIM, EQUITY, INK, LOSS, LOSS_FILL, exempt } from "./palette.ts";
 
 /** Small corner tag (bottom right, size 15, DIM) marking schematic quantities.
@@ -64,16 +64,16 @@ export function box(text: string, color: m.Color, width: number, height: number,
 }
 
 export interface ChipOptions {
-  width: number;
+  width: FiniteNumber;
   /** The label. `null`: none. */
   label: string | null;
   /** The font size of the label. */
-  size: number;
+  size: FiniteNumber;
   /** The fill opacity. */
-  opacity: number;
+  opacity: FiniteNumber;
 }
 
-const CHIP: ChipOptions = {
+const CHIP: m.Plain<ChipOptions> = {
   width: 0.7,
   label: null,
   size: 18.0,
@@ -82,7 +82,7 @@ const CHIP: ChipOptions = {
 
 /** A loose amount being carried: a filled rectangle `height` high (child 0), with an
  * optional INK label (child 1). */
-export function chip(height: number, color: m.Color, given: Partial<ChipOptions> = {}): m.Mobject {
+export function chip(height: number, color: m.Color, given: Partial<m.Plain<ChipOptions>> = {}): m.Mobject {
   const o = m.options("Chip", given, CHIP, Parsers.ChipOptions);
   const rect = m
     .Rectangle({ width: o.width, height })
@@ -103,13 +103,13 @@ export function erased(rect: m.Mobject): m.Mobject {
 
 export interface LadderOptions {
   /** The width of a rung. */
-  width: number;
+  width: FiniteNumber;
   /** The height of a rung. */
-  height: number;
+  height: FiniteNumber;
   /** The gap between rungs. */
-  buff: number;
+  buff: FiniteNumber;
   /** The font size of the labels. */
-  size: number;
+  size: FiniteNumber;
   /** The caption above. `null`: none. */
   top: string | null;
   /** The caption below. `null`: none. */
@@ -118,7 +118,7 @@ export interface LadderOptions {
   labels: boolean;
 }
 
-const LADDER: LadderOptions = {
+const LADDER: m.Plain<LadderOptions> = {
   width: 4.0,
   height: 0.75,
   buff: 0.08,
@@ -132,7 +132,7 @@ const LADDER: LadderOptions = {
  * `rows` are `[name, color]` rungs, top first. Child 0 is the group of rungs, each a group
  * (rect, label); optional captions follow.
  * Methods: mob(), rung(i), rects(), empty(i), erase(i, label, size). */
-export function Ladder(rows: readonly (readonly [string, m.Color])[], given: Partial<LadderOptions> = {}) {
+export function Ladder(rows: readonly (readonly [string, m.Color])[], given: Partial<m.Plain<LadderOptions>> = {}) {
   const o = m.options("LadderOpts", given, LADDER, Parsers.LadderOptions);
   const rungs = m
     .VGroup(
