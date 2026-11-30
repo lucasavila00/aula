@@ -11,7 +11,7 @@ lonim has two packages:
 pnpm add @beff/lonim @beff/lonim-cli
 ```
 
-The renderer is WebAssembly inside the CLI, so it runs on each platform that has Node. You do not need Rust.
+The CLI runs on each platform that has Node. You do not need Rust.
 
 ## Install the tools
 

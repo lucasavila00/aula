@@ -155,7 +155,7 @@ All the output of a video goes to `<output>/<slug>/`:
 
 | File | Command |
 | --- | --- |
-| `script.json`: the spoken texts that `narrate.py` reads | `narrate`, `build`, `web` |
+| `script.json`: the spoken texts | `narrate`, `build`, `web` |
 | `narration.wav`, `narration.meta.json` | `narrate`, `build` |
 | `video.mp4`, `video-draft.mp4`, `subtitles.srt` | `render`, `build` |
 | `chapters-15fps/`, `chapters-5fps/`: one video and one Lottie file for each chapter | `render`, `build` |

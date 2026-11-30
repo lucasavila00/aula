@@ -130,16 +130,11 @@ error[E-JS-LATEX]: MathTex: part 2, "\frac{b}", does not parse: Missing argument
 
 ## Kit errors
 
-The first two codes come from the engine helpers. The other codes come from the example kit. Your kit adds its own `E-KIT-*` codes with `m.fail`.
-
-### `E-KIT-OPTION`
-
-- Cause: `m.options` got a value that is not an object, an unknown option, a wrong type, or a value that a number format rejects (for example, NaN for a `FiniteNumber` option).
-- Fix: use the option names and types of the component's options interface.
+The first code comes from the engine helpers. The other codes come from the example kit. Your kit adds its own `E-KIT-*` codes with `m.fail`.
 
 ### `E-KIT-FAIL`
 
-- Cause: `m.fail`, `m.options` or `c.warn` was called incorrectly, for example with a code that does not look like `E-KIT-SOMETHING` (`W-KIT-SOMETHING` for `c.warn`).
+- Cause: `m.fail` or `c.warn` was called incorrectly, for example with a code that does not look like `E-KIT-SOMETHING` (`W-KIT-SOMETHING` for `c.warn`).
 - Fix: correct the call in the kit.
 
 ### `E-KIT-UNKNOWN-BLOCK`
