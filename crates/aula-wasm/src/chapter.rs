@@ -9,9 +9,9 @@ use aula_lottie::{Recorder, Recording};
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note};
 use crate::bindings::exports::aula::engine::engine::{
-    AnimationBorrow, GuestChapter, MobjectBorrow, Theme,
+    AnimationBorrow, GuestChapter, MobjectBorrow, Screen, Theme,
 };
-use crate::convert::{chapter_text, diagnostic, place, wit_text};
+use crate::convert::{chapter_text, diagnostic, place, wit_screen, wit_text};
 use crate::mobject::{Handle, of, wrap};
 use crate::{color, err, num, run, take_all};
 
@@ -47,7 +47,7 @@ impl ChapterRes {
     }
 }
 
-fn seconds(
+pub(crate) fn seconds(
     label: &str,
     param: &str,
     x: f64,
@@ -164,10 +164,11 @@ impl GuestChapter for ChapterRes {
         &self,
         at: Location,
         anims: Vec<AnimationBorrow<'_>>,
-        run_time: f64,
+        run_time: Option<f64>,
     ) -> Result<(), Diagnostic> {
-        let run_time =
-            seconds("s.play", "runTime", run_time, f64::MIN_POSITIVE, "a number of seconds > 0")?;
+        let run_time = run_time
+            .map(|x| seconds("s.play", "runTime", x, f64::MIN_POSITIVE, "a number of seconds > 0"))
+            .transpose()?;
         let anims = take_all("s.play", &anims)?;
         self.row("play", |s| {
             s.play(&place(&at), Play { anims, run_time });
@@ -238,6 +239,10 @@ impl GuestChapter for ChapterRes {
 
     fn report(&self) -> Vec<Diagnostic> {
         self.inner.borrow().report().iter().map(diagnostic).collect()
+    }
+
+    fn screens(&self) -> Vec<Screen> {
+        self.inner.borrow().screens().iter().map(wit_screen).collect()
     }
 
     fn lottie(&self) -> String {

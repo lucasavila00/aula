@@ -1,5 +1,7 @@
 # Watch the video
 
+To see what aula makes, open https://lucasavila00.github.io/aula/. The page lists some example videos. Click one to play it. To watch the videos of your own folder there, click **Open your own folder** (Chrome or Edge).
+
 Watching the video is the goal. The agent starts `aula web` and gives you its address. Open it in your browser. The page lists the videos. Click a video to play it.
 
 ## Ask for changes

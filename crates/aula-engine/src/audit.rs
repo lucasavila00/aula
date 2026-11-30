@@ -186,6 +186,7 @@ impl Chapter {
         let chrome: Vec<usize> =
             self.header.iter().flat_map(|m| m.family()).map(|m| m.id()).collect();
         let visible: Vec<&Mob> = texts.iter().filter(|t| !chrome.contains(&t.id())).collect();
+        self.record_screen(&visible);
         let visible_ids: Vec<usize> = visible.iter().map(|t| t.id()).collect();
         let mut kept = Vec::new();
         for (key, since, text) in std::mem::take(&mut self.text_since) {

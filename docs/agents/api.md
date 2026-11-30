@@ -45,9 +45,9 @@ Each node of the picture has one `m.Mobject`, so `===` compares nodes: `group.su
 - Style: `setColor`, `setFill`, `setStroke`, `setOpacity`, `fade`.
 - Shape: `become`, `becomePointsOf`, `applyFunction`.
 
-There is no `setWidth` or `setHeight`: use `scaleToFitWidth` or `stretchToFitWidth`, and the same for the height. A method that returns a value, such as `getCenter()`, is not in the type of the builder. `tsc` finds a method that the builder does not have. At run time, a method that the mobject does not have is an error: `… is not a function`.
+There is no `setWidth` or `setHeight`: set `mob.width = 3` (Manim's setter, `scaleToFitWidth`), or use `scaleToFitWidth` or `stretchToFitWidth`, and the same for the height. A method that returns a value, such as `getCenter()`, is not in the type of the builder. `tsc` finds a method that the builder does not have. At run time, a method that the mobject does not have is an error: `… is not a function`.
 
-`mob.animate({ rateFunc, lagRatio, pathArc })` sets the options of the animation, then chains the methods. The rate function is `smooth` by default. The run time is the `runTime` of `s.play`, not an option of the animation. `tracker.animate` has only `setValue(value)` and `incrementValue(delta)`, and `tracker.animate({ rateFunc })` sets the options first, as `mob.animate` does.
+`mob.animate({ rateFunc, lagRatio, pathArc, runTime })` sets the options of the animation, then chains the methods. The rate function is `smooth` by default. Refer to [Run times](#run-times). `tracker.animate` has only `setValue(value)` and `incrementValue(delta)`, and `tracker.animate({ rateFunc })` sets the options first, as `mob.animate` does.
 
 ```ts
 const dot = m.Dot([0, 0]);
@@ -66,15 +66,35 @@ const box = m.Square({ sideLength: 1 });
 m.settle(box.animate.moveTo([2, 0]));
 ```
 
+## Shapes and layout
+
+Every shape takes Manim's style options with its geometry options: `color` (the fill and stroke colour), then `fillColor`, `fillOpacity`, `strokeColor`, `strokeWidth` and `strokeOpacity`. A shape with no style options has a white stroke of width 4 and no fill; `Dot` and `AnnularSector` have a white fill and no stroke.
+
+- `m.Line(start, end, { buff, pathArc })`: `buff` cuts a gap from both ends. `pathArc` bends the line into an arc of that angle, counter-clockwise for a positive angle.
+- `m.Arc({ radius, startAngle, angle, arcCenter })`.
+- `m.Text(text, { t2c })`: each key is a substring, and every match takes its colour. A key `"[start:end]"` is a slice of the text, spaces included. Where two keys overlap, the later key wins.
+- `nextTo(mobjectOrPoint, direction, { buff, alignedEdge })`: with `alignedEdge`, the two edges in that direction line up.
+- `arrange(direction, { buff, center, alignedEdge })`: `center` (true) moves the group to the origin, as in Manim. Give `center: false` to keep the first submobject where it is.
+- `arrangeInGrid({ rows, cols, buff })`: a missing count fits all the submobjects. With neither, the grid is about square. Too few cells is an error.
+- `alignTo(mobjectOrPoint, direction)`: the edge in `direction` lines up with the same edge of the mobject, or with the point.
+
+```ts
+const card = m.RoundedRectangle({ width: 3, height: 2, color: m.YELLOW, fillOpacity: 0.2 });
+const bent = m.Line(m.LEFT, m.RIGHT, { pathArc: m.PI / 3, buff: 0.1, strokeWidth: 2 });
+const list = m.VGroup(m.Text("cash"), m.Text("loans"), m.Text("bonds")).arrange(m.DOWN, { alignedEdge: m.LEFT });
+const sum = m.Text("assets = loans + cash", { t2c: { loans: m.YELLOW } });
+card.width = 4;
+```
+
 ## Fades and groups
 
-Every animation takes `rateFunc`, `lagRatio` and `remover`. `lagRatio` staggers the parts of the mobject. In a fade, a transform and `.animate`, the default 0 moves all the parts together. The run time comes from `s.play`.
+Every animation takes `rateFunc`, `lagRatio`, `remover` and `runTime`. `lagRatio` staggers the parts of the mobject. In a fade, a transform and `.animate`, the default 0 moves all the parts together. Refer to [Run times](#run-times) for `runTime`.
 
 | Call | Options |
 | --- | --- |
 | `m.FadeIn(mob, opts)` | `shift`: a vector. The mobject starts at its place minus `shift`, and moves to its place. `scale`: the size at the start, as a factor. The rate function is `smooth` by default. |
 | `m.FadeOut(mob, opts)` | `shift`: a vector. The mobject moves by `shift` while it fades. `scale`: the size at the end, as a factor. `targetPosition`: a point. The mobject moves its center to the point while it fades. At the end, the mobject is off the stage. |
-| `m.LaggedStart(...animations, opts)` | `lagRatio`: each animation starts this fraction of one animation's length after the previous one. The default is 0.05, as in Manim. `rateFunc`: the rate of the whole group. The default is `linear`. |
+| `m.LaggedStart(...animations, opts)` | `lagRatio`: each animation starts when the one before it is this fraction done. The default is 0.05, as in Manim. `rateFunc`: the rate of the whole group. The default is `linear`. |
 | `m.AnimationGroup(...animations, opts)` | As `LaggedStart`, with `lagRatio` 0 by default: all together. |
 
 ```ts
@@ -84,6 +104,23 @@ const cascade = m.LaggedStart(...bars.map((b) => m.GrowFromEdge(b, m.DOWN)), { l
 ```
 
 `s.fadeAll({ keep })` fades out each object on the stage, except the docked heading and the objects in `keep` (a mobject or an array of mobjects). The fade takes 0.5 seconds and advances the clock by 0.5 seconds. When no object leaves, it takes no time. `keep` is its only option.
+
+## Run times
+
+Run times are in seconds, as in Manim CE:
+
+- `runTime` is an option of each animation. An animation with no `runTime` plays for 1 second.
+- `s.play(...animations, { runTime })` sets the run time of every animation of the play, also of the animations that have their own. Without it, the play ends when its longest animation ends.
+- `AnimationGroup` plays each animation for its own run time. The group is as long as its longest animation.
+- `LaggedStart(...animations, { lagRatio })` starts each animation when the one before it is `lagRatio` done (default 0.05). The group ends when its last animation ends.
+- `Succession` plays the animations one after another, each for its own run time. `m.Wait(runTime)` (default 1) is an animation that changes nothing: a pause in a `Succession`.
+- A `runTime` on a group (also from `s.play`) stretches the whole group to that time. The parts keep their proportions.
+
+```ts
+const bars = [m.GrowFromEdge(a, m.DOWN, { runTime: 2 }), m.GrowFromEdge(b, m.DOWN, { runTime: 0.5 })];
+s.play(m.AnimationGroup(...bars), m.FadeIn(label)); // 2 seconds: the label fades in 1 second
+s.play(m.Succession(m.FadeIn(c, { runTime: 0.5 }), m.Wait(1), m.Indicate(c, { runTime: 0.5 }))); // 2 seconds
+```
 
 ## Formulas
 
@@ -130,7 +167,7 @@ const dim = listing.codeLines.submobjects.filter((line) => line !== body).map((l
 | --- | --- |
 | Shapes | `AnnularSector`, `Arc`, `Arrow`, `BackgroundRectangle`, `Brace`, `Circle`, `CubicBezier`, `DashedLine`, `DashedVMobject`, `Dot`, `DoubleArrow`, `Ellipse`, `Line`, `Polygon`, `Rectangle`, `RegularPolygon`, `RoundedRectangle`, `Square`, `Star`, `SurroundingRectangle`, `Triangle`, `Vector` |
 | Text and groups | `Code`, `MathTex`, `Tex`, `Text`, `VGroup`, `alwaysRedraw` |
-| Animations | `AnimationGroup`, `Circumscribe`, `Create`, `DrawBorderThenFill`, `FadeIn`, `FadeOut`, `FadeTransform`, `Flash`, `GrowArrow`, `GrowFromCenter`, `GrowFromEdge`, `GrowFromPoint`, `Indicate`, `LaggedStart`, `MoveAlongPath`, `ReplacementTransform`, `Rotate`, `Succession`, `Transform`, `TransformMatchingTex`, `Uncreate`, `UpdateFromAlphaFunc`, `Wiggle`, `Write` |
+| Animations | `AnimationGroup`, `Circumscribe`, `Create`, `DrawBorderThenFill`, `FadeIn`, `FadeOut`, `FadeTransform`, `Flash`, `GrowArrow`, `GrowFromCenter`, `GrowFromEdge`, `GrowFromPoint`, `Indicate`, `LaggedStart`, `MoveAlongPath`, `ReplacementTransform`, `Rotate`, `Succession`, `Transform`, `TransformMatchingTex`, `Uncreate`, `UpdateFromAlphaFunc`, `Wait`, `Wiggle`, `Write` |
 | Classes | `Mobject`, `Animation`, `ValueTracker` |
 | Directions | `ORIGIN`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `UL`, `UR`, `DL`, `DR` |
 | Constants | `FRAME_WIDTH`, `FRAME_HEIGHT`, `PI`, `TAU`, `DEGREES`, `SMALL_BUFF`, `MED_SMALL_BUFF`, `MED_LARGE_BUFF`, `LARGE_BUFF`, `BOLD`, `NORMAL` |
@@ -147,9 +184,11 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **`s.fadeAll({ keep })`** fades out everything except the docked heading and `keep`, in 0.5 seconds. It has no other option. Manim's `clear` removes it with no animation.
 - **Points** have two dimensions.
 - **Colours** are `"#RRGGBB"` strings. The engine has only `m.WHITE`, `m.BLACK` and `m.YELLOW`. The palette of your kit gives the other colours.
+- **The default shape style** is a white stroke of width 4 and no fill, for every shape. In Manim, `Circle` is red. Give `color` for another colour.
+- **`Rectangle`'s colour** is the `color` option. In Manim, `color` is also its first positional argument.
 - **Text** uses the house font, Nunito Sans. `Code` uses JetBrains Mono. It has no `code_file` (read the file in the chapter), and `formatterStyle` has two of bat's themes, not the Pygments styles. `MathTex` and `Tex` use MathJax and its TeX font. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
 - **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the engine with the `theme` of the workspace. Refer to [Kits](./kits.md#themes).
-- **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `becomePointsOf`, and the names in the "Not in Manim" row.
+- **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `becomePointsOf`, the `numDashes` option of `DashedLine` (the number of dashes, in place of `dashLength`), and the names in the "Not in Manim" row.
 - **Indexing:** `group[i]`, `group.length` and iteration use the submobjects only. In Manim CE, a mobject that has points of its own (an arrow, for example) is also item 0 of itself. Here `arrow[0]` is its tip.
 - **An animation plays one time.** Make a new animation for each `s.play`.
 

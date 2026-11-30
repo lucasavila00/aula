@@ -237,6 +237,16 @@ impl GuestAnimation for AnimationRes {
         let angle = num("pathArc", "pathArc", angle)?;
         self.edit("pathArc", |a| a.path_arc(angle))
     }
+    fn set_run_time(&self, x: f64) -> Result<(), Diagnostic> {
+        let x = chapter::seconds(
+            "runTime",
+            "runTime",
+            x,
+            f64::MIN_POSITIVE,
+            "a number of seconds > 0",
+        )?;
+        self.edit("runTime", |a| a.with_run_time(x))
+    }
 }
 
 impl Guest for Component {
@@ -251,8 +261,9 @@ impl Guest for Component {
         size: f64,
         c: String,
         bold: bool,
+        t2c: Vec<(String, String)>,
     ) -> Result<mobject::Handle, Diagnostic> {
-        mobject::text(content, size, c, bold)
+        mobject::text(content, size, c, bold, t2c)
     }
     fn code(code: String, settings: CodeSettings) -> Result<CodeBlock, Diagnostic> {
         mobject::code(code, settings)
@@ -338,10 +349,18 @@ impl Guest for Component {
     fn star(n: u32, outer: f64) -> Result<mobject::Handle, Diagnostic> {
         Ok(mobject::wrap(aula_core::shapes::star(n as usize, num("Star", "outerRadius", outer)?)))
     }
-    fn line(start: (f64, f64), end: (f64, f64)) -> Result<mobject::Handle, Diagnostic> {
-        Ok(mobject::wrap(aula_core::shapes::line(
-            pt("Line", "start", start)?,
-            pt("Line", "end", end)?,
+    fn line(
+        start: (f64, f64),
+        end: (f64, f64),
+        buff: f64,
+        path_arc: f64,
+    ) -> Result<mobject::Handle, Diagnostic> {
+        let l = "Line";
+        Ok(mobject::wrap(aula_core::shapes::line_with(
+            pt(l, "start", start)?,
+            pt(l, "end", end)?,
+            num(l, "buff", buff)?,
+            num(l, "pathArc", path_arc)?,
         )))
     }
     fn cubic_bezier(
@@ -599,6 +618,9 @@ impl Guest for Component {
     }
     fn succession(anims: Vec<AnimationBorrow<'_>>) -> Result<mobject::AnimHandle, Diagnostic> {
         Ok(AnimationRes::handle(aula_core::anim::succession(take_all("Succession", &anims)?)))
+    }
+    fn wait() -> mobject::AnimHandle {
+        AnimationRes::handle(aula_core::anim::wait())
     }
     fn settle(anims: Vec<AnimationBorrow<'_>>) -> Result<(), Diagnostic> {
         run(|| {

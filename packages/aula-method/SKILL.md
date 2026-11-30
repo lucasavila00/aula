@@ -27,6 +27,8 @@ A project uses this skill through its own short skill. The project skill gives i
 - A **reviewer** has a new context, edits nothing, and is a new agent in each round. Refer to [REVIEW.md](REVIEW.md).
 - One **polish** agent for each chapter does step 9.
 
+The coordinator starts each agent with its brief (refer to [Briefs](#briefs)). It does not wait for a group of agents: each chapter goes to its next step when its agent finishes.
+
 The roles are a default. The coordinator can also take the writer, animator and polish roles, and a project can join or split roles. One rule does not change: a reviewer has a new context and does not edit. If you cannot start other agents, do each role in turn, but start each review with no memory of the work: read only what the reviewer reads.
 
 ## The commands
@@ -37,7 +39,7 @@ The roles are a default. The coordinator can also take the writer, animator and 
 | `aula script <project>` | The narration text, with the line of each paragraph. |
 | `aula timeline <project> [<chapter> ...]` | The storyboard header, then each chapter file and metaphor, each paragraph with its notes, and each `say` and move, with its line, its second and its note. |
 | `aula narrate <project>` | The narration audio and the real word times. It does nothing when the narration of the current text exists. |
-| `aula preview <project> <folder> [<chapter>[:<line>] ...]` | Pictures at 5 fps: for each chapter a folder with `moves.md`, one still for each move and contact sheets. `<chapter>:<line>` draws only the paragraph that holds that line. |
+| `aula preview <project> <folder> [<chapter>[:<line>] ...]` | Pictures at 5 fps: for each chapter a folder with `moves.md`, one still for each move (its end state, just before the next move) and contact sheets. `<chapter>:<line>` draws only the paragraph that holds that line. |
 | `aula web` | A local page that plays each video in a browser, with its narration. It builds a chapter again when its files change. A move with no animation holds its picture. The person watches the video here. |
 | `aula render <project> <file.mp4>` | An MP4 file of the video and its subtitles, only when a file is necessary. It stops on an error or an open move. |
 
@@ -77,13 +79,13 @@ If the workspace does not exist, make it first. Refer to [Set up a workspace](#s
 
 **Role**: a new reviewer. **Reads**: `aula script <project>` against the sources, and `aula timeline <project>` (the rows and the notes of each paragraph) against REVIEW.md and RULES.md. It does not open the chapter modules. **Edits**: nothing.
 
-The coordinator gives the reviewer what [The reviewer](REVIEW.md#the-reviewer) lists.
+The coordinator starts the reviewer with the [first-round brief](#briefs).
 
 Follow [The text review](REVIEW.md#the-text-review). **Exit**: `PASS`, or findings. With findings, go to step 3.
 
 ## Step 3: apply the text findings
 
-**Role**: writer. **Reads**: the findings. **Edits**: the texts that the findings cite. Run `aula check <project>`. **Exit**: no findings. Then step 2 again, with a new reviewer, for the changed paragraphs only.
+**Role**: writer. **Reads**: the findings. **Edits**: the texts that the findings cite. Run `aula check <project>`. **Exit**: no findings. Then step 2 again, with a new reviewer and the [later-round brief](#briefs), for the changed paragraphs only.
 
 ## Step 4: text gate
 
@@ -97,7 +99,7 @@ When the narration clock gives a finding, for example two moves too close: if th
 
 ## Step 6: animate
 
-**Role**: one animator for each chapter, in parallel. **Reads**: its chapter module, `aula timeline <project> <chapter>`, the storyboard header, RULES.md (Pictures), the project guide and the kit, and the [Chapters](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md) and [API](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md) pages: the `m` API, the scene calls (`s.play`, `s.wait`), state across moves and the timing rules. **Edits**: the function of each open move of its chapter.
+**Role**: one animator for each chapter, in parallel. **Reads**: this step, its chapter module, `aula timeline <project> <chapter>`, the storyboard header, RULES.md (Pictures), the project guide and the kit, the timing rules ([Timing on spoken words](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#timing-on-spoken-words) and [Run times](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md#run-times)), and the type declarations in `node_modules/@beff/aula`. Read or `grep` the declarations for the names and signatures of `m` and of the scene `s`. Do not read all of the Chapters and API pages. **Edits**: the function of each open move of its chapter.
 
 1. Give each ``show`note` `` its function: ``show`note`((s) => { … })``. The function makes the picture that the note says, and nothing more.
 2. The frame is approximately 14.2 units wide and 8 units high, with the origin at the center. The chapter heading docks at the top left: keep the picture below it. Objects for the whole chapter go before the `return [` of `rows`. An object that one move makes and a later move uses is a `let` before `return [`.
@@ -105,13 +107,15 @@ When the narration clock gives a finding, for example two moves too close: if th
 4. Run `aula check <project> <chapter>` and fix each finding. Its line gives the open moves of your chapter only.
 5. Run `aula preview <project> <folder> <chapter>:<line>` for one paragraph, or `<chapter>` for the chapter. Look at the stills and the contact sheets yourself before you report.
 
-**Exit**: no open move and no findings in the chapter, and the animator looked at its sheets.
+**Exit**: no open move and no findings in the chapter, and the animator looked at its sheets. Then step 7 for that chapter, also when other animators did not finish.
 
 ## Step 7: review the pictures
 
-**Role**: a new reviewer. Run `aula preview <project> <folder>`. **Reads**: the contact sheets first, with no narration, then `moves.md`, `aula timeline <project>`, the notes, RULES.md and REVIEW.md. **Edits**: nothing.
+**Role**: a new reviewer for each chapter, as soon as its animator finishes. Run `aula preview <project> <folder> <chapter>`. **Reads**: the contact sheets first, with no narration, then `moves.md`, `aula timeline <project> <chapter>`, the notes, RULES.md and REVIEW.md. **Edits**: nothing.
 
-Follow [The picture review](REVIEW.md#the-picture-review). **Exit**: no blocking finding. Each finding is blocking or polish. A finding that adds an object or changes what a move shows is blocking, also when it is small. With blocking findings, go to step 8. Then go to step 9.
+Follow [The picture review](REVIEW.md#the-picture-review). **Exit**: no blocking finding. Each finding is blocking or polish. A finding that adds an object or changes what a move shows is blocking, also when it is small. With blocking findings, go to step 8. Then go to step 9 for that chapter.
+
+When each chapter passed this step, one more new reviewer reviews the whole video, only for what crosses chapters (refer to [The picture review](REVIEW.md#the-picture-review)). Polish does not wait for it. A blocking finding goes to step 8 for its chapter.
 
 ## Step 8: apply the picture findings
 
@@ -119,7 +123,7 @@ Follow [The picture review](REVIEW.md#the-picture-review). **Exit**: no blocking
 
 ## Step 9: polish
 
-**Role**: one polish agent for each chapter, in parallel, one round. **Reads**: the polish findings, and the stills and motion sheets of its chapter (`aula preview <project> <folder> <chapter>`). **Edits**: the functions of its chapter.
+**Role**: one polish agent for each chapter, as soon as the review of its chapter ends, one round. **Reads**: the polish findings, and the stills and motion sheets of its chapter (`aula preview <project> <folder> <chapter>`). **Edits**: the functions of its chapter.
 
 The polish agent fixes small, local defects: motion timing, leftovers, overlaps, a label that does not fit. It adds no object and does not change what a move shows. It reads the sheets, because the checks do not find each collision. It adds no ideas. It does not change the narration, the notes, other chapters or the kit. It reports a problem that needs a larger change, and does not fix it. It previews its chapter again and looks at the new sheets. Polish needs no new review. **Exit**: the chapter has no defect that is cheap to fix, and `aula check <project> <chapter>` has no findings.
 
@@ -128,6 +132,32 @@ The polish agent fixes small, local defects: motion timing, leftovers, overlaps,
 **Role**: coordinator. Run `aula web` and give its address to the person. The person watches the video in `aula web`, and approves it or asks for changes. A change starts a rewrite (refer to [Rewrites](#rewrites)). The project skill can give a different watch gate. With no person and no gate, the video is done when step 9 is done.
 
 **Render, only when a file is necessary**: run `aula render <project> <file.mp4>`. It writes the MP4 file and its subtitles. The video is done without it.
+
+## Briefs
+
+Copy the brief of the role. Put the names in place of `<project>`, `<chapter>`, `<file>` (the chapter module) and `<folder>`, and the other text in `<…>`. When there is a project skill, add its guide, its kit and its extra rubric items. Do not tell a reviewer what to find.
+
+**Text reviewer, first round** (step 2):
+
+> You review the text of the aula video `<project>`. You edit nothing. Read REVIEW.md, RULES.md and the sources in `<sources>`. The last line of `aula check <project>` is: `<line>`. Run `aula script <project>` and `aula timeline <project>`. Do not open the chapter modules. Follow "The text review" of REVIEW.md. Give `PASS`, or the findings.
+
+**Text reviewer, later round** (step 2 again):
+
+> You review the changes to the text of the aula video `<project>`. You edit nothing. Read REVIEW.md, RULES.md and the sources of the changed paragraphs: `<sources>`. The changed paragraphs are: `<address and first words of each>`. The findings of the earlier round are: `<findings>`. Run `aula timeline <project> <chapter> ...` for the chapters that changed, and read only the changed paragraphs. Do not open the chapter modules. Follow "The text review" of REVIEW.md for a later round. Give `PASS`, or the findings.
+
+**Animator** (step 6):
+
+> You animate chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 6 of SKILL.md and only what it lists, then do step 6. For names and signatures, read or `grep` the type declarations in `node_modules/@beff/aula`. Edit only the functions of the open moves in `<file>`. Preview into `<folder>`. Report when `aula check <project> <chapter>` has no findings and you looked at the sheets.
+
+**Picture reviewer** (step 7):
+
+> You review the pictures of chapter `<chapter>` of the aula video `<project>`. You edit nothing. Read REVIEW.md and RULES.md. Run `aula preview <project> <folder> <chapter>`. Look at its contact sheets first, with no narration. Then read `moves.md` and `aula timeline <project> <chapter>`. Follow "The picture review" of REVIEW.md. Give no blocking finding, or the findings, each blocking or polish.
+
+For the review of the whole video, use the same brief with "the whole video" in place of the chapter, `aula preview <project> <folder>` and `aula timeline <project>`. It follows "The whole video" in REVIEW.md.
+
+**Polish** (step 9):
+
+> You polish chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 9 of SKILL.md and do it. The polish findings are: `<findings>`. Run `aula preview <project> <folder> <chapter>` and look at the stills and the motion sheets. Edit only the functions in `<file>`. Report a problem that needs a larger change, and do not fix it. Report when `aula check <project> <chapter>` has no findings.
 
 ## Where a finding goes
 
@@ -143,7 +173,7 @@ The polish agent fixes small, local defects: motion timing, leftovers, overlaps,
 
 ## Loop limits
 
-- **Step 2**: the first round reads the full video. A later round reviews only the paragraphs that step 3 changed. It reads the full output for context, and it gives a finding on other text only when the change made that text wrong. A round fails when a finding repeats a finding of an earlier round. After three rounds that fail, stop. Report the open findings to the person who asked for the video. Do not animate a text that is not approved.
+- **Step 2**: the first round reads the full video. A later round reviews only the paragraphs that step 3 changed (refer to [The text review](REVIEW.md#the-text-review)). A round fails when a finding repeats a finding of an earlier round. After three rounds that fail, stop. Report the open findings to the person who asked for the video. Do not animate a text that is not approved.
 - **Step 7**: when the same blocking finding stays after two rounds of step 8, open the move again: delete its function, write a new note, and go to step 2 for that paragraph. Do not try a third time.
 
 ## Rewrites

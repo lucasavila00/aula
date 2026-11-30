@@ -182,7 +182,7 @@ export default defineChapter({
         s.add(running);
       }),
       say`the old shares were cancelled, and their holders`,
-      show`the old shares rung empties to a dashed red outline, left behind`((s) => {
+      show`the old shares rung empties to a red outline, left behind`((s) => {
         const holder = kit.figure({ color: kit.INK, scale: 1.2 }).moveTo([3.8, 1.6]);
         const holderLabel = m.Text("holder", { fontSize: 19, color: kit.INK }).nextTo(holder, m.RIGHT, { buff: 0.15 });
         link = m.Line(holder.getLeft(), targets[0].getRight()).setStroke(kit.INK, { width: 2, opacity: 1 });
@@ -257,9 +257,9 @@ export default defineChapter({
         s.remove(pieces);
       }),
       say`an even larger concentration of banking risk.`,
-      show`a dashed level line marks the tallest ordinary bank; in this split, no block passes it`((s) => {
+      show`a level line marks the tallest ordinary bank; in this split, no block passes it`((s) => {
         const levelY = FLOOR + 2.2 + 0.56 + 0.06;
-        level = m.DashedLine([-6.4, levelY], [4.1, levelY], { numDashes: 105 }).setStroke(kit.DIM, {
+        level = m.Line([-6.4, levelY], [4.1, levelY]).setStroke(kit.DIM, {
           width: 2,
           opacity: 1,
         });
@@ -388,7 +388,7 @@ export default defineChapter({
         },
       ),
       say`were written down to zero.`,
-      show`the FINMA box pushes into the AT1 rung, which empties to a dashed red outline with a large 0; a CHF 16 billion tag`(
+      show`the FINMA box pushes into the AT1 rung, which empties to a red outline with a large 0; a CHF 16 billion tag`(
         (s) => {
           zero = m.Text("0", { fontSize: 34, color: kit.LOSS, weight: m.BOLD }).moveTo(spots[1]);
           const at1Label = m.Text("AT1", { fontSize: 20, color: kit.LOSS }).nextTo(spots[1], m.RIGHT, { buff: 0.2 });
