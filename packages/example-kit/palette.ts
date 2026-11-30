@@ -13,7 +13,7 @@
  * LOSS_FILL is the fill opacity of a measured loss or shortfall: a solid LOSS outline
  * with a faint LOSS fill, not a dashed outline.
  *
- * Also here: `exempt(mob)` and `dimOk(mob)`, the two audit marks that kit and scenes use.
+ * Also here: `exempt(mob)` and `dimOk(mob)`, the two audit marks that kit and chapters use.
  */
 import type { m } from "@beff/lonim";
 

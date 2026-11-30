@@ -24,7 +24,7 @@ lonim: storyboard-first narrated lonim videos.
 index in the list that the workspace's entry module exports (package.json "lonim":
 {"entry": ..., "output": ..., "theme": ...}). <chapter> is a chapter name such as
 02-how-a-run-feeds-itself (its number and the slug of its heading), or its number
-(0 is the title card). Each chapter's scene module holds its script, storyboard notes
+(0 is the title card). Each chapter module holds its script, storyboard notes
 and animations; messages name its lines (file:line:col).
 
 lonim build <project>                  narrate, check, lint, render: the final video
@@ -39,7 +39,7 @@ lonim guard <project> <git-ref>        the spoken text is the same as in <git-re
 lonim timeline <project> <chapter>     each say and move with its line and second
 lonim narrate <project>                narrate the script
 lonim lint <project> [--json] [<chapter> ...]
-                                          run the scene code without frames
+                                          run the chapter code without frames
 lonim validate [--json]               every check that does not render, on every project
                                           of the workspace; fails on any error
 lonim render <project> [--frames] [--draft] [<chapter> ...]
@@ -60,7 +60,10 @@ export interface Args {
 }
 
 // The options that take a value, with what the value is.
-const VALUED: Readonly<Record<string, string>> = { "--line": "a scene module line number", "--port": "a port number" };
+const VALUED: Readonly<Record<string, string>> = {
+  "--line": "a chapter module line number",
+  "--port": "a port number",
+};
 
 /** Parses the arguments after the command; `allowed` are its options. */
 export function parse(argv: readonly string[], allowed: readonly string[]): Args {

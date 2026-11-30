@@ -1,4 +1,4 @@
-//! Recording a scene frame by frame and writing it as Lottie JSON.
+//! Recording a chapter frame by frame and writing it as Lottie JSON.
 //!
 //! The [`Recorder`] is the engine's frame sink: on every frame it reads each drawn
 //! family member (a "leaf": a node with points) and keeps its look (outline in pixels,

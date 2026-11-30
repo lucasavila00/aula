@@ -1,8 +1,8 @@
 /** The editorial rules of the example videos: each paragraph names its sources, the one
  * mechanism the viewer must understand and the labels that may be on screen. lonim knows
- * none of this: `paragraph` records the notes, and reports each broken rule with `s.warn`
+ * none of this: `paragraph` records the notes, and reports each broken rule with `c.warn`
  * (`W-KIT-*`), which `lonim check` and `lonim lint` print. */
-import type { Scene } from "@beff/lonim";
+import type { Chapter } from "@beff/lonim";
 
 /** The notes of one paragraph. */
 export interface ParagraphNotes {
@@ -78,8 +78,8 @@ export function isAttribution(label: string): boolean {
 
 const quote = (s: string): string => JSON.stringify(s);
 
-/** The chapter text that a scene writes. */
-type Text = ReturnType<Scene["text"]>;
+/** The text that a chapter writes. */
+type Text = ReturnType<Chapter["text"]>;
 
 /** One broken rule: its code, its message and where. */
 export interface Finding {
@@ -128,23 +128,23 @@ export function findings(
   return out;
 }
 
-/** The notes of the paragraphs that a scene started with `paragraph`, by paragraph index. */
-const scenes = new WeakMap<Scene, Map<number, ParagraphNotes>>();
+/** The notes of the paragraphs that a chapter started with `paragraph`, by paragraph index. */
+const chapters = new WeakMap<Chapter, Map<number, ParagraphNotes>>();
 
-/** Starts a paragraph (`s.paragraph()`) with its notes. When the scene body ends, each broken
- * rule of each such paragraph is a warning (`s.warn`) at the paragraph's line. */
-export function paragraph(s: Scene, notes: ParagraphNotes): void {
-  s.paragraph();
-  let notesOf = scenes.get(s);
+/** Starts a paragraph (`c.paragraph()`) with its notes. When the chapter body ends, each broken
+ * rule of each such paragraph is a warning (`c.warn`) at the paragraph's line. */
+export function paragraph(c: Chapter, notes: ParagraphNotes): void {
+  c.paragraph();
+  let notesOf = chapters.get(c);
   if (notesOf === undefined) {
     const all = new Map<number, ParagraphNotes>();
     notesOf = all;
-    scenes.set(s, all);
-    s.onEnd(() => {
+    chapters.set(c, all);
+    c.onEnd(() => {
       for (const [index, n] of all) {
-        for (const f of findings(s.text(), index, n, s.chapter)) s.warn(f.code, f.message, f.at);
+        for (const f of findings(c.text(), index, n, c.position)) c.warn(f.code, f.message, f.at);
       }
     });
   }
-  notesOf.set(s.text().paragraphs.length - 1, notes);
+  notesOf.set(c.text().paragraphs.length - 1, notes);
 }

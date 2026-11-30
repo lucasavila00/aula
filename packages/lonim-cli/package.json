@@ -2,7 +2,7 @@
   "name": "@beff/lonim-cli",
   "version": "0.0.0",
   "type": "module",
-  "description": "The lonim command: runs scene modules on the @beff/lonim engine, checks and lints them, narrates, renders, assembles the video, and serves the web player.",
+  "description": "The lonim command: runs chapter modules on the @beff/lonim engine, checks and lints them, narrates, renders, assembles the video, and serves the web player.",
   "license": "MIT",
   "repository": {
     "type": "git",

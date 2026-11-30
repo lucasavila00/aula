@@ -102,7 +102,7 @@ async function narrated(capabilities: Capabilities<FsCapability>, project: Proje
   }
   const narration = await readNarration(capabilities, file);
   if (project.names.length !== narration.chapters.length) {
-    throw new Error(`${String(project.names.length)} scenes for ${String(narration.chapters.length)} chapters`);
+    throw new Error(`${String(project.names.length)} chapters for ${String(narration.chapters.length)} chapters`);
   }
   return { directory: project.output, narration, names: project.names };
 }
@@ -213,7 +213,7 @@ export async function narrate(
   return true;
 }
 
-/** The findings of `check`: the scene errors of the text pass, or its kit warnings (`W-KIT-*`)
+/** The findings of `check`: the chapter errors of the text pass, or its kit warnings (`W-KIT-*`)
  * and the engine's rules on its text (`W-CHECK-*`), with the open todos and the narration length
  * line. */
 async function checkFindings(
@@ -240,7 +240,7 @@ async function checkFindings(
   return { findings, open, length };
 }
 
-/** `lonim check`: the script and storyboard rules of GUIDE.md on the scenes' text. */
+/** `lonim check`: the script and storyboard rules of GUIDE.md on the chapters' text. */
 export async function check(
   capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | RunnerCapability>,
   workspace: Workspace,
@@ -260,7 +260,7 @@ export async function check(
   return findings.length === 0;
 }
 
-/** `lonim script`: the narration script with the scene line of each heading and paragraph. */
+/** `lonim script`: the narration script with the chapter line of each heading and paragraph. */
 export async function script(
   capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | RunnerCapability>,
   workspace: Workspace,
@@ -333,7 +333,7 @@ function lintFindings(
 const indexes = (names: readonly string[], only: readonly string[]): number[] =>
   names.flatMap((name, i) => (only.length === 0 || only.includes(name) ? [i] : []));
 
-/** `lonim lint`: runs every chapter's scene with all engine checks and no frames. */
+/** `lonim lint`: runs every chapter with all engine checks and no frames. */
 export async function lint(
   capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | RenderCapability | RunnerCapability>,
   workspace: Workspace,
@@ -587,7 +587,7 @@ export async function sheet(
 }
 
 /** `lonim chapter`: lints and renders ONE chapter, or with `line` only the paragraph that
- * holds that scene line, into `polish/<chapter>/` (or `polish/<chapter>-L<line>/`): the video, a
+ * holds that chapter line, into `polish/<chapter>/` (or `polish/<chapter>-L<line>/`): the video, a
  * still at each move, stills every half second and their sheets. */
 export async function chapter(
   capabilities: Capabilities<
@@ -698,7 +698,7 @@ export async function reviewPack(
   return true;
 }
 
-/** The open `todo` moves of a project as lines; throws when its scenes do not run. */
+/** The open `todo` moves of a project as lines; throws when its chapters do not run. */
 async function todoLines(
   capabilities: Capabilities<FsCapability | RunnerCapability>,
   workspace: Workspace,
@@ -780,7 +780,7 @@ export async function build(
       throw stop("check", "fix the script and storyboard problems above");
     }
     if (!(await attempt("lint", () => lint(capabilities, workspace, project, [], false)))) {
-      throw stop("lint", "fix the scene problems above");
+      throw stop("lint", "fix the chapter problems above");
     }
     const video = await attempt("render", () => render(capabilities, workspace, project, false, [], false));
     capabilities.log.out(`build ${slug}: ${video} (${elapsed()} elapsed)`);

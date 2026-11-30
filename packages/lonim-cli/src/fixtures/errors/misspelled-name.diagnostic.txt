@@ -1,6 +1,6 @@
 error[E-JS-TYPE]: m.Circel is not a function
- --> packages/lonim-cli/src/fixtures/errors/misspelled-name.ts:7:11
-  |
-7 |   s.add(m.Circel()); // oxlint-disable-line import/namespace
-  |           ^
-  = hint: did you mean m.Circle?
+  --> packages/lonim-cli/src/fixtures/errors/misspelled-name.ts:10:13
+   |
+10 |     c.add(m.Circel()); // oxlint-disable-line import/namespace
+   |             ^
+   = hint: did you mean m.Circle?

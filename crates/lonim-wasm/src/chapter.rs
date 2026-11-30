@@ -1,14 +1,14 @@
-//! The `scene` resource: one chapter on the narration clock, recorded as Lottie.
+//! The `chapter` resource: one chapter on the narration clock, recorded as Lottie.
 
 use std::cell::{RefCell, RefMut};
 use std::rc::Rc;
 
 use lonim_core::Mob;
-use lonim_engine::{Chapter, Meta, Options, Play, Scene, theme};
+use lonim_engine::{Chapter, Header, Meta, Options, Play, theme};
 use lonim_lottie::{Recorder, Recording};
 
 use crate::bindings::exports::lonim::engine::engine::{
-    AnimationBorrow, GuestScene, MobjectBorrow, Theme,
+    AnimationBorrow, GuestChapter, MobjectBorrow, Theme,
 };
 use crate::bindings::lonim::engine::types::{ChapterText, Diagnostic, Location};
 use crate::convert::{chapter_text, diagnostic, place, wit_text};
@@ -16,33 +16,33 @@ use crate::mobject::{Handle, of, wrap};
 use crate::{color, err, num, run, take_all};
 
 /// One chapter being built.
-pub struct SceneRes {
-    scene: RefCell<Scene>,
+pub struct ChapterRes {
+    inner: RefCell<Chapter>,
     recording: Rc<RefCell<Recording>>,
     name: String,
     fps: f64,
 }
 
-impl SceneRes {
-    /// The scene, unless a callback of one of its own rows is running.
-    fn scene(&self, call: &str) -> Result<RefMut<'_, Scene>, Diagnostic> {
-        self.scene.try_borrow_mut().map_err(|_| {
+impl ChapterRes {
+    /// The chapter, unless a callback of one of its own rows is running.
+    fn inner(&self, call: &str) -> Result<RefMut<'_, Chapter>, Diagnostic> {
+        self.inner.try_borrow_mut().map_err(|_| {
             err(
-                "E-SCENE-REENTRANT",
-                format!("s.{call}: called from inside an updater or an animation function"),
-                Some("scene rows run in the scene function, not in callbacks"),
+                "E-CHAPTER-REENTRANT",
+                format!("c.{call}: called from inside an updater or an animation function"),
+                Some("chapter rows run in the body, not in callbacks"),
             )
         })
     }
 
-    /// Runs row `call` on the scene; an engine rule it breaks is the error.
+    /// Runs row `call` on the chapter; an engine rule it breaks is the error.
     fn row(
         &self,
         call: &str,
-        f: impl FnOnce(&mut Scene) -> Result<(), lonim_diagnostic::Diagnostic>,
+        f: impl FnOnce(&mut Chapter) -> Result<(), lonim_diagnostic::Diagnostic>,
     ) -> Result<(), Diagnostic> {
         run(|| {
-            let mut s = self.scene(call)?;
+            let mut s = self.inner(call)?;
             f(&mut s).map_err(|d| diagnostic(&d))
         })
     }
@@ -81,14 +81,14 @@ fn theme(t: Theme) -> Result<theme::Theme, Diagnostic> {
     })
 }
 
-impl GuestScene for SceneRes {
+impl GuestChapter for ChapterRes {
     fn text_pass(
         chapter: u32,
         count: u32,
         t: Theme,
-    ) -> Result<crate::bindings::exports::lonim::engine::engine::Scene, Diagnostic> {
-        Ok(crate::bindings::exports::lonim::engine::engine::Scene::new(SceneRes {
-            scene: RefCell::new(Scene::text_pass(chapter as usize, count as usize, theme(t)?)),
+    ) -> Result<crate::bindings::exports::lonim::engine::engine::Chapter, Diagnostic> {
+        Ok(crate::bindings::exports::lonim::engine::engine::Chapter::new(ChapterRes {
+            inner: RefCell::new(Chapter::text_pass(chapter as usize, count as usize, theme(t)?)),
             recording: Rc::default(),
             name: String::new(),
             fps: lonim_lottie::FPS,
@@ -104,7 +104,7 @@ impl GuestScene for SceneRes {
         lint: bool,
         cues: Option<String>,
         text: Option<ChapterText>,
-    ) -> Result<crate::bindings::exports::lonim::engine::engine::Scene, Diagnostic> {
+    ) -> Result<crate::bindings::exports::lonim::engine::engine::Chapter, Diagnostic> {
         let meta = Meta::parse(&meta).map_err(|e| {
             err(
                 "E-NARRATION-PARSE",
@@ -127,10 +127,10 @@ impl GuestScene for SceneRes {
         let recording = Rc::new(RefCell::new(Recording::default()));
         let options = Options { fps, lint, cues, text: text.map(chapter_text) };
         let sink = Box::new(Recorder(recording.clone()));
-        let scene =
-            Scene::new(&meta, index, theme(t)?, options, Some(sink)).map_err(|d| diagnostic(&d))?;
-        Ok(crate::bindings::exports::lonim::engine::engine::Scene::new(SceneRes {
-            scene: RefCell::new(scene),
+        let chapter =
+            Chapter::new(&meta, index, theme(t)?, options, Some(sink)).map_err(|d| diagnostic(&d))?;
+        Ok(crate::bindings::exports::lonim::engine::engine::Chapter::new(ChapterRes {
+            inner: RefCell::new(chapter),
             recording,
             name,
             fps,
@@ -138,33 +138,33 @@ impl GuestScene for SceneRes {
     }
 
     fn title_card(&self) -> Result<(), Diagnostic> {
-        self.row("titleCard", |s| {
-            s.title_card();
+        self.row("titleCard", |c| {
+            c.title_card();
             Ok(())
         })
     }
 
-    fn chapter(&self, at: Location, heading: String, metaphor: String) -> Result<(), Diagnostic> {
-        self.row("chapter", |s| {
-            s.chapter(&place(&at), Chapter { heading: &heading, metaphor: &metaphor });
+    fn header(&self, at: Location, heading: String, metaphor: String) -> Result<(), Diagnostic> {
+        self.row("header", |s| {
+            s.header(&place(&at), Header { heading: &heading, metaphor: &metaphor });
             Ok(())
         })
     }
 
     fn paragraph(&self, at: Location) -> Result<(), Diagnostic> {
-        self.row("paragraph", |s| s.paragraph(&place(&at)))
+        self.row("paragraph", |c| c.paragraph(&place(&at)))
     }
 
     fn say(&self, at: Location, text: String) -> Result<(), Diagnostic> {
-        self.row("say", |s| s.say(&place(&at), &text))
+        self.row("say", |c| c.say(&place(&at), &text))
     }
 
     fn show(&self, at: Location, note: String) -> Result<(), Diagnostic> {
-        self.row("show", |s| s.show(&place(&at), &note))
+        self.row("show", |c| c.show(&place(&at), &note))
     }
 
     fn todo(&self, at: Location, note: String) -> Result<(), Diagnostic> {
-        self.row("todo", |s| s.todo(&place(&at), &note))
+        self.row("todo", |c| c.todo(&place(&at), &note))
     }
 
     fn play(
@@ -174,8 +174,8 @@ impl GuestScene for SceneRes {
         run_time: f64,
     ) -> Result<(), Diagnostic> {
         let run_time =
-            seconds("s.play", "runTime", run_time, f64::MIN_POSITIVE, "a number of seconds > 0")?;
-        let anims = take_all("s.play", &anims)?;
+            seconds("c.play", "runTime", run_time, f64::MIN_POSITIVE, "a number of seconds > 0")?;
+        let anims = take_all("c.play", &anims)?;
         self.row("play", |s| {
             s.play(&place(&at), Play { anims, run_time });
             Ok(())
@@ -199,7 +199,7 @@ impl GuestScene for SceneRes {
     }
 
     fn wait(&self, at: Location, duration: f64) -> Result<(), Diagnostic> {
-        let duration = seconds("s.wait", "duration", duration, 0.0, "a number of seconds >= 0")?;
+        let duration = seconds("c.wait", "duration", duration, 0.0, "a number of seconds >= 0")?;
         self.row("wait", |s| {
             s.hold(&place(&at), duration);
             Ok(())
@@ -216,31 +216,31 @@ impl GuestScene for SceneRes {
     }
 
     fn canvas(&self) -> Result<Handle, Diagnostic> {
-        Ok(wrap(self.scene("canvas")?.canvas()))
+        Ok(wrap(self.inner("canvas")?.canvas()))
     }
 
     fn time(&self) -> Result<f64, Diagnostic> {
-        Ok(self.scene("time")?.time())
+        Ok(self.inner("time")?.time())
     }
 
     fn finish(&self) -> Result<(), Diagnostic> {
-        self.row("finish", Scene::finish)
+        self.row("finish", Chapter::finish)
     }
 
     fn text(&self) -> ChapterText {
-        wit_text(self.scene.borrow().text())
+        wit_text(self.inner.borrow().text())
     }
 
     fn problems(&self) -> Vec<Diagnostic> {
-        self.scene.borrow().problems().iter().map(diagnostic).collect()
+        self.inner.borrow().problems().iter().map(diagnostic).collect()
     }
 
     fn report(&self) -> Vec<Diagnostic> {
-        self.scene.borrow().report().iter().map(diagnostic).collect()
+        self.inner.borrow().report().iter().map(diagnostic).collect()
     }
 
     fn lottie(&self) -> String {
-        let bg = self.scene.borrow().background();
+        let bg = self.inner.borrow().background();
         let json = self.recording.borrow().lottie(&self.name, self.fps, [bg.r, bg.g, bg.b]);
         serde_json::to_string(&json).expect("Lottie JSON")
     }
@@ -250,15 +250,15 @@ impl GuestScene for SceneRes {
     }
 
     fn window_start(&self) -> Option<f64> {
-        self.scene.borrow().window_start()
+        self.inner.borrow().window_start()
     }
 
     fn chapter_seconds(&self) -> f64 {
-        self.scene.borrow().chapter_seconds()
+        self.inner.borrow().chapter_seconds()
     }
 
     fn position(&self) -> (u32, u32) {
-        let (chapter, count) = self.scene.borrow().position();
+        let (chapter, count) = self.inner.borrow().position();
         (chapter as u32, count as u32)
     }
 }

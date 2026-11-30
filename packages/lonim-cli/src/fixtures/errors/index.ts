@@ -1,4 +1,4 @@
-// A project of scenes that fail, one way each (runner.test.ts).
+// A project of chapters that fail, one way each (runner.test.ts).
 import { defineProject } from "@beff/lonim";
 import sayFirst from "./say-first.ts";
 import notFinite from "./not-finite.ts";

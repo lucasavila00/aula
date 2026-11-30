@@ -1,6 +1,6 @@
 # Repository instructions
 
-[README.md](README.md) has what lonim is and links to the pages in [docs/](docs/): the scene format, the API, kits, the commands, the error codes and the layout ([Development](docs/development.md)). [GUIDE.md](packages/lonim/GUIDE.md) has the rules for scripts, pictures and reviews.
+[README.md](README.md) has what lonim is and links to the pages in [docs/](docs/): the chapter format, the API, kits, the commands, the error codes and the layout ([Development](docs/development.md)). [GUIDE.md](packages/lonim/GUIDE.md) has the rules for scripts, pictures and reviews.
 
 ## Code
 

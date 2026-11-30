@@ -70,11 +70,11 @@ export type StreamComponent = m.Mobject & {
   /** A stream along `points` that carries `share` of this one's flow: that share of the
    * dots, at the same speed. */
   branch(points: m.Point[], share: number): StreamComponent;
-  /** Stops and makes invisible (safe to leave in the scene). */
+  /** Stops and makes invisible (safe to leave in the chapter). */
   hide(): StreamComponent;
 };
 
-/** Dots flowing continuously along a polyline while the scene plays or holds. They fade in
+/** Dots flowing continuously along a polyline while the chapter plays or holds. They fade in
  * and out at the ends. Methods: mob(), setRate(rate) (0 stops the dots in place),
  * stop() (removes the updater; fade the stream out after it), branch(points, share)
  * (a new Stream with that share of the dots), hide() (stops and hides it). */

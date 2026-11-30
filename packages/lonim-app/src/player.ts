@@ -14,7 +14,7 @@
 
 import type { Capabilities } from "@beff/diy";
 
-import type { Chapter } from "./types.ts";
+import type { TimelineChapter } from "./types.ts";
 import type {
   AudioCapability,
   BuildCapability,
@@ -41,7 +41,7 @@ export interface View {
   show(index: number | null, frame: number): void;
   /** Removes every picture, chapter and error. */
   clear(): void;
-  chapters(chapters: readonly Chapter[], duration: number): void;
+  chapters(chapters: readonly TimelineChapter[], duration: number): void;
   status(text: string): void;
   fail(message: string, detail?: string): void;
   /** Hides the error. */
@@ -67,7 +67,7 @@ interface Loaded {
  * far (by index), its sound and picture. */
 interface Video {
   slug: string;
-  chapters: Chapter[];
+  chapters: TimelineChapter[];
   duration: number;
   ready: [number, number][];
   loaded: (Loaded | undefined)[];
@@ -203,7 +203,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   };
 
   /** Takes the build's new timeline, keeping the clock in the chapter it plays. */
-  const retime = (current: Video, chapters: Chapter[]): void => {
+  const retime = (current: Video, chapters: TimelineChapter[]): void => {
     const now = position();
     const index = current.chapters.length ? chapterAt(current.chapters, now) : 0;
     const offset = now - (current.chapters[index]?.start ?? 0);

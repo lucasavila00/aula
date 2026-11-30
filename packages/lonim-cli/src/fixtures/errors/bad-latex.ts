@@ -1,7 +1,11 @@
-import { m, defineScene } from "@beff/lonim";
+import { m, defineChapter } from "@beff/lonim";
 
-export default defineScene({ heading: "Bad LaTeX", metaphor: "a formula" }, (s) => {
-  s.paragraph();
-  s.say("Words.");
-  s.add(m.MathTex("a^2", "+", "\\frac{b}"));
+export default defineChapter({
+  heading: "Bad LaTeX",
+  metaphor: "a formula",
+  body: (c) => {
+    c.paragraph();
+    c.say("Words.");
+    c.add(m.MathTex("a^2", "+", "\\frac{b}"));
+  },
 });

@@ -1,9 +1,9 @@
-//! What a chapter scene writes besides its animations: the heading and metaphor, and
+//! What a chapter writes besides its animations: the heading and metaphor, and
 //! per paragraph its spoken lines and moves. The text pass
-//! of a scene collects it with no timing. It is the chapter's part of the narration
-//! script and of the storyboard, and every entry knows its `scene.js` line.
+//! of a chapter collects it with no timing. It is the chapter's part of the narration
+//! script and of the storyboard, and every entry knows its `chapter.js` line.
 
-/// A place in a scene file: `packages/lonim/…/scene.js:42:9` (the column of the
+/// A place in a chapter file: `packages/lonim/…/chapter.js:42:9` (the column of the
 /// call). It displays as `file:line`.
 pub use lonim_diagnostic::Location as Place;
 
@@ -73,7 +73,7 @@ pub struct ChapterText {
 
 impl ChapterText {
     /// The chapter's script for people to read: its `##` heading, then each paragraph,
-    /// each after a comment with its `scene.js` line. No tool parses it.
+    /// each after a comment with its `chapter.js` line. No tool parses it.
     pub fn markdown(&self) -> String {
         let at = |place: &Option<Place>| match place {
             Some(p) => format!("<!-- {p} -->\n"),
@@ -91,7 +91,7 @@ impl ChapterText {
         self.paragraphs.iter().flat_map(|p| &p.moves).filter(|m| !m.done).collect()
     }
 
-    /// The index of the paragraph that holds scene line `line`: the last paragraph
+    /// The index of the paragraph that holds chapter line `line`: the last paragraph
     /// that starts at or before it.
     pub fn paragraph_at(&self, line: u32) -> Option<usize> {
         self.paragraphs.iter().rposition(|p| p.place.as_ref().is_some_and(|at| at.line <= line))
@@ -103,7 +103,7 @@ mod tests {
     use super::*;
 
     fn at() -> Place {
-        Place::new("scene.js", 3, 5)
+        Place::new("chapter.js", 3, 5)
     }
 
     fn say(text: &str) -> Say {
@@ -121,7 +121,7 @@ mod tests {
     }
 
     #[test]
-    fn markdown_has_the_scene_lines() {
+    fn markdown_has_the_chapter_lines() {
         let text = ChapterText {
             place: Some(at()),
             heading: "A bank".into(),
@@ -137,7 +137,7 @@ mod tests {
         };
         assert_eq!(
             text.markdown(),
-            "<!-- scene.js:3 -->\n## A bank\n\nA bank owns loans.\n\n<!-- scene.js:3 -->\nSo.\n"
+            "<!-- chapter.js:3 -->\n## A bank\n\nA bank owns loans.\n\n<!-- chapter.js:3 -->\nSo.\n"
         );
     }
 }

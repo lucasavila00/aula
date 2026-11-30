@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { defineProject, defineScene } from "@beff/lonim";
+import { defineProject, defineChapter } from "@beff/lonim";
 import { describe, expect, test } from "vitest";
 
 import type { FsCapability } from "./capabilities.ts";
@@ -48,21 +48,21 @@ describe("lonim CLI", () => {
     });
     await fs.rm(root, { recursive: true });
 
-    const scene = defineScene({ heading: "Who absorbs the loss?", metaphor: "m" }, () => {});
-    const demo = defineProject({ title: "Démo: Two Columns", article: "a.md", chapters: [scene] });
+    const chapter = defineChapter({ heading: "Who absorbs the loss?", metaphor: "m", body: () => {} });
+    const demo = defineProject({ title: "Démo: Two Columns", article: "a.md", chapters: [chapter] });
     const [project] = projectsOf(workspace, [demo]);
     expect(project?.slug).toBe("demo-two-columns");
     expect(project?.names).toEqual(["00-title", "01-who-absorbs-the-loss"]);
     expect(project?.output).toBe(path.join(root, "out", "demo-two-columns"));
     expect(project && header(project)).toBe("# Démo: Two Columns\n");
-    const projects = projectsOf(workspace, [demo, defineProject({ title: "Other", article: "", chapters: [scene] })]);
+    const projects = projectsOf(workspace, [demo, defineProject({ title: "Other", article: "", chapters: [chapter] })]);
     expect(pickProject(projects, "other")).toBe(projects[1]);
     expect(pickProject(projects, "0")).toBe(projects[0]);
     expect(() => pickProject(projects, "nope")).toThrow(/^No project 'nope': use one of \[demo-two-columns, other\]/);
     expect(() => projectsOf(workspace, [demo, demo])).toThrow("give each project its own title");
-    // @ts-expect-error -- the runtime check of a chapter that is not a scene
-    expect(() => defineProject({ title: "T", article: "", chapters: ["01-a/scene.ts"] })).toThrow(
-      'chapter 1 is the string "01-a/scene.ts", not a scene made by defineScene',
+    // @ts-expect-error -- the runtime check of a value that defineChapter did not make
+    expect(() => defineProject({ title: "T", article: "", chapters: ["01-a/chapter.ts"] })).toThrow(
+      'chapter 1 is the string "01-a/chapter.ts", not a chapter made by defineChapter',
     );
   });
 

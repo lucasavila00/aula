@@ -1,8 +1,12 @@
-import { m, defineScene } from "@beff/lonim";
+import { m, defineChapter } from "@beff/lonim";
 
-export default defineScene({ heading: "Misspelled", metaphor: "a sheet" }, (s) => {
-  s.paragraph();
-  s.say("Words.");
-  // @ts-expect-error -- the misspelled method is the test
-  m.Circle().shiftt([1, 0]);
+export default defineChapter({
+  heading: "Misspelled",
+  metaphor: "a sheet",
+  body: (c) => {
+    c.paragraph();
+    c.say("Words.");
+    // @ts-expect-error -- the misspelled method is the test
+    m.Circle().shiftt([1, 0]);
+  },
 });

@@ -83,7 +83,7 @@ async function textsAt(
     } catch (e) {
       if (!(e instanceof Problems)) throw e;
       const why = error("E-GUARD-REVISION", `the modules of ${reference} do not run with the installed packages`, {
-        hint: "the guard runs the scenes of the revision with this checkout's lonim and kit; compare with a revision that uses the same API",
+        hint: "the guard runs the chapters of the revision with this checkout's lonim and kit; compare with a revision that uses the same API",
       });
       throw new Problems([why, ...e.diagnostics]);
     }

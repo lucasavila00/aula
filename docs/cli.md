@@ -17,7 +17,7 @@ Each command reads the project's modules and writes only to its output folder, `
 | [`web [--port N]`](./web.md) | The web app: watch any video in a browser, built while it plays. Also the narration API. |
 | [`validate [--json]`](#validate) | Every check that draws no frames, on all the videos. CI runs it. |
 | [`check <project> [--json]`](#check) | The script and storyboard rules. |
-| [`lint <project> [--json] [<chapter> ...]`](#lint) | All scene code and engine checks, with no frames. |
+| [`lint <project> [--json] [<chapter> ...]`](#lint) | All chapter code and engine checks, with no frames. |
 | [`guard <project> <git-ref>`](#guard) | The spoken text did not change. |
 | [`script <project>`](#script-storyboard-and-timeline) | The narration, with lines. |
 | [`storyboard <project>`](#script-storyboard-and-timeline) | The storyboard notes, with lines. |
@@ -48,30 +48,30 @@ The output is `video.mp4`. Each step prints a line `== <step> (<time> elapsed)`.
 
 ## check
 
-`check` validates the structure of the scenes and the timing of their moves. It needs no narration: without one, it estimates the timings from the text.
+`check` validates the structure of the chapters and the timing of their moves. It needs no narration: without one, it estimates the timings from the text.
 
 - Each chapter has a metaphor.
 - Each paragraph has a minimum of one move.
 - Moves of one paragraph are a minimum of 1.2 seconds apart.
-- The narration is the scenes' current text.
+- The narration is the chapters' current text.
 
-Style rules, such as the length of labels or a final recap, belong to the kit. A kit reports them with `s.warn`, and `check` and `lint` print them (`W-KIT-*`). Refer to [Kits](./kits.md#editorial-rules).
+Style rules, such as the length of labels or a final recap, belong to the kit. A kit reports them with `c.warn`, and `check` and `lint` print them (`W-KIT-*`). Refer to [Kits](./kits.md#editorial-rules).
 
 It prints the narration length (4 to 6 minutes is a target, not a rule) and the number of open `todo` moves. It fails on any finding. Refer to [Errors](./errors.md#check-warnings).
 
 ## lint
 
-`lint` runs the scene code of each chapter, or of the given chapters, on the narration clock. It runs all the engine checks and the `setCheck` rules of the kit, and it draws no frames. It needs a narration: run `narrate` first. It fails on any finding. Refer to [Errors](./errors.md#lint-warnings).
+`lint` runs the code of each chapter, or of the given chapters, on the narration clock. It runs all the engine checks and the `setCheck` rules of the kit, and it draws no frames. It needs a narration: run `narrate` first. It fails on any finding. Refer to [Errors](./errors.md#lint-warnings).
 
 ## guard
 
-`guard` compares the spoken text of each paragraph with the Git revision `<git-ref>`, for example `origin/main`. A scene author changes code, not words: a changed paragraph is `W-GUARD-TEXT-CHANGED`.
+`guard` compares the spoken text of each paragraph with the Git revision `<git-ref>`, for example `origin/main`. A chapter author changes code, not words: a changed paragraph is `W-GUARD-TEXT-CHANGED`.
 
-`guard` extracts the module files of `<git-ref>` into a temporary folder in `.cache/lonim/`, with the `node_modules` of this checkout, and loads the workspace's entry module there. The text pass of each chapter gives the texts that `lonim script` uses. The project matches by its slug, and each chapter by its heading, so a moved scene module still compares. A chapter that only one side has is a finding too. The scenes of `<git-ref>` run with the installed lonim and kit: a revision with an older API is the error `E-GUARD-REVISION`. lonim runs `guard` only when you call it: a workspace that wants it runs `lonim guard <project> <git-ref>` in its own scripts.
+`guard` extracts the module files of `<git-ref>` into a temporary folder in `.cache/lonim/`, with the `node_modules` of this checkout, and loads the workspace's entry module there. The text pass of each chapter gives the texts that `lonim script` uses. The project matches by its slug, and each chapter by its heading, so a moved chapter module still compares. A chapter that only one side has is a finding too. The chapters of `<git-ref>` run with the installed lonim and kit: a revision with an older API is the error `E-GUARD-REVISION`. lonim runs `guard` only when you call it: a workspace that wants it runs `lonim guard <project> <git-ref>` in its own scripts.
 
 ## script, storyboard and timeline
 
-- `script` prints the narration as Markdown for people to read, with the scene line of each heading and paragraph. No tool reads this Markdown.
+- `script` prints the narration as Markdown for people to read, with the chapter line of each heading and paragraph. No tool reads this Markdown.
 - `storyboard` prints the storyboard header and each note, with its line.
 - `timeline` prints each `say` and move of one chapter, with its line and its second. Before narration, the times are an estimate, and the first line says so.
 
@@ -92,11 +92,11 @@ It fails while an engine warning remains.
 
 ## chapter
 
-`chapter` lints one chapter and renders it at 5 fps (15 fps with `--final`), with one still for each move and motion sheets every 0.5 seconds. With `--line N`, it renders only the paragraph that holds scene line `N`. The output goes to `polish/<chapter>/`, or `polish/<chapter>-L<N>/`. Use it to check a change to one chapter without a full build.
+`chapter` lints one chapter and renders it at 5 fps (15 fps with `--final`), with one still for each move and motion sheets every 0.5 seconds. With `--line N`, it renders only the paragraph that holds chapter line `N`. The output goes to `polish/<chapter>/`, or `polish/<chapter>-L<N>/`. Use it to check a change to one chapter without a full build.
 
 ## stills, sheet and review-pack
 
-- `stills` saves one still for each storyboard move in `frames/`. The file name has the chapter and the scene line, for example `s02-L0131.png`.
+- `stills` saves one still for each storyboard move in `frames/`. The file name has the chapter number and the line in the chapter module, for example `s02-L0131.png`.
 - `sheet` makes contact sheets (3 × 3) of the stills in `frames/`.
 - `review-pack` writes `review/<NN>-<chapter>/` for each chapter, or for one chapter: the move stills, the motion sheets, `moves.md` (each still with its line and note), and the chapter's storyboard and script. Give these folders to a reviewer. Refer to [GUIDE.md](../packages/lonim/GUIDE.md#reviewer-rubric).
 

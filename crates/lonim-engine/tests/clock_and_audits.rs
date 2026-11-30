@@ -10,7 +10,7 @@ use lonim_core::shapes::{ArrowOpts, arrow, line, rectangle};
 use lonim_core::text::text;
 use lonim_core::{Color, Mob};
 use lonim_engine::{
-    Chapter, ChapterText, Diagnostic, FrameSink, Meta, Options, Scene, Theme, Timed,
+    ChapterText, Chapter, Diagnostic, FrameSink, Header, Meta, Options, Theme, Timed,
 };
 
 /// The place of the call: this test file and line.
@@ -76,11 +76,11 @@ impl FrameSink for Count {
     }
 }
 
-/// The chapter of `meta()` as a scene: the heading, then one paragraph of two `say`
+/// The chapter of `meta()`: the heading, then one paragraph of two `say`
 /// rows. `between` runs after the first `say` ("A bank owns loans.").
 /// Returns what `finish` returned.
-fn written(s: &mut Scene, between: &dyn Fn(&mut Scene)) -> Result<(), Diagnostic> {
-    s.chapter(&here!(), Chapter { heading: "A heading", metaphor: "a sheet" });
+fn written(s: &mut Chapter, between: &dyn Fn(&mut Chapter)) -> Result<(), Diagnostic> {
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
     s.paragraph(&here!()).unwrap();
     s.say(&here!(), "A bank owns loans.").unwrap();
     s.show(&here!(), "something appears").unwrap();
@@ -90,8 +90,8 @@ fn written(s: &mut Scene, between: &dyn Fn(&mut Scene)) -> Result<(), Diagnostic
     s.finish()
 }
 
-fn text_with(between: &dyn Fn(&mut Scene)) -> ChapterText {
-    let mut s = Scene::text_pass(1, 2, theme());
+fn text_with(between: &dyn Fn(&mut Chapter)) -> ChapterText {
+    let mut s = Chapter::text_pass(1, 2, theme());
     written(&mut s, between).unwrap();
     s.text().clone()
 }
@@ -104,8 +104,8 @@ fn text_of() -> ChapterText {
 fn run(
     cues: Option<&str>,
     sink: Option<Box<dyn FrameSink>>,
-    between: &dyn Fn(&mut Scene),
-) -> Scene {
+    between: &dyn Fn(&mut Chapter),
+) -> Chapter {
     let (s, finished) = run_finish(cues, sink, between);
     finished.unwrap();
     s
@@ -115,20 +115,20 @@ fn run(
 fn run_finish(
     cues: Option<&str>,
     sink: Option<Box<dyn FrameSink>>,
-    between: &dyn Fn(&mut Scene),
-) -> (Scene, Result<(), Diagnostic>) {
+    between: &dyn Fn(&mut Chapter),
+) -> (Chapter, Result<(), Diagnostic>) {
     let options = Options {
         fps: 15.0,
         lint: sink.is_none(),
         cues: cues.map(String::from),
         text: Some(text_with(between)),
     };
-    let mut s = Scene::new(&meta(), 1, theme(), options, sink).unwrap();
+    let mut s = Chapter::new(&meta(), 1, theme(), options, sink).unwrap();
     let finished = written(&mut s, between);
     (s, finished)
 }
 
-fn layout(s: &Scene) -> Vec<String> {
+fn layout(s: &Chapter) -> Vec<String> {
     s.report().iter().filter(|d| d.code != "W-LINT-LATE").map(|d| d.message.clone()).collect()
 }
 
@@ -138,7 +138,7 @@ fn chapter_has_exactly_its_frames() {
         let count = Rc::new(RefCell::new(0));
         let options = Options { fps, lint: false, cues: None, text: Some(text_of()) };
         let mut s =
-            Scene::new(&meta(), 1, theme(), options, Some(Box::new(Count(count.clone())))).unwrap();
+            Chapter::new(&meta(), 1, theme(), options, Some(Box::new(Count(count.clone())))).unwrap();
         written(&mut s, &|s| s.play(&here!(), fade_in(&label("loans", 21.0)))).unwrap();
         // round(288000/24000*fps) - round(48000/24000*fps)
         let expected = (12.0 * fps).round() as usize - (2.0 * fps).round() as usize;
@@ -147,13 +147,13 @@ fn chapter_has_exactly_its_frames() {
     }
 }
 
-/// Runs `scene` twice, as the build does: the text pass, then the render pass.
-fn two_passes(scene: &dyn Fn(&mut Scene)) -> Scene {
-    let mut t = Scene::text_pass(1, 2, theme());
-    scene(&mut t);
+/// Runs `body` twice, as the build does: the text pass, then the render pass.
+fn two_passes(body: &dyn Fn(&mut Chapter)) -> Chapter {
+    let mut t = Chapter::text_pass(1, 2, theme());
+    body(&mut t);
     let options = Options { fps: 15.0, lint: true, cues: None, text: Some(t.text().clone()) };
-    let mut s = Scene::new(&meta(), 1, theme(), options, None).unwrap();
-    scene(&mut s);
+    let mut s = Chapter::new(&meta(), 1, theme(), options, None).unwrap();
+    body(&mut s);
     s
 }
 
@@ -161,7 +161,7 @@ fn two_passes(scene: &dyn Fn(&mut Scene)) -> Scene {
 fn code_below_a_say_starts_on_its_first_word() {
     let start = std::cell::Cell::new(0.0);
     two_passes(&|s| {
-        s.chapter(&here!(), Chapter { heading: "A heading", metaphor: "a sheet" });
+        s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
         s.paragraph(&here!()).unwrap();
         s.say(&here!(), "A bank owns loans.").unwrap();
         s.say(&here!(), "It owes deposits.").unwrap();
@@ -191,7 +191,7 @@ fn the_text_pass_collects_script_and_storyboard() {
 fn late_code_is_reported_at_its_say() {
     // "It" (frame 119, 5.9 s) comes while the 6 s hold runs; the play after it is late.
     let s = two_passes(&|s| {
-        s.chapter(&here!(), Chapter { heading: "A heading", metaphor: "a sheet" });
+        s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
         s.paragraph(&here!()).unwrap();
         s.say(&here!(), "A bank owns loans.").unwrap();
         s.hold(&here!(), 6.0);
@@ -211,7 +211,7 @@ fn late_code_is_reported_at_its_say() {
 fn overrun_fails() {
     let (_, finished) = run_finish(None, None, &|s| s.hold(&here!(), 20.0));
     let error = finished.unwrap_err();
-    assert_eq!(error.code, "E-SCENE-OVERRUN", "{error:?}");
+    assert_eq!(error.code, "E-CHAPTER-OVERRUN", "{error:?}");
     assert!(error.message.contains("overran its narration"), "{error:?}");
 }
 
@@ -220,7 +220,7 @@ fn stale_narration_fails() {
     let mut text = text_of();
     text.paragraphs[0].says[1].text.push_str(" More.");
     let options = Options { fps: 15.0, lint: true, cues: None, text: Some(text) };
-    let Err(error) = Scene::new(&meta(), 1, theme(), options, None) else {
+    let Err(error) = Chapter::new(&meta(), 1, theme(), options, None) else {
         panic!("a stale narration must fail");
     };
     assert_eq!(error.code, "E-NARRATION-STALE", "{error:?}");
@@ -252,7 +252,7 @@ fn clean_frame_has_no_warnings() {
 }
 
 #[test]
-fn messages_name_the_scene_line() {
+fn messages_name_the_chapter_line() {
     let s = run(None, None, &|s| {
         let objects = [rectangle(9.0, 4.0), label("edge", 21.0).move_to([7.0, -1.5])];
         s.play(&here!(), objects.iter().map(fade_in).collect::<Vec<_>>().run_time(0.5));

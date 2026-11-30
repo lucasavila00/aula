@@ -26,7 +26,7 @@ One click builds and plays the video, in the page:
 4. The player plays the whole video as one timeline. The narration audio is the clock.
 5. A seek into a chapter that is not built makes the page build that chapter next.
 
-When the build fails, the page shows the diagnostic, with the `file:line:col` of the workspace's file, as the CLI does. esbuild strips types a little more permissively than Node's type stripping: the CLI and CI, under Node, stay the authority on what a scene may contain.
+When the build fails, the page shows the diagnostic, with the `file:line:col` of the workspace's file, as the CLI does. esbuild strips types a little more permissively than Node's type stripping: the CLI and CI, under Node, stay the authority on what a chapter may contain.
 
 ## Edits
 

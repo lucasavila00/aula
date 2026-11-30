@@ -1,6 +1,6 @@
 //! The one diagnostic format of the lonim tools.
 //!
-//! Every problem that a tool reports is a [`Diagnostic`]: JS errors in scenes and kit
+//! Every problem that a tool reports is a [`Diagnostic`]: JS errors in chapters and kit
 //! files, engine rule violations, `check`, `lint`, `guard`, `validate`, and build and web
 //! failures. Agents read them, so each one is plain text with a stable code, the place,
 //! the source line with a caret, what is wrong and what is expected:
@@ -9,14 +9,14 @@
 //! error[E-KIT-UNKNOWN-BLOCK]: BalanceSheet.block: no block "lons"; blocks are: loans, cash, deposits
 //!   --> packages/example-videos/projects/bank/a-bank.ts:58:9
 //!    |
-//! 58 |   s.play(reveal(sheet.block("lons")));
+//! 58 |   c.play(reveal(sheet.block("lons")));
 //!    |                 ^
 //!    = in block (packages/lonim/kit/balance_sheet.js:212:13)
 //!    = hint: did you mean "loans"?
 //! ```
 //!
 //! [`Diagnostic::json`] gives the same fields for `--json`. A rule in engine code that
-//! must stop the scene calls [`fail`]: it panics with the diagnostic as the payload, and
+//! must stop the chapter calls [`fail`]: it panics with the diagnostic as the payload, and
 //! the runner turns the payload back into the diagnostic ([`from_panic`]).
 
 use std::fmt;
@@ -28,7 +28,7 @@ use serde_json::{Value, json};
 /// findings that block review.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Severity {
-    /// The scene, project or command is wrong.
+    /// The chapter, project or command is wrong.
     Error,
     /// A finding that a viewer would see (lint) or a rule of GUIDE.md (check).
     Warning,
@@ -44,7 +44,7 @@ impl Severity {
     }
 }
 
-/// A place in a file: `packages/lonim/…/scene.js:42:9`. `col` 0 means the whole line.
+/// A place in a file: `packages/lonim/…/chapter.js:42:9`. `col` 0 means the whole line.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct Location {
     /// The file, relative to the repository root.
@@ -100,11 +100,11 @@ pub struct Diagnostic {
     pub code: String,
     /// What is wrong and what is expected, with the allowed values.
     pub message: String,
-    /// The primary place: the scene line for scene problems.
+    /// The primary place: the chapter line for chapter problems.
     pub location: Option<Location>,
     /// The source line at the location (filled by [`Diagnostic::with_source`]).
     pub source: Option<String>,
-    /// Kit frames between the scene line and the failure, innermost first.
+    /// Kit frames between the chapter line and the failure, innermost first.
     pub stack: Vec<Frame>,
     /// The fix, or the near match of a misspelled name.
     pub hint: Option<String>,
@@ -291,7 +291,7 @@ pub fn plain(code: &str) -> impl Fn(String) -> Problems + '_ {
     move |message| Problems::one(Diagnostic::error(code, message))
 }
 
-/// Stops the running scene with `diagnostic` (a panic with it as the payload; the
+/// Stops the running chapter with `diagnostic` (a panic with it as the payload; the
 /// runner turns it back into the diagnostic with [`from_panic`]).
 pub fn fail(diagnostic: Diagnostic) -> ! {
     std::panic::panic_any(diagnostic)
@@ -309,7 +309,7 @@ pub fn from_panic(payload: &(dyn std::any::Any + Send)) -> Diagnostic {
         .or_else(|| payload.downcast_ref::<&str>().map(|s| s.to_string()))
         .unwrap_or_else(|| "the engine panicked".into());
     Diagnostic::error("E-ENGINE-PANIC", message)
-        .hint("an engine bug, not a scene error: report it with the scene line")
+        .hint("an engine bug, not a chapter error: report it with the chapter line")
 }
 
 /// The edit distance of two names (insertions, deletions, substitutions, swaps).
@@ -358,14 +358,14 @@ mod tests {
     fn renders_plain_text_with_a_caret() {
         let mut d =
             Diagnostic::error("E-KIT-UNKNOWN-BLOCK", "BalanceSheet.block: no block \"lons\"")
-                .at(Location::new("scene.js", 58, 9))
+                .at(Location::new("chapter.js", 58, 9))
                 .hint("did you mean \"loans\"?");
-        d.source = Some("  s.play(sheet.block(\"lons\"));".into());
+        d.source = Some("  c.play(sheet.block(\"lons\"));".into());
         d.stack.push(Frame { function: "block".into(), location: Location::new("kit/b.js", 3, 5) });
         assert_eq!(
             d.render(),
             "error[E-KIT-UNKNOWN-BLOCK]: BalanceSheet.block: no block \"lons\"\n  \
-             --> scene.js:58:9\n   |\n58 |   s.play(sheet.block(\"lons\"));\n   |         ^\n   \
+             --> chapter.js:58:9\n   |\n58 |   c.play(sheet.block(\"lons\"));\n   |         ^\n   \
              = in block (kit/b.js:3:5)\n   = hint: did you mean \"loans\"?\n"
         );
         assert_eq!(d.json()["location"]["column"], 9);

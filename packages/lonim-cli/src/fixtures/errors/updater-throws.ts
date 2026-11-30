@@ -1,15 +1,19 @@
-import { m, defineScene } from "@beff/lonim";
+import { m, defineChapter } from "@beff/lonim";
 
-export default defineScene({ heading: "Updater throws", metaphor: "a sheet" }, (s) => {
-  s.paragraph();
-  s.say("Words.");
-  const c = m.Circle();
-  c.addUpdater(
-    () => {
-      throw new Error("the updater broke");
-    },
-    { callUpdater: true },
-  );
-  s.add(c);
-  s.wait(1);
+export default defineChapter({
+  heading: "Updater throws",
+  metaphor: "a sheet",
+  body: (c) => {
+    c.paragraph();
+    c.say("Words.");
+    const circle = m.Circle();
+    circle.addUpdater(
+      () => {
+        throw new Error("the updater broke");
+      },
+      { callUpdater: true },
+    );
+    c.add(circle);
+    c.wait(1);
+  },
 });

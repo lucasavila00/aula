@@ -2,11 +2,11 @@
 
 A kit is a userspace package of components, a palette and a `theme`. lonim ships no kit: each workspace writes its own. [`packages/example-kit`](../packages/example-kit) is the reference. It has only what the example videos need.
 
-A kit imports `m` from `@beff/lonim`, as a scene does. It exports one namespace object, as `example-kit` exports `kit`:
+A kit imports `m` from `@beff/lonim`, as a chapter does. It exports one namespace object, as `example-kit` exports `kit`:
 
 <!-- snippet: packages/example-kit/index.ts -->
 ```ts
-// The example kit: one namespace object, `kit`, like `m` of @beff/lonim. A scene writes
+// The example kit: one namespace object, `kit`, like `m` of @beff/lonim. A chapter writes
 // `import { kit } from "example-kit"` and `kit.BalanceSheet(...)`.
 export * as kit from "./kit.ts";
 // The theme module of the lonim config (package.json "lonim".theme) exports `theme`.
@@ -120,7 +120,7 @@ A Beff `number` accepts NaN and Infinity. To reject them, type each numeric opti
 
 1. Declare `FiniteNumber` in `parsers.ts` as a Beff number format, `NumberFormat<"FiniteNumber">`, with `Number.isFinite` as its validator.
 2. List it in `numberFormats` in `beff.json`.
-3. The format is a branded type. Type the options argument as `Partial<m.Plain<Options>>` and the defaults as `m.Plain<Options>`. `m.Plain` widens each number format to `number`, so that scenes and defaults give plain numbers. The parser still checks them.
+3. The format is a branded type. Type the options argument as `Partial<m.Plain<Options>>` and the defaults as `m.Plain<Options>`. `m.Plain` widens each number format to `number`, so that chapters and defaults give plain numbers. The parser still checks them.
 
 The `figure` example above uses this pattern.
 
@@ -141,11 +141,11 @@ export type StreamComponent = m.Mobject & {
   /** A stream along `points` that carries `share` of this one's flow: that share of the
    * dots, at the same speed. */
   branch(points: m.Point[], share: number): StreamComponent;
-  /** Stops and makes invisible (safe to leave in the scene). */
+  /** Stops and makes invisible (safe to leave in the chapter). */
   hide(): StreamComponent;
 };
 
-/** Dots flowing continuously along a polyline while the scene plays or holds. They fade in
+/** Dots flowing continuously along a polyline while the chapter plays or holds. They fade in
  * and out at the ends. Methods: mob(), setRate(rate) (0 stops the dots in place),
  * stop() (removes the updater; fade the stream out after it), branch(points, share)
  * (a new Stream with that share of the dots), hide() (stops and hides it). */
@@ -203,7 +203,7 @@ export function Stream(
 
 A kit knows rules that lonim does not know. Report them with these tools:
 
-- `m.fail(code, message, { got, allowed })` stops the scene with a diagnostic at the scene line. Use a code of the form `E-KIT-<COMPONENT-PROBLEM>`. Give `got` and `allowed`, so that the hint names the near value.
+- `m.fail(code, message, { got, allowed })` stops the chapter with a diagnostic at the chapter line. Use a code of the form `E-KIT-<COMPONENT-PROBLEM>`. Give `got` and `allowed`, so that the hint names the near value.
 - `mob.setCheck(fn)` adds a rule on the picture. `lonim lint` calls `fn` on each held still. `fn` returns a string that says the problem, or `null`. A problem is the warning `W-LINT-COMPONENT`. For example, the balance sheet of the example kit reports columns that do not balance.
 - `mob.setRefit(fn)`: `fn(scale, oldCenter, newCenter)` updates the component's own geometry when a layout scales or moves it.
 - Marks tell `lonim lint` what an object is:
@@ -226,12 +226,12 @@ function checkSide(side: string, where: string): void {
 
 ### Editorial rules
 
-lonim checks only the structure of the scenes and the timing of their moves. A kit chooses its own style rules, and reports a finding with the scene API:
+lonim checks only the structure of the chapters and the timing of their moves. A kit chooses its own style rules, and reports a finding with the chapter API:
 
-- `s.warn(code, message, at)` reports the warning `code` (of the form `W-KIT-<PROBLEM>`) at the calling row, or at `at`, a place of the chapter's text (for example a paragraph's). `lonim check` and `lonim lint` print it with its `file:line:col`.
-- `s.onEnd(fn)` runs `fn` after the scene body, in both passes. Then `s.text()` has all the rows of the chapter, and `s.chapter` gives its number and the number of chapters.
+- `c.warn(code, message, at)` reports the warning `code` (of the form `W-KIT-<PROBLEM>`) at the calling row, or at `at`, a place of the chapter's text (for example a paragraph's). `lonim check` and `lonim lint` print it with its `file:line:col`.
+- `c.onEnd(fn)` runs `fn` after the chapter body, in both passes. Then `c.text()` has all the rows of the chapter, and `c.position` gives its number and the number of chapters.
 
-Use `setCheck` for a rule on the picture, and `s.warn` for a rule on the text. The example kit wraps `s.paragraph()` with notes about the paragraph, and checks them when the body ends:
+Use `setCheck` for a rule on the picture, and `c.warn` for a rule on the text. The example kit wraps `c.paragraph()` with notes about the paragraph, and checks them when the body ends:
 
 <!-- snippet: packages/example-kit/editorial.ts#ParagraphNotes,paragraph -->
 ```ts
@@ -246,26 +246,26 @@ export interface ParagraphNotes {
   labels: readonly string[];
 }
 
-/** Starts a paragraph (`s.paragraph()`) with its notes. When the scene body ends, each broken
- * rule of each such paragraph is a warning (`s.warn`) at the paragraph's line. */
-export function paragraph(s: Scene, notes: ParagraphNotes): void {
-  s.paragraph();
-  let notesOf = scenes.get(s);
+/** Starts a paragraph (`c.paragraph()`) with its notes. When the chapter body ends, each broken
+ * rule of each such paragraph is a warning (`c.warn`) at the paragraph's line. */
+export function paragraph(c: Chapter, notes: ParagraphNotes): void {
+  c.paragraph();
+  let notesOf = chapters.get(c);
   if (notesOf === undefined) {
     const all = new Map<number, ParagraphNotes>();
     notesOf = all;
-    scenes.set(s, all);
-    s.onEnd(() => {
+    chapters.set(c, all);
+    c.onEnd(() => {
       for (const [index, n] of all) {
-        for (const f of findings(s.text(), index, n, s.chapter)) s.warn(f.code, f.message, f.at);
+        for (const f of findings(c.text(), index, n, c.position)) c.warn(f.code, f.message, f.at);
       }
     });
   }
-  notesOf.set(s.text().paragraphs.length - 1, notes);
+  notesOf.set(c.text().paragraphs.length - 1, notes);
 }
 ```
 
-A scene calls `kit.paragraph(s, { sources, mechanism, labels })` in place of `s.paragraph()`. The codes of the example kit are in [Errors](./errors.md#kit-warnings).
+A chapter calls `kit.paragraph(c, { sources, mechanism, labels })` in place of `c.paragraph()`. The codes of the example kit are in [Errors](./errors.md#kit-warnings).
 
 ## Themes
 
@@ -291,14 +291,14 @@ Keep one meaning for each colour in all videos. Write the meanings in the palett
 
 ## Where a component goes
 
-- A picture that only one video uses stays with that video, as an ordinary module that its scenes import.
-- When a second video needs it, move it to the kit, and call it as `kit.<Name>`. Recurring metaphors are kit components. Do not copy them between scenes.
+- A picture that only one video uses stays with that video, as an ordinary module that its chapters import.
+- When a second video needs it, move it to the kit, and call it as `kit.<Name>`. Recurring metaphors are kit components. Do not copy them between chapters.
 - Kit files import other kit files with a relative path (`./palette.ts`).
-- Kit and scene edits need no compile step.
+- Kit and chapter edits need no compile step.
 
 ## Tests
 
-Kit tests use [Vitest](https://vitest.dev). A component needs no scene, so most tests need no setup:
+Kit tests use [Vitest](https://vitest.dev). A component needs no chapter, so most tests need no setup:
 
 <!-- snippet: packages/example-kit/recap.test.ts -->
 ```ts
@@ -324,18 +324,18 @@ test("three panels at most", () => {
 });
 ```
 
-To test a full chapter, call `runScene` from `@beff/lonim`. The runner uses the same function. The text pass needs no narration and no files:
+To test a full chapter, call `runChapter` from `@beff/lonim`. The runner uses the same function. The text pass needs no narration and no files:
 
-<!-- snippet: packages/doc-examples/scene.test.ts#test -->
+<!-- snippet: packages/doc-examples/chapter.test.ts#test -->
 ```ts
 import { expect, test } from "vitest";
-import { runScene } from "@beff/lonim";
+import { runChapter } from "@beff/lonim";
 import { theme } from "example-kit";
 
-import scene from "../example-videos/examples/two-columns/a-bank-in-two-columns.ts";
+import chapter from "../example-videos/examples/two-columns/a-bank-in-two-columns.ts";
 
 test("the chapter has two paragraphs and three finished moves", () => {
-  const run = runScene(scene, { kind: "text", theme, chapter: 1, count: 1 });
+  const run = runChapter(chapter, { kind: "text", theme, chapter: 1, count: 1 });
   expect(run.text.heading).toBe("A bank in two columns");
   expect(run.text.paragraphs.map((p) => p.moves.length)).toEqual([2, 1]);
   expect(run.text.paragraphs.flatMap((p) => p.moves).every((move) => move.done)).toBe(true);

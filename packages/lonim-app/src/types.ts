@@ -7,7 +7,7 @@ export interface Video {
 }
 
 /** One chapter of the player's timeline: the title card or a chapter. */
-export interface Chapter {
+export interface TimelineChapter {
   title: string;
   /** Its start, in video seconds. */
   start: number;
@@ -16,7 +16,7 @@ export interface Chapter {
 }
 
 /** The event that tells the player that the files of chapters changed: after an edit, the
- * build runs the scenes again and builds again the chapters whose narration or picture
+ * build runs the chapters again and builds again the chapters whose narration or picture
  * differs. */
 export interface Changed {
   type: "changed";
@@ -30,7 +30,7 @@ export interface Progress {
   building: boolean;
   step: string;
   published?: number;
-  chapters?: Chapter[];
+  chapters?: TimelineChapter[];
   duration?: number;
   /** The built spans, in video seconds: `[start, end]`. */
   ready?: [number, number][];

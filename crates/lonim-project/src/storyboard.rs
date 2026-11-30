@@ -1,7 +1,7 @@
-//! The storyboard of a project: the notes its scenes write (the chapter metaphor, the
+//! The storyboard of a project: the notes its chapters write (the chapter metaphor, the
 //! `todo` and `show` notes), and the engine's checks on them and on the narration
-//! timings: the structure of the scene and the timing of its moves. Every finding names
-//! its `scene.js` line. Style rules belong to the kit (`setCheck`); the reviewer decides
+//! timings: the structure of the chapter and the timing of its moves. Every finding names
+//! its `chapter.js` line. Style rules belong to the kit (`setCheck`); the reviewer decides
 //! whether a storyboard is *good*.
 
 use lonim_engine::narration::sample_at;
@@ -10,7 +10,7 @@ use lonim_engine::{ChapterText, Diagnostic, ParagraphText, Place};
 use crate::narration::Narration;
 
 /// The least seconds between consecutive moves in one cue.
-pub const MIN_MOVE_GAP: f64 = lonim_engine::scene::MIN_GAP;
+pub const MIN_MOVE_GAP: f64 = lonim_engine::chapter::MIN_GAP;
 
 /// The narration length line `check` prints (4–6 min is a target, not a rule).
 pub fn narration_length(seconds: f64) -> String {
@@ -19,7 +19,7 @@ pub fn narration_length(seconds: f64) -> String {
 
 /// The chapter storyboards as one text for review: the project header, then per chapter
 /// its heading and metaphor, and per paragraph its moves, each
-/// with its `scene.js` line and the first words of the `say` it starts on.
+/// with its `chapter.js` line and the first words of the `say` it starts on.
 pub fn view(header: &str, texts: &[ChapterText]) -> String {
     let mut out = header.trim_end().to_string() + "\n";
     for (n, t) in texts.iter().enumerate() {
@@ -51,7 +51,7 @@ fn move_times(narration: &Narration, index: usize, cue: usize, p: &ParagraphText
         .collect()
 }
 
-/// The timeline of chapter `index`: each `say` and move with its `scene.js` line and
+/// The timeline of chapter `index`: each `say` and move with its `chapter.js` line and
 /// its second after the chapter start.
 pub fn timeline(narration: &Narration, index: usize, text: &ChapterText) -> Vec<String> {
     let rate = narration.sample_rate;
@@ -88,8 +88,8 @@ pub fn timeline(narration: &Narration, index: usize, text: &ChapterText) -> Vec<
     out
 }
 
-/// The findings of the engine's rules on the scene texts of a project (chapters 1 on)
-/// against `narration` (the real one or the estimate), each at its scene line
+/// The findings of the engine's rules on the chapter texts of a project (chapters 1 on)
+/// against `narration` (the real one or the estimate), each at its chapter line
 /// (`W-CHECK-*`).
 pub fn check(texts: &[ChapterText], narration: &Narration) -> Vec<Diagnostic> {
     let mut problems = Vec::new();
@@ -103,7 +103,7 @@ pub fn check(texts: &[ChapterText], narration: &Narration) -> Vec<Diagnostic> {
             push(
                 "W-CHECK-NO-METAPHOR",
                 &t.place,
-                "s.chapter: no metaphor".into(),
+                "defineChapter: no metaphor".into(),
                 "name the one recurring picture of the chapter",
             );
         }
@@ -125,7 +125,7 @@ pub fn check(texts: &[ChapterText], narration: &Narration) -> Vec<Diagnostic> {
                     "W-CHECK-NO-MOVE",
                     at,
                     "the paragraph has no move".into(),
-                    "add an s.todo(\"…\") with what changes on screen",
+                    "add an c.todo(\"…\") with what changes on screen",
                 );
             }
             let times = move_times(narration, index, k + 1, p);
@@ -155,7 +155,7 @@ mod tests {
     use lonim_engine::{Move, Say};
 
     fn at() -> Place {
-        Place::new("scene.js", 7, 3)
+        Place::new("chapter.js", 7, 3)
     }
 
     fn paragraph(says: &[&str], moves: &[(usize, &str)]) -> ParagraphText {

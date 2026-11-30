@@ -3,17 +3,17 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vitest";
 
-// The fixture scenes run under plain Node (fixtures/errors/render.ts), as the CLI runs them.
+// The fixture chapters run under plain Node (fixtures/errors/render.ts), as the CLI runs them.
 // docs/errors.md shows the diagnostic.txt files.
 const script = fileURLToPath(new URL("fixtures/errors/render.ts", import.meta.url));
 const parsed: unknown = JSON.parse(execFileSync("node", [script], { encoding: "utf8" }));
 const rendered = Array.isArray(parsed) ? parsed.map(String) : [];
 
-test("an engine rule names the scene line", async () => {
+test("an engine rule names the chapter line", async () => {
   await expect(rendered[0]).toMatchFileSnapshot("fixtures/errors/say-first.diagnostic.txt");
 });
 
-test("a wrong argument names the function and the parameter at the scene line", async () => {
+test("a wrong argument names the function and the parameter at the chapter line", async () => {
   await expect(rendered[1]).toMatchFileSnapshot("fixtures/errors/not-finite.diagnostic.txt");
 });
 
@@ -37,7 +37,7 @@ test("a misspelled name on m suggests the near one", async () => {
   await expect(rendered[6]).toMatchFileSnapshot("fixtures/errors/misspelled-name.diagnostic.txt");
 });
 
-test("LaTeX that does not parse names the part at the scene line", async () => {
+test("LaTeX that does not parse names the part at the chapter line", async () => {
   await expect(rendered[7]).toMatchFileSnapshot("fixtures/errors/bad-latex.diagnostic.txt");
 });
 

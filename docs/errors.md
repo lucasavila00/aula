@@ -4,14 +4,18 @@ Every command prints problems in one format: JS errors, engine rules, `check`, `
 
 ## The diagnostic format
 
-This scene calls `s.say` before the first `s.paragraph`:
+This chapter calls `c.say` before the first `c.paragraph`:
 
 <!-- snippet: packages/lonim-cli/src/fixtures/errors/say-first.ts -->
 ```ts
-import { defineScene } from "@beff/lonim";
+import { defineChapter } from "@beff/lonim";
 
-export default defineScene({ heading: "Say first", metaphor: "a sheet" }, (s) => {
-  s.say("Words before the paragraph.");
+export default defineChapter({
+  heading: "Say first",
+  metaphor: "a sheet",
+  body: (c) => {
+    c.say("Words before the paragraph.");
+  },
 });
 ```
 
@@ -19,16 +23,16 @@ The diagnostic:
 
 <!-- snippet: packages/lonim-cli/src/fixtures/errors/say-first.diagnostic.txt -->
 ```text
-error[E-SCENE-NO-PARAGRAPH]: s.say: called before the first s.paragraph
- --> packages/lonim-cli/src/fixtures/errors/say-first.ts:4:5
+error[E-CHAPTER-NO-PARAGRAPH]: c.say: called before the first c.paragraph
+ --> packages/lonim-cli/src/fixtures/errors/say-first.ts:7:7
   |
-4 |   s.say("Words before the paragraph.");
-  |     ^
-  = hint: start the paragraph first: s.paragraph()
+7 |     c.say("Words before the paragraph.");
+  |       ^
+  = hint: start the paragraph first: c.paragraph()
 ```
 
 - The header is `<severity>[<code>]: <message>`. The severity is `error` or `warning`. The code is stable.
-- The first place (`-->`) is the scene line, with the source line and a caret under the called name. When a kit function fails, the kit frames follow as `= in <function> (<file>:<line>:<col>)`.
+- The first place (`-->`) is the chapter line, with the source line and a caret under the called name. When a kit function fails, the kit frames follow as `= in <function> (<file>:<line>:<col>)`.
 - Other places follow as `= <label>: <file>:<line>:<col>`.
 - The hint (`= hint:`) gives the near name or the fix. Read it first.
 - A `check` or `lint` finding points at the `play`, `say` or `paragraph` line that caused it.
@@ -36,14 +40,14 @@ error[E-SCENE-NO-PARAGRAPH]: s.say: called before the first s.paragraph
 How to fix problems:
 
 1. Fix the first error first. A later error can come from it.
-2. Text problems that do not stop the scene (for example, an empty `say`) are all reported in one run.
+2. Text problems that do not stop the chapter (for example, an empty `say`) are all reported in one run.
 3. `lonim validate` fails on an error. Warnings do not make it fail. `lonim check` and `lonim lint` fail on any finding, and a render fails while a warning remains.
 
 With `--json`, `check`, `lint` and `validate` print the same diagnostics as data. Refer to [CLI](./cli.md#json-output).
 
 ## JS errors
 
-The scene or kit code failed in JavaScript. The diagnostic gives the scene line.
+The chapter or kit code failed in JavaScript. The diagnostic gives the chapter line.
 
 ### `E-JS-SYNTAX`
 
@@ -53,7 +57,7 @@ The scene or kit code failed in JavaScript. The diagnostic gives the scene line.
 ### `E-JS-IMPORT`
 
 - Cause: a module does not export the imported name.
-- Fix: a scene imports only `m` and `defineScene` from `@beff/lonim`. Other engine names are on `m`.
+- Fix: a chapter imports only `m` and `defineChapter` from `@beff/lonim`. Other engine names are on `m`.
 
 ### `E-JS-REFERENCE`
 
@@ -68,11 +72,11 @@ The scene or kit code failed in JavaScript. The diagnostic gives the scene line.
 <!-- snippet: packages/lonim-cli/src/fixtures/errors/misspelled-name.diagnostic.txt -->
 ```text
 error[E-JS-TYPE]: m.Circel is not a function
- --> packages/lonim-cli/src/fixtures/errors/misspelled-name.ts:7:11
-  |
-7 |   s.add(m.Circel()); // oxlint-disable-line import/namespace
-  |           ^
-  = hint: did you mean m.Circle?
+  --> packages/lonim-cli/src/fixtures/errors/misspelled-name.ts:10:13
+   |
+10 |     c.add(m.Circel()); // oxlint-disable-line import/namespace
+   |             ^
+   = hint: did you mean m.Circle?
 ```
 
 ### `E-JS-RANGE`
@@ -98,10 +102,10 @@ error[E-JS-TYPE]: m.Circel is not a function
 <!-- snippet: packages/lonim-cli/src/fixtures/errors/not-finite.diagnostic.txt -->
 ```text
 error[E-JS-ARGUMENT]: Circle: radius must be a finite number; got the number NaN
- --> packages/lonim-cli/src/fixtures/errors/not-finite.ts:6:11
+ --> packages/lonim-cli/src/fixtures/errors/not-finite.ts:9:13
   |
-6 |   s.add(m.Circle({ radius: Number.NaN }));
-  |           ^
+9 |     c.add(m.Circle({ radius: Number.NaN }));
+  |             ^
 ```
 
 ### `E-JS-LATEX`
@@ -112,17 +116,17 @@ error[E-JS-ARGUMENT]: Circle: radius must be a finite number; got the number NaN
 <!-- snippet: packages/lonim-cli/src/fixtures/errors/bad-latex.diagnostic.txt -->
 ```text
 error[E-JS-LATEX]: MathTex: part 2, "\frac{b}", does not parse: Missing argument for \frac
- --> packages/lonim-cli/src/fixtures/errors/bad-latex.ts:6:11
+ --> packages/lonim-cli/src/fixtures/errors/bad-latex.ts:9:13
   |
-6 |   s.add(m.MathTex("a^2", "+", "\\frac{b}"));
-  |           ^
+9 |     c.add(m.MathTex("a^2", "+", "\\frac{b}"));
+  |             ^
   = hint: each argument and each {{ }} group must be LaTeX that parses alone (MathJax with the TeX packages of docs/api.md); colour parts with setColorByTex
 ```
 
 ### `E-JS-ANIM-USED`
 
 - Cause: an animation was played already, or it is in another animation.
-- Fix: an animation plays one time. Make a new one for each `s.play`.
+- Fix: an animation plays one time. Make a new one for each `c.play`.
 
 ## Kit errors
 
@@ -140,7 +144,7 @@ The first three codes come from the engine helpers. The other codes come from th
 
 ### `E-KIT-FAIL`
 
-- Cause: `m.fail`, `m.options`, `m.component` or `s.warn` was called incorrectly, for example with a code that does not look like `E-KIT-SOMETHING` (`W-KIT-SOMETHING` for `s.warn`).
+- Cause: `m.fail`, `m.options`, `m.component` or `c.warn` was called incorrectly, for example with a code that does not look like `E-KIT-SOMETHING` (`W-KIT-SOMETHING` for `c.warn`).
 - Fix: correct the call in the kit.
 
 ### `E-KIT-UNKNOWN-BLOCK`
@@ -183,61 +187,66 @@ The first three codes come from the engine helpers. The other codes come from th
 - Cause: `Slot.contents` got an unknown fill kind.
 - Fix: use `existing`, `new` or `cash`.
 
-## Scene errors
+## Chapter errors
 
-The rows of the scene break a rule of the [scene format](./scenes.md).
+The rows of the chapter break a rule of the [chapter format](./chapters.md).
 
-### `E-SCENE-NO-PARAGRAPH`
+### `E-CHAPTER-DEFINE`
 
-- Cause: the scene has no `s.paragraph`, or a `say`, `todo` or `show` comes before the first one.
-- Fix: start each paragraph with `s.paragraph()`.
+- Cause: a field of `defineChapter` is wrong, for example a `body` that is not a function.
+- Fix: write `defineChapter({ heading, metaphor, body: (c) => { … } })`. To change the chapter modules of an older lonim, run `node scripts/codemods/define-chapter.ts <folder>` in a lonim checkout.
 
-### `E-SCENE-EMPTY-PARAGRAPH`
+### `E-CHAPTER-NO-PARAGRAPH`
 
-- Cause: a paragraph has no `s.say`.
-- Fix: give each paragraph a minimum of one `s.say`, or delete it.
+- Cause: the chapter has no `c.paragraph`, or a `say`, `todo` or `show` comes before the first one.
+- Fix: start each paragraph with `c.paragraph()`.
+
+### `E-CHAPTER-EMPTY-PARAGRAPH`
+
+- Cause: a paragraph has no `c.say`.
+- Fix: give each paragraph a minimum of one `c.say`, or delete it.
 
 <!-- snippet: packages/lonim-cli/src/fixtures/errors/empty-paragraph.diagnostic.txt -->
 ```text
-error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
- --> packages/lonim-cli/src/fixtures/errors/empty-paragraph.ts:4:5
+error[E-CHAPTER-EMPTY-PARAGRAPH]: the paragraph before has no c.say
+ --> packages/lonim-cli/src/fixtures/errors/empty-paragraph.ts:7:7
   |
-4 |   s.paragraph();
-  |     ^
-  = called at: packages/lonim-cli/src/fixtures/errors/empty-paragraph.ts:5:5
-  = next paragraph: packages/lonim-cli/src/fixtures/errors/empty-paragraph.ts:5:5
-  = hint: each paragraph is one narration cue: give it at least one s.say
+7 |     c.paragraph();
+  |       ^
+  = called at: packages/lonim-cli/src/fixtures/errors/empty-paragraph.ts:8:7
+  = next paragraph: packages/lonim-cli/src/fixtures/errors/empty-paragraph.ts:8:7
+  = hint: each paragraph is one narration cue: give it at least one c.say
 ```
 
-### `E-SCENE-EMPTY-TEXT`
+### `E-CHAPTER-EMPTY-TEXT`
 
 - Cause: an empty heading, `say` or note.
 - Fix: write the words, or delete the row.
 
-### `E-SCENE-SAY-LATEX`
+### `E-CHAPTER-SAY-LATEX`
 
 - Cause: a `say` has LaTeX: a backslash command such as `\frac`, or math between `$` signs. The narration speaks `say` text as it is.
 - Fix: write the math as words ("P at time t", "a over b"), and draw the formula with `m.MathTex`. Refer to [Narration](./narration.md#math).
 
-### `E-SCENE-SAY-SPACES`
+### `E-CHAPTER-SAY-SPACES`
 
 - Cause: a `say` starts or ends with spaces.
 - Fix: remove the outer spaces. lonim joins the rows with one space.
 
-### `E-SCENE-OVERRUN`
+### `E-CHAPTER-OVERRUN`
 
 - Cause: the chapter plays longer than its narration.
 - Fix: make the `runTime` and `wait` values shorter, or put fewer moves in the paragraph.
 
-### `E-SCENE-REENTRANT`
+### `E-CHAPTER-REENTRANT`
 
-- Cause: a scene row was called from inside an updater or an animation function.
-- Fix: call scene rows only in the scene body.
+- Cause: a chapter row was called from inside an updater or an animation function.
+- Fix: call chapter rows only in the chapter body.
 
-### `E-SCENE-TEXT-DEPENDS-ON-TIME`
+### `E-CHAPTER-TEXT-DEPENDS-ON-TIME`
 
 - Cause: the render pass wrote other text than the text pass.
-- Fix: do not use `s.time` or other changing values in a row.
+- Fix: do not use `c.time` or other changing values in a row.
 
 ## Project, narration and tool errors
 
@@ -258,8 +267,8 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 
 ### `E-PROJECT-DEFINE`
 
-- Cause: a field of `defineProject` is wrong, for example a chapter that does not come from `defineScene`.
-- Fix: list the default exports of the scene modules in `chapters`, and give a `title`.
+- Cause: a field of `defineProject` is wrong, for example a chapter that does not come from `defineChapter`.
+- Fix: list the default exports of the chapter modules in `chapters`, and give a `title`.
 
 ### `E-PROJECT-ENTRY`
 
@@ -284,7 +293,7 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 ### `E-CLI-CUES`
 
 - Cause: the paragraph window of `lonim chapter --line N` is not in the chapter.
-- Fix: give a line of the chapter's scene file.
+- Fix: give a line of the chapter file.
 
 ### `E-TOOL`
 
@@ -293,16 +302,16 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 
 ### `E-ENGINE-PANIC`
 
-- Cause: an engine bug (a Rust panic), not a scene error.
-- Fix: report it with the scene line.
+- Cause: an engine bug (a Rust panic), not a chapter error.
+- Fix: report it with the chapter line.
 
 ## Check warnings
 
-`lonim check` gives these warnings: the structure of the scenes and the timing of their moves. Style rules are kit warnings (`W-KIT-*`). Refer to [CLI](./cli.md#check).
+`lonim check` gives these warnings: the structure of the chapters and the timing of their moves. Style rules are kit warnings (`W-KIT-*`). Refer to [CLI](./cli.md#check).
 
 ### `W-CHECK-NO-METAPHOR`
 
-- Cause: the `defineScene` chapter has no metaphor.
+- Cause: the `metaphor` of `defineChapter` is empty.
 - Fix: name the one picture that the chapter is built on.
 
 ### `W-CHECK-NARRATION-STALE`
@@ -322,7 +331,7 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 
 ## Kit warnings
 
-A kit reports a finding with `s.warn(code, message, at)`. `lonim check` and `lonim lint` print it. Refer to [Kits](./kits.md#editorial-rules). These codes come from the editorial rules of the example kit (`kit.paragraph`). Your kit adds its own `W-KIT-*` codes.
+A kit reports a finding with `c.warn(code, message, at)`. `lonim check` and `lonim lint` print it. Refer to [Kits](./kits.md#editorial-rules). These codes come from the editorial rules of the example kit (`kit.paragraph`). Your kit adds its own `W-KIT-*` codes.
 
 ### `W-KIT-NO-MECHANISM`
 
@@ -361,7 +370,7 @@ A kit reports a finding with `s.warn(code, message, at)`. `lonim check` and `lon
 
 ## Lint warnings
 
-`lonim lint` gives these warnings. It runs the scenes on the narration clock and examines each held still.
+`lonim lint` gives these warnings. It runs the chapters on the narration clock and examines each held still.
 
 ### `W-LINT-LATE`
 
@@ -462,10 +471,10 @@ A kit reports a finding with `s.warn(code, message, at)`. `lonim check` and `lon
 
 ### `E-GUARD-REVISION`
 
-- Cause: the scene modules of the reference revision do not run with the installed packages, for example because the revision uses an older API of lonim or of the kit. The diagnostics after it give the reason.
+- Cause: the chapter modules of the reference revision do not run with the installed packages, for example because the revision uses an older API of lonim or of the kit. The diagnostics after it give the reason.
 - Fix: compare with a revision that uses the same API.
 
 ### `W-GUARD-TEXT-CHANGED`
 
 - Cause: the spoken text of a paragraph is different from the reference revision, or no chapter of the reference revision has the chapter's heading.
-- Fix: restore the words. A scene author changes code, not words. Refer to [CLI](./cli.md#guard).
+- Fix: restore the words. A chapter author changes code, not words. Refer to [CLI](./cli.md#guard).

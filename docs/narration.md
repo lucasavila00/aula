@@ -1,10 +1,10 @@
 # Narration
 
-`lonim narrate` and `lonim build` speak the script with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) v1.0 and the British English voice `bf_emma`. The narration is the clock of the scenes.
+`lonim narrate` and `lonim build` speak the script with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) v1.0 and the British English voice `bf_emma`. The narration is the clock of the chapters.
 
 ## The script
 
-The script is the spoken text of the scenes, with no Markdown. The CLI writes it to `<output>/<slug>/script.json` for `narrate.py`: one cue for the title, then for each chapter one cue for its heading and one cue for each paragraph (its `say` texts joined with one space). Each cue has its `text`, its `kind` (`title`, `heading` or `paragraph`) and the scene line of its row (`place`). A heading without a final mark ends with a period.
+The script is the spoken text of the chapters, with no Markdown. The CLI writes it to `<output>/<slug>/script.json` for `narrate.py`: one cue for the title, then for each chapter one cue for its heading and one cue for each paragraph (its `say` texts joined with one space). Each cue has its `text`, its `kind` (`title`, `heading` or `paragraph`) and the chapter line of its row (`place`). A heading without a final mark ends with a period.
 
 The narration writes only what lonim reads: `narration.wav` and `narration.meta.json` (the cues, the chapters and the word timings).
 
@@ -63,7 +63,7 @@ export interface NarrationChapter {
   end_frame?: number | null;
 }
 
-/** `narration.meta.json`, or its estimate from the scenes' text. */
+/** `narration.meta.json`, or its estimate from the chapters' text. */
 export interface NarrationMeta {
   sample_rate: number;
   duration_seconds: number;
@@ -73,13 +73,13 @@ export interface NarrationMeta {
 }
 ```
 
-The engine starts the code below each `s.say` on the first word of that `say`. Refer to [Scenes](./scenes.md#timing-on-spoken-words).
+The engine starts the code below each `c.say` on the first word of that `say`. Refer to [Chapters](./chapters.md#timing-on-spoken-words).
 
 Before narration, `lonim check`, `lonim timeline` and `lonim web` estimate the word times from the text, at Kokoro's measured rate (approximately 17 characters a second). The estimate has `"estimated": true`.
 
 ## Math
 
-The text of `s.say` is the spoken text, and the narration reads it as it is. Write math as words ("P at time t", "return equals the final price over the first price, minus one"), and draw the formula with `m.MathTex` (refer to [API](./api.md#formulas)). A `say` with LaTeX (a backslash command such as `\frac`, or math between `$` signs) is an error, `E-SCENE-SAY-LATEX`, so Kokoro never reads raw notation.
+The text of `c.say` is the spoken text, and the narration reads it as it is. Write math as words ("P at time t", "return equals the final price over the first price, minus one"), and draw the formula with `m.MathTex` (refer to [API](./api.md#formulas)). A `say` with LaTeX (a backslash command such as `\frac`, or math between `$` signs) is an error, `E-CHAPTER-SAY-LATEX`, so Kokoro never reads raw notation.
 
 ## Reproducibility
 

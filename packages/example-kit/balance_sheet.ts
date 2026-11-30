@@ -628,7 +628,7 @@ export function BalanceSheet(
       return to({ only: [nm] });
     },
     /** Removes the block of `key` (and its row) from the sheet and returns it; the
-     * caller adds it to the scene. */
+     * caller adds it to the chapter. */
     detach,
     /** Gives a detached block back; the next `to` that lists its row moves it back. */
     attach(key: string, b: m.Mobject): void {

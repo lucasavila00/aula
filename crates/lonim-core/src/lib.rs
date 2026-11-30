@@ -1,4 +1,4 @@
-//! Core of the lonim renderer: the Manim-like object model that scenes, the kit and
+//! Core of the lonim renderer: the Manim-like object model that chapters, the kit and
 //! the engine build on. It does no I/O: the engine reads narration, the encoder writes
 //! video.
 //!

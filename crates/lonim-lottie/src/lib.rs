@@ -1,8 +1,8 @@
-//! A scene run to Lottie: the chapter's scene code plays on the narration clock
-//! ([`lonim_engine::Scene`]), the [`Recorder`] keeps every frame of the laid-out
+//! A chapter run to Lottie: the chapter code plays on the narration clock
+//! ([`lonim_engine::Chapter`]), the [`Recorder`] keeps every frame of the laid-out
 //! objects, and [`Recording::lottie`] writes them as one Lottie document.
 //!
-//! It knows no kit or project: the scene runner (`crates/lonim-wasm`) drives the scene.
+//! It knows no kit or project: the chapter runner (`crates/lonim-wasm`) drives the chapter.
 
 pub mod lottie;
 

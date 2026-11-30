@@ -25,7 +25,7 @@ pub struct Line {
     pub text: String,
     /// What it is.
     pub kind: Kind,
-    /// The scene line of its `chapter` or `paragraph` row (`file:line`), none for the title.
+    /// The chapter line of its `header` or `paragraph` row (`file:line`), none for the title.
     pub place: Option<String>,
 }
 

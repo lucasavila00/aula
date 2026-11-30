@@ -61,13 +61,13 @@ export interface RenderLike {
 }
 export type RenderCapability = Capability<"render", RenderLike>;
 
-/** A runner result: `ok` is false when errors stopped the scene. */
+/** A runner result: `ok` is false when errors stopped the chapter. */
 export interface RunResult {
   ok: boolean;
   diagnostics: Diagnostic[];
 }
 
-/** The scene runner of the workspace (node-engine's runner, bound to the workspace root in cli.ts):
+/** The chapter runner of the workspace (node-engine's runner, bound to the workspace root in cli.ts):
  * the text pass and the render pass of a chapter. */
 export interface RunnerLike {
   /** The workspace's projects: its entry module, imported once. Throws Problems. */
@@ -86,7 +86,7 @@ export type RunnerCapability = Capability<"runner", RunnerLike>;
 
 /** The engine's pure text functions (the WebAssembly component). */
 export interface EngineLike {
-  /** `# <title>` and each chapter's Markdown, with the scene line of each heading and paragraph. */
+  /** `# <title>` and each chapter's Markdown, with the chapter line of each heading and paragraph. */
   scriptMarkdown(title: string, texts: readonly ChapterText[]): string;
   /** The narration script (JSON text) that `narrate.py` speaks. */
   narrationScript(title: string, texts: readonly ChapterText[]): string;

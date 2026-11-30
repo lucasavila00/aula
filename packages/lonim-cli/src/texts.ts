@@ -1,4 +1,4 @@
-// The text of a project's chapters (the scenes' text pass, in the runner) and what is made from
+// The text of a project's chapters (the chapters' text pass, in the runner) and what is made from
 // it: the narration script, the review views, the narration or its estimate.
 
 import path from "node:path";
@@ -36,14 +36,14 @@ export async function texts(
   return (await textsAndWarnings(capabilities, workspace, project)).texts;
 }
 
-/** The text of every chapter and the warnings of their text passes (kit findings, `s.warn`);
+/** The text of every chapter and the warnings of their text passes (kit findings, `c.warn`);
  * throws the problems of all chapters. */
 export async function textsAndWarnings(
   capabilities: Capabilities<FsCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
 ): Promise<{ texts: ChapterText[]; warnings: Diagnostic[] }> {
-  const results = await Promise.all(project.scenes.map((_, i) => capabilities.runner.chapterText(project, i + 1)));
+  const results = await Promise.all(project.modules.map((_, i) => capabilities.runner.chapterText(project, i + 1)));
   const problems: Diagnostic[] = [];
   const warnings: Diagnostic[] = [];
   const out: ChapterText[] = [];
@@ -73,7 +73,7 @@ export async function writeScript(
   return writeOutput(capabilities, project, "script.json", json);
 }
 
-/** The script for review, with the scene line of each heading and paragraph. */
+/** The script for review, with the chapter line of each heading and paragraph. */
 export async function scriptView(
   capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
   workspace: Workspace,
@@ -92,7 +92,7 @@ export async function storyboardView(
   return capabilities.engine.storyboardView(header(project), all);
 }
 
-/** The Markdown of one chapter as in the script, with the scene line of its heading and paragraphs. */
+/** The Markdown of one chapter as in the script, with the chapter line of its heading and paragraphs. */
 export function chapterMarkdown(
   capabilities: Capabilities<EngineCapability>,
   title: string,
@@ -111,7 +111,7 @@ export async function headings(
   return (await texts(capabilities, workspace, project)).map((t) => t.heading);
 }
 
-/** The narration timings estimated from the scenes' text, as the narration would read it. */
+/** The narration timings estimated from the chapters' text, as the narration would read it. */
 export async function estimate(
   capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
   workspace: Workspace,
@@ -131,7 +131,7 @@ export async function estimateSeconds(
   return n.chapters.map((s) => (s.endFrame - s.startFrame) / n.sampleRate);
 }
 
-/** The narration's timings, or an estimate from the scenes' text when not narrated yet. */
+/** The narration's timings, or an estimate from the chapters' text when not narrated yet. */
 export async function narrationOrEstimate(
   capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
   workspace: Workspace,

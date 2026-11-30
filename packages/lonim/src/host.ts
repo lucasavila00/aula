@@ -72,6 +72,6 @@ export function dropCallback(id: number): void {
 /** A Rust panic: an engine bug. The instance traps right after this. */
 export function reportPanic(message: string): void {
   console.error(
-    `error[E-ENGINE-PANIC]: ${message}\n  = hint: an engine bug, not a scene error: report it with the scene line`,
+    `error[E-ENGINE-PANIC]: ${message}\n  = hint: an engine bug, not a chapter error: report it with the chapter line`,
   );
 }

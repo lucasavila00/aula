@@ -1,6 +1,6 @@
 // `getCallSites` of `node:util` for the browser. The engine (@beff/lonim) records the place of
-// each scene row from the call stack; in the Pages build Vite resolves its `node:util` import
-// here. The scene code runs from esbuild bundles (bundle.ts), so every frame is mapped back
+// each chapter row from the call stack; in the Pages build Vite resolves its `node:util` import
+// here. The chapter code runs from esbuild bundles (bundle.ts), so every frame is mapped back
 // through the bundle's source map to the original file (a path from the checkout root), line
 // and column: the engine and the diagnostics then name the same places as the CLI does.
 
