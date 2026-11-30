@@ -7,9 +7,9 @@ import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 import { chaptersOf, MODEL, narrateCues, REVISION, VOICE } from "@beff/lonim-narration";
+import type { ScriptCue } from "@beff/lonim/text";
 
 import type { FsCapability, KokoroCapability, LogCapability } from "./capabilities.ts";
-import { Parsers } from "./parsers.ts";
 
 /** A mono 16-bit PCM WAV file of `samples` (clipped to [-1, 1]) at `rate`. */
 export function wav(samples: Float32Array, rate: number): Uint8Array {
@@ -37,15 +37,14 @@ export function wav(samples: Float32Array, rate: number): Uint8Array {
   return bytes;
 }
 
-/** Narrates the script `json` (written to `source`) into the folder `destination`. A failure
+/** Narrates the script `cues` (written to `source`) into the folder `destination`. A failure
  * leaves the previous outputs in place. */
 export async function narrate(
   capabilities: Capabilities<FsCapability | KokoroCapability | LogCapability>,
   source: string,
-  json: string,
+  cues: readonly ScriptCue[],
   destination: string,
 ): Promise<void> {
-  const { cues } = Parsers.NarrationScript.parse(JSON.parse(json));
   if (!cues.length) throw new Error(`${source}: the script has no cues`);
   const narrated = await narrateCues(
     (text, speed) => capabilities.kokoro.speak(text, speed),

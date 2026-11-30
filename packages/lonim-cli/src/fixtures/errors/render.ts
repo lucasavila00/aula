@@ -44,11 +44,8 @@ for (const chapter of errors.chapters) {
 }
 // An error while the entry module loads names its module line too.
 const entry = fileURLToPath(new URL("../broken/index.ts", import.meta.url));
-try {
-  await loadProjects(capabilities, { root: ROOT, entry, output: "", theme });
-  out.push("loaded");
-  // oxlint-disable-next-line lonim/no-catch -- the fixture prints the error for the snapshot
-} catch (e) {
-  out.push(e instanceof Problems ? e.diagnostics.map(renderDiagnostic).join("\n") : String(e));
-}
+const [loaded] = await Promise.allSettled([loadProjects(capabilities, { root: ROOT, entry, output: "", theme })]);
+if (loaded.status === "fulfilled") out.push("loaded");
+else if (loaded.reason instanceof Problems) out.push(loaded.reason.diagnostics.map(renderDiagnostic).join("\n"));
+else out.push(loaded.reason instanceof Error ? loaded.reason.message : JSON.stringify(loaded.reason));
 console.log(JSON.stringify(out));

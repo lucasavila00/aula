@@ -10,7 +10,7 @@ import { TeX } from "mathjax-full/js/input/tex.js";
 import { mathjax } from "mathjax-full/js/mathjax.js";
 import { SVG } from "mathjax-full/js/output/svg.js";
 
-import { EngineError } from "./errors.ts";
+import { fault } from "./errors.ts";
 import type { Glyph } from "./generated/interfaces/lonim-engine-engine.js";
 import { BaseConfiguration } from "mathjax-full/js/input/tex/base/BaseConfiguration.js";
 import { AmsConfiguration } from "mathjax-full/js/input/tex/ams/AmsConfiguration.js";
@@ -64,13 +64,10 @@ export type Formula = "MathTex" | "Tex";
 
 /** Throws the error of a formula that lonim cannot draw, with the fix. */
 function fail(name: Formula, message: string): never {
-  throw new EngineError({
-    severity: "error",
-    message: `${name}: ${message}`,
-    hint: "each argument and each {{ }} group must be LaTeX that parses alone (MathJax with the TeX packages of docs/api.md); colour parts with setColorByTex",
-    stack: [],
-    related: [],
-  });
+  return fault(
+    `${name}: ${message}`,
+    "each argument and each {{ }} group must be LaTeX that parses alone (MathJax with the TeX packages of docs/api.md); colour parts with setColorByTex",
+  );
 }
 
 /** Manim: at font size 48 one em (10 TeX points) is half a unit. MathJax uses 1000 units per em. */
@@ -256,7 +253,7 @@ function parse(latex: string): LiteElement | string {
 
 /** The glyphs of each part of a formula of `name`, at `fontSize`, centred later by the engine.
  * Tex reads the parts as text-mode LaTeX, MathTex as math. A formula that does not parse throws
- * an EngineError that names the part. */
+ * a LonimError that names the part. */
 export function texGlyphs(name: Formula, parts: readonly string[], separator: string, fontSize: number): Glyph[][] {
   const key = JSON.stringify([name, parts, separator, fontSize]);
   const known = cache.get(key);

@@ -1,4 +1,4 @@
-// The workspace and its projects. A project is one video: a module whose default export is
+// The workspace and its projects. A project is a module whose default export is
 // made by `defineProject` (in @beff/lonim), with its chapters in order.
 //
 // The workspace root is the nearest folder, from the working directory upward, whose
@@ -16,6 +16,7 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import type { ProjectDefinition, ChapterDefinition } from "@beff/lonim";
+import { parseJson } from "@beff/lonim/errors";
 import { chapterNames, slugOf } from "@beff/lonim/run";
 import type { FsCapability } from "./capabilities.ts";
 import { Parsers } from "./parsers.ts";
@@ -32,7 +33,7 @@ export interface Workspace {
   theme: string;
 }
 
-/** One video, as plain data. Paths are absolute. */
+/** One project, as plain data. Paths are absolute. */
 export interface Project {
   /** The module that calls defineProject. */
   file: string;
@@ -40,7 +41,7 @@ export interface Project {
   folder: string;
   /** The slug of the title: the project's name in commands and outputs. */
   slug: string;
-  /** The video title (chapter 0). */
+  /** The project title (chapter 0). */
   title: string;
   /** The source article. */
   article: string;
@@ -60,7 +61,7 @@ export interface LoadedProject extends Project {
 }
 
 /** True when `file` exists. */
-export async function exists(capabilities: Capabilities<FsCapability>, file: string): Promise<boolean> {
+export async function exists(capabilities: Capabilities<FsCapability>, file: string | URL): Promise<boolean> {
   try {
     await capabilities.fs.access(file);
     return true;
@@ -75,7 +76,7 @@ export async function findWorkspace(capabilities: Capabilities<FsCapability>, cw
   for (let dir = cwd; ; dir = path.dirname(dir)) {
     const file = path.join(dir, "package.json");
     if (await exists(capabilities, file)) {
-      const data: unknown = JSON.parse(await capabilities.fs.readFile(file, "utf8"));
+      const data = parseJson(await capabilities.fs.readFile(file, "utf8"), file, "correct the JSON of this file");
       const parsed = Parsers.PackageJson.safeParse(data);
       if (!parsed.success) {
         throw new Error(

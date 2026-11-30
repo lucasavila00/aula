@@ -25,12 +25,12 @@ import type {
   ChapterText as RawChapterText,
   ParagraphText as RawParagraphText,
 } from "./generated/interfaces/lonim-engine-types.js";
-import { EngineError, call } from "./errors.ts";
+import { LonimError, call, fault } from "./errors.ts";
 import { register } from "./host.ts";
 import { texGlyphs } from "./tex.ts";
 
 export type { Color, Diagnostic, Location, Point };
-export { EngineError };
+export { LonimError };
 
 // --- constants -------------------------------------------------------------------------
 
@@ -102,43 +102,14 @@ function isPoint(v: unknown): v is Point {
   return Array.isArray(v) && v.length === 2 && typeof v[0] === "number" && typeof v[1] === "number";
 }
 
-/** A value as messages name it. */
-export function describe(v: unknown): string {
-  if (v === undefined) return "undefined";
-  if (v === null) return "null";
-  if (Array.isArray(v)) return `an array of ${String(v.length)}`;
-  if (typeof v === "string") return `the string ${JSON.stringify(v.length > 40 ? `${v.slice(0, 40)}…` : v)}`;
-  if (typeof v === "number" || typeof v === "boolean") return `the ${typeof v} ${String(v)}`;
-  if (typeof v === "function") return `a function${v.name === "" ? "" : ` ${v.name}`}`;
-  if (v instanceof Mobject) return "a Mobject";
-  if (v instanceof Animation) return "an Animation";
-  if (v instanceof Tracker) return "a ValueTracker";
-  if (typeof v === "object") {
-    const keys = Object.keys(v);
-    return `an object { ${keys.slice(0, 6).join(", ")}${keys.length > 6 ? ", …" : ""} }`;
-  }
-  return typeof v;
-}
-
 /** An argument error with Manim's name of the function. */
 function wrong(label: string, message: string, hint?: string): never {
-  throw new EngineError({
-    severity: "error",
-    message: `${label}: ${message}`,
-    stack: [],
-    related: [],
-    ...(hint === undefined ? {} : { hint }),
-  });
-}
-
-function mobjectOf(label: string, v: unknown): RawMobject {
-  if (v instanceof Mobject) return raw(v);
-  return wrong(label, `expected a Mobject (a shape, text, VGroup or kit component); got ${describe(v)}`);
+  return fault(`${label}: ${message}`, hint);
 }
 
 /** The Mobjects of rest arguments, arrays flattened. */
-function mobjects(label: string, items: readonly unknown[]): RawMobject[] {
-  return items.flat(Infinity).map((m: unknown) => mobjectOf(label, m));
+function mobjects(items: readonly Mobjects[]): RawMobject[] {
+  return items.flatMap((v) => (v instanceof Mobject ? [raw(v)] : mobjects(v)));
 }
 
 /** One node of the picture tree. Handles of one node are different JS objects: compare
@@ -158,11 +129,11 @@ export class Mobject {
       .map((m) => new Mobject(m));
   }
   add(...items: Mobjects[]): this {
-    for (const m of mobjects("Mobject.add", items)) call(() => raw(this).add(m));
+    for (const m of mobjects(items)) call(() => raw(this).add(m));
     return this;
   }
   remove(...items: Mobjects[]): this {
-    for (const m of mobjects("Mobject.remove", items)) call(() => raw(this).remove(m));
+    for (const m of mobjects(items)) call(() => raw(this).remove(m));
     return this;
   }
   /** This node and every descendant, depth first. */
@@ -254,12 +225,7 @@ export class Mobject {
   // placing
   /** Maps every point of the family through `f`. */
   applyFunction(f: (p: Point) => Point): this {
-    const id = register((p: Point) => {
-      const q: unknown = f(p);
-      if (!isPoint(q))
-        wrong("Mobject.applyFunction", `the function must return a point [x, y]; it returned ${describe(q)}`);
-      return q;
-    });
+    const id = register(f);
     call(() => raw(this).applyPoints(id));
     return this;
   }
@@ -388,10 +354,6 @@ export class Mobject {
   getFillOpacity(): number {
     return raw(this).fillOpacity();
   }
-  /** The fill opacity as drawn (the parents' opacity included). */
-  getDrawnFillOpacity(): number {
-    return raw(this).drawnFillOpacity();
-  }
   getStrokeOpacity(): number {
     return raw(this).strokeOpacity();
   }
@@ -416,37 +378,13 @@ export class Mobject {
     call(() => raw(this).becomeCopyOf(raw(other)));
     return this;
   }
-  /** Takes the own path (points only) of `other`. */
-  takePath(other: Mobject): this {
-    raw(this).takePath(raw(other));
-    return this;
-  }
 
-  // kinds and lint marks
-  /** "group" | "shape" | "text" | "arrow". */
-  kind(): string {
-    return raw(this).kind();
-  }
-  isText(): boolean {
-    return raw(this).isText();
-  }
-  isArrow(): boolean {
-    return raw(this).isArrow();
-  }
   /** The text without whitespace ("" for a non-text). */
   text(): string {
     return raw(this).text();
   }
   get fontSize(): number {
     return raw(this).fontSize();
-  }
-  /** The class name used in lint messages ("Rectangle", "VGroup", ...). */
-  className(): string {
-    return raw(this).className();
-  }
-  named(name: string): this {
-    raw(this).named(name);
-    return this;
   }
 
   // updaters
@@ -551,26 +489,14 @@ function builder(m: Mobject): AnimationBuilder {
 /** Animations as `s.play` and the groups take them: arrays flatten. */
 export type Animations = Animation | readonly Animations[];
 
-function animationOf(label: string, v: unknown, at: string): RawAnimation {
-  if (v instanceof Animation) {
-    if (v[ANIMATION].used()) {
-      throw new EngineError({
-        severity: "error",
-        message: `${label}: ${at} was already played or put in another animation`,
-        hint: "an Animation plays once: make a new one for each play",
-        stack: [],
-        related: [],
-      });
-    }
-    return v[ANIMATION];
+function animationOf(label: string, v: Animation, at: string): RawAnimation {
+  if (v[ANIMATION].used()) {
+    fault(
+      `${label}: ${at} was already played or put in another animation`,
+      "an Animation plays once: make a new one for each play",
+    );
   }
-  const hint =
-    v === undefined
-      ? "an undefined value: did the function that makes it forget to return it?"
-      : v instanceof Mobject
-        ? "a Mobject is not an animation: wrap it, for example m.FadeIn(mob) or m.Create(mob), or use s.add(mob)"
-        : "pass animations made by m.FadeIn, m.Create, mob.animate, a component's to(), …";
-  return wrong(label, `${at} must be an Animation or an array of them; got ${describe(v)}`, hint);
+  return v[ANIMATION];
 }
 
 function isOptions(v: unknown): v is Record<string, unknown> {
@@ -579,22 +505,22 @@ function isOptions(v: unknown): v is Record<string, unknown> {
   );
 }
 
-/** Rest arguments with an optional options object last. */
-function split<O>(args: readonly unknown[]): [unknown[], O | undefined] {
+/** Rest arguments `T` with an optional options object `O` last. */
+function split<T, O>(args: readonly (T | O)[]): [T[], O | undefined] {
   const last = args.at(-1);
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the options object is the caller's declared type O
-  return isOptions(last) ? [args.slice(0, -1), last as O] : [[...args], undefined];
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an options object is the last argument only
+  return isOptions(last) ? [args.slice(0, -1) as T[], last as O] : [[...args] as T[], undefined];
 }
 
 /** The animations of rest arguments (arrays flatten), each checked. */
-function animations(label: string, items: readonly unknown[]): RawAnimation[] {
+function animations(label: string, items: readonly Animations[]): RawAnimation[] {
   const out: RawAnimation[] = [];
-  const walk = (v: unknown, at: string): void => {
-    if (Array.isArray(v))
-      v.forEach((x: unknown, i) => {
+  const walk = (v: Animations, at: string): void => {
+    if (v instanceof Animation) out.push(animationOf(label, v, at));
+    else
+      v.forEach((x, i) => {
         walk(x, `${at}[${String(i)}]`);
       });
-    else out.push(animationOf(label, v, at));
   };
   items.forEach((v, i) => {
     walk(v, `animations[${String(i)}]`);
@@ -743,13 +669,6 @@ export function TransformMatchingTex(
   target: MathTexMobject,
   opts: AnimationOptions & { pathArc?: number } = {},
 ): Animation {
-  for (const [param, v] of [
-    ["mobject", mobject],
-    ["target", target],
-  ] as const) {
-    if (!(v instanceof MathTexMobject))
-      wrong("TransformMatchingTex", `${param} must be a MathTex or a Tex; got ${describe(v)}`);
-  }
   return anim(
     "TransformMatchingTex",
     () => engine.transformMatching(raw(mobject), raw(target), [...mobject.texStrings], [...target.texStrings]),
@@ -758,16 +677,16 @@ export function TransformMatchingTex(
 }
 /** Plays animations as one. */
 export function AnimationGroup(...args: (Animations | AnimationOptions)[]): Animation {
-  const [items, o] = split<AnimationOptions>(args);
+  const [items, o] = split<Animations, AnimationOptions>(args);
   return anim("AnimationGroup", () => engine.animationGroup(animations("AnimationGroup", items)), o);
 }
 export function LaggedStart(...args: (Animations | AnimationOptions)[]): Animation {
-  const [items, o = {}] = split<AnimationOptions>(args);
+  const [items, o = {}] = split<Animations, AnimationOptions>(args);
   const { lagRatio = 0.05, ...rest } = o;
   return anim("LaggedStart", () => engine.laggedStart(animations("LaggedStart", items), lagRatio), rest);
 }
 export function Succession(...args: (Animations | AnimationOptions)[]): Animation {
-  const [items, o] = split<AnimationOptions>(args);
+  const [items, o] = split<Animations, AnimationOptions>(args);
   return anim("Succession", () => engine.succession(animations("Succession", items)), o);
 }
 /** Plays the animations to their end at once, off stage (not in Manim). */
@@ -905,14 +824,14 @@ export class MathTexMobject extends Mobject {
   /** The index of `part` among the parts. */
   indexOfPart(part: Mobject): number {
     const i = this.submobjects.findIndex((p) => p.id() === part.id());
-    if (i < 0) wrong(`${this.className()}.indexOfPart`, "the Mobject is not a part of this formula");
+    if (i < 0) wrong("indexOfPart", "the Mobject is not a part of this formula");
     return i;
   }
   indexOfPartByTex(tex: string, opts: TexMatch = {}): number {
     const part = this.getPartByTex(tex, opts);
     if (part === undefined) {
       return wrong(
-        `${this.className()}.indexOfPartByTex`,
+        "indexOfPartByTex",
         `no part has ${JSON.stringify(tex)}`,
         `the parts are: ${this.texStrings.map((t) => JSON.stringify(t)).join(", ")}`,
       );
@@ -926,7 +845,7 @@ export type MathTex = MathTexMobject;
 /** What Tex returns. */
 export type Tex = MathTexMobject;
 
-function formula(name: "MathTex" | "Tex", strings: readonly unknown[], opts: TexOptions): MathTexMobject {
+function formula(name: "MathTex" | "Tex", strings: readonly string[], opts: TexOptions): MathTexMobject {
   const text = name === "Tex";
   const {
     fontSize = 48,
@@ -935,20 +854,16 @@ function formula(name: "MathTex" | "Tex", strings: readonly unknown[], opts: Tex
     substringsToIsolate = [],
     texToColorMap = {},
   } = opts;
-  strings.forEach((s, i) => {
-    if (typeof s !== "string") wrong(name, `argument ${String(i)} must be a LaTeX string; got ${describe(s)}`);
-  });
-  if (!Number.isFinite(fontSize)) wrong(name, `fontSize must be a finite number; got ${describe(fontSize)}`);
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- each argument was checked to be a string
-  const texStrings = texParts(strings as string[], [...substringsToIsolate, ...Object.keys(texToColorMap)]);
+  if (!Number.isFinite(fontSize)) wrong(name, `fontSize must be a finite number; got ${String(fontSize)}`);
+  const texStrings = texParts(strings, [...substringsToIsolate, ...Object.keys(texToColorMap)]);
   const glyphs = texGlyphs(name, texStrings, argSeparator, fontSize);
   const handle = call(() => engine.tex(name, glyphs, color));
   const f = new MathTexMobject(handle, texStrings, texStrings.join(argSeparator));
   return f.setColorByTexToColorMap(texToColorMap);
 }
 
-function texArguments(args: readonly unknown[]): [unknown[], TexOptions] {
-  const [strings, o] = split<TexOptions>(args);
+function texArguments(args: readonly (string | TexOptions)[]): [string[], TexOptions] {
+  const [strings, o] = split<string, TexOptions>(args);
   return [strings, o ?? {}];
 }
 
@@ -967,7 +882,7 @@ export function Tex(...args: (string | TexOptions)[]): MathTexMobject {
 export type Mobjects = Mobject | readonly Mobjects[];
 
 export function VGroup(...items: Mobjects[]): Mobject {
-  return new Mobject(engine.vGroup(mobjects("VGroup", items)));
+  return new Mobject(engine.vGroup(mobjects(items)));
 }
 /** Points of rest arguments: points, or arrays of them nested to any depth. */
 export type Points = Point | readonly Points[];
@@ -1029,16 +944,8 @@ export function Star(n = 5, opts: { outerRadius?: number } = {}): Mobject {
 export function Line(start: Point = LEFT, end: Point = RIGHT): Mobject {
   return shape(() => engine.line(start, end));
 }
-/** A smooth curve through `points` (not in Manim). */
-export function SmoothCurve(...items: Points[]): Mobject {
-  return shape(() => engine.smoothCurve(points(items)));
-}
 export function CubicBezier(startAnchor: Point, startHandle: Point, endHandle: Point, endAnchor: Point): Mobject {
   return shape(() => engine.cubicBezier(startAnchor, startHandle, endHandle, endAnchor));
-}
-/** A cubic from `start` to `end` that passes through `points` (not in Manim). */
-export function CurveThrough(start: Point, handle1: Point, handle2: Point, end: Point, through: Point[]): Mobject {
-  return shape(() => engine.curveThrough(start, handle1, handle2, end, through));
 }
 export function DashedVMobject(mobject: Mobject, opts: { numDashes?: number } = {}): Mobject {
   return new Mobject(engine.dashed(raw(mobject), opts.numDashes ?? 15));
@@ -1073,17 +980,6 @@ export function DoubleArrow(start: Point = LEFT, end: Point = RIGHT, opts: Parti
 export function Vector(direction: Point = RIGHT, opts: Partial<ArrowOptions> = {}): Mobject {
   return shape(() => engine.vector(direction, arrowOptions(opts, MED_SMALL_BUFF)));
 }
-/** A line with a flat triangular tip (not in Manim). */
-export function TippedLine(
-  start: Point,
-  end: Point,
-  color: Color,
-  width: number,
-  tip: number,
-  tipWidth: number,
-): Mobject {
-  return shape(() => engine.tippedLine(start, end, color, width, tip, tipWidth));
-}
 export function BackgroundRectangle(
   mobject: Mobject,
   opts: { color?: Color; fillOpacity?: number; buff?: number } = {},
@@ -1101,27 +997,13 @@ export function Brace(mobject: Mobject, direction: Point = DOWN): Mobject {
 /** Rebuilt by `make` on every frame. */
 export function alwaysRedraw(make: () => Mobject): Mobject {
   const id = register(() => {
-    engine.redrawn(mobjectOf("alwaysRedraw", make()));
+    engine.redrawn(raw(make()));
   });
   return shape(() => engine.alwaysRedraw(id));
 }
 
-// --- kit helpers -----------------------------------------------------------------------
-
-/** An engine error with an optional hint. */
-export class KitError extends Error {
-  readonly hint: string | undefined;
-
-  constructor(message: string, hint?: string) {
-    super(message);
-    this.name = "KitError";
-    this.hint = hint;
-  }
-}
-
 // --- chapters --------------------------------------------------------------------------
 
-const CHAPTER = Symbol("lonim.chapter");
 const ROW = Symbol("lonim.row");
 
 /** A paragraph of the chapter's text, for a kit check: its place, its says and moves, and
@@ -1131,7 +1013,7 @@ export interface CheckedParagraph extends RawParagraphText {
 }
 
 /** The chapter's text, for a kit check, with the chapter's number (from 1) and the number of
- * chapters of the video. */
+ * chapters of the project. */
 export interface CheckedChapter extends RawChapterText {
   number: number;
   count: number;
@@ -1165,7 +1047,7 @@ export interface Row {
   readonly [ROW]: RowData;
 }
 
-/** The fields of `defineChapter`: one chapter of a video. */
+/** The fields of `defineChapter`: one chapter of a project. */
 export interface ChapterFields {
   /** The `##` heading, spoken first. */
   heading: string;
@@ -1178,7 +1060,6 @@ export interface ChapterFields {
 
 /** What `defineChapter` returns. */
 export interface ChapterDefinition extends Readonly<ChapterFields> {
-  readonly [CHAPTER]: true;
   /** The defineChapter call (an absolute file path, line and column). */
   readonly place: Location;
 }
@@ -1202,40 +1083,18 @@ function definePlace(): Location {
   return sites()[2] ?? { file: "", line: 0, col: 0 };
 }
 
-function chapterError(message: string, hint: string): never {
-  throw new KitError(message, hint);
-}
-
-function projectError(message: string, hint: string): never {
-  throw new KitError(message, hint);
-}
-
 /** `export default defineChapter({ heading, metaphor, rows: () => [ … ] })`: one chapter.
  * Makes no engine call. */
 export function defineChapter(fields: ChapterFields): ChapterDefinition {
   const place = definePlace();
-  const { heading, metaphor, rows } = fields;
-  if (typeof heading !== "string") chapterError("defineChapter: heading must be a text", "give the chapter heading");
-  if (typeof metaphor !== "string") chapterError("defineChapter: metaphor must be a text", "give the chapter metaphor");
-  if (typeof rows !== "function") {
-    chapterError(
-      `defineChapter: rows must be a function; got ${describe(rows)}`,
-      "return the rows from rows: () => [paragraph(), say(…), show(…)]",
-    );
-  }
-  return { [CHAPTER]: true, heading, metaphor, rows, place };
-}
-
-/** True for a value that defineChapter made. */
-export function isChapterDefinition(v: unknown): v is ChapterDefinition {
-  return typeof v === "object" && v !== null && CHAPTER in v;
+  return { ...fields, place };
 }
 
 const PROJECT = Symbol("lonim.project");
 
-/** The fields of `defineProject`: one video. */
+/** The fields of `defineProject`: one project. */
 export interface ProjectFields {
-  /** The video title: the title card (chapter 0) and, as a slug, the project's name. */
+  /** The project title: the title card (chapter 0) and, as a slug, the project's name. */
   title: string;
   /** The source article: it sets the topic and scope. */
   article: string;
@@ -1253,30 +1112,10 @@ export interface ProjectDefinition extends Required<ProjectFields> {
 }
 
 /** `export default defineProject({ title, article, storyboard, chapters })`: one
- * video. Makes no engine call. */
+ * project. Makes no engine call. */
 export function defineProject(fields: ProjectFields): ProjectDefinition {
   const place = definePlace();
-  const { title, article, storyboard = "", chapters } = fields;
-  if (typeof title !== "string" || title.trim() === "")
-    projectError("defineProject: title must be a text", "give the video title");
-  if (typeof article !== "string") projectError("defineProject: article must be a text", "name the source article");
-  if (typeof storyboard !== "string")
-    projectError("defineProject: storyboard must be a text", "write the storyboard header as a text");
-  if (!Array.isArray(chapters) || chapters.length === 0) {
-    projectError(
-      "defineProject: chapters must be a list of at least one chapter",
-      "import each chapter module and list them in order",
-    );
-  }
-  chapters.forEach((s, i) => {
-    if (!isChapterDefinition(s)) {
-      projectError(
-        `defineProject: chapter ${String(i + 1)} is ${describe(s)}, not a chapter made by defineChapter`,
-        "import the default export of the chapter module",
-      );
-    }
-  });
-  return { [PROJECT]: true, title, article, storyboard, chapters, place };
+  return { [PROJECT]: true, storyboard: "", ...fields, place };
 }
 
 /** True for a value that defineProject made. */
@@ -1289,7 +1128,7 @@ let moving = false;
 
 function row(name: string, data: (sites: Site[]) => RowData): Row {
   if (moving) {
-    throw new KitError(
+    fault(
       `${name}: called while a move runs`,
       "rows are the items of the list that rows returns; a move only changes the picture",
     );
@@ -1335,7 +1174,7 @@ export class Scene {
   /** Plays animations together (Manim `self.play`); `runTime` default 1 s. */
   play(...args: (Animations | { runTime?: number })[]): void {
     const at = this.#place();
-    const [items, o] = split<{ runTime?: number }>(args);
+    const [items, o] = split<Animations, { runTime?: number }>(args);
     const runTime = o?.runTime ?? 1;
     const list = animations("s.play", items);
     call(() => {
@@ -1343,14 +1182,14 @@ export class Scene {
     });
   }
   add(...items: Mobjects[]): void {
-    for (const r of mobjects("s.add", items)) {
+    for (const r of mobjects(items)) {
       call(() => {
         this.#raw.add(r);
       });
     }
   }
   remove(...items: Mobjects[]): void {
-    for (const r of mobjects("s.remove", items)) {
+    for (const r of mobjects(items)) {
       call(() => {
         this.#raw.remove(r);
       });
@@ -1366,7 +1205,7 @@ export class Scene {
   /** Fades everything except the docked heading and `keep` (a new canvas). */
   fadeAll(opts: { keep?: Mobjects } = {}): void {
     const at = this.#place();
-    const keep = mobjects("s.fadeAll", [opts.keep ?? []]);
+    const keep = mobjects([opts.keep ?? []]);
     call(() => {
       this.#raw.fadeAll(at, keep);
     });
@@ -1397,43 +1236,17 @@ function placeIn(all: readonly Site[], file: string, name: string): Location {
   return site === undefined ? { file: name, line: 0, col: 0 } : { ...site, file: name };
 }
 
-/** How lonim reads a chapter. */
-export interface ReadOptions {
-  theme: Theme;
-  /** The chapter's number, from 1 (default 1). */
-  chapter?: number | undefined;
-  /** The number of chapters of the video (default 1). */
-  chapters?: number | undefined;
-  /** The chapter file as diagnostics name it (default: its path). */
-  file?: string | undefined;
-}
-
-/** What `readChapter` gives: the chapter's text, and its problems that did not stop it (text
- * rules and kit findings). */
-export interface ChapterRead {
-  text: RawChapterText;
-  diagnostics: Diagnostic[];
+/** Where a chapter runs: its number (from 1), the number of chapters of the project, and its
+ * file as diagnostics name it. */
+export interface ChapterSlot {
+  number: number;
+  count: number;
+  file: string;
 }
 
 /** The rows of a chapter: a new call of its `rows`. */
 function rowsOf(chapter: ChapterDefinition): RowData[] {
-  const list: unknown = chapter.rows();
-  if (!Array.isArray(list)) {
-    chapterError(
-      `rows must return a list of rows; got ${describe(list)}`,
-      "return [paragraph(), say(…), show(…)] from rows",
-    );
-  }
-  return list.map((item: unknown, i) => {
-    if (typeof item !== "object" || item === null || !(ROW in item)) {
-      chapterError(
-        `rows: item ${String(i)} is ${describe(item)}, not a row`,
-        "list only paragraph(…), say(…) and show(…) calls",
-      );
-    }
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only row() makes an object with ROW
-    return (item as Row)[ROW];
-  });
+  return chapter.rows().map((r) => r[ROW]);
 }
 
 /** Gives the rows to the engine in order; with a scene, it runs each move after its `show`. */
@@ -1460,7 +1273,7 @@ function write(
       });
     } else if (r.move === undefined) {
       call(() => {
-        handle.todo(at, r.note);
+        handle.open(at, r.note);
       });
     } else {
       call(() => {
@@ -1506,49 +1319,46 @@ function findings(rows: readonly RowData[], text: RawChapterText, number: number
 function textOf(
   chapter: ChapterDefinition,
   rows: readonly RowData[],
-  options: ReadOptions,
+  theme: Theme,
+  slot: ChapterSlot,
 ): { text: RawChapterText; problems: Diagnostic[] } {
-  const handle = call(() => engine.Chapter.textPass(options.chapter ?? 1, (options.chapters ?? 1) + 1, options.theme));
-  write(handle, chapter, rows, options.file ?? chapter.place.file);
+  const handle = call(() => engine.Chapter.textPass(slot.number, slot.count + 1, theme));
+  write(handle, chapter, rows, slot.file);
   call(() => {
     handle.finish();
   });
   return { text: handle.text(), problems: handle.problems() };
 }
 
-/** Reads a chapter: calls `rows` and no move. A chapter error is thrown (an EngineError, a
- * KitError or the JS error). */
-export function readChapter(chapter: ChapterDefinition, options: ReadOptions): ChapterRead {
+/** Reads a chapter: calls `rows` and no move. A chapter error is thrown (a LonimError or the JS
+ * error). */
+export function readRows(
+  chapter: ChapterDefinition,
+  theme: Theme,
+  slot: ChapterSlot,
+): { text: RawChapterText; diagnostics: Diagnostic[] } {
   const rows = rowsOf(chapter);
-  const { text, problems } = textOf(chapter, rows, options);
-  return {
-    text,
-    diagnostics: [...problems, ...findings(rows, text, options.chapter ?? 1, options.chapters ?? 1)],
-  };
+  const { text, problems } = textOf(chapter, rows, theme, slot);
+  return { text, diagnostics: [...problems, ...findings(rows, text, slot.number, slot.count)] };
 }
 
-/** How lonim draws a chapter against a narration. */
-export interface RenderOptions extends ReadOptions {
+/** How a chapter is drawn against a narration. */
+export interface Drawing {
   /** The narration meta (JSON text). */
   metaJson: string;
-  /** Frames per second (default 15, the Lottie rate). */
-  fps?: number | undefined;
+  /** The name of the Lottie animation. */
+  name: string;
+  fps: number;
   /** Run every check and draw no frames. */
-  lint?: boolean | undefined;
-  /** `"a-b"`: draw only local cues a to b. */
-  cues?: string | undefined;
-  /** The name of the Lottie animation (default: the heading). */
-  name?: string | undefined;
+  lint: boolean;
 }
 
 /** A drawn chapter: its text, its problems and lint findings, and its Lottie. */
 export interface ChapterRun {
-  text: RawChapterText;
   /** Text problems that did not stop the chapter, kit findings and lint findings. */
   diagnostics: Diagnostic[];
   lottie: string;
   frames: number;
-  windowStart: number | undefined;
   chapterSeconds: number;
 }
 
@@ -1557,64 +1367,33 @@ function finished(handle: RawChapter): ChapterRun {
     handle.finish();
   });
   return {
-    text: handle.text(),
     diagnostics: [...handle.problems(), ...handle.report()],
     lottie: handle.lottie(),
     frames: handle.frames(),
-    windowStart: handle.windowStart(),
     chapterSeconds: handle.chapterSeconds(),
   };
 }
 
 /** Draws a chapter on the narration clock: calls `rows`, then each move in list order, on the
- * first word of its `say`. An open move holds the picture. A chapter error is thrown (an
- * EngineError, a KitError or the JS error). */
-export function renderChapter(chapter: ChapterDefinition, options: RenderOptions): ChapterRun {
+ * first word of its `say`. An open move holds the picture. A chapter error is thrown (a
+ * LonimError or the JS error). */
+export function drawRows(chapter: ChapterDefinition, theme: Theme, slot: ChapterSlot, drawing: Drawing): ChapterRun {
   const rows = rowsOf(chapter);
-  const { text } = textOf(chapter, rows, options);
-  const number = options.chapter ?? 1;
-  const name = options.file ?? chapter.place.file;
+  const { text } = textOf(chapter, rows, theme, slot);
   const handle = call(() =>
-    engine.Chapter.render(
-      options.metaJson,
-      options.theme,
-      number,
-      options.name ?? chapter.heading,
-      options.fps ?? 15,
-      options.lint ?? false,
-      options.cues,
-      text,
-    ),
+    engine.Chapter.render(drawing.metaJson, theme, slot.number, drawing.name, drawing.fps, drawing.lint, text),
   );
-  const scene = new Scene(handle, chapter.place.file, name);
-  write(handle, chapter, rows, name, scene);
+  const scene = new Scene(handle, chapter.place.file, slot.file);
+  write(handle, chapter, rows, slot.file, scene);
   const run = finished(handle);
-  run.diagnostics.push(...scene.warnings, ...findings(rows, text, number, options.chapters ?? 1));
+  run.diagnostics.push(...scene.warnings, ...findings(rows, text, slot.number, slot.count));
   return run;
 }
 
-/** How lonim draws chapter 0, the title card. */
-export interface TitleOptions {
-  theme: Theme;
-  metaJson: string;
-  name: string;
-  fps?: number | undefined;
-  lint?: boolean | undefined;
-}
-
 /** Draws chapter 0: the title card while the title is spoken. */
-export function renderTitle(options: TitleOptions): ChapterRun {
+export function drawTitle(theme: Theme, drawing: Drawing): ChapterRun {
   const handle = call(() =>
-    engine.Chapter.render(
-      options.metaJson,
-      options.theme,
-      0,
-      options.name,
-      options.fps ?? 15,
-      options.lint ?? false,
-      undefined,
-      undefined,
-    ),
+    engine.Chapter.render(drawing.metaJson, theme, 0, drawing.name, drawing.fps, drawing.lint, undefined),
   );
   call(() => {
     handle.titleCard();

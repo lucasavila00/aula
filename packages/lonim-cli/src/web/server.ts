@@ -22,6 +22,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { dirname, join, relative } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
+import { LonimError } from "@beff/lonim/errors";
 
 import type {
   ClockCapability,
@@ -32,7 +33,7 @@ import type {
   WatchCapability,
 } from "../capabilities.ts";
 import { Parsers } from "../parsers.ts";
-import type { Workspace } from "../project.ts";
+import { exists, type Workspace } from "../project.ts";
 import { asset } from "./page.ts";
 import { watcher } from "./reload.ts";
 import type { ChangeEvent, Folders, SpeakAnswer } from "./types.ts";
@@ -104,7 +105,8 @@ export async function serve(
   const server = createServer((request, response) => {
     // oxlint-disable-next-line lonim/no-catch -- the request boundary of lonim web: it answers with the error
     answer(capabilities, options.workspace, narration, watching, request, response).catch((error: unknown) => {
-      const message = error instanceof Error ? error.message : String(error);
+      const fix = error instanceof LonimError && error.hint !== undefined ? `: ${error.hint}` : "";
+      const message = `${error instanceof Error ? error.message : String(error)}${fix}`;
       capabilities.log.err(`lonim web: ${request.url ?? ""}: ${message}`);
       if (!response.headersSent) send(request, response, `${message}\n`, "text/plain", 500, CORS);
       else response.destroy();
@@ -147,8 +149,8 @@ function narrator(capabilities: Capabilities<KokoroCapability | LocksCapability 
   return {
     speak: (text, speed) => {
       const next = queue.then(() => speak(text, speed));
-      // oxlint-disable-next-line lonim/no-catch -- a failed text fails its own request; the next text still runs
-      queue = next.catch(() => undefined);
+      // A failed text fails its own request; the next text still runs.
+      queue = Promise.allSettled([next]);
       return next;
     },
   };
@@ -214,25 +216,22 @@ async function workspaceFile(
     return true;
   }
   const target = join(root, ...parts);
-  if (folder) {
-    // oxlint-disable-next-line lonim/no-catch -- a missing folder is a 404
-    const entries = await capabilities.fs.readdir(target, { withFileTypes: true }).catch(() => null);
-    if (!entries) notFound(request, response);
-    else {
-      const names = entries
-        .filter((e) => (e.isDirectory() || e.isSymbolicLink()) && !e.name.startsWith("."))
-        .map((e) => e.name);
-      const listing: Folders = { folders: names.toSorted() };
-      send(request, response, JSON.stringify(listing), "application/json", 200);
-    }
+  if (!(await exists(capabilities, target))) {
+    notFound(request, response);
     return true;
   }
-  // oxlint-disable-next-line lonim/no-catch -- a missing file is a 404
-  const data = await capabilities.fs.readFile(target).catch(() => null);
-  if (data) {
-    served(target);
-    send(request, response, data, "text/plain; charset=utf-8", 200);
-  } else notFound(request, response);
+  if (folder) {
+    const entries = await capabilities.fs.readdir(target, { withFileTypes: true });
+    const names = entries
+      .filter((e) => (e.isDirectory() || e.isSymbolicLink()) && !e.name.startsWith("."))
+      .map((e) => e.name);
+    const listing: Folders = { folders: names.toSorted() };
+    send(request, response, JSON.stringify(listing), "application/json", 200);
+    return true;
+  }
+  const data = await capabilities.fs.readFile(target);
+  served(target);
+  send(request, response, data, "text/plain; charset=utf-8", 200);
   return true;
 }
 

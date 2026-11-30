@@ -1,6 +1,6 @@
 # Kits
 
-A kit is a userspace package of components, a palette and a `theme`. lonim ships no kit: each workspace writes its own. [`packages/example-kit`](../packages/example-kit) is the reference. It has only what the example videos need.
+A kit is a userspace package of components, a palette and a `theme`. lonim ships no kit: each workspace writes its own. [`packages/example-kit`](../packages/example-kit) is the reference. It has only what the example projects need.
 
 A kit imports `m` from `@beff/lonim`, as a chapter does. It exports one namespace object, as `example-kit` exports `kit`:
 
@@ -92,13 +92,7 @@ export type StreamComponent = m.Mobject & {
  * (a new Stream with that share of the dots), hide() (stops and hides it). */
 export function Stream(points: m.Point[], color: m.Color, given: Partial<StreamOptions> = {}): StreamComponent {
   const opts = { ...STREAM, ...given };
-  const dots = Array.from({ length: opts.dots }, () =>
-    m
-      .Circle({ radius: opts.radius })
-      .setFill(color, { opacity: 1.0 })
-      .setStroke(color, { width: 0.0, opacity: 1.0 })
-      .named("Dot"),
-  );
+  const dots = Array.from({ length: opts.dots }, () => m.Dot(m.ORIGIN, { radius: opts.radius, color }));
   const group = m.VGroup(...dots);
   const flow: Flow = { path: m.Polyline(...points), color, opts: { ...opts }, phase: 0.0, visible: true };
   group.addUpdater(
@@ -166,14 +160,20 @@ export function follower(
 
 A kit knows rules that lonim does not know. Report them with these tools:
 
-- `throw new Error(message)` stops the chapter. The diagnostic is an error at the chapter line, with the message and the kit frames. Name the function, the wrong value and the allowed values in the message.
+- `throw new Error(message)` stops the chapter. The diagnostic is an error at the chapter line, with the message and the kit frames. Name the function, the wrong value and the rule in the message. Check only what the types cannot say: TypeScript checks the types of the arguments. For example, a recap must hold its objects in its columns, and each panel must stay readable:
 
-<!-- snippet: packages/example-kit/balance_sheet.ts#checkSide -->
+<!-- snippet: packages/example-kit/recap.ts#columns -->
 ```ts
-function checkSide(side: string, where: string): void {
-  if (!SIDES.includes(side)) {
-    throw new Error(`${where}: unknown side "${side}"; use "a" (assets) or "l" (liabilities)`);
-  }
+const held = columns.reduce((a, c) => a + c, 0);
+if (held !== n) {
+  throw new Error(
+    `${where}: columns [${columns.join(", ")}] hold ${held} objects, but ${n} were given; the column counts must add up to the number of objects`,
+  );
+}
+if (n > 3 || !columns.every((c) => c <= 2)) {
+  throw new Error(
+    `${where}: ${n} objects in columns [${columns.join(", ")}] are too small to read; use at most three objects and at most two per column`,
+  );
 }
 ```
 
@@ -226,7 +226,7 @@ A chapter writes `kit.paragraph({ sources, mechanism, labels })` in place of `pa
 - A label repeats three consecutive words of the narration.
 - A note uses slide words, for example "bullet", "caption" or "text appears".
 - A note draws something dashed, and no label says whose view it is.
-- The video does not end with a recap paragraph (`sources: ["recap"]`).
+- The project does not end with a recap paragraph (`sources: ["recap"]`).
 
 ## Themes
 
@@ -248,12 +248,12 @@ export const theme: m.Theme = {
 };
 ```
 
-Keep one meaning for each colour in all videos. Write the meanings in the palette's doc comment.
+Keep one meaning for each colour in all projects. Write the meanings in the palette's doc comment.
 
 ## Where a component goes
 
-- A picture that only one video uses stays with that video, as an ordinary module that its chapters import.
-- When a second video needs it, move it to the kit, and call it as `kit.<Name>`. Recurring metaphors are kit components. Do not copy them between chapters.
+- A picture that only one project uses stays with that project, as an ordinary module that its chapters import.
+- When a second project needs it, move it to the kit, and call it as `kit.<Name>`. Recurring metaphors are kit components. Do not copy them between chapters.
 - Kit files import other kit files with a relative path (`./palette.ts`).
 - Kit and chapter edits need no compile step.
 
@@ -290,7 +290,7 @@ test("a sheet follows its recap panel", () => {
 });
 ```
 
-To test a full chapter, call `readChapter` from `@beff/lonim`, as the CLI does. It needs no narration and no files, and it calls no move. The default is chapter 1 of 1. To draw the chapter, call `renderChapter(chapter, { theme, metaJson })` with a narration meta, for example `estimateNarration` of `@beff/lonim/text`:
+To test a full chapter, call `readChapter(project, number, { theme })` from `@beff/lonim`, as the CLI does. It needs no narration and no files, and it calls no move. It gives `{ ok, diagnostics, value }`: `value` is the chapter's text. To draw the chapter, call `renderChapter(project, number, { theme, metaJson })` with a narration meta, for example `estimateNarration` of `@beff/lonim/text`:
 
 <!-- snippet: packages/doc-examples/chapter.test.ts#test -->
 ```ts
@@ -298,13 +298,25 @@ import { expect, test } from "vitest";
 import { readChapter } from "@beff/lonim";
 import { theme } from "example-kit";
 
-import chapter from "../example-videos/examples/two-columns/a-bank-in-two-columns.ts";
+import project from "../example-videos/examples/two-columns/index.ts";
 
-test("the chapter has two paragraphs and three finished moves", () => {
-  const { text, diagnostics } = readChapter(chapter, { theme });
-  expect(text.heading).toBe("A bank in two columns");
-  expect(text.paragraphs.map((p) => p.moves.length)).toEqual([2, 1]);
-  expect(text.paragraphs.flatMap((p) => p.moves).every((move) => move.done)).toBe(true);
-  expect(diagnostics).toEqual([]);
+test("the chapter reads with its heading and its moves", () => {
+  const { value: text, diagnostics } = readChapter(project, 1, { theme });
+  const moves = text?.paragraphs.map((p) => p.moves.map((move) => `${move.done ? "show" : "open"}: ${move.note}`));
+  expect({ heading: text?.heading, moves, diagnostics }).toMatchInlineSnapshot(`
+    {
+      "diagnostics": [],
+      "heading": "A bank in two columns",
+      "moves": [
+        [
+          "show: the loans block rises on the left, matched by gold equity on the right",
+          "show: a deposits block slides under the equity, which shrinks to the gap above it",
+        ],
+        [
+          "show: the gold equity block pulses",
+        ],
+      ],
+    }
+  `);
 });
 ```

@@ -1,4 +1,4 @@
-//! The narration script (what `narrate.py` speaks: the title, then each chapter's
+//! The narration script (what `lonim narrate` speaks: the title, then each chapter's
 //! heading and paragraphs) and `narration.meta.json` (the cues and chapters of a
 //! narration, as the commands read them), or an estimate from the script when it is not
 //! narrated yet.
@@ -7,10 +7,9 @@ use lonim_engine::ChapterText;
 use serde::{Deserialize, Serialize};
 
 /// What a cue of the narration script is: it sets the speed and the pauses.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    /// The video title (the title card).
+    /// The project title (the title card).
     Title,
     /// A chapter heading.
     Heading,
@@ -19,7 +18,7 @@ pub enum Kind {
 }
 
 /// One cue of the narration script.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Line {
     /// The spoken text.
     pub text: String,
@@ -52,7 +51,7 @@ fn with_stop(text: &str) -> String {
     if text.ends_with(['.', '!', '?']) { text.to_string() } else { format!("{text}.") }
 }
 
-/// The narration script of a video: the title, then for each chapter its heading and the
+/// The narration script of a project: the title, then for each chapter its heading and the
 /// text of each paragraph.
 pub fn script(title: &str, texts: &[ChapterText]) -> Vec<Line> {
     let mut lines = vec![Line::new(with_stop(title), Kind::Title, None)];

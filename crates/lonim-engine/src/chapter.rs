@@ -1,4 +1,4 @@
-//! The narration clock: a port of `Narrated` in `engine.py`.
+//! The narration clock.
 //!
 //! A [`Chapter`] is one narration chapter, written in rows, in time order. The JS runner
 //! gives it the rows of a chapter module and, after each `show`, the calls of its move:
@@ -10,12 +10,12 @@
 //! c.show("a square appears on the left");
 //! c.play(create(&square));
 //! c.say("a circle of the same width.");
-//! c.todo("a circle grows on the right");
+//! c.open("a circle grows on the right");
 //! c.finish();
 //! ```
 //!
 //! `say` gives the next words of the narration: the move after it starts on its first
-//! word. A paragraph's `say` texts are joined with one space. `todo` is an open move (a
+//! word. A paragraph's `say` texts are joined with one space. `open` is an open move (a
 //! `show` with no animation yet); `show` is a move with its calls after it. A chapter is
 //! written twice:
 //!
@@ -69,13 +69,11 @@ pub struct Options {
     pub fps: f64,
     /// Lint: run every check, draw no frames (animations jump to their end).
     pub lint: bool,
-    /// `"a-b"`: draw only local cues a to b (cue 0 is the heading, cue n paragraph n).
-    pub cues: Option<String>,
     /// The chapter's text from its text pass (`None` only for the title card).
     pub text: Option<ChapterText>,
 }
 
-/// Animations played together, with one run time (Python's `*animations, run_time=`).
+/// Animations played together, with one run time.
 pub struct Play {
     /// The animations.
     pub anims: Vec<Anim>,
@@ -148,13 +146,11 @@ pub struct Chapter {
     pub(crate) fps: f64,
     f0: i64,
     chapter_frames: i64,
-    /// Index of this chapter in the video.
+    /// Index of this chapter in the project.
     pub chapter: usize,
     chapter_count: usize,
     frame: i64,
     pub(crate) lint: bool,
-    window: Option<(i64, i64)>,
-    window_started: Option<f64>,
     pub(crate) header: Vec<Mob>,
     lags: Vec<(Place, f64, Place)>,
     pub(crate) layout: Layout,
@@ -203,8 +199,6 @@ impl Chapter {
             chapter_count,
             frame: 0,
             lint: true,
-            window: None,
-            window_started: None,
             header: vec![],
             lags: vec![],
             layout: Layout::default(),
@@ -248,7 +242,7 @@ impl Chapter {
         if let Some(text) = &options.text {
             check_narration(meta.chapter_cues(chapter), text, chapter)?;
         }
-        let mut c = Chapter {
+        Ok(Chapter {
             cues: meta.chapter_cues(chapter).to_vec(),
             rate,
             fps,
@@ -257,9 +251,7 @@ impl Chapter {
             lint: options.lint,
             sink,
             ..Chapter::blank(chapter, meta.chapters.len(), theme)
-        };
-        c.window = options.cues.as_deref().map(|text| c.cue_window(text)).transpose()?;
-        Ok(c)
+        })
     }
 
     /// The text pass of chapter `chapter` of `chapter_count`: the chapter runs with no
@@ -388,7 +380,7 @@ impl Chapter {
         if delta > 0.0 {
             self.wait(delta);
         } else if delta < -LATE {
-            self.late = Some((place, crate::labels::py_round(-delta, 2)));
+            self.late = Some((place, -delta));
         }
         Ok(())
     }
@@ -413,7 +405,7 @@ impl Chapter {
 
     /// An open move (a `show` with no move function): its text is the storyboard note.
     /// `lonim lint` and `lonim render` stop while one is open.
-    pub fn todo(&mut self, place: &Place, note: &str) -> Result<(), Diagnostic> {
+    pub fn open(&mut self, place: &Place, note: &str) -> Result<(), Diagnostic> {
         let place = self.here(place);
         self.note(place, note, false)
     }
@@ -426,29 +418,6 @@ impl Chapter {
     }
 
     // --- frames ---------------------------------------------------------------
-
-    /// `(start, end)` chapter frames of local cues `"a-b"`.
-    fn cue_window(&self, text: &str) -> Result<(i64, i64), Diagnostic> {
-        let (first, last) = text.split_once('-').unwrap_or((text, text));
-        let parse = |s: &str| {
-            s.trim()
-                .parse::<usize>()
-                .map_err(|_| Diagnostic::error(format!("cues {text} are not numbers")))
-        };
-        let (first, last) = (parse(first)?, parse(if last.is_empty() { first } else { last })?);
-        if !(first <= last && last < self.cues.len()) {
-            return Err(Diagnostic::error(format!(
-                "cues {text} are not in 0-{}",
-                self.cues.len() - 1
-            )));
-        }
-        let start = self.frame_of(self.cues[first].start_frame) - self.f0;
-        let end = match self.cues.get(last + 1) {
-            Some(next) => self.frame_of(next.start_frame) - self.f0,
-            None => self.chapter_frames,
-        };
-        Ok((start, end))
-    }
 
     fn frame_of(&self, sample: i64) -> i64 {
         round(sample as f64 / self.rate * self.fps)
@@ -479,11 +448,6 @@ impl Chapter {
         self.frames_drawn
     }
 
-    /// Chapter seconds where a cue window starts, once its first frame is drawn.
-    pub fn window_start(&self) -> Option<f64> {
-        self.window_started
-    }
-
     /// True after [`Chapter::finish`].
     pub fn finished(&self) -> bool {
         self.finished
@@ -496,15 +460,10 @@ impl Chapter {
 
     fn advance(&mut self, draw: bool) {
         self.stage.update(1.0 / self.fps);
-        let inside = self.window.is_none_or(|(a, b)| self.frame >= a && self.frame < b);
         if draw
-            && inside
             && !self.lint
             && let Some(sink) = self.sink.as_mut()
         {
-            if self.window.is_some() && self.window_started.is_none() {
-                self.window_started = Some(self.frame as f64 / self.fps);
-            }
             sink.frame(&self.stage.mobjects);
             self.frames_drawn += 1;
         }
@@ -645,11 +604,7 @@ impl Chapter {
                 let words: Vec<String> =
                     m.family().iter().filter(|p| p.is_text()).map(Mob::text).collect();
                 let name = words.first().cloned().unwrap_or_else(|| m.class_name().to_string());
-                let message = format!(
-                    "{:6.1}s brief: {} visible {shown:.1}s",
-                    self.time(),
-                    crate::labels::py_repr(&name)
-                );
+                let message = format!("{:6.1}s brief: {name:?} visible {shown:.1}s", self.time(),);
                 self.layout.set(format!("brief|{}", m.id()), message);
             }
         }
@@ -748,8 +703,7 @@ impl Chapter {
             self.report.push(
                 Diagnostic::warning(
                     format!(
-                        "the move of this say starts {}s after its first word",
-                        crate::labels::py_float(*late)
+                        "the move of this say starts {late:.1}s after its first word"
                     ),
                 )
                 .at(place.clone())

@@ -135,12 +135,10 @@ export async function parallel<T, R>(
   const failures: unknown[] = [];
   const worker = async (): Promise<void> => {
     for (let item = items[next++]; item !== undefined; item = items[next++]) {
-      try {
-        done(item, await task(item));
-        // oxlint-disable-next-line lonim/no-catch -- the other items finish before the first error is thrown
-      } catch (e) {
-        failures.push(e);
-      }
+      // The other items finish before the first error is thrown.
+      const [result] = await Promise.allSettled([task(item)]);
+      if (result.status === "fulfilled") done(item, result.value);
+      else failures.push(result.reason);
     }
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));

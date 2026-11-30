@@ -11,23 +11,23 @@ corepack enable
 pnpm install
 ```
 
-`pnpm install` builds the engine and renderer components and the Beff validators (`generated/`, ignored by Git). In a checkout, the CLI builds a component again when one of its crate sources changes. Chapter and kit edits need no compile step.
+`pnpm install` builds the engine and renderer components and the Beff validators (`generated/`, ignored by Git). Only `pnpm install` and `pnpm build:engine` build the components. After a change to a crate or a WIT file, run `pnpm build:engine`. Chapter and kit edits need no compile step.
 
 ## Layout
 
-| Folder | Contents |
-| --- | --- |
-| `packages/lonim` | `@beff/lonim` (published): the TypeScript layer over the generated engine component, and GUIDE.md. |
-| `packages/lonim-cli` | `@beff/lonim-cli` (published): the CLI and its commands, media, the renderer, the locks and the web server (`src/`), the built web app (`web/app/`), and the MLX model runner of the narration (`narration/`, a uv project). |
-| `packages/lonim-narration` | `@beff/lonim-narration` (published): the narration pipeline that the CLI and the web app share. |
-| `packages/lonim-app` | The web app, in TypeScript (private): the player, the in-browser build, the settings, the narrators and the stylesheet (Tailwind CSS). It has no entry file. See [Web app](./web.md). |
-| `packages/lonim-web-node` | The web app's build for `lonim web` (private): its entry file and its files module. Vite builds it into `packages/lonim-cli/web/app/`; `pnpm install` and the CLI's `pnpm build` do this. |
-| `packages/lonim-web-pages` | The web app's GitHub Pages build (private): its entry file and its folder files module. `pnpm --filter lonim-web-pages build` builds it into `dist/`. |
-| `packages/example-kit` | An example userspace kit (private). |
-| `packages/example-videos` | The example videos (private). Refer to [Examples](./examples.md). |
-| `packages/web-tests` | The Playwright tests of the web player (private). |
-| `packages/doc-examples` | The checks of this documentation, and the code examples that only the documentation uses (private). |
-| `crates/` | The Rust engine (`lonim-core`, `lonim-engine`, `lonim-diagnostic`, `lonim-lottie`, `lonim-project`), the engine component (`lonim-wasm`, with its WIT package `lonim:engine`), and the renderer component (`lonim-render`, with its WIT package `lonim:render`). `.cargo/config.toml` turns on WebAssembly SIMD for both components. |
+| Folder                     | Contents                                                                                                                                                                                                                                                                                                                             |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/lonim`           | `@beff/lonim` (published): the TypeScript layer over the generated engine component, and GUIDE.md.                                                                                                                                                                                                                                   |
+| `packages/lonim-cli`       | `@beff/lonim-cli` (published): the CLI and its commands, media, the renderer, the locks and the web server (`src/`), the built web app (`web/app/`), and the MLX model runner of the narration (`narration/`, a uv project).                                                                                                         |
+| `packages/lonim-narration` | `@beff/lonim-narration` (published): the narration pipeline that the CLI and the web app share.                                                                                                                                                                                                                                      |
+| `packages/lonim-app`       | The web app, in TypeScript (private): the player, the in-browser build, the settings, the narrators and the stylesheet (Tailwind CSS). It has no entry file. See [Web app](./web.md).                                                                                                                                                |
+| `packages/lonim-web-node`  | The web app's build for `lonim web` (private): its entry file and its files module. Vite builds it into `packages/lonim-cli/web/app/`; `pnpm install` and the CLI's `pnpm build` do this.                                                                                                                                            |
+| `packages/lonim-web-pages` | The web app's GitHub Pages build (private): its entry file and its folder files module. `pnpm --filter lonim-web-pages build` builds it into `dist/`.                                                                                                                                                                                |
+| `packages/example-kit`     | An example userspace kit (private).                                                                                                                                                                                                                                                                                                  |
+| `packages/example-videos`  | The example videos (private). Refer to [Examples](./examples.md).                                                                                                                                                                                                                                                                    |
+| `packages/web-tests`       | The Playwright tests of the web player (private).                                                                                                                                                                                                                                                                                    |
+| `packages/doc-examples`    | The checks of this documentation, and the code examples that only the documentation uses (private).                                                                                                                                                                                                                                  |
+| `crates/`                  | The Rust engine (`lonim-core`, `lonim-engine`, `lonim-diagnostic`, `lonim-lottie`, `lonim-project`), the engine component (`lonim-wasm`, with its WIT package `lonim:engine`), and the renderer component (`lonim-render`, with its WIT package `lonim:render`). `.cargo/config.toml` turns on WebAssembly SIMD for both components. |
 
 ## The pipeline
 
@@ -67,6 +67,7 @@ On the example video (6.1 minutes of audio, Apple A18 Pro), MLX takes 65 seconds
 `narration.meta.json` keeps the cues, the chapters and the word times, in audio samples. The estimate from the text has `"estimated": true`:
 
 <!-- snippet: packages/lonim-cli/src/parsers.ts#NarrationWord,NarrationCue,NarrationChapter,NarrationMeta -->
+
 ```ts
 /** One spoken word of a cue. */
 export interface NarrationWord {
@@ -113,17 +114,16 @@ The font is in `crates/lonim-core/fonts/` (SIL OFL).
 
 The app is `packages/lonim-app`, in TypeScript: the player, the in-browser build, the settings page, the narrators, the capability interfaces and one Tailwind CSS stylesheet. It has no entry file and does not touch the browser's globals: `startApp(window, defaults, files)` takes them from the entry file. Each build is a package with only its entry file and its platform modules. The two differ only in their files module and their default settings:
 
-| Package | Files module | Default narrator | Output |
-| --- | --- | --- | --- |
-| `packages/lonim-web-node` | `lonim web`'s routes (`src/files.ts`) | the server's narration API | `packages/lonim-cli/web/app/`, which the CLI package ships |
-| `packages/lonim-web-pages` | a folder that you open, with its button (`src/folder.ts`) | WebGPU | `packages/lonim-web-pages/dist/` |
+| Package                    | Files module                                              | Default narrator           | Output                                                     |
+| -------------------------- | --------------------------------------------------------- | -------------------------- | ---------------------------------------------------------- |
+| `packages/lonim-web-node`  | `lonim web`'s routes (`src/files.ts`)                     | the server's narration API | `packages/lonim-cli/web/app/`, which the CLI package ships |
+| `packages/lonim-web-pages` | a folder that you open, with its button (`src/folder.ts`) | WebGPU                     | `packages/lonim-web-pages/dist/`                           |
 
 To build the Pages build: `pnpm --filter lonim-web-pages build`.
 
 A build in the page:
 
 lonim does not define which TypeScript syntax a chapter can use. The CLI runs chapter modules with the user's Node, and the page bundles them with esbuild. Each accepts what its tool accepts, and that is intended. A user who needs other syntax, for example `enum`, runs Node with a loader of their choice. Do not report the difference as a defect.
-
 
 1. The page bundles the workspace's entry module and the kit with esbuild-wasm, and runs them on the engine's WebAssembly component.
 2. The narrator speaks the video one chapter at a time, from the engine's narration script. The page keeps each narrated chapter in OPFS, keyed by its text.
@@ -135,20 +135,20 @@ The WebGPU narrator runs Kokoro (ONNX, full precision) in a Web Worker through T
 
 The routes of `lonim web` (each `GET` route also answers `HEAD`):
 
-| Route | Description |
-| --- | --- |
-| `GET /` | The page: the web app. |
-| `GET /assets/<file>` | The files of the page. |
-| `GET /files/<path>` | A file of the workspace, by its path from the workspace root. A path with a part that starts with `.` is refused. |
-| `GET /folders/<path>` | The subfolders of a workspace folder, as JSON. |
-| `GET /changes` | Server-sent events: a `ChangeEvent` (JSON) each time files that the page read change. |
-| `POST /speak` | The narration API. Refer to [Web app](./web.md#the-narration-api). |
+| Route                 | Description                                                                                                       |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `GET /`               | The page: the web app.                                                                                            |
+| `GET /assets/<file>`  | The files of the page.                                                                                            |
+| `GET /files/<path>`   | A file of the workspace, by its path from the workspace root. A path with a part that starts with `.` is refused. |
+| `GET /folders/<path>` | The subfolders of a workspace folder, as JSON.                                                                    |
+| `GET /changes`        | Server-sent events: a `ChangeEvent` (JSON) each time files that the page read change.                             |
+| `POST /speak`         | The narration API. Refer to [Web app](./web.md#the-narration-api).                                                |
 
 The Playwright tests in `packages/web-tests` play an example in Chromium in both builds. CI has no WebGPU: the tests of the Pages build choose a narration server and answer it with a fake narrator.
 
 ## Errors
 
-The code that finds a problem throws the error, with the message and the fix: a capability that cannot start ffmpeg throws the `LonimError` "ffmpeg is not on the PATH: install ffmpeg". Commands do not catch it and wrap it again. Only the boundaries catch: the CLI entry, the `lonim web` request handler, the app's top level, and the engine host, where an error of a chapter or a kit becomes a diagnostic at its line. A catch that handles the error, for example a missing file that gives a default, also stays. The rule `lonim/no-catch` (`scripts/lint-plugin.ts`) rejects every `catch` and `.catch(`. Each boundary and handler has an `oxlint-disable-next-line lonim/no-catch -- <why>` comment.
+The code that finds a problem throws the error, with the message and the fix: `fault(message, fix)` of `@beff/lonim/errors` throws a `LonimError`. For example, a capability that cannot start ffmpeg throws "ffmpeg is not on the PATH" with the fix "install ffmpeg", and a file that is not valid JSON names the file (`parseJson`). Commands do not catch the error and wrap it again. Only the boundaries catch: the CLI entry, the `lonim web` request handler, the app's top level, and the engine host, where an error of a chapter or a kit becomes a diagnostic at its line. A catch also stays where it handles the error. A missing file needs no catch: check it with `exists` (the CLI) or `fileIn` (the app). To run several tasks and report each failure, use `Promise.allSettled`. The rule `lonim/no-catch` (`scripts/lint-plugin.ts`) rejects every `catch` and `.catch(`. Each boundary and handler has an `oxlint-disable-next-line lonim/no-catch -- <why>` comment.
 
 ## Checks
 

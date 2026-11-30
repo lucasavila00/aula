@@ -8,13 +8,13 @@ import { pathToFileURL } from "node:url";
 
 import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
+import { fault } from "@beff/lonim/errors";
 
 import * as Engine from "@beff/lonim";
 import * as Run from "@beff/lonim/run";
 import type { Host } from "@beff/lonim/run";
 import type { Diagnostic, ChapterText, Theme } from "@beff/lonim/text";
 import type { FsCapability, RunnerLike } from "./capabilities.ts";
-import { LonimError } from "./lonim-error.ts";
 import { Problems, error, withSources } from "./problems.ts";
 import { Parsers } from "./parsers.ts";
 import { type LoadedProject, type Project, type Workspace, pickProject, projectsOf } from "./project.ts";
@@ -41,8 +41,6 @@ export interface BuildOptions {
   fps?: number | undefined;
   /** Run every check and draw no frames. */
   lint?: boolean | undefined;
-  /** `"a-b"`: draw only local cues a to b. */
-  cues?: string | null | undefined;
   /** Where to write the Lottie JSON (atomically); without it the result carries `lottie`. */
   lottiePath?: string | null | undefined;
 }
@@ -50,7 +48,6 @@ export interface BuildOptions {
 /** A built chapter. */
 export interface BuildResult extends RunResult {
   frames: number;
-  windowStart?: number | undefined;
   chapterSeconds: number;
   lottie?: string | undefined;
   lottiePath?: string | undefined;
@@ -134,7 +131,7 @@ export async function chapterText(
   index: number,
 ): Promise<RunResult & { text?: ChapterText | undefined }> {
   const { root, theme } = workspace;
-  const run = Run.readProjectChapter(project, index, theme, host(root));
+  const run = Engine.readChapter(project, index, { theme, host: host(root) });
   const diagnostics = await withSources(capabilities, root, run.diagnostics);
   return run.value === undefined ? { ok: false, diagnostics } : { ok: run.ok, diagnostics, text: run.value };
 }
@@ -150,10 +147,12 @@ export async function buildChapter(
   options: BuildOptions = {},
 ): Promise<BuildResult> {
   const { root, theme } = workspace;
-  const run = Run.renderProjectChapter(project, index, metaJson, theme, host(root), {
+  const run = Engine.renderChapter(project, index, {
+    theme,
+    host: host(root),
+    metaJson,
     fps: options.fps ?? undefined,
     lint: options.lint ?? undefined,
-    cues: options.cues ?? undefined,
   });
   const diagnostics = await withSources(capabilities, root, run.diagnostics);
   if (run.value === undefined) return { ok: false, diagnostics, frames: 0, chapterSeconds: 0 };
@@ -161,7 +160,6 @@ export async function buildChapter(
     ok: run.ok,
     diagnostics,
     frames: run.value.frames,
-    windowStart: run.value.windowStart,
     chapterSeconds: run.value.chapterSeconds,
   };
   const lottiePath = options.lottiePath ?? undefined;
@@ -194,7 +192,7 @@ export async function runnerWorkspace(workspace: Workspace): Promise<RunnerWorks
     themeFile = createRequire(path.join(workspace.root, "package.json")).resolve(workspace.theme);
     // oxlint-disable-next-line lonim/no-catch -- require.resolve throws a bare "Cannot find module"; this error names the package.json field to fix
   } catch (e) {
-    throw new LonimError(
+    fault(
       `the theme module "${workspace.theme}" (package.json "lonim".theme) cannot be found from ${workspace.root} (${e instanceof Error ? e.message : String(e)})`,
       'install it, or correct "theme" in package.json',
     );

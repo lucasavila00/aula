@@ -5,11 +5,9 @@ import { m } from "./index.ts";
 
 test("each argument is a part of glyph paths, centred on the origin", () => {
   const f = m.MathTex("a^2", "+", "b^2", "=", "c^2");
-  expect(f.className()).toBe("MathTex");
   expect(f.texStrings).toEqual(["a^2", "+", "b^2", "=", "c^2"]);
   expect(f.texString).toBe("a^2 + b^2 = c^2");
   expect(f.submobjects.map((p) => p.submobjects.length)).toEqual([2, 1, 2, 1, 2]);
-  expect(f.submobjects[0]?.submobjects[0]?.className()).toBe("VMobjectFromSVGPath");
   expect(f.getCenter()[0]).toBeCloseTo(0, 9);
   expect(f.getCenter()[1]).toBeCloseTo(0, 9);
   expect(f.submobjects[0]?.getFillColor()).toBe(m.WHITE);
@@ -46,29 +44,28 @@ test("parts are found, indexed and coloured by their LaTeX", () => {
   const mapped = m.MathTex("a", "+", "b", { texToColorMap: { b: m.YELLOW } });
   expect(mapped.submobjects[2]?.getFillColor()).toBe(m.YELLOW);
   expect(() => f.indexOfPart(m.Dot())).toThrowErrorMatchingInlineSnapshot(
-    `[EngineError: MathTex.indexOfPart: the Mobject is not a part of this formula]`,
+    `[LonimError: indexOfPart: the Mobject is not a part of this formula]`,
   );
 });
 
 test("Tex reads text mode, with math between $ signs", () => {
   const t = m.Tex("Area is $\\pi r^2$");
-  expect(t.className()).toBe("Tex");
   // "Areais" (6 letters), then π, r and 2.
   expect(t.submobjects[0]?.submobjects.length).toBe(9);
 });
 
-test("LaTeX that does not parse, or that the font cannot draw, is an EngineError", () => {
+test("LaTeX that does not parse, or that the font cannot draw, is a LonimError", () => {
   expect(() => m.MathTex("\\frac{a}{b}", "\\foo")).toThrowErrorMatchingInlineSnapshot(
-    `[EngineError: MathTex: part 1, "\\foo", does not parse: Undefined control sequence \\foo]`,
+    `[LonimError: MathTex: part 1, "\\foo", does not parse: Undefined control sequence \\foo]`,
   );
   expect(() => m.MathTex("x^")).toThrowErrorMatchingInlineSnapshot(
-    `[EngineError: MathTex: "x^", does not parse: Missing superscript or subscript argument]`,
+    `[LonimError: MathTex: "x^", does not parse: Missing superscript or subscript argument]`,
   );
   expect(() => m.MathTex("é")).toThrowErrorMatchingInlineSnapshot(
-    `[EngineError: MathTex: the MathJax TeX font has no glyph for "é"]`,
+    `[LonimError: MathTex: the MathJax TeX font has no glyph for "é"]`,
   );
   expect(() => m.Tex("a $b")).toThrowErrorMatchingInlineSnapshot(
-    `[EngineError: Tex: "a $b" has an odd number of $ signs]`,
+    `[LonimError: Tex: "a $b" has an odd number of $ signs]`,
   );
 });
 
@@ -81,7 +78,4 @@ test("TransformMatchingTex morphs the parts with the same LaTeX; the target take
   expect(moved[0]).toBeCloseTo(left[0], 9);
   expect(moved[1]).toBeCloseTo(left[1], 9);
   expect(a.submobjects[1]?.getFillOpacity()).toBe(0);
-  expect(() => Reflect.apply(m.TransformMatchingTex, undefined, [a, m.VGroup()])).toThrowErrorMatchingInlineSnapshot(
-    `[EngineError: TransformMatchingTex: target must be a MathTex or a Tex; got a Mobject]`,
-  );
 });

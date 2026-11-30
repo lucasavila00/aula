@@ -2,20 +2,14 @@
 // module (its default export lists the projects) and the kit (the module whose `theme` export
 // styles the chrome). Each load bundles the kit and the entry module afresh from the files
 // (bundle.ts), imports them, and runs the chapters on the engine in this page with the same
-// passes as the CLI's runner (@beff/lonim/run).
+// readChapter and renderChapter as the CLI's runner.
 
 import type { Capability } from "@beff/diy";
 
 import * as Engine from "@beff/lonim";
 import type { NarrationScript } from "@beff/lonim-narration";
-import {
-  chapterMeta,
-  diagnosticOf,
-  type Host,
-  readProjectChapter,
-  renderProjectChapter,
-  slugOf,
-} from "@beff/lonim/run";
+import { parseJson } from "@beff/lonim/errors";
+import { chapterMeta, diagnosticOf, type Host, slugOf } from "@beff/lonim/run";
 import { estimateNarration, narrationScript, renderDiagnostic, type Diagnostic, type Theme } from "@beff/lonim/text";
 import type { FilesLike } from "../capabilities.ts";
 import { Parsers } from "../parsers.ts";
@@ -30,7 +24,7 @@ export interface ModulesLike {
 }
 export type ModulesCapability = Capability<"modules", ModulesLike>;
 
-/** One video of the workspace, as the engine runs it. */
+/** One project of the workspace, as the engine runs it. */
 export interface LocalProject {
   slug: string;
   title: string;
@@ -65,7 +59,7 @@ export async function loadProjects(
 ): Promise<LocalProject[]> {
   const text = await files.read("package.json");
   if (text === null) throw new Error("the workspace has no package.json");
-  const config = Parsers.PackageJson.parse(JSON.parse(text)).lonim;
+  const config = Parsers.PackageJson.parse(parseJson(text, "package.json", "correct the JSON of this file")).lonim;
   if (!config) throw new Error('the package.json has no "lonim" field: this is not a lonim workspace');
   const load = async (entry: string, imports: Record<string, string>): Promise<{ url: string; exports: unknown }> => {
     const loaded = await bundle(esbuild, files, entry, imports);
@@ -103,17 +97,18 @@ function localProject(definition: Engine.ProjectDefinition, theme: Theme): Local
     chapters: count,
     script: () => {
       const chapters = definition.chapters.map((_, i) => {
-        const run = readProjectChapter(definition, i + 1, theme, HOST);
+        const run = Engine.readChapter(definition, i + 1, { theme, host: HOST });
         if (run.value === undefined) throw new Error(texts(run.diagnostics));
         return run.value;
       });
       return {
-        script: Parsers.NarrationScript.parse(JSON.parse(narrationScript(definition.title, chapters))),
+        script: { cues: narrationScript(definition.title, chapters) },
         estimate: Parsers.Estimate.parse(JSON.parse(estimateNarration(definition.title, chapters))),
       };
     },
     render: (index, meta) => {
-      const run = renderProjectChapter(definition, index, JSON.stringify(chapterMeta(meta, index, count)), theme, HOST);
+      const metaJson = JSON.stringify(chapterMeta(meta, index, count));
+      const run = Engine.renderChapter(definition, index, { theme, host: HOST, metaJson });
       if (!run.ok || run.value === undefined) throw new Error(texts(run.diagnostics));
       return run.value.lottie;
     },

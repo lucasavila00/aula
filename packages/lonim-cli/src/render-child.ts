@@ -85,7 +85,14 @@ function payload(e: unknown): string {
 /** Renders Lottie frames `[from, to)` into an H.264 MP4 at `fps` (sampling the file's frames when
  * `fps` differs from its frame rate). */
 async function video(lottie: string, out: string, fps: number, from: number, to: number): Promise<void> {
-  const player = render.Player.parse(await readFile(lottie));
+  const bytes = await readFile(lottie);
+  let player: render.Player;
+  try {
+    player = render.Player.parse(bytes);
+    // oxlint-disable-next-line lonim/no-catch -- the renderer's WIT error has no file name; this error names the Lottie file
+  } catch (e) {
+    throw new Error(`${lottie}: ${payload(e)}: build the chapter again to write it`, { cause: e });
+  }
   await mkdir(path.dirname(out), { recursive: true });
   const step = player.fps() / fps;
   const count = Math.round(Math.max(Math.min(to, player.frames()) - from, 0) / step);

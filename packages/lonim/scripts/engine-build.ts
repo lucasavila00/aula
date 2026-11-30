@@ -3,12 +3,10 @@
 // - the engine: crates/lonim-wasm -> packages/lonim/src/generated, with the host imports
 //   mapped to src/host.ts;
 // - the renderer: crates/lonim-render -> packages/lonim-cli/src/generated.
-// `pnpm build:engine` and the package's `prepare` run it; the CLI calls ensureEngine() first,
-// which rebuilds a component when one of its crate sources is newer than its generated module.
-// An installed package has no crates: it ships the built components, and ensureEngine() does
-// nothing.
+// `pnpm build:engine` and the package's `prepare` run it. A published package ships the built
+// components.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -17,45 +15,25 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 interface Component {
   /** The crate that is the component. */
   crate: string;
-  /** The sources compiled into it: crate `src` folders and its WIT folder. */
-  sources: string[];
   /** The folder of the jco output, and the module name. */
   out: string;
   name: string;
   map?: Record<string, string>;
 }
 
-const crates = (...names: string[]): string[] => names.map((c) => join(ROOT, "crates", `lonim-${c}`, "src"));
-
 const COMPONENTS: Component[] = [
   {
     crate: "lonim-wasm",
-    sources: [
-      ...crates("core", "diagnostic", "engine", "lottie", "project", "wasm"),
-      join(ROOT, "crates/lonim-wasm/wit"),
-    ],
     out: join(ROOT, "packages/lonim/src/generated"),
     name: "lonim",
     map: { "lonim:engine/host": "../host.ts" },
   },
   {
     crate: "lonim-render",
-    sources: [...crates("core", "render"), join(ROOT, "crates/lonim-render/wit")],
     out: join(ROOT, "packages/lonim-cli/src/generated"),
     name: "lonim-render",
   },
 ];
-
-function newest(path: string): number {
-  const stat = statSync(path);
-  if (!stat.isDirectory()) return stat.mtimeMs;
-  return Math.max(stat.mtimeMs, ...readdirSync(path).map((name) => newest(join(path, name))));
-}
-
-function built(component: Component): number {
-  const file = join(component.out, `${component.name}.js`);
-  return existsSync(file) ? statSync(file).mtimeMs : 0;
-}
 
 /** Builds one component and its JS bindings. */
 async function build(component: Component): Promise<void> {
@@ -94,19 +72,4 @@ async function build(component: Component): Promise<void> {
   }
 }
 
-/** Builds both components. */
-export async function buildEngine(): Promise<void> {
-  for (const component of COMPONENTS) await build(component);
-}
-
-/** Builds each component that one of its sources is newer than. */
-export async function ensureEngine(): Promise<void> {
-  if (!existsSync(join(ROOT, "crates"))) return;
-  for (const component of COMPONENTS) {
-    if (Math.max(...component.sources.map(newest)) > built(component)) await build(component);
-  }
-}
-
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  await buildEngine();
-}
+for (const component of COMPONENTS) await build(component);

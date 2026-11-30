@@ -1,6 +1,0 @@
-error: m.Circle(...).shiftt is not a function
-  --> packages/lonim-cli/src/fixtures/errors/misspelled.ts:11:18
-   |
-11 |       m.Circle().shiftt([1, 0]);
-   |                  ^
-   = hint: did you mean shift?
