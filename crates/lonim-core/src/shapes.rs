@@ -279,7 +279,6 @@ pub fn background_rectangle(mob: &Mob, color: Color, fill_opacity: f64, buff: f6
         .move_to_mob(mob)
         .set_fill(color, fill_opacity)
         .set_stroke(color, 0.0, 0.0)
-        .mark_dim_ok()
         .named("BackgroundRectangle")
 }
 

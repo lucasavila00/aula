@@ -89,8 +89,7 @@ impl OutlineBuilder for Outline {
     }
 }
 
-/// Raw text (Manim `Text`): glyph shapes in `color`, centred on the origin. Its
-/// `source` is `None`, so the audit flags it; chapters use `kit::T`, which sets it.
+/// Text (Manim `Text`): glyph shapes in `color`, centred on the origin.
 pub fn text(content: &str, size: f64, color: Color, bold: bool) -> Mob {
     let face = face(bold);
     let scale = EM_PER_SIZE * size / face.units_per_em() as f64;
@@ -138,7 +137,6 @@ pub fn text(content: &str, size: f64, color: Color, bold: bool) -> Mob {
     }
     let info = TextInfo {
         text: content.chars().filter(|c| !c.is_whitespace()).collect(),
-        source: None,
         size,
         initial_height: 0.0,
     };

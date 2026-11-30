@@ -38,7 +38,7 @@ use lonim_diagnostic::Diagnostic;
 use lonim_core::anim::fade_out;
 use lonim_core::{Anim, Color, Mob, Stage, UP};
 
-use crate::audit::{Extent, Layout};
+use crate::audit::Layout;
 use crate::narration::{Cue, Meta, sample_at};
 use crate::text::{ChapterText, Move, ParagraphText, Place, Say};
 
@@ -161,7 +161,6 @@ pub struct Chapter {
     lags: Vec<(Place, f64, Place)>,
     pub(crate) layout: Layout,
     pub(crate) shown_at: HashMap<usize, (f64, Mob)>,
-    pub(crate) extent: Option<Extent>,
     pub(crate) text_since: Vec<(usize, f64, String)>,
     pub(crate) last_play_start: f64,
     theme: Theme,
@@ -212,7 +211,6 @@ impl Chapter {
             lags: vec![],
             layout: Layout::default(),
             shown_at: HashMap::new(),
-            extent: None,
             text_since: vec![],
             last_play_start: 0.0,
             theme,
@@ -627,7 +625,6 @@ impl Chapter {
         for m in self.stage.mobjects.clone() {
             self.shown_at.entry(m.id()).or_insert((start, m.clone()));
         }
-        self.measure();
         self.audit();
     }
 
@@ -650,7 +647,6 @@ impl Chapter {
             self.stage.mobjects.retain(|m| kept.contains(&m.id()));
             return;
         }
-        self.judge_canvas();
         let mut kept: Vec<usize> = Vec::new();
         for m in keep.iter().copied().chain(self.header.clone().iter()) {
             kept.extend(m.family().iter().map(Mob::id));
@@ -702,7 +698,7 @@ impl Chapter {
         let item = &self.cues[cue];
         let start = self.seconds(item.speech_start_frame.unwrap_or(item.start_frame));
         self.wait(start - self.time());
-        // The heading is chrome from its first frame: the canvas checks never measure it.
+        // The heading is chrome from its first frame: `clear` keeps it.
         self.header = vec![big.clone()];
         self.play_now(lonim_core::anim::fade_in(&big).shift(UP.map(|v| v * 0.15)).run_time(0.8));
         let end = self.seconds(self.cues[cue].end_frame) + 0.3;
@@ -756,7 +752,6 @@ impl Chapter {
             self.finished = true;
             return Ok(());
         }
-        self.judge_canvas();
         let remaining = self.chapter_seconds() - self.time();
         if remaining < -1.0 / self.fps {
             return Err(Diagnostic::error(
