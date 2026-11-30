@@ -2,6 +2,7 @@
 import {
   type Color,
   type Mobject,
+  type Plain,
   AnnularSector,
   Arc,
   BOLD,
@@ -19,21 +20,21 @@ import {
   options,
 } from "@beff/lonim";
 
-import { Parsers } from "./parsers.ts";
+import { type FiniteNumber, Parsers } from "./parsers.ts";
 import { INK, VIOLET } from "./palette.ts";
 
 export interface FigureOptions {
   color: Color;
-  scale: number;
+  scale: FiniteNumber;
   /** The name underneath. `null`: no name. */
   label: string | null;
   /** The font size of the label. */
-  size: number;
+  size: FiniteNumber;
   /** The fill opacity. */
-  fill: number;
+  fill: FiniteNumber;
 }
 
-const FIGURE: FigureOptions = {
+const FIGURE: Plain<FigureOptions> = {
   color: VIOLET,
   scale: 1.0,
   label: null,
@@ -42,7 +43,7 @@ const FIGURE: FigureOptions = {
 };
 
 /** A person: head and shoulders, with an optional label underneath. Child 0 is the glyph. */
-export function figure(given: Partial<FigureOptions> = {}): Mobject {
+export function figure(given: Partial<Plain<FigureOptions>> = {}): Mobject {
   const o = options("Figure", given, FIGURE, Parsers.FigureOptions);
   const head = Circle({ radius: 0.13 })
     .setFill(o.color, { opacity: o.fill })

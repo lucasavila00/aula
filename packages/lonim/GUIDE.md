@@ -182,23 +182,23 @@ A kit is a userspace package of components, palette and `theme`. Each project wr
 A component is an exported function. Its optional arguments are one last options object. An exported options interface gives the names, types and comments, and one defaults object gives the default values. `parsers.ts` lists the interface, and Beff generates its validator.
 
 ```ts
-import { type Color, type Mobject, AnnularSector, Circle, DOWN, Text, VGroup, options } from "@beff/lonim";
-import { Parsers } from "./parsers.ts";
+import { type Color, type Mobject, type Plain, AnnularSector, Circle, DOWN, Text, VGroup, options } from "@beff/lonim";
+import { type FiniteNumber, Parsers } from "./parsers.ts";
 import { VIOLET } from "./palette.ts";
 
 export interface FigureOptions {
   color: Color;
-  scale: number;
+  scale: FiniteNumber;
   /** The name underneath. `null`: no name. */
   label: string | null;
   /** The font size of the label. */
-  size: number;
+  size: FiniteNumber;
 }
 
-const FIGURE: FigureOptions = { color: VIOLET, scale: 1.0, label: null, size: 17.0 };
+const FIGURE: Plain<FigureOptions> = { color: VIOLET, scale: 1.0, label: null, size: 17.0 };
 
 /** A person: head and shoulders, with an optional label underneath. Child 0 is the glyph. */
-export function figure(given: Partial<FigureOptions> = {}): Mobject {
+export function figure(given: Partial<Plain<FigureOptions>> = {}): Mobject {
   const o = options("Figure", given, FIGURE, Parsers.FigureOptions);
   const head = Circle({ radius: 0.13 }).setFill(o.color, { opacity: 0.85 });
   const shoulders = AnnularSector({ innerRadius: 0, outerRadius: 0.24, angle: Math.PI })
@@ -217,6 +217,7 @@ Rules:
 - Kit files and `components.ts` import engine names from `@beff/lonim`, as scenes do. Kit files import other kit files with a relative path (`./palette.ts`).
 - Names follow Manim: functions and methods are camelCase. Components start with a capital letter when they work as a Manim class (`BalanceSheet`, `Slot`).
 - `options(name, given, defaults, parser)` reads an options object. `parser` is the Beff validator of the options interface (`Parsers.<Name>Options` from the package's `parsers.ts`; add the interface there). It rejects an unknown key and a wrong type, and names the near key (`E-KIT-OPTION`). A recipe's `components.ts` needs a parser the same way.
+- A Beff `number` accepts NaN and Infinity. Type each numeric option as `FiniteNumber`, a Beff number format that `parsers.ts` declares (`NumberFormat<"FiniteNumber">`, listed in `numberFormats` in `beff.json`, with `Number.isFinite` as its validator). Then the parser rejects NaN and Infinity. The format is a branded type: type the options argument as `Partial<Plain<Options>>` and the defaults as `Plain<Options>`, so that scenes and defaults give plain numbers.
 - `component(name, mob, methods)` makes a component. It works as a Mobject (its group `mob`) and has the `methods`. Reading a property that it does not have is an error.
 - `fail(code, message, { got, allowed })` stops the scene with a diagnostic at the scene line. The code is `E-KIT-<COMPONENT-PROBLEM>`. Give `got` and `allowed`, so that the hint names the near value.
 - `mob.setCheck(fn)`: a rule on the picture. `lonim lint` calls `fn` at each held still. It returns a string that says the problem, or `null` (`W-LINT-COMPONENT`).

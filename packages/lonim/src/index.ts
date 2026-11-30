@@ -1023,9 +1023,18 @@ export function fail(code: string, message: string, choices?: { got: string; all
   throw new KitError(code, message, hint);
 }
 
+/** Widens a Beff number format (a branded `number`) to `number`. */
+type Widen<V> = V extends number ? number : V;
+
+/** An options interface with each Beff number format (such as a kit's `FiniteNumber`) widened
+ * to `number`: the type of a component's options argument and defaults, so that a scene passes
+ * plain numbers and the parser checks them. */
+export type Plain<T> = { [K in keyof T]: Widen<T[K]> };
+
 /** `given` merged over `defaults`. `parser` (Beff, generated from the options type) checks the
- * value types; an unknown key is an error that names the allowed keys and the near one, and a
- * number must be finite. Every failure is E-KIT-OPTION naming `name`. */
+ * value types; an unknown key is an error that names the allowed keys and the near one. Type a
+ * numeric option with a finite-number format to reject NaN and Infinity. Every failure is
+ * E-KIT-OPTION naming `name`. */
 export function options<T extends object>(
   name: string,
   given: Partial<T> | undefined,
@@ -1046,12 +1055,7 @@ export function options<T extends object>(
   const parsed = parser.safeParse(given, { disallowExtraProperties: true });
   if (!parsed.success) throw new KitError("E-KIT-OPTION", `${name}: ${printErrors(parsed.errors)}`);
   const out: Record<string, unknown> = { ...d };
-  for (const [key, v] of Object.entries(given)) {
-    if (typeof v === "number" && !Number.isFinite(v)) {
-      throw new KitError("E-KIT-OPTION", `${name}: option "${key}" must be a finite number; got ${String(v)}`);
-    }
-    if (v !== undefined) out[key] = v;
-  }
+  for (const [key, v] of Object.entries(given)) if (v !== undefined) out[key] = v;
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- every key is a key of the defaults, its value checked by the parser
   return out as T;
 }
