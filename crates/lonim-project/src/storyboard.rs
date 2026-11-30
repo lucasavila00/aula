@@ -164,12 +164,7 @@ mod tests {
             says: says.iter().map(|t| Say { place: at(), text: t.to_string() }).collect(),
             moves: moves
                 .iter()
-                .map(|(k, note)| Move {
-                    place: at(),
-                    note: note.to_string(),
-                    done: false,
-                    say: *k,
-                })
+                .map(|(k, note)| Move { place: at(), note: note.to_string(), done: false, say: *k })
                 .collect(),
         }
     }
