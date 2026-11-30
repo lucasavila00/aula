@@ -104,7 +104,7 @@ Refer to [Chapters](./chapters.md) for each call, and to [GUIDE.md](../packages/
 pnpm lonim check two-columns-draft
 ```
 
-`check` validates the script and the storyboard notes. It needs no narration: it estimates the timings from the text. It prints each problem as a diagnostic, the narration length, and the number of open moves. Refer to [Errors](./errors.md).
+`check` validates the script and the storyboard notes. It needs no narration: it estimates the timings from the text. It prints each problem as a diagnostic, the narration length, and the number of open moves. Refer to [CLI](./cli.md#diagnostics).
 
 ## Watch it as an animatic
 

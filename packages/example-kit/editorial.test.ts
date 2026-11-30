@@ -4,18 +4,18 @@ import { estimateNarration } from "@beff/lonim/text";
 
 import { kit, theme } from "./index.ts";
 
-/** The kit warnings of a one-chapter video: reading it (`check`) and drawing it on the estimated
- * narration (`lint`) report the same ones. */
+/** The kit warnings of a one-chapter video: reading it (`check`) finds them, and drawing it on
+ * the estimated narration (`lint`) finds them too. */
 function warnings(chapter: ReturnType<typeof defineChapter>): string[] {
   const read = readChapter(chapter, { theme });
   const metaJson = estimateNarration("A video", [read.text]);
   const render = renderChapter(chapter, { theme, metaJson, lint: true });
-  const kitOf = (run: { diagnostics: typeof read.diagnostics }): string[] =>
+  const lines = (run: { diagnostics: typeof read.diagnostics }): string[] =>
     run.diagnostics
-      .filter((d) => d.code.startsWith("W-KIT-"))
-      .map((d) => `${d.code} line ${String(d.location?.line)}: ${d.message}`);
-  expect(kitOf(render)).toEqual(kitOf(read));
-  return kitOf(read);
+      .filter((d) => d.severity === "warning")
+      .map((d) => `line ${String(d.location?.line)}: ${d.message}`);
+  expect(lines(render)).toEqual(expect.arrayContaining(lines(read)));
+  return lines(read);
 }
 
 test("the editorial rules are kit checks", () => {
@@ -32,11 +32,11 @@ test("the editorial rules are kit checks", () => {
   });
   const messages = warnings(chapter);
   for (const want of [
-    "W-KIT-NO-MECHANISM line 28: the paragraph has no mechanism",
-    "W-KIT-NO-SOURCES",
+    "line 28: the paragraph has no mechanism",
+    "the paragraph has no sources",
     'label repeats the narration: "owns its loans"',
     'label over 3 words: "one two three four"',
-    'W-KIT-SLIDE-PATTERN line 34: slide pattern ("caption")',
+    'line 34: slide pattern ("caption")',
     "dashed shape without an attribution label",
     "must end with a recap paragraph",
   ]) {

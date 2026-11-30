@@ -1,4 +1,4 @@
-error[E-JS-LATEX]: MathTex: part 2, "\frac{b}", does not parse: Missing argument for \frac
+error: MathTex: part 2, "\frac{b}", does not parse: Missing argument for \frac
   --> packages/lonim-cli/src/fixtures/errors/bad-latex.ts:10:15
    |
 10 |       s.add(m.MathTex("a^2", "+", "\\frac{b}"));

@@ -103,7 +103,7 @@ export async function loadProjects(
   const at = { file: rel, line: 1, col: 0 };
   if (!Array.isArray(list)) {
     throw new Problems([
-      error("E-PROJECT-ENTRY", `${rel} has no default export that lists the projects`, {
+      error(`${rel} has no default export that lists the projects`, {
         location: at,
         hint: "write `export default [bank, twoColumns];` with the default exports of the project modules",
       }),
@@ -113,7 +113,7 @@ export async function loadProjects(
   for (const [i, d] of list.entries()) {
     if (!Engine.isProjectDefinition(d)) {
       throw new Problems([
-        error("E-PROJECT-ENTRY", `item ${String(i)} of the default export of ${rel} is not made by defineProject`, {
+        error(`item ${String(i)} of the default export of ${rel} is not made by defineProject`, {
           location: at,
           hint: "list the default exports of the project modules: export default defineProject({ … })",
         }),
@@ -192,7 +192,7 @@ export async function runnerWorkspace(workspace: Workspace): Promise<RunnerWorks
     themeFile = createRequire(path.join(workspace.root, "package.json")).resolve(workspace.theme);
   } catch (e) {
     throw new Error(
-      `the theme module "${workspace.theme}" (package.json "lonim".theme) cannot be found from ${workspace.root}: ${e instanceof Error ? e.message : String(e)}`,
+      `the theme module "${workspace.theme}" (package.json "lonim".theme) cannot be found from ${workspace.root}: install it, or correct "theme" in package.json (${e instanceof Error ? e.message : String(e)})`,
       { cause: e },
     );
   }

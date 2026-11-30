@@ -28,7 +28,6 @@ impl ChapterRes {
     fn inner(&self, call: &str) -> Result<RefMut<'_, Chapter>, Diagnostic> {
         self.inner.try_borrow_mut().map_err(|_| {
             err(
-                "E-CHAPTER-ROW-IN-MOVE",
                 format!("s.{call}: called from inside an updater or an animation function"),
                 Some("an updater or an animation function changes only its objects: call it in the move"),
             )
@@ -58,7 +57,6 @@ fn seconds(
     let x = num(label, param, x)?;
     if x < least || (least > 0.0 && x <= 0.0) {
         return Err(err(
-            "E-JS-ARGUMENT",
             format!("{label}: {param} must be {expected}; got the number {}", crate::js_number(x)),
             None,
         ));
@@ -106,18 +104,13 @@ impl GuestChapter for ChapterRes {
         text: Option<ChapterText>,
     ) -> Result<crate::bindings::exports::lonim::engine::engine::Chapter, Diagnostic> {
         let meta = Meta::parse(&meta).map_err(|e| {
-            err(
-                "E-NARRATION-PARSE",
-                format!("narration.meta.json: {e}"),
-                Some("run `lonim narrate <project>` again"),
-            )
+            err(format!("narration.meta.json: {e}"), Some("run `lonim narrate <project>`"))
         })?;
         let index = chapter as usize;
         if meta.chapters.get(index).is_none() {
             return Err(err(
-                "E-NARRATION-MISSING",
                 format!(
-                    "the narration has {} chapters; {name} is chapter {index}",
+                    "the narration is older than the text: it has {} chapters, and {name} is chapter {index}",
                     meta.chapters.len()
                 ),
                 Some("run `lonim narrate <project>`"),

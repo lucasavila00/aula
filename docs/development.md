@@ -31,7 +31,7 @@ pnpm install
 ## The pipeline
 
 1. `narrate.py` speaks the script with Kokoro and maps the phoneme durations to word times. Refer to [Narration](./narration.md).
-2. Each chapter runs in Node on the engine component, on the narration clock. The engine records one Lottie file for each chapter and reports the `W-LINT-*` checks.
+2. Each chapter runs in Node on the engine component, on the narration clock. The engine records one Lottie file for each chapter and reports the lint checks.
 3. The renderer component draws the Lottie frames with velato on vello_cpu, in one Node child process for each chapter (`src/render-child.ts`). Node writes the frames to `ffmpeg`. The renderer also makes the contact sheets. The `two-columns` example is the fixture of the tests of the CLI, the renderer and the web player.
 4. The CLI assembles `video.mp4` from the chapters with the narration and the subtitles, and checks the sync.
 
@@ -147,7 +147,7 @@ CI runs all of these in one job on each pull request and each push to `main`. Pu
 
 ## The documentation
 
-Each code block in the README, `docs/` and GUIDE.md, except `bash` blocks, is a copy of a checked file. A marker line before the block names the file: `<!-- snippet: <path>[#<fragment>] -->`. A fragment is a `// #region <name>` of the file, a top-level key of a JSON file, or top-level TypeScript declarations by name. `packages/doc-examples/docs.test.ts` checks the copies, the relative links, and that [Errors](./errors.md) lists every diagnostic code. `packages/doc-examples` also holds the code examples that only the documentation uses. To write the copies again after a code change:
+Each code block in the README, `docs/` and GUIDE.md, except `bash` blocks, is a copy of a checked file. A marker line before the block names the file: `<!-- snippet: <path>[#<fragment>] -->`. A fragment is a `// #region <name>` of the file, a top-level key of a JSON file, or top-level TypeScript declarations by name. `packages/doc-examples/docs.test.ts` checks the copies and the relative links. `packages/doc-examples` also holds the code examples that only the documentation uses. To write the copies again after a code change:
 
 ```bash
 node packages/doc-examples/fill.ts

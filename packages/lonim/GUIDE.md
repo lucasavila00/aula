@@ -5,7 +5,6 @@ This guide has the rules for scripts, pictures and reviews. The other pages have
 - [Chapters](../../docs/chapters.md): the chapter format and the timing rules.
 - [API](../../docs/api.md): the `m` namespace and the differences from Manim CE.
 - [Kits](../../docs/kits.md): components, options, themes and domain checks.
-- [Errors](../../docs/errors.md): every diagnostic code, with a cause and a fix.
 
 The narrator already says every word. The video has one job: it makes the *mechanism* visible. It shows what connects to what, what moves, what grows or drains, what blocks what, and what is bigger than what. A viewer with the sound off must be able to say what happens in each chapter. A video that puts the key phrases of the narration on screen is a slideshow. It fails, even if its animation is good.
 
