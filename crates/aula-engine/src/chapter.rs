@@ -74,12 +74,14 @@ pub struct Options {
     pub text: Option<ChapterText>,
 }
 
-/// Animations played together, with one run time.
+/// Animations played together (Manim `self.play`).
 pub struct Play {
     /// The animations.
     pub anims: Vec<Anim>,
-    /// Seconds; [`DEFAULT_RUN_TIME`] unless set with [`Timed::run_time`].
-    pub run_time: f64,
+    /// Seconds, the run time of every animation (Manim's `run_time=` of `play`):
+    /// [`DEFAULT_RUN_TIME`] unless set with [`Timed::run_time`]. With `None`, each animation
+    /// has its own run time.
+    pub run_time: Option<f64>,
 }
 
 /// The default run time of a beat.
@@ -87,17 +89,17 @@ pub const DEFAULT_RUN_TIME: f64 = 0.7;
 
 impl From<Vec<Anim>> for Play {
     fn from(anims: Vec<Anim>) -> Play {
-        Play { anims, run_time: DEFAULT_RUN_TIME }
+        Play { anims, run_time: Some(DEFAULT_RUN_TIME) }
     }
 }
 impl From<Anim> for Play {
     fn from(a: Anim) -> Play {
-        Play { anims: vec![a], run_time: DEFAULT_RUN_TIME }
+        Play { anims: vec![a], run_time: Some(DEFAULT_RUN_TIME) }
     }
 }
 impl From<()> for Play {
     fn from(_: ()) -> Play {
-        Play { anims: vec![], run_time: DEFAULT_RUN_TIME }
+        Play { anims: vec![], run_time: Some(DEFAULT_RUN_TIME) }
     }
 }
 
@@ -108,7 +110,7 @@ pub trait Timed {
 }
 impl<T: Into<Play>> Timed for T {
     fn run_time(self, seconds: f64) -> Play {
-        Play { run_time: seconds, ..self.into() }
+        Play { run_time: Some(seconds), ..self.into() }
     }
 }
 
@@ -499,8 +501,8 @@ impl Chapter {
         self.stage.remove(m);
     }
 
-    /// Plays animations together for their run time (whole frames, at least one), then
-    /// audits the frame.
+    /// Plays animations together, each for its run time (whole frames, at least one), until
+    /// the longest ends, then audits the frame.
     pub fn play(&mut self, place: &Place, play: impl Into<Play>) {
         let place = self.here(place);
         if let Some((say, late)) = self.late.take() {
@@ -533,7 +535,17 @@ impl Chapter {
             self.settle(anims);
             return;
         }
-        let frames = round(run_time * self.fps).max(1);
+        // Each animation's run time: the play's, or its own (Manim).
+        let lengths: Vec<i64> = anims
+            .iter()
+            .map(|a| {
+                let seconds = run_time.unwrap_or_else(|| a.length());
+                round(seconds * self.fps).max(1)
+            })
+            .collect();
+        let frames = lengths.iter().copied().max().unwrap_or_else(|| {
+            round(run_time.unwrap_or(aula_core::anim::RUN_TIME) * self.fps).max(1)
+        });
         let start = self.time();
         self.last_play_start = start;
         let before = self.stage.mobjects.clone();
@@ -550,9 +562,10 @@ impl Chapter {
         let skip = self.lint || self.sink.is_none();
         for k in 0..frames {
             if !skip {
-                let alpha = (k + 1) as f64 / frames as f64;
-                for a in &mut anims {
-                    a.0.interpolate(alpha);
+                for (a, &length) in anims.iter_mut().zip(&lengths) {
+                    if k < length {
+                        a.0.interpolate((k + 1) as f64 / length as f64);
+                    }
                 }
             }
             if k + 1 == frames {

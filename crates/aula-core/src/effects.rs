@@ -100,7 +100,7 @@ impl Animation for BorderThenFill {
 
 /// Manim `DrawBorderThenFill(m)`: adds `mob`, draws its outlines, then fills them.
 pub fn draw_border_then_fill(mob: &Mob) -> Anim {
-    Anim(Box::new(BorderThenFill {
+    Anim::new(Box::new(BorderThenFill {
         mob: mob.clone(),
         members: vec![],
         rate: double_smooth,
@@ -113,7 +113,7 @@ pub fn draw_border_then_fill(mob: &Mob) -> Anim {
 /// Manim's lag `min(4 / (members + 1), 0.2)` and linear rate.
 pub fn write(mob: &Mob) -> Anim {
     let count = mob.family_with_points().len() as f64;
-    Anim(Box::new(BorderThenFill {
+    Anim::new(Box::new(BorderThenFill {
         mob: mob.clone(),
         members: vec![],
         rate: linear,
@@ -185,7 +185,7 @@ pub fn flash_with(point: P, color: Color, num_lines: usize, radius: f64, length:
             .set_stroke(color, 3.0, 1.0)
     });
     let group = Mob::group(lines).named("Flash");
-    Anim(Box::new(PassingFlash { group, members: vec![], time_width: 1.0, rate: smooth }))
+    Anim::new(Box::new(PassingFlash { group, members: vec![], time_width: 1.0, rate: smooth }))
 }
 
 /// Manim `Wiggle(m)`: `mob` grows by 10 % and rocks six times by ±0.01 turns, then

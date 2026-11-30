@@ -47,7 +47,7 @@ impl ChapterRes {
     }
 }
 
-fn seconds(
+pub(crate) fn seconds(
     label: &str,
     param: &str,
     x: f64,
@@ -164,10 +164,11 @@ impl GuestChapter for ChapterRes {
         &self,
         at: Location,
         anims: Vec<AnimationBorrow<'_>>,
-        run_time: f64,
+        run_time: Option<f64>,
     ) -> Result<(), Diagnostic> {
-        let run_time =
-            seconds("s.play", "runTime", run_time, f64::MIN_POSITIVE, "a number of seconds > 0")?;
+        let run_time = run_time
+            .map(|x| seconds("s.play", "runTime", x, f64::MIN_POSITIVE, "a number of seconds > 0"))
+            .transpose()?;
         let anims = take_all("s.play", &anims)?;
         self.row("play", |s| {
             s.play(&place(&at), Play { anims, run_time });

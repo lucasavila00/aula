@@ -20,9 +20,10 @@
 //! | `TransformMatchingTex(a, b)` | [`transform_matching`] |
 //! | `Create(m)` / `Uncreate(m)` | [`create`], [`uncreate`] |
 //! | `LaggedStart(*anims, lag_ratio=r)` / `AnimationGroup` | [`lagged_start`], [`group`] |
+//! | `Succession(*anims)` / `Wait()` | [`succession`], [`wait`] |
 //!
-//! Change the rate function with [`Anim::rate`] and the stagger of family members with
-//! [`Anim::lag_ratio`].
+//! Change the rate function with [`Anim::rate`], the stagger of family members with
+//! [`Anim::lag_ratio`] and the run time with [`Anim::with_run_time`].
 
 use crate::color::YELLOW;
 use crate::geometry::P;
@@ -99,6 +100,10 @@ pub trait Animation {
     fn set_rate(&mut self, rate: Rate);
     /// Sets the stagger between family members (0: all together).
     fn set_lag_ratio(&mut self, lag_ratio: f64);
+    /// The run time when none is set: [`RUN_TIME`], or the length of a group.
+    fn default_run_time(&self) -> f64 {
+        RUN_TIME
+    }
     /// Moves the start (fade in) or end (fade out) state by `v`; others ignore it.
     fn set_shift(&mut self, _v: P) {}
     /// Scales the start (fade in) or end (fade out) state by `k`; others ignore it.
@@ -110,10 +115,26 @@ pub trait Animation {
     fn set_path_arc(&mut self, _angle: f64) {}
 }
 
-/// A boxed animation.
-pub struct Anim(pub Box<dyn Animation>);
+/// Manim's default run time of an animation, in seconds.
+pub const RUN_TIME: f64 = 1.0;
+
+/// A boxed animation, with the run time that was set (Manim's `run_time=`).
+pub struct Anim(pub Box<dyn Animation>, Option<f64>);
 
 impl Anim {
+    /// An animation with no run time set.
+    pub fn new(a: Box<dyn Animation>) -> Anim {
+        Anim(a, None)
+    }
+    /// The same animation with run time `seconds`.
+    pub fn with_run_time(mut self, seconds: f64) -> Anim {
+        self.1 = Some(seconds);
+        self
+    }
+    /// The run time: the one that was set, or the default of the animation.
+    pub fn length(&self) -> f64 {
+        self.1.unwrap_or_else(|| self.0.default_run_time())
+    }
     /// The same animation with rate function `rate`.
     pub fn rate(mut self, rate: Rate) -> Anim {
         self.0.set_rate(rate);
@@ -392,7 +413,7 @@ fn along_arc(a: P, b: P, t: f64, angle: f64) -> P {
 /// is not added). `mob` keeps its identity, kinds and text attributes.
 pub fn transform(mob: &Mob, target: &Mob) -> Anim {
     let target = target.clone();
-    Anim(Box::new(Morph::new(mob, Box::new(Mob::copy), Box::new(move |_| target.copy()))))
+    Anim::new(Box::new(Morph::new(mob, Box::new(Mob::copy), Box::new(move |_| target.copy()))))
 }
 
 /// Manim `ReplacementTransform(mob, target)`: morphs, then `target` takes `mob`'s place.
@@ -400,7 +421,7 @@ pub fn replacement_transform(mob: &Mob, target: &Mob) -> Anim {
     let t = target.clone();
     let mut m = Morph::new(mob, Box::new(Mob::copy), Box::new(move |_| t.copy()));
     m.replace_with = Some(target.clone());
-    Anim(Box::new(m))
+    Anim::new(Box::new(m))
 }
 
 /// Manim `m.animate....`: morphs to a copy of `mob` changed by `change`, applied now.
@@ -413,7 +434,7 @@ pub fn animate(mob: &Mob, change: impl FnOnce(&Mob)) -> Anim {
 /// Morphs `mob` to `target`, a changed copy of it that the animation takes (Manim's
 /// `.animate` builder: the copy is made first, the builder's methods change it).
 pub fn animate_to(mob: &Mob, target: Mob) -> Anim {
-    Anim(Box::new(Morph::new(mob, Box::new(Mob::copy), Box::new(move |_| target))))
+    Anim::new(Box::new(Morph::new(mob, Box::new(Mob::copy), Box::new(move |_| target))))
 }
 
 /// Manim `FadeIn(m)`: adds `mob` and raises it from transparent. Add a motion with
@@ -422,7 +443,7 @@ pub fn fade_in(mob: &Mob) -> Anim {
     let mut m = Morph::new(mob, Box::new(|m| m.copy().fade(1.0)), Box::new(Mob::copy));
     m.introducer = true;
     m.shift_start = true;
-    Anim(Box::new(m))
+    Anim::new(Box::new(m))
 }
 
 /// Manim `FadeOut(m)`: fades `mob` to transparent, then removes it from the stage and
@@ -431,7 +452,7 @@ pub fn fade_out(mob: &Mob) -> Anim {
     let mut m = Morph::new(mob, Box::new(Mob::copy), Box::new(|m| m.copy().fade(1.0)));
     m.remover = true;
     m.restore_after_remove = true;
-    Anim(Box::new(m))
+    Anim::new(Box::new(m))
 }
 
 /// Manim `GrowFromPoint(m, point)`: adds `mob`, grown from nothing at `point`.
@@ -439,7 +460,7 @@ pub fn grow_from_point(mob: &Mob, point: P) -> Anim {
     let mut m =
         Morph::new(mob, Box::new(move |m| m.copy().scale(0.0).move_to(point)), Box::new(Mob::copy));
     m.introducer = true;
-    Anim(Box::new(m))
+    Anim::new(Box::new(m))
 }
 
 /// Manim `GrowFromEdge(m, edge)`: grows from the critical point in direction `edge`.
@@ -463,7 +484,7 @@ pub fn indicate(mob: &Mob) -> Anim {
     let mut m =
         Morph::new(mob, Box::new(Mob::copy), Box::new(|m| m.copy().scale(1.2).set_color(YELLOW)));
     m.rate = there_and_back;
-    Anim(Box::new(m))
+    Anim::new(Box::new(m))
 }
 
 // --- Create ----------------------------------------------------------------------
@@ -525,7 +546,7 @@ impl Animation for Partial {
 
 /// Manim `Create(m)`: adds `mob` and draws its strokes from the start.
 pub fn create(mob: &Mob) -> Anim {
-    Anim(Box::new(Partial {
+    Anim::new(Box::new(Partial {
         mob: mob.clone(),
         members: vec![],
         rate: smooth,
@@ -536,7 +557,7 @@ pub fn create(mob: &Mob) -> Anim {
 
 /// Manim `Uncreate(m)`: undraws `mob`, then removes it.
 pub fn uncreate(mob: &Mob) -> Anim {
-    Anim(Box::new(Partial {
+    Anim::new(Box::new(Partial {
         mob: mob.clone(),
         members: vec![],
         rate: smooth,
@@ -547,8 +568,40 @@ pub fn uncreate(mob: &Mob) -> Anim {
 
 // --- groups ----------------------------------------------------------------------
 
-/// Manim `AnimationGroup` / `LaggedStart`: animations of equal length, each starting
-/// `lag_ratio` of a length after the previous one; the group's rate is linear.
+/// Manim's `AnimationGroup` timings: the start and the run time of each animation. Each
+/// starts `lag_ratio` of the run time of the one before it after that one's start.
+fn timings(anims: &[Anim], lag_ratio: f64) -> Vec<(f64, f64)> {
+    let mut start = 0.0;
+    anims
+        .iter()
+        .map(|a| {
+            let run_time = a.length();
+            let at = start;
+            start += run_time * lag_ratio;
+            (at, run_time)
+        })
+        .collect()
+}
+
+/// The time where the last of `timings` ends: the length of the group.
+fn group_end(timings: &[(f64, f64)]) -> f64 {
+    timings.iter().map(|(start, run_time)| start + run_time).fold(0.0, f64::max)
+}
+
+/// The progress of an animation of `timing` at group time `time`.
+fn progress(time: f64, (start, run_time): (f64, f64)) -> f64 {
+    if run_time > 0.0 {
+        ((time - start) / run_time).clamp(0.0, 1.0)
+    } else if time >= start {
+        1.0
+    } else {
+        0.0
+    }
+}
+
+/// Manim `AnimationGroup` / `LaggedStart`: each animation for its own run time, each
+/// starting `lag_ratio` of the run time of the previous one after it; the group's rate is
+/// linear. A run time set on the group stretches the whole group to it.
 pub(crate) struct Group {
     anims: Vec<Anim>,
     lag_ratio: f64,
@@ -567,12 +620,10 @@ impl Animation for Group {
         }
     }
     fn interpolate(&mut self, alpha: f64) {
-        let n = self.anims.len();
-        let total = (n.saturating_sub(1)) as f64 * self.lag_ratio + 1.0;
-        let time = (self.rate)(alpha) * total;
-        for (i, a) in self.anims.iter_mut().enumerate() {
-            let start = i as f64 * self.lag_ratio;
-            a.0.interpolate((time - start).clamp(0.0, 1.0));
+        let timings = timings(&self.anims, self.lag_ratio);
+        let time = (self.rate)(alpha) * group_end(&timings);
+        for (a, timing) in self.anims.iter_mut().zip(timings) {
+            a.0.interpolate(progress(time, timing));
         }
     }
     fn finish(&mut self, stage: &mut Stage) {
@@ -589,11 +640,14 @@ impl Animation for Group {
     fn set_lag_ratio(&mut self, lag_ratio: f64) {
         self.lag_ratio = lag_ratio;
     }
+    fn default_run_time(&self) -> f64 {
+        group_end(&timings(&self.anims, self.lag_ratio))
+    }
 }
 
 /// Manim `LaggedStart(*anims, lag_ratio=lag_ratio)` (Manim's default lag is 0.05).
 pub fn lagged_start(anims: Vec<Anim>, lag_ratio: f64) -> Anim {
-    Anim(Box::new(Group { anims, lag_ratio, rate: linear }))
+    Anim::new(Box::new(Group { anims, lag_ratio, rate: linear }))
 }
 
 /// Manim `AnimationGroup(*anims)`: all together, as one animation.
@@ -601,11 +655,11 @@ pub fn group(anims: Vec<Anim>) -> Anim {
     lagged_start(anims, 0.0)
 }
 
-// --- succession and alpha updates ----------------------------------------------------
+// --- succession, waits and alpha updates ---------------------------------------------
 
-/// Manim `Succession`: animations one after another, each an equal share of the run
-/// time. Each begins only when its turn comes, so it starts from the state the previous
-/// ones left.
+/// Manim `Succession`: animations one after another, each for its own run time. Each
+/// begins only when its turn comes, so it starts from the state the previous ones left.
+/// A run time set on the succession stretches it to that time.
 pub(crate) struct Succession {
     anims: Vec<Anim>,
     rate: Rate,
@@ -654,10 +708,13 @@ impl Animation for Succession {
         if n == 0 {
             return;
         }
-        let time = (self.rate)(alpha) * n as f64;
-        let index = (time.floor() as usize).min(n - 1);
+        let timings = timings(&self.anims, 1.0);
+        let time = (self.rate)(alpha) * group_end(&timings);
+        // The animation that runs at `time`: the first that has not ended, or the last.
+        let index =
+            timings.iter().position(|(start, run_time)| time < start + run_time).unwrap_or(n - 1);
         self.advance_to(index);
-        self.anims[index].0.interpolate((time - index as f64).clamp(0.0, 1.0));
+        self.anims[index].0.interpolate(progress(time, timings[index]));
     }
     fn finish(&mut self, stage: &mut Stage) {
         let n = self.anims.len();
@@ -684,11 +741,14 @@ impl Animation for Succession {
         self.rate = rate;
     }
     fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
+    fn default_run_time(&self) -> f64 {
+        group_end(&timings(&self.anims, 1.0))
+    }
 }
 
 /// Manim `Succession(*anims)`.
 pub fn succession(anims: Vec<Anim>) -> Anim {
-    Anim(Box::new(Succession {
+    Anim::new(Box::new(Succession {
         anims,
         rate: linear,
         begun: 0,
@@ -696,6 +756,25 @@ pub fn succession(anims: Vec<Anim>) -> Anim {
         scratch: Stage::default(),
         initial: vec![],
     }))
+}
+
+/// Manim `Wait`: an animation that changes nothing, for its run time.
+pub(crate) struct Pause;
+
+impl Animation for Pause {
+    fn begin(&mut self, _stage: &mut Stage) {}
+    fn interpolate(&mut self, _alpha: f64) {}
+    fn finish(&mut self, _stage: &mut Stage) {}
+    fn mobject(&self) -> Option<Mob> {
+        None
+    }
+    fn set_rate(&mut self, _rate: Rate) {}
+    fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
+}
+
+/// Manim `Wait()`: holds the picture for its run time ([`RUN_TIME`] when none is set).
+pub fn wait() -> Anim {
+    Anim::new(Box::new(Pause))
 }
 
 /// Manim `UpdateFromAlphaFunc(mob, f)`: calls `f(mob, rate(alpha))` every frame.
@@ -726,7 +805,11 @@ impl Animation for UpdateFromAlpha {
 
 /// Manim `UpdateFromAlphaFunc(mob, update)` (rate `smooth`).
 pub fn update_from_alpha(mob: &Mob, update: impl FnMut(&Mob, f64) + 'static) -> Anim {
-    Anim(Box::new(UpdateFromAlpha { mob: mob.clone(), update: Box::new(update), rate: smooth }))
+    Anim::new(Box::new(UpdateFromAlpha {
+        mob: mob.clone(),
+        update: Box::new(update),
+        rate: smooth,
+    }))
 }
 
 // --- matching parts ------------------------------------------------------------------
@@ -808,7 +891,7 @@ pub fn transform_matching(
     for m in &incoming {
         morphs.push(Morph::new(m, Box::new(|m| m.copy().fade(1.0)), Box::new(Mob::copy)));
     }
-    Anim(Box::new(TransformMatching {
+    Anim::new(Box::new(TransformMatching {
         source: source.clone(),
         target: target.clone(),
         incoming: Mob::group(incoming),
