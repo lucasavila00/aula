@@ -12,6 +12,7 @@ import { fault } from "@beff/lonim/errors";
 
 import * as Engine from "@beff/lonim";
 import * as Run from "@beff/lonim/run";
+import { importUserModule } from "@beff/lonim/run";
 import type { Host } from "@beff/lonim/run";
 import type { Diagnostic, ChapterText, Theme } from "@beff/lonim/text";
 import type { FsCapability, RunnerLike } from "./capabilities.ts";
@@ -88,14 +89,11 @@ export async function loadProjects(
 ): Promise<LoadedProject[]> {
   const { root, entry } = workspace;
   const rel = path.relative(root, entry);
-  let module: unknown;
-  try {
-    module = await import(pathToFileURL(entry).href);
-    // oxlint-disable-next-line lonim/no-catch -- the engine host: an error of a project, chapter or kit module becomes a diagnostic at its line
-  } catch (e) {
-    throw new Problems(await withSources(capabilities, root, [diagnosticOf(e, root, entry)]));
+  const module = await importUserModule((): Promise<unknown> => import(pathToFileURL(entry).href));
+  if (module._tag === "Left") {
+    throw new Problems(await withSources(capabilities, root, [diagnosticOf(module.left, root, entry)]));
   }
-  const list: unknown = propertyOf(module, "default");
+  const list: unknown = propertyOf(module.right, "default");
   const at = { file: rel, line: 1, col: 0 };
   if (!Array.isArray(list)) {
     throw new Problems([
@@ -184,17 +182,16 @@ export function inProcess(capabilities: Capabilities<FsCapability>, workspace: R
 
 /** What the runner needs of `workspace`: the `theme` export of its theme module. */
 export async function runnerWorkspace(workspace: Workspace): Promise<RunnerWorkspace> {
-  let themeFile: string;
-  try {
-    themeFile = createRequire(path.join(workspace.root, "package.json")).resolve(workspace.theme);
-    // oxlint-disable-next-line lonim/no-catch -- require.resolve throws a bare "Cannot find module"; this error names the package.json field to fix
-  } catch (e) {
+  const resolve = createRequire(path.join(workspace.root, "package.json")).resolve;
+  const module = await importUserModule((): Promise<unknown> => import(pathToFileURL(resolve(workspace.theme)).href));
+  if (module._tag === "Left") {
+    const e = module.left;
     fault(
-      `the theme module "${workspace.theme}" (package.json "lonim".theme) cannot be found from ${workspace.root} (${e instanceof Error ? e.message : String(e)})`,
+      `the theme module "${workspace.theme}" (package.json "lonim".theme) cannot be loaded from ${workspace.root} (${e instanceof Error ? e.message : String(e)})`,
       'install it, or correct "theme" in package.json',
     );
   }
-  const parsed = Parsers.ThemeModule.safeParse(await import(pathToFileURL(themeFile).href));
+  const parsed = Parsers.ThemeModule.safeParse(module.right);
   if (!parsed.success) {
     throw new Error(
       `the theme module "${workspace.theme}" must export \`theme\`, a Theme: ${printErrors(parsed.errors)}`,

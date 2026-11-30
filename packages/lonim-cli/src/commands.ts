@@ -237,10 +237,9 @@ async function checkProject(
     throw e;
   }
   const n = (await cachedNarration(capabilities, project, all)) ?? estimate(capabilities, project, all);
-  const findings = [
-    ...warnings,
-    ...(await withSources(capabilities, workspace.root, capabilities.engine.check(all, n.json))),
-  ];
+  const checked = capabilities.engine.check(all, n.json);
+  if (checked._tag === "Left") return result([checked.left.diagnostic], 0, n);
+  const findings = [...warnings, ...(await withSources(capabilities, workspace.root, checked.right))];
   const open = all.reduce((sum, t) => sum + openMoves(t).length, 0);
   if (findings.some(isError)) return result(findings, open, n);
   const targets = only ?? project.names.map((_, i) => i);
@@ -322,7 +321,9 @@ export async function timeline(
   for (const index of indexes) {
     const text = await chapterText(capabilities, workspace, project, index);
     capabilities.log.out(`\n## ${project.names[index] ?? ""}\nMetaphor: ${text.metaphor}`);
-    for (const line of capabilities.engine.timeline(n.json, index, text)) capabilities.log.out(line);
+    const lines = capabilities.engine.timeline(n.json, index, text);
+    if (lines._tag === "Left") throw lines.left;
+    for (const line of lines.right) capabilities.log.out(line);
   }
   return true;
 }

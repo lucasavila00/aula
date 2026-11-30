@@ -9,7 +9,12 @@
 import type { ChapterDefinition, ChapterRun, ProjectDefinition } from "./engine.ts";
 import { drawRows, drawTitle, readRows } from "./engine.ts";
 import { LonimError } from "./errors.ts";
+import { _util } from "./generated/lonim.js";
+import { hasPending, takePending } from "./host.ts";
 import type { Diagnostic, Frame, Location, ChapterText, Theme } from "./text.ts";
+import { runUserCode } from "./user-code.ts";
+
+export { importUserModule } from "./user-code.ts";
 
 /** How a host names the files of stack frames. */
 export interface Host {
@@ -100,9 +105,23 @@ export function error(message: string, more: { location?: Location; hint?: strin
   return { severity: "error", message, ...more, stack: [], related: [] };
 }
 
+function isDiagnostic(v: unknown): v is Diagnostic {
+  return typeof v === "object" && v !== null && "message" in v && "severity" in v;
+}
+
+/** The engine's own diagnostic of a thrown value: a LonimError's, or the error of a WIT `result`
+ * (jco throws it as a ComponentError). */
+function engineDiagnostic(thrown: unknown): Diagnostic | undefined {
+  if (thrown instanceof LonimError) return thrown.diagnostic;
+  if (_util.isComponentError(thrown) && isDiagnostic(thrown.payload)) return thrown.payload;
+  return undefined;
+}
+
 /** The diagnostic of a thrown value: the first frame in the chapter file `chapterFile` (as the stack names
- * it) is the location, the workspace frames before it are the stack. */
-export function diagnosticOf(thrown: unknown, chapterFile: string, host: Host): Diagnostic {
+ * it) is the location, the workspace frames before it are the stack. When a callback threw inside
+ * the engine call, that error is the one reported, with its own stack. */
+export function diagnosticOf(value: unknown, chapterFile: string, host: Host): Diagnostic {
+  const thrown = hasPending() ? takePending() : value;
   if (!(thrown instanceof Error)) {
     return error(`threw ${typeof thrown === "string" ? thrown : String(thrown)}, not an Error`, {
       hint: "throw an Error: throw new Error(message)",
@@ -112,7 +131,8 @@ export function diagnosticOf(thrown: unknown, chapterFile: string, host: Host): 
   const named = (file: string): string => host.name(file) ?? file;
   const all = frames(stack).filter((f) => host.name(f.file) !== undefined);
   const primary = all.findIndex((f) => f.file === chapterFile);
-  const at = primary >= 0 ? all[primary] : thrown instanceof LonimError ? undefined : all[0];
+  const own = engineDiagnostic(thrown);
+  const at = primary >= 0 ? all[primary] : own !== undefined ? undefined : all[0];
   const kit: Frame[] = (primary >= 0 ? all.slice(0, primary) : all.slice(1)).map((f) => ({
     function: f.function,
     location: { file: named(f.file), line: f.line, col: f.col },
@@ -122,15 +142,16 @@ export function diagnosticOf(thrown: unknown, chapterFile: string, host: Host): 
   let message = thrown.message;
   let hint = stringOf(thrown, "hint");
   const related: { label: string; location: Location }[] = [];
-  if (thrown instanceof LonimError) {
-    const own = thrown.diagnostic.location;
-    if (own !== undefined) {
-      if (location !== undefined && (own.line !== location.line || own.file !== location.file)) {
+  if (own !== undefined) {
+    message = own.message;
+    hint = own.hint;
+    if (own.location !== undefined) {
+      if (location !== undefined && (own.location.line !== location.line || own.location.file !== location.file)) {
         related.push({ label: "called at", location });
       }
-      location = own;
+      location = own.location;
     }
-    related.push(...thrown.diagnostic.related);
+    related.push(...own.related);
   } else {
     if (thrown.name === "SyntaxError") {
       const where = syntaxLocation(stack);
@@ -177,14 +198,9 @@ const isError = (d: Diagnostic): boolean => d.severity === "error";
 
 /** Runs a chapter; a throw is a diagnostic at the line of the chapter file `file`. */
 function attempt<T extends { diagnostics: Diagnostic[] }>(file: string, host: Host, f: () => T): ChapterResult<T> {
-  let run: T;
-  try {
-    run = f();
-    // oxlint-disable-next-line lonim/no-catch -- the engine host: a chapter's error becomes a diagnostic at its line
-  } catch (e) {
-    return { ok: false, diagnostics: [diagnosticOf(e, file, host)] };
-  }
-  return { ok: !run.diagnostics.some(isError), diagnostics: run.diagnostics, value: run };
+  const run = runUserCode(f);
+  if (run._tag === "Left") return { ok: false, diagnostics: [diagnosticOf(run.left, file, host)] };
+  return { ok: !run.right.diagnostics.some(isError), diagnostics: run.right.diagnostics, value: run.right };
 }
 
 /** Chapter `index` (from 1) of `project`. */

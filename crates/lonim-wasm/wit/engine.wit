@@ -318,9 +318,15 @@ interface engine {
   /// The narration script: the title, then each chapter's heading and paragraphs.
   narration-script: func(title: string, texts: list<chapter-text>) -> list<script-cue>;
   storyboard-view: func(header: string, texts: list<chapter-text>) -> string;
-  check: func(texts: list<chapter-text>, narration-json: string) -> result<list<diagnostic>, diagnostic>;
+  // jco throws the error of a `result` that a function returns, so the text rules that lonim
+  // code calls (not chapter code) return a variant: the error stays a value.
+  /// The findings of `check`, or the error that stopped it (a narration that does not parse).
+  variant checked { findings(list<diagnostic>), failed(diagnostic) }
+  check: func(texts: list<chapter-text>, narration-json: string) -> checked;
   narration-length: func(seconds: f64) -> string;
-  timeline: func(narration-json: string, index: u32, text: chapter-text) -> result<list<string>, diagnostic>;
+  /// The lines of `timeline`, or the error that stopped it.
+  variant timeline-lines { lines(list<string>), failed(diagnostic) }
+  timeline: func(narration-json: string, index: u32, text: chapter-text) -> timeline-lines;
   /// The narration estimated from the script (JSON text, `"estimated": true`).
   estimate-narration: func(title: string, texts: list<chapter-text>) -> string;
   paragraph-at: func(text: chapter-text, line: u32) -> option<u32>;

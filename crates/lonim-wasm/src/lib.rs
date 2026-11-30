@@ -29,7 +29,7 @@ mod bindings {
 }
 
 use bindings::exports::lonim::engine::engine::{
-    AnimationBorrow, Glyph, Guest, GuestAnimation, RateFunc,
+    AnimationBorrow, Checked, Glyph, Guest, GuestAnimation, RateFunc, TimelineLines,
 };
 use bindings::lonim::engine::types::Diagnostic;
 
@@ -637,8 +637,11 @@ impl Guest for Component {
     fn check(
         texts: Vec<bindings::lonim::engine::types::ChapterText>,
         narration: String,
-    ) -> Result<Vec<Diagnostic>, Diagnostic> {
-        text::check(texts, narration)
+    ) -> Checked {
+        match text::check(texts, narration) {
+            Ok(findings) => Checked::Findings(findings),
+            Err(d) => Checked::Failed(d),
+        }
     }
     fn narration_length(seconds: f64) -> String {
         lonim_project::storyboard::narration_length(seconds)
@@ -647,8 +650,11 @@ impl Guest for Component {
         narration: String,
         index: u32,
         t: bindings::lonim::engine::types::ChapterText,
-    ) -> Result<Vec<String>, Diagnostic> {
-        text::timeline(narration, index, t)
+    ) -> TimelineLines {
+        match text::timeline(narration, index, t) {
+            Ok(lines) => TimelineLines::Lines(lines),
+            Err(d) => TimelineLines::Failed(d),
+        }
     }
     fn estimate_narration(
         title: String,

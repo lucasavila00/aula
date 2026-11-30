@@ -3,7 +3,7 @@
 import { engine } from "./generated/lonim.js";
 import type { Diagnostic, Location, ChapterText } from "./generated/interfaces/lonim-engine-types.js";
 import type { ScriptCue } from "./generated/interfaces/lonim-engine-engine.js";
-import { call } from "./errors.ts";
+import { type Either, LonimError } from "./errors.ts";
 
 export type { Diagnostic, Location, ChapterText };
 export type { Frame, Move, ParagraphText, Related, Say, Severity } from "./generated/interfaces/lonim-engine-types.js";
@@ -25,9 +25,11 @@ export function storyboardView(header: string, texts: readonly ChapterText[]): s
   return engine.storyboardView(header, [...texts]);
 }
 
-/** The engine's rules on the texts against a narration (JSON text). */
-export function check(texts: readonly ChapterText[], narrationJson: string): Diagnostic[] {
-  return call(() => engine.check([...texts], narrationJson));
+/** The engine's rules on the texts against a narration (JSON text): the findings, or the error
+ * of a narration that does not parse. */
+export function check(texts: readonly ChapterText[], narrationJson: string): Either<LonimError, Diagnostic[]> {
+  const r = engine.check([...texts], narrationJson);
+  return r.tag === "findings" ? { _tag: "Right", right: r.val } : { _tag: "Left", left: new LonimError(r.val) };
 }
 
 export function narrationLength(seconds: number): string {
@@ -35,8 +37,9 @@ export function narrationLength(seconds: number): string {
 }
 
 /** Each say and move of chapter `index` with its line and second. */
-export function timeline(narrationJson: string, index: number, text: ChapterText): string[] {
-  return call(() => engine.timeline(narrationJson, index, text));
+export function timeline(narrationJson: string, index: number, text: ChapterText): Either<LonimError, string[]> {
+  const r = engine.timeline(narrationJson, index, text);
+  return r.tag === "lines" ? { _tag: "Right", right: r.val } : { _tag: "Left", left: new LonimError(r.val) };
 }
 
 /** The narration estimated from the texts (JSON text, `"estimated": true`). */

@@ -82,7 +82,8 @@ export async function findWorkspace(
     const file = path.join(dir, "package.json");
     if (await exists(capabilities, file)) {
       const data = parseJson(await capabilities.fs.readFile(file, "utf8"), file, "correct the JSON of this file");
-      const parsed = Parsers.PackageJson.safeParse(data);
+      if (data._tag === "Left") throw data.left;
+      const parsed = Parsers.PackageJson.safeParse(data.right);
       if (!parsed.success) {
         throw new Error(
           `${file}: the "lonim" field must be {"entry": <module that lists the projects>, "theme": <module with a \`theme\` export>}, paths relative to this folder`,

@@ -6,6 +6,7 @@ import type { Capability } from "@beff/diy";
 import type { spawn } from "node:child_process";
 import type * as fsPromises from "node:fs/promises";
 
+import type { Either, LonimError } from "@beff/lonim/errors";
 import type { Diagnostic, ChapterText, ScriptCue } from "@beff/lonim/text";
 import type { Speech } from "@beff/lonim-narration";
 import type { Project } from "./project.ts";
@@ -81,9 +82,9 @@ interface EngineLike {
   narrationScript(title: string, texts: readonly ChapterText[]): ScriptCue[];
   storyboardView(header: string, texts: readonly ChapterText[]): string;
   /** The engine's rules on the texts against a narration (JSON text). */
-  check(texts: readonly ChapterText[], narrationJson: string): Diagnostic[];
+  check(texts: readonly ChapterText[], narrationJson: string): Either<LonimError, Diagnostic[]>;
   narrationLength(seconds: number): string;
-  timeline(narrationJson: string, index: number, text: ChapterText): string[];
+  timeline(narrationJson: string, index: number, text: ChapterText): Either<LonimError, string[]>;
   /** The narration estimated from the texts (JSON text, `"estimated": true`). */
   estimateNarration(title: string, texts: readonly ChapterText[]): string;
   paragraphAt(text: ChapterText, line: number): number | undefined;

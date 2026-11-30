@@ -198,7 +198,9 @@ async function resolveBare(tree: Tree, specifier: string, importer: string): Pro
  * manifest. Text that is not JSON throws a LonimError that names the file. */
 function manifest(file: string, text: string | null): PackageJson | null {
   if (text === null) return null;
-  const parsed = Parsers.PackageJson.safeParse(parseJson(text, file, "correct the JSON of this file"));
+  const data = parseJson(text, file, "correct the JSON of this file");
+  if (data._tag === "Left") throw data.left;
+  const parsed = Parsers.PackageJson.safeParse(data.right);
   return parsed.success ? parsed.data : null;
 }
 

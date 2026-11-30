@@ -25,7 +25,7 @@ import type {
   ChapterText as RawChapterText,
   ParagraphText as RawParagraphText,
 } from "./generated/interfaces/lonim-engine-types.js";
-import { call, fault } from "./errors.ts";
+import { fault } from "./errors.ts";
 import { register } from "./host.ts";
 import { texGlyphs } from "./tex.ts";
 
@@ -128,11 +128,11 @@ export class Mobject {
       .map((m) => new Mobject(m));
   }
   add(...items: Mobjects[]): this {
-    for (const m of mobjects(items)) call(() => raw(this).add(m));
+    for (const m of mobjects(items)) raw(this).add(m);
     return this;
   }
   remove(...items: Mobjects[]): this {
-    for (const m of mobjects(items)) call(() => raw(this).remove(m));
+    for (const m of mobjects(items)) raw(this).remove(m);
     return this;
   }
   /** This node and every descendant, depth first. */
@@ -162,7 +162,7 @@ export class Mobject {
     return raw(this).bounds();
   }
   getCriticalPoint(direction: Point): Point {
-    return call(() => raw(this).critical(direction));
+    return raw(this).critical(direction);
   }
   getCenter(): Point {
     return raw(this).center();
@@ -205,11 +205,11 @@ export class Mobject {
     return raw(this).bottom();
   }
   getStart(): Point {
-    return call(() => raw(this).start());
+    return raw(this).start();
   }
   /** The last point (an arrow: its tip). */
   getEnd(): Point {
-    return call(() => raw(this).end());
+    return raw(this).end();
   }
   isClosed(): boolean {
     return raw(this).isClosed();
@@ -218,104 +218,104 @@ export class Mobject {
     return raw(this).bezierTuples();
   }
   pointFromProportion(alpha: number): Point {
-    return call(() => raw(this).pointFromProportion(alpha));
+    return raw(this).pointFromProportion(alpha);
   }
 
   // placing
   /** Maps every point of the family through `f`. */
   applyFunction(f: (p: Point) => Point): this {
     const id = register(f);
-    call(() => raw(this).applyPoints(id));
+    raw(this).applyPoints(id);
     return this;
   }
   shift(vector: Point): this {
-    call(() => raw(this).shift(vector));
+    raw(this).shift(vector);
     return this;
   }
   scale(scaleFactor: number, opts: { aboutPoint?: Point; aboutEdge?: Point } = {}): this {
     const o = opts;
-    if (o.aboutPoint !== undefined) call(() => raw(this).scaleAbout(scaleFactor, o.aboutPoint ?? ORIGIN));
-    else if (o.aboutEdge !== undefined) call(() => raw(this).scaleAboutEdge(scaleFactor, o.aboutEdge ?? ORIGIN));
-    else call(() => raw(this).scale(scaleFactor));
+    if (o.aboutPoint !== undefined) raw(this).scaleAbout(scaleFactor, o.aboutPoint ?? ORIGIN);
+    else if (o.aboutEdge !== undefined) raw(this).scaleAboutEdge(scaleFactor, o.aboutEdge ?? ORIGIN);
+    else raw(this).scale(scaleFactor);
     return this;
   }
   /** Stretches axis `dim` (0 x, 1 y) by `factor` about the critical point `aboutEdge`. */
   stretch(factor: number, dim: number, opts: { aboutEdge?: Point } = {}): this {
-    call(() => raw(this).stretch(factor, dim, opts.aboutEdge ?? ORIGIN));
+    raw(this).stretch(factor, dim, opts.aboutEdge ?? ORIGIN);
     return this;
   }
   stretchToFitHeight(height: number, opts: { aboutEdge?: Point } = {}): this {
-    call(() => raw(this).stretchToFitHeight(height, opts.aboutEdge ?? ORIGIN));
+    raw(this).stretchToFitHeight(height, opts.aboutEdge ?? ORIGIN);
     return this;
   }
   stretchToFitWidth(width: number, opts: { aboutEdge?: Point } = {}): this {
-    call(() => raw(this).stretchToFitWidth(width, opts.aboutEdge ?? ORIGIN));
+    raw(this).stretchToFitWidth(width, opts.aboutEdge ?? ORIGIN);
     return this;
   }
   scaleToFitWidth(width: number): this {
-    call(() => raw(this).scaleToFitWidth(width));
+    raw(this).scaleToFitWidth(width);
     return this;
   }
   scaleToFitHeight(height: number): this {
-    call(() => raw(this).scaleToFitHeight(height));
+    raw(this).scaleToFitHeight(height);
     return this;
   }
   /** Shrinks (never grows) to at most `width`. */
   fitWidth(width: number): this {
-    call(() => raw(this).fitWidth(width));
+    raw(this).fitWidth(width);
     return this;
   }
   rotate(angle: number, opts: { aboutPoint?: Point } = {}): this {
     const about = opts.aboutPoint;
-    if (about === undefined) call(() => raw(this).rotate(angle));
-    else call(() => raw(this).rotateAbout(angle, about));
+    if (about === undefined) raw(this).rotate(angle);
+    else raw(this).rotateAbout(angle, about);
     return this;
   }
   moveTo(pointOrMobject: Point | Mobject, opts: { alignedEdge?: Point } = {}): this {
     const edge = opts.alignedEdge;
     if (pointOrMobject instanceof Mobject) {
       const target = pointOrMobject;
-      if (edge === undefined) call(() => raw(this).moveToMobject(raw(target)));
-      else call(() => raw(this).moveToAligned(target.getCriticalPoint(edge), edge));
-    } else if (edge === undefined) call(() => raw(this).moveTo(pointOrMobject));
-    else call(() => raw(this).moveToAligned(pointOrMobject, edge));
+      if (edge === undefined) raw(this).moveToMobject(raw(target));
+      else raw(this).moveToAligned(target.getCriticalPoint(edge), edge);
+    } else if (edge === undefined) raw(this).moveTo(pointOrMobject);
+    else raw(this).moveToAligned(pointOrMobject, edge);
     return this;
   }
   nextTo(mobjectOrPoint: Mobject | Point, direction: Point = RIGHT, opts: { buff?: number } = {}): this {
     const buff = opts.buff ?? MED_SMALL_BUFF;
     if (mobjectOrPoint instanceof Mobject) {
       const other = mobjectOrPoint;
-      call(() => raw(this).nextTo(raw(other), direction, buff));
-    } else call(() => raw(this).nextToPoint(mobjectOrPoint, direction, buff));
+      raw(this).nextTo(raw(other), direction, buff);
+    } else raw(this).nextToPoint(mobjectOrPoint, direction, buff);
     return this;
   }
   toCorner(corner: Point = DL, opts: { buff?: number } = {}): this {
-    call(() => raw(this).toCorner(corner, opts.buff ?? MED_LARGE_BUFF));
+    raw(this).toCorner(corner, opts.buff ?? MED_LARGE_BUFF);
     return this;
   }
   toEdge(edge: Point = LEFT, opts: { buff?: number } = {}): this {
-    call(() => raw(this).toEdge(edge, opts.buff ?? MED_LARGE_BUFF));
+    raw(this).toEdge(edge, opts.buff ?? MED_LARGE_BUFF);
     return this;
   }
   alignTo(mobject: Mobject, direction: Point): this {
-    call(() => raw(this).alignTo(raw(mobject), direction));
+    raw(this).alignTo(raw(mobject), direction);
     return this;
   }
   replace(mobject: Mobject, opts: { dimToMatch?: number; stretch?: boolean } = {}): this {
-    call(() => raw(this).replace(raw(mobject), opts.dimToMatch ?? 0, opts.stretch ?? false));
+    raw(this).replace(raw(mobject), opts.dimToMatch ?? 0, opts.stretch ?? false);
     return this;
   }
   /** Rotates and scales the own straight path so it runs from `start` to `end`. */
   putStartAndEndOn(start: Point, end: Point): this {
-    call(() => raw(this).putStartAndEndOn(start, end));
+    raw(this).putStartAndEndOn(start, end);
     return this;
   }
   arrange(direction: Point = RIGHT, opts: { buff?: number } = {}): this {
-    call(() => raw(this).arrange(direction, opts.buff ?? MED_SMALL_BUFF));
+    raw(this).arrange(direction, opts.buff ?? MED_SMALL_BUFF);
     return this;
   }
   arrangeInGrid(rows: number, cols: number, opts: { buff?: number } = {}): this {
-    call(() => raw(this).arrangeInGrid(rows, cols, opts.buff ?? MED_SMALL_BUFF));
+    raw(this).arrangeInGrid(rows, cols, opts.buff ?? MED_SMALL_BUFF);
     return this;
   }
 
@@ -324,7 +324,7 @@ export class Mobject {
   setFill(color?: Color | { opacity?: number }, opts: { opacity?: number } = {}): this {
     const c = typeof color === "string" ? color : undefined;
     const o = typeof color === "object" ? color : opts;
-    call(() => raw(this).setFill(c, o.opacity));
+    raw(this).setFill(c, o.opacity);
     return this;
   }
   /** `setStroke(color, { width, opacity })`; `setStroke({ width })` keeps the colour. */
@@ -334,20 +334,20 @@ export class Mobject {
   ): this {
     const c = typeof color === "string" ? color : undefined;
     const o = typeof color === "object" ? color : opts;
-    call(() => raw(this).setStroke(c, o.width, o.opacity));
+    raw(this).setStroke(c, o.width, o.opacity);
     return this;
   }
   setColor(color: Color): this {
-    call(() => raw(this).setColor(color));
+    raw(this).setColor(color);
     return this;
   }
   setOpacity(opacity: number): this {
-    call(() => raw(this).setOpacity(opacity));
+    raw(this).setOpacity(opacity);
     return this;
   }
   /** Multiplies both opacities by `1 - darkness`. */
   fade(darkness = 0.5): this {
-    call(() => raw(this).fade(darkness));
+    raw(this).fade(darkness);
     return this;
   }
   getFillOpacity(): number {
@@ -369,12 +369,12 @@ export class Mobject {
   // copies
   /** Takes the points and styles of `other`'s family, member by member (same tree shape). */
   becomePointsOf(other: Mobject): this {
-    call(() => raw(this).becomePointsOf(raw(other)));
+    raw(this).becomePointsOf(raw(other));
     return this;
   }
   /** Becomes a copy of `other`: points, styles, children, kind and flags. */
   become(other: Mobject): this {
-    call(() => raw(this).becomeCopyOf(raw(other)));
+    raw(this).becomeCopyOf(raw(other));
     return this;
   }
 
@@ -392,7 +392,7 @@ export class Mobject {
     const id = register((dt: number) => {
       f(this, dt);
     });
-    call(() => raw(this).addUpdater(id, opts.callUpdater ?? false));
+    raw(this).addUpdater(id, opts.callUpdater ?? false);
     return this;
   }
   clearUpdaters(): this {
@@ -403,7 +403,7 @@ export class Mobject {
     return raw(this).hasUpdaters();
   }
   update(dt = 0): this {
-    call(() => raw(this).update(dt));
+    raw(this).update(dt);
     return this;
   }
   suspendUpdating(): this {
@@ -440,7 +440,7 @@ export class Animation {
 
   /** Manim `set_rate_func`. */
   setRateFunc(rateFunc: RateFunc): this {
-    call(() => this[ANIMATION].setRateFunc(rateFunc));
+    this[ANIMATION].setRateFunc(rateFunc);
     return this;
   }
 }
@@ -533,27 +533,12 @@ function withOptions(
   o: AnimationOptions & { pathArc?: number; shift?: Point; scale?: number },
 ): Animation {
   const h = a[ANIMATION];
-  if (o.shift !== undefined) {
-    const v = o.shift;
-    call(() => h.setShift(v));
-  }
-  if (o.scale !== undefined) {
-    const k = o.scale;
-    call(() => h.setScale(k));
-  }
-  if (o.pathArc !== undefined) {
-    const angle = o.pathArc;
-    call(() => h.setPathArc(angle));
-  }
-  if (o.rateFunc !== undefined) {
-    const r = o.rateFunc;
-    call(() => h.setRateFunc(r));
-  }
-  if (o.lagRatio !== undefined) {
-    const x = o.lagRatio;
-    call(() => h.setLagRatio(x));
-  }
-  if (o.remover === true) call(() => h.setRemover());
+  if (o.shift !== undefined) h.setShift(o.shift);
+  if (o.scale !== undefined) h.setScale(o.scale);
+  if (o.pathArc !== undefined) h.setPathArc(o.pathArc);
+  if (o.rateFunc !== undefined) h.setRateFunc(o.rateFunc);
+  if (o.lagRatio !== undefined) h.setLagRatio(o.lagRatio);
+  if (o.remover === true) h.setRemover();
   if (label === "") return a;
   return a;
 }
@@ -563,7 +548,7 @@ function anim(
   make: () => RawAnimation,
   o: AnimationOptions & { pathArc?: number; shift?: Point; scale?: number } = {},
 ): Animation {
-  return withOptions(new Animation(call(make)), label, o);
+  return withOptions(new Animation(make()), label, o);
 }
 
 export function Transform(
@@ -690,9 +675,7 @@ export function Succession(...args: (Animations | AnimationOptions)[]): Animatio
 }
 /** Plays the animations to their end at once, off stage (not in Manim). */
 export function settle(...items: Animations[]): void {
-  call(() => {
-    engine.settle(animations("settle", items));
-  });
+  engine.settle(animations("settle", items));
 }
 
 /** A number that animations change and updaters read. */
@@ -707,9 +690,7 @@ class Tracker {
     return this.#raw.getValue();
   }
   setValue(value: number): this {
-    call(() => {
-      this.#raw.setValue(value);
-    });
+    this.#raw.setValue(value);
     return this;
   }
   incrementValue(delta: number): this {
@@ -719,8 +700,8 @@ class Tracker {
   get animate(): { setValue(value: number): Animation; incrementValue(delta: number): Animation } {
     const t = this.#raw;
     return {
-      setValue: (value) => new Animation(call(() => t.animateTo(value))),
-      incrementValue: (delta) => new Animation(call(() => t.animateBy(delta))),
+      setValue: (value) => new Animation(t.animateTo(value)),
+      incrementValue: (delta) => new Animation(t.animateBy(delta)),
     };
   }
 }
@@ -735,7 +716,7 @@ export function ValueTracker(value = 0): ValueTracker {
 // --- shapes ----------------------------------------------------------------------------
 
 function shape(make: () => RawMobject): Mobject {
-  return new Mobject(call(make));
+  return new Mobject(make());
 }
 
 /** House-font text. All on-screen words use Text. */
@@ -856,7 +837,7 @@ function formula(name: "MathTex" | "Tex", strings: readonly string[], opts: TexO
   if (!Number.isFinite(fontSize)) wrong(name, `fontSize must be a finite number; got ${String(fontSize)}`);
   const texStrings = texParts(strings, [...substringsToIsolate, ...Object.keys(texToColorMap)]);
   const glyphs = texGlyphs(name, texStrings, argSeparator, fontSize);
-  const handle = call(() => engine.tex(name, glyphs, color));
+  const handle = engine.tex(name, glyphs, color);
   const f = new MathTexMobject(handle, texStrings, texStrings.join(argSeparator));
   return f.setColorByTexToColorMap(texToColorMap);
 }
@@ -1176,42 +1157,32 @@ export class Scene {
     const [items, o] = split<Animations, { runTime?: number }>(args);
     const runTime = o?.runTime ?? 1;
     const list = animations("s.play", items);
-    call(() => {
-      this.#raw.play(at, list, runTime);
-    });
+    this.#raw.play(at, list, runTime);
   }
   add(...items: Mobjects[]): void {
     for (const r of mobjects(items)) {
-      call(() => {
-        this.#raw.add(r);
-      });
+      this.#raw.add(r);
     }
   }
   remove(...items: Mobjects[]): void {
     for (const r of mobjects(items)) {
-      call(() => {
-        this.#raw.remove(r);
-      });
+      this.#raw.remove(r);
     }
   }
   /** Holds the picture for `duration` seconds (Manim `self.wait`). */
   wait(duration = 1): void {
     const at = this.#place();
-    call(() => {
-      this.#raw.wait(at, duration);
-    });
+    this.#raw.wait(at, duration);
   }
   /** Fades everything except the docked heading and `keep` (a new canvas). */
   fadeAll(opts: { keep?: Mobjects } = {}): void {
     const at = this.#place();
     const keep = mobjects([opts.keep ?? []]);
-    call(() => {
-      this.#raw.fadeAll(at, keep);
-    });
+    this.#raw.fadeAll(at, keep);
   }
   /** Everything on screen except the docked heading, as one group. */
   canvas(): Mobject {
-    return new Mobject(call(() => this.#raw.canvas()));
+    return new Mobject(this.#raw.canvas());
   }
   /** A kit finding on the picture: a warning with `message`, at the calling line or at `at`.
    * `lonim check` reports it. */
@@ -1225,7 +1196,7 @@ export class Scene {
   }
   /** Seconds since the chapter start. */
   get time(): number {
-    return call(() => this.#raw.time());
+    return this.#raw.time();
   }
 }
 
@@ -1257,27 +1228,17 @@ function write(
   scene?: Scene,
 ): void {
   const file = chapter.place.file;
-  call(() => {
-    handle.header({ ...chapter.place, file: name }, chapter.heading, chapter.metaphor);
-  });
+  handle.header({ ...chapter.place, file: name }, chapter.heading, chapter.metaphor);
   for (const r of rows) {
     const at = placeIn(r.sites, file, name);
     if (r.kind === "paragraph") {
-      call(() => {
-        handle.paragraph(at);
-      });
+      handle.paragraph(at);
     } else if (r.kind === "say") {
-      call(() => {
-        handle.say(at, r.text);
-      });
+      handle.say(at, r.text);
     } else if (r.move === undefined) {
-      call(() => {
-        handle.open(at, r.note);
-      });
+      handle.open(at, r.note);
     } else {
-      call(() => {
-        handle.show(at, r.note);
-      });
+      handle.show(at, r.note);
       if (scene !== undefined) {
         moving = true;
         try {
@@ -1321,16 +1282,14 @@ function textOf(
   theme: Theme,
   slot: ChapterSlot,
 ): { text: RawChapterText; problems: Diagnostic[] } {
-  const handle = call(() => engine.Chapter.textPass(slot.number, slot.count + 1, theme));
+  const handle = engine.Chapter.textPass(slot.number, slot.count + 1, theme);
   write(handle, chapter, rows, slot.file);
-  call(() => {
-    handle.finish();
-  });
+  handle.finish();
   return { text: handle.text(), problems: handle.problems() };
 }
 
-/** Reads a chapter: calls `rows` and no move. A chapter error is thrown (a LonimError or the JS
- * error). */
+/** Reads a chapter: calls `rows` and no move. A chapter error is thrown (a LonimError, a WIT
+ * `result` error or the JS error). */
 export function readRows(
   chapter: ChapterDefinition,
   theme: Theme,
@@ -1362,9 +1321,7 @@ export interface ChapterRun {
 }
 
 function finished(handle: RawChapter): ChapterRun {
-  call(() => {
-    handle.finish();
-  });
+  handle.finish();
   return {
     diagnostics: [...handle.problems(), ...handle.report()],
     lottie: handle.lottie(),
@@ -1375,12 +1332,18 @@ function finished(handle: RawChapter): ChapterRun {
 
 /** Draws a chapter on the narration clock: calls `rows`, then each move in list order, on the
  * first word of its `say`. An open move holds the picture. A chapter error is thrown (a
- * LonimError or the JS error). */
+ * LonimError, a WIT `result` error or the JS error). */
 export function drawRows(chapter: ChapterDefinition, theme: Theme, slot: ChapterSlot, drawing: Drawing): ChapterRun {
   const rows = rowsOf(chapter);
   const { text } = textOf(chapter, rows, theme, slot);
-  const handle = call(() =>
-    engine.Chapter.render(drawing.metaJson, theme, slot.number, drawing.name, drawing.fps, drawing.lint, text),
+  const handle = engine.Chapter.render(
+    drawing.metaJson,
+    theme,
+    slot.number,
+    drawing.name,
+    drawing.fps,
+    drawing.lint,
+    text,
   );
   const scene = new Scene(handle, chapter.place.file, slot.file);
   write(handle, chapter, rows, slot.file, scene);
@@ -1391,11 +1354,7 @@ export function drawRows(chapter: ChapterDefinition, theme: Theme, slot: Chapter
 
 /** Draws chapter 0: the title card while the title is spoken. */
 export function drawTitle(theme: Theme, drawing: Drawing): ChapterRun {
-  const handle = call(() =>
-    engine.Chapter.render(drawing.metaJson, theme, 0, drawing.name, drawing.fps, drawing.lint, undefined),
-  );
-  call(() => {
-    handle.titleCard();
-  });
+  const handle = engine.Chapter.render(drawing.metaJson, theme, 0, drawing.name, drawing.fps, drawing.lint, undefined);
+  handle.titleCard();
   return finished(handle);
 }

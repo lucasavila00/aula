@@ -1,9 +1,11 @@
-// lonim errors as thrown JS errors: a WIT `result` error, an engine argument error and a
-// chapter error are a LonimError with the diagnostic's message and hint; when a JS callback
-// threw during the call, its own error is rethrown instead.
+// lonim errors. An expected failure is an `Either` value, never a throw: the function that finds
+// it makes the final LonimError (message and fix), and each caller returns it unchanged. The
+// engine API that chapters call throws its LonimError; lonim turns that throw into an `Either`
+// where it runs chapter code (user-code.ts).
 import type { Diagnostic } from "./generated/interfaces/lonim-engine-types.js";
-import { _util } from "./generated/lonim.js";
-import { hasPending, takePending } from "./host.ts";
+
+/** A failure (`Left`) or a value (`Right`): fp-ts's layout, narrowed by `_tag`. */
+export type Either<E, A> = { _tag: "Left"; left: E } | { _tag: "Right"; right: A };
 
 /** A lonim error: `diagnostic` keeps its own place, if any. */
 export class LonimError extends Error {
@@ -29,36 +31,20 @@ export function lonimError(message: string, hint?: string): LonimError {
   });
 }
 
-/** Throws a LonimError with `message` and an optional hint: the fix. */
+/** Throws a LonimError with `message` and an optional hint: the fix. Only the engine API that
+ * chapters call throws. */
 export function fault(message: string, hint?: string): never {
   throw lonimError(message, hint);
 }
 
-/** The JSON value of `text`, the content of `file`. Text that is not JSON throws a LonimError
- * that names the file, with `fix`. */
-export function parseJson(text: string, file: string, fix: string): unknown {
+/** The JSON value of `text`, the content of `file`; text that is not JSON is a LonimError that
+ * names the file, with `fix`. */
+export function parseJson(text: string, file: string, fix: string): Either<LonimError, unknown> {
   try {
-    return JSON.parse(text);
-    // oxlint-disable-next-line lonim/no-catch -- JSON.parse throws a SyntaxError with no file name; this error names the file
+    const value: unknown = JSON.parse(text);
+    return { _tag: "Right", right: value };
+    // oxlint-disable-next-line lonim/no-catch -- a platform adapter: JSON.parse reports text that is not JSON only by a throw
   } catch (e) {
-    return fault(`${file}: ${e instanceof Error ? e.message : String(e)}`, fix);
-  }
-}
-
-function isDiagnostic(v: unknown): v is Diagnostic {
-  return typeof v === "object" && v !== null && "message" in v && "severity" in v;
-}
-
-/** Runs an engine call; its result error is thrown as a LonimError (or the callback's error). */
-export function call<T>(f: () => T): T {
-  try {
-    return f();
-    // oxlint-disable-next-line lonim/no-catch -- the engine host: a WIT result error becomes a LonimError, or the callback's own error
-  } catch (e) {
-    if (_util.isComponentError(e) && isDiagnostic(e.payload)) {
-      if (hasPending()) throw takePending();
-      throw new LonimError(e.payload);
-    }
-    throw e;
+    return { _tag: "Left", left: lonimError(`${file}: ${e instanceof Error ? e.message : String(e)}`, fix) };
   }
 }

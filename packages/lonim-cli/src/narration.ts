@@ -35,7 +35,9 @@ const NARRATE = "run `lonim narrate <project>` to write it again";
 
 /** A narration from its JSON text, the content of `file`. */
 export function parseNarration(json: string, file = "narration.meta.json"): Narration {
-  const parsed = Parsers.NarrationMeta.safeParse(parseJson(json, file, NARRATE));
+  const value = parseJson(json, file, NARRATE);
+  if (value._tag === "Left") throw value.left;
+  const parsed = Parsers.NarrationMeta.safeParse(value.right);
   if (!parsed.success) fault(`${file}: ${printErrors(parsed.errors)}`, NARRATE);
   const data = parsed.data;
   return {

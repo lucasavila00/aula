@@ -7,7 +7,7 @@
 import * as Engine from "@beff/lonim";
 import type { NarrationScript } from "@beff/lonim-narration";
 import { parseJson } from "@beff/lonim/errors";
-import { chapterMeta, diagnosticOf, type Host, slugOf } from "@beff/lonim/run";
+import { chapterMeta, diagnosticOf, type Host, importUserModule, slugOf } from "@beff/lonim/run";
 import { estimateNarration, narrationScript, renderDiagnostic, type Diagnostic, type Theme } from "@beff/lonim/text";
 import type { FilesLike } from "../capabilities.ts";
 import { Parsers } from "../parsers.ts";
@@ -56,16 +56,15 @@ export async function loadProjects(
 ): Promise<LocalProject[]> {
   const text = await files.read("package.json");
   if (text === null) throw new Error("the workspace has no package.json");
-  const config = Parsers.PackageJson.parse(parseJson(text, "package.json", "correct the JSON of this file")).lonim;
+  const data = parseJson(text, "package.json", "correct the JSON of this file");
+  if (data._tag === "Left") throw data.left;
+  const config = Parsers.PackageJson.parse(data.right).lonim;
   if (!config) throw new Error('the package.json has no "lonim" field: this is not a lonim workspace');
   const load = async (entry: string, imports: Record<string, string>): Promise<{ url: string; exports: unknown }> => {
     const loaded = await bundle(esbuild, files, entry, imports);
-    try {
-      return await modules.load(loaded);
-      // oxlint-disable-next-line lonim/no-catch -- the engine host: an error of a module becomes a diagnostic at its line
-    } catch (error) {
-      throw new Error(renderDiagnostic(diagnosticOf(error, entry, HOST)), { cause: error });
-    }
+    const module = await importUserModule(() => modules.load(loaded));
+    if (module._tag === "Left") throw new Error(renderDiagnostic(diagnosticOf(module.left, entry, HOST)));
+    return module.right;
   };
   // The kit first: the entry's modules import it by name.
   const kit = await load(await resolvePackage(files, config.theme), { "@beff/lonim": engineUrl });
