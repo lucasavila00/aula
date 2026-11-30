@@ -62,7 +62,7 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
       {
         "hint": "shorten the plays before this say, or split the say at the word where its move starts",
         "location": {
-          "col": 33,
+          "col": 29,
           "file": "projects/two-columns/a-bank-in-two-columns.ts",
           "line": 21,
         },
@@ -78,7 +78,7 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
           },
         ],
         "severity": "warning",
-        "source": "      say("A bank owns loans. On the other side,"),",
+        "source": "      say\`A bank owns loans. On the other side,\`,",
         "stack": [],
       },
     ]

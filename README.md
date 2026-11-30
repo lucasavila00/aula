@@ -29,18 +29,18 @@ export default defineChapter({
 
     return [
       paragraph(),
-      say("A square with sides of one unit has an area of one."),
-      show("a yellow unit square fades in, with its area under it", (s) => {
+      say`A square with sides of one unit has an area of one.`,
+      show`a yellow unit square fades in, with its area under it`((s) => {
         s.play(m.FadeIn(first), m.FadeIn(area), { runTime: 0.8 });
       }),
 
       paragraph(),
-      say("Now double the length of each side."),
-      show("three more unit squares grow beside it, into a square of side two", (s) => {
+      say`Now double the length of each side.`,
+      show`three more unit squares grow beside it, into a square of side two`((s) => {
         s.play(...more.map((t) => m.GrowFromCenter(t)), { runTime: 0.8 });
       }),
-      say("The new square holds four unit squares, so its area is four."),
-      show("the area under the square changes from one to four", (s) => {
+      say`The new square holds four unit squares, so its area is four.`,
+      show`the area under the square changes from one to four`((s) => {
         s.play(m.Transform(area, m.Text("area 4", { fontSize: 36 }).moveTo([0, -1.6])), { runTime: 0.8 });
       }),
     ];
@@ -56,9 +56,9 @@ Tell your coding agent: "Install the aula skill from https://github.com/lucasavi
 <details>
 <summary>For agents and tools</summary>
 
-- A chapter module default-exports `defineChapter({ heading, metaphor, rows })`. `rows` returns a flat list: `paragraph(check?)`, `say(text)` and `show(note, (s) => …)`. A `show` with no function is an open move.
+- A chapter module default-exports `defineChapter({ heading, metaphor, rows })`. `rows` returns a flat list: `paragraph(notes?, check?)`, ``say`text` `` and ``show`note`((s) => …)``. A ``show`note` `` with no function is an open move.
 - The text and the notes are data: aula reads them without running animation code. Animation functions run only when aula draws.
-- Each `say` and `show` is one literal on its own line, so `grep` gives the script and each finding is a `file:line:col` address.
+- The text of each `say` and `show` is a tagged template on the line of the call, so `grep` gives the script and each finding is a `file:line:col` address.
 - The animation API is Manim CE in camelCase on `m` (`m.<ManimName>`). Refer to [API](./docs/agents/api.md).
 - Diagnostics are messages with the fix, with `--json` for machines. Refer to [CLI](./docs/agents/cli.md#diagnostics).
 - Commands: `check`, `narrate`, `preview`, `render`, `web`, `script`, `timeline`.
@@ -72,7 +72,7 @@ Tell your coding agent: "Install the aula skill from https://github.com/lucasavi
 | Layer | Packages | What it has |
 | --- | --- | --- |
 | Core | `@beff/aula`, `@beff/aula-cli` | The engine and `m`. The rows (`paragraph`, `say`, `show`), the `metaphor` and `storyboard` fields. The seven commands. The structure and timing checks. |
-| Framework | `@beff/aula-method` | One way to make a video: the production skill, the rules for scripts, storyboards and pictures, the review rubric, and the `paragraph({ sources, mechanism, labels })` checks. |
+| Framework | `@beff/aula-method` | One way to make a video: the production skill, the rules for scripts, storyboards and pictures, the review rubric, and the ``paragraph`mechanism`({ sources })`` checks. |
 | Project | yours | Your kit and theme, your domain checks, your sources, your guide, and a short skill with your review items and gates. The [example videos](./projects) and the [example kit](./projects/kit) are a complete example. |
 
 Dependencies go in one direction: project, then framework, then core. The core never imports the framework.

@@ -157,7 +157,7 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 
 ## Differences from Manim CE
 
-- **Narration:** `defineChapter`, `paragraph`, `say` and `show` are new. There is no `construct` method: each move is a function of `s`, the scene (`m.Scene`), as `self` in Manim. The narration clock sets the time of each `s.play`. Refer to [Chapters](./chapters.md).
+- **Narration:** `defineChapter`, `paragraph`, `say` and `show` are new. `say` and `show` are tagged templates: ``say`text` ``, ``show`note`((s) => { … })``. There is no `construct` method: each move is a function of `s`, the scene (`m.Scene`), as `self` in Manim. The narration clock sets the time of each `s.play`. Refer to [Chapters](./chapters.md).
 - **`s.fadeAll({ keep })`** fades out everything except the docked heading and `keep`, in 0.5 seconds. It has no other option. Manim's `clear` removes it with no animation.
 - **Points** have two dimensions.
 - **Colours** are `"#RRGGBB"` strings. The engine has only `m.WHITE`, `m.BLACK` and `m.YELLOW`. The palette of your kit gives the other colours.

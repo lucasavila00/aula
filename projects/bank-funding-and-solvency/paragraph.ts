@@ -24,7 +24,10 @@ function accounting(p: CheckedParagraph): Finding[] {
   ];
 }
 
-/** A paragraph with its notes: the method's checks and the accounting rule. */
-export function paragraph(notes: ParagraphNotes): Row {
-  return row(notes, (p, chapter) => [...findings(p, chapter, notes), ...accounting(p)]);
+/** ``paragraph`mechanism`({ sources })``: a paragraph with its notes, the method's
+ * checks and the accounting rule. */
+export function paragraph(strings: TemplateStringsArray): (notes: Omit<ParagraphNotes, "mechanism">) => Row {
+  const method = row(strings);
+  const mechanism = strings[0] ?? "";
+  return (notes) => method(notes, (p, chapter) => [...findings(p, chapter, { mechanism, ...notes }), ...accounting(p)]);
 }

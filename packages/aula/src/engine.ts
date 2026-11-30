@@ -1109,10 +1109,14 @@ export function alwaysRedraw(make: () => Mobject): Mobject {
 
 const ROW = Symbol("aula.row");
 
-/** A paragraph of the chapter's text, for a kit check: its place, its says and moves, and
- * its index in the chapter (from 0). */
-export interface CheckedParagraph extends RawParagraphText {
+/** The notes of a paragraph: plain data that a kit gives and `aula timeline` prints, in order. */
+export type Notes = Readonly<Record<string, string | readonly string[]>>;
+
+/** A paragraph of the chapter's text, for a kit check: its place, its says and moves, its
+ * index in the chapter (from 0) and its notes. */
+export interface CheckedParagraph extends Omit<RawParagraphText, "notes"> {
   index: number;
+  notes: Notes;
 }
 
 /** The chapter's text, for a kit check, with the chapter's number (from 1) and the number of
@@ -1136,7 +1140,12 @@ export type Check = (p: CheckedParagraph, chapter: CheckedChapter) => Finding[];
 type Site = Location;
 
 type RowData =
-  | { readonly kind: "paragraph"; readonly sites: readonly Site[]; readonly check: Check | undefined }
+  | {
+      readonly kind: "paragraph";
+      readonly sites: readonly Site[];
+      readonly notes: Notes;
+      readonly check: Check | undefined;
+    }
   | { readonly kind: "say"; readonly sites: readonly Site[]; readonly text: string }
   | {
       readonly kind: "show";
@@ -1145,9 +1154,15 @@ type RowData =
       readonly move: ((s: Scene) => void) | undefined;
     };
 
-/** One row of a chapter: `paragraph(…)`, `say(text)` or `show(note, move)`. */
+/** One row of a chapter: `paragraph(…)`, ``say`text` `` or ``show`note`(move)``. */
 export interface Row {
   readonly [ROW]: RowData;
+}
+
+/** ``show`note` ``: an open move (no animation yet). Called with its move function, it returns
+ * the move: ``show`note`((s) => { … })``. */
+export interface OpenMove extends Row {
+  (move: (s: Scene) => void): Row;
 }
 
 /** The fields of `defineChapter`: one chapter of a project. */
@@ -1237,21 +1252,43 @@ function row(name: string, data: (sites: Site[]) => RowData): Row {
   return { [ROW]: data(sites()) };
 }
 
-/** Starts a paragraph: one narration cue. `check` is for kits: aula calls it one time, when
- * the rows are complete, and reports its findings. */
-export function paragraph(check?: Check): Row {
-  return row("paragraph", (s) => ({ kind: "paragraph", sites: s, check }));
+/** Starts a paragraph: one narration cue. `notes` is plain data that `aula timeline` prints
+ * under the paragraph. `check` is for kits: aula calls it one time, when the rows are complete,
+ * and reports its findings. */
+export function paragraph(notes: Notes = {}, check?: Check): Row {
+  return row("paragraph", (s) => ({ kind: "paragraph", sites: s, notes, check }));
 }
 
-/** The next words of the narration. */
-export function say(text: string): Row {
+/** The text of a row tag (`name` is the tag): one template with no `${…}`, no invalid escape
+ * and no line break. Throws a AulaError at the row. A kit's own row tag calls it. */
+export function tagText(name: string, strings: TemplateStringsArray): string {
+  if (strings.length !== 1) {
+    fault(`${name}: write the text as it is, with no \${…}`, "the text in the source is the text that is spoken");
+  }
+  const text = strings[0];
+  if (text === undefined) {
+    fault(`${name}: the text has an invalid escape`, "escape only a backtick, a backslash and ${ with a backslash");
+  }
+  if (/[\r\n]/.test(text)) {
+    fault(`${name}: write the text on one line`, "a row's text stays on the line of its call");
+  }
+  return text;
+}
+
+/** ``say`text` ``: the next words of the narration. */
+export function say(strings: TemplateStringsArray): Row {
+  const text = tagText("say", strings);
   return row("say", (s) => ({ kind: "say", sites: s, text }));
 }
 
-/** A move: `note` says what changes on screen, and `move` changes it, on the first word of the
- * `say` above it. With no `move`, an open move: no animation yet. `() => {}` is a hold. */
-export function show(note: string, move?: (s: Scene) => void): Row {
-  return row("show", (s) => ({ kind: "show", sites: s, note, move }));
+/** ``show`note` ``: an open move. ``show`note`((s) => { … })``: a move. The note says what
+ * changes on screen, and the move changes it, on the first word of the `say` above it.
+ * ``show`note`(() => {})`` is a hold. */
+export function show(strings: TemplateStringsArray): OpenMove {
+  const note = tagText("show", strings);
+  const { sites: at } = row("show", (s) => ({ kind: "show", sites: s, note, move: undefined }))[ROW];
+  const close = (move: (s: Scene) => void): Row => ({ [ROW]: { kind: "show", sites: at, note, move } });
+  return Object.assign(close, { [ROW]: { kind: "show", sites: at, note, move: undefined } as const });
 }
 
 /** The scene of a move, as `self` in a Manim `construct`: the picture calls. */
@@ -1340,6 +1377,11 @@ function rowsOf(chapter: ChapterDefinition): RowData[] {
   return chapter.rows().map((r) => r[ROW]);
 }
 
+/** The notes in the engine's form: each key with its values, in the record's order. */
+function noteList(notes: Notes): { key: string; values: string[] }[] {
+  return Object.entries(notes).map(([key, v]) => ({ key, values: typeof v === "string" ? [v] : [...v] }));
+}
+
 /** Gives the rows to the engine in order; with a scene, it runs each move after its `show`. */
 function write(
   handle: RawChapter,
@@ -1353,7 +1395,7 @@ function write(
   for (const r of rows) {
     const at = placeIn(r.sites, file, name);
     if (r.kind === "paragraph") {
-      handle.paragraph(at);
+      handle.paragraph(at, noteList(r.notes));
     } else if (r.kind === "say") {
       handle.say(at, r.text);
     } else if (r.move === undefined) {
@@ -1382,7 +1424,7 @@ function findings(rows: readonly RowData[], text: RawChapterText, number: number
     index += 1;
     const p = text.paragraphs[index];
     if (r.check === undefined || p === undefined) continue;
-    for (const f of r.check({ ...p, index }, chapter)) {
+    for (const f of r.check({ ...p, index, notes: r.notes }, chapter)) {
       const location = f.at ?? p.place;
       out.push({
         severity: "warning",

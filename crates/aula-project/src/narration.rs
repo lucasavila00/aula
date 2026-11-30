@@ -242,7 +242,7 @@ mod tests {
             place: Some(at.clone()),
             heading: "A line".into(),
             metaphor: String::new(),
-            paragraphs: vec![ParagraphText { place: Some(at), says, moves: vec![] }],
+            paragraphs: vec![ParagraphText { place: Some(at), notes: vec![], says, moves: vec![] }],
         };
         let lines = script("Lines!", &[text]);
         let texts: Vec<&str> = lines.iter().map(|l| l.text.as_str()).collect();

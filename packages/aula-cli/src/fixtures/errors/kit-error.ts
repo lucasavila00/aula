@@ -7,8 +7,8 @@ export default defineChapter({
   metaphor: "a sheet",
   rows: () => [
     paragraph(),
-    say("Words."),
-    show("a thing", (s) => {
+    say`Words.`,
+    show`a thing`((s) => {
       s.add(thing("colr"));
     }),
   ],
