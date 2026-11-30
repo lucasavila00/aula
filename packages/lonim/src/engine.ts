@@ -492,7 +492,7 @@ export class Mobject {
     return this;
   }
 
-  // component hooks
+  // component check
   /** A rule on the picture: lint calls `f()` at each held still frame; a string is a problem
    * a viewer would see (W-LINT-COMPONENT), null or undefined is fine. */
   setCheck(f: () => string | null | undefined): this {
@@ -502,17 +502,6 @@ export class Mobject {
       return `its setCheck function returned ${describe(r)}, not a string or null`;
     });
     raw(this).setCheck(id);
-    return this;
-  }
-  /** Called by `refit` after a recap scaled the group by `scale` about `oldCenter` and moved
-   * it to `newCenter`, so a component keeps its own geometry in step. */
-  setRefit(f: (scale: number, oldCenter: Point, newCenter: Point) => void): this {
-    raw(this).setRefit(register(f));
-    return this;
-  }
-  /** Calls the refit function of this node, if it has one. */
-  refit(scale: number, oldCenter: Point, newCenter: Point): this {
-    call(() => raw(this).refit(scale, oldCenter, newCenter));
     return this;
   }
 

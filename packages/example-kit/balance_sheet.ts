@@ -13,6 +13,7 @@
  * too thin for its label hides the label in place. */
 import { m } from "@beff/lonim";
 
+import { follower } from "./follow.ts";
 import { ruler } from "./glyphs.ts";
 import { DIM, EQUITY, INK, LOSS, LOSS_FILL, VIOLET } from "./palette.ts";
 
@@ -385,11 +386,8 @@ export function BalanceSheet(
     group.add(b);
   }
   st.blocks = blocks;
-  group.setCheck(() => {
-    const p = sheetProblem(st);
-    return p === null ? null : `balance sheet ${p}`;
-  });
-  group.setRefit((scale, old, nw) => {
+  // A recap scales and moves the drawing: the numbers follow the floor.
+  const sync = follower(floor, (scale, old, nw) => {
     const place = (x: number, y: number): m.Point => [(x - old[0]) * scale + nw[0], (y - old[1]) * scale + nw[1]];
     [st.cx, st.cy] = place(st.cx, st.cy);
     st.base = place(0.0, st.base)[1];
@@ -399,13 +397,20 @@ export function BalanceSheet(
     st.gap *= scale;
     st.labelSize *= scale;
   });
+  group.setCheck(() => {
+    sync();
+    const p = sheetProblem(st);
+    return p === null ? null : `balance sheet ${p}`;
+  });
 
   const x = (side: Side): number => {
+    sync();
     checkSide(side, "BalanceSheet.x");
     return side === "a" ? st.columns[0] : st.columns[1];
   };
 
   const span = (name: string): [number, number] => {
+    sync();
     for (const rows of [st.assets, st.liabilities]) {
       let y = st.base;
       for (const r of rows) {
@@ -446,6 +451,7 @@ export function BalanceSheet(
   };
 
   const to = (change: Partial<BalanceSheetChange>): m.Animation[] => {
+    sync();
     const c = { ...TO, ...change };
     if (c.assets !== null) {
       st.assets = copyRows(c.assets, "BalanceSheet.to assets");
@@ -512,6 +518,7 @@ export function BalanceSheet(
     x,
     /** Top of a column now (equity included on the right): side "a" or "l". */
     top(side: Side): number {
+      sync();
       checkSide(side, "BalanceSheet.top");
       const a = total(st.assets);
       const l = total(st.liabilities);
@@ -566,14 +573,17 @@ export function BalanceSheet(
     },
     /** The floor y. */
     base(): number {
+      sync();
       return st.base;
     },
     /** The column width. */
     colW(): number {
+      sync();
       return st.colW;
     },
     /** Units of height per amount. */
     unit(): number {
+      sync();
       return st.unit;
     },
     /** The sum of one side's rows: "a" or "l". */

@@ -136,13 +136,39 @@ export function Stream(points: m.Point[], color: m.Color, given: Partial<StreamO
 }
 ```
 
+## Geometry after a scale or a move
+
+A layout, such as the `recap` of the example kit, scales and moves a component's drawing. It does not tell the component. A component that keeps numbers about its geometry reads them again from its drawing. The example kit's `follower` compares one part with its last place and size:
+
+<!-- snippet: packages/example-kit/follow.ts#follower -->
+```ts
+/** A function that compares `anchor` (a part that only a scale or a move changes, such as a
+ * floor line) with the last call. When the anchor was scaled and moved (a recap, a shift),
+ * it calls `update(scale, oldCenter, newCenter)` one time. A component calls it before it
+ * reads its own geometry. */
+export function follower(
+  anchor: m.Mobject,
+  update: (scale: number, oldCenter: m.Point, newCenter: m.Point) => void,
+): () => void {
+  let center = anchor.getCenter();
+  let width = anchor.width;
+  return () => {
+    const now = anchor.getCenter();
+    const w = anchor.width;
+    if (now[0] === center[0] && now[1] === center[1] && w === width) return;
+    update(w / width, center, now);
+    center = now;
+    width = w;
+  };
+}
+```
+
 ## Domain checks
 
 A kit knows rules that lonim does not know. Report them with these tools:
 
 - `m.fail(code, message, { got, allowed })` stops the chapter with a diagnostic at the chapter line. Use a code of the form `E-KIT-<COMPONENT-PROBLEM>`. Give `got` and `allowed`, so that the hint names the near value.
 - `mob.setCheck(fn)` adds a rule on the picture. `lonim lint` calls `fn` on each held still. `fn` returns a string that says the problem, or `null`. A problem is the warning `W-LINT-COMPONENT`. For example, the balance sheet of the example kit reports columns that do not balance.
-- `mob.setRefit(fn)`: `fn(scale, oldCenter, newCenter)` updates the component's own geometry when a layout scales or moves it.
 - Marks tell `lonim lint` what an object is:
   - `mob.markExempt()`: structural text, such as a title or a note. The label rules skip it.
   - `mob.markDimOk()`: translucent on purpose. The ghost and duplicate checks skip it.
@@ -258,6 +284,15 @@ test("three panels at most", () => {
   expect(() => kit.recap([a, b], { columns: [2, 1] })).toThrow(
     expect.objectContaining({ code: "E-KIT-RECAP-COLUMNS" }),
   );
+});
+
+test("a sheet follows its recap panel", () => {
+  const sheet = kit.BalanceSheet([kit.row("loans", 60, kit.ASSET)], [kit.row("deposits", 40, kit.LIAB)]);
+  kit.placeRecap([sheet], {});
+  const loans = sheet.block("loans").submobjects[0]!;
+  expect(sheet.top("a")).toBeCloseTo(loans.top(), 6);
+  expect(sheet.x("a")).toBeCloseTo(loans.getX(), 6);
+  expect(sheet.span("loans")[0]).toBeCloseTo(loans.bottom(), 6);
 });
 ```
 

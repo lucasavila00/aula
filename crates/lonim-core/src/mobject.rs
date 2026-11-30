@@ -117,9 +117,6 @@ pub trait Component: Any {
     }
     /// The component as `Any`, for [`Mob::component`].
     fn as_any(&self) -> &dyn Any;
-    /// Keeps the component's own geometry in step after its group was scaled by
-    /// `scale` about `old_center` and moved to `new_center` (`kit.recap`).
-    fn refit(&self, _scale: f64, _old_center: P, _new_center: P) {}
 }
 
 /// One node of the scene tree.
