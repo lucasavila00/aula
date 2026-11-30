@@ -1,5 +1,7 @@
 # Getting started
 
+This page is for the agent that makes a video. The person asks for the video and watches it in `aula web`. The agent sets up the workspace, writes the chapters, checks them and gives the person the `aula web` address.
+
 ## Install the packages
 
 aula has two packages:
@@ -51,7 +53,7 @@ export default [firstVideo, firstVideoDraft];
 
 Run each command from the workspace as `pnpm aula <command>`. aula keeps its work files, such as the narration, in its cache folder, outside the workspace. A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
 
-## Write a first project
+## Make a first project
 
 A project is one module whose default export comes from `defineProject`. It makes one video. It has a title, a source article, a storyboard header and the chapters in order. Each chapter is one module, with any file name. Commands name a project by the slug of its title (`first-video-draft`).
 
@@ -91,7 +93,7 @@ export default defineChapter({
 });
 ```
 
-Refer to [Chapters](./chapters.md) for each call, and to [GUIDE.md](../packages/aula/GUIDE.md) for the rules of a good script.
+Refer to [Chapters](./chapters.md) for each call, and to [GUIDE.md](../../packages/aula/GUIDE.md) for the rules of a good script.
 
 ## Check the script
 
@@ -108,17 +110,17 @@ pnpm aula timeline first-video-draft
 
 `script` prints the narration text, and `timeline` prints each `say` and move with its line and its second.
 
-## Watch it as an animatic
+## Play it in the web player
 
 ```bash
 pnpm aula web
 ```
 
-`web` prints the address of a local page. The page lists the projects. An open move holds the picture, so a draft plays as an animatic with its narration. Refer to [Web app](./web.md).
+`web` prints the address of a local page. The page lists the projects. An open move holds the picture, so a script with open moves plays as an animatic with its narration. Refer to [Web app](./web.md).
 
 ## Animate the moves
 
-Give each `show` its move: `show(note, (s) => { … })`. Do not change the strings. Objects for the whole chapter go before `return [` in `rows`. The finished chapter of this example is in the [README](../README.md#example). Check one chapter, then look at its pictures:
+Give each `show` its move: `show(note, (s) => { … })`. Do not change the strings. Objects for the whole chapter go before `return [` in `rows`. The finished chapter of this example is in the [README](../../README.md#a-chapter). Check one chapter, then look at its pictures:
 
 ```bash
 pnpm aula narrate first-video
@@ -128,7 +130,13 @@ pnpm aula preview first-video /tmp/preview 01-double-the-side
 
 `narrate` speaks the script one time, so that `check` uses the real word times. `preview` draws the chapter at 5 fps into `/tmp/preview/01-double-the-side/`: the video, one still for each move and contact sheets. `01-double-the-side:22` draws only the paragraph that holds line 22. Refer to [CLI](./cli.md#preview).
 
-## Render the video
+## Give the video to the person
+
+Start `pnpm aula web` and give the person its address. The person watches the video there and asks for changes. When the person likes the video, the work is done.
+
+## Export an MP4
+
+An MP4 is optional. Make one only when the person asks for it:
 
 ```bash
 pnpm aula render first-video out/first-video.mp4

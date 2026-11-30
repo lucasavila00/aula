@@ -1,6 +1,6 @@
 # Kits
 
-A kit is a userspace package of components, a palette and a `theme`. aula ships no kit: each workspace writes its own. [`projects/kit`](../projects/kit) is the reference. It has only what the example projects need.
+A kit is a userspace package of components, a palette and a `theme`. aula ships no kit: each workspace writes its own. [`projects/kit`](../../projects/kit) is the reference. It has only what the example projects need.
 
 A kit imports `m` from `@beff/aula`, as a chapter does. It exports one namespace object, as `example-kit` exports `kit`:
 
@@ -201,7 +201,7 @@ The paragraph is a `CheckedParagraph`: its place, its index, its says and its mo
 
 ### The paragraph of the method
 
-The framework package `@beff/aula-method` has one set of editorial rules, with the steps of [its skill](../packages/aula-method/SKILL.md) and [its rules](../packages/aula-method/RULES.md). Its `paragraph` takes the notes of the paragraph:
+The framework package `@beff/aula-method` has one set of editorial rules, with the steps of [its skill](../../packages/aula-method/SKILL.md) and [its rules](../../packages/aula-method/RULES.md). Its `paragraph` takes the notes of the paragraph:
 
 <!-- snippet: packages/aula-method/src/index.ts#ParagraphNotes,paragraph -->
 ```ts

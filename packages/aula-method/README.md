@@ -9,4 +9,4 @@ The aula method: one way to make a narrated explainer video with [aula](https://
 | [REVIEW.md](REVIEW.md) | What blocks a review, what is polish, and the steps of the text and picture reviews. |
 | `index.ts` | `paragraph({ sources, mechanism, labels })`: the checks of the rules that a program can check. |
 
-A project writes a short skill that says "follow the aula skill", and adds its sources, its guide, its extra rubric items and its gates. Its kit can wrap `paragraph` to add its own checks. Refer to [Kits](https://github.com/lucasavila00/aula/blob/main/docs/kits.md#editorial-rules).
+A project writes a short skill that says "follow the aula skill", and adds its sources, its guide, its extra rubric items and its gates. Its kit can wrap `paragraph` to add its own checks. Refer to [Kits](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md#editorial-rules).

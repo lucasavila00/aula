@@ -1,4 +1,4 @@
-// The chapter test of docs/kits.md: readChapter reads a chapter as the CLI reads it, with no
+// The chapter test of docs/agents/kits.md: readChapter reads a chapter as the CLI reads it, with no
 // files, no narration and no move run.
 // #region test
 import { expect, test } from "vitest";
