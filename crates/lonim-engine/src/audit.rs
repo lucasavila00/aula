@@ -159,8 +159,12 @@ impl Chapter {
             .filter(|p| p.is_text() && p.drawn_fill_opacity() > 0.2)
             .filter(|p| boxes.get(p).width > 0.05)
             .collect();
-        // Text that fades out (rather than being removed) also needs reading time.
-        let visible_ids: Vec<usize> = texts.iter().map(|t| t.id()).collect();
+        // Text that fades out (rather than being removed) also needs reading time. The
+        // chrome (the chapter card) has its own timing.
+        let chrome: Vec<usize> =
+            self.header.iter().flat_map(|m| m.family()).map(|m| m.id()).collect();
+        let visible: Vec<&Mob> = texts.iter().filter(|t| !chrome.contains(&t.id())).collect();
+        let visible_ids: Vec<usize> = visible.iter().map(|t| t.id()).collect();
         let mut kept = Vec::new();
         for (key, since, text) in std::mem::take(&mut self.text_since) {
             if visible_ids.contains(&key) {
@@ -173,7 +177,7 @@ impl Chapter {
             }
         }
         self.text_since = kept;
-        for t in &texts {
+        for t in &visible {
             if !self.text_since.iter().any(|(k, _, _)| *k == t.id()) {
                 self.text_since.push((t.id(), self.last_play_start, t.text()));
             }
