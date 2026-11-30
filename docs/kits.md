@@ -166,16 +166,13 @@ export function follower(
 
 A kit knows rules that lonim does not know. Report them with these tools:
 
-- `m.fail(code, message, { got, allowed })` stops the chapter with a diagnostic at the chapter line. Use a code of the form `E-KIT-<COMPONENT-PROBLEM>`. Give `got` and `allowed`, so that the hint names the near value.
+- `throw new Error(message)` stops the chapter. The diagnostic is `E-JS-ERROR` at the chapter line, with the message and the kit frames. Name the function, the wrong value and the allowed values in the message.
 
 <!-- snippet: packages/example-kit/balance_sheet.ts#checkSide -->
 ```ts
 function checkSide(side: string, where: string): void {
   if (!SIDES.includes(side)) {
-    m.fail("E-KIT-SIDE", `${where}: unknown side "${side}"; use "a" (assets) or "l" (liabilities)`, {
-      got: side,
-      allowed: SIDES,
-    });
+    throw new Error(`${where}: unknown side "${side}"; use "a" (assets) or "l" (liabilities)`);
   }
 }
 ```
@@ -282,12 +279,8 @@ test("three panels at most", () => {
   ];
   expect(kit.recap([a, b, c], {}).length).toBe(3);
   expect(kit.recap([a, b, c], { columns: [2, 1] }).length).toBe(3);
-  expect(() => kit.recap([a, b, c, m.Rectangle({ width: 1.0, height: 1.0 })], {})).toThrow(
-    expect.objectContaining({ code: "E-KIT-RECAP-TOO-MANY" }),
-  );
-  expect(() => kit.recap([a, b], { columns: [2, 1] })).toThrow(
-    expect.objectContaining({ code: "E-KIT-RECAP-COLUMNS" }),
-  );
+  expect(() => kit.recap([a, b, c, m.Rectangle({ width: 1.0, height: 1.0 })], {})).toThrow(/too small to read/);
+  expect(() => kit.recap([a, b], { columns: [2, 1] })).toThrow(/must add up/);
 });
 
 test("a sheet follows its recap panel", () => {

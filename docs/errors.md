@@ -84,13 +84,23 @@ error[E-JS-TYPE]: m.Circel is not a function
 
 ### `E-JS-ERROR`
 
-- Cause: another JS error. An error in an updater or a check function also gives its own line.
-- Fix: read the message at the line.
+- Cause: another JS error, for example an `Error` that kit code throws. The `= in` lines give the kit functions. An error in an updater also gives its own line.
+- Fix: read the message, and correct the call at the line.
+
+<!-- snippet: packages/lonim-cli/src/fixtures/errors/kit-error.diagnostic.txt -->
+```text
+error[E-JS-ERROR]: thing: no "colr"; use color or size
+  --> packages/lonim-cli/src/fixtures/errors/kit-error.ts:12:13
+   |
+12 |       s.add(thing("colr"));
+   |             ^
+   = in thing (packages/lonim-cli/src/fixtures/errors/thing.ts:5:50)
+```
 
 ### `E-JS-THROW`
 
 - Cause: the code threw a value that is not an `Error`.
-- Fix: in kit code, use `m.fail(code, message)`. Refer to [Kits](./kits.md#domain-checks).
+- Fix: throw an `Error`: `throw new Error(message)`. Refer to [Kits](./kits.md#domain-checks).
 
 ### `E-JS-ARGUMENT`
 
@@ -125,15 +135,6 @@ error[E-JS-LATEX]: MathTex: part 2, "\frac{b}", does not parse: Missing argument
 
 - Cause: an animation was played already, or it is in another animation.
 - Fix: an animation plays one time. Make a new one for each `s.play`.
-
-## Kit errors
-
-This code comes from the engine helper for kits. A kit adds its own `E-KIT-*` codes with `m.fail`, and documents them.
-
-### `E-KIT-FAIL`
-
-- Cause: `m.fail` was called incorrectly, for example with a code that does not look like `E-KIT-SOMETHING`.
-- Fix: correct the call in the kit.
 
 ## Chapter errors
 

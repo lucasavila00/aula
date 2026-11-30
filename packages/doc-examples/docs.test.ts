@@ -35,10 +35,10 @@ test("relative links point to files that exist", () => {
   expect(broken).toEqual([]);
 });
 
-// The codes of lonim: the engine, the CLI, the web app and the core packages. A kit documents its
-// own codes. Not listed: codes that are not diagnostics a user sees (the engine's internal
-// callback signal, the placeholder in a message and the test fixture's own code).
-const NOT_LISTED = new Set(["E-JS-CALLBACK", "E-KIT-SOMETHING", "E-KIT-UNKNOWN-THING", "W-KIT-SOMETHING"]);
+// The codes of lonim: the engine, the CLI, the web app and the core packages. Not listed: codes
+// that are not diagnostics a user sees (the engine's internal callback signal, the placeholder
+// in a message and the diagnostic crate's example code).
+const NOT_LISTED = new Set(["E-JS-CALLBACK", "E-KIT-UNKNOWN-THING", "W-KIT-SOMETHING"]);
 
 function codeFiles(folder: string, extension: string): string[] {
   return readdirSync(path.join(ROOT, folder), { withFileTypes: true, recursive: true })
