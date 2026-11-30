@@ -7,8 +7,6 @@
 // (manim.ts), defineProject and defineChapter.
 import { getCallSites } from "node:util";
 
-import { type BeffParser, printErrors } from "@beff/client";
-
 import { engine } from "./generated/lonim.js";
 import type {
   Animation as RawAnimation,
@@ -1194,24 +1192,25 @@ export function fail(code: string, message: string, choices?: { got: string; all
   throw new KitError(code, message, hint);
 }
 
-/** Widens a Beff number format (a branded `number`) to `number`. */
-type Widen<V> = V extends number ? number : V;
+/** The kind of an option value that `options` compares with the default's kind. `undefined`
+ * for a default of `undefined` or `null`: such an option accepts any value. */
+function kindOf(v: unknown): string | undefined {
+  if (v === undefined || v === null) return undefined;
+  if (Array.isArray(v)) return "an array";
+  if (typeof v === "number" || typeof v === "string" || typeof v === "boolean") return `a ${typeof v}`;
+  if (typeof v === "function") return "a function";
+  if (typeof v === "object") {
+    const proto: unknown = Object.getPrototypeOf(v);
+    return proto === Object.prototype || proto === null ? "a plain object" : "an object";
+  }
+  return typeof v;
+}
 
-/** An options interface with each Beff number format (such as a kit's `FiniteNumber`) widened
- * to `number`: the type of a component's options argument and defaults, so that a chapter passes
- * plain numbers and the parser checks them. */
-export type Plain<T> = { [K in keyof T]: Widen<T[K]> };
-
-/** `given` merged over `defaults`. `parser` (Beff, generated from the options type) checks the
- * value types; an unknown key is an error that names the allowed keys and the near one. Type a
- * numeric option with a finite-number format to reject NaN and Infinity. Every failure is
- * E-KIT-OPTION naming `name`. */
-export function options<T extends object>(
-  name: string,
-  given: Partial<T> | undefined,
-  defaults: T,
-  parser: BeffParser<Partial<T>>,
-): T {
+/** `given` merged over `defaults`. The defaults describe the options: a key that is not in
+ * the defaults, a value of another kind than its default (number, string, boolean, array,
+ * plain object) and a number that is NaN or Infinity are errors. A default of `undefined` or
+ * `null` accepts any value. Every failure is E-KIT-OPTION naming `name`. */
+export function options<T extends object>(name: string, given: Partial<T> | undefined, defaults: T): T {
   const d: Record<string, unknown> = Object.fromEntries(Object.entries(defaults));
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the copy of defaults has the keys and value types of T
   if (given === undefined) return { ...d } as T;
@@ -1223,11 +1222,27 @@ export function options<T extends object>(
       `options are: ${keys.join(", ")}`,
     );
   }
-  const parsed = parser.safeParse(given, { disallowExtraProperties: true });
-  if (!parsed.success) throw new KitError("E-KIT-OPTION", `${name}: ${printErrors(parsed.errors)}`);
   const out: Record<string, unknown> = { ...d };
-  for (const [key, v] of Object.entries(given)) if (v !== undefined) out[key] = v;
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- every key is a key of the defaults, its value checked by the parser
+  for (const [key, v] of Object.entries(given)) {
+    if (!Object.hasOwn(d, key)) {
+      const n = near(key, keys);
+      throw new KitError(
+        "E-KIT-OPTION",
+        `${name}: unknown option "${key}"`,
+        n === undefined ? `options are: ${keys.join(", ")}` : `did you mean "${n}"?`,
+      );
+    }
+    if (v === undefined) continue;
+    const kind = kindOf(d[key]);
+    if (kind !== undefined && kindOf(v) !== kind) {
+      throw new KitError("E-KIT-OPTION", `${name}: "${key}" must be ${kind}; got ${describe(v)}`);
+    }
+    if (typeof v === "number" && !Number.isFinite(v)) {
+      throw new KitError("E-KIT-OPTION", `${name}: "${key}" must be a finite number; got ${describe(v)}`);
+    }
+    out[key] = v;
+  }
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- every key is a key of the defaults, its value of the default's kind
   return out as T;
 }
 

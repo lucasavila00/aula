@@ -2,24 +2,23 @@
  * segments of kind "existing", "new" or "cash". */
 import { m } from "@beff/lonim";
 
-import { type FiniteNumber, Parsers } from "./parsers.ts";
 import { ASSET, DIM, EQUITY, LOSS } from "./palette.ts";
 
 const FILLS = ["existing", "new", "cash"];
 
 export interface SlotOptions {
   /** The inner width. */
-  width: FiniteNumber;
+  width: number;
   /** The stroke width of the walls. */
-  wall: FiniteNumber;
+  wall: number;
   color: m.Color;
   /** The wall height. `null`: 1.9 times the cap height. */
-  depth: FiniteNumber | null;
+  depth: number | null;
   /** A lower, thinner cap line for "cash" segments. `null`: none. */
-  subCap: FiniteNumber | null;
+  subCap: number | null;
 }
 
-const SLOT: m.Plain<SlotOptions> = {
+const SLOT: SlotOptions = {
   width: 0.9,
   wall: 2.5,
   color: DIM,
@@ -37,8 +36,8 @@ const SLOT: m.Plain<SlotOptions> = {
  * uncovered red above it), "cash" (insured only up to the sub-cap of cash in total,
  * and below the main cap; without a sub-cap it is like "new").
  */
-export function Slot(x: number, floor: number, cap: number, unit: number, given: Partial<m.Plain<SlotOptions>> = {}) {
-  const o = m.options("SlotOpts", given, SLOT, Parsers.SlotOptions);
+export function Slot(x: number, floor: number, cap: number, unit: number, given: Partial<SlotOptions> = {}) {
+  const o = m.options("SlotOpts", given, SLOT);
   const depth = o.depth === null ? cap * unit * 1.9 : o.depth;
   const left = x - o.width / 2.0;
   const right = x + o.width / 2.0;

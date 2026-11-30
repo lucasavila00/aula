@@ -1,7 +1,7 @@
 // The namespace object `m` of `@beff/lonim` (`import { m } from "@beff/lonim"`): the whole
 // Manim-style API, like Vitest's `vi`. Classes, animations, constants, rate functions, vector
 // helpers, the kit helpers options/component/fail, and the types (`m.Mobject`, `m.Point`, …).
-export type { Color, Plain, Point, Theme } from "./engine.ts";
+export type { Color, Point, Theme } from "./engine.ts";
 export type {
   AnimationBuilder,
   AnimationOptions,

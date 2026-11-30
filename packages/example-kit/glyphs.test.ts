@@ -14,6 +14,21 @@ test("glyphs build", () => {
 });
 
 test("an option is a finite number", () => {
-  expect(() => kit.figure({ scale: Number.NaN })).toThrow("Figure: (scale) expected a finite number, received: NaN");
-  expect(() => kit.figure({ size: Number.POSITIVE_INFINITY })).toThrow("expected a finite number");
+  expect(() => kit.figure({ scale: Number.NaN })).toThrow(
+    'Figure: "scale" must be a finite number; got the number NaN',
+  );
+  expect(() => kit.figure({ size: Number.POSITIVE_INFINITY })).toThrow("must be a finite number");
+});
+
+test("the defaults describe the options", () => {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a chapter in plain JavaScript can pass any key
+  const misspelled = { scal: 2.0 } as Partial<kit.FigureOptions>;
+  expect(() => kit.figure(misspelled)).toThrow(
+    expect.objectContaining({ code: "E-KIT-OPTION", hint: 'did you mean "scale"?' }),
+  );
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a chapter in plain JavaScript can pass any type
+  const text = { scale: "2" } as unknown as Partial<kit.FigureOptions>;
+  expect(() => kit.figure(text)).toThrow('Figure: "scale" must be a number; got the string "2"');
+  // A default of null accepts any value.
+  expect(kit.figure({ label: "depositor" }).submobjects.length).toBe(2);
 });
