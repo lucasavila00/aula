@@ -3,6 +3,7 @@
 import type { Capabilities } from "@beff/diy";
 
 import type { SpawnCapability } from "./capabilities.ts";
+import { LonimError } from "./problems.ts";
 
 /** How a command ended: its exit code (null after a signal) and its output. */
 export interface Ran {
@@ -12,7 +13,8 @@ export interface Ran {
   stderr: string;
 }
 
-/** Runs `command` with `args`; rejects only when it cannot start (with `cannot run <command>`). */
+/** Runs `command` with `args`; rejects only when it cannot start (`<command> is not on the PATH:
+ * install <command>`, or `cannot run <command>`). */
 export function run(
   capabilities: Capabilities<SpawnCapability>,
   command: string,
@@ -28,7 +30,9 @@ export function run(
     child.stdout.on("data", (d: string) => (stdout += d));
     child.stderr.on("data", (d: string) => (stderr += d));
     child.on("error", (e) => {
-      reject(new Error(`cannot run ${command}: ${e.message}`));
+      if ("code" in e && e.code === "ENOENT")
+        reject(new LonimError(`${command} is not on the PATH`, `install ${command}`));
+      else reject(new Error(`cannot run ${command}: ${e.message}`));
     });
     child.on("close", (code, signal) => {
       resolve({ code, signal, stdout, stderr });

@@ -64,6 +64,7 @@ export async function exists(capabilities: Capabilities<FsCapability>, file: str
   try {
     await capabilities.fs.access(file);
     return true;
+    // oxlint-disable-next-line lonim/no-catch -- this is the check that a file exists
   } catch {
     return false;
   }
@@ -74,12 +75,7 @@ export async function findWorkspace(capabilities: Capabilities<FsCapability>, cw
   for (let dir = cwd; ; dir = path.dirname(dir)) {
     const file = path.join(dir, "package.json");
     if (await exists(capabilities, file)) {
-      let data: unknown;
-      try {
-        data = JSON.parse(await capabilities.fs.readFile(file, "utf8"));
-      } catch (e) {
-        throw new Error(`${file}: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
-      }
+      const data: unknown = JSON.parse(await capabilities.fs.readFile(file, "utf8"));
       const parsed = Parsers.PackageJson.safeParse(data);
       if (!parsed.success) {
         throw new Error(
@@ -168,6 +164,7 @@ export async function writeOutput(
   let old: string | null = null;
   try {
     old = await capabilities.fs.readFile(target, "utf8");
+    // oxlint-disable-next-line lonim/no-catch -- a missing output file has no old text
   } catch {
     old = null;
   }

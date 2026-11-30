@@ -13,6 +13,7 @@ export function opfsStore(open: () => Promise<FileSystemDirectoryHandle>, digest
   const file = async (name: string): Promise<File | null> => {
     try {
       return await (await (await open()).getFileHandle(name)).getFile();
+      // oxlint-disable-next-line lonim/no-catch -- a file that is not stored is null
     } catch {
       return null;
     }

@@ -47,6 +47,7 @@ async function modelFile(
   const destination = path.join(folder, file);
   try {
     return await capabilities.fs.readFile(destination);
+    // oxlint-disable-next-line lonim/no-catch -- a missing model file is downloaded
   } catch (e) {
     if (!(e instanceof Error && "code" in e && e.code === "ENOENT")) throw e;
   }
@@ -171,6 +172,7 @@ export function createKokoro(
     backend: mlx ? "mlx (narration/kokoro_mlx.py)" : `onnxruntime-node, CPU, ${String(THREADS)} threads`,
     speak: async (text, speed) => {
       // A failed load (a download, the runner) is tried again on the next text.
+      // oxlint-disable-next-line lonim/no-catch -- a failed load is tried again on the next text
       loaded ??= load().catch((e: unknown) => {
         loaded = null;
         throw e;

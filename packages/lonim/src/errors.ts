@@ -26,6 +26,7 @@ function isDiagnostic(v: unknown): v is Diagnostic {
 export function call<T>(f: () => T): T {
   try {
     return f();
+    // oxlint-disable-next-line lonim/no-catch -- the engine host: a WIT result error becomes an EngineError, or the callback's own error
   } catch (e) {
     if (_util.isComponentError(e) && isDiagnostic(e.payload)) {
       if (hasPending()) throw takePending();

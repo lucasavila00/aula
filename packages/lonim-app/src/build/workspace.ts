@@ -71,6 +71,7 @@ export async function loadProjects(
     const loaded = await bundle(esbuild, files, entry, imports);
     try {
       return await modules.load(loaded);
+      // oxlint-disable-next-line lonim/no-catch -- the engine host: an error of a module becomes a diagnostic at its line
     } catch (error) {
       throw new Error(renderDiagnostic(diagnosticOf(error, entry, HOST)), { cause: error });
     }

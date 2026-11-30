@@ -134,6 +134,7 @@ export async function bundle(esbuild: Esbuild, tree: Tree, entry: string, import
       logLevel: "silent",
       plugins: [treePlugin(tree, imports)],
     });
+    // oxlint-disable-next-line lonim/no-catch -- esbuild throws its messages in an object; BundleError gives them as the error
   } catch (error) {
     const errors: unknown = typeof error === "object" && error !== null ? Reflect.get(error, "errors") : undefined;
     if (Array.isArray(errors) && errors.every(isMessage)) throw new BundleError(errors.map(message));
@@ -196,6 +197,7 @@ function manifest(text: string | null): PackageJson | null {
   try {
     const parsed = Parsers.PackageJson.safeParse(JSON.parse(text));
     return parsed.success ? parsed.data : null;
+    // oxlint-disable-next-line lonim/no-catch -- a package.json that does not parse is not a workspace package
   } catch {
     return null;
   }

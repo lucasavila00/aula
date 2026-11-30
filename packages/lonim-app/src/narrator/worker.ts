@@ -93,6 +93,7 @@ self.addEventListener("message", (event: MessageEvent<SpeakRequest>) => {
       self.postMessage({ kind: "speech", id, ...speech } satisfies WorkerMessage, {
         transfer: [speech.samples.buffer],
       });
+      // oxlint-disable-next-line lonim/no-catch -- the worker boundary: the error goes to the page as a message
     } catch (error) {
       post({ kind: "failed", id, error: error instanceof Error ? error.message : String(error) });
     }

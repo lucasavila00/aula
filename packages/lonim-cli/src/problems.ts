@@ -34,6 +34,16 @@ export class Problems extends Error {
   }
 }
 
+/** A failure that lonim expects, thrown where it happens, with the fix: "ffmpeg is not on the
+ * PATH: install ffmpeg". Only a boundary catches it, to report it. */
+export class LonimError extends Error {
+  override readonly name = "LonimError";
+
+  constructor(problem: string, fix: string) {
+    super(`${problem}: ${fix}`);
+  }
+}
+
 /** The diagnostics of anything thrown: Problems as they are, any other error as an error with
  * its message. */
 export function diagnosticsOf(e: unknown): Diagnostic[] {
@@ -53,6 +63,7 @@ export async function withSource(
   let text: string;
   try {
     text = await capabilities.fs.readFile(path.resolve(root, d.location.file), "utf8");
+    // oxlint-disable-next-line lonim/no-catch -- a file that cannot be read shows no source line
   } catch {
     return d;
   }

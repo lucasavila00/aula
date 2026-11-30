@@ -10,6 +10,7 @@ import { TeX } from "mathjax-full/js/input/tex.js";
 import { mathjax } from "mathjax-full/js/mathjax.js";
 import { SVG } from "mathjax-full/js/output/svg.js";
 
+import { EngineError } from "./errors.ts";
 import type { Glyph } from "./generated/interfaces/lonim-engine-engine.js";
 import { BaseConfiguration } from "mathjax-full/js/input/tex/base/BaseConfiguration.js";
 import { AmsConfiguration } from "mathjax-full/js/input/tex/ams/AmsConfiguration.js";
@@ -53,9 +54,23 @@ export type Affine = [number, number, number, number, number, number];
 
 export type { Glyph };
 
-/** A formula that MathJax cannot draw: the message names the cause. */
-export class LatexError extends Error {
+/** LaTeX that MathJax cannot parse: `texGlyphs` names the part. */
+class LatexError extends Error {
   override readonly name = "LatexError";
+}
+
+/** The function that draws formulas: its name starts each error. */
+export type Formula = "MathTex" | "Tex";
+
+/** Throws the error of a formula that lonim cannot draw, with the fix. */
+function fail(name: Formula, message: string): never {
+  throw new EngineError({
+    severity: "error",
+    message: `${name}: ${message}`,
+    hint: "each argument and each {{ }} group must be LaTeX that parses alone (MathJax with the TeX packages of docs/api.md); colour parts with setColorByTex",
+    stack: [],
+    related: [],
+  });
 }
 
 /** Manim: at font size 48 one em (10 TeX points) is half a unit. MathJax uses 1000 units per em. */
@@ -103,7 +118,7 @@ function numbers(s: string): number[] {
 }
 
 /** The SVG `transform` attribute as one map (MathJax writes translate, scale and matrix). */
-function transformOf(text: string): Affine {
+function transformOf(formula: Formula, text: string): Affine {
   let m: Affine = [1, 0, 0, 1, 0, 0];
   for (const [, name, args] of text.matchAll(/(\w+)\s*\(([^)]*)\)/g)) {
     const n = numbers(args ?? "");
@@ -115,7 +130,7 @@ function transformOf(text: string): Affine {
     else if (name === "rotate") {
       const a = (x * Math.PI) / 180;
       step = [Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), 0, 0];
-    } else throw new LatexError(`MathJax wrote a transform that lonim cannot read: ${text}`);
+    } else fail(formula, `MathJax wrote a transform that lonim cannot read: ${text}`);
     m = compose(m, step);
   }
   return m;
@@ -136,7 +151,7 @@ function rect(x: number, y: number, w: number, h: number): string {
 }
 
 /** The glyphs of each part, in the order of the parts. */
-function collect(root: LiteElement, count: number, m: Affine): Glyph[][] {
+function collect(name: Formula, root: LiteElement, count: number, m: Affine): Glyph[][] {
   const parts: Glyph[][] = Array.from({ length: count }, () => []);
   let last = 0;
   const glyph = (part: number | undefined, d: string, at: Affine): void => {
@@ -149,7 +164,7 @@ function collect(root: LiteElement, count: number, m: Affine): Glyph[][] {
     const own = /\blonim-(\d+)\b/.exec(attribute(node, "class") ?? "");
     const p = own === null ? part : Number(own[1]);
     const t = attribute(node, "transform");
-    let at = t === undefined ? outer : compose(outer, transformOf(t));
+    let at = t === undefined ? outer : compose(outer, transformOf(name, t));
     switch (node.kind) {
       case "mjx-container":
       case "g":
@@ -199,14 +214,14 @@ function collect(root: LiteElement, count: number, m: Affine): Glyph[][] {
       }
       case "text": {
         const text = node.children.map((c) => ("value" in c ? c.value : "")).join("");
-        throw new LatexError(`the MathJax TeX font has no glyph for ${JSON.stringify(text)}`);
+        fail(name, `the MathJax TeX font has no glyph for ${JSON.stringify(text)}`);
       }
       case "title":
       case "desc":
       case "defs":
         return;
       default:
-        throw new LatexError(`MathJax drew a <${node.kind}>, which lonim cannot draw`);
+        fail(name, `MathJax drew a <${node.kind}>, which lonim cannot draw`);
     }
     for (const child of node.children) walk(child, at, p, nested || node.kind === "svg");
   };
@@ -218,44 +233,48 @@ function collect(root: LiteElement, count: number, m: Affine): Glyph[][] {
  * `\text{…}`. */
 function textMode(s: string): string {
   const pieces = s.split(/(?<!\\)\$/);
-  if (pieces.length % 2 === 0) throw new LatexError(`"${s}" has an odd number of $ signs`);
+  if (pieces.length % 2 === 0) fail("Tex", `"${s}" has an odd number of $ signs`);
   return pieces.map((piece, i) => (i % 2 === 1 ? `{${piece}}` : piece === "" ? "" : `\\text{${piece}}`)).join("");
 }
 
-function body(part: string, text: boolean): string {
-  return text ? textMode(part) : part;
+function body(part: string, name: Formula): string {
+  return name === "Tex" ? textMode(part) : part;
 }
 
 const cache = new Map<string, Glyph[][]>();
 
-/** The glyphs of each part of a formula, at `fontSize`, centred later by the engine. `text`
- * reads the parts as text-mode LaTeX (Tex), else as math (MathTex). A formula that does not
- * parse throws a LatexError that names the part. */
-export function texGlyphs(parts: readonly string[], separator: string, text: boolean, fontSize: number): Glyph[][] {
-  const key = JSON.stringify([parts, separator, text, fontSize]);
+/** The root of the SVG of `latex`, or the message of MathJax when it does not parse. */
+function parse(latex: string): LiteElement | string {
+  try {
+    return convert(latex);
+    // oxlint-disable-next-line lonim/no-catch -- MathJax reports bad LaTeX by throwing; texGlyphs then finds the part that does not parse
+  } catch (e) {
+    if (e instanceof LatexError) return e.message;
+    throw e;
+  }
+}
+
+/** The glyphs of each part of a formula of `name`, at `fontSize`, centred later by the engine.
+ * Tex reads the parts as text-mode LaTeX, MathTex as math. A formula that does not parse throws
+ * an EngineError that names the part. */
+export function texGlyphs(name: Formula, parts: readonly string[], separator: string, fontSize: number): Glyph[][] {
+  const key = JSON.stringify([name, parts, separator, fontSize]);
   const known = cache.get(key);
   if (known !== undefined) return known;
-  const latex = parts.map((p, i) => `\\class{lonim-${String(i)}}{${body(p, text)}}`).join(separator);
-  let root: LiteElement;
-  try {
-    root = convert(latex);
-  } catch (e) {
-    if (!(e instanceof LatexError)) throw e;
+  const root = parse(parts.map((p, i) => `\\class{lonim-${String(i)}}{${body(p, name)}}`).join(separator));
+  if (typeof root === "string") {
     // Name the part that does not parse alone, if one does not.
     for (const [i, p] of parts.entries()) {
-      try {
-        convert(body(p, text));
-      } catch (inner) {
-        if (!(inner instanceof LatexError)) throw inner;
-        const which = parts.length > 1 ? `part ${String(i)}, ` : "";
-        throw new LatexError(`${which}"${p}", does not parse: ${inner.message}`);
-      }
+      const alone = parse(body(p, name));
+      if (typeof alone !== "string") continue;
+      const which = parts.length > 1 ? `part ${String(i)}, ` : "";
+      fail(name, `${which}"${p}", does not parse: ${alone}`);
     }
-    throw new LatexError(`"${parts.join(separator)}" does not parse: ${e.message}`);
+    fail(name, `"${parts.join(separator)}" does not parse: ${root}`);
   }
   const s = fontSize * UNITS_PER_EM_PER_SIZE * 0.001;
   // MathJax's SVG is y down (its root group flips the font's y up): flip it back.
-  const glyphs = collect(root, parts.length, [s, 0, 0, -s, 0, 0]);
+  const glyphs = collect(name, root, parts.length, [s, 0, 0, -s, 0, 0]);
   cache.set(key, glyphs);
   return glyphs;
 }

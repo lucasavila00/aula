@@ -6,6 +6,7 @@ import type { Capabilities } from "@beff/diy";
 import type { FsCapability } from "./capabilities.ts";
 import type { NarrationCue, NarrationChapter } from "./parsers.ts";
 import { Parsers } from "./parsers.ts";
+import { LonimError } from "./problems.ts";
 import { roundEven } from "./progress.ts";
 
 /** Frames per second of the Lottie files. */
@@ -43,11 +44,7 @@ export function parseNarration(json: string): Narration {
 
 /** Reads `narration.meta.json`. */
 export async function readNarration(capabilities: Capabilities<FsCapability>, file: string): Promise<Narration> {
-  try {
-    return parseNarration(await capabilities.fs.readFile(file, "utf8"));
-  } catch (e) {
-    throw new Error(`${file}: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
-  }
+  return parseNarration(await capabilities.fs.readFile(file, "utf8"));
 }
 
 /** Chapter `index`; throws past the last one. */
@@ -88,13 +85,16 @@ export function speechStart(cue: NarrationCue): number {
   return cue.speech_start_frame ?? cue.start_frame;
 }
 
+/** The fix of a cue window that the chapter does not have. */
+const LINE = "give a line of the chapter file";
+
 /** `[start, end)` Lottie frames of local cues `"a-b"` (or `"a"`) of chapter `index`. */
 export function cueWindow(n: Narration, index: number, cues: string, frames: number): [number, number] {
   const dash = cues.indexOf("-");
   const a = dash < 0 ? cues : cues.slice(0, dash);
   const b = dash < 0 ? a : cues.slice(dash + 1);
   const parse = (s: string): number => {
-    if (!/^\s*[0-9]+\s*$/.test(s)) throw new Error(`Cues ${cues} are not numbers`);
+    if (!/^\s*[0-9]+\s*$/.test(s)) throw new LonimError(`Cues ${cues} are not numbers`, LINE);
     return Number(s);
   };
   const first = parse(a);
@@ -102,7 +102,7 @@ export function cueWindow(n: Narration, index: number, cues: string, frames: num
   const list = chapterCues(n, index);
   const start = list[first];
   if (!(first <= last && last < list.length) || !start) {
-    throw new Error(`Cues ${cues} are not in 0-${String(list.length - 1)}`);
+    throw new LonimError(`Cues ${cues} are not in 0-${String(list.length - 1)}`, LINE);
   }
   const frame = (sample: number): number => roundEven((sample / n.sampleRate) * LOTTIE_FPS);
   const f0 = frame(chapterAt(n, index).startFrame);

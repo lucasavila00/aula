@@ -102,6 +102,7 @@ export async function serve(
   const narration = narrator(capabilities);
   const watching = changes(capabilities, options.workspace.root);
   const server = createServer((request, response) => {
+    // oxlint-disable-next-line lonim/no-catch -- the request boundary of lonim web: it answers with the error
     answer(capabilities, options.workspace, narration, watching, request, response).catch((error: unknown) => {
       const message = error instanceof Error ? error.message : String(error);
       capabilities.log.err(`lonim web: ${request.url ?? ""}: ${message}`);
@@ -146,6 +147,7 @@ function narrator(capabilities: Capabilities<KokoroCapability | LocksCapability 
   return {
     speak: (text, speed) => {
       const next = queue.then(() => speak(text, speed));
+      // oxlint-disable-next-line lonim/no-catch -- a failed text fails its own request; the next text still runs
       queue = next.catch(() => undefined);
       return next;
     },
@@ -213,6 +215,7 @@ async function workspaceFile(
   }
   const target = join(root, ...parts);
   if (folder) {
+    // oxlint-disable-next-line lonim/no-catch -- a missing folder is a 404
     const entries = await capabilities.fs.readdir(target, { withFileTypes: true }).catch(() => null);
     if (!entries) notFound(request, response);
     else {
@@ -224,6 +227,7 @@ async function workspaceFile(
     }
     return true;
   }
+  // oxlint-disable-next-line lonim/no-catch -- a missing file is a 404
   const data = await capabilities.fs.readFile(target).catch(() => null);
   if (data) {
     served(target);

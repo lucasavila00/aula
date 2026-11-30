@@ -58,12 +58,6 @@ export function problemsText(capabilities: Capabilities<EngineCapability>, e: un
     .trimEnd();
 }
 
-// A reason for `build`'s stop line: the message of a plain error, the rendered problems.
-function reason(capabilities: Capabilities<EngineCapability>, e: unknown): string {
-  if (e instanceof Problems) return problemsText(capabilities, e);
-  return e instanceof Error ? e.message : String(e);
-}
-
 /** Prints diagnostics rendered, one after the other. */
 function printDiagnostics(
   capabilities: Capabilities<EngineCapability | LogCapability>,
@@ -159,24 +153,10 @@ async function buildChapter(
   if (video !== undefined && lottiePath !== null) {
     let range: [number, number] = [0, built.frames];
     if (options.cues !== undefined) {
-      try {
-        range = cueWindow(narration, index, options.cues, built.frames);
-      } catch (e) {
-        throw new Problems([
-          error(e instanceof Error ? e.message : String(e), { hint: "give a line of the chapter file" }),
-        ]);
-      }
+      range = cueWindow(narration, index, options.cues, built.frames);
       report.windowStart = range[0] / LOTTIE_FPS;
     }
-    try {
-      await capabilities.render.video(lottiePath, video, options.fps, range);
-    } catch (e) {
-      throw new Problems([
-        error(`the render failed: ${e instanceof Error ? e.message : String(e)}`, {
-          hint: "make sure that ffmpeg is on the PATH",
-        }),
-      ]);
-    }
+    await capabilities.render.video(lottiePath, video, options.fps, range);
   }
   return report;
 }
@@ -246,6 +226,7 @@ async function checkFindings(
   let warnings: Diagnostic[];
   try {
     ({ texts: all, warnings } = await textsAndWarnings(capabilities, workspace, project));
+    // oxlint-disable-next-line lonim/no-catch -- check reports the chapter errors as its findings
   } catch (e) {
     if (e instanceof Problems) return { findings: e.diagnostics, open: 0, length: "" };
     throw e;
@@ -330,6 +311,7 @@ function lintFindings(
     targets.map(async (index): Promise<[number, Diagnostic[]]> => {
       try {
         return [index, (await buildChapter(capabilities, workspace, project, index, n.narration)).findings];
+        // oxlint-disable-next-line lonim/no-catch -- lint reports the errors of each chapter, and goes on to the next chapter
       } catch (e) {
         return [index, diagnosticsOf(e)];
       }
@@ -390,15 +372,11 @@ export async function validate(
       findings.push(warning("the narration is older than the text", { hint: `run \`lonim narrate ${project.slug}\`` }));
     }
     if (current && !findings.some(isError)) {
-      try {
-        const n = await narrated(capabilities, project);
-        const results = await lintFindings(capabilities, workspace, project, n, indexes(n.names, []));
-        // Kit warnings come from both passes: keep one of each.
-        const seen = new Set(findings.map(key));
-        findings.push(...results.flatMap(([, f]) => f).filter((d) => !seen.has(key(d))));
-      } catch (e) {
-        findings.push(...diagnosticsOf(e));
-      }
+      const n = await narrated(capabilities, project);
+      const results = await lintFindings(capabilities, workspace, project, n, indexes(n.names, []));
+      // Kit warnings come from both passes: keep one of each.
+      const seen = new Set(findings.map(key));
+      findings.push(...results.flatMap(([, f]) => f).filter((d) => !seen.has(key(d))));
     }
     const errors = findings.filter(isError).length;
     rows.push({ project: project.slug, errors, warnings: findings.length - errors, open });
@@ -449,6 +427,7 @@ async function renderChapters(
               video,
             }),
           };
+          // oxlint-disable-next-line lonim/no-catch -- render reports the error of each chapter as the chapter ends
         } catch (e) {
           return { error: e };
         }
@@ -713,6 +692,7 @@ export async function status(
   const stages = ["open", "narrated", "rendered"];
   const width = Math.max(6, ...projects.map((r) => r.slug.length));
   capabilities.log.out(`${"project".padEnd(width)}  ${stages.map((s) => s.padEnd(8)).join("  ")}  next`);
+  // oxlint-disable-next-line lonim/no-catch -- status shows "error" for a project whose chapters do not load
   const opens = await Promise.all(projects.map((r) => openLines(capabilities, workspace, r).catch(() => null)));
   for (const [i, project] of projects.entries()) {
     const open = opens[i] ?? null;
@@ -749,13 +729,9 @@ export async function build(
   const stop = (step: string, why: string): Problems =>
     new Problems([error(`build ${slug}: stopped at ${step}: ${why}`)]);
   return withProjectLock(capabilities, slug, async () => {
-    const attempt = async <T>(step: string, f: () => Promise<T>): Promise<T> => {
+    const attempt = <T>(step: string, f: () => Promise<T>): Promise<T> => {
       capabilities.log.out(`== ${step}`);
-      try {
-        return await f();
-      } catch (e) {
-        throw stop(step, reason(capabilities, e));
-      }
+      return f();
     };
     await attempt("narrate", () => speak(capabilities, workspace, project));
     if (!(await attempt("check", () => check(capabilities, workspace, project, false)))) {

@@ -47,6 +47,7 @@ const entry = fileURLToPath(new URL("../broken/index.ts", import.meta.url));
 try {
   await loadProjects(capabilities, { root: ROOT, entry, output: "", theme });
   out.push("loaded");
+  // oxlint-disable-next-line lonim/no-catch -- the fixture prints the error for the snapshot
 } catch (e) {
   out.push(e instanceof Problems ? e.diagnostics.map(renderDiagnostic).join("\n") : String(e));
 }

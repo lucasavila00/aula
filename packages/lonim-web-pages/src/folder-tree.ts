@@ -20,6 +20,7 @@ export function folderTree(
     for (const part of parts) {
       try {
         at = await at.getDirectoryHandle(part);
+        // oxlint-disable-next-line lonim/no-catch -- a missing folder is null
       } catch {
         return null;
       }
@@ -36,6 +37,7 @@ export function folderTree(
         const file = await (await parent.getFileHandle(name)).getFile();
         seen.set(path, file.lastModified);
         return await file.text();
+        // oxlint-disable-next-line lonim/no-catch -- a missing file is null
       } catch {
         return null;
       }
@@ -63,6 +65,7 @@ export function folderTree(
               .then(async (parent) =>
                 parent ? (await (await parent.getFileHandle(name)).getFile()).lastModified : null,
               )
+              // oxlint-disable-next-line lonim/no-catch -- a file that went away is null, a change
               .catch(() => null);
             if (now === time) continue;
             paths.push(path);

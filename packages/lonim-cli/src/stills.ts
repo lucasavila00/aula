@@ -119,6 +119,7 @@ export async function pngs(capabilities: Capabilities<FsCapability>, folder: str
   let names: string[];
   try {
     names = await capabilities.fs.readdir(folder);
+    // oxlint-disable-next-line lonim/no-catch -- a missing folder has no PNG files
   } catch {
     return [];
   }
@@ -142,6 +143,7 @@ export async function parallel<T, R>(
     for (let item = items[next++]; item !== undefined; item = items[next++]) {
       try {
         done(item, await task(item));
+        // oxlint-disable-next-line lonim/no-catch -- the other items finish before the first error is thrown
       } catch (e) {
         failures.push(e);
       }

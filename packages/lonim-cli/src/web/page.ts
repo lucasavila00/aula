@@ -4,6 +4,7 @@
 import type { Capabilities } from "@beff/diy";
 
 import type { FsCapability } from "../capabilities.ts";
+import { LonimError } from "../problems.ts";
 
 const APP = new URL("../../web/app/", import.meta.url);
 
@@ -25,16 +26,18 @@ export async function asset(
   capabilities: Capabilities<FsCapability>,
   path: string,
 ): Promise<{ body: Uint8Array; kind: string } | null> {
+  const read = (file: string): Promise<Uint8Array | null> =>
+    // oxlint-disable-next-line lonim/no-catch -- a file that the app does not have is null
+    capabilities.fs.readFile(new URL(file, APP)).catch(() => null);
   if (path === "/") {
-    const body = await capabilities.fs.readFile(new URL("index.html", APP)).catch((error: unknown) => {
-      throw new Error("the web player is not built: run `pnpm --filter lonim-web-node build`", { cause: error });
-    });
+    const body = await read("index.html");
+    if (!body) throw new LonimError("the web player is not built", "run `pnpm --filter lonim-web-node build`");
     return { body, kind: "text/html; charset=utf-8" };
   }
   if (!path.startsWith("/assets/")) return null;
   const name = path.slice("/assets/".length);
   const kind = KINDS.get(name.slice(name.lastIndexOf(".")));
   if (!plain(name) || kind === undefined) return null;
-  const body = await capabilities.fs.readFile(new URL(`assets/${name}`, APP)).catch(() => null);
+  const body = await read(`assets/${name}`);
   return body ? { body, kind } : null;
 }

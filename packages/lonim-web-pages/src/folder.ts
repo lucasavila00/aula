@@ -38,11 +38,13 @@ export function folderFiles(access: FolderAccess): FilesModule {
           access.every(callback, ms);
         });
         button.textContent = `Open another folder (now ${folder.name})`;
+        // oxlint-disable-next-line lonim/no-catch -- a folder that the browser cannot remember is opened again next time
         await access.remember(folder).catch(() => undefined);
         changed();
       };
       button.addEventListener("click", () => {
         void (async () => {
+          // oxlint-disable-next-line lonim/no-catch -- a folder that the browser cannot recall is picked again
           const last = files ? null : await access.recall().catch(() => null);
           if (last && (await access.permitted(last, true))) {
             await open(last);
@@ -54,6 +56,7 @@ export function folderFiles(access: FolderAccess): FilesModule {
             return;
           }
           await open(await picking);
+          // oxlint-disable-next-line lonim/no-catch -- the page's top level: it shows the error
         })().catch((error: unknown) => {
           if (error instanceof DOMException && error.name === "AbortError") return;
           fail(`The folder could not open: ${error instanceof Error ? error.message : String(error)}`);
@@ -66,6 +69,7 @@ export function folderFiles(access: FolderAccess): FilesModule {
           if (await access.permitted(last, false)) await open(last);
           else button.textContent = `Open ${last.name} again`;
         })
+        // oxlint-disable-next-line lonim/no-catch -- a folder that the browser cannot recall is picked with the button
         .catch(() => undefined);
     },
   };

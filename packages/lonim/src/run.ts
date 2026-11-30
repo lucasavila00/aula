@@ -200,6 +200,7 @@ function attempt<T extends { diagnostics: Diagnostic[] }>(file: string, host: Ho
   let run: T;
   try {
     run = f();
+    // oxlint-disable-next-line lonim/no-catch -- the engine host: a chapter's error becomes a diagnostic at its line
   } catch (e) {
     return { ok: false, diagnostics: [diagnosticOf(e, file, host)] };
   }

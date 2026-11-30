@@ -25,7 +25,8 @@ async function ffmpeg(args: readonly string[], input: (stdin: Writable) => Promi
   child.stderr.on("data", (d: string) => (stderr += d));
   const exited = new Promise<void>((resolve, reject) => {
     child.on("error", (e) => {
-      reject(new Error(`cannot run ffmpeg: ${e.message}`));
+      const missing = "code" in e && e.code === "ENOENT";
+      reject(new Error(missing ? "ffmpeg is not on the PATH: install ffmpeg" : `cannot run ffmpeg: ${e.message}`));
     });
     child.on("close", (code, signal) => {
       if (code === 0) resolve();
@@ -33,12 +34,14 @@ async function ffmpeg(args: readonly string[], input: (stdin: Writable) => Promi
     });
   });
   // Awaited below; ffmpeg can fail while the frames are still being drawn.
+  // oxlint-disable-next-line lonim/no-catch -- marks the rejection handled until the await below
   exited.catch(() => undefined);
   // A write after ffmpeg stopped fails; the exit then has the reason.
   child.stdin.on("error", () => undefined);
   let failed: unknown = null;
   try {
     await input(child.stdin);
+    // oxlint-disable-next-line lonim/no-catch -- ffmpeg's exit has the reason of a failed write, so it is awaited first
   } catch (e) {
     failed = e;
   } finally {
@@ -81,6 +84,7 @@ function number(what: string, text: string | undefined): number {
   return n;
 }
 
+/** The message of an error: a renderer error's payload, or the error's message. */
 function payload(e: unknown): string {
   if (e instanceof Error && "payload" in e && typeof e.payload === "string") return e.payload;
   return e instanceof Error ? e.message : String(e);
@@ -89,12 +93,7 @@ function payload(e: unknown): string {
 /** Renders Lottie frames `[from, to)` into an H.264 MP4 at `fps` (sampling the file's frames when
  * `fps` differs from its frame rate). */
 async function video(lottie: string, out: string, fps: number, from: number, to: number): Promise<void> {
-  let player: render.Player;
-  try {
-    player = render.Player.parse(await readFile(lottie));
-  } catch (e) {
-    throw new Error(`${lottie}: ${payload(e)}`, { cause: e });
-  }
+  const player = render.Player.parse(await readFile(lottie));
   await mkdir(path.dirname(out), { recursive: true });
   const step = player.fps() / fps;
   const count = Math.round(Math.max(Math.min(to, player.frames()) - from, 0) / step);
@@ -130,12 +129,7 @@ async function sheets(pngs: readonly string[], folder: string, cols: number, row
     const tiles = await Promise.all(
       batch.map(async (p) => ({ name: path.basename(p, path.extname(p)), png: await readFile(p) })),
     );
-    let image: render.Image;
-    try {
-      image = render.sheet(tiles, cols, rows);
-    } catch (e) {
-      throw new Error(payload(e), { cause: e });
-    }
+    const image = render.sheet(tiles, cols, rows);
     const out = path.join(folder, `sheet-${String(page).padStart(2, "0")}.jpg`);
     await ffmpeg([...rawInput(image.width, image.height), "-i", "-", "-q:v", "3", out], (stdin) =>
       write(stdin, image.rgba),
@@ -165,7 +159,8 @@ async function main(args: readonly string[]): Promise<void> {
 
 try {
   await main(process.argv.slice(2));
+  // oxlint-disable-next-line lonim/no-catch -- the process boundary: the parent reads the message on stderr
 } catch (e) {
-  process.stderr.write(`${e instanceof Error ? e.message : String(e)}\n`);
+  process.stderr.write(`${payload(e)}\n`);
   process.exitCode = 1;
 }

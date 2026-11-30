@@ -167,6 +167,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     const current = video;
     anchor = Math.min(Math.max(seconds, 0), current.duration);
     ended = false;
+    // oxlint-disable-next-line lonim/no-catch -- the app's top level: the player shows the error
     capabilities.build.seek(current.slug, anchor).catch(failed(current));
     schedule();
   };
@@ -243,6 +244,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       chapters.forEach((chapter, index) => {
         if (!chapter.ready || current.requested[index]) return;
         current.requested[index] = true;
+        // oxlint-disable-next-line lonim/no-catch -- the app's top level: the player shows the error
         load(current, index).catch(failed(current));
       });
       if (playing && !running) schedule();
@@ -275,6 +277,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       };
       video = current;
       view.build("running");
+      // oxlint-disable-next-line lonim/no-catch -- the app's top level: the player shows the error
       follow(current).catch(failed(current));
     },
     toggle: () => {
