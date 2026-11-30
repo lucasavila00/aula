@@ -163,7 +163,6 @@ export function Stream(
       .named("Dot"),
   );
   const group = m.VGroup(...dots);
-  dimOk(group); // dots fade in and out by design
   const flow: Flow = { path: m.Polyline(...points), color, opts: { ...opts }, phase: 0.0, visible: true };
   group.addUpdater(
     (g, dt) => {
@@ -206,11 +205,6 @@ A kit knows rules that lonim does not know. Report them with these tools:
 - `m.fail(code, message, { got, allowed })` stops the chapter with a diagnostic at the chapter line. Use a code of the form `E-KIT-<COMPONENT-PROBLEM>`. Give `got` and `allowed`, so that the hint names the near value.
 - `mob.setCheck(fn)` adds a rule on the picture. `lonim lint` calls `fn` on each held still. `fn` returns a string that says the problem, or `null`. A problem is the warning `W-LINT-COMPONENT`. For example, the balance sheet of the example kit reports columns that do not balance.
 - `mob.setRefit(fn)`: `fn(scale, oldCenter, newCenter)` updates the component's own geometry when a layout scales or moves it.
-- Marks tell `lonim lint` what an object is:
-  - `mob.markExempt()`: structural text, such as a title or a note. The label rules skip it.
-  - `mob.markDimOk()`: translucent on purpose. The ghost and duplicate checks skip it.
-  - `mob.markNode()`: a box. Arrows must not cross it, and labels must not straddle it.
-  - `mob.markStrike()`: a strike line that crosses its words on purpose.
 
 <!-- snippet: packages/example-kit/balance_sheet.ts#checkSide -->
 ```ts

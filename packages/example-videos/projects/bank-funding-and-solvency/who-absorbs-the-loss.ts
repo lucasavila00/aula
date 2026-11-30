@@ -396,11 +396,8 @@ export default defineChapter({
     c.show("the clipped contract sheet opens beside the empty rung, showing the same 0");
     const opened = sheetDoc.copy().scale(1.7).nextTo(spots[1], m.LEFT, { buff: 0.3 }).shift(m.mul(m.UP, 0.1));
     opened.submobjects[1].setStroke({ opacity: 0 });
-    // The contract's text gives way to the same 0 as the emptied AT1 rung (one 0, shown
-    // twice on purpose, so it is exempt from the duplicate-label check).
-    const sheetZero = kit
-      .exempt(m.Text("0", { fontSize: 30, color: kit.LOSS, weight: m.BOLD }))
-      .moveTo(opened.submobjects[0]);
+    // The contract's text gives way to the same 0 as the emptied AT1 rung.
+    const sheetZero = m.Text("0", { fontSize: 30, color: kit.LOSS, weight: m.BOLD }).moveTo(opened.submobjects[0]);
     c.play(m.Transform(sheetDoc, opened), m.FadeIn(sheetZero), { runTime: 1 });
     c.say("Tier Two bonds were excluded.");
     c.show("the Tier 2 rung next to it stays solid and full; a ruler shows it whole");

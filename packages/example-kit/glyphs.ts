@@ -56,7 +56,7 @@ export function actor(name: string, color: m.Color, width: number | null, size: 
     .setStroke(color, { width: 2.5, opacity: 1.0 })
     .setFill(color, { opacity: 0.35 });
   label.moveTo(frame);
-  return m.VGroup(frame, label).markNode(true);
+  return m.VGroup(frame, label);
 }
 
 /** A small padlock: the asset cannot be turned into cash now (usual: DIM, scale 1). */

@@ -444,26 +444,6 @@ export class Mobject {
     raw(this).named(name);
     return this;
   }
-  /** Structural text (titles, notes): skipped by the label rules. */
-  markExempt(): this {
-    raw(this).markExempt();
-    return this;
-  }
-  /** Intentionally translucent: skipped by the ghost and duplicate checks. */
-  markDimOk(): this {
-    raw(this).markDimOk();
-    return this;
-  }
-  /** A box that arrows must not cross and labels must not straddle. */
-  markNode(on = true): this {
-    raw(this).markNode(on);
-    return this;
-  }
-  /** A strike line that crosses its words on purpose. */
-  markStrike(): this {
-    raw(this).markStrike();
-    return this;
-  }
 
   // updaters
   /** Runs `f(m, dt)` on every frame while on stage; with `callUpdater`, once now with dt 0. */

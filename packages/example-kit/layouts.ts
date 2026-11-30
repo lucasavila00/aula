@@ -2,12 +2,12 @@
 import { m } from "@beff/lonim";
 
 import { type FiniteNumber, Parsers } from "./parsers.ts";
-import { DIM, EQUITY, INK, LOSS, LOSS_FILL, exempt } from "./palette.ts";
+import { DIM, EQUITY, INK, LOSS, LOSS_FILL } from "./palette.ts";
 
 /** Small corner tag (bottom right, size 15, DIM) marking schematic quantities.
  * Required on illustrative numbers. */
 export function note(text: string): m.Mobject {
-  return exempt(m.Text(text, { fontSize: 15.0, color: DIM }).toCorner(m.DR, { buff: 0.3 }));
+  return m.Text(text, { fontSize: 15.0, color: DIM }).toCorner(m.DR, { buff: 0.3 });
 }
 
 /** A date pinned to the top-right corner (size 19, EQUITY). */
@@ -40,16 +40,15 @@ export function pill(text: string, color: m.Color, size: number, fill: number, p
     .setStroke(color, { width: 2.0, opacity: 1.0 })
     .setFill(color, { opacity: fill });
   label.moveTo(frame);
-  return m.VGroup(frame, label).markNode(true);
+  return m.VGroup(frame, label);
 }
 
-/** A frame: a rounded rectangle node. Usual values: color FAINT, fill 0 (fill opacity), radius 0.14. */
+/** A frame: a rounded rectangle. Usual values: color FAINT, fill 0 (fill opacity), radius 0.14. */
 export function card(width: number, height: number, color: m.Color, fill: number, radius: number): m.Mobject {
   return m
     .RoundedRectangle({ width, height, cornerRadius: radius })
     .setStroke(color, { width: 2.0, opacity: 1.0 })
-    .setFill(color, { opacity: fill })
-    .markNode(true);
+    .setFill(color, { opacity: fill });
 }
 
 /** A card with centred INK text: a bank, an instrument. Usual values: 5.4 x 1.3, size 20.
@@ -60,7 +59,7 @@ export function box(text: string, color: m.Color, width: number, height: number,
     .Text(text, { fontSize: size, color: INK })
     .fitWidth(width - 0.4)
     .moveTo(frame);
-  return m.VGroup(frame, label).markNode(true);
+  return m.VGroup(frame, label);
 }
 
 export interface ChipOptions {

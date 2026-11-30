@@ -151,10 +151,6 @@ interface engine {
     font-size: func() -> f64;
     class-name: func() -> string;
     named: func(name: string);
-    mark-exempt: func();
-    mark-dim-ok: func();
-    mark-node: func(on: bool);
-    mark-strike: func();
     /// Runs JS function `f` (dt) on every frame; with `call-now`, once now with dt 0.
     add-updater: func(f: u32, call-now: bool) -> result<_, diagnostic>;
     clear-updaters: func();
