@@ -29,7 +29,7 @@ pub fn view(header: &str, texts: &[ChapterText]) -> String {
             let at = p.place.as_ref().map(|p| p.to_string()).unwrap_or_default();
             out += &format!("\n### {at}\n");
             for m in &p.moves {
-                let word = m.say.map(|k| head(&p.says[k].text, 40)).unwrap_or_default();
+                let word = head(&p.says[m.say].text, 40);
                 let state = if m.done { "show" } else { "todo" };
                 out += &format!("- line {} {state} \"{word}…\": {}\n", m.place.line, m.note);
             }
@@ -74,7 +74,7 @@ pub fn timeline(narration: &Narration, index: usize, text: &ChapterText) -> Vec<
                 at(p.say_start(k)),
                 say.text
             ));
-            for m in p.moves.iter().filter(|m| m.say == Some(k)) {
+            for m in p.moves.iter().filter(|m| m.say == k) {
                 let state = if m.done { "show" } else { "todo" };
                 out.push(format!(
                     "{:>5} {:6.1}s   {state} {}",

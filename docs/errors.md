@@ -147,8 +147,18 @@ The rows of the chapter break a rule of the [chapter format](./chapters.md).
 
 ### `E-CHAPTER-NO-PARAGRAPH`
 
-- Cause: the chapter has no `paragraph`, or a `say` or `show` comes before the first one.
-- Fix: start each paragraph with `paragraph()`.
+- Cause: the chapter has no `paragraph`, or a `say` or `show` comes before the first one, or a `show` comes between a `paragraph` and its first `say`.
+- Fix: start each paragraph with `paragraph()`, and put each `show` below a `say`. A move starts on the first word of the `say` above it.
+
+<!-- snippet: packages/lonim-cli/src/fixtures/errors/show-first.diagnostic.txt -->
+```text
+error[E-CHAPTER-NO-PARAGRAPH]: show: called before the first say of its paragraph
+ --> packages/lonim-cli/src/fixtures/errors/show-first.ts:8:5
+  |
+8 |     show("the sheet appears", () => {}),
+  |     ^
+  = hint: a move starts on the first word of the say above it: put this show below the first say
+```
 
 ### `E-CHAPTER-EMPTY-PARAGRAPH`
 

@@ -151,8 +151,8 @@ impl Narration {
         serde_json::from_str(json)
     }
 
-    /// Timings estimated from the narration script, without running Kokoro. Lead-ins
-    /// and heading speed follow the narration. Good enough for `check` and `cues`; the
+    /// Timings estimated from the narration script, without running Kokoro. Lead-ins,
+    /// the pauses after each cue and heading speed follow the narration. Good enough for `check` and `cues`; the
     /// real narration replaces it when the video is built.
     pub fn estimate(lines: &[Line]) -> Narration {
         let (mut cues, mut chapters, mut frame) = (Vec::new(), Vec::<Chapter>::new(), 0.0f64);
@@ -181,6 +181,13 @@ impl Narration {
                 end_frame: (frame * ESTIMATE_RATE).round_ties_even() as i64,
                 words: None,
             });
+            if index + 1 < lines.len() {
+                frame += match line.kind {
+                    Kind::Title => 1.7,
+                    Kind::Heading => 1.1,
+                    Kind::Paragraph => 0.25,
+                };
+            }
         }
         let starts: Vec<i64> = chapters.iter().map(|s| cues[s.first_cue].start_frame).collect();
         let end = cues.last().map_or(0, |c| c.end_frame);
@@ -266,6 +273,23 @@ mod tests {
         assert_eq!(n.cues[0].end_frame, ((0.8 + 6.0 / 17.4 / 0.9) * 100.0f64).round() as i64);
         assert_eq!(n.chapter_cues(0).len(), 2);
         assert_eq!(n.chapters[0].end_frame, n.chapters[1].start_frame);
+    }
+
+    #[test]
+    fn the_estimate_pauses_after_each_cue_as_the_narration() {
+        let n = Narration::estimate(&[
+            line("Title.", Kind::Title),
+            line("A heading.", Kind::Heading),
+            line("A bank.", Kind::Paragraph),
+            line("It owes.", Kind::Paragraph),
+        ]);
+        let gap = |i: usize| n.cues[i + 1].start_frame - n.cues[i].end_frame;
+        // 1.7 s after the title (then the heading's 1.4 s lead-in), 1.1 s after a heading,
+        // 0.25 s after a paragraph, none after the last cue; 1 frame of rounding.
+        assert!((gap(0) - 310).abs() <= 1, "{}", gap(0));
+        assert!((gap(1) - 110).abs() <= 1, "{}", gap(1));
+        assert!((gap(2) - 25).abs() <= 1, "{}", gap(2));
+        assert!((n.duration_seconds * 100.0 - n.cues[3].end_frame as f64).abs() <= 1.0);
     }
 
     #[test]

@@ -178,7 +178,7 @@ fn the_text_pass_collects_script_and_storyboard() {
     assert_eq!(p.text(), "A bank owns loans. It owes deposits.");
     assert_eq!(p.moves.len(), 2);
     assert!(p.moves[0].done && !p.moves[1].done);
-    assert_eq!(p.moves[1].say, Some(1));
+    assert_eq!(p.moves[1].say, 1);
     assert_eq!(text.todos().len(), 1);
     assert!(text.place.unwrap().file.ends_with("clock_and_audits.rs"));
 }
@@ -301,4 +301,16 @@ fn brief() {
     });
     let lines = layout(&s);
     assert!(lines.iter().any(|l| l.contains("brief: 'cash' visible")), "{lines:#?}");
+}
+
+#[test]
+fn a_show_before_the_first_say_of_its_paragraph_fails() {
+    let mut t = Chapter::text_pass(1, 2, theme());
+    t.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+    t.paragraph(&here!()).unwrap();
+    t.say(&here!(), "A bank owns loans.").unwrap();
+    t.paragraph(&here!()).unwrap();
+    let error = t.show(&here!(), "the sheet appears").unwrap_err();
+    assert_eq!(error.message, "show: called before the first say of its paragraph");
+    assert!(error.render().contains("put this show below the first say"), "{}", error.render());
 }

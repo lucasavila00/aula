@@ -1,0 +1,6 @@
+error[E-CHAPTER-NO-PARAGRAPH]: show: called before the first say of its paragraph
+ --> packages/lonim-cli/src/fixtures/errors/show-first.ts:8:5
+  |
+8 |     show("the sheet appears", () => {}),
+  |     ^
+  = hint: a move starts on the first word of the say above it: put this show below the first say
