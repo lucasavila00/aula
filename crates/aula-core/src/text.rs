@@ -1,6 +1,7 @@
 //! Text as glyph outlines in the vendored house font, Nunito Sans (SIL OFL, the same
 //! files in `crates/aula-core/fonts/`), shaped with rustybuzz
-//! (kerning on, ligatures off, as Manim's `Text` asks Pango).
+//! (kerning on, ligatures off, as Manim's `Text` asks Pango). `m.Code` uses the same path
+//! with the vendored monospace font, JetBrains Mono (SIL OFL).
 //!
 //! [`text`] makes a [`Kind::Text`] node whose children are one filled shape per glyph,
 //! centred on the origin. Sizes match Manim's `Text(font_size=...)`: [`EM_PER_SIZE`] is
@@ -18,6 +19,7 @@ use crate::path::{Path, Subpath, straight};
 
 static REGULAR: &[u8] = include_bytes!("../fonts/NunitoSans-Regular.ttf");
 static SEMIBOLD: &[u8] = include_bytes!("../fonts/NunitoSans-SemiBold.ttf");
+static MONO: &[u8] = include_bytes!("../fonts/JetBrainsMono-Regular.ttf");
 
 /// Frame units per em, per point of font size. Manim's `T("H", 21)` is 0.2057 units
 /// tall; Nunito Sans caps are 705/1000 em.
@@ -32,6 +34,55 @@ fn face(bold: bool) -> &'static Face<'static> {
         )
     });
     if bold { &faces.1 } else { &faces.0 }
+}
+
+/// The monospace face of `m.Code`.
+pub(crate) fn mono() -> &'static Face<'static> {
+    static FACE: OnceLock<Face<'static>> = OnceLock::new();
+    FACE.get_or_init(|| Face::from_slice(MONO, 0).expect("JetBrains Mono Regular"))
+}
+
+/// The filled style of glyphs in `color`.
+pub(crate) fn glyph_style(color: Color) -> Style {
+    Style { fill: color, fill_opacity: 1.0, stroke: color, stroke_opacity: 1.0, stroke_width: 0.0 }
+}
+
+/// One line shaped in `face` at `scale` (frame units per font unit), its pen starting at
+/// `origin` on the baseline: for each glyph that is not whitespace, the byte index of its
+/// character in `line` and its outline.
+pub(crate) fn shape_line(face: &Face<'_>, line: &str, scale: f64, origin: P) -> Vec<(usize, Path)> {
+    let mut buffer = UnicodeBuffer::new();
+    buffer.push_str(line);
+    // No ligatures; no contextual alternates either, which join `===` in a monospace font.
+    let off = |tag: &[u8; 4]| Feature::new(rustybuzz::ttf_parser::Tag::from_bytes(tag), 0, ..);
+    let features = [off(b"liga"), off(b"calt")];
+    let shaped = rustybuzz::shape(face, &features, buffer);
+    let mut pen = 0.0f64;
+    let mut glyphs = Vec::new();
+    for (info, pos) in shaped.glyph_infos().iter().zip(shaped.glyph_positions()) {
+        let at = info.cluster as usize;
+        let character = line[at..].chars().next().unwrap_or(' ');
+        if !character.is_whitespace() {
+            let mut outline = Outline {
+                scale,
+                origin: [
+                    origin[0] + (pen + pos.x_offset as f64) * scale,
+                    origin[1] + pos.y_offset as f64 * scale,
+                ],
+                subpaths: vec![],
+                current: None,
+            };
+            let id = rustybuzz::ttf_parser::GlyphId(info.glyph_id as u16);
+            if face.outline_glyph(id, &mut outline).is_some() {
+                if let Some(s) = outline.current.take() {
+                    outline.subpaths.push(s);
+                }
+                glyphs.push((at, Path { subpaths: outline.subpaths }));
+            }
+        }
+        pen += pos.x_advance as f64;
+    }
+    glyphs
 }
 
 struct Outline {
@@ -94,53 +145,19 @@ pub fn text(content: &str, size: f64, color: Color, bold: bool) -> Mob {
     let face = face(bold);
     let scale = EM_PER_SIZE * size / face.units_per_em() as f64;
     let line_height = (face.ascender() - face.descender() + face.line_gap()) as f64 * scale;
-    let glyph_style = Style {
-        fill: color,
-        fill_opacity: 1.0,
-        stroke: color,
-        stroke_opacity: 1.0,
-        stroke_width: 0.0,
-    };
-    let mut glyphs = Vec::new();
-    for (row, line) in content.split('\n').enumerate() {
-        let mut buffer = UnicodeBuffer::new();
-        buffer.push_str(line);
-        let features = [Feature::new(rustybuzz::ttf_parser::Tag::from_bytes(b"liga"), 0, ..)];
-        let shaped = rustybuzz::shape(face, &features, buffer);
-        let mut pen = 0.0f64;
-        let baseline = -(row as f64) * line_height;
-        for (info, pos) in shaped.glyph_infos().iter().zip(shaped.glyph_positions()) {
-            let character = line[info.cluster as usize..].chars().next().unwrap_or(' ');
-            if !character.is_whitespace() {
-                let mut outline = Outline {
-                    scale,
-                    origin: [
-                        (pen + pos.x_offset as f64) * scale,
-                        baseline + pos.y_offset as f64 * scale,
-                    ],
-                    subpaths: vec![],
-                    current: None,
-                };
-                let id = rustybuzz::ttf_parser::GlyphId(info.glyph_id as u16);
-                if face.outline_glyph(id, &mut outline).is_some() {
-                    if let Some(s) = outline.current.take() {
-                        outline.subpaths.push(s);
-                    }
-                    glyphs.push(
-                        Mob::new(Kind::Shape, Path { subpaths: outline.subpaths }, glyph_style)
-                            .named("VMobjectFromSVGPath"),
-                    );
-                }
-            }
-            pen += pos.x_advance as f64;
-        }
-    }
+    let style = glyph_style(color);
+    let glyphs: Vec<Mob> = content
+        .split('\n')
+        .enumerate()
+        .flat_map(|(row, line)| shape_line(face, line, scale, [0.0, -(row as f64) * line_height]))
+        .map(|(_, path)| Mob::new(Kind::Shape, path, style).named("VMobjectFromSVGPath"))
+        .collect();
     let info = TextInfo {
         text: content.chars().filter(|c| !c.is_whitespace()).collect(),
         size,
         initial_height: 0.0,
     };
-    let t = Mob::new(Kind::Text(info), Path::default(), glyph_style);
+    let t = Mob::new(Kind::Text(info), Path::default(), style);
     t.node_mut().children = glyphs;
     t.move_to([0.0, 0.0]);
     let height = t.height();

@@ -3,13 +3,13 @@
 
 use aula_core::color::{BLACK, WHITE, YELLOW};
 use aula_core::shapes::ArrowOpts;
-use aula_core::{Mob, P, motion};
+use aula_core::{Color, Mob, P, motion};
 
 use crate::bindings::aula::engine::host;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{
-    Animation, ArrowOptions, EngineConstants, Glyph, GuestMobject, GuestTracker, Mobject,
-    MobjectBorrow,
+    Animation, ArrowOptions, CodeBackground, CodeBlock, CodeSettings, CodeStyle, EngineConstants,
+    Glyph, GuestMobject, GuestTracker, Mobject, MobjectBorrow,
 };
 use crate::{AnimationRes, Callback, color, err, hex, num, pt, run, threw};
 
@@ -47,6 +47,53 @@ pub(crate) fn text(
     let size = num("Text", "fontSize", size)?;
     let c = color("Text", "color", &c)?;
     Ok(wrap(aula_core::text::text(&content, size, c, bold)))
+}
+
+/// Highlighted source code (`m.Code`). An unknown language is plain text and a warning.
+pub(crate) fn code(code: String, o: CodeSettings) -> Result<CodeBlock, Diagnostic> {
+    use aula_core::code::{Background, CodeOptions as Options, Panel};
+    use aula_highlight::Style;
+    let l = "Code";
+    let style = match o.formatter_style {
+        CodeStyle::Dark => Style::Dark,
+        CodeStyle::Light => Style::Light,
+    };
+    let rgb = |[r, g, b]: [u8; 3]| Color::hex(&format!("#{r:02X}{g:02X}{b:02X}"));
+    let pick = |param: &str, c: &Option<String>, default: [u8; 3]| match c {
+        Some(c) => color(l, param, c),
+        None => Ok(rgb(default)),
+    };
+    let options = Options {
+        font_size: num(l, "paragraphConfig.fontSize", o.font_size)?,
+        line_spacing: num(l, "paragraphConfig.lineSpacing", o.line_spacing)?,
+        line_numbers: o.add_line_numbers.then(|| (o.line_numbers_from, rgb(style.gutter()))),
+        background: match o.background {
+            CodeBackground::Rectangle => Background::Rectangle,
+            CodeBackground::Window => Background::Window,
+        },
+        panel: Panel {
+            buff: num(l, "backgroundConfig.buff", o.buff)?,
+            fill: pick("backgroundConfig.fillColor", &o.fill_color, style.panel())?,
+            fill_opacity: num(l, "backgroundConfig.fillOpacity", o.fill_opacity)?,
+            stroke: pick("backgroundConfig.strokeColor", &o.stroke_color, style.border())?,
+            stroke_width: num(l, "backgroundConfig.strokeWidth", o.stroke_width)?,
+            corner_radius: num(l, "backgroundConfig.cornerRadius", o.corner_radius)?,
+        },
+    };
+    let language = o.language.as_deref().map(|name| (name, aula_highlight::language(name)));
+    let warning = match language {
+        Some((name, None)) => Some(format!(
+            "Code: aula has no grammar for the language {name:?}, so the code is plain text; give a language name or file extension that bat knows, such as typescript, rust, python, json or bash"
+        )),
+        _ => None,
+    };
+    let text = aula_core::code::expand_tabs(&code, o.tab_width as usize);
+    let lines: Vec<Vec<(String, Color)>> =
+        aula_highlight::highlight(&text, language.and_then(|(_, g)| g), style)
+            .into_iter()
+            .map(|runs| runs.into_iter().map(|(t, c)| (t, rgb(c))).collect())
+            .collect();
+    Ok(CodeBlock { block: wrap(aula_core::code::code(&lines, &options)), warning })
 }
 
 /// A formula from glyph paths (`m.MathTex`, `m.Tex`).

@@ -13,6 +13,7 @@ crate-type = ["rlib"]
 [dependencies]
 aula-core.workspace = true
 aula-engine.workspace = true
+aula-highlight.workspace = true
 aula-diagnostic.workspace = true
 aula-lottie.workspace = true
 aula-project.workspace = true

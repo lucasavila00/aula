@@ -5,8 +5,8 @@
 //! - [`mobject`]: [`Mob`], a shared handle to a node of the scene tree (points, style,
 //!   children, kind), with Manim's measuring and placing methods (`move_to`,
 //!   `next_to`, `get_top`, ...).
-//! - [`shapes`], [`text`] and [`svg`]: constructors (rectangles, lines, arrows, glyph text,
-//!   formulas from SVG paths).
+//! - [`shapes`], [`text`], [`svg`] and [`code`]: constructors (rectangles, lines, arrows, glyph text,
+//!   formulas from SVG paths, code blocks).
 //! - [`anim`] and [`rate`]: animations (fade, grow, create, transform, `animate`,
 //!   lagged start) and rate functions; [`effects`]: Write, DrawBorderThenFill,
 //!   Circumscribe, Flash, Wiggle.
@@ -15,6 +15,7 @@
 //! origin, y up. Stroke widths are Manim stroke widths (1 = 0.01 units).
 
 pub mod anim;
+pub mod code;
 pub mod color;
 pub mod effects;
 pub mod geometry;

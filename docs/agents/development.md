@@ -27,7 +27,7 @@ pnpm install
 | `packages/web-tests` | The Playwright tests of the web player (private). |
 | `projects` | The example videos (private), one folder for each project, and `index.ts`, which lists them. `skills/example-video/SKILL.md` is the example of a project skill. Refer to [Examples](./examples.md). |
 | `projects/kit` | An example userspace kit (private), and GUIDE.md: the example of a project guide. |
-| `crates/` | The Rust engine (`aula-core`, `aula-engine`, `aula-diagnostic`, `aula-lottie`, `aula-project`), the engine component (`aula-wasm`, with its WIT package `aula:engine`), and the renderer component (`aula-render`, with its WIT package `aula:render`). `.cargo/config.toml` turns on WebAssembly SIMD for both components. |
+| `crates/` | The Rust engine (`aula-core`, `aula-engine`, `aula-diagnostic`, `aula-highlight`, `aula-lottie`, `aula-project`), the engine component (`aula-wasm`, with its WIT package `aula:engine`), and the renderer component (`aula-render`, with its WIT package `aula:render`). `.cargo/config.toml` turns on WebAssembly SIMD for both components. `aula-highlight` highlights the code of `m.Code` with syntect and its pure-Rust regex engine, and the syntaxes and themes of bat from the `two-face` crate. |
 
 ## The pipeline
 
@@ -106,7 +106,7 @@ Two tests examine the determinism on one machine, and CI runs both:
 - `packages/aula-cli/src/reproducibility.test.ts` narrates one sentence two times on the CPU, with two new sessions, and compares the samples and the word timings. `pnpm test` runs it alone, under the heavy lock.
 - `crates/aula-render` draws one frame of the `two-columns` example two times, and compares the pixels.
 
-The font is in `crates/aula-core/fonts/` (SIL OFL).
+The fonts are in `crates/aula-core/fonts/`: Nunito Sans for `Text` and JetBrains Mono for `Code`. Both have the SIL Open Font License (`OFL.txt`, `OFL-JetBrainsMono.txt`).
 
 ## The web app
 
