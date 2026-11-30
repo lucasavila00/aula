@@ -212,10 +212,11 @@ export class Page implements View {
       this.mute.ariaPressed = "false";
       loudness();
     });
+    // A browser that does not allow full screen has no button. In a click, a request that it
+    // allows does not fail.
+    this.fullscreen.hidden = !this.document.fullscreenEnabled;
     this.fullscreen.addEventListener("click", () => {
-      const done = this.document.fullscreenElement ? this.document.exitFullscreen() : this.box.requestFullscreen();
-      // oxlint-disable-next-line aula/no-catch -- the browser can refuse full screen; the button then does nothing
-      done.catch(() => undefined);
+      void (this.document.fullscreenElement ? this.document.exitFullscreen() : this.box.requestFullscreen());
     });
     loudness();
   }

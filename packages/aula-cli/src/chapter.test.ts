@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import os from "node:os";
@@ -37,13 +38,13 @@ function narrate(text: ChapterText) {
 
 // The two-columns example chapter runs in Node on the WebAssembly engine, as `aula web` builds it.
 test("the two-columns chapter compiles to Lottie against a fake narration", async () => {
-  const capabilities = Capabilities.create<FsCapability>({ fs });
+  const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
   const workspace = await findWorkspace(capabilities, ROOT, os.tmpdir());
   // The workspace's theme module, found as cli.ts finds it: the CLI imports no userspace package.
   const themeFile = createRequire(path.join(ROOT, "package.json")).resolve(workspace.theme);
   const { theme } = Parsers.ThemeModule.parse(await import(pathToFileURL(themeFile).href));
   const runner = { ...workspace, theme };
-  const project = pickProject(await loadProjects(capabilities, runner), "two-columns");
+  const project = pickProject(await loadProjects(runner), "two-columns");
 
   const text = await chapterText(capabilities, runner, project, 1);
   expect(text.diagnostics).toEqual([]);

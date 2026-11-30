@@ -2,7 +2,7 @@ import * as esbuild from "esbuild-wasm";
 import { describe, expect, test } from "vitest";
 
 import type { FilesLike } from "../capabilities.ts";
-import { bundle, BundleError, resolvePackage, type Tree } from "./bundle.ts";
+import { type Bundle, bundle, resolvePackage, type Tree } from "./bundle.ts";
 import { original, registerSourceMap } from "./callsites.ts";
 
 /** A checkout in memory. */
@@ -31,11 +31,18 @@ const files = {
   "shared/helper.ts": `export const helper = (x: number): number => {\n  throw new Error("boom " + String(x));\n};\n`,
 };
 
+/** The bundle of `entry`; a Left fails the test. */
+async function bundled(t: Tree, entry: string): Promise<Bundle> {
+  const out = await bundle(esbuild, t, entry, imports);
+  expect(out._tag).toBe("Right");
+  return out._tag === "Right" ? out.right : { code: "", map: "" };
+}
+
 const imports = { "@beff/aula": "https://pages.test/assets/aula.js", "example-kit": "blob:https://pages.test/kit" };
 
 describe("bundle", () => {
   test("follows relative imports, strips types and keeps the import map external", async () => {
-    const out = await bundle(esbuild, tree(files), "videos/index.ts", imports);
+    const out = await bundled(tree(files), "videos/index.ts");
     expect(out.code).toContain(`from "https://pages.test/assets/aula.js"`);
     expect(out.code).toContain(`from "blob:https://pages.test/kit"`);
     expect(out.code).not.toContain("Unused");
@@ -46,7 +53,7 @@ describe("bundle", () => {
   });
 
   test("maps a bundle place back to the original file, line and column", async () => {
-    const out = await bundle(esbuild, tree(files), "videos/index.ts", imports);
+    const out = await bundled(tree(files), "videos/index.ts");
     const lines = out.code.split("\n");
     const line = lines.findIndex((l) => l.includes("throw new Error")) + 1;
     const column = (lines[line - 1] ?? "").indexOf("throw") + 1;
@@ -56,9 +63,12 @@ describe("bundle", () => {
 
   test("a syntax error names the original place", async () => {
     const broken = { ...files, "videos/first.ts": "export default (;\n" };
-    const built = bundle(esbuild, tree(broken), "videos/index.ts", imports);
-    await expect(built).rejects.toThrow(BundleError);
-    await expect(built).rejects.toThrow(/^videos\/first\.ts:1:17: /);
+    expect(await bundle(esbuild, tree(broken), "videos/index.ts", imports)).toMatchInlineSnapshot(`
+      {
+        "_tag": "Left",
+        "left": "videos/first.ts:1:17: Unexpected ";"",
+      }
+    `);
   });
 
   test("a bare import resolves in node_modules, with the package's exports", async () => {
@@ -70,12 +80,15 @@ describe("bundle", () => {
       }),
       "node_modules/@scope/lib/esm/runtime.js": "export const x = 42;\n",
     };
-    const out = await bundle(esbuild, tree(other), "videos/index.ts", imports);
+    const out = await bundled(tree(other), "videos/index.ts");
     expect(out.code).toContain("42");
     const missing = { ...files, "videos/first.ts": `import x from "lodash";\nexport default x;\n` };
-    await expect(bundle(esbuild, tree(missing), "videos/index.ts", imports)).rejects.toThrow(
-      /cannot find the package "lodash"/,
-    );
+    expect(await bundle(esbuild, tree(missing), "videos/index.ts", imports)).toMatchInlineSnapshot(`
+      {
+        "_tag": "Left",
+        "left": "videos/first.ts:1:15: cannot find the package "lodash" in node_modules",
+      }
+    `);
   });
 });
 

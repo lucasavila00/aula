@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -68,7 +69,7 @@ describe("aula CLI", () => {
   });
 
   test("the workspace is the nearest package.json with an aula field; a project is a slug or an index", async () => {
-    const capabilities = Capabilities.create<FsCapability>({ fs });
+    const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
     const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "aula-workspace-")));
     await fs.mkdir(path.join(root, "videos"), { recursive: true });
     await fs.writeFile(
@@ -150,15 +151,15 @@ describe("aula CLI", () => {
     expect(() => cueWindow(n, 1, 3, 75)).toThrowErrorMatchingInlineSnapshot(`[AulaError: Cue 3 is not in 0-2]`);
   });
 
-  test("a narration file that is not valid names the file and the fix", () => {
+  test("a narration file that is not valid: JSON.parse's error, or one that names the file and the fix", () => {
     const file = "output/demo/narration.meta.json";
     expect(() => parseNarration("{", file)).toThrowErrorMatchingInlineSnapshot(
-      `[AulaError: output/demo/narration.meta.json: Expected property name or '}' in JSON at position 1 (line 1 column 2)]`,
+      `[SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)]`,
     );
     expect(() => parseNarration("{}", file)).toThrowErrorMatchingInlineSnapshot(
       `[AulaError: output/demo/narration.meta.json: #0 (chapters) expected array, received: undefined | #1 (cues) expected array, received: undefined | #2 (duration_seconds) expected number, received: undefined | #3 (sample_rate) expected number, received: undefined]`,
     );
-    expect(() => parseNarration("{", file)).toThrow(
+    expect(() => parseNarration("{}", file)).toThrow(
       expect.objectContaining({ hint: "run `aula narrate <project>` to write it again" }),
     );
   });

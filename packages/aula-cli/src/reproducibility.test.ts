@@ -5,6 +5,7 @@
 // heavy lock.
 
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -21,18 +22,13 @@ const MODELS = path.join(userCache(process.platform, os.homedir(), process.env),
 const SENTENCE = "A bank lends the deposits of savers to borrowers, plus interest.";
 
 const capabilities = Capabilities.create<FsCapability | LogCapability | SpawnCapability>({
-  fs,
+  fs: { ...fs, existsSync },
   spawn,
   log: { out: () => undefined, write: () => undefined, err: () => undefined },
 });
 
-const present = await Promise.all(
-  Object.values(FILES).map((file) =>
-    fs.access(path.join(MODELS, "kokoro-v1.0-timestamped", REVISION, file)).then(
-      () => true,
-      () => false,
-    ),
-  ),
+const present = Object.values(FILES).map((file) =>
+  existsSync(path.join(MODELS, "kokoro-v1.0-timestamped", REVISION, file)),
 );
 
 test.skipIf(!present.every(Boolean) && process.env["CI"] === undefined)(

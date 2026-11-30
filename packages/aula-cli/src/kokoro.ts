@@ -46,7 +46,7 @@ async function modelFile(
   file: string,
 ): Promise<Uint8Array> {
   const destination = path.join(folder, file);
-  if (await exists(capabilities, destination)) return capabilities.fs.readFile(destination);
+  if (exists(capabilities, destination)) return capabilities.fs.readFile(destination);
   capabilities.log.err(`Downloading ${file} of Kokoro v1.0`);
   const url = fileUrl(file);
   const response = await fetch(url, { headers: { "User-Agent": "aula" } });
@@ -153,7 +153,10 @@ export function createKokoro(
 ): KokoroLike {
   const folder = path.join(models, "kokoro-v1.0-timestamped", REVISION);
   const read = (file: string): Promise<Uint8Array> => modelFile(capabilities, fetch, folder, file);
-  let loaded: Promise<(text: string, speed: number) => Promise<Speech>> | null = null;
+  // The loaded model. A failed load (a download, the runner) leaves it empty, so the next text
+  // tries again. One load runs at a time: the CLI narrates one text at a time, and `aula web`
+  // queues its texts.
+  let ready: ((text: string, speed: number) => Promise<Speech>) | null = null;
   const load = async (): Promise<(text: string, speed: number) => Promise<Speech>> => {
     const tokenizer = Parsers.KokoroTokenizer.parse(JSON.parse(new TextDecoder().decode(await read(FILES.tokenizer))));
     const voice = voiceOf(tokenizer, await read(FILES.voice));
@@ -167,13 +170,8 @@ export function createKokoro(
   return {
     backend: mlx ? "mlx (narration/kokoro_mlx.py)" : `onnxruntime-node, CPU, ${String(THREADS)} threads`,
     speak: async (text, speed) => {
-      // A failed load (a download, the runner) is tried again on the next text.
-      // oxlint-disable-next-line aula/no-catch -- a failed load is tried again on the next text
-      loaded ??= load().catch((e: unknown) => {
-        loaded = null;
-        throw e;
-      });
-      return (await loaded)(text, speed);
+      ready ??= await load();
+      return ready(text, speed);
     },
   };
 }

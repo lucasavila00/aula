@@ -19,11 +19,22 @@ const folders = (): Promise<IDBObjectStore> =>
     });
   });
 
+/** The folder that the viewer picks, or null when the viewer closes the picker. */
+async function pick(): Promise<FileSystemDirectoryHandle | null> {
+  try {
+    return await window.showDirectoryPicker({ mode: "read" });
+    // oxlint-disable-next-line aula/no-catch -- a platform adapter: showDirectoryPicker reports a closed picker only by a rejection
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") return null;
+    throw error;
+  }
+}
+
 startApp(
   window,
   { narrator: { kind: "webgpu" } },
   folderFiles({
-    pick: () => ("showDirectoryPicker" in window ? window.showDirectoryPicker({ mode: "read" }) : null),
+    pick: () => ("showDirectoryPicker" in window ? pick() : null),
     recall: async () => {
       const request = (await folders()).get("last");
       return new Promise((resolve) => {
