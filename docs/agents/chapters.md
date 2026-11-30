@@ -6,7 +6,6 @@ A chapter is one part of a project, in one module. It holds the spoken script, t
 
 ## The chapter module
 
-<!-- snippet: projects/first-video/double-the-side.ts -->
 ```ts
 import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 

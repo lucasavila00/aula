@@ -51,7 +51,6 @@ The Pages build is published on each push to `main`. It needs a browser with the
 
 The request body:
 
-<!-- snippet: packages/aula-cli/src/web/types.ts#SpeakRequest -->
 ```ts
 /** `POST /speak`: the text to speak, and its speed (1 is normal; headings use 0.9). */
 export interface SpeakRequest {
@@ -62,7 +61,6 @@ export interface SpeakRequest {
 
 The answer:
 
-<!-- snippet: packages/aula-cli/src/web/types.ts#SpeechWord,SpeakAnswer -->
 ```ts
 /** One spoken word: its text, its character offset in the text, and its start and end in
  * seconds from the start of the audio. */

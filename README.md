@@ -13,7 +13,6 @@ aula is the tool that a coding agent uses to make narrated explainer videos. You
 
 The agent writes chapters such as this one.
 
-<!-- snippet: projects/first-video/double-the-side.ts -->
 ```ts
 import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 

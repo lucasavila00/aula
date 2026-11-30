@@ -4,7 +4,6 @@ A kit is a userspace package of components, a palette and a `theme`. aula ships 
 
 A kit imports `m` from `@beff/aula`, as a chapter does. It exports one namespace object, as `example-kit` exports `kit`:
 
-<!-- snippet: projects/kit/index.ts -->
 ```ts
 // The example kit: one namespace object, `kit`, like `m` of @beff/aula. A chapter writes
 // `import { kit } from "example-kit"` and `kit.BalanceSheet(...)`.
@@ -21,7 +20,6 @@ A component is an exported function that returns a Mobject. Its optional argumen
 2. Write one defaults object with the default values.
 3. Merge the argument over the defaults: `{ ...DEFAULTS, ...given }`. TypeScript checks the options in the chapter.
 
-<!-- snippet: projects/kit/glyphs.ts#FigureOptions,FIGURE,figure -->
 ```ts
 export interface FigureOptions {
   color: m.Color;
@@ -69,7 +67,6 @@ Names follow Manim: functions and methods are camelCase. A component starts with
 
 A component with methods is its group with the methods added: `Object.assign(group, methods)`. It works as a Mobject, and it has the `methods`. TypeScript checks the names. Type the methods with an exported type:
 
-<!-- snippet: projects/kit/flows.ts#StreamComponent,Stream -->
 ```ts
 /** A stream of dots: the methods of `Stream`. */
 export type StreamComponent = m.Mobject & {
@@ -133,7 +130,6 @@ export function Stream(points: m.Point[], color: m.Color, given: Partial<StreamO
 
 A layout, such as the `recap` of the example kit, scales and moves a component's drawing. It does not tell the component. A component that keeps numbers about its geometry reads them again from its drawing. The example kit's `follower` compares one part with its last place and size:
 
-<!-- snippet: projects/kit/follow.ts#follower -->
 ```ts
 /** A function that compares `anchor` (a part that only a scale or a move changes, such as a
  * floor line) with the last call. When the anchor was scaled and moved (a recap, a shift),
@@ -162,7 +158,6 @@ A kit knows rules that aula does not know. Report them with these tools:
 
 - `throw new Error(message)` stops the chapter. The diagnostic is an error at the chapter line, with the message and the kit frames. Name the function, the wrong value and the rule in the message. Check only what the types cannot say: TypeScript checks the types of the arguments. For example, a recap must hold its objects in its columns, and each panel must stay readable:
 
-<!-- snippet: projects/kit/recap.ts#columns -->
 ```ts
 const held = columns.reduce((a, c) => a + c, 0);
 if (held !== n) {
@@ -184,7 +179,6 @@ aula checks only the structure of the chapters and the timing of their moves. A 
 - A rule on the text is a paragraph check. `paragraph(check)` takes one function. aula calls it one time, when the rows are complete, with the paragraph and the chapter text, and reports the findings that it returns. `aula check` prints each finding with its `file:line:col`.
 - A rule on the picture reports from a move with `s.warn(message, at?)`. It reads the Mobjects that the kit made. `aula check` prints it.
 
-<!-- snippet: packages/aula/src/engine.ts#Finding,Check -->
 ```ts
 /** One kit finding: a warning that `aula check` prints. */
 export interface Finding {
@@ -203,7 +197,6 @@ The paragraph is a `CheckedParagraph`: its place, its index, its says and its mo
 
 The framework package `@beff/aula-method` has one set of editorial rules, with the steps of [its skill](../../packages/aula-method/SKILL.md) and [its rules](../../packages/aula-method/RULES.md). Its `paragraph` takes the notes of the paragraph:
 
-<!-- snippet: packages/aula-method/src/index.ts#ParagraphNotes,paragraph -->
 ```ts
 /** The notes of one paragraph. */
 export interface ParagraphNotes {
@@ -238,7 +231,6 @@ A chapter writes `paragraph({ sources, mechanism, labels })` in place of the cor
 
 A kit adds its own rules in code. It exports its own `paragraph`, which gives the method's `paragraph` a check. The check calls `findings` and adds findings, or removes them. The method has no settings. The example kit adds its accounting rule:
 
-<!-- snippet: projects/kit/paragraph.ts#paragraph -->
 ```ts
 /** A paragraph with its notes: the method's checks and the accounting rule. */
 export function paragraph(notes: ParagraphNotes): Row {
@@ -252,7 +244,6 @@ A chapter of the example videos writes `kit.paragraph({ sources, mechanism, labe
 
 The engine draws the chrome: the title card, the chapter cards and the docked heading. The `theme` gives their colours and text sizes. The `theme` field of the workspace's `aula` config names the module that exports it. Refer to [Getting started](./getting-started.md#configure-the-workspace).
 
-<!-- snippet: projects/kit/palette.ts#theme -->
 ```ts
 /** The chrome the engine draws (title card, chapter card, docked heading). The root
  * package.json names this package as the "theme" of the aula config. */
@@ -281,7 +272,6 @@ Keep one meaning for each colour in all projects. Write the meanings in the pale
 
 Kit tests use [Vitest](https://vitest.dev). A component needs no chapter, so most tests need no setup:
 
-<!-- snippet: projects/kit/recap.test.ts -->
 ```ts
 import { expect, test } from "vitest";
 import { m } from "@beff/aula";
@@ -312,7 +302,6 @@ test("a sheet follows its recap panel", () => {
 
 To test a full chapter, call `readChapter(project, number, { theme })` from `@beff/aula`, as the CLI does. It needs no narration and no files, and it calls no move. It gives `{ ok, diagnostics, value }`: `value` is the chapter's text. To draw the chapter, call `renderChapter(project, number, { theme, metaJson })` with a narration meta, for example `estimateNarration` of `@beff/aula/text`:
 
-<!-- snippet: packages/doc-examples/chapter.test.ts#test -->
 ```ts
 import { expect, test } from "vitest";
 import { readChapter } from "@beff/aula";

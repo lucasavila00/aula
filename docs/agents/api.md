@@ -13,7 +13,6 @@ Classes keep their Manim names. Snake_case names become camelCase.
 - Keyword arguments go in one last object, with Manim's names in camelCase.
 - An omitted argument has Manim's default.
 
-<!-- snippet: packages/doc-examples/api.test.ts#calls -->
 ```ts
 const circle = m.Circle({ radius: 1 }).setFill(m.YELLOW, { opacity: 0.5 });
 const label = m.Text("cash", { fontSize: 24, color: m.WHITE }).nextTo(circle, m.UP, { buff: 0.1 });
@@ -26,7 +25,6 @@ const animations = [m.FadeIn(group, { shift: m.UP }), m.GrowArrow(arrow)];
 
 A point has two numbers: `[x, y]`. JavaScript has no operators for arrays, so `m.add`, `m.sub`, `m.mul`, `m.norm` and `m.lerp` are functions.
 
-<!-- snippet: packages/doc-examples/api.test.ts#points -->
 ```ts
 const a: m.Point = [1, 2];
 const b = m.add(a, m.mul(m.RIGHT, 3)); // [4, 2]
@@ -38,7 +36,6 @@ const length = m.norm(m.sub(b, a)); // 3
 
 `mob.animate`, `mob.width`, `mob.height` and `mob.submobjects` work as in Manim. `mob.animate({ rateFunc })` sets the options of the animation. `addUpdater`, `ValueTracker` and `alwaysRedraw` work as in Manim.
 
-<!-- snippet: packages/doc-examples/api.test.ts#animate -->
 ```ts
 const dot = m.Dot([0, 0]);
 const move = dot.animate.shift(m.RIGHT).setColor(m.YELLOW);
@@ -50,7 +47,6 @@ const grow = level.animate.setValue(2);
 
 `m.settle(...animations)` plays animations to their end at once, off stage. Use it to set up a state with the same code as a move. It is not in Manim.
 
-<!-- snippet: packages/doc-examples/api.test.ts#settle -->
 ```ts
 const box = m.Square({ sideLength: 1 });
 m.settle(box.animate.moveTo([2, 0]));
@@ -63,7 +59,6 @@ m.settle(box.animate.moveTo([2, 0]));
 - `getPartByTex`, `getPartsByTex`, `indexOfPart`, `indexOfPartByTex`, `setColorByTex` and `setColorByTexToColorMap` work as in Manim. A part matches when its LaTeX contains the text. Give `{ substring: false }` or `{ caseSensitive: false }` to change this.
 - `m.TransformMatchingTex(a, b)` morphs each part of `a` into the part of `b` that has the same LaTeX. The other parts fade out or fade in. At the end, `b` takes the place of `a`.
 
-<!-- snippet: packages/doc-examples/api.test.ts#formulas -->
 ```ts
 const pythagoras = m.MathTex("a^2", "+", "b^2", "=", "c^2", { fontSize: 60 });
 pythagoras.setColorByTex("c", m.YELLOW);
