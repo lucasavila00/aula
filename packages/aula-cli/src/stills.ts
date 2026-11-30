@@ -59,8 +59,12 @@ export interface Still {
   seconds: number;
 }
 
-/** One still per move of every chapter (`texts`, chapter 1 first), just before the next move
- * starts (the move has stopped); the title card gets one at 60 % of its speech. */
+/** How long before the next move a move's still is: less than one frame at 5 fps. */
+const BEFORE = 0.15;
+
+/** One still per move of every chapter (`texts`, chapter 1 first), at the move's end state: just
+ * before the next move of the chapter starts, or before the end of the chapter. The title card
+ * gets one at 60 % of its speech. */
 export function stillTimes(narration: Narration, texts: readonly ChapterText[]): Still[] {
   const rate = narration.sampleRate;
   const stills: Still[] = [];
@@ -80,23 +84,22 @@ export function stillTimes(narration: Narration, texts: readonly ChapterText[]):
   for (const [n, text] of texts.entries()) {
     const chapter = n + 1;
     const cues = chapterCues(narration, chapter);
-    for (const [k, p] of text.paragraphs.entries()) {
+    const moves = text.paragraphs.flatMap((p, k) => {
       const cue = cues[k + 1];
-      if (!cue) break;
-      const end = cue.end_frame / rate;
-      const at = p.moves.map((m) => sampleAt(cue, moveStart(p, m)) / rate);
-      for (const [i, m] of p.moves.entries()) {
-        const t = at[i] ?? end;
-        const following = at[i + 1] ?? end;
-        stills.push({
-          name: `L${String(m.place.line).padStart(4, "0")}`,
-          chapter,
-          cue: k + 1,
-          place: m.place,
-          note: m.note,
-          seconds: Math.max(t + 0.2, Math.min(t + 1.5, following - 0.15)),
-        });
-      }
+      if (!cue) return [];
+      return p.moves.map((m) => ({ m, cue: k + 1, start: sampleAt(cue, moveStart(p, m)) / rate }));
+    });
+    const end = (narration.chapters[chapter]?.endFrame ?? 0) / rate;
+    for (const [i, { m, cue, start }] of moves.entries()) {
+      const next = moves[i + 1]?.start ?? end;
+      stills.push({
+        name: `L${String(m.place.line).padStart(4, "0")}`,
+        chapter,
+        cue,
+        place: m.place,
+        note: m.note,
+        seconds: Math.max(start, next - BEFORE),
+      });
     }
   }
   return stills;

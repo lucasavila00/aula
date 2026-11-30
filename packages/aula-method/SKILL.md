@@ -37,7 +37,7 @@ The roles are a default. The coordinator can also take the writer, animator and 
 | `aula script <project>` | The narration text, with the line of each paragraph. |
 | `aula timeline <project> [<chapter> ...]` | The storyboard header, then each metaphor, `say` and move, with its line, its second and its note. |
 | `aula narrate <project>` | The narration audio and the real word times. It does nothing when the narration of the current text exists. |
-| `aula preview <project> <folder> [<chapter>[:<line>] ...]` | Pictures at 5 fps: for each chapter a folder with `moves.md`, one still for each move and contact sheets. `<chapter>:<line>` draws only the paragraph that holds that line. |
+| `aula preview <project> <folder> [<chapter>[:<line>] ...]` | Pictures at 5 fps: for each chapter a folder with `moves.md`, one still for each move (its end state, just before the next move) and contact sheets. `<chapter>:<line>` draws only the paragraph that holds that line. |
 | `aula web` | A local page that plays each video in a browser, with its narration. It builds a chapter again when its files change. A move with no animation holds its picture. The person watches the video here. |
 | `aula render <project> <file.mp4>` | An MP4 file of the video and its subtitles, only when a file is necessary. It stops on an error or an open move. |
 

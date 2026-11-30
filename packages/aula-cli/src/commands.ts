@@ -159,8 +159,8 @@ export async function narrate(
 interface Drawn {
   ok: boolean;
   findings: Diagnostic[];
-  /** With a paragraph window, the chapter time where the video starts. */
-  windowStart: number | null;
+  /** When it drew, the chapter times where the video starts and ends. */
+  window: [number, number] | null;
 }
 
 /** Runs the code of chapter `index` with every check and, with `options`, draws it at
@@ -182,14 +182,12 @@ async function drawChapter(
     lottiePath: options === null ? null : options.lottie,
   });
   const findings = await withSources(capabilities, workspace.root, built.diagnostics);
-  const drawn: Drawn = { ok: built.ok, findings, windowStart: null };
+  const drawn: Drawn = { ok: built.ok, findings, window: null };
   if (!built.ok) return drawn;
   if (options === null) return drawn;
-  let range: [number, number] = [0, built.frames];
-  if (options.cue !== null) {
-    range = cueWindow(narration, index, options.cue, built.frames);
-    drawn.windowStart = range[0] / LOTTIE_FPS;
-  }
+  const range: [number, number] =
+    options.cue === null ? [0, built.frames] : cueWindow(narration, index, options.cue, built.frames);
+  drawn.window = [range[0] / LOTTIE_FPS, range[1] / LOTTIE_FPS];
   await capabilities.fs.mkdir(path.dirname(options.video), { recursive: true });
   await capabilities.render.video(options.lottie, options.video, options.fps, range);
   return drawn;
@@ -377,7 +375,7 @@ export async function preview(
   await capabilities.fs.mkdir(work, { recursive: true });
   try {
     for (const job of jobs) await capabilities.fs.rm(job.out, { recursive: true, force: true });
-    const windows = new Map<string, number>();
+    const windows = new Map<string, [number, number]>();
     const stopped: Diagnostic[] = [];
     await withHeavy(capabilities, () =>
       parallel(jobs, capabilities.env.parallelism, async (job) => {
@@ -385,7 +383,7 @@ export async function preview(
         const options = { fps: PREVIEW_FPS, video: job.video, lottie, cue: job.cue };
         const drawn = await drawChapter(capabilities, workspace, project, job.index, n, options);
         if (!drawn.ok) stopped.push(...drawn.findings);
-        windows.set(job.out, drawn.windowStart ?? 0);
+        if (drawn.window) windows.set(job.out, drawn.window);
       }),
     );
     if (stopped.length) {
@@ -396,11 +394,13 @@ export async function preview(
     for (const job of jobs) {
       capabilities.log.out(job.video);
       // A paragraph starts at the first animation at or after its cue.
-      const offset = windows.get(job.out) ?? 0;
+      const [offset, stop] = windows.get(job.out) ?? [0, 0];
       const start = chapterStart(n, job.index) + offset;
+      // The next move can be after the video (a paragraph window): then the still is its last frame.
+      const last = stop - offset - 1 / PREVIEW_FPS;
       const mine = stills
         .filter((still) => still.chapter === job.index && (job.cue === null || still.cue === job.cue))
-        .map((still) => ({ ...still, seconds: still.seconds - start }));
+        .map((still) => ({ ...still, seconds: Math.min(still.seconds - start, last) }));
       const inside = (name: string): string => path.join(job.out, name);
       const frames = await grab(capabilities, job.video, mine, inside("stills"), capabilities.env.parallelism);
       const moves = mine.map((still) => {
