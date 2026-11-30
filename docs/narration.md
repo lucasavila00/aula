@@ -16,16 +16,9 @@ The narration speaks the title, then for each chapter its heading and its paragr
 
 You need no API key.
 
-## Speed and voice
-
-- On Apple Silicon, Kokoro runs on the GPU with MLX. It is approximately five times faster than real time.
-- On other machines, Kokoro runs on the CPU. On Apple Silicon, the CPU is approximately as fast as real time.
-
-Headings use speed 0.9, with a lead-in and a chapter pause. The body uses speed 1.0. A new paragraph adds a short pause.
-
 ## Word timings
 
-lonim gives each word of a `say` a start time, from the durations that Kokoro reports. `lonim narrate`, `lonim web` and the web app use the same word times. The engine starts the move of each `say` on the first word of that `say`. Refer to [Chapters](./chapters.md#timing-on-spoken-words).
+lonim gives each word of a `say` a start time. The engine starts the move of each `say` on the first word of that `say`. Refer to [Chapters](./chapters.md#timing-on-spoken-words).
 
 Before narration, `lonim check`, `lonim timeline` and `lonim web` estimate the word times from the text, at approximately 17 characters a second.
 
@@ -35,7 +28,7 @@ The text of `say` is the spoken text, and the narration reads it as it is. Write
 
 ## Reproducibility
 
-The CPU narration gives the same samples and word times on each run on one machine. The MLX path is faster, but it is not the reference. Text uses a font that lonim includes (Nunito Sans), so the frames do not depend on the fonts of the machine.
+The CPU narration gives the same audio and word times on each run on one machine. Refer to [Development](./development.md#the-narration). Text uses a font that lonim includes (Nunito Sans), so the frames do not depend on the fonts of the machine.
 
 ## Locks
 

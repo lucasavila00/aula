@@ -4,8 +4,8 @@ The `lonim` command is in `@beff/lonim-cli`. Run it in a workspace as `pnpm loni
 
 ## Arguments
 
-- `<project>` is the slug of a project's title, such as `bank-funding-and-solvency`, or its index in the list that the entry module exports.
-- `<chapter>` is a chapter name, such as `02-how-a-run-feeds-itself` (its number and the slug of its heading), or its number. Chapter 0 is the title card.
+- `<project>` is the slug of a project's title, such as `first-video`, or its index in the list that the entry module exports.
+- `<chapter>` is a chapter name, such as `01-double-the-side` (its number and the slug of its heading), or its number. Chapter 0 is the title card.
 
 Each command reads the project's modules and writes only to its output folder, `<output>/<slug>/`. A command exits with code 0 when it finds no problem, and with code 1 when it finds a problem or cannot run.
 
@@ -38,7 +38,7 @@ Each command reads the project's modules and writes only to its output folder, `
 3. `lint`: refer to [lint](#lint). It fails on each open move (`E-CHAPTER-OPEN-MOVE`).
 4. `render`: refer to [render](#render).
 
-The output is `video.mp4`. Each step prints a line `== <step> (<time> elapsed)`.
+The output is `video.mp4`. Each step prints a line `== <step>`.
 
 ## validate
 
@@ -46,16 +46,16 @@ The output is `video.mp4`. Each step prints a line `== <step> (<time> elapsed)`.
 
 ## check
 
-`check` validates the structure of the chapters and the timing of their moves. It needs no narration: without one, it estimates the timings from the text.
+`check` validates the structure of the chapters and the timing of their moves. These rules are part of lonim and apply to every video. It needs no narration: without one, it estimates the timings from the text.
 
 - Each chapter has a metaphor.
 - Each paragraph has a minimum of one move.
 - Moves of one paragraph are a minimum of 1.2 seconds apart.
 - The narration is the chapters' current text.
 
-Style rules belong to the kit. A kit reports them from a paragraph check or with `s.warn`, and `check` and `lint` print them (`W-KIT-*`). Refer to [Kits](./kits.md#editorial-rules).
+A kit can add its own rules. It reports them from a paragraph check or with `s.warn`, and `check` and `lint` print them (`W-KIT-*`). Refer to [Kits](./kits.md#editorial-rules).
 
-It prints the narration length (4 to 6 minutes is a target, not a rule) and the number of open moves (a `show` with no move function). It fails on any finding. Refer to [Errors](./errors.md#check-warnings).
+It prints the narration length and the number of open moves (a `show` with no move function). It fails on any finding. Refer to [Errors](./errors.md#check-warnings).
 
 ## lint
 
