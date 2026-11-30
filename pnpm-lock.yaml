@@ -138,22 +138,6 @@ importers:
       '@beff/lonim':
         specifier: workspace:*
         version: link:../lonim
-    optionalDependencies:
-      '@beff/lonim-render-darwin-arm64':
-        specifier: workspace:*
-        version: link:../lonim-render-darwin-arm64
-      '@beff/lonim-render-linux-arm64':
-        specifier: workspace:*
-        version: link:../lonim-render-linux-arm64
-      '@beff/lonim-render-linux-x64':
-        specifier: workspace:*
-        version: link:../lonim-render-linux-x64
-
-  packages/lonim-render-darwin-arm64: {}
-
-  packages/lonim-render-linux-arm64: {}
-
-  packages/lonim-render-linux-x64: {}
 
   packages/lonim-web-node:
     dependencies:

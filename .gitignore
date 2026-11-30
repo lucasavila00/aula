@@ -10,12 +10,10 @@ node_modules/
 .pnpm-store/
 # The output folder of the examples ("output" in package.json).
 output/
-# The engine component (jco output) and the Beff validators, made by `pnpm install`.
+# The engine and renderer components (jco output) and the Beff validators, made by `pnpm install`.
 generated/
 # The compiled npm packages (`pnpm --filter <package> build`).
 dist/
-# The native tool binaries copied into the per-platform packages at release.
-packages/lonim-render-*/bin/
 # Playwright results of the web tests.
 packages/web-tests/test-results/
 packages/web-tests/playwright-report/

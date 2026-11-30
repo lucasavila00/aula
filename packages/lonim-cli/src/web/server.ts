@@ -25,7 +25,6 @@ import type { Capabilities } from "@beff/diy";
 
 import type {
   ClockCapability,
-  EnvCapability,
   FsCapability,
   LocksCapability,
   LogCapability,
@@ -40,7 +39,7 @@ import { watcher } from "./reload.ts";
 import type { ChangeEvent, Folders, SpeakAnswer } from "./types.ts";
 
 type WebCapabilities = Capabilities<
-  ClockCapability | EnvCapability | FsCapability | LocksCapability | LogCapability | SpawnCapability | WatchCapability
+  ClockCapability | FsCapability | LocksCapability | LogCapability | SpawnCapability | WatchCapability
 >;
 
 /** The change events: the open `GET /changes` streams, and the folders of the files served. */
@@ -129,7 +128,7 @@ export async function serve(
 /** The narration: one Kokoro process, started on the first request; one text at a time,
  * each under the heavy lock, so other heavy jobs can run between two texts. */
 function narrator(
-  capabilities: Capabilities<EnvCapability | FsCapability | LocksCapability | LogCapability | SpawnCapability>,
+  capabilities: Capabilities<FsCapability | LocksCapability | LogCapability | SpawnCapability>,
   folder: string,
 ): { speak(text: string, speed: number): Promise<SpeakAnswer>; close(): Promise<void> } {
   let speaker: Speaker | null = null;

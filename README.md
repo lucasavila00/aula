@@ -8,7 +8,7 @@ lonim makes narrated explainer videos from TypeScript scenes. A scene holds the 
 - **Manim names**: everything Manim is `m.<ManimName>`: `m.Circle`, `m.FadeIn`, `m.UP`. If you know Manim, you know the API. Refer to [API](./docs/api.md).
 - **Agent-first**: each `say`, `show` and `todo` is on its own line, so `grep` prints the script. Every problem is a diagnostic with a stable code and a `file:line:col` address. `--json` gives the same diagnostics as data. Refer to [Errors](./docs/errors.md).
 - **Checks for teaching**: `lonim check` and `lonim lint` find moves that come too close, objects that show too briefly, overlaps and late moves. A kit adds its own rules, for example labels that repeat the narration. They draw no frames.
-- **Reproducible**: the engine is Rust, compiled to a WebAssembly component. A native tool draws the Lottie frames on the CPU. The CPU paths of narration and rendering give the same output on each run.
+- **Reproducible**: the engine and the renderer are Rust, compiled to WebAssembly components. The renderer draws the Lottie frames on the CPU. The CPU paths of narration and rendering give the same output on each run.
 - **Your own kit**: lonim has no domain components. Each workspace writes a kit of plain functions. Refer to [Kits](./docs/kits.md).
 
 ## Example

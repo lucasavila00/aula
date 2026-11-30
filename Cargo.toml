@@ -1,8 +1,9 @@
 # The Rust engine of lonim: one workspace, one crate per responsibility.
 # Crates: lonim-core (shapes, text, animations), lonim-engine (narration clock,
 # audits, house theme), lonim-diagnostic (the one error format), lonim-lottie (a scene run -> Lottie),
-# lonim-render (the native tool: Lottie -> frames with velato + vello_cpu, MP4, stills,
-# contact sheets, locks).
+# lonim-render (the renderer component: Lottie -> frames with velato + vello_cpu, contact
+# sheets).
+# lonim-wasm (the engine component).
 [workspace]
 resolver = "3"
 members = ["crates/*"]
@@ -18,7 +19,6 @@ license = "MIT"
 lonim-core = { path = "crates/lonim-core" }
 lonim-diagnostic = { path = "crates/lonim-diagnostic" }
 lonim-engine = { path = "crates/lonim-engine" }
-lonim-lock = { path = "crates/lonim-lock" }
 lonim-project = { path = "crates/lonim-project" }
 lonim-lottie = { path = "crates/lonim-lottie" }
 rustybuzz = "0.20"

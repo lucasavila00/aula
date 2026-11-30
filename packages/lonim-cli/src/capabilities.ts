@@ -1,5 +1,5 @@
 // The DIY capabilities of the lonim tools: every effect (files, time, child processes, the
-// native tool and its locks, the engine) is a service that `cli.ts` provides once
+// renderer, the locks, the engine) is a service that `cli.ts` provides once
 // (src/providers.ts) and tests replace with plain fakes.
 
 import type { Capability } from "@beff/diy";
@@ -52,26 +52,14 @@ export interface LocksLike {
 }
 export type LocksCapability = Capability<"locks", LocksLike>;
 
-/** What the native tool reports for a video. */
-export interface VideoReport {
-  frames: number;
-  /** Seconds drawing frames. */
-  raster: number;
-  /** Seconds encoding. */
-  encode: number;
-}
-
-/** The native tool `lonim-render`: Lottie to MP4 and PNG, contact sheets. */
-export interface NativeLike {
-  /** Builds the tool (once per process). */
-  ensure(): Promise<void>;
-  /** Renders Lottie frames `[from, to)` (default all) into an H.264 MP4 at `fps`. */
-  renderVideo(lottiePath: string, out: string, fps: number, range?: readonly [number, number]): Promise<VideoReport>;
-  renderPng(lottiePath: string, frame: number, out: string): Promise<void>;
+/** The renderer (crates/lonim-render, a WebAssembly component): Lottie to MP4, contact sheets. */
+export interface RenderLike {
+  /** Renders Lottie frames `[from, to)` into an H.264 MP4 at `fps`. */
+  video(lottiePath: string, out: string, fps: number, range: readonly [number, number]): Promise<void>;
   /** Writes `sheet-NN.jpg` files that tile `paths` with their names into `folder`; their paths. */
   sheets(paths: readonly string[], folder: string, cols: number, rows: number): Promise<string[]>;
 }
-export type NativeCapability = Capability<"native", NativeLike>;
+export type RenderCapability = Capability<"render", RenderLike>;
 
 /** A runner result: `ok` is false when errors stopped the scene. */
 export interface RunResult {

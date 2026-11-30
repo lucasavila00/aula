@@ -1,12 +1,8 @@
 //! Lottie files to frames on the CPU, with velato (parsing and
 //! animation) drawing through a [`RenderSink`] into vello_cpu.
 //!
-//! [`Player::frame`] renders any single frame directly, so stills at a move or a time
-//! need no video; [`Player::video`] pipes every frame to ffmpeg. CPU rendering is the
-//! reference: the same file renders the same pixels on every run.
-
-use std::path::Path;
-use std::time::{Duration, Instant};
+//! [`Player::frame`] renders any single frame directly. CPU rendering is the reference:
+//! the same file renders the same pixels on every run.
 
 use velato::model::fixed;
 use velato::{Composition, RenderSink, Renderer};
@@ -118,42 +114,5 @@ impl Player {
         self.context.flush();
         self.context.render(&mut self.pixmap, &mut self.resources);
         self.pixmap.data_as_u8_slice()
-    }
-
-    /// Renders frame `frame` as PNG.
-    pub fn png(&mut self, frame: f64) -> Result<Vec<u8>, String> {
-        self.frame(frame);
-        self.pixmap.clone().into_png().map_err(|e| e.to_string())
-    }
-
-    /// Renders Lottie frames `[from, to)` into an H.264 MP4 at `output`, at `fps`
-    /// (sampling the file's frames when `fps` differs from its frame rate). Returns
-    /// the frames written and the time spent drawing and encoding.
-    pub fn video(
-        &mut self,
-        output: &Path,
-        fps: f64,
-        from: usize,
-        to: usize,
-    ) -> Result<(usize, Duration, Duration), String> {
-        let (w, h) = self.size();
-        let mut encoder =
-            crate::encode::Encoder::start(output, w, h, fps).map_err(|e| e.to_string())?;
-        let step = self.fps() / fps;
-        let to = to.min(self.frames());
-        let count = ((to.saturating_sub(from)) as f64 / step).round() as usize;
-        let (mut raster, mut encode) = (Duration::ZERO, Duration::ZERO);
-        for k in 0..count {
-            let started = Instant::now();
-            let frame = (from as f64 + k as f64 * step).floor();
-            let rgba = self.frame(frame);
-            let drawn = Instant::now();
-            encoder.write(rgba).map_err(|e| format!("ffmpeg stopped reading frames: {e}"))?;
-            raster += drawn - started;
-            encode += drawn.elapsed();
-        }
-        let finishing = Instant::now();
-        encoder.finish().map_err(|e| e.to_string())?;
-        Ok((count, raster, encode + finishing.elapsed()))
     }
 }

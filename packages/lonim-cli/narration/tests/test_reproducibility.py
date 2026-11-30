@@ -8,7 +8,6 @@ missing; in CI they download on first use, and the workflow caches them.
 import os
 import unittest
 
-from heavy import job
 from narrate import LANGUAGE, VOICE, load_model, model_directory
 
 MODEL_FILES = ("kokoro-v1.0.onnx", "voices-v1.0.bin")
@@ -35,9 +34,9 @@ class ReproducibilityTest(unittest.TestCase):
             self.skipTest(f"Kokoro model files missing from {cache}: {missing}")
         import numpy as np
 
-        with job("heavy"):  # Kokoro synthesis: one heavy job at a time on this host
-            first_samples, first_words = narrate(cache)
-            second_samples, second_words = narrate(cache)
+        # Kokoro synthesis: a heavy job (`pnpm test` holds the heavy lock)
+        first_samples, first_words = narrate(cache)
+        second_samples, second_words = narrate(cache)
         self.assertGreater(len(first_samples), 0)
         self.assertTrue(np.array_equal(first_samples, second_samples))
         self.assertEqual(first_words, second_words)

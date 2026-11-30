@@ -14,7 +14,7 @@ import type {
   FsCapability,
   LocksCapability,
   LogCapability,
-  NativeCapability,
+  RenderCapability,
   RunnerCapability,
   SpawnCapability,
 } from "./capabilities.ts";
@@ -128,7 +128,7 @@ interface Report {
  * renders it (the Lottie file next to it, `<name>.json`). Throws the problems that stopped it.
  * The caller holds the heavy lock around renders. */
 async function buildChapter(
-  capabilities: Capabilities<FsCapability | NativeCapability | RunnerCapability>,
+  capabilities: Capabilities<FsCapability | RenderCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
   index: number,
@@ -161,7 +161,7 @@ async function buildChapter(
       report.windowStart = range[0] / LOTTIE_FPS;
     }
     try {
-      await capabilities.native.renderVideo(lottiePath, video, options.fps, range);
+      await capabilities.render.video(lottiePath, video, options.fps, range);
     } catch (e) {
       throw new Problems([error("E-RENDER", e instanceof Error ? e.message : String(e))]);
     }
@@ -195,9 +195,7 @@ async function withProjectLock<T>(
 
 /** Narrates holding the heavy lock (the caller holds the project lock). */
 async function speak(
-  capabilities: Capabilities<
-    EngineCapability | EnvCapability | FsCapability | LocksCapability | RunnerCapability | SpawnCapability
-  >,
+  capabilities: Capabilities<EngineCapability | FsCapability | LocksCapability | RunnerCapability | SpawnCapability>,
   workspace: Workspace,
   project: Project,
 ): Promise<void> {
@@ -207,9 +205,7 @@ async function speak(
 
 /** `lonim narrate`: narrates the joined script into the output folder. */
 export async function narrate(
-  capabilities: Capabilities<
-    EngineCapability | EnvCapability | FsCapability | LocksCapability | RunnerCapability | SpawnCapability
-  >,
+  capabilities: Capabilities<EngineCapability | FsCapability | LocksCapability | RunnerCapability | SpawnCapability>,
   workspace: Workspace,
   project: Project,
 ): Promise<boolean> {
@@ -317,7 +313,7 @@ export async function guard(
 /** The lint findings of chapters `targets` of a narrated project, in parallel, in chapter order;
  * a failed chapter has its errors. */
 function lintFindings(
-  capabilities: Capabilities<FsCapability | NativeCapability | RunnerCapability>,
+  capabilities: Capabilities<FsCapability | RenderCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
   n: Narrated,
@@ -339,7 +335,7 @@ const indexes = (names: readonly string[], only: readonly string[]): number[] =>
 
 /** `lonim lint`: runs every chapter's scene with all engine checks and no frames. */
 export async function lint(
-  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | NativeCapability | RunnerCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | RenderCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
   only: readonly string[],
@@ -370,7 +366,7 @@ const key = (d: Diagnostic): string =>
 
 /** `lonim validate`: every check that does not render, on every project of the workspace. */
 export async function validate(
-  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | NativeCapability | RunnerCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | RenderCapability | RunnerCapability>,
   workspace: Workspace,
   json: boolean,
 ): Promise<boolean> {
@@ -429,7 +425,7 @@ const chapterVideo = (folder: string, name: string): string => path.join(folder,
  * seconds the renders took. */
 async function renderChapters(
   capabilities: Capabilities<
-    ClockCapability | EnvCapability | FsCapability | LocksCapability | NativeCapability | RunnerCapability
+    ClockCapability | EnvCapability | FsCapability | LocksCapability | RenderCapability | RunnerCapability
   >,
   workspace: Workspace,
   project: Project,
@@ -438,7 +434,6 @@ async function renderChapters(
   options: { fps: number; folder: string },
   done: (index: number, result: { report: Report } | { error: unknown }) => void,
 ): Promise<number> {
-  await capabilities.native.ensure();
   return withHeavy(capabilities, async () => {
     const started = seconds(capabilities);
     await parallel(
@@ -474,7 +469,7 @@ async function render(
     | FsCapability
     | LocksCapability
     | LogCapability
-    | NativeCapability
+    | RenderCapability
     | RunnerCapability
     | SpawnCapability
   >,
@@ -531,7 +526,7 @@ export async function renderCommand(
     | FsCapability
     | LocksCapability
     | LogCapability
-    | NativeCapability
+    | RenderCapability
     | RunnerCapability
     | SpawnCapability
   >,
@@ -549,7 +544,7 @@ export async function renderCommand(
 
 async function saveStills(
   capabilities: Capabilities<
-    EnvCapability | FsCapability | LogCapability | NativeCapability | RunnerCapability | SpawnCapability
+    EnvCapability | FsCapability | LogCapability | RenderCapability | RunnerCapability | SpawnCapability
   >,
   workspace: Workspace,
   project: Project,
@@ -566,7 +561,7 @@ async function saveStills(
 /** `lonim stills`: one review still per storyboard move of the final video. */
 export async function stills(
   capabilities: Capabilities<
-    EnvCapability | FsCapability | LogCapability | NativeCapability | RunnerCapability | SpawnCapability
+    EnvCapability | FsCapability | LogCapability | RenderCapability | RunnerCapability | SpawnCapability
   >,
   workspace: Workspace,
   project: Project,
@@ -575,20 +570,18 @@ export async function stills(
   const silent = path.join(n.directory, "video-silent.mp4");
   if (!(await exists(capabilities, silent)))
     throw new Error(`No final render; run \`lonim build ${project.slug}\` first`);
-  await capabilities.native.ensure();
   await saveStills(capabilities, workspace, project, n, silent);
   return true;
 }
 
 /** `lonim sheet`: contact sheets of the review stills. */
 export async function sheet(
-  capabilities: Capabilities<FsCapability | LogCapability | NativeCapability>,
+  capabilities: Capabilities<FsCapability | LogCapability | RenderCapability>,
   project: Project,
 ): Promise<boolean> {
   const folder = path.join(project.output, "frames");
   const frames = await pngs(capabilities, folder);
   if (frames.length === 0) throw new Error(`No stills in ${folder}; render with --frames first`);
-  await capabilities.native.ensure();
   for (const out of await tile(capabilities, frames, folder, 3, 3)) capabilities.log.out(out);
   return true;
 }
@@ -603,7 +596,7 @@ export async function chapter(
     | FsCapability
     | LocksCapability
     | LogCapability
-    | NativeCapability
+    | RenderCapability
     | RunnerCapability
     | SpawnCapability
   >,
@@ -629,7 +622,6 @@ export async function chapter(
   const options = { fps, text, ...(cue === null ? {} : { cues: String(cue) }) };
   const checked = await buildChapter(capabilities, workspace, project, index, n.narration, options);
   const video = path.join(work, `${name}.mp4`);
-  await capabilities.native.ensure();
   const rendered = await withHeavy(capabilities, () =>
     buildChapter(capabilities, workspace, project, index, n.narration, { ...options, video }),
   );
@@ -658,7 +650,7 @@ export async function reviewPack(
     | EnvCapability
     | FsCapability
     | LogCapability
-    | NativeCapability
+    | RenderCapability
     | RunnerCapability
     | SpawnCapability
   >,
@@ -671,7 +663,6 @@ export async function reviewPack(
   const video = path.join(n.directory, "video-silent.mp4");
   if (!(await exists(capabilities, video)))
     throw new Error(`No final render; run \`lonim build ${project.slug}\` first`);
-  await capabilities.native.ensure();
   const all = await texts(capabilities, workspace, project);
   const stillsOfAll = stillTimes(n.narration, all);
   for (const [index, name] of n.names.entries()) {
@@ -753,7 +744,7 @@ export async function build(
     | FsCapability
     | LocksCapability
     | LogCapability
-    | NativeCapability
+    | RenderCapability
     | RunnerCapability
     | SpawnCapability
   >,

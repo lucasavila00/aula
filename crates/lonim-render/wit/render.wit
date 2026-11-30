@@ -1,0 +1,31 @@
+// The renderer of lonim as a WebAssembly component. The CLI (packages/lonim-cli/src/render.ts)
+// reads the files, sends the frames to ffmpeg and writes the results.
+package lonim:render;
+
+interface render {
+  /// A parsed Lottie file.
+  resource player {
+    /// Parses Lottie JSON; the error is the parser's message.
+    parse: static func(json: list<u8>) -> result<player, string>;
+    width: func() -> u32;
+    height: func() -> u32;
+    /// Frames per second.
+    fps: func() -> f64;
+    /// The number of frames.
+    frames: func() -> u32;
+    /// The RGBA pixels of frame `frame` (`width * height * 4` bytes, opaque).
+    frame: func(frame: f64) -> list<u8>;
+  }
+
+  /// A review still and its name.
+  record tile { name: string, png: list<u8> }
+  /// RGBA pixels.
+  record image { width: u32, height: u32, rgba: list<u8> }
+
+  /// One contact sheet: `tiles` (at most `cols * rows`) tiled with their names.
+  sheet: func(tiles: list<tile>, cols: u32, rows: u32) -> result<image, string>;
+}
+
+world lonim-render {
+  export render;
+}
