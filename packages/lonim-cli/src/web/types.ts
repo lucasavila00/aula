@@ -1,4 +1,16 @@
-// The data `lonim web` exchanges with the page. src/parsers.ts builds their Beff validators.
+// The data `lonim web` exchanges with the page. src/parsers.ts builds the server's Beff
+// validators; the page (packages/lonim-app) builds its own from these same types.
+
+/** One video the page lists: a recipe whose sections all have scenes. */
+export interface Video {
+  slug: string;
+  title: string;
+}
+
+/** The `/videos` answer. */
+export interface Videos {
+  videos: Video[];
+}
 
 /** The query of `POST /watch/<slug>/seek?t=<seconds>`. */
 export interface SeekQuery {

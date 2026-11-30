@@ -154,8 +154,9 @@ Text uses the vendored Nunito Sans (`crates/lonim-core/fonts/`, SIL OFL).
 ## Layout
 
 - `packages/lonim` (`@beff/lonim`, published): the TypeScript layer over the generated engine component, and GUIDE.md.
-- `packages/lonim-cli` (`@beff/lonim-cli`, published): the runner, the CLI and its commands, media, the native tool and the web server (`src/`), the player (`web/page/`) and the narration script (`narration/`, a uv project).
+- `packages/lonim-cli` (`@beff/lonim-cli`, published): the runner, the CLI and its commands, media, the native tool and the web server (`src/`), the built web player (`web/app/`) and the narration script (`narration/`, a uv project).
 - `packages/lonim-render-<platform>` (`@beff/lonim-render-<platform>`, published): the prebuilt native tool, added at release.
+- `packages/lonim-app` (private): the web player of `lonim web`, in TypeScript. Vite builds it into `packages/lonim-cli/web/app/` (`pnpm install` and the CLI's `pnpm build` do this), and the CLI package ships the build.
 - `packages/example-kit`, `packages/example-videos` and `packages/web-tests` (private): an example userspace kit, the example recipes (`bank-funding-and-solvency`, and the small `two-columns` examples), and the Playwright tests of the web player.
 - `crates/`: the Rust engine (`lonim-core`, `-engine`, `-diagnostic`, `-lottie`, `-recipe`, `-narrate`), the engine component (`lonim-wasm`, with its WIT package `lonim:engine`), the native tool (`lonim-render`) and the locks (`lonim-lock`).
 

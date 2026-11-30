@@ -7,5 +7,5 @@
 **/*.html
 **/*.css
 **/generated/
-packages/lonim-cli/web/page/lottie_light.min.js
+packages/lonim-cli/web/app/
 **/*.toml

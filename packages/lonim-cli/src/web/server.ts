@@ -1,14 +1,14 @@
 // `lonim web`: watch any lonim video on demand, building it while it plays.
 //
-// A local HTTP server renders the page (page.ts: a list of videos and a player) and serves
-// the files it uses (web/page/). The page lists every recipe whose sections all have scenes
+// A local HTTP server serves the page (page.ts: the web player that packages/lonim-app builds
+// into web/app/) and the videos it lists. The page lists every recipe whose sections all have scenes
 // (moves still `todo` hold the picture: an animatic). Clicking one starts a stream.ts build
 // in this process. As each section is narrated, the build writes its narration and its
 // Lottie animation, and the player plays the whole video as one timeline, with the
 // narration audio as the clock, while the rest are built. A seek into a section not built
 // yet makes the build do that section next.
 //
-// Routes: `GET /` (the page), `GET /page/<file>`, `POST /watch/<slug>`,
+// Routes: `GET /` (the page), `GET /assets/<file>`, `GET /videos`, `POST /watch/<slug>`,
 // `POST /watch/<slug>/seek?t=<seconds>`, `GET /progress/<slug>`,
 // `GET /files/<slug>/watch/<file>` (`NNNN.wav` and `NNNN.json`, with byte ranges). Every
 // `GET` route answers `HEAD` too.
@@ -31,9 +31,9 @@ import type {
 } from "../capabilities.ts";
 import { Parsers } from "../parsers.ts";
 import { allRecipes, loadRecipe, type Project } from "../recipe.ts";
-import { asset, index, watchable } from "./page.ts";
+import { asset, plain, watchable } from "./page.ts";
 import { Build, run } from "./stream.ts";
-import type { Progress } from "./types.ts";
+import type { Progress, Videos } from "./types.ts";
 
 type WebCapabilities = Capabilities<
   | ClockCapability
@@ -116,7 +116,11 @@ const notFound = (request: IncomingMessage, response: ServerResponse): void => {
   send(request, response, "Not found\n", "text/plain", 404);
 };
 
-const json = (request: IncomingMessage, response: ServerResponse, value: Progress | Record<string, never>): void => {
+const json = (
+  request: IncomingMessage,
+  response: ServerResponse,
+  value: Progress | Videos | Record<string, never>,
+): void => {
   send(request, response, JSON.stringify(value), "application/json", 200);
 };
 
@@ -129,8 +133,8 @@ async function answer(
   const url = new URL(request.url ?? "/", "http://localhost");
   const path = url.pathname;
   if (request.method === "GET" || request.method === "HEAD") {
-    if (path === "/") {
-      send(request, response, await page(capabilities, state), "text/html; charset=utf-8", 200);
+    if (path === "/videos") {
+      json(request, response, await videos(capabilities, state));
       return;
     }
     const file = await asset(capabilities, path);
@@ -159,15 +163,15 @@ async function answer(
   notFound(request, response);
 }
 
-/** The page: the videos to watch and the player. */
-async function page(capabilities: Capabilities<FsCapability>, state: State): Promise<string> {
+/** The videos the page lists. */
+async function videos(capabilities: Capabilities<FsCapability>, state: State): Promise<Videos> {
   const listed = [];
   for (const folder of state.folders) {
     for (const recipe of await allRecipes(capabilities, state.project, folder)) {
-      if (await watchable(capabilities, recipe)) listed.push(recipe);
+      if (await watchable(capabilities, recipe)) listed.push({ slug: recipe.slug, title: recipe.title });
     }
   }
-  return index(listed);
+  return Parsers.Videos.parse({ videos: listed });
 }
 
 /** Starts a build, unless one is running. */
@@ -203,9 +207,6 @@ const KINDS = new Map([
   [".wav", "audio/wav"],
   [".json", "application/json"],
 ]);
-
-/** A plain file name: no folders, no `..`. */
-export const plain = (name: string): boolean => name !== "" && !/[/\\]/.test(name) && !name.startsWith(".");
 
 /** A file of the build's `watch/` folder: each section's narration (`NNNN.wav`) and Lottie
  * animation (`NNNN.json`), with byte ranges. While the build runs, a request for a file not
