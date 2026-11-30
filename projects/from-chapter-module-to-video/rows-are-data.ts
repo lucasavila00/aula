@@ -1,72 +1,232 @@
-import { defineChapter, say, show } from "@beff/aula";
+import { m, defineChapter, say, show } from "@beff/aula";
 
 import { kit } from "example-kit";
+
+import { CODE, GREY, HOST, INK, arrow, box, code, label, rowColumn, tag } from "./parts.ts";
 
 const ENGINE = "packages/aula/src/engine.ts";
 const CHAPTERS = "docs/agents/chapters.md";
 const RUNNER = "packages/aula-cli/src/runner.ts";
 const PROJECT = "packages/aula-cli/src/project.ts";
 
+/** The defineChapter call of projects/first-video-draft/double-the-side.ts, shortened. */
+const EXCERPT = [
+  "export default defineChapter({",
+  '  heading: "Double the side",',
+  '  metaphor: "a square tiled…",',
+  "  rows: () => [",
+  "    paragraph(),",
+  '    say("A square with sides…"),',
+  '    show("a yellow unit square…"),',
+  "  ],",
+  "});",
+].join("\n");
+
+/** The rows of double-the-side.ts, in order. */
+const DOUBLE_ROWS = ["paragraph", "say", "show", "paragraph", "say", "show", "say", "show"] as const;
+
+/** A blank video frame with a play bar. */
+function videoFrame(center: m.Point): m.Mobject {
+  const [x, y] = center;
+  const screen = m
+    .RoundedRectangle({ width: 3.4, height: 2.1, cornerRadius: 0.1 })
+    .setStroke(INK, { width: 3 })
+    .setFill(INK, { opacity: 0.04 })
+    .moveTo([x, y]);
+  const bar = m.Line([x - 1.2, y - 0.8], [x + 1.45, y - 0.8]).setStroke(GREY, { width: 4 });
+  const play = m
+    .Triangle()
+    .scale(0.1)
+    .rotate(-m.PI / 2)
+    .setStroke(INK, { width: 0 })
+    .setFill(INK, { opacity: 1 })
+    .moveTo([x - 1.42, y - 0.8]);
+  return m.VGroup(screen, bar, play);
+}
+
+/** A small chapter tile, as an outline. */
+function chapterTile(center: m.Point): m.Mobject {
+  const frame = m
+    .RoundedRectangle({ width: 2.8, height: 0.64, cornerRadius: 0.08 })
+    .setStroke(GREY, { width: 2.5 })
+    .setFill(GREY, { opacity: 0 })
+    .moveTo(center);
+  return m.VGroup(frame, label("chapter", INK, 20).moveTo(center));
+}
+
 export default defineChapter({
   heading: "Rows are data",
   metaphor:
     "the row column: a chapter's rows as a vertical stack of tiles, grey paragraph bars, teal say tiles and amber show tiles, each show tile with a socket that holds a function plug or stays empty.",
-  rows: () => [
-    kit.paragraph({
-      sources: [CHAPTERS, ENGINE],
-      mechanism: "a chapter module goes in and a narrated video comes out.",
-      labels: ["chapter module", "video"],
-    }),
-    say("A chapter of an aula video is one TypeScript module."),
-    show(
-      "a code panel fades in at the left: a short defineChapter excerpt with a heading, a metaphor and a rows function",
-    ),
-    say("How does this file become a narrated video, with pictures that move on the right words?"),
-    show(
-      "a blank video frame with a play bar appears at the right, and a long grey arrow grows from the code panel to it",
-    ),
+  rows: () => {
+    // Paragraph 1: the chapter module and the video.
+    const panel = code(EXCERPT, 20);
+    panel.moveTo([-3.4, -0.4]);
+    const panelName = label("chapter module").nextTo(panel, m.UP, { buff: 0.15 });
+    const video = videoFrame([4.3, -0.4]);
+    const videoName = label("video").nextTo(video, m.UP, { buff: 0.15 });
+    const toVideo = arrow([panel.right() + 0.05, -0.4], [video.left() - 0.05, -0.4]);
 
-    kit.paragraph({
-      sources: [RUNNER, PROJECT, "docs/agents/getting-started.md"],
-      mechanism: "the command line tool finds every chapter by importing one entry module.",
-      labels: ["package.json", "entry", "project", "chapter"],
-    }),
-    say("A project module lists its chapters in order."),
-    show("the code panel and the video frame leave; three small chapter tiles stack inside a grey project box"),
-    say("An entry module lists the projects, and the aula field of package dot json names the entry module."),
-    show(
-      "the project box sits inside a larger entry box, and a small package.json tile points an arrow at the entry box",
-    ),
-    say(
-      "To find the chapters, the command line tool imports that entry module, and with it every module that it imports.",
-    ),
-    show(
-      "a blue Node box at the left sends an arrow into the entry box; the project box, then each chapter tile, turns from outline to solid in import order",
-    ),
+    // Paragraph 2: the project box inside the entry box, and the Node box that imports it.
+    const project = box("project", GREY, { width: 3.4, height: 2.9, fill: 0 });
+    project.frame.moveTo([1.4, -1.0]);
+    project.name.nextTo(project.frame, m.UP, { buff: 0.12 });
+    const chapters = [0, 1, 2].map((i) => chapterTile([1.4, -0.2 - i * 0.8]));
+    const chapterFrames = chapters.map((c) => c.submobjects[0] ?? c);
+    const entry = box("entry", GREY, { width: 4.4, height: 4.2, fill: 0 });
+    entry.frame.moveTo([1.4, -0.75]);
+    entry.name.nextTo(entry.frame, m.UP, { buff: 0.12 });
+    const pkgFrame = m
+      .RoundedRectangle({ width: 2.0, height: 0.6, cornerRadius: 0.08 })
+      .setStroke(GREY, { width: 2.5 })
+      .setFill(GREY, { opacity: 0.25 })
+      .moveTo([5.2, 2.0]);
+    const pkg = m.VGroup(pkgFrame, label("package.json", INK, 20).moveTo([5.2, 2.0]));
+    const pkgArrow = arrow([5.2, 1.66], [entry.frame.right() + 0.05, 0.7]);
+    const node = m
+      .RoundedRectangle({ width: 1.8, height: 1.3, cornerRadius: 0.14 })
+      .setStroke(HOST, { width: 3 })
+      .setFill(HOST, { opacity: 0.35 })
+      .moveTo([-3.6, -0.75]);
+    const nodeArrow = arrow([node.right() + 0.05, -0.75], [entry.frame.left() - 0.05, -0.75], HOST);
 
-    kit.paragraph({
-      sources: [ENGINE],
-      mechanism: "defineChapter stores the fields and the place of its call, and runs nothing.",
-      labels: ["file", "line"],
-    }),
-    say("Define chapter makes no engine call."),
-    show("the boxes leave; the defineChapter code panel comes back at the center"),
-    say("It keeps the fields, and the file and line of its own call, which it reads from the call stack."),
-    show("a small grey tag with a file name and a line number clips onto the first line of the code panel"),
+    // Paragraph 3: the file-and-line tag on the first line.
+    const firstLine = panel.codeLines.submobjects[0] ?? panel;
+    let fileLine: m.Mobject;
 
-    kit.paragraph({
-      sources: [CHAPTERS, ENGINE],
-      mechanism: "rows returns an ordered list of rows, and each show may carry a move function.",
-      labels: ["paragraph", "say", "show", "open move"],
-    }),
-    say("The rows function returns the rows, in time order."),
-    show(
-      "the code panel moves to the left; at the right, the row column builds from the top: a grey paragraph bar, then teal say tiles and amber show tiles in the order of the code lines",
-    ),
-    say("A say row holds the next words of the narration."),
-    show("short teal lines fill each say tile, one line for each phrase"),
-    say("A show row holds a note, and can hold a function that changes the picture."),
-    show("each amber show tile gets an empty socket at its right; amber plugs slide into two of the sockets"),
-    say("A show with no function is an open move. Until someone writes it, the picture holds still."),
-  ],
+    // Paragraph 4: the row column of double-the-side.ts.
+    const column = rowColumn(DOUBLE_ROWS, { width: 2.0, top: [4.6, 2.2], moves: [true, true, false] });
+    const [bar, firstSay, firstShow] = column.tiles;
+    const names = [
+      label("paragraph", INK, 18).nextTo(bar?.body ?? column.group, m.LEFT, { buff: 0.2 }),
+      label("say", INK, 18).nextTo(firstSay?.body ?? column.group, m.LEFT, { buff: 0.2 }),
+      label("show", INK, 18).nextTo(firstShow?.body ?? column.group, m.LEFT, { buff: 0.2 }),
+    ];
+    const lastShow = column.tiles.filter((t) => t.kind === "show").at(-1);
+    const openName = label("open move", INK, 18).nextTo(lastShow?.body ?? column.group, m.LEFT, { buff: 0.2 });
+
+    return [
+      kit.paragraph({
+        sources: [CHAPTERS, ENGINE],
+        mechanism: "a chapter module goes in and a narrated video comes out.",
+        labels: ["chapter module", "video"],
+      }),
+      say("A chapter of an aula video is one TypeScript module."),
+      show(
+        "a code panel fades in at the left: a short defineChapter excerpt with a heading, a metaphor and a rows function",
+        (s) => {
+          s.play(m.FadeIn(panel, { shift: m.mul(m.RIGHT, 0.3) }), m.FadeIn(panelName), { runTime: 1.0 });
+        },
+      ),
+      say("How does this file become a narrated video, with pictures that move on the right words?"),
+      show(
+        "a blank video frame with a play bar appears at the right, and a long grey arrow grows from the code panel to it",
+        (s) => {
+          s.play(m.FadeIn(video), m.FadeIn(videoName), { runTime: 0.7 });
+          s.play(m.GrowArrow(toVideo), { runTime: 0.9 });
+        },
+      ),
+
+      kit.paragraph({
+        sources: [RUNNER, PROJECT, "docs/agents/getting-started.md"],
+        mechanism: "the command line tool finds every chapter by importing one entry module.",
+        labels: ["package.json", "entry", "project", "chapter"],
+      }),
+      say("A project module lists its chapters in order."),
+      show(
+        "the code panel and the video frame leave; three small chapter tiles stack inside a grey project box",
+        (s) => {
+          s.play(...[panel, panelName, video, videoName, toVideo].map((x) => m.FadeOut(x)), { runTime: 0.6 });
+          s.play(
+            m.Create(project.frame),
+            m.FadeIn(project.name),
+            m.LaggedStart(...chapters.map((c) => m.FadeIn(c, { shift: m.mul(m.DOWN, 0.2) })), { lagRatio: 0.3 }),
+            { runTime: 1.0 },
+          );
+        },
+      ),
+      say("An entry module lists the projects, and the aula field of package dot json names the entry module."),
+      show(
+        "the project box sits inside a larger entry box, and a small package.json tile points an arrow at the entry box",
+        (s) => {
+          s.play(m.Create(entry.frame), m.FadeIn(entry.name), { runTime: 0.9 });
+          s.play(m.FadeIn(pkg, { shift: m.mul(m.DOWN, 0.2) }), { runTime: 0.6 });
+          s.play(m.GrowArrow(pkgArrow), { runTime: 0.6 });
+        },
+      ),
+      say(
+        "To find the chapters, the command line tool imports that entry module, and with it every module that it imports.",
+      ),
+      show(
+        "a blue Node box at the left sends an arrow into the entry box; the project box, then each chapter tile, turns from outline to solid in import order",
+        (s) => {
+          s.play(m.FadeIn(node), { runTime: 0.6 });
+          s.play(m.GrowArrow(nodeArrow), { runTime: 0.8 });
+          s.play(project.frame.animate.setFill(GREY, { opacity: 0.35 }), { runTime: 0.6 });
+          for (const frame of chapterFrames) {
+            s.play(frame.animate.setFill(GREY, { opacity: 0.7 }), { runTime: 0.5 });
+          }
+        },
+      ),
+
+      kit.paragraph({
+        sources: [ENGINE],
+        mechanism: "defineChapter stores the fields and the place of its call, and runs nothing.",
+        labels: ["file", "line"],
+      }),
+      say("Define chapter makes no engine call."),
+      show("the boxes leave; the defineChapter code panel comes back at the center", (s) => {
+        panel.moveTo([0, -0.5]);
+        s.play(...[node, nodeArrow, entry.group, project.group, ...chapters, pkg, pkgArrow].map((x) => m.FadeOut(x)), {
+          runTime: 0.6,
+        });
+        s.play(m.FadeIn(panel), { runTime: 0.7 });
+      }),
+      say("It keeps the fields, and the file and line of its own call, which it reads from the call stack."),
+      show("a small grey tag with a file name and a line number clips onto the first line of the code panel", (s) => {
+        fileLine = tag("double-the-side.ts:3", 18);
+        fileLine.moveTo([firstLine.left() + fileLine.width / 2, panel.top() + fileLine.height / 2 - 0.06]);
+        s.play(m.FadeIn(fileLine, { shift: m.mul(m.DOWN, 0.4) }), { runTime: 0.8 });
+      }),
+
+      kit.paragraph({
+        sources: [CHAPTERS, ENGINE],
+        mechanism: "rows returns an ordered list of rows, and each show may carry a move function.",
+        labels: ["paragraph", "say", "show", "open move"],
+      }),
+      say("The rows function returns the rows, in time order."),
+      show(
+        "the code panel moves to the left; at the right, the row column builds from the top: a grey paragraph bar, then teal say tiles and amber show tiles in the order of the code lines",
+        (s) => {
+          s.play(m.VGroup(panel, fileLine).animate.shift([-3.4 - panel.getCenter()[0], 0]), { runTime: 0.6 });
+          s.play(
+            m.LaggedStart(
+              ...column.tiles.map((t, i) => {
+                const name = names[i];
+                const enter = m.FadeIn(t.body, { shift: m.mul(m.DOWN, 0.15) });
+                return name === undefined ? enter : m.AnimationGroup(enter, m.FadeIn(name));
+              }),
+              { lagRatio: 0.25 },
+            ),
+            { runTime: 1.4 },
+          );
+        },
+      ),
+      say("A say row holds the next words of the narration."),
+      show("short teal lines fill each say tile, one line for each phrase", (s) => {
+        const words = column.tiles.flatMap((t) => (t.words === undefined ? [] : [t.words]));
+        s.play(m.LaggedStart(...words.map((w) => m.Create(w)), { lagRatio: 0.3 }), { runTime: 1.2 });
+      }),
+      say("A show row holds a note, and can hold a function that changes the picture."),
+      show("each amber show tile gets an empty socket at its right; amber plugs slide into two of the sockets", (s) => {
+        const sockets = column.tiles.flatMap((t) => (t.socket === undefined ? [] : [t.socket]));
+        const plugs = column.tiles.flatMap((t) => (t.plug === undefined ? [] : [t.plug]));
+        s.play(...sockets.map((x) => m.FadeIn(x)), { runTime: 0.6 });
+        s.play(...plugs.map((x) => m.FadeIn(x, { shift: m.mul(m.LEFT, 0.5) })), { runTime: 0.8 });
+        s.wait(2.8);
+        s.play(m.FadeIn(openName), { runTime: 0.6 });
+      }),
+      say("A show with no function is an open move. Until someone writes it, the picture holds still."),
+    ];
+  },
 });
