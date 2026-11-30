@@ -23,7 +23,7 @@ export const FAINT = kit.FAINT;
 export const INK = kit.INK;
 
 /** The label size of the video. */
-export const LABEL = 22;
+const LABEL = 22;
 
 /** A label in the house font. */
 export const label = (text: string, color: m.Color = INK, size = LABEL): m.Mobject =>
@@ -139,7 +139,7 @@ export function rowColumn(
 }
 
 /** A move function: an amber plug with a prong at its left. */
-export function plug(): m.Mobject {
+function plug(): m.Mobject {
   const head = m
     .RoundedRectangle({ width: 0.3, height: 0.26, cornerRadius: 0.04 })
     .setStroke(CODE, { width: 0 })
