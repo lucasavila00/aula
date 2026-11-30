@@ -1,2 +1,0 @@
-# The web player, built from packages/lonim-app (`pnpm --filter lonim-app build`).
-app/

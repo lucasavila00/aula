@@ -4,9 +4,9 @@ const node = 8765;
 const pages = 8766;
 
 // The web app in Chromium, in both of its builds:
-// - "node": packages/lonim-web-node, served by `lonim web` from the repository root, which
+// - "node": packages/aula-web-node, served by `aula web` from the repository root, which
 //   also narrates (POST /speak, Kokoro on the CPU in CI).
-// - "pages": packages/lonim-web-pages, the GitHub Pages build, served as static files. CI has no WebGPU, so its tests
+// - "pages": packages/aula-web-pages, the GitHub Pages build, served as static files. CI has no WebGPU, so its tests
 //   choose a narration server in the settings and answer it with a fake narrator.
 export default defineConfig({
   testDir: "tests",
@@ -31,7 +31,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `pnpm lonim web --port ${String(node)}`,
+      command: `pnpm aula web --port ${String(node)}`,
       cwd: "../..",
       url: `http://127.0.0.1:${String(node)}/`,
       reuseExistingServer: false,
@@ -40,7 +40,7 @@ export default defineConfig({
     },
     {
       command: `pnpm exec vite preview --port ${String(pages)} --strictPort --host 127.0.0.1`,
-      cwd: "../lonim-web-pages",
+      cwd: "../aula-web-pages",
       url: `http://127.0.0.1:${String(pages)}/`,
       reuseExistingServer: false,
       stdout: "pipe",

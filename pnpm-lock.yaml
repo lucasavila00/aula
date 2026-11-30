@@ -14,9 +14,9 @@ importers:
       '@beff/diy-cli':
         specifier: ^0.0.36
         version: 0.0.36
-      '@beff/lonim-cli':
+      '@beff/aula-cli':
         specifier: workspace:*
-        version: link:packages/lonim-cli
+        version: link:packages/aula-cli
       '@bytecodealliance/jco':
         specifier: ^1.42.0
         version: 1.42.0
@@ -53,35 +53,35 @@ importers:
 
   packages/doc-examples:
     dependencies:
-      '@beff/lonim':
+      '@beff/aula':
         specifier: workspace:*
-        version: link:../lonim
+        version: link:../aula
       example-kit:
         specifier: workspace:*
         version: link:../example-kit
 
   packages/example-kit:
     dependencies:
-      '@beff/lonim':
+      '@beff/aula':
         specifier: workspace:*
-        version: link:../lonim
+        version: link:../aula
 
   packages/example-videos:
     dependencies:
-      '@beff/lonim':
+      '@beff/aula':
         specifier: workspace:*
-        version: link:../lonim
+        version: link:../aula
       example-kit:
         specifier: workspace:*
         version: link:../example-kit
 
-  packages/lonim:
+  packages/aula:
     dependencies:
       mathjax-full:
         specifier: 3.2.2
         version: 3.2.2
 
-  packages/lonim-app:
+  packages/aula-app:
     dependencies:
       '@beff/client':
         specifier: ^1.0.1
@@ -89,12 +89,12 @@ importers:
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36
-      '@beff/lonim':
+      '@beff/aula':
         specifier: workspace:*
-        version: link:../lonim
-      '@beff/lonim-narration':
+        version: link:../aula
+      '@beff/aula-narration':
         specifier: workspace:*
-        version: link:../lonim-narration
+        version: link:../aula-narration
       '@huggingface/transformers':
         specifier: ^4.3.2
         version: 4.3.2(@types/node@26.6.11)
@@ -120,14 +120,14 @@ importers:
         specifier: ^8.4.0
         version: 8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)
     devDependencies:
-      '@beff/lonim-cli':
+      '@beff/aula-cli':
         specifier: workspace:*
-        version: link:../lonim-cli
+        version: link:../aula-cli
       '@types/wicg-file-system-access':
         specifier: ^2023.10.7
         version: 2023.10.7
 
-  packages/lonim-cli:
+  packages/aula-cli:
     dependencies:
       '@beff/client':
         specifier: ^1.0.1
@@ -135,12 +135,12 @@ importers:
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36
-      '@beff/lonim':
+      '@beff/aula':
         specifier: workspace:*
-        version: link:../lonim
-      '@beff/lonim-narration':
+        version: link:../aula
+      '@beff/aula-narration':
         specifier: workspace:*
-        version: link:../lonim-narration
+        version: link:../aula-narration
       onnxruntime-node:
         specifier: ^1.31.1
         version: 1.31.1
@@ -148,31 +148,31 @@ importers:
         specifier: ^1.2.1
         version: 1.2.1
 
-  packages/lonim-narration:
+  packages/aula-narration:
     dependencies:
-      '@beff/lonim':
+      '@beff/aula':
         specifier: workspace:*
-        version: link:../lonim
+        version: link:../aula
     devDependencies:
       phonemizer:
         specifier: ^1.2.1
         version: 1.2.1
 
-  packages/lonim-web-node:
+  packages/aula-web-node:
     dependencies:
-      lonim-app:
+      aula-app:
         specifier: workspace:*
-        version: link:../lonim-app
+        version: link:../aula-app
     devDependencies:
       vite:
         specifier: ^8.4.0
         version: 8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)
 
-  packages/lonim-web-pages:
+  packages/aula-web-pages:
     dependencies:
-      lonim-app:
+      aula-app:
         specifier: workspace:*
-        version: link:../lonim-app
+        version: link:../aula-app
     devDependencies:
       '@types/wicg-file-system-access':
         specifier: ^2023.10.7

@@ -1,5 +1,5 @@
 // Keeps the numbers of a component in step with its drawing after a scale or a move.
-import { m } from "@beff/lonim";
+import { m } from "@beff/aula";
 
 /** A function that compares `anchor` (a part that only a scale or a move changes, such as a
  * floor line) with the last call. When the anchor was scaled and moved (a recap, a shift),

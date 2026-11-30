@@ -7,20 +7,20 @@
   ],
   "workspaces": {
     ".": {
-      // The "lonim.theme" field of package.json names it; the CLI resolves it at run time.
+      // The "aula.theme" field of package.json names it; the CLI resolves it at run time.
       "ignoreDependencies": ["example-kit"]
     },
-    "packages/lonim": {
-      // The generated engine component imports it for the WIT interface `lonim:engine/host`.
+    "packages/aula": {
+      // The generated engine component imports it for the WIT interface `aula:engine/host`.
       "entry": ["src/host.ts"]
     },
-    "packages/lonim-app": {
-      // Vite aliases `node:util` to it in the browser: @beff/lonim imports `getCallSites`.
+    "packages/aula-app": {
+      // Vite aliases `node:util` to it in the browser: @beff/aula imports `getCallSites`.
       "entry": ["src/build/callsites.ts"],
       // The generated Beff validators (generated/, ignored by Git) import it.
       "ignoreDependencies": ["@beff/client"]
     },
-    "packages/lonim-cli": {
+    "packages/aula-cli": {
       // The renderer's child process: render.ts starts it by its path.
       "entry": ["src/render-child.ts"]
     },

@@ -1,8 +1,8 @@
 /** The editorial rules of the example videos: each paragraph names its sources, the one
- * mechanism the viewer must understand and the labels that may be on screen. lonim knows
+ * mechanism the viewer must understand and the labels that may be on screen. aula knows
  * none of this: `paragraph` returns a paragraph row whose check returns each broken rule as a
- * finding with a message that says the fix, which `lonim check` prints. */
-import { paragraph as row, type CheckedChapter, type CheckedParagraph, type Finding, type Row } from "@beff/lonim";
+ * finding with a message that says the fix, which `aula check` prints. */
+import { paragraph as row, type CheckedChapter, type CheckedParagraph, type Finding, type Row } from "@beff/aula";
 
 /** The notes of one paragraph. */
 export interface ParagraphNotes {

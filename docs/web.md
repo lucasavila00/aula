@@ -2,12 +2,12 @@
 
 The web app builds and plays the video of any project of a workspace in the browser. It has two builds of the same app:
 
-- **`lonim web`** serves it for the workspace on your computer, with the workspace's files and a narration server.
+- **`aula web`** serves it for the workspace on your computer, with the workspace's files and a narration server.
 - **The GitHub Pages build** runs fully in the browser. You open a workspace folder on your computer, and the page builds and plays its projects without a server.
 
 ```bash
-pnpm lonim web
-pnpm lonim web --port 8080
+pnpm aula web
+pnpm aula web --port 8080
 ```
 
 - `--port N` sets the port. The default is a free port.
@@ -20,11 +20,11 @@ The page lists the projects of the workspace's entry module. An open move (a `sh
 
 One click builds and plays the video in the page:
 
-- The page narrates the video one chapter at a time, with the same script as `lonim narrate`. It keeps each narrated chapter in the browser, so an unchanged chapter is not narrated again.
+- The page narrates the video one chapter at a time, with the same script as `aula narrate`. It keeps each narrated chapter in the browser, so an unchanged chapter is not narrated again.
 - It plays the whole video as one timeline. A seek into a chapter that is not built makes the page build that chapter next.
 - When the build fails, the page shows the diagnostic with the `file:line:col` of the workspace file, as the CLI does.
 
-The page accepts some TypeScript that Node does not run. `lonim check` and CI are the authority on what a chapter can contain.
+The page accepts some TypeScript that Node does not run. `aula check` and CI are the authority on what a chapter can contain.
 
 ## Edits
 
@@ -35,21 +35,21 @@ When you save a file, the page builds the workspace again, without a reload, and
 The Settings button chooses the narrator:
 
 - **WebGPU**: Kokoro v1.0 with the `bf_emma` voice, in the browser. The first use downloads the model (approximately 330 MB) into the browser's cache.
-- **Server**: a narration server at a URL, such as `lonim web` (see [the narration API](#the-narration-api)).
+- **Server**: a narration server at a URL, such as `aula web` (see [the narration API](#the-narration-api)).
 
-Each build has a default: `lonim web` uses its own narration API, and the Pages build uses WebGPU. Save keeps your choice in the browser. Reset goes back to the default.
+Each build has a default: `aula web` uses its own narration API, and the Pages build uses WebGPU. Save keeps your choice in the browser. Reset goes back to the default.
 
 ## The Pages build
 
-The Pages build is published on each push to `main`. It needs a browser with the File System Access API to open a folder, and WebGPU for the WebGPU narrator: Chrome or Edge. With a local `lonim web`, choose Server in the settings and give its address: the narration API allows any origin.
+The Pages build is published on each push to `main`. It needs a browser with the File System Access API to open a folder, and WebGPU for the WebGPU narrator: Chrome or Edge. With a local `aula web`, choose Server in the settings and give its address: the narration API allows any origin.
 
 ## The narration API
 
-`lonim web` answers `POST /speak`: it speaks one text with Kokoro v1.0 and the `bf_emma` voice, one text at a time, under the heavy lock. It allows any origin (CORS), so the Pages build can use a local `lonim web`.
+`aula web` answers `POST /speak`: it speaks one text with Kokoro v1.0 and the `bf_emma` voice, one text at a time, under the heavy lock. It allows any origin (CORS), so the Pages build can use a local `aula web`.
 
 The request body:
 
-<!-- snippet: packages/lonim-cli/src/web/types.ts#SpeakRequest -->
+<!-- snippet: packages/aula-cli/src/web/types.ts#SpeakRequest -->
 ```ts
 /** `POST /speak`: the text to speak, and its speed (1 is normal; headings use 0.9). */
 export interface SpeakRequest {
@@ -60,7 +60,7 @@ export interface SpeakRequest {
 
 The answer:
 
-<!-- snippet: packages/lonim-cli/src/web/types.ts#SpeechWord,SpeakAnswer -->
+<!-- snippet: packages/aula-cli/src/web/types.ts#SpeechWord,SpeakAnswer -->
 ```ts
 /** One spoken word: its text, its character offset in the text, and its start and end in
  * seconds from the start of the audio. */

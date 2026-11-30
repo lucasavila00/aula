@@ -1,10 +1,10 @@
 ---
-"@beff/lonim-cli": minor
+"@beff/aula-cli": minor
 ---
 
-lonim has seven commands: `check`, `narrate`, `preview`, `render`, `web`, `script` and `timeline`. Each job has one command. Errors make the exit code 1. Warnings do not change it.
+aula has seven commands: `check`, `narrate`, `preview`, `render`, `web`, `script` and `timeline`. Each job has one command. Errors make the exit code 1. Warnings do not change it.
 
-The `output` key of the `lonim` config is removed. Work files (the narration, the Lottie files, the chapter videos and the Kokoro model files) go to lonim's user cache folder: `~/Library/Caches/lonim` on macOS, `$XDG_CACHE_HOME/lonim` or `~/.cache/lonim` on Linux. The narration is kept by its spoken text, so a narration of an older text is never used. Results go to the paths that the commands take. Remove `"output"` from `package.json`, and delete the old output folder.
+The `output` key of the `aula` config is removed. Work files (the narration, the Lottie files, the chapter videos and the Kokoro model files) go to aula's user cache folder: `~/Library/Caches/aula` on macOS, `$XDG_CACHE_HOME/aula` or `~/.cache/aula` on Linux. The narration is kept by its spoken text, so a narration of an older text is never used. Results go to the paths that the commands take. Remove `"output"` from `package.json`, and delete the old output folder.
 
 The old commands and flags are removed, with no aliases:
 

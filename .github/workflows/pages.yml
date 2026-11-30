@@ -1,6 +1,6 @@
 name: Pages
 
-# The GitHub Pages build of the web app (packages/lonim-web-pages), published on each
+# The GitHub Pages build of the web app (packages/aula-web-pages), published on each
 # push to main. It runs fully in the browser: see docs/web.md.
 on:
   push:
@@ -32,11 +32,11 @@ jobs:
         with:
           node-version: "24"
           cache: pnpm
-      # The install builds the engine component (the prepare script of packages/lonim).
+      # The install builds the engine component (the prepare script of packages/aula).
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter lonim-web-pages build
+      - run: pnpm --filter aula-web-pages build
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: packages/lonim-web-pages/dist
+          path: packages/aula-web-pages/dist
       - id: deploy
         uses: actions/deploy-pages@v4

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { defineChapter, defineProject, m, readChapter, renderChapter, say, show } from "@beff/lonim";
-import { estimateNarration } from "@beff/lonim/text";
+import { defineChapter, defineProject, m, readChapter, renderChapter, say, show } from "@beff/aula";
+import { estimateNarration } from "@beff/aula/text";
 
 import { kit, theme } from "./index.ts";
 

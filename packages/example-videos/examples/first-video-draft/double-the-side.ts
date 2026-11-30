@@ -1,4 +1,4 @@
-import { defineChapter, paragraph, say, show } from "@beff/lonim";
+import { defineChapter, paragraph, say, show } from "@beff/aula";
 
 export default defineChapter({
   heading: "Double the side",

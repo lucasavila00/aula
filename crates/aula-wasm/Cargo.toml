@@ -1,0 +1,23 @@
+[package]
+name = "aula-wasm"
+description = "The aula engine as a WebAssembly component (WIT in wit/engine.wit): shapes, animations, the narration clock, Lottie and the text rules."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+aula-core.workspace = true
+aula-engine.workspace = true
+aula-diagnostic.workspace = true
+aula-lottie.workspace = true
+aula-project.workspace = true
+serde_json.workspace = true
+wit-bindgen = "0.46"
+
+[lints]
+workspace = true

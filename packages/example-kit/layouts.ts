@@ -1,5 +1,5 @@
 /** Layouts and small pieces: note, dateTag, houseArrow, pill, card, box, chip, erased, Ladder. */
-import { m } from "@beff/lonim";
+import { m } from "@beff/aula";
 
 import { DIM, EQUITY, INK, LOSS, LOSS_FILL } from "./palette.ts";
 

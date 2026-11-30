@@ -1,6 +1,6 @@
 // The examples of docs/api.md. Each region is one code block of the page.
 import { expect, test } from "vitest";
-import { m } from "@beff/lonim";
+import { m } from "@beff/aula";
 
 test("calls: no new, positional arguments, then one options object", () => {
   // #region calls

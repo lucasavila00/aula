@@ -357,64 +357,64 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
-name = "lonim-core"
+name = "aula-core"
 version = "0.1.0"
 dependencies = [
  "rustybuzz",
 ]
 
 [[package]]
-name = "lonim-diagnostic"
+name = "aula-diagnostic"
 version = "0.1.0"
 
 [[package]]
-name = "lonim-engine"
+name = "aula-engine"
 version = "0.1.0"
 dependencies = [
- "lonim-core",
- "lonim-diagnostic",
+ "aula-core",
+ "aula-diagnostic",
  "serde",
  "serde_json",
 ]
 
 [[package]]
-name = "lonim-lottie"
+name = "aula-lottie"
 version = "0.1.0"
 dependencies = [
- "lonim-core",
- "lonim-engine",
+ "aula-core",
+ "aula-engine",
  "serde",
  "serde_json",
 ]
 
 [[package]]
-name = "lonim-project"
+name = "aula-project"
 version = "0.1.0"
 dependencies = [
- "lonim-engine",
+ "aula-engine",
  "serde",
  "serde_json",
 ]
 
 [[package]]
-name = "lonim-render"
+name = "aula-render"
 version = "0.1.0"
 dependencies = [
- "lonim-core",
+ "aula-core",
  "velato",
  "vello_cpu",
  "wit-bindgen",
 ]
 
 [[package]]
-name = "lonim-wasm"
+name = "aula-wasm"
 version = "0.1.0"
 dependencies = [
- "lonim-core",
- "lonim-diagnostic",
- "lonim-engine",
- "lonim-lottie",
- "lonim-project",
+ "aula-core",
+ "aula-diagnostic",
+ "aula-engine",
+ "aula-lottie",
+ "aula-project",
  "serde_json",
  "wit-bindgen",
 ]

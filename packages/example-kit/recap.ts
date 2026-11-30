@@ -1,5 +1,5 @@
 /** The recap layout: core objects side by side at readable size. */
-import { m } from "@beff/lonim";
+import { m } from "@beff/aula";
 
 const size = (mob: m.Mobject): m.Point => {
   const b = mob.bounds();
