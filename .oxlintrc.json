@@ -229,7 +229,6 @@
         "packages/web-tests/playwright.config.ts",
         "packages/aula-web-node/src/**/*.ts",
         "packages/aula-web-pages/src/**/*.ts",
-        "packages/aula-web-pages/narrate.ts",
         "packages/aula-app/src/narrator/worker.ts"
       ],
       "rules": {

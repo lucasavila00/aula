@@ -1,20 +1,17 @@
 {
   "name": "aula-web-pages",
   "private": true,
-  "description": "The web app's GitHub Pages build: hand-picked examples that ship with their narration, then the files of a folder that the viewer opens (File System Access), and Kokoro on WebGPU as the default narrator. narrate.ts narrates the examples; Vite builds it into dist/.",
+  "description": "The web app's GitHub Pages build: hand-picked examples, then the files of a folder that the viewer opens (File System Access), and Kokoro on WebGPU as the default narrator. Vite builds it into dist/.",
   "type": "module",
   "scripts": {
-    "narrate": "node narrate.ts",
-    "build": "node narrate.ts && vite build",
+    "build": "vite build",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
     "aula-app": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
     "@types/wicg-file-system-access": "^2023.10.7",
-    "esbuild-wasm": "^0.28.2",
     "vite": "^8.4.0"
   }
 }

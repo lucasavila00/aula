@@ -1,8 +1,7 @@
 // The app's browser services, made from the globals that the entry file passes in (`window`):
 // time, Web Audio, the narrators (a worker for Kokoro on WebGPU, `fetch` for a narration
 // server), esbuild-wasm and Blob-URL modules for the workspace's code, OPFS for narrated
-// chapters (after the narrated chapters that ship with the files, if any), localStorage for the
-// settings. `startApp` is the whole app.
+// chapters, localStorage for the settings. `startApp` is the whole app.
 
 import * as esbuild from "esbuild-wasm";
 import esbuildWasm from "esbuild-wasm/esbuild.wasm?url";
@@ -10,7 +9,7 @@ import esbuildWasm from "esbuild-wasm/esbuild.wasm?url";
 import { runApp, type Services } from "./app.ts";
 import { SOURCE_PREFIX } from "./build/bundle.ts";
 import { registerSourceMap } from "./build/callsites.ts";
-import { opfsStore, servedStore, withServed } from "./build/store.ts";
+import { opfsStore } from "./build/store.ts";
 import { loadProjects, type ModulesLike } from "./build/workspace.ts";
 import type { FilesModule } from "./capabilities.ts";
 import { httpNarrator } from "./narrator/http.ts";
@@ -62,13 +61,6 @@ export function startApp(platform: Platform, defaults: Settings, files: FilesMod
     const hash = await platform.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
     return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
   };
-  const opfs = opfsStore(
-    () =>
-      platform.navigator.storage
-        .getDirectory()
-        .then((root) => root.getDirectoryHandle("narrated-chapters", { create: true })),
-    digest,
-  );
   const services: Services = {
     document: platform.document,
     frame: (callback) => platform.requestAnimationFrame(callback),
@@ -79,13 +71,13 @@ export function startApp(platform: Platform, defaults: Settings, files: FilesMod
         ? httpNarrator((url, init) => platform.fetch(url, init), setting.url)
         : workerNarrator(() => new Worker(new URL("./narrator/worker.ts", import.meta.url), { type: "module" })),
     projects: async (workspace) => loadProjects(workspace, modules, await esbuildReady(), ENGINE),
-    store:
-      files.narration === undefined
-        ? opfs
-        : withServed(
-            servedStore((url) => platform.fetch(url), files.narration, digest),
-            opfs,
-          ),
+    store: opfsStore(
+      () =>
+        platform.navigator.storage
+          .getDirectory()
+          .then((root) => root.getDirectoryHandle("narrated-chapters", { create: true })),
+      digest,
+    ),
     onError: (show) => {
       platform.addEventListener("error", (event) => {
         show(event.error instanceof Error ? event.error.message : event.message);

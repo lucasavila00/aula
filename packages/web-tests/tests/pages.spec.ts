@@ -6,10 +6,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { EXAMPLES } from "../examples.ts";
 
 // The GitHub Pages build, served as static files. Before the viewer opens a folder, the page
-// lists the examples that ship with the build and plays them with their narration, which ships
-// too. Then the viewer opens a workspace folder and the page builds and plays its videos by
-// itself. The folder is this repository's examples and kit, copied into the origin private file
-// system (the folder picker returns it). CI has no WebGPU: the settings choose a narration
+// lists the examples that ship with the build, and narrates and plays them as any project. Then
+// the viewer opens a workspace folder and the page builds and plays its videos by itself. The
+// folder is this repository's examples and kit, copied into the origin private file system (the
+// folder picker returns it). CI has no WebGPU: the settings choose a narration
 // server, and a fake one answers with silence and even word times.
 test.describe.configure({ mode: "serial" });
 
@@ -101,7 +101,7 @@ test.afterAll(async () => {
   await page.close();
 });
 
-test("with no folder, the page lists the examples and plays one with its own narration", async () => {
+test("with no folder, the page lists the examples, narrates one and plays it", async () => {
   await expect(page.locator("nav ul button")).toHaveCount(BUILT_IN.length);
   for (const title of BUILT_IN) {
     await expect(page.locator("nav ul button", { hasText: title }).first()).toBeVisible();
@@ -113,7 +113,7 @@ test("with no folder, the page lists the examples and plays one with its own nar
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(1);
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
-  expect(spoken).toEqual([]);
+  expect(spoken).not.toEqual([]);
 });
 
 test("opening a folder replaces the examples with its projects", async () => {

@@ -1,7 +1,7 @@
 // The entry file of the GitHub Pages build: the app with the examples that ship with the build
-// (their files bundled here, their narration in narration/, made by narrate.ts), then the files of
-// a folder the viewer opens (File System Access, remembered in IndexedDB), and Kokoro on WebGPU as
-// the default narrator.
+// (their files bundled here), then the files of a folder the viewer opens (File System Access,
+// remembered in IndexedDB), and Kokoro on WebGPU as the default narrator. The page narrates the
+// examples as it narrates any project.
 
 import { startApp } from "aula-app";
 
@@ -76,6 +76,5 @@ startApp(
         "granted",
     },
     exampleFiles(sources),
-    "narration/",
   ),
 );

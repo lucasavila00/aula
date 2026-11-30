@@ -1,10 +1,9 @@
 // The examples of the Pages build: a hand-picked set of this repository's projects, which the
 // page lists and plays before the viewer opens a folder. Their files ship with the build (main.ts
-// bundles them with Vite), and so does their narration (narrate.ts makes it at build time).
+// bundles them with Vite); the page narrates them in the browser, as any project.
 //
 // The examples are a workspace of their own: a package.json whose entry module lists only
 // them, the example kit, and the framework package that the projects import, in `node_modules`.
-// Node (narrate.ts) and the page load the same workspace, so they read the same script.
 
 import type { FilesLike } from "aula-app";
 

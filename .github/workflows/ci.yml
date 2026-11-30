@@ -57,8 +57,7 @@ jobs:
           pnpm --filter @beff/aula-cli build
           pnpm --filter @beff/aula-method build
 
-  # The web player in Chromium, against the Node server: one build of an example. The Pages build
-  # narrates its examples first.
+  # The web player in Chromium, against the Node server: one build of an example.
   web:
     runs-on: ubuntu-24.04
     steps:
@@ -69,14 +68,6 @@ jobs:
         with:
           path: ~/.cache/aula/models/kokoro-v1.0-timestamped
           key: kokoro-v1.0-timestamped-dd4401a9add81ac692d20e240d22ec9dda82cc29
-      # The narration of the Pages build's examples (packages/aula-web-pages/narrate.ts, on the
-      # CPU). Its files are named by their text, so an older cache of the same narration code
-      # gives each chapter whose text did not change. The same key in ci.yml and pages.yml.
-      - uses: actions/cache@v4
-        with:
-          path: packages/aula-web-pages/public/narration
-          key: pages-narration-${{ hashFiles('packages/aula-narration/src/**', 'packages/aula-cli/src/kokoro.ts', 'packages/aula-app/src/build/narration.ts') }}-${{ hashFiles('projects/**/*.ts', 'packages/aula-method/src/**', 'packages/aula-web-pages/src/examples.ts') }}
-          restore-keys: pages-narration-${{ hashFiles('packages/aula-narration/src/**', 'packages/aula-cli/src/kokoro.ts', 'packages/aula-app/src/build/narration.ts') }}-
       - name: Read the Playwright version
         id: playwright
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"

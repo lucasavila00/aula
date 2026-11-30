@@ -159,15 +159,9 @@ importers:
         specifier: workspace:*
         version: link:../aula-app
     devDependencies:
-      '@types/node':
-        specifier: ^26.6.11
-        version: 26.6.11
       '@types/wicg-file-system-access':
         specifier: ^2023.10.7
         version: 2023.10.7
-      esbuild-wasm:
-        specifier: ^0.28.2
-        version: 0.28.2
       vite:
         specifier: ^8.4.0
         version: 8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)

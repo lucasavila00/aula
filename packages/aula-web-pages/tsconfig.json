@@ -4,8 +4,8 @@
     "module": "esnext",
     "moduleResolution": "bundler",
     "lib": ["es2024", "dom", "dom.iterable", "dom.asynciterable"],
-    "types": ["vite/client", "wicg-file-system-access", "node"]
+    "types": ["vite/client", "wicg-file-system-access"]
   },
-  "include": ["src/**/*.ts", "narrate.ts", "vite.config.ts"],
+  "include": ["src/**/*.ts", "vite.config.ts"],
   "exclude": ["node_modules"]
 }
