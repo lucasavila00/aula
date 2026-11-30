@@ -6,12 +6,13 @@ import { Capabilities } from "@beff/diy";
 import { defineProject, defineChapter } from "@beff/lonim";
 import { describe, expect, test } from "vitest";
 
+import { userCache, workspaceCache } from "./cache.ts";
 import type { FsCapability } from "./capabilities.ts";
 import { subtitles } from "./media.ts";
 import { cueWindow, parseNarration } from "./narration.ts";
 import { Progress } from "./progress.ts";
 import { findWorkspace, header, pickProject, projectsOf, chapterIndex } from "./project.ts";
-import { parse } from "./run.ts";
+import { USAGE, parse } from "./run.ts";
 
 describe("lonim CLI", () => {
   test("a chapter is its name, and the title card is title", () => {
@@ -22,12 +23,48 @@ describe("lonim CLI", () => {
   });
 
   test("options: flags, valued options and unknown ones", () => {
-    const args = parse(["first-video", "--line", "131", "--final", "02-x"], ["--final", "--line"]);
-    expect(args.positional).toEqual(["first-video", "02-x"]);
-    expect(args.values.get("--line")).toBe(131);
-    expect(args.flags.has("--final")).toBe(true);
-    expect(() => parse(["--line", "x"], ["--line"])).toThrow("--line x is not a number");
-    expect(() => parse(["--draft"], [])).toThrow(/^unknown option --draft/);
+    const args = parse(["first-video", "--port", "8080", "--json", "02-x"], ["--json", "--port"]);
+    expect(args).toMatchInlineSnapshot(`
+      {
+        "flags": Set {
+          "--json",
+        },
+        "positional": [
+          "first-video",
+          "02-x",
+        ],
+        "values": Map {
+          "--port" => 8080,
+        },
+      }
+    `);
+    expect(() => parse(["--port", "x"], ["--port"])).toThrowErrorMatchingInlineSnapshot(
+      `[Error: --port x is not a number]`,
+    );
+    expect(() => parse(["--draft"], [])).toThrowErrorMatchingSnapshot();
+  });
+
+  test("the usage", () => {
+    expect(USAGE).toMatchSnapshot();
+  });
+
+  test("the user cache folder of each platform", () => {
+    expect([
+      userCache("darwin", "/Users/a", {}),
+      userCache("linux", "/home/a", {}),
+      userCache("linux", "/home/a", { XDG_CACHE_HOME: "/var/cache/a" }),
+      userCache("linux", "/home/a", { XDG_CACHE_HOME: "relative" }),
+    ]).toMatchInlineSnapshot(`
+      [
+        "/Users/a/Library/Caches/lonim",
+        "/home/a/.cache/lonim",
+        "/var/cache/a/lonim",
+        "/home/a/.cache/lonim",
+      ]
+    `);
+    expect(workspaceCache("/Users/a/Library/Caches/lonim", "/work/videos")).toMatchInlineSnapshot(
+      `"/Users/a/Library/Caches/lonim/videos-5498ffac8d92cb45"`,
+    );
   });
 
   test("the workspace is the nearest package.json with an lonim field; a project is a slug or an index", async () => {
@@ -36,14 +73,14 @@ describe("lonim CLI", () => {
     await fs.mkdir(path.join(root, "videos"), { recursive: true });
     await fs.writeFile(
       path.join(root, "package.json"),
-      JSON.stringify({ lonim: { entry: "videos/index.ts", output: "out", theme: "./theme.ts" } }),
+      JSON.stringify({ lonim: { entry: "videos/index.ts", theme: "./theme.ts" } }),
     );
     await fs.writeFile(path.join(root, "videos", "package.json"), "{}");
-    const workspace = await findWorkspace(capabilities, path.join(root, "videos"));
+    const workspace = await findWorkspace(capabilities, path.join(root, "videos"), "/cache/lonim");
     expect(workspace).toEqual({
       root,
       entry: path.join(root, "videos", "index.ts"),
-      output: path.join(root, "out"),
+      cache: workspaceCache("/cache/lonim", root),
       theme: "./theme.ts",
     });
     await fs.rm(root, { recursive: true });
@@ -53,7 +90,7 @@ describe("lonim CLI", () => {
     const [project] = projectsOf(workspace, [demo]);
     expect(project?.slug).toBe("demo-two-columns");
     expect(project?.names).toEqual(["title", "01-who-absorbs-the-loss"]);
-    expect(project?.output).toBe(path.join(root, "out", "demo-two-columns"));
+    expect(project && path.relative(workspace.cache, project.cache)).toMatchInlineSnapshot(`"demo-two-columns"`);
     expect(project && header(project)).toBe("# Démo: Two Columns\n");
     const projects = projectsOf(workspace, [demo, defineProject({ title: "Other", article: "", chapters: [chapter] })]);
     expect(pickProject(projects, "other")).toBe(projects[1]);

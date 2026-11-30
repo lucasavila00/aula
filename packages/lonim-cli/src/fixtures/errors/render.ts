@@ -29,9 +29,9 @@ const theme: Theme = {
 };
 const capabilities = Capabilities.create<FsCapability>({ fs });
 const out: string[] = [];
-const workspace = { root: ROOT, entry: "", output: "", theme };
+const workspace = { root: ROOT, entry: "", cache: "", theme };
 for (const chapter of errors.chapters) {
-  const [alone] = projectsOf({ root: ROOT, output: "" }, [
+  const [alone] = projectsOf({ root: ROOT, cache: "" }, [
     defineProject({ title: "Errors", article: "", chapters: [chapter] }),
   ]);
   if (alone === undefined) throw new Error("no fixture project");
@@ -44,7 +44,7 @@ for (const chapter of errors.chapters) {
 }
 // An error while the entry module loads names its module line too.
 const entry = fileURLToPath(new URL("../broken/index.ts", import.meta.url));
-const [loaded] = await Promise.allSettled([loadProjects(capabilities, { root: ROOT, entry, output: "", theme })]);
+const [loaded] = await Promise.allSettled([loadProjects(capabilities, { root: ROOT, entry, cache: "", theme })]);
 if (loaded.status === "fulfilled") out.push("loaded");
 else if (loaded.reason instanceof Problems) out.push(loaded.reason.diagnostics.map(renderDiagnostic).join("\n"));
 else out.push(loaded.reason instanceof Error ? loaded.reason.message : JSON.stringify(loaded.reason));

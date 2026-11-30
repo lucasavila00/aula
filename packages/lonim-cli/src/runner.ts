@@ -20,12 +20,12 @@ import { Parsers } from "./parsers.ts";
 import { type LoadedProject, type Project, type Workspace, pickProject, projectsOf } from "./project.ts";
 
 /** What the runner needs of the workspace: its root (diagnostics name files from it), its entry
- * module and output folder, and the theme of its chrome (the module named by the "theme" key of
+ * module and cache folder, and the theme of its chrome (the module named by the "theme" key of
  * its "lonim" config). */
 export interface RunnerWorkspace {
   root: string;
   entry: string;
-  output: string;
+  cache: string;
   theme: Theme;
 }
 

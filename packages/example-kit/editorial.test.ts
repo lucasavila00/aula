@@ -4,8 +4,8 @@ import { estimateNarration } from "@beff/lonim/text";
 
 import { kit, theme } from "./index.ts";
 
-/** The diagnostics of a one-chapter project: reading it (`check`) and drawing it on the
- * estimated narration (`lint`), each as `<severity> line <n>: <message>`. */
+/** The diagnostics of a one-chapter project: reading it (the text rules of `check`) and running its code
+ * on the estimated narration (the chapter checks of `check`), each as `<severity> line <n>: <message>`. */
 function diagnostics(chapter: ReturnType<typeof defineChapter>): { check: string[]; lint: string[] } {
   const project = defineProject({ title: "A project", article: "", chapters: [chapter] });
   const read = readChapter(project, 1, { theme });
