@@ -33,7 +33,7 @@ impl Color {
     }
 
     /// Linear interpolation in RGB (what Manim's `interpolate_color` does).
-    pub fn lerp(self, other: Color, t: f64) -> Color {
+    pub(crate) fn lerp(self, other: Color, t: f64) -> Color {
         Color {
             r: self.r + (other.r - self.r) * t,
             g: self.g + (other.g - self.g) * t,

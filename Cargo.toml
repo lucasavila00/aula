@@ -24,7 +24,6 @@ lonim-lottie = { path = "crates/lonim-lottie" }
 rustybuzz = "0.20"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-libc = "0.2"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

@@ -102,16 +102,6 @@ export async function scriptView(
   return capabilities.engine.scriptMarkdown(project.title, await texts(capabilities, workspace, project));
 }
 
-/** The Markdown of one chapter as in the script, with the chapter line of its heading and paragraphs. */
-export function chapterMarkdown(
-  capabilities: Capabilities<EngineCapability>,
-  title: string,
-  text: ChapterText,
-): string {
-  // The script is `# <title>`, a blank line, then each chapter's Markdown.
-  return capabilities.engine.scriptMarkdown(title, [text]).slice(`# ${title}\n\n`.length);
-}
-
 /** The narration timings estimated from the chapters' text, as the narration would read it. */
 export function estimate(
   capabilities: Capabilities<EngineCapability>,

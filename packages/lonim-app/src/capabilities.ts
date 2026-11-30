@@ -13,7 +13,6 @@
 
 import type { Capability } from "@beff/diy";
 
-import type { SpeechWord } from "@beff/lonim-cli/src/web/types.ts";
 import type { Speech as NarrationSpeech } from "@beff/lonim-narration";
 import type { LottieAnimation } from "./parsers.ts";
 import type { Progress, Video } from "./types.ts";
@@ -28,7 +27,6 @@ export interface FilesLike {
    * any file may have changed. */
   watch(changed: (paths: readonly string[] | null) => void): void;
 }
-export type FilesCapability = Capability<"files", FilesLike>;
 
 /** The module of an entry that provides `files`, with the view it needs, if any. */
 export interface FilesModule {
@@ -68,7 +66,7 @@ export interface BuildLike {
 export type BuildCapability = Capability<"build", BuildLike>;
 
 /** Time: `sleep(ms)` resolves after `ms` milliseconds. */
-export interface ClockLike {
+interface ClockLike {
   sleep(ms: number): Promise<void>;
 }
 export type ClockCapability = Capability<"clock", ClockLike>;
@@ -101,10 +99,6 @@ export interface AudioLike {
   volume(level: number): void;
 }
 export type AudioCapability = Capability<"audio", AudioLike>;
-
-/** One spoken word: its text, its character offset in the spoken text, and its start and end
- * in seconds from the start of the audio (the narration API's word). */
-export type WordTime = SpeechWord;
 
 /** Speech of one text: mono samples at `sampleRate`, and each word's time. */
 export type Speech = NarrationSpeech;

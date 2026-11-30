@@ -15,7 +15,8 @@
     "test:web": "pnpm --filter web-tests test",
     "lint": "oxlint --type-aware --deny-warnings packages",
     "diy:check": "diy-cli -p diy.json",
-    "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm diy:check && pnpm test"
+    "knip": "knip",
+    "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm diy:check && pnpm knip && pnpm test"
   },
   "devDependencies": {
     "@beff/cli": "^1.0.1",
@@ -26,6 +27,7 @@
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.11",
     "example-kit": "workspace:*",
+    "knip": "^6.49.0",
     "oxfmt": "^0.80.0",
     "oxlint": "^1.95.0",
     "oxlint-tsgolint": "^7.0.2009",

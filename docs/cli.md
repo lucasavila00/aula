@@ -136,7 +136,7 @@ Fix the first error first: a later error can come from it. An error stops the ch
 <!-- snippet: packages/lonim-cli/src/problems.ts#LocationJson,DiagnosticJson -->
 ```ts
 /** A location in the `--json` form. */
-export interface LocationJson {
+interface LocationJson {
   file: string;
   line: number;
   column: number;

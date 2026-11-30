@@ -21,7 +21,7 @@ static SEMIBOLD: &[u8] = include_bytes!("../fonts/NunitoSans-SemiBold.ttf");
 
 /// Frame units per em, per point of font size. Manim's `T("H", 21)` is 0.2057 units
 /// tall; Nunito Sans caps are 705/1000 em.
-pub const EM_PER_SIZE: f64 = 0.2057 / 21.0 / 0.705;
+pub(crate) const EM_PER_SIZE: f64 = 0.2057 / 21.0 / 0.705;
 
 fn face(bold: bool) -> &'static Face<'static> {
     static FACES: OnceLock<(Face<'static>, Face<'static>)> = OnceLock::new();

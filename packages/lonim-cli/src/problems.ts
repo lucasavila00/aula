@@ -17,11 +17,6 @@ export function error(message: string, more: { location?: Location; hint?: strin
   return { severity: "error", message, ...more, stack: [], related: [] };
 }
 
-/** A warning diagnostic. */
-export function warning(message: string, more: { location?: Location; hint?: string } = {}): Diagnostic {
-  return { severity: "warning", message, ...more, stack: [], related: [] };
-}
-
 /** True for an error. */
 export const isError = (d: Diagnostic): boolean => d.severity === "error";
 
@@ -45,11 +40,7 @@ export function diagnosticsOf(e: unknown): Diagnostic[] {
 
 /** `d` with its source line from the file under `root` (the workspace root), when it has a
  * location, no source yet, and the file has that line. */
-export async function withSource(
-  capabilities: Capabilities<FsCapability>,
-  root: string,
-  d: Diagnostic,
-): Promise<Diagnostic> {
+async function withSource(capabilities: Capabilities<FsCapability>, root: string, d: Diagnostic): Promise<Diagnostic> {
   if (d.source !== undefined || d.location === undefined) return d;
   const file = path.resolve(root, d.location.file);
   if (!(await exists(capabilities, file))) return d;
@@ -70,7 +61,7 @@ export function withSources(
 }
 
 /** A location in the `--json` form. */
-export interface LocationJson {
+interface LocationJson {
   file: string;
   line: number;
   column: number;

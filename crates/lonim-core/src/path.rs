@@ -25,7 +25,7 @@ pub struct Path {
 }
 
 /// The straight cubic from `a` to `b` (handles at a third and two thirds, as Manim).
-pub fn straight(a: P, b: P) -> [P; 3] {
+pub(crate) fn straight(a: P, b: P) -> [P; 3] {
     [a.lerp(b, 1.0 / 3.0), a.lerp(b, 2.0 / 3.0), b]
 }
 
@@ -42,7 +42,7 @@ fn cubic_point(c: &[P; 4], t: f64) -> P {
 }
 
 /// The part of the cubic `c` between parameters `t0` and `t1` (de Casteljau).
-pub fn cubic_partial(c: &[P; 4], t0: f64, t1: f64) -> [P; 4] {
+pub(crate) fn cubic_partial(c: &[P; 4], t0: f64, t1: f64) -> [P; 4] {
     fn split(c: &[P; 4], t: f64) -> ([P; 4], [P; 4]) {
         let ab = c[0].lerp(c[1], t);
         let bc = c[1].lerp(c[2], t);
@@ -74,7 +74,7 @@ fn cubic_length(c: &[P; 4]) -> f64 {
 
 impl Subpath {
     /// A subpath through `points` joined by straight curves.
-    pub fn polyline(points: &[P], closed: bool) -> Subpath {
+    pub(crate) fn polyline(points: &[P], closed: bool) -> Subpath {
         let mut curves: Vec<[P; 3]> = points.windows(2).map(|w| straight(w[0], w[1])).collect();
         if closed && points.len() > 1 && points[0] != points[points.len() - 1] {
             curves.push(straight(points[points.len() - 1], points[0]));
@@ -83,12 +83,12 @@ impl Subpath {
     }
 
     /// The last anchor.
-    pub fn end(&self) -> P {
+    pub(crate) fn end(&self) -> P {
         self.curves.last().map_or(self.start, |c| c[2])
     }
 
     /// Each curve as `[a0, h0, h1, a1]`.
-    pub fn tuples(&self) -> impl Iterator<Item = [P; 4]> + '_ {
+    pub(crate) fn tuples(&self) -> impl Iterator<Item = [P; 4]> + '_ {
         let mut last = self.start;
         self.curves.iter().map(move |c| {
             let t = [last, c[0], c[1], c[2]];
@@ -126,12 +126,12 @@ impl Subpath {
 
 impl Path {
     /// A path of one subpath.
-    pub fn single(subpath: Subpath) -> Path {
+    pub(crate) fn single(subpath: Subpath) -> Path {
         Path { subpaths: vec![subpath] }
     }
 
     /// A path through `points` joined by straight curves (Manim's `set_points_as_corners`).
-    pub fn polyline(points: &[P], closed: bool) -> Path {
+    pub(crate) fn polyline(points: &[P], closed: bool) -> Path {
         if points.is_empty() {
             return Path::default();
         }
@@ -144,29 +144,29 @@ impl Path {
     }
 
     /// Every anchor and handle (what Manim measures bounds from).
-    pub fn points(&self) -> impl Iterator<Item = P> + '_ {
+    pub(crate) fn points(&self) -> impl Iterator<Item = P> + '_ {
         self.subpaths.iter().flat_map(|s| {
             std::iter::once(s.start).chain(s.curves.iter().flat_map(|c| c.iter().copied()))
         })
     }
 
     /// Each curve as `[a0, h0, h1, a1]` (Manim's `get_cubic_bezier_tuples`).
-    pub fn tuples(&self) -> Vec<[P; 4]> {
+    pub(crate) fn tuples(&self) -> Vec<[P; 4]> {
         self.subpaths.iter().flat_map(|s| s.tuples()).collect()
     }
 
     /// The first anchor.
-    pub fn first_point(&self) -> Option<P> {
+    pub(crate) fn first_point(&self) -> Option<P> {
         self.subpaths.first().map(|s| s.start)
     }
 
     /// The last anchor.
-    pub fn last_point(&self) -> Option<P> {
+    pub(crate) fn last_point(&self) -> Option<P> {
         self.subpaths.last().map(|s| s.end())
     }
 
     /// Manim's `is_closed`: the first and last points coincide.
-    pub fn is_closed(&self) -> bool {
+    pub(crate) fn is_closed(&self) -> bool {
         match (self.first_point(), self.last_point()) {
             (Some(a), Some(b)) => a.sub(b).norm() < 1e-6,
             _ => false,
@@ -174,7 +174,7 @@ impl Path {
     }
 
     /// Applies `f` to every point.
-    pub fn map(&mut self, f: &impl Fn(P) -> P) {
+    pub(crate) fn map(&mut self, f: &impl Fn(P) -> P) {
         for s in &mut self.subpaths {
             s.start = f(s.start);
             for c in &mut s.curves {
@@ -187,7 +187,7 @@ impl Path {
 
     /// Gives `a` and `b` the same number of subpaths and of curves in each, without
     /// changing their shapes. An empty path becomes a point at `centre_a` / `centre_b`.
-    pub fn align(a: &mut Path, b: &mut Path, centre_a: P, centre_b: P) {
+    pub(crate) fn align(a: &mut Path, b: &mut Path, centre_a: P, centre_b: P) {
         if a.subpaths.len() == b.subpaths.len()
             && a.subpaths.iter().zip(&b.subpaths).all(|(x, y)| x.curves.len() == y.curves.len())
         {
@@ -214,7 +214,7 @@ impl Path {
 
     /// The path between aligned paths `a` and `b` at `t`, each point placed by
     /// `f(start, end, t)` (an arc instead of a straight line).
-    pub fn lerp_by(a: &Path, b: &Path, t: f64, f: impl Fn(P, P, f64) -> P) -> Path {
+    pub(crate) fn lerp_by(a: &Path, b: &Path, t: f64, f: impl Fn(P, P, f64) -> P) -> Path {
         if t >= 1.0 {
             return b.clone();
         }
@@ -237,7 +237,7 @@ impl Path {
     }
 
     /// The path between aligned paths `a` and `b` at `t` (see [`Path::align`]).
-    pub fn lerp(a: &Path, b: &Path, t: f64) -> Path {
+    pub(crate) fn lerp(a: &Path, b: &Path, t: f64) -> Path {
         if t >= 1.0 {
             return b.clone();
         }
@@ -261,7 +261,7 @@ impl Path {
 
     /// The part of the path from proportion `a` to `b` of its curves, counted by curve
     /// as Manim's `pointwise_become_partial` does (what `Create` draws).
-    pub fn partial(&self, a: f64, b: f64) -> Path {
+    pub(crate) fn partial(&self, a: f64, b: f64) -> Path {
         let total: usize = self.subpaths.iter().map(|s| s.curves.len()).sum();
         if total == 0 || b <= a {
             let p = self.first_point().unwrap_or_default();
@@ -300,7 +300,7 @@ impl Path {
 
     /// The point at proportion `alpha` of the arc length (Manim
     /// `point_from_proportion`).
-    pub fn point_from_proportion(&self, alpha: f64) -> P {
+    pub(crate) fn point_from_proportion(&self, alpha: f64) -> P {
         let tuples = self.tuples();
         if tuples.is_empty() {
             return self.first_point().unwrap_or_default();
@@ -321,7 +321,7 @@ impl Path {
 
     /// The part between proportions `a` and `b` of the path's arc length (Manim's
     /// `get_subcurve` with equal lengths, used for dashes).
-    pub fn subcurve(&self, a: f64, b: f64) -> Path {
+    pub(crate) fn subcurve(&self, a: f64, b: f64) -> Path {
         let tuples = self.tuples();
         let lengths: Vec<f64> = tuples.iter().map(cubic_length).collect();
         let total: f64 = lengths.iter().sum();

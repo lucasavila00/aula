@@ -4,8 +4,6 @@
 // (bundle.ts), imports them, and runs the chapters on the engine in this page with the same
 // readChapter and renderChapter as the CLI's runner.
 
-import type { Capability } from "@beff/diy";
-
 import * as Engine from "@beff/lonim";
 import type { NarrationScript } from "@beff/lonim-narration";
 import { parseJson } from "@beff/lonim/errors";
@@ -22,7 +20,6 @@ import type { ChapterMeta, Estimate } from "./narration.ts";
 export interface ModulesLike {
   load(bundle: Bundle): Promise<{ url: string; exports: unknown }>;
 }
-export type ModulesCapability = Capability<"modules", ModulesLike>;
 
 /** One project of the workspace, as the engine runs it. */
 export interface LocalProject {
@@ -39,7 +36,7 @@ export interface LocalProject {
 
 /** How the browser names stack frames: the bundles' frames map back to the workspace's files
  * (paths from its root); a frame in any other script (a URL) is glue. */
-export const HOST: Host = {
+const HOST: Host = {
   name: (file) => (/^[a-z][a-z0-9+.-]*:/.test(file) ? undefined : file),
   stack: (error) => mapStack(error.stack ?? ""),
 };

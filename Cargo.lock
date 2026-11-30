@@ -366,9 +366,6 @@ dependencies = [
 [[package]]
 name = "lonim-diagnostic"
 version = "0.1.0"
-dependencies = [
- "serde_json",
-]
 
 [[package]]
 name = "lonim-engine"
@@ -385,7 +382,6 @@ name = "lonim-lottie"
 version = "0.1.0"
 dependencies = [
  "lonim-core",
- "lonim-diagnostic",
  "lonim-engine",
  "serde",
  "serde_json",

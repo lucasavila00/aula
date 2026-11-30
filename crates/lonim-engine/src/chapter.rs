@@ -43,7 +43,7 @@ use crate::narration::{Cue, Meta, sample_at};
 use crate::text::{ChapterText, Move, ParagraphText, Place, Say};
 
 /// Code that starts this many seconds after the first word of its `say` is LATE.
-pub const LATE: f64 = 0.6;
+pub(crate) const LATE: f64 = 0.6;
 /// The least seconds between two moves of one paragraph (`lonim check`).
 pub const MIN_GAP: f64 = 1.2;
 
@@ -140,14 +140,14 @@ macro_rules! anims {
 /// One narration chapter being built. See the module documentation.
 pub struct Chapter {
     /// The objects on screen.
-    pub stage: Stage,
+    pub(crate) stage: Stage,
     pub(crate) cues: Vec<Cue>,
     rate: f64,
     pub(crate) fps: f64,
     f0: i64,
     chapter_frames: i64,
     /// Index of this chapter in the project.
-    pub chapter: usize,
+    pub(crate) chapter: usize,
     chapter_count: usize,
     frame: i64,
     pub(crate) lint: bool,
@@ -424,18 +424,13 @@ impl Chapter {
     }
 
     /// Chapter-relative seconds of an audio sample, on the frame grid.
-    pub fn seconds(&self, sample: i64) -> f64 {
+    pub(crate) fn seconds(&self, sample: i64) -> f64 {
         (self.frame_of(sample) - self.f0) as f64 / self.fps
     }
 
     /// Seconds since the chapter start.
     pub fn time(&self) -> f64 {
         self.frame as f64 / self.fps
-    }
-
-    /// The cues of this chapter (0 is the heading).
-    pub fn cues(&self) -> &[Cue] {
-        &self.cues
     }
 
     /// The chapter's length in seconds.
@@ -446,11 +441,6 @@ impl Chapter {
     /// Frames handed to the sink so far.
     pub fn frames_drawn(&self) -> usize {
         self.frames_drawn
-    }
-
-    /// True after [`Chapter::finish`].
-    pub fn finished(&self) -> bool {
-        self.finished
     }
 
     /// The lint findings, after [`Chapter::finish`].

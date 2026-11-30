@@ -21,10 +21,10 @@ mod bindings {
 use bindings::exports::lonim::render::render::{Guest, GuestPlayer, Image, Tile};
 
 /// The component.
-pub struct Component;
+pub(crate) struct Component;
 
 /// A [`Player`] behind the WIT resource.
-pub struct PlayerResource(RefCell<Player>);
+pub(crate) struct PlayerResource(RefCell<Player>);
 
 impl Guest for Component {
     type Player = PlayerResource;

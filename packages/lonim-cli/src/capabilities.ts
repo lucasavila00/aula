@@ -11,14 +11,14 @@ import type { Speech } from "@beff/lonim-narration";
 import type { Project } from "./project.ts";
 
 /** The file operations the tools use: a subset of `node:fs/promises`. */
-export type FsLike = Pick<
+type FsLike = Pick<
   typeof fsPromises,
   "readFile" | "writeFile" | "rename" | "rm" | "mkdir" | "access" | "readdir" | "stat"
 >;
 export type FsCapability = Capability<"fs", FsLike>;
 
 /** Time: `now()` in milliseconds (monotonic), `timeout(seconds)` an AbortSignal that fires then. */
-export interface ClockLike {
+interface ClockLike {
   now(): number;
   timeout(seconds: number): AbortSignal;
 }
@@ -26,7 +26,7 @@ export type ClockCapability = Capability<"clock", ClockLike>;
 
 /** Watches the files of `folder` (`node:fs` `watch`): calls `changed` with the absolute path of
  * each changed file, or null when the system does not name it. */
-export type WatchLike = (folder: string, changed: (file: string | null) => void) => { close(): void };
+type WatchLike = (folder: string, changed: (file: string | null) => void) => { close(): void };
 export type WatchCapability = Capability<"watch", WatchLike>;
 
 /** Child processes: `node:child_process` `spawn`. */
@@ -53,7 +53,7 @@ export interface RenderLike {
 export type RenderCapability = Capability<"render", RenderLike>;
 
 /** A runner result: `ok` is false when errors stopped the chapter. */
-export interface RunResult {
+interface RunResult {
   ok: boolean;
   diagnostics: Diagnostic[];
 }
@@ -74,7 +74,7 @@ export interface RunnerLike {
 export type RunnerCapability = Capability<"runner", RunnerLike>;
 
 /** The engine's pure text functions (the WebAssembly component). */
-export interface EngineLike {
+interface EngineLike {
   /** `# <title>` and each chapter's Markdown, with the chapter line of each heading and paragraph. */
   scriptMarkdown(title: string, texts: readonly ChapterText[]): string;
   /** The narration script that `lonim narrate` speaks. */
@@ -102,7 +102,7 @@ export interface KokoroLike {
 export type KokoroCapability = Capability<"kokoro", KokoroLike>;
 
 /** Output lines: `out` and `write` to stdout, `err` to stderr. */
-export interface LogLike {
+interface LogLike {
   out(line: string): void;
   write(text: string): void;
   err(line: string): void;
@@ -111,7 +111,7 @@ export type LogCapability = Capability<"log", LogLike>;
 
 /** The process environment that child processes inherit, this process's id, and how many
  * jobs run at once (the available parallelism). */
-export interface EnvLike {
+interface EnvLike {
   variables: Readonly<Record<string, string | undefined>>;
   pid: number;
   parallelism: number;

@@ -12,7 +12,7 @@ import type { ScriptCue } from "@beff/lonim/text";
 import type { FsCapability, KokoroCapability, LogCapability } from "./capabilities.ts";
 
 /** A mono 16-bit PCM WAV file of `samples` (clipped to [-1, 1]) at `rate`. */
-export function wav(samples: Float32Array, rate: number): Uint8Array {
+function wav(samples: Float32Array, rate: number): Uint8Array {
   const bytes = new Uint8Array(44 + samples.length * 2);
   const view = new DataView(bytes.buffer);
   const text = (at: number, value: string): void => {

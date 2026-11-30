@@ -36,13 +36,13 @@ export type ImportMap = Readonly<Record<string, string>>;
 export const SOURCE_PREFIX = "tree:";
 
 /** The folder of a path from the root. */
-export function dirname(path: string): string {
+function dirname(path: string): string {
   const at = path.lastIndexOf("/");
   return at < 0 ? "" : path.slice(0, at);
 }
 
 /** `relative` resolved against the folder `from`; null when it leaves the root. */
-export function join(from: string, relative: string): string | null {
+function join(from: string, relative: string): string | null {
   const parts = from === "" ? [] : from.split("/");
   for (const part of relative.split("/")) {
     if (part === "" || part === ".") continue;
@@ -65,7 +65,7 @@ const LOADERS = new Map<string, "ts" | "js" | "json">([
 const loaderOf = (path: string): "ts" | "js" | "json" => LOADERS.get(path.slice(path.lastIndexOf(".") + 1)) ?? "ts";
 
 /** The plugin that reads modules from `tree` and keeps the `imports` external. */
-export function treePlugin(tree: Tree, imports: ImportMap): Plugin {
+function treePlugin(tree: Tree, imports: ImportMap): Plugin {
   return {
     name: "lonim-tree",
     setup(build) {
@@ -181,7 +181,7 @@ async function packageModule(tree: Tree, folder: string, subpath: string): Promi
 
 /** The module of the bare `specifier` imported by `importer`: in the `node_modules` folders
  * from the importer's folder up to the root, as Node finds it. */
-export async function resolveBare(tree: Tree, specifier: string, importer: string): Promise<string | null> {
+async function resolveBare(tree: Tree, specifier: string, importer: string): Promise<string | null> {
   const { name, subpath } = packageOf(specifier);
   for (let dir = dirname(importer); ; dir = dirname(dir)) {
     const found = await packageModule(

@@ -14,23 +14,23 @@ fn debug(text: &str) -> String {
 use crate::text::Place;
 
 /// Text must stay inside |x| ≤ FRAME_X and |y| ≤ FRAME_Y.
-pub const FRAME_X: f64 = 7.05;
+pub(crate) const FRAME_X: f64 = 7.05;
 /// See [`FRAME_X`].
-pub const FRAME_Y: f64 = 3.95;
+pub(crate) const FRAME_Y: f64 = 3.95;
 /// Text nearer than this to other text is a collision.
-pub const TEXT_GAP: f64 = 0.06;
+pub(crate) const TEXT_GAP: f64 = 0.06;
 /// Smallest font size.
-pub const MIN_FONT: f64 = 14.0;
+pub(crate) const MIN_FONT: f64 = 14.0;
 /// Seconds text must stay readable.
-pub const MIN_VISIBLE: f64 = 1.5;
+pub(crate) const MIN_VISIBLE: f64 = 1.5;
 
 /// LAYOUT messages by key, in the order of their first message.
 /// Each message starts with the chapter line of the call that raised it.
 #[derive(Default, Debug)]
-pub struct Layout {
+pub(crate) struct Layout {
     entries: Vec<(String, Place, String)>,
     /// The chapter line of the current call (the `play` or `hold` being audited).
-    pub place: Place,
+    pub(crate) place: Place,
 }
 
 /// The fix of a layout finding, from the kind in its key (`overlap|…`).
@@ -47,13 +47,13 @@ fn fix(key: &str) -> &'static str {
 
 impl Layout {
     /// Keeps the first message of a key.
-    pub fn keep_first(&mut self, key: String, message: String) {
+    pub(crate) fn keep_first(&mut self, key: String, message: String) {
         if !self.entries.iter().any(|(k, _, _)| *k == key) {
             self.entries.push((key, self.place.clone(), message));
         }
     }
     /// Sets the message of a key, keeping its order.
-    pub fn set(&mut self, key: String, message: String) {
+    pub(crate) fn set(&mut self, key: String, message: String) {
         match self.entries.iter_mut().find(|(k, _, _)| *k == key) {
             Some(entry) => {
                 entry.1 = self.place.clone();
@@ -77,15 +77,15 @@ impl Layout {
 
 /// The bounds of one object, measured once per audit.
 #[derive(Clone, Copy, Debug)]
-pub struct Bx {
+pub(crate) struct Bx {
     /// Centre x.
-    pub x: f64,
+    pub(crate) x: f64,
     /// Centre y.
-    pub y: f64,
+    pub(crate) y: f64,
     /// Width.
-    pub width: f64,
+    pub(crate) width: f64,
     /// Height.
-    pub height: f64,
+    pub(crate) height: f64,
 }
 
 impl Bx {
@@ -113,7 +113,7 @@ impl Boxes {
 }
 
 /// `point` lies inside `b` grown by `margin`.
-pub fn inside(point: P, b: &Bx, margin: f64) -> bool {
+pub(crate) fn inside(point: P, b: &Bx, margin: f64) -> bool {
     (point[0] - b.x).abs() < b.width / 2.0 + margin
         && (point[1] - b.y).abs() < b.height / 2.0 + margin
 }

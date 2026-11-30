@@ -34,7 +34,7 @@ pub struct Theme {
 
 impl Theme {
     /// The big heading of a chapter: title, kicker above, accent rule below.
-    pub fn chapter_card(&self, title: &str, kicker: &str) -> Mob {
+    pub(crate) fn chapter_card(&self, title: &str, kicker: &str) -> Mob {
         let big = text(title, self.heading_size, self.heading, true)
             .fit_width(12.5)
             .move_to(UP.map(|v| v * 0.2));
@@ -50,7 +50,7 @@ impl Theme {
     }
 
     /// The docked chapter label, top-left, with its number.
-    pub fn docked_label(&self, title: &str, number: &str) -> Mob {
+    pub(crate) fn docked_label(&self, title: &str, number: &str) -> Mob {
         let small = text(title, self.docked_size, self.docked, true).to_corner(UL, 0.35);
         let tag = if number.is_empty() {
             Mob::group([])

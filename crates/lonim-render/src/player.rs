@@ -78,7 +78,7 @@ pub struct Player {
 
 impl Player {
     /// Parses Lottie JSON.
-    pub fn parse(json: &[u8]) -> Result<Player, String> {
+    pub(crate) fn parse(json: &[u8]) -> Result<Player, String> {
         let composition = Composition::from_slice(json).map_err(|e| e.to_string())?;
         let (w, h) = (composition.width as u16, composition.height as u16);
         Ok(Player {
@@ -91,23 +91,23 @@ impl Player {
     }
 
     /// Frame size in pixels.
-    pub fn size(&self) -> (u32, u32) {
+    pub(crate) fn size(&self) -> (u32, u32) {
         (self.composition.width as u32, self.composition.height as u32)
     }
 
     /// Frames per second.
-    pub fn fps(&self) -> f64 {
+    pub(crate) fn fps(&self) -> f64 {
         self.composition.frame_rate
     }
 
     /// Number of frames.
-    pub fn frames(&self) -> usize {
+    pub(crate) fn frames(&self) -> usize {
         (self.composition.frames.end - self.composition.frames.start).round() as usize
     }
 
     /// Renders frame `frame` and returns its RGBA pixels (opaque: the files have a
     /// background layer).
-    pub fn frame(&mut self, frame: f64) -> &[u8] {
+    pub(crate) fn frame(&mut self, frame: f64) -> &[u8] {
         self.context.reset();
         let mut sink = Sink(&mut self.context);
         self.renderer.append(&self.composition, frame, Affine::IDENTITY, 1.0, &mut sink);

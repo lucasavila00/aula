@@ -18,7 +18,7 @@ const PAUSE: Readonly<Record<string, number>> = { ",": 3, ";": 5, ":": 5, ".": 7
 /** The audio sample of character `index` of `cue` (as the engine's clock reads it): the start
  * of the word that holds it or follows it, from the word timings, or a character estimate
  * weighted by punctuation. */
-export function sampleAt(cue: NarrationCue, index: number): number {
+function sampleAt(cue: NarrationCue, index: number): number {
   if (cue.words?.length) {
     for (const w of cue.words) {
       const length = Array.from(w.text).length;
@@ -115,7 +115,7 @@ async function clear(
 }
 
 /** The PNG files of `folder`, sorted. */
-export async function pngs(capabilities: Capabilities<FsCapability>, folder: string): Promise<string[]> {
+async function pngs(capabilities: Capabilities<FsCapability>, folder: string): Promise<string[]> {
   if (!(await exists(capabilities, folder))) return [];
   return (await capabilities.fs.readdir(folder))
     .filter((n) => n.endsWith(".png"))

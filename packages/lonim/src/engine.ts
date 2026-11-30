@@ -25,12 +25,11 @@ import type {
   ChapterText as RawChapterText,
   ParagraphText as RawParagraphText,
 } from "./generated/interfaces/lonim-engine-types.js";
-import { LonimError, call, fault } from "./errors.ts";
+import { call, fault } from "./errors.ts";
 import { register } from "./host.ts";
 import { texGlyphs } from "./tex.ts";
 
 export type { Color, Diagnostic, Location, Point };
-export { LonimError };
 
 // --- constants -------------------------------------------------------------------------
 

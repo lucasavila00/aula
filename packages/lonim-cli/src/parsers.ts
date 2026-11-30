@@ -10,7 +10,7 @@ import type { DiagnosticJson } from "./problems.ts";
 import type { SpeakRequest } from "./web/types.ts";
 
 /** The "lonim" field of a workspace's package.json; paths relative to that folder. */
-export interface LonimConfig {
+interface LonimConfig {
   /** The entry module: its default export lists the projects. */
   entry: string;
   /** The module (specifier, resolved from this folder) whose `theme` export styles the chrome. */
@@ -34,7 +34,7 @@ export interface PackageJson {
 }
 
 /** One spoken word of a cue. */
-export interface NarrationWord {
+interface NarrationWord {
   text: string;
   /** Character index of the word in the cue text. */
   char: number;

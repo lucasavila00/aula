@@ -30,7 +30,7 @@ import { TextMacrosConfiguration } from "mathjax-full/js/input/tex/textmacros/Te
 import { UpgreekConfiguration } from "mathjax-full/js/input/tex/upgreek/UpgreekConfiguration.js";
 
 /** The TeX packages that MathTex and Tex know (docs/api.md lists them). */
-export const PACKAGES: readonly string[] = [
+const PACKAGES: readonly string[] = [
   BaseConfiguration,
   AmsConfiguration,
   BoldsymbolConfiguration,
@@ -50,7 +50,7 @@ export const PACKAGES: readonly string[] = [
 ].map((c) => c.name);
 
 /** `[a, b, c, d, e, f]`: `x' = a x + c y + e`, `y' = b x + d y + f`. */
-export type Affine = [number, number, number, number, number, number];
+type Affine = [number, number, number, number, number, number];
 
 export type { Glyph };
 

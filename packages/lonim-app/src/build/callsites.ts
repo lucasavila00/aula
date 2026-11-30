@@ -7,7 +7,7 @@
 import { originalPositionFor, TraceMap } from "@jridgewell/trace-mapping";
 
 /** One frame of a call stack, as Node's `util.getCallSites` gives it. */
-export interface CallSite {
+interface CallSite {
   functionName: string;
   /** The original file (a path from the checkout root), or the script URL when unmapped. */
   scriptName: string;
@@ -26,11 +26,6 @@ const maps = new Map<string, { map: TraceMap; prefix: string }>();
  * each source `<prefix><path>`. */
 export function registerSourceMap(url: string, map: string, prefix: string): void {
   maps.set(url, { map: new TraceMap(map), prefix });
-}
-
-/** Forgets the bundle at `url`. */
-export function forgetSourceMap(url: string): void {
-  maps.delete(url);
 }
 
 /** The original place of `line:column` (both from 1) in the script at `url`. */
@@ -70,7 +65,7 @@ function parseFrame(raw: string): { functionName: string; url: string; line: num
 }
 
 /** The frames of a stack text, mapped to their original places. */
-export function callSitesOf(stack: string): CallSite[] {
+function callSitesOf(stack: string): CallSite[] {
   const out: CallSite[] = [];
   for (const line of stack.split("\n")) {
     const frame = parseFrame(line);

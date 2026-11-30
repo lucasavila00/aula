@@ -69,7 +69,7 @@ On the example video (6.1 minutes of audio, Apple A18 Pro), MLX takes 65 seconds
 <!-- snippet: packages/lonim-cli/src/parsers.ts#NarrationWord,NarrationCue,NarrationChapter,NarrationMeta -->
 ```ts
 /** One spoken word of a cue. */
-export interface NarrationWord {
+interface NarrationWord {
   text: string;
   /** Character index of the word in the cue text. */
   char: number;
@@ -154,10 +154,20 @@ The code that finds a problem throws the error, with the message and the fix: `f
 
 ```bash
 pnpm test                  # cargo test, Vitest, then the narration's reproducibility test, with one summary
-pnpm check                 # format, typecheck, lint, DIY, then pnpm test
+pnpm check                 # format, typecheck, lint, DIY, knip, then pnpm test
+pnpm knip                  # unused files, exports, types and dependencies of the TypeScript packages
+cargo shear                # unused dependencies of the Rust crates
 pnpm lonim check
 pnpm test:web              # Playwright, against the examples
 ```
+
+Dead code fails CI:
+
+- knip (`knip.jsonc`) reports TypeScript files, exports, types and dependencies that nothing uses. Delete them. Do not export a name that only its own file uses.
+- `cargo shear` reports crate dependencies that the code does not use.
+- rustc's `dead_code` lint (clippy runs with `-D warnings`) reports unused Rust items that are not `pub`. Make an item `pub` only when another crate uses it. Otherwise make it private or `pub(crate)`.
+
+`knip.jsonc` lists only the entry points that knip cannot see, each with its reason. Add no other exceptions.
 
 CI runs all of these in one job on each pull request and each push to `main`. Push and let CI run the tests. Run them locally to debug a failure.
 

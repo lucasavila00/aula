@@ -49,7 +49,7 @@ impl Default for Style {
 
 impl Style {
     /// Interpolation of every field (Manim's `interpolate_color` on rgbas and widths).
-    pub fn lerp(&self, o: &Style, t: f64) -> Style {
+    pub(crate) fn lerp(&self, o: &Style, t: f64) -> Style {
         if t >= 1.0 {
             return *o;
         }
@@ -68,11 +68,11 @@ impl Style {
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextInfo {
     /// The text without whitespace (Manim's `Text.text`).
-    pub text: String,
+    pub(crate) text: String,
     /// The font size the text was made at.
-    pub size: f64,
+    pub(crate) size: f64,
     /// The height the text was made at; `font_size` scales with the height.
-    pub initial_height: f64,
+    pub(crate) initial_height: f64,
 }
 
 /// What a node is, for the audits.
@@ -95,21 +95,21 @@ pub struct Node {
     /// Own style.
     pub style: Style,
     /// Children, drawn after this node, in order.
-    pub children: Vec<Mob>,
+    pub(crate) children: Vec<Mob>,
     /// What the node is.
-    pub kind: Kind,
+    pub(crate) kind: Kind,
     /// The Manim class it stands for ("Rectangle", "VGroup", ...), for audit messages.
-    pub name: &'static str,
+    pub(crate) name: &'static str,
     /// Functions run on every frame with the frame time (Manim updaters). Not copied by
     /// [`Mob::copy`].
-    pub updaters: Vec<Updater>,
+    pub(crate) updaters: Vec<Updater>,
     /// Updaters paused while an animation plays the node (Manim `suspend_updating`).
-    pub updating_suspended: bool,
+    pub(crate) updating_suspended: bool,
 }
 
 /// A per-frame function of a node and the seconds since the last frame (Manim's
 /// `add_updater` with `dt`; ignore the time for a plain updater).
-pub type Updater = Rc<dyn Fn(&Mob, f64)>;
+pub(crate) type Updater = Rc<dyn Fn(&Mob, f64)>;
 
 /// A shared handle to a node. See the module documentation.
 #[derive(Clone)]
@@ -141,7 +141,7 @@ fn axis_value(min: f64, max: f64, d: f64) -> f64 {
 
 impl Mob {
     /// A node of `kind` with `path` and `style`, without children.
-    pub fn new(kind: Kind, path: Path, style: Style) -> Mob {
+    pub(crate) fn new(kind: Kind, path: Path, style: Style) -> Mob {
         Mob(Rc::new(RefCell::new(Node {
             path,
             style,
@@ -171,7 +171,7 @@ impl Mob {
     }
 
     /// The node, writable. Do not hold it across calls that read the same node.
-    pub fn node_mut(&self) -> RefMut<'_, Node> {
+    pub(crate) fn node_mut(&self) -> RefMut<'_, Node> {
         self.0.borrow_mut()
     }
 
@@ -221,7 +221,7 @@ impl Mob {
     }
 
     /// The family members that have points (what is drawn and morphed).
-    pub fn family_with_points(&self) -> Vec<Mob> {
+    pub(crate) fn family_with_points(&self) -> Vec<Mob> {
         self.family().into_iter().filter(|m| m.has_points()).collect()
     }
 
@@ -527,7 +527,7 @@ impl Mob {
     }
 
     /// Fill opacity of the family.
-    pub fn set_fill_opacity(&self, opacity: f64) -> Mob {
+    pub(crate) fn set_fill_opacity(&self, opacity: f64) -> Mob {
         self.each_style(|s| s.fill_opacity = opacity)
     }
 
@@ -541,13 +541,8 @@ impl Mob {
     }
 
     /// Stroke opacity of the family.
-    pub fn set_stroke_opacity(&self, opacity: f64) -> Mob {
+    pub(crate) fn set_stroke_opacity(&self, opacity: f64) -> Mob {
         self.each_style(|s| s.stroke_opacity = opacity)
-    }
-
-    /// Stroke width of the family.
-    pub fn set_stroke_width(&self, width: f64) -> Mob {
-        self.each_style(|s| s.stroke_width = width)
     }
 
     /// Fill and stroke colour of the family (Manim `set_color`).
@@ -603,7 +598,7 @@ impl Mob {
     // --- kinds ----------------------------------------------------------------
 
     /// Sets the Manim class name used in audit messages.
-    pub fn named(&self, name: &'static str) -> Mob {
+    pub(crate) fn named(&self, name: &'static str) -> Mob {
         self.node_mut().name = name;
         self.clone()
     }
@@ -612,10 +607,6 @@ impl Mob {
         self.node().name
     }
 
-    /// The kind.
-    pub fn kind(&self) -> Kind {
-        self.node().kind.clone()
-    }
     /// True for text.
     pub fn is_text(&self) -> bool {
         matches!(self.node().kind, Kind::Text(_))
@@ -625,7 +616,7 @@ impl Mob {
         self.node().kind == Kind::Arrow
     }
     /// Text attributes, for text.
-    pub fn text_info(&self) -> Option<TextInfo> {
+    pub(crate) fn text_info(&self) -> Option<TextInfo> {
         match &self.node().kind {
             Kind::Text(t) => Some(t.clone()),
             _ => None,

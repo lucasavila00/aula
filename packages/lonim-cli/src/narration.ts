@@ -54,7 +54,7 @@ export async function readNarration(capabilities: Capabilities<FsCapability>, fi
 }
 
 /** Chapter `index`; throws past the last one. */
-export function chapterAt(n: Narration, index: number): Narration["chapters"][number] {
+function chapterAt(n: Narration, index: number): Narration["chapters"][number] {
   const s = n.chapters[index];
   if (!s)
     throw new Error(
@@ -67,12 +67,6 @@ export function chapterAt(n: Narration, index: number): Narration["chapters"][nu
 export function chapterCues(n: Narration, index: number): NarrationCue[] {
   const stop = n.chapters[index + 1]?.firstCue ?? n.cues.length;
   return n.cues.slice(chapterAt(n, index).firstCue, stop);
-}
-
-/** The audio seconds of chapter `index`. */
-export function chapterSeconds(n: Narration, index: number): number {
-  const s = chapterAt(n, index);
-  return (s.endFrame - s.startFrame) / n.sampleRate;
 }
 
 /** Seconds from the start of the narration where chapter `index` starts. */

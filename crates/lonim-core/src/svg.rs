@@ -12,7 +12,7 @@ use crate::path::{Path, Subpath, straight};
 
 /// An affine map `[a, b, c, d, e, f]`: `x' = a x + c y + e`, `y' = b x + d y + f` (the SVG
 /// `matrix(a b c d e f)`).
-pub type Affine = [f64; 6];
+pub(crate) type Affine = [f64; 6];
 
 fn apply(m: &Affine, p: P) -> P {
     [m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]]

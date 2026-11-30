@@ -18,7 +18,7 @@ export async function ffmpeg(capabilities: Capabilities<SpawnCapability>, args: 
 }
 
 /** The length of a media file in seconds, as ffmpeg reports it. */
-export async function duration(capabilities: Capabilities<SpawnCapability>, file: string): Promise<number> {
+async function duration(capabilities: Capabilities<SpawnCapability>, file: string): Promise<number> {
   const { stderr } = await run(capabilities, "ffmpeg", ["-i", file]);
   const stamp = stderr.split("Duration: ")[1]?.split(",")[0];
   if (stamp === undefined) throw new Error(`${file}: ffmpeg reports no duration`);
@@ -30,7 +30,7 @@ export async function duration(capabilities: Capabilities<SpawnCapability>, file
 }
 
 /** `HH:MM:SS,mmm`. */
-export function srtTime(seconds: number): string {
+function srtTime(seconds: number): string {
   const ms = roundEven(seconds * 1000);
   const rest = ms % 3_600_000;
   return `${two(Math.trunc(ms / 3_600_000))}:${two(Math.trunc(rest / 60_000))}:${two(Math.trunc((rest % 60_000) / 1000))},${String(rest % 1000).padStart(3, "0")}`;

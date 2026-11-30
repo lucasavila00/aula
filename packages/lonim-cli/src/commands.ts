@@ -48,9 +48,9 @@ import {
 } from "./texts.ts";
 
 /** Frames per second of `render`. */
-export const RENDER_FPS = 15;
+const RENDER_FPS = 15;
 /** Frames per second of `preview`. */
-export const PREVIEW_FPS = 5;
+const PREVIEW_FPS = 5;
 
 /** The capabilities of the commands that draw frames. */
 type Heavy = Capabilities<
@@ -82,7 +82,7 @@ function printDiagnostics(
 }
 
 /** `value` as JSON on one line, with the keys of each object sorted. */
-export function sortedJson(value: unknown): string {
+function sortedJson(value: unknown): string {
   return JSON.stringify(value, (_key, v: unknown) =>
     typeof v === "object" && v !== null && !Array.isArray(v)
       ? Object.fromEntries(Object.entries(v).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))

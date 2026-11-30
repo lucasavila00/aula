@@ -5,7 +5,7 @@
 use std::f64::consts::{PI, TAU};
 
 use crate::anim::{Anim, Animation, Stage, succession, uncreate};
-use crate::color::{Color, YELLOW};
+use crate::color::Color;
 use crate::geometry::{P, Vec2Ext};
 use crate::mobject::{Mob, Style};
 use crate::path::Path;
@@ -20,7 +20,7 @@ fn sub_alpha(alpha: f64, index: usize, count: usize, lag_ratio: f64, rate: Rate)
 /// Manim `DrawBorderThenFill` and `Write`: each member's outline is drawn in its colour
 /// during the first half, then its fill fades in and the outline settles to its own
 /// style.
-pub struct BorderThenFill {
+pub(crate) struct BorderThenFill {
     mob: Mob,
     members: Vec<(Mob, Path, Style)>,
     rate: Rate,
@@ -122,12 +122,6 @@ pub fn write(mob: &Mob) -> Anim {
     }))
 }
 
-/// Manim `Circumscribe(m)`: a yellow rectangle `buff` 0.1 around `mob` is drawn, then
-/// undrawn.
-pub fn circumscribe(mob: &Mob) -> Anim {
-    circumscribe_with(mob, YELLOW, 0.1)
-}
-
 /// [`circumscribe`] with a colour and gap.
 pub fn circumscribe_with(mob: &Mob, color: Color, buff: f64) -> Anim {
     let frame = rectangle(mob.width() + 2.0 * buff, mob.height() + 2.0 * buff)
@@ -138,7 +132,7 @@ pub fn circumscribe_with(mob: &Mob, color: Color, buff: f64) -> Anim {
 }
 
 /// Manim `ShowPassingFlash` on `Flash`'s lines: a window of each line travels outward.
-pub struct PassingFlash {
+pub(crate) struct PassingFlash {
     group: Mob,
     members: Vec<(Mob, Path)>,
     time_width: f64,
@@ -180,11 +174,6 @@ impl Animation for PassingFlash {
         self.rate = rate;
     }
     fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
-}
-
-/// Manim `Flash(point)`: twelve short yellow lines burst out from `point` and vanish.
-pub fn flash(point: P) -> Anim {
-    flash_with(point, YELLOW, 12, 0.3, 0.2)
 }
 
 /// [`flash`] with Manim's `color`, `num_lines`, `flash_radius` and `line_length`.
