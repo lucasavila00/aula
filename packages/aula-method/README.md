@@ -4,7 +4,7 @@ The aula method: one way to make a narrated explainer video with [aula](https://
 
 | File | Contents |
 | --- | --- |
-| [SKILL.md](SKILL.md) | The production steps for agents: write, review the text, narrate, animate, review the pictures, polish, render. |
+| [SKILL.md](SKILL.md) | The production steps for agents: write, review the text, narrate, animate, review the pictures, polish, watch. |
 | [RULES.md](RULES.md) | The rules for scripts, storyboards and pictures. |
 | [REVIEW.md](REVIEW.md) | What blocks a review, what is polish, and the steps of the text and picture reviews. |
 | `index.ts` | `paragraph({ sources, mechanism, labels })`: the checks of the rules that a program can check. |
