@@ -17,7 +17,7 @@ export interface SeekQuery {
   t: string;
 }
 
-/** One chapter of the player's timeline: the title card or a section. */
+/** One chapter of the player's timeline: the title card or a chapter. */
 export interface Chapter {
   title: string;
   /** Its start, in video seconds. */
@@ -30,7 +30,6 @@ export interface Chapter {
 export interface Progress {
   building: boolean;
   step: string;
-  sections?: number;
   published?: number;
   chapters?: Chapter[];
   duration?: number;

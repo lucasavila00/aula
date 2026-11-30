@@ -29,9 +29,9 @@ Kokoro reports when it speaks each phoneme. `align.py` maps these phoneme durati
 2. Each source word is phonemized alone, to count its spoken words. For example, "2023," gives five spoken words.
 3. The two sequences are walked in order, to give each source word a start and an end.
 
-`narration.meta.json` keeps the cues, the sections and the word times, in audio samples:
+`narration.meta.json` keeps the cues, the chapters and the word times, in audio samples:
 
-<!-- snippet: packages/lonim-cli/src/parsers.ts#NarrationWord,NarrationCue,NarrationSection,NarrationMeta -->
+<!-- snippet: packages/lonim-cli/src/parsers.ts#NarrationWord,NarrationCue,NarrationChapter,NarrationMeta -->
 ```ts
 /** One spoken word of a cue. */
 export interface NarrationWord {
@@ -50,8 +50,8 @@ export interface NarrationCue {
   words?: NarrationWord[] | null;
 }
 
-/** One section: a `#` or `##` heading and its cues. */
-export interface NarrationSection {
+/** One chapter: a `#` or `##` heading and its cues. */
+export interface NarrationChapter {
   first_cue: number;
   start_frame?: number | null;
   end_frame?: number | null;
@@ -62,7 +62,7 @@ export interface NarrationMeta {
   sample_rate: number;
   duration_seconds: number;
   cues: NarrationCue[];
-  sections: NarrationSection[];
+  chapters: NarrationChapter[];
   estimated?: boolean;
 }
 ```

@@ -41,8 +41,8 @@ interface types {
     says: list<say>,
     moves: list<move>,
   }
-  /// What a section scene writes: its part of the script and of the storyboard.
-  record section-text {
+  /// What a chapter scene writes: its part of the script and of the storyboard.
+  record chapter-text {
     place: option<location>,
     heading: string,
     metaphor: string,
@@ -74,7 +74,7 @@ interface host {
 }
 
 interface engine {
-  use types.{point, color, diagnostic, location, section-text};
+  use types.{point, color, diagnostic, location, chapter-text};
 
   enum rate-func { linear, smooth, rush-into, rush-from, slow-into, double-smooth, there-and-back }
 
@@ -273,7 +273,7 @@ interface engine {
   constants: func() -> engine-constants;
 
   /// The chrome of a workspace (its kit exports it): colours and text sizes of the title card,
-  /// the chapter card and the docked section label. The engine owns their layout.
+  /// the chapter card and the docked chapter label. The engine owns their layout.
   record theme {
     background: color,
     heading: color,
@@ -285,14 +285,14 @@ interface engine {
     number-size: f64,
   }
 
-  /// One narration section being built: the rows of the scene format.
+  /// One narration chapter being built: the rows of the scene format.
   resource scene {
-    /// The text pass of section `section` of `count`: no narration, no frames, no checks.
-    text-pass: static func(section: u32, count: u32, theme: theme) -> result<scene, diagnostic>;
-    /// The render pass of section `section` (`name` names the Lottie) against the narration
-    /// meta JSON; `text` is the section's text pass (none for the title card); `cues` "a-b".
-    render: static func(meta-json: string, theme: theme, section: u32, name: string, fps: f64, lint: bool, cues: option<string>, text: option<section-text>) -> result<scene, diagnostic>;
-    /// Section 0: the title card while the title is spoken.
+    /// The text pass of chapter `chapter` of `count`: no narration, no frames, no checks.
+    text-pass: static func(chapter: u32, count: u32, theme: theme) -> result<scene, diagnostic>;
+    /// The render pass of chapter `chapter` (`name` names the Lottie) against the narration
+    /// meta JSON; `text` is the chapter's text pass (none for the title card); `cues` "a-b".
+    render: static func(meta-json: string, theme: theme, chapter: u32, name: string, fps: f64, lint: bool, cues: option<string>, text: option<chapter-text>) -> result<scene, diagnostic>;
+    /// Chapter 0: the title card while the title is spoken.
     title-card: func() -> result<_, diagnostic>;
     chapter: func(place: location, heading: string, metaphor: string) -> result<_, diagnostic>;
     paragraph: func(place: location, sources: list<string>, mechanism: string, labels: list<string>) -> result<_, diagnostic>;
@@ -306,9 +306,9 @@ interface engine {
     fade-all: func(place: location, keep: list<borrow<mobject>>) -> result<_, diagnostic>;
     canvas: func() -> result<mobject, diagnostic>;
     time: func() -> result<f64, diagnostic>;
-    /// Pads to the section end and runs the final checks.
+    /// Pads to the chapter end and runs the final checks.
     finish: func() -> result<_, diagnostic>;
-    text: func() -> section-text;
+    text: func() -> chapter-text;
     /// Text problems that did not stop the scene.
     problems: func() -> list<diagnostic>;
     /// The lint findings, after `finish`.
@@ -317,18 +317,18 @@ interface engine {
     lottie: func() -> string;
     frames: func() -> u32;
     window-start: func() -> option<f64>;
-    section-seconds: func() -> f64;
+    chapter-seconds: func() -> f64;
   }
 
   // text rules (pure)
-  /// `# title`, then each section's script; with `places`, the review view.
-  script-markdown: func(title: string, texts: list<section-text>, places: bool) -> string;
-  storyboard-view: func(header: string, texts: list<section-text>) -> string;
-  check: func(texts: list<section-text>, narration-json: string) -> result<list<diagnostic>, diagnostic>;
+  /// `# title`, then each chapter's script; with `places`, the review view.
+  script-markdown: func(title: string, texts: list<chapter-text>, places: bool) -> string;
+  storyboard-view: func(header: string, texts: list<chapter-text>) -> string;
+  check: func(texts: list<chapter-text>, narration-json: string) -> result<list<diagnostic>, diagnostic>;
   narration-length: func(seconds: f64) -> string;
-  timeline: func(narration-json: string, index: u32, text: section-text) -> result<list<string>, diagnostic>;
+  timeline: func(narration-json: string, index: u32, text: chapter-text) -> result<list<string>, diagnostic>;
   estimate-narration: func(script: string) -> result<string, diagnostic>;
-  paragraph-at: func(text: section-text, line: u32) -> option<u32>;
+  paragraph-at: func(text: chapter-text, line: u32) -> option<u32>;
   near: func(got: string, allowed: list<string>) -> option<string>;
   render-diagnostic: func(d: diagnostic) -> string;
 }

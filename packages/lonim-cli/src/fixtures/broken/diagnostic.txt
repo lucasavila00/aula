@@ -1,6 +1,6 @@
-error[E-PROJECT-DEFINE]: defineProject: section 2 is the string "02-intro/scene.ts", not a scene made by defineScene
+error[E-PROJECT-DEFINE]: defineProject: chapter 2 is the string "02-intro/scene.ts", not a scene made by defineScene
  --> packages/lonim-cli/src/fixtures/broken/project.ts:4:16
   |
 4 | export default defineProject({
   |                ^
-  = hint: import the default export of the section's scene module
+  = hint: import the default export of the chapter's scene module

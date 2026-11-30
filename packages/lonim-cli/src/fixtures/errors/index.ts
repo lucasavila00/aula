@@ -11,5 +11,5 @@ import misspelledName from "./misspelled-name.ts";
 export default defineProject({
   title: "Errors",
   article: "",
-  sections: [sayFirst, notFinite, misspelled, updaterThrows, kitFail, emptyParagraph, misspelledName],
+  chapters: [sayFirst, notFinite, misspelled, updaterThrows, kitFail, emptyParagraph, misspelledName],
 });

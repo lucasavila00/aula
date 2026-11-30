@@ -56,7 +56,7 @@ Run each command from the workspace as `pnpm lonim <command>`.
 
 ## Write a first video
 
-A video is a project: one module whose default export comes from `defineProject`. It has a title, a source article, a storyboard header and the sections in order. Each section is one scene module, with any file name. Commands name a project by the slug of its title (`two-columns-draft`) or by its index in the entry's list.
+A video is a project: one module whose default export comes from `defineProject`. It has a title, a source article, a storyboard header and the chapters in order. Each chapter is one scene module, with any file name. Commands name a project by the slug of its title (`two-columns-draft`) or by its index in the entry's list.
 
 <!-- snippet: packages/example-videos/examples/two-columns-draft/index.ts -->
 ```ts
@@ -67,7 +67,7 @@ export default defineProject({
   title: "Two Columns (draft)",
   article: "packages/lonim/README.md",
   storyboard: `A tiny example project for tests: one balance sheet, a few seconds of video. Units are schematic.`,
-  sections: [aBankInTwoColumns],
+  chapters: [aBankInTwoColumns],
 });
 ```
 
@@ -126,11 +126,11 @@ pnpm lonim web
 
 ## Animate the moves
 
-Change each `s.todo` to `s.show`, and put its animation code below it. The finished scene of this example is in the [README](../README.md#example). Check one section with stills, without a full build:
+Change each `s.todo` to `s.show`, and put its animation code below it. The finished scene of this example is in the [README](../README.md#example). Check one chapter with stills, without a full build:
 
 ```bash
 pnpm lonim lint two-columns
-pnpm lonim section two-columns 1
+pnpm lonim chapter two-columns 1
 ```
 
 ## Build the video

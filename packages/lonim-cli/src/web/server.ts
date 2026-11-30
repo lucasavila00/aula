@@ -3,10 +3,10 @@
 // A local HTTP server serves the page (page.ts: the web player that packages/lonim-app builds
 // into web/app/) and the videos it lists. The page lists the projects
 // (moves still `todo` hold the picture: an animatic). Clicking one starts a stream.ts build
-// in this process. As each section is narrated, the build writes its narration and its
+// in this process. As each chapter is narrated, the build writes its narration and its
 // Lottie animation, and the player plays the whole video as one timeline, with the
-// narration audio as the clock, while the rest are built. A seek into a section not built
-// yet makes the build do that section next.
+// narration audio as the clock, while the rest are built. A seek into a chapter not built
+// yet makes the build do that chapter next.
 //
 // Routes: `GET /` (the page), `GET /assets/<file>`, `GET /videos`, `POST /watch/<slug>`,
 // `POST /watch/<slug>/seek?t=<seconds>`, `GET /progress/<slug>`,
@@ -199,7 +199,7 @@ async function watch(capabilities: WebCapabilities, state: State, slug: string):
 }
 
 /** `POST /watch/<slug>/seek?t=<seconds>`: the viewer sought there; the build makes that
- * section next. */
+ * chapter next. */
 function seek(state: State, slug: string, query: URLSearchParams): void {
   const parsed = Parsers.SeekQuery.safeParse(Object.fromEntries(query));
   const seconds = parsed.success && parsed.data.t !== "" ? Number(parsed.data.t) : Number.NaN;
@@ -207,7 +207,7 @@ function seek(state: State, slug: string, query: URLSearchParams): void {
   state.builds.get(slug)?.seek(seconds);
 }
 
-/** The build's status: sections narrated and rendering, seconds published, the last log
+/** The build's status: chapters narrated and rendering, seconds published, the last log
  * line, the lock it waits for and its error. */
 async function progress(capabilities: Capabilities<RunnerCapability>, state: State, slug: string): Promise<Progress> {
   await known(capabilities, state, slug);
@@ -219,10 +219,10 @@ const KINDS = new Map([
   [".json", "application/json"],
 ]);
 
-/** A file of the build's `watch/` folder: each section's narration (`NNNN.wav`) and Lottie
+/** A file of the build's `watch/` folder: each chapter's narration (`NNNN.wav`) and Lottie
  * animation (`NNNN.json`), with byte ranges. While the build runs, a request for a file not
- * written yet waits for it, so the page can give its audio element the next section (and
- * call play() inside the click) before that section exists. */
+ * written yet waits for it, so the page can give its audio element the next chapter (and
+ * call play() inside the click) before that chapter exists. */
 async function serveFile(
   capabilities: Capabilities<ClockCapability | FsCapability | RunnerCapability>,
   state: State,

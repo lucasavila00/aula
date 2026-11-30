@@ -18,12 +18,12 @@ import type {
   RunnerCapability,
   SpawnCapability,
 } from "./capabilities.ts";
-import type { SectionText } from "@beff/lonim/text";
+import type { ChapterText } from "@beff/lonim/text";
 import { guardFindings } from "./guard.ts";
 import { assemble } from "./media.ts";
 import { narrate as narrateScript } from "./narrate.ts";
 import type { Narration } from "./narration.ts";
-import { LOTTIE_FPS, cueWindow, readNarration, sectionAt, sectionSeconds, sectionStart } from "./narration.ts";
+import { LOTTIE_FPS, cueWindow, readNarration, chapterAt, chapterSeconds, chapterStart } from "./narration.ts";
 import type { DiagnosticsDocument } from "./parsers.ts";
 import { Parsers } from "./parsers.ts";
 import type { Diagnostic } from "./problems.ts";
@@ -31,14 +31,14 @@ import { Problems, diagnosticJson, diagnosticsOf, error, isError, warning, withS
 import { run } from "./process.ts";
 import { Progress, clock } from "./progress.ts";
 import type { Workspace, Project } from "./project.ts";
-import { exists, sectionIndex } from "./project.ts";
+import { exists, chapterIndex } from "./project.ts";
 import { grab, motion, parallel, pngs, stillTimes, tile } from "./stills.ts";
 import {
   narrationOrEstimate,
   placeText,
   scriptView,
-  sectionMarkdown,
-  sectionText,
+  chapterMarkdown,
+  chapterText,
   storyboardView,
   texts,
   todos,
@@ -47,7 +47,7 @@ import {
 
 /** Frames per second of the final video. */
 export const FINAL_FPS = 15;
-/** Frames per second of drafts (`render --draft`, `section` without `--final`). */
+/** Frames per second of drafts (`render --draft`, `chapter` without `--final`). */
 export const DRAFT_FPS = 5;
 
 const seconds = (capabilities: Capabilities<ClockCapability>): number => capabilities.clock.now() / 1000;
@@ -88,7 +88,7 @@ function document(command: string, project: string | null, diagnostics: readonly
 /** A JSON document with sorted keys, on one line. */
 const sorted = { objectKeyOrder: "sorted" } as const;
 
-/** The narration of a project, with the section names. */
+/** The narration of a project, with the chapter names. */
 interface Narrated {
   directory: string;
   narration: Narration;
@@ -101,14 +101,14 @@ async function narrated(capabilities: Capabilities<FsCapability>, project: Proje
     throw new Error(`No narration in ${project.output}; run \`lonim narrate ${project.slug}\``);
   }
   const narration = await readNarration(capabilities, file);
-  if (project.names.length !== narration.sections.length) {
-    throw new Error(`${String(project.names.length)} scenes for ${String(narration.sections.length)} sections`);
+  if (project.names.length !== narration.chapters.length) {
+    throw new Error(`${String(project.names.length)} scenes for ${String(narration.chapters.length)} chapters`);
   }
   return { directory: project.output, narration, names: project.names };
 }
 
-/** A section line, then its diagnostics. */
-function printSection(
+/** A chapter line, then its diagnostics. */
+function printChapter(
   capabilities: Capabilities<EngineCapability | LogCapability>,
   head: string,
   findings: readonly Diagnostic[],
@@ -117,32 +117,32 @@ function printSection(
   printDiagnostics(capabilities, findings);
 }
 
-/** What a section lint or render reports. */
+/** What a chapter lint or render reports. */
 interface Report {
   findings: Diagnostic[];
-  /** With cues, the section time where the video starts. */
+  /** With cues, the chapter time where the video starts. */
   windowStart: number | null;
   timing: { total: number; raster: number; encode: number };
 }
 
-/** Lints or renders one section: builds its Lottie file with every check and, with a `video`,
+/** Lints or renders one chapter: builds its Lottie file with every check and, with a `video`,
  * renders it (the Lottie file next to it, `<name>.json`). Throws the problems that stopped it.
  * The caller holds the heavy lock around renders. */
-async function buildSection(
+async function buildChapter(
   capabilities: Capabilities<ClockCapability | FsCapability | NativeCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
   index: number,
   narration: Narration,
-  options: { fps: number; video?: string; cues?: string; text?: SectionText | null } = { fps: FINAL_FPS },
+  options: { fps: number; video?: string; cues?: string; text?: ChapterText | null } = { fps: FINAL_FPS },
 ): Promise<Report> {
   const started = seconds(capabilities);
-  const text = index > 0 ? (options.text ?? (await sectionText(capabilities, workspace, project, index))) : null;
+  const text = index > 0 ? (options.text ?? (await chapterText(capabilities, workspace, project, index))) : null;
   const video = options.video;
   const lottiePath = video === undefined ? null : video.replace(/\.mp4$/, ".json");
   if (video !== undefined) await capabilities.fs.mkdir(path.dirname(video), { recursive: true });
   // The Lottie file is always at the Lottie rate; `options.fps` is the video's.
-  const built = await capabilities.runner.buildSection(project, index, narration.json, {
+  const built = await capabilities.runner.buildChapter(project, index, narration.json, {
     fps: LOTTIE_FPS,
     lint: false,
     cues: null,
@@ -229,7 +229,7 @@ async function checkFindings(
   workspace: Workspace,
   project: Project,
 ): Promise<{ findings: Diagnostic[]; open: number; length: string }> {
-  let all: SectionText[];
+  let all: ChapterText[];
   try {
     all = await texts(capabilities, workspace, project);
   } catch (e) {
@@ -275,7 +275,7 @@ export async function script(
   return true;
 }
 
-/** `lonim storyboard`: the storyboard header and every section's notes with lines. */
+/** `lonim storyboard`: the storyboard header and every chapter's notes with lines. */
 export async function storyboard(
   capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | RunnerCapability>,
   workspace: Workspace,
@@ -285,23 +285,23 @@ export async function storyboard(
   return true;
 }
 
-/** `lonim timeline`: each say and move of one section with its line and second. */
+/** `lonim timeline`: each say and move of one chapter with its line and second. */
 export async function timeline(
   capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
   name: string,
 ): Promise<boolean> {
-  const index = sectionIndex(project.names, name);
-  if (index === 0) throw new Error("section 0 is the title card: it has no timeline");
-  const text = await sectionText(capabilities, workspace, project, index);
+  const index = chapterIndex(project.names, name);
+  if (index === 0) throw new Error("chapter 0 is the title card: it has no timeline");
+  const text = await chapterText(capabilities, workspace, project, index);
   const narration = await narrationOrEstimate(capabilities, workspace, project);
   if (narration.estimated) capabilities.log.out("(estimated from the script; not narrated yet)");
   for (const line of capabilities.engine.timeline(narration.json, index, text)) capabilities.log.out(line);
   return true;
 }
 
-/** `lonim guard`: the spoken text of each section against `reference`. */
+/** `lonim guard`: the spoken text of each chapter against `reference`. */
 export async function guard(
   capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | SpawnCapability>,
   workspace: Workspace,
@@ -315,8 +315,8 @@ export async function guard(
   return same;
 }
 
-/** The lint findings of sections `targets` of a narrated project, in parallel, in section order;
- * a failed section has its errors. */
+/** The lint findings of chapters `targets` of a narrated project, in parallel, in chapter order;
+ * a failed chapter has its errors. */
 function lintFindings(
   capabilities: Capabilities<ClockCapability | FsCapability | NativeCapability | RunnerCapability>,
   workspace: Workspace,
@@ -327,7 +327,7 @@ function lintFindings(
   return Promise.all(
     targets.map(async (index): Promise<[number, Diagnostic[]]> => {
       try {
-        return [index, (await buildSection(capabilities, workspace, project, index, n.narration)).findings];
+        return [index, (await buildChapter(capabilities, workspace, project, index, n.narration)).findings];
       } catch (e) {
         return [index, diagnosticsOf(e)];
       }
@@ -338,7 +338,7 @@ function lintFindings(
 const indexes = (names: readonly string[], only: readonly string[]): number[] =>
   names.flatMap((name, i) => (only.length === 0 || only.includes(name) ? [i] : []));
 
-/** `lonim lint`: runs every section's scene with all engine checks and no frames. */
+/** `lonim lint`: runs every chapter's scene with all engine checks and no frames. */
 export async function lint(
   capabilities: Capabilities<
     ClockCapability | EngineCapability | FsCapability | LogCapability | NativeCapability | RunnerCapability
@@ -361,7 +361,7 @@ export async function lint(
     return clean;
   }
   for (const [index, findings] of results) {
-    printSection(capabilities, `${n.names[index] ?? ""}: ${findings.some(isError) ? "FAILED" : "ok"}`, findings);
+    printChapter(capabilities, `${n.names[index] ?? ""}: ${findings.some(isError) ? "FAILED" : "ok"}`, findings);
   }
   capabilities.log.out(clean ? "lint: clean" : "lint: fix the problems above");
   return clean;
@@ -430,13 +430,13 @@ export async function validate(
   return errors === 0;
 }
 
-/** The video of a section in a renders folder. */
-const sectionVideo = (folder: string, name: string): string => path.join(folder, `${name}.mp4`);
+/** The video of a chapter in a renders folder. */
+const chapterVideo = (folder: string, name: string): string => path.join(folder, `${name}.mp4`);
 
-/** Renders sections `targets` in parallel into `folder`, holding the heavy lock; `done` runs
+/** Renders chapters `targets` in parallel into `folder`, holding the heavy lock; `done` runs
  * as each one finishes, with its report or the error that stopped it. Resolves with the
  * seconds the renders took. */
-async function renderSections(
+async function renderChapters(
   capabilities: Capabilities<
     ClockCapability | EnvCapability | FsCapability | LocksCapability | NativeCapability | RunnerCapability
   >,
@@ -454,10 +454,10 @@ async function renderSections(
       targets,
       capabilities.env.parallelism,
       async (index): Promise<{ report: Report } | { error: unknown }> => {
-        const video = sectionVideo(options.folder, n.names[index] ?? "");
+        const video = chapterVideo(options.folder, n.names[index] ?? "");
         try {
           return {
-            report: await buildSection(capabilities, workspace, project, index, n.narration, {
+            report: await buildChapter(capabilities, workspace, project, index, n.narration, {
               fps: options.fps,
               video,
             }),
@@ -472,7 +472,7 @@ async function renderSections(
   });
 }
 
-/** `lonim render`: renders the sections in parallel (all, or `only`), holding the heavy
+/** `lonim render`: renders the chapters in parallel (all, or `only`), holding the heavy
  * lock, then assembles the video with its audio and subtitles and checks sync. Returns the
  * final video. */
 async function render(
@@ -495,21 +495,21 @@ async function render(
 ): Promise<string> {
   const fps = draft ? DRAFT_FPS : FINAL_FPS;
   const n = await narrated(capabilities, project);
-  const folder = path.join(n.directory, `sections-${String(fps)}fps`);
+  const folder = path.join(n.directory, `chapters-${String(fps)}fps`);
   const targets = indexes(n.names, only);
   const progress = new Progress(
-    targets.reduce((sum, i) => sum + sectionSeconds(n.narration, i), 0),
+    targets.reduce((sum, i) => sum + chapterSeconds(n.narration, i), 0),
     seconds(capabilities),
   );
   let failed = false;
   let warnings = 0;
-  await renderSections(capabilities, workspace, project, n, targets, { fps, folder }, (index, result) => {
-    const audio = sectionSeconds(n.narration, index);
+  await renderChapters(capabilities, workspace, project, n, targets, { fps, folder }, (index, result) => {
+    const audio = chapterSeconds(n.narration, index);
     progress.advance(audio);
     const name = n.names[index] ?? "";
     if ("report" in result) {
       const line = progress.line(seconds(capabilities), `${name}: rendered (${audio.toFixed(0)} s of audio)`);
-      printSection(capabilities, line, result.report.findings);
+      printChapter(capabilities, line, result.report.findings);
       warnings += result.report.findings.length;
     } else {
       capabilities.log.out(progress.line(seconds(capabilities), `${name}: FAILED`));
@@ -517,8 +517,8 @@ async function render(
       failed = true;
     }
   });
-  if (failed) throw new Error("a section failed (see above)");
-  const videos = n.names.map((name) => sectionVideo(folder, name));
+  if (failed) throw new Error("a chapter failed (see above)");
+  const videos = n.names.map((name) => chapterVideo(folder, name));
   const present = await Promise.all(videos.map((v) => exists(capabilities, v)));
   const missing = n.names.filter((_, i) => present[i] !== true);
   if (missing.length) throw new Error(`Not rendered yet: [${missing.map((m) => JSON.stringify(m)).join(", ")}]`);
@@ -602,10 +602,10 @@ export async function sheet(
   return true;
 }
 
-/** `lonim section`: lints and renders ONE section, or with `line` only the paragraph that
- * holds that scene line, into `polish/<section>/` (or `polish/<section>-L<line>/`): the video, a
+/** `lonim chapter`: lints and renders ONE chapter, or with `line` only the paragraph that
+ * holds that scene line, into `polish/<chapter>/` (or `polish/<chapter>-L<line>/`): the video, a
  * still at each move, stills every half second and their sheets. */
-export async function section(
+export async function chapter(
   capabilities: Capabilities<
     | ClockCapability
     | EngineCapability
@@ -624,43 +624,43 @@ export async function section(
   line: number | null,
 ): Promise<boolean> {
   const n = await narrated(capabilities, project);
-  const index = sectionIndex(n.names, given);
+  const index = chapterIndex(n.names, given);
   const name = n.names[index] ?? given;
   const all = await texts(capabilities, workspace, project);
   const text = index > 0 ? (all[index - 1] ?? null) : null;
   let cue: number | null = null;
   if (line !== null) {
-    if (text === null) throw new Error("section 0 (the title card) has no lines");
+    if (text === null) throw new Error("chapter 0 (the title card) has no lines");
     const p = capabilities.engine.paragraphAt(text, line);
     cue = p === undefined ? 0 : p + 1;
   }
   const fps = finalFps ? FINAL_FPS : DRAFT_FPS;
   const work = path.join(n.directory, "polish", line !== null ? `${name}-L${String(line)}` : name);
   const options = { fps, text, ...(cue === null ? {} : { cues: String(cue) }) };
-  const checked = await buildSection(capabilities, workspace, project, index, n.narration, options);
+  const checked = await buildChapter(capabilities, workspace, project, index, n.narration, options);
   const video = path.join(work, `${name}.mp4`);
   await capabilities.native.ensure();
   const rendered = await withHeavy(capabilities, () =>
-    buildSection(capabilities, workspace, project, index, n.narration, { ...options, video }),
+    buildChapter(capabilities, workspace, project, index, n.narration, { ...options, video }),
   );
   // A paragraph starts at the first animation at or after its cue.
   const offset = rendered.windowStart ?? 0;
-  const start = sectionStart(n.narration, index) + offset;
+  const start = chapterStart(n.narration, index) + offset;
   const times = stillTimes(n.narration, all)
-    .filter((still) => still.section === index && (cue === null || still.cue === cue))
+    .filter((still) => still.chapter === index && (cue === null || still.cue === cue))
     .map((still) => ({ name: still.name, seconds: still.seconds - start }));
   const frames = path.join(work, "frames");
   const moveStills = await grab(capabilities, video, times, frames, capabilities.env.parallelism);
   const sheets = await tile(capabilities, moveStills, frames, 3, 3);
   const motionSheets = await motion(capabilities, video, path.join(work, "motion"), offset);
-  printSection(capabilities, `${name}: ${checked.findings.length === 0 ? "clean" : "warnings"}`, checked.findings);
+  printChapter(capabilities, `${name}: ${checked.findings.length === 0 ? "clean" : "warnings"}`, checked.findings);
   capabilities.log.out(`video ${video}`);
   capabilities.log.out(`${String(times.length)} stills; sheets: ${sheets.join(", ")}`);
   capabilities.log.out(`every 0.5 s: ${String(motionSheets.length)} sheets in ${path.join(work, "motion")}`);
   return checked.findings.length === 0;
 }
 
-/** `lonim review-pack`: per section, from the final render: move stills (with `moves.md`),
+/** `lonim review-pack`: per chapter, from the final render: move stills (with `moves.md`),
  * motion stills, the storyboard notes and the script with its sources. */
 export async function reviewPack(
   capabilities: Capabilities<
@@ -677,7 +677,7 @@ export async function reviewPack(
   only: string | null,
 ): Promise<boolean> {
   const n = await narrated(capabilities, project);
-  const onlyIndex = only === null ? null : sectionIndex(n.names, only);
+  const onlyIndex = only === null ? null : chapterIndex(n.names, only);
   const video = path.join(n.directory, "video-silent.mp4");
   if (!(await exists(capabilities, video)))
     throw new Error(`No final render; run \`lonim build ${project.slug}\` first`);
@@ -686,12 +686,12 @@ export async function reviewPack(
   const stillsOfAll = stillTimes(n.narration, all);
   for (const [index, name] of n.names.entries()) {
     if (onlyIndex !== null && onlyIndex !== index) continue;
-    const s = sectionAt(n.narration, index);
+    const s = chapterAt(n.narration, index);
     const start = s.startFrame / n.narration.sampleRate;
     const length = s.endFrame / n.narration.sampleRate - start;
     const folder = path.join(n.directory, "review", `${String(index).padStart(2, "0")}-${name}`);
     await capabilities.fs.rm(folder, { recursive: true, force: true });
-    const mine = stillsOfAll.filter((still) => still.section === index);
+    const mine = stillsOfAll.filter((still) => still.chapter === index);
     const frames = await grab(capabilities, video, mine, path.join(folder, "frames"), capabilities.env.parallelism);
     await tile(capabilities, frames, path.join(folder, "frames"), 3, 3);
     await motion(capabilities, video, path.join(folder, "motion"), 0, [start, length]);
@@ -707,7 +707,7 @@ export async function reviewPack(
       );
       await capabilities.fs.writeFile(
         path.join(folder, "script.md"),
-        sectionMarkdown(capabilities, project.title, text),
+        chapterMarkdown(capabilities, project.title, text),
       );
     } else {
       await capabilities.fs.writeFile(path.join(folder, "script.md"), `# ${project.title}\n`);
@@ -717,7 +717,7 @@ export async function reviewPack(
   return true;
 }
 
-/** `lonim profile`: renders the project (or one section) once into an empty `profile/`
+/** `lonim profile`: renders the project (or one chapter) once into an empty `profile/`
  * folder at the final frame rate, holding the heavy lock, and prints the render time against
  * the video length with the split of where the time went. */
 export async function profile(
@@ -736,13 +736,13 @@ export async function profile(
   only: string | null,
 ): Promise<boolean> {
   const n = await narrated(capabilities, project);
-  const targets = only === null ? indexes(n.names, []) : [sectionIndex(n.names, only)];
+  const targets = only === null ? indexes(n.names, []) : [chapterIndex(n.names, only)];
   const work = path.join(n.directory, "profile");
   await capabilities.fs.rm(work, { recursive: true, force: true });
   await capabilities.fs.mkdir(work, { recursive: true });
   const reports: Report[] = [];
   let failed = false;
-  const elapsed = await renderSections(
+  const elapsed = await renderChapters(
     capabilities,
     workspace,
     project,
@@ -758,9 +758,9 @@ export async function profile(
     },
   );
   if (failed) return false;
-  const video = targets.reduce((sum, i) => sum + sectionSeconds(n.narration, i), 0);
+  const video = targets.reduce((sum, i) => sum + chapterSeconds(n.narration, i), 0);
   capabilities.log.out(
-    `profile ${project.slug}: ${String(targets.length)} section(s) at ${String(FINAL_FPS)} fps: ${clock(elapsed)} for ${clock(video)} of video (${(elapsed / video).toFixed(2)}x real time)`,
+    `profile ${project.slug}: ${String(targets.length)} chapter(s) at ${String(FINAL_FPS)} fps: ${clock(elapsed)} for ${clock(video)} of video (${(elapsed / video).toFixed(2)}x real time)`,
   );
   const sum = (f: (t: Report["timing"]) => number): number => reports.reduce((s, r) => s + f(r.timing), 0);
   const parts: [string, number][] = [
@@ -769,7 +769,7 @@ export async function profile(
     ["encoding (ffmpeg)", sum((t) => t.encode)],
   ];
   const summed = parts.reduce((s, [, x]) => s + x, 0);
-  capabilities.log.out(`time summed over the sections (they render in parallel): ${summed.toFixed(1)} s`);
+  capabilities.log.out(`time summed over the chapters (they render in parallel): ${summed.toFixed(1)} s`);
   for (const [part, time] of parts) {
     const share = (100 * time) / (summed > 0 ? summed : 1);
     capabilities.log.out(`  ${part.padEnd(36)} ${time.toFixed(1).padStart(8)} s ${share.toFixed(0).padStart(4)}%`);

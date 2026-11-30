@@ -11,7 +11,7 @@ pub struct Block {
     pub text: String,
     /// Whether the block is a heading.
     pub heading: bool,
-    /// 1 for the title, 2 for a section, 0 for no heading.
+    /// 1 for the title, 2 for a chapter, 0 for no heading.
     pub heading_level: u8,
     /// `title`, `heading`, `paragraph`, `list_item`, `table_header` or `table_row`.
     pub kind: &'static str,

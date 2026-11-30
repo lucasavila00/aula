@@ -86,4 +86,4 @@ The source of the list is [`manim.ts`](../packages/lonim/src/manim.ts). Each nam
 
 ## Lottie limits
 
-The engine records each section as Lottie, and a native tool draws the Lottie frames. The Manim classes and options that the Lottie builder cannot draw are not exported: for example, there are no 3D objects, no images and no LaTeX. If `m` does not have a name, lonim cannot draw it.
+The engine records each chapter as Lottie, and a native tool draws the Lottie frames. The Manim classes and options that the Lottie builder cannot draw are not exported: for example, there are no 3D objects, no images and no LaTeX. If `m` does not have a name, lonim cannot draw it.

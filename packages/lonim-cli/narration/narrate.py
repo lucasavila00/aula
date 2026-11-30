@@ -289,8 +289,8 @@ def backend():
     }
 
 
-def section_ranges(blocks):
-    """Each section's ``(first, stop)`` block indexes: the title, then one section per
+def chapter_ranges(blocks):
+    """Each chapter's ``(first, stop)`` block indexes: the title, then one chapter per
     level 1 or 2 heading."""
     starts = [i for i, block in enumerate(blocks) if i == 0 or block["heading_level"] in (1, 2)]
     return list(zip(starts, starts[1:] + [len(blocks)]))
@@ -299,7 +299,7 @@ def section_ranges(blocks):
 def speak(kokoro, block, final, at):
     """Synthesize one block at audio sample ``at``: its lead-in, its speech and the pause
     after it (none after the script's ``final`` block). Returns the samples and the cue
-    (without its ``section``)."""
+    (without its ``chapter``)."""
     import numpy as np
 
     speed = 0.9 if block["heading"] else 1.0
@@ -352,17 +352,17 @@ def speak(kokoro, block, final, at):
 
 
 def serve(source, folder):
-    """Narrate the sections of ``source`` that another process (the Node ``lonim
-    web``) asks for, in its order: one section index per line on stdin.
+    """Narrate the chapters of ``source`` that another process (the Node ``lonim
+    web``) asks for, in its order: one chapter index per line on stdin.
 
-    Prints ``ready`` once the model is loaded. For each section it writes the samples
-    to ``folder/<index>.f32`` (float32, little-endian) and prints ``section {"meta":
-    ..., "samples": path}``: the section's cues, with audio samples counted from the
-    section's start. A section's audio and cues are those of a whole narration."""
+    Prints ``ready`` once the model is loaded. For each chapter it writes the samples
+    to ``folder/<index>.f32`` (float32, little-endian) and prints ``chapter {"meta":
+    ..., "samples": path}``: the chapter's cues, with audio samples counted from the
+    chapter's start. A chapter's audio and cues are those of a whole narration."""
     import numpy as np
 
     blocks = source_blocks(source)
-    ranges = section_ranges(blocks)
+    ranges = chapter_ranges(blocks)
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     with job("heavy"):  # Kokoro synthesis: one heavy job at a time on this host
@@ -381,10 +381,10 @@ def serve(source, folder):
                     flush=True,
                 )
                 pieces, cue = speak(kokoro, blocks[number], number == len(blocks) - 1, at)
-                cues.append({**cue, "section": slug(heading)})
+                cues.append({**cue, "chapter": slug(heading)})
                 parts += pieces
                 at += sum(len(piece) for piece in pieces)
-            section = {
+            chapter = {
                 "title": heading.rstrip(".!?"),
                 "id": slug(heading),
                 "first_cue": 0,
@@ -393,8 +393,8 @@ def serve(source, folder):
             }
             path = folder / f"{index}.f32"
             np.concatenate(parts).astype("<f4").tofile(path)
-            meta = {"sample_rate": SAMPLE_RATE, "cues": cues, "sections": [section]}
-            print("section " + json.dumps({"meta": meta, "samples": str(path)}), flush=True)
+            meta = {"sample_rate": SAMPLE_RATE, "cues": cues, "chapters": [chapter]}
+            print("chapter " + json.dumps({"meta": meta, "samples": str(path)}), flush=True)
 
 
 def narrate(source, destination):
@@ -416,7 +416,7 @@ def narrate(source, destination):
         with tempfile.TemporaryDirectory(prefix=".narration-", dir=destination) as temporary:
             draft = Path(temporary)
             cues = []
-            sections = []
+            chapters = []
             with sf.SoundFile(
                 draft / "narration.wav",
                 "w",
@@ -428,10 +428,10 @@ def narrate(source, destination):
                 progress = Progress(sum(len(b["text"]) for b in blocks))
                 for index, block in enumerate(blocks, 1):
                     start_frame = audio.tell()
-                    if block["heading_level"] in (1, 2) or not sections:
-                        if sections:
-                            sections[-1]["end_frame"] = start_frame
-                        sections.append(
+                    if block["heading_level"] in (1, 2) or not chapters:
+                        if chapters:
+                            chapters[-1]["end_frame"] = start_frame
+                        chapters.append(
                             {
                                 "title": block["text"].rstrip(".!?"),
                                 "id": slug(block["text"]),
@@ -445,9 +445,9 @@ def narrate(source, destination):
                     progress.advance(len(block["text"]))
                     for piece in pieces:
                         audio.write(piece)
-                    cues.append({**cue, "section": sections[-1]["id"]})
+                    cues.append({**cue, "chapter": chapters[-1]["id"]})
                 duration = audio.tell() / SAMPLE_RATE
-                sections[-1]["end_frame"] = audio.tell()
+                chapters[-1]["end_frame"] = audio.tell()
             subprocess.run(
                 [
                     imageio_ffmpeg.get_ffmpeg_exe(),
@@ -482,7 +482,7 @@ def narrate(source, destination):
                 "generated_at": datetime.now(timezone.utc).isoformat(),
                 "invocation": [sys.executable, *sys.argv],
                 "cues": cues,
-                "sections": sections,
+                "chapters": chapters,
             }
             (draft / "narration.meta.json").write_text(
                 json.dumps(metadata, ensure_ascii=False, indent=2) + "\n",
@@ -535,7 +535,7 @@ def main(argv=None):
         "--serve",
         type=Path,
         metavar="FOLDER",
-        help="narrate the sections asked for on stdin, writing their samples here",
+        help="narrate the chapters asked for on stdin, writing their samples here",
     )
     args = parser.parse_args(argv)
     if not args.serve and not args.destination:

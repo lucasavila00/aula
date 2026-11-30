@@ -1,11 +1,11 @@
-// The text of a project's sections (the scenes' text pass, in the runner) and what is made from
+// The text of a project's chapters (the scenes' text pass, in the runner) and what is made from
 // it: the narration script, the review views, the narration or its estimate.
 
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import type { SectionText } from "@beff/lonim/text";
+import type { ChapterText } from "@beff/lonim/text";
 import type { EngineCapability, FsCapability, RunnerCapability } from "./capabilities.ts";
 import type { Narration } from "./narration.ts";
 import { parseNarration, readNarration } from "./narration.ts";
@@ -14,30 +14,30 @@ import { Problems, withSources } from "./problems.ts";
 import type { Workspace, Project } from "./project.ts";
 import { exists, header, writeOutput } from "./project.ts";
 
-/** The text of section `index` (from 1): its text pass. Throws Problems. */
-export async function sectionText(
+/** The text of chapter `index` (from 1): its text pass. Throws Problems. */
+export async function chapterText(
   capabilities: Capabilities<FsCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
   index: number,
-): Promise<SectionText> {
-  const result = await capabilities.runner.sectionText(project, index);
+): Promise<ChapterText> {
+  const result = await capabilities.runner.chapterText(project, index);
   if (!result.ok || !result.text)
     throw new Problems(await withSources(capabilities, workspace.root, result.diagnostics));
   return result.text;
 }
 
-/** The text of every section (section 1 first); throws the problems of all sections. */
+/** The text of every chapter (chapter 1 first); throws the problems of all chapters. */
 export async function texts(
   capabilities: Capabilities<FsCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
-): Promise<SectionText[]> {
+): Promise<ChapterText[]> {
   const results = await Promise.allSettled(
-    project.sections.map((_, i) => sectionText(capabilities, workspace, project, i + 1)),
+    project.chapters.map((_, i) => chapterText(capabilities, workspace, project, i + 1)),
   );
   const problems: Diagnostic[] = [];
-  const out: SectionText[] = [];
+  const out: ChapterText[] = [];
   for (const r of results) {
     if (r.status === "fulfilled") out.push(r.value);
     else if (r.reason instanceof Problems) problems.push(...r.reason.diagnostics);
@@ -70,7 +70,7 @@ export async function scriptView(
   return capabilities.engine.scriptMarkdown(project.title, await texts(capabilities, workspace, project), true);
 }
 
-/** The storyboard for review: the header, then each section's notes with their lines. */
+/** The storyboard for review: the header, then each chapter's notes with their lines. */
 export async function storyboardView(
   capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
   workspace: Workspace,
@@ -80,17 +80,17 @@ export async function storyboardView(
   return capabilities.engine.storyboardView(header(project), all);
 }
 
-/** The Markdown of one section as in the script, with the scene line of its heading and paragraphs. */
-export function sectionMarkdown(
+/** The Markdown of one chapter as in the script, with the scene line of its heading and paragraphs. */
+export function chapterMarkdown(
   capabilities: Capabilities<EngineCapability>,
   title: string,
-  text: SectionText,
+  text: ChapterText,
 ): string {
-  // The script is `# <title>`, a blank line, then each section's Markdown.
+  // The script is `# <title>`, a blank line, then each chapter's Markdown.
   return capabilities.engine.scriptMarkdown(title, [text], true).slice(`# ${title}\n\n`.length);
 }
 
-/** The section headings (section 1 first). */
+/** The chapter headings (chapter 1 first). */
 export async function headings(
   capabilities: Capabilities<FsCapability | RunnerCapability>,
   workspace: Workspace,
@@ -108,13 +108,13 @@ export async function estimate(
   return parseNarration(capabilities.engine.estimateNarration(markdown));
 }
 
-/** Estimated seconds of each section of a script file. */
+/** Estimated seconds of each chapter of a script file. */
 export async function estimateSeconds(
   capabilities: Capabilities<EngineCapability | FsCapability>,
   script: string,
 ): Promise<number[]> {
   const n = await estimate(capabilities, script);
-  return n.sections.map((s) => (s.endFrame - s.startFrame) / n.sampleRate);
+  return n.chapters.map((s) => (s.endFrame - s.startFrame) / n.sampleRate);
 }
 
 /** The narration's timings, or an estimate from the script when not narrated yet. */
@@ -128,8 +128,8 @@ export async function narrationOrEstimate(
   return estimate(capabilities, await writeScript(capabilities, workspace, project));
 }
 
-/** The open `todo` moves of a section text. */
-export function todos(text: SectionText): SectionText["paragraphs"][number]["moves"] {
+/** The open `todo` moves of a chapter text. */
+export function todos(text: ChapterText): ChapterText["paragraphs"][number]["moves"] {
   return text.paragraphs.flatMap((p) => p.moves).filter((m) => !m.done);
 }
 

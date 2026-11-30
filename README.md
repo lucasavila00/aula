@@ -1,6 +1,6 @@
 # lonim
 
-lonim makes narrated explainer videos from TypeScript scenes. A scene holds the spoken script, the storyboard notes and the animations, in time order. The animation API is Manim CE in camelCase. The engine records each section as Lottie. Then lonim narrates the script with Kokoro and renders an MP4.
+lonim makes narrated explainer videos from TypeScript scenes. A scene holds the spoken script, the storyboard notes and the animations, in time order. The animation API is Manim CE in camelCase. The engine records each chapter as Lottie. Then lonim narrates the script with Kokoro and renders an MP4.
 
 ## Why lonim?
 

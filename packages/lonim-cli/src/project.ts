@@ -1,5 +1,5 @@
 // The workspace and its projects. A project is one video: a module whose default export is
-// made by `defineProject` (in @beff/lonim), with its sections in order.
+// made by `defineProject` (in @beff/lonim), with its chapters in order.
 //
 // The workspace root is the nearest folder, from the working directory upward, whose
 // `package.json` has an "lonim" field: {"entry": <module>, "output": <folder>, "theme":
@@ -8,7 +8,7 @@
 // to the workspace root; the CLI runs from it.
 //
 // A command names a project by the slug of its title or by its index in the entry's list.
-// Section 0, the title card, has no scene: its heading is the project title. All outputs of a
+// Chapter 0, the title card, has no scene: its heading is the project title. All outputs of a
 // project go to `<output>/<slug>/`.
 
 import path from "node:path";
@@ -19,7 +19,7 @@ import type { ProjectDefinition, SceneDefinition } from "@beff/lonim";
 import type { FsCapability } from "./capabilities.ts";
 import { Parsers } from "./parsers.ts";
 
-/** The name of section 0, the title card. */
+/** The name of chapter 0, the title card. */
 export const TITLE = "00-title";
 
 /** A workspace: absolute paths, and the specifier of its theme module (resolved from `root`). */
@@ -39,15 +39,15 @@ export interface Project {
   folder: string;
   /** The slug of the title: the project's name in commands and outputs. */
   slug: string;
-  /** The video title (section 0). */
+  /** The video title (chapter 0). */
   title: string;
   /** The source article. */
   article: string;
   /** The storyboard header. */
   storyboard: string;
-  /** The section scenes, section 1 first. */
-  sections: readonly SceneDefinition[];
-  /** The section names in narration order: the title card, then `NN-<heading slug>`. */
+  /** The chapter scenes, chapter 1 first. */
+  chapters: readonly SceneDefinition[];
+  /** The chapter names in narration order: the title card, then `NN-<heading slug>`. */
   names: string[];
   /** The output folder `<output>/<slug>`. */
   output: string;
@@ -127,7 +127,7 @@ export function projectsOf(
         `${relative(workspace, d.place.file)}:${String(d.place.line)}: the title ${JSON.stringify(d.title)} has the slug ${slug}, like ${JSON.stringify(twin.title)} in ${relative(workspace, twin.file)}: give each project its own title`,
       );
     }
-    const names = d.sections.map((s, i) => `${String(i + 1).padStart(2, "0")}-${slugOf(s.chapter.heading)}`);
+    const names = d.chapters.map((s, i) => `${String(i + 1).padStart(2, "0")}-${slugOf(s.chapter.heading)}`);
     out.push({
       file: d.place.file,
       folder: path.dirname(d.place.file),
@@ -135,7 +135,7 @@ export function projectsOf(
       title: d.title,
       article: d.article,
       storyboard: d.storyboard,
-      sections: d.sections,
+      chapters: d.chapters,
       names: [TITLE, ...names],
       output: path.join(workspace.output, slug),
     });
@@ -179,8 +179,8 @@ export async function writeOutput(
   return target;
 }
 
-/** The section index of `name`: a section name such as `02-the-run`, or its number. */
-export function sectionIndex(names: readonly string[], name: string): number {
+/** The chapter index of `name`: a chapter name such as `02-the-run`, or its number. */
+export function chapterIndex(names: readonly string[], name: string): number {
   const at = names.indexOf(name);
   if (at >= 0) return at;
   if (/^[0-9]+$/.test(name) && Number(name) < names.length) return Number(name);

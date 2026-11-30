@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { bar, clock, samples, sectionAt } from "./timeline.ts";
+import { bar, clock, samples, chapterAt } from "./timeline.ts";
 
 describe("timeline", () => {
   test("clock", () => {
@@ -9,12 +9,12 @@ describe("timeline", () => {
     expect(clock(-3)).toBe("0:00");
   });
 
-  test("the section at a second", () => {
+  test("the chapter at a second", () => {
     const chapters = [0, 3, 5].map((start) => ({ title: "", start, ready: true }));
-    expect(sectionAt(chapters, 0)).toBe(0);
-    expect(sectionAt(chapters, 4)).toBe(1);
-    expect(sectionAt(chapters, 99)).toBe(2);
-    expect(sectionAt([], 1)).toBe(0);
+    expect(chapterAt(chapters, 0)).toBe(0);
+    expect(chapterAt(chapters, 4)).toBe(1);
+    expect(chapterAt(chapters, 99)).toBe(2);
+    expect(chapterAt([], 1)).toBe(0);
   });
 
   test("the seek bar shows the played part and the ready spans", () => {

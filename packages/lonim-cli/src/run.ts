@@ -22,9 +22,9 @@ lonim: storyboard-first narrated lonim videos.
 
 <project> is the slug of a project's title, such as bank-funding-and-solvency, or its
 index in the list that the workspace's entry module exports (package.json "lonim":
-{"entry": ..., "output": ..., "theme": ...}). <section> is a section name such as
+{"entry": ..., "output": ..., "theme": ...}). <chapter> is a chapter name such as
 02-how-a-run-feeds-itself (its number and the slug of its heading), or its number
-(0 is the title card). Each section's scene module holds its script, storyboard notes
+(0 is the title card). Each chapter's scene module holds its script, storyboard notes
 and animations; messages name its lines (file:line:col).
 
 lonim build <project>                  narrate, check, lint, render: the final video
@@ -38,20 +38,20 @@ lonim storyboard <project>             print the storyboard notes with lines
 lonim check <project> [--json]         check the script and storyboard rules
 lonim guard <project> [<git-ref>]      the spoken text is the same as in <git-ref>
                                           (default origin/main)
-lonim timeline <project> <section>     each say and move with its line and second
+lonim timeline <project> <chapter>     each say and move with its line and second
 lonim narrate <project>                narrate the script
-lonim lint <project> [--json] [<section> ...]
+lonim lint <project> [--json] [<chapter> ...]
                                           run the scene code without frames
 lonim validate [--json]               every check that does not render, on every project
                                           of the workspace; fails on any error
-lonim render <project> [--frames] [--draft] [<section> ...]
-lonim section <project> <section> [--line N] [--final]
-                                          render one section, or the paragraph of line N
-lonim profile <project> [<section>]    one render from scratch: time against video
+lonim render <project> [--frames] [--draft] [<chapter> ...]
+lonim chapter <project> <chapter> [--line N] [--final]
+                                          render one chapter, or the paragraph of line N
+lonim profile <project> [<chapter>]    one render from scratch: time against video
                                           length, and where it goes
 lonim status [<project>]               each project's stages
-lonim review-pack <project> [<section>]
-                                          per section: move stills, motion sheets,
+lonim review-pack <project> [<chapter>]
+                                          per chapter: move stills, motion sheets,
                                           storyboard entry and script with sources
 lonim stills <project>                 save one review still per storyboard move
 lonim sheet <project>                  make contact sheets of the review stills`;
@@ -90,7 +90,7 @@ export function parse(argv: readonly string[], allowed: readonly string[]): Args
 
 const OPTIONS: Readonly<Record<string, readonly string[]>> = {
   render: ["--frames", "--draft"],
-  section: ["--final", "--line"],
+  chapter: ["--final", "--line"],
   check: ["--json"],
   lint: ["--json"],
   validate: ["--json"],
@@ -164,9 +164,9 @@ export async function run(
         args.flags.has("--draft"),
       );
     }
-    case "section": {
+    case "chapter": {
       const [r, more] = await projectOf(1, 1);
-      return commands.section(
+      return commands.chapter(
         capabilities,
         workspace,
         r,

@@ -4,7 +4,7 @@
 //! reviewer decides whether a storyboard is *good*.
 
 use lonim_engine::narration::sample_at;
-use lonim_engine::{Diagnostic, ParagraphText, Place, SectionText};
+use lonim_engine::{ChapterText, Diagnostic, ParagraphText, Place};
 
 use crate::narration::Narration;
 
@@ -134,14 +134,14 @@ pub fn repr(text: &str) -> String {
     out
 }
 
-/// The section storyboards as one text for review: the project header, then per section
+/// The chapter storyboards as one text for review: the project header, then per chapter
 /// its heading and metaphor, and per paragraph its mechanism, labels and moves, each
 /// with its `scene.js` line and the first words of the `say` it starts on.
-pub fn view(header: &str, texts: &[SectionText]) -> String {
+pub fn view(header: &str, texts: &[ChapterText]) -> String {
     let mut out = header.trim_end().to_string() + "\n";
     for (n, t) in texts.iter().enumerate() {
         let at = t.place.as_ref().map(|p| p.to_string()).unwrap_or_default();
-        out += &format!("\n## Section {}: {}\n{at}\nMetaphor: {}\n", n + 1, t.heading, t.metaphor);
+        out += &format!("\n## Chapter {}: {}\n{at}\nMetaphor: {}\n", n + 1, t.heading, t.metaphor);
         for p in &t.paragraphs {
             let at = p.place.as_ref().map(|p| p.to_string()).unwrap_or_default();
             out += &format!(
@@ -159,11 +159,11 @@ pub fn view(header: &str, texts: &[SectionText]) -> String {
     out
 }
 
-/// Seconds after the section start of each move of paragraph `p` (cue `cue` of the
-/// section `index`), from the narration word times or the estimate.
+/// Seconds after the chapter start of each move of paragraph `p` (cue `cue` of the
+/// chapter `index`), from the narration word times or the estimate.
 fn move_times(narration: &Narration, index: usize, cue: usize, p: &ParagraphText) -> Vec<f64> {
-    let cues = narration.section_cues(index);
-    let start = narration.sections[index].start_frame;
+    let cues = narration.chapter_cues(index);
+    let start = narration.chapters[index].start_frame;
     let Some(item) = cues.get(cue) else { return vec![] };
     let engine = item.engine();
     p.moves
@@ -172,13 +172,13 @@ fn move_times(narration: &Narration, index: usize, cue: usize, p: &ParagraphText
         .collect()
 }
 
-/// The timeline of section `index`: each `say` and move with its `scene.js` line and
-/// its second after the section start.
-pub fn timeline(narration: &Narration, index: usize, text: &SectionText) -> Vec<String> {
+/// The timeline of chapter `index`: each `say` and move with its `scene.js` line and
+/// its second after the chapter start.
+pub fn timeline(narration: &Narration, index: usize, text: &ChapterText) -> Vec<String> {
     let rate = narration.sample_rate;
-    let start = narration.sections[index].start_frame;
-    let cues = narration.section_cues(index);
-    let mut out = vec![format!("{} ({:.1} s)", text.heading, narration.section_seconds(index))];
+    let start = narration.chapters[index].start_frame;
+    let cues = narration.chapter_cues(index);
+    let mut out = vec![format!("{} ({:.1} s)", text.heading, narration.chapter_seconds(index))];
     for (n, p) in text.paragraphs.iter().enumerate() {
         let Some(cue) = cues.get(n + 1) else { break };
         let engine = cue.engine();
@@ -209,10 +209,10 @@ pub fn timeline(narration: &Narration, index: usize, text: &SectionText) -> Vec<
     out
 }
 
-/// The findings of the GUIDE.md rules on the scene texts of a project (sections 1 on)
+/// The findings of the GUIDE.md rules on the scene texts of a project (chapters 1 on)
 /// against `narration` (the real one or the estimate), each at its scene line
 /// (`W-CHECK-*`). Sources are opaque strings: the check never resolves them.
-pub fn check(texts: &[SectionText], narration: &Narration) -> Vec<Diagnostic> {
+pub fn check(texts: &[ChapterText], narration: &Narration) -> Vec<Diagnostic> {
     let mut problems = Vec::new();
     let mut push = |code: &str, at: &Option<Place>, message: String, hint: &str| {
         let d = Diagnostic::warning(code, message).at_opt(at.clone());
@@ -225,11 +225,11 @@ pub fn check(texts: &[SectionText], narration: &Narration) -> Vec<Diagnostic> {
                 "W-CHECK-NO-METAPHOR",
                 &t.place,
                 "s.chapter: no metaphor".into(),
-                "name the one recurring picture of the section",
+                "name the one recurring picture of the chapter",
             );
         }
-        if index >= narration.sections.len()
-            || narration.section_cues(index).len() != t.paragraphs.len() + 1
+        if index >= narration.chapters.len()
+            || narration.chapter_cues(index).len() != t.paragraphs.len() + 1
         {
             push(
                 "W-CHECK-NARRATION-STALE",
@@ -365,8 +365,8 @@ mod tests {
         }
     }
 
-    fn section(paragraphs: Vec<ParagraphText>) -> SectionText {
-        SectionText {
+    fn chapter(paragraphs: Vec<ParagraphText>) -> ChapterText {
+        ChapterText {
             place: Some(at()),
             heading: "Funding".into(),
             metaphor: "the sheet".into(),
@@ -374,7 +374,7 @@ mod tests {
         }
     }
 
-    fn estimate(texts: &[SectionText]) -> Narration {
+    fn estimate(texts: &[ChapterText]) -> Narration {
         let mut blocks = vec![crate::narration::Spoken {
             text: "T.".into(),
             heading: true,
@@ -401,8 +401,8 @@ mod tests {
     }
 
     #[test]
-    fn a_clean_section_passes() {
-        let texts = [section(vec![
+    fn a_clean_chapter_passes() {
+        let texts = [chapter(vec![
             paragraph(
                 &[
                     "A new deposit adds cash",
@@ -418,7 +418,7 @@ mod tests {
 
     #[test]
     fn moves_too_close_sources_and_recap() {
-        let texts = [section(vec![paragraph(
+        let texts = [chapter(vec![paragraph(
             &["A deposit", "adds cash."],
             &[(0, "cash grows"), (1, "a dashed slab")],
             &["nowhere.md"],

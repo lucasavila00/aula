@@ -1,4 +1,4 @@
-//! A scene run to Lottie: the section's scene code plays on the narration clock
+//! A scene run to Lottie: the chapter's scene code plays on the narration clock
 //! ([`lonim_engine::Scene`]), the [`Recorder`] keeps every frame of the laid-out
 //! objects, and [`Recording::lottie`] writes them as one Lottie document.
 //!

@@ -25,8 +25,8 @@ class NarrationTests(unittest.TestCase):
         self.assertEqual(blocks[0]["heading_level"], 1)
         self.assertEqual(blocks[2]["kind"], "list_item")
         self.assertEqual(blocks[2]["source_line"], 6)
-        sections = spoken_blocks("# Title\n\n## Chapter\n\nWords.")
-        self.assertEqual([block["heading_level"] for block in sections], [1, 2, 0])
+        chapters = spoken_blocks("# Title\n\n## Chapter\n\nWords.")
+        self.assertEqual([block["heading_level"] for block in chapters], [1, 2, 0])
 
     def test_empty_document_fails_before_loading_models(self):
         with self.assertRaisesRegex(ValueError, "no speakable text"):
@@ -92,7 +92,7 @@ class NarrationTests(unittest.TestCase):
                     (output / "narration.txt").read_text(),
                     "Title.\n\nFirst paragraph.\n\nLast paragraph.\n",
                 )
-                self.assertEqual(metadata["sections"][0]["end_frame"], 73200)
+                self.assertEqual(metadata["chapters"][0]["end_frame"], 73200)
                 self.assertEqual(metadata["cues"][1]["start_frame"], 62400)
                 previous = {
                     path.name: path.read_bytes() for path in output.iterdir() if path.is_file()

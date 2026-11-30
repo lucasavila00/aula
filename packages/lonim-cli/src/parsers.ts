@@ -45,8 +45,8 @@ export interface NarrationCue {
   words?: NarrationWord[] | null;
 }
 
-/** One section: a `#` or `##` heading and its cues. */
-export interface NarrationSection {
+/** One chapter: a `#` or `##` heading and its cues. */
+export interface NarrationChapter {
   first_cue: number;
   start_frame?: number | null;
   end_frame?: number | null;
@@ -57,21 +57,21 @@ export interface NarrationMeta {
   sample_rate: number;
   duration_seconds: number;
   cues: NarrationCue[];
-  sections: NarrationSection[];
+  chapters: NarrationChapter[];
   estimated?: boolean;
 }
 
-/** The metadata of one section narrated alone: its cues and its one entry in `sections`,
- * with audio samples counted from the section's start. */
-export interface SectionMeta {
+/** The metadata of one chapter narrated alone: its cues and its one entry in `chapters`,
+ * with audio samples counted from the chapter's start. */
+export interface ChapterMeta {
   sample_rate: number;
   cues: NarrationCue[];
-  sections: NarrationSection[];
+  chapters: NarrationChapter[];
 }
 
-/** A section narrated by `narrate.py --serve`: its metadata and the samples file. */
-export interface SectionEvent {
-  meta: SectionMeta;
+/** A chapter narrated by `narrate.py --serve`: its metadata and the samples file. */
+export interface ChapterEvent {
+  meta: ChapterMeta;
   samples: string;
 }
 
@@ -106,7 +106,7 @@ export const Parsers = parse.buildParsers<{
   NarrationMeta: NarrationMeta;
   ThemeModule: ThemeModule;
   NativeVideoReport: NativeVideoReport;
-  SectionEvent: SectionEvent;
+  ChapterEvent: ChapterEvent;
   DiagnosticsDocument: DiagnosticsDocument;
   CheckDocument: CheckDocument;
   ValidateDocument: ValidateDocument;

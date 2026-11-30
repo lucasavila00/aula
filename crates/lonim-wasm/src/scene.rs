@@ -1,4 +1,4 @@
-//! The `scene` resource: one section on the narration clock, recorded as Lottie.
+//! The `scene` resource: one chapter on the narration clock, recorded as Lottie.
 
 use std::cell::{RefCell, RefMut};
 use std::rc::Rc;
@@ -10,12 +10,12 @@ use lonim_lottie::{Recorder, Recording};
 use crate::bindings::exports::lonim::engine::engine::{
     AnimationBorrow, GuestScene, MobjectBorrow, Theme,
 };
-use crate::bindings::lonim::engine::types::{Diagnostic, Location, SectionText};
-use crate::convert::{diagnostic, place, section_text, wit_text};
+use crate::bindings::lonim::engine::types::{ChapterText, Diagnostic, Location};
+use crate::convert::{chapter_text, diagnostic, place, wit_text};
 use crate::mobject::{Handle, of, wrap};
 use crate::{color, err, num, run, take_all};
 
-/// One section being built.
+/// One chapter being built.
 pub struct SceneRes {
     scene: RefCell<Scene>,
     recording: Rc<RefCell<Recording>>,
@@ -83,12 +83,12 @@ fn theme(t: Theme) -> Result<theme::Theme, Diagnostic> {
 
 impl GuestScene for SceneRes {
     fn text_pass(
-        section: u32,
+        chapter: u32,
         count: u32,
         t: Theme,
     ) -> Result<crate::bindings::exports::lonim::engine::engine::Scene, Diagnostic> {
         Ok(crate::bindings::exports::lonim::engine::engine::Scene::new(SceneRes {
-            scene: RefCell::new(Scene::text_pass(section as usize, count as usize, theme(t)?)),
+            scene: RefCell::new(Scene::text_pass(chapter as usize, count as usize, theme(t)?)),
             recording: Rc::default(),
             name: String::new(),
             fps: lonim_lottie::FPS,
@@ -98,12 +98,12 @@ impl GuestScene for SceneRes {
     fn render(
         meta: String,
         t: Theme,
-        section: u32,
+        chapter: u32,
         name: String,
         fps: f64,
         lint: bool,
         cues: Option<String>,
-        text: Option<SectionText>,
+        text: Option<ChapterText>,
     ) -> Result<crate::bindings::exports::lonim::engine::engine::Scene, Diagnostic> {
         let meta = Meta::parse(&meta).map_err(|e| {
             err(
@@ -112,20 +112,20 @@ impl GuestScene for SceneRes {
                 Some("run `lonim narrate <project>` again"),
             )
         })?;
-        let index = section as usize;
-        if meta.sections.get(index).is_none() {
+        let index = chapter as usize;
+        if meta.chapters.get(index).is_none() {
             return Err(err(
                 "E-NARRATION-MISSING",
                 format!(
-                    "the narration has {} sections; {name} is section {index}",
-                    meta.sections.len()
+                    "the narration has {} chapters; {name} is chapter {index}",
+                    meta.chapters.len()
                 ),
                 Some("run `lonim narrate <project>`"),
             ));
         }
         let fps = num("render", "fps", fps)?;
         let recording = Rc::new(RefCell::new(Recording::default()));
-        let options = Options { fps, lint, cues, text: text.map(section_text) };
+        let options = Options { fps, lint, cues, text: text.map(chapter_text) };
         let sink = Box::new(Recorder(recording.clone()));
         let scene =
             Scene::new(&meta, index, theme(t)?, options, Some(sink)).map_err(|d| diagnostic(&d))?;
@@ -240,7 +240,7 @@ impl GuestScene for SceneRes {
         self.row("finish", Scene::finish)
     }
 
-    fn text(&self) -> SectionText {
+    fn text(&self) -> ChapterText {
         wit_text(self.scene.borrow().text())
     }
 
@@ -266,7 +266,7 @@ impl GuestScene for SceneRes {
         self.scene.borrow().window_start()
     }
 
-    fn section_seconds(&self) -> f64 {
-        self.scene.borrow().section_seconds()
+    fn chapter_seconds(&self) -> f64 {
+        self.scene.borrow().chapter_seconds()
     }
 }

@@ -26,13 +26,12 @@ test.afterAll(async () => {
 // The player's clock: the seek bar's value, in video seconds.
 const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
 const playing = () => expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 3 * 60_000 });
-// The Lottie picture on show: one container per loaded section.
+// The Lottie picture on show: one container per loaded chapter.
 const shownIndex = () => page.locator(".stage > div:not([hidden])").getAttribute("data-index").then(Number);
 // The server's `/progress/<slug>` answer, while a build runs or after it (src/web/types.ts).
 interface Progress {
   building: boolean;
   waiting?: string;
-  sections: number;
   published: number;
   chapters: { title: string; start: number; ready: boolean }[];
   error?: string;
@@ -72,7 +71,7 @@ test("lists the example projects", async () => {
 // The build's progress at the moment playback started.
 let atStart: Progress | undefined;
 
-test("autoplay and seeking ahead: one click plays, a seek into an unbuilt section builds it first", async ({
+test("autoplay and seeking ahead: one click plays, a seek into an unbuilt chapter builds it first", async ({
   request,
 }) => {
   // Another job holds the heavy lock, so the build waits before it narrates anything and the
@@ -91,13 +90,13 @@ test("autoplay and seeking ahead: one click plays, a seek into an unbuilt sectio
   await page.getByRole("slider", { name: "Seek" }).fill(String(chapter({ chapters: estimated }, target).start + 0.5));
   await sought;
   await gate.release();
-  // The build holds the heavy lock for one section at a time. Ask for it again once the build
-  // has it: the build then waits after the sought section, however fast it narrates, and
+  // The build holds the heavy lock for one chapter at a time. Ask for it again once the build
+  // has it: the build then waits after the sought chapter, however fast it narrates, and
   // playback must start while it waits.
   await expect.poll(async () => (await progress(request)).waiting, { timeout: 60_000 }).toBeUndefined();
   const second = holdHeavy();
   try {
-    // The sought section is built before the ones before it.
+    // The sought chapter is built before the ones before it.
     let built: Pick<Progress, "chapters"> = { chapters: estimated };
     await expect
       .poll(async () => chapter((built = await progress(request)), target).ready, {
@@ -127,13 +126,13 @@ test("streaming: playback starts before the build ends", async () => {
 
 test("seeking back to 0 waits for the title, then plays it", async () => {
   await page.getByRole("slider", { name: "Seek" }).fill("0");
-  // The player may still be playing the section it was in: wait for the title to show.
+  // The player may still be playing the chapter it was in: wait for the title to show.
   await expect.poll(shownIndex, { timeout: 3 * 60_000 }).toBe(0);
   await playing();
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(0.5);
 });
 
-test("seeking across a section boundary plays on into the next section", async ({ request }) => {
+test("seeking across a chapter boundary plays on into the next chapter", async ({ request }) => {
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   const boundary = chapter(await progress(request), 1).start;
   await page.getByRole("slider", { name: "Seek" }).fill(String(boundary - 1));
@@ -143,7 +142,7 @@ test("seeking across a section boundary plays on into the next section", async (
   expect(await shownIndex()).toBe(1);
 });
 
-test("chapters: one per section, clicking one seeks there", async ({ request }) => {
+test("chapters: one per chapter, clicking one seeks there", async ({ request }) => {
   const answer = await progress(request);
   const buttons = page.getByRole("list", { name: "Chapters" }).getByRole("button");
   await expect(buttons).toHaveCount(answer.chapters.length);
@@ -155,13 +154,13 @@ test("chapters: one per section, clicking one seeks there", async ({ request }) 
 test("a clean finish: the video plays to the end, with no build internals shown", async ({ request }) => {
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
-  // Only the player and the chapters: no section counters or build log.
-  await expect(page.locator("main")).not.toContainText(/Built|Narrating|sections?\b|\d+ of \d+/i);
+  // Only the player and the chapters: no chapter counters or build log.
+  await expect(page.locator("main")).not.toContainText(/Built|Narrating|\d+ chapters?\b|\d+ of \d+/i);
   await expect(page.locator(".statusbar")).toBeHidden();
   const done = await progress(request);
   expect(done.error).toBeUndefined();
-  expect(done.published).toBe(done.sections);
-  for (let index = 0; index < done.sections; index++) {
+  expect(done.published).toBe(done.chapters.length);
+  for (let index = 0; index < done.chapters.length; index++) {
     const name = String(index).padStart(4, "0");
     const audio = await request.head(`/files/${slug}/watch/${name}.wav`);
     expect(audio.headers()["content-type"]).toBe("audio/wav");

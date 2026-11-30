@@ -211,7 +211,7 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 
 ### `E-SCENE-OVERRUN`
 
-- Cause: the section plays longer than its narration.
+- Cause: the chapter plays longer than its narration.
 - Fix: make the `runTime` and `wait` values shorter, or put fewer moves in the paragraph.
 
 ### `E-SCENE-REENTRANT`
@@ -228,12 +228,12 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 
 ### `E-NARRATION-STALE`
 
-- Cause: the narration of a section does not match its text.
+- Cause: the narration of a chapter does not match its text.
 - Fix: run `lonim narrate`.
 
 ### `E-NARRATION-MISSING`
 
-- Cause: the video has no narration for the section.
+- Cause: the video has no narration for the chapter.
 - Fix: run `lonim narrate`.
 
 ### `E-NARRATION-PARSE`
@@ -243,18 +243,18 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 
 ### `E-PROJECT-DEFINE`
 
-- Cause: a field of `defineProject` is wrong, for example a section that does not come from `defineScene`.
-- Fix: list the default exports of the scene modules in `sections`, and give a `title`.
+- Cause: a field of `defineProject` is wrong, for example a chapter that does not come from `defineScene`.
+- Fix: list the default exports of the scene modules in `chapters`, and give a `title`.
 
 ### `E-PROJECT-ENTRY`
 
 - Cause: the default export of the entry module is not a list of `defineProject` values.
 - Fix: write `export default [bank, twoColumns];` with the default exports of the project modules.
 
-### `E-PROJECT-SECTION`
+### `E-PROJECT-CHAPTER`
 
-- Cause: the section number or name does not exist.
-- Fix: use a section name or number that `lonim script` shows.
+- Cause: the chapter number or name does not exist.
+- Fix: use a chapter name or number that `lonim script` shows.
 
 ### `E-BUILD-<STEP>`
 
@@ -268,8 +268,8 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 
 ### `E-CLI-CUES`
 
-- Cause: the paragraph window of `lonim section --line N` is not in the section.
-- Fix: give a line of the section's scene file.
+- Cause: the paragraph window of `lonim chapter --line N` is not in the chapter.
+- Fix: give a line of the chapter's scene file.
 
 ### `E-TOOL`
 
@@ -288,7 +288,7 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 ### `W-CHECK-NO-METAPHOR`
 
 - Cause: the `defineScene` chapter has no metaphor.
-- Fix: name the one picture that the section is built on.
+- Fix: name the one picture that the chapter is built on.
 
 ### `W-CHECK-NARRATION-STALE`
 

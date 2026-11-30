@@ -626,19 +626,19 @@ impl Guest for Component {
     // text rules
     fn script_markdown(
         title: String,
-        texts: Vec<bindings::lonim::engine::types::SectionText>,
+        texts: Vec<bindings::lonim::engine::types::ChapterText>,
         places: bool,
     ) -> String {
         text::script_markdown(title, texts, places)
     }
     fn storyboard_view(
         header: String,
-        texts: Vec<bindings::lonim::engine::types::SectionText>,
+        texts: Vec<bindings::lonim::engine::types::ChapterText>,
     ) -> String {
         text::storyboard_view(header, texts)
     }
     fn check(
-        texts: Vec<bindings::lonim::engine::types::SectionText>,
+        texts: Vec<bindings::lonim::engine::types::ChapterText>,
         narration: String,
     ) -> Result<Vec<Diagnostic>, Diagnostic> {
         text::check(texts, narration)
@@ -649,15 +649,15 @@ impl Guest for Component {
     fn timeline(
         narration: String,
         index: u32,
-        t: bindings::lonim::engine::types::SectionText,
+        t: bindings::lonim::engine::types::ChapterText,
     ) -> Result<Vec<String>, Diagnostic> {
         text::timeline(narration, index, t)
     }
     fn estimate_narration(script: String) -> Result<String, Diagnostic> {
         text::estimate_narration(script)
     }
-    fn paragraph_at(t: bindings::lonim::engine::types::SectionText, line: u32) -> Option<u32> {
-        convert::section_text(t).paragraph_at(line).map(|i| i as u32)
+    fn paragraph_at(t: bindings::lonim::engine::types::ChapterText, line: u32) -> Option<u32> {
+        convert::chapter_text(t).paragraph_at(line).map(|i| i as u32)
     }
     fn near(got: String, allowed: Vec<String>) -> Option<String> {
         lonim_diagnostic::near(&got, allowed.iter().map(String::as_str)).map(str::to_string)

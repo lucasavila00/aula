@@ -10,7 +10,7 @@ use lonim_core::shapes::{ArrowOpts, arrow, line, rectangle};
 use lonim_core::text::text;
 use lonim_core::{Color, Mob};
 use lonim_engine::{
-    Chapter, Diagnostic, FrameSink, Meta, Options, Paragraph, Scene, SectionText, Theme, Timed,
+    Chapter, ChapterText, Diagnostic, FrameSink, Meta, Options, Paragraph, Scene, Theme, Timed,
 };
 
 /// The place of the call: this test file and line.
@@ -20,12 +20,12 @@ macro_rules! here {
     };
 }
 
-/// A two-section narration at 24 kHz: section 0 is a 2 s title, section 1 has a
+/// A two-chapter narration at 24 kHz: chapter 0 is a 2 s title, chapter 1 has a
 /// heading cue (2 s) and one paragraph cue with word timings, 10 s in all.
 fn meta() -> Meta {
     let json = r#"{
       "sample_rate": 24000,
-      "sections": [
+      "chapters": [
         {"first_cue": 0, "start_frame": 0, "end_frame": 48000},
         {"first_cue": 1, "start_frame": 48000, "end_frame": 288000}
       ],
@@ -76,7 +76,7 @@ impl FrameSink for Count {
     }
 }
 
-/// The section of `meta()` as a scene: the heading, then one paragraph of two `say`
+/// The chapter of `meta()` as a scene: the heading, then one paragraph of two `say`
 /// rows. `between` runs after the first `say` ("A bank owns loans.").
 /// Returns what `finish` returned.
 fn written(s: &mut Scene, labels: &[&str], between: &dyn Fn(&mut Scene)) -> Result<(), Diagnostic> {
@@ -94,13 +94,13 @@ fn written(s: &mut Scene, labels: &[&str], between: &dyn Fn(&mut Scene)) -> Resu
     s.finish()
 }
 
-fn text_with(labels: &[&str], between: &dyn Fn(&mut Scene)) -> SectionText {
+fn text_with(labels: &[&str], between: &dyn Fn(&mut Scene)) -> ChapterText {
     let mut s = Scene::text_pass(1, 2, theme());
     written(&mut s, labels, between).unwrap();
     s.text().clone()
 }
 
-fn text_of(labels: &[&str]) -> SectionText {
+fn text_of(labels: &[&str]) -> ChapterText {
     text_with(labels, &|_| {})
 }
 
@@ -160,7 +160,7 @@ fn layout(s: &Scene) -> Vec<String> {
 }
 
 #[test]
-fn section_has_exactly_its_frames() {
+fn chapter_has_exactly_its_frames() {
     for fps in [15.0, 5.0] {
         let count = Rc::new(RefCell::new(0));
         let options = Options { fps, lint: false, cues: None, text: Some(text_of(&["loans"])) };
@@ -197,7 +197,7 @@ fn code_below_a_say_starts_on_its_first_word() {
         s.show(&here!(), "deposits appear").unwrap();
         s.finish().unwrap();
     });
-    // "It" at sample 190000 is frame round(118.75) = 119; the section starts at frame 30.
+    // "It" at sample 190000 is frame round(118.75) = 119; the chapter starts at frame 30.
     assert!((start.get() - (119.0 - 30.0) / 15.0).abs() < 1e-9, "{}", start.get());
 }
 
@@ -261,7 +261,7 @@ fn stale_narration_fails() {
 fn cue_window_draws_only_its_cues() {
     let count = Rc::new(RefCell::new(0));
     let s = run(ALL, Some("1"), Some(Box::new(Count(count.clone()))), &|_| {});
-    // cue 1 starts at sample 96000 (frame 60, section frame 30) and runs to the end (150).
+    // cue 1 starts at sample 96000 (frame 60, chapter frame 30) and runs to the end (150).
     assert_eq!(*count.borrow(), 150 - 30);
     assert_eq!(s.window_start(), Some(2.0));
 }

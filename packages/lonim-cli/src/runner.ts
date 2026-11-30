@@ -1,5 +1,5 @@
 // The scene runner: imports the workspace's entry module (its projects and their scenes), runs a
-// section's text pass or its render pass on the engine (runScene in @beff/lonim), and turns
+// chapter's text pass or its render pass on the engine (runScene in @beff/lonim), and turns
 // every failure into a diagnostic at the module line: an engine rule, a kit error, a JS error,
 // an import or syntax error. Scenes run in this process, on the one engine instance.
 import path from "node:path";
@@ -9,7 +9,7 @@ import type { Capabilities } from "@beff/diy";
 
 import * as Engine from "@beff/lonim";
 import { EngineError } from "@beff/lonim/errors";
-import type { Diagnostic, Frame, Location, SectionText, Theme } from "@beff/lonim/text";
+import type { Diagnostic, Frame, Location, ChapterText, Theme } from "@beff/lonim/text";
 import { near } from "@beff/lonim/text";
 import type { FsCapability } from "./capabilities.ts";
 import { Problems, error, isError, withSources } from "./problems.ts";
@@ -39,13 +39,13 @@ export interface BuildOptions {
   lint?: boolean | undefined;
   /** `"a-b"`: draw only local cues a to b. */
   cues?: string | null | undefined;
-  /** The section's text pass; run here when not given. */
-  text?: SectionText | null | undefined;
+  /** The chapter's text pass; run here when not given. */
+  text?: ChapterText | null | undefined;
   /** Where to write the Lottie JSON (atomically); without it the result carries `lottie`. */
   lottiePath?: string | null | undefined;
 }
 
-/** A built section. */
+/** A built chapter. */
 export interface BuildResult extends RunResult {
   frames: number;
   windowStart?: number | undefined;
@@ -216,16 +216,16 @@ export function diagnosticOf(thrown: unknown, root: string, scene: string): Diag
 
 type Loaded = { ok: true; scene: Engine.SceneDefinition; file: string } | { ok: false; diagnostics: Diagnostic[] };
 
-/** The scene of section `index` (from 1). */
+/** The scene of chapter `index` (from 1). */
 function load(project: Project, index: number): Loaded {
-  const scene = project.sections[index - 1];
+  const scene = project.chapters[index - 1];
   if (scene === undefined) {
     return {
       ok: false,
       diagnostics: [
         error(
-          "E-PROJECT-SECTION",
-          `${project.slug} has sections 1 to ${String(project.sections.length)}; there is no section ${String(index)}`,
+          "E-PROJECT-CHAPTER",
+          `${project.slug} has chapters 1 to ${String(project.chapters.length)}; there is no chapter ${String(index)}`,
         ),
       ],
     };
@@ -287,18 +287,18 @@ function attempt<T>(
   }
 }
 
-/** The text pass of section `index` (from 1): what its scene writes. */
-export async function sectionText(
+/** The text pass of chapter `index` (from 1): what its scene writes. */
+export async function chapterText(
   capabilities: Capabilities<FsCapability>,
   workspace: RunnerWorkspace,
   project: Project,
   index: number,
-): Promise<RunResult & { text?: SectionText | undefined }> {
+): Promise<RunResult & { text?: ChapterText | undefined }> {
   const { root, theme } = workspace;
   const loaded = load(project, index);
   if (!loaded.ok) return { ok: false, diagnostics: await withSources(capabilities, root, loaded.diagnostics) };
   const rel = path.relative(root, loaded.file);
-  const pass: Engine.Pass = { kind: "text", theme, section: index, count: project.sections.length + 1 };
+  const pass: Engine.Pass = { kind: "text", theme, chapter: index, count: project.chapters.length + 1 };
   const run = attempt(root, loaded.file, () => Engine.runScene(loaded.scene, pass, rel));
   if (!run.ok) return { ok: false, diagnostics: await withSources(capabilities, root, [run.diagnostic]) };
   const diagnostics = await withSources(capabilities, root, run.value.diagnostics);
@@ -306,9 +306,9 @@ export async function sectionText(
   return ok ? { ok, diagnostics, text: run.value.text } : { ok, diagnostics };
 }
 
-/** The render pass of section `index` (0 is the title card) against the narration meta JSON:
- * its Lottie, its length in frames and the lint findings. Only that section must be narrated. */
-export async function buildSection(
+/** The render pass of chapter `index` (0 is the title card) against the narration meta JSON:
+ * its Lottie, its length in frames and the lint findings. Only that chapter must be narrated. */
+export async function buildChapter(
   capabilities: Capabilities<FsCapability>,
   workspace: RunnerWorkspace,
   project: Project,
@@ -334,7 +334,7 @@ export async function buildSection(
   } else {
     let text = options.text ?? undefined;
     if (text === undefined) {
-      const t = await sectionText(capabilities, workspace, project, index);
+      const t = await chapterText(capabilities, workspace, project, index);
       if (t.text === undefined) return { ...t, frames: 0, sceneSeconds: 0 };
       text = t.text;
     }
@@ -345,7 +345,7 @@ export async function buildSection(
       kind: "render",
       theme,
       metaJson,
-      section: index,
+      chapter: index,
       name,
       fps,
       lint,

@@ -1,6 +1,6 @@
-//! What a section scene writes besides its animations: the heading and metaphor, and
+//! What a chapter scene writes besides its animations: the heading and metaphor, and
 //! per paragraph its sources, mechanism, labels, spoken lines and moves. The text pass
-//! of a scene collects it with no timing. It is the section's part of the narration
+//! of a scene collects it with no timing. It is the chapter's part of the narration
 //! script and of the storyboard, and every entry knows its `scene.js` line.
 
 /// A place in a scene file: `packages/lonim/…/scene.js:42:9` (the column of the
@@ -64,21 +64,21 @@ impl ParagraphText {
     }
 }
 
-/// The text of one section.
+/// The text of one chapter.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct SectionText {
+pub struct ChapterText {
     /// Where its `chapter` call is.
     pub place: Option<Place>,
     /// The `##` heading.
     pub heading: String,
-    /// The one recurring picture of the section.
+    /// The one recurring picture of the chapter.
     pub metaphor: String,
     /// The paragraphs, in order.
     pub paragraphs: Vec<ParagraphText>,
 }
 
-impl SectionText {
-    /// The section's narration script: its `##` heading, then each paragraph followed by
+impl ChapterText {
+    /// The chapter's narration script: its `##` heading, then each paragraph followed by
     /// its `<!-- sources: … -->` comment. With `places`, a comment with the `scene.js`
     /// line before the heading and each paragraph (the review view; Kokoro reads the
     /// script without them).
@@ -135,7 +135,7 @@ mod tests {
 
     #[test]
     fn markdown_is_the_script_format() {
-        let text = SectionText {
+        let text = ChapterText {
             place: Some(at()),
             heading: "A bank".into(),
             metaphor: String::new(),

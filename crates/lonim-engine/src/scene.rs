@@ -1,6 +1,6 @@
 //! The narration clock: a port of `Narrated` in `engine.py`.
 //!
-//! A [`Scene`] is one narration section, written in rows, in time order:
+//! A [`Scene`] is one narration chapter, written in rows, in time order:
 //!
 //! ```ignore
 //! s.chapter(Chapter { heading: "A bank in two columns", metaphor: "…" });
@@ -18,14 +18,14 @@
 //! animation yet; `show` is a finished move, with its code below it. A scene runs twice:
 //!
 //! 1. **Text pass** ([`Scene::text_pass`]): no narration and no timing. It collects the
-//!    [`SectionText`]: the section's narration script and storyboard.
+//!    [`ChapterText`]: the chapter's narration script and storyboard.
 //! 2. **Render pass** ([`Scene::new`] with that text in [`Options::text`]): with the
 //!    narration word times. Each `say` waits for its first word.
 //!
 //! Every row takes its place in the scene file (the JS binding passes the line and
 //! column of the call), so errors and warnings name it. A rule that the scene breaks
 //! stops it with a [`Diagnostic`] ([`lonim_diagnostic::fail`]); a text rule that
-//! does not stop it is recorded in [`Scene::problems`], so one run reports them all. Time is counted in whole frames from the section start, and the section
+//! does not stop it is recorded in [`Scene::problems`], so one run reports them all. Time is counted in whole frames from the chapter start, and the chapter
 //! starts on its narration boundary snapped to the global frame grid, so the joined
 //! video never drifts from the audio.
 
@@ -38,7 +38,7 @@ use lonim_core::{Anim, Color, Mob, Stage, UP};
 
 use crate::audit::{Extent, Layout};
 use crate::narration::{Cue, Meta, sample_at};
-use crate::text::{Move, ParagraphText, Place, Say, SectionText};
+use crate::text::{ChapterText, Move, ParagraphText, Place, Say};
 
 /// Holds at least this long are audited as readable still frames.
 pub const STILL: f64 = 0.5;
@@ -47,11 +47,11 @@ pub const LATE: f64 = 0.6;
 /// The least seconds between two moves of one paragraph (`lonim check`).
 pub const MIN_GAP: f64 = 1.2;
 
-/// The section header: `s.chapter(Chapter { heading, metaphor })`.
+/// The chapter header: `s.chapter(Chapter { heading, metaphor })`.
 pub struct Chapter<'a> {
     /// The `##` heading, spoken first.
     pub heading: &'a str,
-    /// The one recurring picture this section is built on.
+    /// The one recurring picture this chapter is built on.
     pub metaphor: &'a str,
 }
 
@@ -82,8 +82,8 @@ pub struct Options {
     pub lint: bool,
     /// `"a-b"`: draw only local cues a to b (cue 0 is the heading, cue n paragraph n).
     pub cues: Option<String>,
-    /// The section's text from its text pass (`None` only for the title card).
-    pub text: Option<SectionText>,
+    /// The chapter's text from its text pass (`None` only for the title card).
+    pub text: Option<ChapterText>,
 }
 
 /// Animations played together, with one run time (Python's `*animations, run_time=`).
@@ -150,7 +150,7 @@ macro_rules! anims {
     }};
 }
 
-/// One narration section being built. See the module documentation.
+/// One narration chapter being built. See the module documentation.
 pub struct Scene {
     /// The objects on screen.
     pub stage: Stage,
@@ -158,10 +158,10 @@ pub struct Scene {
     rate: f64,
     pub(crate) fps: f64,
     f0: i64,
-    section_frames: i64,
-    /// Index of this section in the video.
-    pub section: usize,
-    section_count: usize,
+    chapter_frames: i64,
+    /// Index of this chapter in the video.
+    pub chapter: usize,
+    chapter_count: usize,
     frame: i64,
     pub(crate) lint: bool,
     window: Option<(i64, i64)>,
@@ -182,9 +182,9 @@ pub struct Scene {
     /// True in the text pass: no clock, no frames, no checks.
     text_pass: bool,
     /// The text written so far in this pass.
-    written: SectionText,
+    written: ChapterText,
     /// The text of the text pass, in the render pass.
-    expected: Option<SectionText>,
+    expected: Option<ChapterText>,
     /// The last `say` when it started late: its place and lateness, reported if code
     /// plays before the next `say`.
     late: Option<(Place, f64)>,
@@ -205,16 +205,16 @@ fn round(x: f64) -> i64 {
 }
 
 impl Scene {
-    fn blank(section: usize, section_count: usize, theme: Theme) -> Scene {
+    fn blank(chapter: usize, chapter_count: usize, theme: Theme) -> Scene {
         Scene {
             stage: Stage::default(),
             cues: vec![],
             rate: 1.0,
             fps: 1.0,
             f0: 0,
-            section_frames: 0,
-            section,
-            section_count,
+            chapter_frames: 0,
+            chapter,
+            chapter_count,
             frame: 0,
             lint: true,
             window: None,
@@ -233,18 +233,18 @@ impl Scene {
             report: vec![],
             problems: vec![],
             text_pass: false,
-            written: SectionText::default(),
+            written: ChapterText::default(),
             expected: None,
             late: None,
         }
     }
 
-    /// The render pass of section `section` of the narration `meta`. An error for a
-    /// section that is not narrated, a narration that is not the scene's text, or a cue
-    /// window outside the section.
+    /// The render pass of chapter `chapter` of the narration `meta`. An error for a
+    /// chapter that is not narrated, a narration that is not the scene's text, or a cue
+    /// window outside the chapter.
     pub fn new(
         meta: &Meta,
-        section: usize,
+        chapter: usize,
         theme: Theme,
         options: Options,
         sink: Option<Box<dyn FrameSink>>,
@@ -254,40 +254,40 @@ impl Scene {
         let not_narrated = || {
             Diagnostic::error(
                 "E-NARRATION-MISSING",
-                format!("section {section} is not narrated yet"),
+                format!("chapter {chapter} is not narrated yet"),
             )
             .hint("run `lonim narrate <project>`")
         };
-        let info = meta.sections.get(section).ok_or_else(not_narrated)?;
+        let info = meta.chapters.get(chapter).ok_or_else(not_narrated)?;
         let start = info.start_frame.ok_or_else(not_narrated)?;
         let end = info.end_frame.ok_or_else(not_narrated)?;
         let frame_of = |sample: i64| round(sample as f64 / rate * fps);
         if let Some(text) = &options.text {
-            check_narration(meta.section_cues(section), text, section)?;
+            check_narration(meta.chapter_cues(chapter), text, chapter)?;
         }
         let mut scene = Scene {
-            cues: meta.section_cues(section).to_vec(),
+            cues: meta.chapter_cues(chapter).to_vec(),
             rate,
             fps,
             f0: frame_of(start),
-            section_frames: frame_of(end) - frame_of(start),
+            chapter_frames: frame_of(end) - frame_of(start),
             lint: options.lint,
             sink,
             expected: options.text,
-            ..Scene::blank(section, meta.sections.len(), theme)
+            ..Scene::blank(chapter, meta.chapters.len(), theme)
         };
         scene.window = options.cues.as_deref().map(|text| scene.cue_window(text)).transpose()?;
         Ok(scene)
     }
 
-    /// The text pass of section `section` of `section_count`: the scene runs with no
+    /// The text pass of chapter `chapter` of `chapter_count`: the scene runs with no
     /// narration, no frames and no checks, and [`Scene::text`] gives what it wrote.
-    pub fn text_pass(section: usize, section_count: usize, theme: Theme) -> Scene {
-        Scene { text_pass: true, ..Scene::blank(section, section_count, theme) }
+    pub fn text_pass(chapter: usize, chapter_count: usize, theme: Theme) -> Scene {
+        Scene { text_pass: true, ..Scene::blank(chapter, chapter_count, theme) }
     }
 
     /// What the scene wrote: heading, metaphor and paragraphs.
-    pub fn text(&self) -> &SectionText {
+    pub fn text(&self) -> &ChapterText {
         &self.written
     }
 
@@ -320,8 +320,8 @@ impl Scene {
 
     // --- the rows ------------------------------------------------------------
 
-    /// The section header: its heading (spoken first, shown big, then docked as the
-    /// section label) and its metaphor. The runner calls it once, before the scene body.
+    /// The chapter header: its heading (spoken first, shown big, then docked as the
+    /// chapter label) and its metaphor. The runner calls it once, before the scene body.
     pub fn chapter(&mut self, place: &Place, chapter: Chapter) {
         let place = self.here(place);
         if chapter.heading.trim().is_empty() {
@@ -450,7 +450,7 @@ impl Scene {
 
     // --- frames ---------------------------------------------------------------
 
-    /// `(start, end)` section frames of local cues `"a-b"`.
+    /// `(start, end)` chapter frames of local cues `"a-b"`.
     fn cue_window(&self, text: &str) -> Result<(i64, i64), Diagnostic> {
         let (first, last) = text.split_once('-').unwrap_or((text, text));
         let parse = |s: &str| {
@@ -468,7 +468,7 @@ impl Scene {
         let start = self.frame_of(self.cues[first].start_frame) - self.f0;
         let end = match self.cues.get(last + 1) {
             Some(next) => self.frame_of(next.start_frame) - self.f0,
-            None => self.section_frames,
+            None => self.chapter_frames,
         };
         Ok((start, end))
     }
@@ -477,24 +477,24 @@ impl Scene {
         round(sample as f64 / self.rate * self.fps)
     }
 
-    /// Section-relative seconds of an audio sample, on the frame grid.
+    /// Chapter-relative seconds of an audio sample, on the frame grid.
     pub fn seconds(&self, sample: i64) -> f64 {
         (self.frame_of(sample) - self.f0) as f64 / self.fps
     }
 
-    /// Seconds since the section start.
+    /// Seconds since the chapter start.
     pub fn time(&self) -> f64 {
         self.frame as f64 / self.fps
     }
 
-    /// The cues of this section (0 is the heading).
+    /// The cues of this chapter (0 is the heading).
     pub fn cues(&self) -> &[Cue] {
         &self.cues
     }
 
-    /// The section's length in seconds.
-    pub fn section_seconds(&self) -> f64 {
-        self.section_frames as f64 / self.fps
+    /// The chapter's length in seconds.
+    pub fn chapter_seconds(&self) -> f64 {
+        self.chapter_frames as f64 / self.fps
     }
 
     /// Frames handed to the sink so far.
@@ -502,7 +502,7 @@ impl Scene {
         self.frames_drawn
     }
 
-    /// Section seconds where a cue window starts, once its first frame is drawn.
+    /// Chapter seconds where a cue window starts, once its first frame is drawn.
     pub fn window_start(&self) -> Option<f64> {
         self.window_started
     }
@@ -695,18 +695,18 @@ impl Scene {
         Mob::group(self.stage.mobjects.iter().filter(|m| !kept.contains(&m.id())).cloned())
     }
 
-    /// The title card of section 0: the project title, spoken by cue 0.
+    /// The title card of chapter 0: the project title, spoken by cue 0.
     pub fn title_card(&mut self) {
         let title = self.cues[0].text.trim_end_matches(['.', ':', '!', '?']).to_string();
         self.chapter_card(&title);
     }
 
-    /// The heading in cue 0, big while it is spoken, then docked top-left as the section
-    /// label (with "NN / MM" after section 0).
+    /// The heading in cue 0, big while it is spoken, then docked top-left as the chapter
+    /// label (with "NN / MM" after chapter 0).
     fn chapter_card(&mut self, title: &str) {
         let cue = 0;
-        let number = if self.section > 0 {
-            format!("{:02} / {:02}", self.section, self.section_count - 1)
+        let number = if self.chapter > 0 {
+            format!("{:02} / {:02}", self.chapter, self.chapter_count - 1)
         } else {
             String::new()
         };
@@ -745,8 +745,8 @@ impl Scene {
         );
     }
 
-    /// Pads to the section end and runs the final checks. An error when the section
-    /// overran its narration. Call it last in every section.
+    /// Pads to the chapter end and runs the final checks. An error when the chapter
+    /// overran its narration. Call it last in every chapter.
     pub fn finish(&mut self) -> Result<(), Diagnostic> {
         if let Some(last) = self.written.paragraphs.last().filter(|p| p.says.is_empty()) {
             return Err(Diagnostic::error(
@@ -756,7 +756,7 @@ impl Scene {
             .at(last.place.clone().unwrap_or_default())
             .hint("each paragraph is one narration cue: give it at least one s.say"));
         }
-        if self.section > 0 && self.written.paragraphs.is_empty() {
+        if self.chapter > 0 && self.written.paragraphs.is_empty() {
             return Err(Diagnostic::error("E-SCENE-NO-PARAGRAPH", "the scene has no s.paragraph")
                 .at_opt(self.written.place.clone())
                 .hint("add s.paragraph({ sources, mechanism, labels }) and its s.say rows"));
@@ -775,11 +775,11 @@ impl Scene {
             .hint("the text must not depend on the timing: do not use s.time() in a row"));
         }
         self.judge_canvas();
-        let remaining = self.section_seconds() - self.time();
+        let remaining = self.chapter_seconds() - self.time();
         if remaining < -1.0 / self.fps {
             return Err(Diagnostic::error(
                 "E-SCENE-OVERRUN",
-                format!("the section overran its narration by {:.2}s", -remaining),
+                format!("the chapter overran its narration by {:.2}s", -remaining),
             )
             .at(self.layout.place.clone())
             .hint("shorten the run_time of plays or holds after the last say"));
@@ -835,13 +835,13 @@ impl Scene {
     }
 }
 
-/// An error unless the narration of a section is the scene's text: the heading in cue 0
+/// An error unless the narration of a chapter is the scene's text: the heading in cue 0
 /// and one cue per paragraph, character for character.
-fn check_narration(cues: &[Cue], text: &SectionText, section: usize) -> Result<(), Diagnostic> {
+fn check_narration(cues: &[Cue], text: &ChapterText, chapter: usize) -> Result<(), Diagnostic> {
     let stale = |why: String| {
         Err(Diagnostic::error(
             "E-NARRATION-STALE",
-            format!("the narration of section {section} is out of date ({why})"),
+            format!("the narration of chapter {chapter} is out of date ({why})"),
         )
         .hint("run `lonim narrate <project>` again"))
     };

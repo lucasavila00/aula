@@ -11,15 +11,15 @@ import { spoken } from "./guard.ts";
 import { subtitles } from "./media.ts";
 import { cueWindow, parseNarration } from "./narration.ts";
 import { Progress, clock } from "./progress.ts";
-import { findWorkspace, header, pickProject, projectsOf, sectionIndex } from "./project.ts";
+import { findWorkspace, header, pickProject, projectsOf, chapterIndex } from "./project.ts";
 import { parse } from "./run.ts";
 
 describe("lonim CLI", () => {
-  test("a section is its name or its number", () => {
+  test("a chapter is its name or its number", () => {
     const names = ["00-title", "01-a", "02-b"];
-    expect(sectionIndex(names, "02-b")).toBe(2);
-    expect(sectionIndex(names, "1")).toBe(1);
-    expect(() => sectionIndex(names, "3")).toThrow('3 is not one of ["00-title", "01-a", "02-b"]');
+    expect(chapterIndex(names, "02-b")).toBe(2);
+    expect(chapterIndex(names, "1")).toBe(1);
+    expect(() => chapterIndex(names, "3")).toThrow('3 is not one of ["00-title", "01-a", "02-b"]');
   });
 
   test("options: flags, valued options and unknown ones", () => {
@@ -50,20 +50,20 @@ describe("lonim CLI", () => {
     await fs.rm(root, { recursive: true });
 
     const scene = defineScene({ heading: "Who absorbs the loss?", metaphor: "m" }, () => {});
-    const demo = defineProject({ title: "Démo: Two Columns", article: "a.md", sections: [scene] });
+    const demo = defineProject({ title: "Démo: Two Columns", article: "a.md", chapters: [scene] });
     const [project] = projectsOf(workspace, [demo]);
     expect(project?.slug).toBe("demo-two-columns");
     expect(project?.names).toEqual(["00-title", "01-who-absorbs-the-loss"]);
     expect(project?.output).toBe(path.join(root, "out", "demo-two-columns"));
     expect(project && header(project)).toBe("# Démo: Two Columns\n");
-    const projects = projectsOf(workspace, [demo, defineProject({ title: "Other", article: "", sections: [scene] })]);
+    const projects = projectsOf(workspace, [demo, defineProject({ title: "Other", article: "", chapters: [scene] })]);
     expect(pickProject(projects, "other")).toBe(projects[1]);
     expect(pickProject(projects, "0")).toBe(projects[0]);
     expect(() => pickProject(projects, "nope")).toThrow(/^No project 'nope': use one of \[demo-two-columns, other\]/);
     expect(() => projectsOf(workspace, [demo, demo])).toThrow("give each project its own title");
-    // @ts-expect-error -- the runtime check of a section that is not a scene
-    expect(() => defineProject({ title: "T", article: "", sections: ["01-a/scene.ts"] })).toThrow(
-      'section 1 is the string "01-a/scene.ts", not a scene made by defineScene',
+    // @ts-expect-error -- the runtime check of a chapter that is not a scene
+    expect(() => defineProject({ title: "T", article: "", chapters: ["01-a/scene.ts"] })).toThrow(
+      'chapter 1 is the string "01-a/scene.ts", not a scene made by defineScene',
     );
   });
 
@@ -91,7 +91,7 @@ describe("lonim CLI", () => {
       JSON.stringify({
         sample_rate: 1000,
         duration_seconds: 3725.25,
-        sections: [{ first_cue: 0 }],
+        chapters: [{ first_cue: 0 }],
         cues: [
           { text: "Title.", start_frame: 0, end_frame: 1500 },
           { text: "Banks lend.", start_frame: 1500, speech_start_frame: 2000, end_frame: 3725250 },
@@ -112,12 +112,12 @@ describe("lonim CLI", () => {
     expect(p.line(60, "S1")).toBe("[1:00 elapsed, 2:00 left] S1");
   });
 
-  test("cues select a frame window of the section", () => {
+  test("cues select a frame window of the chapter", () => {
     const n = parseNarration(
       JSON.stringify({
         sample_rate: 1000,
         duration_seconds: 6,
-        sections: [
+        chapters: [
           { first_cue: 0, start_frame: 0, end_frame: 1000 },
           { first_cue: 1, start_frame: 1000, end_frame: 6000 },
         ],

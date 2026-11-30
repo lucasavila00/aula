@@ -2,10 +2,10 @@
 //
 // The build computes the timeline (`progress`: the chapters with their start seconds, the
 // video's `duration`, the `ready` spans), the status line and the error, and decides what to
-// build next; the player only plays, and reports seeks. Each built section's narration is
-// scheduled at its chapter's start on one audio clock, so consecutive sections play with no
-// gap, and on every animation frame the view shows the Lottie frame of the section at the
-// clock's time. Playback waits where a section is not built yet, like a video buffering.
+// build next; the player only plays, and reports seeks. Each built chapter's narration is
+// scheduled at its chapter's start on one audio clock, so consecutive chapters play with no
+// gap, and on every animation frame the view shows the Lottie frame of the chapter at the
+// clock's time. Playback waits where a chapter is not built yet, like a video buffering.
 
 import type { Capabilities } from "@beff/diy";
 
@@ -19,20 +19,20 @@ import type {
   Voice,
 } from "./capabilities.ts";
 import type { LottieAnimation } from "./parsers.ts";
-import { sectionAt, samples } from "./timeline.ts";
+import { chapterAt, samples } from "./timeline.ts";
 
 /** How often the player asks for the build's progress, in milliseconds. */
 const POLL_MS = 500;
-/** Seconds between scheduling and the first sample, so no section starts late. */
+/** Seconds between scheduling and the first sample, so no chapter starts late. */
 const LEAD = 0.03;
 
 export type PlayerCapabilities = Capabilities<AudioCapability | BuildCapability | ClockCapability | FilesCapability>;
 
 /** What the player shows: the pictures, the chapters, the status line and errors. */
 export interface View {
-  /** Adds section `index`'s animation, hidden; its frame count. */
+  /** Adds chapter `index`'s animation, hidden; its frame count. */
   add(index: number, animation: LottieAnimation): number;
-  /** Shows frame `frame` of section `index`, or no picture (null). */
+  /** Shows frame `frame` of chapter `index`, or no picture (null). */
   show(index: number | null, frame: number): void;
   /** Removes every picture, chapter and error. */
   clear(): void;
@@ -56,7 +56,7 @@ interface Loaded {
   fps: number;
 }
 
-/** The video being watched: its slug, the build's timeline and, per built section loaded so
+/** The video being watched: its slug, the build's timeline and, per built chapter loaded so
  * far (by index), its sound and picture. */
 interface Video {
   slug: string;
@@ -74,7 +74,7 @@ export interface Player {
   toggle(): void;
   play(): void;
   pause(): void;
-  /** Seeks to video second `seconds`; the build makes that section next. */
+  /** Seeks to video second `seconds`; the build makes that chapter next. */
   seek(seconds: number): void;
   /** Seeks to a chapter's start and plays. */
   chapter(start: number): void;
@@ -88,7 +88,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   let anchor = 0;
   let anchorAt = 0;
   let running = false;
-  /** The last section scheduled while running. */
+  /** The last chapter scheduled while running. */
   let through = -1;
   /** True while the viewer wants playback (it may wait for the build). */
   let playing = false;
@@ -97,7 +97,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
 
   const position = (): number => (running ? anchor + Math.max(0, capabilities.audio.now() - anchorAt) : anchor);
 
-  /** Where the loaded sections from `index` on end. */
+  /** Where the loaded chapters from `index` on end. */
   const playableFrom = (current: Video, index: number): number => {
     while (current.loaded[index]) index++;
     return current.chapters[index]?.start ?? current.duration;
@@ -110,7 +110,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     through = -1;
   };
 
-  /** Schedules loaded section `index` at its chapter's start. */
+  /** Schedules loaded chapter `index` at its chapter's start. */
   const queue = (current: Video, index: number): void => {
     const sound = current.loaded[index]?.sound;
     const start = current.chapters[index]?.start ?? 0;
@@ -119,12 +119,12 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     voices.push(sound.start(anchorAt + Math.max(0, start - anchor), Math.max(0, anchor - start)));
   };
 
-  /** Plays from `anchor`: its section and the loaded ones after it. */
+  /** Plays from `anchor`: its chapter and the loaded ones after it. */
   const schedule = (): void => {
     silence();
     if (!video) return;
     const current = video;
-    const index = sectionAt(current.chapters, anchor);
+    const index = chapterAt(current.chapters, anchor);
     if (!playing || !current.loaded[index] || anchor >= playableFrom(current, index)) return;
     anchorAt = capabilities.audio.now() + LEAD;
     running = true;
@@ -160,21 +160,21 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     schedule();
   };
 
-  /** Shows the frame of video second `now`, or nothing while its section is not built. */
+  /** Shows the frame of video second `now`, or nothing while its chapter is not built. */
   const draw = (current: Video, now: number): void => {
-    const index = sectionAt(current.chapters, now);
-    const section = current.loaded[index];
-    if (!section) {
+    const index = chapterAt(current.chapters, now);
+    const chapter = current.loaded[index];
+    if (!chapter) {
       view.show(null, 0);
       return;
     }
-    const frame = (now - (current.chapters[index]?.start ?? 0)) * section.fps;
-    view.show(index, Math.min(Math.max(frame, 0), section.frames - 1));
+    const frame = (now - (current.chapters[index]?.start ?? 0)) * chapter.fps;
+    view.show(index, Math.min(Math.max(frame, 0), chapter.frames - 1));
   };
 
-  /** Loads built section `index`, then plays it if playback waits for it. */
+  /** Loads built chapter `index`, then plays it if playback waits for it. */
   const load = async (current: Video, index: number): Promise<void> => {
-    const files = await capabilities.files.section(current.slug, index);
+    const files = await capabilities.files.chapter(current.slug, index);
     const decoded = samples(files.wav);
     if (current !== video) return;
     const sound = capabilities.audio.sound(decoded.samples, decoded.rate);
@@ -185,17 +185,17 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     } else if (playing && !running) schedule();
   };
 
-  /** Takes the build's new timeline, keeping the clock in the section it plays. */
+  /** Takes the build's new timeline, keeping the clock in the chapter it plays. */
   const retime = (current: Video, chapters: Chapter[]): void => {
     const now = position();
-    const index = current.chapters.length ? sectionAt(current.chapters, now) : 0;
+    const index = current.chapters.length ? chapterAt(current.chapters, now) : 0;
     const offset = now - (current.chapters[index]?.start ?? 0);
     current.chapters = chapters;
     anchor = (chapters[index]?.start ?? 0) + offset;
     if (running) schedule();
   };
 
-  /** Follows the build: the timeline, the status line and errors; loads each section once
+  /** Follows the build: the timeline, the status line and errors; loads each chapter once
    * it is built. */
   const follow = async (current: Video): Promise<void> => {
     await capabilities.build.watch(current.slug);
@@ -255,8 +255,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       if (!video) return null;
       const current = video;
       let now = position();
-      if (running && now >= playableFrom(current, sectionAt(current.chapters, anchor))) {
-        anchor = playableFrom(current, sectionAt(current.chapters, anchor));
+      if (running && now >= playableFrom(current, chapterAt(current.chapters, anchor))) {
+        anchor = playableFrom(current, chapterAt(current.chapters, anchor));
         silence();
         now = anchor;
       }

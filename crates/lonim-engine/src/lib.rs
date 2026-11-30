@@ -2,7 +2,7 @@
 //!
 //! - [`scene`]: [`Scene`], the narration clock with frame-exact timing, written in rows:
 //!   `chapter`, `paragraph`, `say`, `todo`, `show` and `play`.
-//! - [`text`]: [`SectionText`], the script and storyboard a scene writes (its text pass).
+//! - [`text`]: [`ChapterText`], the script and storyboard a scene writes (its text pass).
 //! - [`audit`]: the layout checks that print `LAYOUT` lines.
 //! - [`narration`]: `narration.meta.json` and the word clock.
 //! - [`labels`]: the label rules shared with the storyboard check.
@@ -26,4 +26,4 @@ pub use narration::Meta;
 pub use scene::{
     Chapter, DEFAULT_RUN_TIME, FrameSink, IntoAnims, Options, Paragraph, Play, Scene, Theme, Timed,
 };
-pub use text::{Move, ParagraphText, Place, Say, SectionText};
+pub use text::{ChapterText, Move, ParagraphText, Place, Say};

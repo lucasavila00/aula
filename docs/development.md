@@ -30,9 +30,9 @@ pnpm install
 ## The pipeline
 
 1. `narrate.py` speaks the script with Kokoro and maps the phoneme durations to word times. Refer to [Narration](./narration.md).
-2. Each section's scene runs in Node on the engine component, on the narration clock. The engine records one Lottie file for each section and reports the `W-LINT-*` checks.
+2. Each chapter's scene runs in Node on the engine component, on the narration clock. The engine records one Lottie file for each chapter and reports the `W-LINT-*` checks.
 3. The native tool `lonim-render` draws the Lottie frames with velato on vello_cpu, sends them to ffmpeg, and makes the stills and contact sheets.
-4. The CLI assembles `video.mp4` from the sections with the narration and the subtitles, and checks the sync.
+4. The CLI assembles `video.mp4` from the chapters with the narration and the subtitles, and checks the sync.
 
 ## Checks
 
