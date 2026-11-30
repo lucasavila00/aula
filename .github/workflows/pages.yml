@@ -34,20 +34,6 @@ jobs:
           cache: pnpm
       # The install builds the engine component (the prepare script of packages/aula).
       - run: pnpm install --frozen-lockfile
-      # Narration downloads Kokoro v1.0 on first use, into the models folder of aula's user cache.
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/aula/models/kokoro-v1.0-timestamped
-          key: kokoro-v1.0-timestamped-dd4401a9add81ac692d20e240d22ec9dda82cc29
-      # The narration of the Pages build's examples (packages/aula-web-pages/narrate.ts, on the
-      # CPU). Its files are named by their text, so an older cache of the same narration code
-      # gives each chapter whose text did not change. The same key in ci.yml and pages.yml.
-      - uses: actions/cache@v4
-        with:
-          path: packages/aula-web-pages/public/narration
-          key: pages-narration-${{ hashFiles('packages/aula-narration/src/**', 'packages/aula-cli/src/kokoro.ts', 'packages/aula-app/src/build/narration.ts') }}-${{ hashFiles('projects/**/*.ts', 'packages/aula-method/src/**', 'packages/aula-web-pages/src/examples.ts') }}
-          restore-keys: pages-narration-${{ hashFiles('packages/aula-narration/src/**', 'packages/aula-cli/src/kokoro.ts', 'packages/aula-app/src/build/narration.ts') }}-
-      # Narrates the examples, then builds the page.
       - run: pnpm --filter aula-web-pages build
       - uses: actions/upload-pages-artifact@v3
         with:

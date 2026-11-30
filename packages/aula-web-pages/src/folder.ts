@@ -20,12 +20,10 @@ export interface FolderAccess {
   every(callback: () => void, ms: number): void;
 }
 
-/** The files of the folder the viewer opens; `examples` before that. `narration` is the URL of
- * the examples' narrated chapters. */
-export function folderFiles(access: FolderAccess, examples: FilesLike, narration: string): FilesModule {
+/** The files of the folder the viewer opens; `examples` before that. */
+export function folderFiles(access: FolderAccess, examples: FilesLike): FilesModule {
   let files: FilesLike | null = null;
   return {
-    narration,
     files: () => files ?? examples,
     mount: (box, changed, fail) => {
       const document = box.ownerDocument;
