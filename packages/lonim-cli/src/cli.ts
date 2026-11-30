@@ -3,14 +3,13 @@
 // whose package.json has an "lonim" field) as `pnpm lonim <command>`. This entry point
 // builds the capabilities once and runs one command.
 
-import { spawn } from "node:child_process";
+import { fork, spawn } from "node:child_process";
+import { watch } from "node:fs";
 import * as fs from "node:fs/promises";
-import { createRequire, registerHooks } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
-import { printErrors } from "@beff/client";
 import { Capabilities } from "@beff/diy";
 
 import type {
@@ -22,27 +21,12 @@ import type {
   LogCapability,
   RenderCapability,
   RunnerCapability,
+  ScenesCapability,
   SpawnCapability,
+  WatchCapability,
 } from "./capabilities.ts";
 import { createLocks } from "./locks.ts";
 import { createRender } from "./render.ts";
-import { Parsers } from "./parsers.ts";
-
-// Each load of the entry module (`?lonim=N`, runner.ts) imports the workspace's modules that it
-// reaches by relative imports fresh too, so a long-running `lonim web` sees edits. Packages
-// (the kit, @beff/lonim) stay one instance.
-registerHooks({
-  resolve(specifier, context, next) {
-    const result = next(specifier, context);
-    const parent = context.parentURL;
-    if (parent === undefined || !(specifier.startsWith("./") || specifier.startsWith("../"))) return result;
-    const version = new URL(parent).searchParams.get("lonim");
-    if (version === null || !result.url.startsWith("file:")) return result;
-    const url = new URL(result.url);
-    url.searchParams.set("lonim", version);
-    return { ...result, url: url.href };
-  },
-});
 
 const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
   clock: { now: () => performance.now(), timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)) },
@@ -91,43 +75,45 @@ async function main(argv: readonly string[]): Promise<number> {
   const workspace = await findWorkspace(capabilities, process.cwd());
   process.chdir(workspace.root);
   const args = parse(rest, optionsOf(command));
-  // The workspace's theme: the `theme` export of its theme module.
-  let themeFile: string;
-  try {
-    themeFile = createRequire(path.join(workspace.root, "package.json")).resolve(workspace.theme);
-  } catch (e) {
-    throw new Error(
-      `the theme module "${workspace.theme}" (package.json "lonim".theme) cannot be found from ${workspace.root}: ${e instanceof Error ? e.message : String(e)}`,
-      { cause: e },
-    );
-  }
-  const parsed = Parsers.ThemeModule.safeParse(await import(pathToFileURL(themeFile).href));
-  if (!parsed.success) {
-    throw new Error(
-      `the theme module "${workspace.theme}" must export \`theme\`, a Theme: ${printErrors(parsed.errors)}`,
-    );
-  }
-  const runnerWorkspace = { ...workspace, theme: parsed.data.theme };
-  // The runner of this workspace's scenes.
-  const all = Capabilities.extend(
-    capabilities,
-    Capabilities.create<RunnerCapability>({
-      runner: {
-        projects: () => runner.loadProjects(capabilities, runnerWorkspace),
-        projectsAt: (other) => runner.loadProjects(capabilities, { ...other, theme: parsed.data.theme }),
-        chapterText: (project, index) => runner.chapterText(capabilities, runnerWorkspace, project, index),
-        buildChapter: (project, index, metaJson, options) =>
-          runner.buildChapter(capabilities, runnerWorkspace, project, index, metaJson, options),
-      },
-    }),
-  );
   if (command === "web") {
     const { serve } = await import("./web/server.ts");
     const stop = new AbortController();
     for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => stop.abort());
-    await serve(all, { workspace, ...webOptions(args), stop: stop.signal });
+    // The scenes run in scene processes (web/child.ts), which start again after a change.
+    const child = fileURLToPath(new URL(`./web/child${path.extname(import.meta.url)}`, import.meta.url));
+    const web = Capabilities.create<ScenesCapability | WatchCapability>({
+      scenes: () => {
+        const scene = fork(child, [], { cwd: workspace.root, serialization: "advanced" });
+        return {
+          send: (request) => scene.send(request),
+          onMessage: (listener) => scene.on("message", listener),
+          onExit: (listener) => scene.once("exit", listener),
+          kill: () => scene.kill(),
+        };
+      },
+      watch: (folder, changed) => {
+        try {
+          const watcher = watch(folder, (_event, name) => {
+            changed(name === null ? null : path.join(folder, name));
+          });
+          // The folder went away: any of its modules may have changed.
+          watcher.on("error", () => changed(null));
+          return watcher;
+        } catch {
+          return { close: () => undefined };
+        }
+      },
+    });
+    await serve(Capabilities.extend(capabilities, web), { workspace, ...webOptions(args), stop: stop.signal });
     return 0;
   }
+  // The runner of this workspace's scenes, in this process.
+  const all = Capabilities.extend(
+    capabilities,
+    Capabilities.create<RunnerCapability>({
+      runner: runner.inProcess(capabilities, await runner.runnerWorkspace(workspace)),
+    }),
+  );
   return (await run(all, workspace, command, args)) ? 0 : 1;
 }
 

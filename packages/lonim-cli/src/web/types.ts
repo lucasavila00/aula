@@ -26,6 +26,15 @@ export interface Chapter {
   ready: boolean;
 }
 
+/** The event that tells the page that the files of chapters changed: after an edit, the
+ * server runs the scenes again and builds again the chapters whose text or picture differs. */
+export interface Changed {
+  type: "changed";
+  /** Each chapter's revision, by index (0 is the title card): it grows when the chapter's
+   * files change. The page loads again each chapter whose revision is new. */
+  revisions: number[];
+}
+
 /** The `/progress/<slug>` answer. Before a build starts, only `building` and `step`. */
 export interface Progress {
   building: boolean;
@@ -41,4 +50,6 @@ export interface Progress {
   waiting?: string;
   /** The last lines of the log, when the build failed. */
   error?: string;
+  /** Present once a change has made chapters again. */
+  changed?: Changed;
 }

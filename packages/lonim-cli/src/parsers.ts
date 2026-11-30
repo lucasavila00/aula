@@ -6,6 +6,7 @@ import parse from "../generated/parser.js";
 
 import type { Theme } from "@beff/lonim/text";
 import type { DiagnosticJson } from "./problems.ts";
+import type { SceneAnswer, SceneRequest } from "./web/protocol.ts";
 import type { Progress, SeekQuery, Videos } from "./web/types.ts";
 
 /** The "lonim" field of a workspace's package.json; paths relative to that folder. */
@@ -105,4 +106,6 @@ export const Parsers = parse.buildParsers<{
   SeekQuery: SeekQuery;
   Progress: Progress;
   Videos: Videos;
+  SceneRequest: SceneRequest;
+  SceneAnswer: SceneAnswer;
 }>();

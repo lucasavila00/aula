@@ -6,6 +6,11 @@
 // scheduled at its chapter's start on one audio clock, so consecutive chapters play with no
 // gap, and on every animation frame the view shows the Lottie frame of the chapter at the
 // clock's time. Playback waits where a chapter is not built yet, like a video buffering.
+//
+// The player follows the build also after it ends. After an edit, the build makes chapters
+// again and its progress carries a "changed" event with each chapter's revision: the player
+// drops each chapter whose revision is new, loads it again once it is built, and keeps the
+// position.
 
 import type { Capabilities } from "@beff/diy";
 
@@ -39,6 +44,8 @@ export interface View {
   chapters(chapters: readonly Chapter[], duration: number): void;
   status(text: string): void;
   fail(message: string, detail?: string): void;
+  /** Hides the error. */
+  recover(): void;
   build(state: "running" | "failed" | "done"): void;
 }
 
@@ -65,6 +72,10 @@ interface Video {
   ready: [number, number][];
   loaded: (Loaded | undefined)[];
   requested: boolean[];
+  /** The revision of each chapter as loaded (0 when the build has not changed it). */
+  revisions: number[];
+  /** True while the page shows the build's error. */
+  failed: boolean;
 }
 
 /** The controls of the player. */
@@ -174,9 +185,15 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
 
   /** Loads built chapter `index`, then plays it if playback waits for it. */
   const load = async (current: Video, index: number): Promise<void> => {
+    const revision = current.revisions[index] ?? 0;
     const files = await capabilities.files.chapter(current.slug, index);
     const decoded = samples(files.wav);
     if (current !== video) return;
+    if ((current.revisions[index] ?? 0) !== revision) {
+      // The chapter changed meanwhile: these files may be old. Ask again.
+      current.requested[index] = false;
+      return;
+    }
     const sound = capabilities.audio.sound(decoded.samples, decoded.rate);
     const frames = view.add(index, files.animation);
     current.loaded[index] = { sound, frames, fps: files.animation.fr };
@@ -195,14 +212,25 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     if (running) schedule();
   };
 
-  /** Follows the build: the timeline, the status line and errors; loads each chapter once
-   * it is built. */
+  /** Follows the build until the viewer chooses another video: the timeline, the status line,
+   * errors and changes; loads each chapter once it is built. */
   const follow = async (current: Video): Promise<void> => {
     await capabilities.build.watch(current.slug);
-    // Until the build ends or the viewer chooses another video.
     for (;;) {
       const progress = await capabilities.build.progress(current.slug);
       if (current !== video) return;
+      let dropped = false;
+      progress.changed?.revisions.forEach((revision, index) => {
+        if (revision === (current.revisions[index] ?? 0)) return;
+        current.revisions[index] = revision;
+        current.loaded[index] = undefined;
+        current.requested[index] = false;
+        dropped = true;
+      });
+      if (running && dropped) {
+        anchor = position();
+        schedule();
+      }
       const chapters = progress.chapters ?? [];
       current.duration = progress.duration ?? 0;
       current.ready = progress.ready ?? [];
@@ -220,8 +248,9 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       if (playing && !running) schedule();
       view.status(progress.status ?? "");
       if (progress.error) view.fail("The video could not be built.", progress.error);
+      else if (current.failed) view.recover();
+      current.failed = progress.error !== undefined;
       view.build(progress.error ? "failed" : progress.building ? "running" : "done");
-      if (!progress.building) return;
       await capabilities.clock.sleep(POLL_MS);
     }
   };
@@ -234,7 +263,16 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       anchor = 0;
       ended = false;
       playing = true;
-      const current: Video = { slug, chapters: [], duration: 0, ready: [], loaded: [], requested: [] };
+      const current: Video = {
+        slug,
+        chapters: [],
+        duration: 0,
+        ready: [],
+        loaded: [],
+        requested: [],
+        revisions: [],
+        failed: false,
+      };
       video = current;
       view.build("running");
       follow(current).catch(failed(current));

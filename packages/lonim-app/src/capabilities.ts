@@ -31,7 +31,9 @@ export interface BuildLike {
   watch(slug: string): Promise<void>;
   /** The viewer sought to video second `seconds`: the build makes that chapter next. */
   seek(slug: string, seconds: number): Promise<void>;
-  /** The timeline, the status line and the error of the build of `slug`. */
+  /** The timeline, the status line, the error and the last change (a "changed" event) of the
+   * build of `slug`. The player asks also after the build ends: after a change, the build
+   * makes the changed chapters again. */
   progress(slug: string): Promise<Progress>;
 }
 export type BuildCapability = Capability<"build", BuildLike>;

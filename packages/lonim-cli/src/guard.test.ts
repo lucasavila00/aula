@@ -10,7 +10,7 @@ import { expect, test } from "vitest";
 import type { FsCapability, RunnerCapability, SpawnCapability } from "./capabilities.ts";
 import { guardFindings } from "./guard.ts";
 import { findWorkspace } from "./project.ts";
-import { chapterText, loadProjects } from "./runner.ts";
+import { inProcess } from "./runner.ts";
 
 const theme: Theme = {
   background: "#101418",
@@ -76,14 +76,7 @@ test("the guard runs the text pass of the revision and matches chapters by headi
     const base = Capabilities.create<FsCapability | SpawnCapability>({ fs, spawn });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<RunnerCapability>({
-        runner: {
-          projects: () => loadProjects(base, at(workspace)),
-          projectsAt: (other) => loadProjects(base, at(other)),
-          chapterText: (project, index) => chapterText(base, at(workspace), project, index),
-          buildChapter: () => Promise.reject(new Error("not in this test")),
-        },
-      }),
+      Capabilities.create<RunnerCapability>({ runner: inProcess(base, at(workspace)) }),
     );
     const [project] = await capabilities.runner.projects();
     if (project === undefined) throw new Error("no project");
