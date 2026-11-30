@@ -33,7 +33,7 @@ The roles are a default. The coordinator can also take the writer, animator and 
 
 | Command | Use |
 | --- | --- |
-| `aula check [<project> [<chapter> ...]]` | Every check that draws no frames. It prints the findings, then `<project>: N errors, M warnings, T open moves, clock: <estimate or narration>, narration <minutes> min`. |
+| `aula check [<project> [<chapter> ...]]` | Every check that draws no frames. It prints the findings, then `<project>: N errors, M warnings, T open moves, clock: <estimate or narration>, narration <minutes> min`. With chapters, T counts only the open moves of those chapters. |
 | `aula script <project>` | The narration text, with the line of each paragraph. |
 | `aula timeline <project> [<chapter> ...]` | The storyboard header, then each metaphor, `say` and move, with its line, its second and its note. |
 | `aula narrate <project>` | The narration audio and the real word times. It does nothing when the narration of the current text exists. |
@@ -69,7 +69,7 @@ If the workspace does not exist, make it first. Refer to [Set up a workspace](#s
 2. Choose the chapters: one idea for each chapter, a first move that shows the central object, a recap last (Scripts 9).
 3. Write the project module: the `title`, the `storyboard` header (the recurring objects, symbols and colours, and what the sizes mean) and the `chapters` in order.
 4. For each chapter, write the `heading`, the `metaphor` and the rows: `paragraph({ sources, mechanism, labels })`, `say(text)` and `show(note)`. Write the `say` rows and the notes together (Scripts 6).
-5. Run `aula check <project>`. Fix each finding.
+5. Run `aula check <project>` and the sources check of the workspace (`check-sources.ts`). Fix each finding.
 
 **Exit**: no findings, on the estimated clock. Then step 2.
 
@@ -102,7 +102,7 @@ When the narration clock gives a finding, for example two moves too close: if th
 1. Give each `show(note)` its function: `show(note, (s) => { … })`. The function makes the picture that the note says, and nothing more.
 2. The frame is approximately 14.2 units wide and 8 units high, with the origin at the center. The chapter heading docks at the top left: keep the picture below it. Objects for the whole chapter go before the `return [` of `rows`. An object that one move makes and a later move uses is a `let` before `return [`.
 3. To start a move on a later word, split its `say` at that word into two adjacent `say` rows. Do not change the words or the notes. If a note cannot be drawn, stop and report it (refer to [Where a finding goes](#where-a-finding-goes)).
-4. Run `aula check <project> <chapter>` and fix each finding.
+4. Run `aula check <project> <chapter>` and fix each finding. Its line gives the open moves of your chapter only.
 5. Run `aula preview <project> <folder> <chapter>:<line>` for one paragraph, or `<chapter>` for the chapter. Look at the stills and the contact sheets yourself before you report.
 
 **Exit**: no open move and no findings in the chapter, and the animator looked at its sheets.
@@ -164,7 +164,7 @@ A rewrite uses the same steps. The size of the change selects the first step.
 A project writes its own short skill. It says "follow the aula skill", and adds only what is about the project:
 
 - **Where things are**: the project folder, the kit, the project guide.
-- **Sources**: what a source is, how a paragraph names it, and the check that it exists.
+- **Sources**: what a source is and how a paragraph names it. A path is checked by the sources check, not by the reviewer.
 - **Rules**: the project guide adds rules. A rule that replaces a rule of RULES.md names it.
 - **Rubric**: extra review items. Each item is blocking or polish.
 - **Pipeline**: extra inputs, commands or gates for a step, by the number of the step. The order of the steps does not change.
@@ -186,5 +186,6 @@ A workspace has these files:
 | `projects/<slug>/index.ts` | The project module: `export default defineProject({ title, storyboard, chapters })`. |
 | `projects/<slug>/<chapter>.ts` | One chapter module for each chapter: `export default defineChapter({ heading, metaphor, rows })`. |
 | `notes/` | The sources, if the project skill gives no other place. |
+| `check-sources.ts` | The sources check: each path in a paragraph's `sources` is a file of the workspace. The workspace's `check` script runs it. Refer to [Kits](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md#check-the-sources). |
 
 For the setup, read [Getting started](https://github.com/lucasavila00/aula/blob/main/docs/agents/getting-started.md). [Chapters](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md), [API](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md) and [CLI](https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md) have the chapter format, the `m` API and the commands.

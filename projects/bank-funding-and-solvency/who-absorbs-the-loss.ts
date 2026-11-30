@@ -3,13 +3,8 @@ import { m, defineChapter, say, show } from "@beff/aula";
 import { kit } from "example-kit";
 import { paragraph } from "./paragraph.ts";
 
-const EPISODE_346 =
-  "library/rompiendo-la-banca/2023-03-26-episodio-346-es-el-primer-mundo-no-me-van-a-cagar/summary-en.md";
-const EPISODE_346_TRANSCRIPT =
-  "library/rompiendo-la-banca/2023-03-26-episodio-346-es-el-primer-mundo-no-me-van-a-cagar/transcript.md";
-const EPISODE_345 = "library/rompiendo-la-banca/2023-03-19-episodio-345-manana-no-abre/summary-en.md";
-const EPISODE_345_TRANSCRIPT = "library/rompiendo-la-banca/2023-03-19-episodio-345-manana-no-abre/transcript.md";
-const WIKI = "wiki/rompiendo/bank-funding-and-solvency.md";
+/** The sources of the chapter: the notes of the project. */
+const NOTES = "projects/bank-funding-and-solvency/notes.md";
 
 // The right-hand column splits into a claims ladder: losses hit the top rung first.
 // General Motors: the business survives, the old shares do not. Credit Suisse: the host's
@@ -85,7 +80,7 @@ export default defineChapter({
 
     return [
       paragraph({
-        sources: [EPISODE_346, EPISODE_346_TRANSCRIPT],
+        sources: [NOTES],
         mechanism: "depositors are paid first and shareholders last; losses hit the bottom of the order first.",
         labels: [
           "depositors",
@@ -156,7 +151,7 @@ export default defineChapter({
       }),
 
       paragraph({
-        sources: [EPISODE_346, EPISODE_346_TRANSCRIPT],
+        sources: [NOTES],
         mechanism: "a business can survive while its old shares are cancelled.",
         labels: [
           "General Motors",
@@ -231,7 +226,7 @@ export default defineChapter({
       }),
 
       paragraph({
-        sources: [EPISODE_345, EPISODE_345_TRANSCRIPT],
+        sources: [NOTES],
         mechanism:
           "The host's plan split Credit Suisse into pieces for several buyers, to avoid one oversized Swiss bank.",
         labels: ["Credit Suisse", "UBS", "Host's view", "buyers", "schematic units"],
@@ -301,7 +296,7 @@ export default defineChapter({
       }),
 
       paragraph({
-        sources: [EPISODE_345, WIKI],
+        sources: [NOTES],
         mechanism: "FINMA moved the whole bank into UBS, with public money, and services continued.",
         labels: ["FINMA", "UBS", "March 19", "public support", "customers", "schematic units", "Credit Suisse"],
       }),
@@ -359,7 +354,7 @@ export default defineChapter({
       }),
 
       paragraph({
-        sources: [EPISODE_345, EPISODE_346, WIKI],
+        sources: [NOTES],
         mechanism:
           "the AT1 rung was erased to zero by FINMA acting on a clause in those bonds' own contract, while Tier 2 stayed whole; rank alone did not decide the loss.",
         labels: [
