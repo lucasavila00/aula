@@ -1,11 +1,7 @@
 //! The `mobject` and `value-tracker` resources, text, `always-redraw`, the arrow options
 //! and the constants.
 
-use std::any::Any;
-use std::rc::Rc;
-
 use lonim_core::color::{BLACK, WHITE, YELLOW};
-use lonim_core::mobject::Component;
 use lonim_core::shapes::ArrowOpts;
 use lonim_core::{Mob, P, motion};
 
@@ -134,27 +130,6 @@ pub(crate) fn constants() -> EngineConstants {
         white: hex(WHITE),
         black: hex(BLACK),
         yellow: hex(YELLOW),
-    }
-}
-
-/// The JS still check of a component.
-struct JsComponent {
-    check: Rc<Callback>,
-}
-
-impl Component for JsComponent {
-    fn still_problem(&self) -> Option<String> {
-        match host::call_check(self.check.id()) {
-            host::CheckResult::Fine => None,
-            host::CheckResult::Problem(p) => Some(p),
-            host::CheckResult::Threw => {
-                threw();
-                None
-            }
-        }
-    }
-    fn as_any(&self) -> &dyn Any {
-        self
     }
 }
 
@@ -516,9 +491,6 @@ impl GuestMobject for MobjectRes {
     }
     fn resume_updating(&self) {
         self.m().resume_updating();
-    }
-    fn set_check(&self, f: u32) {
-        self.m().set_component(Rc::new(JsComponent { check: Rc::new(Callback(f)) }));
     }
 }
 

@@ -397,11 +397,6 @@ export function BalanceSheet(
     st.gap *= scale;
     st.labelSize *= scale;
   });
-  group.setCheck(() => {
-    sync();
-    const p = sheetProblem(st);
-    return p === null ? null : `balance sheet ${p}`;
-  });
 
   const x = (side: Side): number => {
     sync();
@@ -505,7 +500,7 @@ export function BalanceSheet(
     return b;
   };
 
-  return m.component("BalanceSheet", group, {
+  return Object.assign(group, {
     /** The group of the sheet. */
     mob(): m.Mobject {
       return group;
@@ -645,8 +640,9 @@ export function BalanceSheet(
       group.add(b);
     },
     /** The balance audit now: "balance sheet has a gap ..."/"... is unbalanced ...", or
-     * null for a valid picture (the lint calls the same check at each still). */
+     * null for a valid picture. */
     problem(): string | null {
+      sync();
       const p = sheetProblem(st);
       return p === null ? null : `balance sheet ${p}`;
     },

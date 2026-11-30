@@ -3,7 +3,6 @@
 // the host call returns a failure, the export returns `E-JS-CALLBACK`, and `call()` in
 // errors.ts rethrows the original error with its own stack.
 
-import type { CheckResult } from "./generated/interfaces/lonim-engine-host.js";
 import type { Point } from "./generated/interfaces/lonim-engine-types.js";
 
 const table = new Map<number, (...args: never[]) => unknown>();
@@ -53,12 +52,6 @@ export function callPoint(id: number, p: Point): Point | undefined {
   if (!r.ok) return undefined;
   const v = r.value;
   return Array.isArray(v) && typeof v[0] === "number" && typeof v[1] === "number" ? [v[0], v[1]] : undefined;
-}
-
-export function callCheck(id: number): CheckResult {
-  const r = run(id, []);
-  if (!r.ok) return { tag: "threw" };
-  return typeof r.value === "string" ? { tag: "problem", val: r.value } : { tag: "fine" };
 }
 
 export function dropCallback(id: number): void {
