@@ -34,7 +34,7 @@ export interface Cue extends ScriptCue {
 }
 
 /** A chapter of a narration: its first cue and its audio samples `[start_frame, end_frame)`. */
-export interface Chapter {
+export interface ChapterSpan {
   first_cue: number;
   start_frame: number;
   end_frame: number;
@@ -112,7 +112,7 @@ export async function narrateCues(
 }
 
 /** The chapters of narrated cues: one per `chapterRanges` range, each up to the next. */
-export function chaptersOf(narrated: NarratedCues): Chapter[] {
+export function chaptersOf(narrated: NarratedCues): ChapterSpan[] {
   return chapterRanges(narrated.cues).map(([first, stop]) => ({
     first_cue: first,
     start_frame: narrated.cues[first]?.start_frame ?? 0,

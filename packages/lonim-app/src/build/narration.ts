@@ -6,7 +6,7 @@
 
 import type { Capability } from "@beff/diy";
 import {
-  type Chapter,
+  type ChapterSpan,
   chapterRanges,
   type Cue,
   narrateCues,
@@ -27,7 +27,7 @@ export interface Estimate {
 export interface ChapterMeta {
   sample_rate: number;
   cues: Cue[];
-  chapters: Chapter[];
+  chapters: ChapterSpan[];
 }
 
 /** A narrated chapter: its samples (at `meta.sample_rate`) and its cues. */
