@@ -30,17 +30,17 @@ function setup(fail?: number) {
     slug: "demo",
     title: "Demo",
     chapters: 4,
-    script: () => ({ script, estimate }),
+    script: () => ({ _tag: "Right", right: { script, estimate } }),
     render: (index) => {
-      if (index === fail) throw new Error(`demo.ts:3:5: chapter ${String(index)} broke`);
+      if (index === fail) return { _tag: "Left", left: `demo.ts:3:5: chapter ${String(index)} broke` };
       rendered.push(index);
-      return JSON.stringify({ fr: 15, layers: [], nm: pictures[index] ?? "" });
+      return { _tag: "Right", right: JSON.stringify({ fr: 15, layers: [], nm: pictures[index] ?? "" }) };
     },
   };
   let gate: (() => void) | null = null;
   const kept = new Map<string, NarratedChapter>();
   const capabilities = Capabilities.create<ChapterStoreCapability | NarratorCapability | WorkspaceCapability>({
-    workspace: { projects: () => Promise.resolve([project]) },
+    workspace: { projects: () => Promise.resolve({ _tag: "Right", right: [project] }) },
     narrator: {
       status: () => "",
       speak: async (text) => {
@@ -67,7 +67,7 @@ const settle = async (): Promise<void> => {
 describe("the app's build", () => {
   test("lists the projects; a seek builds its chapter next, then the rest in order", async () => {
     const { rendered, built, open } = setup();
-    expect(await built.videos.list()).toEqual([{ slug: "demo", title: "Demo" }]);
+    expect(await built.videos.list()).toEqual({ _tag: "Right", right: [{ slug: "demo", title: "Demo" }] });
     await built.build.watch("demo");
     await settle();
     const first = await built.build.progress("demo");
@@ -75,7 +75,7 @@ describe("the app's build", () => {
     await built.build.seek("demo", 4.5);
     open();
     const chapter = await built.videos.chapter("demo", 3);
-    expect(new TextDecoder().decode(chapter.wav.slice(0, 4))).toBe("RIFF");
+    expect(new TextDecoder().decode(chapter?.wav.slice(0, 4))).toBe("RIFF");
     await settle();
     expect(rendered).toEqual([0, 2, 3, 1]);
     const done = await built.build.progress("demo");
@@ -89,7 +89,7 @@ describe("the app's build", () => {
     await built.build.watch("demo");
     await settle();
     open();
-    await expect(built.videos.chapter("demo", 2)).rejects.toThrow(/not built/);
+    expect(await built.videos.chapter("demo", 2)).toBeNull();
     const done = await built.build.progress("demo");
     expect(done.error).toBe("demo.ts:3:5: chapter 1 broke");
   });

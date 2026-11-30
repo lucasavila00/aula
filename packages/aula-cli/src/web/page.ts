@@ -29,7 +29,7 @@ export async function asset(
 ): Promise<{ body: Uint8Array; kind: string } | null> {
   const read = async (file: string): Promise<Uint8Array | null> => {
     const url = new URL(file, APP);
-    return (await exists(capabilities, url)) ? capabilities.fs.readFile(url) : null;
+    return exists(capabilities, url) ? capabilities.fs.readFile(url) : null;
   };
   if (path === "/") {
     const body = await read("index.html");

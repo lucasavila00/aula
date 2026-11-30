@@ -18,7 +18,7 @@ The command prints the address (`http://127.0.0.1:<port>/`). It listens only on 
 
 ## The page
 
-The page lists the projects of the workspace's entry module. An open move (a `show` with no move function) holds the picture, so a script with open moves plays as an animatic.
+The page lists the projects of the workspace's entry module. An open move (a `show` with no move function) holds the picture.
 
 One click builds and plays the video in the page:
 

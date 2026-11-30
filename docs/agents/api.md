@@ -1,5 +1,7 @@
 # API
 
+This page is for the agent that writes chapters and kits.
+
 A chapter and a kit import one namespace object, `m`, from `@beff/aula`: `import { m } from "@beff/aula"`. Everything Manim is `m.<ManimName>`, like Vitest's `vi`. The types are on `m` too: `m.Mobject`, `m.Animation`, `m.Point`, `m.Color`, `m.Theme`.
 
 ## Calls

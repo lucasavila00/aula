@@ -14,7 +14,7 @@ function findings(...notes: string[]): string[] {
       ...notes.map((note) => show(note)),
     ],
   });
-  const read = readChapter(defineProject({ title: "A run", article: "", chapters: [chapter] }), 1, { theme });
+  const read = readChapter(defineProject({ title: "A run", chapters: [chapter] }), 1, { theme });
   return read.diagnostics.map((d) => d.message);
 }
 

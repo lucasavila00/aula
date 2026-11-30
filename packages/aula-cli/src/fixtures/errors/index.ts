@@ -11,6 +11,5 @@ import showFirst from "./show-first.ts";
 
 export default defineProject({
   title: "Errors",
-  article: "",
   chapters: [sayFirst, notFinite, updaterThrows, kitError, emptyParagraph, badLatex, rowInMove, showFirst],
 });

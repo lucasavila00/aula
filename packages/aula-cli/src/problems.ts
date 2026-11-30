@@ -5,7 +5,7 @@ import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import { AulaError } from "@beff/aula/errors";
+import { diagnosticOf, type Host } from "@beff/aula/run";
 import type { Diagnostic, Location } from "@beff/aula/text";
 import type { FsCapability } from "./capabilities.ts";
 import { exists } from "./project.ts";
@@ -30,12 +30,11 @@ export class Problems extends Error {
   }
 }
 
-/** The diagnostics of anything thrown: Problems as they are, any other error as an error with
- * its message. */
-export function diagnosticsOf(e: unknown): Diagnostic[] {
-  if (e instanceof Problems) return e.diagnostics;
-  if (e instanceof AulaError) return [e.diagnostic];
-  return [error(e instanceof Error ? e.message : String(e))];
+/** The diagnostics of anything thrown: Problems as they are, any other error as one diagnostic
+ * (an AulaError and an engine error with their own, an error of a workspace module at its line,
+ * as `host` names files). */
+export function diagnosticsOf(e: unknown, host: Host): Diagnostic[] {
+  return e instanceof Problems ? e.diagnostics : [diagnosticOf(e, "", host)];
 }
 
 /** `d` with its source line from the file under `root` (the workspace root), when it has a
@@ -43,7 +42,7 @@ export function diagnosticsOf(e: unknown): Diagnostic[] {
 async function withSource(capabilities: Capabilities<FsCapability>, root: string, d: Diagnostic): Promise<Diagnostic> {
   if (d.source !== undefined || d.location === undefined) return d;
   const file = path.resolve(root, d.location.file);
-  if (!(await exists(capabilities, file))) return d;
+  if (!exists(capabilities, file)) return d;
   const text = await capabilities.fs.readFile(file, "utf8");
   const lines = text.split("\n");
   if (lines.at(-1) === "") lines.pop();

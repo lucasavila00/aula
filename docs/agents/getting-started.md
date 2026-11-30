@@ -4,14 +4,17 @@ This page is for the agent that makes a video. The person asks for the video and
 
 ## Install the packages
 
-aula has two packages:
+aula has three packages:
 
 - `@beff/aula` is the engine. Chapters and kits import it.
 - `@beff/aula-cli` is the `aula` command. It narrates, checks, renders and serves the web player.
+- `@beff/aula-method` is the production method: the skill (`SKILL.md`), the rules, the review rubric and the `paragraph({ sources, mechanism, labels })` checks.
 
 ```bash
-pnpm add @beff/aula @beff/aula-cli
+pnpm add @beff/aula @beff/aula-cli @beff/aula-method
 ```
+
+To make a video, follow the steps of [SKILL.md](../../packages/aula-method/SKILL.md). This page gives the setup and the first commands.
 
 The CLI runs on each platform that has Node. You do not need Rust.
 
@@ -53,7 +56,7 @@ Run each command from the workspace as `pnpm aula <command>`. aula keeps its wor
 
 ## Make a first project
 
-A project is one module whose default export comes from `defineProject`. It makes one video. It has a title, a source article, a storyboard header and the chapters in order. Each chapter is one module, with any file name. Commands name a project by the slug of its title (`first-video-draft`).
+A project is one module whose default export comes from `defineProject`. It makes one video. It has a title, a storyboard header and the chapters in order. Each chapter is one module, with any file name. Commands name a project by the slug of its title (`first-video-draft`).
 
 ```ts
 import { defineProject } from "@beff/aula";
@@ -61,7 +64,6 @@ import doubleTheSide from "./double-the-side.ts";
 
 export default defineProject({
   title: "First Video (draft)",
-  article: "packages/aula/README.md",
   storyboard: `The script and the storyboard notes of the first example, with no animation code.`,
   chapters: [doubleTheSide],
 });
@@ -89,7 +91,7 @@ export default defineChapter({
 });
 ```
 
-Refer to [Chapters](./chapters.md) for each call, and to [GUIDE.md](../../packages/aula/GUIDE.md) for the rules of a good script.
+Refer to [Chapters](./chapters.md) for each call, and to [RULES.md](../../packages/aula-method/RULES.md) for the rules of a good script.
 
 ## Check the script
 
@@ -112,7 +114,7 @@ pnpm aula timeline first-video-draft
 pnpm aula web
 ```
 
-`web` prints the address of a local page. The page lists the projects. An open move holds the picture, so a script with open moves plays as an animatic with its narration. Refer to [Web app](./web.md).
+`web` prints the address of a local page. The page lists the projects. An open move holds the picture. Refer to [Web app](./web.md).
 
 ## Animate the moves
 
@@ -139,6 +141,10 @@ pnpm aula render first-video out/first-video.mp4
 ```
 
 `render` narrates when necessary, checks, draws every chapter at 15 fps, and writes `out/first-video.mp4` and the subtitles `out/first-video.srt`. It stops on an error or an open move, and gives the fix. Refer to [CLI](./cli.md#render).
+
+## A project skill
+
+A workspace can have its own short skill. It says "follow the aula skill", and adds the paths, what a source is, the extra review items and the gates of the project. Refer to [How a project adds to this skill](../../packages/aula-method/SKILL.md#how-a-project-adds-to-this-skill). The [example project skill](../../projects/skills/example-video/SKILL.md) and the [example guide](../../projects/kit/GUIDE.md) are models.
 
 ## Next steps
 

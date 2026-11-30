@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -46,7 +47,7 @@ const holdHeavy = (): { locked: Promise<void>; release: () => Promise<void> } =>
   const locks = createLocks(
     {
       clock: { now: () => 0, timeout: () => new AbortController().signal },
-      fs,
+      fs: { ...fs, existsSync },
       log: { out: () => undefined, write: () => undefined, err: () => undefined },
     },
     { heavy: path.join(os.homedir(), ".cache/aula/heavy.lock"), projects: ".cache/aula" },

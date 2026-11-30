@@ -1,9 +1,10 @@
 // The host side of the engine component (WIT interface `aula:engine/host`): JS callbacks
 // by id. A callback that throws never unwinds through the component: the error is kept here,
-// the host call returns a failure, the export returns an error, and `call()` in errors.ts
-// rethrows the original error with its own stack.
+// the host call returns a failure, the export returns an error, and `diagnosticOf` (run.ts)
+// reports the original error, with its own stack, instead of the export's error.
 
 import type { Point } from "./generated/interfaces/aula-engine-types.js";
+import { runUserCode } from "./user-code.ts";
 
 const table = new Map<number, (...args: never[]) => unknown>();
 let next = 1;
@@ -28,34 +29,33 @@ export function takePending(): unknown {
   return first;
 }
 
-function run(id: number, args: unknown[]): { ok: true; value: unknown } | { ok: false } {
+/** Runs callback `id`: its value, or null when it threw (the error is kept). */
+function run(id: number, args: unknown[]): { value: unknown } | null {
   const f = table.get(id);
-  if (f === undefined) return { ok: true, value: undefined };
-  try {
-    const value: unknown = Reflect.apply(f, undefined, args);
-    return { ok: true, value };
-    // oxlint-disable-next-line aula/no-catch -- the engine host: a callback's error is kept and thrown again after the engine call
-  } catch (e) {
-    pending.push(e);
-    return { ok: false };
+  if (f === undefined) return { value: undefined };
+  const r = runUserCode((): unknown => Reflect.apply(f, undefined, args));
+  if (r._tag === "Left") {
+    pending.push(r.left);
+    return null;
   }
+  return { value: r.right };
 }
 
 export function callUpdater(id: number, dt: number): boolean {
-  return run(id, [dt]).ok;
+  return run(id, [dt]) !== null;
 }
 
 export function callAlpha(id: number, alpha: number): boolean {
-  return run(id, [alpha]).ok;
+  return run(id, [alpha]) !== null;
 }
 
 export function callRedraw(id: number): boolean {
-  return run(id, []).ok;
+  return run(id, []) !== null;
 }
 
 export function callPoint(id: number, p: Point): Point | undefined {
   const r = run(id, [p]);
-  if (!r.ok) return undefined;
+  if (r === null) return undefined;
   const v = r.value;
   return Array.isArray(v) && typeof v[0] === "number" && typeof v[1] === "number" ? [v[0], v[1]] : undefined;
 }

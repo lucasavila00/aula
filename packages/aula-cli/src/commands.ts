@@ -1,6 +1,6 @@
 // The commands. Each resolves `true` when it found no error, `false` when it found errors (it
-// printed them), and throws (Problems or Error) with the reason when it could not run. Warnings
-// do not change the result.
+// printed them). A failure that stops a command is thrown where it happens (Problems or an
+// error) and goes up to the CLI entry, which prints it. Warnings do not change the result.
 //
 // The commands read the project's modules. Work files (the narration, the Lottie files and the
 // chapter videos) go to the project's cache folder (cache.ts). A result goes to the path that
@@ -28,7 +28,7 @@ import type { Narration } from "./narration.ts";
 import { LOTTIE_FPS, cueWindow, chapterStart } from "./narration.ts";
 import type { CheckDocument, CheckProject } from "./parsers.ts";
 import type { Diagnostic } from "./problems.ts";
-import { Problems, diagnosticJson, diagnosticsOf, error, isError, withSources } from "./problems.ts";
+import { diagnosticJson, error, isError, withSources } from "./problems.ts";
 import { Progress } from "./progress.ts";
 import type { Workspace, Project } from "./project.ts";
 import { chapterIndex, header } from "./project.ts";
@@ -65,9 +65,9 @@ type Heavy = Capabilities<
   | SpawnCapability
 >;
 
-/** The text of thrown problems: each diagnostic rendered, as the Rust tools printed them. */
-export function problemsText(capabilities: Capabilities<EngineCapability>, e: unknown): string {
-  return diagnosticsOf(e)
+/** The text of diagnostics: each one rendered, as the Rust tools printed them. */
+export function problemsText(capabilities: Capabilities<EngineCapability>, diagnostics: readonly Diagnostic[]): string {
+  return diagnostics
     .map((d) => capabilities.engine.renderDiagnostic(d))
     .join("\n")
     .trimEnd();
@@ -155,8 +155,9 @@ export async function narrate(
   return true;
 }
 
-/** What a chapter draw reports. */
+/** What a chapter draw reports: `ok` is false when errors stopped it. */
 interface Drawn {
+  ok: boolean;
   findings: Diagnostic[];
   /** With a paragraph window, the chapter time where the video starts. */
   windowStart: number | null;
@@ -164,8 +165,8 @@ interface Drawn {
 
 /** Runs the code of chapter `index` with every check and, with `options`, draws it at
  * `options.fps` into `options.video` (its Lottie file at `options.lottie`). An open move runs as
- * a hold. With `options.cue`, it draws only that paragraph (1 is the first). Throws the problems
- * that stopped it. The caller holds the heavy lock around draws. */
+ * a hold. With `options.cue`, it draws only that paragraph (1 is the first). The callers report
+ * the problems that stopped it, and go on. The caller holds the heavy lock around draws. */
 async function drawChapter(
   capabilities: Capabilities<FsCapability | RenderCapability | RunnerCapability>,
   workspace: Workspace,
@@ -181,8 +182,8 @@ async function drawChapter(
     lottiePath: options === null ? null : options.lottie,
   });
   const findings = await withSources(capabilities, workspace.root, built.diagnostics);
-  if (!built.ok) throw new Problems(findings);
-  const drawn: Drawn = { findings, windowStart: null };
+  const drawn: Drawn = { ok: built.ok, findings, windowStart: null };
+  if (!built.ok) return drawn;
   if (options === null) return drawn;
   let range: [number, number] = [0, built.frames];
   if (options.cue !== null) {
@@ -227,15 +228,9 @@ async function checkProject(
       },
     };
   };
-  let all: ChapterText[];
-  let warnings: Diagnostic[];
-  try {
-    ({ texts: all, warnings } = await textsAndWarnings(capabilities, workspace, project));
-    // oxlint-disable-next-line aula/no-catch -- check reports the chapter errors as its findings
-  } catch (e) {
-    if (e instanceof Problems) return result(e.diagnostics, 0, null);
-    throw e;
-  }
+  // The chapter errors are findings of check.
+  const { texts: all, warnings, problems } = await textsAndWarnings(capabilities, workspace, project);
+  if (problems.length) return result(problems, 0, null);
   const n = (await cachedNarration(capabilities, project, all)) ?? estimate(capabilities, project, all);
   const findings = [
     ...warnings,
@@ -245,10 +240,8 @@ async function checkProject(
   if (findings.some(isError)) return result(findings, open, n);
   const targets = only ?? project.names.map((_, i) => i);
   // Each chapter reports its own errors.
-  const drawn = await Promise.allSettled(
-    targets.map((index) => drawChapter(capabilities, workspace, project, index, n)),
-  );
-  const results = drawn.map((d) => (d.status === "fulfilled" ? d.value.findings : diagnosticsOf(d.reason)));
+  const drawn = await Promise.all(targets.map((index) => drawChapter(capabilities, workspace, project, index, n)));
+  const results = drawn.map((d) => d.findings);
   // Kit warnings come from both passes: keep one of each.
   const seen = new Set(findings.map(key));
   for (const d of results.flat()) {
@@ -385,14 +378,20 @@ export async function preview(
   try {
     for (const job of jobs) await capabilities.fs.rm(job.out, { recursive: true, force: true });
     const windows = new Map<string, number>();
+    const stopped: Diagnostic[] = [];
     await withHeavy(capabilities, () =>
       parallel(jobs, capabilities.env.parallelism, async (job) => {
         const lottie = path.join(work, `${job.base}.json`);
         const options = { fps: PREVIEW_FPS, video: job.video, lottie, cue: job.cue };
         const drawn = await drawChapter(capabilities, workspace, project, job.index, n, options);
+        if (!drawn.ok) stopped.push(...drawn.findings);
         windows.set(job.out, drawn.windowStart ?? 0);
       }),
     );
+    if (stopped.length) {
+      printDiagnostics(capabilities, stopped);
+      return false;
+    }
     const stills = stillTimes(n, all);
     for (const job of jobs) {
       capabilities.log.out(job.video);
@@ -479,21 +478,20 @@ export async function render(
         parallel(
           project.names.map((_, index) => index),
           capabilities.env.parallelism,
-          async (index): Promise<unknown> => {
+          (index) => {
             const video = videos[index] ?? "";
             const lottie = path.join(work, `${project.names[index] ?? ""}.json`);
             const output = { fps: RENDER_FPS, video, lottie, cue: null };
-            const [drawn] = await Promise.allSettled([drawChapter(capabilities, workspace, project, index, n, output)]);
-            return drawn.status === "fulfilled" ? null : (drawn.reason as unknown);
+            return drawChapter(capabilities, workspace, project, index, n, output);
           },
-          (index, e) => {
+          (index, drawn) => {
             progress.advance();
             const line = progress.line(project.names[index] ?? "");
-            if (e === null) {
+            if (drawn.ok) {
               capabilities.log.out(`${line}: drawn`);
             } else {
               capabilities.log.out(`${line}: FAILED`);
-              capabilities.log.out(problemsText(capabilities, e));
+              printDiagnostics(capabilities, drawn.findings);
               failed = true;
             }
           },
