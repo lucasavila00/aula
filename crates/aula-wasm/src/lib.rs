@@ -30,8 +30,8 @@ mod bindings {
 
 use bindings::aula::engine::types::Diagnostic;
 use bindings::exports::aula::engine::engine::{
-    AnimationBorrow, CircumscribeOptions, CircumscribeShape, CodeBlock, CodeSettings, FlashOptions,
-    Glyph, Guest, GuestAnimation, RateFunc,
+    AnimationBorrow, CircumscribeFrame, CircumscribeSettings, CodeBlock, CodeSettings,
+    FlashSettings, Glyph, Guest, GuestAnimation, RateFunc,
 };
 
 pub(crate) use convert::err;
@@ -599,14 +599,14 @@ impl Guest for Component {
     }
     fn circumscribe(
         m: mobject::Borrow<'_>,
-        o: CircumscribeOptions,
+        o: CircumscribeSettings,
     ) -> Result<mobject::AnimHandle, Diagnostic> {
         use aula_core::effects::{CircumscribeOpts, Frame};
         let l = "Circumscribe";
         let o = CircumscribeOpts {
             shape: match o.shape {
-                CircumscribeShape::Rectangle => Frame::Rectangle,
-                CircumscribeShape::Circle => Frame::Circle,
+                CircumscribeFrame::Rectangle => Frame::Rectangle,
+                CircumscribeFrame::Circle => Frame::Circle,
             },
             fade_in: o.fade_in,
             fade_out: o.fade_out,
@@ -617,7 +617,7 @@ impl Guest for Component {
         };
         Ok(AnimationRes::handle(aula_core::effects::circumscribe(&mobject::of(&m), o)))
     }
-    fn flash(p: (f64, f64), o: FlashOptions) -> Result<mobject::AnimHandle, Diagnostic> {
+    fn flash(p: (f64, f64), o: FlashSettings) -> Result<mobject::AnimHandle, Diagnostic> {
         let l = "Flash";
         Ok(AnimationRes::handle(aula_core::effects::flash(
             pt(l, "point", p)?,
