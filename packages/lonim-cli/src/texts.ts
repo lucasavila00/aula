@@ -33,18 +33,28 @@ export async function texts(
   workspace: Workspace,
   project: Project,
 ): Promise<ChapterText[]> {
-  const results = await Promise.allSettled(
-    project.chapters.map((_, i) => chapterText(capabilities, workspace, project, i + 1)),
-  );
+  return (await textsAndWarnings(capabilities, workspace, project)).texts;
+}
+
+/** The text of every chapter and the warnings of their text passes (kit findings, `s.warn`);
+ * throws the problems of all chapters. */
+export async function textsAndWarnings(
+  capabilities: Capabilities<FsCapability | RunnerCapability>,
+  workspace: Workspace,
+  project: Project,
+): Promise<{ texts: ChapterText[]; warnings: Diagnostic[] }> {
+  const results = await Promise.all(project.chapters.map((_, i) => capabilities.runner.chapterText(project, i + 1)));
   const problems: Diagnostic[] = [];
+  const warnings: Diagnostic[] = [];
   const out: ChapterText[] = [];
   for (const r of results) {
-    if (r.status === "fulfilled") out.push(r.value);
-    else if (r.reason instanceof Problems) problems.push(...r.reason.diagnostics);
-    else throw r.reason;
+    if (r.ok && r.text) {
+      out.push(r.text);
+      warnings.push(...r.diagnostics);
+    } else problems.push(...r.diagnostics);
   }
-  if (problems.length) throw new Problems(problems);
-  return out;
+  if (problems.length) throw new Problems(await withSources(capabilities, workspace.root, problems));
+  return { texts: out, warnings };
 }
 
 /** Writes the narration script that `narrate.py` speaks (`script.json`: the title, then each

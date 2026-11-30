@@ -55,7 +55,7 @@ The output is `video.mp4`. Each step prints a line `== <step> (<time> elapsed)`.
 - Moves of one paragraph are a minimum of 1.2 seconds apart.
 - The narration is the scenes' current text.
 
-Style rules, such as the length of labels or a final recap, belong to the kit: `lint` runs them as `setCheck` rules. Refer to [Kits](./kits.md#domain-checks).
+Style rules, such as the length of labels or a final recap, belong to the kit. A kit reports them with `s.warn`, and `check` and `lint` print them (`W-KIT-*`). Refer to [Kits](./kits.md#editorial-rules).
 
 It prints the narration length (4 to 6 minutes is a target, not a rule) and the number of open `todo` moves. It fails on any finding. Refer to [Errors](./errors.md#check-warnings).
 
@@ -67,7 +67,7 @@ It prints the narration length (4 to 6 minutes is a target, not a rule) and the 
 
 `guard` compares the spoken text of each paragraph with the Git revision `<git-ref>`, for example `origin/main`. A scene author changes code, not words: a changed paragraph is `W-GUARD-TEXT-CHANGED`.
 
-Each chapter compares with the scene module of `<git-ref>` that has the same heading, so a moved module still compares. A chapter whose heading is not in `<git-ref>` is a finding too. lonim runs `guard` only when you call it: a workspace that wants it runs `lonim guard <project> <git-ref>` in its own scripts.
+`guard` extracts the module files of `<git-ref>` into a temporary folder in `.cache/lonim/`, with the `node_modules` of this checkout, and loads the workspace's entry module there. The text pass of each chapter gives the texts that `lonim script` uses. The project matches by its slug, and each chapter by its heading, so a moved scene module still compares. A chapter that only one side has is a finding too. The scenes of `<git-ref>` run with the installed lonim and kit: a revision with an older API is the error `E-GUARD-REVISION`. lonim runs `guard` only when you call it: a workspace that wants it runs `lonim guard <project> <git-ref>` in its own scripts.
 
 ## script, storyboard and timeline
 

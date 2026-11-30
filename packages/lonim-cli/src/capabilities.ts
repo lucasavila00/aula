@@ -7,12 +7,22 @@ import type { spawn } from "node:child_process";
 import type * as fsPromises from "node:fs/promises";
 
 import type { Diagnostic, ChapterText } from "@beff/lonim/text";
-import type { Project } from "./project.ts";
+import type { Project, Workspace } from "./project.ts";
 
 /** The file operations the tools use: a subset of `node:fs/promises`. */
 export type FsLike = Pick<
   typeof fsPromises,
-  "readFile" | "writeFile" | "rename" | "rm" | "mkdir" | "access" | "readdir" | "stat" | "realpath"
+  | "readFile"
+  | "writeFile"
+  | "rename"
+  | "rm"
+  | "mkdir"
+  | "mkdtemp"
+  | "symlink"
+  | "access"
+  | "readdir"
+  | "stat"
+  | "realpath"
 >;
 export type FsCapability = Capability<"fs", FsLike>;
 
@@ -69,6 +79,8 @@ export interface RunResult {
 export interface RunnerLike {
   /** The workspace's projects: its entry module, imported fresh. Throws Problems. */
   projects(): Promise<Project[]>;
+  /** The projects of another workspace (a Git revision's, for the guard). Throws Problems. */
+  projectsAt(workspace: Workspace): Promise<Project[]>;
   chapterText(project: Project, index: number): Promise<RunResult & { text?: ChapterText | undefined }>;
   buildChapter(
     project: Project,

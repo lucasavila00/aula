@@ -125,7 +125,7 @@ The first three codes come from the engine helpers. The other codes come from th
 
 ### `E-KIT-FAIL`
 
-- Cause: `m.fail`, `m.options` or `m.component` was called incorrectly, for example with a code that does not look like `E-KIT-SOMETHING`.
+- Cause: `m.fail`, `m.options`, `m.component` or `s.warn` was called incorrectly, for example with a code that does not look like `E-KIT-SOMETHING` (`W-KIT-SOMETHING` for `s.warn`).
 - Fix: correct the call in the kit.
 
 ### `E-KIT-UNKNOWN-BLOCK`
@@ -283,7 +283,7 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 
 ## Check warnings
 
-`lonim check` gives these warnings: the structure of the scenes and the timing of their moves. Style rules are kit checks (`W-LINT-COMPONENT`). Refer to [CLI](./cli.md#check).
+`lonim check` gives these warnings: the structure of the scenes and the timing of their moves. Style rules are kit warnings (`W-KIT-*`). Refer to [CLI](./cli.md#check).
 
 ### `W-CHECK-NO-METAPHOR`
 
@@ -304,6 +304,45 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 
 - Cause: a move starts less than 1.2 seconds after the move before it.
 - Fix: join the moves, or put more words between them.
+
+## Kit warnings
+
+A kit reports a finding with `s.warn(code, message, at)`. `lonim check` and `lonim lint` print it. Refer to [Kits](./kits.md#editorial-rules). These codes come from the editorial rules of the example kit (`kit.paragraph`). Your kit adds its own `W-KIT-*` codes.
+
+### `W-KIT-NO-MECHANISM`
+
+- Cause: a paragraph has no mechanism.
+- Fix: write what the viewer must understand, in one sentence.
+
+### `W-KIT-NO-SOURCES`
+
+- Cause: a paragraph has no sources.
+- Fix: name its sources, or write `["recap"]`.
+
+### `W-KIT-LONG-LABEL`
+
+- Cause: a label has more than three words.
+- Fix: use a shorter noun or an abbreviation.
+
+### `W-KIT-LABEL-ECHO`
+
+- Cause: a label repeats three consecutive words of the narration.
+- Fix: label things, not claims.
+
+### `W-KIT-SLIDE-PATTERN`
+
+- Cause: a note uses slide words, for example "bullet", "caption", "pill" or "text appears".
+- Fix: describe a change in the picture.
+
+### `W-KIT-UNATTRIBUTED-DASHES`
+
+- Cause: a note draws something dashed, and no label says whose view it is.
+- Fix: add an attribution label, for example `"Smith's view"` or `"forecast"`.
+
+### `W-KIT-NO-RECAP`
+
+- Cause: the video does not end with a recap paragraph.
+- Fix: end with a paragraph that has `sources: ["recap"]`.
 
 ## Lint warnings
 
@@ -381,7 +420,7 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 
 ### `W-LINT-COMPONENT`
 
-- Cause: a kit's `setCheck` rule fails on a held still, for example an unbalanced balance sheet, or an editorial rule of the example kit (a label of more than three words).
+- Cause: a kit's `setCheck` rule fails on a held still, for example an unbalanced balance sheet.
 - Fix: read the message of the kit. Refer to [Kits](./kits.md#domain-checks).
 
 ### `W-LINT-GHOST`
@@ -404,7 +443,12 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 - Cause: another layout finding.
 - Fix: read the message.
 
-## Guard warnings
+## Guard
+
+### `E-GUARD-REVISION`
+
+- Cause: the scene modules of the reference revision do not run with the installed packages, for example because the revision uses an older API of lonim or of the kit. The diagnostics after it give the reason.
+- Fix: compare with a revision that uses the same API.
 
 ### `W-GUARD-TEXT-CHANGED`
 

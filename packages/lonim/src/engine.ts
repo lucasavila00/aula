@@ -1109,6 +1109,8 @@ export interface Chapter {
 }
 
 const SCENE = Symbol("lonim.scene");
+/** The scene method that the runner calls after the body: not part of the scene API. */
+const END = Symbol("lonim.end");
 
 /** What `defineScene` returns: the chapter and the body, run once per pass. */
 export interface SceneDefinition {
@@ -1208,11 +1210,11 @@ export class Scene {
   readonly #raw: RawScene;
   readonly #file: string;
   readonly #name: string;
-  readonly #text: ChapterText | undefined;
+  readonly #warnings: Diagnostic[] = [];
+  readonly #ends: (() => void)[] = [];
 
-  constructor(handle: RawScene, file: string, name: string, text?: ChapterText) {
+  constructor(handle: RawScene, file: string, name: string) {
     this.#raw = handle;
-    this.#text = text;
     this.#file = file;
     this.#name = name;
   }
@@ -1298,10 +1300,28 @@ export class Scene {
   canvas(): Mobject {
     return new Mobject(call(() => this.#raw.canvas()));
   }
-  /** The chapter's text. In the render pass, all of it (from its text pass); in the text pass,
-   * the rows written so far. Kit checks (`setCheck`) run in the render pass. */
+  /** The chapter's text: the rows written so far (all of them in `onEnd`). */
   text(): ChapterText {
-    return this.#text ?? this.#raw.text();
+    return this.#raw.text();
+  }
+  /** A kit finding: the warning `code` (`W-KIT-…`) with `message`, at the calling row or at
+   * `at` (a place of the chapter's text, such as a paragraph's). `check` and `lint` report it. */
+  warn(code: string, message: string, at?: Location): void {
+    if (!/^W-KIT-[A-Z0-9]+(-[A-Z0-9]+)*$/.test(code)) {
+      throw new KitError("E-KIT-FAIL", `s.warn: the code must look like "W-KIT-SOMETHING"; got ${describe(code)}`);
+    }
+    const location = at ?? this.#place();
+    this.#warnings.push({ severity: "warning", code, message, location, stack: [], related: [] });
+  }
+  /** Runs `f` after the scene body, in both passes, when the chapter's text is complete: for
+   * kit rules on a whole paragraph or chapter. */
+  onEnd(f: () => void): void {
+    this.#ends.push(f);
+  }
+  /** Runs the `onEnd` functions; returns the kit findings. */
+  [END](): Diagnostic[] {
+    for (const f of this.#ends) f();
+    return this.#warnings;
   }
   /** The chapter's number (from 1) and the number of chapters of the video. */
   get chapter(): { number: number; count: number } {
@@ -1363,13 +1383,16 @@ function finished(handle: RawScene, render: boolean): SceneRun {
  * a KitError or the JS error); `name` is the scene file as diagnostics name it. */
 export function runScene(scene: SceneDefinition, p: Pass, name: string = scene.place.file): SceneRun {
   const handle = pass(p);
-  const s = new Scene(handle, scene.place.file, name, p.kind === "render" ? p.text : undefined);
+  const s = new Scene(handle, scene.place.file, name);
   const at = { ...scene.place, file: name };
   call(() => {
     handle.chapter(at, scene.chapter.heading, scene.chapter.metaphor);
   });
   scene.body(s);
-  return finished(handle, p.kind === "render");
+  const warnings = s[END]();
+  const run = finished(handle, p.kind === "render");
+  run.diagnostics.push(...warnings);
+  return run;
 }
 
 /** Chapter 0: the title card while the title is spoken. */

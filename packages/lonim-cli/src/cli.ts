@@ -109,6 +109,7 @@ async function main(argv: readonly string[]): Promise<number> {
     Capabilities.create<RunnerCapability>({
       runner: {
         projects: () => runner.loadProjects(capabilities, runnerWorkspace),
+        projectsAt: (other) => runner.loadProjects(capabilities, { ...other, theme: parsed.data.theme }),
         chapterText: (project, index) => runner.chapterText(capabilities, runnerWorkspace, project, index),
         buildChapter: (project, index, metaJson, options) =>
           runner.buildChapter(capabilities, runnerWorkspace, project, index, metaJson, options),

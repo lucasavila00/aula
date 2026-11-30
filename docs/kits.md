@@ -226,7 +226,12 @@ function checkSide(side: string, where: string): void {
 
 ### Editorial rules
 
-lonim checks only the structure of the scenes and the timing of their moves. A kit chooses its own style rules. The example kit wraps `s.paragraph()` with notes about the paragraph, and reports each broken rule with `setCheck`. A rule is an empty group whose check returns the problem, so `lonim lint` reports it at the next held still:
+lonim checks only the structure of the scenes and the timing of their moves. A kit chooses its own style rules, and reports a finding with the scene API:
+
+- `s.warn(code, message, at)` reports the warning `code` (of the form `W-KIT-<PROBLEM>`) at the calling row, or at `at`, a place of the chapter's text (for example a paragraph's). `lonim check` and `lonim lint` print it with its `file:line:col`.
+- `s.onEnd(fn)` runs `fn` after the scene body, in both passes. Then `s.text()` has all the rows of the chapter, and `s.chapter` gives its number and the number of chapters.
+
+Use `setCheck` for a rule on the picture, and `s.warn` for a rule on the text. The example kit wraps `s.paragraph()` with notes about the paragraph, and checks them when the body ends:
 
 <!-- snippet: packages/example-kit/editorial.ts#ParagraphNotes,paragraph -->
 ```ts
@@ -241,22 +246,26 @@ export interface ParagraphNotes {
   labels: readonly string[];
 }
 
-/** Starts a paragraph (`s.paragraph()`) with its notes. Each broken rule is a mark: an
- * empty group whose `setCheck` reports it at the next held still. Each call adds the marks
- * of the scene again, so they stay on stage after `s.fadeAll`. Use it for every paragraph
- * of a scene. */
+/** Starts a paragraph (`s.paragraph()`) with its notes. When the scene body ends, each broken
+ * rule of each such paragraph is a warning (`s.warn`) at the paragraph's line. */
 export function paragraph(s: Scene, notes: ParagraphNotes): void {
   s.paragraph();
-  const state = scenes.get(s) ?? { count: 0, marks: [] };
-  scenes.set(s, state);
-  const found = problems(s.text(), state.count, notes, s.chapter);
-  state.count += 1;
-  state.marks.push(...found.map((problem) => m.VGroup().setCheck(() => problem)));
-  for (const mark of state.marks) s.add(mark);
+  let notesOf = scenes.get(s);
+  if (notesOf === undefined) {
+    const all = new Map<number, ParagraphNotes>();
+    notesOf = all;
+    scenes.set(s, all);
+    s.onEnd(() => {
+      for (const [index, n] of all) {
+        for (const f of findings(s.text(), index, n, s.chapter)) s.warn(f.code, f.message, f.at);
+      }
+    });
+  }
+  notesOf.set(s.text().paragraphs.length - 1, notes);
 }
 ```
 
-`s.text()` gives the chapter's text: in the render pass, where `lint` runs the checks, it has all the `say` and `show` rows of the chapter. `s.chapter` gives the chapter's number and the number of chapters. A scene calls `kit.paragraph(s, { sources, mechanism, labels })` in place of `s.paragraph()`. `lonim guard` finds the paragraphs of a scene module by their `paragraph(` calls, so such a wrapper keeps that name.
+A scene calls `kit.paragraph(s, { sources, mechanism, labels })` in place of `s.paragraph()`. The codes of the example kit are in [Errors](./errors.md#kit-warnings).
 
 ## Themes
 

@@ -4,13 +4,27 @@ import { estimateNarration } from "@beff/lonim/text";
 
 import { kit, theme } from "./index.ts";
 
-/** The `W-LINT-COMPONENT` messages of a one-chapter video, linted on the estimated narration.
- * Kit checks run on held stills: each scene ends with one. */
-function lint(scene: ReturnType<typeof defineScene>): string[] {
-  const text = runScene(scene, { kind: "text", theme, chapter: 1, count: 2 }).text;
-  const metaJson = estimateNarration("A video", [text]);
-  const run = runScene(scene, { kind: "render", theme, metaJson, chapter: 1, name: "a", fps: 15, lint: true, text });
-  return run.diagnostics.filter((d) => d.code === "W-LINT-COMPONENT").map((d) => d.message);
+/** The kit warnings of a one-chapter video: the text pass (`check`) and the render pass on the
+ * estimated narration (`lint`) report the same ones. */
+function warnings(scene: ReturnType<typeof defineScene>): string[] {
+  const text = runScene(scene, { kind: "text", theme, chapter: 1, count: 2 });
+  const metaJson = estimateNarration("A video", [text.text]);
+  const render = runScene(scene, {
+    kind: "render",
+    theme,
+    metaJson,
+    chapter: 1,
+    name: "a",
+    fps: 15,
+    lint: true,
+    text: text.text,
+  });
+  const kitOf = (run: typeof text): string[] =>
+    run.diagnostics
+      .filter((d) => d.code.startsWith("W-KIT-"))
+      .map((d) => `${d.code} line ${String(d.location?.line)}: ${d.message}`);
+  expect(kitOf(render)).toEqual(kitOf(text));
+  return kitOf(text);
 }
 
 test("the editorial rules are kit checks", () => {
@@ -20,13 +34,13 @@ test("the editorial rules are kit checks", () => {
     s.show("a caption under a dashed box");
     s.play(m.FadeIn(m.Rectangle({ width: 9.0, height: 4.0 })), { runTime: 0.5 });
   });
-  const messages = lint(scene);
+  const messages = warnings(scene);
   for (const want of [
-    "no mechanism",
-    "no sources",
+    "W-KIT-NO-MECHANISM line 38: the paragraph has no mechanism",
+    "W-KIT-NO-SOURCES",
     'label repeats the narration: "owns its loans"',
     'label over 3 words: "one two three four"',
-    'slide pattern ("caption")',
+    'W-KIT-SLIDE-PATTERN line 44: slide pattern ("caption")',
     "dashed shape without an attribution label",
     "must end with a recap paragraph",
   ]) {
@@ -41,7 +55,7 @@ test("a clean recap paragraph passes", () => {
     s.show("the sheet holds");
     s.play(m.FadeIn(m.Rectangle({ width: 9.0, height: 4.0 })), { runTime: 0.5 });
   });
-  expect(lint(scene)).toEqual([]);
+  expect(warnings(scene)).toEqual([]);
 });
 
 test("attribution labels", () => {

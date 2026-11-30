@@ -1,8 +1,7 @@
 /** The editorial rules of the example videos: each paragraph names its sources, the one
  * mechanism the viewer must understand and the labels that may be on screen. lonim knows
- * none of this: `paragraph` records the notes, and `lonim lint` reports each broken rule
- * as `W-LINT-COMPONENT` through `setCheck`. */
-import { m } from "@beff/lonim";
+ * none of this: `paragraph` records the notes, and reports each broken rule with `s.warn`
+ * (`W-KIT-*`), which `lonim check` and `lonim lint` print. */
 import type { Scene } from "@beff/lonim";
 
 /** The notes of one paragraph. */
@@ -79,53 +78,73 @@ export function isAttribution(label: string): boolean {
 
 const quote = (s: string): string => JSON.stringify(s);
 
-/** The broken rules of paragraph `index` of the chapter `text`. */
-export function problems(
-  text: ReturnType<Scene["text"]>,
+/** The chapter text that a scene writes. */
+type Text = ReturnType<Scene["text"]>;
+
+/** One broken rule: its code, its message and where. */
+export interface Finding {
+  code: string;
+  message: string;
+  at: Text["paragraphs"][number]["place"];
+}
+
+/** The broken rules of paragraph `index` of the finished chapter `text`. */
+export function findings(
+  text: Text,
   index: number,
   notes: ParagraphNotes,
   chapter: { number: number; count: number },
-): string[] {
+): Finding[] {
   const p = text.paragraphs[index];
   if (p === undefined) return [];
-  const out: string[] = [];
-  if (notes.mechanism.trim() === "") out.push("the paragraph has no mechanism");
-  if (notes.sources.length === 0) out.push('the paragraph has no sources (give file paths, or ["recap"])');
+  const out: Finding[] = [];
+  const add = (code: string, message: string, at = p.place): void => {
+    out.push({ code, message, at });
+  };
+  if (notes.mechanism.trim() === "") add("W-KIT-NO-MECHANISM", "the paragraph has no mechanism");
+  if (notes.sources.length === 0)
+    add("W-KIT-NO-SOURCES", 'the paragraph has no sources (give file paths, or ["recap"])');
   const spoken = text.paragraphs.flatMap((q) => q.says.map((say) => say.text)).join(" ");
   for (const label of notes.labels) {
     if (label.split(/\s+/).filter(Boolean).length > MAX_LABEL_WORDS)
-      out.push(`label over ${String(MAX_LABEL_WORDS)} words: ${quote(label)}`);
-    if (echoes(label, spoken)) out.push(`label repeats the narration: ${quote(label)}`);
+      add("W-KIT-LONG-LABEL", `label over ${String(MAX_LABEL_WORDS)} words: ${quote(label)}`);
+    if (echoes(label, spoken)) add("W-KIT-LABEL-ECHO", `label repeats the narration: ${quote(label)}`);
   }
   for (const move of p.moves) {
     const note = move.note.toLowerCase();
     for (const word of SLIDE_WORDS) {
       if (note.includes(word))
-        out.push(`line ${String(move.place.line)}: slide pattern (${quote(word)}): show it, don't write it`);
+        add("W-KIT-SLIDE-PATTERN", `slide pattern (${quote(word)}): show it, don't write it`, move.place);
     }
   }
   if (p.moves.some((move) => move.note.toLowerCase().includes("dashed")) && !notes.labels.some(isAttribution))
-    out.push('dashed shape without an attribution label, such as "Smith\'s view" (whose view?)');
+    add(
+      "W-KIT-UNATTRIBUTED-DASHES",
+      'dashed shape without an attribution label, such as "Smith\'s view" (whose view?)',
+    );
   const last = chapter.number === chapter.count && index === text.paragraphs.length - 1;
   if (last && !(notes.sources.length === 1 && notes.sources[0] === "recap"))
-    out.push('the video must end with a recap paragraph (sources: ["recap"])');
-  const line = p.place?.line ?? 0;
-  return out.map((problem) => `paragraph at line ${String(line)}: ${problem}`);
+    add("W-KIT-NO-RECAP", 'the video must end with a recap paragraph (sources: ["recap"])');
+  return out;
 }
 
-/** The paragraphs a scene started with `paragraph`, and the marks that carry their checks. */
-const scenes = new WeakMap<Scene, { count: number; marks: m.Mobject[] }>();
+/** The notes of the paragraphs that a scene started with `paragraph`, by paragraph index. */
+const scenes = new WeakMap<Scene, Map<number, ParagraphNotes>>();
 
-/** Starts a paragraph (`s.paragraph()`) with its notes. Each broken rule is a mark: an
- * empty group whose `setCheck` reports it at the next held still. Each call adds the marks
- * of the scene again, so they stay on stage after `s.fadeAll`. Use it for every paragraph
- * of a scene. */
+/** Starts a paragraph (`s.paragraph()`) with its notes. When the scene body ends, each broken
+ * rule of each such paragraph is a warning (`s.warn`) at the paragraph's line. */
 export function paragraph(s: Scene, notes: ParagraphNotes): void {
   s.paragraph();
-  const state = scenes.get(s) ?? { count: 0, marks: [] };
-  scenes.set(s, state);
-  const found = problems(s.text(), state.count, notes, s.chapter);
-  state.count += 1;
-  state.marks.push(...found.map((problem) => m.VGroup().setCheck(() => problem)));
-  for (const mark of state.marks) s.add(mark);
+  let notesOf = scenes.get(s);
+  if (notesOf === undefined) {
+    const all = new Map<number, ParagraphNotes>();
+    notesOf = all;
+    scenes.set(s, all);
+    s.onEnd(() => {
+      for (const [index, n] of all) {
+        for (const f of findings(s.text(), index, n, s.chapter)) s.warn(f.code, f.message, f.at);
+      }
+    });
+  }
+  notesOf.set(s.text().paragraphs.length - 1, notes);
 }

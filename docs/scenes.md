@@ -75,13 +75,14 @@ The module has imports, plain constants (source paths, numbers) and one `export 
 | `s.fadeAll({ keep })`                   | Fades everything out, except the docked heading and the objects in `keep`.                                                                                        |
 | `s.canvas()`                            | Everything on screen except the docked heading, as one group.                                                                                                     |
 | `s.time`                                | The seconds since the chapter start. It is 0 in the text pass. The text must not depend on it.                                                                     |
-| `s.text()`, `s.chapter`                 | The chapter's text and its number, for kit checks. In the render pass, `s.text()` has the whole chapter.                                                          |
+| `s.text()`, `s.chapter`                 | The rows written so far, and the chapter's number and the number of chapters: for kit rules.                                                                      |
+| `s.warn(code, message, at)`, `s.onEnd(fn)` | A kit finding (`W-KIT-*`), and a function to run when the body ends. Refer to [Kits](./kits.md#editorial-rules).                                               |
 
 ## Paragraphs
 
 A paragraph is one narration cue: its `say` texts joined with one space. `s.paragraph()` takes no fields. The narration speaks the `say` texts as they are: lonim does not read Markdown or LaTeX in them.
 
-Notes about a paragraph, such as its sources, are kit data. The example kit's `kit.paragraph(s, { sources, mechanism, labels })` calls `s.paragraph()` and checks its editorial rules: labels of a maximum of three words that do not repeat the narration, no slide words in notes, an attribution label for dashed shapes, a mechanism and sources for each paragraph, and a recap paragraph (`sources: ["recap"]`) at the end of the video. Refer to [Kits](./kits.md#domain-checks).
+Notes about a paragraph, such as its sources, are kit data. The example kit's `kit.paragraph(s, { sources, mechanism, labels })` calls `s.paragraph()` and checks its editorial rules: labels of a maximum of three words that do not repeat the narration, no slide words in notes, an attribution label for dashed shapes, a mechanism and sources for each paragraph, and a recap paragraph (`sources: ["recap"]`) at the end of the video. Refer to [Kits](./kits.md#editorial-rules).
 
 ## Timing on spoken words
 

@@ -40,6 +40,7 @@ import {
   chapterText,
   storyboardView,
   texts,
+  textsAndWarnings,
   todos,
   writeScript,
 } from "./texts.ts";
@@ -216,16 +217,18 @@ export async function narrate(
   return true;
 }
 
-/** The findings of `check`: the scene errors of the text pass, or the GUIDE.md rules on its
- * text (`W-CHECK-*`), with the open todos and the narration length line. */
+/** The findings of `check`: the scene errors of the text pass, or its kit warnings (`W-KIT-*`)
+ * and the engine's rules on its text (`W-CHECK-*`), with the open todos and the narration length
+ * line. */
 async function checkFindings(
   capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
 ): Promise<{ findings: Diagnostic[]; open: number; length: string }> {
   let all: ChapterText[];
+  let warnings: Diagnostic[];
   try {
-    all = await texts(capabilities, workspace, project);
+    ({ texts: all, warnings } = await textsAndWarnings(capabilities, workspace, project));
   } catch (e) {
     if (e instanceof Problems) return { findings: e.diagnostics, open: 0, length: "" };
     throw e;
@@ -233,7 +236,10 @@ async function checkFindings(
   const narration = await narrationOrEstimate(capabilities, workspace, project);
   const estimate = narration.estimated ? " (estimated from the script; not narrated yet)" : "";
   const length = `${capabilities.engine.narrationLength(narration.durationSeconds)}${estimate}`;
-  const findings = await withSources(capabilities, workspace.root, capabilities.engine.check(all, narration.json));
+  const findings = [
+    ...warnings,
+    ...(await withSources(capabilities, workspace.root, capabilities.engine.check(all, narration.json))),
+  ];
   const open = all.reduce((sum, t) => sum + todos(t).length, 0);
   return { findings, open, length };
 }
@@ -296,7 +302,7 @@ export async function timeline(
 
 /** `lonim guard`: the spoken text of each chapter against `reference`. */
 export async function guard(
-  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | SpawnCapability>,
+  capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | RunnerCapability | SpawnCapability>,
   workspace: Workspace,
   project: Project,
   reference: string,
@@ -358,6 +364,10 @@ export async function lint(
   return clean;
 }
 
+/** One diagnostic as a text, to drop repeats. */
+const key = (d: Diagnostic): string =>
+  JSON.stringify([d.code, d.message, d.location?.file, d.location?.line, d.location?.col]);
+
 /** `lonim validate`: every check that does not render, on every project of the workspace. */
 export async function validate(
   capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | NativeCapability | RunnerCapability>,
@@ -377,7 +387,9 @@ export async function validate(
       try {
         const n = await narrated(capabilities, project);
         const results = await lintFindings(capabilities, workspace, project, n, indexes(n.names, []));
-        findings.push(...results.flatMap(([, f]) => f));
+        // Kit warnings come from both passes: keep one of each.
+        const seen = new Set(findings.map(key));
+        findings.push(...results.flatMap(([, f]) => f).filter((d) => !seen.has(key(d))));
       } catch (e) {
         const why = e instanceof Error ? e.message : String(e);
         findings.push(
