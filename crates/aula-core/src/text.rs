@@ -214,6 +214,7 @@ pub fn text_colored(
         content: content.to_string(),
         size,
         initial_height: 0.0,
+        number: None,
     };
     let t = Mob::new(Kind::Text(info), Path::default(), style);
     t.node_mut().children = glyphs;

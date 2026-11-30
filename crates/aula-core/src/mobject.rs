@@ -75,6 +75,8 @@ pub struct TextInfo {
     pub(crate) size: f64,
     /// The height the text was made at; `font_size` scales with the height.
     pub(crate) initial_height: f64,
+    /// For a number (Manim `DecimalNumber`): its value and format.
+    pub(crate) number: Option<Box<crate::numbers::Number>>,
 }
 
 /// What a node is, for the audits.
@@ -102,11 +104,15 @@ pub struct Node {
     pub(crate) kind: Kind,
     /// The Manim class it stands for ("Rectangle", "VGroup", ...), for audit messages.
     pub(crate) name: &'static str,
-    /// Functions run on every frame with the frame time (Manim updaters). Not copied by
-    /// [`Mob::copy`].
-    pub(crate) updaters: Vec<Updater>,
+    /// Functions run on every frame with the frame time (Manim updaters), each with an
+    /// optional key for [`Mob::remove_updater`]. Not copied by [`Mob::copy`].
+    pub(crate) updaters: Vec<(Option<u32>, Updater)>,
     /// Updaters paused while an animation plays the node (Manim `suspend_updating`).
     pub(crate) updating_suspended: bool,
+    /// Manim's `target` (`generate_target`, `MoveToTarget`). Not copied by [`Mob::copy`].
+    pub(crate) target: Option<Mob>,
+    /// Manim's `saved_state` (`save_state`, `Restore`). Not copied by [`Mob::copy`].
+    pub(crate) saved_state: Option<Mob>,
 }
 
 /// A per-frame function of a node and the seconds since the last frame (Manim's
@@ -157,6 +163,8 @@ impl Mob {
             kind,
             updaters: Vec::new(),
             updating_suspended: false,
+            target: None,
+            saved_state: None,
         })))
     }
 
@@ -672,6 +680,8 @@ impl Mob {
             name: n.name,
             updaters: Vec::new(),
             updating_suspended: false,
+            target: None,
+            saved_state: None,
         })));
         drop(n);
         m
@@ -704,7 +714,7 @@ impl Mob {
     /// frame.
     pub fn add_updater(&self, f: impl Fn(&Mob, f64) + 'static) -> Mob {
         let f: Updater = Rc::new(f);
-        self.node_mut().updaters.push(f.clone());
+        self.node_mut().updaters.push((None, f.clone()));
         f(self, 0.0);
         self.clone()
     }
@@ -712,7 +722,30 @@ impl Mob {
     /// Adds a per-frame updater without running it now (Manim CE's `add_updater`
     /// default, `call_updater=False`).
     pub fn push_updater(&self, f: impl Fn(&Mob, f64) + 'static) -> Mob {
-        self.node_mut().updaters.push(Rc::new(f));
+        self.node_mut().updaters.push((None, Rc::new(f)));
+        self.clone()
+    }
+
+    /// Adds a per-frame updater with `key`, which [`Mob::remove_updater`] removes; with
+    /// `call_now`, runs it once now with dt 0.
+    pub fn add_keyed_updater(
+        &self,
+        key: u32,
+        call_now: bool,
+        f: impl Fn(&Mob, f64) + 'static,
+    ) -> Mob {
+        let f: Updater = Rc::new(f);
+        self.node_mut().updaters.push((Some(key), f.clone()));
+        if call_now {
+            f(self, 0.0);
+        }
+        self.clone()
+    }
+
+    /// Removes the node's own updaters with `key` (Manim `remove_updater`: the node only,
+    /// not its members).
+    pub fn remove_updater(&self, key: u32) -> Mob {
+        self.node_mut().updaters.retain(|(k, _)| *k != Some(key));
         self.clone()
     }
 
@@ -735,7 +768,7 @@ impl Mob {
         if self.node().updating_suspended {
             return;
         }
-        let updaters = self.node().updaters.clone();
+        let updaters: Vec<Updater> = self.node().updaters.iter().map(|(_, f)| f.clone()).collect();
         for f in updaters {
             f(self, dt);
         }
@@ -772,6 +805,52 @@ impl Mob {
         n.name = src.name;
         drop(n);
         self.clone()
+    }
+
+    // --- target and saved state -------------------------------------------------
+
+    /// Manim `generate_target`: a copy of the node, kept as its target, which
+    /// [`crate::anim::move_to_target`] morphs the node into.
+    pub fn generate_target(&self) -> Mob {
+        self.node_mut().target = None;
+        let t = self.copy();
+        self.node_mut().target = Some(t.clone());
+        t
+    }
+
+    /// Manim's `target`, if the node has one.
+    pub fn target(&self) -> Option<Mob> {
+        self.node().target.clone()
+    }
+
+    /// Sets Manim's `target`.
+    pub fn set_target(&self, target: Mob) {
+        self.node_mut().target = Some(target);
+    }
+
+    /// Manim `save_state`: keeps a copy of the node, which [`Mob::restore`] and
+    /// [`crate::anim::restore`] go back to.
+    pub fn save_state(&self) -> Mob {
+        self.node_mut().saved_state = None;
+        let s = self.copy();
+        self.node_mut().saved_state = Some(s);
+        self.clone()
+    }
+
+    /// The copy that [`Mob::save_state`] kept, if any.
+    pub fn saved_state(&self) -> Option<Mob> {
+        self.node().saved_state.clone()
+    }
+
+    /// Manim `restore`: becomes the saved copy; false when there is none.
+    pub fn restore(&self) -> bool {
+        match self.saved_state() {
+            Some(s) => {
+                self.become_copy_of(&s);
+                true
+            }
+            None => false,
+        }
     }
 
     // --- arranging ------------------------------------------------------------

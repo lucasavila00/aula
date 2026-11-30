@@ -449,8 +449,27 @@ impl Guest for Component {
             num(l, "buff", buff)?,
         )))
     }
-    fn brace(m: mobject::Borrow<'_>, d: (f64, f64)) -> Result<mobject::Handle, Diagnostic> {
-        Ok(mobject::wrap(aula_core::shapes::brace(&mobject::of(&m), pt("Brace", "direction", d)?)))
+    fn brace(
+        m: mobject::Borrow<'_>,
+        d: (f64, f64),
+        buff: f64,
+    ) -> Result<mobject::Handle, Diagnostic> {
+        Ok(mobject::wrap(aula_core::shapes::brace(
+            &mobject::of(&m),
+            pt("Brace", "direction", d)?,
+            num("Brace", "buff", buff)?,
+        )))
+    }
+    fn decimal_number(
+        value: f64,
+        settings: bindings::exports::aula::engine::engine::NumberSettings,
+    ) -> Result<mobject::Handle, Diagnostic> {
+        mobject::decimal_number(value, settings)
+    }
+    fn number_line(
+        settings: bindings::exports::aula::engine::engine::NumberLineSettings,
+    ) -> Result<mobject::Handle, Diagnostic> {
+        mobject::number_line(settings)
     }
     fn always_redraw(make: u32) -> Result<mobject::Handle, Diagnostic> {
         run(|| Ok(mobject::wrap(mobject::always_redraw(make))))
@@ -465,6 +484,27 @@ impl Guest for Component {
     }
     fn transform(m: mobject::Borrow<'_>, t: mobject::Borrow<'_>) -> mobject::AnimHandle {
         AnimationRes::handle(aula_core::anim::transform(&mobject::of(&m), &mobject::of(&t)))
+    }
+    fn transform_from_copy(s: mobject::Borrow<'_>, t: mobject::Borrow<'_>) -> mobject::AnimHandle {
+        AnimationRes::handle(aula_core::anim::transform_from_copy(
+            &mobject::of(&s),
+            &mobject::of(&t),
+        ))
+    }
+    fn move_to_target(m: mobject::Borrow<'_>) -> Result<mobject::AnimHandle, Diagnostic> {
+        aula_core::anim::move_to_target(&mobject::of(&m)).map(AnimationRes::handle).ok_or_else(
+            || {
+                err(
+                    "MoveToTarget: the Mobject has no target".into(),
+                    Some("call mob.generateTarget() first, then change mob.target"),
+                )
+            },
+        )
+    }
+    fn restore(m: mobject::Borrow<'_>) -> Result<mobject::AnimHandle, Diagnostic> {
+        aula_core::anim::restore(&mobject::of(&m))
+            .map(AnimationRes::handle)
+            .ok_or_else(|| mobject::no_saved_state("Restore"))
     }
     fn replacement_transform(
         m: mobject::Borrow<'_>,
