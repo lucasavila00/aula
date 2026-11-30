@@ -86,22 +86,18 @@ export default defineChapter({
     let back: m.Mobject;
 
     return [
-      paragraph({
+      paragraph`the Rust engine is a WebAssembly component that TypeScript imports through generated bindings.`({
         sources: [BUILD, WIT, DEVELOPMENT],
-        mechanism: "the Rust engine is a WebAssembly component that TypeScript imports through generated bindings.",
-        labels: ["TypeScript", "Rust engine", "jco"],
       }),
-      say("The engine is written in Rust, and built as a WebAssembly component."),
-      show(
-        "a vertical grey wall stands at the center; the violet engine box sits at its right, and a blue TypeScript box at its left",
+      say`The engine is written in Rust, and built as a WebAssembly component.`,
+      show`a vertical grey wall stands at the center; the violet engine box sits at its right, and a blue TypeScript box at its left`(
         (s) => {
           s.play(m.GrowFromEdge(wall, m.DOWN), { runTime: 0.8 });
           s.play(m.FadeIn(engine.group, { shift: m.LEFT }), m.FadeIn(ts.group, { shift: m.RIGHT }), { runTime: 1 });
         },
       ),
-      say("The jco tool turns the component into a JavaScript module, so Node imports it like any other module."),
-      show(
-        "a thin grey layer labelled jco grows along the left face of the wall, and an arrow from the TypeScript box connects to it",
+      say`The jco tool turns the component into a JavaScript module, so Node imports it like any other module.`,
+      show`a thin grey layer labelled jco grows along the left face of the wall, and an arrow from the TypeScript box connects to it`(
         (s) => {
           s.play(m.GrowFromEdge(jco, m.DOWN), m.FadeIn(jcoName), { runTime: 1 });
           link = arrow([-2.4, MID_Y], [jco.left() - 0.02, MID_Y], HOST);
@@ -109,15 +105,11 @@ export default defineChapter({
         },
       ),
 
-      paragraph({
-        sources: [ENGINE_TS, "docs/agents/api.md"],
-        mechanism:
-          "each m call is a thin wrapper that fills in Manim's defaults and makes one engine call, which returns a handle.",
-        labels: ["m.Circle", "handle"],
-      }),
-      say("The TypeScript layer gives the engine Manim's names and defaults."),
-      show(
-        "a two-line code panel appears in the TypeScript box: the m.Circle function and the one engine call inside it",
+      paragraph`each m call is a thin wrapper that fills in Manim's defaults and makes one engine call, which returns a handle.`(
+        { sources: [ENGINE_TS, "docs/agents/api.md"] },
+      ),
+      say`The TypeScript layer gives the engine Manim's names and defaults.`,
+      show`a two-line code panel appears in the TypeScript box: the m.Circle function and the one engine call inside it`(
         (s) => {
           panel = code(CIRCLE, 18);
           if (panel.width > tsRight - tsLeft - 0.4) panel.scaleToFitWidth(tsRight - tsLeft - 0.4);
@@ -125,9 +117,8 @@ export default defineChapter({
           s.play(m.FadeOut(link), m.FadeIn(panel), { runTime: 1 });
         },
       ),
-      say("So m dot Circle fills in the radius, and makes one engine call."),
-      show(
-        "an arrow crosses the wall from the engine call line into the engine box, and a circle appears inside the engine box",
+      say`So m dot Circle fills in the radius, and makes one engine call.`,
+      show`an arrow crosses the wall from the engine call line into the engine box, and a circle appears inside the engine box`(
         (s) => {
           const line = panel.codeLines.submobjects[4] ?? panel;
           const y = line.getCenter()[1];
@@ -140,9 +131,8 @@ export default defineChapter({
           s.play(m.Create(circle), { runTime: 0.8 });
         },
       ),
-      say("What comes back is a handle to the circle, which stays in the engine."),
-      show(
-        "a small violet handle tag crosses back to the TypeScript box, tied to the circle by a thin line through the wall",
+      say`What comes back is a handle to the circle, which stays in the engine.`,
+      show`a small violet handle tag crosses back to the TypeScript box, tied to the circle by a thin line through the wall`(
         (s) => {
           handle = handleTag("handle");
           const start: m.Point = [circle.getCenter()[0], circle.bottom()];
@@ -155,14 +145,11 @@ export default defineChapter({
         },
       ),
 
-      paragraph({
+      paragraph`each row crosses with its file and line, so an engine error points at the chapter line.`({
         sources: [ENGINE_TS, RUN, WIT],
-        mechanism: "each row crosses with its file and line, so an engine error points at the chapter line.",
-        labels: ["file", "line", "error"],
       }),
-      say("Each row crosses the wall the same way, with its file and its line."),
-      show(
-        "the code panel leaves; a teal say tile and an amber show tile cross the wall, each with a small grey file and line tag",
+      say`Each row crosses the wall the same way, with its file and its line.`,
+      show`the code panel leaves; a teal say tile and an amber show tile cross the wall, each with a small grey file and line tag`(
         (s) => {
           s.play(...[panel, call, circle, handle, thread].map((x) => m.FadeOut(x)), { runTime: 0.6 });
           const column = rowColumn(["say", "show"], { width: 1.6, top: [-4.4, 0.4] });
@@ -180,25 +167,19 @@ export default defineChapter({
           s.play(crossing.animate.shift([7.2, 0]), kept.animate.shift([-0.5, 0]), { runTime: 1.6 });
         },
       ),
-      say("So when the engine refuses a row, its error points at that line of the chapter."),
-      show("a red arrow comes back from the engine box and lands on the grey tag of the show tile", (s) => {
+      say`So when the engine refuses a row, its error points at that line of the chapter.`,
+      show`a red arrow comes back from the engine box and lands on the grey tag of the show tile`((s) => {
         s.play(showBody.animate.setStroke(ERROR, { width: 2.5 }).setFill(ERROR, { opacity: 0.22 }), { runTime: 0.6 });
         const y = showTag.getCenter()[1];
         refusal = arrow([showBody.right() + 0.04, y], [showTag.left() - 0.04, y], ERROR);
         s.play(m.GrowArrow(refusal), { runTime: 0.8 });
       }),
 
-      paragraph({
-        sources: [HOST_TS, WIT, ENGINE_TS],
-        mechanism:
-          "a JavaScript callback stays on the TypeScript side; the engine holds only its number and asks the host to run it.",
-        labels: ["updater", "table", "number"],
-      }),
-      say(
-        "Some calls go the other way. An updater is a JavaScript function, so it stays on this side, in a table, under a number.",
+      paragraph`a JavaScript callback stays on the TypeScript side; the engine holds only its number and asks the host to run it.`(
+        { sources: [HOST_TS, WIT, ENGINE_TS] },
       ),
-      show(
-        "the tiles leave; an amber function block slides into a small numbered table in the TypeScript box, and only its number crosses the wall into the engine box",
+      say`Some calls go the other way. An updater is a JavaScript function, so it stays on this side, in a table, under a number.`,
+      show`the tiles leave; an amber function block slides into a small numbered table in the TypeScript box, and only its number crosses the wall into the engine box`(
         (s) => {
           s.play(m.FadeOut(tiles), m.FadeOut(refusal), { runTime: 0.6 });
           const cx = -2.2;
@@ -233,9 +214,8 @@ export default defineChapter({
           s.play(parked.animate.moveTo([engineLeft + 1.6, slotY]).scale(1.3), { runTime: 1.2 });
         },
       ),
-      say("On each frame, the engine asks the host to run the function with that number."),
-      show(
-        "an arrow with the number crosses back from the engine box to the table, the function block runs, and a short arrow returns to the engine box",
+      say`On each frame, the engine asks the host to run the function with that number.`,
+      show`an arrow with the number crosses back from the engine box to the table, the function block runs, and a short arrow returns to the engine box`(
         (s) => {
           ask = arrow([parked.left() - 0.1, slotY + 0.14], [slotRight - 0.05, slotY + 0.14], ENGINE);
           askNumber = parked.copy().scale(0.8);
@@ -252,9 +232,8 @@ export default defineChapter({
           s.play(m.GrowArrow(back), { runTime: 0.8 });
         },
       ),
-      say("If the function throws, the error stays on this side, and aula reports it with its own stack."),
-      show(
-        "the function block turns red, a red arrow leads from it to the line of the chapter that made it, and the return arrow does not cross",
+      say`If the function throws, the error stays on this side, and aula reports it with its own stack.`,
+      show`the function block turns red, a red arrow leads from it to the line of the chapter that made it, and the return arrow does not cross`(
         (s) => {
           s.play(
             m.FadeOut(back),

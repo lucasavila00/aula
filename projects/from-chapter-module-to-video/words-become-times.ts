@@ -215,16 +215,11 @@ export default defineChapter({
     let stored: m.Mobject;
 
     return [
-      paragraph({
+      paragraph`the narration script is a list of cues, each with silence before and after it.`({
         sources: [TEXTS, SCRIPT, DEVELOPMENT],
-        mechanism: "the narration script is a list of cues, each with silence before and after it.",
-        labels: ["title", "heading", "paragraph"],
       }),
-      say(
-        "From the text, the engine makes the narration script: the title, then each heading and each paragraph, one cue each.",
-      ),
-      show(
-        "the teal paragraph blocks lay themselves end to end along a horizontal time line: a short title cue, a heading cue, then paragraph cues",
+      say`From the text, the engine makes the narration script: the title, then each heading and each paragraph, one cue each.`,
+      show`the teal paragraph blocks lay themselves end to end along a horizontal time line: a short title cue, a heading cue, then paragraph cues`(
         (s) => {
           const landed = cues.map((c) => c.copy());
           cues.forEach((c, i) => c.moveTo([-0.4 + (CUES[i] ?? 0) / 2 - 1.2, 2.0 - i * 0.62]));
@@ -238,8 +233,8 @@ export default defineChapter({
           s.play(...names.map((n) => m.FadeIn(n)), { runTime: 0.6 });
         },
       ),
-      say("Each cue gets a lead-in before it and a pause after it."),
-      show("small gaps open before and after each cue, pushing the cues apart along the line", (s) => {
+      say`Each cue gets a lead-in before it and a pause after it.`,
+      show`small gaps open before and after each cue, pushing the cues apart along the line`((s) => {
         s.play(
           ...cues.map((c, i) => {
             const dx = (SPREAD[i] ?? 0) - (PACKED[i] ?? 0);
@@ -250,21 +245,16 @@ export default defineChapter({
         );
       }),
 
-      paragraph({
+      paragraph`the CLI passes only the model call into a narration pipeline that the web app shares.`({
         sources: [NARRATE, SCRIPT, DEVELOPMENT],
-        mechanism: "the CLI passes only the model call into a narration pipeline that the web app shares.",
-        labels: ["narrateCues", "speak", "web app"],
       }),
-      say("The package aula narration speaks the cues."),
-      show("a code panel slides in above the time line: the narrateCues call of the CLI, three lines", (s) => {
+      say`The package aula narration speaks the cues.`,
+      show`a code panel slides in above the time line: the narrateCues call of the CLI, three lines`((s) => {
         panel.moveTo([-6.3 + panel.width / 2, 0.6]);
         s.play(m.FadeIn(panel, { shift: m.DOWN }), { runTime: 1.0 });
       }),
-      say(
-        "The command line tool passes in only the call to the model. The web app uses the same pipeline with its own model call.",
-      ),
-      show(
-        "the speak line of the code panel is boxed in amber, and a second amber box labelled web app slides in beside it",
+      say`The command line tool passes in only the call to the model. The web app uses the same pipeline with its own model call.`,
+      show`the speak line of the code panel is boxed in amber, and a second amber box labelled web app slides in beside it`(
         (s) => {
           highlight = m.SurroundingRectangle(speakLine, { buff: 0.08 }).setStroke(CODE, { width: 3 });
           const b = box("web app", HOST, { width: 2.2, height: highlight.height });
@@ -276,14 +266,11 @@ export default defineChapter({
         },
       ),
 
-      paragraph({
+      paragraph`each cue becomes phonemes, cut into batches that fit the model.`({
         sources: [SCRIPT, PHONEMIZE, KOKORO],
-        mechanism: "each cue becomes phonemes, cut into batches that fit the model.",
-        labels: ["eSpeak NG", "phonemes", "510"],
       }),
-      say("Each cue is spoken alone. eSpeak turns its words into British English phonemes."),
-      show(
-        "the code panel leaves; one paragraph cue lifts off the time line into a small grey eSpeak NG box, and comes out as a strip of small phoneme squares",
+      say`Each cue is spoken alone. eSpeak turns its words into British English phonemes.`,
+      show`the code panel leaves; one paragraph cue lifts off the time line into a small grey eSpeak NG box, and comes out as a strip of small phoneme squares`(
         (s) => {
           const spoken = cues[SPOKEN] ?? line;
           s.play(m.FadeOut(panel), m.FadeOut(highlight), m.FadeOut(webApp), ...names.map((n) => m.FadeOut(n)), {
@@ -298,11 +285,8 @@ export default defineChapter({
           s.play(m.ReplacementTransform(spoken, phonemes), m.FadeIn(phonemesName), { runTime: 1.0 });
         },
       ),
-      say(
-        "A long strip is cut into batches of at most five hundred and ten phonemes, at a sentence, a clause or a word.",
-      ),
-      show(
-        "a cut line splits the strip at a gap between words into two batches of about equal length, both below a cap line marked 510",
+      say`A long strip is cut into batches of at most five hundred and ten phonemes, at a sentence, a clause or a word.`,
+      show`a cut line splits the strip at a gap between words into two batches of about equal length, both below a cap line marked 510`(
         (s) => {
           cap = m.VGroup(
             m.Line([CAP_X, ROW1 + 0.5], [CAP_X, ROW2 - 0.45]).setStroke(INK, { width: 3 }),
@@ -319,14 +303,11 @@ export default defineChapter({
         },
       ),
 
-      paragraph({
+      paragraph`one model call per batch gives the audio and the length of each phoneme, on MLX or on the CPU.`({
         sources: [KOKORO, CLI_KOKORO],
-        mechanism: "one model call per batch gives the audio and the length of each phoneme, on MLX or on the CPU.",
-        labels: ["Kokoro", "MLX", "ONNX Runtime"],
       }),
-      say("Each batch is one call to the Kokoro model. It gives back the audio, and how long it speaks each phoneme."),
-      show(
-        "each batch passes through a grey model box and comes out as a waveform, each phoneme square stretched to its own width",
+      say`Each batch is one call to the Kokoro model. It gives back the audio, and how long it speaks each phoneme.`,
+      show`each batch passes through a grey model box and comes out as a waveform, each phoneme square stretched to its own width`(
         (s) => {
           s.play(
             m.FadeOut(cap),
@@ -342,11 +323,8 @@ export default defineChapter({
           });
         },
       ),
-      say(
-        "In the command line tool, on Apple Silicon, the call runs on the GPU with MLX. Elsewhere, ONNX Runtime runs it on the CPU.",
-      ),
-      show(
-        "the model box splits into two lanes, MLX on top and ONNX Runtime below, that both end in the same waveform",
+      say`In the command line tool, on Apple Silicon, the call runs on the GPU with MLX. Elsewhere, ONNX Runtime runs it on the CPU.`,
+      show`the model box splits into two lanes, MLX on top and ONNX Runtime below, that both end in the same waveform`(
         (s) => {
           lower = kokoro.frame.copy();
           s.add(lower);
@@ -365,17 +343,11 @@ export default defineChapter({
         },
       ),
 
-      paragraph({
-        sources: [ALIGN, DEVELOPMENT],
-        mechanism:
-          "the spaces in the phoneme stream mark the words, so the phoneme lengths give each word its start and end.",
-        labels: ["word times"],
-      }),
-      say(
-        "Spaces in the phonemes mark the spoken words. So each word gets a start and an end, with no second speech model.",
+      paragraph`the spaces in the phoneme stream mark the words, so the phoneme lengths give each word its start and end.`(
+        { sources: [ALIGN, DEVELOPMENT] },
       ),
-      show(
-        "white ticks drop from the gaps between phoneme groups onto the time line, one tick at the start of each word",
+      say`Spaces in the phonemes mark the spoken words. So each word gets a start and an end, with no second speech model.`,
+      show`white ticks drop from the gaps between phoneme groups onto the time line, one tick at the start of each word`(
         (s) => {
           const lift = 1.15;
           ticks.forEach((t) => t.shift([0, lift]));
@@ -395,15 +367,11 @@ export default defineChapter({
         },
       ),
 
-      paragraph({
+      paragraph`the narration is stored under a hash of its spoken text, so a changed word makes a new narration.`({
         sources: [TEXTS, "packages/aula-cli/src/commands.ts"],
-        mechanism: "the narration is stored under a hash of its spoken text, so a changed word makes a new narration.",
-        labels: ["cache", "hash"],
       }),
-      say(
-        "aula narrate writes the audio and the word times to its cache, in a folder named by a hash of the spoken text.",
-      ),
-      show("the time line with its ticks folds into a grey folder block with a short hash on it", (s) => {
+      say`aula narrate writes the audio and the word times to its cache, in a folder named by a hash of the spoken text.`,
+      show`the time line with its ticks folds into a grey folder block with a short hash on it`((s) => {
         stored = m.VGroup(line, ...cues.slice(0, SPOKEN), ...wave.words, ...ticks);
         s.play(m.FadeIn(old.group), { runTime: 0.8 });
         s.play(stored.animate.scale(4.9 / stored.width).moveTo(m.add(old.frame.getCenter(), [0, 0.2])), {
@@ -413,9 +381,8 @@ export default defineChapter({
         hashName.nextTo(oldHash, m.LEFT, { buff: 0.2 });
         s.play(m.FadeIn(hashName), m.FadeIn(oldHash), { runTime: 0.6 });
       }),
-      say("Change one word, and the hash changes. The old narration is never used for the new text."),
-      show(
-        "a large copy of the stored line rises; one teal cue block in it changes length, and a new empty folder block with a new hash grows from it, beside the old folder, which does not change",
+      say`Change one word, and the hash changes. The old narration is never used for the new text.`,
+      show`a large copy of the stored line rises; one teal cue block in it changes length, and a new empty folder block with a new hash grows from it, beside the old folder, which does not change`(
         (s) => {
           const big = stored.copy();
           s.play(big.animate.scale(10 / big.width).moveTo([0, 2.0]), { runTime: 1.0 });

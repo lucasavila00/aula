@@ -175,19 +175,15 @@ export default defineChapter({
     const browserBox = browserWindow(2.4, 2.0, [4.9, -1.6]);
 
     return [
-      paragraph({
+      paragraph`aula web serves the workspace files, change events and speech; the page does the build.`({
         sources: [SERVER, WEB, "packages/aula-web-node/src/files.ts"],
-        mechanism: "aula web serves the workspace files, change events and speech; the page does the build.",
-        labels: ["files", "changes", "speak", "server"],
       }),
-      say("aula web starts a small server on your computer. The page does the build."),
-      show("a blue server box appears at the left, and a large blue browser window at the right", (s) => {
+      say`aula web starts a small server on your computer. The page does the build.`,
+      show`a blue server box appears at the left, and a large blue browser window at the right`((s) => {
         s.play(m.FadeIn(server.group), m.FadeIn(browser.group), { runTime: 0.8 });
       }),
-      say(
-        "The server gives the page the workspace files, tells it when a file changes, and speaks text when the page asks.",
-      ),
-      show("three arrows run from the server to the browser, one after the other: files, changes and speak", (s) => {
+      say`The server gives the page the workspace files, tells it when a file changes, and speaks text when the page asks.`,
+      show`three arrows run from the server to the browser, one after the other: files, changes and speak`((s) => {
         feeds.forEach((a, i) => {
           const name = feedNames[i];
           if (name === undefined) return;
@@ -196,15 +192,11 @@ export default defineChapter({
         });
       }),
 
-      paragraph({
-        sources: [BUNDLE, WORKSPACE],
-        mechanism:
-          "esbuild bundles the workspace in the page, and the page runs the same read and render functions on the same engine.",
-        labels: ["esbuild", "bundle", "engine"],
-      }),
-      say("In the page, esbuild, built as WebAssembly, bundles the chapter modules from those files."),
-      show(
-        "chapter tiles ride the files arrow into the browser, pass through a small grey esbuild box and merge into one grey bundle block",
+      paragraph`esbuild bundles the workspace in the page, and the page runs the same read and render functions on the same engine.`(
+        { sources: [BUNDLE, WORKSPACE] },
+      ),
+      say`In the page, esbuild, built as WebAssembly, bundles the chapter modules from those files.`,
+      show`chapter tiles ride the files arrow into the browser, pass through a small grey esbuild box and merge into one grey bundle block`(
         (s) => {
           // The names of the first paragraph leave; the arrows stay.
           s.play(m.FadeOut(server.name), ...feedNames.map((n) => m.FadeOut(n)), { runTime: 0.3 });
@@ -219,9 +211,8 @@ export default defineChapter({
           s.play(m.ReplacementTransform(m.VGroup(...modules), bundle), m.FadeIn(bundleName), { runTime: 0.8 });
         },
       ),
-      say("Then the page runs the same read and render functions as the command line tool, on the same engine."),
-      show(
-        "the bundle block opens into the row column, and the violet engine box from the earlier chapters slides in beside it, inside the browser",
+      say`Then the page runs the same read and render functions as the command line tool, on the same engine.`,
+      show`the bundle block opens into the row column, and the violet engine box from the earlier chapters slides in beside it, inside the browser`(
         (s) => {
           s.play(
             m.ReplacementTransform(bundle, m.VGroup(...columnParts(column))),
@@ -233,14 +224,11 @@ export default defineChapter({
         },
       ),
 
-      paragraph({
+      paragraph`the page narrates and builds one chapter at a time, and plays each built chapter with its audio.`({
         sources: [VIDEOS, NARRATION, PLAYER, "packages/aula-app/src/view.ts"],
-        mechanism: "the page narrates and builds one chapter at a time, and plays each built chapter with its audio.",
-        labels: ["WebGPU", "lottie-web"],
       }),
-      say("It narrates and builds one chapter at a time, with the server's voice or with WebGPU in the browser."),
-      show(
-        "a time line of six chapter segments appears in the browser; the segments fill green one by one from the left",
+      say`It narrates and builds one chapter at a time, with the server's voice or with WebGPU in the browser.`,
+      show`a time line of six chapter segments appears in the browser; the segments fill green one by one from the left`(
         (s) => {
           s.play(m.Create(line), ...outlines.map((o) => m.FadeIn(o)), m.FadeOut(engine.name), { runTime: 0.8 });
           segs.slice(0, 4).forEach((g, i) => {
@@ -249,24 +237,19 @@ export default defineChapter({
           });
         },
       ),
-      say("lottie-web plays each built chapter's Lottie file in time with its audio."),
-      show(
-        "a white play head moves along the green segments and stops at the edge of the first segment that is not yet green",
+      say`lottie-web plays each built chapter's Lottie file in time with its audio.`,
+      show`a white play head moves along the green segments and stops at the edge of the first segment that is not yet green`(
         (s) => {
           s.play(m.FadeIn(head), m.FadeIn(lottie), { runTime: 0.4 });
           s.play(head.animate({ rateFunc: m.linear }).shift([4 * (segW + 0.1) - 0.1, 0]), { runTime: 2.4 });
         },
       ),
 
-      paragraph({
-        sources: [VIDEOS, WEB],
-        mechanism:
-          "after a save the page builds again and keeps the position; a chapter whose words did not change keeps its narration.",
-        labels: ["save"],
-      }),
-      say("When you save a file, the page builds again and keeps your place."),
-      show(
-        "one chapter tile in the row column changes; its segment on the time line empties and fills again, and the play head stays where it was",
+      paragraph`after a save the page builds again and keeps the position; a chapter whose words did not change keeps its narration.`(
+        { sources: [VIDEOS, WEB] },
+      ),
+      say`When you save a file, the page builds again and keeps your place.`,
+      show`one chapter tile in the row column changes; its segment on the time line empties and fills again, and the play head stays where it was`(
         (s) => {
           const seg = segs[1];
           if (changed?.words === undefined || seg === undefined) return;
@@ -276,15 +259,13 @@ export default defineChapter({
           s.play(m.FadeIn(seg), { runTime: 0.8 });
         },
       ),
-      say("A chapter whose words did not change keeps its narration."),
+      say`A chapter whose words did not change keeps its narration.`,
 
-      paragraph({
+      paragraph`the GitHub Pages build is the same app with no server: it opens a folder and narrates with WebGPU.`({
         sources: [PAGES, WEB, "packages/aula-web-pages/src/folder.ts"],
-        mechanism: "the GitHub Pages build is the same app with no server: it opens a folder and narrates with WebGPU.",
-        labels: ["GitHub Pages", "folder", "WebGPU"],
       }),
-      say("The GitHub Pages build is the same app with no server. You open a workspace folder, and WebGPU speaks."),
-      show("the server box and its arrows leave; a grey folder block connects to the browser with one arrow", (s) => {
+      say`The GitHub Pages build is the same app with no server. You open a workspace folder, and WebGPU speaks.`,
+      show`the server box and its arrows leave; a grey folder block connects to the browser with one arrow`((s) => {
         s.play(m.FadeOut(server.frame), ...feeds.map((a) => m.FadeOut(a)), m.FadeOut(saveName), {
           runTime: 0.8,
         });
@@ -294,15 +275,11 @@ export default defineChapter({
         s.play(m.FadeIn(webgpu), { runTime: 0.5 });
       }),
 
-      paragraph({
-        sources: ["recap"],
-        mechanism:
-          "a chapter is text and functions: aula reads the text to narrate, then runs the functions on the word times, with one engine in Node and in the browser.",
-        labels: [],
-      }),
-      say("So a chapter is text and functions. aula reads the text without running a single move,"),
-      show(
-        "the browser leaves; the row column comes back at the left, and its plugs come off as the tiles slide into the engine box",
+      paragraph`a chapter is text and functions: aula reads the text to narrate, then runs the functions on the word times, with one engine in Node and in the browser.`(
+        { sources: ["recap"] },
+      ),
+      say`So a chapter is text and functions. aula reads the text without running a single move,`,
+      show`the browser leaves; the row column comes back at the left, and its plugs come off as the tiles slide into the engine box`(
         (s) => {
           s.fadeAll();
           s.play(...columnParts(recap).map((x) => m.FadeIn(x)), m.FadeIn(recapEngine), { runTime: 0.7 });
@@ -318,17 +295,16 @@ export default defineChapter({
           s.play(m.FadeOut(m.VGroup(...rest)), { runTime: 0.4 });
         },
       ),
-      say("speaks it to get the word times,"),
-      show("at the center, the time line comes back, and its white word ticks drop into place", (s) => {
+      say`speaks it to get the word times,`,
+      show`at the center, the time line comes back, and its white word ticks drop into place`((s) => {
         ticks.forEach((t) => t.shift([0, 0.9]).setOpacity(0));
         s.play(m.Create(recapLine), m.FadeIn(recapSeg), { runTime: 0.5 });
         s.play(m.LaggedStart(...ticks.map((t) => t.animate.shift([0, -0.9]).setOpacity(1)), { lagRatio: 0.2 }), {
           runTime: 0.8,
         });
       }),
-      say("and then runs each move on its word, with the same engine in Node and in the browser."),
-      show(
-        "at the right, the amber plugs drop onto the ticks, and a blue Node box and a blue browser box each hold one violet engine box",
+      say`and then runs each move on its word, with the same engine in Node and in the browser.`,
+      show`at the right, the amber plugs drop onto the ticks, and a blue Node box and a blue browser box each hold one violet engine box`(
         (s) => {
           s.play(...recapPlugs.map((pl, i) => pl.animate.moveTo([tickX[i * 3] ?? 0, recapLineY + 1.3])), {
             runTime: 0.6,

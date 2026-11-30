@@ -137,13 +137,11 @@ export default defineChapter({
     const subtitles = label("subtitles").nextTo(subtitleFile, m.DOWN, { buff: 0.15 });
 
     return [
-      paragraph({
+      paragraph`the render pass runs each move at the first word of the say above it.`({
         sources: [RUN, ENGINE, CHAPTERS],
-        mechanism: "the render pass runs each move at the first word of the say above it.",
-        labels: ["move", "first word"],
       }),
-      say("To make the picture, aula reads the rows again, with the word times."),
-      show("the row column stands above the time line of one chapter, with its word ticks", (s) => {
+      say`To make the picture, aula reads the rows again, with the word times.`,
+      show`the row column stands above the time line of one chapter, with its word ticks`((s) => {
         s.play(
           m.LaggedStart(...tileGroups.map((g) => m.FadeIn(g)), { lagRatio: 0.15 }),
           m.LaggedStart(m.Create(line), ...audio.map((a) => m.FadeIn(a)), ...ticks.map((t) => m.FadeIn(t)), {
@@ -152,8 +150,8 @@ export default defineChapter({
           { runTime: 1.8 },
         );
       }),
-      say("This time each move runs, on the first word of the say above it."),
-      show("each amber plug drops from its show tile onto the tick of the first word of the say above it", (s) => {
+      say`This time each move runs, on the first word of the say above it.`,
+      show`each amber plug drops from its show tile onto the tick of the first word of the say above it`((s) => {
         s.play(
           m.LaggedStart(...[plug0, plug1].map((p, i) => p.animate.moveTo([(SAYS[i]?.x0 ?? 0) + 0.22, LINE_Y + 0.45])), {
             lagRatio: 0.35,
@@ -162,19 +160,15 @@ export default defineChapter({
         );
       }),
 
-      paragraph({
+      paragraph`each play advances the clock by its run time, and the engine records the chapter as one Lottie file.`({
         sources: [ENGINE, CHAPTERS, "docs/agents/development.md"],
-        mechanism:
-          "each play advances the clock by its run time, and the engine records the chapter as one Lottie file.",
-        labels: ["run time", "Lottie"],
       }),
-      say("Inside a move, each call to play runs for its run time, and moves the clock forward."),
-      show("from one dropped plug, an amber bar grows along the time line, as long as its run time", (s) => {
+      say`Inside a move, each call to play runs for its run time, and moves the clock forward.`,
+      show`from one dropped plug, an amber bar grows along the time line, as long as its run time`((s) => {
         s.play(m.GrowFromEdge(bars[0], m.LEFT, { rateFunc: m.linear }), { runTime: 1.4 });
       }),
-      say("The engine records the whole chapter as one Lottie file."),
-      show(
-        "one file block labelled Lottie grows out of the time line, from left to right, as the line is played",
+      say`The engine records the whole chapter as one Lottie file.`,
+      show`one file block labelled Lottie grows out of the time line, from left to right, as the line is played`(
         (s) => {
           s.add(lottie);
           s.play(m.Transform(lottie, fileBlock(-6.0, SAYS[1].x0, -3.0, 0.6), { rateFunc: m.linear }), { runTime: 1.3 });
@@ -187,13 +181,11 @@ export default defineChapter({
         },
       ),
 
-      paragraph({
+      paragraph`check runs the same pass with every rule, without drawing frames, and flags timing faults.`({
         sources: [COMMANDS, CHAPTERS, CLI],
-        mechanism: "check runs the same pass with every rule, without drawing frames, and flags timing faults.",
-        labels: ["check", "0.6 s"],
       }),
-      say("aula check runs this same pass with every rule, and draws no frames."),
-      show("the Lottie block shrinks to a thin outline; no frames come out of it", (s) => {
+      say`aula check runs this same pass with every rule, and draws no frames.`,
+      show`the Lottie block shrinks to a thin outline; no frames come out of it`((s) => {
         const outline = m
           .Rectangle({ width: AUDIO_END + 6.0, height: 0.4 })
           .setStroke(GREY, { width: 1.5 })
@@ -202,29 +194,24 @@ export default defineChapter({
         checkName.nextTo(outline, m.RIGHT, { buff: 0.2 });
         s.play(m.Transform(lottie, outline), m.FadeIn(checkName), { runTime: 1.0 });
       }),
-      say("It flags a move that starts more than six tenths of a second after its word."),
-      show(
-        "one amber bar slides right, away from its tick; a red bracket marks the gap between the tick and the bar",
+      say`It flags a move that starts more than six tenths of a second after its word.`,
+      show`one amber bar slides right, away from its tick; a red bracket marks the gap between the tick and the bar`(
         (s) => {
           s.play(bars[0].animate.shift([0.8, 0]), plug0.animate.shift([0.8, 0]), { runTime: 1.0 });
           s.play(m.GrowFromEdge(bracket, m.LEFT), m.FadeIn(gapName), { runTime: 0.8 });
         },
       ),
-      say("And a chapter that plays longer than its narration is an error."),
-      show("the last amber bar grows past the end of the green audio, and its part beyond the end turns red", (s) => {
+      say`And a chapter that plays longer than its narration is an error.`,
+      show`the last amber bar grows past the end of the green audio, and its part beyond the end turns red`((s) => {
         s.play(m.Transform(bars[1], playBar(SAYS[1].x0, 6.0), { rateFunc: m.linear }), { runTime: 1.2 });
         s.play(m.FadeIn(over), { runTime: 0.6 });
       }),
 
-      paragraph({
-        sources: [RENDER, CHILD, "packages/aula-cli/src/stills.ts"],
-        mechanism:
-          "a second WebAssembly component draws the Lottie frames, one Node child process per job, and ffmpeg encodes them.",
-        labels: ["renderer", "ffmpeg", "5 fps", "15 fps"],
-      }),
-      say("Preview and render draw the frames with a second WebAssembly component, the renderer."),
-      show(
-        "the red marks leave; the Lottie file block enters a grey renderer box, and frames come out of it into a grey ffmpeg box",
+      paragraph`a second WebAssembly component draws the Lottie frames, one Node child process per job, and ffmpeg encodes them.`(
+        { sources: [RENDER, CHILD, "packages/aula-cli/src/stills.ts"] },
+      ),
+      say`Preview and render draw the frames with a second WebAssembly component, the renderer.`,
+      show`the red marks leave; the Lottie file block enters a grey renderer box, and frames come out of it into a grey ffmpeg box`(
         (s) => {
           s.play(m.FadeOut(m.VGroup(bracket, gapName, over)), { runTime: 0.4 });
           s.play(m.FadeOut(m.VGroup(...tileGroups, line, ...audio, ...ticks, ...plugs, ...bars, checkName)), {
@@ -246,9 +233,8 @@ export default defineChapter({
           );
         },
       ),
-      say("Each chapter draws in its own Node child process, and ffmpeg encodes its frames."),
-      show(
-        "the renderer and ffmpeg pair copies into three parallel lanes, one for each chapter, inside three blue process outlines",
+      say`Each chapter draws in its own Node child process, and ffmpeg encodes its frames.`,
+      show`the renderer and ffmpeg pair copies into three parallel lanes, one for each chapter, inside three blue process outlines`(
         (s) => {
           const up = laneGroup(top).shift([0, -LANE_GAP]);
           const down = laneGroup(bottom).shift([0, LANE_GAP]);
@@ -257,21 +243,18 @@ export default defineChapter({
           s.play(...outlines.map((o) => m.Create(o)), { runTime: 0.8 });
         },
       ),
-      say("Preview draws five frames a second, for review. Render draws fifteen."),
-      show("the frames in the lanes thin out to five per second, then fill in to fifteen per second", (s) => {
+      say`Preview draws five frames a second, for review. Render draws fifteen.`,
+      show`the frames in the lanes thin out to five per second, then fill in to fifteen per second`((s) => {
         s.play(m.FadeOut(m.VGroup(...thin)), m.FadeIn(fps5), { runTime: 0.8 });
         s.wait(2.2);
         s.play(m.FadeIn(m.VGroup(...thin)), m.FadeTransform(fps5, fps15), { runTime: 0.8 });
       }),
 
-      paragraph({
+      paragraph`render joins the chapter videos and the narration into one MP4 file with subtitles.`({
         sources: [COMMANDS, CLI, "packages/aula-cli/src/media.ts"],
-        mechanism: "render joins the chapter videos and the narration into one MP4 file with subtitles.",
-        labels: ["MP4", "subtitles"],
       }),
-      say("Last, render joins the chapters, end to end, with the narration, into one MP4 file and its subtitles."),
-      show(
-        "the three chapter strips join end to end over one long green waveform, and the whole becomes one video block with a thin subtitle file beside it",
+      say`Last, render joins the chapters, end to end, with the narration, into one MP4 file and its subtitles.`,
+      show`the three chapter strips join end to end over one long green waveform, and the whole becomes one video block with a thin subtitle file beside it`(
         (s) => {
           s.play(
             ...lanes.map((l, i) => m.ReplacementTransform(m.VGroup(...l.frames), strips[i] ?? line)),
