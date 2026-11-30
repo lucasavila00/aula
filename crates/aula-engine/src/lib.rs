@@ -26,5 +26,5 @@ pub use chapter::{
     Chapter, DEFAULT_RUN_TIME, FrameSink, Header, IntoAnims, Options, Play, Theme, Timed,
 };
 pub use narration::Meta;
-pub use screen::{Screen, Shown};
+pub use screen::{Instant, Screen, Shown};
 pub use text::{ChapterText, Move, ParagraphText, Place, Say};

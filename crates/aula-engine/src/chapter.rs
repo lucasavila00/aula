@@ -162,8 +162,8 @@ pub struct Chapter {
     pub(crate) last_play_start: f64,
     /// What was on screen while each paragraph played (the render pass).
     pub(crate) screens: Vec<Screen>,
-    /// The chapter line that first showed each text (by its text) or dashed shape (by id).
-    pub(crate) first_shown: HashMap<String, Place>,
+    /// The chapter line that first showed each text or dashed shape, by mobject id and text.
+    pub(crate) first_shown: HashMap<(usize, String), Place>,
     theme: Theme,
     sink: Option<Box<dyn FrameSink>>,
     frames_drawn: usize,

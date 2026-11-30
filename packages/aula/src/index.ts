@@ -20,6 +20,7 @@ export type {
   OpenMove,
   ProjectDefinition,
   ProjectFields,
+  Instant,
   Row,
   Screen,
   Shown,

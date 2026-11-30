@@ -71,13 +71,15 @@ interface host {
 interface engine {
   use types.{point, color, diagnostic, location, note, chapter-text};
 
-  /// One object on screen: the chapter line of the call that first showed it, its text as
-  /// written (empty for a shape) and the corners of its bounds when the paragraph first
-  /// showed it.
-  record shown { place: location, text: string, low: point, high: point }
-  /// What was on screen while one paragraph played: the texts (`Text`, not code or
-  /// formulas), one for each distinct text, and the dashed shapes.
-  record screen { texts: list<shown>, dashed: list<shown> }
+  /// One object on screen: its id (the same in every instant while it lives), the chapter line
+  /// of the call that first showed it, its text as written (empty for a shape) and the corners
+  /// of its bounds at that instant.
+  record shown { id: u32, place: location, text: string, low: point, high: point }
+  /// What was on screen at the end of one animation: the texts (`Text`, not code or
+  /// formulas), one for each text object, and the dashed shapes.
+  record instant { texts: list<shown>, dashed: list<shown> }
+  /// What was on screen while one paragraph played: its instants in order, each one time.
+  record screen { instants: list<instant> }
 
   enum rate-func { linear, smooth, rush-into, rush-from, slow-into, double-smooth, there-and-back }
 

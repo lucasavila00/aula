@@ -1,6 +1,6 @@
-//! What is on screen while each paragraph plays: the texts and the dashed shapes. The
-//! engine records these facts after every animation of the render pass; a framework's
-//! paragraph check gives them a meaning.
+//! What is on screen while each paragraph plays: the texts and the dashed shapes after each
+//! animation. The engine records these facts after every animation of the render pass; a
+//! framework's paragraph check gives them a meaning.
 
 use aula_core::{Mob, P};
 
@@ -10,25 +10,33 @@ use crate::text::Place;
 /// One object on screen.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Shown {
+    /// An identity of the object while it lives: the same object has the same id in every
+    /// instant.
+    pub id: usize,
     /// The chapter line of the call that first showed it in the chapter.
     pub place: Place,
     /// The text as written (empty for a shape).
     pub text: String,
-    /// The lower-left corner of its bounds when the paragraph first showed it.
+    /// The lower-left corner of its bounds at that instant.
     pub low: P,
     /// The upper-right corner of those bounds.
     pub high: P,
 }
 
-/// What was on screen while one paragraph played.
+/// What was on screen at the end of one animation.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Screen {
-    /// The texts (Manim `Text`, not code or formulas), one for each distinct text.
+pub struct Instant {
+    /// The texts (Manim `Text`, not code or formulas), one for each text object.
     pub texts: Vec<Shown>,
     /// The dashed shapes (Manim `DashedVMobject` and `DashedLine`).
     pub dashed: Vec<Shown>,
-    /// The ids of the dashed shapes, to record each one time.
-    dashed_ids: Vec<usize>,
+}
+
+/// What was on screen while one paragraph played.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Screen {
+    /// The instants in order. An instant that is the same as the one before it is not repeated.
+    pub instants: Vec<Instant>,
 }
 
 /// A dashed shape that a viewer can see.
@@ -50,26 +58,26 @@ impl Chapter {
             .into_iter()
             .filter(|m| !chrome.contains(&m.id()) && is_dashed(m))
             .collect();
+        let place = self.layout.place.clone();
+        let mut shown = |m: &Mob, text: String| {
+            let first = self.first_shown.entry((m.id(), text.clone())).or_insert(place.clone());
+            let (low, high) = m.bounds().unwrap_or(([0.0, 0.0], [0.0, 0.0]));
+            Shown { id: m.id(), place: first.clone(), text, low, high }
+        };
+        let instant = Instant {
+            texts: texts
+                .iter()
+                .filter(|t| t.class_name() == "Text")
+                .map(|t| shown(t, t.content()))
+                .collect(),
+            dashed: dashed.iter().map(|d| shown(d, String::new())).collect(),
+        };
         if self.screens.len() <= index {
             self.screens.resize_with(index + 1, Screen::default);
         }
-        let place = self.layout.place.clone();
-        for t in texts.iter().filter(|t| t.class_name() == "Text") {
-            let text = t.content();
-            let first = self.first_shown.entry(format!("text|{text}")).or_insert(place.clone());
-            let screen = &mut self.screens[index];
-            if !screen.texts.iter().any(|s| s.text == text) {
-                screen.texts.push(shown(t, first.clone(), text));
-            }
-        }
-        for d in &dashed {
-            let first =
-                self.first_shown.entry(format!("dashed|{}", d.id())).or_insert(place.clone());
-            let screen = &mut self.screens[index];
-            if !screen.dashed_ids.contains(&d.id()) {
-                screen.dashed_ids.push(d.id());
-                screen.dashed.push(shown(d, first.clone(), String::new()));
-            }
+        let instants = &mut self.screens[index].instants;
+        if instants.last() != Some(&instant) {
+            instants.push(instant);
         }
     }
 
@@ -79,9 +87,4 @@ impl Chapter {
         out.resize_with(self.written.paragraphs.len(), Screen::default);
         out
     }
-}
-
-fn shown(m: &Mob, place: Place, text: String) -> Shown {
-    let (low, high) = m.bounds().unwrap_or(([0.0, 0.0], [0.0, 0.0]));
-    Shown { place, text, low, high }
 }
