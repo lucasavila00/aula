@@ -310,8 +310,13 @@ interface engine {
   // text rules (pure)
   /// `# title`, then each chapter's script with its chapter lines: for people to read.
   script-markdown: func(title: string, texts: list<chapter-text>) -> string;
-  /// The narration script (JSON text): the title, then each chapter's heading and paragraphs.
-  narration-script: func(title: string, texts: list<chapter-text>) -> string;
+  /// What a cue of the narration script is: it sets the speed and the pauses.
+  enum cue-kind { title, heading, paragraph }
+  /// One cue of the narration script: its text, its kind and the chapter line (`file:line`) of
+  /// its heading or paragraph (none for the title).
+  record script-cue { text: string, kind: cue-kind, place: option<string> }
+  /// The narration script: the title, then each chapter's heading and paragraphs.
+  narration-script: func(title: string, texts: list<chapter-text>) -> list<script-cue>;
   storyboard-view: func(header: string, texts: list<chapter-text>) -> string;
   check: func(texts: list<chapter-text>, narration-json: string) -> result<list<diagnostic>, diagnostic>;
   narration-length: func(seconds: f64) -> string;

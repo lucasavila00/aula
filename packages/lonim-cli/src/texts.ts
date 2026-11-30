@@ -66,11 +66,11 @@ export async function writeScript(
   project: Project,
   chapters?: readonly ChapterText[],
 ): Promise<string> {
-  const json = capabilities.engine.narrationScript(
+  const cues = capabilities.engine.narrationScript(
     project.title,
     chapters ?? (await texts(capabilities, workspace, project)),
   );
-  return writeOutput(capabilities, project, "script.json", json);
+  return writeOutput(capabilities, project, "script.json", JSON.stringify({ cues }));
 }
 
 /** The script for review, with the chapter line of each heading and paragraph. */

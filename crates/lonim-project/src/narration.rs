@@ -7,8 +7,7 @@ use lonim_engine::ChapterText;
 use serde::{Deserialize, Serialize};
 
 /// What a cue of the narration script is: it sets the speed and the pauses.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     /// The project title (the title card).
     Title,
@@ -19,7 +18,7 @@ pub enum Kind {
 }
 
 /// One cue of the narration script.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Line {
     /// The spoken text.
     pub text: String,

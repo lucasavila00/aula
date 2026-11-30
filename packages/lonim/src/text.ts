@@ -2,11 +2,13 @@
 // view, check, timeline, narration estimate, and the one diagnostic text format.
 import { engine } from "./generated/lonim.js";
 import type { Diagnostic, Location, ChapterText } from "./generated/interfaces/lonim-engine-types.js";
+import type { ScriptCue } from "./generated/interfaces/lonim-engine-engine.js";
 import { call } from "./errors.ts";
 
 export type { Diagnostic, Location, ChapterText };
 export type { Frame, Move, ParagraphText, Related, Say, Severity } from "./generated/interfaces/lonim-engine-types.js";
-export type { Theme } from "./generated/interfaces/lonim-engine-engine.js";
+
+export type { CueKind, ScriptCue, Theme } from "./generated/interfaces/lonim-engine-engine.js";
 
 /** `# <title>` and each chapter's Markdown, with the chapter line of each heading and paragraph:
  * for people to read. */
@@ -14,9 +16,8 @@ export function scriptMarkdown(title: string, texts: readonly ChapterText[]): st
   return engine.scriptMarkdown(title, [...texts]);
 }
 
-/** The narration script (JSON text): `{"cues": [{"text", "kind", "place"}]}`, the title, then
- * each chapter's heading and paragraphs. */
-export function narrationScript(title: string, texts: readonly ChapterText[]): string {
+/** The narration script: the title, then each chapter's heading and paragraphs. */
+export function narrationScript(title: string, texts: readonly ChapterText[]): ScriptCue[] {
   return engine.narrationScript(title, [...texts]);
 }
 

@@ -8,13 +8,9 @@
 
 import type { Capability } from "@beff/diy";
 
-import type { NarratorLike } from "../capabilities.ts";
+import type { ScriptCue } from "@beff/lonim/text";
 
-/** One cue of the engine's narration script. */
-export interface ScriptCue {
-  text: string;
-  kind: "title" | "heading" | "paragraph";
-}
+import type { NarratorLike } from "../capabilities.ts";
 
 /** The engine's narration script (`narrationScript`). */
 export interface NarrationScript {

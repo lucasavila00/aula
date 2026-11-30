@@ -99,7 +99,7 @@ function localProject(definition: Engine.ProjectDefinition, theme: Theme): Local
         return run.value;
       });
       return {
-        script: Parsers.NarrationScript.parse(JSON.parse(narrationScript(definition.title, chapters))),
+        script: { cues: narrationScript(definition.title, chapters) },
         estimate: Parsers.Estimate.parse(JSON.parse(estimateNarration(definition.title, chapters))),
       };
     },

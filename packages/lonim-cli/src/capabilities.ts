@@ -6,7 +6,7 @@ import type { Capability } from "@beff/diy";
 import type { spawn } from "node:child_process";
 import type * as fsPromises from "node:fs/promises";
 
-import type { Diagnostic, ChapterText } from "@beff/lonim/text";
+import type { Diagnostic, ChapterText, ScriptCue } from "@beff/lonim/text";
 import type { Project } from "./project.ts";
 
 /** The file operations the tools use: a subset of `node:fs/promises`. */
@@ -76,8 +76,8 @@ export type RunnerCapability = Capability<"runner", RunnerLike>;
 export interface EngineLike {
   /** `# <title>` and each chapter's Markdown, with the chapter line of each heading and paragraph. */
   scriptMarkdown(title: string, texts: readonly ChapterText[]): string;
-  /** The narration script (JSON text) that `narrate.py` speaks. */
-  narrationScript(title: string, texts: readonly ChapterText[]): string;
+  /** The narration script that `narrate.py` speaks. */
+  narrationScript(title: string, texts: readonly ChapterText[]): ScriptCue[];
   storyboardView(header: string, texts: readonly ChapterText[]): string;
   /** The engine's rules on the texts against a narration (JSON text). */
   check(texts: readonly ChapterText[], narrationJson: string): Diagnostic[];

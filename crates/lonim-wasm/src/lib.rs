@@ -626,7 +626,7 @@ impl Guest for Component {
     fn narration_script(
         title: String,
         texts: Vec<bindings::lonim::engine::types::ChapterText>,
-    ) -> String {
+    ) -> Vec<bindings::exports::lonim::engine::engine::ScriptCue> {
         text::narration_script(title, texts)
     }
     fn storyboard_view(
