@@ -8,8 +8,9 @@ import type { UserConfig } from "vite";
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
 /** A build of the app from the package in `root` (its index.html and entry file) into
- * `outDir`. The engine is its own entry chunk, `assets/aula.js`, so the workspace's bundles
- * import the very module the page runs (src/build/bundle.ts). Its `node:util` import resolves
+ * `outDir`. The engine and the framework package are entry chunks of their own,
+ * `assets/aula.js` and `assets/aula-method.js`, so the workspace's bundles import the very
+ * modules the page runs (@beff/aula-cli's src/bundle.ts). Its `node:util` import resolves
  * to the browser's getCallSites (src/build/callsites.ts). One Tailwind CSS build, from
  * src/app.css. */
 export function appBuild(options: { root: string; outDir: string; base: string }): UserConfig {
@@ -25,10 +26,17 @@ export function appBuild(options: { root: string; outDir: string; base: string }
       target: "es2024",
       chunkSizeWarningLimit: 4096,
       rollupOptions: {
-        input: { index: `${options.root}/index.html`, aula: here("../aula/src/index.ts") },
+        input: {
+          index: `${options.root}/index.html`,
+          aula: here("../aula/src/index.ts"),
+          "aula-method": here("../aula-method/src/index.ts"),
+        },
         preserveEntrySignatures: "exports-only",
         output: {
-          entryFileNames: (chunk) => (chunk.name === "aula" ? "assets/aula.js" : "assets/[name]-[hash].js"),
+          entryFileNames: (chunk) =>
+            chunk.name === "aula" || chunk.name === "aula-method"
+              ? `assets/${chunk.name}.js`
+              : "assets/[name]-[hash].js",
         },
       },
     },

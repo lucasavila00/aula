@@ -1,11 +1,17 @@
 // The page's markup, the same in both builds: the list of videos (with the files module's
-// controls in `.workspace`), the player, the chapters, the status line and the settings.
+// controls in `.workspace`, and the button that opens a project zip), the player, the chapters,
+// the status line and the settings.
 
 export const MARKUP = `
     <nav>
       <h1>Aula videos</h1>
       <button class="open-settings text-[#0b57d0]">Settings</button>
       <div class="workspace px-2"></div>
+      <div class="zip px-2">
+        <button class="open-zip text-[#0b57d0]">Open a .zip file</button>
+        <input type="file" accept=".zip,application/zip" hidden />
+        <p class="mx-1 my-1 text-sm text-[#6e6e73]">Or drop a .zip file made by <code>aula bundle</code> on this page.</p>
+      </div>
       <p class="muted" hidden>No videos yet.</p>
       <ul></ul>
     </nav>

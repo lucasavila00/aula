@@ -11,7 +11,7 @@ import type { SpeakRequest } from "./web/types.ts";
 
 /** The "aula" field of a workspace's package.json; paths relative to that folder. */
 interface AulaConfig {
-  /** The entry module: its default export lists the projects. */
+  /** The entry module: its default export lists the projects, or is one project. */
   entry: string;
   /** The module (specifier, resolved from this folder) whose `theme` export styles the chrome. */
   theme: string;

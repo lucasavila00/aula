@@ -1,6 +1,8 @@
 // The app, the same in both builds: the player and its page, the in-browser build of the
 // workspace's videos, and the settings page. `runApp` takes the browser's services
-// (src/browser.ts), the build's default settings and the entry's files module.
+// (src/browser.ts), the build's default settings and the entry's files module. A project zip
+// that the viewer drops or opens (src/zip.ts) takes the place of the module's files, until the
+// module's files change.
 
 import { Capabilities } from "@beff/diy";
 import type { Either } from "@beff/aula/errors";
@@ -24,6 +26,7 @@ import { createPlayer } from "./player.ts";
 import { currentSettings, type NarratorSetting, type Settings, type SettingsStorage } from "./settings.ts";
 import { wireSettings } from "./settings-view.ts";
 import { Page } from "./view.ts";
+import { zipFiles } from "./zip.ts";
 
 /** The browser's services (src/browser.ts). */
 export interface Services {
@@ -72,13 +75,16 @@ export function runApp(services: Services, defaults: Settings, files: FilesModul
     audio: services.audio,
     narrator: narration.narrator,
   });
+  /** The zip that the viewer opened last, in place of the module's files. */
+  let opened: FilesLike | null = null;
+  const current = (): FilesLike | null => opened ?? files.files();
   const built = localVideos(
     Capabilities.extend(
       capabilities,
       Capabilities.create<ChapterStoreCapability | WorkspaceCapability>({
         workspace: {
           projects: async () => {
-            const workspace = files.files();
+            const workspace = current();
             return workspace ? services.projects(workspace) : { _tag: "Right", right: [] };
           },
         },
@@ -105,7 +111,8 @@ export function runApp(services: Services, defaults: Settings, files: FilesModul
     if (moment) page.render(moment);
   };
   services.frame(tick);
-  const list = async (): Promise<void> => {
+  /** Lists the videos; with `play`, plays the video when there is only one. */
+  const list = async (play = false): Promise<void> => {
     const videos = await all.videos.list();
     if (videos._tag === "Left") {
       page.fail(`The videos could not load: ${videos.left}`);
@@ -114,6 +121,8 @@ export function runApp(services: Services, defaults: Settings, files: FilesModul
     page.videos(videos.right, (slug) => {
       player.choose(slug);
     });
+    const [only, ...more] = videos.right;
+    if (play && only !== undefined && more.length === 0) page.pick(only.slug);
   };
   wireSettings(
     document,
@@ -128,26 +137,60 @@ export function runApp(services: Services, defaults: Settings, files: FilesModul
   // After an edit, the builds make their chapters again.
   const watched = new WeakSet<FilesLike>();
   const watch = (): void => {
-    const current = files.files();
-    if (!current || watched.has(current)) return;
-    watched.add(current);
-    current.watch(() => {
-      if (files.files() === current) built.refresh();
+    const now = current();
+    if (!now || watched.has(now)) return;
+    watched.add(now);
+    now.watch(() => {
+      if (current() === now) built.refresh();
     });
+  };
+  const open = async (bytes: Uint8Array): Promise<void> => {
+    opened = zipFiles(bytes);
+    page.recover();
+    await list(true);
   };
   const workspace = document.querySelector("nav .workspace");
   if (workspace instanceof HTMLElement) {
-    files.mount?.(
-      workspace,
-      () => {
+    files.mount?.(workspace, {
+      changed: () => {
+        opened = null;
         watch();
         void list();
       },
-      (message) => {
+      fail: (message) => {
         page.fail(message);
       },
-    );
+      open,
+    });
   }
+  wireZip(document, open);
   watch();
   void list();
+}
+
+/** The file button and the drop of a zip on the page: each calls `open`. An error goes up to
+ * the page's error listener, which shows it. */
+function wireZip(document: Document, open: (bytes: Uint8Array) => Promise<void>): void {
+  const input = document.querySelector("nav .zip input");
+  const button = document.querySelector("nav .open-zip");
+  if (!(input instanceof HTMLInputElement) || !(button instanceof HTMLButtonElement)) return;
+  const read = async (file: File): Promise<void> => {
+    await open(new Uint8Array(await file.arrayBuffer()));
+  };
+  button.addEventListener("click", () => {
+    input.click();
+  });
+  input.addEventListener("change", () => {
+    const file = input.files?.[0];
+    input.value = "";
+    if (file) void read(file);
+  });
+  document.addEventListener("dragover", (event) => {
+    event.preventDefault();
+  });
+  document.addEventListener("drop", (event) => {
+    event.preventDefault();
+    const file = event.dataTransfer?.files[0];
+    if (file) void read(file);
+  });
 }

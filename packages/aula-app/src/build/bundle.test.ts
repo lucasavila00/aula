@@ -1,15 +1,11 @@
 import * as esbuild from "esbuild-wasm";
 import { describe, expect, test } from "vitest";
 
-import type { FilesLike } from "../capabilities.ts";
-import { type Bundle, bundle, resolvePackage, type Tree } from "./bundle.ts";
+import { type Bundle, bundle, resolvePackage, type Tree } from "@beff/aula-cli/src/bundle.ts";
 import { original, registerSourceMap } from "./callsites.ts";
 
 /** A checkout in memory. */
-const tree = (
-  files: Record<string, string>,
-  folders: Record<string, string[]> = {},
-): Tree & Pick<FilesLike, "list"> => ({
+const tree = (files: Record<string, string>, folders: Record<string, string[]> = {}): Tree => ({
   read: (path) => Promise.resolve(files[path] ?? null),
   list: (folder) => Promise.resolve(folders[folder] ?? []),
 });
@@ -35,7 +31,7 @@ const files = {
 async function bundled(t: Tree, entry: string): Promise<Bundle> {
   const out = await bundle(esbuild, t, entry, imports);
   expect(out._tag).toBe("Right");
-  return out._tag === "Right" ? out.right : { code: "", map: "" };
+  return out._tag === "Right" ? out.right : { code: "", map: "", inputs: [] };
 }
 
 const imports = { "@beff/aula": "https://pages.test/assets/aula.js", "example-kit": "blob:https://pages.test/kit" };
@@ -50,6 +46,7 @@ describe("bundle", () => {
     for (const file of ["shared/helper.ts", "videos/first.ts", "videos/index.ts"]) {
       expect(out.map).toContain(`"tree:${file}"`);
     }
+    expect(out.inputs.toSorted()).toEqual(["shared/helper.ts", "videos/first.ts", "videos/index.ts"]);
   });
 
   test("maps a bundle place back to the original file, line and column", async () => {

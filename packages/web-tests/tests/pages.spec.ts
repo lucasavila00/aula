@@ -5,12 +5,13 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { EXAMPLES } from "../examples.ts";
 
-// The GitHub Pages build, served as static files. Before the viewer opens a folder, the page
-// lists the examples that ship with the build, and narrates and plays them as any project. Then
-// the viewer opens a workspace folder and the page builds and plays its videos by itself. The
-// folder is this repository's examples and kit, copied into the origin private file system (the
-// folder picker returns it). CI has no WebGPU: the settings choose a narration
-// server, and a fake one answers with silence and even word times.
+// The GitHub Pages build, served as static files. The page lists the examples, project zips that
+// the build makes with `aula bundle`, and opens one as any zip: it narrates and plays it. A zip
+// opens also with the file button and from a link (`?src=`, after one click). Then the viewer
+// opens a workspace folder and the page builds and plays its videos by itself. The folder is
+// this repository's examples and kit, copied into the origin private file system (the folder
+// picker returns it). CI has no WebGPU: the settings choose a narration server, and a fake one
+// answers with silence and even word times.
 test.describe.configure({ mode: "serial" });
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -24,6 +25,9 @@ const spoken: string[] = [];
 
 /** The examples of the build (packages/aula-web-pages/src/examples.ts), by title. */
 const BUILT_IN = ["From Chapter Module to Video", "Two Columns", "Equity Formula"];
+
+/** A zip that the Pages build made with `aula bundle`. */
+const ZIP = join(ROOT, "packages/aula-web-pages/dist/examples/equity-formula.zip");
 
 /** The files of `folder` (followed through links), as paths from the repository root. */
 function files(folder: string, keep: (path: string) => boolean, as = folder): { path: string; text: string }[] {
@@ -101,13 +105,12 @@ test.afterAll(async () => {
   await page.close();
 });
 
-test("with no folder, the page lists the examples, narrates one and plays it", async () => {
-  await expect(page.locator("nav ul button")).toHaveCount(BUILT_IN.length);
-  for (const title of BUILT_IN) {
-    await expect(page.locator("nav ul button", { hasText: title }).first()).toBeVisible();
-  }
+test("the page lists the examples; one click opens an example's zip, narrates it and plays it", async () => {
+  const examples = page.getByRole("group", { name: "Examples" }).getByRole("button");
+  await expect(examples).toHaveText(BUILT_IN);
   await expect(page.getByRole("button", { name: "Open your own folder" })).toBeVisible();
-  await page.locator("nav ul button", { hasText: "Two Columns" }).first().click();
+  await examples.filter({ hasText: "Two Columns" }).click();
+  await expect(page.locator("nav ul button")).toHaveText(["Two Columns"]);
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(1);
@@ -116,7 +119,18 @@ test("with no folder, the page lists the examples, narrates one and plays it", a
   expect(spoken).not.toEqual([]);
 });
 
-test("opening a folder replaces the examples with its projects", async () => {
+test("a zip made by aula bundle opens with the file button, and plays to its end", async () => {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Open a .zip file" }).click();
+  await (await chooser).setFiles(ZIP);
+  await expect(page.locator("nav ul button")).toHaveText(["Equity Formula"]);
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 60_000 });
+  await expect(page.getByRole("alert")).toBeHidden();
+  await expect(page.locator(".stage svg path").first()).toBeAttached();
+});
+
+test("opening a folder lists its projects in place of the zip", async () => {
   await page.getByRole("button", { name: "Open your own folder" }).click();
   for (const example of EXAMPLES) {
     await expect(page.locator("nav ul button", { hasText: example.title }).first()).toBeVisible();
@@ -172,6 +186,17 @@ test("an edit in the folder: the page builds the changed chapter again", async (
     await writable.close();
   });
   await expect(chapters.nth(1)).toContainText("edited", { timeout: 30_000 });
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(page.getByRole("alert")).toBeHidden();
+});
+
+test("a link with ?src= names the host, and opens its zip after one click", async () => {
+  await page.goto("/?src=examples/two-columns.zip");
+  const open = page.getByRole("button", { name: "Open the video from 127.0.0.1:8766" });
+  await expect(open).toBeVisible();
+  await expect(page.locator("nav ul button")).toHaveCount(0);
+  await open.click();
+  await expect(page.locator("nav ul button")).toHaveText(["Two Columns"]);
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
 });
