@@ -28,7 +28,9 @@ mod bindings {
     export!(Component with_types_in self);
 }
 
-use bindings::exports::lonim::engine::engine::{AnimationBorrow, Guest, GuestAnimation, RateFunc};
+use bindings::exports::lonim::engine::engine::{
+    AnimationBorrow, Glyph, Guest, GuestAnimation, RateFunc,
+};
 use bindings::lonim::engine::types::Diagnostic;
 
 pub(crate) use convert::err;
@@ -254,6 +256,9 @@ impl Guest for Component {
         bold: bool,
     ) -> Result<mobject::Handle, Diagnostic> {
         mobject::text(content, size, c, bold)
+    }
+    fn tex(name: String, parts: Vec<Vec<Glyph>>, c: String) -> Result<mobject::Handle, Diagnostic> {
+        mobject::tex(name, parts, c)
     }
     fn v_group(children: Vec<mobject::Borrow<'_>>) -> mobject::Handle {
         mobject::wrap(Mob::group(children.iter().map(mobject::of)))
@@ -486,6 +491,31 @@ impl Guest for Component {
             &mobject::of(&m),
             &mobject::of(&t),
         ))
+    }
+    fn transform_matching(
+        source: mobject::Borrow<'_>,
+        target: mobject::Borrow<'_>,
+        source_keys: Vec<String>,
+        target_keys: Vec<String>,
+    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        let (s, t) = (mobject::of(&source), mobject::of(&target));
+        for (param, m, keys) in [("source", &s, &source_keys), ("target", &t, &target_keys)] {
+            let n = m.children().len();
+            if keys.len() != n {
+                return Err(wrong(
+                    "TransformMatchingTex",
+                    &format!("the keys of {param}"),
+                    &format!("one for each of its {n} parts"),
+                    format!("{} keys", keys.len()),
+                ));
+            }
+        }
+        Ok(AnimationRes::handle(lonim_core::anim::transform_matching(
+            &s,
+            &t,
+            &source_keys,
+            &target_keys,
+        )))
     }
     fn fade_in(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
         AnimationRes::handle(lonim_core::anim::fade_in(&mobject::of(&m)))

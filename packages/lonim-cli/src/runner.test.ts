@@ -37,6 +37,10 @@ test("a misspelled name on m suggests the near one", async () => {
   await expect(rendered[6]).toMatchFileSnapshot("fixtures/errors/misspelled-name.diagnostic.txt");
 });
 
+test("LaTeX that does not parse names the part at the scene line", async () => {
+  await expect(rendered[7]).toMatchFileSnapshot("fixtures/errors/bad-latex.diagnostic.txt");
+});
+
 test("an error while the entry module loads names the module line", async () => {
-  await expect(rendered[7]).toMatchFileSnapshot("fixtures/broken/diagnostic.txt");
+  await expect(rendered[8]).toMatchFileSnapshot("fixtures/broken/diagnostic.txt");
 });
