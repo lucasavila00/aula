@@ -70,7 +70,7 @@ impl GuestPlayer for PlayerResource {
 mod tests {
     use super::*;
 
-    /// `examples/two-columns` chapter 1 as Lottie (18 s at 15 fps).
+    /// `projects/two-columns` chapter 1 as Lottie (18 s at 15 fps).
     const TWO_COLUMNS: &[u8] = include_bytes!("../fixtures/two-columns.json");
 
     #[test]

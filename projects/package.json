@@ -2,7 +2,7 @@
   "name": "example-videos",
   "private": true,
   "type": "module",
-  "description": "Example videos for aula: one full project (projects/) and small, fast examples (examples/), listed by index.ts.",
+  "description": "Example videos for aula: one folder for each project, listed by index.ts. The kit is its own package, in kit/.",
   "scripts": {
     "typecheck": "tsc --noEmit -p ."
   },

@@ -31,7 +31,7 @@ importers:
         version: 26.6.11
       example-kit:
         specifier: workspace:*
-        version: link:packages/example-kit
+        version: link:projects/kit
       knip:
         specifier: ^6.49.0
         version: 6.49.0
@@ -170,27 +170,27 @@ importers:
         version: link:../aula
       example-kit:
         specifier: workspace:*
-        version: link:../example-kit
-
-  packages/example-kit:
-    dependencies:
-      '@beff/aula':
-        specifier: workspace:*
-        version: link:../aula
-      '@beff/aula-method':
-        specifier: workspace:*
-        version: link:../aula-method
-
-  packages/example-videos:
-    dependencies:
-      '@beff/aula':
-        specifier: workspace:*
-        version: link:../aula
-      example-kit:
-        specifier: workspace:*
-        version: link:../example-kit
+        version: link:../../projects/kit
 
   packages/web-tests: {}
+
+  projects:
+    dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../packages/aula
+      example-kit:
+        specifier: workspace:*
+        version: link:kit
+
+  projects/kit:
+    dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../../packages/aula
+      '@beff/aula-method':
+        specifier: workspace:*
+        version: link:../../packages/aula-method
 
 packages:
 

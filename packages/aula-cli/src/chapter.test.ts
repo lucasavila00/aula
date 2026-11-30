@@ -63,7 +63,7 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
         "hint": "shorten the plays before this say, or split the say at the word where its move starts",
         "location": {
           "col": 33,
-          "file": "packages/example-videos/examples/two-columns/a-bank-in-two-columns.ts",
+          "file": "projects/two-columns/a-bank-in-two-columns.ts",
           "line": 21,
         },
         "message": "the move of this say starts 1.0s after its first word",
@@ -72,7 +72,7 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
             "label": "late play",
             "location": {
               "col": 7,
-              "file": "packages/example-videos/examples/two-columns/a-bank-in-two-columns.ts",
+              "file": "projects/two-columns/a-bank-in-two-columns.ts",
               "line": 24,
             },
           },

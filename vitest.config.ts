@@ -4,7 +4,7 @@ import { defineConfig } from "vitest/config";
 // (.oxlintrc.json): tests pass plain fake DIY capabilities.
 export default defineConfig({
   test: {
-    include: ["packages/*/**/*.test.ts"],
+    include: ["packages/*/**/*.test.ts", "projects/**/*.test.ts"],
     exclude: ["**/node_modules/**", "packages/web-tests/**", "**/dist/**"],
   },
 });
