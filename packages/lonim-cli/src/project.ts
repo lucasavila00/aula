@@ -8,14 +8,14 @@
 // to the workspace root; the CLI runs from it.
 //
 // A command names a project by the slug of its title or by its index in the entry's list.
-// Chapter 0, the title card, has no scene: its heading is the project title. All outputs of a
+// Chapter 0, the title card, has no chapter: its heading is the project title. All outputs of a
 // project go to `<output>/<slug>/`.
 
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import type { ProjectDefinition, SceneDefinition } from "@beff/lonim";
+import type { ProjectDefinition, ChapterDefinition } from "@beff/lonim";
 import { chapterNames, slugOf } from "@beff/lonim/run";
 import type { FsCapability } from "./capabilities.ts";
 import { Parsers } from "./parsers.ts";
@@ -46,17 +46,17 @@ export interface Project {
   article: string;
   /** The storyboard header. */
   storyboard: string;
-  /** The module of each chapter scene, chapter 1 first. */
-  scenes: string[];
+  /** The file of each chapter module, chapter 1 first. */
+  modules: string[];
   /** The chapter names in narration order: the title card, then `NN-<heading slug>`. */
   names: string[];
   /** The output folder `<output>/<slug>`. */
   output: string;
 }
 
-/** A project of an imported entry module: with its chapter scenes, chapter 1 first. */
+/** A project of an imported entry module: with its chapters, chapter 1 first. */
 export interface LoadedProject extends Project {
-  chapters: readonly SceneDefinition[];
+  chapters: readonly ChapterDefinition[];
 }
 
 /** True when `file` exists. */
@@ -132,7 +132,7 @@ export function projectsOf(
       title: d.title,
       article: d.article,
       storyboard: d.storyboard,
-      scenes: d.chapters.map((s) => s.place.file),
+      modules: d.chapters.map((c) => c.place.file),
       chapters: d.chapters,
       names: chapterNames(d),
       output: path.join(workspace.output, slug),

@@ -1,6 +1,6 @@
 [package]
 name = "lonim-lottie"
-description = "A chapter scene run to Lottie JSON, with the layout checks."
+description = "A chapter run to Lottie JSON, with the layout checks."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

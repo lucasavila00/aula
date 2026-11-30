@@ -30,7 +30,7 @@ use crate::mobject::{Mob, Style};
 use crate::path::Path;
 use crate::rate::{Rate, linear, smooth, there_and_back};
 
-/// The scene's list of top-level objects, in drawing order (Manim's `Scene.mobjects`).
+/// The stage: the list of top-level objects, in drawing order (Manim's `Scene.mobjects`).
 #[derive(Default, Debug)]
 pub struct Stage {
     /// Top-level objects.

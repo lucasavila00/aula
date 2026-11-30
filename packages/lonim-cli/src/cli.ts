@@ -95,7 +95,7 @@ async function main(argv: readonly string[]): Promise<number> {
     await serve(Capabilities.extend(capabilities, web), { workspace, ...webOptions(args), stop: stop.signal });
     return 0;
   }
-  // The runner of this workspace's scenes, in this process.
+  // The runner of this workspace's chapters, in this process.
   const all = Capabilities.extend(
     capabilities,
     Capabilities.create<RunnerCapability>({

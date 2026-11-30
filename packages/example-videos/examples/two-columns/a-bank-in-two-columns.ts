@@ -1,13 +1,11 @@
-import { m, defineScene } from "@beff/lonim";
+import { m, defineChapter } from "@beff/lonim";
 import { kit } from "example-kit";
 const README = "packages/lonim/README.md";
 
-export default defineScene(
-  {
-    heading: "A bank in two columns",
-    metaphor: "the bank as a two-column balance sheet.",
-  },
-  (s) => {
+export default defineChapter({
+  heading: "A bank in two columns",
+  metaphor: "the bank as a two-column balance sheet.",
+  body: (c) => {
     const LOANS = [kit.row("loans", 60, kit.ASSET)];
     const DEPOSITS = [kit.row("deposits", 45, kit.LIAB)];
 
@@ -18,28 +16,28 @@ export default defineScene(
       gap: 0.5,
       headers: false,
     });
-    s.add(sheet);
+    c.add(sheet);
 
-    kit.paragraph(s, {
+    kit.paragraph(c, {
       sources: [README],
       mechanism: "what a bank owns stands on the left, what it owes on the right.",
       labels: ["loans", "deposits", "equity"],
     });
-    s.say("A bank owns loans. On the other side,");
-    s.show("the loans block rises on the left, matched by gold equity on the right");
-    s.play(sheet.to({ assets: LOANS }), { runTime: 0.8 });
-    s.say("it owes deposits.");
-    s.show("a deposits block slides under the equity, which shrinks to the gap above it");
-    s.play(sheet.to({ assets: LOANS, liabilities: DEPOSITS }), { runTime: 0.8 });
+    c.say("A bank owns loans. On the other side,");
+    c.show("the loans block rises on the left, matched by gold equity on the right");
+    c.play(sheet.to({ assets: LOANS }), { runTime: 0.8 });
+    c.say("it owes deposits.");
+    c.show("a deposits block slides under the equity, which shrinks to the gap above it");
+    c.play(sheet.to({ assets: LOANS, liabilities: DEPOSITS }), { runTime: 0.8 });
 
-    kit.paragraph(s, {
+    kit.paragraph(c, {
       sources: ["recap"],
       mechanism: "equity is the difference between the columns.",
       labels: ["loans", "deposits", "equity"],
     });
-    s.say("So");
-    s.say("equity is the gap between them.");
-    s.show("the gold equity block pulses");
-    s.play(m.Indicate(sheet.block("equity")), { runTime: 0.8 });
+    c.say("So");
+    c.say("equity is the gap between them.");
+    c.show("the gold equity block pulses");
+    c.play(m.Indicate(sheet.block("equity")), { runTime: 0.8 });
   },
-);
+});

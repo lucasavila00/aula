@@ -1,9 +1,10 @@
 // The engine's API in Manim CE's form (class names kept, snake_case names in
 // camelCase, Manim's defaults, keyword arguments in one last options object), over the jco
 // bindings of the WebAssembly component (engine/generated, from crates/lonim-wasm/wit).
-// Besides signatures and defaults it holds only what the design puts here: defineScene and
-// runScene, options/component/fail, the `.animate` builder and the callback table (host.ts).
-// index.ts exports it: the Manim names on the namespace `m` (manim.ts), and defineScene.
+// Besides signatures and defaults it holds only what the design puts here: defineProject,
+// defineChapter and the run functions, options/component/fail, the `.animate` builder and the
+// callback table (host.ts). index.ts exports it: the Manim names on the namespace `m`
+// (manim.ts), defineProject and defineChapter.
 import { getCallSites } from "node:util";
 
 import { type BeffParser, printErrors } from "@beff/client";
@@ -13,7 +14,7 @@ import type {
   Animation as RawAnimation,
   Mobject as RawMobject,
   RateFunc,
-  Scene as RawScene,
+  Chapter as RawChapter,
   Theme,
   Tracker as RawTracker,
   ArrowOptions,
@@ -587,7 +588,7 @@ function builder(m: Mobject): AnimationBuilder {
   return self;
 }
 
-/** Animations as `s.play` and the groups take them: arrays flatten. */
+/** Animations as `c.play` and the groups take them: arrays flatten. */
 export type Animations = Animation | readonly Animations[];
 
 function animationOf(label: string, v: unknown, at: string): RawAnimation {
@@ -608,7 +609,7 @@ function animationOf(label: string, v: unknown, at: string): RawAnimation {
     v === undefined
       ? "an undefined value: did the function that makes it forget to return it?"
       : v instanceof Mobject
-        ? "a Mobject is not an animation: wrap it, for example m.FadeIn(mob) or m.Create(mob), or use s.add(mob)"
+        ? "a Mobject is not an animation: wrap it, for example m.FadeIn(mob) or m.Create(mob), or use c.add(mob)"
         : "pass animations made by m.FadeIn, m.Create, mob.animate, a component's to(), …";
   return wrong(label, `${at} must be an Animation or an array of them; got ${describe(v)}`, hint);
 }
@@ -1197,7 +1198,7 @@ export function fail(code: string, message: string, choices?: { got: string; all
 type Widen<V> = V extends number ? number : V;
 
 /** An options interface with each Beff number format (such as a kit's `FiniteNumber`) widened
- * to `number`: the type of a component's options argument and defaults, so that a scene passes
+ * to `number`: the type of a component's options argument and defaults, so that a chapter passes
  * plain numbers and the parser checks them. */
 export type Plain<T> = { [K in keyof T]: Widen<T[K]> };
 
@@ -1234,7 +1235,7 @@ export function options<T extends object>(
 const PROBED = new Set(["then", "toJSON", "inspect", "constructor"]);
 
 /** A component: `methods` first, then the Mobject methods of `mobject` (its group), which is
- * also what `s.add(component)` and every Mobject argument receive. Reading a property in
+ * also what `c.add(component)` and every Mobject argument receive. Reading a property in
  * neither is an error (E-KIT-UNKNOWN-NAME) with the near names. */
 export function component<T extends object>(name: string, mobject: Mobject, methods: T): T & Mobject {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the Proxy forwards every Mobject member to `mobject`
@@ -1269,24 +1270,26 @@ export function component<T extends object>(name: string, mobject: Mobject, meth
   }) as T & Mobject;
 }
 
-// --- scenes ----------------------------------------------------------------------------
+// --- chapters --------------------------------------------------------------------------
 
-/** The chapter header: the heading (spoken first) and the one recurring picture. */
-export interface Chapter {
-  heading: string;
-  metaphor: string;
-}
-
-const SCENE = Symbol("lonim.scene");
-/** The scene method that the runner calls after the body: not part of the scene API. */
+const CHAPTER = Symbol("lonim.chapter");
+/** The chapter method that the runner calls after the body: not part of the chapter API. */
 const END = Symbol("lonim.end");
 
-/** What `defineScene` returns: the chapter and the body, run once per pass. */
-export interface SceneDefinition {
-  readonly [SCENE]: true;
-  readonly chapter: Chapter;
-  readonly body: (s: Scene) => void;
-  /** The defineScene call (an absolute file path, line and column). */
+/** The fields of `defineChapter`: one chapter of a video. */
+export interface ChapterFields {
+  /** The `##` heading, spoken first. */
+  heading: string;
+  /** The one recurring picture that the chapter is built on. */
+  metaphor: string;
+  /** The rows of the chapter: run once per pass, with a new `c`. */
+  body: (c: Chapter) => void;
+}
+
+/** What `defineChapter` returns. */
+export interface ChapterDefinition extends Readonly<ChapterFields> {
+  readonly [CHAPTER]: true;
+  /** The defineChapter call (an absolute file path, line and column). */
   readonly place: Location;
 }
 
@@ -1297,19 +1300,41 @@ function sitePath(scriptName: string): string {
   return decodeURIComponent(url.pathname);
 }
 
-/** `export default defineScene({ heading, metaphor }, (s) => { … })`: makes no engine call. */
-export function defineScene(chapter: Chapter, body: (s: Scene) => void): SceneDefinition {
-  const site = getCallSites()[1];
-  const place: Location =
-    site === undefined
-      ? { file: "", line: 0, col: 0 }
-      : { file: sitePath(site.scriptName), line: site.lineNumber, col: site.columnNumber };
-  return { [SCENE]: true, chapter, body, place };
+/** The place of the `define*` call that called this function. */
+function definePlace(): Location {
+  const site = getCallSites()[2];
+  return site === undefined
+    ? { file: "", line: 0, col: 0 }
+    : { file: sitePath(site.scriptName), line: site.lineNumber, col: site.columnNumber };
 }
 
-/** True for a value that defineScene made. */
-export function isSceneDefinition(v: unknown): v is SceneDefinition {
-  return typeof v === "object" && v !== null && SCENE in v;
+function chapterError(message: string, hint: string): never {
+  throw new KitError("E-CHAPTER-DEFINE", message, hint);
+}
+
+function projectError(message: string, hint: string): never {
+  throw new KitError("E-PROJECT-DEFINE", message, hint);
+}
+
+/** `export default defineChapter({ heading, metaphor, body: (c) => { … } })`: one chapter.
+ * Makes no engine call. */
+export function defineChapter(fields: ChapterFields): ChapterDefinition {
+  const place = definePlace();
+  const { heading, metaphor, body } = fields;
+  if (typeof heading !== "string") chapterError("defineChapter: heading must be a text", "give the chapter heading");
+  if (typeof metaphor !== "string") chapterError("defineChapter: metaphor must be a text", "give the chapter metaphor");
+  if (typeof body !== "function") {
+    chapterError(
+      `defineChapter: body must be a function; got ${describe(body)}`,
+      "write the rows in body: (c) => { … }",
+    );
+  }
+  return { [CHAPTER]: true, heading, metaphor, body, place };
+}
+
+/** True for a value that defineChapter made. */
+export function isChapterDefinition(v: unknown): v is ChapterDefinition {
+  return typeof v === "object" && v !== null && CHAPTER in v;
 }
 
 const PROJECT = Symbol("lonim.project");
@@ -1322,8 +1347,8 @@ export interface ProjectFields {
   article: string;
   /** The storyboard header: recurring objects, symbols and colour rules. */
   storyboard?: string;
-  /** The chapters, in order: the default exports of their scene modules. */
-  chapters: readonly SceneDefinition[];
+  /** The chapters, in order: the default exports of their chapter modules. */
+  chapters: readonly ChapterDefinition[];
 }
 
 /** What `defineProject` returns. */
@@ -1333,18 +1358,10 @@ export interface ProjectDefinition extends Required<ProjectFields> {
   readonly place: Location;
 }
 
-function projectError(message: string, hint: string): never {
-  throw new KitError("E-PROJECT-DEFINE", message, hint);
-}
-
 /** `export default defineProject({ title, article, storyboard, chapters })`: one
  * video. Makes no engine call. */
 export function defineProject(fields: ProjectFields): ProjectDefinition {
-  const site = getCallSites()[1];
-  const place: Location =
-    site === undefined
-      ? { file: "", line: 0, col: 0 }
-      : { file: sitePath(site.scriptName), line: site.lineNumber, col: site.columnNumber };
+  const place = definePlace();
   const { title, article, storyboard = "", chapters } = fields;
   if (typeof title !== "string" || title.trim() === "")
     projectError("defineProject: title must be a text", "give the video title");
@@ -1353,15 +1370,15 @@ export function defineProject(fields: ProjectFields): ProjectDefinition {
     projectError("defineProject: storyboard must be a text", "write the storyboard header as a text");
   if (!Array.isArray(chapters) || chapters.length === 0) {
     projectError(
-      "defineProject: chapters must be a list of at least one scene",
-      "import each chapter's scene module and list them in order",
+      "defineProject: chapters must be a list of at least one chapter",
+      "import each chapter module and list them in order",
     );
   }
   chapters.forEach((s, i) => {
-    if (!isSceneDefinition(s)) {
+    if (!isChapterDefinition(s)) {
       projectError(
-        `defineProject: chapter ${String(i + 1)} is ${describe(s)}, not a scene made by defineScene`,
-        "import the default export of the chapter's scene module",
+        `defineProject: chapter ${String(i + 1)} is ${describe(s)}, not a chapter made by defineChapter`,
+        "import the default export of the chapter module",
       );
     }
   });
@@ -1373,22 +1390,22 @@ export function isProjectDefinition(v: unknown): v is ProjectDefinition {
   return typeof v === "object" && v !== null && PROJECT in v;
 }
 
-/** The chapter being built: the rows of the scene format. Each row records its place (the
- * call in the scene file) for the storyboard and the lint findings. */
-export class Scene {
-  readonly #raw: RawScene;
+/** The chapter being built: the `c` of the body, with the rows of the chapter format. Each row
+ * records its place (the call in the chapter file) for the storyboard and the lint findings. */
+export class Chapter {
+  readonly #raw: RawChapter;
   readonly #file: string;
   readonly #name: string;
   readonly #warnings: Diagnostic[] = [];
   readonly #ends: (() => void)[] = [];
 
-  constructor(handle: RawScene, file: string, name: string) {
+  constructor(handle: RawChapter, file: string, name: string) {
     this.#raw = handle;
     this.#file = file;
     this.#name = name;
   }
 
-  /** The place of the calling row: the first call site in the scene file. */
+  /** The place of the calling row: the first call site in the chapter file. */
   #place(): Location {
     for (const site of getCallSites()) {
       if (sitePath(site.scriptName) === this.#file) {
@@ -1431,20 +1448,20 @@ export class Scene {
     const at = this.#place();
     const [items, o] = split<{ runTime?: number }>(args);
     const runTime = o?.runTime ?? 1;
-    const list = animations("s.play", items);
+    const list = animations("c.play", items);
     call(() => {
       this.#raw.play(at, list, runTime);
     });
   }
   add(...items: Mobjects[]): void {
-    for (const r of mobjects("s.add", items)) {
+    for (const r of mobjects("c.add", items)) {
       call(() => {
         this.#raw.add(r);
       });
     }
   }
   remove(...items: Mobjects[]): void {
-    for (const r of mobjects("s.remove", items)) {
+    for (const r of mobjects("c.remove", items)) {
       call(() => {
         this.#raw.remove(r);
       });
@@ -1460,7 +1477,7 @@ export class Scene {
   /** Fades everything except the docked heading and `keep` (a new canvas). */
   fadeAll(opts: { keep?: Mobjects } = {}): void {
     const at = this.#place();
-    const keep = mobjects("s.fadeAll", [opts.keep ?? []]);
+    const keep = mobjects("c.fadeAll", [opts.keep ?? []]);
     call(() => {
       this.#raw.fadeAll(at, keep);
     });
@@ -1477,12 +1494,12 @@ export class Scene {
    * `at` (a place of the chapter's text, such as a paragraph's). `check` and `lint` report it. */
   warn(code: string, message: string, at?: Location): void {
     if (!/^W-KIT-[A-Z0-9]+(-[A-Z0-9]+)*$/.test(code)) {
-      throw new KitError("E-KIT-FAIL", `s.warn: the code must look like "W-KIT-SOMETHING"; got ${describe(code)}`);
+      throw new KitError("E-KIT-FAIL", `c.warn: the code must look like "W-KIT-SOMETHING"; got ${describe(code)}`);
     }
     const location = at ?? this.#place();
     this.#warnings.push({ severity: "warning", code, message, location, stack: [], related: [] });
   }
-  /** Runs `f` after the scene body, in both passes, when the chapter's text is complete: for
+  /** Runs `f` after the chapter body, in both passes, when the chapter's text is complete: for
    * kit rules on a whole paragraph or chapter. */
   onEnd(f: () => void): void {
     this.#ends.push(f);
@@ -1493,7 +1510,7 @@ export class Scene {
     return this.#warnings;
   }
   /** The chapter's number (from 1) and the number of chapters of the video. */
-  get chapter(): { number: number; count: number } {
+  get position(): { number: number; count: number } {
     const [n, count] = this.#raw.position();
     return { number: n, count: count - 1 };
   }
@@ -1503,7 +1520,7 @@ export class Scene {
   }
 }
 
-/** How runScene runs a chapter: its text pass, or its render pass against a narration. */
+/** How runChapter runs a chapter: its text pass, or its render pass against a narration. */
 export type Pass =
   | { readonly kind: "text"; readonly theme: Theme; readonly chapter: number; readonly count: number }
   | {
@@ -1518,23 +1535,23 @@ export type Pass =
       readonly text?: ChapterText | undefined;
     };
 
-/** A scene run: what it wrote, its problems, and (render pass) its Lottie. */
-export interface SceneRun {
+/** A chapter run: what it wrote, its problems, and (render pass) its Lottie. */
+export interface ChapterRun {
   text: ChapterText;
-  /** Text problems that did not stop the scene, and lint findings (render pass). */
+  /** Text problems that did not stop the chapter, and lint findings (render pass). */
   diagnostics: Diagnostic[];
   lottie: string;
   frames: number;
   windowStart: number | undefined;
-  sceneSeconds: number;
+  chapterSeconds: number;
 }
 
-function pass(p: Pass): RawScene {
-  if (p.kind === "text") return call(() => engine.Scene.textPass(p.chapter, p.count, p.theme));
-  return call(() => engine.Scene.render(p.metaJson, p.theme, p.chapter, p.name, p.fps, p.lint, p.cues, p.text));
+function pass(p: Pass): RawChapter {
+  if (p.kind === "text") return call(() => engine.Chapter.textPass(p.chapter, p.count, p.theme));
+  return call(() => engine.Chapter.render(p.metaJson, p.theme, p.chapter, p.name, p.fps, p.lint, p.cues, p.text));
 }
 
-function finished(handle: RawScene, render: boolean): SceneRun {
+function finished(handle: RawChapter, render: boolean): ChapterRun {
   call(() => {
     handle.finish();
   });
@@ -1544,29 +1561,32 @@ function finished(handle: RawScene, render: boolean): SceneRun {
     lottie: render ? handle.lottie() : "",
     frames: handle.frames(),
     windowStart: handle.windowStart(),
-    sceneSeconds: handle.chapterSeconds(),
+    chapterSeconds: handle.chapterSeconds(),
   };
 }
 
-/** Runs a scene: the chapter row, the body, `finish`. A scene error is thrown (an EngineError,
- * a KitError or the JS error); `name` is the scene file as diagnostics name it. */
-export function runScene(scene: SceneDefinition, p: Pass, name: string = scene.place.file): SceneRun {
+/** Runs a chapter: the header row, the body, `finish`. A chapter error is thrown (an
+ * EngineError, a KitError or the JS error); `name` is the chapter file as diagnostics name it. */
+export function runChapter(chapter: ChapterDefinition, p: Pass, name: string = chapter.place.file): ChapterRun {
   const handle = pass(p);
-  const s = new Scene(handle, scene.place.file, name);
-  const at = { ...scene.place, file: name };
+  const c = new Chapter(handle, chapter.place.file, name);
+  const at = { ...chapter.place, file: name };
   call(() => {
-    handle.chapter(at, scene.chapter.heading, scene.chapter.metaphor);
+    handle.header(at, chapter.heading, chapter.metaphor);
   });
-  scene.body(s);
-  const warnings = s[END]();
+  chapter.body(c);
+  const warnings = c[END]();
   const run = finished(handle, p.kind === "render");
   run.diagnostics.push(...warnings);
   return run;
 }
 
-/** Chapter 0: the title card while the title is spoken. */
-export function runTitle(metaJson: string, theme: Theme, name: string, fps: number, lint: boolean): SceneRun {
-  const handle = pass({ kind: "render", theme, metaJson, chapter: 0, name, fps, lint });
+/** The render pass of chapter 0, the title card. */
+export type TitlePass = Pick<Extract<Pass, { kind: "render" }>, "theme" | "metaJson" | "name" | "fps" | "lint">;
+
+/** Runs chapter 0: the title card while the title is spoken. */
+export function runTitle(p: TitlePass): ChapterRun {
+  const handle = pass({ kind: "render", ...p, chapter: 0 });
   call(() => {
     handle.titleCard();
   });

@@ -1,6 +1,6 @@
 // Prints the rendered diagnostics of each chapter of this fixture project, then of loading the
 // broken entry module, as JSON (a list of strings). runner.test.ts runs it under plain Node: Vitest transforms modules, so its stack
-// lines and columns would not be the scene's.
+// lines and columns would not be the chapter's.
 import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 

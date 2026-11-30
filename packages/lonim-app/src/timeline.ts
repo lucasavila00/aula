@@ -1,6 +1,6 @@
 // The pure parts of the player: times, the seek bar and the WAV samples.
 
-import type { Chapter } from "./types.ts";
+import type { TimelineChapter } from "./types.ts";
 
 /** `m:ss` of `seconds`. */
 export function clock(seconds: number): string {
@@ -9,7 +9,7 @@ export function clock(seconds: number): string {
 }
 
 /** The chapter playing at video second `t`. */
-export function chapterAt(chapters: readonly Chapter[], t: number): number {
+export function chapterAt(chapters: readonly TimelineChapter[], t: number): number {
   return Math.max(
     0,
     chapters.findLastIndex((chapter) => chapter.start <= t),

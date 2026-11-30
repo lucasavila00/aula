@@ -34,8 +34,8 @@ function narrate(text: ChapterText): ChapterMeta {
   return { sample_rate: RATE, cues, chapters: [{ first_cue: 0, start_frame: 0, end_frame: frame }] };
 }
 
-// The two-columns example scene runs in Node on the WebAssembly engine, as `lonim web` builds it.
-test("the two-columns scene compiles to Lottie against a fake narration", async () => {
+// The two-columns example chapter runs in Node on the WebAssembly engine, as `lonim web` builds it.
+test("the two-columns chapter compiles to Lottie against a fake narration", async () => {
   const capabilities = Capabilities.create<FsCapability>({ fs });
   const workspace = await findWorkspace(capabilities, ROOT);
   // The workspace's theme module, found as cli.ts finds it: the CLI imports no userspace package.
@@ -52,7 +52,7 @@ test("the two-columns scene compiles to Lottie against a fake narration", async 
 
   const meta = JSON.stringify(chapterMeta(narrate(text.text), 1, project.names.length));
   // The fake narrator starts the first paragraph right after the heading, before the heading
-  // animation ends, so lint finds the first play late. (Vitest transforms the scene module, so
+  // animation ends, so lint finds the first play late. (Vitest transforms the chapter module, so
   // its lines are not checked here; runner.test.ts checks them under plain Node.)
   const linted = await buildChapter(capabilities, runner, project, 1, meta, { lint: true, text: text.text });
   expect(linted.diagnostics.map((d) => [d.severity, d.code, d.message])).toEqual([

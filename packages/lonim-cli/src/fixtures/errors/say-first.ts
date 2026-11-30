@@ -1,5 +1,9 @@
-import { defineScene } from "@beff/lonim";
+import { defineChapter } from "@beff/lonim";
 
-export default defineScene({ heading: "Say first", metaphor: "a sheet" }, (s) => {
-  s.say("Words before the paragraph.");
+export default defineChapter({
+  heading: "Say first",
+  metaphor: "a sheet",
+  body: (c) => {
+    c.say("Words before the paragraph.");
+  },
 });

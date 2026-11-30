@@ -21,7 +21,7 @@ fn narration(json: &str) -> Result<Narration, Diagnostic> {
     })
 }
 
-/// `# title`, then each chapter's script with its scene lines.
+/// `# title`, then each chapter's script with its chapter lines.
 pub(crate) fn script_markdown(title: String, t: Vec<ChapterText>) -> String {
     let mut parts = vec![format!("# {title}\n")];
     parts.extend(texts(t).iter().map(|t| t.markdown()));

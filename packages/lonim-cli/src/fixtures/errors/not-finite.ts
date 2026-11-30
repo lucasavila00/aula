@@ -1,7 +1,11 @@
-import { m, defineScene } from "@beff/lonim";
+import { m, defineChapter } from "@beff/lonim";
 
-export default defineScene({ heading: "Not finite", metaphor: "a sheet" }, (s) => {
-  s.paragraph();
-  s.say("Words.");
-  s.add(m.Circle({ radius: Number.NaN }));
+export default defineChapter({
+  heading: "Not finite",
+  metaphor: "a sheet",
+  body: (c) => {
+    c.paragraph();
+    c.say("Words.");
+    c.add(m.Circle({ radius: Number.NaN }));
+  },
 });

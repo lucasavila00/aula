@@ -6,7 +6,7 @@
 //
 // esbuild strips types a little more permissively than Node's type stripping (it accepts
 // enums and parameter properties, for example). The CLI under Node, and CI, stay the
-// authority on what a scene may contain.
+// authority on what a chapter may contain.
 
 import type { BuildOptions, BuildResult, Plugin } from "esbuild-wasm";
 

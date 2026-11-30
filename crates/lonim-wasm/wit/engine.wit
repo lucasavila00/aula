@@ -1,5 +1,5 @@
 // The lonim engine as a WebAssembly component: shapes, animations, the narration clock
-// (`scene`), the Lottie recording and the pure text rules. The TypeScript layer
+// (`chapter`), the Lottie recording and the pure text rules. The TypeScript layer
 // (packages/lonim/engine/) gives these Manim CE's names, defaults and option objects;
 // here every argument is required. Every call that can fail returns `result<_, diagnostic>`.
 package lonim:engine;
@@ -12,7 +12,7 @@ interface types {
 
   /// A place in a file: `col` 0 means the whole line.
   record location { file: string, line: u32, col: u32 }
-  /// A kit frame between the scene line and the failure.
+  /// A kit frame between the chapter line and the failure.
   record frame { function: string, location: location }
   /// Another place that matters.
   record related { label: string, location: location }
@@ -38,7 +38,7 @@ interface types {
     says: list<say>,
     moves: list<move>,
   }
-  /// What a chapter scene writes: its part of the script and of the storyboard.
+  /// What a chapter writes: its part of the script and of the storyboard.
   record chapter-text {
     place: option<location>,
     heading: string,
@@ -292,16 +292,17 @@ interface engine {
     number-size: f64,
   }
 
-  /// One narration chapter being built: the rows of the scene format.
-  resource scene {
+  /// One narration chapter being built: the rows of the chapter format.
+  resource chapter {
     /// The text pass of chapter `chapter` of `count`: no narration, no frames, no checks.
-    text-pass: static func(chapter: u32, count: u32, theme: theme) -> result<scene, diagnostic>;
+    text-pass: static func(chapter: u32, count: u32, theme: theme) -> result<chapter, diagnostic>;
     /// The render pass of chapter `chapter` (`name` names the Lottie) against the narration
     /// meta JSON; `text` is the chapter's text pass (none for the title card); `cues` "a-b".
-    render: static func(meta-json: string, theme: theme, chapter: u32, name: string, fps: f64, lint: bool, cues: option<string>, text: option<chapter-text>) -> result<scene, diagnostic>;
+    render: static func(meta-json: string, theme: theme, chapter: u32, name: string, fps: f64, lint: bool, cues: option<string>, text: option<chapter-text>) -> result<chapter, diagnostic>;
     /// Chapter 0: the title card while the title is spoken.
     title-card: func() -> result<_, diagnostic>;
-    chapter: func(place: location, heading: string, metaphor: string) -> result<_, diagnostic>;
+    /// The chapter header: its heading and metaphor, before the body.
+    header: func(place: location, heading: string, metaphor: string) -> result<_, diagnostic>;
     paragraph: func(place: location) -> result<_, diagnostic>;
     say: func(place: location, text: string) -> result<_, diagnostic>;
     show: func(place: location, note: string) -> result<_, diagnostic>;
@@ -316,7 +317,7 @@ interface engine {
     /// Pads to the chapter end and runs the final checks.
     finish: func() -> result<_, diagnostic>;
     text: func() -> chapter-text;
-    /// Text problems that did not stop the scene.
+    /// Text problems that did not stop the chapter.
     problems: func() -> list<diagnostic>;
     /// The lint findings, after `finish`.
     report: func() -> list<diagnostic>;
@@ -330,7 +331,7 @@ interface engine {
   }
 
   // text rules (pure)
-  /// `# title`, then each chapter's script with its scene lines: for people to read.
+  /// `# title`, then each chapter's script with its chapter lines: for people to read.
   script-markdown: func(title: string, texts: list<chapter-text>) -> string;
   /// The narration script (JSON text): the title, then each chapter's heading and paragraphs.
   narration-script: func(title: string, texts: list<chapter-text>) -> string;

@@ -11,7 +11,7 @@ corepack enable
 pnpm install
 ```
 
-`pnpm install` builds the engine and renderer components and the Beff validators (`generated/`, ignored by Git). In a checkout, the CLI builds a component again when one of its crate sources changes. Scene and kit edits need no compile step.
+`pnpm install` builds the engine and renderer components and the Beff validators (`generated/`, ignored by Git). In a checkout, the CLI builds a component again when one of its crate sources changes. Chapter and kit edits need no compile step.
 
 ## Layout
 
@@ -31,7 +31,7 @@ pnpm install
 ## The pipeline
 
 1. `narrate.py` speaks the script with Kokoro and maps the phoneme durations to word times. Refer to [Narration](./narration.md).
-2. Each chapter's scene runs in Node on the engine component, on the narration clock. The engine records one Lottie file for each chapter and reports the `W-LINT-*` checks.
+2. Each chapter runs in Node on the engine component, on the narration clock. The engine records one Lottie file for each chapter and reports the `W-LINT-*` checks.
 3. The renderer component draws the Lottie frames with velato on vello_cpu, in one Node child process for each chapter (`src/render-child.ts`). Node writes the frames to `ffmpeg`. The renderer also makes the contact sheets.
 4. The CLI assembles `video.mp4` from the chapters with the narration and the subtitles, and checks the sync.
 

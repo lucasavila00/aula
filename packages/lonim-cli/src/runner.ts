@@ -1,7 +1,7 @@
-// The scene runner: imports the workspace's entry module (its projects and their scenes), runs a
-// chapter's text pass or its render pass on the engine (runScene in @beff/lonim), and turns
+// The chapter runner: imports the workspace's entry module (its projects and their chapters), runs a
+// chapter's text pass or its render pass on the engine (runChapter in @beff/lonim), and turns
 // every failure into a diagnostic at the module line: an engine rule, a kit error, a JS error,
-// an import or syntax error. Scenes run in this process, on the one engine instance.
+// an import or syntax error. Chapters run in this process, on the one engine instance.
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -28,7 +28,7 @@ export interface RunnerWorkspace {
   theme: Theme;
 }
 
-/** A runner result: `ok` is false when errors stopped the scene. */
+/** A runner result: `ok` is false when errors stopped the chapter. */
 export interface RunResult {
   ok: boolean;
   diagnostics: Diagnostic[];
@@ -52,7 +52,7 @@ export interface BuildOptions {
 export interface BuildResult extends RunResult {
   frames: number;
   windowStart?: number | undefined;
-  sceneSeconds: number;
+  chapterSeconds: number;
   lottie?: string | undefined;
   lottiePath?: string | undefined;
 }
@@ -60,7 +60,7 @@ export interface BuildResult extends RunResult {
 /** Frames per second of the Lottie files. */
 export const FPS = 15;
 
-/** The glue between a scene and the engine: its frames are never a scene place. */
+/** The glue between a chapter and the engine: its frames are never a chapter place. */
 const GLUE = [
   `${path.dirname(new URL(import.meta.resolve("@beff/lonim")).pathname)}/`,
   new URL(import.meta.url).pathname,
@@ -81,13 +81,13 @@ function propertyOf(e: unknown, key: string): unknown {
   return typeof e === "object" && e !== null ? Reflect.get(e, key) : undefined;
 }
 
-/** The diagnostic of a thrown value: the first frame in the scene file is the location, the
+/** The diagnostic of a thrown value: the first frame in the chapter file is the location, the
  * kit frames before it are the stack. */
-export function diagnosticOf(thrown: unknown, root: string, scene: string): Diagnostic {
-  return Run.diagnosticOf(thrown, scene, host(root));
+export function diagnosticOf(thrown: unknown, root: string, chapter: string): Diagnostic {
+  return Run.diagnosticOf(thrown, chapter, host(root));
 }
 
-/** Imports the entry module, and with it every project and scene module. An import error or a
+/** Imports the entry module, and with it every project and chapter module. An import error or a
  * wrong export throws Problems at its `file:line:col`. */
 export async function loadProjects(
   capabilities: Capabilities<FsCapability>,
@@ -126,7 +126,7 @@ export async function loadProjects(
   return projectsOf(workspace, definitions);
 }
 
-/** The text pass of chapter `index` (from 1): what its scene writes. */
+/** The text pass of chapter `index` (from 1): what its chapter writes. */
 export async function chapterText(
   capabilities: Capabilities<FsCapability>,
   workspace: RunnerWorkspace,
@@ -157,13 +157,13 @@ export async function buildChapter(
     text: options.text ?? undefined,
   });
   const diagnostics = await withSources(capabilities, root, run.diagnostics);
-  if (run.value === undefined) return { ok: false, diagnostics, frames: 0, sceneSeconds: 0 };
+  if (run.value === undefined) return { ok: false, diagnostics, frames: 0, chapterSeconds: 0 };
   const result: BuildResult = {
     ok: run.ok,
     diagnostics,
     frames: run.value.frames,
     windowStart: run.value.windowStart,
-    sceneSeconds: run.value.sceneSeconds,
+    chapterSeconds: run.value.chapterSeconds,
   };
   const lottiePath = options.lottiePath ?? undefined;
   if (lottiePath === undefined) return { ...result, lottie: run.value.lottie };
@@ -178,15 +178,15 @@ export async function buildChapter(
  * The commands use it. */
 export function inProcess(capabilities: Capabilities<FsCapability>, workspace: RunnerWorkspace): RunnerLike {
   let loaded: Promise<LoadedProject[]> | null = null;
-  /** Each project this runner gave, with its scenes: also those of another workspace. */
-  const scenes = new WeakMap<Project, LoadedProject>();
+  /** Each project this runner gave, with its chapters: also those of another workspace. */
+  const chapters = new WeakMap<Project, LoadedProject>();
   const remember = (list: LoadedProject[]): LoadedProject[] => {
-    for (const project of list) scenes.set(project, project);
+    for (const project of list) chapters.set(project, project);
     return list;
   };
   const projects = (): Promise<LoadedProject[]> => (loaded ??= loadProjects(capabilities, workspace).then(remember));
   const find = async (project: Project): Promise<LoadedProject> =>
-    scenes.get(project) ?? pickProject(await projects(), project.slug);
+    chapters.get(project) ?? pickProject(await projects(), project.slug);
   return {
     projects,
     projectsAt: async (other) => remember(await loadProjects(capabilities, { ...other, theme: workspace.theme })),

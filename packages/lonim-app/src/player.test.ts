@@ -145,7 +145,7 @@ describe("the player", () => {
     expect(loads).toEqual([0, 1]);
     audio.advance(2.53);
     expect(player.tick()?.now).toBeCloseTo(2.5);
-    // Chapter 1's scene changed: the build makes it again.
+    // Chapter 1's module changed: the build makes it again.
     const changed: Changed = { type: "changed", revisions: [0, 1] };
     await poll({ ...timeline([true, false]), changed });
     expect(player.tick()?.playback).toBe("waiting");

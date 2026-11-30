@@ -7,8 +7,8 @@ use std::collections::HashMap;
 use lonim_core::geometry::{crosses_box, near_box, straight_pieces};
 use lonim_core::{Mob, P, Vec2Ext};
 
+use crate::chapter::Chapter;
 use crate::labels::{MAX_LABEL_WORDS, echoes, py_repr, words};
-use crate::scene::Scene;
 use crate::text::Place;
 
 /// Text must stay inside |x| ≤ FRAME_X and |y| ≤ FRAME_Y.
@@ -36,11 +36,11 @@ pub const GHOST: (f64, f64) = (0.05, 0.6);
 pub type Extent = (f64, f64, f64);
 
 /// LAYOUT messages by key, in first-insertion order (Python's dict).
-/// Each message starts with the scene line of the call that raised it.
+/// Each message starts with the chapter line of the call that raised it.
 #[derive(Default, Debug)]
 pub struct Layout {
     entries: Vec<(String, Place, String)>,
-    /// The scene line of the current call (the `play` or `hold` being audited).
+    /// The chapter line of the current call (the `play` or `hold` being audited).
     pub place: Place,
 }
 
@@ -183,7 +183,7 @@ fn round1(x: f64) -> String {
     crate::labels::py_float(crate::labels::py_round(x, 1))
 }
 
-impl Scene {
+impl Chapter {
     fn family_members(&self) -> Vec<Mob> {
         self.stage.family()
     }

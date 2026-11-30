@@ -1,11 +1,11 @@
 // Running a project's chapters on the engine, for the CLI's runner (in Node) and the web app's
 // in-browser build alike: the text pass and the render pass of one chapter, with every failure
-// turned into a diagnostic at its scene line (an engine rule, a kit error, a JS error).
+// turned into a diagnostic at its chapter line (an engine rule, a kit error, a JS error).
 //
 // A host only says how a stack frame's file is named in diagnostics (`name`): the CLI names
 // absolute paths from the workspace root; the browser maps the bundle's frames back to the
 // checkout's files first (`stack`). Frames that `name` drops (the engine, the runner) are glue,
-// never a scene place.
+// never a chapter place.
 import { EngineError } from "./errors.ts";
 import type { Diagnostic, Frame, Location, ChapterText, Theme } from "./text.ts";
 import { near } from "./text.ts";
@@ -37,7 +37,7 @@ export function slugOf(text: string): string {
 
 /** The chapter names of a project in narration order: the title card, then `NN-<heading slug>`. */
 export function chapterNames(project: Pick<Engine.ProjectDefinition, "chapters">): string[] {
-  return [TITLE, ...project.chapters.map((s, i) => `${String(i + 1).padStart(2, "0")}-${slugOf(s.chapter.heading)}`)];
+  return [TITLE, ...project.chapters.map((c, i) => `${String(i + 1).padStart(2, "0")}-${slugOf(c.heading)}`)];
 }
 
 /** Names a "did you mean" may suggest: the names on `m` and the Mobject methods. */
@@ -105,9 +105,9 @@ export function error(code: string, message: string, more: { location?: Location
   return { severity: "error", code, message, ...more, stack: [], related: [] };
 }
 
-/** The diagnostic of a thrown value: the first frame in the `scene` file (as the stack names
+/** The diagnostic of a thrown value: the first frame in the chapter file `chapterFile` (as the stack names
  * it) is the location, the workspace frames before it are the stack. */
-export function diagnosticOf(thrown: unknown, scene: string, host: Host): Diagnostic {
+export function diagnosticOf(thrown: unknown, chapterFile: string, host: Host): Diagnostic {
   if (!(thrown instanceof Error)) {
     return error("E-JS-THROW", `threw ${typeof thrown === "string" ? thrown : String(thrown)}, not an Error`, {
       hint: "throw errors with fail(code, message) in kit code",
@@ -116,7 +116,7 @@ export function diagnosticOf(thrown: unknown, scene: string, host: Host): Diagno
   const stack = host.stack?.(thrown) ?? thrown.stack ?? "";
   const named = (file: string): string => host.name(file) ?? file;
   const all = frames(stack).filter((f) => host.name(f.file) !== undefined);
-  const primary = all.findIndex((f) => f.file === scene);
+  const primary = all.findIndex((f) => f.file === chapterFile);
   const at = primary >= 0 ? all[primary] : thrown instanceof EngineError ? undefined : all[0];
   const kit: Frame[] = (primary >= 0 ? all.slice(0, primary) : all.slice(1)).map((f) => ({
     function: f.function,
@@ -180,7 +180,7 @@ export function diagnosticOf(thrown: unknown, scene: string, host: Host): Diagno
       if (message.includes("call stack")) hint = "too much recursion or a loop that never ends";
     } else if (message.startsWith("unreachable")) {
       code = "E-ENGINE-PANIC";
-      hint = "an engine bug, not a scene error: report it with the scene line";
+      hint = "an engine bug, not a chapter error: report it with the chapter line";
     } else {
       code = "E-JS-ERROR";
     }
@@ -196,7 +196,7 @@ export function diagnosticOf(thrown: unknown, scene: string, host: Host): Diagno
   };
 }
 
-/** The result of a pass: `ok` is false when there are errors; `value` is there when the scene
+/** The result of a pass: `ok` is false when there are errors; `value` is there when the chapter
  * ran to its end. */
 export interface PassResult<T> {
   ok: boolean;
@@ -206,22 +206,22 @@ export interface PassResult<T> {
 
 const isError = (d: Diagnostic): boolean => d.severity === "error";
 
-/** Runs a pass; a throw is a diagnostic at the line of the scene file `scene`. */
-function attempt(scene: string, host: Host, f: () => Engine.SceneRun): PassResult<Engine.SceneRun> {
-  let run: Engine.SceneRun;
+/** Runs a pass; a throw is a diagnostic at the line of the chapter file `chapter`. */
+function attempt(file: string, host: Host, f: () => Engine.ChapterRun): PassResult<Engine.ChapterRun> {
+  let run: Engine.ChapterRun;
   try {
     run = f();
   } catch (e) {
-    return { ok: false, diagnostics: [diagnosticOf(e, scene, host)] };
+    return { ok: false, diagnostics: [diagnosticOf(e, file, host)] };
   }
   return { ok: !run.diagnostics.some(isError), diagnostics: run.diagnostics, value: run };
 }
 
-/** The scene of chapter `index` (from 1) of `project`. */
-function sceneOf(
+/** The chapter of chapter `index` (from 1) of `project`. */
+function chapterOf(
   project: Pick<Engine.ProjectDefinition, "title" | "chapters">,
   index: number,
-): Engine.SceneDefinition | Diagnostic {
+): Engine.ChapterDefinition | Diagnostic {
   return (
     project.chapters[index - 1] ??
     error(
@@ -231,18 +231,18 @@ function sceneOf(
   );
 }
 
-/** The text pass of chapter `index` (from 1): what its scene writes. */
+/** The text pass of chapter `index` (from 1): what its chapter writes. */
 export function textPass(
   project: Pick<Engine.ProjectDefinition, "title" | "chapters">,
   index: number,
   theme: Theme,
   host: Host,
 ): PassResult<ChapterText> {
-  const scene = sceneOf(project, index);
-  if (!("place" in scene)) return { ok: false, diagnostics: [scene] };
-  const file = scene.place.file;
+  const chapter = chapterOf(project, index);
+  if (!("place" in chapter)) return { ok: false, diagnostics: [chapter] };
+  const file = chapter.place.file;
   const pass: Engine.Pass = { kind: "text", theme, chapter: index, count: project.chapters.length + 1 };
-  const run = attempt(file, host, () => Engine.runScene(scene, pass, host.name(file) ?? file));
+  const run = attempt(file, host, () => Engine.runChapter(chapter, pass, host.name(file) ?? file));
   return run.ok
     ? { ok: true, diagnostics: run.diagnostics, value: run.value?.text }
     : { ok: false, diagnostics: run.diagnostics };
@@ -269,20 +269,20 @@ export function renderPass(
   theme: Theme,
   host: Host,
   options: RenderOptions = {},
-): PassResult<Engine.SceneRun> {
+): PassResult<Engine.ChapterRun> {
   const fps = options.fps ?? FPS;
   const lint = options.lint ?? false;
   const name = chapterNames(project)[index] ?? "";
-  if (index === 0) return attempt("", host, () => Engine.runTitle(metaJson, theme, name, fps, lint));
+  if (index === 0) return attempt("", host, () => Engine.runTitle({ metaJson, theme, name, fps, lint }));
   let text = options.text;
   if (text === undefined) {
     const t = textPass(project, index, theme, host);
     if (t.value === undefined) return { ok: false, diagnostics: t.diagnostics };
     text = t.value;
   }
-  const scene = sceneOf(project, index);
-  if (!("place" in scene)) return { ok: false, diagnostics: [scene] };
-  const file = scene.place.file;
+  const chapter = chapterOf(project, index);
+  if (!("place" in chapter)) return { ok: false, diagnostics: [chapter] };
+  const file = chapter.place.file;
   const pass: Engine.Pass = {
     kind: "render",
     theme,
@@ -294,12 +294,12 @@ export function renderPass(
     cues: options.cues,
     text,
   };
-  return attempt(file, host, () => Engine.runScene(scene, pass, host.name(file) ?? file));
+  return attempt(file, host, () => Engine.runChapter(chapter, pass, host.name(file) ?? file));
 }
 
 /** The narration meta of chapter `index` narrated alone (its cues, audio samples counted from
  * its start, and its one entry in `chapters`), placed among `total` chapters for the render
- * pass, so the scene knows its "n / total": the chapters before it start at cue 0, the ones
+ * pass, so the chapter knows its "n / total": the chapters before it start at cue 0, the ones
  * after it at its last cue. */
 export function chapterMeta<M extends { cues: readonly unknown[]; chapters: readonly object[] }>(
   meta: M,

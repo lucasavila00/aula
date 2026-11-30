@@ -3,7 +3,7 @@
 
 import lottie, { type AnimationItem } from "lottie-web/build/player/lottie_light";
 
-import type { Chapter, Video } from "./types.ts";
+import type { TimelineChapter, Video } from "./types.ts";
 import type { LottieAnimation } from "./parsers.ts";
 import type { Moment, Player, View } from "./player.ts";
 import { bar, clock } from "./timeline.ts";
@@ -97,7 +97,7 @@ export class Page implements View {
   }
 
   /** The chapters below the player and their ticks on the seek bar. */
-  chapters(chapters: readonly Chapter[], duration: number): void {
+  chapters(chapters: readonly TimelineChapter[], duration: number): void {
     const items = chapters.map((chapter) => {
       const button = this.document.createElement("button");
       button.classList.toggle("pending", !chapter.ready);

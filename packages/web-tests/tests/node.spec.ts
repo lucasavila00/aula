@@ -133,8 +133,8 @@ test("settings: the default narrator is this server", async () => {
   await page.getByRole("button", { name: "Cancel" }).click();
 });
 
-// The scene of the first example's chapter 1, and the kit's palette (a linked workspace package).
-const SCENE = new URL("../../example-videos/examples/two-columns/a-bank-in-two-columns.ts", import.meta.url);
+// The chapter of the first example's chapter 1, and the kit's palette (a linked workspace package).
+const CHAPTER = new URL("../../example-videos/examples/two-columns/a-bank-in-two-columns.ts", import.meta.url);
 const PALETTE = new URL("../../example-kit/palette.ts", import.meta.url);
 
 /** Replaces `from` with `to` in `file`; returns the old text. */
@@ -150,7 +150,7 @@ test("an edit: the page builds the changed chapter again and shows it without a 
   await page.evaluate("document.body.dataset.mark = 'same page'");
   const pictures = await page.locator(".stage > div").count();
   spoken.length = 0;
-  const source = await edit(SCENE, 'heading: "A bank in two columns"', 'heading: "A bank in two columns, edited"');
+  const source = await edit(CHAPTER, 'heading: "A bank in two columns"', 'heading: "A bank in two columns, edited"');
   try {
     await expect(chapters().nth(1)).toContainText("edited", { timeout: 60_000 });
     await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
@@ -162,7 +162,7 @@ test("an edit: the page builds the changed chapter again and shows it without a 
     await expect(page.locator("body")).toHaveAttribute("data-mark", "same page");
     await expect(page.getByRole("alert")).toBeHidden();
   } finally {
-    await writeFile(SCENE, source);
+    await writeFile(CHAPTER, source);
   }
   await expect(chapters().nth(1)).not.toContainText("edited", { timeout: 60_000 });
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });

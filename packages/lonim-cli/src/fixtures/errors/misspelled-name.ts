@@ -1,8 +1,12 @@
-import { m, defineScene } from "@beff/lonim";
+import { m, defineChapter } from "@beff/lonim";
 
-export default defineScene({ heading: "Misspelled name", metaphor: "a sheet" }, (s) => {
-  s.paragraph();
-  s.say("Words.");
-  // @ts-expect-error -- the misspelled name is the test
-  s.add(m.Circel()); // oxlint-disable-line import/namespace
+export default defineChapter({
+  heading: "Misspelled name",
+  metaphor: "a sheet",
+  body: (c) => {
+    c.paragraph();
+    c.say("Words.");
+    // @ts-expect-error -- the misspelled name is the test
+    c.add(m.Circel()); // oxlint-disable-line import/namespace
+  },
 });

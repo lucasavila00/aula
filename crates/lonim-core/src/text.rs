@@ -90,7 +90,7 @@ impl OutlineBuilder for Outline {
 }
 
 /// Raw text (Manim `Text`): glyph shapes in `color`, centred on the origin. Its
-/// `source` is `None`, so the audit flags it; scenes use `kit::T`, which sets it.
+/// `source` is `None`, so the audit flags it; chapters use `kit::T`, which sets it.
 pub fn text(content: &str, size: f64, color: Color, bold: bool) -> Mob {
     let face = face(bold);
     let scale = EM_PER_SIZE * size / face.units_per_em() as f64;

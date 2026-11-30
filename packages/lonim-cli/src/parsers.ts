@@ -52,7 +52,7 @@ export interface NarrationChapter {
   end_frame?: number | null;
 }
 
-/** `narration.meta.json`, or its estimate from the scenes' text. */
+/** `narration.meta.json`, or its estimate from the chapters' text. */
 export interface NarrationMeta {
   sample_rate: number;
   duration_seconds: number;

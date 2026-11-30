@@ -17,7 +17,7 @@ import type { Capabilities, Capability } from "@beff/diy";
 
 import type { BuildLike, ChapterFiles, NarratorCapability, VideosLike } from "../capabilities.ts";
 import { Parsers } from "../parsers.ts";
-import type { Chapter, Progress, Video } from "../types.ts";
+import type { TimelineChapter, Progress, Video } from "../types.ts";
 import { type ChapterStoreCapability, chapterRanges, narrateChapter } from "./narration.ts";
 import type { LocalProject } from "./workspace.ts";
 
@@ -81,7 +81,7 @@ class Build {
 
   progress(status: string): Progress {
     const starts = this.starts();
-    const chapters: Chapter[] = this.files.map((files, i) => ({
+    const chapters: TimelineChapter[] = this.files.map((files, i) => ({
       title: this.titles[i] ?? "",
       start: starts[i] ?? 0,
       ready: files !== undefined,

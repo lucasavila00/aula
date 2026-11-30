@@ -1,10 +1,26 @@
-// `@beff/lonim`: a scene imports `m` (the Manim-style API, ./manim.ts) and `defineScene`; a
-// project module imports `defineProject`:
+// `@beff/lonim`: a chapter module imports `m` (the Manim-style API, ./manim.ts) and
+// `defineChapter`; a project module imports `defineProject`:
 //
-//   import { m, defineScene } from "@beff/lonim";
+//   import { m, defineChapter } from "@beff/lonim";
 //   import { defineProject } from "@beff/lonim";
 //
-// The other exports are for the runner (runScene, runTitle) and its types.
+// The other exports are for the runner (runChapter, runTitle) and its types.
 export * as m from "./manim.ts";
-export { defineProject, defineScene, isProjectDefinition, isSceneDefinition, runScene, runTitle } from "./engine.ts";
-export type { Chapter, Pass, ProjectDefinition, ProjectFields, Scene, SceneDefinition, SceneRun } from "./engine.ts";
+export {
+  defineChapter,
+  defineProject,
+  isChapterDefinition,
+  isProjectDefinition,
+  runChapter,
+  runTitle,
+} from "./engine.ts";
+export type {
+  Chapter,
+  ChapterDefinition,
+  ChapterFields,
+  ChapterRun,
+  Pass,
+  ProjectDefinition,
+  ProjectFields,
+  TitlePass,
+} from "./engine.ts";

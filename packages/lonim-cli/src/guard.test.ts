@@ -23,12 +23,12 @@ const theme: Theme = {
   numberSize: 16,
 };
 
-const scene = (heading: string, ...says: string[]): string =>
+const chapter = (heading: string, ...says: string[]): string =>
   [
-    'import { defineScene } from "@beff/lonim";',
-    `export default defineScene({ heading: ${JSON.stringify(heading)}, metaphor: "m" }, (s) => {`,
-    ...says.flatMap((say) => ["  s.paragraph();", `  s.say(${JSON.stringify(say)});`, '  s.todo("x");']),
-    "});",
+    'import { defineChapter } from "@beff/lonim";',
+    `export default defineChapter({ heading: ${JSON.stringify(heading)}, metaphor: "m", body: (c) => {`,
+    ...says.flatMap((say) => ["  c.paragraph();", `  c.say(${JSON.stringify(say)});`, '  c.todo("x");']),
+    "} });",
     "",
   ].join("\n");
 
@@ -41,7 +41,7 @@ const entry = (...chapters: string[]): string =>
   ].join("\n");
 
 test("the guard runs the text pass of the revision and matches chapters by heading", async () => {
-  // Inside this package (in an ignored folder), so that the scenes resolve @beff/lonim.
+  // Inside this package (in an ignored folder), so that the chapters resolve @beff/lonim.
   const cache = fileURLToPath(new URL("../.cache", import.meta.url));
   await fs.mkdir(cache, { recursive: true });
   const root = await fs.realpath(await fs.mkdtemp(path.join(cache, "guard-test-")));
@@ -58,18 +58,18 @@ test("the guard runs the text pass of the revision and matches chapters by headi
       JSON.stringify({ type: "module", lonim: { entry: "index.ts", output: "out", theme: "x" } }),
     );
     await write("index.ts", entry("old/a.ts", "old/b.ts", "old/c.ts"));
-    await write("old/a.ts", scene("A bank", "A bank owns loans."));
-    await write("old/b.ts", scene("A run", "A run feeds itself.", "It ends."));
-    await write("old/c.ts", scene("A court", "The court decides."));
+    await write("old/a.ts", chapter("A bank", "A bank owns loans."));
+    await write("old/b.ts", chapter("A run", "A run feeds itself.", "It ends."));
+    await write("old/c.ts", chapter("A court", "The court decides."));
     git("add", ".");
     git("commit", "-q", "-m", "chapters");
     git("tag", "before");
     // a.ts moves, b.ts changes its second paragraph, c.ts is gone and d.ts is new.
     await fs.rm(path.join(root, "old"), { recursive: true });
     await write("index.ts", entry("new/a.ts", "new/b.ts", "new/d.ts"));
-    await write("new/a.ts", scene("A bank", "A bank owns loans."));
-    await write("new/b.ts", scene("A run", "A run feeds itself.", "It ends there."));
-    await write("new/d.ts", scene("A new chapter", "Words."));
+    await write("new/a.ts", chapter("A bank", "A bank owns loans."));
+    await write("new/b.ts", chapter("A run", "A run feeds itself.", "It ends there."));
+    await write("new/d.ts", chapter("A new chapter", "Words."));
 
     const workspace = await findWorkspace(Capabilities.create<FsCapability>({ fs }), root);
     const at = (ws: { root: string; entry: string; output: string }) => ({ ...ws, theme });

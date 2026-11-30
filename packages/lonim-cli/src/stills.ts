@@ -1,4 +1,4 @@
-// Review stills: one at each move (named by its scene line), one every half second, and contact
+// Review stills: one at each move (named by its chapter line), one every half second, and contact
 // sheets (the renderer) that tile them with their names.
 
 import path from "node:path";

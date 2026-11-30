@@ -111,7 +111,7 @@ test("one click builds and plays a video in the page, to its end", async () => {
   await expect(page.getByRole("alert")).toBeHidden();
 });
 
-test("a scene with m.MathTex builds and plays in the page", async () => {
+test("a chapter with m.MathTex builds and plays in the page", async () => {
   await page.locator("nav ul button", { hasText: "Equity Formula" }).click();
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();

@@ -1,6 +1,6 @@
 # API
 
-A scene and a kit import one namespace object, `m`, from `@beff/lonim`: `import { m } from "@beff/lonim"`. Everything Manim is `m.<ManimName>`, like Vitest's `vi`. The types are on `m` too: `m.Mobject`, `m.Animation`, `m.Point`, `m.Color`, `m.Theme`.
+A chapter and a kit import one namespace object, `m`, from `@beff/lonim`: `import { m } from "@beff/lonim"`. Everything Manim is `m.<ManimName>`, like Vitest's `vi`. The types are on `m` too: `m.Mobject`, `m.Animation`, `m.Point`, `m.Color`, `m.Theme`.
 
 ## Calls
 
@@ -71,7 +71,7 @@ const words = m.Tex("the area is $\\pi r^2$");
 const named = m.MathTex("{{E}} = {{m}}{{c^2}}").getPartByTex("c^2");
 ```
 
-MathJax draws the LaTeX in Node and in the browser. You do not install TeX. The glyphs are ordinary paths, so every animation and the Lottie output work on them. MathJax knows the TeX packages `base`, `ams`, `boldsymbol`, `braket`, `cancel`, `cases`, `centernot`, `extpfeil`, `gensymb`, `html`, `mathtools`, `mhchem`, `newcommand`, `physics`, `textmacros` and `upgreek`. Each part must be LaTeX that parses alone. LaTeX that does not parse, or a character that the TeX font does not have, is the error `E-JS-LATEX` at the scene line.
+MathJax draws the LaTeX in Node and in the browser. You do not install TeX. The glyphs are ordinary paths, so every animation and the Lottie output work on them. MathJax knows the TeX packages `base`, `ams`, `boldsymbol`, `braket`, `cancel`, `cases`, `centernot`, `extpfeil`, `gensymb`, `html`, `mathtools`, `mhchem`, `newcommand`, `physics`, `textmacros` and `upgreek`. Each part must be LaTeX that parses alone. LaTeX that does not parse, or a character that the TeX font does not have, is the error `E-JS-LATEX` at the chapter line.
 
 ## What `m` has
 
@@ -93,15 +93,15 @@ The source of the list is [`manim.ts`](../packages/lonim/src/manim.ts). Each nam
 
 ## Differences from Manim CE
 
-- **Narration:** `defineScene`, `s.paragraph`, `s.say`, `s.show` and `s.todo` are new. The narration clock sets the time of each `s.play`. There is no `construct` method and no `self`. Refer to [Scenes](./scenes.md).
-- **`s.fadeAll({ keep })`** fades the picture out. Manim's `clear` removes it with no animation.
+- **Narration:** `defineChapter`, `c.paragraph`, `c.say`, `c.show` and `c.todo` are new. The narration clock sets the time of each `c.play`. There is no `construct` method and no `self`. Refer to [Chapters](./chapters.md).
+- **`c.fadeAll({ keep })`** fades the picture out. Manim's `clear` removes it with no animation.
 - **Points** have two dimensions.
 - **Colours** are `"#RRGGBB"` strings. The engine has only `m.WHITE`, `m.BLACK` and `m.YELLOW`. The palette of your kit gives the other colours.
 - **Text** uses the house font, Nunito Sans. `MathTex` and `Tex` use MathJax and its TeX font. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
 - **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the engine with the `theme` of the workspace. Refer to [Kits](./kits.md#themes).
 - **Lint marks:** `markNode`, `markExempt`, `markDimOk`, `markStrike` and `setCheck` tell `lonim lint` how to treat an object. `setRefit` lets a component follow a scale or a move. Refer to [Kits](./kits.md#domain-checks).
 - **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `takePath`, `becomePointsOf`, and the names in the "Not in Manim" row.
-- **An animation plays one time.** Make a new animation for each `s.play` (`E-JS-ANIM-USED`).
+- **An animation plays one time.** Make a new animation for each `c.play` (`E-JS-ANIM-USED`).
 
 ## Lottie limits
 

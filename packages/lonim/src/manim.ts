@@ -10,7 +10,6 @@ export type {
   Mobjects,
   Points,
   RateFunc,
-  Scene,
   TexMatch,
   TexOptions,
 } from "./engine.ts";

@@ -32,7 +32,7 @@ const SLOT: m.Plain<SlotOptions> = {
  * each. Children: walls, cap line (and the sub-cap line). Methods: mob(), capLine(),
  * capY(), x0(), floor(), contents(segments).
  * `contents([[amount, kind], ...])` stacks contents from the floor up, as a new group of
- * filled rectangles for the scene to add or morph into. Kinds: "existing" (already
+ * filled rectangles for the chapter to add or morph into. Kinds: "existing" (already
  * held, grey; it still takes room under the cap), "new" (insured teal below the cap,
  * uncovered red above it), "cash" (insured only up to the sub-cap of cash in total,
  * and below the main cap; without a sub-cap it is like "new").

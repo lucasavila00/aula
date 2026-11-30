@@ -2,7 +2,7 @@
 //!
 //! The TypeScript layer in `packages/lonim/engine/` imports the jco output of this
 //! crate and gives it Manim's names, defaults and option objects. Here every argument is
-//! required and checked (finite numbers, points, colours), and every rule a scene breaks
+//! required and checked (finite numbers, points, colours), and every rule a chapter breaks
 //! is a `result` error with its [`Diagnostic`](lonim_diagnostic::Diagnostic).
 //!
 //! JS callbacks (updaters, checks, refits, `always-redraw`, `update-from-alpha`,
@@ -11,9 +11,9 @@
 //! that ran it returns `E-JS-CALLBACK`, so the JS side rethrows the original error. A
 //! Rust panic is an engine bug: the hook reports it to the host, then the instance traps.
 
+mod chapter;
 mod convert;
 mod mobject;
-mod scene;
 mod text;
 
 use std::cell::{Cell, RefCell};
@@ -246,7 +246,7 @@ impl Guest for Component {
     type Mobject = mobject::MobjectRes;
     type Animation = AnimationRes;
     type Tracker = mobject::TrackerRes;
-    type Scene = scene::SceneRes;
+    type Chapter = chapter::ChapterRes;
 
     // shapes, animations and constants: see mobject.rs; text rules: text.rs
     fn text(

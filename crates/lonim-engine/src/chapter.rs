@@ -1,31 +1,31 @@
 //! The narration clock: a port of `Narrated` in `engine.py`.
 //!
-//! A [`Scene`] is one narration chapter, written in rows, in time order:
+//! A [`Chapter`] is one narration chapter, written in rows, in time order:
 //!
 //! ```ignore
-//! s.chapter(Chapter { heading: "A bank in two columns", metaphor: "…" });
-//! s.paragraph();
-//! s.say("Picture a bank as two columns. On the left, what it owns:");
-//! s.show("an empty floor line appears with two column outlines on it");
-//! s.play(create(&floor));
-//! s.say("mostly loans, with a slice of cash on top.");
-//! s.todo("the left column fills: a tall loans block, then a thin cash slice");
-//! s.finish();
+//! c.header(Header { heading: "A bank in two columns", metaphor: "…" });
+//! c.paragraph();
+//! c.say("Picture a bank as two columns. On the left, what it owns:");
+//! c.show("an empty floor line appears with two column outlines on it");
+//! c.play(create(&floor));
+//! c.say("mostly loans, with a slice of cash on top.");
+//! c.todo("the left column fills: a tall loans block, then a thin cash slice");
+//! c.finish();
 //! ```
 //!
 //! `say` gives the next words of the narration: the code below it starts on its first
 //! word. A paragraph's `say` texts are joined with one space. `todo` is a move with no
-//! animation yet; `show` is a finished move, with its code below it. A scene runs twice:
+//! animation yet; `show` is a finished move, with its code below it. A chapter runs twice:
 //!
-//! 1. **Text pass** ([`Scene::text_pass`]): no narration and no timing. It collects the
+//! 1. **Text pass** ([`Chapter::text_pass`]): no narration and no timing. It collects the
 //!    [`ChapterText`]: the chapter's narration script and storyboard.
-//! 2. **Render pass** ([`Scene::new`] with that text in [`Options::text`]): with the
+//! 2. **Render pass** ([`Chapter::new`] with that text in [`Options::text`]): with the
 //!    narration word times. Each `say` waits for its first word.
 //!
-//! Every row takes its place in the scene file (the JS binding passes the line and
-//! column of the call), so errors and warnings name it. A rule that the scene breaks
+//! Every row takes its place in the chapter file (the JS binding passes the line and
+//! column of the call), so errors and warnings name it. A rule that the chapter breaks
 //! stops it with a [`Diagnostic`] ([`lonim_diagnostic::fail`]); a text rule that
-//! does not stop it is recorded in [`Scene::problems`], so one run reports them all. Time is counted in whole frames from the chapter start, and the chapter
+//! does not stop it is recorded in [`Chapter::problems`], so one run reports them all. Time is counted in whole frames from the chapter start, and the chapter
 //! starts on its narration boundary snapped to the global frame grid, so the joined
 //! video never drifts from the audio.
 
@@ -47,8 +47,8 @@ pub const LATE: f64 = 0.6;
 /// The least seconds between two moves of one paragraph (`lonim check`).
 pub const MIN_GAP: f64 = 1.2;
 
-/// The chapter header: `s.chapter(Chapter { heading, metaphor })`.
-pub struct Chapter<'a> {
+/// The chapter header: `c.header(Header { heading, metaphor })`.
+pub struct Header<'a> {
     /// The `##` heading, spoken first.
     pub heading: &'a str,
     /// The one recurring picture this chapter is built on.
@@ -63,7 +63,7 @@ pub trait FrameSink {
 
 pub use crate::theme::Theme;
 
-/// How a scene runs.
+/// How a chapter runs.
 pub struct Options {
     /// Frames per second (15 final, 5 draft).
     pub fps: f64,
@@ -140,7 +140,7 @@ macro_rules! anims {
 }
 
 /// One narration chapter being built. See the module documentation.
-pub struct Scene {
+pub struct Chapter {
     /// The objects on screen.
     pub stage: Stage,
     pub(crate) cues: Vec<Cue>,
@@ -193,9 +193,9 @@ fn round(x: f64) -> i64 {
     x.round_ties_even() as i64
 }
 
-impl Scene {
-    fn blank(chapter: usize, chapter_count: usize, theme: Theme) -> Scene {
-        Scene {
+impl Chapter {
+    fn blank(chapter: usize, chapter_count: usize, theme: Theme) -> Chapter {
+        Chapter {
             stage: Stage::default(),
             cues: vec![],
             rate: 1.0,
@@ -229,7 +229,7 @@ impl Scene {
     }
 
     /// The render pass of chapter `chapter` of the narration `meta`. An error for a
-    /// chapter that is not narrated, a narration that is not the scene's text, or a cue
+    /// chapter that is not narrated, a narration that is not the chapter's text, or a cue
     /// window outside the chapter.
     pub fn new(
         meta: &Meta,
@@ -237,7 +237,7 @@ impl Scene {
         theme: Theme,
         options: Options,
         sink: Option<Box<dyn FrameSink>>,
-    ) -> Result<Scene, Diagnostic> {
+    ) -> Result<Chapter, Diagnostic> {
         let rate = meta.sample_rate;
         let fps = options.fps;
         let not_narrated = || {
@@ -254,7 +254,7 @@ impl Scene {
         if let Some(text) = &options.text {
             check_narration(meta.chapter_cues(chapter), text, chapter)?;
         }
-        let mut scene = Scene {
+        let mut c = Chapter {
             cues: meta.chapter_cues(chapter).to_vec(),
             rate,
             fps,
@@ -263,16 +263,16 @@ impl Scene {
             lint: options.lint,
             sink,
             expected: options.text,
-            ..Scene::blank(chapter, meta.chapters.len(), theme)
+            ..Chapter::blank(chapter, meta.chapters.len(), theme)
         };
-        scene.window = options.cues.as_deref().map(|text| scene.cue_window(text)).transpose()?;
-        Ok(scene)
+        c.window = options.cues.as_deref().map(|text| c.cue_window(text)).transpose()?;
+        Ok(c)
     }
 
-    /// The text pass of chapter `chapter` of `chapter_count`: the scene runs with no
-    /// narration, no frames and no checks, and [`Scene::text`] gives what it wrote.
-    pub fn text_pass(chapter: usize, chapter_count: usize, theme: Theme) -> Scene {
-        Scene { text_pass: true, ..Scene::blank(chapter, chapter_count, theme) }
+    /// The text pass of chapter `chapter` of `chapter_count`: the chapter runs with no
+    /// narration, no frames and no checks, and [`Chapter::text`] gives what it wrote.
+    pub fn text_pass(chapter: usize, chapter_count: usize, theme: Theme) -> Chapter {
+        Chapter { text_pass: true, ..Chapter::blank(chapter, chapter_count, theme) }
     }
 
     /// The chapter number (0 is the title card) and the number of chapters with the title
@@ -281,18 +281,18 @@ impl Scene {
         (self.chapter, self.chapter_count)
     }
 
-    /// What the scene wrote: heading, metaphor and paragraphs.
+    /// What the chapter wrote: heading, metaphor and paragraphs.
     pub fn text(&self) -> &ChapterText {
         &self.written
     }
 
-    /// Records the scene line of the current call: lint findings point at it.
+    /// Records the chapter line of the current call: lint findings point at it.
     fn here(&mut self, place: &Place) -> Place {
         self.layout.place = place.clone();
         place.clone()
     }
 
-    /// The text problems recorded so far (each one did not stop the scene).
+    /// The text problems recorded so far (each one did not stop the chapter).
     pub fn problems(&self) -> &[Diagnostic] {
         &self.problems
     }
@@ -304,11 +304,11 @@ impl Scene {
     fn current(&mut self, call: &str, place: &Place) -> Result<&mut ParagraphText, Diagnostic> {
         if self.written.paragraphs.is_empty() {
             return Err(Diagnostic::error(
-                "E-SCENE-NO-PARAGRAPH",
-                format!("s.{call}: called before the first s.paragraph"),
+                "E-CHAPTER-NO-PARAGRAPH",
+                format!("c.{call}: called before the first c.paragraph"),
             )
             .at(place.clone())
-            .hint("start the paragraph first: s.paragraph()"));
+            .hint("start the paragraph first: c.paragraph()"));
         }
         Ok(self.written.paragraphs.last_mut().unwrap())
     }
@@ -316,22 +316,22 @@ impl Scene {
     // --- the rows ------------------------------------------------------------
 
     /// The chapter header: its heading (spoken first, shown big, then docked as the
-    /// chapter label) and its metaphor. The runner calls it once, before the scene body.
-    pub fn chapter(&mut self, place: &Place, chapter: Chapter) {
+    /// chapter label) and its metaphor. The runner calls it once, before the chapter body.
+    pub fn header(&mut self, place: &Place, header: Header) {
         let place = self.here(place);
-        if chapter.heading.trim().is_empty() {
+        if header.heading.trim().is_empty() {
             self.problem(
-                "E-SCENE-EMPTY-TEXT",
-                "s.chapter: empty heading".into(),
+                "E-CHAPTER-EMPTY-TEXT",
+                "defineChapter: empty heading".into(),
                 &place,
                 "the heading is spoken first: give it a few words",
             );
         }
         self.written.place = Some(place);
-        self.written.heading = chapter.heading.to_string();
-        self.written.metaphor = chapter.metaphor.to_string();
+        self.written.heading = header.heading.to_string();
+        self.written.metaphor = header.metaphor.to_string();
         if !self.text_pass {
-            self.chapter_card(chapter.heading);
+            self.chapter_card(header.heading);
         }
     }
 
@@ -341,12 +341,12 @@ impl Scene {
         if let Some(before) = self.written.paragraphs.last().filter(|p| p.says.is_empty()) {
             let at = before.place.clone().unwrap_or_default();
             return Err(Diagnostic::error(
-                "E-SCENE-EMPTY-PARAGRAPH",
-                "the paragraph before has no s.say",
+                "E-CHAPTER-EMPTY-PARAGRAPH",
+                "the paragraph before has no c.say",
             )
             .at(at)
             .related("next paragraph", place)
-            .hint("each paragraph is one narration cue: give it at least one s.say"));
+            .hint("each paragraph is one narration cue: give it at least one c.say"));
         }
         self.written.paragraphs.push(ParagraphText {
             place: Some(place),
@@ -371,22 +371,22 @@ impl Scene {
         let place = self.here(place);
         if text.trim().is_empty() {
             self.problem(
-                "E-SCENE-EMPTY-TEXT",
-                "s.say: empty text".into(),
+                "E-CHAPTER-EMPTY-TEXT",
+                "c.say: empty text".into(),
                 &place,
                 "give the next words of the narration, or delete the row",
             );
         } else if let Some(found) = latex_in(text) {
             self.problem(
-                "E-SCENE-SAY-LATEX",
-                format!("s.say: the text has LaTeX ({found}); the narration speaks say text as it is"),
+                "E-CHAPTER-SAY-LATEX",
+                format!("c.say: the text has LaTeX ({found}); the narration speaks say text as it is"),
                 &place,
                 "write the math as words (\"P at time t\", \"a over b\"), and draw the formula with m.MathTex",
             );
         } else if text.trim() != text {
             self.problem(
-                "E-SCENE-SAY-SPACES",
-                format!("s.say: text has spaces at its start or end: {text:?}"),
+                "E-CHAPTER-SAY-SPACES",
+                format!("c.say: text has spaces at its start or end: {text:?}"),
                 &place,
                 "says are joined with one space: remove the outer spaces",
             );
@@ -414,8 +414,8 @@ impl Scene {
         let call = if done { "show" } else { "todo" };
         if note.trim().is_empty() {
             self.problem(
-                "E-SCENE-EMPTY-TEXT",
-                format!("s.{call}: empty note"),
+                "E-CHAPTER-EMPTY-TEXT",
+                format!("c.{call}: empty note"),
                 &place,
                 "the note says what changes on screen, in one line",
             );
@@ -499,12 +499,12 @@ impl Scene {
         self.window_started
     }
 
-    /// True after [`Scene::finish`].
+    /// True after [`Chapter::finish`].
     pub fn finished(&self) -> bool {
         self.finished
     }
 
-    /// The lint findings (`W-LINT-*`), after [`Scene::finish`].
+    /// The lint findings (`W-LINT-*`), after [`Chapter::finish`].
     pub fn report(&self) -> &[Diagnostic] {
         &self.report
     }
@@ -533,7 +533,7 @@ impl Scene {
         self.wait(seconds);
     }
 
-    /// [`Scene::hold`] without moving the scene line (the engine's own waits).
+    /// [`Chapter::hold`] without moving the chapter line (the engine's own waits).
     fn wait(&mut self, seconds: f64) {
         let frames = round(seconds * self.fps);
         if frames <= 0 || self.text_pass {
@@ -741,16 +741,19 @@ impl Scene {
     pub fn finish(&mut self) -> Result<(), Diagnostic> {
         if let Some(last) = self.written.paragraphs.last().filter(|p| p.says.is_empty()) {
             return Err(Diagnostic::error(
-                "E-SCENE-EMPTY-PARAGRAPH",
-                "the last paragraph has no s.say",
+                "E-CHAPTER-EMPTY-PARAGRAPH",
+                "the last paragraph has no c.say",
             )
             .at(last.place.clone().unwrap_or_default())
-            .hint("each paragraph is one narration cue: give it at least one s.say"));
+            .hint("each paragraph is one narration cue: give it at least one c.say"));
         }
         if self.chapter > 0 && self.written.paragraphs.is_empty() {
-            return Err(Diagnostic::error("E-SCENE-NO-PARAGRAPH", "the scene has no s.paragraph")
-                .at_opt(self.written.place.clone())
-                .hint("add s.paragraph() and its s.say rows"));
+            return Err(Diagnostic::error(
+                "E-CHAPTER-NO-PARAGRAPH",
+                "the chapter has no c.paragraph",
+            )
+            .at_opt(self.written.place.clone())
+            .hint("add c.paragraph() and its c.say rows"));
         }
         if self.text_pass {
             self.finished = true;
@@ -760,16 +763,16 @@ impl Scene {
             && *expected != self.written
         {
             return Err(Diagnostic::error(
-                "E-SCENE-TEXT-DEPENDS-ON-TIME",
-                "the scene wrote other text while rendering than in its text pass",
+                "E-CHAPTER-TEXT-DEPENDS-ON-TIME",
+                "the chapter wrote other text while rendering than in its text pass",
             )
-            .hint("the text must not depend on the timing: do not use s.time() in a row"));
+            .hint("the text must not depend on the timing: do not use c.time() in a row"));
         }
         self.judge_canvas();
         let remaining = self.chapter_seconds() - self.time();
         if remaining < -1.0 / self.fps {
             return Err(Diagnostic::error(
-                "E-SCENE-OVERRUN",
+                "E-CHAPTER-OVERRUN",
                 format!("the chapter overran its narration by {:.2}s", -remaining),
             )
             .at(self.layout.place.clone())
@@ -801,7 +804,7 @@ impl Scene {
     }
 }
 
-/// An error unless the narration of a chapter is the scene's text: the heading in cue 0
+/// An error unless the narration of a chapter is the chapter's text: the heading in cue 0
 /// and one cue per paragraph, character for character.
 fn check_narration(cues: &[Cue], text: &ChapterText, chapter: usize) -> Result<(), Diagnostic> {
     let stale = |why: String| {
@@ -824,7 +827,7 @@ fn check_narration(cues: &[Cue], text: &ChapterText, chapter: usize) -> Result<(
     for (n, (cue, p)) in cues[1..].iter().zip(&text.paragraphs).enumerate() {
         if cue.text != p.text() {
             return stale(format!(
-                "cue {} is {:?}, the scene says {:?}",
+                "cue {} is {:?}, the chapter says {:?}",
                 n + 1,
                 cue.text,
                 p.text()

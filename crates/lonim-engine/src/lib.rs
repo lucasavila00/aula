@@ -1,8 +1,8 @@
 //! The engine of the lonim videos.
 //!
-//! - [`scene`]: [`Scene`], the narration clock with frame-exact timing, written in rows:
+//! - [`chapter`]: [`Chapter`], the narration clock with frame-exact timing, written in rows:
 //!   `chapter`, `paragraph`, `say`, `todo`, `show` and `play`.
-//! - [`text`]: [`ChapterText`], the script and storyboard a scene writes (its text pass).
+//! - [`text`]: [`ChapterText`], the script and storyboard a chapter writes (its text pass).
 //! - [`audit`]: the layout checks that print `LAYOUT` lines.
 //! - [`narration`]: `narration.meta.json` and the word clock.
 //! - [`labels`]: the label rules shared with the storyboard check.
@@ -14,16 +14,16 @@
 //! to their end state and every check still runs.
 
 pub mod audit;
+pub mod chapter;
 pub mod labels;
 pub mod narration;
-pub mod scene;
 pub mod text;
 pub mod theme;
 
+pub use chapter::{
+    Chapter, DEFAULT_RUN_TIME, FrameSink, Header, IntoAnims, Options, Play, Theme, Timed,
+};
 pub use lonim_core::Anim;
 pub use lonim_diagnostic::{Diagnostic, Location, Severity};
 pub use narration::Meta;
-pub use scene::{
-    Chapter, DEFAULT_RUN_TIME, FrameSink, IntoAnims, Options, Play, Scene, Theme, Timed,
-};
 pub use text::{ChapterText, Move, ParagraphText, Place, Say};

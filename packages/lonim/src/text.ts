@@ -8,7 +8,7 @@ export type { Diagnostic, Location, ChapterText };
 export type { Frame, Move, ParagraphText, Related, Say, Severity } from "./generated/interfaces/lonim-engine-types.js";
 export type { Theme } from "./generated/interfaces/lonim-engine-engine.js";
 
-/** `# <title>` and each chapter's Markdown, with the scene line of each heading and paragraph:
+/** `# <title>` and each chapter's Markdown, with the chapter line of each heading and paragraph:
  * for people to read. */
 export function scriptMarkdown(title: string, texts: readonly ChapterText[]): string {
   return engine.scriptMarkdown(title, [...texts]);
@@ -43,7 +43,7 @@ export function estimateNarration(title: string, texts: readonly ChapterText[]):
   return engine.estimateNarration(title, [...texts]);
 }
 
-/** The index of the paragraph that holds scene line `line`. */
+/** The index of the paragraph that holds chapter line `line`. */
 export function paragraphAt(text: ChapterText, line: number): number | undefined {
   return engine.paragraphAt(text, line);
 }

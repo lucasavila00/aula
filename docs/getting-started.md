@@ -4,7 +4,7 @@
 
 lonim has two packages:
 
-- `@beff/lonim` is the engine. Scenes and kits import it.
+- `@beff/lonim` is the engine. Chapters and kits import it.
 - `@beff/lonim-cli` is the `lonim` command. It narrates, checks, renders and serves the web player.
 
 ```bash
@@ -57,7 +57,7 @@ Run each command from the workspace as `pnpm lonim <command>`.
 
 ## Write a first video
 
-A video is a project: one module whose default export comes from `defineProject`. It has a title, a source article, a storyboard header and the chapters in order. Each chapter is one scene module, with any file name. Commands name a project by the slug of its title (`two-columns-draft`) or by its index in the entry's list.
+A video is a project: one module whose default export comes from `defineProject`. It has a title, a source article, a storyboard header and the chapters in order. Each chapter is one module, with any file name. Commands name a project by the slug of its title (`two-columns-draft`) or by its index in the entry's list.
 
 <!-- snippet: packages/example-videos/examples/two-columns-draft/index.ts -->
 ```ts
@@ -72,43 +72,41 @@ export default defineProject({
 });
 ```
 
-Write the script and the storyboard notes first, with no animation code. Each `s.todo` is a move that has no animation yet:
+Write the script and the storyboard notes first, with no animation code. Each `c.todo` is a move that has no animation yet:
 
 <!-- snippet: packages/example-videos/examples/two-columns-draft/a-bank-in-two-columns.ts -->
 ```ts
-import { defineScene } from "@beff/lonim";
+import { defineChapter } from "@beff/lonim";
 import { kit } from "example-kit";
 const README = "packages/lonim/README.md";
 
-export default defineScene(
-  {
-    heading: "A bank in two columns",
-    metaphor: "the bank as a two-column balance sheet.",
-  },
-  (s) => {
-    kit.paragraph(s, {
+export default defineChapter({
+  heading: "A bank in two columns",
+  metaphor: "the bank as a two-column balance sheet.",
+  body: (c) => {
+    kit.paragraph(c, {
       sources: [README],
       mechanism: "what a bank owns stands on the left, what it owes on the right.",
       labels: ["loans", "deposits", "equity"],
     });
-    s.say("A bank owns loans. On the other side,");
-    s.todo("the loans block rises on the left, matched by gold equity on the right");
-    s.say("it owes deposits.");
-    s.todo("a deposits block slides under the equity, which shrinks to the gap above it");
+    c.say("A bank owns loans. On the other side,");
+    c.todo("the loans block rises on the left, matched by gold equity on the right");
+    c.say("it owes deposits.");
+    c.todo("a deposits block slides under the equity, which shrinks to the gap above it");
 
-    kit.paragraph(s, {
+    kit.paragraph(c, {
       sources: ["recap"],
       mechanism: "equity is the difference between the columns.",
       labels: ["loans", "deposits", "equity"],
     });
-    s.say("So");
-    s.say("equity is the gap between them.");
-    s.todo("the gold equity block pulses");
+    c.say("So");
+    c.say("equity is the gap between them.");
+    c.todo("the gold equity block pulses");
   },
-);
+});
 ```
 
-Refer to [Scenes](./scenes.md) for each call, and to [GUIDE.md](../packages/lonim/GUIDE.md) for the rules of a good script.
+Refer to [Chapters](./chapters.md) for each call, and to [GUIDE.md](../packages/lonim/GUIDE.md) for the rules of a good script.
 
 ## Check the script
 
@@ -128,7 +126,7 @@ pnpm lonim web
 
 ## Animate the moves
 
-Change each `s.todo` to `s.show`, and put its animation code below it. The finished scene of this example is in the [README](../README.md#example). Check one chapter with stills, without a full build:
+Change each `c.todo` to `c.show`, and put its animation code below it. The finished chapter of this example is in the [README](../README.md#example). Check one chapter with stills, without a full build:
 
 ```bash
 pnpm lonim lint two-columns
@@ -145,6 +143,6 @@ pnpm lonim build two-columns
 
 ## Next steps
 
-- [Scenes](./scenes.md): the scene format.
+- [Chapters](./chapters.md): the chapter format.
 - [API](./api.md): the `m` namespace.
 - [Kits](./kits.md): write your own components.

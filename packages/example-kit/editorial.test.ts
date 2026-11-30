@@ -1,15 +1,15 @@
 import { expect, test } from "vitest";
-import { defineScene, m, runScene } from "@beff/lonim";
+import { defineChapter, m, runChapter } from "@beff/lonim";
 import { estimateNarration } from "@beff/lonim/text";
 
 import { kit, theme } from "./index.ts";
 
 /** The kit warnings of a one-chapter video: the text pass (`check`) and the render pass on the
  * estimated narration (`lint`) report the same ones. */
-function warnings(scene: ReturnType<typeof defineScene>): string[] {
-  const text = runScene(scene, { kind: "text", theme, chapter: 1, count: 2 });
+function warnings(chapter: ReturnType<typeof defineChapter>): string[] {
+  const text = runChapter(chapter, { kind: "text", theme, chapter: 1, count: 2 });
   const metaJson = estimateNarration("A video", [text.text]);
-  const render = runScene(scene, {
+  const render = runChapter(chapter, {
     kind: "render",
     theme,
     metaJson,
@@ -28,13 +28,17 @@ function warnings(scene: ReturnType<typeof defineScene>): string[] {
 }
 
 test("the editorial rules are kit checks", () => {
-  const scene = defineScene({ heading: "A bank", metaphor: "the sheet" }, (s) => {
-    kit.paragraph(s, { sources: [], mechanism: "", labels: ["owns its loans", "one two three four"] });
-    s.say("A bank owns its loans and its cash, and it owes the deposits of its savers to them.");
-    s.show("a caption under a dashed box");
-    s.play(m.FadeIn(m.Rectangle({ width: 9.0, height: 4.0 })), { runTime: 0.5 });
+  const chapter = defineChapter({
+    heading: "A bank",
+    metaphor: "the sheet",
+    body: (c) => {
+      kit.paragraph(c, { sources: [], mechanism: "", labels: ["owns its loans", "one two three four"] });
+      c.say("A bank owns its loans and its cash, and it owes the deposits of its savers to them.");
+      c.show("a caption under a dashed box");
+      c.play(m.FadeIn(m.Rectangle({ width: 9.0, height: 4.0 })), { runTime: 0.5 });
+    },
   });
-  const messages = warnings(scene);
+  const messages = warnings(chapter);
   for (const want of [
     "W-KIT-NO-MECHANISM line 38: the paragraph has no mechanism",
     "W-KIT-NO-SOURCES",
@@ -49,13 +53,17 @@ test("the editorial rules are kit checks", () => {
 });
 
 test("a clean recap paragraph passes", () => {
-  const scene = defineScene({ heading: "A bank", metaphor: "the sheet" }, (s) => {
-    kit.paragraph(s, { sources: ["recap"], mechanism: "equity is the gap.", labels: ["equity"] });
-    s.say("So equity is the gap between what the bank owns and what the bank owes to its savers.");
-    s.show("the sheet holds");
-    s.play(m.FadeIn(m.Rectangle({ width: 9.0, height: 4.0 })), { runTime: 0.5 });
+  const chapter = defineChapter({
+    heading: "A bank",
+    metaphor: "the sheet",
+    body: (c) => {
+      kit.paragraph(c, { sources: ["recap"], mechanism: "equity is the gap.", labels: ["equity"] });
+      c.say("So equity is the gap between what the bank owns and what the bank owes to its savers.");
+      c.show("the sheet holds");
+      c.play(m.FadeIn(m.Rectangle({ width: 9.0, height: 4.0 })), { runTime: 0.5 });
+    },
   });
-  expect(warnings(scene)).toEqual([]);
+  expect(warnings(chapter)).toEqual([]);
 });
 
 test("attribution labels", () => {

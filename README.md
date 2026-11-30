@@ -1,10 +1,10 @@
 # lonim
 
-lonim makes narrated explainer videos from TypeScript scenes. A scene holds the spoken script, the storyboard notes and the animations, in time order. The animation API is Manim CE in camelCase. The engine records each chapter as Lottie. Then lonim narrates the script with Kokoro and renders an MP4.
+lonim makes narrated explainer videos from TypeScript chapter modules. A chapter holds the spoken script, the storyboard notes and the animations, in time order. The animation API is Manim CE in camelCase. The engine records each chapter as Lottie. Then lonim narrates the script with Kokoro and renders an MP4.
 
 ## Why lonim?
 
-- **The script is the clock**: each `s.say` is the next words of the narration. The code below a `say` starts on its first spoken word. You do not write times.
+- **The script is the clock**: each `c.say` is the next words of the narration. The code below a `say` starts on its first spoken word. You do not write times.
 - **Manim names**: everything Manim is `m.<ManimName>`: `m.Circle`, `m.FadeIn`, `m.UP`. If you know Manim, you know the API. Refer to [API](./docs/api.md).
 - **Agent-first**: each `say`, `show` and `todo` is on its own line, so `grep` prints the script. Every problem is a diagnostic with a stable code and a `file:line:col` address. `--json` gives the same diagnostics as data. Refer to [Errors](./docs/errors.md).
 - **Checks for teaching**: `lonim check` and `lonim lint` find moves that come too close, objects that show too briefly, overlaps and late moves. A kit adds its own rules, for example labels that repeat the narration. They draw no frames.
@@ -15,16 +15,14 @@ lonim makes narrated explainer videos from TypeScript scenes. A scene holds the 
 
 <!-- snippet: packages/example-videos/examples/two-columns/a-bank-in-two-columns.ts -->
 ```ts
-import { m, defineScene } from "@beff/lonim";
+import { m, defineChapter } from "@beff/lonim";
 import { kit } from "example-kit";
 const README = "packages/lonim/README.md";
 
-export default defineScene(
-  {
-    heading: "A bank in two columns",
-    metaphor: "the bank as a two-column balance sheet.",
-  },
-  (s) => {
+export default defineChapter({
+  heading: "A bank in two columns",
+  metaphor: "the bank as a two-column balance sheet.",
+  body: (c) => {
     const LOANS = [kit.row("loans", 60, kit.ASSET)];
     const DEPOSITS = [kit.row("deposits", 45, kit.LIAB)];
 
@@ -35,31 +33,31 @@ export default defineScene(
       gap: 0.5,
       headers: false,
     });
-    s.add(sheet);
+    c.add(sheet);
 
-    kit.paragraph(s, {
+    kit.paragraph(c, {
       sources: [README],
       mechanism: "what a bank owns stands on the left, what it owes on the right.",
       labels: ["loans", "deposits", "equity"],
     });
-    s.say("A bank owns loans. On the other side,");
-    s.show("the loans block rises on the left, matched by gold equity on the right");
-    s.play(sheet.to({ assets: LOANS }), { runTime: 0.8 });
-    s.say("it owes deposits.");
-    s.show("a deposits block slides under the equity, which shrinks to the gap above it");
-    s.play(sheet.to({ assets: LOANS, liabilities: DEPOSITS }), { runTime: 0.8 });
+    c.say("A bank owns loans. On the other side,");
+    c.show("the loans block rises on the left, matched by gold equity on the right");
+    c.play(sheet.to({ assets: LOANS }), { runTime: 0.8 });
+    c.say("it owes deposits.");
+    c.show("a deposits block slides under the equity, which shrinks to the gap above it");
+    c.play(sheet.to({ assets: LOANS, liabilities: DEPOSITS }), { runTime: 0.8 });
 
-    kit.paragraph(s, {
+    kit.paragraph(c, {
       sources: ["recap"],
       mechanism: "equity is the difference between the columns.",
       labels: ["loans", "deposits", "equity"],
     });
-    s.say("So");
-    s.say("equity is the gap between them.");
-    s.show("the gold equity block pulses");
-    s.play(m.Indicate(sheet.block("equity")), { runTime: 0.8 });
+    c.say("So");
+    c.say("equity is the gap between them.");
+    c.show("the gold equity block pulses");
+    c.play(m.Indicate(sheet.block("equity")), { runTime: 0.8 });
   },
-);
+});
 ```
 
 Build the video:
@@ -81,7 +79,7 @@ lonim also needs Node 24, ffmpeg, and [uv](https://docs.astral.sh/uv/) with Pyth
 | Page                                         | Contents                                                                         |
 | -------------------------------------------- | -------------------------------------------------------------------------------- |
 | [Getting started](./docs/getting-started.md) | Install, a first video, `lonim check`, `lonim build` and `lonim web`.            |
-| [Scenes](./docs/scenes.md)                   | `defineScene`, `paragraph`, `say`, `show`, `todo`, `play`, and the timing rules. |
+| [Chapters](./docs/chapters.md)                   | `defineChapter`, `paragraph`, `say`, `show`, `todo`, `play`, and the timing rules. |
 | [API](./docs/api.md)                         | The `m` namespace, the differences from Manim CE, and the Lottie limits.         |
 | [Kits](./docs/kits.md)                       | Components, options, themes, domain checks and kit tests.                        |
 | [CLI](./docs/cli.md)                         | Every command, its options and its output.                                       |
