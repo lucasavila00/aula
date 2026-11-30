@@ -5,7 +5,7 @@
  * - "hole": a solid red outline with a faint red fill that keeps its height (a loss not
  *   yet recognised);
  * - "wiped": a solid red outline with a faint red fill (a claim that no longer exists);
- * - "outline": dashed in its own colour (a pending amount);
+ * - "outline": a solid outline in its own colour, with no fill (a pending amount);
  * - "hidden": equity only, not drawn.
  * A name that starts with `_` has no label. You never set equity: the sheet draws it on
  * top of the liabilities as assets minus liabilities. When liabilities are more than
@@ -100,12 +100,11 @@ function makeBlock(
     .setStroke(edge, { width: 2.5, opacity: pending ? 0.0 : 1.0 })
     .setFill(edge, { opacity: fill })
     .moveTo([x, y0 + h / 2.0]);
-  const outline = m.DashedVMobject(
-    m.Rectangle({ width: st.colW, height: h }).setStroke(edge, { width: 2.5, opacity: 1.0 }).moveTo(rect),
-    { numDashes: 36 },
-  );
-  // Only a pending amount is dashed; a measured loss is solid.
-  outline.setStroke({ opacity: pending ? 1.0 : 0.0 });
+  // Only a pending amount has an empty outline; dashes are only for views (RULES.md, Pictures 6).
+  const outline = m
+    .Rectangle({ width: st.colW, height: h })
+    .setStroke(edge, { width: 2.5, opacity: pending ? 1.0 : 0.0 })
+    .moveTo(rect);
   const text = name.replace(/^_+/, "");
   const content = st.values ? `${text}  ${fmtG(value)}` : text;
   const label = m
@@ -210,7 +209,7 @@ export function row(name: string, value: number, color: m.Color): Row {
 
 /**
  * A row with a style: "solid", "hole" (unrecognised loss), "wiped" (gone claim) or
- * "outline" (pending, dashed). A row in another colour: `{...r, color: ASSET}`.
+ * "outline" (pending, an empty outline). A row in another colour: `{...r, color: ASSET}`.
  */
 export function rowStyled(name: string, value: number, color: m.Color, style: Exclude<Style, "hidden">): Row {
   return { name, value, color, style };
@@ -279,7 +278,7 @@ interface Counterparty {
 /**
  * A balance sheet with `assets` and `liabilities` rows (bottom to top) drawn at once.
  * Children: floor line, headers group, then one block per key (each a group: rect,
- * dashed outline, label). Methods: equity(), x(side), top(side), span(name),
+ * outline, label). Methods: equity(), x(side), top(side), span(name),
  * point(name, direction), rows(side), block(key), to(change), limit(ratio, name,
  * across), floor(), snapshot(), withdraw(keys, change, shift, carriers), base(),
  * colW(), unit(), total(side), cushionRuler(offset, color), cancel(other,
@@ -463,7 +462,7 @@ export function BalanceSheet(
     },
     /** The current rows of side "a" or "l" (copies), to restore later with `to`. */
     rows,
-    /** The block of `key` (a group: rect, dashed outline, label). Keys are row names,
+    /** The block of `key` (a group: rect, outline, label). Keys are row names,
      * "equity", "shortfall" and "limit". */
     block,
     /** Animations (an array) to a new state: new rows grow from their place, removed

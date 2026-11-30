@@ -13,6 +13,7 @@ import type {
   Mobject as RawMobject,
   RateFunc,
   Chapter as RawChapter,
+  Screen,
   Theme,
   Tracker as RawTracker,
   ArrowOptions,
@@ -26,6 +27,8 @@ import type {
   ParagraphText as RawParagraphText,
 } from "./generated/interfaces/aula-engine-types.js";
 import { fault } from "./errors.ts";
+
+export type { Screen, Shown } from "./generated/interfaces/aula-engine-engine.js";
 import { register } from "./host.ts";
 import { texGlyphs } from "./tex.ts";
 
@@ -1190,10 +1193,14 @@ const ROW = Symbol("aula.row");
 export type Notes = Readonly<Record<string, string | readonly string[]>>;
 
 /** A paragraph of the chapter's text, for a kit check: its place, its says and moves, its
- * index in the chapter (from 0) and its notes. */
+ * index in the chapter (from 0), its notes, and what was on screen while it played. */
 export interface CheckedParagraph extends Omit<RawParagraphText, "notes"> {
   index: number;
   notes: Notes;
+  /** The texts (`m.Text`, not `m.Code` or `m.MathTex`) and the dashed shapes on screen while
+   * the paragraph played, each with the line of the call that first showed it. The moves run
+   * only when the chapter is drawn: when it is only read, both lists are empty. */
+  screen: Screen;
 }
 
 /** The chapter's text, for a kit check, with the chapter's number (from 1) and the number of
@@ -1495,18 +1502,31 @@ function write(
   }
 }
 
-/** The findings of the paragraph checks on the complete text. */
-function findings(rows: readonly RowData[], text: RawChapterText, number: number, count: number): Diagnostic[] {
+/** The findings of the paragraph checks on the complete text and on what was on screen
+ * (`screens`, one for each paragraph; none when the chapter is only read). A finding that
+ * repeats one before it (the same message at the same place) is dropped. */
+function findings(
+  rows: readonly RowData[],
+  text: RawChapterText,
+  number: number,
+  count: number,
+  screens: readonly Screen[] = [],
+): Diagnostic[] {
   const chapter: CheckedChapter = { ...text, number, count };
   const out: Diagnostic[] = [];
+  const seen = new Set<string>();
   let index = -1;
   for (const r of rows) {
     if (r.kind !== "paragraph") continue;
     index += 1;
     const p = text.paragraphs[index];
     if (r.check === undefined || p === undefined) continue;
-    for (const f of r.check({ ...p, index, notes: r.notes }, chapter)) {
+    const screen = screens[index] ?? { texts: [], dashed: [] };
+    for (const f of r.check({ ...p, index, notes: r.notes, screen }, chapter)) {
       const location = f.at ?? p.place;
+      const key = JSON.stringify([f.message, location]);
+      if (seen.has(key)) continue;
+      seen.add(key);
       out.push({
         severity: "warning",
         message: f.message,
@@ -1602,7 +1622,7 @@ export function drawRows(chapter: ChapterDefinition, theme: Theme, slot: Chapter
   run.diagnostics.push(
     ...takeCodeWarnings(chapter.place.file, slot.file),
     ...scene.warnings,
-    ...findings(rows, text, slot.number, slot.count),
+    ...findings(rows, text, slot.number, slot.count, handle.screens()),
   );
   return run;
 }

@@ -107,12 +107,10 @@ export default defineChapter({
 
       paragraph`equity is the difference between the columns, a cushion for losses.`({ sources: [NOTES] }),
       say`The gap at the top of the right-hand column is equity. It is simply`,
-      show`a dashed outline traces the empty space between the top of deposits and the height of the left column`(
-        (s) => {
-          gap = kit.ruler(sheet.span("equity")[0], sheet.top("a"), right + w + 0.35, kit.INK, 0.14);
-          s.play(m.Create(gap), { runTime: 1 });
-        },
-      ),
+      show`an outline traces the empty space between the top of deposits and the height of the left column`((s) => {
+        gap = kit.ruler(sheet.span("equity")[0], sheet.top("a"), right + w + 0.35, kit.INK, 0.14);
+        s.play(m.Create(gap), { runTime: 1 });
+      }),
       say`what the bank owns minus what it owes: the cushion that absorbs losses.`,
       show`the outlined gap fills gold as the equity cushion, exactly closing the difference`((s) => {
         s.play(sheet.to({ equityStyle: "solid" }), m.FadeOut(gap), { runTime: 1 });
@@ -328,7 +326,7 @@ export default defineChapter({
         },
       ),
       say`the left column is shorter than what is owed.`,
-      show`a second bite takes the left column below the top of the deposits; the space between them becomes a dashed red hole`(
+      show`a second bite takes the left column below the top of the deposits; the space between them becomes a red hole`(
         (s) => {
           const b2 = bite(40, 30);
           s.play(m.FadeIn(b2), { runTime: 0.4 });

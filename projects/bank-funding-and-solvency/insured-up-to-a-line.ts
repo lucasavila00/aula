@@ -227,7 +227,7 @@ export default defineChapter({
       show`a level line across all twenty cap lines stays flat as the network lines fade`((s) => {
         const levels = m.VGroup(
           ...floors.map((f) =>
-            m.DashedLine([xs[0] - 0.5, f + 0.25], [xs[9] + 0.5, f + 0.25], { numDashes: 109 }).setStroke(kit.EQUITY, {
+            m.Line([xs[0] - 0.5, f + 0.25], [xs[9] + 0.5, f + 0.25]).setStroke(kit.EQUITY, {
               width: 2,
               opacity: 1,
             }),

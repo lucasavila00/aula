@@ -40,6 +40,7 @@ use aula_core::{Anim, Color, Mob, Stage, UP};
 
 use crate::audit::Layout;
 use crate::narration::{Cue, Meta, sample_at};
+use crate::screen::Screen;
 use crate::text::{ChapterText, Move, ParagraphText, Place, Say};
 
 /// Code that starts this many seconds after the first word of its `say` is LATE.
@@ -159,6 +160,10 @@ pub struct Chapter {
     pub(crate) shown_at: HashMap<usize, (f64, Mob)>,
     pub(crate) text_since: Vec<(usize, f64, String)>,
     pub(crate) last_play_start: f64,
+    /// What was on screen while each paragraph played (the render pass).
+    pub(crate) screens: Vec<Screen>,
+    /// The chapter line that first showed each text (by its text) or dashed shape (by id).
+    pub(crate) first_shown: HashMap<String, Place>,
     theme: Theme,
     sink: Option<Box<dyn FrameSink>>,
     frames_drawn: usize,
@@ -168,7 +173,7 @@ pub struct Chapter {
     /// True in the text pass: no clock, no frames, no checks.
     text_pass: bool,
     /// The text written so far in this pass.
-    written: ChapterText,
+    pub(crate) written: ChapterText,
     /// The last `say` when it started late: its place and lateness, reported if code
     /// plays before the next `say`.
     late: Option<(Place, f64)>,
@@ -207,6 +212,8 @@ impl Chapter {
             shown_at: HashMap::new(),
             text_since: vec![],
             last_play_start: 0.0,
+            screens: vec![],
+            first_shown: HashMap::new(),
             theme,
             sink: None,
             frames_drawn: 0,

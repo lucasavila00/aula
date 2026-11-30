@@ -191,7 +191,7 @@ export interface Finding {
 export type Check = (p: CheckedParagraph, chapter: CheckedChapter) => Finding[];
 ```
 
-The paragraph is a `CheckedParagraph`: its place, its index, its notes, its says and its moves. The chapter is a `CheckedChapter`: its text, its number and the number of chapters. A finding is a message that says the fix.
+The paragraph is a `CheckedParagraph`: its place, its index, its notes, its says, its moves and its `screen`. `screen.texts` are the texts on screen while the paragraph played (`m.Text`, not `m.Code` or `m.MathTex`), one for each distinct text. `screen.dashed` are the dashed shapes on screen (`m.DashedVMobject`, `m.DashedLine`). Each has `place`, the line of the call that first showed it, and `low` and `high`, the corners of its bounds. The moves run only when the chapter is drawn, so when it is only read, both lists are empty. The chapter is a `CheckedChapter`: its text, its number and the number of chapters. A finding is a message that says the fix.
 
 ### The paragraph of the method
 
@@ -220,6 +220,8 @@ A chapter writes ``paragraph`mechanism`({ sources })`` in place of the core `par
 - The paragraph has no mechanism.
 - The paragraph has no sources. Give its sources, or `["recap"]`.
 - A note uses slide words, for example "bullet", "caption" or "text appears".
+- A text on screen has more than three words, or repeats three words of the narration.
+- A dashed shape has no attribution text near it, for example "Smith's view".
 - The project does not end with a recap paragraph (`sources: ["recap"]`).
 
 ### Add domain checks to the paragraph
