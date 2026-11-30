@@ -114,7 +114,11 @@ fn run_finish(
 }
 
 fn layout(s: &Chapter) -> Vec<String> {
-    s.report().iter().filter(|d| d.code != "W-LINT-LATE").map(|d| d.message.clone()).collect()
+    s.report()
+        .iter()
+        .filter(|d| !d.message.contains("after its first word"))
+        .map(|d| d.message.clone())
+        .collect()
 }
 
 #[test]
@@ -186,18 +190,13 @@ fn late_code_is_reported_at_its_say() {
         s.play(&here!(), fade_in(&label("label", 21.0)));
         s.finish().unwrap();
     });
-    assert!(
-        s.report().iter().any(|d| d.code == "W-LINT-LATE" && d.message.contains("starts 2.")),
-        "{:?}",
-        s.report()
-    );
+    assert!(s.report().iter().any(|d| d.message.contains("starts 2.")), "{:?}", s.report());
 }
 
 #[test]
 fn overrun_fails() {
     let (_, finished) = run_finish(None, &|s| s.hold(&here!(), 20.0));
     let error = finished.unwrap_err();
-    assert_eq!(error.code, "E-CHAPTER-OVERRUN", "{error:?}");
     assert!(error.message.contains("overran its narration"), "{error:?}");
 }
 
@@ -209,8 +208,7 @@ fn stale_narration_fails() {
     let Err(error) = Chapter::new(&meta(), 1, theme(), options, None) else {
         panic!("a stale narration must fail");
     };
-    assert_eq!(error.code, "E-NARRATION-STALE", "{error:?}");
-    assert!(error.message.contains("out of date"), "{error:?}");
+    assert!(error.message.contains("older than the text"), "{error:?}");
 }
 
 /// Plays `objects` in after "A line ends there.", holds 2 s, and returns the LAYOUT lines.

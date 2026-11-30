@@ -1,3 +1,3 @@
-error[E-PROJECT-ENTRY]: item 0 of the default export of packages/lonim-cli/src/fixtures/broken/index.ts is not made by defineProject
+error: item 0 of the default export of packages/lonim-cli/src/fixtures/broken/index.ts is not made by defineProject
  --> packages/lonim-cli/src/fixtures/broken/index.ts:1
   = hint: list the default exports of the project modules: export default defineProject({ … })

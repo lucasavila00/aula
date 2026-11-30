@@ -89,19 +89,17 @@ pub fn timeline(narration: &Narration, index: usize, text: &ChapterText) -> Vec<
 }
 
 /// The findings of the engine's rules on the chapter texts of a project (chapters 1 on)
-/// against `narration` (the real one or the estimate), each at its chapter line
-/// (`W-CHECK-*`).
+/// against `narration` (the real one or the estimate), each at its chapter line.
 pub fn check(texts: &[ChapterText], narration: &Narration) -> Vec<Diagnostic> {
     let mut problems = Vec::new();
-    let mut push = |code: &str, at: &Option<Place>, message: String, hint: &str| {
-        let d = Diagnostic::warning(code, message).at_opt(at.clone());
+    let mut push = |at: &Option<Place>, message: String, hint: &str| {
+        let d = Diagnostic::warning(message).at_opt(at.clone());
         problems.push(if hint.is_empty() { d } else { d.hint(hint) });
     };
     for (n, t) in texts.iter().enumerate() {
         let index = n + 1;
         if t.metaphor.trim().is_empty() {
             push(
-                "W-CHECK-NO-METAPHOR",
                 &t.place,
                 "defineChapter: no metaphor".into(),
                 "name the one recurring picture of the chapter",
@@ -111,10 +109,9 @@ pub fn check(texts: &[ChapterText], narration: &Narration) -> Vec<Diagnostic> {
             || narration.chapter_cues(index).len() != t.paragraphs.len() + 1
         {
             push(
-                "W-CHECK-NARRATION-STALE",
                 &t.place,
-                "the narration is out of date".into(),
-                "run `lonim narrate <project>` again",
+                "the narration is older than the text".into(),
+                "run `lonim narrate <project>`",
             );
             continue;
         }
@@ -122,7 +119,6 @@ pub fn check(texts: &[ChapterText], narration: &Narration) -> Vec<Diagnostic> {
             let at = &p.place;
             if p.moves.is_empty() {
                 push(
-                    "W-CHECK-NO-MOVE",
                     at,
                     "the paragraph has no move".into(),
                     "add a show(\"…\") with what changes on screen",
@@ -133,7 +129,6 @@ pub fn check(texts: &[ChapterText], narration: &Narration) -> Vec<Diagnostic> {
                 let gap = pair[1] - pair[0];
                 if gap < MIN_MOVE_GAP {
                     push(
-                        "W-CHECK-MOVE-GAP",
                         &Some(m.place.clone()),
                         format!("only {gap:.1}s after the move before (min {MIN_MOVE_GAP}s)"),
                         "merge into one move or start it on a later say",
@@ -212,8 +207,10 @@ mod tests {
             paragraph(&["So."], &[]),
         ])];
         let problems = check(&texts, &estimate(&texts));
-        let codes: Vec<&str> = problems.iter().map(|p| p.code.as_str()).collect();
-        assert_eq!(codes, ["W-CHECK-MOVE-GAP", "W-CHECK-NO-MOVE"]);
+        let messages: Vec<&str> = problems.iter().map(|p| p.message.as_str()).collect();
+        assert!(messages[0].contains("after the move before"), "{messages:?}");
+        assert_eq!(messages[1], "the paragraph has no move");
+        assert_eq!(messages.len(), 2);
     }
 
     #[test]

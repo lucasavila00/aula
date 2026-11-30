@@ -60,7 +60,6 @@ pub(crate) fn tex(name: String, parts: Vec<Vec<Glyph>>, c: String) -> Result<Han
             let m = [a, b, cc, d, e, f];
             if m.iter().any(|x| !x.is_finite()) {
                 return Err(err(
-                    "E-JS-ARGUMENT",
                     format!(
                         "{name}: the map of glyph {j} of part {i} has a number that is not finite"
                     ),
@@ -68,11 +67,7 @@ pub(crate) fn tex(name: String, parts: Vec<Vec<Glyph>>, c: String) -> Result<Han
                 ));
             }
             let path = lonim_core::svg::svg_path(&g.d, &m).map_err(|e| {
-                err(
-                    "E-JS-ARGUMENT",
-                    format!("{name}: the path of glyph {j} of part {i}: {e}"),
-                    None,
-                )
+                err(format!("{name}: the path of glyph {j} of part {i}: {e}"), None)
             })?;
             part.push(path);
         }
@@ -275,7 +270,6 @@ impl GuestMobject for MobjectRes {
         let l = label!("stretch");
         if dim > 1 {
             return Err(err(
-                "E-JS-ARGUMENT",
                 format!("{l}: dim must be 0 (x) or 1 (y); got the number {dim}"),
                 None,
             ));
@@ -365,7 +359,6 @@ impl GuestMobject for MobjectRes {
                 1 => self.m().scale_to_fit_height(other.height()),
                 _ => {
                     return Err(err(
-                        "E-JS-ARGUMENT",
                         format!(
                             "{}: dimToMatch must be 0 (x) or 1 (y); got the number {dim}",
                             label!("replace")

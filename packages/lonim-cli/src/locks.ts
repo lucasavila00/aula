@@ -111,7 +111,9 @@ export function createLocks(
       const file = path.join(files.projects, `${slug}.lock`);
       const db = tryLock(file);
       if (db === null) {
-        throw new Error(`Another narration or render of ${slug} is running (another process holds the lock ${file})`);
+        throw new Error(
+          `another narration or render of ${slug} is running (another process holds the lock ${file}): wait for it to end, then run the command again`,
+        );
       }
       let released = false;
       return () => {

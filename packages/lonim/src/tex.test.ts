@@ -4,11 +4,11 @@ import { expect, test } from "vitest";
 import { m } from "./index.ts";
 import { LonimError } from "./errors.ts";
 
-function latexError(f: () => unknown): string {
+function engineError(f: () => unknown): string {
   try {
     f();
   } catch (e) {
-    if (e instanceof LonimError) return `${e.code}: ${e.message}`;
+    if (e instanceof LonimError) return e.message;
     throw e;
   }
   return "no error";
@@ -54,8 +54,8 @@ test("parts are found, indexed and coloured by their LaTeX", () => {
   expect(f.submobjects.map((p) => p.getFillColor())).toEqual([m.WHITE, m.WHITE, m.YELLOW, m.WHITE]);
   const mapped = m.MathTex("a", "+", "b", { texToColorMap: { b: m.YELLOW } });
   expect(mapped.submobjects[2]?.getFillColor()).toBe(m.YELLOW);
-  expect(latexError(() => f.indexOfPart(m.Dot()))).toMatchInlineSnapshot(
-    `"E-JS-ARGUMENT: indexOfPart: the Mobject is not a part of this formula"`,
+  expect(engineError(() => f.indexOfPart(m.Dot()))).toMatchInlineSnapshot(
+    `"indexOfPart: the Mobject is not a part of this formula"`,
   );
 });
 
@@ -65,19 +65,17 @@ test("Tex reads text mode, with math between $ signs", () => {
   expect(t.submobjects[0]?.submobjects.length).toBe(9);
 });
 
-test("LaTeX that does not parse, or that the font cannot draw, is E-JS-LATEX", () => {
-  expect(latexError(() => m.MathTex("\\frac{a}{b}", "\\foo"))).toMatchInlineSnapshot(
-    `"E-JS-LATEX: MathTex: part 1, "\\foo", does not parse: Undefined control sequence \\foo"`,
+test("LaTeX that does not parse, or that the font cannot draw, is an EngineError", () => {
+  expect(engineError(() => m.MathTex("\\frac{a}{b}", "\\foo"))).toMatchInlineSnapshot(
+    `"MathTex: part 1, "\\foo", does not parse: Undefined control sequence \\foo"`,
   );
-  expect(latexError(() => m.MathTex("x^"))).toMatchInlineSnapshot(
-    `"E-JS-LATEX: MathTex: "x^", does not parse: Missing superscript or subscript argument"`,
+  expect(engineError(() => m.MathTex("x^"))).toMatchInlineSnapshot(
+    `"MathTex: "x^", does not parse: Missing superscript or subscript argument"`,
   );
-  expect(latexError(() => m.MathTex("é"))).toMatchInlineSnapshot(
-    `"E-JS-LATEX: MathTex: the MathJax TeX font has no glyph for "é""`,
+  expect(engineError(() => m.MathTex("é"))).toMatchInlineSnapshot(
+    `"MathTex: the MathJax TeX font has no glyph for "é""`,
   );
-  expect(latexError(() => m.Tex("a $b"))).toMatchInlineSnapshot(
-    `"E-JS-LATEX: Tex: "a $b" has an odd number of $ signs"`,
-  );
+  expect(engineError(() => m.Tex("a $b"))).toMatchInlineSnapshot(`"Tex: "a $b" has an odd number of $ signs"`);
 });
 
 test("TransformMatchingTex morphs the parts with the same LaTeX; the target takes the place", () => {

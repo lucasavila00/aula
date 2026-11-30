@@ -8,7 +8,7 @@
 //! JS callbacks (updaters, checks, `always-redraw`, `update-from-alpha`,
 //! `apply-points`) are host calls by id. A callback that throws makes the host call
 //! return a failure; the engine finishes its step with a neutral value, and the export
-//! that ran it returns `E-JS-CALLBACK`, so the JS side rethrows the original error. A
+//! that ran it returns an error, and the JS side rethrows the original error. A
 //! Rust panic is an engine bug: the hook reports it to the host, then the instance traps.
 
 mod chapter;
@@ -48,7 +48,7 @@ thread_local! {
 }
 
 /// Runs an export: installs the panic hook, and turns a JS callback that threw during the
-/// outermost call into `E-JS-CALLBACK` (the JS side rethrows its own error).
+/// outermost call into an error (the JS side rethrows its own error).
 pub(crate) fn run<T>(f: impl FnOnce() -> Result<T, Diagnostic>) -> Result<T, Diagnostic> {
     let depth = DEPTH.with(|d| {
         let n = d.get();
@@ -62,7 +62,7 @@ pub(crate) fn run<T>(f: impl FnOnce() -> Result<T, Diagnostic>) -> Result<T, Dia
     let result = f();
     DEPTH.with(|d| d.set(depth));
     if depth == 0 && THREW.with(|t| t.replace(false)) {
-        return Err(err("E-JS-CALLBACK", "a JS callback threw".into(), None));
+        return Err(err("a JS callback threw".into(), None));
     }
     result
 }
@@ -113,7 +113,7 @@ pub(crate) fn js_number(x: f64) -> String {
 }
 
 fn wrong(label: &str, param: &str, expected: &str, got: String) -> Diagnostic {
-    err("E-JS-ARGUMENT", format!("{label}: {param} must be {expected}; got {got}"), None)
+    err(format!("{label}: {param} must be {expected}; got {got}"), None)
 }
 
 /// A finite number.
@@ -182,7 +182,6 @@ impl AnimationRes {
 fn take(a: &AnimationRes, label: &str, what: &str) -> Result<Anim, Diagnostic> {
     a.0.borrow_mut().take().ok_or_else(|| {
         err(
-            "E-JS-ANIM-USED",
             format!("{label}: {what} was already played or put in another animation"),
             Some("an Animation plays once: make a new one for each play"),
         )

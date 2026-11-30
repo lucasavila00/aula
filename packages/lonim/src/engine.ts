@@ -102,9 +102,9 @@ function isPoint(v: unknown): v is Point {
   return Array.isArray(v) && v.length === 2 && typeof v[0] === "number" && typeof v[1] === "number";
 }
 
-/** An argument error (`E-JS-ARGUMENT`) with Manim's name of the function. */
+/** An argument error with Manim's name of the function. */
 function wrong(label: string, message: string, hint?: string): never {
-  return fault("E-JS-ARGUMENT", `${label}: ${message}`, hint);
+  return fault(`${label}: ${message}`, hint);
 }
 
 /** The Mobjects of rest arguments, arrays flattened. */
@@ -492,7 +492,6 @@ export type Animations = Animation | readonly Animations[];
 function animationOf(label: string, v: Animation, at: string): RawAnimation {
   if (v[ANIMATION].used()) {
     fault(
-      "E-JS-ANIM-USED",
       `${label}: ${at} was already played or put in another animation`,
       "an Animation plays once: make a new one for each play",
     );
@@ -863,7 +862,6 @@ function formula(name: "MathTex" | "Tex", strings: readonly string[], opts: TexO
   } catch (e) {
     if (!(e instanceof LatexError)) throw e;
     fault(
-      "E-JS-LATEX",
       `${name}: ${e.message}`,
       "each argument and each {{ }} group must be LaTeX that parses alone (MathJax with the TeX packages of docs/api.md); colour parts with setColorByTex",
     );
@@ -1032,7 +1030,6 @@ export interface CheckedChapter extends RawChapterText {
 
 /** One kit finding: a warning that `lonim check` and `lonim lint` print. */
 export interface Finding {
-  code: `W-KIT-${string}`;
   message: string;
   /** The default is the line of the paragraph. */
   at?: Location;
@@ -1141,7 +1138,6 @@ let moving = false;
 function row(name: string, data: (sites: Site[]) => RowData): Row {
   if (moving) {
     fault(
-      "E-CHAPTER-ROW-IN-MOVE",
       `${name}: called while a move runs`,
       "rows are the items of the list that rows returns; a move only changes the picture",
     );
@@ -1227,11 +1223,11 @@ export class Scene {
   canvas(): Mobject {
     return new Mobject(call(() => this.#raw.canvas()));
   }
-  /** A kit finding on the picture: the warning `code` with `message`, at the calling line or at
-   * `at`. `lonim lint` reports it. */
-  warn(code: `W-KIT-${string}`, message: string, at?: Location): void {
+  /** A kit finding on the picture: a warning with `message`, at the calling line or at `at`.
+   * `lonim lint` reports it. */
+  warn(message: string, at?: Location): void {
     const location = at ?? this.#place();
-    this.#warnings.push({ severity: "warning", code, message, location, stack: [], related: [] });
+    this.#warnings.push({ severity: "warning", message, location, stack: [], related: [] });
   }
   /** The kit findings so far. */
   get warnings(): readonly Diagnostic[] {
@@ -1318,7 +1314,6 @@ function findings(rows: readonly RowData[], text: RawChapterText, number: number
       const location = f.at ?? p.place;
       out.push({
         severity: "warning",
-        code: f.code,
         message: f.message,
         ...(location === undefined ? {} : { location }),
         stack: [],

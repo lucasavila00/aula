@@ -33,11 +33,11 @@ Each command reads the project's modules and writes only to its output folder, `
 
 ## build
 
-`build` does these steps in order. It stops at the first failure with `E-BUILD-<STEP>` and the reason:
+`build` does these steps in order. It stops at the first failure, and gives the step and the reason:
 
 1. `narrate`: refer to [narrate](#narrate).
 2. `check`: refer to [check](#check).
-3. `lint`: refer to [lint](#lint). It fails on each open move (`E-CHAPTER-OPEN-MOVE`).
+3. `lint`: refer to [lint](#lint). It fails on each open move.
 4. `render`: refer to [render](#render).
 
 The output is `video.mp4`. Each step prints a line `== <step>`.
@@ -55,13 +55,13 @@ The output is `video.mp4`. Each step prints a line `== <step>`.
 - Moves of one paragraph are a minimum of 1.2 seconds apart.
 - The narration is the chapters' current text.
 
-A kit can add its own rules. It reports them from a paragraph check or with `s.warn`, and `check` and `lint` print them (`W-KIT-*`). Refer to [Kits](./kits.md#editorial-rules).
+A kit can add its own rules. It reports them from a paragraph check or with `s.warn`, and `check` and `lint` print them. Refer to [Kits](./kits.md#editorial-rules).
 
-It prints the narration length and the number of open moves (a `show` with no move function). It fails on any finding. Refer to [Errors](./errors.md#check-warnings).
+It prints the narration length and the number of open moves (a `show` with no move function). It fails on any finding.
 
 ## lint
 
-`lint` runs the code of each chapter, or of the given chapters, on the narration clock. It runs all the engine checks and the checks of the kit (paragraph checks and `s.warn`), and it draws no frames. It needs a narration: run `narrate` first. It fails on any finding. Refer to [Errors](./errors.md#lint-warnings).
+`lint` runs the code of each chapter, or of the given chapters, on the narration clock. It runs all the engine checks and the checks of the kit (paragraph checks and `s.warn`), and it draws no frames. It needs a narration: run `narrate` first. It fails on any finding.
 
 ## script, storyboard and timeline
 
@@ -102,9 +102,44 @@ It fails while an engine warning remains.
 
 `narrate`, `render` and `build` hold a lock for their project (`.cache/lonim/<slug>.lock`). A second command for the same project fails immediately. Narration and frame renders wait for the host-wide heavy lock (`~/.cache/lonim/heavy.lock`), so one heavy job runs on the machine at a time. `lonim web` holds it for one narrated text at a time. A command that waits prints the lock that it waits for. Do not write wait loops around these commands: the locks do the waiting. The operating system releases a lock when its process stops for any reason.
 
+## Diagnostics
+
+Every command prints problems in one format: JS errors, engine rules, kit findings, and command failures. This chapter has a `say` before the first `paragraph`:
+
+<!-- snippet: packages/lonim-cli/src/fixtures/errors/say-first.ts -->
+```ts
+import { defineChapter, say } from "@beff/lonim";
+
+export default defineChapter({
+  heading: "Say first",
+  metaphor: "a sheet",
+  rows: () => [say("Words before the paragraph.")],
+});
+```
+
+The diagnostic:
+
+<!-- snippet: packages/lonim-cli/src/fixtures/errors/say-first.diagnostic.txt -->
+```text
+error: say: called before the first paragraph()
+ --> packages/lonim-cli/src/fixtures/errors/say-first.ts:6:16
+  |
+6 |   rows: () => [say("Words before the paragraph.")],
+  |                ^
+  = hint: start the paragraph first: paragraph()
+```
+
+- The first line is `<severity>: <message>`. The severity is `error` or `warning`. The message says what is wrong and how to fix it.
+- The place (`-->`) is the chapter line, with the source line and a caret under the called name. When a kit function fails, the kit frames follow as `= in <function> (<file>:<line>:<col>)`.
+- Other places follow as `= <label>: <file>:<line>:<col>`.
+- The hint (`= hint:`) gives the near name or the fix.
+- A `check` or `lint` finding points at the `play`, `say`, `show` or `paragraph` line that caused it.
+
+Fix the first error first: a later error can come from it. An error stops the chapter; a warning does not stop it.
+
 ## JSON output
 
-`check`, `lint` and `validate` take `--json`. Then they print one JSON document on one line, with sorted keys, and no other text. Each diagnostic has the same fields as the text form. Refer to [Errors](./errors.md).
+`check`, `lint` and `validate` take `--json`. Then they print one JSON document on one line, with sorted keys, and no other text. Each diagnostic has the same fields as the text form.
 
 <!-- snippet: packages/lonim-cli/src/problems.ts#LocationJson,DiagnosticJson -->
 ```ts
@@ -118,7 +153,6 @@ export interface LocationJson {
 /** A diagnostic in the `--json` form. */
 export interface DiagnosticJson {
   severity: "error" | "warning";
-  code: string;
   message: string;
   location: LocationJson | null;
   source: string | null;

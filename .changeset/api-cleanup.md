@@ -16,10 +16,10 @@ Run a chapter:
 
 Errors:
 
-- `EngineError` (of `@beff/lonim/errors`) and `KitError` → `LonimError`, with `code`, `message`, `hint` and `diagnostic`.
-- `defineChapter` and `defineProject` do not check their fields (`E-CHAPTER-DEFINE` and `E-PROJECT-DEFINE` are removed).
+- `EngineError` (of `@beff/lonim/errors`) and `KitError` → `LonimError`, with `message`, `hint` and `diagnostic`.
+- `defineChapter` and `defineProject` do not check their fields.
 - `m` does not check the types of its arguments. It still checks finite numbers, colours, an animation that plays two times and LaTeX.
-- `E-JS-IMPORT`, `E-JS-REFERENCE` and `E-JS-TYPE` have no "did you mean" hint. The hint says to run `tsc`.
+- A wrong import, an undefined name and a call of something that is not a function have no "did you mean" hint. The hint says to run `tsc`.
 
 Removed from `m` and `Mobject`, because nothing used them: `m.TippedLine`, `m.SmoothCurve`, `m.CurveThrough`, `takePath`, `kind`, `isText`, `isArrow`, `className`, `getDrawnFillOpacity` and `named`. For a dot made from a circle, use `m.Dot(point, { radius, color })`.
 
@@ -34,7 +34,7 @@ Engine:
 - `narrationScript` of `@beff/lonim/text` gives a list of `ScriptCue` records (`text`, `kind`, `place`), not JSON text. `@beff/lonim-narration` uses this `ScriptCue` type, and `narrate` takes the cues, not JSON text.
 - The WIT function `near` and the Rust `lonim_diagnostic::near` are removed.
 - The engine has no cue window: the `cues` argument of the WIT `render` and `window-start` are removed. `lonim chapter --line` still renders one paragraph.
-- Lint messages quote text with Rust's `{:?}` (`"cash"`, not `'cash'`), and `W-LINT-LATE` gives one decimal.
+- Lint messages quote text with Rust's `{:?}` (`"cash"`, not `'cash'`), and the late-move warning gives one decimal.
 
 CLI and development:
 

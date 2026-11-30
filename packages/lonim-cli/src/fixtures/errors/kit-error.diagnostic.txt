@@ -1,4 +1,4 @@
-error[E-JS-ERROR]: thing: no "colr"; use color or size
+error: thing: no "colr"; use color or size
   --> packages/lonim-cli/src/fixtures/errors/kit-error.ts:12:13
    |
 12 |       s.add(thing("colr"));

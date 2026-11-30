@@ -95,16 +95,16 @@ function stringOf(e: unknown, key: string): string | undefined {
   return typeof v === "string" ? v : undefined;
 }
 
-/** An error diagnostic with `code`. */
-export function error(code: string, message: string, more: { location?: Location; hint?: string } = {}): Diagnostic {
-  return { severity: "error", code, message, ...more, stack: [], related: [] };
+/** An error diagnostic. */
+export function error(message: string, more: { location?: Location; hint?: string } = {}): Diagnostic {
+  return { severity: "error", message, ...more, stack: [], related: [] };
 }
 
 /** The diagnostic of a thrown value: the first frame in the chapter file `chapterFile` (as the stack names
  * it) is the location, the workspace frames before it are the stack. */
 export function diagnosticOf(thrown: unknown, chapterFile: string, host: Host): Diagnostic {
   if (!(thrown instanceof Error)) {
-    return error("E-JS-THROW", `threw ${typeof thrown === "string" ? thrown : String(thrown)}, not an Error`, {
+    return error(`threw ${typeof thrown === "string" ? thrown : String(thrown)}, not an Error`, {
       hint: "throw an Error: throw new Error(message)",
     });
   }
@@ -120,7 +120,6 @@ export function diagnosticOf(thrown: unknown, chapterFile: string, host: Host): 
   let location: Location | undefined =
     at === undefined ? undefined : { file: named(at.file), line: at.line, col: at.col };
   let message = thrown.message;
-  let code = stringOf(thrown, "code");
   let hint = stringOf(thrown, "hint");
   const related: { label: string; location: Location }[] = [];
   if (thrown instanceof LonimError) {
@@ -132,23 +131,18 @@ export function diagnosticOf(thrown: unknown, chapterFile: string, host: Host): 
       location = own;
     }
     related.push(...thrown.diagnostic.related);
-  }
-  if (code === undefined) {
+  } else {
     if (thrown.name === "SyntaxError") {
       const where = syntaxLocation(stack);
       if (where !== undefined) location = { file: named(where.file), line: where.line, col: 0 };
       if (/does not provide an export named/.test(message)) {
-        code = "E-JS-IMPORT";
         hint = TSC;
       } else {
-        code = "E-JS-SYNTAX";
         message = `syntax error: ${message}`;
       }
     } else if (thrown.name === "ReferenceError") {
-      code = "E-JS-REFERENCE";
       hint = TSC;
     } else if (thrown.name === "TypeError") {
-      code = "E-JS-TYPE";
       if (/ is not a function/.test(message)) {
         hint = TSC;
       } else if (message.startsWith("Cannot read properties of")) {
@@ -156,18 +150,13 @@ export function diagnosticOf(thrown: unknown, chapterFile: string, host: Host): 
           "the value before the dot is undefined or null: check that it was made, or returned by the function that made it";
       }
     } else if (thrown.name === "RangeError") {
-      code = "E-JS-RANGE";
       if (message.includes("call stack")) hint = "too much recursion or a loop that never ends";
     } else if (message.startsWith("unreachable")) {
-      code = "E-ENGINE-PANIC";
       hint = "an engine bug, not a chapter error: report it with the chapter line";
-    } else {
-      code = "E-JS-ERROR";
     }
   }
   return {
     severity: "error",
-    code,
     message,
     ...(location === undefined ? {} : { location }),
     stack: kit,
@@ -205,7 +194,6 @@ function chapterOf(
   return (
     project.chapters[index - 1] ??
     error(
-      "E-PROJECT-CHAPTER",
       `${slugOf(project.title)} has chapters 1 to ${String(project.chapters.length)}; there is no chapter ${String(index)}`,
     )
   );

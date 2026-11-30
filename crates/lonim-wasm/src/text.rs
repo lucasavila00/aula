@@ -14,11 +14,7 @@ fn texts(t: Vec<ChapterText>) -> Vec<lonim_engine::ChapterText> {
 
 fn narration(json: &str) -> Result<Narration, Diagnostic> {
     Narration::parse(json).map_err(|e| {
-        err(
-            "E-NARRATION-PARSE",
-            format!("narration.meta.json: {e}"),
-            Some("run `lonim narrate <project>` again"),
-        )
+        err(format!("narration.meta.json: {e}"), Some("run `lonim narrate <project>`"))
     })
 }
 
@@ -63,12 +59,11 @@ pub(crate) fn timeline(
     let index = index as usize;
     if index == 0 || index >= n.chapters.len() {
         return Err(err(
-            "E-NARRATION-MISSING",
             format!(
-                "the narration has chapters 1 to {}; there is no chapter {index}",
+                "the narration is older than the text: it has chapters 1 to {}, and there is no chapter {index}",
                 n.chapters.len().saturating_sub(1)
             ),
-            Some("run `lonim narrate <project>` again"),
+            Some("run `lonim narrate <project>`"),
         ));
     }
     Ok(storyboard::timeline(&n, index, &chapter_text(t)))
