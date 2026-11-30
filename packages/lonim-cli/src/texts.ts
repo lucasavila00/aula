@@ -12,7 +12,7 @@ import { parseNarration, readNarration } from "./narration.ts";
 import type { Diagnostic } from "./problems.ts";
 import { Problems, withSources } from "./problems.ts";
 import type { Workspace, Project } from "./project.ts";
-import { exists, header, writeOutput, writeReadings } from "./project.ts";
+import { exists, header, writeOutput } from "./project.ts";
 
 /** The text of section `index` (from 1): its text pass. Throws Problems. */
 export async function sectionText(
@@ -103,23 +103,17 @@ export async function headings(
 export async function estimate(
   capabilities: Capabilities<EngineCapability | FsCapability>,
   script: string,
-  readings: string | null,
 ): Promise<Narration> {
   const markdown = await capabilities.fs.readFile(script, "utf8");
-  const readingsJson =
-    readings !== null && (await exists(capabilities, readings))
-      ? await capabilities.fs.readFile(readings, "utf8")
-      : undefined;
-  return parseNarration(capabilities.engine.estimateNarration(markdown, readingsJson));
+  return parseNarration(capabilities.engine.estimateNarration(markdown));
 }
 
 /** Estimated seconds of each section of a script file. */
 export async function estimateSeconds(
   capabilities: Capabilities<EngineCapability | FsCapability>,
   script: string,
-  readings: string | null,
 ): Promise<number[]> {
-  const n = await estimate(capabilities, script, readings);
+  const n = await estimate(capabilities, script);
   return n.sections.map((s) => (s.endFrame - s.startFrame) / n.sampleRate);
 }
 
@@ -131,11 +125,7 @@ export async function narrationOrEstimate(
 ): Promise<Narration> {
   const file = path.join(project.output, "narration.meta.json");
   if (await exists(capabilities, file)) return readNarration(capabilities, file);
-  return estimate(
-    capabilities,
-    await writeScript(capabilities, workspace, project),
-    await writeReadings(capabilities, project),
-  );
+  return estimate(capabilities, await writeScript(capabilities, workspace, project));
 }
 
 /** The open `todo` moves of a section text. */

@@ -1158,8 +1158,6 @@ export interface ProjectFields {
   article: string;
   /** The storyboard header: recurring objects, symbols and colour rules. */
   storyboard?: string;
-  /** Spoken forms of the script's math: LaTeX to English. */
-  readings?: Readonly<Record<string, string>>;
   /** The sections, in order: the default exports of their scene modules. */
   sections: readonly SceneDefinition[];
 }
@@ -1175,7 +1173,7 @@ function projectError(message: string, hint: string): never {
   throw new KitError("E-PROJECT-DEFINE", message, hint);
 }
 
-/** `export default defineProject({ title, article, storyboard, readings, sections })`: one
+/** `export default defineProject({ title, article, storyboard, sections })`: one
  * video. Makes no engine call. */
 export function defineProject(fields: ProjectFields): ProjectDefinition {
   const site = getCallSites()[1];
@@ -1183,18 +1181,12 @@ export function defineProject(fields: ProjectFields): ProjectDefinition {
     site === undefined
       ? { file: "", line: 0, col: 0 }
       : { file: sitePath(site.scriptName), line: site.lineNumber, col: site.columnNumber };
-  const { title, article, storyboard = "", readings = {}, sections } = fields;
+  const { title, article, storyboard = "", sections } = fields;
   if (typeof title !== "string" || title.trim() === "")
     projectError("defineProject: title must be a text", "give the video title");
   if (typeof article !== "string") projectError("defineProject: article must be a text", "name the source article");
   if (typeof storyboard !== "string")
     projectError("defineProject: storyboard must be a text", "write the storyboard header as a text");
-  if (typeof readings !== "object" || readings === null || Object.values(readings).some((v) => typeof v !== "string")) {
-    projectError(
-      "defineProject: readings must map LaTeX to spoken English texts",
-      'write readings: { "\\frac{a}{b}": "a over b" }',
-    );
-  }
   if (!Array.isArray(sections) || sections.length === 0) {
     projectError(
       "defineProject: sections must be a list of at least one scene",
@@ -1209,7 +1201,7 @@ export function defineProject(fields: ProjectFields): ProjectDefinition {
       );
     }
   });
-  return { [PROJECT]: true, title, article, storyboard, readings, sections, place };
+  return { [PROJECT]: true, title, article, storyboard, sections, place };
 }
 
 /** True for a value that defineProject made. */

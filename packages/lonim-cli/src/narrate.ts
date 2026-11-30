@@ -16,34 +16,22 @@ import type { SectionMeta } from "./parsers.ts";
 import { Parsers } from "./parsers.ts";
 import { status } from "./process.ts";
 
-/** The narration script's folder: a uv workspace (pyproject.toml, uv.lock) with narrate.py. */
+/** The narration script's folder: a uv project (pyproject.toml, uv.lock) with narrate.py. */
 const NARRATION = fileURLToPath(new URL("../narration", import.meta.url));
 
 /** `uv run` arguments for narrate.py; uv makes the locked environment on first use. */
-function uvArgs(script: string, rest: readonly string[], readings: string | null): string[] {
-  const args = [
-    "run",
-    "--quiet",
-    "--locked",
-    "--workspace",
-    NARRATION,
-    path.join(NARRATION, "narrate.py"),
-    script,
-    ...rest,
-  ];
-  if (readings !== null) args.push("--readings", readings);
-  return args;
+function uvArgs(script: string, rest: readonly string[]): string[] {
+  return ["run", "--quiet", "--locked", "--project", NARRATION, path.join(NARRATION, "narrate.py"), script, ...rest];
 }
 
-/** Narrates `script` into `destination` with the math readings in `readings`. A failure leaves
+/** Narrates `script` into `destination`. A failure leaves
  * the previous outputs in place. Run from the repository root. */
 export function narrate(
   capabilities: Capabilities<EnvCapability | SpawnCapability>,
   script: string,
   destination: string,
-  readings: string | null,
 ): Promise<void> {
-  const args = uvArgs(script, ["--destination", destination], readings);
+  const args = uvArgs(script, ["--destination", destination]);
   const env = { ...capabilities.env.variables, LONIM_JOB_HEAVY: String(capabilities.env.pid) };
   return new Promise((resolve, reject) => {
     const child = capabilities.spawn("uv", args, { env, stdio: "inherit" });
@@ -72,15 +60,14 @@ export interface Narrator {
   close(): Promise<void>;
 }
 
-/** Starts narrating `script` (math from `readings`) with `narrate.py --serve`, the
+/** Starts narrating `script` with `narrate.py --serve`, the
  * sections' samples passed through `folder`; resolves once the model is loaded. */
 export async function startNarrator(
   capabilities: Capabilities<EnvCapability | FsCapability | LogCapability | SpawnCapability>,
   script: string,
-  readings: string | null,
   folder: string,
 ): Promise<Narrator> {
-  const args = uvArgs(script, ["--serve", folder], readings);
+  const args = uvArgs(script, ["--serve", folder]);
   const env = { ...capabilities.env.variables, LONIM_JOB_HEAVY: String(capabilities.env.pid) };
   const child = capabilities.spawn("uv", args, { env, stdio: ["pipe", "pipe", "inherit"] });
   const lines = readline.createInterface({ input: child.stdout })[Symbol.asyncIterator]();

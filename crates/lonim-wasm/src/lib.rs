@@ -653,8 +653,8 @@ impl Guest for Component {
     ) -> Result<Vec<String>, Diagnostic> {
         text::timeline(narration, index, t)
     }
-    fn estimate_narration(script: String, readings: Option<String>) -> Result<String, Diagnostic> {
-        text::estimate_narration(script, readings)
+    fn estimate_narration(script: String) -> Result<String, Diagnostic> {
+        text::estimate_narration(script)
     }
     fn paragraph_at(t: bindings::lonim::engine::types::SectionText, line: u32) -> Option<u32> {
         convert::section_text(t).paragraph_at(line).map(|i| i as u32)

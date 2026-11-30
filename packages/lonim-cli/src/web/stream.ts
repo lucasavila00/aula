@@ -29,7 +29,6 @@ import { startNarrator, type Narrator } from "../narrate.ts";
 import type { SectionMeta } from "../parsers.ts";
 import { Problems } from "../problems.ts";
 import type { Workspace, Project } from "../project.ts";
-import { writeReadings } from "../project.ts";
 import { estimateSeconds, headings, writeScript } from "../texts.ts";
 import type { Chapter, Progress } from "./types.ts";
 
@@ -209,8 +208,7 @@ async function stream(
   const total = project.names.length;
   const script = await writeScript(capabilities, workspace, project);
   const titles = [project.title, ...(await headings(capabilities, workspace, project))];
-  const readings = await writeReadings(capabilities, project);
-  const estimated = await estimateSeconds(capabilities, script, readings);
+  const estimated = await estimateSeconds(capabilities, script);
   build.start(
     titles,
     project.names.map((_, i) => estimated[i] ?? 0),
@@ -238,7 +236,7 @@ async function stream(
       try {
         const index = build.next();
         if (index === null) break;
-        narrator ??= await startNarrator(capabilities, script, readings, join(project.output, ".sections"));
+        narrator ??= await startNarrator(capabilities, script, join(project.output, ".sections"));
         doing(build, say, "Narrating", index);
         const section = await narrator.section(index);
         const meta = sectionMeta(section.meta, index, total);

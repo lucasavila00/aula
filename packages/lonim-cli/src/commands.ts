@@ -31,7 +31,7 @@ import { Problems, diagnosticJson, diagnosticsOf, error, isError, warning, withS
 import { run } from "./process.ts";
 import { Progress, clock } from "./progress.ts";
 import type { Workspace, Project } from "./project.ts";
-import { exists, sectionIndex, writeReadings } from "./project.ts";
+import { exists, sectionIndex } from "./project.ts";
 import { grab, motion, parallel, pngs, stillTimes, tile } from "./stills.ts";
 import {
   narrationOrEstimate,
@@ -207,8 +207,7 @@ async function speak(
   project: Project,
 ): Promise<void> {
   const file = await writeScript(capabilities, workspace, project);
-  const readings = await writeReadings(capabilities, project);
-  await withHeavy(capabilities, () => narrateScript(capabilities, file, project.output, readings));
+  await withHeavy(capabilities, () => narrateScript(capabilities, file, project.output));
 }
 
 /** `lonim narrate`: narrates the joined script into the output folder. */

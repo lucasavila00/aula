@@ -32,8 +32,8 @@ export function timeline(narrationJson: string, index: number, text: SectionText
 }
 
 /** The narration estimated from a script (JSON text, `"estimated": true`). */
-export function estimateNarration(markdown: string, readingsJson: string | undefined): string {
-  return call(() => engine.estimateNarration(markdown, readingsJson));
+export function estimateNarration(markdown: string): string {
+  return call(() => engine.estimateNarration(markdown));
 }
 
 /** The index of the paragraph that holds scene line `line`. */

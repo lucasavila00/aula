@@ -56,7 +56,7 @@ Run each command from the workspace as `pnpm lonim <command>`.
 
 ## Write a first video
 
-A video is a project: one module whose default export comes from `defineProject`. It has a title, a source article, a storyboard header, the math readings (only if the script has math) and the sections in order. Each section is one scene module, with any file name. Commands name a project by the slug of its title (`two-columns-draft`) or by its index in the entry's list.
+A video is a project: one module whose default export comes from `defineProject`. It has a title, a source article, a storyboard header and the sections in order. Each section is one scene module, with any file name. Commands name a project by the slug of its title (`two-columns-draft`) or by its index in the entry's list.
 
 <!-- snippet: packages/example-videos/examples/two-columns-draft/index.ts -->
 ```ts

@@ -90,7 +90,7 @@ export interface EngineLike {
   narrationLength(seconds: number): string;
   timeline(narrationJson: string, index: number, text: SectionText): string[];
   /** The narration estimated from a script (JSON text, `"estimated": true`). */
-  estimateNarration(markdown: string, readingsJson: string | undefined): string;
+  estimateNarration(markdown: string): string;
   paragraphAt(text: SectionText, line: number): number | undefined;
   /** The one plain-text form of a diagnostic. */
   renderDiagnostic(diagnostic: Diagnostic): string;

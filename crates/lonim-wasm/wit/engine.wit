@@ -327,7 +327,7 @@ interface engine {
   check: func(texts: list<section-text>, narration-json: string) -> result<list<diagnostic>, diagnostic>;
   narration-length: func(seconds: f64) -> string;
   timeline: func(narration-json: string, index: u32, text: section-text) -> result<list<string>, diagnostic>;
-  estimate-narration: func(script: string, readings-json: option<string>) -> result<string, diagnostic>;
+  estimate-narration: func(script: string) -> result<string, diagnostic>;
   paragraph-at: func(text: section-text, line: u32) -> option<u32>;
   near: func(got: string, allowed: list<string>) -> option<string>;
   render-diagnostic: func(d: diagnostic) -> string;

@@ -57,18 +57,8 @@ pub(crate) fn timeline(
     Ok(storyboard::timeline(&n, index, &section_text(t)))
 }
 
-pub(crate) fn estimate_narration(
-    script: String,
-    readings: Option<String>,
-) -> Result<String, Diagnostic> {
-    let readings = match readings {
-        Some(text) => lonim_narrate::readings(&text)
-            .map_err(|e| err("E-READINGS", format!("readings: {e}"), None))?,
-        None => lonim_narrate::Readings::new(),
-    };
-    let blocks = lonim_narrate::blocks(&script, &readings).map_err(|e| {
-        err("E-READINGS", e, Some("add the reading to the readings of defineProject"))
-    })?;
+pub(crate) fn estimate_narration(script: String) -> Result<String, Diagnostic> {
+    let blocks = lonim_narrate::blocks(&script).map_err(|e| err("E-NARRATION-PARSE", e, None))?;
     let n = Narration::estimate(blocks.into_iter().map(|b| Spoken {
         text: b.text,
         heading: b.heading,

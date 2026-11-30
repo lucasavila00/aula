@@ -45,8 +45,6 @@ export interface Project {
   article: string;
   /** The storyboard header. */
   storyboard: string;
-  /** Spoken forms of math: LaTeX to English. */
-  readings: Readonly<Record<string, string>>;
   /** The section scenes, section 1 first. */
   sections: readonly SceneDefinition[];
   /** The section names in narration order: the title card, then `NN-<heading slug>`. */
@@ -137,7 +135,6 @@ export function projectsOf(
       title: d.title,
       article: d.article,
       storyboard: d.storyboard,
-      readings: d.readings,
       sections: d.sections,
       names: [TITLE, ...names],
       output: path.join(workspace.output, slug),
@@ -161,16 +158,6 @@ export function pickProject(projects: readonly Project[], name: string): Project
 export function header(project: Project): string {
   const body = project.storyboard.trim();
   return body === "" ? `# ${project.title}\n` : `# ${project.title}\n\n${body}\n`;
-}
-
-/** Writes the project's readings as the narration reads them (`readings.json` in its output
- * folder); returns its path, or null when the project has no readings. */
-export async function writeReadings(
-  capabilities: Capabilities<FsCapability>,
-  project: Project,
-): Promise<string | null> {
-  if (Object.keys(project.readings).length === 0) return null;
-  return writeOutput(capabilities, project, "readings.json", `${JSON.stringify(project.readings, null, 2)}\n`);
 }
 
 /** Writes `text` into the project's output folder as `file` if it changed; returns its path. */

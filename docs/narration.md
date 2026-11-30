@@ -73,9 +73,7 @@ Before narration, `lonim check`, `lonim timeline` and `lonim web` estimate the w
 
 ## Math
 
-Kokoro must not read raw LaTeX. A script with math needs a reviewed spoken form for each expression: the `readings` field of `defineProject`, a map from each LaTeX expression to its English speech (`{ "\\frac{a}{b}": "a over b" }`). Spaces in the LaTeX do not matter. The CLI writes the map to `<output>/<slug>/readings.json` for `narrate.py`.
-
-When a reading is missing, the narration stops with `E-READINGS`. lonim does not omit an equation silently.
+The text of `s.say` is the spoken text, and the narration reads it as it is. Write math as words ("P at time t", "return equals the final price over the first price, minus one"), and show the formula as a picture. A `say` with LaTeX (a backslash command such as `\frac`, or math between `$` signs) is an error, `E-SCENE-SAY-LATEX`, so Kokoro never reads raw notation.
 
 ## Reproducibility
 

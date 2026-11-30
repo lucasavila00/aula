@@ -73,34 +73,11 @@ def model_directory():
     return directory
 
 
-def spoken_blocks(markdown, readings=None):
-    """Keep prose, headings and link labels. Remove Markdown syntax and link URLs."""
+def spoken_blocks(markdown):
+    """Keep prose, headings and link labels. Remove Markdown syntax and link URLs. The script
+    is the spoken text: math in it is already words."""
     from markdown_it import MarkdownIt
 
-    readings = {" ".join(key.split()): value for key, value in (readings or {}).items()}
-    inline_math = []
-
-    def read_math(latex):
-        key = " ".join(latex.split())
-        if key not in readings:
-            raise ValueError(f"Add an explicit spoken reading for math: {key}")
-        return readings[key]
-
-    original = markdown
-
-    def replace_inline(match):
-        latex = match.group(1)
-        speech = read_math(latex)
-        inline_math.append(
-            {
-                "latex": latex,
-                "speech": speech,
-                "source_line": original[: match.start()].count("\n") + 1,
-            }
-        )
-        return speech
-
-    markdown = re.sub(r"\$`([^`]+)`\$", replace_inline, markdown)
     blocks = []
     containers = []
     table_row = None
@@ -111,19 +88,6 @@ def spoken_blocks(markdown, readings=None):
             containers.append(token.type)
         elif token.nesting == -1:
             containers.pop()
-        if token.type == "fence" and token.info.strip() == "math":
-            blocks.append(
-                {
-                    "text": read_math(token.content),
-                    "latex": token.content.strip(),
-                    "heading": False,
-                    "heading_level": 0,
-                    "kind": "equation",
-                    "source_line": token.map[0] + 1,
-                    "source_end_line": token.map[1],
-                }
-            )
-            continue
         if token.type == "tr_open":
             table_row = {
                 "cells": [],
@@ -190,19 +154,6 @@ def spoken_blocks(markdown, readings=None):
                 "kind": kind,
                 "source_line": token.map[0] + 1,
                 "source_end_line": token.map[1],
-                **(
-                    {
-                        "inline_math": [
-                            math
-                            for math in inline_math
-                            if token.map[0] < math["source_line"] <= token.map[1]
-                        ]
-                    }
-                    if any(
-                        token.map[0] < math["source_line"] <= token.map[1] for math in inline_math
-                    )
-                    else {}
-                ),
             }
         )
     if not blocks:
@@ -210,14 +161,9 @@ def spoken_blocks(markdown, readings=None):
     return blocks
 
 
-def source_blocks(source, path=None):
-    """Speakable blocks of ``source``, with math readings from ``path``: a JSON object of
-    LaTeX to its spoken English (the ``readings`` of ``defineProject``)."""
-    readings = json.loads(Path(path).read_text()) if path else {}
-    try:
-        return spoken_blocks(source.read_text(encoding="utf-8"), readings)
-    except ValueError as error:
-        raise ValueError(f"{error}. Add the reading to the readings of defineProject") from error
+def source_blocks(source):
+    """Speakable blocks of the script file ``source``."""
+    return spoken_blocks(source.read_text(encoding="utf-8"))
 
 
 def model_files(cache):
@@ -386,8 +332,6 @@ def speak(kokoro, block, final, at):
         "kind": block["kind"],
         "source_line": block["source_line"],
         "source_end_line": block["source_end_line"],
-        **({"latex": block["latex"]} if "latex" in block else {}),
-        **({"inline_math": block["inline_math"]} if "inline_math" in block else {}),
         **({"cells": block["cells"], "columns": block["columns"]} if "cells" in block else {}),
         "start_frame": at,
         "speech_start_frame": speech_start_frame,
@@ -407,7 +351,7 @@ def speak(kokoro, block, final, at):
     return [lead, samples, np.zeros(int(pause * SAMPLE_RATE), dtype=np.float32)], cue
 
 
-def serve(source, folder, readings=None):
+def serve(source, folder):
     """Narrate the sections of ``source`` that another process (the Node ``lonim
     web``) asks for, in its order: one section index per line on stdin.
 
@@ -417,7 +361,7 @@ def serve(source, folder, readings=None):
     section's start. A section's audio and cues are those of a whole narration."""
     import numpy as np
 
-    blocks = source_blocks(source, readings)
+    blocks = source_blocks(source)
     ranges = section_ranges(blocks)
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
@@ -453,13 +397,13 @@ def serve(source, folder, readings=None):
             print("section " + json.dumps({"meta": meta, "samples": str(path)}), flush=True)
 
 
-def narrate(source, destination, readings=None):
+def narrate(source, destination):
     """Narrate ``source`` into the folder ``destination``."""
     # Import inference libraries only when narration runs.
     import imageio_ffmpeg
     import soundfile as sf
 
-    blocks = source_blocks(source, readings)
+    blocks = source_blocks(source)
     destination = Path(destination)
     destination.mkdir(parents=True, exist_ok=True)
     cache = model_directory()
@@ -587,7 +531,6 @@ def main(argv=None):
     )
     parser.add_argument("source", type=Path)
     parser.add_argument("--destination", type=Path, help="the output folder")
-    parser.add_argument("--readings", type=Path, help="math readings (JSON)")
     parser.add_argument(
         "--serve",
         type=Path,
@@ -599,9 +542,9 @@ def main(argv=None):
         parser.error("give --destination or --serve")
     check_environment()
     if args.serve:
-        serve(args.source, args.serve, args.readings)
+        serve(args.source, args.serve)
     else:
-        narrate(args.source, args.destination, args.readings)
+        narrate(args.source, args.destination)
 
 
 if __name__ == "__main__":

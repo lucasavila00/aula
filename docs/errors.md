@@ -199,6 +199,11 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 - Cause: an empty heading, `say` or note.
 - Fix: write the words, or delete the row.
 
+### `E-SCENE-SAY-LATEX`
+
+- Cause: a `say` has LaTeX: a backslash command such as `\frac`, or math between `$` signs. The narration speaks `say` text as it is.
+- Fix: write the math as words ("P at time t", "a over b"), and show the formula as a picture. Refer to [Narration](./narration.md#math).
+
 ### `E-SCENE-SAY-SPACES`
 
 - Cause: a `say` starts or ends with spaces.
@@ -233,13 +238,8 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 
 ### `E-NARRATION-PARSE`
 
-- Cause: `narration.meta.json` cannot be read.
+- Cause: `narration.meta.json` cannot be read, or the script has no speakable text.
 - Fix: run `lonim narrate` again.
-
-### `E-READINGS`
-
-- Cause: the script has math with no reading in the `readings` of `defineProject`.
-- Fix: add the reading. Refer to [Narration](./narration.md#math).
 
 ### `E-PROJECT-DEFINE`
 

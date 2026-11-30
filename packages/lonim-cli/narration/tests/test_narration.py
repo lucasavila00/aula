@@ -43,23 +43,6 @@ class NarrationTests(unittest.TestCase):
         self.assertEqual(blocks[2]["source_line"], 5)
         self.assertNotIn("|", " ".join(block["text"] for block in blocks))
 
-    def test_math_is_spoken_explicitly_and_original_notation_is_retained(self):
-        markdown = "# Formula\n\nLet $`P_t`$ mean price.\n\n```math\nR=P_1/P_0-1\n```\n"
-        with self.assertRaisesRegex(ValueError, "explicit spoken reading"):
-            spoken_blocks(markdown)
-        blocks = spoken_blocks(
-            markdown,
-            {
-                "P_t": "P at time t",
-                "R=P_1/P_0-1": "Return equals final price divided by initial price, minus one.",
-            },
-        )
-        self.assertEqual(blocks[1]["text"], "Let P at time t mean price.")
-        self.assertEqual(blocks[1]["inline_math"][0]["latex"], "P_t")
-        self.assertEqual(blocks[2]["kind"], "equation")
-        self.assertEqual(blocks[2]["latex"], "R=P_1/P_0-1")
-        self.assertIn("Return equals final price", blocks[2]["text"])
-
     def test_audio_timings_cover_every_block_and_failed_rerun_preserves_outputs(self):
         # Exercise real WAV writing and MP3 encoding without downloading/loading a model.
         with tempfile.TemporaryDirectory() as temporary, chdir(temporary):
