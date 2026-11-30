@@ -1,6 +1,6 @@
 # Repository instructions
 
-[README.md](README.md) has what lonim is, the scene format, the commands and the layout. [GUIDE.md](packages/lonim/GUIDE.md) has the rules for scripts, scenes, kits and reviews.
+[README.md](README.md) has what lonim is and links to the pages in [docs/](docs/): the scene format, the API, kits, the commands, the error codes and the layout ([Development](docs/development.md)). [GUIDE.md](packages/lonim/GUIDE.md) has the rules for scripts, pictures and reviews.
 
 ## Code
 
@@ -18,6 +18,7 @@
 - Check a change to one section with `lonim section` stills and `lonim lint`. Build a whole video only when someone will watch it, or when an engine change affects every section.
 - Do not write wait or poll loops. Run a command in the foreground, or in the background and wait for its completion notice. The heavy lock makes heavy jobs wait.
 - Push and let CI run the test suites. Run tests locally to debug a failure.
+- Each code block in the docs is a copy of a checked file. After a code change, run `node packages/doc-examples/fill.ts` (refer to [Development](docs/development.md#the-documentation)).
 - Add a changeset (`pnpm changeset`) to each PR that changes a published package.
 - Write issues and PR descriptions for a reader who does not know the conversation.
 - Do not force push to `main` or rewrite its history.
