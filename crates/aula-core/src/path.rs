@@ -259,6 +259,24 @@ impl Path {
         Path { subpaths }
     }
 
+    /// The same path drawn the other way (Manim `reverse_direction`): the last point first.
+    pub(crate) fn reversed(&self) -> Path {
+        let subpaths = self
+            .subpaths
+            .iter()
+            .rev()
+            .map(|s| {
+                let tuples: Vec<[P; 4]> = s.tuples().collect();
+                Subpath {
+                    start: s.end(),
+                    curves: tuples.iter().rev().map(|t| [t[2], t[1], t[0]]).collect(),
+                    closed: s.closed,
+                }
+            })
+            .collect();
+        Path { subpaths }
+    }
+
     /// The part of the path from proportion `a` to `b` of its curves, counted by curve
     /// as Manim's `pointwise_become_partial` does (what `Create` draws).
     pub(crate) fn partial(&self, a: f64, b: f64) -> Path {

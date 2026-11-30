@@ -264,9 +264,30 @@ interface engine {
   grow-from-edge: func(m: borrow<mobject>, edge: point) -> result<animation, diagnostic>;
   grow-from-center: func(m: borrow<mobject>) -> animation;
   grow-arrow: func(arrow: borrow<mobject>) -> animation;
-  indicate: func(m: borrow<mobject>) -> animation;
-  circumscribe: func(m: borrow<mobject>, color: color, buff: f64) -> result<animation, diagnostic>;
-  flash: func(p: point, color: color, num-lines: u32, radius: f64, length: f64) -> result<animation, diagnostic>;
+  indicate: func(m: borrow<mobject>, scale-factor: f64, color: color) -> result<animation, diagnostic>;
+  /// The shape of `circumscribe`.
+  enum circumscribe-shape { rectangle, circle }
+  /// Manim's arguments of `Circumscribe`.
+  record circumscribe-options {
+    shape: circumscribe-shape,
+    fade-in: bool,
+    fade-out: bool,
+    time-width: f64,
+    buff: f64,
+    color: color,
+    stroke-width: f64,
+  }
+  circumscribe: func(m: borrow<mobject>, options: circumscribe-options) -> result<animation, diagnostic>;
+  /// Manim's `Flash` at `p`.
+  record flash-options {
+    line-length: f64,
+    num-lines: u32,
+    flash-radius: f64,
+    line-stroke-width: f64,
+    color: color,
+    time-width: f64,
+  }
+  flash: func(p: point, options: flash-options) -> result<animation, diagnostic>;
   wiggle: func(m: borrow<mobject>) -> animation;
   move-along-path: func(m: borrow<mobject>, path: borrow<mobject>) -> animation;
   rotate: func(m: borrow<mobject>, angle: f64, about: point) -> result<animation, diagnostic>;
