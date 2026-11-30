@@ -7,7 +7,14 @@
 import type { Capability } from "@beff/diy";
 
 import * as Engine from "@beff/lonim";
-import { chapterMeta, diagnosticOf, type Host, renderPass, slugOf, textPass } from "@beff/lonim/run";
+import {
+  chapterMeta,
+  diagnosticOf,
+  type Host,
+  readProjectChapter,
+  renderProjectChapter,
+  slugOf,
+} from "@beff/lonim/run";
 import { estimateNarration, narrationScript, renderDiagnostic, type Diagnostic, type Theme } from "@beff/lonim/text";
 import type { FilesLike } from "../capabilities.ts";
 import { Parsers } from "../parsers.ts";
@@ -94,7 +101,7 @@ function localProject(definition: Engine.ProjectDefinition, theme: Theme): Local
     chapters: count,
     script: () => {
       const chapters = definition.chapters.map((_, i) => {
-        const run = textPass(definition, i + 1, theme, HOST);
+        const run = readProjectChapter(definition, i + 1, theme, HOST);
         if (run.value === undefined) throw new Error(texts(run.diagnostics));
         return run.value;
       });
@@ -104,7 +111,7 @@ function localProject(definition: Engine.ProjectDefinition, theme: Theme): Local
       };
     },
     render: (index, meta) => {
-      const run = renderPass(definition, index, JSON.stringify(chapterMeta(meta, index, count)), theme, HOST);
+      const run = renderProjectChapter(definition, index, JSON.stringify(chapterMeta(meta, index, count)), theme, HOST);
       if (!run.ok || run.value === undefined) throw new Error(texts(run.diagnostics));
       return run.value.lottie;
     },

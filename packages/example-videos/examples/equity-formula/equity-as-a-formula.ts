@@ -1,11 +1,10 @@
-import { m, defineChapter } from "@beff/lonim";
+import { m, defineChapter, paragraph, say, show } from "@beff/lonim";
 import { kit } from "example-kit";
-const README = "packages/lonim/README.md";
 
 export default defineChapter({
   heading: "Equity as a formula",
   metaphor: "the balance sheet as one line of algebra.",
-  body: (c) => {
+  rows: () => {
     const COLORS = {
       "\\text{assets}": kit.ASSET,
       "\\text{liabilities}": kit.LIAB,
@@ -20,22 +19,18 @@ export default defineChapter({
       texToColorMap: COLORS,
     });
 
-    kit.paragraph(c, {
-      sources: [README],
-      mechanism: "what a bank owns pays for what it owes, and the rest is equity.",
-      labels: [],
-    });
-    c.say("What a bank owns equals what it owes plus its equity.");
-    c.show("the formula writes itself, each word in the colour of its block");
-    c.play(m.Write(owns), { runTime: 1.5 });
+    return [
+      paragraph(),
+      say("What a bank owns equals what it owes plus its equity."),
+      show("the formula writes itself, each word in the colour of its block", (s) => {
+        s.play(m.Write(owns), { runTime: 1.5 });
+      }),
 
-    kit.paragraph(c, {
-      sources: ["recap"],
-      mechanism: "equity is the difference between the columns.",
-      labels: [],
-    });
-    c.say("Move the debts across, and equity is the gap between them.");
-    c.show("the words slide to their new places; the plus turns into a minus");
-    c.play(m.TransformMatchingTex(owns, gap, { pathArc: m.PI / 2 }), { runTime: 1.5 });
+      paragraph(),
+      say("Move the debts across, and equity is the gap between them."),
+      show("the words slide to their new places; the plus turns into a minus", (s) => {
+        s.play(m.TransformMatchingTex(owns, gap, { pathArc: m.PI / 2 }), { runTime: 1.5 });
+      }),
+    ];
   },
 });

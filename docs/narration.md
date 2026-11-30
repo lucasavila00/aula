@@ -25,13 +25,13 @@ Headings use speed 0.9, with a lead-in and a chapter pause. The body uses speed 
 
 ## Word timings
 
-lonim gives each word of a `say` a start time, from the durations that Kokoro reports. The engine starts the code below each `c.say` on the first word of that `say`. Refer to [Chapters](./chapters.md#timing-on-spoken-words).
+lonim gives each word of a `say` a start time, from the durations that Kokoro reports. The engine starts the move of each `say` on the first word of that `say`. Refer to [Chapters](./chapters.md#timing-on-spoken-words).
 
 Before narration, `lonim check`, `lonim timeline` and `lonim web` estimate the word times from the text, at approximately 17 characters a second.
 
 ## Math
 
-The text of `c.say` is the spoken text, and the narration reads it as it is. Write math as words ("P at time t", "return equals the final price over the first price, minus one"), and draw the formula with `m.MathTex` (refer to [API](./api.md#formulas)). A `say` with LaTeX (a backslash command such as `\frac`, or math between `$` signs) is an error, `E-CHAPTER-SAY-LATEX`, so Kokoro never reads raw notation.
+The text of `say` is the spoken text, and the narration reads it as it is. Write math as words ("P at time t", "return equals the final price over the first price, minus one"), and draw the formula with `m.MathTex` (refer to [API](./api.md#formulas)). A `say` with LaTeX (a backslash command such as `\frac`, or math between `$` signs) is an error, `E-CHAPTER-SAY-LATEX`, so Kokoro never reads raw notation.
 
 ## Reproducibility
 

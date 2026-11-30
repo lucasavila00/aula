@@ -72,37 +72,27 @@ export default defineProject({
 });
 ```
 
-Write the script and the storyboard notes first, with no animation code. Each `c.todo` is a move that has no animation yet:
+Write the script and the storyboard notes first, with no animation code. Each `show(note)` with no function is an open move: it has no animation yet:
 
 <!-- snippet: packages/example-videos/examples/two-columns-draft/a-bank-in-two-columns.ts -->
 ```ts
-import { defineChapter } from "@beff/lonim";
-import { kit } from "example-kit";
-const README = "packages/lonim/README.md";
+import { defineChapter, paragraph, say, show } from "@beff/lonim";
 
 export default defineChapter({
   heading: "A bank in two columns",
   metaphor: "the bank as a two-column balance sheet.",
-  body: (c) => {
-    kit.paragraph(c, {
-      sources: [README],
-      mechanism: "what a bank owns stands on the left, what it owes on the right.",
-      labels: ["loans", "deposits", "equity"],
-    });
-    c.say("A bank owns loans. On the other side,");
-    c.todo("the loans block rises on the left, matched by gold equity on the right");
-    c.say("it owes deposits.");
-    c.todo("a deposits block slides under the equity, which shrinks to the gap above it");
+  rows: () => [
+    paragraph(),
+    say("A bank owns loans. On the other side,"),
+    show("the loans block rises on the left, matched by gold equity on the right"),
+    say("it owes deposits."),
+    show("a deposits block slides under the equity, which shrinks to the gap above it"),
 
-    kit.paragraph(c, {
-      sources: ["recap"],
-      mechanism: "equity is the difference between the columns.",
-      labels: ["loans", "deposits", "equity"],
-    });
-    c.say("So");
-    c.say("equity is the gap between them.");
-    c.todo("the gold equity block pulses");
-  },
+    paragraph(),
+    say("So"),
+    say("equity is the gap between them."),
+    show("the gold equity block pulses"),
+  ],
 });
 ```
 
@@ -114,7 +104,7 @@ Refer to [Chapters](./chapters.md) for each call, and to [GUIDE.md](../packages/
 pnpm lonim check two-columns-draft
 ```
 
-`check` validates the script and the storyboard notes. It needs no narration: it estimates the timings from the text. It prints each problem as a diagnostic, the narration length, and the number of moves that are still `todo`. Refer to [Errors](./errors.md).
+`check` validates the script and the storyboard notes. It needs no narration: it estimates the timings from the text. It prints each problem as a diagnostic, the narration length, and the number of open moves. Refer to [Errors](./errors.md).
 
 ## Watch it as an animatic
 
@@ -122,11 +112,11 @@ pnpm lonim check two-columns-draft
 pnpm lonim web
 ```
 
-`web` prints the address of a local page. The page lists the projects. A `todo` move holds the picture, so a draft plays as an animatic with its narration. Refer to [Web app](./web.md).
+`web` prints the address of a local page. The page lists the projects. An open move holds the picture, so a draft plays as an animatic with its narration. Refer to [Web app](./web.md).
 
 ## Animate the moves
 
-Change each `c.todo` to `c.show`, and put its animation code below it. The finished chapter of this example is in the [README](../README.md#example). Check one chapter with stills, without a full build:
+Give each `show` its move: `show(note, (s) => { … })`. Do not change the strings. Objects for the whole chapter go before `return [` in `rows`. The finished chapter of this example is in the [README](../README.md#example). Check one chapter with stills, without a full build:
 
 ```bash
 pnpm lonim lint two-columns
@@ -139,7 +129,7 @@ pnpm lonim chapter two-columns 1
 pnpm lonim build two-columns
 ```
 
-`build` narrates, checks, lints, renders and assembles `video.mp4`. It stops at the first failure and gives the reason. It does not start while a move is still `todo`. Refer to [CLI](./cli.md#build).
+`build` narrates, checks, lints, renders and assembles `video.mp4`. It stops at the first failure and gives the reason. Its lint step fails while a move is open. Refer to [CLI](./cli.md#build).
 
 ## Next steps
 

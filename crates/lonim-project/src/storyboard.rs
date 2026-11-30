@@ -125,7 +125,7 @@ pub fn check(texts: &[ChapterText], narration: &Narration) -> Vec<Diagnostic> {
                     "W-CHECK-NO-MOVE",
                     at,
                     "the paragraph has no move".into(),
-                    "add an c.todo(\"…\") with what changes on screen",
+                    "add a show(\"…\") with what changes on screen",
                 );
             }
             let times = move_times(narration, index, k + 1, p);

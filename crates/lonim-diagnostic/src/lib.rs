@@ -6,7 +6,7 @@
 //! the source line with a caret, what is wrong and what is expected:
 //!
 //! ```text
-//! error[E-KIT-UNKNOWN-BLOCK]: BalanceSheet.block: no block "lons"; blocks are: loans, cash, deposits
+//! error[E-KIT-UNKNOWN-THING]: BalanceSheet.block: no block "lons"; blocks are: loans, cash, deposits
 //!   --> packages/example-videos/projects/bank/a-bank.ts:58:9
 //!    |
 //! 58 |   c.play(reveal(sheet.block("lons")));
@@ -357,14 +357,14 @@ mod tests {
     #[test]
     fn renders_plain_text_with_a_caret() {
         let mut d =
-            Diagnostic::error("E-KIT-UNKNOWN-BLOCK", "BalanceSheet.block: no block \"lons\"")
+            Diagnostic::error("E-KIT-UNKNOWN-THING", "BalanceSheet.block: no block \"lons\"")
                 .at(Location::new("chapter.js", 58, 9))
                 .hint("did you mean \"loans\"?");
         d.source = Some("  c.play(sheet.block(\"lons\"));".into());
         d.stack.push(Frame { function: "block".into(), location: Location::new("kit/b.js", 3, 5) });
         assert_eq!(
             d.render(),
-            "error[E-KIT-UNKNOWN-BLOCK]: BalanceSheet.block: no block \"lons\"\n  \
+            "error[E-KIT-UNKNOWN-THING]: BalanceSheet.block: no block \"lons\"\n  \
              --> chapter.js:58:9\n   |\n58 |   c.play(sheet.block(\"lons\"));\n   |         ^\n   \
              = in block (kit/b.js:3:5)\n   = hint: did you mean \"loans\"?\n"
         );

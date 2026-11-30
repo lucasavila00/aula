@@ -18,3 +18,12 @@ test("three panels at most", () => {
     expect.objectContaining({ code: "E-KIT-RECAP-COLUMNS" }),
   );
 });
+
+test("a sheet follows its recap panel", () => {
+  const sheet = kit.BalanceSheet([kit.row("loans", 60, kit.ASSET)], [kit.row("deposits", 40, kit.LIAB)]);
+  kit.placeRecap([sheet], {});
+  const loans = sheet.block("loans").submobjects[0]!;
+  expect(sheet.top("a")).toBeCloseTo(loans.top(), 6);
+  expect(sheet.x("a")).toBeCloseTo(loans.getX(), 6);
+  expect(sheet.span("loans")[0]).toBeCloseTo(loans.bottom(), 6);
+});
