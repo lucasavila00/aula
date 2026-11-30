@@ -35,7 +35,6 @@ lonim web [--port N]                   the web app: watch any video in a browser
 lonim script <project>                 print the narration script with lines
 lonim storyboard <project>             print the storyboard notes with lines
 lonim check <project> [--json]         check the script and storyboard rules
-lonim guard <project> <git-ref>        the spoken text is the same as in <git-ref>
 lonim timeline <project> <chapter>     each say and move with its line and second
 lonim narrate <project>                narrate the script
 lonim lint <project> [--json] [<chapter> ...]
@@ -140,10 +139,6 @@ export async function run(
       return commands.script(capabilities, workspace, await project());
     case "storyboard":
       return commands.storyboard(capabilities, workspace, await project());
-    case "guard": {
-      const [r, more] = await projectOf(1, 1);
-      return commands.guard(capabilities, workspace, r, more[0] ?? "");
-    }
     case "timeline": {
       const [r, more] = await projectOf(1, 1);
       return commands.timeline(capabilities, workspace, r, more[0] ?? "");

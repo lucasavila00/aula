@@ -1,6 +1,6 @@
 # Errors
 
-Every command prints problems in one format: JS errors, engine rules, `check`, `lint`, `guard`, `validate`, and build and web failures. The format is plain text for agents: one header line, the place, and indented notes.
+Every command prints problems in one format: JS errors, engine rules, `check`, `lint`, `validate`, and build and web failures. The format is plain text for agents: one header line, the place, and indented notes.
 
 ## The diagnostic format
 
@@ -466,15 +466,3 @@ A kit reports a finding with `c.warn(code, message, at)`. `lonim check` and `lon
 
 - Cause: another layout finding.
 - Fix: read the message.
-
-## Guard
-
-### `E-GUARD-REVISION`
-
-- Cause: the chapter modules of the reference revision do not run with the installed packages, for example because the revision uses an older API of lonim or of the kit. The diagnostics after it give the reason.
-- Fix: compare with a revision that uses the same API.
-
-### `W-GUARD-TEXT-CHANGED`
-
-- Cause: the spoken text of a paragraph is different from the reference revision, or no chapter of the reference revision has the chapter's heading.
-- Fix: restore the words. A chapter author changes code, not words. Refer to [CLI](./cli.md#guard).

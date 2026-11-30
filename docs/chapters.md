@@ -96,7 +96,7 @@ The narration is the clock. You do not write times.
 - Write each `say`, `todo` and `show` on one line.
 - Put all the code of a move below its note: its `const`, `add`, `play` and `remove`. Objects for the whole chapter go at the start of the body, before the first `paragraph`.
 - Write the script and the notes before any animation code. The writer writes `say` and `todo` rows only.
-- The chapter author changes each `todo` to `show` and adds its code. The author does not change the words: `lonim guard <project> <git-ref>` compares the spoken text with a Git revision, for example `origin/main`.
+- The chapter author changes each `todo` to `show` and adds its code. The author does not change the words.
 
 Types describe shapes only: the chapter, a paragraph, options objects, `m.Point` and `m.Color`. Order and state rules are runtime checks. Examples are a `say` before the first `paragraph`, and an animation that plays two times. `lonim check` and `lonim lint` find them, with a diagnostic that gives the fix. Refer to [Errors](./errors.md).
 
