@@ -1,6 +1,7 @@
 ---
 "@beff/lonim": minor
 "@beff/lonim-cli": minor
+"@beff/lonim-narration": minor
 ---
 
 One name and one way for each part of the API. TypeScript checks the types, so lonim no longer checks them at run time. There are no aliases for the old names.
@@ -30,7 +31,7 @@ Names:
 
 Engine:
 
-- `narrationScript` of `@beff/lonim/text` gives a list of `ScriptCue` records (`text`, `kind`, `place`), not JSON text.
+- `narrationScript` of `@beff/lonim/text` gives a list of `ScriptCue` records (`text`, `kind`, `place`), not JSON text. `@beff/lonim-narration` uses this `ScriptCue` type, and `narrate` takes the cues, not JSON text.
 - The WIT function `near` and the Rust `lonim_diagnostic::near` are removed.
 - The engine has no cue window: the `cues` argument of the WIT `render` and `window-start` are removed. `lonim chapter --line` still renders one paragraph.
 - Lint messages quote text with Rust's `{:?}` (`"cash"`, not `'cash'`), and `W-LINT-LATE` gives one decimal.
