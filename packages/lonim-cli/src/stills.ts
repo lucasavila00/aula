@@ -40,7 +40,6 @@ type Paragraph = ChapterText["paragraphs"][number];
 
 // The character index where move `m` of paragraph `p` starts: after the says before it.
 function moveStart(p: Paragraph, m: Paragraph["moves"][number]): number {
-  if (m.say === undefined) return 0;
   return p.says.slice(0, m.say).reduce((sum, s) => sum + Array.from(s.text).length + 1, 0);
 }
 

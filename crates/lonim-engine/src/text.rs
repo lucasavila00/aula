@@ -25,9 +25,9 @@ pub struct Move {
     pub note: String,
     /// True for `show`, false for `todo`.
     pub done: bool,
-    /// The index of the `say` it follows in its paragraph (it starts on that say's
-    /// first word), or `None` before the first `say`: the paragraph start.
-    pub say: Option<usize>,
+    /// The index of the `say` it follows in its paragraph: it starts on that say's
+    /// first word.
+    pub say: usize,
 }
 
 /// One paragraph: one narration cue.
@@ -54,7 +54,7 @@ impl ParagraphText {
 
     /// The character index where a move starts.
     pub fn move_start(&self, m: &Move) -> usize {
-        m.say.map_or(0, |k| self.say_start(k))
+        self.say_start(m.say)
     }
 }
 

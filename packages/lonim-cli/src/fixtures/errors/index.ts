@@ -9,6 +9,7 @@ import emptyParagraph from "./empty-paragraph.ts";
 import misspelledName from "./misspelled-name.ts";
 import badLatex from "./bad-latex.ts";
 import rowInMove from "./row-in-move.ts";
+import showFirst from "./show-first.ts";
 
 export default defineProject({
   title: "Errors",
@@ -23,5 +24,6 @@ export default defineProject({
     misspelledName,
     badLatex,
     rowInMove,
+    showFirst,
   ],
 });

@@ -50,7 +50,6 @@ export async function narrate(
   const narrated = await narrateCues(
     (text, speed) => capabilities.kokoro.speak(text, speed),
     cues,
-    true,
     (index) => {
       const text = cues[index]?.text.slice(0, 70) ?? "";
       capabilities.log.out(`[${String(index + 1)}/${String(cues.length)}] Narrating: ${text}`);
