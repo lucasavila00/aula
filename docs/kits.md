@@ -19,7 +19,7 @@ A component is an exported function that returns a Mobject. Its optional argumen
 
 1. Export an options interface. It gives the names, the types and the doc comments.
 2. Write one defaults object with the default values.
-3. Call `m.options(name, given, defaults)`. It returns `given` merged over the defaults.
+3. Merge the argument over the defaults: `{ ...DEFAULTS, ...given }`. TypeScript checks the options in the chapter.
 
 <!-- snippet: packages/example-kit/glyphs.ts#FigureOptions,FIGURE,figure -->
 ```ts
@@ -44,7 +44,7 @@ const FIGURE: FigureOptions = {
 
 /** A person: head and shoulders, with an optional label underneath. Child 0 is the glyph. */
 export function figure(given: Partial<FigureOptions> = {}): m.Mobject {
-  const o = m.options("Figure", given, FIGURE);
+  const o = { ...FIGURE, ...given };
   const head = m
     .Circle({ radius: 0.13 })
     .setFill(o.color, { opacity: o.fill })
@@ -64,16 +64,6 @@ export function figure(given: Partial<FigureOptions> = {}): m.Mobject {
 ```
 
 Names follow Manim: functions and methods are camelCase. A component starts with a capital letter when it works as a Manim class (`BalanceSheet`, `Slot`).
-
-## Options
-
-The defaults describe the options. `m.options` reports `E-KIT-OPTION` for:
-
-- a key that is not in the defaults (the hint names the near key);
-- a value whose type (number, string, boolean, array or plain object) is not the type of its default;
-- a number that is NaN or Infinity.
-
-A default of `null` or `undefined` accepts any value. TypeScript checks the exact types, such as unions and string literals, in the chapter.
 
 ## Components with methods
 
@@ -101,7 +91,7 @@ export type StreamComponent = m.Mobject & {
  * stop() (removes the updater; fade the stream out after it), branch(points, share)
  * (a new Stream with that share of the dots), hide() (stops and hides it). */
 export function Stream(points: m.Point[], color: m.Color, given: Partial<StreamOptions> = {}): StreamComponent {
-  const opts = m.options("StreamOpts", given, STREAM);
+  const opts = { ...STREAM, ...given };
   const dots = Array.from({ length: opts.dots }, () =>
     m
       .Circle({ radius: opts.radius })

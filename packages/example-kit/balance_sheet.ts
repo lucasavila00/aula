@@ -344,7 +344,7 @@ export function BalanceSheet(
   liabilities: readonly Row[],
   given: Partial<BalanceSheetOptions> = {},
 ) {
-  const o = m.options("Sheet", given, BALANCE_SHEET);
+  const o = { ...BALANCE_SHEET, ...given };
   checkStyle(o.equityStyle, "BalanceSheet");
   const [cx, cy] = o.center;
   const left = cx - (o.width + o.gap) / 2.0;
@@ -446,7 +446,7 @@ export function BalanceSheet(
   };
 
   const to = (change: Partial<BalanceSheetChange>): m.Animation[] => {
-    const c = m.options("To", change, TO);
+    const c = { ...TO, ...change };
     if (c.assets !== null) {
       st.assets = copyRows(c.assets, "BalanceSheet.to assets");
     }
