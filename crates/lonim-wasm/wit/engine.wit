@@ -31,7 +31,7 @@ interface types {
   /// One `say`: the next words of the narration.
   record say { place: location, text: string }
   /// One move: a `todo` (done false) or a `show` (done true), after say number `say`.
-  record move { place: location, note: string, done: bool, say: option<u32> }
+  record move { place: location, note: string, done: bool, say: u32 }
   record paragraph-text {
     place: option<location>,
     says: list<say>,

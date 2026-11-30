@@ -11,7 +11,6 @@ license.workspace = true
 lonim-core.workspace = true
 lonim-engine.workspace = true
 serde.workspace = true
-lonim-diagnostic.workspace = true
 serde_json.workspace = true
 
 [lints]

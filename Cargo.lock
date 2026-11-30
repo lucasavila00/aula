@@ -382,7 +382,6 @@ name = "lonim-lottie"
 version = "0.1.0"
 dependencies = [
  "lonim-core",
- "lonim-diagnostic",
  "lonim-engine",
  "serde",
  "serde_json",

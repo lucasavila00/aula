@@ -27,6 +27,23 @@ pub struct Line {
     pub(crate) kind: Kind,
     /// The chapter line of its `header` or `paragraph` row (`file:line`), none for the title.
     pub(crate) place: Option<String>,
+    /// Seconds of silence before it: 0.8 before the title, 1.4 before a heading.
+    pub(crate) lead_in: f64,
+    /// Seconds of silence after it: 1.7 after the title, 1.1 after a heading, 0.25 after a
+    /// paragraph, none after the last cue. The chapter card docks in the pause after its
+    /// heading, before the first word.
+    pub(crate) pause: f64,
+}
+
+impl Line {
+    fn new(text: String, kind: Kind, place: Option<String>) -> Line {
+        let (lead_in, pause) = match kind {
+            Kind::Title => (0.8, 1.7),
+            Kind::Heading => (1.4, 1.1),
+            Kind::Paragraph => (0.0, 0.25),
+        };
+        Line { text, kind, place, lead_in, pause }
+    }
 }
 
 /// Ends a heading that has no final mark with a period, as it is spoken.
@@ -38,47 +55,46 @@ fn with_stop(text: &str) -> String {
 /// The narration script of a video: the title, then for each chapter its heading and the
 /// text of each paragraph.
 pub fn script(title: &str, texts: &[ChapterText]) -> Vec<Line> {
-    let mut lines = vec![Line { text: with_stop(title), kind: Kind::Title, place: None }];
+    let mut lines = vec![Line::new(with_stop(title), Kind::Title, None)];
     for t in texts {
         let place = |p: &Option<lonim_engine::Place>| p.as_ref().map(ToString::to_string);
-        lines.push(Line {
-            text: with_stop(&t.heading),
-            kind: Kind::Heading,
-            place: place(&t.place),
-        });
+        lines.push(Line::new(with_stop(&t.heading), Kind::Heading, place(&t.place)));
         for p in &t.paragraphs {
-            lines.push(Line { text: p.text(), kind: Kind::Paragraph, place: place(&p.place) });
+            lines.push(Line::new(p.text(), Kind::Paragraph, place(&p.place)));
         }
+    }
+    if let Some(last) = lines.last_mut() {
+        last.pause = 0.0;
     }
     lines
 }
 
 /// One spoken word of a cue.
 #[derive(Clone, Debug, Deserialize, Serialize)]
-pub(crate) struct Word {
+pub struct Word {
     /// The word as written.
-    pub(crate) text: String,
+    pub text: String,
     /// Character index of the word in the cue text.
-    pub(crate) char: usize,
+    pub char: usize,
     /// Audio sample where the word starts.
-    pub(crate) start_frame: i64,
+    pub start_frame: i64,
 }
 
 /// One narration cue: the title, a chapter heading or a paragraph.
 #[derive(Clone, Debug, Deserialize, Serialize)]
-pub(crate) struct Cue {
+pub struct Cue {
     /// The spoken text.
-    pub(crate) text: String,
+    pub text: String,
     /// First audio sample of the cue (with its lead-in pause).
-    pub(crate) start_frame: i64,
+    pub start_frame: i64,
     /// Where speech starts, if after `start_frame`.
     #[serde(default)]
-    pub(crate) speech_start_frame: Option<i64>,
+    pub speech_start_frame: Option<i64>,
     /// Where speech ends.
-    pub(crate) end_frame: i64,
+    pub end_frame: i64,
     /// Word timings.
     #[serde(default)]
-    pub(crate) words: Option<Vec<Word>>,
+    pub words: Option<Vec<Word>>,
 }
 
 impl Cue {
@@ -151,8 +167,8 @@ impl Narration {
         serde_json::from_str(json)
     }
 
-    /// Timings estimated from the narration script, without running Kokoro. Lead-ins
-    /// and heading speed follow the narration. Good enough for `check` and `cues`; the
+    /// Timings estimated from the narration script, without running Kokoro. Lead-ins,
+    /// the pauses after each cue and heading speed follow the narration. Good enough for `check` and `cues`; the
     /// real narration replaces it when the video is built.
     pub fn estimate(lines: &[Line]) -> Narration {
         let (mut cues, mut chapters, mut frame) = (Vec::new(), Vec::<Chapter>::new(), 0.0f64);
@@ -166,11 +182,7 @@ impl Narration {
                     end_frame: 0,
                 });
             }
-            frame += match line.kind {
-                Kind::Title => 0.8,
-                Kind::Heading => 1.4,
-                Kind::Paragraph => 0.0,
-            };
+            frame += line.lead_in;
             let start = frame;
             let speed = if heading { 0.9 } else { 1.0 };
             frame += line.text.chars().count() as f64 / CHARS_PER_SECOND / speed;
@@ -181,6 +193,7 @@ impl Narration {
                 end_frame: (frame * ESTIMATE_RATE).round_ties_even() as i64,
                 words: None,
             });
+            frame += line.pause;
         }
         let starts: Vec<i64> = chapters.iter().map(|s| cues[s.first_cue].start_frame).collect();
         let end = cues.last().map_or(0, |c| c.end_frame);
@@ -216,7 +229,7 @@ mod tests {
     use super::*;
 
     fn line(text: &str, kind: Kind) -> Line {
-        Line { text: text.into(), kind, place: None }
+        Line::new(text.into(), kind, None)
     }
 
     #[test]

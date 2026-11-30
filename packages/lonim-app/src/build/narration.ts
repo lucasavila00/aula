@@ -66,11 +66,7 @@ export async function narrateChapter(
   const key = chapterKey(cues, final);
   const kept = await store.get(key);
   if (kept) return kept;
-  const {
-    samples,
-    sampleRate,
-    cues: out,
-  } = await narrateCues((text, speed) => narrator.speak(text, speed), cues, final);
+  const { samples, sampleRate, cues: out } = await narrateCues((text, speed) => narrator.speak(text, speed), cues);
   const narrated: NarratedChapter = {
     samples,
     meta: {

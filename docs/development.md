@@ -52,7 +52,7 @@ One TypeScript pipeline, `@beff/lonim-narration` (`packages/lonim-narration`), d
   1. Spaces in Kokoro's phoneme stream separate the spoken words.
   2. Each source word is phonemized alone, to count its spoken words. For example, "2023," gives five spoken words.
   3. The two sequences are walked in order, to give each source word a start and an end.
-- `script.ts`: each cue is spoken alone. Headings use speed 0.9, with a lead-in and a chapter pause. The body uses speed 1.0. A new paragraph adds a short pause.
+- `script.ts`: each cue is spoken alone. Headings use speed 0.9. The body uses speed 1.0. Each cue of the engine's script gives its silences: its lead-in (`lead_in`) and the pause after it (`pause`). The engine's estimate uses the same silences.
 - `model.ts`: the pinned model files (`onnx-community/Kokoro-82M-v1.0-ONNX-timestamped`, full precision, the `bf_emma` voice).
 
 The CLI writes the script to `<output>/<slug>/script.json`: one cue for the title, then for each chapter one cue for its heading and one cue for each paragraph. Each cue has its `text`, its `kind` (`title`, `heading` or `paragraph`) and the chapter line of its row (`place`).
