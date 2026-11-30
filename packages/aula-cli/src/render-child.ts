@@ -150,7 +150,6 @@ async function main(args: readonly string[]): Promise<void> {
 
 try {
   await main(process.argv.slice(2));
-  // oxlint-disable-next-line aula/no-catch -- the process boundary: the parent reads the message on stderr
 } catch (e) {
   process.stderr.write(`${payload(e)}\n`);
   process.exitCode = 1;

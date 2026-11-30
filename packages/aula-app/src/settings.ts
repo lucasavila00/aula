@@ -28,7 +28,6 @@ export function currentSettings(
   try {
     const value: unknown = JSON.parse(text);
     return validate(value) ? value : defaults;
-    // oxlint-disable-next-line aula/no-catch -- saved settings that do not parse give the defaults
   } catch {
     return defaults;
   }

@@ -21,7 +21,6 @@ export function webAudio(create: () => AudioContext): AudioLike {
       // In a click the context may start, but resume() still rejects when the system interrupted
       // the audio (a call) or has no output device. The player sees that the clock does not run,
       // and the next click tries again.
-      // oxlint-disable-next-line aula/no-catch -- a platform adapter: resume() reports an interrupted or missing audio device only by a rejection
       context.resume().catch(() => undefined);
       const unlock = context.createBufferSource();
       unlock.buffer = context.createBuffer(1, 1, context.sampleRate);

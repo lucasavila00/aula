@@ -134,7 +134,6 @@ export async function bundle(
       logLevel: "silent",
       plugins: [treePlugin(tree, imports)],
     });
-    // oxlint-disable-next-line aula/no-catch -- a platform adapter: esbuild's build gives the errors of the workspace's code only by a rejection
   } catch (error) {
     const errors: unknown = typeof error === "object" && error !== null ? Reflect.get(error, "errors") : undefined;
     if (Array.isArray(errors) && errors.every(isMessage)) return { _tag: "Left", left: errors.map(message).join("\n") };

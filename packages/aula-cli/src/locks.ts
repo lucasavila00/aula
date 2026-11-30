@@ -32,7 +32,6 @@ function tryLock(file: string): DatabaseSync | null {
   try {
     db.exec("BEGIN EXCLUSIVE");
     return db;
-    // oxlint-disable-next-line aula/no-catch -- SQLITE_BUSY means that another process holds the lock
   } catch (e) {
     db.close();
     if (e instanceof Error && "errcode" in e && e.errcode === SQLITE_BUSY) return null;
