@@ -6,7 +6,7 @@ The aula method has two reviews: the text review (step 2 of [SKILL.md](SKILL.md)
 
 - The reviewer is a new agent, with a new context, in each round. It did not write the text or the pictures.
 - The reviewer edits nothing. It reads, and it gives a verdict.
-- The coordinator gives the reviewer only these: this file, RULES.md, the project guide and the extra rubric items of the project, the sources, the last line of `aula check`, and the command output or the preview folder. The coordinator does not tell the reviewer what to find.
+- The coordinator gives the reviewer only these: this file, RULES.md, the project guide and the extra rubric items of the project, the sources, the last line of `aula check`, and the command output or the preview folder. The coordinator does not tell the reviewer what to find. In a later round of the text review, it gives the changed paragraphs and the earlier findings. The briefs are in [SKILL.md](SKILL.md#briefs).
 - The rules that RULES.md tags [check] and [core] passed when `aula check` has no findings. The reviewer does not check them again. These include the length of each text on screen, a text that repeats the narration and the attribution text of a dashed shape.
 
 ## Blocking and polish
@@ -37,7 +37,7 @@ A finding that is a matter of taste, with no rule, is not a finding.
 
 ## The text review
 
-Read the output of `aula script <project>` and `aula timeline <project>`, and the sources. Do not open the chapter modules: the text must work as the commands print it. In a later round, the coordinator names the paragraphs that changed. Review only those, and other text only when the change made it wrong.
+Read the output of `aula script <project>` and `aula timeline <project>`, and the sources. Do not open the chapter modules: the text must work as the commands print it. In a later round, the coordinator names the paragraphs that changed and gives the findings of the earlier round. Review only the changed paragraphs, and say for each earlier finding if it is fixed. A new finding on a paragraph that did not change does not block: report it as a note.
 
 1. **Script against the sources.** For each paragraph, read its sources. Is each claim, number, date and name in a source, with nothing added? Is the attribution kept (Scripts 3)? Do open questions stay open (Scripts 4)? Is it written for the ear (Scripts 5)?
 2. **Each paragraph:**
@@ -51,10 +51,12 @@ Read the output of `aula script <project>` and `aula timeline <project>`, and th
 
 ## The picture review
 
-Read the folder of `aula preview <project> <folder>`. Each chapter folder has `moves.md`, the stills (`stills/`), and the contact sheets (`stills/sheet-*.jpg`, `motion/sheet-*.jpg`).
+Review one chapter as soon as its animator finishes. Read the folder of `aula preview <project> <folder> <chapter>`. Each chapter folder has `moves.md`, the stills (`stills/`), and the contact sheets (`stills/sheet-*.jpg`, `motion/sheet-*.jpg`).
 
 1. **Look first, with no narration.** Look at the contact sheets of each chapter before you read `moves.md` or the script. Write, for each chapter, what it shows in three sentences or fewer. This is the sound-off test (Storyboards 4).
 2. **Compare.** Read `moves.md` (the line, the second and the note of each still), `aula timeline <project>` (the words that each move goes with) and RULES.md. For each move: Does the picture agree with its note? Is something crowded, unreadable, a slide, a leftover, or not the metaphor? Does the picture obey its own arithmetic (Pictures 5)?
 3. **Verdict:** no blocking finding, or the list of findings. Mark each finding blocking or polish.
+
+**The whole video.** When each chapter passed its review, one new reviewer reads `aula preview <project> <folder>` for what crosses chapters only: each recurring object, symbol and colour of the storyboard header keeps its look and its meaning (Storyboards 5). It does not review each chapter again.
 
 Teaching value is first. Polish is second and never blocks a video.
