@@ -2,7 +2,7 @@ import { defineChapter, m, say, show } from "@beff/aula";
 
 import { kit } from "example-kit";
 
-import { CODE, ENGINE, ERROR, GREY, HOST, INK, TEXT, arrow, box, code, label, rowColumn, tag } from "./parts.ts";
+import { CODE, ENGINE, ERROR, GREY, HOST, INK, arrow, box, code, label, rowColumn, tag } from "./parts.ts";
 
 const BUILD = "packages/aula/scripts/engine-build.ts";
 const WIT = "crates/aula-wasm/wit/engine.wit";
