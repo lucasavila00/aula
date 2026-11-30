@@ -23,8 +23,7 @@ import { assemble } from "./media.ts";
 import { narrate as narrateScript } from "./narrate.ts";
 import type { Narration } from "./narration.ts";
 import { LOTTIE_FPS, cueWindow, readNarration, chapterAt, chapterSeconds, chapterStart } from "./narration.ts";
-import type { DiagnosticsDocument } from "./parsers.ts";
-import { Parsers } from "./parsers.ts";
+import type { CheckDocument, DiagnosticsDocument, ValidateDocument } from "./parsers.ts";
 import type { Diagnostic } from "./problems.ts";
 import { Problems, diagnosticJson, diagnosticsOf, error, isError, warning, withSources } from "./problems.ts";
 import { Progress } from "./progress.ts";
@@ -83,8 +82,14 @@ function document(command: string, project: string | null, diagnostics: readonly
   };
 }
 
-/** A JSON document with sorted keys, on one line. */
-const sorted = { objectKeyOrder: "sorted" } as const;
+/** `value` as JSON on one line, with the keys of each object sorted. */
+function sortedJson(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    typeof v === "object" && v !== null && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  );
+}
 
 /** The narration of a project, with the chapter names. */
 interface Narrated {
@@ -132,7 +137,7 @@ async function buildChapter(
   project: Project,
   index: number,
   narration: Narration,
-  options: { fps: number; video?: string; cues?: string } = { fps: FINAL_FPS },
+  options: { fps: number; video?: string; cue?: number } = { fps: FINAL_FPS },
 ): Promise<Report> {
   if (index > 0) {
     const open = openMoves(await chapterText(capabilities, workspace, project, index)).map((m) =>
@@ -150,7 +155,6 @@ async function buildChapter(
   const built = await capabilities.runner.buildChapter(project, index, narration.json, {
     fps: LOTTIE_FPS,
     lint: false,
-    cues: null,
     lottiePath,
   });
   const findings = await withSources(capabilities, workspace.root, built.diagnostics);
@@ -158,9 +162,9 @@ async function buildChapter(
   const report: Report = { findings, windowStart: null };
   if (video !== undefined && lottiePath !== null) {
     let range: [number, number] = [0, built.frames];
-    if (options.cues !== undefined) {
+    if (options.cue !== undefined) {
       try {
-        range = cueWindow(narration, index, options.cues, built.frames);
+        range = cueWindow(narration, index, options.cue, built.frames);
       } catch (e) {
         throw new Problems([
           error(e instanceof Error ? e.message : String(e), { hint: "give a line of the chapter file" }),
@@ -220,8 +224,8 @@ async function speak(
   workspace: Workspace,
   project: Project,
 ): Promise<void> {
-  const { file, json } = await writeScript(capabilities, workspace, project);
-  await withHeavy(capabilities, () => narrateScript(capabilities, file, json, project.output));
+  const { file, cues } = await writeScript(capabilities, workspace, project);
+  await withHeavy(capabilities, () => narrateScript(capabilities, file, cues, project.output));
 }
 
 /** `lonim narrate`: narrates the joined script into the output folder. */
@@ -271,7 +275,7 @@ export async function check(
   const { findings, open, length } = await checkFindings(capabilities, workspace, project);
   if (json) {
     const doc = { ...document("check", project.slug, findings), open, narration: length };
-    capabilities.log.out(JSON.stringify(Parsers.CheckDocument.parse(doc, sorted)));
+    capabilities.log.out(sortedJson(doc satisfies CheckDocument));
     return findings.length === 0;
   }
   if (length) capabilities.log.out(length);
@@ -357,7 +361,7 @@ export async function lint(
       project.slug,
       results.flatMap(([, f]) => f),
     );
-    capabilities.log.out(JSON.stringify(Parsers.DiagnosticsDocument.parse(doc, sorted)));
+    capabilities.log.out(sortedJson(doc satisfies DiagnosticsDocument));
     return clean;
   }
   for (const [index, findings] of results) {
@@ -413,7 +417,7 @@ export async function validate(
   const errors = all.filter(isError).length;
   if (json) {
     const doc = { ...document("validate", null, all), projects: rows };
-    capabilities.log.out(JSON.stringify(Parsers.ValidateDocument.parse(doc, sorted)));
+    capabilities.log.out(sortedJson(doc satisfies ValidateDocument));
   } else {
     capabilities.log.out(
       `validate: ${String(projects.length)} projects, ${String(errors)} errors, ${String(all.length - errors)} warnings`,
@@ -474,7 +478,7 @@ async function render(
   >,
   workspace: Workspace,
   project: Project,
-  frames: boolean,
+  withStills: boolean,
   only: readonly string[],
   draft: boolean,
 ): Promise<string> {
@@ -507,7 +511,7 @@ async function render(
   const suffix = draft ? "-draft" : "";
   const final = await assemble(capabilities, n.directory, n.narration, videos, fps, suffix);
   capabilities.log.out(`Saved ${final}`);
-  if (frames)
+  if (withStills)
     await saveStills(capabilities, workspace, project, n, path.join(n.directory, `video-silent${suffix}.mp4`));
   if (warnings > 0) throw new Error(`${String(warnings)} engine warnings: fix them before review`);
   return final;
@@ -527,12 +531,12 @@ export async function renderCommand(
   >,
   workspace: Workspace,
   project: Project,
-  frames: boolean,
+  withStills: boolean,
   only: readonly string[],
   draft: boolean,
 ): Promise<boolean> {
   await withProjectLock(capabilities, project.slug, () =>
-    render(capabilities, workspace, project, frames, only, draft),
+    render(capabilities, workspace, project, withStills, only, draft),
   );
   return true;
 }
@@ -546,7 +550,7 @@ async function saveStills(
   n: Narrated,
   silent: string,
 ): Promise<void> {
-  const folder = path.join(n.directory, "frames");
+  const folder = path.join(n.directory, "stills");
   const times = stillTimes(n.narration, await texts(capabilities, workspace, project));
   await grab(capabilities, silent, times, folder, capabilities.env.parallelism);
   capabilities.log.out(`${String(times.length)} stills in ${folder}`);
@@ -574,9 +578,9 @@ export async function sheet(
   capabilities: Capabilities<FsCapability | LogCapability | RenderCapability>,
   project: Project,
 ): Promise<boolean> {
-  const folder = path.join(project.output, "frames");
+  const folder = path.join(project.output, "stills");
   const frames = await pngs(capabilities, folder);
-  if (frames.length === 0) throw new Error(`No stills in ${folder}; render with --frames first`);
+  if (frames.length === 0) throw new Error(`No stills in ${folder}; run lonim stills first`);
   for (const out of await tile(capabilities, frames, folder, 3, 3)) capabilities.log.out(out);
   return true;
 }
@@ -614,7 +618,7 @@ export async function chapter(
   }
   const fps = finalFps ? FINAL_FPS : DRAFT_FPS;
   const work = path.join(n.directory, "polish", line !== null ? `${name}-L${String(line)}` : name);
-  const options = { fps, ...(cue === null ? {} : { cues: String(cue) }) };
+  const options = { fps, ...(cue === null ? {} : { cue }) };
   const checked = await buildChapter(capabilities, workspace, project, index, n.narration, options);
   const video = path.join(work, `${name}.mp4`);
   const rendered = await withHeavy(capabilities, () =>
@@ -626,9 +630,9 @@ export async function chapter(
   const times = stillTimes(n.narration, all)
     .filter((still) => still.chapter === index && (cue === null || still.cue === cue))
     .map((still) => ({ name: still.name, seconds: still.seconds - start }));
-  const frames = path.join(work, "frames");
-  const moveStills = await grab(capabilities, video, times, frames, capabilities.env.parallelism);
-  const sheets = await tile(capabilities, moveStills, frames, 3, 3);
+  const folder = path.join(work, "stills");
+  const moveStills = await grab(capabilities, video, times, folder, capabilities.env.parallelism);
+  const sheets = await tile(capabilities, moveStills, folder, 3, 3);
   const motionSheets = await motion(capabilities, video, path.join(work, "motion"), offset);
   printChapter(capabilities, `${name}: ${checked.findings.length === 0 ? "clean" : "warnings"}`, checked.findings);
   capabilities.log.out(`video ${video}`);
@@ -668,11 +672,11 @@ export async function reviewPack(
     const folder = path.join(n.directory, "review", `${String(index).padStart(2, "0")}-${name}`);
     await capabilities.fs.rm(folder, { recursive: true, force: true });
     const mine = stillsOfAll.filter((still) => still.chapter === index);
-    const frames = await grab(capabilities, video, mine, path.join(folder, "frames"), capabilities.env.parallelism);
-    await tile(capabilities, frames, path.join(folder, "frames"), 3, 3);
+    const moveStills = await grab(capabilities, video, mine, path.join(folder, "stills"), capabilities.env.parallelism);
+    await tile(capabilities, moveStills, path.join(folder, "stills"), 3, 3);
     await motion(capabilities, video, path.join(folder, "motion"), 0, [start, length]);
     const moves = mine
-      .map((still) => `- frames/${still.name}.png ${still.place ? placeText(still.place) : ""}: ${still.note}\n`)
+      .map((still) => `- stills/${still.name}.png ${still.place ? placeText(still.place) : ""}: ${still.note}\n`)
       .join("");
     await capabilities.fs.writeFile(path.join(folder, "moves.md"), moves);
     const text = all[index - 1];

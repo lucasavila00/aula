@@ -4,24 +4,13 @@
 //   import { m, defineChapter, paragraph, say, show } from "@beff/lonim";
 //   import { defineProject } from "@beff/lonim";
 //
-// The other exports are for the runner (readChapter, renderChapter, renderTitle) and its types.
+// readChapter and renderChapter run a chapter, as the CLI and the web app do.
 export * as m from "./manim.ts";
-export {
-  defineChapter,
-  defineProject,
-  isChapterDefinition,
-  isProjectDefinition,
-  paragraph,
-  readChapter,
-  renderChapter,
-  renderTitle,
-  say,
-  show,
-} from "./engine.ts";
+export { defineChapter, defineProject, isProjectDefinition, paragraph, say, show } from "./engine.ts";
+export { readChapter, renderChapter } from "./run.ts";
 export type {
   ChapterDefinition,
   ChapterFields,
-  ChapterRead,
   ChapterRun,
   CheckedChapter,
   CheckedParagraph,
@@ -29,8 +18,6 @@ export type {
   Finding,
   ProjectDefinition,
   ProjectFields,
-  ReadOptions,
-  RenderOptions,
   Row,
-  TitleOptions,
 } from "./engine.ts";
+export type { ChapterResult, Host, ReadOptions, RenderOptions } from "./run.ts";

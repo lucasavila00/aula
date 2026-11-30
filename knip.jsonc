@@ -7,8 +7,6 @@
   ],
   "workspaces": {
     ".": {
-      // Scripts that people run with `node`.
-      "entry": ["scripts/**/*.ts"],
       // The "lonim.theme" field of package.json names it; the CLI resolves it at run time.
       "ignoreDependencies": ["example-kit"]
     },

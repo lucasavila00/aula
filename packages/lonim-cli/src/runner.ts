@@ -40,8 +40,6 @@ export interface BuildOptions {
   fps?: number | undefined;
   /** Run every check and draw no frames. */
   lint?: boolean | undefined;
-  /** `"a-b"`: draw only local cues a to b. */
-  cues?: string | null | undefined;
   /** Where to write the Lottie JSON (atomically); without it the result carries `lottie`. */
   lottiePath?: string | null | undefined;
 }
@@ -49,7 +47,6 @@ export interface BuildOptions {
 /** A built chapter. */
 export interface BuildResult extends RunResult {
   frames: number;
-  windowStart?: number | undefined;
   chapterSeconds: number;
   lottie?: string | undefined;
   lottiePath?: string | undefined;
@@ -129,7 +126,7 @@ export async function chapterText(
   index: number,
 ): Promise<RunResult & { text?: ChapterText | undefined }> {
   const { root, theme } = workspace;
-  const run = Run.readProjectChapter(project, index, theme, host(root));
+  const run = Engine.readChapter(project, index, { theme, host: host(root) });
   const diagnostics = await withSources(capabilities, root, run.diagnostics);
   return run.value === undefined ? { ok: false, diagnostics } : { ok: run.ok, diagnostics, text: run.value };
 }
@@ -145,10 +142,12 @@ export async function buildChapter(
   options: BuildOptions = {},
 ): Promise<BuildResult> {
   const { root, theme } = workspace;
-  const run = Run.renderProjectChapter(project, index, metaJson, theme, host(root), {
+  const run = Engine.renderChapter(project, index, {
+    theme,
+    host: host(root),
+    metaJson,
     fps: options.fps ?? undefined,
     lint: options.lint ?? undefined,
-    cues: options.cues ?? undefined,
   });
   const diagnostics = await withSources(capabilities, root, run.diagnostics);
   if (run.value === undefined) return { ok: false, diagnostics, frames: 0, chapterSeconds: 0 };
@@ -156,7 +155,6 @@ export async function buildChapter(
     ok: run.ok,
     diagnostics,
     frames: run.value.frames,
-    windowStart: run.value.windowStart,
     chapterSeconds: run.value.chapterSeconds,
   };
   const lottiePath = options.lottiePath ?? undefined;

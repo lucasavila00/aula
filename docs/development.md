@@ -11,7 +11,7 @@ corepack enable
 pnpm install
 ```
 
-`pnpm install` builds the engine and renderer components and the Beff validators (`generated/`, ignored by Git). In a checkout, the CLI builds a component again when one of its crate sources changes. Chapter and kit edits need no compile step.
+`pnpm install` builds the engine and renderer components and the Beff validators (`generated/`, ignored by Git). Only `pnpm install` and `pnpm build:engine` build the components. After a change to a crate or a WIT file, run `pnpm build:engine`. Chapter and kit edits need no compile step.
 
 ## Layout
 

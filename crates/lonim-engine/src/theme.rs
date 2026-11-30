@@ -78,7 +78,6 @@ mod tests {
         }
     }
 
-    // Positions measured from the Python kit (Manim).
     #[test]
     fn chapter_layout_matches_manim() {
         let card = theme().chapter_card("A bank in two columns", "01 / 01");

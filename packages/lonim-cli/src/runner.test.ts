@@ -17,38 +17,30 @@ test("a wrong argument names the function and the parameter at the chapter line"
   await expect(rendered[1]).toMatchFileSnapshot("fixtures/errors/not-finite.diagnostic.txt");
 });
 
-test("a misspelled method suggests the near one", async () => {
-  await expect(rendered[2]).toMatchFileSnapshot("fixtures/errors/misspelled.diagnostic.txt");
-});
-
 test("an error in an updater is rethrown with its own stack", async () => {
-  await expect(rendered[3]).toMatchFileSnapshot("fixtures/errors/updater-throws.diagnostic.txt");
+  await expect(rendered[2]).toMatchFileSnapshot("fixtures/errors/updater-throws.diagnostic.txt");
 });
 
 test("an Error from kit code is reported at the chapter line", async () => {
-  await expect(rendered[4]).toMatchFileSnapshot("fixtures/errors/kit-error.diagnostic.txt");
+  await expect(rendered[3]).toMatchFileSnapshot("fixtures/errors/kit-error.diagnostic.txt");
 });
 
 test("an engine rule names the line of its row", async () => {
-  await expect(rendered[5]).toMatchFileSnapshot("fixtures/errors/empty-paragraph.diagnostic.txt");
-});
-
-test("a misspelled name on m suggests the near one", async () => {
-  await expect(rendered[6]).toMatchFileSnapshot("fixtures/errors/misspelled-name.diagnostic.txt");
+  await expect(rendered[4]).toMatchFileSnapshot("fixtures/errors/empty-paragraph.diagnostic.txt");
 });
 
 test("LaTeX that does not parse names the part at the chapter line", async () => {
-  await expect(rendered[7]).toMatchFileSnapshot("fixtures/errors/bad-latex.diagnostic.txt");
+  await expect(rendered[5]).toMatchFileSnapshot("fixtures/errors/bad-latex.diagnostic.txt");
 });
 
 test("a row made while a move runs names its line", async () => {
-  await expect(rendered[8]).toMatchFileSnapshot("fixtures/errors/row-in-move.diagnostic.txt");
+  await expect(rendered[6]).toMatchFileSnapshot("fixtures/errors/row-in-move.diagnostic.txt");
 });
 
 test("a show before the first say of its paragraph names its line", async () => {
-  await expect(rendered[9]).toMatchFileSnapshot("fixtures/errors/show-first.diagnostic.txt");
+  await expect(rendered[7]).toMatchFileSnapshot("fixtures/errors/show-first.diagnostic.txt");
 });
 
-test("an error while the entry module loads names the module line", async () => {
-  await expect(rendered[10]).toMatchFileSnapshot("fixtures/broken/diagnostic.txt");
+test("an entry module item that defineProject did not make names the module", async () => {
+  await expect(rendered[8]).toMatchFileSnapshot("fixtures/broken/diagnostic.txt");
 });

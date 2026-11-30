@@ -5,13 +5,25 @@ import { expect, test } from "vitest";
 import { readChapter } from "@beff/lonim";
 import { theme } from "example-kit";
 
-import chapter from "../example-videos/examples/two-columns/a-bank-in-two-columns.ts";
+import project from "../example-videos/examples/two-columns/index.ts";
 
-test("the chapter has two paragraphs and three finished moves", () => {
-  const { text, diagnostics } = readChapter(chapter, { theme });
-  expect(text.heading).toBe("A bank in two columns");
-  expect(text.paragraphs.map((p) => p.moves.length)).toEqual([2, 1]);
-  expect(text.paragraphs.flatMap((p) => p.moves).every((move) => move.done)).toBe(true);
-  expect(diagnostics).toEqual([]);
+test("the chapter reads with its heading and its moves", () => {
+  const { value: text, diagnostics } = readChapter(project, 1, { theme });
+  const moves = text?.paragraphs.map((p) => p.moves.map((move) => `${move.done ? "show" : "open"}: ${move.note}`));
+  expect({ heading: text?.heading, moves, diagnostics }).toMatchInlineSnapshot(`
+    {
+      "diagnostics": [],
+      "heading": "A bank in two columns",
+      "moves": [
+        [
+          "show: the loans block rises on the left, matched by gold equity on the right",
+          "show: a deposits block slides under the equity, which shrinks to the gap above it",
+        ],
+        [
+          "show: the gold equity block pulses",
+        ],
+      ],
+    }
+  `);
 });
 // #endregion test

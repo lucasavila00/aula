@@ -1,5 +1,5 @@
 //! The storyboard of a project: the notes its chapters write (the chapter metaphor, the
-//! `todo` and `show` notes), and the engine's checks on them and on the narration
+//! notes of the open moves and of the moves), and the engine's checks on them and on the narration
 //! timings: the structure of the chapter and the timing of its moves. Every finding names
 //! its `chapter.js` line. Style rules belong to the kit (paragraph checks); the reviewer decides
 //! whether a storyboard is *good*.
@@ -30,7 +30,7 @@ pub fn view(header: &str, texts: &[ChapterText]) -> String {
             out += &format!("\n### {at}\n");
             for m in &p.moves {
                 let word = head(&p.says[m.say].text, 40);
-                let state = if m.done { "show" } else { "todo" };
+                let state = if m.done { "show" } else { "open" };
                 out += &format!("- line {} {state} \"{word}…\": {}\n", m.place.line, m.note);
             }
         }
@@ -75,7 +75,7 @@ pub fn timeline(narration: &Narration, index: usize, text: &ChapterText) -> Vec<
                 say.text
             ));
             for m in p.moves.iter().filter(|m| m.say == k) {
-                let state = if m.done { "show" } else { "todo" };
+                let state = if m.done { "show" } else { "open" };
                 out.push(format!(
                     "{:>5} {:6.1}s   {state} {}",
                     m.place.line,

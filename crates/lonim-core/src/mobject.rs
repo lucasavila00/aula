@@ -1,5 +1,5 @@
-//! The scene tree: [`Mob`] is a shared, mutable handle to one node, like a Python
-//! reference to a Manim `VMobject`. Cloning a `Mob` clones the handle (both names point
+//! The scene tree: [`Mob`] is a shared, mutable handle to one node of the
+//! picture tree. Cloning a `Mob` clones the handle (both names point
 //! at the same node); [`Mob::copy`] makes a deep copy.
 //!
 //! A node has its own points (a [`Path`], possibly empty), a [`Style`], children, a
@@ -171,11 +171,11 @@ impl Mob {
     }
 
     /// The node, writable. Do not hold it across calls that read the same node.
-    pub fn node_mut(&self) -> RefMut<'_, Node> {
+    pub(crate) fn node_mut(&self) -> RefMut<'_, Node> {
         self.0.borrow_mut()
     }
 
-    /// A stable identity for the node while it lives (Python's `id(m)`).
+    /// A stable identity for the node while it lives.
     pub fn id(&self) -> usize {
         Rc::as_ptr(&self.0) as *const () as usize
     }
@@ -598,7 +598,7 @@ impl Mob {
     // --- kinds ----------------------------------------------------------------
 
     /// Sets the Manim class name used in audit messages.
-    pub fn named(&self, name: &'static str) -> Mob {
+    pub(crate) fn named(&self, name: &'static str) -> Mob {
         self.node_mut().name = name;
         self.clone()
     }
@@ -607,10 +607,6 @@ impl Mob {
         self.node().name
     }
 
-    /// The kind.
-    pub fn kind(&self) -> Kind {
-        self.node().kind.clone()
-    }
     /// True for text.
     pub fn is_text(&self) -> bool {
         matches!(self.node().kind, Kind::Text(_))

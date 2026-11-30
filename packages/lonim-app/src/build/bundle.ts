@@ -11,7 +11,8 @@
 import type { BuildOptions, BuildResult, Plugin } from "esbuild-wasm";
 
 import type { FilesLike } from "../capabilities.ts";
-import { type PackageJson, Parsers } from "../parsers.ts";
+import type { PackageJson } from "@beff/lonim-cli/src/parsers.ts";
+import { Parsers } from "../parsers.ts";
 
 /** The files of the workspace (the `files` capability's reading part). */
 export type Tree = Pick<FilesLike, "read">;

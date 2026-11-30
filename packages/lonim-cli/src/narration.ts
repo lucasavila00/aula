@@ -88,24 +88,13 @@ export function speechStart(cue: NarrationCue): number {
   return cue.speech_start_frame ?? cue.start_frame;
 }
 
-/** `[start, end)` Lottie frames of local cues `"a-b"` (or `"a"`) of chapter `index`. */
-export function cueWindow(n: Narration, index: number, cues: string, frames: number): [number, number] {
-  const dash = cues.indexOf("-");
-  const a = dash < 0 ? cues : cues.slice(0, dash);
-  const b = dash < 0 ? a : cues.slice(dash + 1);
-  const parse = (s: string): number => {
-    if (!/^\s*[0-9]+\s*$/.test(s)) throw new Error(`Cues ${cues} are not numbers`);
-    return Number(s);
-  };
-  const first = parse(a);
-  const last = parse(b === "" ? a : b);
+/** `[start, end)` Lottie frames of local cue `cue` of chapter `index`. */
+export function cueWindow(n: Narration, index: number, cue: number, frames: number): [number, number] {
   const list = chapterCues(n, index);
-  const start = list[first];
-  if (!(first <= last && last < list.length) || !start) {
-    throw new Error(`Cues ${cues} are not in 0-${String(list.length - 1)}`);
-  }
+  const start = list[cue];
+  if (!start) throw new Error(`Cue ${String(cue)} is not in 0-${String(list.length - 1)}`);
   const frame = (sample: number): number => roundEven((sample / n.sampleRate) * LOTTIE_FPS);
   const f0 = frame(chapterAt(n, index).startFrame);
-  const next = list[last + 1];
+  const next = list[cue + 1];
   return [Math.max(frame(start.start_frame) - f0, 0), next ? Math.max(frame(next.start_frame) - f0, 0) : frames];
 }

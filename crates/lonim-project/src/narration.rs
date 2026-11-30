@@ -1,4 +1,4 @@
-//! The narration script (what `narrate.py` speaks: the title, then each chapter's
+//! The narration script (what `lonim narrate` speaks: the title, then each chapter's
 //! heading and paragraphs) and `narration.meta.json` (the cues and chapters of a
 //! narration, as the commands read them), or an estimate from the script when it is not
 //! narrated yet.
@@ -7,10 +7,9 @@ use lonim_engine::ChapterText;
 use serde::{Deserialize, Serialize};
 
 /// What a cue of the narration script is: it sets the speed and the pauses.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub(crate) enum Kind {
-    /// The video title (the title card).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// The project title (the title card).
     Title,
     /// A chapter heading.
     Heading,
@@ -19,20 +18,20 @@ pub(crate) enum Kind {
 }
 
 /// One cue of the narration script.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Line {
     /// The spoken text.
-    pub(crate) text: String,
+    pub text: String,
     /// What it is.
-    pub(crate) kind: Kind,
+    pub kind: Kind,
     /// The chapter line of its `header` or `paragraph` row (`file:line`), none for the title.
-    pub(crate) place: Option<String>,
+    pub place: Option<String>,
     /// Seconds of silence before it: 0.8 before the title, 1.4 before a heading.
-    pub(crate) lead_in: f64,
+    pub lead_in: f64,
     /// Seconds of silence after it: 1.7 after the title, 1.1 after a heading, 0.25 after a
     /// paragraph, none after the last cue. The chapter card docks in the pause after its
     /// heading, before the first word.
-    pub(crate) pause: f64,
+    pub pause: f64,
 }
 
 impl Line {
@@ -52,7 +51,7 @@ fn with_stop(text: &str) -> String {
     if text.ends_with(['.', '!', '?']) { text.to_string() } else { format!("{text}.") }
 }
 
-/// The narration script of a video: the title, then for each chapter its heading and the
+/// The narration script of a project: the title, then for each chapter its heading and the
 /// text of each paragraph.
 pub fn script(title: &str, texts: &[ChapterText]) -> Vec<Line> {
     let mut lines = vec![Line::new(with_stop(title), Kind::Title, None)];

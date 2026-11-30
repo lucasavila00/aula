@@ -3,18 +3,11 @@
 // each cue: a lead-in before and a pause after. The CLI narrates the whole script; the web app narrates
 // one chapter at a time.
 
+import type { ScriptCue } from "@beff/lonim/text";
+
 import type { Speech } from "./kokoro.ts";
 
-/** One cue of the engine's narration script. */
-export interface ScriptCue {
-  text: string;
-  kind: "title" | "heading" | "paragraph";
-  /** Seconds of silence before the cue. */
-  lead_in: number;
-  /** Seconds of silence after the cue: none after the script's last one. The engine's estimate
-   * uses the same silences. */
-  pause: number;
-}
+export type { ScriptCue };
 
 /** The engine's narration script (`narrationScript`). */
 export interface NarrationScript {
@@ -81,7 +74,7 @@ export async function narrateCues(
     }
     if (rate !== 0 && speech.sampleRate !== rate) throw new Error("the narrator changed its sample rate");
     rate = speech.sampleRate;
-    const lead = Math.round(cue.lead_in * rate);
+    const lead = Math.round(cue.leadIn * rate);
     const speechStart = at + lead;
     const end = speechStart + speech.samples.length;
     const after = Math.floor(cue.pause * rate);

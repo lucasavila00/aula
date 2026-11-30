@@ -1,4 +1,4 @@
-// The workspace and its projects. A project is one video: a module whose default export is
+// The workspace and its projects. A project is a module whose default export is
 // made by `defineProject` (in @beff/lonim), with its chapters in order.
 //
 // The workspace root is the nearest folder, from the working directory upward, whose
@@ -29,7 +29,7 @@ export interface Workspace {
   theme: string;
 }
 
-/** One video, as plain data. Paths are absolute. */
+/** One project, as plain data. Paths are absolute. */
 export interface Project {
   /** The module that calls defineProject. */
   file: string;
@@ -37,7 +37,7 @@ export interface Project {
   folder: string;
   /** The slug of the title: the project's name in commands and outputs. */
   slug: string;
-  /** The video title (chapter 0). */
+  /** The project title (chapter 0). */
   title: string;
   /** The source article. */
   article: string;

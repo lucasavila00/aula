@@ -39,7 +39,7 @@ lonim lint <project> [--json] [<chapter> ...]
                                           run the chapter code without frames
 lonim validate [--json]               every check that does not render, on every project
                                           of the workspace; fails on any error
-lonim render <project> [--frames] [--draft] [<chapter> ...]
+lonim render <project> [--stills] [--draft] [<chapter> ...]
 lonim chapter <project> <chapter> [--line N] [--final]
                                           render one chapter, or the paragraph of line N
 lonim status [<project>]               each project's stages
@@ -86,7 +86,7 @@ export function parse(argv: readonly string[], allowed: readonly string[]): Args
 }
 
 const OPTIONS: Readonly<Record<string, readonly string[]>> = {
-  render: ["--frames", "--draft"],
+  render: ["--stills", "--draft"],
   chapter: ["--final", "--line"],
   check: ["--json"],
   lint: ["--json"],
@@ -153,7 +153,7 @@ export async function run(
         capabilities,
         workspace,
         r,
-        args.flags.has("--frames"),
+        args.flags.has("--stills"),
         only,
         args.flags.has("--draft"),
       );

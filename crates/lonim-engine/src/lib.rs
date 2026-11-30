@@ -1,11 +1,10 @@
 //! The engine of the lonim videos.
 //!
 //! - [`chapter`]: [`Chapter`], the narration clock with frame-exact timing, written in rows:
-//!   `chapter`, `paragraph`, `say`, `todo`, `show` and `play`.
+//!   `chapter`, `paragraph`, `say`, `open`, `show` and `play`.
 //! - [`text`]: [`ChapterText`], the script and storyboard a chapter writes (its text pass).
 //! - [`audit`]: the layout checks that print `LAYOUT` lines.
 //! - [`narration`]: `narration.meta.json` and the word clock.
-//! - [`labels`]: the number and string formatting of audit messages.
 //! - [`theme`]: the chrome: the workspace's [`Theme`] for the chapter card and the docked
 //!   label.
 //!
@@ -15,7 +14,6 @@
 
 pub mod audit;
 pub mod chapter;
-pub mod labels;
 pub mod narration;
 pub mod text;
 pub mod theme;

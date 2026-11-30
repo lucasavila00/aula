@@ -30,7 +30,7 @@ interface types {
 
   /// One `say`: the next words of the narration.
   record say { place: location, text: string }
-  /// One move: a `todo` (done false) or a `show` (done true), after say number `say`.
+  /// One move: an open move (done false) or a move with a function (done true), after say number `say`.
   record move { place: location, note: string, done: bool, say: u32 }
   record paragraph-text {
     place: option<location>,
@@ -130,21 +130,14 @@ interface engine {
     set-opacity: func(opacity: f64) -> result<_, diagnostic>;
     fade: func(darkness: f64) -> result<_, diagnostic>;
     fill-opacity: func() -> f64;
-    drawn-fill-opacity: func() -> f64;
     stroke-opacity: func() -> f64;
     stroke-width: func() -> f64;
     fill-color: func() -> color;
     stroke-color: func() -> color;
     become-points-of: func(other: borrow<mobject>) -> result<_, diagnostic>;
     become-copy-of: func(other: borrow<mobject>) -> result<_, diagnostic>;
-    take-path: func(other: borrow<mobject>);
-    kind: func() -> string;
-    is-text: func() -> bool;
-    is-arrow: func() -> bool;
     text: func() -> string;
     font-size: func() -> f64;
-    class-name: func() -> string;
-    named: func(name: string);
     /// Runs JS function `f` (dt) on every frame; with `call-now`, once now with dt 0.
     add-updater: func(f: u32, call-now: bool) -> result<_, diagnostic>;
     clear-updaters: func();
@@ -207,15 +200,12 @@ interface engine {
   triangle: func() -> mobject;
   star: func(n: u32, outer-radius: f64) -> result<mobject, diagnostic>;
   line: func(start: point, end: point) -> result<mobject, diagnostic>;
-  smooth-curve: func(points: list<point>) -> result<mobject, diagnostic>;
   cubic-bezier: func(start: point, handle1: point, handle2: point, end: point) -> result<mobject, diagnostic>;
-  curve-through: func(start: point, handle1: point, handle2: point, end: point, points: list<point>) -> result<mobject, diagnostic>;
   dashed: func(m: borrow<mobject>, num-dashes: u32) -> mobject;
   dashed-line: func(start: point, end: point, num-dashes: u32) -> result<mobject, diagnostic>;
   arrow: func(start: point, end: point, options: arrow-options) -> result<mobject, diagnostic>;
   double-arrow: func(start: point, end: point, options: arrow-options) -> result<mobject, diagnostic>;
   vector: func(direction: point, options: arrow-options) -> result<mobject, diagnostic>;
-  tipped-line: func(start: point, end: point, color: color, width: f64, tip: f64, tip-width: f64) -> result<mobject, diagnostic>;
   background-rectangle: func(m: borrow<mobject>, color: color, fill-opacity: f64, buff: f64) -> result<mobject, diagnostic>;
   surrounding-rectangle: func(m: borrow<mobject>, color: color, buff: f64) -> result<mobject, diagnostic>;
   brace: func(m: borrow<mobject>, direction: point) -> result<mobject, diagnostic>;
@@ -284,8 +274,8 @@ interface engine {
     /// The text pass of chapter `chapter` of `count`: no narration, no frames, no checks.
     text-pass: static func(chapter: u32, count: u32, theme: theme) -> result<chapter, diagnostic>;
     /// The render pass of chapter `chapter` (`name` names the Lottie) against the narration
-    /// meta JSON; `text` is the chapter's text pass (none for the title card); `cues` "a-b".
-    render: static func(meta-json: string, theme: theme, chapter: u32, name: string, fps: f64, lint: bool, cues: option<string>, text: option<chapter-text>) -> result<chapter, diagnostic>;
+    /// meta JSON; `text` is the chapter's text pass (none for the title card).
+    render: static func(meta-json: string, theme: theme, chapter: u32, name: string, fps: f64, lint: bool, text: option<chapter-text>) -> result<chapter, diagnostic>;
     /// Chapter 0: the title card while the title is spoken.
     title-card: func() -> result<_, diagnostic>;
     /// The chapter header: its heading and metaphor, before the body.
@@ -293,7 +283,7 @@ interface engine {
     paragraph: func(place: location) -> result<_, diagnostic>;
     say: func(place: location, text: string) -> result<_, diagnostic>;
     show: func(place: location, note: string) -> result<_, diagnostic>;
-    todo: func(place: location, note: string) -> result<_, diagnostic>;
+    open: func(place: location, note: string) -> result<_, diagnostic>;
     play: func(place: location, anims: list<borrow<animation>>, run-time: f64) -> result<_, diagnostic>;
     add: func(m: borrow<mobject>) -> result<_, diagnostic>;
     remove: func(m: borrow<mobject>) -> result<_, diagnostic>;
@@ -311,7 +301,6 @@ interface engine {
     /// The Lottie document (JSON text) of the render pass.
     lottie: func() -> string;
     frames: func() -> u32;
-    window-start: func() -> option<f64>;
     chapter-seconds: func() -> f64;
     /// The chapter number (0 is the title card) and the number of chapters with the title card.
     position: func() -> tuple<u32, u32>;
@@ -320,8 +309,14 @@ interface engine {
   // text rules (pure)
   /// `# title`, then each chapter's script with its chapter lines: for people to read.
   script-markdown: func(title: string, texts: list<chapter-text>) -> string;
-  /// The narration script (JSON text): the title, then each chapter's heading and paragraphs.
-  narration-script: func(title: string, texts: list<chapter-text>) -> string;
+  /// What a cue of the narration script is: it sets the speed and the pauses.
+  enum cue-kind { title, heading, paragraph }
+  /// One cue of the narration script: its text, its kind, the chapter line (`file:line`) of
+  /// its heading or paragraph (none for the title), and the seconds of silence before it
+  /// (`lead-in`) and after it (`pause`, none after the script's last cue).
+  record script-cue { text: string, kind: cue-kind, place: option<string>, lead-in: f64, pause: f64 }
+  /// The narration script: the title, then each chapter's heading and paragraphs.
+  narration-script: func(title: string, texts: list<chapter-text>) -> list<script-cue>;
   storyboard-view: func(header: string, texts: list<chapter-text>) -> string;
   check: func(texts: list<chapter-text>, narration-json: string) -> result<list<diagnostic>, diagnostic>;
   narration-length: func(seconds: f64) -> string;
@@ -329,7 +324,6 @@ interface engine {
   /// The narration estimated from the script (JSON text, `"estimated": true`).
   estimate-narration: func(title: string, texts: list<chapter-text>) -> string;
   paragraph-at: func(text: chapter-text, line: u32) -> option<u32>;
-  near: func(got: string, allowed: list<string>) -> option<string>;
   render-diagnostic: func(d: diagnostic) -> string;
 }
 

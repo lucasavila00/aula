@@ -1,9 +1,9 @@
 # Web app
 
-The web app builds and plays any video of a workspace in the browser. It has two builds of the same app:
+The web app builds and plays the video of any project of a workspace in the browser. It has two builds of the same app:
 
 - **`lonim web`** serves it for the workspace on your computer, with the workspace's files and a narration server.
-- **The GitHub Pages build** runs fully in the browser. You open a workspace folder on your computer, and the page builds and plays its videos without a server.
+- **The GitHub Pages build** runs fully in the browser. You open a workspace folder on your computer, and the page builds and plays its projects without a server.
 
 ```bash
 pnpm lonim web
