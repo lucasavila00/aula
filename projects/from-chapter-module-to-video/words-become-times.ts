@@ -164,6 +164,17 @@ const NARRATE_CALL = [
   ");",
 ].join("\n");
 
+// A hash as a short row of bars (no invented digits on screen): two texts, two patterns.
+const hashBars = (heights: readonly number[]): m.Mobject =>
+  m
+    .VGroup(
+      ...heights.map((h) =>
+        m.Rectangle({ width: 0.1, height: h }).setStroke(INK, { width: 0 }).setFill(INK, { opacity: 1 }),
+      ),
+    )
+    .arrange(m.RIGHT, { buff: 0.06 })
+    .alignTo(m.Rectangle({ width: 0.1, height: 0.3 }), m.DOWN);
+
 export default defineChapter({
   heading: "Words become times",
   metaphor:
@@ -189,8 +200,8 @@ export default defineChapter({
     const old = folder("cache", [-3.3, -0.7]);
     const fresh = folder("", [3.3, -0.7]);
     const hashName = label("hash", GREY, 18);
-    const oldHash = label("a3f9c2", INK, 22);
-    const newHash = label("7b0e41", INK, 22);
+    const oldHash = hashBars([0.3, 0.12, 0.24, 0.18, 0.3, 0.1]);
+    const newHash = hashBars([0.14, 0.3, 0.1, 0.26, 0.16, 0.28]);
 
     let highlight: m.Mobject;
     let webApp: m.Mobject;
