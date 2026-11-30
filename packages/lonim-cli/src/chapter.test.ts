@@ -53,12 +53,35 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
 
   const meta = JSON.stringify(chapterMeta(narrate(text.text), 1, project.names.length));
   // The fake narrator starts the first paragraph right after the heading, before the heading
-  // animation ends, so lint finds the first play late. (Vitest transforms the chapter module, so
-  // its lines are not checked here; runner.test.ts checks them under plain Node.)
+  // animation ends, so lint finds the first play late. (Vitest transforms the chapter module:
+  // runner.test.ts checks the lines under plain Node.)
   const linted = await buildChapter(capabilities, runner, project, 1, meta, { lint: true });
-  expect(linted.diagnostics.map((d) => [d.severity, d.code, d.message])).toEqual([
-    ["warning", "W-LINT-LATE", "the move of this say starts 1.0s after its first word"],
-  ]);
+  expect(linted.diagnostics).toMatchInlineSnapshot(`
+    [
+      {
+        "hint": "shorten the plays before this say, or split the say at the word where its move starts",
+        "location": {
+          "col": 33,
+          "file": "packages/example-videos/examples/two-columns/a-bank-in-two-columns.ts",
+          "line": 21,
+        },
+        "message": "the move of this say starts 1.0s after its first word",
+        "related": [
+          {
+            "label": "late play",
+            "location": {
+              "col": 7,
+              "file": "packages/example-videos/examples/two-columns/a-bank-in-two-columns.ts",
+              "line": 24,
+            },
+          },
+        ],
+        "severity": "warning",
+        "source": "      say("A bank owns loans. On the other side,"),",
+        "stack": [],
+      },
+    ]
+  `);
 
   const built = await buildChapter(capabilities, runner, project, 1, meta);
   expect(built.ok).toBe(true);

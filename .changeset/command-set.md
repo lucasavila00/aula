@@ -25,7 +25,6 @@ The old commands and flags are removed, with no aliases:
 - `storyboard <project>` → `timeline <project>`
 - `timeline <project> <chapter>` → `timeline <project> [<chapter> ...]`
 - `status [<project>]` → removed; `check` prints one line for each project with its open moves and its clock
-- `E-BUILD-<STEP>` → removed; `render` prints the findings and stops at the check step
 
 `check` runs the text rules and the code of the chapters, with every engine and kit check, and draws no frames. It uses the narration from the cache, or an estimate when there is none. An open move runs as a hold: `check` counts it, and only `render` stops on it. `check --json` prints `diagnostics` and `projects` (`project`, `errors`, `warnings`, `open`, `clock`, `narrationSeconds`) for one project and for all projects.
 

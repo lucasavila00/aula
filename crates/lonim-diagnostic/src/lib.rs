@@ -2,11 +2,11 @@
 //!
 //! Every problem that a tool reports is a [`Diagnostic`]: JS errors in chapters and kit
 //! files, engine rule violations, `check`, and render and web
-//! failures. Agents read them, so each one is plain text with a stable code, the place,
-//! the source line with a caret, what is wrong and what is expected:
+//! failures. Agents read them, so each one is plain text: the severity, what is wrong,
+//! the place, the source line with a caret, and the fix:
 //!
 //! ```text
-//! error[E-KIT-UNKNOWN-THING]: shape.part: no part "lbel"; parts are: label, outline
+//! error: shape.part: no part "lbel"; parts are: label, outline
 //!   --> videos/shapes/a-chapter.ts:58:9
 //!    |
 //! 58 |   s.play(m.FadeIn(shape.part("lbel")));
@@ -95,8 +95,6 @@ pub struct Frame {
 pub struct Diagnostic {
     /// Error or warning.
     pub severity: Severity,
-    /// A stable code: `E-<AREA>-<WHAT>` or `W-<AREA>-<WHAT>`.
-    pub code: String,
     /// What is wrong and what is expected, with the allowed values.
     pub message: String,
     /// The primary place: the chapter line for chapter problems.
@@ -112,10 +110,9 @@ pub struct Diagnostic {
 }
 
 impl Diagnostic {
-    fn new(severity: Severity, code: &str, message: impl Into<String>) -> Diagnostic {
+    fn new(severity: Severity, message: impl Into<String>) -> Diagnostic {
         Diagnostic {
             severity,
-            code: code.to_string(),
             message: message.into(),
             location: None,
             source: None,
@@ -125,14 +122,14 @@ impl Diagnostic {
         }
     }
 
-    /// An error with `code`.
-    pub fn error(code: &str, message: impl Into<String>) -> Diagnostic {
-        Diagnostic::new(Severity::Error, code, message)
+    /// An error.
+    pub fn error(message: impl Into<String>) -> Diagnostic {
+        Diagnostic::new(Severity::Error, message)
     }
 
-    /// A warning with `code`.
-    pub fn warning(code: &str, message: impl Into<String>) -> Diagnostic {
-        Diagnostic::new(Severity::Warning, code, message)
+    /// A warning.
+    pub fn warning(message: impl Into<String>) -> Diagnostic {
+        Diagnostic::new(Severity::Warning, message)
     }
 
     /// At `location`.
@@ -178,7 +175,7 @@ impl Diagnostic {
 
     /// The plain-text form (see the crate documentation). No colours, stable wording.
     pub fn render(&self) -> String {
-        let mut out = format!("{}[{}]: {}\n", self.severity.name(), self.code, self.message);
+        let mut out = format!("{}: {}\n", self.severity.name(), self.message);
         let gutter = self.location.as_ref().map_or(1, |l| l.line.to_string().len());
         let pad = " ".repeat(gutter);
         if let Some(at) = &self.location {
@@ -213,7 +210,6 @@ impl Diagnostic {
     pub fn json(&self) -> Value {
         json!({
             "severity": self.severity.name(),
-            "code": self.code,
             "message": self.message,
             "location": self.location.as_ref().map(Location::json),
             "source": self.source,
@@ -266,10 +262,10 @@ impl From<Diagnostic> for Problems {
     }
 }
 
-/// A tool failure that has no code of its own (a missing file, an ffmpeg error).
+/// A plain message as an error (a missing file, an ffmpeg error).
 impl From<String> for Problems {
     fn from(message: String) -> Problems {
-        Problems::one(Diagnostic::error("E-TOOL", message))
+        Problems::one(Diagnostic::error(message))
     }
 }
 
@@ -285,11 +281,6 @@ impl From<Problems> for String {
     }
 }
 
-/// A plain message as an error diagnostic with `code`.
-pub fn plain(code: &str) -> impl Fn(String) -> Problems + '_ {
-    move |message| Problems::one(Diagnostic::error(code, message))
-}
-
 /// Stops the running chapter with `diagnostic` (a panic with it as the payload; the
 /// runner turns it back into the diagnostic with [`from_panic`]).
 pub fn fail(diagnostic: Diagnostic) -> ! {
@@ -297,7 +288,7 @@ pub fn fail(diagnostic: Diagnostic) -> ! {
 }
 
 /// The diagnostic of a panic payload: a [`fail`] payload as it is, any other panic as
-/// `E-ENGINE-PANIC` with its message (an engine bug: report it).
+/// an error with its message (an engine bug: report it).
 pub fn from_panic(payload: &(dyn std::any::Any + Send)) -> Diagnostic {
     if let Some(d) = payload.downcast_ref::<Diagnostic>() {
         return d.clone();
@@ -307,7 +298,7 @@ pub fn from_panic(payload: &(dyn std::any::Any + Send)) -> Diagnostic {
         .cloned()
         .or_else(|| payload.downcast_ref::<&str>().map(|s| s.to_string()))
         .unwrap_or_else(|| "the engine panicked".into());
-    Diagnostic::error("E-ENGINE-PANIC", message)
+    Diagnostic::error(message)
         .hint("an engine bug, not a chapter error: report it with the chapter line")
 }
 
@@ -355,14 +346,14 @@ mod tests {
 
     #[test]
     fn renders_plain_text_with_a_caret() {
-        let mut d = Diagnostic::error("E-KIT-UNKNOWN-THING", "shape.part: no part \"lbel\"")
+        let mut d = Diagnostic::error("shape.part: no part \"lbel\"")
             .at(Location::new("chapter.js", 58, 9))
             .hint("did you mean \"label\"?");
         d.source = Some("  c.play(shape.part(\"lbel\"));".into());
         d.stack.push(Frame { function: "part".into(), location: Location::new("kit/b.js", 3, 5) });
         assert_eq!(
             d.render(),
-            "error[E-KIT-UNKNOWN-THING]: shape.part: no part \"lbel\"\n  \
+            "error: shape.part: no part \"lbel\"\n  \
              --> chapter.js:58:9\n   |\n58 |   c.play(shape.part(\"lbel\"));\n   |         ^\n   \
              = in part (kit/b.js:3:5)\n   = hint: did you mean \"label\"?\n"
         );

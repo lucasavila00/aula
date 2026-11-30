@@ -1,7 +1,7 @@
 /** The editorial rules of the example videos: each paragraph names its sources, the one
  * mechanism the viewer must understand and the labels that may be on screen. lonim knows
  * none of this: `paragraph` returns a paragraph row whose check returns each broken rule as a
- * finding (`W-KIT-*`), which `lonim check` prints. */
+ * finding with a message that says the fix, which `lonim check` prints. */
 import { paragraph as row, type CheckedChapter, type CheckedParagraph, type Finding, type Row } from "@beff/lonim";
 
 /** The notes of one paragraph. */
@@ -81,33 +81,29 @@ const quote = (s: string): string => JSON.stringify(s);
 /** The broken rules of paragraph `p` of the complete chapter text `chapter`. */
 export function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: ParagraphNotes): Finding[] {
   const out: Finding[] = [];
-  const add = (code: Finding["code"], message: string, at = p.place): void => {
-    out.push({ code, message, ...(at === undefined ? {} : { at }) });
+  const add = (message: string, at = p.place): void => {
+    out.push({ message, ...(at === undefined ? {} : { at }) });
   };
-  if (notes.mechanism.trim() === "") add("W-KIT-NO-MECHANISM", "the paragraph has no mechanism");
-  if (notes.sources.length === 0)
-    add("W-KIT-NO-SOURCES", 'the paragraph has no sources (give file paths, or ["recap"])');
+  if (notes.mechanism.trim() === "")
+    add("the paragraph has no mechanism: name the one mechanism that the viewer must understand");
+  if (notes.sources.length === 0) add('the paragraph has no sources (give file paths, or ["recap"])');
   const spoken = chapter.paragraphs.flatMap((q) => q.says.map((say) => say.text)).join(" ");
   for (const label of notes.labels) {
     if (label.split(/\s+/).filter(Boolean).length > MAX_LABEL_WORDS)
-      add("W-KIT-LONG-LABEL", `label over ${String(MAX_LABEL_WORDS)} words: ${quote(label)}`);
-    if (echoes(label, spoken)) add("W-KIT-LABEL-ECHO", `label repeats the narration: ${quote(label)}`);
+      add(`label over ${String(MAX_LABEL_WORDS)} words: ${quote(label)}; make it shorter`);
+    if (echoes(label, spoken)) add(`label repeats the narration: ${quote(label)}; use other words`);
   }
   for (const move of p.moves) {
     const note = move.note.toLowerCase();
     for (const word of SLIDE_WORDS) {
-      if (note.includes(word))
-        add("W-KIT-SLIDE-PATTERN", `slide pattern (${quote(word)}): show it, don't write it`, move.place);
+      if (note.includes(word)) add(`slide pattern (${quote(word)}): show it, don't write it`, move.place);
     }
   }
   if (p.moves.some((move) => move.note.toLowerCase().includes("dashed")) && !notes.labels.some(isAttribution))
-    add(
-      "W-KIT-UNATTRIBUTED-DASHES",
-      'dashed shape without an attribution label, such as "Smith\'s view" (whose view?)',
-    );
+    add('dashed shape without an attribution label: add a label that says whose view it is, such as "Smith\'s view"');
   const last = chapter.number === chapter.count && p.index === chapter.paragraphs.length - 1;
   if (last && !(notes.sources.length === 1 && notes.sources[0] === "recap"))
-    add("W-KIT-NO-RECAP", 'the video must end with a recap paragraph (sources: ["recap"])');
+    add('the video must end with a recap paragraph (sources: ["recap"])');
   return out;
 }
 

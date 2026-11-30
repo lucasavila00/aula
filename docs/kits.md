@@ -166,7 +166,7 @@ export function follower(
 
 A kit knows rules that lonim does not know. Report them with these tools:
 
-- `throw new Error(message)` stops the chapter. The diagnostic is `E-JS-ERROR` at the chapter line, with the message and the kit frames. Name the function, the wrong value and the allowed values in the message.
+- `throw new Error(message)` stops the chapter. The diagnostic is an error at the chapter line, with the message and the kit frames. Name the function, the wrong value and the allowed values in the message.
 
 <!-- snippet: packages/example-kit/balance_sheet.ts#checkSide -->
 ```ts
@@ -182,13 +182,12 @@ function checkSide(side: string, where: string): void {
 lonim checks only the structure of the chapters and the timing of their moves. A kit chooses its own style rules, and reports them in two ways:
 
 - A rule on the text is a paragraph check. `paragraph(check)` takes one function. lonim calls it one time, when the rows are complete, with the paragraph and the chapter text, and reports the findings that it returns. `lonim check` prints each finding with its `file:line:col`.
-- A rule on the picture reports from a move with `s.warn(code, message, at?)`. It reads the Mobjects that the kit made. `lonim check` prints it.
+- A rule on the picture reports from a move with `s.warn(message, at?)`. It reads the Mobjects that the kit made. `lonim check` prints it.
 
 <!-- snippet: packages/lonim/src/engine.ts#Finding,Check -->
 ```ts
 /** One kit finding: a warning that `lonim check` prints. */
 export interface Finding {
-  code: `W-KIT-${string}`;
   message: string;
   /** The default is the line of the paragraph. */
   at?: Location;
@@ -198,7 +197,7 @@ export interface Finding {
 export type Check = (p: CheckedParagraph, chapter: CheckedChapter) => Finding[];
 ```
 
-The paragraph is a `CheckedParagraph`: its place, its index, its says and its moves. The chapter is a `CheckedChapter`: its text, its number and the number of chapters. A code is of the form `W-KIT-<PROBLEM>`. The example kit wraps `paragraph` with notes about the paragraph. The check is a pure function of data, so a kit test calls `findings` with no chapter and no engine:
+The paragraph is a `CheckedParagraph`: its place, its index, its says and its moves. The chapter is a `CheckedChapter`: its text, its number and the number of chapters. A finding is a message that says the fix. The example kit wraps `paragraph` with notes about the paragraph. The check is a pure function of data, so a kit test calls `findings` with no chapter and no engine:
 
 <!-- snippet: packages/example-kit/editorial.ts#ParagraphNotes,paragraph -->
 ```ts
@@ -221,15 +220,13 @@ export function paragraph(notes: ParagraphNotes): Row {
 
 A chapter writes `kit.paragraph({ sources, mechanism, labels })` in place of `paragraph()`. The check of the example kit gives these warnings:
 
-| Code | Cause |
-| --- | --- |
-| `W-KIT-NO-MECHANISM` | The paragraph has no mechanism. |
-| `W-KIT-NO-SOURCES` | The paragraph has no sources. Give file paths, or `["recap"]`. |
-| `W-KIT-LONG-LABEL` | A label has more than three words. |
-| `W-KIT-LABEL-ECHO` | A label repeats three consecutive words of the narration. |
-| `W-KIT-SLIDE-PATTERN` | A note uses slide words, for example "bullet", "caption" or "text appears". |
-| `W-KIT-UNATTRIBUTED-DASHES` | A note draws something dashed, and no label says whose view it is. |
-| `W-KIT-NO-RECAP` | The video does not end with a recap paragraph (`sources: ["recap"]`). |
+- The paragraph has no mechanism.
+- The paragraph has no sources. Give file paths, or `["recap"]`.
+- A label has more than three words.
+- A label repeats three consecutive words of the narration.
+- A note uses slide words, for example "bullet", "caption" or "text appears".
+- A note draws something dashed, and no label says whose view it is.
+- The video does not end with a recap paragraph (`sources: ["recap"]`).
 
 ## Themes
 

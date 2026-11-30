@@ -29,15 +29,15 @@ pub struct Layout {
     pub place: Place,
 }
 
-/// The stable code of a layout finding, from the kind in its key (`overlap|…`).
-fn code(key: &str) -> &'static str {
+/// The fix of a layout finding, from the kind in its key (`overlap|…`).
+fn fix(key: &str) -> &'static str {
     match key.split('|').next().unwrap_or("") {
-        "brief" => "W-LINT-BRIEF",
-        "tiny" => "W-LINT-TINY-TEXT",
-        "frame" => "W-LINT-OFF-FRAME",
-        "arrow" => "W-LINT-ARROW-CROSSES-TEXT",
-        "overlap" => "W-LINT-OVERLAP",
-        _ => unreachable!("no code for the layout key {key}"),
+        "brief" => "keep the text on screen for at least 1.5s, or remove it",
+        "tiny" => "make the font size larger",
+        "frame" => "move the text into the frame",
+        "arrow" => "move the arrow or the text",
+        "overlap" => "move one of the texts",
+        _ => unreachable!("no fix for the layout key {key}"),
     }
 }
 
@@ -63,8 +63,9 @@ impl Layout {
         self.entries
             .iter()
             .map(|(key, place, message)| {
-                lonim_diagnostic::Diagnostic::warning(code(key), message.trim_start())
+                lonim_diagnostic::Diagnostic::warning(message.trim_start())
                     .at(place.clone())
+                    .hint(fix(key))
             })
             .collect()
     }

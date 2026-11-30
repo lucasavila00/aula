@@ -120,11 +120,10 @@ export function describe(v: unknown): string {
   return typeof v;
 }
 
-/** An argument error (`E-JS-ARGUMENT`) with Manim's name of the function. */
+/** An argument error with Manim's name of the function. */
 function wrong(label: string, message: string, hint?: string): never {
   throw new EngineError({
     severity: "error",
-    code: "E-JS-ARGUMENT",
     message: `${label}: ${message}`,
     stack: [],
     related: [],
@@ -557,7 +556,6 @@ function animationOf(label: string, v: unknown, at: string): RawAnimation {
     if (v[ANIMATION].used()) {
       throw new EngineError({
         severity: "error",
-        code: "E-JS-ANIM-USED",
         message: `${label}: ${at} was already played or put in another animation`,
         hint: "an Animation plays once: make a new one for each play",
         stack: [],
@@ -950,7 +948,6 @@ function formula(name: "MathTex" | "Tex", strings: readonly unknown[], opts: Tex
     if (!(e instanceof LatexError)) throw e;
     throw new EngineError({
       severity: "error",
-      code: "E-JS-LATEX",
       message: `${name}: ${e.message}`,
       hint: "each argument and each {{ }} group must be LaTeX that parses alone (MathJax with the TeX packages of docs/api.md); colour parts with setColorByTex",
       stack: [],
@@ -1123,15 +1120,13 @@ export function alwaysRedraw(make: () => Mobject): Mobject {
 
 // --- kit helpers -----------------------------------------------------------------------
 
-/** An engine error with `code` and an optional hint. */
+/** An engine error with an optional hint. */
 export class KitError extends Error {
-  readonly code: string;
   readonly hint: string | undefined;
 
-  constructor(code: string, message: string, hint?: string) {
+  constructor(message: string, hint?: string) {
     super(message);
     this.name = "KitError";
-    this.code = code;
     this.hint = hint;
   }
 }
@@ -1156,7 +1151,6 @@ export interface CheckedChapter extends RawChapterText {
 
 /** One kit finding: a warning that `lonim check` prints. */
 export interface Finding {
-  code: `W-KIT-${string}`;
   message: string;
   /** The default is the line of the paragraph. */
   at?: Location;
@@ -1221,11 +1215,11 @@ function definePlace(): Location {
 }
 
 function chapterError(message: string, hint: string): never {
-  throw new KitError("E-CHAPTER-DEFINE", message, hint);
+  throw new KitError(message, hint);
 }
 
 function projectError(message: string, hint: string): never {
-  throw new KitError("E-PROJECT-DEFINE", message, hint);
+  throw new KitError(message, hint);
 }
 
 /** `export default defineChapter({ heading, metaphor, rows: () => [ … ] })`: one chapter.
@@ -1308,7 +1302,6 @@ let moving = false;
 function row(name: string, data: (sites: Site[]) => RowData): Row {
   if (moving) {
     throw new KitError(
-      "E-CHAPTER-ROW-IN-MOVE",
       `${name}: called while a move runs`,
       "rows are the items of the list that rows returns; a move only changes the picture",
     );
@@ -1394,11 +1387,11 @@ export class Scene {
   canvas(): Mobject {
     return new Mobject(call(() => this.#raw.canvas()));
   }
-  /** A kit finding on the picture: the warning `code` with `message`, at the calling line or at
-   * `at`. `lonim check` reports it. */
-  warn(code: `W-KIT-${string}`, message: string, at?: Location): void {
+  /** A kit finding on the picture: a warning with `message`, at the calling line or at `at`.
+   * `lonim check` reports it. */
+  warn(message: string, at?: Location): void {
     const location = at ?? this.#place();
-    this.#warnings.push({ severity: "warning", code, message, location, stack: [], related: [] });
+    this.#warnings.push({ severity: "warning", message, location, stack: [], related: [] });
   }
   /** The kit findings so far. */
   get warnings(): readonly Diagnostic[] {
@@ -1511,7 +1504,6 @@ function findings(rows: readonly RowData[], text: RawChapterText, number: number
       const location = f.at ?? p.place;
       out.push({
         severity: "warning",
-        code: f.code,
         message: f.message,
         ...(location === undefined ? {} : { location }),
         stack: [],

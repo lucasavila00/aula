@@ -1,7 +1,7 @@
 // The host side of the engine component (WIT interface `lonim:engine/host`): JS callbacks
 // by id. A callback that throws never unwinds through the component: the error is kept here,
-// the host call returns a failure, the export returns `E-JS-CALLBACK`, and `call()` in
-// errors.ts rethrows the original error with its own stack.
+// the host call returns a failure, the export returns an error, and `call()` in errors.ts
+// rethrows the original error with its own stack.
 
 import type { Point } from "./generated/interfaces/lonim-engine-types.js";
 
@@ -14,6 +14,11 @@ export function register(f: (...args: never[]) => unknown): number {
   const id = next++;
   table.set(id, f);
   return id;
+}
+
+/** True when a callback threw since the last `takePending`. */
+export function hasPending(): boolean {
+  return pending.length > 0;
 }
 
 /** The first error a callback threw since the last call, taken. */
@@ -60,7 +65,5 @@ export function dropCallback(id: number): void {
 
 /** A Rust panic: an engine bug. The instance traps right after this. */
 export function reportPanic(message: string): void {
-  console.error(
-    `error[E-ENGINE-PANIC]: ${message}\n  = hint: an engine bug, not a chapter error: report it with the chapter line`,
-  );
+  console.error(`error: ${message}\n  = hint: an engine bug, not a chapter error: report it with the chapter line`);
 }

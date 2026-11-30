@@ -40,9 +40,9 @@ The text rules:
 - Each paragraph has a minimum of one move.
 - Moves of one paragraph are a minimum of 1.2 seconds apart.
 
-Style rules belong to the kit. A kit reports them from a paragraph check or with `s.warn`, and `check` prints them (`W-KIT-*`). Refer to [Kits](./kits.md#editorial-rules).
+Style rules belong to the kit. A kit reports them from a paragraph check or with `s.warn`, and `check` prints them. Refer to [Kits](./kits.md#editorial-rules).
 
-`check` prints the findings, then one line for each project: `<project>: N errors, M warnings, T open moves, clock: <narration|estimate>, narration <minutes> min`. The narration length of 4 to 6 minutes is a target, not a rule. Refer to [Errors](./errors.md).
+`check` prints the findings, then one line for each project: `<project>: N errors, M warnings, T open moves, clock: <narration|estimate>, narration <minutes> min`. The narration length of 4 to 6 minutes is a target, not a rule.
 
 ## narrate
 
@@ -74,7 +74,7 @@ Give the chapter folders to a reviewer, with the output of `script` and `timelin
 `render` makes the final video:
 
 1. It narrates, when the cache has no narration of the current text.
-2. It runs `check` on the narration clock. It stops on an error or on an open move (`E-CHAPTER-OPEN-MOVE`).
+2. It runs `check` on the narration clock. It stops on an error or on an open move.
 3. It draws all the chapters at 15 fps, in parallel.
 4. It assembles the video with the narration, and checks the sync. It writes `<file.mp4>`, and the subtitles next to it as `<file>.srt`.
 
@@ -94,9 +94,44 @@ It prints the name of each step, the progress counts and the two paths.
 
 `narrate` and `render` hold a lock for their video (`.cache/lonim/<slug>.lock` in the workspace). `preview` holds it while it narrates. A second command for the same video fails immediately. Narration and frame draws wait for the host-wide heavy lock (`~/.cache/lonim/heavy.lock`), so one heavy job runs on the machine at a time. `lonim web` holds it for one narrated text at a time. A command that waits prints the lock that it waits for. Do not write wait loops around these commands: the locks do the waiting. The operating system releases a lock when its process stops for any reason.
 
+## Diagnostics
+
+Every command prints problems in one format: JS errors, engine rules, kit findings, and command failures. This chapter has a `say` before the first `paragraph`:
+
+<!-- snippet: packages/lonim-cli/src/fixtures/errors/say-first.ts -->
+```ts
+import { defineChapter, say } from "@beff/lonim";
+
+export default defineChapter({
+  heading: "Say first",
+  metaphor: "a sheet",
+  rows: () => [say("Words before the paragraph.")],
+});
+```
+
+The diagnostic:
+
+<!-- snippet: packages/lonim-cli/src/fixtures/errors/say-first.diagnostic.txt -->
+```text
+error: say: called before the first paragraph()
+ --> packages/lonim-cli/src/fixtures/errors/say-first.ts:6:16
+  |
+6 |   rows: () => [say("Words before the paragraph.")],
+  |                ^
+  = hint: start the paragraph first: paragraph()
+```
+
+- The first line is `<severity>: <message>`. The severity is `error` or `warning`. The message says what is wrong and how to fix it.
+- The place (`-->`) is the chapter line, with the source line and a caret under the called name. When a kit function fails, the kit frames follow as `= in <function> (<file>:<line>:<col>)`.
+- Other places follow as `= <label>: <file>:<line>:<col>`.
+- The hint (`= hint:`) gives the near name or the fix.
+- A `check` finding points at the `play`, `say`, `show` or `paragraph` line that caused it.
+
+Fix the first error first: a later error can come from it. An error stops the chapter; a warning does not stop it.
+
 ## JSON output
 
-`check --json` prints one JSON document on one line, with sorted keys, and no other text. The document has the same shape for one project and for all projects. Each diagnostic has the same fields as the text form. Refer to [Errors](./errors.md).
+`check --json` prints one JSON document on one line, with sorted keys, and no other text. The document has the same shape for one project and for all projects. Each diagnostic has the same fields as the text form.
 
 <!-- snippet: packages/lonim-cli/src/problems.ts#LocationJson,DiagnosticJson -->
 ```ts
@@ -110,7 +145,6 @@ export interface LocationJson {
 /** A diagnostic in the `--json` form. */
 export interface DiagnosticJson {
   severity: "error" | "warning";
-  code: string;
   message: string;
   location: LocationJson | null;
   source: string | null;

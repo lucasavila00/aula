@@ -185,7 +185,9 @@ async function drawChapter(
     try {
       range = cueWindow(narration, index, String(options.cue), built.frames);
     } catch (e) {
-      throw new Problems([error("E-CLI-CUES", e instanceof Error ? e.message : String(e))]);
+      throw new Problems([
+        error(e instanceof Error ? e.message : String(e), { hint: "give a line of the chapter file" }),
+      ]);
     }
     drawn.windowStart = range[0] / LOTTIE_FPS;
   }
@@ -193,14 +195,18 @@ async function drawChapter(
   try {
     await capabilities.render.video(options.lottie, options.video, options.fps, range);
   } catch (e) {
-    throw new Problems([error("E-RENDER", e instanceof Error ? e.message : String(e))]);
+    throw new Problems([
+      error(`the render failed: ${e instanceof Error ? e.message : String(e)}`, {
+        hint: "make sure that ffmpeg is on the PATH",
+      }),
+    ]);
   }
   return drawn;
 }
 
 /** One diagnostic as a text, to drop repeats. */
 const key = (d: Diagnostic): string =>
-  JSON.stringify([d.code, d.message, d.location?.file, d.location?.line, d.location?.col]);
+  JSON.stringify([d.severity, d.message, d.location?.file, d.location?.line, d.location?.col]);
 
 /** The findings of `check` on one project, and its row. */
 interface Checked {
@@ -460,9 +466,9 @@ export async function render(
     const checked = await checkProject(capabilities, workspace, project, null);
     const open = all.flatMap((t) =>
       openMoves(t).map((m) =>
-        error("E-CHAPTER-OPEN-MOVE", `show: the move "${m.note}" has no animation yet`, {
+        error(`show: the move "${m.note}" has no animation yet`, {
           location: m.place,
-          hint: "give the show its move: show(note, (s) => { … })",
+          hint: "give the show its move, show(note, (s) => { … }), or make it a hold, show(note, () => {})",
         }),
       ),
     );

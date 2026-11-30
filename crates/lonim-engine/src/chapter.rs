@@ -236,10 +236,9 @@ impl Chapter {
         let rate = meta.sample_rate;
         let fps = options.fps;
         let not_narrated = || {
-            Diagnostic::error(
-                "E-NARRATION-MISSING",
-                format!("chapter {chapter} is not narrated yet"),
-            )
+            Diagnostic::error(format!(
+                "the narration is older than the text: chapter {chapter} has no narration"
+            ))
             .hint("run `lonim narrate <project>`")
         };
         let info = meta.chapters.get(chapter).ok_or_else(not_narrated)?;
@@ -291,18 +290,15 @@ impl Chapter {
         &self.problems
     }
 
-    fn problem(&mut self, code: &str, message: String, place: &Place, hint: &str) {
-        self.problems.push(Diagnostic::error(code, message).at(place.clone()).hint(hint));
+    fn problem(&mut self, message: String, place: &Place, hint: &str) {
+        self.problems.push(Diagnostic::error(message).at(place.clone()).hint(hint));
     }
 
     fn current(&mut self, call: &str, place: &Place) -> Result<&mut ParagraphText, Diagnostic> {
         if self.written.paragraphs.is_empty() {
-            return Err(Diagnostic::error(
-                "E-CHAPTER-NO-PARAGRAPH",
-                format!("{call}: called before the first paragraph()"),
-            )
-            .at(place.clone())
-            .hint("start the paragraph first: paragraph()"));
+            return Err(Diagnostic::error(format!("{call}: called before the first paragraph()"))
+                .at(place.clone())
+                .hint("start the paragraph first: paragraph()"));
         }
         Ok(self.written.paragraphs.last_mut().unwrap())
     }
@@ -315,7 +311,6 @@ impl Chapter {
         let place = self.here(place);
         if header.heading.trim().is_empty() {
             self.problem(
-                "E-CHAPTER-EMPTY-TEXT",
                 "defineChapter: empty heading".into(),
                 &place,
                 "the heading is spoken first: give it a few words",
@@ -334,13 +329,10 @@ impl Chapter {
         let place = self.here(place);
         if let Some(before) = self.written.paragraphs.last().filter(|p| p.says.is_empty()) {
             let at = before.place.clone().unwrap_or_default();
-            return Err(Diagnostic::error(
-                "E-CHAPTER-EMPTY-PARAGRAPH",
-                "the paragraph before has no say",
-            )
-            .at(at)
-            .related("next paragraph", place)
-            .hint("each paragraph is one narration cue: give it at least one say"));
+            return Err(Diagnostic::error("the paragraph before has no say")
+                .at(at)
+                .related("next paragraph", place)
+                .hint("each paragraph is one narration cue: give it at least one say"));
         }
         self.written.paragraphs.push(ParagraphText {
             place: Some(place),
@@ -365,21 +357,18 @@ impl Chapter {
         let place = self.here(place);
         if text.trim().is_empty() {
             self.problem(
-                "E-CHAPTER-EMPTY-TEXT",
                 "say: empty text".into(),
                 &place,
                 "give the next words of the narration, or delete the row",
             );
         } else if let Some(found) = latex_in(text) {
             self.problem(
-                "E-CHAPTER-SAY-LATEX",
                 format!("say: the text has LaTeX ({found}); the narration speaks say text as it is"),
                 &place,
                 "write the math as words (\"P at time t\", \"a over b\"), and draw the formula with m.MathTex",
             );
         } else if text.trim() != text {
             self.problem(
-                "E-CHAPTER-SAY-SPACES",
                 format!("say: text has spaces at its start or end: {text:?}"),
                 &place,
                 "says are joined with one space: remove the outer spaces",
@@ -407,7 +396,6 @@ impl Chapter {
     fn note(&mut self, place: Place, note: &str, done: bool) -> Result<(), Diagnostic> {
         if note.trim().is_empty() {
             self.problem(
-                "E-CHAPTER-EMPTY-TEXT",
                 "show: empty note".into(),
                 &place,
                 "the note says what changes on screen, in one line",
@@ -439,16 +427,16 @@ impl Chapter {
     fn cue_window(&self, text: &str) -> Result<(i64, i64), Diagnostic> {
         let (first, last) = text.split_once('-').unwrap_or((text, text));
         let parse = |s: &str| {
-            s.trim().parse::<usize>().map_err(|_| {
-                Diagnostic::error("E-CLI-CUES", format!("cues {text} are not numbers"))
-            })
+            s.trim()
+                .parse::<usize>()
+                .map_err(|_| Diagnostic::error(format!("cues {text} are not numbers")))
         };
         let (first, last) = (parse(first)?, parse(if last.is_empty() { first } else { last })?);
         if !(first <= last && last < self.cues.len()) {
-            return Err(Diagnostic::error(
-                "E-CLI-CUES",
-                format!("cues {text} are not in 0-{}", self.cues.len() - 1),
-            ));
+            return Err(Diagnostic::error(format!(
+                "cues {text} are not in 0-{}",
+                self.cues.len() - 1
+            )));
         }
         let start = self.frame_of(self.cues[first].start_frame) - self.f0;
         let end = match self.cues.get(last + 1) {
@@ -497,7 +485,7 @@ impl Chapter {
         self.finished
     }
 
-    /// The lint findings (`W-LINT-*`), after [`Chapter::finish`].
+    /// The lint findings, after [`Chapter::finish`].
     pub fn report(&self) -> &[Diagnostic] {
         &self.report
     }
@@ -727,20 +715,14 @@ impl Chapter {
     /// overran its narration. Call it last in every chapter.
     pub fn finish(&mut self) -> Result<(), Diagnostic> {
         if let Some(last) = self.written.paragraphs.last().filter(|p| p.says.is_empty()) {
-            return Err(Diagnostic::error(
-                "E-CHAPTER-EMPTY-PARAGRAPH",
-                "the last paragraph has no say",
-            )
-            .at(last.place.clone().unwrap_or_default())
-            .hint("each paragraph is one narration cue: give it at least one say"));
+            return Err(Diagnostic::error("the last paragraph has no say")
+                .at(last.place.clone().unwrap_or_default())
+                .hint("each paragraph is one narration cue: give it at least one say"));
         }
         if self.chapter > 0 && self.written.paragraphs.is_empty() {
-            return Err(Diagnostic::error(
-                "E-CHAPTER-NO-PARAGRAPH",
-                "the chapter has no paragraph",
-            )
-            .at_opt(self.written.place.clone())
-            .hint("add paragraph() and its say rows"));
+            return Err(Diagnostic::error("the chapter has no paragraph")
+                .at_opt(self.written.place.clone())
+                .hint("add paragraph() and its say rows"));
         }
         if self.text_pass {
             self.finished = true;
@@ -748,18 +730,19 @@ impl Chapter {
         }
         let remaining = self.chapter_seconds() - self.time();
         if remaining < -1.0 / self.fps {
-            return Err(Diagnostic::error(
-                "E-CHAPTER-OVERRUN",
-                format!("the chapter overran its narration by {:.2}s", -remaining),
-            )
+            return Err(Diagnostic::error(format!(
+                "the chapter overran its narration by {:.2}s",
+                -remaining
+            ))
             .at(self.layout.place.clone())
-            .hint("shorten the run_time of plays or holds after the last say"));
+            .hint(
+                "make the runTime and wait values shorter, or put fewer moves in the paragraph",
+            ));
         }
         self.wait(remaining);
         for (place, late, play) in &self.lags {
             self.report.push(
                 Diagnostic::warning(
-                    "W-LINT-LATE",
                     format!(
                         "the move of this say starts {}s after its first word",
                         crate::labels::py_float(*late)
@@ -785,11 +768,10 @@ impl Chapter {
 /// and one cue per paragraph, character for character.
 fn check_narration(cues: &[Cue], text: &ChapterText, chapter: usize) -> Result<(), Diagnostic> {
     let stale = |why: String| {
-        Err(Diagnostic::error(
-            "E-NARRATION-STALE",
-            format!("the narration of chapter {chapter} is out of date ({why})"),
-        )
-        .hint("run `lonim narrate <project>` again"))
+        Err(Diagnostic::error(format!(
+            "the narration of chapter {chapter} is older than the text ({why})"
+        ))
+        .hint("run `lonim narrate <project>`"))
     };
     if cues.len() != text.paragraphs.len() + 1 {
         return stale(format!(

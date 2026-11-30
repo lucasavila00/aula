@@ -99,7 +99,7 @@ Refer to [Chapters](./chapters.md) for each call, and to [GUIDE.md](../packages/
 pnpm lonim check first-video-draft
 ```
 
-`check` runs every check that draws no frames. It needs no narration: it estimates the timings from the text. An open move runs as a hold, so it is not a problem. `check` prints each problem as a diagnostic, then the number of open moves, the clock and the narration length. Refer to [Errors](./errors.md).
+`check` runs every check that draws no frames. It needs no narration: it estimates the timings from the text. An open move runs as a hold, so it is not a problem. `check` prints each problem as a diagnostic, then the number of open moves, the clock and the narration length. Refer to [CLI](./cli.md#diagnostics).
 
 ```bash
 pnpm lonim script first-video-draft

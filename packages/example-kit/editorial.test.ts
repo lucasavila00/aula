@@ -4,18 +4,15 @@ import { estimateNarration } from "@beff/lonim/text";
 
 import { kit, theme } from "./index.ts";
 
-/** The kit warnings of a one-chapter video: reading it (the text rules of `check`) and running its
- * code on the estimated narration (the chapter checks of `check`) report the same ones. */
-function warnings(chapter: ReturnType<typeof defineChapter>): string[] {
+/** The diagnostics of a one-chapter video: reading it (the text rules of `check`) and running its code
+ * on the estimated narration (the chapter checks of `check`), each as `<severity> line <n>: <message>`. */
+function diagnostics(chapter: ReturnType<typeof defineChapter>): { check: string[]; lint: string[] } {
   const read = readChapter(chapter, { theme });
   const metaJson = estimateNarration("A video", [read.text]);
   const render = renderChapter(chapter, { theme, metaJson, lint: true });
-  const kitOf = (run: { diagnostics: typeof read.diagnostics }): string[] =>
-    run.diagnostics
-      .filter((d) => d.code.startsWith("W-KIT-"))
-      .map((d) => `${d.code} line ${String(d.location?.line)}: ${d.message}`);
-  expect(kitOf(render)).toEqual(kitOf(read));
-  return kitOf(read);
+  const lines = (run: { diagnostics: typeof read.diagnostics }): string[] =>
+    run.diagnostics.map((d) => `${d.severity} line ${String(d.location?.line)}: ${d.message}`);
+  return { check: lines(read), lint: lines(render) };
 }
 
 test("the editorial rules are kit checks", () => {
@@ -30,18 +27,29 @@ test("the editorial rules are kit checks", () => {
       }),
     ],
   });
-  const messages = warnings(chapter);
-  for (const want of [
-    "W-KIT-NO-MECHANISM line 28: the paragraph has no mechanism",
-    "W-KIT-NO-SOURCES",
-    'label repeats the narration: "owns its loans"',
-    'label over 3 words: "one two three four"',
-    'W-KIT-SLIDE-PATTERN line 34: slide pattern ("caption")',
-    "dashed shape without an attribution label",
-    "must end with a recap paragraph",
-  ]) {
-    expect(messages.join("\n")).toContain(want);
-  }
+  expect(diagnostics(chapter)).toMatchInlineSnapshot(`
+    {
+      "check": [
+        "warning line 30: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
+        "warning line 30: the paragraph has no sources (give file paths, or ["recap"])",
+        "warning line 30: label repeats the narration: "owns its loans"; use other words",
+        "warning line 30: label over 3 words: "one two three four"; make it shorter",
+        "warning line 36: slide pattern ("caption"): show it, don't write it",
+        "warning line 30: dashed shape without an attribution label: add a label that says whose view it is, such as "Smith's view"",
+        "warning line 30: the video must end with a recap paragraph (sources: ["recap"])",
+      ],
+      "lint": [
+        "warning line 35: the move of this say starts 1.07s after its first word",
+        "warning line 30: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
+        "warning line 30: the paragraph has no sources (give file paths, or ["recap"])",
+        "warning line 30: label repeats the narration: "owns its loans"; use other words",
+        "warning line 30: label over 3 words: "one two three four"; make it shorter",
+        "warning line 36: slide pattern ("caption"): show it, don't write it",
+        "warning line 30: dashed shape without an attribution label: add a label that says whose view it is, such as "Smith's view"",
+        "warning line 30: the video must end with a recap paragraph (sources: ["recap"])",
+      ],
+    }
+  `);
 });
 
 test("a clean recap paragraph passes", () => {
@@ -56,7 +64,14 @@ test("a clean recap paragraph passes", () => {
       }),
     ],
   });
-  expect(warnings(chapter)).toEqual([]);
+  expect(diagnostics(chapter)).toMatchInlineSnapshot(`
+    {
+      "check": [],
+      "lint": [
+        "warning line 78: the move of this say starts 1.07s after its first word",
+      ],
+    }
+  `);
 });
 
 test("attribution labels", () => {
