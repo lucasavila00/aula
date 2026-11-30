@@ -11,6 +11,7 @@ import type {
   EngineCapability,
   EnvCapability,
   FsCapability,
+  KokoroCapability,
   LocksCapability,
   LogCapability,
   RenderCapability,
@@ -201,19 +202,28 @@ async function withProjectLock<T>(
   }
 }
 
+/** What narration needs. */
+type NarrateCapabilities =
+  | EngineCapability
+  | FsCapability
+  | KokoroCapability
+  | LocksCapability
+  | LogCapability
+  | RunnerCapability;
+
 /** Narrates holding the heavy lock (the caller holds the project lock). */
 async function speak(
-  capabilities: Capabilities<EngineCapability | FsCapability | LocksCapability | RunnerCapability | SpawnCapability>,
+  capabilities: Capabilities<NarrateCapabilities>,
   workspace: Workspace,
   project: Project,
 ): Promise<void> {
-  const file = await writeScript(capabilities, workspace, project);
-  await withHeavy(capabilities, () => narrateScript(capabilities, file, project.output));
+  const { file, cues } = await writeScript(capabilities, workspace, project);
+  await withHeavy(capabilities, () => narrateScript(capabilities, file, cues, project.output));
 }
 
 /** `lonim narrate`: narrates the joined script into the output folder. */
 export async function narrate(
-  capabilities: Capabilities<EngineCapability | FsCapability | LocksCapability | RunnerCapability | SpawnCapability>,
+  capabilities: Capabilities<NarrateCapabilities>,
   workspace: Workspace,
   project: Project,
 ): Promise<boolean> {
@@ -724,6 +734,7 @@ export async function build(
     | EngineCapability
     | EnvCapability
     | FsCapability
+    | KokoroCapability
     | LocksCapability
     | LogCapability
     | RenderCapability

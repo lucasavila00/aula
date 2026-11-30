@@ -14,11 +14,12 @@
 // each chapter whose revision is new and keeps the position.
 
 import type { Capabilities, Capability } from "@beff/diy";
+import { chapterRanges } from "@beff/lonim-narration";
 
 import type { BuildLike, ChapterFiles, NarratorCapability, VideosLike } from "../capabilities.ts";
 import { Parsers } from "../parsers.ts";
 import type { TimelineChapter, Progress, Video } from "../types.ts";
-import { type ChapterStoreCapability, chapterRanges, narrateChapter } from "./narration.ts";
+import { type ChapterStoreCapability, narrateChapter } from "./narration.ts";
 import type { LocalProject } from "./workspace.ts";
 
 /** The workspace's projects, loaded fresh on each call. */
@@ -158,7 +159,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     const project = (await capabilities.workspace.projects()).find((p) => p.slug === slug);
     if (!project) throw new Error(`the workspace has no project ${slug}`);
     const { script, estimate } = project.script();
-    build.titles = chapterRanges(script).map(([first]) => (script.cues[first]?.text ?? "").replace(/[.!?]+$/, ""));
+    build.titles = chapterRanges(script.cues).map(([first]) => (script.cues[first]?.text ?? "").replace(/[.!?]+$/, ""));
     if (build.files.length !== project.chapters) {
       build.durations = estimate.chapters.map((s) => (s.end_frame - s.start_frame) / estimate.sample_rate);
       build.files = Array.from({ length: project.chapters }, () => undefined);

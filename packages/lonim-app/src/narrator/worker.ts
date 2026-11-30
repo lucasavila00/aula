@@ -1,20 +1,26 @@
 // The narrator worker (webgpu.ts starts it), an entry file: Kokoro v1.0 (ONNX, full precision)
 // with the `bf_emma` voice on WebGPU, through Transformers.js. Like kokoro-js, it calls the
-// model directly, here the export that also returns each token's duration, so kokoro.ts can
-// time every phoneme and align.ts every word. Without WebGPU it fails with the reason.
+// model directly, here the export that also returns each token's duration, so
+// @beff/lonim-narration (the pipeline of `lonim narrate`) times every phoneme and word. Without
+// WebGPU it fails with the reason.
 
 import { StyleTextToSpeech2Model, Tensor } from "@huggingface/transformers";
 import { phonemize as espeak } from "phonemizer";
 
-import { Parsers } from "../parsers.ts";
-import { speak, type Infer, type Voice } from "./kokoro.ts";
-import { britishPhonemizer } from "./phonemize.ts";
-import type { SpeakRequest, WorkerMessage } from "./protocol.ts";
+import {
+  britishPhonemizer,
+  FILES,
+  fileUrl,
+  MODEL,
+  REVISION,
+  speak,
+  type Infer,
+  type Voice,
+  voiceOf,
+} from "@beff/lonim-narration";
 
-/** Kokoro v1.0 with a duration output, pinned. */
-const MODEL = "onnx-community/Kokoro-82M-v1.0-ONNX-timestamped";
-const REVISION = "dd4401a9add81ac692d20e240d22ec9dda82cc29";
-const FILES = `https://huggingface.co/${MODEL}/resolve/${REVISION}`;
+import { Parsers } from "../parsers.ts";
+import type { SpeakRequest, WorkerMessage } from "./protocol.ts";
 
 const post = (message: WorkerMessage): void => {
   // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
@@ -36,7 +42,7 @@ function output(outputs: unknown, name: string): unknown {
 async function load(): Promise<{ voice: Voice; infer: Infer }> {
   if (!("gpu" in navigator)) throw new Error("this browser has no WebGPU: narration needs it");
   let shown = -1;
-  const [model, tokenizer, styles] = await Promise.all([
+  const [model, tokenizer, voiceFile] = await Promise.all([
     StyleTextToSpeech2Model.from_pretrained(MODEL, {
       revision: REVISION,
       dtype: "fp32",
@@ -49,10 +55,9 @@ async function load(): Promise<{ voice: Voice; infer: Infer }> {
         post({ kind: "loading", text: `Loading the narrator (${String(percent)}%)…` });
       },
     }),
-    bytes(`${FILES}/tokenizer.json`).then(async (r) => Parsers.KokoroTokenizer.parse(await r.json())),
-    bytes(`${FILES}/voices/bf_emma.bin`).then(async (r) => new Float32Array(await r.arrayBuffer())),
+    bytes(fileUrl(FILES.tokenizer)).then(async (r) => Parsers.KokoroTokenizer.parse(await r.json())),
+    bytes(fileUrl(FILES.voice)).then(async (r) => new Uint8Array(await r.arrayBuffer())),
   ]);
-  const vocab = new Map(Object.entries(tokenizer.model.vocab));
   const infer: Infer = async (ids, style, speed) => {
     const outputs: unknown = await model({
       input_ids: new Tensor(
@@ -71,7 +76,7 @@ async function load(): Promise<{ voice: Voice; infer: Infer }> {
     }
     return { audio: new Float32Array(waveform), durations: Array.from(durations, Number) };
   };
-  return { voice: { vocab, styles }, infer };
+  return { voice: voiceOf(tokenizer, voiceFile), infer };
 }
 
 const ready = load();

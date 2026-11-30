@@ -14,6 +14,7 @@
 import type { Capability } from "@beff/diy";
 
 import type { SpeechWord } from "@beff/lonim-cli/src/web/types.ts";
+import type { Speech as NarrationSpeech } from "@beff/lonim-narration";
 import type { LottieAnimation } from "./parsers.ts";
 import type { Progress, Video } from "./types.ts";
 
@@ -106,11 +107,7 @@ export type AudioCapability = Capability<"audio", AudioLike>;
 export type WordTime = SpeechWord;
 
 /** Speech of one text: mono samples at `sampleRate`, and each word's time. */
-export interface Speech {
-  samples: Float32Array;
-  sampleRate: number;
-  words: WordTime[];
-}
+export type Speech = NarrationSpeech;
 
 /** Text to speech with word times. The narrator setting picks the implementation
  * (src/narrator/): Kokoro on WebGPU in a worker, or a narration server at a URL. */

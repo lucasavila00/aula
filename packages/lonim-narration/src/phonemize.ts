@@ -1,7 +1,6 @@
-// English text to Kokoro phonemes, the way the CLI's narration does it (kokoro-onnx's
-// `Tokenizer.phonemize(text, "en-gb")`): eSpeak NG with stress marks, the punctuation kept in
-// place, and only the phonemes in the model's vocabulary. eSpeak NG comes from the
-// `phonemizer` package (WebAssembly), which the worker passes in.
+// English text to Kokoro phonemes (the rules of kokoro-onnx's `Tokenizer.phonemize(text,
+// "en-gb")`): eSpeak NG with stress marks, the punctuation kept in place, and only the phonemes in the model's vocabulary. eSpeak NG comes from the
+// `phonemizer` package (WebAssembly), which the narrator passes in.
 
 import type { Phonemize } from "./kokoro.ts";
 

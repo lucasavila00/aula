@@ -1,4 +1,4 @@
-//! `narration.meta.json` (written by `narrate.py`) and the word clock: the audio
+//! `narration.meta.json` (written by `lonim narrate`) and the word clock: the audio
 //! sample of a character position in a cue.
 
 use serde::Deserialize;

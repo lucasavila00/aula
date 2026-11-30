@@ -8,6 +8,7 @@ import parse from "../generated/parser.js";
 import type { Theme } from "@beff/lonim/text";
 import type { PackageJson } from "@beff/lonim-cli/src/parsers.ts";
 import type { ChangeEvent, Folders, SpeakAnswer } from "@beff/lonim-cli/src/web/types.ts";
+import type { KokoroTokenizer } from "@beff/lonim-narration";
 import type { ChapterMeta, Estimate } from "./build/narration.ts";
 import type { Settings } from "./settings.ts";
 
@@ -16,11 +17,6 @@ export interface LottieAnimation {
   /** Frames per second. */
   fr: number;
   layers: unknown[];
-}
-
-/** The part of Kokoro's tokenizer.json the narrator reads: phoneme to token id. */
-export interface KokoroTokenizer {
-  model: { vocab: Record<string, number> };
 }
 
 export const Parsers = parse.buildParsers<{

@@ -1,4 +1,4 @@
-//! The narration script (what `narrate.py` speaks: the title, then each chapter's
+//! The narration script (what `lonim narrate` speaks: the title, then each chapter's
 //! heading and paragraphs) and `narration.meta.json` (the cues and chapters of a
 //! narration, as the commands read them), or an estimate from the script when it is not
 //! narrated yet.

@@ -5,7 +5,7 @@ import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import type { ChapterText } from "@beff/lonim/text";
+import type { ChapterText, ScriptCue } from "@beff/lonim/text";
 import type { EngineCapability, FsCapability, RunnerCapability } from "./capabilities.ts";
 import type { Narration } from "./narration.ts";
 import { parseNarration, readNarration } from "./narration.ts";
@@ -57,20 +57,19 @@ export async function textsAndWarnings(
   return { texts: out, warnings };
 }
 
-/** Writes the narration script that `narrate.py` speaks (`script.json`: the title, then each
- * chapter's heading and paragraphs, from `chapters` when given) into the output folder;
- * returns its path. */
+/** Writes the narration script (`script.json`: the title, then each chapter's heading and
+ * paragraphs, from `chapters` when given) into the output folder; returns its path and text. */
 export async function writeScript(
   capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
   chapters?: readonly ChapterText[],
-): Promise<string> {
+): Promise<{ file: string; cues: ScriptCue[] }> {
   const cues = capabilities.engine.narrationScript(
     project.title,
     chapters ?? (await texts(capabilities, workspace, project)),
   );
-  return writeOutput(capabilities, project, "script.json", JSON.stringify({ cues }));
+  return { file: await writeOutput(capabilities, project, "script.json", JSON.stringify({ cues })), cues };
 }
 
 /** The script for review, with the chapter line of each heading and paragraph. */
