@@ -13,7 +13,7 @@ const CHILD = "packages/aula-cli/src/render-child.ts";
 export default defineChapter({
   heading: "Drawing on the clock",
   metaphor:
-    "the time line with its word ticks: move plugs drop onto the ticks, their play bars run along the line, and a film strip of frames grows under it.",
+    "the time line with its word ticks: move plugs drop onto the ticks, their play bars run along the line, and the engine writes one Lottie file block from it.",
   rows: () => [
     kit.paragraph({
       sources: [RUN, ENGINE, CHAPTERS],
@@ -33,7 +33,7 @@ export default defineChapter({
     say("Inside a move, each call to play runs for its run time, and moves the clock forward."),
     show("from one dropped plug, an amber bar grows along the time line, as long as its run time"),
     say("The engine records the whole chapter as one Lottie file."),
-    show("a film strip of frames grows under the time line, then folds into one file block labelled Lottie"),
+    show("one file block labelled Lottie grows out of the time line, from left to right, as the line is played"),
 
     kit.paragraph({
       sources: [COMMANDS, CHAPTERS, CLI],
@@ -41,7 +41,7 @@ export default defineChapter({
       labels: ["check", "0.6 s"],
     }),
     say("aula check runs this same pass with every rule, and draws no frames."),
-    show("the film strip fades out; the time line and the plugs stay"),
+    show("the Lottie block shrinks to a thin outline; no frames come out of it"),
     say("It flags a move that starts more than six tenths of a second after its word."),
     show("one amber bar slides right, away from its tick; a red bracket marks the gap between the tick and the bar"),
     say("And a chapter that plays longer than its narration is an error."),

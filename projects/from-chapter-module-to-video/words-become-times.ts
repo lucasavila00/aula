@@ -57,7 +57,7 @@ export default defineChapter({
       "A long strip is cut into batches of at most five hundred and ten phonemes, at a sentence, a clause or a word.",
     ),
     show(
-      "a cut line splits the strip into two batches at a gap between words, with 510 on a bracket over the longer batch",
+      "a cut line splits the strip at a gap between words into two batches of about equal length, both below a cap line marked 510",
     ),
 
     kit.paragraph({
