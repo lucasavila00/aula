@@ -104,6 +104,21 @@ error[E-JS-ARGUMENT]: Circle: radius must be a finite number; got the number NaN
   |           ^
 ```
 
+### `E-JS-LATEX`
+
+- Cause: the LaTeX of `m.MathTex` or `m.Tex` does not parse, or the TeX font has no glyph for a character. The message names the part.
+- Fix: correct the LaTeX. Each argument and each `{{ … }}` group must parse alone. Refer to [API](./api.md#formulas).
+
+<!-- snippet: packages/lonim-cli/src/fixtures/errors/bad-latex.diagnostic.txt -->
+```text
+error[E-JS-LATEX]: MathTex: part 2, "\frac{b}", does not parse: Missing argument for \frac
+ --> packages/lonim-cli/src/fixtures/errors/bad-latex.ts:6:11
+  |
+6 |   s.add(m.MathTex("a^2", "+", "\\frac{b}"));
+  |           ^
+  = hint: each argument and each {{ }} group must be LaTeX that parses alone (MathJax with the TeX packages of docs/api.md); colour parts with setColorByTex
+```
+
 ### `E-JS-ANIM-USED`
 
 - Cause: an animation was played already, or it is in another animation.
@@ -202,7 +217,7 @@ error[E-SCENE-EMPTY-PARAGRAPH]: the paragraph before has no s.say
 ### `E-SCENE-SAY-LATEX`
 
 - Cause: a `say` has LaTeX: a backslash command such as `\frac`, or math between `$` signs. The narration speaks `say` text as it is.
-- Fix: write the math as words ("P at time t", "a over b"), and show the formula as a picture. Refer to [Narration](./narration.md#math).
+- Fix: write the math as words ("P at time t", "a over b"), and draw the formula with `m.MathTex`. Refer to [Narration](./narration.md#math).
 
 ### `E-SCENE-SAY-SPACES`
 

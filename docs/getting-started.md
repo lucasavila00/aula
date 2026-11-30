@@ -48,8 +48,9 @@ The entry module of this repository:
 import bankFundingAndSolvency from "./projects/bank-funding-and-solvency/index.ts";
 import twoColumns from "./examples/two-columns/index.ts";
 import twoColumnsDraft from "./examples/two-columns-draft/index.ts";
+import equityFormula from "./examples/equity-formula/index.ts";
 
-export default [bankFundingAndSolvency, twoColumns, twoColumnsDraft];
+export default [bankFundingAndSolvency, twoColumns, twoColumnsDraft, equityFormula];
 ```
 
 Run each command from the workspace as `pnpm lonim <command>`.

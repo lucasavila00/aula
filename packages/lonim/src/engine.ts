@@ -21,6 +21,7 @@ import type {
 import type { Color, Diagnostic, Location, Point, ChapterText } from "./generated/interfaces/lonim-engine-types.js";
 import { EngineError, call } from "./errors.ts";
 import { register } from "./host.ts";
+import { LatexError, texGlyphs } from "./tex.ts";
 
 export type { Color, Diagnostic, Location, Point, ChapterText };
 export { EngineError };
@@ -775,6 +776,26 @@ export function UpdateFromAlphaFunc(
   });
   return anim("UpdateFromAlphaFunc", () => engine.updateFromAlpha(raw(mobject), id), opts);
 }
+/** Parts with the same LaTeX morph into each other, the others fade; at the end `target`
+ * takes the place of `mobject` (Manim `TransformMatchingTex`). */
+export function TransformMatchingTex(
+  mobject: MathTexMobject,
+  target: MathTexMobject,
+  opts: AnimationOptions & { pathArc?: number } = {},
+): Animation {
+  for (const [param, v] of [
+    ["mobject", mobject],
+    ["target", target],
+  ] as const) {
+    if (!(v instanceof MathTexMobject))
+      wrong("TransformMatchingTex", `${param} must be a MathTex or a Tex; got ${describe(v)}`);
+  }
+  return anim(
+    "TransformMatchingTex",
+    () => engine.transformMatching(raw(mobject), raw(target), [...mobject.texStrings], [...target.texStrings]),
+    opts,
+  );
+}
 /** Plays animations as one. */
 export function AnimationGroup(...args: (Animations | AnimationOptions)[]): Animation {
   const [items, o] = split<AnimationOptions>(args);
@@ -847,6 +868,154 @@ export function Text(
   const { fontSize = 48, color = WHITE, weight = NORMAL } = opts;
   return shape(() => engine.text(text, fontSize, color, weight === BOLD));
 }
+/** The options of MathTex and Tex (Manim's keyword arguments). */
+export interface TexOptions {
+  fontSize?: number;
+  color?: Color;
+  /** Put between the arguments: " " for MathTex, "" for Tex. */
+  argSeparator?: string;
+  /** Each occurrence becomes a part of its own. */
+  substringsToIsolate?: readonly string[];
+  /** Each key becomes a part of its own, in the colour. */
+  texToColorMap?: Readonly<Record<string, Color>>;
+}
+
+/** How getPartsByTex and setColorByTex compare a part with `tex`. */
+export interface TexMatch {
+  /** True (the default): the part contains `tex`. False: the part is `tex`. */
+  substring?: boolean;
+  caseSensitive?: boolean;
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Manim's `_break_up_tex_strings`: `{{ … }}` groups and the isolated substrings become parts. */
+function texParts(strings: readonly string[], isolate: readonly string[]): string[] {
+  let pieces = strings.flatMap((s) => s.split(/{{(.*?)}}/));
+  if (pieces.length > strings.length) pieces = pieces.map((p) => p.trim());
+  const patterns = isolate.filter((x) => x !== "").map((x) => `(${escapeRegExp(x)})`);
+  if (patterns.length > 0) {
+    const pattern = new RegExp(patterns.join("|"));
+    pieces = pieces.flatMap((p) => p.split(pattern));
+  }
+  return pieces.filter((p): p is string => typeof p === "string" && p !== "");
+}
+
+/** A formula: Manim's `MathTex` or `Tex`. Its submobjects are the parts, one for each
+ * argument, `{{ … }}` group and isolated substring; each part's submobjects are its glyphs. */
+export class MathTexMobject extends Mobject {
+  /** The LaTeX of each part (Manim `tex_strings`). */
+  readonly texStrings: readonly string[];
+  /** The whole LaTeX (Manim `tex_string`). */
+  readonly texString: string;
+
+  constructor(handle: RawMobject, texStrings: readonly string[], texString: string) {
+    super(handle);
+    this.texStrings = texStrings;
+    this.texString = texString;
+  }
+
+  override copy(): MathTexMobject {
+    return new MathTexMobject(raw(this).copy(), this.texStrings, this.texString);
+  }
+  /** The parts whose LaTeX contains `tex` (or is `tex`), as a VGroup. */
+  getPartsByTex(tex: string, opts: TexMatch = {}): Mobject {
+    const { substring = true, caseSensitive = true } = opts;
+    const fold = (s: string): string => (caseSensitive ? s : s.toLowerCase());
+    const parts = this.submobjects.filter((_, i) => {
+      const own = fold(this.texStrings[i] ?? "");
+      return substring ? own.includes(fold(tex)) : own === fold(tex);
+    });
+    return VGroup(parts);
+  }
+  /** The first part whose LaTeX contains `tex`, or undefined (Manim `None`). */
+  getPartByTex(tex: string, opts: TexMatch = {}): Mobject | undefined {
+    return this.getPartsByTex(tex, opts).submobjects[0];
+  }
+  setColorByTex(tex: string, color: Color, opts: TexMatch = {}): this {
+    for (const part of this.getPartsByTex(tex, opts).submobjects) part.setColor(color);
+    return this;
+  }
+  setColorByTexToColorMap(texsToColorMap: Readonly<Record<string, Color>>, opts: TexMatch = {}): this {
+    for (const [tex, color] of Object.entries(texsToColorMap)) this.setColorByTex(tex, color, opts);
+    return this;
+  }
+  /** The index of `part` among the parts. */
+  indexOfPart(part: Mobject): number {
+    const i = this.submobjects.findIndex((p) => p.id() === part.id());
+    if (i < 0) wrong(`${this.className()}.indexOfPart`, "the Mobject is not a part of this formula");
+    return i;
+  }
+  indexOfPartByTex(tex: string, opts: TexMatch = {}): number {
+    const part = this.getPartByTex(tex, opts);
+    if (part === undefined) {
+      return wrong(
+        `${this.className()}.indexOfPartByTex`,
+        `no part has ${JSON.stringify(tex)}`,
+        `the parts are: ${this.texStrings.map((t) => JSON.stringify(t)).join(", ")}`,
+      );
+    }
+    return this.indexOfPart(part);
+  }
+}
+
+/** A formula as a type: what MathTex and Tex return. */
+export type MathTex = MathTexMobject;
+/** What Tex returns. */
+export type Tex = MathTexMobject;
+
+function formula(name: "MathTex" | "Tex", strings: readonly unknown[], opts: TexOptions): MathTexMobject {
+  const text = name === "Tex";
+  const {
+    fontSize = 48,
+    color = WHITE,
+    argSeparator = text ? "" : " ",
+    substringsToIsolate = [],
+    texToColorMap = {},
+  } = opts;
+  strings.forEach((s, i) => {
+    if (typeof s !== "string") wrong(name, `argument ${String(i)} must be a LaTeX string; got ${describe(s)}`);
+  });
+  if (!Number.isFinite(fontSize)) wrong(name, `fontSize must be a finite number; got ${describe(fontSize)}`);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- each argument was checked to be a string
+  const texStrings = texParts(strings as string[], [...substringsToIsolate, ...Object.keys(texToColorMap)]);
+  let glyphs;
+  try {
+    glyphs = texGlyphs(texStrings, argSeparator, text, fontSize);
+  } catch (e) {
+    if (!(e instanceof LatexError)) throw e;
+    throw new EngineError({
+      severity: "error",
+      code: "E-JS-LATEX",
+      message: `${name}: ${e.message}`,
+      hint: "each argument and each {{ }} group must be LaTeX that parses alone (MathJax with the TeX packages of docs/api.md); colour parts with setColorByTex",
+      stack: [],
+      related: [],
+    });
+  }
+  const handle = call(() => engine.tex(name, glyphs, color));
+  const f = new MathTexMobject(handle, texStrings, texStrings.join(argSeparator));
+  return f.setColorByTexToColorMap(texToColorMap);
+}
+
+function texArguments(args: readonly unknown[]): [unknown[], TexOptions] {
+  const [strings, o] = split<TexOptions>(args);
+  return [strings, o ?? {}];
+}
+
+/** Math-mode LaTeX (Manim `MathTex`), drawn by MathJax: `MathTex("a^2", "+", "b^2", { fontSize })`. */
+export function MathTex(...args: (string | TexOptions)[]): MathTexMobject {
+  const [strings, o] = texArguments(args);
+  return formula("MathTex", strings, o);
+}
+/** Text-mode LaTeX (Manim `Tex`): math goes between `$` signs. */
+export function Tex(...args: (string | TexOptions)[]): MathTexMobject {
+  const [strings, o] = texArguments(args);
+  return formula("Tex", strings, o);
+}
+
 /** Mobjects of rest arguments: arrays nest to any depth. */
 export type Mobjects = Mobject | readonly Mobjects[];
 

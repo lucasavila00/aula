@@ -51,3 +51,19 @@ test("settle plays animations to their end off stage", () => {
   // #endregion settle
   expect(box.getX()).toBeCloseTo(2, 9);
 });
+
+test("formulas: parts, colours and matching transforms", () => {
+  // #region formulas
+  const pythagoras = m.MathTex("a^2", "+", "b^2", "=", "c^2", { fontSize: 60 });
+  pythagoras.setColorByTex("c", m.YELLOW);
+  const solved = m.MathTex("c^2", "=", "a^2", "+", "b^2", { fontSize: 60 });
+  const swap = m.TransformMatchingTex(pythagoras, solved, { pathArc: m.PI / 2 });
+  const words = m.Tex("the area is $\\pi r^2$");
+  const named = m.MathTex("{{E}} = {{m}}{{c^2}}").getPartByTex("c^2");
+  // #endregion formulas
+  expect(pythagoras.submobjects.length).toBe(5);
+  expect(pythagoras.submobjects[4]?.getFillColor()).toBe(m.YELLOW);
+  expect(swap).toBeInstanceOf(m.Animation);
+  expect(words.texStrings).toEqual(["the area is $\\pi r^2$"]);
+  expect(named?.submobjects.length).toBe(2);
+});

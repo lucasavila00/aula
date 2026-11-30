@@ -17,6 +17,7 @@
 //! | `m.animate.shift(v).set_opacity(0)` | `animate(&m, \|t\| { t.shift(v); t.set_opacity(0.0); })` |
 //! | `MoveToTarget(m)` | [`move_to_target`] |
 //! | `Indicate(m)` | [`indicate`] |
+//! | `TransformMatchingTex(a, b)` | [`transform_matching`] |
 //! | `Create(m)` / `Uncreate(m)` | [`create`], [`uncreate`] |
 //! | `LaggedStart(*anims, lag_ratio=r)` / `AnimationGroup` | [`lagged_start`], [`group`] |
 //!
@@ -733,6 +734,93 @@ pub fn update_from_alpha(mob: &Mob, update: impl FnMut(&Mob, f64) + 'static) -> 
     Anim(Box::new(UpdateFromAlpha { mob: mob.clone(), update: Box::new(update), rate: smooth }))
 }
 
+// --- matching parts ------------------------------------------------------------------
+
+/// Manim `TransformMatchingTex` (and the base of `TransformMatchingShapes`): the parts
+/// (children) of `source` and `target` carry keys. Parts with the same key morph into each
+/// other, in order; the other source parts fade out and the other target parts fade in.
+/// At the end `target` takes the place of `source`.
+pub struct TransformMatching {
+    source: Mob,
+    target: Mob,
+    incoming: Mob,
+    morphs: Vec<Morph>,
+}
+
+impl Animation for TransformMatching {
+    fn begin(&mut self, stage: &mut Stage) {
+        stage.add(&self.incoming);
+        for m in &mut self.morphs {
+            m.begin(stage);
+        }
+    }
+    fn interpolate(&mut self, alpha: f64) {
+        for m in &mut self.morphs {
+            m.interpolate(alpha);
+        }
+    }
+    fn finish(&mut self, stage: &mut Stage) {
+        for m in &mut self.morphs {
+            m.finish(stage);
+        }
+        stage.remove(&self.source);
+        stage.remove(&self.incoming);
+        stage.add(&self.target);
+    }
+    fn mobject(&self) -> Option<Mob> {
+        Some(self.source.clone())
+    }
+    fn set_rate(&mut self, rate: Rate) {
+        for m in &mut self.morphs {
+            m.rate = rate;
+        }
+    }
+    fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
+    fn set_path_arc(&mut self, angle: f64) {
+        for m in &mut self.morphs {
+            m.path_arc = angle;
+        }
+    }
+}
+
+/// Manim `TransformMatchingTex(source, target)` with the keys of the parts of each
+/// (`source_keys[i]` is the key of child `i` of `source`). The keys must be as many as
+/// the children.
+pub fn transform_matching(
+    source: &Mob,
+    target: &Mob,
+    source_keys: &[String],
+    target_keys: &[String],
+) -> Anim {
+    let sources = source.children();
+    let targets = target.children();
+    let mut used = vec![false; targets.len()];
+    let mut morphs = Vec::new();
+    for (part, key) in sources.iter().zip(source_keys) {
+        let found = (0..targets.len()).find(|&j| !used[j] && target_keys.get(j) == Some(key));
+        let morph = match found {
+            Some(j) => {
+                used[j] = true;
+                let t = targets[j].clone();
+                Morph::new(part, Box::new(Mob::copy), Box::new(move |_| t.copy()))
+            }
+            None => Morph::new(part, Box::new(Mob::copy), Box::new(|m| m.copy().fade(1.0))),
+        };
+        morphs.push(morph);
+    }
+    let incoming: Vec<Mob> =
+        targets.iter().zip(&used).filter(|(_, u)| !**u).map(|(t, _)| t.copy()).collect();
+    for m in &incoming {
+        morphs.push(Morph::new(m, Box::new(|m| m.copy().fade(1.0)), Box::new(Mob::copy)));
+    }
+    Anim(Box::new(TransformMatching {
+        source: source.clone(),
+        target: target.clone(),
+        incoming: Mob::group(incoming),
+        morphs,
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -860,5 +948,21 @@ mod tests {
         stage.add(&g);
         stage.add(&x);
         assert_eq!(stage.mobjects, vec![y, x]);
+    }
+    #[test]
+    fn matching_parts_morph_and_the_target_takes_the_place() {
+        let mut stage = Stage::default();
+        let a = Mob::group([rectangle(1.0, 1.0), rectangle(1.0, 1.0).move_to([2.0, 0.0])]);
+        let b = Mob::group([
+            rectangle(1.0, 1.0).move_to([0.0, 2.0]),
+            rectangle(3.0, 1.0).move_to([4.0, 0.0]),
+        ]);
+        stage.add(&a);
+        let keys = |k: &[&str]| k.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        play(transform_matching(&a, &b, &keys(&["x", "y"]), &keys(&["z", "x"])), &mut stage, 4);
+        assert_eq!(stage.mobjects, vec![b.clone()]);
+        // "x" moved onto the target's "x"; "y" faded out.
+        assert!((a.child(0).width() - 3.0).abs() < 1e-9);
+        assert!(a.child(1).fill_opacity() < 1e-9 && a.child(1).stroke_opacity() < 1e-9);
     }
 }

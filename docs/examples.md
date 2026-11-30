@@ -6,6 +6,7 @@ The examples are in [`packages/example-videos`](../packages/example-videos). The
 | --- | --- | --- |
 | `two-columns-draft` | [`examples/two-columns-draft`](../packages/example-videos/examples/two-columns-draft) | A script with storyboard notes and no animation code: each move is `s.todo`. `lonim web` plays it as an animatic. `lonim build` does not start. |
 | `two-columns` | [`examples/two-columns`](../packages/example-videos/examples/two-columns) | The same script, finished: each `todo` is a `show` with its `play`. It is a few seconds of video. The tests of the CLI, the render tool and the web player use it. |
+| `equity-formula` | [`examples/equity-formula`](../packages/example-videos/examples/equity-formula) | Formulas: `m.MathTex` with `texToColorMap`, `Write`, and `TransformMatchingTex` with a `pathArc`. |
 | `bank-funding-and-solvency` | [`projects/bank-funding-and-solvency`](../packages/example-videos/projects/bank-funding-and-solvency) | A full video of five chapters. It shows one recurring metaphor (the balance sheet) through a bank run, deposit insurance, the loss order and a court case, and it ends with a recap. |
 
 ## What each chapter of the full video shows
