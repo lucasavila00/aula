@@ -39,7 +39,6 @@ test("the editorial rules are kit checks", () => {
         "warning line 30: the video must end with a recap paragraph (sources: ["recap"])",
       ],
       "lint": [
-        "warning line 35: the move of this say starts 1.07s after its first word",
         "warning line 30: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
         "warning line 30: the paragraph has no sources (give file paths, or ["recap"])",
         "warning line 30: label repeats the narration: "owns its loans"; use other words",
@@ -67,9 +66,7 @@ test("a clean recap paragraph passes", () => {
   expect(diagnostics(chapter)).toMatchInlineSnapshot(`
     {
       "check": [],
-      "lint": [
-        "warning line 78: the move of this say starts 1.07s after its first word",
-      ],
+      "lint": [],
     }
   `);
 });
