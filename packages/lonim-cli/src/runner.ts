@@ -105,7 +105,7 @@ export async function loadProjects(
     throw new Problems([
       error(`${rel} has no default export that lists the projects`, {
         location: at,
-        hint: "write `export default [bank, twoColumns];` with the default exports of the project modules",
+        hint: "write `export default [firstVideo, secondVideo];` with the default exports of the project modules",
       }),
     ]);
   }
