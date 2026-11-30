@@ -39,7 +39,7 @@ mod tests {
     #[test]
     fn formatting() {
         assert_eq!(py_repr("it's"), "\"it's\"");
-        assert_eq!(py_repr("loans"), "'loans'");
+        assert_eq!(py_repr("label"), "'label'");
         assert_eq!(py_float(1.0), "1.0");
         assert_eq!(py_float(0.75), "0.75");
         assert_eq!(py_round(2.675, 1), 2.7);
