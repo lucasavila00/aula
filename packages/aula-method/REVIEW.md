@@ -6,7 +6,8 @@ The aula method has two reviews: the text review (step 2 of [SKILL.md](SKILL.md)
 
 - The reviewer is a new agent, with a new context, in each round. It did not write the text or the pictures.
 - The reviewer edits nothing. It reads, and it gives a verdict.
-- The coordinator gives the reviewer only these: this file, RULES.md, the project guide and the extra rubric items of the project, the sources, and the command output or the preview folder. The coordinator does not tell the reviewer what to find.
+- The coordinator gives the reviewer only these: this file, RULES.md, the project guide and the extra rubric items of the project, the sources, the notes of each paragraph (`sources`, `mechanism`, `labels`, with the line of the `paragraph` row), the last line of `aula check`, and the command output or the preview folder. The coordinator does not tell the reviewer what to find.
+- The rules that RULES.md tags [check] and [core] passed when `aula check` has no findings. The reviewer does not check them again.
 
 ## Blocking and polish
 
@@ -51,7 +52,7 @@ Read the output of `aula script <project>` and `aula timeline <project>`, and th
 Read the folder of `aula preview <project> <folder>`. Each chapter folder has `moves.md`, the stills (`stills/`), and the contact sheets (`stills/sheet-*.jpg`, `motion/sheet-*.jpg`).
 
 1. **Look first, with no narration.** Look at the contact sheets of each chapter before you read `moves.md` or the script. Write, for each chapter, what it shows in three sentences or fewer. This is the sound-off test (Storyboards 4).
-2. **Compare.** Read `moves.md` (the line, the second and the note of each still) and RULES.md. For each move: Does the picture agree with its note? Is something crowded, unreadable, a slide, a leftover, or not the metaphor? Does the picture obey its own arithmetic (Pictures 5)?
+2. **Compare.** Read `moves.md` (the line, the second and the note of each still), `aula timeline <project>` (the words that each move goes with) and RULES.md. For each move: Does the picture agree with its note? Is something crowded, unreadable, a slide, a leftover, or not the metaphor? Does the picture obey its own arithmetic (Pictures 5)?
 3. **Verdict:** no blocking finding, or the list of findings. Mark each finding blocking or polish.
 
 Teaching value is first. Polish is second and never blocks a video.

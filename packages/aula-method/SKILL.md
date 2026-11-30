@@ -13,20 +13,21 @@ A project uses this skill through its own short skill. The project skill gives i
 
 - **Project**: one video. One project module (`defineProject({ title, storyboard, chapters })`) and one chapter module for each chapter. Commands name a project by the slug of its title (`My Video` is `my-video`).
 - **Chapter**: one module, `export default defineChapter({ heading, metaphor, rows })`. `rows` returns the rows in time order. Commands name a chapter as `NN-<heading slug>`, for example `01-double-the-side`.
-- **Rows**: `paragraph(notes)` starts a paragraph. `say(text)` is the next words of the narration. `show(note)` is an **open move**: a storyboard note with no animation. `show(note, (s) => { … })` is a move with its animation. Write each row at the start of a line, with one string literal.
+- **Rows**: `paragraph(notes)` starts a paragraph. `say(text)` is the next words of the narration. `show(note)` is an **open move**: a storyboard note with no animation. `show(note, (s) => { … })` is a move with its animation. Write each row at the start of a line, with one string literal. Each paragraph has a minimum of one `show`. A `say` can have no `show` under it: then the picture stays still while it is spoken. A note always says a change; to keep the picture still, write no `show`.
+- **Imports**: a chapter module imports `m`, `defineChapter`, `say` and `show` from `@beff/aula`, and `paragraph` from `@beff/aula-method` (or `kit.paragraph` from the project's kit). A project module imports `defineProject` from `@beff/aula`.
 - **The paragraph of the method**: `paragraph({ sources, mechanism, labels })` of `@beff/aula-method`, or the `paragraph` of the project's kit, which wraps it. Do not use the core `paragraph()` of `@beff/aula`: it has no checks of the method.
-- **Address**: `<chapter file>:<line>`. Each command prints it, and each finding cites it.
+- **Address**: `<chapter file>:<line>`. Each command prints it, and each finding cites it. Lines move when an animator adds functions. When a later step uses an earlier finding, find the row by its quoted text, not by its old line.
 - **Clock**: the word times. Before narration, `check` and `timeline` estimate them from the text (`clock: estimate`). After `aula narrate`, they use the real word times (`clock: narration`).
 
 ## Roles
 
-- The **coordinator** starts the other agents, runs the commands of steps 0, 5 and 10, and runs the gates. It writes no strings and no animation code.
+- The **coordinator** starts the other agents, runs the commands of steps 0, 5 and 10, and runs the gates.
 - The **writer** writes the strings: the project module, and in each chapter the `heading`, the `metaphor` and the rows, with no functions.
 - One **animator** for each chapter writes the function of each `show` of its chapter.
 - A **reviewer** has a new context, edits nothing, and is a new agent in each round. Refer to [REVIEW.md](REVIEW.md).
 - One **polish** agent for each chapter does step 9.
 
-The roles are a default. A project can join or split them. One rule does not change: a reviewer has a new context and does not edit. If you cannot start other agents, do each role in turn, but start each review with no memory of the work: read only what the reviewer reads.
+The roles are a default. The coordinator can also take the writer, animator and polish roles, and a project can join or split roles. One rule does not change: a reviewer has a new context and does not edit. If you cannot start other agents, do each role in turn, but start each review with no memory of the work: read only what the reviewer reads.
 
 ## The commands
 
@@ -48,7 +49,7 @@ Run `aula check <project>`. Continue at the step that its output gives:
 
 | `check` prints | Continue at |
 | --- | --- |
-| The project does not exist | step 1 |
+| `No project '<slug>'`, with exit code 1 | step 1. In a new workspace, first make the workspace (refer to [Set up a workspace](#set-up-a-workspace)). |
 | Findings, and each move is open | step 1 (step 3, if a review gave findings) |
 | No findings, each move is open, `clock: estimate` | step 2 |
 | No findings, each move is open, `clock: narration` | step 6 |
@@ -74,7 +75,9 @@ If the workspace does not exist, make it first. Refer to [Set up a workspace](#s
 
 ## Step 2: review the text
 
-**Role**: a new reviewer. **Reads**: `aula script <project>` against the sources, `aula timeline <project>` against REVIEW.md and RULES.md. It does not open the chapter modules. **Edits**: nothing.
+**Role**: a new reviewer. **Reads**: `aula script <project>` against the sources, `aula timeline <project>` against REVIEW.md and RULES.md, and the notes of each paragraph. It does not open the chapter modules. **Edits**: nothing.
+
+The coordinator gives the reviewer what [The reviewer](REVIEW.md#the-reviewer) lists. `script` and `timeline` do not print the notes of a paragraph (`sources`, `mechanism`, `labels`): the coordinator copies them for the reviewer, with the line of each `paragraph` row.
 
 Follow [The text review](REVIEW.md#the-text-review). **Exit**: `PASS`, or findings. With findings, go to step 3.
 
@@ -94,10 +97,10 @@ When the narration clock gives a finding, for example two moves too close: if th
 
 ## Step 6: animate
 
-**Role**: one animator for each chapter, in parallel. **Reads**: its chapter module, `aula timeline <project> <chapter>`, the storyboard header, RULES.md (Pictures), the project guide and the kit. **Edits**: the function of each open move of its chapter.
+**Role**: one animator for each chapter, in parallel. **Reads**: its chapter module, `aula timeline <project> <chapter>`, the storyboard header, RULES.md (Pictures), the project guide and the kit, and the Chapters and API pages of the [aula documentation](https://github.com/lucasavila00/aula/tree/main/docs): the `m` API, the scene calls (`s.play`, `s.wait`), state across moves and the timing rules. **Edits**: the function of each open move of its chapter.
 
 1. Give each `show(note)` its function: `show(note, (s) => { … })`. The function makes the picture that the note says, and nothing more.
-2. Objects for the whole chapter go before the `return [` of `rows`. An object that one move makes and a later move uses is a `let` before `return [`.
+2. The frame is approximately 14.2 units wide and 8 units high, with the origin at the center. The chapter heading docks at the top left: keep the picture below it. Objects for the whole chapter go before the `return [` of `rows`. An object that one move makes and a later move uses is a `let` before `return [`.
 3. To start a move on a later word, split its `say` at that word into two adjacent `say` rows. Do not change the words or the notes. If a note cannot be drawn, stop and report it (refer to [Where a finding goes](#where-a-finding-goes)).
 4. Run `aula check <project> <chapter>` and fix each finding.
 5. Run `aula preview <project> <folder> <chapter>:<line>` for one paragraph, or `<chapter>` for the chapter. Look at the stills and the contact sheets yourself before you report.
@@ -106,7 +109,7 @@ When the narration clock gives a finding, for example two moves too close: if th
 
 ## Step 7: review the pictures
 
-**Role**: a new reviewer. Run `aula preview <project> <folder>`. **Reads**: the contact sheets first, with no narration, then `moves.md`, the notes, RULES.md and REVIEW.md. **Edits**: nothing.
+**Role**: a new reviewer. Run `aula preview <project> <folder>`. **Reads**: the contact sheets first, with no narration, then `moves.md`, `aula timeline <project>`, the notes, RULES.md and REVIEW.md. **Edits**: nothing.
 
 Follow [The picture review](REVIEW.md#the-picture-review). **Exit**: no blocking finding. Each finding is blocking or polish. With blocking findings, go to step 8. Then go to step 9.
 
@@ -118,7 +121,7 @@ Follow [The picture review](REVIEW.md#the-picture-review). **Exit**: no blocking
 
 **Role**: one polish agent for each chapter, in parallel, one round. **Reads**: the polish findings, and the stills and motion sheets of its chapter (`aula preview <project> <folder> <chapter>`). **Edits**: the functions of its chapter.
 
-The polish agent fixes small, local defects: motion timing, leftovers, overlaps, a label that does not fit. It reads the sheets, because the checks do not find each collision. It adds no ideas. It does not change the narration, the notes, other chapters or the kit. It reports a problem that needs a larger change, and does not fix it. **Exit**: the chapter has no defect that is cheap to fix, and `aula check <project> <chapter>` has no findings.
+The polish agent fixes small, local defects: motion timing, leftovers, overlaps, a label that does not fit. It reads the sheets, because the checks do not find each collision. It adds no ideas. It does not change the narration, the notes, other chapters or the kit. It reports a problem that needs a larger change, and does not fix it. It previews its chapter again and looks at the new sheets. Polish needs no new review. **Exit**: the chapter has no defect that is cheap to fix, and `aula check <project> <chapter>` has no findings.
 
 ## Step 10: watch
 
@@ -139,7 +142,7 @@ The polish agent fixes small, local defects: motion timing, leftovers, overlaps,
 
 ## Loop limits
 
-- **Step 2**: after three rounds with no `PASS`, stop. Report the open findings to the person. Do not animate a text that is not approved.
+- **Step 2**: a round fails when a finding repeats a finding of an earlier round. New findings on text that the last round changed are normal. After three rounds that fail, stop. Report the open findings to the person who asked for the video. Do not animate a text that is not approved.
 - **Step 7**: when the same blocking finding stays after two rounds of step 8, open the move again: delete its function, write a new note, and go to step 2 for that paragraph. Do not try a third time.
 
 ## Rewrites
@@ -171,8 +174,17 @@ The project's kit can add checks in code: its `paragraph` calls `paragraph(notes
 
 ## Set up a workspace
 
-A workspace is a folder with a `package.json` that has a `aula` field: `{ "entry": "<module>", "theme": "<module>" }`. Install `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method`.
+aula needs Node 24 or later and ffmpeg on the `PATH`. On Apple Silicon, the narration also needs [uv](https://docs.astral.sh/uv/) and Python 3.11 or later. aula does not install these tools. Install the packages with the package manager of the workspace, for example `pnpm add @beff/aula @beff/aula-cli @beff/aula-method`.
 
-- The entry module's default export is the list of the projects, in order.
-- The theme module exports `theme` (type `m.Theme`): the colours and text sizes of the title card, the chapter cards and the docked heading.
-- aula needs Node 24 or later and ffmpeg. Refer to the [aula documentation](https://github.com/lucasavila00/aula#documentation) for the chapter format, the `m` API and the commands.
+A workspace has these files:
+
+| File | Contents |
+| --- | --- |
+| `package.json` | An `aula` field: `{ "entry": "./index.ts", "theme": "./theme.ts" }`. Each value is a module specifier, resolved from the workspace root: a relative path or a package name. |
+| `index.ts` | The entry module. Its default export is the list of the projects, in order. Start with `export default []`, so that `aula check` runs. Add each new project to it. |
+| `theme.ts` | Exports `theme` (type `m.Theme`): `background`, `heading`, `accent` and `docked` (colours, `"#RRGGBB"`), and `headingSize`, `kickerSize`, `dockedSize` and `numberSize` (text sizes, for example 52, 20, 24 and 16). A project with a kit uses the kit's theme. |
+| `projects/<slug>/index.ts` | The project module: `export default defineProject({ title, storyboard, chapters })`. |
+| `projects/<slug>/<chapter>.ts` | One chapter module for each chapter: `export default defineChapter({ heading, metaphor, rows })`. |
+| `notes/` | The sources, if the project skill gives no other place. |
+
+The [aula documentation](https://github.com/lucasavila00/aula/tree/main/docs) has the setup, the chapter format, the `m` API and the commands.
