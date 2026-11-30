@@ -117,7 +117,10 @@ To build the Pages build: `pnpm --filter lonim-web-pages build`.
 
 A build in the page:
 
-1. The page bundles the workspace's entry module and the kit with esbuild-wasm, and runs them on the engine's WebAssembly component. esbuild strips types a little more permissively than Node's type stripping.
+lonim does not define which TypeScript syntax a chapter can use. The CLI runs chapter modules with the user's Node, and the page bundles them with esbuild. Each accepts what its tool accepts, and that is intended. A user who needs other syntax, for example `enum`, runs Node with a loader of their choice. Do not report the difference as a defect.
+
+
+1. The page bundles the workspace's entry module and the kit with esbuild-wasm, and runs them on the engine's WebAssembly component.
 2. The narrator speaks the video one chapter at a time, from the engine's narration script. The page keeps each narrated chapter in OPFS, keyed by its text.
 3. When the narration of a chapter exists, the page builds its Lottie file. The player plays the whole video as one timeline, with the narration audio as the clock.
 
