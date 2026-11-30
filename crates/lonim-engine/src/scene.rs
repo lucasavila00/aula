@@ -321,17 +321,9 @@ impl Scene {
     // --- the rows ------------------------------------------------------------
 
     /// The section header: its heading (spoken first, shown big, then docked as the
-    /// section label) and its metaphor. The first call of every section.
-    pub fn chapter(&mut self, place: &Place, chapter: Chapter) -> Result<(), Diagnostic> {
+    /// section label) and its metaphor. The runner calls it once, before the scene body.
+    pub fn chapter(&mut self, place: &Place, chapter: Chapter) {
         let place = self.here(place);
-        if self.written.place.is_some() || !self.written.paragraphs.is_empty() {
-            return Err(Diagnostic::error(
-                "E-SCENE-CHAPTER",
-                "s.chapter: called again or after a paragraph",
-            )
-            .at(place)
-            .hint("a section has one s.chapter, as its first row"));
-        }
         if chapter.heading.trim().is_empty() {
             self.problem(
                 "E-SCENE-EMPTY-TEXT",
@@ -346,20 +338,11 @@ impl Scene {
         if !self.text_pass {
             self.chapter_card(chapter.heading);
         }
-        Ok(())
     }
 
     /// Starts a paragraph (one narration cue) with its sources, mechanism and labels.
     pub fn paragraph(&mut self, place: &Place, paragraph: Paragraph) -> Result<(), Diagnostic> {
         let place = self.here(place);
-        if self.written.place.is_none() {
-            return Err(Diagnostic::error(
-                "E-SCENE-NO-CHAPTER",
-                "s.paragraph: called before s.chapter",
-            )
-            .at(place)
-            .hint("the first row of a scene is s.chapter({ heading, metaphor })"));
-        }
         if let Some(before) = self.written.paragraphs.last().filter(|p| p.says.is_empty()) {
             let at = before.place.clone().unwrap_or_default();
             return Err(Diagnostic::error(
@@ -765,10 +748,6 @@ impl Scene {
             )
             .at(last.place.clone().unwrap_or_default())
             .hint("each paragraph is one narration cue: give it at least one s.say"));
-        }
-        if self.section > 0 && self.written.place.is_none() {
-            return Err(Diagnostic::error("E-SCENE-NO-CHAPTER", "the scene has no s.chapter")
-                .hint("the first row of a scene is s.chapter({ heading, metaphor })"));
         }
         if self.section > 0 && self.written.paragraphs.is_empty() {
             return Err(Diagnostic::error("E-SCENE-NO-PARAGRAPH", "the scene has no s.paragraph")

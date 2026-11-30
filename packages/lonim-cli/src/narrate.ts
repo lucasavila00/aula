@@ -2,8 +2,8 @@
 // Python script `narration/narrate.py`, run with `uv run` (MLX on the GPU on Apple Silicon, ONNX Runtime's CPU
 // provider elsewhere) as a child process. It writes `narration.wav`, `narration.mp3`,
 // `narration.txt` and `narration.meta.json`. `startNarrator` keeps one such process to narrate
-// single sections in any order (`lonim web`). The caller holds the host's heavy lock; the
-// child is told so (LONIM_JOB_HEAVY) and does not wait for it.
+// single sections in any order (`lonim web`). The caller holds the host's heavy lock while the
+// child narrates; the child is told so (LONIM_JOB_HEAVY) and does not wait for it.
 
 import path from "node:path";
 import readline from "node:readline";

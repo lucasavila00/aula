@@ -80,7 +80,7 @@ impl FrameSink for Count {
 /// rows. `between` runs after the first `say` ("A bank owns loans.").
 /// Returns what `finish` returned.
 fn written(s: &mut Scene, labels: &[&str], between: &dyn Fn(&mut Scene)) -> Result<(), Diagnostic> {
-    s.chapter(&here!(), Chapter { heading: "A heading", metaphor: "a sheet" }).unwrap();
+    s.chapter(&here!(), Chapter { heading: "A heading", metaphor: "a sheet" });
     s.paragraph(
         &here!(),
         Paragraph { sources: &["a.md"], mechanism: "loans and deposits", labels },
@@ -188,7 +188,7 @@ fn two_passes(scene: &dyn Fn(&mut Scene)) -> Scene {
 fn code_below_a_say_starts_on_its_first_word() {
     let start = std::cell::Cell::new(0.0);
     two_passes(&|s| {
-        s.chapter(&here!(), Chapter { heading: "A heading", metaphor: "a sheet" }).unwrap();
+        s.chapter(&here!(), Chapter { heading: "A heading", metaphor: "a sheet" });
         s.paragraph(&here!(), Paragraph { sources: &["a.md"], mechanism: "m", labels: ALL })
             .unwrap();
         s.say(&here!(), "A bank owns loans.").unwrap();
@@ -220,7 +220,7 @@ fn the_text_pass_collects_script_and_storyboard() {
 fn late_code_is_reported_at_its_say() {
     // "It" (frame 119, 5.9 s) comes while the 6 s hold runs; the play after it is late.
     let s = two_passes(&|s| {
-        s.chapter(&here!(), Chapter { heading: "A heading", metaphor: "a sheet" }).unwrap();
+        s.chapter(&here!(), Chapter { heading: "A heading", metaphor: "a sheet" });
         s.paragraph(&here!(), Paragraph { sources: &["a.md"], mechanism: "m", labels: ALL })
             .unwrap();
         s.say(&here!(), "A bank owns loans.").unwrap();
