@@ -124,6 +124,12 @@ importers:
         specifier: ^1.2.1
         version: 1.2.1
 
+  packages/aula-method:
+    dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../aula
+
   packages/aula-narration:
     dependencies:
       '@beff/aula':
@@ -182,6 +188,9 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../../packages/aula
+      '@beff/aula-method':
+        specifier: workspace:*
+        version: link:../../packages/aula-method
 
 packages:
 

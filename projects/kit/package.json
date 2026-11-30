@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@beff/aula": "workspace:*"
+    "@beff/aula": "workspace:*",
+    "@beff/aula-method": "workspace:*"
   }
 }

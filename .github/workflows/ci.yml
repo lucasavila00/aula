@@ -64,6 +64,7 @@ jobs:
           pnpm --filter @beff/aula build
           pnpm --filter @beff/aula-narration build
           pnpm --filter @beff/aula-cli build
+          pnpm --filter @beff/aula-method build
 
       # The web player in Chromium, against the Node server: one build of an example.
       - name: Read the Playwright version

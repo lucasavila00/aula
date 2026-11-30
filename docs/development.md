@@ -23,6 +23,7 @@ pnpm install
 | `packages/aula-app` | The web app, in TypeScript (private): the player, the in-browser build, the settings, the narrators and the stylesheet (Tailwind CSS). It has no entry file. See [Web app](./web.md). |
 | `packages/aula-web-node` | The web app's build for `aula web` (private): its entry file and its files module. Vite builds it into `packages/aula-cli/web/app/`; `pnpm install` and the CLI's `pnpm build` do this. |
 | `packages/aula-web-pages` | The web app's GitHub Pages build (private): its entry file and its folder files module. `pnpm --filter aula-web-pages build` builds it into `dist/`. |
+| `packages/aula-method` | `@beff/aula-method` (published): the framework over the core. SKILL.md, RULES.md, REVIEW.md and the checks of `paragraph`. No core package imports it: a lint rule in `.oxlintrc.json` fails on such an import. |
 | `packages/web-tests` | The Playwright tests of the web player (private). |
 | `packages/doc-examples` | The checks of this documentation, and the code examples that only the documentation uses (private). |
 | `projects` | The example videos (private), one folder for each project, and `index.ts`, which lists them. Refer to [Examples](./examples.md). |

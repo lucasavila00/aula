@@ -31,11 +31,16 @@ function files(folder: string, keep: (path: string) => boolean, as = folder): { 
 }
 
 /** The workspace the page opens: the root package.json and workspace file, the example
- * projects and the kit. */
+ * projects, the kit, and the framework package that the kit imports, in `node_modules`. */
 const WORKSPACE = [
   { path: "package.json", text: readFileSync(join(ROOT, "package.json"), "utf8") },
   { path: "pnpm-workspace.yaml", text: readFileSync(join(ROOT, "pnpm-workspace.yaml"), "utf8") },
   ...files("projects", (p) => !p.endsWith(".test.ts") && /\.(ts|js|json)$/.test(p)),
+  ...files(
+    "packages/aula-method",
+    (p) => p.endsWith("/package.json") || (/\/src\/[^/]+\.ts$/.test(p) && !p.endsWith(".test.ts")),
+    "node_modules/@beff/aula-method",
+  ),
 ];
 
 test.beforeAll(async ({ browser }) => {
