@@ -8,7 +8,7 @@ use aula_core::{Color, Mob, P, motion};
 use crate::bindings::aula::engine::host;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{
-    Animation, ArrowOptions, CodeBackground, CodeBlock, CodeOptions, CodeStyle, EngineConstants,
+    Animation, ArrowOptions, CodeBackground, CodeBlock, CodeSettings, CodeStyle, EngineConstants,
     Glyph, GuestMobject, GuestTracker, Mobject, MobjectBorrow,
 };
 use crate::{AnimationRes, Callback, color, err, hex, num, pt, run, threw};
@@ -50,7 +50,7 @@ pub(crate) fn text(
 }
 
 /// Highlighted source code (`m.Code`). An unknown language is plain text and a warning.
-pub(crate) fn code(code: String, o: CodeOptions) -> Result<CodeBlock, Diagnostic> {
+pub(crate) fn code(code: String, o: CodeSettings) -> Result<CodeBlock, Diagnostic> {
     use aula_core::code::{Background, CodeOptions as Options, Panel};
     use aula_highlight::Style;
     let l = "Code";
