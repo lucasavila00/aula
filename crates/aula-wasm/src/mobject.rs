@@ -9,9 +9,9 @@ use crate::bindings::aula::engine::host;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{
     Animation, ArrowOptions, CodeBackground, CodeBlock, CodeSettings, CodeStyle, EngineConstants,
-    Glyph, GuestMobject, GuestTracker, Mobject, MobjectBorrow,
+    Glyph, GuestMobject, GuestTracker, Mobject, MobjectBorrow, NumberLineSettings, NumberSettings,
 };
-use crate::{AnimationRes, Callback, color, err, hex, num, pt, run, threw};
+use crate::{AnimationRes, Callback, color, err, hex, num, pt, pts, run, threw};
 
 /// An owned `mobject` handle.
 pub(crate) type Handle = Mobject;
@@ -505,13 +505,12 @@ impl GuestMobject for MobjectRes {
             }
         };
         run(|| {
-            if call_now {
-                self.m().add_updater(updater);
-            } else {
-                self.m().push_updater(updater);
-            }
+            self.m().add_keyed_updater(f, call_now, updater);
             Ok(())
         })
+    }
+    fn remove_updater(&self, f: u32) {
+        self.m().remove_updater(f);
     }
     fn clear_updaters(&self) {
         self.m().clear_updaters();
@@ -532,6 +531,139 @@ impl GuestMobject for MobjectRes {
     fn resume_updating(&self) {
         self.m().resume_updating();
     }
+    fn generate_target(&self) -> Handle {
+        wrap(self.m().generate_target())
+    }
+    fn target(&self) -> Option<Handle> {
+        self.m().target().map(wrap)
+    }
+    fn set_target(&self, t: Borrow<'_>) {
+        self.m().set_target(of(&t));
+    }
+    fn save_state(&self) {
+        self.m().save_state();
+    }
+    fn restore(&self) -> Result<(), Diagnostic> {
+        if self.m().restore() { Ok(()) } else { Err(no_saved_state(label!("restore"))) }
+    }
+    fn get_value(&self) -> Result<f64, Diagnostic> {
+        self.m().number_value().ok_or_else(|| not_a_number(label!("getValue")))
+    }
+    fn set_value(&self, v: f64) -> Result<(), Diagnostic> {
+        let l = label!("setValue");
+        let v = num(l, "number", v)?;
+        if self.m().set_value(v) { Ok(()) } else { Err(not_a_number(l)) }
+    }
+    fn get_points(&self) -> Vec<(f64, f64)> {
+        self.m().points().into_iter().map(point).collect()
+    }
+    fn set_points(&self, points: Vec<(f64, f64)>) -> Result<(), Diagnostic> {
+        let l = label!("setPoints");
+        let ps = pts(l, "points", &points)?;
+        self.m().set_points(&ps).map(|_| ()).ok_or_else(|| {
+            err(
+                format!(
+                    "{l}: points must have four points for each curve (a multiple of 4); got {}",
+                    ps.len()
+                ),
+                Some(
+                    "each curve is [anchor, handle, handle, anchor], as mob.getPoints() gives them",
+                ),
+            )
+        })
+    }
+    fn set_points_smoothly(&self, points: Vec<(f64, f64)>) -> Result<(), Diagnostic> {
+        self.m().set_points_smoothly(&pts(label!("setPointsSmoothly"), "points", &points)?);
+        Ok(())
+    }
+    fn add_tip(&self, length: f64, width: f64, at_start: bool) -> Result<(), Diagnostic> {
+        let l = label!("addTip");
+        let (length, width) = (num(l, "tipLength", length)?, num(l, "tipWidth", width)?);
+        if self.m().add_tip(length, width, at_start) {
+            Ok(())
+        } else {
+            Err(err(format!("{l}: the Mobject has no path of its own to put a tip on"), None))
+        }
+    }
+}
+
+/// The error of `restore` without `save-state`.
+pub(crate) fn no_saved_state(l: &str) -> Diagnostic {
+    err(
+        format!("{l}: the Mobject has no saved state"),
+        Some("call mob.saveState() first, then change it, then restore it"),
+    )
+}
+
+/// The error of a number method on a Mobject that is not a number.
+fn not_a_number(l: &str) -> Diagnostic {
+    err(format!("{l}: the Mobject is not a DecimalNumber or an Integer"), None)
+}
+
+/// A number (`m.DecimalNumber`, `m.Integer`).
+pub(crate) fn decimal_number(value: f64, o: NumberSettings) -> Result<Handle, Diagnostic> {
+    let l = "DecimalNumber";
+    let number = aula_core::numbers::Number {
+        value: num(l, "number", value)?,
+        num_decimal_places: o.num_decimal_places as usize,
+        include_sign: o.include_sign,
+        group_with_commas: o.group_with_commas,
+        unit: o.unit,
+        edge_to_fix: pt(l, "edgeToFix", o.edge_to_fix)?,
+    };
+    Ok(wrap(aula_core::numbers::decimal_number(
+        number,
+        num(l, "fontSize", o.font_size)?,
+        color(l, "color", &o.color)?,
+    )))
+}
+
+/// A number line (`m.NumberLine`).
+pub(crate) fn number_line(o: NumberLineSettings) -> Result<Handle, Diagnostic> {
+    let l = "NumberLine";
+    let (min, max, step) = o.x_range;
+    let (min, max, step) =
+        (num(l, "xRange[0]", min)?, num(l, "xRange[1]", max)?, num(l, "xRange[2]", step)?);
+    if max <= min || step <= 0.0 {
+        return Err(err(
+            format!(
+                "{l}: xRange must be [min, max, step] with min < max and step > 0; got [{min}, {max}, {step}]"
+            ),
+            None,
+        ));
+    }
+    let nums = |param: &str, xs: &[f64]| -> Result<Vec<f64>, Diagnostic> {
+        xs.iter().enumerate().map(|(i, x)| num(l, &format!("{param}[{i}]"), *x)).collect()
+    };
+    Ok(wrap(aula_core::graphing::number_line(&aula_core::graphing::NumberLineOpts {
+        x_range: [min, max, step],
+        length: o.length.map(|x| num(l, "length", x)).transpose()?,
+        unit_size: num(l, "unitSize", o.unit_size)?,
+        include_ticks: o.include_ticks,
+        tick_size: num(l, "tickSize", o.tick_size)?,
+        numbers_with_elongated_ticks: nums(
+            "numbersWithElongatedTicks",
+            &o.numbers_with_elongated_ticks,
+        )?,
+        longer_tick_multiple: num(l, "longerTickMultiple", o.longer_tick_multiple)?,
+        exclude_origin_tick: o.exclude_origin_tick,
+        rotation: num(l, "rotation", o.rotation)?,
+        stroke_width: num(l, "strokeWidth", o.stroke_width)?,
+        color: color(l, "color", &o.color)?,
+        include_tip: o.include_tip,
+        tip_width: num(l, "tipWidth", o.tip_width)?,
+        tip_height: num(l, "tipHeight", o.tip_height)?,
+        include_numbers: o.include_numbers,
+        font_size: num(l, "fontSize", o.font_size)?,
+        label_direction: pt(l, "labelDirection", o.label_direction)?,
+        line_to_number_buff: num(l, "lineToNumberBuff", o.line_to_number_buff)?,
+        num_decimal_places: o.num_decimal_places as usize,
+        numbers_to_exclude: nums("numbersToExclude", &o.numbers_to_exclude)?,
+        numbers_to_include: o
+            .numbers_to_include
+            .map(|xs| nums("numbersToInclude", &xs))
+            .transpose()?,
+    })))
 }
 
 /// Class names for `named` live as long as the instance (a few short strings).

@@ -156,6 +156,7 @@ pub fn text(content: &str, size: f64, color: Color, bold: bool) -> Mob {
         text: content.chars().filter(|c| !c.is_whitespace()).collect(),
         size,
         initial_height: 0.0,
+        number: None,
     };
     let t = Mob::new(Kind::Text(info), Path::default(), style);
     t.node_mut().children = glyphs;

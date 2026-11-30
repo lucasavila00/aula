@@ -193,6 +193,53 @@ pub fn arrow(start: P, end: P, o: ArrowOpts) -> Mob {
     shaft
 }
 
+impl Mob {
+    /// Manim `TipableVMobject.add_tip(tip_length, tip_width, at_start)`: a filled triangle
+    /// tip in the stroke colour, pointing along the last (or first) curve, and the path
+    /// rescaled so that it ends at the tip's base. A tip at the end makes the node an arrow
+    /// ([`Kind::Arrow`]): the tip is its first child. False for a node without its own path.
+    pub fn add_tip(&self, tip_length: f64, tip_width: f64, at_start: bool) -> bool {
+        let tuples = self.bezier_tuples();
+        let (Some(first), Some(last)) = (tuples.first(), tuples.last()) else { return false };
+        let (anchor, inward) = if at_start {
+            (
+                first[0],
+                [first[1], first[2], first[3]].into_iter().find(|p| p.sub(first[0]).norm() > 1e-9),
+            )
+        } else {
+            (
+                last[3],
+                [last[2], last[1], last[0]].into_iter().find(|p| p.sub(last[3]).norm() > 1e-9),
+            )
+        };
+        let Some(inward) = inward else { return false };
+        let unit = anchor.sub(inward).mul(1.0 / anchor.sub(inward).norm());
+        let base = anchor.sub(unit.mul(tip_length));
+        let normal = [-unit[1], unit[0]].mul(tip_width / 2.0);
+        let color = self.style().stroke;
+        let tip = polygon(&[anchor, base.add(normal), base.sub(normal)])
+            .set_fill(color, 1.0)
+            .set_stroke(color, 0.0, 1.0)
+            .named("ArrowTriangleFilledTip");
+        let (start, end) = (self.start(), self.node().path.last_point().unwrap_or(anchor));
+        if start.sub(end).norm() > 1e-12 {
+            if at_start {
+                self.put_start_and_end_on(base, end);
+            } else {
+                self.put_start_and_end_on(start, base);
+            }
+        }
+        let mut n = self.node_mut();
+        if at_start {
+            n.children.push(tip);
+        } else {
+            n.children.insert(0, tip);
+            n.kind = Kind::Arrow;
+        }
+        true
+    }
+}
+
 /// Manim `DoubleArrow(start, end)`: an [`arrow`] with a second tip at the start.
 pub fn double_arrow(start: P, end: P, o: ArrowOpts) -> Mob {
     let a = arrow(start, end, o);
@@ -256,9 +303,9 @@ pub fn annular_sector(inner: f64, outer: f64, angle: f64, start_angle: f64) -> M
         .named("AnnularSector")
 }
 
-/// Manim `Brace(mob, direction)` for `DOWN`, `UP`, `LEFT` or `RIGHT`: a filled curly
-/// brace 0.2 from `mob`, as long as the side it faces.
-pub fn brace(mob: &Mob, direction: P) -> Mob {
+/// Manim `Brace(mob, direction, buff)` for `DOWN`, `UP`, `LEFT` or `RIGHT`: a filled curly
+/// brace `buff` from `mob`, as long as the side it faces.
+pub fn brace(mob: &Mob, direction: P, buff: f64) -> Mob {
     let vertical = direction[0] != 0.0;
     let half = if vertical { mob.height() } else { mob.width() } / 2.0;
     let (h, t): (f64, f64) = (0.22, 0.04);
@@ -290,7 +337,7 @@ pub fn brace(mob: &Mob, direction: P) -> Mob {
         0.0
     };
     b.rotate_about(angle, [0.0, 0.0]);
-    b.next_to_point(mob.critical(direction), direction, 0.2)
+    b.next_to_point(mob.critical(direction), direction, buff)
 }
 
 #[cfg(test)]
@@ -318,9 +365,19 @@ mod tests {
     }
 
     #[test]
+    fn add_tip_makes_an_arrow() {
+        let l = line([0.0, 0.0], [2.0, 0.0]);
+        assert!(l.add_tip(0.35, 0.35, false));
+        assert!(l.is_arrow());
+        assert_eq!(l.end(), [2.0, 0.0]);
+        assert!((l.node().path.last_point().unwrap()[0] - 1.65).abs() < 1e-9);
+        assert!(!Mob::group([]).add_tip(0.35, 0.35, false));
+    }
+
+    #[test]
     fn marks() {
         let r = rectangle(2.0, 1.0);
-        let b = brace(&r, [0.0, -1.0]);
+        let b = brace(&r, [0.0, -1.0], 0.2);
         assert!((b.width() - 2.0).abs() < 1e-6 && b.top() < r.bottom());
         assert!((surrounding_rectangle(&r, WHITE, 0.1).width() - 2.2).abs() < 1e-9);
         let s = annular_sector(0.0, 0.24, std::f64::consts::PI, 0.0);

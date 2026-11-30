@@ -34,7 +34,7 @@ const length = m.norm(m.sub(b, a)); // 3
 
 ## `animate`, updaters and trackers
 
-`mob.animate`, `mob.width`, `mob.height` and `mob.submobjects` work as in Manim. `addUpdater`, `ValueTracker` and `alwaysRedraw` work as in Manim.
+`mob.animate`, `mob.width`, `mob.height` and `mob.submobjects` work as in Manim. `addUpdater`, `removeUpdater`, `ValueTracker` and `alwaysRedraw` work as in Manim. `removeUpdater(f)` removes the updater `f` from this node only.
 
 `mob.animate` chains the methods of a mobject that return the mobject. They change a copy, and the animation morphs `mob` into the copy:
 
@@ -61,6 +61,48 @@ const grow = level.animate.setValue(2);
 ```ts
 const box = m.Square({ sideLength: 1 });
 m.settle(box.animate.moveTo([2, 0]));
+```
+
+## Targets and saved states
+
+`generateTarget()`, `target`, `m.MoveToTarget`, `saveState()`, `restore()` and `m.Restore` work as in Manim. `generateTarget()` returns the target. Reading `target` before `generateTarget()` is an error. `m.TransformFromCopy(a, b)` morphs a copy of `a` into `b` and adds `b`; `a` stays.
+
+```ts
+const dot = m.Dot();
+dot.saveState();
+dot.generateTarget();
+dot.target.shift(m.RIGHT).scale(2);
+const grow = m.MoveToTarget(dot);
+const back = m.Restore(dot);
+```
+
+## Placing, points and tips
+
+- `center()`, `setX(x, direction?)`, `setY(y, direction?)`, `getCorner(m.UR)` and `getEdgeCenter(m.UP)` work as in Manim.
+- `getStart()`, `getEnd()`, `getVector()`, `getLength()`, `getAngle()` and `getUnitVector()` are on every Mobject. In Manim the last four are on `Line`. They use the start and the end of the own path (an arrow: its tip).
+- `getPoints()` gives the own control points, four for each curve: `[anchor, handle, handle, anchor]` (Manim `points`). `setPoints(points)` sets them, and `setPointsSmoothly(points)` sets a smooth curve through the points. The style stays. A curve that does not start where the last one ended starts a new subpath.
+- `m.CubicBezier(startAnchor, startHandle, endHandle, endAnchor)` is one cubic curve, as in Manim.
+- `addTip({ tipLength, tipWidth, atStart })` adds a filled triangle tip in the stroke colour, and shortens the path to the base of the tip (Manim `add_tip`; 0.35 by default). A tip at the end makes the Mobject an arrow for the arrow checks.
+
+```ts
+const curve = m.Line().setPointsSmoothly([[-2, 0], [0, 1], [2, 0]]).addTip();
+const copy = m.Line().setPoints(curve.getPoints());
+```
+
+## Braces, numbers and graphs
+
+- `m.Brace(mob, direction, { buff })` (`buff` 0.2) has `getTip()`, `getDirection()`, `putAtTip(mob, { useNextTo, buff })`, `getText(...strings)` (a `Tex`) and `getTex(...strings)` (a `MathTex`), as in Manim.
+- `m.DecimalNumber(number, opts)` and `m.Integer(number, opts)` take `numDecimalPlaces`, `includeSign`, `groupWithCommas`, `unit`, `edgeToFix`, `fontSize` and `color`. `setValue`, `getValue` and `incrementValue` work as in Manim, also in an updater and in `.animate`. The submobjects are the glyphs.
+- `m.NumberLine(opts)` takes `xRange`, `length`, `unitSize`, `includeTicks`, `tickSize`, `numbersWithElongatedTicks`, `longerTickMultiple`, `excludeOriginTick`, `rotation`, `strokeWidth`, `color`, `includeTip`, `tipWidth`, `tipHeight`, `includeNumbers`, `fontSize`, `labelDirection`, `lineToNumberBuff`, `decimalNumberConfig` (`numDecimalPlaces` only), `numbersToExclude` and `numbersToInclude`. It has `n2p`, `p2n`, `numberToPoint`, `pointToNumber`, `getUnitSize`, `ticks`, `numbers` and `tip`.
+- `m.Axes(opts)` takes `xRange`, `yRange`, `xLength`, `yLength`, `axisConfig`, `xAxisConfig`, `yAxisConfig` and `tips`. It has `xAxis`, `yAxis`, `c2p`, `p2c`, `coordsToPoint`, `pointToCoords`, `getOrigin`, `plot(f, { xRange, color, strokeWidth })`, `getXAxisLabel`, `getYAxisLabel` and `getAxisLabels`.
+
+```ts
+const axes = m.Axes({ xRange: [0, 10, 1], yRange: [0, 100, 10], xLength: 8, yLength: 4 });
+const graph = axes.plot((x) => x * x, { color: m.YELLOW });
+const labels = axes.getAxisLabels("t", "d");
+const value = m.DecimalNumber(0, { numDecimalPlaces: 1 }).nextTo(axes, m.UP);
+value.addUpdater((d) => d.setValue(axes.p2c(graph.getEnd())[1]));
+const width = m.Brace(axes.xAxis, m.DOWN).getText("time");
 ```
 
 ## Fades and groups
@@ -125,9 +167,9 @@ const dim = listing.codeLines.submobjects.filter((line) => line !== body).map((l
 
 | Kind | Names |
 | --- | --- |
-| Shapes | `AnnularSector`, `Arc`, `Arrow`, `BackgroundRectangle`, `Brace`, `Circle`, `CubicBezier`, `DashedLine`, `DashedVMobject`, `Dot`, `DoubleArrow`, `Ellipse`, `Line`, `Polygon`, `Rectangle`, `RegularPolygon`, `RoundedRectangle`, `Square`, `Star`, `SurroundingRectangle`, `Triangle`, `Vector` |
-| Text and groups | `Code`, `MathTex`, `Tex`, `Text`, `VGroup`, `alwaysRedraw` |
-| Animations | `AnimationGroup`, `Circumscribe`, `Create`, `DrawBorderThenFill`, `FadeIn`, `FadeOut`, `FadeTransform`, `Flash`, `GrowArrow`, `GrowFromCenter`, `GrowFromEdge`, `GrowFromPoint`, `Indicate`, `LaggedStart`, `MoveAlongPath`, `ReplacementTransform`, `Rotate`, `Succession`, `Transform`, `TransformMatchingTex`, `Uncreate`, `UpdateFromAlphaFunc`, `Wiggle`, `Write` |
+| Shapes | `AnnularSector`, `Arc`, `Arrow`, `Axes`, `BackgroundRectangle`, `Brace`, `Circle`, `CubicBezier`, `DashedLine`, `DashedVMobject`, `Dot`, `DoubleArrow`, `Ellipse`, `Line`, `NumberLine`, `Polygon`, `Rectangle`, `RegularPolygon`, `RoundedRectangle`, `Square`, `Star`, `SurroundingRectangle`, `Triangle`, `Vector` |
+| Text and groups | `Code`, `DecimalNumber`, `Integer`, `MathTex`, `Tex`, `Text`, `VGroup`, `alwaysRedraw` |
+| Animations | `AnimationGroup`, `Circumscribe`, `Create`, `DrawBorderThenFill`, `FadeIn`, `FadeOut`, `FadeTransform`, `Flash`, `GrowArrow`, `GrowFromCenter`, `GrowFromEdge`, `GrowFromPoint`, `Indicate`, `LaggedStart`, `MoveAlongPath`, `MoveToTarget`, `ReplacementTransform`, `Restore`, `Rotate`, `Succession`, `Transform`, `TransformFromCopy`, `TransformMatchingTex`, `Uncreate`, `UpdateFromAlphaFunc`, `Wiggle`, `Write` |
 | Classes | `Mobject`, `Animation`, `ValueTracker` |
 | Directions | `ORIGIN`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `UL`, `UR`, `DL`, `DR` |
 | Constants | `FRAME_WIDTH`, `FRAME_HEIGHT`, `PI`, `TAU`, `DEGREES`, `SMALL_BUFF`, `MED_SMALL_BUFF`, `MED_LARGE_BUFF`, `LARGE_BUFF`, `BOLD`, `NORMAL` |
@@ -144,6 +186,8 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **`s.fadeAll({ keep })`** fades out everything except the docked heading and `keep`, in 0.5 seconds. It has no other option. Manim's `clear` removes it with no animation.
 - **Points** have two dimensions.
 - **Colours** are `"#RRGGBB"` strings. The engine has only `m.WHITE`, `m.BLACK` and `m.YELLOW`. The palette of your kit gives the other colours.
+- **Numbers:** `DecimalNumber`, `Integer` and the numbers of `NumberLine` use the house font, not `MathTex`. The `unit` is plain text right after the number (`" kg"`, `"%"`), not LaTeX. There is no `mob_class`, `show_ellipsis`, `digit_buff_per_font_unit`, `unit_buff_per_font_unit` or `include_background_rectangle`.
+- **Graphs:** `NumberLine` and `Axes` have only linear scales. `plot` has no `discontinuities`, `use_vectorized` or `colorscale`. `NumberLine` has no `label_constructor` and no `add_numbers` or `add_labels` after it is made. `Axes` has no `NumberPlane` grid.
 - **Text** uses the house font, Nunito Sans. `Code` uses JetBrains Mono. It has no `code_file` (read the file in the chapter), and `formatterStyle` has two of bat's themes, not the Pygments styles. `MathTex` and `Tex` use MathJax and its TeX font. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
 - **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the engine with the `theme` of the workspace. Refer to [Kits](./kits.md#themes).
 - **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `becomePointsOf`, and the names in the "Not in Manim" row.

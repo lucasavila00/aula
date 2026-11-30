@@ -403,6 +403,38 @@ pub fn replacement_transform(mob: &Mob, target: &Mob) -> Anim {
     Anim(Box::new(m))
 }
 
+/// Manim `TransformFromCopy(source, target)`: a copy of `source` morphs into `target`,
+/// which is added; `source` stays.
+pub fn transform_from_copy(source: &Mob, target: &Mob) -> Anim {
+    let source = source.clone();
+    let start = std::rc::Rc::new(std::cell::RefCell::new(None::<Mob>));
+    let keep = start.clone();
+    let mut m = Morph::new(
+        target,
+        Box::new(move |_| keep.borrow_mut().take().expect("the start of TransformFromCopy")),
+        Box::new(move |m| {
+            let s = source.copy();
+            align_data(m, &s);
+            *start.borrow_mut() = Some(s);
+            m.copy()
+        }),
+    );
+    m.introducer = true;
+    Anim(Box::new(m))
+}
+
+/// Manim `MoveToTarget(mob)`: morphs `mob` into its target ([`Mob::generate_target`]);
+/// None when it has no target.
+pub fn move_to_target(mob: &Mob) -> Option<Anim> {
+    mob.target().map(|t| transform(mob, &t))
+}
+
+/// Manim `Restore(mob)`: morphs `mob` back into its saved state ([`Mob::save_state`]);
+/// None when it has none.
+pub fn restore(mob: &Mob) -> Option<Anim> {
+    mob.saved_state().map(|s| transform(mob, &s))
+}
+
 /// Manim `m.animate....`: morphs to a copy of `mob` changed by `change`, applied now.
 pub fn animate(mob: &Mob, change: impl FnOnce(&Mob)) -> Anim {
     let target = mob.copy();
@@ -843,6 +875,35 @@ mod tests {
         assert!((a.width() - 2.0).abs() < 1e-9 && (a.height() - 3.0).abs() < 1e-9);
         assert_eq!(a.get_center(), [1.0, 1.0]);
         assert_eq!(stage.mobjects, vec![a]);
+    }
+
+    #[test]
+    fn transform_from_copy_keeps_the_source() {
+        let mut stage = Stage::default();
+        let a = rectangle(1.0, 1.0);
+        let b = Mob::group([rectangle(2.0, 2.0).move_to([3.0, 0.0]), rectangle(1.0, 1.0)]);
+        stage.add(&a);
+        let mut anim = transform_from_copy(&a, &b).rate(linear);
+        anim.0.begin(&mut stage);
+        anim.0.interpolate(0.0);
+        assert!((b.width() - 1.0).abs() < 1e-9, "starts as the source: {}", b.width());
+        anim.0.finish(&mut stage);
+        assert!((b.width() - 4.5).abs() < 1e-9);
+        assert_eq!(a.get_center(), [0.0, 0.0]);
+        assert_eq!(stage.mobjects, vec![a, b]);
+    }
+
+    #[test]
+    fn target_and_saved_state() {
+        let mut stage = Stage::default();
+        let a = rectangle(1.0, 1.0);
+        assert!(move_to_target(&a).is_none() && restore(&a).is_none());
+        a.save_state();
+        a.generate_target().shift([2.0, 0.0]);
+        play(move_to_target(&a).unwrap(), &mut stage, 3);
+        assert_eq!(a.get_center(), [2.0, 0.0]);
+        play(restore(&a).unwrap(), &mut stage, 3);
+        assert_eq!(a.get_center(), [0.0, 0.0]);
     }
 
     #[test]

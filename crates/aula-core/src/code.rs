@@ -113,7 +113,7 @@ fn paragraph(lines: &[Vec<(String, Color)>], size: f64, step: f64, x: impl Fn(&s
         })
         .collect();
     let first = lines.first().and_then(|l| l.first()).map(|(_, c)| *c).unwrap_or(WHITE);
-    let info = TextInfo { text: all, size, initial_height: 0.0 };
+    let info = TextInfo { text: all, size, initial_height: 0.0, number: None };
     let p = Mob::new(Kind::Text(info), Path::default(), glyph_style(first)).named("Paragraph");
     p.node_mut().children = rows;
     let height = p.height();
