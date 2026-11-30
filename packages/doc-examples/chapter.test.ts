@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { readChapter } from "@beff/aula";
 import { theme } from "example-kit";
 
-import project from "../example-videos/examples/two-columns/index.ts";
+import project from "../../projects/two-columns/index.ts";
 
 test("the chapter reads with its heading and its moves", () => {
   const { value: text, diagnostics } = readChapter(project, 1, { theme });

@@ -84,8 +84,8 @@ test("the workspace's files: only inside it, no hidden files", async ({ request 
   expect((await request.get("/files/package.json")).status()).toBe(200);
   expect((await request.get("/files/.git/config")).status()).toBe(404);
   expect((await request.get("/files/..%2Fsecret")).status()).toBe(404);
-  const listing: { folders: string[] } = await (await request.get("/folders/packages")).json();
-  expect(listing.folders).toContain("example-kit");
+  const listing: { folders: string[] } = await (await request.get("/folders/projects")).json();
+  expect(listing.folders).toContain("kit");
 });
 
 test("one click plays; a seek into an unbuilt chapter builds and plays it", async () => {
@@ -134,8 +134,8 @@ test("settings: the default narrator is this server", async () => {
 });
 
 // The chapter of the first example's chapter 1, and the kit's palette (a linked workspace package).
-const CHAPTER = new URL("../../example-videos/examples/two-columns/a-bank-in-two-columns.ts", import.meta.url);
-const PALETTE = new URL("../../example-kit/palette.ts", import.meta.url);
+const CHAPTER = new URL("../../../projects/two-columns/a-bank-in-two-columns.ts", import.meta.url);
+const PALETTE = new URL("../../../projects/kit/palette.ts", import.meta.url);
 
 /** Replaces `from` with `to` in `file`; returns the old text. */
 const edit = async (file: URL, from: string, to: string): Promise<string> => {
