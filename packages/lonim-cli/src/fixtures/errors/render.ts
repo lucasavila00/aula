@@ -29,9 +29,9 @@ const theme: Theme = {
 };
 const capabilities = Capabilities.create<FsCapability>({ fs });
 const out: string[] = [];
-const workspace = { root: ROOT, entry: "", output: "", theme };
+const workspace = { root: ROOT, entry: "", cache: "", theme };
 for (const chapter of errors.chapters) {
-  const [alone] = projectsOf({ root: ROOT, output: "" }, [
+  const [alone] = projectsOf({ root: ROOT, cache: "" }, [
     defineProject({ title: "Errors", article: "", chapters: [chapter] }),
   ]);
   if (alone === undefined) throw new Error("no fixture project");
@@ -45,7 +45,7 @@ for (const chapter of errors.chapters) {
 // An error while the entry module loads names its module line too.
 const entry = fileURLToPath(new URL("../broken/index.ts", import.meta.url));
 try {
-  await loadProjects(capabilities, { root: ROOT, entry, output: "", theme });
+  await loadProjects(capabilities, { root: ROOT, entry, cache: "", theme });
   out.push("loaded");
 } catch (e) {
   out.push(e instanceof Problems ? e.diagnostics.map(renderDiagnostic).join("\n") : String(e));
