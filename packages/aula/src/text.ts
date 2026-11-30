@@ -3,7 +3,6 @@
 import { engine } from "./generated/aula.js";
 import type { Diagnostic, Location, ChapterText } from "./generated/interfaces/aula-engine-types.js";
 import type { ScriptCue } from "./generated/interfaces/aula-engine-engine.js";
-import { type Either, AulaError } from "./errors.ts";
 
 export type { Diagnostic, Location, ChapterText };
 export type { Frame, Move, ParagraphText, Related, Say, Severity } from "./generated/interfaces/aula-engine-types.js";
@@ -25,11 +24,10 @@ export function storyboardView(header: string, texts: readonly ChapterText[]): s
   return engine.storyboardView(header, [...texts]);
 }
 
-/** The engine's rules on the texts against a narration (JSON text): the findings, or the error
- * of a narration that does not parse. */
-export function check(texts: readonly ChapterText[], narrationJson: string): Either<AulaError, Diagnostic[]> {
-  const r = engine.check([...texts], narrationJson);
-  return r.tag === "findings" ? { _tag: "Right", right: r.val } : { _tag: "Left", left: new AulaError(r.val) };
+/** The engine's rules on the texts against a narration (JSON text). A narration that does not
+ * parse throws the engine's diagnostic (a jco ComponentError). */
+export function check(texts: readonly ChapterText[], narrationJson: string): Diagnostic[] {
+  return engine.check([...texts], narrationJson);
 }
 
 export function narrationLength(seconds: number): string {
@@ -37,9 +35,8 @@ export function narrationLength(seconds: number): string {
 }
 
 /** Each say and move of chapter `index` with its line and second. */
-export function timeline(narrationJson: string, index: number, text: ChapterText): Either<AulaError, string[]> {
-  const r = engine.timeline(narrationJson, index, text);
-  return r.tag === "lines" ? { _tag: "Right", right: r.val } : { _tag: "Left", left: new AulaError(r.val) };
+export function timeline(narrationJson: string, index: number, text: ChapterText): string[] {
+  return engine.timeline(narrationJson, index, text);
 }
 
 /** The narration estimated from the texts (JSON text, `"estimated": true`). */

@@ -217,6 +217,38 @@
       "rules": {
         "no-restricted-globals": "off"
       }
+    },
+    {
+      "files": [
+        "packages/aula/**/*.ts",
+        "packages/aula-cli/**/*.ts",
+        "packages/aula-narration/**/*.ts",
+        "packages/aula-app/**/*.ts",
+        "packages/aula-web-node/**/*.ts",
+        "packages/aula-web-pages/**/*.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@beff/aula-method",
+                "message": "The core never imports the framework (@beff/aula-method): dependencies go project -> framework -> core."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "**/aula-method/**",
+                  "@beff/aula-method/*"
+                ],
+                "message": "The core never imports the framework (@beff/aula-method): dependencies go project -> framework -> core."
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

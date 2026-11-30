@@ -1,10 +1,11 @@
 ---
 "@beff/aula": minor
+"@beff/aula-cli": patch
 ---
 
-Expected failures of the engine are `Either` values, not throws:
+Less error handling: a failure that goes up to the top is thrown where it happens, or is the library's own error, and nothing between touches it. A failure that a caller handles is an `Either`.
 
-- `@beff/aula/errors` exports the type `Either<E, A>` (`{ _tag: "Left"; left: E } | { _tag: "Right"; right: A }`). `parseJson` returns `Either<AulaError, unknown>`.
-- `check` and `timeline` of `@beff/aula/text` return `Either<AulaError, …>`: a narration that does not parse is the `Left`.
-- `@beff/aula/run` exports `importUserModule(load)`: an import of a chapter, kit or theme module, with its error as a `Left`.
-- The engine API that chapters call still throws. aula changes that throw into a diagnostic where it runs the chapter.
+- `@beff/aula/errors` exports the type `Either<E, A>` (`{ _tag: "Left"; left: E } | { _tag: "Right"; right: A }`). `parseJson` is removed: JSON that does not parse gives `JSON.parse`'s own error.
+- `@beff/aula/run` exports `importUserModule(load)`: the import of a chapter, kit or theme module, with its error as a `Left`.
+- `check` and `timeline` of `@beff/aula/text` throw the engine's error (a jco `ComponentError` whose `payload` is the diagnostic). The `aula` command prints it as a diagnostic.
+- `aula`: an error of a workspace module (the entry, a chapter, the kit or the theme) shows at its line. A theme module that cannot be found gives Node's "Cannot find module" error.

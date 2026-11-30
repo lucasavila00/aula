@@ -14,17 +14,19 @@
 // each chapter whose revision is new and keeps the position.
 
 import type { Capabilities, Capability } from "@beff/diy";
+import type { Either } from "@beff/aula/errors";
 import { chapterRanges } from "@beff/aula-narration";
 
 import type { BuildLike, ChapterFiles, NarratorCapability, VideosLike } from "../capabilities.ts";
 import { Parsers } from "../parsers.ts";
-import type { TimelineChapter, Progress, Video } from "../types.ts";
+import type { TimelineChapter, Progress } from "../types.ts";
 import { type ChapterStoreCapability, narrateChapter } from "./narration.ts";
 import type { LocalProject } from "./workspace.ts";
 
-/** The workspace's projects, loaded fresh on each call. */
+/** The workspace's projects, loaded fresh on each call; a Left has the error of the workspace's
+ * code. */
 interface WorkspaceLike {
-  projects(): Promise<LocalProject[]>;
+  projects(): Promise<Either<string, LocalProject[]>>;
 }
 export type WorkspaceCapability = Capability<"workspace", WorkspaceLike>;
 
@@ -143,8 +145,6 @@ function wav(samples: Float32Array, rate: number): ArrayBuffer {
   return bytes;
 }
 
-const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
-
 /** `videos` and `build` over the projects of `capabilities.workspace`. */
 export function localVideos(capabilities: BuildCapabilities): {
   videos: VideosLike;
@@ -154,11 +154,16 @@ export function localVideos(capabilities: BuildCapabilities): {
 } {
   const builds = new Map<string, Build>();
 
-  /** One pass over the chapters still to make. */
-  const pass = async (slug: string, build: Build): Promise<void> => {
-    const project = (await capabilities.workspace.projects()).find((p) => p.slug === slug);
+  /** One pass over the chapters still to make. A Left has the error of the workspace's code that
+   * stopped it: the player shows it until an edit. Other errors go up to the app's listener. */
+  const pass = async (slug: string, build: Build): Promise<Either<string, void>> => {
+    const projects = await capabilities.workspace.projects();
+    if (projects._tag === "Left") return projects;
+    const project = projects.right.find((p) => p.slug === slug);
     if (!project) throw new Error(`the workspace has no project ${slug}`);
-    const { script, estimate } = project.script();
+    const read = project.script();
+    if (read._tag === "Left") return read;
+    const { script, estimate } = read.right;
     build.titles = chapterRanges(script.cues).map(([first]) => (script.cues[first]?.text ?? "").replace(/[.!?]+$/, ""));
     if (build.files.length !== project.chapters) {
       build.durations = estimate.chapters.map((s) => (s.end_frame - s.start_frame) / estimate.sample_rate);
@@ -175,7 +180,9 @@ export function localVideos(capabilities: BuildCapabilities): {
       build.doing = { what: "Building", index };
       build.changed();
       const rate = narrated.meta.sample_rate;
-      const lottie = project.render(index, narrated.meta);
+      const drawn = project.render(index, narrated.meta);
+      if (drawn._tag === "Left") return drawn;
+      const lottie = drawn.right;
       const made = JSON.stringify([narrated.meta, lottie]);
       build.pending[index] = false;
       if (made === build.made[index]) continue;
@@ -188,36 +195,41 @@ export function localVideos(capabilities: BuildCapabilities): {
       build.durations[index] = narrated.samples.length / rate;
       build.changed();
     }
+    return { _tag: "Right", right: undefined };
   };
 
   const run = async (slug: string, build: Build): Promise<void> => {
     build.running = true;
-    for (;;) {
-      build.stale = false;
-      try {
-        await pass(slug, build);
-        build.error = null;
-        // oxlint-disable-next-line aula/no-catch -- the app's top level of a build: the player shows the error
-      } catch (error) {
-        build.error = message(error);
+    try {
+      for (;;) {
+        build.stale = false;
+        const passed = await pass(slug, build);
+        build.error = passed._tag === "Left" ? passed.left : null;
+        build.doing = null;
+        if (!build.stale) break;
       }
+    } finally {
+      // Also after an error that goes up: an edit starts the build again.
       build.doing = null;
-      if (!build.stale) break;
+      build.running = false;
+      build.changed();
     }
-    build.running = false;
-    build.changed();
   };
 
   return {
     videos: {
-      list: async (): Promise<Video[]> =>
-        (await capabilities.workspace.projects()).map((p) => ({ slug: p.slug, title: p.title })),
+      list: async () => {
+        const projects = await capabilities.workspace.projects();
+        if (projects._tag === "Left") return projects;
+        return { _tag: "Right", right: projects.right.map((p) => ({ slug: p.slug, title: p.title })) };
+      },
       chapter: async (slug, index) => {
         for (;;) {
           const build = builds.get(slug);
           const files = build?.files[index];
           if (files) return files;
-          if (!build?.running) throw new Error(`chapter ${String(index)} of ${slug} is not built`);
+          // The build stopped before this chapter: its progress has the error.
+          if (!build?.running) return null;
           await build.change();
         }
       },

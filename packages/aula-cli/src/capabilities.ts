@@ -4,18 +4,18 @@
 
 import type { Capability } from "@beff/diy";
 import type { spawn } from "node:child_process";
+import type { existsSync } from "node:fs";
 import type * as fsPromises from "node:fs/promises";
 
-import type { Either, AulaError } from "@beff/aula/errors";
 import type { Diagnostic, ChapterText, ScriptCue } from "@beff/aula/text";
 import type { Speech } from "@beff/aula-narration";
 import type { Project } from "./project.ts";
 
-/** The file operations the tools use: a subset of `node:fs/promises`. */
-type FsLike = Pick<
-  typeof fsPromises,
-  "readFile" | "writeFile" | "rename" | "rm" | "mkdir" | "access" | "readdir" | "stat"
->;
+/** The file operations the tools use: a subset of `node:fs/promises`, and `existsSync`, which
+ * never throws. */
+type FsLike = Pick<typeof fsPromises, "readFile" | "writeFile" | "rename" | "rm" | "mkdir" | "readdir" | "stat"> & {
+  existsSync: typeof existsSync;
+};
 export type FsCapability = Capability<"fs", FsLike>;
 
 /** Time: `now()` in milliseconds (monotonic), `timeout(seconds)` an AbortSignal that fires then. */
@@ -82,9 +82,9 @@ interface EngineLike {
   narrationScript(title: string, texts: readonly ChapterText[]): ScriptCue[];
   storyboardView(header: string, texts: readonly ChapterText[]): string;
   /** The engine's rules on the texts against a narration (JSON text). */
-  check(texts: readonly ChapterText[], narrationJson: string): Either<AulaError, Diagnostic[]>;
+  check(texts: readonly ChapterText[], narrationJson: string): Diagnostic[];
   narrationLength(seconds: number): string;
-  timeline(narrationJson: string, index: number, text: ChapterText): Either<AulaError, string[]>;
+  timeline(narrationJson: string, index: number, text: ChapterText): string[];
   /** The narration estimated from the texts (JSON text, `"estimated": true`). */
   estimateNarration(title: string, texts: readonly ChapterText[]): string;
   paragraphAt(text: ChapterText, line: number): number | undefined;

@@ -23,6 +23,7 @@ pnpm install
 | `packages/aula-app` | The web app, in TypeScript (private): the player, the in-browser build, the settings, the narrators and the stylesheet (Tailwind CSS). It has no entry file. See [Web app](./web.md). |
 | `packages/aula-web-node` | The web app's build for `aula web` (private): its entry file and its files module. Vite builds it into `packages/aula-cli/web/app/`; `pnpm install` and the CLI's `pnpm build` do this. |
 | `packages/aula-web-pages` | The web app's GitHub Pages build (private): its entry file and its folder files module. `pnpm --filter aula-web-pages build` builds it into `dist/`. |
+| `packages/aula-method` | `@beff/aula-method` (published): the framework over the core. SKILL.md, RULES.md, REVIEW.md and the checks of `paragraph`. No core package imports it: a lint rule in `.oxlintrc.json` fails on such an import. |
 | `packages/example-kit` | An example userspace kit (private). |
 | `packages/example-videos` | The example videos (private). Refer to [Examples](./examples.md). |
 | `packages/web-tests` | The Playwright tests of the web player (private). |
@@ -148,7 +149,12 @@ The Playwright tests in `packages/web-tests` play an example in Chromium in both
 
 ## Errors
 
-The code that finds a problem throws the error, with the message and the fix: `fault(message, fix)` of `@beff/aula/errors` throws a `AulaError`. For example, a capability that cannot start ffmpeg throws "ffmpeg is not on the PATH" with the fix "install ffmpeg", and a file that is not valid JSON names the file (`parseJson`). Commands do not catch the error and wrap it again. Only the boundaries catch: the CLI entry, the `aula web` request handler, the app's top level, and the engine host, where an error of a chapter or a kit becomes a diagnostic at its line. A catch also stays where it handles the error. A missing file needs no catch: check it with `exists` (the CLI) or `fileIn` (the app). To run several tasks and report each failure, use `Promise.allSettled`. The rule `aula/no-catch` (`scripts/lint-plugin.ts`) rejects every `catch` and `.catch(`. Each boundary and handler has an `oxlint-disable-next-line aula/no-catch -- <why>` comment.
+An error is one of two kinds:
+
+- **A failure that goes up to the top.** The code where it happens throws it, with its message and its fix (`fault(message, fix)` of `@beff/aula/errors` throws an `AulaError`), or lets the library's own error go (a file that is not there, JSON that does not parse, a program that is not on the PATH). Nothing between that place and the one top-level handler of the process touches it: no catch, no `Either`, no new message.
+- **A failure that a caller handles.** The function that finds it returns an `Either` (the type of `@beff/aula/errors`: `{ _tag: "Left"; left: E } | { _tag: "Right"; right: A }`, fp-ts's layout, with no library), or `null` when the failure needs no message, and the caller branches. For example, `check` reports the chapter errors as its findings, `render` reports a chapter that failed and draws the others, a lock that another process holds makes the heavy lock wait, and the app's build shows an error of the workspace's code until the next edit.
+
+Each process has one top-level handler: the CLI entry, the render child, the `aula web` request handler and the narrator worker. The app has none: its `error` and `unhandledrejection` listeners show the error on the page. Chapter, kit and theme code is not aula code: `packages/aula/src/user-code.ts` runs it, and changes its throw into a `Left` that becomes a diagnostic at its line. A platform API that reports a failure that a caller handles only by a throw has one adapter that catches at the call: `tryLock` (SQLite's `SQLITE_BUSY`), `bundle` (esbuild's messages), the folder picker of the Pages build (a closed picker), the saved settings (JSON that does not parse gives the defaults), and Web Audio's `resume()`. The rule `aula/no-catch` (`scripts/lint-plugin.ts`) rejects every other `catch` and `.catch(`. Each of these has an `oxlint-disable-next-line aula/no-catch -- <why>` comment.
 
 ## Checks
 

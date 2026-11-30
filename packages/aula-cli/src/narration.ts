@@ -7,7 +7,7 @@ import type { FsCapability } from "./capabilities.ts";
 import type { NarrationCue, NarrationChapter } from "./parsers.ts";
 import { Parsers } from "./parsers.ts";
 import { printErrors } from "@beff/client";
-import { fault, parseJson } from "@beff/aula/errors";
+import { fault } from "@beff/aula/errors";
 import { roundEven } from "./progress.ts";
 
 /** Frames per second of the Lottie files. */
@@ -35,9 +35,7 @@ const NARRATE = "run `aula narrate <project>` to write it again";
 
 /** A narration from its JSON text, the content of `file`. */
 export function parseNarration(json: string, file = "narration.meta.json"): Narration {
-  const value = parseJson(json, file, NARRATE);
-  if (value._tag === "Left") throw value.left;
-  const parsed = Parsers.NarrationMeta.safeParse(value.right);
+  const parsed = Parsers.NarrationMeta.safeParse(JSON.parse(json));
   if (!parsed.success) fault(`${file}: ${printErrors(parsed.errors)}`, NARRATE);
   const data = parsed.data;
   return {

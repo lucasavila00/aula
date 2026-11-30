@@ -1,19 +1,17 @@
 # aula
 
-aula makes narrated explainer videos from TypeScript chapter modules. A chapter holds the spoken script, the storyboard notes and the animations, in time order. The animation API is Manim CE in camelCase. aula narrates the script with Kokoro and renders an MP4.
-
-The old name of aula is lonim. There are no aliases for the old names.
+aula is the tool that a coding agent uses to make narrated explainer videos. You ask the agent for a video. The agent writes it with aula. You watch it in the browser.
 
 ## Why aula?
 
-- **The script is the clock**: each `say` is the next words of the narration. The move of a `say` starts on its first spoken word. You do not write times.
-- **Manim names**: everything Manim is `m.<ManimName>`: `m.Circle`, `m.FadeIn`, `m.UP`. If you know Manim, you know the API. Refer to [API](./docs/api.md).
-- **Agent-first**: each `say` and `show` is on its own line, so `grep` prints the script. The text is data: aula reads it with no animation code. Every problem is a diagnostic with a message that says the fix and a `file:line:col` address. `--json` gives the same diagnostics as data. Refer to [CLI](./docs/cli.md#diagnostics).
-- **Checks for teaching**: `aula check` finds moves that come too close, objects that show too briefly, overlaps and late moves. A kit adds its own rules. They draw no frames.
-- **Reproducible**: the CPU paths of narration and rendering give the same output on each run.
-- **Your own kit**: aula has no domain components. Each workspace writes a kit of plain functions. Refer to [Kits](./docs/kits.md).
+- **Made for agents**: aula has a project format, a production skill and checks. The agent writes, checks and fixes the video without your help.
+- **The script is the clock**: each animation starts on the words that go with it. Nobody sets times.
+- **A voice included**: aula speaks the script with Kokoro, on your machine.
+- **Watch in the browser**: `aula web` plays the video. When you like it, you are done. An MP4 file is optional.
 
-## Example
+## A chapter
+
+The agent writes chapters such as this one.
 
 <!-- snippet: packages/example-videos/examples/first-video/double-the-side.ts -->
 ```ts
@@ -51,11 +49,6 @@ export default defineChapter({
 });
 ```
 
-Render the video:
-
-```bash
-pnpm aula render first-video out/first-video.mp4
-```
 
 ## Install
 
@@ -63,7 +56,20 @@ pnpm aula render first-video out/first-video.mp4
 pnpm add @beff/aula @beff/aula-cli
 ```
 
-aula also needs Node 24 and ffmpeg. On Apple Silicon, the narration also needs [uv](https://docs.astral.sh/uv/) with Python 3.11. Refer to [Getting started](./docs/getting-started.md).
+aula needs Node 24 and ffmpeg. On Apple Silicon, it also needs [uv](https://docs.astral.sh/uv/) and Python 3.11. Refer to [Getting started](./docs/getting-started.md).
+
+<details>
+<summary>For agents and tools</summary>
+
+- A chapter module default-exports `defineChapter({ heading, metaphor, rows })`. `rows` returns a flat list: `paragraph(check?)`, `say(text)` and `show(note, (s) => …)`. A `show` with no function is an open move.
+- The text and the notes are data: aula reads them without running animation code. Animation functions run only when aula draws.
+- Each `say` and `show` is one literal on its own line, so `grep` gives the script and each finding is a `file:line:col` address.
+- The animation API is Manim CE in camelCase on `m` (`m.<ManimName>`). Refer to [API](./docs/api.md).
+- Diagnostics are messages with the fix, with `--json` for machines. Refer to [CLI](./docs/cli.md#diagnostics).
+- Commands: `check`, `narrate`, `preview`, `render`, `web`, `script`, `timeline`.
+- Kits are plain TypeScript functions. A kit adds its own checks. aula has no domain components.
+
+</details>
 
 ## Documentation
 
@@ -81,5 +87,8 @@ aula also needs Node 24 and ffmpeg. On Apple Silicon, the narration also needs [
 | [GUIDE.md](./packages/aula/GUIDE.md)        | The rules for scripts, pictures and reviews.                                     |
 
 ## Contributing
+
+aula was called lonim before.
+
 
 Read [AGENTS.md](./AGENTS.md) for the rules of this repository.

@@ -30,7 +30,7 @@ mod bindings {
 
 use bindings::aula::engine::types::Diagnostic;
 use bindings::exports::aula::engine::engine::{
-    AnimationBorrow, CheckFindings, Glyph, Guest, GuestAnimation, RateFunc, TimelineLines,
+    AnimationBorrow, Glyph, Guest, GuestAnimation, RateFunc,
 };
 
 pub(crate) use convert::err;
@@ -635,11 +635,8 @@ impl Guest for Component {
     fn check(
         texts: Vec<bindings::aula::engine::types::ChapterText>,
         narration: String,
-    ) -> CheckFindings {
-        match text::check(texts, narration) {
-            Ok(findings) => CheckFindings::Findings(findings),
-            Err(d) => CheckFindings::Failed(d),
-        }
+    ) -> Result<Vec<Diagnostic>, Diagnostic> {
+        text::check(texts, narration)
     }
     fn narration_length(seconds: f64) -> String {
         aula_project::storyboard::narration_length(seconds)
@@ -648,11 +645,8 @@ impl Guest for Component {
         narration: String,
         index: u32,
         t: bindings::aula::engine::types::ChapterText,
-    ) -> TimelineLines {
-        match text::timeline(narration, index, t) {
-            Ok(lines) => TimelineLines::Lines(lines),
-            Err(d) => TimelineLines::Failed(d),
-        }
+    ) -> Result<Vec<String>, Diagnostic> {
+        text::timeline(narration, index, t)
     }
     fn estimate_narration(
         title: String,
