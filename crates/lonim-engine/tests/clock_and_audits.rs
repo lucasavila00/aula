@@ -5,7 +5,6 @@ use std::rc::Rc;
 
 use lonim_core::anim::{fade_in, fade_out};
 use lonim_core::color::WHITE;
-use lonim_core::mobject::Component;
 use lonim_core::shapes::{ArrowOpts, arrow, rectangle};
 use lonim_core::text::text;
 use lonim_core::{Color, Mob};
@@ -302,27 +301,4 @@ fn brief() {
     });
     let lines = layout(&s);
     assert!(lines.iter().any(|l| l.contains("brief: 'cash' visible")), "{lines:#?}");
-}
-
-struct Broken;
-impl Component for Broken {
-    fn still_problem(&self) -> Option<String> {
-        Some("balance sheet is unbalanced (column tops differ by 0.50)".into())
-    }
-    fn as_any(&self) -> &dyn std::any::Any {
-        self
-    }
-}
-
-#[test]
-fn component_problems_on_held_frames() {
-    let sheet = Mob::group([rectangle(9.0, 4.0)]).set_component(Rc::new(Broken));
-    let lines = audit(vec![sheet]);
-    assert!(
-        lines
-            .iter()
-            .any(|l| l
-                .ends_with("balance sheet is unbalanced (column tops differ by 0.50) for 2.0s")),
-        "{lines:#?}"
-    );
 }

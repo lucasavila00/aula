@@ -167,7 +167,6 @@ export function follower(
 A kit knows rules that lonim does not know. Report them with these tools:
 
 - `m.fail(code, message, { got, allowed })` stops the chapter with a diagnostic at the chapter line. Use a code of the form `E-KIT-<COMPONENT-PROBLEM>`. Give `got` and `allowed`, so that the hint names the near value.
-- `mob.setCheck(fn)` adds a rule on the picture. `lonim lint` calls `fn` on each held still. `fn` returns a string that says the problem, or `null`. A problem is the warning `W-LINT-COMPONENT`. For example, the balance sheet of the example kit reports columns that do not balance.
 
 <!-- snippet: packages/example-kit/balance_sheet.ts#checkSide -->
 ```ts
@@ -186,7 +185,7 @@ function checkSide(side: string, where: string): void {
 lonim checks only the structure of the chapters and the timing of their moves. A kit chooses its own style rules, and reports them in two ways:
 
 - A rule on the text is a paragraph check. `paragraph(check)` takes one function. lonim calls it one time, when the rows are complete, with the paragraph and the chapter text, and reports the findings that it returns. `lonim check` and `lonim lint` print each finding with its `file:line:col`.
-- A rule on the picture reports from a move with `s.warn(code, message, at?)`. `lonim lint` prints it.
+- A rule on the picture reports from a move with `s.warn(code, message, at?)`. It reads the Mobjects that the kit made. `lonim lint` prints it.
 
 <!-- snippet: packages/lonim/src/engine.ts#Finding,Check -->
 ```ts

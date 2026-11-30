@@ -328,8 +328,3 @@ A kit reports a finding from a paragraph check, or from a move with `s.warn(code
 
 - Cause: two texts overlap.
 - Fix: move one of them.
-
-### `W-LINT-COMPONENT`
-
-- Cause: a kit's `setCheck` rule fails on a held still.
-- Fix: read the message of the kit. Refer to [Kits](./kits.md#domain-checks).

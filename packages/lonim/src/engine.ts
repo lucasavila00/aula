@@ -479,19 +479,6 @@ export class Mobject {
     return this;
   }
 
-  // component check
-  /** A rule on the picture: lint calls `f()` at each held still frame; a string is a problem
-   * a viewer would see (W-LINT-COMPONENT), null or undefined is fine. */
-  setCheck(f: () => string | null | undefined): this {
-    const id = register(() => {
-      const r: unknown = f();
-      if (r === null || r === undefined || typeof r === "string") return r;
-      return `its setCheck function returned ${describe(r)}, not a string or null`;
-    });
-    raw(this).setCheck(id);
-    return this;
-  }
-
   /** Manim's `.animate`: the Mobject methods change a copy, played as one animation. */
   get animate(): AnimationBuilder {
     return builder(this);
