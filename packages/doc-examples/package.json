@@ -1,0 +1,13 @@
+{
+  "name": "doc-examples",
+  "private": true,
+  "description": "The checks of the documentation: each code block in README.md and docs/ is a copy of a checked file, and the examples that only the docs use.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@beff/lonim": "workspace:*",
+    "example-kit": "workspace:*"
+  }
+}

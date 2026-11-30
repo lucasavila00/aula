@@ -1,0 +1,6 @@
+error[E-JS-TYPE]: m.Circle(...).shiftt is not a function
+ --> packages/lonim-cli/src/fixtures/errors/misspelled.ts:7:14
+  |
+7 |   m.Circle().shiftt([1, 0]);
+  |              ^
+  = hint: did you mean shift?

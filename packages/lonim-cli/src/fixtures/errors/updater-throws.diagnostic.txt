@@ -1,0 +1,5 @@
+error[E-JS-ERROR]: the updater broke
+ --> packages/lonim-cli/src/fixtures/errors/updater-throws.ts:9:13
+  |
+9 |       throw new Error("the updater broke");
+  |             ^

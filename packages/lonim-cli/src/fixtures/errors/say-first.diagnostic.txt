@@ -1,0 +1,6 @@
+error[E-SCENE-NO-PARAGRAPH]: s.say: called before the first s.paragraph
+ --> packages/lonim-cli/src/fixtures/errors/say-first.ts:4:5
+  |
+4 |   s.say("Words before the paragraph.");
+  |     ^
+  = hint: start the paragraph first: s.paragraph({ sources, mechanism, labels })
