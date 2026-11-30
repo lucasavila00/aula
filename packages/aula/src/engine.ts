@@ -17,6 +17,7 @@ import type {
   Theme,
   Tracker as RawTracker,
   ArrowOptions,
+  NumberSettings,
 } from "./generated/interfaces/aula-engine-engine.js";
 import type {
   Color,
@@ -113,6 +114,9 @@ function wrong(label: string, message: string, hint?: string): never {
 function mobjects(items: readonly Mobjects[]): RawMobject[] {
   return items.flatMap((v) => (v instanceof Mobject ? [raw(v)] : mobjects(v)));
 }
+
+/** The callback ids of each updater function, for `removeUpdater`. */
+const updaterIds = new WeakMap<object, number[]>();
 
 /** The one wrapper of each live node, by `id()`. A live wrapper holds its node, so the id of a
  * live wrapper is not used by another node. */
@@ -269,8 +273,47 @@ export class Mobject {
   pointFromProportion(alpha: number): Point {
     return raw(this).pointFromProportion(alpha);
   }
+  /** The critical point in a corner direction, such as `m.UR` (Manim `get_corner`). */
+  getCorner(direction: Point): Point {
+    return this.getCriticalPoint(direction);
+  }
+  /** The critical point in an edge direction, such as `m.UP` (Manim `get_edge_center`). */
+  getEdgeCenter(direction: Point): Point {
+    return this.getCriticalPoint(direction);
+  }
+  /** `getEnd() - getStart()` (Manim `Line.get_vector`). */
+  getVector(): Point {
+    return sub(this.getEnd(), this.getStart());
+  }
+  /** The distance from `getStart()` to `getEnd()` (Manim `Line.get_length`). */
+  getLength(): number {
+    return norm(this.getVector());
+  }
+  /** The angle of `getVector()`, in radians from the x axis (Manim `Line.get_angle`). */
+  getAngle(): number {
+    const [x, y] = this.getVector();
+    return Math.atan2(y, x);
+  }
+  /** `getVector()` with length 1, or `[0, 0]` (Manim `Line.get_unit_vector`). */
+  getUnitVector(): Point {
+    const v = this.getVector();
+    const n = norm(v);
+    return n === 0 ? [0, 0] : mul(v, 1 / n);
+  }
 
   // placing
+  /** Moves the centre to the origin (Manim `center`). */
+  center(): this {
+    return this.moveTo(ORIGIN);
+  }
+  /** Moves along x so that the critical point in `direction` has x `x` (Manim `set_x`). */
+  setX(x: number, direction: Point = ORIGIN): this {
+    return this.shift([x - this.getCriticalPoint(direction)[0], 0]);
+  }
+  /** Moves along y so that the critical point in `direction` has y `y` (Manim `set_y`). */
+  setY(y: number, direction: Point = ORIGIN): this {
+    return this.shift([0, y - this.getCriticalPoint(direction)[1]]);
+  }
   /** Maps every point of the family through `f`. */
   applyFunction(f: (p: Point) => Point): this {
     const id = register(f);
@@ -439,6 +482,59 @@ export class Mobject {
     raw(this).becomeCopyOf(raw(other));
     return this;
   }
+  /** Keeps a copy as `target` and returns it (Manim `generate_target`). Change the target,
+   * then play `m.MoveToTarget(mob)`. */
+  generateTarget(): Mobject {
+    return wrap(raw(this).generateTarget());
+  }
+  /** The target of `generateTarget` (Manim `target`). Reading it without a target is an error. */
+  get target(): Mobject {
+    const t = raw(this).target();
+    if (t === undefined) {
+      return wrong("target", "the Mobject has no target", "call mob.generateTarget() first");
+    }
+    return wrap(t);
+  }
+  set target(target: Mobject) {
+    raw(this).setTarget(raw(target));
+  }
+  /** Keeps a copy of the current state (Manim `save_state`). `restore()` and `m.Restore(mob)`
+   * go back to it. */
+  saveState(): this {
+    raw(this).saveState();
+    return this;
+  }
+  /** Becomes the state that `saveState` kept (Manim `restore`). */
+  restore(): this {
+    raw(this).restore();
+    return this;
+  }
+
+  /** The own control points, four for each curve: `[anchor, handle, handle, anchor]`
+   * (Manim `points`). The children are not included. */
+  getPoints(): Point[] {
+    return raw(this).getPoints();
+  }
+  /** Sets the own path from control points, four for each curve, as `getPoints` gives
+   * them (Manim `set_points`). The style stays. */
+  setPoints(controlPoints: readonly Point[]): this {
+    raw(this).setPoints([...controlPoints]);
+    return this;
+  }
+  /** Sets the own path to a smooth curve through `points` (Manim `set_points_smoothly`).
+   * The style stays. */
+  setPointsSmoothly(anchors: readonly Point[]): this {
+    raw(this).setPointsSmoothly([...anchors]);
+    return this;
+  }
+  /** Adds a filled triangle tip in the stroke colour (Manim `add_tip`). The path is
+   * shortened to end at the base of the tip. A tip at the end makes the Mobject an arrow
+   * for the arrow checks. */
+  addTip(opts: { tipLength?: number; tipWidth?: number; atStart?: boolean } = {}): this {
+    const tipLength = opts.tipLength ?? 0.35;
+    raw(this).addTip(tipLength, opts.tipWidth ?? tipLength, opts.atStart ?? false);
+    return this;
+  }
 
   /** The text without whitespace ("" for a non-text). */
   text(): string {
@@ -454,7 +550,13 @@ export class Mobject {
     const id = register((dt: number) => {
       f(this, dt);
     });
+    updaterIds.set(f, [...(updaterIds.get(f) ?? []), id]);
     raw(this).addUpdater(id, opts.callUpdater ?? false);
+    return this;
+  }
+  /** Removes `f` from the updaters of this node (Manim `remove_updater`). */
+  removeUpdater(f: (m: this, dt: number) => void): this {
+    for (const id of updaterIds.get(f) ?? []) raw(this).removeUpdater(id);
     return this;
   }
   clearUpdaters(): this {
@@ -630,6 +732,23 @@ export function ReplacementTransform(
   opts: AnimationOptions & { pathArc?: number } = {},
 ): Animation {
   return anim("ReplacementTransform", () => engine.replacementTransform(raw(mobject), raw(target)), opts);
+}
+/** A copy of `mobject` morphs into `target`, which is added; `mobject` stays (Manim
+ * `TransformFromCopy`). */
+export function TransformFromCopy(
+  mobject: Mobject,
+  target: Mobject,
+  opts: AnimationOptions & { pathArc?: number } = {},
+): Animation {
+  return anim("TransformFromCopy", () => engine.transformFromCopy(raw(mobject), raw(target)), opts);
+}
+/** Morphs `mobject` into its `target` (Manim `MoveToTarget`): call `generateTarget()` first. */
+export function MoveToTarget(mobject: Mobject, opts: AnimationOptions & { pathArc?: number } = {}): Animation {
+  return anim("MoveToTarget", () => engine.moveToTarget(raw(mobject)), opts);
+}
+/** Morphs `mobject` back into the state that `saveState()` kept (Manim `Restore`). */
+export function Restore(mobject: Mobject, opts: AnimationOptions & { pathArc?: number } = {}): Animation {
+  return anim("Restore", () => engine.restore(raw(mobject)), opts);
 }
 export function FadeIn(mobject: Mobject, opts: AnimationOptions & { shift?: Point; scale?: number } = {}): Animation {
   return anim("FadeIn", () => engine.fadeIn(raw(mobject)), opts);
@@ -1227,9 +1346,446 @@ export function BackgroundRectangle(
 export function SurroundingRectangle(mobject: Mobject, opts: { color?: Color; buff?: number } = {}): Mobject {
   return shape(() => engine.surroundingRectangle(raw(mobject), opts.color ?? YELLOW, opts.buff ?? SMALL_BUFF));
 }
-export function Brace(mobject: Mobject, direction: Point = DOWN): Mobject {
-  return shape(() => engine.brace(raw(mobject), direction));
+/** The options of `putAtTip`, `getText` and `getTex` of a Brace. */
+export interface PutAtTipOptions {
+  /** True (the default): `nextTo` the tip. False: the centre goes out from the tip. */
+  useNextTo?: boolean;
+  buff?: number;
 }
+
+/** A brace: Manim's `Brace`, with its label methods. */
+export class BraceMobject extends Mobject {
+  readonly #direction: Point;
+
+  constructor(handle: RawMobject, direction: Point) {
+    super(handle);
+    this.#direction = direction;
+  }
+  override copy(): BraceMobject {
+    return new BraceMobject(raw(this).copy(), this.#direction);
+  }
+  /** The point of the tip (Manim `get_tip`). */
+  getTip(): Point {
+    return this.getCriticalPoint(this.#direction);
+  }
+  /** The unit vector from the centre to the tip (Manim `get_direction`). */
+  getDirection(): Point {
+    const v = sub(this.getTip(), this.getCenter());
+    const n = norm(v);
+    return n === 0 ? this.#direction : mul(v, 1 / n);
+  }
+  /** Puts `mobject` at the tip and returns the brace (Manim `put_at_tip`). */
+  putAtTip(mobject: Mobject, opts: PutAtTipOptions = {}): this {
+    const { useNextTo = true, buff = MED_SMALL_BUFF } = opts;
+    const d = this.getDirection();
+    if (useNextTo) mobject.nextTo(this.getTip(), [Math.round(d[0]), Math.round(d[1])], { buff });
+    else mobject.moveTo(this.getTip()).shift(mul(d, mobject.width / 2 + buff));
+    return this;
+  }
+  /** A `Tex` of the strings, at the tip (Manim `get_text`). */
+  getText(...args: (string | PutAtTipOptions)[]): MathTexMobject {
+    const [strings, o] = split<string, PutAtTipOptions>(args);
+    const label = Tex(...strings);
+    this.putAtTip(label, o);
+    return label;
+  }
+  /** A `MathTex` of the strings, at the tip (Manim `get_tex`). */
+  getTex(...args: (string | PutAtTipOptions)[]): MathTexMobject {
+    const [strings, o] = split<string, PutAtTipOptions>(args);
+    const label = MathTex(...strings);
+    this.putAtTip(label, o);
+    return label;
+  }
+}
+
+/** A brace as a type: what Brace returns. */
+export type Brace = BraceMobject;
+
+/** A curly brace `buff` from the side of `mobject` in `direction` (`m.DOWN`, `m.UP`,
+ * `m.LEFT` or `m.RIGHT`). */
+export function Brace(mobject: Mobject, direction: Point = DOWN, opts: { buff?: number } = {}): BraceMobject {
+  // The side that the engine draws the brace on.
+  const side: Point = direction[1] > 0 ? UP : direction[0] > 0 ? RIGHT : direction[0] < 0 ? LEFT : DOWN;
+  return new BraceMobject(engine.brace(raw(mobject), direction, opts.buff ?? 0.2), side);
+}
+
+/** The options of DecimalNumber and Integer (Manim's keyword arguments). */
+export interface DecimalNumberOptions {
+  numDecimalPlaces?: number;
+  /** A `+` before positive numbers and zero. */
+  includeSign?: boolean;
+  /** Commas between groups of three digits (default true). */
+  groupWithCommas?: boolean;
+  /** Plain text after the number, such as `"%"` or `" kg"`. */
+  unit?: string;
+  /** The edge that stays in place when the value changes (default `m.LEFT`). */
+  edgeToFix?: Point;
+  fontSize?: number;
+  color?: Color;
+}
+
+/** A number that `setValue` changes: Manim's `DecimalNumber`. Its submobjects are the glyphs. */
+export class DecimalNumberMobject extends Mobject {
+  override copy(): DecimalNumberMobject {
+    return new DecimalNumberMobject(raw(this).copy());
+  }
+  getValue(): number {
+    return raw(this).getValue();
+  }
+  /** Draws `number` in place of the value, at the same size, with the edge `edgeToFix` in place. */
+  setValue(number: number): this {
+    raw(this).setValue(number);
+    return this;
+  }
+  incrementValue(delta = 1): this {
+    return this.setValue(this.getValue() + delta);
+  }
+}
+
+/** A whole number: Manim's `Integer`. `getValue` rounds (half to even). */
+export class IntegerMobject extends DecimalNumberMobject {
+  override copy(): IntegerMobject {
+    return new IntegerMobject(raw(this).copy());
+  }
+  override getValue(): number {
+    const v = super.getValue();
+    const r = Math.round(v);
+    return Math.abs(v % 1) === 0.5 ? 2 * Math.round(v / 2) : r;
+  }
+}
+
+/** A number as a type: what DecimalNumber returns. */
+export type DecimalNumber = DecimalNumberMobject;
+/** What Integer returns. */
+export type Integer = IntegerMobject;
+
+function numberSettings(label: string, o: DecimalNumberOptions, places: number): NumberSettings {
+  const p = o.numDecimalPlaces ?? places;
+  if (!Number.isSafeInteger(p) || p < 0 || p > 100) {
+    wrong(label, `numDecimalPlaces must be a whole number from 0 to 100; got ${String(p)}`);
+  }
+  return {
+    numDecimalPlaces: p,
+    includeSign: o.includeSign ?? false,
+    groupWithCommas: o.groupWithCommas ?? true,
+    ...(o.unit === undefined ? {} : { unit: o.unit }),
+    edgeToFix: o.edgeToFix ?? LEFT,
+    fontSize: o.fontSize ?? 48,
+    color: o.color ?? WHITE,
+  };
+}
+
+/** A number in the house font (Manim `DecimalNumber`): `DecimalNumber(3.14159, { numDecimalPlaces: 3 })`. */
+export function DecimalNumber(number = 0, opts: DecimalNumberOptions = {}): DecimalNumberMobject {
+  return new DecimalNumberMobject(engine.decimalNumber(number, numberSettings("DecimalNumber", opts, 2)));
+}
+/** A whole number (Manim `Integer`): `DecimalNumber` with no decimal places. */
+export function Integer(number = 0, opts: DecimalNumberOptions = {}): IntegerMobject {
+  return new IntegerMobject(engine.decimalNumber(number, numberSettings("Integer", opts, 0)));
+}
+
+/** `[min, max]` or `[min, max, step]` (the step defaults to 1). */
+export type Range = readonly [number, number] | readonly [number, number, number];
+
+function fullRange(r: Range): [number, number, number] {
+  return [r[0], r[1], r[2] ?? 1];
+}
+
+/** The options of NumberLine (Manim's keyword arguments). */
+export interface NumberLineOptions {
+  /** `[min, max, step]`; the default is `[-7, 7, 1]`. */
+  xRange?: Range;
+  /** The length of the line. Without it, each unit is `unitSize` long. */
+  length?: number;
+  unitSize?: number;
+  includeTicks?: boolean;
+  /** Half the height of a tick. */
+  tickSize?: number;
+  numbersWithElongatedTicks?: readonly number[];
+  longerTickMultiple?: number;
+  excludeOriginTick?: boolean;
+  /** The angle of the line, in radians. */
+  rotation?: number;
+  strokeWidth?: number;
+  color?: Color;
+  includeTip?: boolean;
+  tipWidth?: number;
+  tipHeight?: number;
+  /** A number at each tick. */
+  includeNumbers?: boolean;
+  /** The size of the numbers. */
+  fontSize?: number;
+  labelDirection?: Point;
+  lineToNumberBuff?: number;
+  /** Manim's `decimal_number_config`: only `numDecimalPlaces` (the default comes from the step). */
+  decimalNumberConfig?: { numDecimalPlaces?: number };
+  numbersToExclude?: readonly number[];
+  /** Numbers at these values instead of at the ticks. */
+  numbersToInclude?: readonly number[];
+}
+
+/** Manim's `_decimal_places_from_step`: the digits after the point of the step. */
+function placesOf(step: number): number {
+  const s = String(step);
+  return s.includes(".") ? (s.split(".")[1]?.length ?? 0) : 0;
+}
+
+/** A number line: Manim's `NumberLine`. Its own path is the line; its submobjects are the
+ * ticks, the numbers and the tip (with `includeTip`). */
+export class NumberLineMobject extends Mobject {
+  /** `[min, max, step]` (Manim `x_range`). */
+  readonly xRange: readonly [number, number, number];
+
+  constructor(handle: RawMobject, xRange: readonly [number, number, number]) {
+    super(handle);
+    this.xRange = xRange;
+  }
+  override copy(): NumberLineMobject {
+    return new NumberLineMobject(raw(this).copy(), this.xRange);
+  }
+  /** The point of `number` on the line (Manim `number_to_point`). */
+  numberToPoint(number: number): Point {
+    const [min, max] = this.xRange;
+    return lerp(this.getStart(), this.getEnd(), (number - min) / (max - min));
+  }
+  n2p(number: number): Point {
+    return this.numberToPoint(number);
+  }
+  /** The number at `point`, projected on the line (Manim `point_to_number`). */
+  pointToNumber(point: Point): number {
+    const [min, max] = this.xRange;
+    const start = this.getStart();
+    const v = sub(this.getEnd(), start);
+    const d = sub(point, start);
+    return min + ((d[0] * v[0] + d[1] * v[1]) / (v[0] * v[0] + v[1] * v[1])) * (max - min);
+  }
+  p2n(point: Point): number {
+    return this.pointToNumber(point);
+  }
+  /** Frame units for one unit of the line. */
+  getUnitSize(): number {
+    return this.getLength() / (this.xRange[1] - this.xRange[0]);
+  }
+  /** The ticks (Manim `ticks`). */
+  get ticks(): Mobject {
+    return this.#child(0);
+  }
+  /** The numbers (Manim `numbers`); empty without numbers. */
+  get numbers(): Mobject {
+    return this.#child(1);
+  }
+  /** The tip, or undefined without `includeTip`. */
+  get tip(): Mobject | undefined {
+    return this.submobjects[2];
+  }
+  #child(i: number): Mobject {
+    return this.submobjects[i] ?? wrong("NumberLine", "the number line has lost its parts");
+  }
+}
+
+/** A number line as a type: what NumberLine returns. */
+export type NumberLine = NumberLineMobject;
+
+/** A number line (Manim `NumberLine`): `NumberLine({ xRange: [0, 10, 2], length: 8, includeNumbers: true })`. */
+export function NumberLine(opts: NumberLineOptions = {}): NumberLineMobject {
+  const xRange = fullRange(opts.xRange ?? [-7, 7, 1]);
+  const places = opts.decimalNumberConfig?.numDecimalPlaces ?? placesOf(xRange[2]);
+  if (!Number.isSafeInteger(places) || places < 0 || places > 100) {
+    wrong(
+      "NumberLine",
+      `decimalNumberConfig.numDecimalPlaces must be a whole number from 0 to 100; got ${String(places)}`,
+    );
+  }
+  const handle = engine.numberLine({
+    xRange,
+    ...(opts.length === undefined ? {} : { length: opts.length }),
+    unitSize: opts.unitSize ?? 1,
+    includeTicks: opts.includeTicks ?? true,
+    tickSize: opts.tickSize ?? 0.1,
+    numbersWithElongatedTicks: Float64Array.from(opts.numbersWithElongatedTicks ?? []),
+    longerTickMultiple: opts.longerTickMultiple ?? 2,
+    excludeOriginTick: opts.excludeOriginTick ?? false,
+    rotation: opts.rotation ?? 0,
+    strokeWidth: opts.strokeWidth ?? 2,
+    color: opts.color ?? WHITE,
+    includeTip: opts.includeTip ?? false,
+    tipWidth: opts.tipWidth ?? 0.35,
+    tipHeight: opts.tipHeight ?? 0.35,
+    includeNumbers: opts.includeNumbers ?? false,
+    fontSize: opts.fontSize ?? 36,
+    labelDirection: opts.labelDirection ?? DOWN,
+    lineToNumberBuff: opts.lineToNumberBuff ?? MED_SMALL_BUFF,
+    numDecimalPlaces: places,
+    numbersToExclude: Float64Array.from(opts.numbersToExclude ?? []),
+    ...(opts.numbersToInclude === undefined ? {} : { numbersToInclude: Float64Array.from(opts.numbersToInclude) }),
+  });
+  return new NumberLineMobject(handle, xRange);
+}
+
+/** The options of Axes (Manim's keyword arguments). */
+export interface AxesOptions {
+  /** The default is `[-7, 7, 1]`. */
+  xRange?: Range;
+  /** The default is `[-4, 4, 1]`. */
+  yRange?: Range;
+  /** The default is 12. */
+  xLength?: number;
+  /** The default is 6. */
+  yLength?: number;
+  /** NumberLine options for both axes. */
+  axisConfig?: NumberLineOptions;
+  xAxisConfig?: NumberLineOptions;
+  yAxisConfig?: NumberLineOptions;
+  /** A tip at the end of each axis (default true). */
+  tips?: boolean;
+}
+
+/** Manim's `_origin_shift`: the number of an axis that is at the origin of the axes. */
+function originShift(r: readonly [number, number, number]): number {
+  return r[0] > 0 ? r[0] : r[1] < 0 ? r[1] : 0;
+}
+
+/** NumPy's `arange(start, stop, step)`. */
+function arange(start: number, stop: number, step: number): number[] {
+  const n = step > 0 && stop > start ? Math.ceil((stop - start) / step) : 0;
+  return Array.from({ length: n }, (_, i) => start + i * step);
+}
+
+/** Manim's `shift_onto_screen`: moves an edge that is out of the frame onto it. */
+function shiftOntoScreen(mobject: Mobject, buff: number): void {
+  for (const v of [UP, DOWN, LEFT, RIGHT]) {
+    const half = (v[0] === 0 ? FRAME_HEIGHT : FRAME_WIDTH) / 2;
+    const edge = mobject.getCriticalPoint(v);
+    if (edge[0] * v[0] + edge[1] * v[1] > half - buff) mobject.toEdge(v, { buff });
+  }
+}
+
+/** The NumberLine of an axis node: the one that Axes made, while it lives, or a new one (a copy). */
+function axisOf(h: RawMobject, range: readonly [number, number, number]): NumberLineMobject {
+  const w = wrap(h);
+  return w instanceof NumberLineMobject ? w : new NumberLineMobject(h, range);
+}
+
+/** Two number lines: Manim's `Axes`. Its submobjects are the x axis and the y axis. */
+export class AxesMobject extends Mobject {
+  readonly xRange: readonly [number, number, number];
+  readonly yRange: readonly [number, number, number];
+  /** The x axis (Manim `x_axis`). */
+  readonly xAxis: NumberLineMobject;
+  /** The y axis (Manim `y_axis`). */
+  readonly yAxis: NumberLineMobject;
+
+  /** `handle` is a new node whose two children are new axes. */
+  constructor(
+    handle: RawMobject,
+    xRange: readonly [number, number, number],
+    yRange: readonly [number, number, number],
+  ) {
+    super(handle);
+    this.xRange = xRange;
+    this.yRange = yRange;
+    const [x, y] = handle.children();
+    if (x === undefined || y === undefined) wrong("Axes", "the axes have lost an axis");
+    this.xAxis = axisOf(x, xRange);
+    this.yAxis = axisOf(y, yRange);
+  }
+  override copy(): AxesMobject {
+    return new AxesMobject(raw(this).copy(), this.xRange, this.yRange);
+  }
+  getXAxis(): NumberLineMobject {
+    return this.xAxis;
+  }
+  getYAxis(): NumberLineMobject {
+    return this.yAxis;
+  }
+  /** The point of the coordinates (0, 0), or of the nearest corner when 0 is out of range. */
+  getOrigin(): Point {
+    return this.coordsToPoint(0, 0);
+  }
+  /** The point of the coordinates `(x, y)` (Manim `coords_to_point`). */
+  coordsToPoint(x: number, y: number): Point {
+    const xAxis = this.xAxis;
+    const origin = xAxis.n2p(originShift(this.xRange));
+    return add(xAxis.n2p(x), sub(this.yAxis.n2p(y), origin));
+  }
+  c2p(x: number, y: number): Point {
+    return this.coordsToPoint(x, y);
+  }
+  /** The coordinates of `point` (Manim `point_to_coords`). */
+  pointToCoords(point: Point): [number, number] {
+    return [this.xAxis.p2n(point), this.yAxis.p2n(point)];
+  }
+  p2c(point: Point): [number, number] {
+    return this.pointToCoords(point);
+  }
+  /** The graph of `f` (Manim `plot`): a smooth curve through samples of `f`, 10 for each
+   * step of `xRange` (or every `xRange[2]` with a step). */
+  plot(f: (x: number) => number, opts: { xRange?: Range; color?: Color; strokeWidth?: number } = {}): Mobject {
+    const t: [number, number, number] = [...this.xRange];
+    const r = opts.xRange;
+    if (r !== undefined) {
+      t[0] = r[0];
+      t[1] = r[1];
+      if (r[2] !== undefined) t[2] = r[2];
+    }
+    if (r === undefined || r.length < 3) t[2] /= 10;
+    const samples = [...arange(t[0], t[1], t[2]), t[1]].map((x) => this.c2p(x, f(x)));
+    const graph = Polyline(samples).setPointsSmoothly(samples);
+    if (opts.color !== undefined) graph.setColor(opts.color);
+    if (opts.strokeWidth !== undefined) graph.setStroke({ width: opts.strokeWidth });
+    return graph;
+  }
+  /** A label at the right end of the x axis (Manim `get_x_axis_label`): a string is a `MathTex`. */
+  getXAxisLabel(
+    label: string | number | Mobject,
+    opts: { edge?: Point; direction?: Point; buff?: number } = {},
+  ): Mobject {
+    return axisLabel(label, this.xAxis, opts.edge ?? UR, opts.direction ?? UR, opts.buff ?? SMALL_BUFF);
+  }
+  /** A label at the top of the y axis (Manim `get_y_axis_label`). */
+  getYAxisLabel(
+    label: string | number | Mobject,
+    opts: { edge?: Point; direction?: Point; buff?: number } = {},
+  ): Mobject {
+    return axisLabel(label, this.yAxis, opts.edge ?? UR, opts.direction ?? [1, 0.5], opts.buff ?? SMALL_BUFF);
+  }
+  /** Both labels, as a VGroup (Manim `get_axis_labels`). */
+  getAxisLabels(xLabel: string | number | Mobject = "x", yLabel: string | number | Mobject = "y"): Mobject {
+    return VGroup(this.getXAxisLabel(xLabel), this.getYAxisLabel(yLabel));
+  }
+}
+
+function axisLabel(
+  label: string | number | Mobject,
+  axis: Mobject,
+  edge: Point,
+  direction: Point,
+  buff: number,
+): Mobject {
+  const mobject = label instanceof Mobject ? label : MathTex(String(label));
+  mobject.nextTo(axis.getEdgeCenter(edge), direction, { buff });
+  shiftOntoScreen(mobject, MED_SMALL_BUFF);
+  return mobject;
+}
+
+/** Axes as a type: what Axes returns. */
+export type Axes = AxesMobject;
+
+/** Two number lines that cross at the origin (Manim `Axes`): `Axes({ xRange: [0, 10, 1], yRange: [0, 100, 10] })`. */
+export function Axes(opts: AxesOptions = {}): AxesMobject {
+  const xRange = fullRange(opts.xRange ?? [-7, 7, 1]);
+  const yRange = fullRange(opts.yRange ?? [-4, 4, 1]);
+  const common: NumberLineOptions = { includeTip: opts.tips ?? true, numbersToExclude: [0], ...opts.axisConfig };
+  const axis = (range: [number, number, number], own: NumberLineOptions, length: number): NumberLineMobject => {
+    const line = NumberLine({ ...common, ...own, xRange: range, length, excludeOriginTick: true });
+    return line.shift(mul(line.n2p(originShift(range)), -1));
+  };
+  const xAxis = axis(xRange, { ...opts.xAxisConfig }, opts.xLength ?? 12);
+  const yAxis = axis(yRange, { rotation: PI / 2, labelDirection: LEFT, ...opts.yAxisConfig }, opts.yLength ?? 6);
+  const axes = new AxesMobject(engine.vGroup([raw(xAxis), raw(yAxis)]), xRange, yRange);
+  return axes.shift(mul(axes.c2p((xRange[0] + xRange[1]) / 2, (yRange[0] + yRange[1]) / 2), -1));
+}
+
 /** Rebuilt by `make` on every frame. */
 export function alwaysRedraw(make: () => Mobject): Mobject {
   const id = register(() => {

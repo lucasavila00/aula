@@ -154,11 +154,32 @@ interface engine {
     font-size: func() -> f64;
     /// Runs JS function `f` (dt) on every frame; with `call-now`, once now with dt 0.
     add-updater: func(f: u32, call-now: bool) -> result<_, diagnostic>;
+    /// Removes the node's own updaters that `add-updater` added with JS function `f`.
+    remove-updater: func(f: u32);
     clear-updaters: func();
     has-updaters: func() -> bool;
     update: func(dt: f64) -> result<_, diagnostic>;
     suspend-updating: func();
     resume-updating: func();
+    /// A copy kept as the node's target (Manim `generate_target`).
+    generate-target: func() -> mobject;
+    target: func() -> option<mobject>;
+    set-target: func(target: borrow<mobject>);
+    /// Keeps a copy of the node (Manim `save_state`).
+    save-state: func();
+    /// Becomes the copy that `save-state` kept.
+    restore: func() -> result<_, diagnostic>;
+    /// The value of a number (`decimal-number`).
+    get-value: func() -> result<f64, diagnostic>;
+    set-value: func(value: f64) -> result<_, diagnostic>;
+    /// The own control points, four for each curve (Manim `points`).
+    get-points: func() -> list<point>;
+    /// The own path from control points, four for each curve; the style stays.
+    set-points: func(points: list<point>) -> result<_, diagnostic>;
+    /// The own path becomes a smooth curve through the points; the style stays.
+    set-points-smoothly: func(points: list<point>) -> result<_, diagnostic>;
+    /// A tip at the end (an arrow) or at the start (Manim `add_tip`).
+    add-tip: func(tip-length: f64, tip-width: f64, at-start: bool) -> result<_, diagnostic>;
   }
 
   /// One animation, played once.
@@ -253,7 +274,46 @@ interface engine {
   vector: func(direction: point, options: arrow-options) -> result<mobject, diagnostic>;
   background-rectangle: func(m: borrow<mobject>, color: color, fill-opacity: f64, buff: f64) -> result<mobject, diagnostic>;
   surrounding-rectangle: func(m: borrow<mobject>, color: color, buff: f64) -> result<mobject, diagnostic>;
-  brace: func(m: borrow<mobject>, direction: point) -> result<mobject, diagnostic>;
+  brace: func(m: borrow<mobject>, direction: point, buff: f64) -> result<mobject, diagnostic>;
+  /// The format of `decimal-number` (Manim `DecimalNumber`'s keyword arguments).
+  record number-settings {
+    num-decimal-places: u32,
+    include-sign: bool,
+    group-with-commas: bool,
+    unit: option<string>,
+    edge-to-fix: point,
+    font-size: f64,
+    color: color,
+  }
+  /// A number in the house font, one glyph child per character.
+  decimal-number: func(value: f64, settings: number-settings) -> result<mobject, diagnostic>;
+  /// The settings of `number-line` (Manim `NumberLine`'s keyword arguments).
+  record number-line-settings {
+    x-range: tuple<f64, f64, f64>,
+    length: option<f64>,
+    unit-size: f64,
+    include-ticks: bool,
+    tick-size: f64,
+    numbers-with-elongated-ticks: list<f64>,
+    longer-tick-multiple: f64,
+    exclude-origin-tick: bool,
+    rotation: f64,
+    stroke-width: f64,
+    color: color,
+    include-tip: bool,
+    tip-width: f64,
+    tip-height: f64,
+    include-numbers: bool,
+    font-size: f64,
+    label-direction: point,
+    line-to-number-buff: f64,
+    num-decimal-places: u32,
+    numbers-to-exclude: list<f64>,
+    numbers-to-include: option<list<f64>>,
+  }
+  /// A number line: its own path is the line; its children are the ticks, the numbers and
+  /// the tip (when asked).
+  number-line: func(settings: number-line-settings) -> result<mobject, diagnostic>;
   /// Rebuilt by JS function `make` on every frame (and once now).
   always-redraw: func(make: u32) -> result<mobject, diagnostic>;
   /// The Mobject that a `call-redraw` made.
@@ -262,6 +322,11 @@ interface engine {
   // animations
   animate-to: func(m: borrow<mobject>, target: borrow<mobject>) -> animation;
   transform: func(m: borrow<mobject>, target: borrow<mobject>) -> animation;
+  transform-from-copy: func(source: borrow<mobject>, target: borrow<mobject>) -> animation;
+  /// Morphs `m` into its target; an error when it has none.
+  move-to-target: func(m: borrow<mobject>) -> result<animation, diagnostic>;
+  /// Morphs `m` back into its saved state; an error when it has none.
+  restore: func(m: borrow<mobject>) -> result<animation, diagnostic>;
   replacement-transform: func(m: borrow<mobject>, target: borrow<mobject>) -> animation;
   fade-in: func(m: borrow<mobject>) -> animation;
   fade-out: func(m: borrow<mobject>) -> animation;

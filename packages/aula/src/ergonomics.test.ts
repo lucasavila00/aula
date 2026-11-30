@@ -55,6 +55,23 @@ test("each node has one Mobject, so === compares nodes", () => {
   expect(formula.indexOfPart(formula.getPartByTex("b") ?? formula)).toMatchInlineSnapshot(`2`);
 });
 
+test("targets and the axes of Axes keep one Mobject per node", () => {
+  const dot = m.Dot();
+  const made = dot.generateTarget();
+  const axes = m.Axes();
+  expect({
+    target: made === dot.target,
+    xAxis: axes.xAxis === axes[0],
+    yAxis: axes.yAxis === axes[1],
+  }).toMatchInlineSnapshot(`
+    {
+      "target": true,
+      "xAxis": true,
+      "yAxis": true,
+    }
+  `);
+});
+
 test("a group indexes, counts and iterates its submobjects", () => {
   const dots = [m.Dot([0, 0]), m.Dot([1, 0]), m.Dot([2, 0])];
   const group = m.VGroup(...dots);
