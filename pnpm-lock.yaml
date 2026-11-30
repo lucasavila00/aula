@@ -65,6 +65,9 @@ importers:
       '@beff/lonim':
         specifier: workspace:*
         version: link:../lonim
+      '@beff/lonim-method':
+        specifier: workspace:*
+        version: link:../lonim-method
 
   packages/example-videos:
     dependencies:
@@ -147,6 +150,12 @@ importers:
       phonemizer:
         specifier: ^1.2.1
         version: 1.2.1
+
+  packages/lonim-method:
+    dependencies:
+      '@beff/lonim':
+        specifier: workspace:*
+        version: link:../lonim
 
   packages/lonim-narration:
     dependencies:

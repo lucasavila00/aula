@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@beff/lonim": "workspace:*"
+    "@beff/lonim": "workspace:*",
+    "@beff/lonim-method": "workspace:*"
   }
 }

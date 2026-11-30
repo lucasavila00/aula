@@ -216,6 +216,38 @@
       "rules": {
         "no-restricted-globals": "off"
       }
+    },
+    {
+      "files": [
+        "packages/lonim/**/*.ts",
+        "packages/lonim-cli/**/*.ts",
+        "packages/lonim-narration/**/*.ts",
+        "packages/lonim-app/**/*.ts",
+        "packages/lonim-web-node/**/*.ts",
+        "packages/lonim-web-pages/**/*.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@beff/lonim-method",
+                "message": "The core never imports the framework (@beff/lonim-method): dependencies go project -> framework -> core."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "**/lonim-method/**",
+                  "@beff/lonim-method/*"
+                ],
+                "message": "The core never imports the framework (@beff/lonim-method): dependencies go project -> framework -> core."
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

@@ -1,0 +1,57 @@
+# Review
+
+The lonim method has two reviews: the text review (step 2 of [SKILL.md](SKILL.md)), before any animation code, and the picture review (step 7), on the preview stills. [RULES.md](RULES.md) has the rules that the reviews apply.
+
+## The reviewer
+
+- The reviewer is a new agent, with a new context, in each round. It did not write the text or the pictures.
+- The reviewer edits nothing. It reads, and it gives a verdict.
+- The coordinator gives the reviewer only these: this file, RULES.md, the project guide and the extra rubric items of the project, the sources, and the command output or the preview folder. The coordinator does not tell the reviewer what to find.
+
+## Blocking and polish
+
+A **blocking** finding stops the video until it is fixed:
+
+- a claim that is wrong, that has no source, or that lost its attribution;
+- a mechanism that is absent or misleading;
+- key content that a viewer cannot read;
+- an item that the project skill adds as blocking.
+
+A **polish** finding does not block: a late motion, a bad transition, a small overlap, a leftover, a label that almost does not fit. The reviewer reports it. The polish step fixes it when the fix is cheap.
+
+When you do not know if a finding is blocking, ask: "Does the viewer learn something false, or not learn the mechanism?" If yes, it is blocking.
+
+## Each finding
+
+Each finding has:
+
+1. the address `<chapter file>:<line>`, as the commands print it;
+2. the rule, by its section and number in RULES.md (for example, "Pictures 4"), or the rubric item;
+3. **blocking** or **polish** (the picture review), or only the change (the text review, where each finding blocks);
+4. the change, in one sentence: what to write or draw in its place.
+
+A finding that is a matter of taste, with no rule, is not a finding.
+
+## The text review
+
+Read the output of `lonim script <project>` and `lonim timeline <project>`, and the sources. Do not open the chapter modules: the text must work as the commands print it.
+
+1. **Script against the sources.** For each paragraph, read its sources. Is each claim, number, date and name in a source, with nothing added? Is the attribution kept (Scripts 3)? Do open questions stay open (Scripts 4)? Is it written for the ear (Scripts 5)?
+2. **Each paragraph:**
+   1. Is the mechanism correct and faithful to the narration?
+   2. Does the picture of the notes show the mechanism with no text (Storyboards 4)?
+   3. Does it use the metaphor of the chapter?
+   4. Is a note a slide (Storyboards 3, Pictures 12)?
+   5. Can the kit or `m` build it, and can a viewer read it at 480p?
+3. **The video:** Is the frame correct (Scripts 9)? Does the recap only repeat (Scripts 10)? Does each symbol, word and colour keep one meaning (Storyboards 5)?
+4. **Verdict:** `PASS`, or the list of findings.
+
+## The picture review
+
+Read the folder of `lonim preview <project> <folder>`. Each chapter folder has `moves.md`, the stills (`stills/`), and the contact sheets (`stills/sheet-*.jpg`, `motion/sheet-*.jpg`).
+
+1. **Look first, with no narration.** Look at the contact sheets of each chapter before you read `moves.md` or the script. Write, for each chapter, what it shows in three sentences or fewer. This is the sound-off test (Storyboards 4).
+2. **Compare.** Read `moves.md` (the line, the second and the note of each still) and RULES.md. For each move: Does the picture agree with its note? Is something crowded, unreadable, a slide, a leftover, or not the metaphor? Does the picture obey its own arithmetic (Pictures 5)?
+3. **Verdict:** no blocking finding, or the list of findings. Mark each finding blocking or polish.
+
+Teaching value is first. Polish is second and never blocks a video.

@@ -197,14 +197,18 @@ export interface Finding {
 export type Check = (p: CheckedParagraph, chapter: CheckedChapter) => Finding[];
 ```
 
-The paragraph is a `CheckedParagraph`: its place, its index, its says and its moves. The chapter is a `CheckedChapter`: its text, its number and the number of chapters. A finding is a message that says the fix. The example kit wraps `paragraph` with notes about the paragraph. The check is a pure function of data, so a kit test calls `findings` with no chapter and no engine:
+The paragraph is a `CheckedParagraph`: its place, its index, its says and its moves. The chapter is a `CheckedChapter`: its text, its number and the number of chapters. A finding is a message that says the fix.
 
-<!-- snippet: packages/example-kit/editorial.ts#ParagraphNotes,paragraph -->
+### The paragraph of the method
+
+The framework package `@beff/lonim-method` has one set of editorial rules, with the steps of [its skill](../packages/lonim-method/SKILL.md) and [its rules](../packages/lonim-method/RULES.md). Its `paragraph` takes the notes of the paragraph:
+
+<!-- snippet: packages/lonim-method/src/index.ts#ParagraphNotes,paragraph -->
 ```ts
 /** The notes of one paragraph. */
 export interface ParagraphNotes {
-  /** Files that support it (paths from the workspace root), or `["recap"]` for a paragraph
-   * that only repeats earlier ones. */
+  /** The sources that support it, in the form that the project gives them (for example, paths
+   * from the workspace root), or `["recap"]` for a paragraph that only repeats earlier ones. */
   sources: readonly string[];
   /** What the viewer must understand, in one sentence. */
   mechanism: string;
@@ -212,21 +216,37 @@ export interface ParagraphNotes {
   labels: readonly string[];
 }
 
-/** A paragraph with its notes. Each broken rule is a warning at the paragraph's line. */
-export function paragraph(notes: ParagraphNotes): Row {
-  return row((p, chapter) => findings(p, chapter, notes));
+/** A paragraph with its notes: a core paragraph row. Each finding is a warning at the
+ * paragraph's line. The default check is `findings`. A kit gives its own check to add or remove
+ * findings: `paragraph(notes, (p, chapter) => [...findings(p, chapter, notes), ...mine(p)])`. */
+export function paragraph(notes: ParagraphNotes, check: Check = (p, chapter) => findings(p, chapter, notes)): Row {
+  return row(check);
 }
 ```
 
-A chapter writes `kit.paragraph({ sources, mechanism, labels })` in place of `paragraph()`. The check of the example kit gives these warnings:
+A chapter writes `paragraph({ sources, mechanism, labels })` in place of the core `paragraph()`. The default check, `findings`, gives these warnings:
 
 - The paragraph has no mechanism.
-- The paragraph has no sources. Give file paths, or `["recap"]`.
+- The paragraph has no sources. Give its sources, or `["recap"]`.
 - A label has more than three words.
 - A label repeats three consecutive words of the narration.
 - A note uses slide words, for example "bullet", "caption" or "text appears".
 - A note draws something dashed, and no label says whose view it is.
 - The project does not end with a recap paragraph (`sources: ["recap"]`).
+
+### Add domain checks to the paragraph
+
+A kit adds its own rules in code. It exports its own `paragraph`, which gives the method's `paragraph` a check. The check calls `findings` and adds findings, or removes them. The method has no settings. The example kit adds its accounting rule:
+
+<!-- snippet: packages/example-kit/paragraph.ts#paragraph -->
+```ts
+/** A paragraph with its notes: the method's checks and the accounting rule. */
+export function paragraph(notes: ParagraphNotes): Row {
+  return row(notes, (p, chapter) => [...findings(p, chapter, notes), ...accounting(p)]);
+}
+```
+
+A chapter of the example videos writes `kit.paragraph({ sources, mechanism, labels })`. The check is a pure function of data, so a kit test reads a chapter with `readChapter` and no narration.
 
 ## Themes
 

@@ -1,13 +1,21 @@
-/** The editorial rules of the example videos: each paragraph names its sources, the one
- * mechanism the viewer must understand and the labels that may be on screen. lonim knows
- * none of this: `paragraph` returns a paragraph row whose check returns each broken rule as a
- * finding with a message that says the fix, which `lonim check` prints. */
-import { paragraph as row, type CheckedChapter, type CheckedParagraph, type Finding, type Row } from "@beff/lonim";
+/** The checks of the lonim method: each paragraph names its sources, the one mechanism that the
+ * viewer must understand and the labels that may be on screen. RULES.md tags these rules
+ * [check]. The core never imports this package: `paragraph` returns a core paragraph row whose
+ * check returns each broken rule as a finding with a message that says the fix, which
+ * `lonim check` prints. */
+import {
+  paragraph as row,
+  type Check,
+  type CheckedChapter,
+  type CheckedParagraph,
+  type Finding,
+  type Row,
+} from "@beff/lonim";
 
 /** The notes of one paragraph. */
 export interface ParagraphNotes {
-  /** Files that support it (paths from the workspace root), or `["recap"]` for a paragraph
-   * that only repeats earlier ones. */
+  /** The sources that support it, in the form that the project gives them (for example, paths
+   * from the workspace root), or `["recap"]` for a paragraph that only repeats earlier ones. */
   sources: readonly string[];
   /** What the viewer must understand, in one sentence. */
   mechanism: string;
@@ -16,11 +24,11 @@ export interface ParagraphNotes {
 }
 
 /** The most words of one label. */
-export const MAX_LABEL_WORDS = 3;
+const MAX_LABEL_WORDS = 3;
 /** Consecutive narration words that make a label an echo. */
 const ECHO_WORDS = 3;
-/** Storyboard words that describe a slide, not a picture. */
-export const SLIDE_WORDS = [
+/** Storyboard words that describe a slide or a symbolic prop, not a picture. */
+const SLIDE_WORDS = [
   "bullet",
   "caption",
   "text appears",
@@ -58,7 +66,7 @@ function words(text: string): string[] {
 }
 
 /** True if the label repeats three or more consecutive words of the narration. */
-export function echoes(label: string, narration: string): boolean {
+function echoes(label: string, narration: string): boolean {
   const tokens = words(label);
   const spoken = ` ${words(narration).join(" ")} `;
   for (let i = 0; i + ECHO_WORDS <= tokens.length; i++) {
@@ -68,7 +76,7 @@ export function echoes(label: string, narration: string): boolean {
 }
 
 /** True if the label says whose view a dashed shape is ("Smith's view", "IMF forecast"). */
-export function isAttribution(label: string): boolean {
+function isAttribution(label: string): boolean {
   const lower = label.toLowerCase();
   return (
     ATTRIBUTION_WORDS.some((w) => lower.includes(w)) ||
@@ -78,7 +86,8 @@ export function isAttribution(label: string): boolean {
 
 const quote = (s: string): string => JSON.stringify(s);
 
-/** The broken rules of paragraph `p` of the complete chapter text `chapter`. */
+/** The broken rules of paragraph `p` of the complete chapter text `chapter`. A kit that adds
+ * its own rules calls it and adds its findings (refer to `paragraph`). */
 export function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: ParagraphNotes): Finding[] {
   const out: Finding[] = [];
   const add = (message: string, at = p.place): void => {
@@ -86,7 +95,7 @@ export function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: Pa
   };
   if (notes.mechanism.trim() === "")
     add("the paragraph has no mechanism: name the one mechanism that the viewer must understand");
-  if (notes.sources.length === 0) add('the paragraph has no sources (give file paths, or ["recap"])');
+  if (notes.sources.length === 0) add('the paragraph has no sources (give its sources, or ["recap"])');
   const spoken = chapter.paragraphs.flatMap((q) => q.says.map((say) => say.text)).join(" ");
   for (const label of notes.labels) {
     if (label.split(/\s+/).filter(Boolean).length > MAX_LABEL_WORDS)
@@ -107,7 +116,9 @@ export function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: Pa
   return out;
 }
 
-/** A paragraph with its notes. Each broken rule is a warning at the paragraph's line. */
-export function paragraph(notes: ParagraphNotes): Row {
-  return row((p, chapter) => findings(p, chapter, notes));
+/** A paragraph with its notes: a core paragraph row. Each finding is a warning at the
+ * paragraph's line. The default check is `findings`. A kit gives its own check to add or remove
+ * findings: `paragraph(notes, (p, chapter) => [...findings(p, chapter, notes), ...mine(p)])`. */
+export function paragraph(notes: ParagraphNotes, check: Check = (p, chapter) => findings(p, chapter, notes)): Row {
+  return row(check);
 }

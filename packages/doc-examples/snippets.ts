@@ -14,6 +14,10 @@ export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 export const PAGES = [
   "README.md",
   "packages/lonim/GUIDE.md",
+  "packages/lonim-method/README.md",
+  "packages/lonim-method/SKILL.md",
+  "packages/lonim-method/RULES.md",
+  "packages/lonim-method/REVIEW.md",
   ...readdirSync(path.join(ROOT, "docs"))
     .filter((f) => f.endsWith(".md"))
     .map((f) => `docs/${f}`),
