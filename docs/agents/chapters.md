@@ -51,7 +51,7 @@ The module has imports, plain constants (source paths, numbers) and one `export 
 ## How aula runs a chapter
 
 1. aula calls `rows` to read the chapter. Each call makes new objects and must return the same rows.
-2. To read the text (`script`, `timeline`, the text rules of `check`, `narrate`, the web app), aula uses the rows and calls no move.
+2. To read the text (`script`, `timeline`, the text rules of `check`, the narration, the web app), aula uses the rows and calls no move.
 3. To make the picture (`check`, `preview`, `render`), aula then calls the moves in list order, each on the first word of its `say`.
 
 ## The title card, the chapter cards and the docked heading
@@ -114,7 +114,7 @@ The narration is the clock. You do not write times.
 - Each paragraph changes the picture: it has a minimum of one `show`.
 - The moves of one paragraph start a minimum of 1.2 seconds apart, so that each change is seen. To get more time between two moves, put more words between them.
 - The start of a chapter is not empty. The screen holds for a 1.4-second lead-in, then the heading card fades in while the heading is spoken. The card is docked 1.0 second after the heading ends. The first word of the first paragraph comes 1.1 seconds after the heading ends. So the first move starts 0.1 second after the card is docked. If the first word comes before the card is docked, the first move starts when the card is docked.
-- Before narration, `aula check` and `aula timeline` estimate the word times from the text, at approximately 17 characters a second. The estimate adds the same pauses as the narration: 1.7 seconds after the title, 1.1 seconds after a heading and 0.25 second after a paragraph. `aula render` narrates first, then checks again with the real word times. Refer to [Narration](./narration.md#word-timings).
+- `aula check`, `aula preview` and `aula timeline` estimate the word times from the text, at approximately 17 characters a second. The estimate adds the same pauses as the narration: 1.7 seconds after the title, 1.1 seconds after a heading and 0.25 second after a paragraph. `aula render` checks on the estimate, then narrates and draws on the real word times. Refer to [Narration](./narration.md#word-timings).
 
 ## Rules
 

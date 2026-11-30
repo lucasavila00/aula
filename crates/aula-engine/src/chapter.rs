@@ -242,7 +242,7 @@ impl Chapter {
             Diagnostic::error(format!(
                 "the narration is older than the text: chapter {chapter} has no narration"
             ))
-            .hint("run `aula narrate <project>`")
+            .hint("narrate the current text: run the command again")
         };
         let info = meta.chapters.get(chapter).ok_or_else(not_narrated)?;
         let start = info.start_frame.ok_or_else(not_narrated)?;
@@ -749,7 +749,7 @@ fn check_narration(cues: &[Cue], text: &ChapterText, chapter: usize) -> Result<(
         Err(Diagnostic::error(format!(
             "the narration of chapter {chapter} is older than the text ({why})"
         ))
-        .hint("run `aula narrate <project>`"))
+        .hint("narrate the current text: run the command again"))
     };
     if cues.len() != text.paragraphs.len() + 1 {
         return stale(format!(

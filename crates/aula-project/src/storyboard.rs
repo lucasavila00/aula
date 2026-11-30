@@ -116,7 +116,7 @@ pub fn check(texts: &[ChapterText], narration: &Narration) -> Vec<Diagnostic> {
             push(
                 &t.place,
                 "the narration is older than the text".into(),
-                "run `aula narrate <project>`",
+                "narrate the current text: run the command again",
             );
             continue;
         }

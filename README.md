@@ -61,7 +61,7 @@ Tell your coding agent: "Install the aula skill from https://github.com/lucasavi
 - The text of each `say` and `show` is a tagged template on the line of the call, so `grep` gives the script and each finding is a `file:line:col` address.
 - The animation API is Manim CE in camelCase on `m` (`m.<ManimName>`). Refer to [API](./docs/agents/api.md).
 - Diagnostics are messages with the fix, with `--json` for machines. Refer to [CLI](./docs/agents/cli.md#diagnostics).
-- Commands: `check`, `narrate`, `preview`, `render`, `web`, `script`, `timeline`.
+- Commands: `check`, `preview`, `render`, `web`, `script`, `timeline`.
 - Kits are plain TypeScript functions. A kit adds its own checks. aula has no domain components.
 - The production steps are in [SKILL.md](./packages/aula-method/SKILL.md) of `@beff/aula-method`, with [RULES.md](./packages/aula-method/RULES.md) and [REVIEW.md](./packages/aula-method/REVIEW.md).
 

@@ -22,7 +22,7 @@ The page lists the projects of the workspace's entry module. An open move (a `sh
 
 One click builds and plays the video in the page:
 
-- The page narrates the video one chapter at a time, with the same script as `aula narrate`. It keeps each narrated chapter in the browser, so an unchanged chapter is not narrated again.
+- The page narrates the video one chapter at a time, with the same script as `aula render`. It keeps each narrated chapter in the browser, so an unchanged chapter is not narrated again.
 - It plays the whole video as one timeline. A seek into a chapter that is not built makes the page build that chapter next.
 - When the build fails, the page shows the diagnostic with the `file:line:col` of the workspace file, as the CLI does.
 

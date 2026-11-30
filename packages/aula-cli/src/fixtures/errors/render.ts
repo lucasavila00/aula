@@ -31,9 +31,9 @@ const theme: Theme = {
 };
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
 const out: string[] = [];
-const workspace = { root: ROOT, entry: "", cache: "", theme };
+const workspace = { root: ROOT, entry: "", theme };
 for (const chapter of errors.chapters) {
-  const [alone] = projectsOf({ root: ROOT, cache: "" }, [defineProject({ title: "Errors", chapters: [chapter] })]);
+  const [alone] = projectsOf({ root: ROOT }, [defineProject({ title: "Errors", chapters: [chapter] })]);
   if (alone === undefined) throw new Error("no fixture project");
   const read = await chapterText(capabilities, workspace, alone, 1);
   const result =
@@ -45,6 +45,6 @@ for (const chapter of errors.chapters) {
 // An error while the entry module loads names its module line too.
 const entry = fileURLToPath(new URL("../broken/index.ts", import.meta.url));
 // The CLI entry reports it as this does.
-const loaded = await importUserModule(() => loadProjects({ root: ROOT, entry, cache: "", theme }));
+const loaded = await importUserModule(() => loadProjects({ root: ROOT, entry, theme }));
 out.push(loaded._tag === "Right" ? "loaded" : diagnosticsOf(loaded.left, host(ROOT)).map(renderDiagnostic).join("\n"));
 console.log(JSON.stringify(out));

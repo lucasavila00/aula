@@ -32,11 +32,11 @@ and animations; messages name its lines (file:line:col).
 aula check [<project> [<chapter> ...]] [--json]
                                           every check that draws no frames; with no
                                           project, on every project of the workspace
-aula narrate <project>                the narration audio and the word times, in the cache
 aula preview <project> <folder> [<chapter>[:<line>] ...]
                                           pictures for review at 5 fps: per chapter, the
                                           video, stills, contact sheets and moves.md
-aula render <project> <file.mp4>      the final video at 15 fps, and <file>.srt
+aula render <project> <file.mp4>      the final video at 15 fps, narrated in this run,
+                                          and <file>.srt
 aula web [--port N]                   the web app: watch any video in a browser, built while
                                           it plays; also the narration API (POST /speak)
 aula script <project>                 print the narration text with lines
@@ -127,8 +127,6 @@ export async function run(
       const projects = name === undefined ? all : [pickProject(all, name)];
       return commands.check(capabilities, workspace, projects, only, args.flags.has("--json"));
     }
-    case "narrate":
-      return commands.narrate(capabilities, workspace, await project());
     case "preview": {
       const [r, [folder = "", ...only]] = await projectOf(1, Infinity);
       return commands.preview(capabilities, workspace, r, path.resolve(cwd, folder), only);

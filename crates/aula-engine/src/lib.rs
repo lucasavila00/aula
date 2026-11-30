@@ -5,7 +5,7 @@
 //! - [`text`]: [`ChapterText`], the script and storyboard a chapter writes (its text pass).
 //! - [`audit`]: the layout checks that print `LAYOUT` lines.
 //! - [`screen`]: the texts and dashed shapes on screen while each paragraph plays.
-//! - [`narration`]: `narration.meta.json` and the word clock.
+//! - [`narration`]: the narration JSON and the word clock.
 //! - [`theme`]: the chrome: the workspace's [`Theme`] for the chapter card and the docked
 //!   label.
 //!

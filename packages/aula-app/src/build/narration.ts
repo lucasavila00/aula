@@ -1,4 +1,4 @@
-// The narration of one chapter in the app's build, with the pipeline of `aula narrate`
+// The narration of one chapter in the app's build, with the pipeline of `aula render`
 // (@beff/aula-narration's `narrateCues`): the chapter's cues of the engine's narration script;
 // the cues' frames count from the chapter's start. The audio and cues of a chapter are cached,
 // keyed by the chapter's spoken text, so a chapter whose words did not change is not narrated

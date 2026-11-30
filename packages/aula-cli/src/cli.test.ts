@@ -10,7 +10,7 @@ import { defineProject, defineChapter } from "@beff/aula";
 import type { ChapterText } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
-import { userCache, workspaceCache } from "./cache.ts";
+import { userCache } from "./cache.ts";
 import type { FsCapability } from "./capabilities.ts";
 import { subtitles } from "./media.ts";
 import { cueWindow, parseNarration } from "./narration.ts";
@@ -130,9 +130,6 @@ describe("aula CLI", () => {
         "/home/a/.cache/aula",
       ]
     `);
-    expect(workspaceCache("/Users/a/Library/Caches/aula", "/work/videos")).toMatchInlineSnapshot(
-      `"/Users/a/Library/Caches/aula/videos-5498ffac8d92cb45"`,
-    );
   });
 
   test("the workspace is the nearest package.json with an aula field; a project is a slug or an index", async () => {
@@ -144,11 +141,10 @@ describe("aula CLI", () => {
       JSON.stringify({ aula: { entry: "videos/index.ts", theme: "./theme.ts" } }),
     );
     await fs.writeFile(path.join(root, "videos", "package.json"), "{}");
-    const workspace = await findWorkspace(capabilities, path.join(root, "videos"), "/cache/aula");
+    const workspace = await findWorkspace(capabilities, path.join(root, "videos"));
     expect(workspace).toEqual({
       root,
       entry: path.join(root, "videos", "index.ts"),
-      cache: workspaceCache("/cache/aula", root),
       theme: "./theme.ts",
     });
     await fs.rm(root, { recursive: true });
@@ -158,7 +154,6 @@ describe("aula CLI", () => {
     const [project] = projectsOf(workspace, [demo]);
     expect(project?.slug).toBe("demo-two-columns");
     expect(project?.names).toEqual(["title", "01-who-absorbs-the-loss"]);
-    expect(project && path.relative(workspace.cache, project.cache)).toMatchInlineSnapshot(`"demo-two-columns"`);
     expect(project && header(project)).toBe("# Démo: Two Columns\n");
     const projects = projectsOf(workspace, [demo, defineProject({ title: "Other", chapters: [chapter] })]);
     expect(pickProject(projects, "other")).toBe(projects[1]);
@@ -225,19 +220,6 @@ describe("aula CLI", () => {
       ]
     `);
     expect(() => cueWindow(n, 1, 3, 75)).toThrowErrorMatchingInlineSnapshot(`[AulaError: Cue 3 is not in 0-2]`);
-  });
-
-  test("a narration file that is not valid: JSON.parse's error, or one that names the file and the fix", () => {
-    const file = "output/demo/narration.meta.json";
-    expect(() => parseNarration("{", file)).toThrowErrorMatchingInlineSnapshot(
-      `[SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)]`,
-    );
-    expect(() => parseNarration("{}", file)).toThrowErrorMatchingInlineSnapshot(
-      `[AulaError: output/demo/narration.meta.json: #0 (chapters) expected array, received: undefined | #1 (cues) expected array, received: undefined | #2 (duration_seconds) expected number, received: undefined | #3 (sample_rate) expected number, received: undefined]`,
-    );
-    expect(() => parseNarration("{}", file)).toThrow(
-      expect.objectContaining({ hint: "run `aula narrate <project>` to write it again" }),
-    );
   });
 
   test(

@@ -13,8 +13,12 @@ fn texts(t: Vec<ChapterText>) -> Vec<aula_engine::ChapterText> {
 }
 
 fn narration(json: &str) -> Result<Narration, Diagnostic> {
-    Narration::parse(json)
-        .map_err(|e| err(format!("narration.meta.json: {e}"), Some("run `aula narrate <project>`")))
+    Narration::parse(json).map_err(|e| {
+        err(
+            format!("the narration JSON: {e}"),
+            Some("narrate the current text: run the command again"),
+        )
+    })
 }
 
 /// `# title`, then each chapter's script with its chapter lines.
@@ -64,7 +68,7 @@ pub(crate) fn timeline(
                 "the narration is older than the text: it has chapters 1 to {}, and there is no chapter {index}",
                 n.chapters.len().saturating_sub(1)
             ),
-            Some("run `aula narrate <project>`"),
+            Some("narrate the current text: run the command again"),
         ));
     }
     Ok(storyboard::timeline(&n, index, &chapter_text(t)))
