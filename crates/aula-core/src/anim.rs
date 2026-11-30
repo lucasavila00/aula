@@ -68,6 +68,15 @@ impl Stage {
         self.mobjects = restructure(&self.mobjects, std::slice::from_ref(m));
     }
 
+    /// Manim's `Scene.bring_to_back`: moves `ms` to the start, in their order; a parent
+    /// that holds one of them (or any of its members) is split into its other members. An
+    /// object that is not on stage is added at the back.
+    pub fn bring_to_back(&mut self, ms: &[Mob]) {
+        let family: Vec<Mob> = ms.iter().flat_map(Mob::family).collect();
+        let rest = restructure(&self.mobjects, &family);
+        self.mobjects = ms.iter().cloned().chain(rest).collect();
+    }
+
     /// Runs the updaters of every object on stage (Manim `update_mobjects(dt)`).
     pub fn update(&self, dt: f64) {
         for m in self.mobjects.clone() {
@@ -1077,6 +1086,18 @@ mod tests {
         assert!((a.y().abs() - 1.0).abs() < 1e-6, "y {}", a.y());
         anim.0.finish(&mut stage);
         assert!((a.x() - 2.0).abs() < 1e-9 && a.y().abs() < 1e-9);
+    }
+
+    #[test]
+    fn bring_to_back_moves_to_the_start() {
+        let mut stage = Stage::default();
+        let (a, b, c) = (rectangle(1.0, 1.0), rectangle(1.0, 1.0), rectangle(1.0, 1.0));
+        stage.add(&a);
+        stage.add(&b);
+        stage.bring_to_back(std::slice::from_ref(&b));
+        assert_eq!(stage.mobjects, vec![b.clone(), a.clone()]);
+        stage.bring_to_back(&[c.clone(), a.clone()]);
+        assert_eq!(stage.mobjects, vec![c, a, b]);
     }
 
     #[test]

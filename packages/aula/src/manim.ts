@@ -28,6 +28,7 @@ export type {
   StyleOptions,
   TexMatch,
   TexOptions,
+  TrackerBuilder,
 } from "./engine.ts";
 export {
   BLACK,

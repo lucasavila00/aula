@@ -399,6 +399,8 @@ interface engine {
     play: func(place: location, anims: list<borrow<animation>>, run-time: option<f64>) -> result<_, diagnostic>;
     add: func(m: borrow<mobject>) -> result<_, diagnostic>;
     remove: func(m: borrow<mobject>) -> result<_, diagnostic>;
+    /// Moves the objects to the back of the stage, in their order (Manim `bring_to_back`).
+    bring-to-back: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
     wait: func(place: location, seconds: f64) -> result<_, diagnostic>;
     fade-all: func(place: location, keep: list<borrow<mobject>>) -> result<_, diagnostic>;
     canvas: func() -> result<mobject, diagnostic>;
