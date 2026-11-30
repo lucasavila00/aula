@@ -15,19 +15,19 @@ Each command reads the project's modules and writes only to its output folder, `
 | --- | --- |
 | [`build <project>`](#build) | The final video: narrate, check, lint, render and assemble. |
 | [`web [--port N]`](./web.md) | The web app: watch any video in a browser, built while it plays. Also the narration API. |
-| [`validate [--json]`](#validate) | Every check that draws no frames, on all the videos. CI runs it. |
+| [`validate [--json]`](#validate) | Every check that draws no frames, on all the projects. CI runs it. |
 | [`check <project> [--json]`](#check) | The script and storyboard rules. |
 | [`lint <project> [--json] [<chapter> ...]`](#lint) | All chapter code and engine checks, with no frames. |
 | [`script <project>`](#script-storyboard-and-timeline) | The narration, with lines. |
 | [`storyboard <project>`](#script-storyboard-and-timeline) | The storyboard notes, with lines. |
 | [`timeline <project> <chapter>`](#script-storyboard-and-timeline) | Each `say` and move, with its line and second. |
 | [`narrate <project>`](#narrate) | The narration audio and the word timings. |
-| [`render <project> [--frames] [--draft] [<chapter> ...]`](#render) | The chapter videos, then the assembled video. |
+| [`render <project> [--stills] [--draft] [<chapter> ...]`](#render) | The chapter videos, then the assembled video. |
 | [`chapter <project> <chapter> [--line N] [--final]`](#chapter) | Lint and a render of one chapter, with stills. |
 | [`stills <project>`](#stills-sheet-and-review-pack) | One still for each storyboard move. |
 | [`sheet <project>`](#stills-sheet-and-review-pack) | Contact sheets of the stills. |
 | [`review-pack <project> [<chapter>]`](#stills-sheet-and-review-pack) | The files for a reviewer, one folder for each chapter. |
-| [`status [<project>]`](#status) | The stages of each video. |
+| [`status [<project>]`](#status) | The stages of each project. |
 
 ## build
 
@@ -42,7 +42,7 @@ The output is `video.mp4`. Each step prints a line `== <step> (<time> elapsed)`.
 
 ## validate
 
-`validate` runs `check` on each video. When a video has a narration of its current text, it also runs `lint`. It prints the diagnostics, one line for each video (`<slug>: N errors, M warnings, T open moves`) and a total. It fails on an error. Warnings do not make it fail.
+`validate` runs `check` on each project. When a project has a narration of its current text, it also runs `lint`. It prints the diagnostics, one line for each project (`<slug>: N errors, M warnings, T open moves`) and a total. It fails on an error. Warnings do not make it fail.
 
 ## check
 
@@ -77,7 +77,7 @@ It prints the narration length (4 to 6 minutes is a target, not a rule) and the 
 
 - Without `--draft`, it renders at 15 fps into `chapters-15fps/` and writes `video.mp4`.
 - With `--draft`, it renders at 5 fps into `chapters-5fps/` and writes `video-draft.mp4`.
-- With `--frames`, it also saves the stills (refer to [stills](#stills-sheet-and-review-pack)).
+- With `--stills`, it also saves the stills (refer to [stills](#stills-sheet-and-review-pack)).
 - With chapters, it renders only those chapters. The other chapters must exist from an earlier render.
 
 It fails while an engine warning remains.
@@ -88,17 +88,17 @@ It fails while an engine warning remains.
 
 ## stills, sheet and review-pack
 
-- `stills` saves one still for each storyboard move in `frames/`. The file name has the chapter number and the line in the chapter module, for example `s02-L0131.png`.
-- `sheet` makes contact sheets (3 × 3) of the stills in `frames/`.
+- `stills` saves one still for each storyboard move in `stills/`. The file name has the chapter number and the line in the chapter module, for example `s02-L0131.png`.
+- `sheet` makes contact sheets (3 × 3) of the stills in `stills/`.
 - `review-pack` writes `review/<NN>-<chapter>/` for each chapter, or for one chapter: the move stills, the motion sheets, `moves.md` (each still with its line and note), and the chapter's storyboard and script. Give these folders to a reviewer. Refer to [GUIDE.md](../packages/lonim/GUIDE.md#reviewer-rubric).
 
 ## status
 
-`status` prints one row for each video: the number of open moves, and whether it is narrated and rendered. The last column is the next step.
+`status` prints one row for each project: the number of open moves, and whether it is narrated and rendered. The last column is the next step.
 
 ## Locks
 
-`narrate`, `render` and `build` hold a lock for their video (`.cache/lonim/<slug>.lock`). A second command for the same video fails immediately. Narration and frame renders wait for the host-wide heavy lock (`~/.cache/lonim/heavy.lock`), so one heavy job runs on the machine at a time. `lonim web` holds it for one narrated text at a time. A command that waits prints the lock that it waits for. Do not write wait loops around these commands: the locks do the waiting. The operating system releases a lock when its process stops for any reason.
+`narrate`, `render` and `build` hold a lock for their project (`.cache/lonim/<slug>.lock`). A second command for the same project fails immediately. Narration and frame renders wait for the host-wide heavy lock (`~/.cache/lonim/heavy.lock`), so one heavy job runs on the machine at a time. `lonim web` holds it for one narrated text at a time. A command that waits prints the lock that it waits for. Do not write wait loops around these commands: the locks do the waiting. The operating system releases a lock when its process stops for any reason.
 
 ## JSON output
 
@@ -150,7 +150,7 @@ export type ValidateDocument = DiagnosticsDocument & {
 
 ## Outputs
 
-All the output of a video goes to `<output>/<slug>/`:
+All the output of a project goes to `<output>/<slug>/`:
 
 | File | Command |
 | --- | --- |
@@ -158,6 +158,6 @@ All the output of a video goes to `<output>/<slug>/`:
 | `narration.wav`, `narration.meta.json` | `narrate`, `build` |
 | `video.mp4`, `video-draft.mp4`, `subtitles.srt` | `render`, `build` |
 | `chapters-15fps/`, `chapters-5fps/`: one video and one Lottie file for each chapter | `render`, `build` |
-| `frames/` | `stills`, `sheet`, `render --frames` |
+| `stills/` | `stills`, `sheet`, `render --stills` |
 | `polish/<chapter>/` | `chapter` |
 | `review/<NN>-<chapter>/` | `review-pack` |

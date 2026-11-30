@@ -156,7 +156,7 @@ export function localVideos(capabilities: BuildCapabilities): {
   /** One pass over the chapters still to make. */
   const pass = async (slug: string, build: Build): Promise<void> => {
     const project = (await capabilities.workspace.projects()).find((p) => p.slug === slug);
-    if (!project) throw new Error(`the workspace has no video ${slug}`);
+    if (!project) throw new Error(`the workspace has no project ${slug}`);
     const { script, estimate } = project.script();
     build.titles = chapterRanges(script).map(([first]) => (script.cues[first]?.text ?? "").replace(/[.!?]+$/, ""));
     if (build.files.length !== project.chapters) {

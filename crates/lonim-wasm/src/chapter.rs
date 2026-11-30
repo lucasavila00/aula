@@ -248,7 +248,6 @@ impl GuestChapter for ChapterRes {
         self.recording.borrow().frames() as u32
     }
 
-
     fn chapter_seconds(&self) -> f64 {
         self.inner.borrow().chapter_seconds()
     }

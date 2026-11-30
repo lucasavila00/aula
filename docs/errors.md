@@ -200,7 +200,7 @@ error[E-CHAPTER-ROW-IN-MOVE]: say: called while a move runs
 
 ### `E-NARRATION-MISSING`
 
-- Cause: the video has no narration for the chapter.
+- Cause: the project has no narration for the chapter.
 - Fix: run `lonim narrate`.
 
 ### `E-NARRATION-PARSE`

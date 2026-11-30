@@ -1,6 +1,6 @@
 # Kits
 
-A kit is a userspace package of components, a palette and a `theme`. lonim ships no kit: each workspace writes its own. [`packages/example-kit`](../packages/example-kit) is the reference. It has only what the example videos need.
+A kit is a userspace package of components, a palette and a `theme`. lonim ships no kit: each workspace writes its own. [`packages/example-kit`](../packages/example-kit) is the reference. It has only what the example projects need.
 
 A kit imports `m` from `@beff/lonim`, as a chapter does. It exports one namespace object, as `example-kit` exports `kit`:
 
@@ -160,14 +160,20 @@ export function follower(
 
 A kit knows rules that lonim does not know. Report them with these tools:
 
-- `throw new Error(message)` stops the chapter. The diagnostic is `E-JS-ERROR` at the chapter line, with the message and the kit frames. Name the function, the wrong value and the allowed values in the message.
+- `throw new Error(message)` stops the chapter. The diagnostic is `E-JS-ERROR` at the chapter line, with the message and the kit frames. Name the function, the wrong value and the rule in the message. Check only what the types cannot say: TypeScript checks the types of the arguments. For example, a recap must hold its objects in its columns, and each panel must stay readable:
 
-<!-- snippet: packages/example-kit/balance_sheet.ts#checkSide -->
+<!-- snippet: packages/example-kit/recap.ts#columns -->
 ```ts
-function checkSide(side: string, where: string): void {
-  if (!SIDES.includes(side)) {
-    throw new Error(`${where}: unknown side "${side}"; use "a" (assets) or "l" (liabilities)`);
-  }
+const held = columns.reduce((a, c) => a + c, 0);
+if (held !== n) {
+  throw new Error(
+    `${where}: columns [${columns.join(", ")}] hold ${held} objects, but ${n} were given; the column counts must add up to the number of objects`,
+  );
+}
+if (n > 3 || !columns.every((c) => c <= 2)) {
+  throw new Error(
+    `${where}: ${n} objects in columns [${columns.join(", ")}] are too small to read; use at most three objects and at most two per column`,
+  );
 }
 ```
 
@@ -223,7 +229,7 @@ A chapter writes `kit.paragraph({ sources, mechanism, labels })` in place of `pa
 | `W-KIT-LABEL-ECHO` | A label repeats three consecutive words of the narration. |
 | `W-KIT-SLIDE-PATTERN` | A note uses slide words, for example "bullet", "caption" or "text appears". |
 | `W-KIT-UNATTRIBUTED-DASHES` | A note draws something dashed, and no label says whose view it is. |
-| `W-KIT-NO-RECAP` | The video does not end with a recap paragraph (`sources: ["recap"]`). |
+| `W-KIT-NO-RECAP` | The project does not end with a recap paragraph (`sources: ["recap"]`). |
 
 ## Themes
 
@@ -245,12 +251,12 @@ export const theme: m.Theme = {
 };
 ```
 
-Keep one meaning for each colour in all videos. Write the meanings in the palette's doc comment.
+Keep one meaning for each colour in all projects. Write the meanings in the palette's doc comment.
 
 ## Where a component goes
 
-- A picture that only one video uses stays with that video, as an ordinary module that its chapters import.
-- When a second video needs it, move it to the kit, and call it as `kit.<Name>`. Recurring metaphors are kit components. Do not copy them between chapters.
+- A picture that only one project uses stays with that project, as an ordinary module that its chapters import.
+- When a second project needs it, move it to the kit, and call it as `kit.<Name>`. Recurring metaphors are kit components. Do not copy them between chapters.
 - Kit files import other kit files with a relative path (`./palette.ts`).
 - Kit and chapter edits need no compile step.
 

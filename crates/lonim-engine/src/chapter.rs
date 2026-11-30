@@ -146,7 +146,7 @@ pub struct Chapter {
     pub(crate) fps: f64,
     f0: i64,
     chapter_frames: i64,
-    /// Index of this chapter in the video.
+    /// Index of this chapter in the project.
     pub chapter: usize,
     chapter_count: usize,
     frame: i64,
@@ -612,10 +612,7 @@ impl Chapter {
                 let words: Vec<String> =
                     m.family().iter().filter(|p| p.is_text()).map(Mob::text).collect();
                 let name = words.first().cloned().unwrap_or_else(|| m.class_name().to_string());
-                let message = format!(
-                    "{:6.1}s brief: {name:?} visible {shown:.1}s",
-                    self.time(),
-                );
+                let message = format!("{:6.1}s brief: {name:?} visible {shown:.1}s", self.time(),);
                 self.layout.set(format!("brief|{}", m.id()), message);
             }
         }

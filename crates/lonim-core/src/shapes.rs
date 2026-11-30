@@ -93,7 +93,6 @@ pub fn dot(point: P, radius: f64, color: Color) -> Mob {
     circle(radius).move_to(point).set_fill(color, 1.0).set_stroke(color, 0.0, 1.0).named("Dot")
 }
 
-
 /// A straight line from `start` to `end`.
 pub fn line(start: P, end: P) -> Mob {
     shape(Path::polyline(&[start, end], false)).named("Line")
@@ -105,7 +104,6 @@ pub fn cubic_bezier(start: P, h1: P, h2: P, end: P) -> Mob {
     shape(Path::single(Subpath { start, curves: vec![[h1, h2, end]], closed: false }))
         .named("CubicBezier")
 }
-
 
 /// `mobject` cut into `num_dashes` dashes of equal length (Manim `DashedVMobject` with
 /// `dashed_ratio=0.5`). The dashes are the children of a new group and keep the stroke

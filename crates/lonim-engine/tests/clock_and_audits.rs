@@ -96,10 +96,7 @@ fn text_of() -> ChapterText {
 }
 
 /// Runs `between` in the render pass of [`written`] (lint mode unless `sink`).
-fn run(
-    sink: Option<Box<dyn FrameSink>>,
-    between: &dyn Fn(&mut Chapter),
-) -> Chapter {
+fn run(sink: Option<Box<dyn FrameSink>>, between: &dyn Fn(&mut Chapter)) -> Chapter {
     let (s, finished) = run_finish(sink, between);
     finished.unwrap();
     s
@@ -110,11 +107,7 @@ fn run_finish(
     sink: Option<Box<dyn FrameSink>>,
     between: &dyn Fn(&mut Chapter),
 ) -> (Chapter, Result<(), Diagnostic>) {
-    let options = Options {
-        fps: 15.0,
-        lint: sink.is_none(),
-        text: Some(text_with(between)),
-    };
+    let options = Options { fps: 15.0, lint: sink.is_none(), text: Some(text_with(between)) };
     let mut s = Chapter::new(&meta(), 1, theme(), options, sink).unwrap();
     let finished = written(&mut s, between);
     (s, finished)

@@ -472,7 +472,7 @@ async function render(
   >,
   workspace: Workspace,
   project: Project,
-  frames: boolean,
+  withStills: boolean,
   only: readonly string[],
   draft: boolean,
 ): Promise<string> {
@@ -508,7 +508,7 @@ async function render(
   const suffix = draft ? "-draft" : "";
   const final = await assemble(capabilities, n.directory, n.narration, videos, fps, suffix);
   capabilities.log.out(`Saved ${final}`);
-  if (frames)
+  if (withStills)
     await saveStills(capabilities, workspace, project, n, path.join(n.directory, `video-silent${suffix}.mp4`));
   if (warnings > 0) throw new Error(`${String(warnings)} engine warnings: fix them before review`);
   return final;
@@ -529,12 +529,12 @@ export async function renderCommand(
   >,
   workspace: Workspace,
   project: Project,
-  frames: boolean,
+  withStills: boolean,
   only: readonly string[],
   draft: boolean,
 ): Promise<boolean> {
   await withProjectLock(capabilities, project.slug, () =>
-    render(capabilities, workspace, project, frames, only, draft),
+    render(capabilities, workspace, project, withStills, only, draft),
   );
   return true;
 }
@@ -548,7 +548,7 @@ async function saveStills(
   n: Narrated,
   silent: string,
 ): Promise<void> {
-  const folder = path.join(n.directory, "frames");
+  const folder = path.join(n.directory, "stills");
   const times = stillTimes(n.narration, await texts(capabilities, workspace, project));
   await grab(capabilities, silent, times, folder, capabilities.env.parallelism);
   capabilities.log.out(`${String(times.length)} stills in ${folder}`);
@@ -576,9 +576,9 @@ export async function sheet(
   capabilities: Capabilities<FsCapability | LogCapability | RenderCapability>,
   project: Project,
 ): Promise<boolean> {
-  const folder = path.join(project.output, "frames");
+  const folder = path.join(project.output, "stills");
   const frames = await pngs(capabilities, folder);
-  if (frames.length === 0) throw new Error(`No stills in ${folder}; render with --frames first`);
+  if (frames.length === 0) throw new Error(`No stills in ${folder}; run lonim stills first`);
   for (const out of await tile(capabilities, frames, folder, 3, 3)) capabilities.log.out(out);
   return true;
 }
@@ -628,9 +628,9 @@ export async function chapter(
   const times = stillTimes(n.narration, all)
     .filter((still) => still.chapter === index && (cue === null || still.cue === cue))
     .map((still) => ({ name: still.name, seconds: still.seconds - start }));
-  const frames = path.join(work, "frames");
-  const moveStills = await grab(capabilities, video, times, frames, capabilities.env.parallelism);
-  const sheets = await tile(capabilities, moveStills, frames, 3, 3);
+  const folder = path.join(work, "stills");
+  const moveStills = await grab(capabilities, video, times, folder, capabilities.env.parallelism);
+  const sheets = await tile(capabilities, moveStills, folder, 3, 3);
   const motionSheets = await motion(capabilities, video, path.join(work, "motion"), offset);
   printChapter(capabilities, `${name}: ${checked.findings.length === 0 ? "clean" : "warnings"}`, checked.findings);
   capabilities.log.out(`video ${video}`);
@@ -670,11 +670,11 @@ export async function reviewPack(
     const folder = path.join(n.directory, "review", `${String(index).padStart(2, "0")}-${name}`);
     await capabilities.fs.rm(folder, { recursive: true, force: true });
     const mine = stillsOfAll.filter((still) => still.chapter === index);
-    const frames = await grab(capabilities, video, mine, path.join(folder, "frames"), capabilities.env.parallelism);
-    await tile(capabilities, frames, path.join(folder, "frames"), 3, 3);
+    const moveStills = await grab(capabilities, video, mine, path.join(folder, "stills"), capabilities.env.parallelism);
+    await tile(capabilities, moveStills, path.join(folder, "stills"), 3, 3);
     await motion(capabilities, video, path.join(folder, "motion"), 0, [start, length]);
     const moves = mine
-      .map((still) => `- frames/${still.name}.png ${still.place ? placeText(still.place) : ""}: ${still.note}\n`)
+      .map((still) => `- stills/${still.name}.png ${still.place ? placeText(still.place) : ""}: ${still.note}\n`)
       .join("");
     await capabilities.fs.writeFile(path.join(folder, "moves.md"), moves);
     const text = all[index - 1];

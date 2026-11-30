@@ -1024,7 +1024,7 @@ export interface CheckedParagraph extends RawParagraphText {
 }
 
 /** The chapter's text, for a kit check, with the chapter's number (from 1) and the number of
- * chapters of the video. */
+ * chapters of the project. */
 export interface CheckedChapter extends RawChapterText {
   number: number;
   count: number;
@@ -1059,7 +1059,7 @@ export interface Row {
   readonly [ROW]: RowData;
 }
 
-/** The fields of `defineChapter`: one chapter of a video. */
+/** The fields of `defineChapter`: one chapter of a project. */
 export interface ChapterFields {
   /** The `##` heading, spoken first. */
   heading: string;

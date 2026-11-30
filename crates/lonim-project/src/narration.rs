@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
-    /// The video title (the title card).
+    /// The project title (the title card).
     Title,
     /// A chapter heading.
     Heading,
@@ -35,7 +35,7 @@ fn with_stop(text: &str) -> String {
     if text.ends_with(['.', '!', '?']) { text.to_string() } else { format!("{text}.") }
 }
 
-/// The narration script of a video: the title, then for each chapter its heading and the
+/// The narration script of a project: the title, then for each chapter its heading and the
 /// text of each paragraph.
 pub fn script(title: &str, texts: &[ChapterText]) -> Vec<Line> {
     let mut lines = vec![Line { text: with_stop(title), kind: Kind::Title, place: None }];
