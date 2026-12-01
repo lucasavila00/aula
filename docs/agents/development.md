@@ -211,7 +211,7 @@ Edits: `aula web` watches the folders of the files that the page read, also link
 
 The WebGPU narrator runs Kokoro (ONNX, full precision) in a Web Worker through Transformers.js, with the pipeline of `@beff/aula-narration`.
 
-The tiny-voca narrators (the default of the Pages build) have their own pipeline:
+The tiny-voca narrator (the default of the Pages build, with the American English male voice `M2`) has its own pipeline:
 
 - `packages/aula-narration/src/tiny-voca.ts`: the pinned files (`n4ze3m/tiny-voca`, a revision and a SHA-256 for each file), the sentences, one model call for each sentence, and the word times. Each source word is phonemized alone and aligned to the phones of the speech with the fewest edits, because dizione joins short words and changes sounds at word edges in context.
 - `packages/dizione`: the text front end, dizione in plain JavaScript, copied from tiny-voca (Apache-2.0, `NOTICE`). Its data is `phonemizer.gguf` (2.5 MB, committed): the tables, the dictionary and the letter-to-sound model of the GGUF file `gguf/tiny-voca-js.gguf` of the model repository, without the weights of the speech model. `tables.ts` pins the source file and the SHA-256 of the extraction. `pnpm phonemizer-tables` (`packages/dev-scripts/phonemizer-tables.ts`) writes it again. `packages/dev-scripts/phonemizer-tables.test.ts` checks that the committed file is the extraction of the source, and that dizione gives the same phonemes from both for each cue of `projects/`.

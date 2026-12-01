@@ -5,7 +5,7 @@
 // To add a narrator, add one entry to `NARRATORS` and put its key in the order of each build
 // (`ORDER`): the setting shows it with no other change.
 
-import { kokoroId, type Narrator, TINY_VOCA_VOICES, tinyVocaId } from "@beff/aula-narration";
+import { kokoroId, type Narrator, tinyVocaId } from "@beff/aula-narration";
 
 import { hasWebGPU } from "./gpu.ts";
 import { httpNarrator, type PostJson } from "./http.ts";
@@ -59,28 +59,27 @@ const NARRATORS: Readonly<Record<string, NarratorOption>> = Object.fromEntries(
           () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
         ),
     },
-    // tiny-voca runs on WebAssembly, in every browser.
-    ...TINY_VOCA_VOICES.map((voice): NarratorOption => ({
-      key: `tiny-voca-${voice.toLowerCase()}`,
-      label: `tiny-voca ${voice === "F2" ? "(female)" : "(male)"} in this browser`,
+    {
+      key: "tiny-voca-m2",
+      label: "tiny-voca in this browser",
       size: "American English, smaller and faster than Kokoro. Downloads 39 MB one time.",
       available: () => Promise.resolve(null),
-      make: ({ Worker }) =>
+      make: ({ Worker }: NarratorEnv) =>
         workerNarrator(
-          tinyVocaId(voice, "wasm"),
-          () => new Worker(new URL("./tiny-voca-worker.ts", import.meta.url), { type: "module", name: voice }),
+          tinyVocaId("wasm"),
+          () => new Worker(new URL("./tiny-voca-worker.ts", import.meta.url), { type: "module" }),
         ),
-    })),
+    },
   ].map((option) => [option.key, option]),
 );
 
 /** The keys of the narrators of each build, best first. `aula web` speaks with Kokoro on its
  * server (MLX or the CPU) by default. The Pages build speaks with tiny-voca by default: it runs in
- * every browser, with a small download. Its male voice comes first: its model card says that the
- * female voice sounds younger than intended. */
+ * every browser, with a small download. A kept key that is not here (a removed narrator) gives
+ * the default (choice.ts). */
 const ORDER = {
-  server: ["kokoro-server", "kokoro-webgpu", "tiny-voca-m2", "tiny-voca-f2"],
-  pages: ["tiny-voca-m2", "tiny-voca-f2", "kokoro-webgpu"],
+  server: ["kokoro-server", "kokoro-webgpu", "tiny-voca-m2"],
+  pages: ["tiny-voca-m2", "kokoro-webgpu"],
 } as const;
 
 /** The narrators of the build, best first: `server` is true in the build of `aula web`. */
