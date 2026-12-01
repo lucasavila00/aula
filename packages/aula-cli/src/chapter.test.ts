@@ -77,6 +77,7 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
           },
         ],
         "severity": "warning",
+        "source": undefined,
         "stack": [],
       },
     ]

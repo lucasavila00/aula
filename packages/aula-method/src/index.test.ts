@@ -64,10 +64,10 @@ test("each broken rule is a warning", () => {
   );
   expect(diagnostics(broken)).toMatchInlineSnapshot(`
     [
-      "warning line 54: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
-      "warning line 54: the paragraph has no sources (give its sources, or ["recap"])",
-      "warning line 54: slide pattern ("caption"): show it, don't write it",
-      "warning line 54: the video must end with a recap paragraph (sources: ["recap"])",
+      "warning line 56: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
+      "warning line 56: the paragraph has no sources (give its sources, or ["recap"])",
+      "warning line 56: slide pattern ("caption"): show it, don't write it",
+      "warning line 56: the video must end with a recap paragraph (sources: ["recap"])",
     ]
   `);
 });
@@ -91,7 +91,7 @@ test("a kit adds its own findings", () => {
   ]);
   expect(diagnostics(chapter(wrapped, say`The square grows.`, show`the square grows`))).toMatchInlineSnapshot(`
     [
-      "warning line 90: name the unit",
+      "warning line 79: name the unit",
     ]
   `);
 });
@@ -121,8 +121,8 @@ test("a text on screen has at most three words and does not repeat the narration
   });
   expect(diagnostics(texts)).toMatchInlineSnapshot(`
     [
-      "warning line 108: text on screen over 3 words: "one big square of four"; make it shorter",
-      "warning line 108: text on screen repeats the narration: "holds four unit"; use other words",
+      "warning line 97: text on screen over 3 words: "one big square of four"; make it shorter",
+      "warning line 97: text on screen repeats the narration: "holds four unit"; use other words",
     ]
   `);
 });
@@ -142,11 +142,11 @@ test("a dashed shape needs an attribution text near it", () => {
   }).toMatchInlineSnapshot(`
     {
       "far": [
-        "warning line 123: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
+        "warning line 109: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
       ],
       "near": [],
       "other": [
-        "warning line 123: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
+        "warning line 109: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
       ],
     }
   `);
@@ -181,7 +181,7 @@ test("a dashed shape is compared with each attribution text where it is at that 
   }).toMatchInlineSnapshot(`
     {
       "bothTextsFar": [
-        "warning line 159: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
+        "warning line 145: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
       ],
       "sameTextTwice": [],
       "textMovedNear": [],
