@@ -2,6 +2,19 @@
 
 `aula web` speaks the script with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) v1.0 and the British English voice `bf_emma`. The narration is the clock of the chapters.
 
+## Narrators and backends
+
+A narrator is a model and a voice. A backend is how it runs. Every narrator has its own clock (`time`: the word times, with no audio) and its own speech (`speak`), and each place picks the best backend of the narrator:
+
+| Narrator | CLI | Browser |
+| --- | --- | --- |
+| Kokoro v1.0, `bf_emma` | `time`: the duration predictor, on ONNX Runtime on the CPU. `speak`: MLX on Apple Silicon, else ONNX Runtime on the CPU. The `aula web` server uses the same backends. | WebGPU, or the narration API of `aula web`. |
+| [tiny-voca](https://huggingface.co/n4ze3m/tiny-voca), `M2` and `F2` | ONNX Runtime on the CPU (`createTinyVoca` of `@beff/aula-narration/node`). Its `time` is `speak` without the samples. | WebAssembly. |
+
+All backends of one narrator give the same word times. `packages/dev-scripts/same-times.test.ts` proves it for each backend that CI can run: tiny-voca on the CPU and on WebAssembly give equal word times, and Kokoro's duration predictor gives the clock of the full model. MLX and WebGPU do not run in CI.
+
+The CLI commands `preview`, `timeline` and `export` use Kokoro with the voice `bf_emma`. They have no narrator option. `check` uses no narrator: it needs no clock.
+
 ## The script
 
 The narration speaks the title, then for each chapter its heading and its paragraphs. A paragraph is its `say` texts joined with one space. A heading without a final mark ends with a period.

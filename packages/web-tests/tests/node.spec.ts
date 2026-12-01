@@ -93,7 +93,7 @@ test("the narrator setting: the server's narrator by default, and the page keeps
   await expect(setting.locator("label", { hasText: "Kokoro in this browser" })).toContainText(
     "Downloads 330 MB one time.",
   );
-  await expect(other.locator("nav .narrator .note")).toHaveText("The pacing can differ a little from aula preview.");
+  await expect(other.locator("nav .narrator .note")).toBeHidden();
   await webgpu.check();
   await other.reload();
   await expect(webgpu).toBeChecked();

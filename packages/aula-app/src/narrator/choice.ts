@@ -31,13 +31,9 @@ interface NarratorRow {
 /** What the setting shows. */
 export interface NarratorPanel {
   rows: NarratorRow[];
-  /** One short line: the pacing of the chosen narrator can differ from `aula preview`, or no
-   * narrator runs here; "" when there is nothing to say. */
+  /** One short line when no narrator runs here; "" when there is nothing to say. */
   note: string;
 }
-
-/** The note when the chosen narrator is not the reference of `aula preview`. */
-export const NOT_REFERENCE = "The pacing can differ a little from aula preview.";
 
 /** The narrators that the setting can change. */
 export interface NarratorChoice extends ChosenNarrator {
@@ -93,7 +89,7 @@ export function narratorChoice<Env>(
         : [],
     );
     const none = `No narrator runs here: ${all.map(({ option, reason }) => `${option.label} ${reason ?? ""}`).join("; ")}.`;
-    return { rows, note: current === null ? none : current.reference ? "" : NOT_REFERENCE };
+    return { rows, note: current === null ? none : "" };
   };
   const changed = (): void => {
     const to = show;

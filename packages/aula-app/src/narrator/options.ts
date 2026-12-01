@@ -28,9 +28,6 @@ export interface NarratorOption<Env = NarratorEnv> {
   label: string;
   /** What it needs before its first speech: the download, or where it runs. */
   size: string;
-  /** True when it is the reference narrator of `aula preview` and `aula timeline` (Kokoro, ONNX on the CPU, pinned):
-   * its pacing is the same as the pacing of `check`. */
-  reference: boolean;
   /** Null when this browser and this build can run it; else what it needs, after its label
    * ("needs WebGPU (Chrome or Edge)"). */
   available(env: Env): Promise<string | null>;
@@ -46,8 +43,6 @@ const NARRATORS: Readonly<Record<string, NarratorOption>> = Object.fromEntries(
       key: "kokoro-server",
       label: "Kokoro on this computer",
       size: "aula web speaks with MLX or the CPU. No download in the browser.",
-      // The page cannot see the server's backend: MLX on Apple Silicon is not the reference.
-      reference: false,
       available: (env: NarratorEnv) => Promise.resolve(env.server ? null : "needs aula web"),
       make: (env: NarratorEnv) => httpNarrator(env.fetch),
     },
@@ -55,7 +50,6 @@ const NARRATORS: Readonly<Record<string, NarratorOption>> = Object.fromEntries(
       key: "kokoro-webgpu",
       label: "Kokoro in this browser",
       size: "WebGPU. Downloads 330 MB one time.",
-      reference: false,
       available: async (env: NarratorEnv) =>
         (await hasWebGPU(env.navigator)) ? null : "needs WebGPU (Chrome or Edge)",
       make: ({ Worker }: NarratorEnv) =>
@@ -69,7 +63,6 @@ const NARRATORS: Readonly<Record<string, NarratorOption>> = Object.fromEntries(
       key: `tiny-voca-${voice.toLowerCase()}`,
       label: `tiny-voca ${voice === "F2" ? "(female)" : "(male)"} in this browser`,
       size: "American English, smaller and faster than Kokoro. Downloads 39 MB one time.",
-      reference: false,
       available: () => Promise.resolve(null),
       make: ({ Worker }) =>
         workerNarrator(
