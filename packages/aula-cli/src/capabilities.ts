@@ -60,11 +60,11 @@ interface RunResult {
   diagnostics: Diagnostic[];
 }
 
-/** The chapter runner of the workspace (node-engine's runner, bound to the workspace root in cli.ts):
- * reads a chapter or draws it. */
+/** The chapter runner (runner.ts, bound to the working directory in cli.ts): reads a chapter or
+ * draws it. */
 export interface RunnerLike {
-  /** The workspace's projects: its project modules, imported once. Throws Problems. */
-  projects(): Promise<Project[]>;
+  /** The project of `folder` (an absolute path): its `index.ts`, imported once. Throws Problems. */
+  project(folder: string): Promise<Project>;
   chapterText(project: Project, index: number): Promise<RunResult & { text?: ChapterText | undefined }>;
   buildChapter(
     project: Project,

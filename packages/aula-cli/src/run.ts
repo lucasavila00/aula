@@ -16,34 +16,32 @@ import type {
   SpawnCapability,
 } from "./capabilities.ts";
 import * as commands from "./commands.ts";
-import type { Project, Workspace } from "./project.ts";
+import type { Project } from "./project.ts";
 import { wrongArgument } from "./problems.ts";
-import { pickProject } from "./project.ts";
 
 export const USAGE = `\
 aula: storyboard-first narrated aula videos.
 
-A project is a folder projects/<name>/ with index.ts, which exports
-defineProject({ title, theme, chapters }). The workspace is the folder that has
-projects/. <project> is the slug of a project's title, such as first-video.
-<chapter> is a chapter name such as 01-double-the-side (its number
-and the slug of its heading), or title (the title card). Each chapter module holds its script, storyboard notes
-and animations; messages name its lines (file:line:col).
+<folder> is a project folder: it has index.ts, which exports
+defineProject({ title, theme, chapters }). <chapter> is a chapter name such as
+01-double-the-side (its number and the slug of its heading), or title (the
+title card). Each chapter module holds its script, storyboard notes and
+animations; messages name its lines (file:line:col).
 
-aula check [<project> [<chapter> ...]] [--json]
-                                          every check that draws no frames; with no
-                                          project, on every project of the workspace
-aula preview <project> <folder> [<chapter>[:<line>] ...]
+aula check <folder> [<chapter> ...] [--json]
+                                          every check that draws no frames
+aula preview <folder> <out> [<chapter>[:<line>] ...]
                                           pictures for review at 5 fps: per chapter, the
                                           video, stills, contact sheets and moves.md
-aula render <project> <file.mp4>      the final video at 15 fps, narrated in this run,
+aula render <folder> <file.mp4>       the final video at 15 fps, narrated in this run,
                                           and <file>.srt
-aula web [--port N]                   the web app: watch any video in a browser, built while
-                                          it plays; also the narration API (POST /speak)
-aula bundle <project> <file.zip>      the project zip: the project folder, and the
+aula web [<folder>] [--port N]        the web app for each subfolder with index.ts, and the
+                                          folder itself if it has one (default: the current
+                                          folder); also the narration API (POST /speak)
+aula bundle <folder> <file.zip>       the project zip: the project folder, and the
                                           packages it imports, to share or host
-aula script <project>                 print the narration text with lines
-aula timeline <project> [<chapter> ...]
+aula script <folder>                  print the narration text with lines
+aula timeline <folder> [<chapter> ...]
                                           print each say and move with its line, second
                                           and note
 
@@ -89,7 +87,7 @@ const OPTIONS: Readonly<Record<string, readonly string[]>> = {
   web: ["--port"],
 };
 
-/** True for the commands that need no workspace. */
+/** True for the help command. */
 export const isHelp = (command: string | undefined): boolean =>
   command === undefined || command === "help" || command === "-h" || command === "--help";
 
@@ -107,56 +105,51 @@ export async function run(
     | RunnerCapability
     | SpawnCapability
   >,
-  workspace: Workspace,
   cwd: string,
   command: string,
   args: Args,
 ): Promise<boolean> {
-  // The project (first positional) and `min..=max` more positionals.
+  // The project folder (first positional) and `min..=max` more positionals.
   const projectOf = async (min: number, max: number): Promise<[Project, string[]]> => {
-    const [name, ...rest] = args.positional;
-    const projects = await capabilities.runner.projects();
-    if (name === undefined)
-      throw wrongArgument(`missing <project>: use one of [${projects.map((p) => p.slug).join(", ")}]`);
+    const [folder, ...rest] = args.positional;
+    if (folder === undefined) throw wrongArgument("missing <folder>: the project folder, which has index.ts");
     if (rest.length < min || rest.length > max)
       throw wrongArgument("wrong number of arguments", "run `aula help` for the usage");
-    return [pickProject(projects, name), rest];
+    return [await capabilities.runner.project(path.resolve(cwd, folder)), rest];
   };
-  const project = async (): Promise<Project> => (await projectOf(0, 0))[0];
   switch (command) {
     case "check": {
-      const [name, ...only] = args.positional;
-      const all = await capabilities.runner.projects();
-      const projects = name === undefined ? all : [pickProject(all, name)];
-      return commands.check(capabilities, workspace, projects, only, args.flags.has("--json"));
+      const [r, only] = await projectOf(0, Infinity);
+      return commands.check(capabilities, cwd, r, only, args.flags.has("--json"));
     }
     case "preview": {
-      const [r, [folder = "", ...only]] = await projectOf(1, Infinity);
-      return commands.preview(capabilities, workspace, r, path.resolve(cwd, folder), only);
+      const [r, [out = "", ...only]] = await projectOf(1, Infinity);
+      return commands.preview(capabilities, cwd, r, path.resolve(cwd, out), only);
     }
     case "render": {
       const [r, [file = ""]] = await projectOf(1, 1);
-      return commands.render(capabilities, workspace, r, path.resolve(cwd, file));
+      return commands.render(capabilities, cwd, r, path.resolve(cwd, file));
     }
     case "bundle": {
       const [r, [file = ""]] = await projectOf(1, 1);
-      return commands.bundle(capabilities, workspace, r, path.resolve(cwd, file));
+      return commands.bundle(capabilities, r, path.resolve(cwd, file));
     }
     case "script":
-      return commands.script(capabilities, workspace, await project());
+      return commands.script(capabilities, cwd, (await projectOf(0, 0))[0]);
     case "timeline": {
       const [r, only] = await projectOf(0, Infinity);
-      return commands.timeline(capabilities, workspace, r, only);
+      return commands.timeline(capabilities, cwd, r, only);
     }
     default:
       throw wrongArgument(`unknown command ${command}`, "run `aula help` for the commands");
   }
 }
 
-/** The options of `web`: the port. */
-export function webOptions(args: Args): { port: number } {
-  if (args.positional.length) throw wrongArgument("aula web takes no project: the page lists them all");
-  return { port: args.values.get("--port") ?? 0 };
+/** The options of `web`: the folder whose projects it shows (absolute; default `cwd`), and the
+ * port. */
+export function webOptions(cwd: string, args: Args): { root: string; port: number } {
+  if (args.positional.length > 1) throw wrongArgument("aula web takes one folder", "run `aula help` for the usage");
+  return { root: path.resolve(cwd, args.positional[0] ?? "."), port: args.values.get("--port") ?? 0 };
 }
 
 /** The options of `command`. */

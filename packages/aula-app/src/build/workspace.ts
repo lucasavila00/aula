@@ -1,5 +1,5 @@
-// The projects of a tree of files, run in the browser. The tree is one project folder (a project
-// zip: `index.ts` at its root) or a workspace (each `projects/<folder>/index.ts`). Each load
+// The projects of a tree of files, run in the browser: its `index.ts` (a project folder or a
+// project zip), and the `index.ts` of each subfolder. Each load
 // bundles the project modules afresh from the files (@beff/aula-cli's bundle.ts), imports the
 // bundle, and runs the chapters on the engine in this page with the same readChapter and
 // renderChapter as the CLI's runner.
@@ -57,8 +57,8 @@ const propertyOf = (value: unknown, key: string): unknown =>
 /** The module that the page writes: it imports every project module and lists the projects. */
 const LIST = "aula-projects.ts";
 
-/** The projects in `files`, run with `esbuild`: the one project of a project folder (a zip), or
- * every project of a workspace. `player` maps the packages that the page provides (`@beff/aula`
+/** The projects in `files`, run with `esbuild`: the folder's own project and the project of each
+ * subfolder. `player` maps the packages that the page provides (`@beff/aula`
  * and `@beff/aula-method`) to the URLs of their modules. A Left has the error of the workspace's
  * code (a bundle or a module error) as text, at its line; the build shows it. */
 export async function loadProjects(
@@ -69,9 +69,7 @@ export async function loadProjects(
 ): Promise<Either<string, LocalProject[]>> {
   const found = await projectModules(files);
   if (found.length === 0) {
-    throw new Error(
-      "no project here: open a project folder (it has index.ts) or a workspace (it has projects/<name>/index.ts)",
-    );
+    throw new Error("no project here: open a folder that has index.ts, or whose subfolders have index.ts");
   }
   // One bundle for all the projects, so they share one copy of each kit.
   const list = [

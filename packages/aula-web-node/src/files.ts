@@ -12,7 +12,7 @@ export type Events = (url: string, message: (data: string) => void) => void;
 
 const encode = (path: string): string => path.split("/").map(encodeURIComponent).join("/");
 
-/** The workspace of the `aula web` server that serves the page. */
+/** The folder of the `aula web` server that serves the page. */
 export function httpFiles(fetch: Get, events: Events): FilesModule {
   const files: FilesLike = {
     read: async (path) => {

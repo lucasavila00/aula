@@ -66,7 +66,7 @@ export interface CheckProject {
   narrationSeconds: number;
 }
 
-/** `check --json`: the same shape for one project and for all projects. */
+/** `check --json`: `projects` has the one project. */
 export interface CheckDocument {
   diagnostics: DiagnosticJson[];
   projects: CheckProject[];

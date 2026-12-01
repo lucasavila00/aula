@@ -33,7 +33,7 @@ import type { Diagnostic } from "./problems.ts";
 import { diagnosticJson, error, isError, withSources, wrongArgument } from "./problems.ts";
 import { Progress } from "./progress.ts";
 import { projectFiles } from "./project-zip.ts";
-import type { Workspace, Project } from "./project.ts";
+import type { Project } from "./project.ts";
 import { chapterIndex, header } from "./project.ts";
 import { grab, motion, parallel, stillTimes, tile } from "./stills.ts";
 import {
@@ -126,7 +126,7 @@ interface Drawn {
  * the problems that stopped it, and go on. The caller holds the heavy lock around draws. */
 async function drawChapter(
   capabilities: Capabilities<FsCapability | RenderCapability | RunnerCapability>,
-  workspace: Workspace,
+  root: string,
   project: Project,
   index: number,
   narration: Narration,
@@ -138,7 +138,7 @@ async function drawChapter(
     lint: false,
     lottiePath: options === null ? null : options.lottie,
   });
-  const findings = await withSources(capabilities, workspace.root, built.diagnostics);
+  const findings = await withSources(capabilities, root, built.diagnostics);
   const drawn: Drawn = { ok: built.ok, findings, window: null };
   if (!built.ok) return drawn;
   if (options === null) return drawn;
@@ -179,11 +179,11 @@ const emptyText = (file: string): ChapterText => ({
  * finding, counts as empty for the narration, and is not run. */
 async function checkProject(
   capabilities: Capabilities<EngineCapability | FsCapability | RenderCapability | RunnerCapability>,
-  workspace: Workspace,
+  root: string,
   project: Project,
   only: readonly number[] | null,
 ): Promise<Checked> {
-  const { chapters, warnings } = await readChapters(capabilities, workspace, project);
+  const { chapters, warnings } = await readChapters(capabilities, root, project);
   const unloaded = new Map<number, Diagnostic[]>();
   const all = chapters.map((c, i) => {
     if (c._tag === "Right") return c.right;
@@ -196,7 +196,7 @@ async function checkProject(
   const rules = capabilities.engine
     .check(all, n.json)
     .filter((d) => !(d.location?.line === 1 && d.location.col === 0 && empty.has(d.location.file)));
-  const findings = [...warnings, ...(await withSources(capabilities, workspace.root, rules))];
+  const findings = [...warnings, ...(await withSources(capabilities, root, rules))];
   const targets = (only ?? project.names.map((_, i) => i)).filter((i) => !unloaded.has(i));
   const open = openCount(all, targets);
   const result = (): Checked => {
@@ -218,7 +218,7 @@ async function checkProject(
   };
   if (findings.some(isError)) return result();
   // Each chapter reports its own errors.
-  const drawn = await Promise.all(targets.map((index) => drawChapter(capabilities, workspace, project, index, n)));
+  const drawn = await Promise.all(targets.map((index) => drawChapter(capabilities, root, project, index, n)));
   // Kit warnings come from both passes: keep one of each.
   const seen = new Set(findings.map(key));
   for (const d of drawn.flatMap((r) => r.findings)) {
@@ -238,39 +238,31 @@ function printChecked(capabilities: Capabilities<EngineCapability | LogCapabilit
   capabilities.log.out(rowLine(checked.row));
 }
 
-/** `aula check`: every check that draws no frames, on `projects` (on chapters `only` of the
- * one project, when given). */
+/** `aula check`: every check that draws no frames, on `project` (on its chapters `only`, when
+ * given). */
 export async function check(
   capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | RenderCapability | RunnerCapability>,
-  workspace: Workspace,
-  projects: readonly Project[],
+  root: string,
+  project: Project,
   only: readonly string[],
   json: boolean,
 ): Promise<boolean> {
-  const all: Checked[] = [];
-  for (const project of projects) {
-    const indexes = only.length === 0 ? null : only.map((name) => chapterIndex(project.names, name));
-    const checked = await checkProject(capabilities, workspace, project, indexes);
-    if (!json) printChecked(capabilities, checked);
-    all.push(checked);
-  }
+  const indexes = only.length === 0 ? null : only.map((name) => chapterIndex(project.names, name));
+  const checked = await checkProject(capabilities, root, project, indexes);
   if (json) {
-    const doc = {
-      diagnostics: all.flatMap((c) => c.findings.map(diagnosticJson)),
-      projects: all.map((c) => c.row),
-    };
+    const doc = { diagnostics: checked.findings.map(diagnosticJson), projects: [checked.row] };
     capabilities.log.out(sortedJson(doc satisfies CheckDocument));
-  }
-  return all.every((c) => c.row.errors === 0);
+  } else printChecked(capabilities, checked);
+  return checked.row.errors === 0;
 }
 
 /** `aula script`: the narration script with the chapter line of each heading and paragraph. */
 export async function script(
   capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | RunnerCapability>,
-  workspace: Workspace,
+  root: string,
   project: Project,
 ): Promise<boolean> {
-  capabilities.log.write(await scriptView(capabilities, workspace, project));
+  capabilities.log.write(await scriptView(capabilities, root, project));
   return true;
 }
 
@@ -278,18 +270,18 @@ export async function script(
  * (all when none is given) with its line, its second and its note. */
 export async function timeline(
   capabilities: Capabilities<EngineCapability | FsCapability | LogCapability | RunnerCapability>,
-  workspace: Workspace,
+  root: string,
   project: Project,
   only: readonly string[],
 ): Promise<boolean> {
   const indexes =
     only.length === 0 ? project.modules.map((_, i) => i + 1) : only.map((name) => chapterIndex(project.names, name));
   if (indexes.includes(0)) throw wrongArgument("the title card has no timeline: give a chapter name");
-  const all = await texts(capabilities, workspace, project);
+  const all = await texts(capabilities, root, project);
   const n = estimate(capabilities, project, all);
   capabilities.log.write(header(project));
   for (const index of indexes) {
-    const text = await chapterText(capabilities, workspace, project, index);
+    const text = await chapterText(capabilities, root, project, index);
     capabilities.log.out(`\n## ${project.names[index] ?? ""}\nMetaphor: ${text.metaphor}`);
     for (const line of capabilities.engine.timeline(n.json, index, text)) capabilities.log.out(line);
   }
@@ -322,14 +314,14 @@ function targetsOf(project: Project, given: readonly string[]): Target[] {
  * paths it wrote. */
 export async function preview(
   capabilities: Capabilities<Draw>,
-  workspace: Workspace,
+  root: string,
   project: Project,
   folder: string,
   given: readonly string[],
 ): Promise<boolean> {
   const targets = targetsOf(project, given);
   const only = given.length === 0 ? null : [...new Set(targets.map((t) => t.index))];
-  const checked = await checkProject(capabilities, workspace, project, only);
+  const checked = await checkProject(capabilities, root, project, only);
   printChecked(capabilities, checked);
   // A chapter that did not load stops only the preview that draws it.
   const elsewhere = new Set(
@@ -357,7 +349,7 @@ export async function preview(
       parallel(jobs, capabilities.env.parallelism, async (job) => {
         const lottie = path.join(work, `${job.base}.json`);
         const options = { fps: PREVIEW_FPS, video: job.video, lottie, cue: job.cue };
-        const drawn = await drawChapter(capabilities, workspace, project, job.index, n, options);
+        const drawn = await drawChapter(capabilities, root, project, job.index, n, options);
         if (!drawn.ok) stopped.push(...drawn.findings);
         if (drawn.window) windows.set(job.out, drawn.window);
       }),
@@ -410,7 +402,7 @@ export async function preview(
  * `file` with the narration audio, and its subtitles `<file>.srt`. It keeps no narration. */
 export async function render(
   capabilities: Capabilities<Draw | KokoroCapability>,
-  workspace: Workspace,
+  root: string,
   project: Project,
   file: string,
 ): Promise<boolean> {
@@ -418,7 +410,7 @@ export async function render(
   const srt = `${file.slice(0, -".mp4".length)}.srt`;
   const slug = project.slug;
   capabilities.log.out("== check");
-  const checked = await checkProject(capabilities, workspace, project, null);
+  const checked = await checkProject(capabilities, root, project, null);
   const all = checked.texts;
   const open = all.flatMap((t) =>
     openMoves(t).map((m) =>
@@ -428,7 +420,7 @@ export async function render(
       }),
     ),
   );
-  checked.findings.push(...(await withSources(capabilities, workspace.root, open)));
+  checked.findings.push(...(await withSources(capabilities, root, open)));
   checked.row.errors += open.length;
   printChecked(capabilities, checked);
   if (checked.row.errors > 0) {
@@ -454,7 +446,7 @@ export async function render(
           const video = videos[index] ?? "";
           const lottie = path.join(work, `${project.names[index] ?? ""}.json`);
           const output = { fps: RENDER_FPS, video, lottie, cue: null };
-          return drawChapter(capabilities, workspace, project, index, n, output);
+          return drawChapter(capabilities, root, project, index, n, output);
         },
         (index, drawn) => {
           progress.advance();
@@ -480,21 +472,22 @@ export async function render(
 }
 
 /** `aula bundle`: writes `file`, the project zip of `project`: its folder as it is, and
- * `node_modules/<name>/` for each package that it imports (project-zip.ts). It prints the path,
- * the file count and the size. */
+ * `node_modules/<name>/` for each package that it imports (project-zip.ts). The bundle run reads
+ * from the root of the file system, so it finds packages as Node does. It prints the path, the
+ * file count and the size. */
 export async function bundle(
   capabilities: Capabilities<FsCapability | LogCapability>,
-  workspace: Workspace,
   project: Project,
   file: string,
 ): Promise<boolean> {
   if (!file.endsWith(".zip")) throw new Error(`the zip path must end in .zip: ${file}`);
-  const folder = path.relative(workspace.root, project.folder).split(path.sep).join("/");
+  const root = path.parse(project.folder).root;
+  const folder = path.relative(root, project.folder).split(path.sep).join("/");
   const esbuild = await import("esbuild-wasm");
-  const files = await projectFiles(capabilities, esbuild, workspace.root, folder).finally(() => esbuild.stop());
+  const files = await projectFiles(capabilities, esbuild, root, folder).finally(() => esbuild.stop());
   const entries: Record<string, Uint8Array> = {};
   for (const [at, from] of [...files].toSorted(([a], [b]) => a.localeCompare(b))) {
-    entries[at] = new Uint8Array(await capabilities.fs.readFile(path.join(workspace.root, from)));
+    entries[at] = new Uint8Array(await capabilities.fs.readFile(path.join(root, from)));
   }
   // A fixed time, so the same files make the same zip.
   const zip = zipSync(entries, { mtime: "2000-01-01T12:00:00Z" });

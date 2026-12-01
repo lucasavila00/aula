@@ -3,27 +3,26 @@
 exports[`aula CLI > the usage 1`] = `
 "aula: storyboard-first narrated aula videos.
 
-A project is a folder projects/<name>/ with index.ts, which exports
-defineProject({ title, theme, chapters }). The workspace is the folder that has
-projects/. <project> is the slug of a project's title, such as first-video.
-<chapter> is a chapter name such as 01-double-the-side (its number
-and the slug of its heading), or title (the title card). Each chapter module holds its script, storyboard notes
-and animations; messages name its lines (file:line:col).
+<folder> is a project folder: it has index.ts, which exports
+defineProject({ title, theme, chapters }). <chapter> is a chapter name such as
+01-double-the-side (its number and the slug of its heading), or title (the
+title card). Each chapter module holds its script, storyboard notes and
+animations; messages name its lines (file:line:col).
 
-aula check [<project> [<chapter> ...]] [--json]
-                                          every check that draws no frames; with no
-                                          project, on every project of the workspace
-aula preview <project> <folder> [<chapter>[:<line>] ...]
+aula check <folder> [<chapter> ...] [--json]
+                                          every check that draws no frames
+aula preview <folder> <out> [<chapter>[:<line>] ...]
                                           pictures for review at 5 fps: per chapter, the
                                           video, stills, contact sheets and moves.md
-aula render <project> <file.mp4>      the final video at 15 fps, narrated in this run,
+aula render <folder> <file.mp4>       the final video at 15 fps, narrated in this run,
                                           and <file>.srt
-aula web [--port N]                   the web app: watch any video in a browser, built while
-                                          it plays; also the narration API (POST /speak)
-aula bundle <project> <file.zip>      the project zip: the project folder, and the
+aula web [<folder>] [--port N]        the web app for each subfolder with index.ts, and the
+                                          folder itself if it has one (default: the current
+                                          folder); also the narration API (POST /speak)
+aula bundle <folder> <file.zip>       the project zip: the project folder, and the
                                           packages it imports, to share or host
-aula script <project>                 print the narration text with lines
-aula timeline <project> [<chapter> ...]
+aula script <folder>                  print the narration text with lines
+aula timeline <folder> [<chapter> ...]
                                           print each say and move with its line, second
                                           and note
 

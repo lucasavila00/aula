@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// `aula`: storyboard-first narrated aula videos. Run it anywhere in a workspace (a folder
-// that has a `projects` folder) as `pnpm aula <command>`. This entry point
-// builds the capabilities once and runs one command.
+// `aula`: storyboard-first narrated aula videos. Each command takes the path of a project folder
+// (the folder with `index.ts`). This entry point builds the capabilities once and runs one
+// command.
 
 import { spawn } from "node:child_process";
 import { existsSync, watch } from "node:fs";
@@ -49,7 +49,6 @@ const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability 
 
 const engine = await import("@beff/aula/text");
 const { problemsText } = await import("./commands.ts");
-const { findWorkspace } = await import("./project.ts");
 const { diagnosticsOf, withSources } = await import("./problems.ts");
 const { USAGE, isHelp, optionsOf, parse, run, webOptions } = await import("./run.ts");
 const runner = await import("./runner.ts");
@@ -73,8 +72,8 @@ const capabilities = Capabilities.extend(
   }),
 );
 
-/** The workspace root, once it is found: the CLI entry names files from it. */
-let root = process.cwd();
+/** The working directory: the CLI names files from it. */
+const cwd = process.cwd();
 
 async function main(argv: readonly string[]): Promise<number> {
   const [command, ...rest] = argv;
@@ -83,10 +82,6 @@ async function main(argv: readonly string[]): Promise<number> {
     capabilities.log.out(USAGE);
     return 0;
   }
-  const cwd = process.cwd();
-  const workspace = findWorkspace(capabilities, cwd);
-  root = workspace.root;
-  process.chdir(workspace.root);
   const args = parse(rest, optionsOf(command));
   if (command === "web") {
     const { serve } = await import("./web/server.ts");
@@ -105,24 +100,22 @@ async function main(argv: readonly string[]): Promise<number> {
         return watcher;
       },
     });
-    await serve(Capabilities.extend(capabilities, web), { workspace, ...webOptions(args), stop: stop.signal });
+    await serve(Capabilities.extend(capabilities, web), { ...webOptions(cwd, args), stop: stop.signal });
     return 0;
   }
-  // The runner of this workspace's chapters, in this process.
+  // The runner of the chapters, in this process.
   const all = Capabilities.extend(
     capabilities,
-    Capabilities.create<RunnerCapability>({
-      runner: runner.inProcess(capabilities, workspace),
-    }),
+    Capabilities.create<RunnerCapability>({ runner: runner.inProcess(capabilities, cwd) }),
   );
-  return (await run(all, workspace, cwd, command, args)) ? 0 : 1;
+  return (await run(all, cwd, command, args)) ? 0 : 1;
 }
 
 try {
   process.exitCode = await main(process.argv.slice(2));
 } catch (e) {
-  // An error of a workspace module is at its line, from the workspace root.
-  const diagnostics = await withSources(capabilities, root, diagnosticsOf(e, runner.host(root)));
+  // An error of a user module is at its line, from the working directory.
+  const diagnostics = await withSources(capabilities, cwd, diagnosticsOf(e, runner.host(cwd)));
   capabilities.log.err(problemsText(capabilities, diagnostics));
   process.exitCode = 1;
 }

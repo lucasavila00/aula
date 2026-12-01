@@ -1,8 +1,8 @@
-// `pnpm bench [<project>]`: one measurement of each, on one project (default: the largest example
-// in examples/projects/):
+// `pnpm bench [<folder>]`: one measurement of each, on one project folder (default: the largest
+// example in examples/):
 // - `aula check`;
-// - the Lottie build of the watch path (`aula web`): the app's workspace load (the esbuild bundle of
-//   the project modules), the script, and `renderChapter` for every chapter, in this
+// - the Lottie build of the watch path (`aula web`): the app's project load (the esbuild bundle of
+//   the project module), the script, and `renderChapter` for every chapter, in this
 //   process, with a CPU profile. The chapters are narrated first, as the app narrates them,
 //   outside the timing;
 // - `aula preview` of one chapter and of one line (`<chapter>:<line>`): the steps of the command
@@ -38,8 +38,6 @@ import { createLocks } from "../packages/aula-cli/src/locks.ts";
 import { chapterRanges, narrateCues, type ScriptCue } from "../packages/aula-narration/src/index.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
-// The examples are a workspace of their own: the aula commands run in it.
-const workspace = path.join(root, "examples");
 const CLI = path.join(root, "packages/aula-cli/src/cli.ts");
 const out = path.join(root, ".cache/bench");
 const profiles = path.join(out, "profiles");
@@ -64,25 +62,24 @@ async function heavy<T>(f: () => Promise<T>): Promise<T> {
   }
 }
 
-/** The names of the folders in `folder`, a path from the examples workspace. */
+/** The names of the folders in `folder`, an absolute path. */
 async function folders(folder: string): Promise<string[]> {
-  const entries = await fs.readdir(path.join(workspace, folder), { withFileTypes: true });
+  const entries = await fs.readdir(folder, { withFileTypes: true });
   return entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
 }
 
-/** The example project with the most chapter code: a folder of examples/projects/ with index.ts.
- * Its folder name is its slug. */
+/** The example project with the most chapter code: `examples/<name>`, a folder with index.ts. */
 async function largestProject(): Promise<string> {
   const sizes: [string, number][] = [];
-  for (const name of await folders("projects")) {
-    const folder = path.join(workspace, "projects", name);
+  for (const name of await folders(path.join(root, "examples"))) {
+    const folder = path.join(root, "examples", name);
     if (!existsSync(path.join(folder, "index.ts"))) continue;
     const files = await fs.readdir(folder, { recursive: true });
     const stats = await Promise.all(files.filter((f) => f.endsWith(".ts")).map((f) => fs.stat(path.join(folder, f))));
-    sizes.push([name, stats.reduce((sum, s) => sum + s.size, 0)]);
+    sizes.push([`examples/${name}`, stats.reduce((sum, s) => sum + s.size, 0)]);
   }
   const [largest] = sizes.toSorted((a, b) => b[1] - a[1]);
-  if (largest === undefined) throw new Error("examples/projects/ has no project");
+  if (largest === undefined) throw new Error("examples/ has no project");
   return largest[0];
 }
 
@@ -102,7 +99,7 @@ async function aula(
     env["NODE_OPTIONS"] = `${env["NODE_OPTIONS"] ?? ""} --cpu-prof --cpu-prof-dir=${profile}`.trim();
   }
   const start = performance.now();
-  const child = spawn(process.execPath, [CLI, ...args], { cwd: workspace, env, stdio: ["ignore", "pipe", "inherit"] });
+  const child = spawn(process.execPath, [CLI, ...args], { cwd: root, env, stdio: ["ignore", "pipe", "inherit"] });
   const lines: [string, number][] = [];
   for await (const line of readline.createInterface({ input: child.stdout })) {
     log.out(line);
@@ -185,20 +182,22 @@ function previewSteps(run: { seconds: number; lines: [string, number][] }): Reco
   };
 }
 
-/** The Lottie build of the watch path, in this process as the page runs it: the workspace load
- * (esbuild bundles), the script, then `renderChapter` for every chapter on its narration (made
+/** The Lottie build of the watch path, in this process as the page of `aula web <parent folder>`
+ * runs it, with the one project `folder` in the listing: the project load (esbuild bundles), the script, then `renderChapter` for every chapter on its narration (made
  * first, outside the timing), with a CPU profile of the renders. Also the script's cues. */
 async function lottieBuild(
-  slug: string,
+  folder: string,
 ): Promise<{ chapters: number; steps: Record<string, number>; cpu: Cpu; cues: ScriptCue[] }> {
   const esbuild = await import("esbuild-wasm");
   const modules = path.join(out, "modules");
   await fs.mkdir(modules, { recursive: true });
   let count = 0;
+  const parent = path.dirname(path.resolve(root, folder));
+  const at = (file: string): string => path.join(parent, file);
   const files = {
-    read: async (file: string) =>
-      existsSync(path.join(workspace, file)) ? fs.readFile(path.join(workspace, file), "utf8") : null,
-    list: async (folder: string) => (existsSync(path.join(workspace, folder)) ? folders(folder) : []),
+    read: async (file: string) => (existsSync(at(file)) ? fs.readFile(at(file), "utf8") : null),
+    list: async (sub: string) =>
+      sub === "" ? [path.basename(folder)] : existsSync(at(sub)) ? folders(at(sub)) : [],
     watch: () => undefined,
   };
   const loader = {
@@ -221,8 +220,8 @@ async function lottieBuild(
   const loaded = await loadProjects(files, loader, esbuild, player);
   if (loaded._tag === "Left") throw new Error(loaded.left);
   const load = since(start);
-  const project = loaded.right.find((p) => p.slug === slug);
-  if (project === undefined) throw new Error(`the workspace has no project ${slug}`);
+  const [project] = loaded.right;
+  if (project === undefined) throw new Error(`${folder} has no index.ts`);
   start = performance.now();
   const script = project.script();
   if (script._tag === "Left") throw new Error(script.left);
@@ -260,7 +259,7 @@ async function lottieBuild(
   return {
     chapters: project.chapters,
     steps: {
-      "workspace load (esbuild bundles)": load,
+      "project load (esbuild bundles)": load,
       "script (readChapter)": read,
       "renderChapter, every chapter": render,
     },

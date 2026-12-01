@@ -10,8 +10,8 @@ import { EXAMPLES } from "../examples.ts";
 // The GitHub Pages build, served as static files. The page lists the real videos of projects/,
 // project zips that the build makes with `aula bundle`, and opens one as any zip: it narrates and
 // plays it. A zip opens also with the file button and from a link (`?src=`, after one click).
-// Then the viewer opens a workspace folder and the page builds and plays its videos by itself.
-// The folder is this repository's videos, examples and kit, copied into the origin private file
+// Then the viewer opens a folder of projects and the page builds and plays its videos by itself.
+// The folder is this repository's examples, with the kit, copied into the origin private file
 // system (the folder picker returns it). CI has no WebGPU: the settings choose a narration
 // server, and a fake one answers with silence and even word times.
 test.describe.configure({ mode: "serial" });
@@ -44,19 +44,17 @@ function files(folder: string, keep: (path: string) => boolean, as = folder): { 
   return readdirSync(real).flatMap((name) => {
     if (name === "node_modules" || name.startsWith(".")) return [];
     const full = join(real, name);
-    const path = `${as}/${name}`;
+    const path = join(as, name);
     if (statSync(full).isDirectory()) return files(relative(ROOT, full), keep, path);
     return keep(path) ? [{ path, text: readFileSync(full, "utf8") }] : [];
   });
 }
 
-/** The workspace the page opens: the examples workspace of this repository. It has the example
- * projects (`projects/`), the kit as a workspace package (the workspace file names its folder),
- * and the framework package that the kit imports, in `node_modules`. */
-const WORKSPACE = [
-  { path: "pnpm-workspace.yaml", text: "packages:\n  - kit\n" },
-  ...files("examples/projects", (p) => !p.endsWith(".test.ts") && /\.(ts|js|json)$/.test(p), "projects"),
-  ...files("kit", (p) => !p.endsWith(".test.ts") && /\.(ts|js|json)$/.test(p)),
+/** The folder the page opens: the examples of this repository (each folder with `index.ts`), and
+ * in `node_modules` the kit and the framework package that the kit imports. */
+const EXAMPLES_FOLDER = [
+  ...files("examples", (p) => !p.endsWith(".test.ts") && /\.(ts|js|json)$/.test(p), ""),
+  ...files("kit", (p) => !p.endsWith(".test.ts") && /\.(ts|js|json)$/.test(p), "node_modules/example-kit"),
   ...files(
     "packages/aula-method",
     (p) => p.endsWith("/package.json") || (/\/src\/[^/]+\.ts$/.test(p) && !p.endsWith(".test.ts")),
@@ -65,8 +63,8 @@ const WORKSPACE = [
 ];
 
 test.beforeAll(async ({ browser }) => {
-  execFileSync("node", [join(ROOT, "packages/aula-cli/src/cli.ts"), "bundle", "equity-formula", ZIP], {
-    cwd: join(ROOT, "examples"),
+  execFileSync("node", [join(ROOT, "packages/aula-cli/src/cli.ts"), "bundle", "examples/equity-formula", ZIP], {
+    cwd: ROOT,
   });
   page = await browser.newPage();
   await page.route(`${NARRATOR}/speak`, async (route) => {
@@ -97,13 +95,13 @@ test.beforeAll(async ({ browser }) => {
   await page.addInitScript((narrator) => {
     localStorage.setItem("aula.settings", JSON.stringify({ narrator: { kind: "server", url: narrator } }));
     Object.defineProperty(window, "showDirectoryPicker", {
-      value: async () => (await navigator.storage.getDirectory()).getDirectoryHandle("workspace"),
+      value: async () => (await navigator.storage.getDirectory()).getDirectoryHandle("examples"),
     });
   }, NARRATOR);
   await page.goto("/");
-  await page.evaluate(async (workspace) => {
-    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("workspace", { create: true });
-    for (const { path, text } of workspace) {
+  await page.evaluate(async (folderFiles) => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("examples", { create: true });
+    for (const { path, text } of folderFiles) {
       const parts = path.split("/");
       const name = parts.pop() ?? "";
       let folder = root;
@@ -112,7 +110,7 @@ test.beforeAll(async ({ browser }) => {
       await writable.write(text);
       await writable.close();
     }
-  }, WORKSPACE);
+  }, EXAMPLES_FOLDER);
 });
 
 test.afterAll(async () => {
@@ -150,7 +148,7 @@ test("opening a folder lists its projects in place of the zip", async () => {
     await expect(page.locator("nav ul button", { hasText: example.title }).first()).toBeVisible();
   }
   await expect(page.locator("nav ul button", { hasText: "Bank Funding and Solvency" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Open another folder \(now workspace\)/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Open another folder \(now examples\)/ })).toBeVisible();
 });
 
 test("one click plays a video in the page while it narrates, waits at the narrated end, and plays to its end", async () => {
@@ -212,8 +210,8 @@ test("an edit in the folder: the page builds the changed chapter again", async (
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   const chapters = page.getByRole("list", { name: "Chapters" }).getByRole("button");
   await page.evaluate(async () => {
-    let folder = await (await navigator.storage.getDirectory()).getDirectoryHandle("workspace");
-    for (const part of ["projects", "two-columns"]) folder = await folder.getDirectoryHandle(part);
+    let folder = await (await navigator.storage.getDirectory()).getDirectoryHandle("examples");
+    folder = await folder.getDirectoryHandle("two-columns");
     const handle = await folder.getFileHandle("a-bank-in-two-columns.ts");
     const text = await (await handle.getFile()).text();
     const writable = await handle.createWritable();

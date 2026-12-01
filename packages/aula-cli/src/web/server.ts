@@ -1,12 +1,13 @@
-// `aula web`: the web app (packages/aula-web-node, which Vite builds into web/app/) for the
-// workspace, served on 127.0.0.1. The app builds and plays the videos in the browser; this
-// server gives it the workspace's files and the narration.
+// `aula web [folder]`: the web app (packages/aula-web-node, which Vite builds into web/app/) for
+// the projects of a folder (each subfolder with `index.ts`, and the folder itself if it has one),
+// served on 127.0.0.1. The app builds and plays the videos in the browser; this server gives it
+// the folder's files and the narration.
 //
 // Routes (every `GET` route answers `HEAD` too):
 // - `GET /` and `GET /assets/<file>`: the app.
-// - `GET /files/<path>`: a file of the workspace, by its path from the workspace root. Paths
-//   with a part that starts with `.` are refused.
-// - `GET /folders/<path>`: the names of a workspace folder's subfolders (`Folders`, JSON).
+// - `GET /files/<path>`: a file of the folder, by its path from the folder. Paths with a part
+//   that starts with `.` are refused.
+// - `GET /folders/<path>`: the names of a subfolder's subfolders (`Folders`, JSON).
 // - `GET /changes`: server-sent events, one `ChangeEvent` (JSON) each time files that the page
 //   read change. The server watches the folders of the files it served, and waits until no file
 //   changed for 0.1 seconds (reload.ts).
@@ -33,7 +34,7 @@ import type {
   WatchCapability,
 } from "../capabilities.ts";
 import { Parsers } from "../parsers.ts";
-import { exists, type Workspace } from "../project.ts";
+import { exists } from "../project.ts";
 import { asset } from "./page.ts";
 import { watcher } from "./reload.ts";
 import type { ChangeEvent, Folders, SpeakAnswer } from "./types.ts";
@@ -98,12 +99,12 @@ const CORS = {
  * aborts it on SIGINT or SIGTERM). */
 export async function serve(
   capabilities: WebCapabilities,
-  options: { workspace: Workspace; port: number; stop: AbortSignal },
+  options: { root: string; port: number; stop: AbortSignal },
 ): Promise<void> {
   const narration = narrator(capabilities);
-  const watching = changes(capabilities, options.workspace.root);
+  const watching = changes(capabilities, options.root);
   const server = createServer((request, response) => {
-    answer(capabilities, options.workspace, narration, watching, request, response).catch((error: unknown) => {
+    answer(capabilities, options.root, narration, watching, request, response).catch((error: unknown) => {
       const fix = error instanceof AulaError && error.hint !== undefined ? `: ${error.hint}` : "";
       const message = `${error instanceof Error ? error.message : String(error)}${fix}`;
       capabilities.log.err(`aula web: ${request.url ?? ""}: ${message}`);
@@ -185,7 +186,7 @@ const notFound = (request: IncomingMessage, response: ServerResponse): void => {
   send(request, response, "Not found\n", "text/plain", 404);
 };
 
-/** The parts of a workspace path (`a/b/c.ts`), or null when one is empty or starts with `.`
+/** The parts of a path in the folder (`a/b/c.ts`), or null when one is empty or starts with `.`
  * (no `..`, no hidden files). */
 export function pathParts(path: string): string[] | null {
   const parts = decodeURIComponent(path).split("/");
@@ -205,7 +206,7 @@ async function readBody(request: IncomingMessage): Promise<string> {
 }
 
 /** `GET /files/<path>` and `GET /folders/<path>`: true when `path` is one of them. */
-async function workspaceFile(
+async function folderFile(
   capabilities: Capabilities<FsCapability>,
   root: string,
   path: string,
@@ -243,7 +244,7 @@ async function workspaceFile(
 
 async function answer(
   capabilities: Capabilities<FsCapability>,
-  workspace: Workspace,
+  root: string,
   narration: ReturnType<typeof narrator>,
   watching: Changes,
   request: IncomingMessage,
@@ -284,6 +285,6 @@ async function answer(
   const served = (target: string): void => {
     watching.served(target);
   };
-  if (await workspaceFile(capabilities, workspace.root, path, request, response, served)) return;
+  if (await folderFile(capabilities, root, path, request, response, served)) return;
   notFound(request, response);
 }

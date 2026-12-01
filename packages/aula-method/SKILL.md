@@ -11,8 +11,7 @@ A project uses this skill through its own short skill. The project skill gives i
 
 ## Words
 
-- **Project**: one video, in one folder, `projects/<slug>/`. Its `index.ts` is the project module (`defineProject({ title, theme, storyboard, chapters })`). The folder also has one chapter module for each chapter, and the notes and pictures of the project. A project imports only the files of its folder and packages. Commands name a project by the slug of its title (`My Video` is `my-video`).
-- **Workspace**: the folder that has `projects/`. aula finds each `projects/<slug>/index.ts`: no file lists the projects.
+- **Project**: one video, in one folder. Its `index.ts` is the project module (`defineProject({ title, theme, storyboard, chapters })`). The folder also has one chapter module for each chapter, and the notes and pictures of the project. A project imports only the files of its folder and packages. Each command takes the path of the project folder: `<project>` below. No file lists the projects.
 - **Chapter**: one module, `export default defineChapter({ heading, metaphor, rows })`. `rows` returns the rows in time order. Commands name a chapter as `NN-<heading slug>`, for example `01-double-the-side`: `NN` is its place in `chapters`. The file name of the module is free, and it is not the chapter name.
 - **Rows**: ``paragraph`mechanism`({ sources })`` starts a paragraph. ``say`text` `` is the next words of the narration. ``show`note` `` is an **open move**: a storyboard note with no animation. ``show`note`((s) => { … })`` is a move with its animation. The text of a row is on one line, in backticks, with no `${…}`. Each paragraph has a minimum of one `show`. A `say` can have no `show` under it: then the picture stays still while it is spoken. A note always says a change; to keep the picture still, write no `show`.
 - **Imports**: a chapter module imports `m`, `defineChapter`, `say` and `show` from `@beff/aula`, and `paragraph` from `@beff/aula-method` (or `kit.paragraph` from the project's kit). A project module imports `defineProject` from `@beff/aula`, and `theme` from the project's kit.
@@ -36,15 +35,15 @@ The roles are a default. The coordinator can also take the writer, animator and 
 
 | Command | Use |
 | --- | --- |
-| `aula check [<project> [<chapter> ...]]` | Every check that draws no frames. It prints the findings, then `<project>: N errors, M warnings, T open moves, narration <minutes> min`. With chapters, T counts only the open moves of those chapters. |
+| `aula check <project> [<chapter> ...]` | Every check that draws no frames. It prints the findings, then `<slug of the title>: N errors, M warnings, T open moves, narration <minutes> min`. With chapters, T counts only the open moves of those chapters. |
 | `aula script <project>` | The narration text, with the line of each paragraph. |
 | `aula timeline <project> [<chapter> ...]` | The storyboard header, then each chapter file and metaphor, each paragraph with its notes, and each `say` and move, with its line, its second and its note. |
 | `aula preview <project> <folder> [<chapter>[:<line>] ...]` | It runs `check` first and prints its findings. Then pictures at 5 fps: for each chapter a folder with `moves.md`, one still for each move (its end state, just before the next move) and contact sheets. `<chapter>:<line>` draws only the paragraph that holds that line. |
-| `aula web` | A local page that plays each video in a browser, with its narration. It builds a chapter again when its files change. A move with no animation holds its picture. The person watches the video here. |
+| `aula web [<parent>]` | A local page that plays the video of each project folder in `<parent>` (default: the current folder) in a browser, with its narration. It builds a chapter again when its files change. A move with no animation holds its picture. The person watches the video here. |
 | `aula render <project> <file.mp4>` | An MP4 file of the video and its subtitles, only when a file is necessary. It narrates in its own run. It stops on an error or an open move. |
 | `aula bundle <project> <file.zip>` | The project zip: the source files that the video uses, its kit and its assets. The page of `aula web` or of the Pages site plays it when the person drops it. Use it to send or host the video. |
 
-Run the commands from the workspace, as `pnpm aula <command>` (or with the package runner of the workspace). Do not write wait loops around them: they wait for their locks.
+Run the commands as `pnpm aula <command>` (or with the package runner of the repository), in the folder of `package.json`. Do not write wait loops around them: they wait for their locks.
 
 ## Step 0: start
 
@@ -52,7 +51,7 @@ Run `aula check <project>`. Continue at the step that its output gives:
 
 | `check` prints | Continue at |
 | --- | --- |
-| `No project '<slug>'`, with exit code 1 | step 1. In a new workspace, first make the workspace (refer to [Set up a workspace](#set-up-a-workspace)). |
+| `<project> has no index.ts`, with exit code 1 | step 1. In a new repository, first set it up (refer to [Set up a repository](#set-up-a-repository)). |
 | Findings, and each move is open | step 1 (step 3, if a review gave findings) |
 | No findings, each move is open | step 2 |
 | Some moves are open | step 5, for the chapters that have open moves |
@@ -61,7 +60,7 @@ Run `aula check <project>`. Continue at the step that its output gives:
 
 "Findings" are errors and warnings. `check` cannot know if a review passed. When you do not know, do the review again: a review is cheap and edits nothing.
 
-If the workspace does not exist, make it first. Refer to [Set up a workspace](#set-up-a-workspace).
+If the repository has no `package.json` with the aula packages, set it up first. Refer to [Set up a repository](#set-up-a-repository).
 
 ## Step 1: write
 
@@ -71,7 +70,7 @@ If the workspace does not exist, make it first. Refer to [Set up a workspace](#s
 2. Choose the chapters: one idea for each chapter, a first move that shows the central object, a recap last (Scripts 9).
 3. Write the project module: the `title`, the `storyboard` header (the recurring objects, symbols and colours, and what the sizes mean) and the `chapters` in order.
 4. For each chapter, write the `heading`, the `metaphor` and the rows: ``paragraph`mechanism`({ sources })``, ``say`text` `` and ``show`note` ``. Write the `say` rows and the notes together (Scripts 6).
-5. Run `aula check <project>` and the sources check of the workspace (`check-sources.ts`). Fix each finding.
+5. Run `aula check <project>` and the sources check of the repository (`check-sources.ts`). Fix each finding.
 
 **Exit**: no findings, on the estimated clock. Then step 2.
 
@@ -93,7 +92,7 @@ Follow [The text review](REVIEW.md#the-text-review). **Exit**: `PASS`, or findin
 
 ## Step 5: animate
 
-**Role**: one animator for each chapter, in parallel. A chapter starts when the text review gives no finding on it, also when other chapters are still in step 3. Do not animate a paragraph before its text passes: a finding on it deletes the functions. **Reads**: this step, its chapter module, `aula timeline <project> <chapter>`, the storyboard header, RULES.md (Pictures), the project guide and the kit, the timing rules ([Timing on spoken words](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#timing-on-spoken-words) and [Run times](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md#run-times)), and the type declarations of `@beff/aula`. `grep -r` the package folder in the `node_modules` of the workspace (`node_modules/@beff/aula/`, also when it is a link) for the names and signatures: `engine.d.ts` has the mobjects, the animations and the scene `s`, and `manim.d.ts` lists the names of `m`. In a link to a source checkout of aula, they are `src/engine.ts` and `src/manim.ts`. Do not read all of the Chapters and API pages. **Edits**: the function of each open move of its chapter.
+**Role**: one animator for each chapter, in parallel. A chapter starts when the text review gives no finding on it, also when other chapters are still in step 3. Do not animate a paragraph before its text passes: a finding on it deletes the functions. **Reads**: this step, its chapter module, `aula timeline <project> <chapter>`, the storyboard header, RULES.md (Pictures), the project guide and the kit, the timing rules ([Timing on spoken words](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#timing-on-spoken-words) and [Run times](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md#run-times)), and the type declarations of `@beff/aula`. `grep -r` the package folder in the `node_modules` of the repository (`node_modules/@beff/aula/`, also when it is a link) for the names and signatures: `engine.d.ts` has the mobjects, the animations and the scene `s`, and `manim.d.ts` lists the names of `m`. In a link to a source checkout of aula, they are `src/engine.ts` and `src/manim.ts`. Do not read all of the Chapters and API pages. **Edits**: the function of each open move of its chapter.
 
 Before the animators start, the coordinator makes one function for each recurring object of the storyboard header, in a module of the project or in the kit. Each chapter, and the recap, draws the object with that function, so that it looks the same in each chapter (Storyboards 5). An animator does not draw a recurring object again in its own way.
 
@@ -125,7 +124,7 @@ The polish agent fixes small, local defects: motion timing, leftovers, overlaps,
 
 ## Step 9: watch
 
-**Role**: coordinator. Run `aula web` and give its address to the person. The person watches the video in `aula web`, and approves it or asks for changes. A change starts a rewrite (refer to [Rewrites](#rewrites)). The project skill can give a different watch gate. With no person and no gate, the video is done when step 8 is done.
+**Role**: coordinator. Run `aula web <parent>` and give its address to the person. The person watches the video in `aula web`, and approves it or asks for changes. A change starts a rewrite (refer to [Rewrites](#rewrites)). The project skill can give a different watch gate. With no person and no gate, the video is done when step 8 is done.
 
 **Render, only when a file is necessary**: run `aula render <project> <file.mp4>`. It writes the MP4 file and its subtitles. The video is done without it.
 
@@ -206,21 +205,20 @@ A project writes its own short skill. It says "follow the aula skill", and adds 
 
 The project's kit can add checks in code: its `paragraph` calls ``paragraph`…`(notes, check)`` of `@beff/aula-method` with a check that calls `findings(p, chapter, notes)` and adds or removes findings. The method has no settings.
 
-## Set up a workspace
+## Set up a repository
 
-aula needs Node 24 or later and ffmpeg on the `PATH`. On Apple Silicon, the narration also needs [uv](https://docs.astral.sh/uv/) and Python 3.11 or later. aula does not install these tools. Install the packages with the package manager of the workspace, for example `pnpm add @beff/aula @beff/aula-cli @beff/aula-method` and `pnpm add -D typescript @types/node`.
+aula needs Node 24 or later and ffmpeg on the `PATH`. On Apple Silicon, the narration also needs [uv](https://docs.astral.sh/uv/) and Python 3.11 or later. aula does not install these tools. Install the packages with the package manager of the repository, for example `pnpm add @beff/aula @beff/aula-cli @beff/aula-method` and `pnpm add -D typescript @types/node`.
 
-A workspace has these files:
+A repository has these files:
 
 | File | Contents |
 | --- | --- |
 | `package.json` | The dependencies: the aula packages and the kit. It has no aula configuration. |
 | `tsconfig.json` | `{ "compilerOptions": { "module": "nodenext", "target": "es2024", "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "types": ["node"] } }`. Relative imports end in `.ts`. |
-| `projects/` | One folder for each project. This folder makes its parent the workspace: with no project in it, `aula check` runs and checks nothing. |
 | The kit | A package that exports `theme` (type `m.Theme`): `background`, `heading`, `accent` and `docked` (colours, `"#RRGGBB"`), and `headingSize`, `kickerSize`, `dockedSize` and `numberSize` (text sizes, for example 52, 20, 24 and 16). It also has the parts that two or more projects use. Refer to [Kits](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md). |
-| `projects/<slug>/index.ts` | The project module: `export default defineProject({ title, theme, storyboard, chapters })`, with `theme` from the kit. A new folder with `index.ts` is a new project: do not list it in another file. |
-| `projects/<slug>/<chapter>.ts` | One chapter module for each chapter: `export default defineChapter({ heading, metaphor, rows })`. |
+| `<slug>/index.ts` | The project module of the project folder `<slug>/` (the slug of the title, or another name; the folders can also be in one parent folder): `export default defineProject({ title, theme, storyboard, chapters })`, with `theme` from the kit. A new folder with `index.ts` is a new project: do not list it in another file. |
+| `<slug>/<chapter>.ts` | One chapter module for each chapter: `export default defineChapter({ heading, metaphor, rows })`. |
 | `notes/` | The sources, if the project skill gives no other place. |
-| `check-sources.ts` | The sources check: each path in a paragraph's `sources` is a file of the workspace. The workspace's `check` script runs it. Refer to [Kits](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md#check-the-sources). |
+| `check-sources.ts` | The sources check: each path in a paragraph's `sources` is a file of the repository. The `check` script of the repository runs it. Refer to [Kits](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md#check-the-sources). |
 
 For the setup, read [Getting started](https://github.com/lucasavila00/aula/blob/main/docs/agents/getting-started.md). [Chapters](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md), [API](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md) and [CLI](https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md) have the chapter format, the `m` API and the commands.
