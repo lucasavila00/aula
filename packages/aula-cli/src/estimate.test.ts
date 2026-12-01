@@ -16,7 +16,8 @@ const theme: Theme = {
 
 // The estimate keeps the narration's silences: a lead-in before the title (0.8 s) and each
 // heading (1.4 s), then a pause after the title (1.7 s), a heading (1.1 s) and a paragraph
-// (0.25 s), none after the last cue. Frames are hundredths of a second.
+// (0.25 s), none after the last cue. A cue starts before its lead-in. Frames are hundredths of a
+// second.
 test("the estimated narration pauses after each cue as the narration does", () => {
   const chapter = defineChapter({
     heading: "A bank",
@@ -39,8 +40,8 @@ test("the estimated narration pauses after each cue as the narration does", () =
   const { cues } = parsed as { cues: { text: string; start_frame: number; end_frame: number }[] };
   expect(cues.map((c) => `${String(c.start_frame)}-${String(c.end_frame)} ${c.text}`)).toMatchInlineSnapshot(`
     [
-      "80-118 Banks.",
-      "428-473 A bank.",
+      "0-118 Banks.",
+      "288-473 A bank.",
       "583-686 A bank owns loans.",
       "711-809 It owes deposits.",
     ]

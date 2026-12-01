@@ -181,21 +181,26 @@ impl Narration {
                     end_frame: 0,
                 });
             }
-            frame += line.lead_in;
+            // As in the narration, a cue starts before its lead-in: the title's lead-in opens
+            // the title chapter, and a heading's lead-in opens its chapter.
             let start = frame;
+            frame += line.lead_in;
+            let speech = frame;
             let speed = if heading { 0.9 } else { 1.0 };
             frame += line.text.chars().count() as f64 / CHARS_PER_SECOND / speed;
+            let at = |seconds: f64| (seconds * ESTIMATE_RATE).round_ties_even() as i64;
             cues.push(Cue {
                 text: line.text.clone(),
-                start_frame: (start * ESTIMATE_RATE).round_ties_even() as i64,
-                speech_start_frame: None,
-                end_frame: (frame * ESTIMATE_RATE).round_ties_even() as i64,
+                start_frame: at(start),
+                speech_start_frame: Some(at(speech)),
+                end_frame: at(frame),
                 words: None,
             });
             frame += line.pause;
         }
         let starts: Vec<i64> = chapters.iter().map(|s| cues[s.first_cue].start_frame).collect();
-        let end = cues.last().map_or(0, |c| c.end_frame);
+        // As in the narration, the last chapter ends with the audio, after the last pause.
+        let end = (frame * ESTIMATE_RATE).round_ties_even() as i64;
         for (i, chapter) in chapters.iter_mut().enumerate() {
             chapter.start_frame = starts[i];
             chapter.end_frame = starts.get(i + 1).copied().unwrap_or(end);
@@ -264,9 +269,36 @@ mod tests {
         assert_eq!(n.chapters[0].title, "Title");
         assert_eq!(n.chapters[1].first_cue, 2);
         // 0.8 s lead-in, then 6 characters at 17.4 × 0.9 per second.
-        assert_eq!(n.cues[0].start_frame, 80);
+        assert_eq!(n.cues[0].start_frame, 0);
+        assert_eq!(n.cues[0].speech_start(), 80);
         assert_eq!(n.cues[0].end_frame, ((0.8 + 6.0 / 17.4 / 0.9) * 100.0f64).round() as i64);
         assert_eq!(n.chapter_cues(0).len(), 2);
         assert_eq!(n.chapters[0].end_frame, n.chapters[1].start_frame);
+    }
+
+    // The chapter videos of a preview cover the whole estimate: the title's lead-in is in the
+    // title chapter and each heading's lead-in in its chapter (#193).
+    #[test]
+    fn the_chapters_cover_the_whole_estimate() {
+        let n = Narration::estimate(&[
+            line("Title.", Kind::Title),
+            line("A heading.", Kind::Heading),
+            line("A paragraph of words.", Kind::Paragraph),
+            line("Another heading.", Kind::Heading),
+            line("The last paragraph.", Kind::Paragraph),
+        ]);
+        assert_eq!(n.chapters[0].start_frame, 0);
+        for pair in n.chapters.windows(2) {
+            assert_eq!(pair[0].end_frame, pair[1].start_frame);
+        }
+        // The heading's lead-in opens its chapter.
+        assert_eq!(n.chapters[1].start_frame, n.cues[1].start_frame);
+        assert_eq!(n.cues[1].speech_start() - n.cues[1].start_frame, 140);
+        let fps = 5.0;
+        let frames = |sample: i64| (sample as f64 / n.sample_rate * fps).round_ties_even() as i64;
+        let video: i64 =
+            n.chapters.iter().map(|c| frames(c.end_frame) - frames(c.start_frame)).sum();
+        let video = video as f64 / fps;
+        assert!((video - n.duration_seconds).abs() <= 1.0 / fps, "{video} {}", n.duration_seconds);
     }
 }
