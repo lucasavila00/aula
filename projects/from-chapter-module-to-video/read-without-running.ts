@@ -10,7 +10,7 @@ const RUN = "packages/aula/src/run.ts";
 const ENGINE = "packages/aula/src/engine.ts";
 const CHAPTERS = "docs/agents/chapters.md";
 const COMMANDS = "packages/aula-cli-src/src/commands.ts";
-const TEXTS = "packages/aula-cli-src/src/texts.ts";
+const TEXTS = "packages/aula-project/src/chapters.ts";
 
 /** Where the engine box stands. */
 const CORE: m.Point = [-1.2, 1.0];

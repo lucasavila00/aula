@@ -8,9 +8,9 @@ import esbuildWasm from "esbuild-wasm/esbuild.wasm?url";
 
 import { runApp, type Services } from "./app.ts";
 import { SOURCE_PREFIX } from "@beff/aula-bundle";
-import { registerSourceMap } from "./build/frames.ts";
+import { loadProjects, type ModulesLike, workspaceHost } from "@beff/aula-project";
+import { frames, registerSourceMap } from "./build/frames.ts";
 import { opfsStore } from "./build/store.ts";
-import { loadProjects, type ModulesLike } from "./build/workspace.ts";
 import type { FilesModule } from "./capabilities.ts";
 import { narratorChoice } from "./narrator/choice.ts";
 import { narratorsOf } from "./narrator/options.ts";
@@ -95,7 +95,8 @@ export function startApp(platform: Platform, build: AppBuild, files: FilesModule
         },
       },
     ),
-    projects: async (workspace) => loadProjects(workspace, modules, await esbuildReady(), PLAYER),
+    projects: async (workspace) =>
+      loadProjects(workspace, workspaceHost(frames), modules, await esbuildReady(), PLAYER),
     store: opfsStore(() => (cues ??= cueFolder(platform.navigator.storage)), digest),
     onError: (show) => {
       platform.addEventListener("error", (event) => {

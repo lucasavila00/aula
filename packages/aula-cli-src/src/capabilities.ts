@@ -4,20 +4,13 @@
 
 import type { Capability } from "@beff/diy";
 import type { spawn } from "node:child_process";
-import type { existsSync } from "node:fs";
-import type * as fsPromises from "node:fs/promises";
 
 import type { Narrator } from "@beff/aula-narration";
+import type { TileGroup } from "@beff/aula-project";
 
-/** The file operations the tools use: a subset of `node:fs/promises`, and `existsSync`, which
- * never throws. */
-type FsLike = Pick<
-  typeof fsPromises,
-  "readFile" | "writeFile" | "rename" | "rm" | "mkdir" | "mkdtemp" | "readdir" | "stat"
-> & {
-  existsSync: typeof existsSync;
-};
-export type FsCapability = Capability<"fs", FsLike>;
+/** The file operations the tools use (@beff/aula-project defines them, so the core and the CLI
+ * take the same capability). */
+export type { FsCapability } from "@beff/aula-project/node";
 
 /** Time: `now()` in milliseconds (monotonic), `timeout(seconds)` an AbortSignal that fires then. */
 interface ClockLike {
@@ -42,13 +35,12 @@ export interface LocksLike {
 }
 export type LocksCapability = Capability<"locks", LocksLike>;
 
-/** One chapter job of the renderer: its Lottie file, the folder of its pictures, the Lottie
- * frames `[from, to)` of its motion stills, and its move stills by name. */
+/** One chapter job of the renderer: its Lottie file, the folder of its pictures, and the picture
+ * folders in it (`pictureGroups` of @beff/aula-project). */
 export interface Pictures {
   lottie: string;
   out: string;
-  window: readonly [number, number];
-  stills: readonly { name: string; frame: number }[];
+  groups: readonly TileGroup[];
 }
 
 /** One chapter video of `aula export`: its Lottie file, the MP4 file to write, the second of the
@@ -64,8 +56,8 @@ export interface Clip {
  * a video. */
 export interface RenderLike {
   /** Writes the review pictures of one chapter from its Lottie file, which it reads one time:
-   * `<out>/stills/<name>.png` at the frame of each still, `<out>/motion/t<s>s.png` each half second
-   * of the window, and the contact sheets `sheet-NN.png` of both folders. Returns the sheet paths. */
+   * `<out>/<folder>/<name>.png` at the frame of each tile of each group, and the contact sheets
+   * `sheet-NN.png` of each folder. Returns the sheet paths. */
   pictures(job: Pictures): Promise<string[]>;
   /** Writes the frames of one chapter as an H.264 MP4 file with no audio, at 1280×720 and 30 fps
    * (`ffmpeg`). The player draws the Lottie file between its frames. */

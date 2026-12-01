@@ -8,8 +8,6 @@
 export * as m from "./manim.ts";
 export { defineChapter, defineProject, isProjectDefinition, paragraph, say, show, tagText } from "./engine.ts";
 export { checkChapter, readChapter, renderChapter } from "./run.ts";
-// The standard library: the default card and the docked heading. A project replaces them.
-export * as std from "./std.ts";
 export type {
   Card,
   ChapterDefinition,

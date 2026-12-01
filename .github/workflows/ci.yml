@@ -51,9 +51,6 @@ jobs:
           pnpm lint
           pnpm diy:check
           pnpm knip
-      # The export test runs ffmpeg and ffprobe, as `aula export` does.
-      - name: Install ffmpeg
-        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg
       # cargo test, Vitest, then the narration's reproducibility test: the command agents run.
       - run: pnpm test
       # Every chapter of every project and example runs, with every check and no frames.
@@ -72,7 +69,7 @@ jobs:
           # The published CLI manifest has no development dependencies and names no private package.
           manifest=$(tar -xOzf "$RUNNER_TEMP/aula-cli.tgz" package/package.json)
           echo "$manifest"
-          ! grep -E 'devDependencies|aula-narration|aula-bundle|aula-cli-src' <<<"$manifest"
+          ! grep -E 'devDependencies|aula-narration|aula-bundle|aula-project|aula-cli-src' <<<"$manifest"
           install="$RUNNER_TEMP/install"
           mkdir "$install"
           cp -r examples/first-video packages/example-kit "$install/"

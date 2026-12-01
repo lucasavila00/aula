@@ -33,7 +33,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # @beff/aula-cli (packages/aula-cli) is one bundle: the private package aula-cli-src
       # (packages/aula-cli-src/scripts/bundle.ts) bundles its sources, the private packages
-      # (@beff/aula-narration, @beff/aula-bundle) and the web app into it.
+      # (@beff/aula-narration, @beff/aula-bundle, @beff/aula-project) and the web app into it.
       - name: Build and pack
         run: |
           pnpm --filter @beff/aula build

@@ -10,9 +10,9 @@ const { ENGINE, TEXT, FAINT, GREY, HOST, INK, arrow, box, engineBox, label, rowC
 const SERVER = "packages/aula-cli-src/src/web/server.ts";
 const WEB = "docs/agents/web.md";
 const BUNDLE = "packages/aula-bundle/src/index.ts";
-const WORKSPACE = "packages/aula-app/src/build/workspace.ts";
-const VIDEOS = "packages/aula-app/src/build/videos.ts";
-const NARRATION = "packages/aula-app/src/build/narration.ts";
+const WORKSPACE = "packages/aula-project/src/workspace.ts";
+const VIDEOS = "packages/aula-project/src/videos.ts";
+const NARRATION = "packages/aula-narration/src/cues.ts";
 const PLAYER = "packages/aula-app/src/player.ts";
 const PAGES = "packages/aula-web-pages/src/main.ts";
 

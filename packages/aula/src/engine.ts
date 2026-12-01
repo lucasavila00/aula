@@ -16,7 +16,6 @@ import type {
   Narration,
   NarrationWait,
   Screen,
-  Theme,
   Tracker as RawTracker,
   NumberSettings,
   CapStyle as RawCapStyle,
@@ -31,6 +30,7 @@ import type {
   ParagraphText as RawParagraphText,
 } from "./generated/interfaces/aula-engine-types.js";
 import { fault } from "./errors.ts";
+import type { Theme } from "./theme.ts";
 import {
   getSmoothCubicBezierHandlePoints,
   shoelaceDirection,
@@ -77,8 +77,6 @@ export const MED_LARGE_BUFF = 0.5;
 export const LARGE_BUFF = 1;
 export const BOLD = "BOLD";
 export const NORMAL = "NORMAL";
-
-export type { Theme };
 
 /** A rate function (Manim `rate_func`): linear progress 0..1 to eased progress. */
 export type RateFunc = (t: number) => number;
@@ -3520,17 +3518,20 @@ export interface ProjectFields {
   title: string;
   /** The storyboard header: recurring objects, symbols and colour rules. */
   storyboard?: string;
-  /** The theme of the chrome (title card, chapter card, docked heading): the `theme` of a kit. */
-  theme: Theme;
+  /** The colours and text sizes of the chrome (title card, chapter cards, docked heading) and
+   * the colour of the frame. The default is `m.theme`. */
+  theme?: Theme;
   /** The chapter card and the docked heading of each chapter and of the title card. The
-   * default is the card of the standard library, `std.card`. */
+   * default is `m.card`. */
   card?: Card;
   /** The chapters, in order: the default exports of their chapter modules. */
   chapters: readonly ChapterDefinition[];
 }
 
 /** What `defineProject` returns. */
-export interface ProjectDefinition extends Required<Omit<ProjectFields, "card">> {
+export interface ProjectDefinition extends Required<Omit<ProjectFields, "card" | "theme">> {
+  /** The theme that the project gives, if any. */
+  readonly theme?: Theme;
   /** The card that the project gives, if any. */
   readonly card?: Card;
   readonly [PROJECT]: true;
@@ -3542,14 +3543,6 @@ export interface ProjectDefinition extends Required<Omit<ProjectFields, "card">>
 /** `export default defineProject({ title, storyboard, theme, chapters })`: one project, in the
  * `index.ts` of its folder. Makes no engine call. */
 export function defineProject(fields: ProjectFields): ProjectDefinition {
-  // Node strips the types, so a project with no theme reaches this call.
-  const theme: unknown = fields.theme;
-  if (typeof theme !== "object" || theme === null) {
-    fault(
-      "defineProject: the project has no theme",
-      'give it the theme of its kit: `import { theme } from "<kit>"`, then defineProject({ title, theme, chapters })',
-    );
-  }
   return { [PROJECT]: true, storyboard: "", ...fields, call: new Error("defineProject") };
 }
 
@@ -3641,7 +3634,7 @@ export interface Heading {
 
 /** The chapter card: it plays while the heading is spoken and leaves the docked heading. aula
  * calls it at the start of each chapter, and on the title card, when the chapter is drawn (not
- * when it is only read). The default is `std.card`; a project gives its own to
+ * when it is only read). The default is `m.card`; a project gives its own to
  * `defineProject({ card })`. */
 export type Card = (s: Scene, heading: Heading) => void;
 
@@ -3939,10 +3932,9 @@ function playCard(
 function textOf(
   chapter: ChapterDefinition,
   rows: readonly RowData[],
-  theme: Theme,
   slot: ChapterSlot,
 ): { text: RawChapterText; problems: Diagnostic[] } {
-  const handle = engine.Chapter.textPass(slot.number, slot.count + 1, theme);
+  const handle = engine.Chapter.textPass(slot.number, slot.count + 1);
   write(handle, chapter, rows, slot);
   handle.finish();
   return { text: handle.text(), problems: handle.problems() };
@@ -3953,11 +3945,10 @@ function textOf(
  * `result` error or the JS error). */
 export function readRows(
   chapter: ChapterDefinition,
-  theme: Theme,
   slot: ChapterSlot,
 ): { text: RawChapterText; diagnostics: Diagnostic[] } {
   const rows = rowsOf(chapter);
-  const { text, problems } = textOf(chapter, rows, theme, slot);
+  const { text, problems } = textOf(chapter, rows, slot);
   return { text, diagnostics: problems };
 }
 
@@ -3980,8 +3971,8 @@ function orderOf(
   exists: (path: string) => boolean,
 ): Ordered {
   const rows = rowsOf(chapter);
-  const { text } = textOf(chapter, rows, theme, slot);
-  const handle = engine.Chapter.orderPass(slot.number, slot.count + 1, theme);
+  const { text } = textOf(chapter, rows, slot);
+  const handle = engine.Chapter.orderPass(slot.number, slot.count + 1);
   const scene = new Scene(handle, slot);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
   let cardScene: Scene | undefined;
@@ -4017,7 +4008,7 @@ export function checkRows(
 
 /** Checks chapter 0: the card of the project `title`, with no clock. */
 export function checkTitle(title: string, theme: Theme, card: Card, count: number): { diagnostics: Diagnostic[] } {
-  const handle = engine.Chapter.orderPass(0, count + 1, theme);
+  const handle = engine.Chapter.orderPass(0, count + 1);
   const slot: ChapterSlot = { number: 0, count, source: "", file: "", frames: () => [] };
   const scene = playCard(handle, slot, { file: "", line: 0, col: 0 }, card, { title, chapter: 0, count, theme });
   handle.finish();
@@ -4079,10 +4070,10 @@ export function drawRows(
 ): ChapterRun {
   const { parts } = orderOf(chapter, theme, card, slot, () => true);
   const rows = rowsOf(chapter);
-  const { text } = textOf(chapter, rows, theme, slot);
+  const { text } = textOf(chapter, rows, slot);
   const handle = engine.Chapter.render(
     drawing.narration,
-    theme,
+    theme.background,
     slot.number,
     drawing.count,
     drawing.name,
@@ -4102,7 +4093,7 @@ export function drawRows(
 export function drawTitle(title: string, theme: Theme, card: Card, drawing: Drawing): ChapterRun {
   const handle = engine.Chapter.render(
     drawing.narration,
-    theme,
+    theme.background,
     0,
     drawing.count,
     drawing.name,

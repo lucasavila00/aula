@@ -362,7 +362,7 @@ export default defineChapter({
 
       paragraph`the browser keeps the speech of each cue under a hash of its text, so a changed word narrates only that cue again.`(
         {
-          sources: ["packages/aula-app/src/build/narration.ts", "packages/aula-app/src/build/store.ts"],
+          sources: ["packages/aula-narration/src/cues.ts", "packages/aula-app/src/build/store.ts"],
         },
       ),
       say`The web app keeps the audio and the word times of each paragraph in the browser, under a hash of its text.`,

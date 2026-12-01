@@ -2,8 +2,8 @@ import { Capabilities } from "@beff/diy";
 import type { Diagnostic } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
-import type { BuildState, BuiltChapter } from "./types.ts";
-import type { AudioCapability, BuildCapability, BuildWatcher } from "./capabilities.ts";
+import type { BuildCapability, BuildState, BuildWatcher, BuiltChapter } from "@beff/aula-project";
+import type { AudioCapability } from "./capabilities.ts";
 import { createPlayer, type View } from "./player.ts";
 
 /** The built part of a chapter: its narrated seconds, whether it is complete, and its revision. */

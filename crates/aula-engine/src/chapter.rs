@@ -73,8 +73,6 @@ pub trait FrameSink {
     fn frame(&mut self, mobjects: &[Mob]);
 }
 
-pub use crate::theme::Theme;
-
 /// Frames per second of a chapter run and of its Lottie file.
 pub const FPS: f64 = 15.0;
 
@@ -211,7 +209,8 @@ pub struct Chapter {
     pub(crate) screens: Vec<Screen>,
     /// The chapter line that first showed each text or dashed shape, by mobject id and text.
     pub(crate) first_shown: HashMap<(usize, String), Place>,
-    theme: Theme,
+    /// The colour of the frame: the background of the project's theme.
+    background: Color,
     sink: Option<Box<dyn FrameSink>>,
     frames_drawn: usize,
     /// True when the narration has fewer cues than the text: the chapter is drawn up to the
@@ -283,7 +282,7 @@ fn shared_object(anims: &[Anim]) -> Option<(usize, usize)> {
 }
 
 impl Chapter {
-    fn blank(chapter: usize, chapter_count: usize, theme: Theme) -> Chapter {
+    fn blank(chapter: usize, chapter_count: usize, background: Color) -> Chapter {
         Chapter {
             stage: Stage::default(),
             updaters: vec![],
@@ -301,7 +300,7 @@ impl Chapter {
             text_since: vec![],
             screens: vec![],
             first_shown: HashMap::new(),
-            theme,
+            background,
             sink: None,
             frames_drawn: 0,
             prefix: false,
@@ -322,12 +321,12 @@ impl Chapter {
     }
 
     /// The render pass of chapter `chapter` of `chapter_count` (0 is the title card) against
-    /// `narration`, the narration of this chapter.
+    /// `narration`, the narration of this chapter, on frames of colour `background`.
     pub fn new(
         narration: &Narration,
         chapter: usize,
         chapter_count: usize,
-        theme: Theme,
+        background: Color,
         options: Options,
         sink: Option<Box<dyn FrameSink>>,
     ) -> Chapter {
@@ -345,22 +344,28 @@ impl Chapter {
             chapter_frames: frame_at(narration.end_frame, rate, fps),
             lint: options.lint,
             sink,
-            ..Chapter::blank(chapter, chapter_count, theme)
+            ..Chapter::blank(chapter, chapter_count, background)
         }
     }
 
     /// The text pass of chapter `chapter` of `chapter_count`: the chapter runs with no
     /// narration, no frames and no checks, and [`Chapter::text`] gives what it wrote.
-    pub fn text_pass(chapter: usize, chapter_count: usize, theme: Theme) -> Chapter {
-        Chapter { pass: Pass::Text, ..Chapter::blank(chapter, chapter_count, theme) }
+    pub fn text_pass(chapter: usize, chapter_count: usize) -> Chapter {
+        Chapter {
+            pass: Pass::Text,
+            ..Chapter::blank(chapter, chapter_count, aula_core::color::BLACK)
+        }
     }
 
     /// The order pass of chapter `chapter` of `chapter_count` (`aula check`): the rows and the
     /// moves with no narration, no clock and no frames. Each animation jumps to its end, and
     /// the checks look at the picture after it. [`Chapter::parts`] gives the parts of each
     /// move.
-    pub fn order_pass(chapter: usize, chapter_count: usize, theme: Theme) -> Chapter {
-        Chapter { pass: Pass::Order, ..Chapter::blank(chapter, chapter_count, theme) }
+    pub fn order_pass(chapter: usize, chapter_count: usize) -> Chapter {
+        Chapter {
+            pass: Pass::Order,
+            ..Chapter::blank(chapter, chapter_count, aula_core::color::BLACK)
+        }
     }
 
     /// The parts of each move (`show` and `open`) in order: the plays, the fades and the
@@ -1053,9 +1058,9 @@ impl Chapter {
         Ok(())
     }
 
-    /// The background colour of the theme.
+    /// The colour of the frame.
     pub fn background(&self) -> Color {
-        self.theme.background
+        self.background
     }
 }
 

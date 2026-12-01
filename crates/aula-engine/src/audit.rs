@@ -142,10 +142,6 @@ fn touch(p: &Bx, q: &Bx) -> bool {
     dx > -TEXT_GAP && dy > -TEXT_GAP
 }
 
-fn texts_in(m: &Mob) -> Vec<String> {
-    m.family().iter().filter(|p| p.is_text()).map(Mob::text).collect()
-}
-
 impl Chapter {
     fn family_members(&self) -> Vec<Mob> {
         self.stage.family()

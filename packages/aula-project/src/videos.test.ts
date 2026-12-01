@@ -1,12 +1,9 @@
 import { Capabilities } from "@beff/diy";
-import type { ScriptCue, Speech } from "@beff/aula-narration";
+import type { ScriptCue, Speech, SpeechStoreCapability } from "@beff/aula-narration";
 import type { Diagnostic } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
-import type { NarratorCapability } from "../capabilities.ts";
-import type { BuildState } from "../types.ts";
-
-import type { SpeechStoreCapability } from "./narration.ts";
+import type { BuildState, NarratorCapability } from "./video-types.ts";
 import { localVideos, type WorkspaceCapability } from "./videos.ts";
 import type { LocalProject } from "./workspace.ts";
 

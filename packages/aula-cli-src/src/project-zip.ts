@@ -7,8 +7,8 @@ import type { Capabilities } from "@beff/diy";
 
 import type { Esbuild, Tree } from "@beff/aula-bundle";
 import { packageFiles } from "@beff/aula-bundle/zip";
+import { Problems } from "@beff/aula-project";
 import type { FsCapability } from "./capabilities.ts";
-import { Problems } from "./problems.ts";
 
 /** The files of the folder `root` on the disk, by paths from it. */
 function diskTree(capabilities: Capabilities<FsCapability>, root: string): Tree {
