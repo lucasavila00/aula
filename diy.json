@@ -8,7 +8,8 @@
     "packages/aula-app/**/*.ts",
     "packages/web-tests/**/*.ts",
     "packages/aula-web-node/**/*.ts",
-    "packages/aula-web-pages/**/*.ts"
+    "packages/aula-web-pages/**/*.ts",
+    "packages/dizione/*.ts"
   ],
   "ignore": [
     "**/node_modules/**",

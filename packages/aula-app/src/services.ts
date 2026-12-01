@@ -13,7 +13,7 @@ import { frames, registerSourceMap } from "./build/frames.ts";
 import { opfsStore } from "./build/store.ts";
 import type { FilesModule } from "./capabilities.ts";
 import { narratorChoice } from "./narrator/choice.ts";
-import { NARRATORS } from "./narrator/options.ts";
+import { narratorsOf } from "./narrator/options.ts";
 import { webAudio } from "./webaudio.ts";
 
 /** The browser globals the app uses: the entry file passes `window`. */
@@ -81,7 +81,7 @@ export function startApp(platform: Platform, build: AppBuild, files: FilesModule
     frame: (callback) => platform.requestAnimationFrame(callback),
     audio: webAudio(() => new AudioContext()),
     narrator: narratorChoice(
-      NARRATORS,
+      narratorsOf(build.server),
       {
         server: build.server,
         fetch: (url, init) => platform.fetch(url, init),
