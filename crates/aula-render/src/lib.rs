@@ -88,6 +88,52 @@ mod tests {
         assert!(rgba == again, "the same frame drawn twice differs");
     }
 
+    /// The fixture of the player test (#403), which `packages/web-tests/tests/players.spec.ts`
+    /// also plays in lottie-web: keyframes at times that are not whole frames. On 120×40
+    /// pixels, a white 10×20 rectangle moves from x 0 at frame 0.5 to x 55 at frame 3.25 while
+    /// its fill fades in from 0 at frame 0.5 to 100% at frame 2.5. Under it, the path of a
+    /// rectangle grows from 10 to 50 pixels wide from frame 0.5 to frame 4.5. Each one holds
+    /// after its last keyframe.
+    const FRACTIONAL: &[u8] = include_bytes!("../fixtures/fractional-keyframes.json");
+
+    /// What the fixture shows at `frame`: the centre x of the moving rectangle, its opacity
+    /// (0 to 1) and the width of the growing one.
+    fn fractional_expected(frame: f64) -> (f64, f64, f64) {
+        let t = |end: f64| ((frame - 0.5) / (end - 0.5)).clamp(0.0, 1.0);
+        (5.0 + 55.0 * t(3.25), t(2.5), 10.0 + 40.0 * t(4.5))
+    }
+
+    /// What the pixels show: the centre x and the opacity of the bright pixels of rows 0 to 19,
+    /// and the bright width of rows 20 to 39.
+    fn fractional_measured(rgba: &[u8]) -> (f64, f64, f64) {
+        let grey = |x: usize, y: usize| f64::from(rgba[(y * 120 + x) * 4]) / 255.0;
+        let (mut sum, mut moment) = (0.0, 0.0);
+        for y in 0..20 {
+            for x in 0..120 {
+                sum += grey(x, y);
+                moment += grey(x, y) * (x as f64 + 0.5);
+            }
+        }
+        let width: f64 = (20..40)
+            .flat_map(|y| (0..120).map(move |x| (x, y)))
+            .map(|(x, y)| grey(x, y))
+            .sum::<f64>()
+            / 20.0;
+        (moment / sum, sum / 200.0, width)
+    }
+
+    #[test]
+    fn velato_plays_keyframes_between_whole_frames() {
+        let mut player = Player::parse(FRACTIONAL).unwrap();
+        for frame in [1.0, 1.5, 2.0, 2.25, 3.0, 4.0, 5.0] {
+            let (x, opacity, width) = fractional_measured(player.frame(frame));
+            let (ex, eo, ew) = fractional_expected(frame);
+            assert!((x - ex).abs() < 0.1, "frame {frame}: the rectangle is at {x}, not {ex}");
+            assert!((opacity - eo).abs() < 0.02, "frame {frame}: opacity {opacity}, not {eo}");
+            assert!((width - ew).abs() < 0.1, "frame {frame}: width {width}, not {ew}");
+        }
+    }
+
     #[test]
     fn a_video_frame_is_the_frame_scaled_to_its_height() {
         let mut player = Player::parse(TWO_COLUMNS).unwrap();
