@@ -45,8 +45,8 @@ export const CASH = "#A8DB7D";
 /** Purple: rules, contracts, institutions, counterparties. */
 export const VIOLET = "#AA8DE2";
 
-/** The chrome the engine draws (title card, chapter card, docked heading). The root
- * package.json names this package as the "theme" of the aula config. */
+/** The chrome the engine draws (title card, chapter card, docked heading). A project gives it to
+ * `defineProject({ theme })`. */
 export const theme: m.Theme = {
   background: BG,
   heading: INK,
