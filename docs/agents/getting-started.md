@@ -12,6 +12,13 @@ aula has three packages:
 
 ```bash
 pnpm add @beff/aula @beff/aula-cli @beff/aula-method
+pnpm add -D typescript @types/node
+```
+
+TypeScript checks the names of `m` in the chapters. Put a `tsconfig.json` in the workspace:
+
+```json
+{ "compilerOptions": { "module": "nodenext", "target": "es2024", "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "types": ["node"] } }
 ```
 
 To make a video, follow the steps of [SKILL.md](../../packages/aula-method/SKILL.md). This page gives the setup and the first commands.
@@ -32,7 +39,7 @@ The `aula` field of `package.json` makes its folder a workspace. It names the en
 
 ```json
 "aula": {
-  "entry": "projects/index.ts",
+  "entry": "videos.ts",
   "theme": "example-kit"
 }
 ```
@@ -46,8 +53,8 @@ An entry module that lists the two projects of this page:
 
 ```ts
 // An entry module: its default export lists the projects, in order.
-import firstVideo from "../../projects/first-video/index.ts";
-import firstVideoDraft from "../../projects/first-video-draft/index.ts";
+import firstVideo from "../../examples/first-video/index.ts";
+import firstVideoDraft from "../../examples/first-video-draft/index.ts";
 
 export default [firstVideo, firstVideoDraft];
 ```
@@ -118,9 +125,10 @@ pnpm aula web
 
 ## Animate the moves
 
-Give each `show` its move: ``show`note`((s) => { … })``. Do not change the texts. Objects for the whole chapter go before `return [` in `rows`. The finished chapter of this example is in the [README](../../README.md#a-chapter). Check one chapter, then look at its pictures:
+Give each `show` its move: ``show`note`((s) => { … })``. Do not change the texts. Objects for the whole chapter go before `return [` in `rows`. The finished chapter of this example is in the [README](../../README.md#a-chapter). Check the types and one chapter, then look at its pictures. `tsc` finds a name that `m` does not have; `check` gives only `… is not a function`.
 
 ```bash
+pnpm exec tsc --noEmit
 pnpm aula check first-video 01-double-the-side
 pnpm aula preview first-video /tmp/preview 01-double-the-side
 ```
@@ -151,7 +159,7 @@ pnpm aula render first-video out/first-video.mp4
 
 ## A project skill
 
-A workspace can have its own short skill. It says "follow the aula skill", and adds the paths, what a source is, the extra review items and the gates of the project. Refer to [How a project adds to this skill](../../packages/aula-method/SKILL.md#how-a-project-adds-to-this-skill). The [example project skill](../../projects/skills/example-video/SKILL.md) and the [bank project's guide](../../projects/bank-funding-and-solvency/GUIDE.md) are models.
+A workspace can have its own short skill. It says "follow the aula skill", and adds the paths, what a source is, the extra review items and the gates of the project. Refer to [How a project adds to this skill](../../packages/aula-method/SKILL.md#how-a-project-adds-to-this-skill). The [example project skill](../../examples/skills/example-video/SKILL.md) and the [bank project's guide](../../examples/bank-funding-and-solvency/GUIDE.md) are models.
 
 ## Next steps
 

@@ -9,25 +9,22 @@ import {
   type AnimationOptions,
   type Animations,
   type BoundMethod,
-  Circle,
   type Color,
   DecimalNumberMobject,
   DEGREES,
-  Dot,
   type EngineDefaults,
   FRAME_HEIGHT,
   FRAME_WIDTH,
-  Line,
   type MathTexMobject,
   METHOD_FUNC,
   METHOD_SELF,
   Mobject,
   ORIGIN,
   PI,
+  PURE_YELLOW,
   type PathFunc,
   type Point,
   type RateFunc,
-  Rectangle,
   RIGHT,
   SMALL_BUFF,
   type Scene,
@@ -36,6 +33,7 @@ import {
   VGroup,
   WHITE,
   animationList,
+  circleFrames,
   animations,
   doubleSmooth,
   engineAnimation,
@@ -50,19 +48,12 @@ import {
   thereAndBack,
   wrong,
 } from "./engine.ts";
+import { BLUE_B, BLUE_D, BLUE_E, GREY, GREY_BROWN } from "./colors-palette.ts";
+import { Circle, Dot, Line, Rectangle } from "./geometry.ts";
+import { squishRateFunc, wiggle } from "./rates.ts";
 import { register } from "./host.ts";
 
 // --- helpers ----------------------------------------------------------------------------
-
-/** Manim's `GREY` (`#888888`), the default colour of `FocusOn`. */
-const GREY: Color = "#888888";
-/** Manim's `PURE_YELLOW`, the default colour of `Indicate`, `Flash` and `Circumscribe`. */
-const PURE_YELLOW: Color = "#FFFF00";
-
-/** Manim's `wiggle(t, wiggles)` rate function. */
-function wiggleRate(t: number, wiggles: number): number {
-  return thereAndBack(t) * Math.sin(wiggles * Math.PI * t);
-}
 
 /** Manim's `interpolate`. */
 function mix(a: number, b: number, t: number): number {
@@ -435,7 +426,7 @@ function checkMethod(label: string, method: unknown): asserts method is BoundMet
 /** Calls method `method` (a method of a Mobject, such as `mob.shift`) on a copy of its Mobject
  * with `args`, and morphs the Mobject into the copy (Manim `ApplyMethod`). The copy is made when
  * the animation begins. */
-export function ApplyMethod(method: BoundMethod, ...args: unknown[]): TransformAnimation {
+export function ApplyMethod(method: (...args: never[]) => unknown, ...args: unknown[]): TransformAnimation {
   checkMethod("ApplyMethod", method);
   const self = method[METHOD_SELF];
   const f = method[METHOD_FUNC];
@@ -575,14 +566,6 @@ export function Swap(...args: (Mobject | TransformOptions)[]): TransformAnimatio
   return CyclicReplace(...args);
 }
 
-/** Manim's `squish_rate_func(func, a, b)`: `func` squeezed into `[a, b]`. */
-function squish(func: RateFunc, a = 0.4, b = 0.6): RateFunc {
-  return (t) => {
-    if (a === b) return a;
-    return func(t < a ? 0 : t > b ? 1 : (t - a) / (b - a));
-  };
-}
-
 /** Plays two animations, and morphs the mobject of the first into the mobject of the second
  * (Manim `TransformAnimations`). Both run for the longer run time. */
 export function TransformAnimations(
@@ -598,7 +581,7 @@ export function TransformAnimations(
   if (from === undefined || to === undefined) {
     return wrong("TransformAnimations", "both animations need a mobject");
   }
-  const a = new TransformBetween(from, { rateFunc: squish(smooth), ...opts, runTime });
+  const a = new TransformBetween(from, { rateFunc: squishRateFunc(smooth), ...opts, runTime });
   a.targetMobject = to;
   a.parts = [startAnim, endAnim];
   return a;
@@ -1439,7 +1422,7 @@ export class WiggleAnimation extends Animation {
   override interpolateSubmobject(submobject: Mobject, startingSubmobject: Mobject, alpha: number): this {
     submobject.setPoints(startingSubmobject.getPoints());
     submobject.scale(mix(1, this.scaleValue, thereAndBack(alpha)), { aboutPoint: this.getScaleAboutPoint() });
-    submobject.rotate(wiggleRate(alpha, this.nWiggles) * this.rotationAngle, {
+    submobject.rotate(wiggle(alpha, this.nWiggles) * this.rotationAngle, {
       aboutPoint: this.getRotateAboutPoint(),
     });
     return this;
@@ -1494,7 +1477,7 @@ export function Circumscribe(
 ): Animation {
   const o = typeof shape === "function" ? { ...opts, shape } : shape;
   const {
-    shape: frame = Rectangle,
+    shape: frame,
     fadeIn = false,
     fadeOut = false,
     timeWidth = 0.3,
@@ -1504,7 +1487,7 @@ export function Circumscribe(
     ...rest
   } = o;
   const options = {
-    shape: frame === Circle ? ("circle" as const) : ("rectangle" as const),
+    shape: frame !== undefined && circleFrames.has(frame) ? ("circle" as const) : ("rectangle" as const),
     fadeIn,
     fadeOut,
     timeWidth,
@@ -2163,7 +2146,7 @@ export function assertIsMobjectMethod(method: unknown): asserts method is BoundM
 }
 /** Calls `method(...args)` on its Mobject on every frame (Manim `always`):
  * `m.always(label.nextTo, dot, m.UP)`. Returns the Mobject. */
-export function always(method: BoundMethod, ...args: unknown[]): Mobject {
+export function always(method: (...args: never[]) => unknown, ...args: unknown[]): Mobject {
   checkMethod("always", method);
   const self = method[METHOD_SELF];
   const f = method[METHOD_FUNC];
@@ -2173,7 +2156,7 @@ export function always(method: BoundMethod, ...args: unknown[]): Mobject {
 }
 /** Calls `method(...argGenerators.map((g) => g()))` on its Mobject on every frame (Manim
  * `f_always`). Returns the Mobject. */
-export function fAlways(method: BoundMethod, ...argGenerators: (() => unknown)[]): Mobject {
+export function fAlways(method: (...args: never[]) => unknown, ...argGenerators: (() => unknown)[]): Mobject {
   checkMethod("fAlways", method);
   const self = method[METHOD_SELF];
   const f = method[METHOD_FUNC];
@@ -2356,8 +2339,7 @@ export function AnimatedBoundary(
   const copies = [0, 1].map(() => vmobject.copy().setStroke({ width: 0 }).setFill({ opacity: 0 }));
   const b = new AnimatedBoundaryMobject(raw(VGroup(copies)).copy());
   b.vmobject = vmobject;
-  // Manim's BLUE_D, BLUE_B, BLUE_E and GREY_BROWN.
-  b.colors = [...(opts.colors ?? ["#29ABCA", "#9CDCEB", "#1C758A", "#736357"])];
+  b.colors = [...(opts.colors ?? [BLUE_D, BLUE_B, BLUE_E, GREY_BROWN])];
   b.maxStrokeWidth = opts.maxStrokeWidth ?? 3;
   b.cycleRate = opts.cycleRate ?? 0.5;
   b.backAndForth = opts.backAndForth ?? true;

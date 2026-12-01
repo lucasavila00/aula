@@ -1,0 +1,45 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`check of a chapter by name: the chapter that does not load is an error finding, and the named chapter is checked 1`] = `
+{
+  "ok": false,
+  "out": [
+    "error: m.Nothing is not a function
+ --> packages/aula-cli/src/fixtures/unloaded/broken.ts:8:11
+  |
+8 |     throw new TypeError("m.Nothing is not a function");
+  |           ^
+  = hint: run tsc: it finds wrong names before aula runs
+",
+    "warning: the good chapter ran
+  --> packages/aula-cli/src/fixtures/unloaded/good.ts:12:6
+   |
+12 |       s.play(m.FadeIn(m.Square({ sideLength: 1 })), { runTime: 0.8 });
+   |      ^
+",
+    "unloaded: 1 errors, 1 warnings, 0 open moves, narration 0.1 min",
+  ],
+}
+`;
+
+exports[`check of the whole project: it reports the chapter that does not load, and checks the others 1`] = `
+{
+  "ok": false,
+  "out": [
+    "error: m.Nothing is not a function
+ --> packages/aula-cli/src/fixtures/unloaded/broken.ts:8:11
+  |
+8 |     throw new TypeError("m.Nothing is not a function");
+  |           ^
+  = hint: run tsc: it finds wrong names before aula runs
+",
+    "warning: the good chapter ran
+  --> packages/aula-cli/src/fixtures/unloaded/good.ts:12:6
+   |
+12 |       s.play(m.FadeIn(m.Square({ sideLength: 1 })), { runTime: 0.8 });
+   |      ^
+",
+    "unloaded: 1 errors, 1 warnings, 0 open moves, narration 0.1 min",
+  ],
+}
+`;

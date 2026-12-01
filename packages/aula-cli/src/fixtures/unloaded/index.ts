@@ -1,0 +1,6 @@
+// A project with one chapter that does not load (unloaded.test.ts).
+import { defineProject } from "@beff/aula";
+import good from "./good.ts";
+import broken from "./broken.ts";
+
+export default defineProject({ title: "Unloaded", chapters: [good, broken] });

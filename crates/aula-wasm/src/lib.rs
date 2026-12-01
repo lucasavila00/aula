@@ -349,7 +349,7 @@ impl GuestAnimation for AnimationRes {
     }
     fn interpolate(&self, alpha: f64) -> Result<(), Diagnostic> {
         let alpha = num("interpolate", "alpha", alpha)?;
-        self.drive("interpolate", |a, _| a.0.interpolate(alpha))
+        self.drive("interpolate", |a, stage| a.0.interpolate(alpha, stage))
     }
     fn finish(&self) -> Result<(), Diagnostic> {
         self.drive("finish", |a, stage| a.0.finish(stage))
@@ -863,7 +863,7 @@ impl Guest for Component {
             let mut stage = aula_core::Stage::default();
             for mut x in take_all("settle", &anims)? {
                 x.0.begin(&mut stage);
-                x.0.interpolate(1.0);
+                x.0.interpolate(1.0, &mut stage);
                 x.0.finish(&mut stage);
             }
             Ok(())

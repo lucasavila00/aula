@@ -16,6 +16,7 @@ A **blocking** finding stops the video until it is fixed:
 - a claim that is wrong, that has no source, or that lost its attribution;
 - a mechanism that is absent or misleading;
 - key content that a viewer cannot read;
+- a text or a dashed shape that is drawn so that the checks cannot see it (Pictures 13);
 - an item that the project skill adds as blocking.
 
 A **polish** finding does not block: a late motion, a bad transition, a small overlap, a leftover, a label that almost does not fit. The reviewer reports it. The polish step fixes it when the fix is cheap.
@@ -51,12 +52,14 @@ Read the output of `aula script <project>` and `aula timeline <project>`, and th
 
 ## The picture review
 
-Review one chapter as soon as its animator finishes. Read the folder of `aula preview <project> <folder> <chapter>`. Each chapter folder has `moves.md`, the stills (`stills/`), and the contact sheets (`stills/sheet-*.jpg`, `motion/sheet-*.jpg`).
+Review one chapter as soon as its animator finishes. Read the folder of `aula preview <project> <folder> <chapter>`. Each chapter folder has `moves.md`, the stills (`stills/`), the frames every 0.5 seconds (`motion/t*.png`), and the contact sheets (`stills/sheet-*.jpg`, `motion/sheet-*.jpg`). Open a still or a frame at full size when a sheet is too small to read.
 
 1. **Look first, with no narration.** Look at the contact sheets of each chapter before you read `moves.md` or the script. Write, for each chapter, what it shows in three sentences or fewer. This is the sound-off test (Storyboards 4).
 2. **Compare.** Read `moves.md` (the line, the second and the note of each still), `aula timeline <project>` (the words that each move goes with) and RULES.md. For each move: Does the picture agree with its note? Is something crowded, unreadable, a slide, a leftover, or not the metaphor? Does the picture obey its own arithmetic (Pictures 5)?
 3. **Verdict:** no blocking finding, or the list of findings. Mark each finding blocking or polish.
 
-**The whole video.** When each chapter passed its review, one new reviewer reads `aula preview <project> <folder>` for what crosses chapters only: each recurring object, symbol and colour of the storyboard header keeps its look and its meaning (Storyboards 5). It does not review each chapter again.
+In a later round, the coordinator gives the blocking findings of the earlier round. Review the full chapter again, because a fix can break another move, and say for each earlier finding if it is fixed.
+
+**The whole video.** When each chapter passed its review, one new reviewer reads the last preview folder of each chapter for what crosses chapters only: each recurring object, symbol and colour of the storyboard header keeps its look and its meaning (Storyboards 5). It does not review each chapter again.
 
 Teaching value is first. Polish is second and never blocks a video.

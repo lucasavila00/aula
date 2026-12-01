@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use aula_core::anim::{fade_in, fade_out};
+use aula_core::anim::{animate, fade_in, fade_out};
 use aula_core::code::{Background, CodeOptions, Panel, code};
 use aula_core::color::WHITE;
 use aula_core::shapes::{ArrowOpts, arrow, rectangle};
@@ -108,7 +108,8 @@ fn run_finish(
     sink: Option<Box<dyn FrameSink>>,
     between: &dyn Fn(&mut Chapter),
 ) -> (Chapter, Result<(), Diagnostic>) {
-    let options = Options { fps: 15.0, lint: sink.is_none(), text: Some(text_with(between)) };
+    let options =
+        Options { fps: 15.0, lint: sink.is_none(), text: Some(text_with(between)), partial: false };
     let mut s = Chapter::new(&meta(), 1, theme(), options, sink).unwrap();
     let finished = written(&mut s, between);
     (s, finished)
@@ -126,7 +127,7 @@ fn layout(s: &Chapter) -> Vec<String> {
 fn chapter_has_exactly_its_frames() {
     for fps in [15.0, 5.0] {
         let count = Rc::new(RefCell::new(0));
-        let options = Options { fps, lint: false, text: Some(text_of()) };
+        let options = Options { fps, lint: false, text: Some(text_of()), partial: false };
         let mut s =
             Chapter::new(&meta(), 1, theme(), options, Some(Box::new(Count(count.clone()))))
                 .unwrap();
@@ -142,7 +143,7 @@ fn chapter_has_exactly_its_frames() {
 fn two_passes(body: &dyn Fn(&mut Chapter)) -> Chapter {
     let mut t = Chapter::text_pass(1, 2, theme());
     body(&mut t);
-    let options = Options { fps: 15.0, lint: true, text: Some(t.text().clone()) };
+    let options = Options { fps: 15.0, lint: true, text: Some(t.text().clone()), partial: false };
     let mut s = Chapter::new(&meta(), 1, theme(), options, None).unwrap();
     body(&mut s);
     s
@@ -195,6 +196,48 @@ fn late_code_is_reported_at_its_say() {
 }
 
 #[test]
+fn a_play_that_changes_a_group_and_its_member_warns_at_its_line() {
+    // The line of `here!()` in the first play.
+    let line = line!() + 6;
+    let s = run(None, &|s| {
+        let label = label("label", 21.0);
+        let group = Mob::group([rectangle(2.0, 1.0), label.clone()]);
+        s.add(&group);
+        s.play(
+            &here!(),
+            vec![
+                animate(&group, |g| {
+                    g.scale(0.5);
+                }),
+                animate(&label, |l| {
+                    l.set_color(WHITE);
+                }),
+            ],
+        );
+        // Two members of one group are not one object.
+        let (a, b) = (rectangle(1.0, 1.0), rectangle(1.0, 1.0));
+        s.add(&Mob::group([a.clone(), b.clone()]));
+        s.play(
+            &here!(),
+            vec![
+                animate(&a, |m| {
+                    m.shift([0.5, 0.0]);
+                }),
+                fade_out(&b),
+            ],
+        );
+    });
+    let warnings: Vec<_> =
+        s.report().iter().filter(|d| d.message.contains("same object")).collect();
+    assert_eq!(warnings.len(), 1, "{:#?}", s.report());
+    assert_eq!(warnings[0].location.as_ref().map(|l| l.line), Some(line));
+    assert_eq!(
+        warnings[0].message,
+        "animations 1 and 2 of this play change the same object: animation 2 wins for it, and the change of animation 1 is lost there"
+    );
+}
+
+#[test]
 fn overrun_fails() {
     let (_, finished) = run_finish(None, &|s| s.hold(&here!(), 20.0));
     let error = finished.unwrap_err();
@@ -205,7 +248,7 @@ fn overrun_fails() {
 fn stale_narration_fails() {
     let mut text = text_of();
     text.paragraphs[0].says[1].text.push_str(" More.");
-    let options = Options { fps: 15.0, lint: true, text: Some(text) };
+    let options = Options { fps: 15.0, lint: true, text: Some(text), partial: false };
     let Err(error) = Chapter::new(&meta(), 1, theme(), options, None) else {
         panic!("a stale narration must fail");
     };

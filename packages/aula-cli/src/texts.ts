@@ -3,12 +3,13 @@
 
 import type { Capabilities } from "@beff/diy";
 
+import type { Either } from "@beff/aula/errors";
 import type { ChapterText } from "@beff/aula/text";
 import type { EngineCapability, FsCapability, RunnerCapability } from "./capabilities.ts";
 import type { Narration } from "./narration.ts";
 import { parseNarration } from "./narration.ts";
 import type { Diagnostic } from "./problems.ts";
-import { Problems, withSources } from "./problems.ts";
+import { Problems, withSources, wrongArgument } from "./problems.ts";
 import type { Workspace, Project } from "./project.ts";
 
 /** The text of chapter `index` (from 1). Throws Problems. */
@@ -24,35 +25,53 @@ export async function chapterText(
   return result.text;
 }
 
+/** The local cue (1 is the first paragraph) of the paragraph of chapter `name` that holds its line
+ * `line`. Throws when the line is in no paragraph, with the lines where the paragraphs start. */
+export function paragraphCue(
+  capabilities: Capabilities<EngineCapability>,
+  text: ChapterText,
+  name: string,
+  line: number,
+): number {
+  const p = capabilities.engine.paragraphAt(text, line);
+  if (p !== undefined) return p + 1;
+  const starts = text.paragraphs.flatMap((q) => (q.place ? [String(q.place.line)] : []));
+  const list = starts.length > 1 ? `${starts.slice(0, -1).join(", ")} and ${starts.at(-1) ?? ""}` : starts.join("");
+  throw wrongArgument(`line ${String(line)} of ${name} is in no paragraph; the paragraphs start at lines ${list}`);
+}
+
+/** A chapter's text, or the problems of the chapter that did not load. */
+export type Read = Either<Diagnostic[], ChapterText>;
+
 /** The text of every chapter (chapter 1 first); throws the problems of all chapters. */
 export async function texts(
   capabilities: Capabilities<FsCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
 ): Promise<ChapterText[]> {
-  const read = await textsAndWarnings(capabilities, workspace, project);
-  if (read.problems.length) throw new Problems(read.problems);
-  return read.texts;
+  const { chapters } = await readChapters(capabilities, workspace, project);
+  const problems = chapters.flatMap((c) => (c._tag === "Left" ? c.left : []));
+  if (problems.length) throw new Problems(problems);
+  return chapters.flatMap((c) => (c._tag === "Right" ? [c.right] : []));
 }
 
-/** The text of every chapter, the warnings of reading them (text rules and kit findings), and
- * the problems of the chapters that did not read (`check` reports them). */
-export async function textsAndWarnings(
+/** What reading each chapter gives (chapter 1 first), and the warnings of the chapters that
+ * read (text rules and kit findings). `check` reports the problems of the others. */
+export async function readChapters(
   capabilities: Capabilities<FsCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
-): Promise<{ texts: ChapterText[]; warnings: Diagnostic[]; problems: Diagnostic[] }> {
+): Promise<{ chapters: Read[]; warnings: Diagnostic[] }> {
   const results = await Promise.all(project.modules.map((_, i) => capabilities.runner.chapterText(project, i + 1)));
-  const problems: Diagnostic[] = [];
   const warnings: Diagnostic[] = [];
-  const out: ChapterText[] = [];
+  const chapters: Read[] = [];
   for (const r of results) {
     if (r.ok && r.text) {
-      out.push(r.text);
+      chapters.push({ _tag: "Right", right: r.text });
       warnings.push(...r.diagnostics);
-    } else problems.push(...r.diagnostics);
+    } else chapters.push({ _tag: "Left", left: await withSources(capabilities, workspace.root, r.diagnostics) });
   }
-  return { texts: out, warnings, problems: await withSources(capabilities, workspace.root, problems) };
+  return { chapters, warnings };
 }
 
 /** The script for review, with the chapter line of each heading and paragraph. */

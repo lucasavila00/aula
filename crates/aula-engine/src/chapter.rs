@@ -72,6 +72,11 @@ pub struct Options {
     pub lint: bool,
     /// The chapter's text from its text pass (`None` only for the title card).
     pub text: Option<ChapterText>,
+    /// Accept a narration of the first cues only (the web app narrates one cue at a time).
+    /// The runner then stops before the first paragraph that is not narrated
+    /// ([`Chapter::narrated_paragraphs`]), and [`Chapter::finish`] holds the picture to the
+    /// narrated end. Without it, a narration with fewer cues than the text is an error.
+    pub partial: bool,
 }
 
 /// Animations played together (Manim `self.play`).
@@ -167,6 +172,9 @@ pub struct Chapter {
     theme: Theme,
     sink: Option<Box<dyn FrameSink>>,
     frames_drawn: usize,
+    /// True when the narration has fewer cues than the text (a [`Options::partial`] render):
+    /// the chapter is drawn up to the narrated end.
+    prefix: bool,
     finished: bool,
     report: Vec<Diagnostic>,
     problems: Vec<Diagnostic>,
@@ -193,6 +201,26 @@ fn round(x: f64) -> i64 {
     x.round_ties_even() as i64
 }
 
+/// The first two animations (counted from 1) whose objects share a member, as a group and
+/// one of its members do. Each frame sets them in order, so the later one wins for the
+/// shared members (as in Manim).
+fn shared_object(anims: &[Anim]) -> Option<(usize, usize)> {
+    let families: Vec<Vec<usize>> = anims
+        .iter()
+        .map(|a| {
+            a.0.mobject().map(|m| m.family().iter().map(Mob::id).collect()).unwrap_or_default()
+        })
+        .collect();
+    for (j, later) in families.iter().enumerate() {
+        for (i, earlier) in families[..j].iter().enumerate() {
+            if later.iter().any(|id| earlier.contains(id)) {
+                return Some((i + 1, j + 1));
+            }
+        }
+    }
+    None
+}
+
 impl Chapter {
     fn blank(chapter: usize, chapter_count: usize, theme: Theme) -> Chapter {
         Chapter {
@@ -217,6 +245,7 @@ impl Chapter {
             theme,
             sink: None,
             frames_drawn: 0,
+            prefix: false,
             finished: false,
             report: vec![],
             problems: vec![],
@@ -248,11 +277,17 @@ impl Chapter {
         let start = info.start_frame.ok_or_else(not_narrated)?;
         let end = info.end_frame.ok_or_else(not_narrated)?;
         let frame_of = |sample: i64| round(sample as f64 / rate * fps);
-        if let Some(text) = &options.text {
-            check_narration(meta.chapter_cues(chapter), text, chapter)?;
-        }
+        let cues = meta.chapter_cues(chapter);
+        let prefix = match &options.text {
+            Some(text) => {
+                check_narration(cues, text, chapter, options.partial)?;
+                cues.len() < text.paragraphs.len() + 1
+            }
+            None => false,
+        };
         Ok(Chapter {
-            cues: meta.chapter_cues(chapter).to_vec(),
+            prefix,
+            cues: cues.to_vec(),
             rate,
             fps,
             f0: frame_of(start),
@@ -267,6 +302,12 @@ impl Chapter {
     /// narration, no frames and no checks, and [`Chapter::text`] gives what it wrote.
     pub fn text_pass(chapter: usize, chapter_count: usize, theme: Theme) -> Chapter {
         Chapter { text_pass: true, ..Chapter::blank(chapter, chapter_count, theme) }
+    }
+
+    /// The paragraphs that the narration covers: the runner stops before the next one. All
+    /// of them unless the render is [`Options::partial`].
+    pub fn narrated_paragraphs(&self) -> usize {
+        self.cues.len().saturating_sub(1)
     }
 
     /// The chapter number (0 is the title card) and the number of chapters with the title
@@ -347,7 +388,12 @@ impl Chapter {
         });
         if !self.text_pass {
             let cue = self.written.paragraphs.len();
-            let item = &self.cues[cue];
+            let Some(item) = self.cues.get(cue) else {
+                return Err(Diagnostic::error(format!(
+                    "paragraph {cue} is not narrated: the runner stops before it"
+                ))
+                .at(self.layout.place.clone()));
+            };
             let time = self.seconds(item.speech_start_frame.unwrap_or(item.start_frame));
             self.late = None;
             if time > self.time() {
@@ -510,6 +556,18 @@ impl Chapter {
     /// the longest ends, then audits the frame.
     pub fn play(&mut self, place: &Place, play: impl Into<Play>) {
         let place = self.here(place);
+        let play = play.into();
+        if !self.text_pass
+            && let Some((first, second)) = shared_object(&play.anims)
+        {
+            self.report.push(
+                Diagnostic::warning(format!(
+                    "animations {first} and {second} of this play change the same object: animation {second} wins for it, and the change of animation {first} is lost there"
+                ))
+                .at(place.clone())
+                .hint("play them in two plays, or animate the parts separately"),
+            );
+        }
         if let Some((say, late)) = self.late.take() {
             self.lags.push((say, late, place));
         }
@@ -569,7 +627,7 @@ impl Chapter {
             if !skip {
                 for (a, &length) in anims.iter_mut().zip(&lengths) {
                     if k < length {
-                        a.0.interpolate((k + 1) as f64 / length as f64);
+                        a.0.interpolate((k + 1) as f64 / length as f64, &mut self.stage);
                     }
                 }
             }
@@ -692,7 +750,18 @@ impl Chapter {
 
     /// Pads to the chapter end and runs the final checks. An error when the chapter
     /// overran its narration. Call it last in every chapter.
+    ///
+    /// A prefix (an [`Options::partial`] render with fewer cues than the text) holds the
+    /// picture to the narrated end when the clock is before it. A move that started before
+    /// the narrated end runs to its end: the full render has the same frames. There is no
+    /// overrun check and no lint report: the text pass checked the whole text, and the
+    /// paragraphs after the narrated end are not drawn.
     pub fn finish(&mut self) -> Result<(), Diagnostic> {
+        if self.prefix {
+            self.wait(self.chapter_seconds() - self.time());
+            self.finished = true;
+            return Ok(());
+        }
         if let Some(last) = self.written.paragraphs.last().filter(|p| p.says.is_empty()) {
             return Err(Diagnostic::error("the last paragraph has no say")
                 .at(last.place.clone().unwrap_or_default())
@@ -743,15 +812,22 @@ impl Chapter {
 }
 
 /// An error unless the narration of a chapter is the chapter's text: the heading in cue 0
-/// and one cue per paragraph, character for character.
-fn check_narration(cues: &[Cue], text: &ChapterText, chapter: usize) -> Result<(), Diagnostic> {
+/// and one cue per paragraph, character for character. With `partial`, the narration can
+/// stop after any cue: from the heading only to all paragraphs.
+fn check_narration(
+    cues: &[Cue],
+    text: &ChapterText,
+    chapter: usize,
+    partial: bool,
+) -> Result<(), Diagnostic> {
     let stale = |why: String| {
         Err(Diagnostic::error(format!(
             "the narration of chapter {chapter} is older than the text ({why})"
         ))
         .hint("narrate the current text: run the command again"))
     };
-    if cues.len() != text.paragraphs.len() + 1 {
+    let whole = text.paragraphs.len() + 1;
+    if cues.is_empty() || cues.len() > whole || (!partial && cues.len() != whole) {
         return stale(format!(
             "{} cues for a heading and {} paragraphs",
             cues.len(),

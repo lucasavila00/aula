@@ -1,7 +1,7 @@
 // The narration of a script (the engine's `narrationScript`: the title, then each chapter's
 // heading and paragraphs): each cue is spoken alone, with the silences that the script gives
 // each cue: a lead-in before and a pause after. The CLI narrates the whole script; the web app narrates
-// one chapter at a time.
+// one cue at a time and joins the cues of a chapter narrated so far (`joinCues`).
 
 import type { ScriptCue } from "@beff/aula/text";
 
@@ -54,22 +54,36 @@ export interface NarratedCues {
   cues: Cue[];
 }
 
-/** Speaks `cues` one after the other with `speak`, each with its lead-in and pause.
+/** Speaks `cues` one after the other with `speak`, then joins them (`joinCues`).
  * `onCue(index)` is called before each cue is spoken. */
 export async function narrateCues(
   speak: (text: string, speed: number) => Promise<Speech>,
   cues: readonly ScriptCue[],
   onCue: (index: number) => void = () => undefined,
 ): Promise<NarratedCues> {
+  const speeches: Speech[] = [];
+  for (const [i, cue] of cues.entries()) {
+    if (!cue.text.trim()) throw new Error(`cue ${String(i)} (${cue.kind}) has no text`);
+    onCue(i);
+    speeches.push(await speak(cue.text, speedOf(cue)));
+  }
+  return joinCues(cues, speeches);
+}
+
+/** Joins the speech of each cue of `cues` (`speeches[i]` speaks `cues[i]`), each with its
+ * lead-in and pause. The first `k` cues join to the start of the join of all cues: the same
+ * samples and the same cues. */
+export function joinCues(cues: readonly ScriptCue[], speeches: readonly Speech[]): NarratedCues {
+  if (speeches.length !== cues.length) {
+    throw new Error(`${String(speeches.length)} speeches for ${String(cues.length)} cues`);
+  }
   const parts: Float32Array[] = [];
   const out: Cue[] = [];
   let at = 0;
   let rate = 0;
   for (const [i, cue] of cues.entries()) {
-    if (!cue.text.trim()) throw new Error(`cue ${String(i)} (${cue.kind}) has no text`);
-    onCue(i);
-    const speech = await speak(cue.text, speedOf(cue));
-    if (!speech.samples.length || speech.samples.some((s) => !Number.isFinite(s))) {
+    const speech = speeches[i];
+    if (!speech?.samples.length || speech.samples.some((s) => !Number.isFinite(s))) {
       throw new Error(`the narrator returned empty or invalid audio for ${JSON.stringify(cue.text.slice(0, 60))}`);
     }
     if (rate !== 0 && speech.sampleRate !== rate) throw new Error("the narrator changed its sample rate");

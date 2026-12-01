@@ -90,6 +90,7 @@ test("the ApplyMethod family morphs into a target that it makes when it begins",
   const lines = run((s, log) => {
     const box = m.Square({ sideLength: 1 });
     s.add(box);
+    // oxlint-disable-next-line typescript/unbound-method -- Manim's ApplyMethod, always and fAlways take a method of a Mobject
     s.play(m.ApplyMethod(box.shift, m.RIGHT));
     log(`ApplyMethod(box.shift, RIGHT): ${at(box.getCenter())}`);
     s.play(m.ScaleInPlace(box, 2));
@@ -122,6 +123,7 @@ test("the ApplyMethod family morphs into a target that it makes when it begins",
     s.play(m.Swap(a, b));
     log(`Swap: ${at(a.getCenter())} ${at(b.getCenter())}`);
     const late = m.Dot();
+    // oxlint-disable-next-line typescript/unbound-method -- Manim's ApplyMethod, always and fAlways take a method of a Mobject
     const anim = m.ApplyMethod(late.shift, m.UP);
     late.moveTo([3, 0]);
     s.play(anim);
@@ -250,9 +252,11 @@ test("updaters: always, fAlways, alwaysShift, alwaysRotate, turnAnimationIntoUpd
   const lines = run((s, log) => {
     const dot = m.Dot();
     const label = m.Text("x", { fontSize: 24 });
+    // oxlint-disable-next-line typescript/unbound-method -- Manim's ApplyMethod, always and fAlways take a method of a Mobject
     m.always(label.nextTo, dot, m.UP);
     const value = m.ValueTracker(0);
     const n = m.DecimalNumber(0);
+    // oxlint-disable-next-line typescript/unbound-method -- Manim's ApplyMethod, always and fAlways take a method of a Mobject
     m.fAlways(n.setValue, () => value.getValue());
     s.add(dot, label, n);
     s.play(dot.animate.moveTo([2, 0]), value.animate.setValue(5));
@@ -388,7 +392,6 @@ test("an animation that you write: extend m.Animation or m.TransformAnimation", 
 test("errors name the animation", () => {
   const box = m.Square();
   const shift = (v: m.Point): m.Mobject => box.shift(v);
-  // @ts-expect-error -- a plain function is not a method of a Mobject
   expect(() => m.ApplyMethod(shift, m.UP)).toThrowErrorMatchingInlineSnapshot(
     `[AulaError: ApplyMethod: method must be a method of a Mobject, such as mob.shift]`,
   );

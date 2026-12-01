@@ -4,7 +4,7 @@
 
 ## Code
 
-- Keep the engine domain-agnostic. Domain components, palettes and checks belong in userspace kits. `projects/kit` is only an example of one: add to it only what the examples need.
+- Keep the engine domain-agnostic. Domain components, palettes and checks belong in userspace kits. `kit` is only an example of one: add to it only what the videos and examples need.
 - Fix defects in the engine first. When a review finds a defect, ask if the engine could prevent it with a better API, a safer default or an automatic check.
 - Every effect (files, time, child processes, the environment) is a DIY capability that the entry point passes in. Only entry files touch `process`, `Date`, `performance` or `globalThis` (`.oxlintrc.json`).
 - Tests use plain fake capabilities. Mocks are forbidden in TypeScript (`.oxlintrc.json`).
@@ -12,6 +12,14 @@
 - Keep inference imports lazy (`packages/aula-cli/src/kokoro.ts`, `narration/kokoro_mlx.py`).
 - Get process locks only through `packages/aula-cli/src/locks.ts`.
 - Hard-wire good defaults. Do not add settings, flags or version fields unless something must vary.
+
+## Videos and examples
+
+- `projects/` has only the real videos: full videos made with the skill, that a person watches. `projects/index.ts` lists them. The Pages site ships every project of `projects/index.ts` (`aula bundle`), with no list to edit.
+- `examples/` has the small examples and the test fixtures that the tests, the docs and the bench use. `examples/index.ts` lists them. The Pages site does not ship them.
+- A new real video is a new folder in `projects/`, added to `projects/index.ts`. A new test case or docs example is a new folder in `examples/`, added to `examples/index.ts`.
+- Do not add a draft or a fixture to `projects/`.
+- Both folders share the kit (`kit/`, `example-kit`) and one workspace: the root `package.json` names `videos.ts`, which lists `projects/` and then `examples/`. Run every command from the repository root, for a project of either folder: `pnpm aula check <slug>`, `pnpm aula web`.
 
 ## Work
 

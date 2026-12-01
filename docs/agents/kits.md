@@ -1,6 +1,6 @@
 # Kits
 
-A kit is a userspace package of components, a palette and a `theme`. aula ships no kit: each workspace writes its own. [`projects/kit`](../../projects/kit) is the reference. It has only what the example projects need.
+A kit is a userspace package of components, a palette and a `theme`. aula ships no kit: each workspace writes its own. [`kit`](../../kit) is the reference. It has only what the example projects need.
 
 A kit imports `m` from `@beff/aula`, as a chapter does. It exports one namespace object, as `example-kit` exports `kit`:
 
@@ -248,7 +248,7 @@ A chapter check cannot read files. `missingSources` of `@beff/aula-method` check
 projects/bank/the-court.ts:56: "notes/court.md": this path is not a file of the workspace: correct the path or add the file
 ```
 
-The workspace runs it from its `check` script with a short script. This repository runs [check-sources.ts](../../projects/check-sources.ts) from `pnpm test`:
+The workspace runs it from its `check` script with a short script. This repository runs [check-sources.ts](../../scripts/check-sources.ts) from `pnpm test`:
 
 ```ts
 const root = path.dirname(import.meta.dirname);
@@ -324,7 +324,7 @@ import { expect, test } from "vitest";
 import { readChapter } from "@beff/aula";
 import { theme } from "example-kit";
 
-import project from "../../projects/two-columns/index.ts";
+import project from "../../examples/two-columns/index.ts";
 
 test("the chapter reads with its heading and its moves", () => {
   const { value: text, diagnostics } = readChapter(project, 1, { theme });

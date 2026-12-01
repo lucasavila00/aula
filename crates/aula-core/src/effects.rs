@@ -69,9 +69,9 @@ impl Animation for BorderThenFill {
         if self.reverse {
             self.members.reverse();
         }
-        self.interpolate(0.0);
+        self.interpolate(0.0, stage);
     }
-    fn interpolate(&mut self, alpha: f64) {
+    fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
         let count = self.members.len();
         let rate = &*self.rate;
         let backwards = |x: f64| rate(1.0 - x);
@@ -126,6 +126,9 @@ impl Animation for BorderThenFill {
     }
     fn mobject(&self) -> Option<Mob> {
         Some(self.mob.clone())
+    }
+    fn introduces(&self) -> bool {
+        !self.erase
     }
     fn set_rate(&mut self, rate: Rate) {
         self.rate = rate;
@@ -278,9 +281,9 @@ impl Animation for PassingFlash {
                 (m, p)
             })
             .collect();
-        self.interpolate(0.0);
+        self.interpolate(0.0, stage);
     }
-    fn interpolate(&mut self, alpha: f64) {
+    fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
         let t = (self.rate)(alpha);
         let upper = t * (1.0 + self.time_width);
         let lower = upper - self.time_width;
@@ -296,6 +299,9 @@ impl Animation for PassingFlash {
     }
     fn mobject(&self) -> Option<Mob> {
         Some(self.group.clone())
+    }
+    fn introduces(&self) -> bool {
+        true
     }
     fn set_rate(&mut self, rate: Rate) {
         self.rate = rate;
@@ -353,7 +359,7 @@ mod tests {
     fn play(mut a: Anim, stage: &mut Stage, frames: usize) {
         a.0.begin(stage);
         for k in 0..frames {
-            a.0.interpolate((k + 1) as f64 / frames as f64);
+            a.0.interpolate((k + 1) as f64 / frames as f64, stage);
         }
         a.0.finish(stage);
     }
@@ -375,7 +381,7 @@ mod tests {
         a.0.begin(&mut stage);
         let lines = stage.mobjects[0].children();
         assert_eq!(lines.len(), 4);
-        a.0.interpolate(1.0);
+        a.0.interpolate(1.0, &mut stage);
         a.0.finish(&mut stage);
         let first = &lines[0];
         assert!((first.start()[0] - 1.1).abs() < 1e-9 && (first.end()[0] - 1.3).abs() < 1e-9);
@@ -392,7 +398,7 @@ mod tests {
         let mut anim = unwrite(&g, true);
         anim.0.begin(&mut stage);
         // Lag 0.2: at 0.9, `b` is erased and `a` is still partly drawn.
-        anim.0.interpolate(0.9);
+        anim.0.interpolate(0.9, &mut stage);
         assert!(!a.points().is_empty() && b.points().is_empty());
         anim.0.finish(&mut stage);
         assert!(stage.mobjects.is_empty() && !a.points().is_empty() && !b.points().is_empty());

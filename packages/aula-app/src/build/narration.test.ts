@@ -1,73 +1,89 @@
 import { describe, expect, test } from "vitest";
 
-import type { NarrationScript } from "@beff/aula-narration";
+import { joinCues, narrateCues, type NarrationScript, type Speech } from "@beff/aula-narration";
 
-import type { NarratorLike } from "../capabilities.ts";
-import { chapterCues, type ChapterStore, type NarratedChapter, narrateChapter } from "./narration.ts";
+import { chapterCues, cueKey, joinChapter, narrateCue, type SpeechStore, storedSpeeches } from "./narration.ts";
 
 const script: NarrationScript = {
   cues: [
     { text: "Title.", kind: "title", leadIn: 0.8, pause: 1.7 },
     { text: "One heading.", kind: "heading", leadIn: 1.4, pause: 1.1 },
-    { text: "Two words.", kind: "paragraph", leadIn: 0, pause: 0 },
+    { text: "Two words.", kind: "paragraph", leadIn: 0, pause: 0.25 },
+    { text: "Three more words.", kind: "paragraph", leadIn: 0, pause: 0 },
   ],
 };
 
-/** A narrator that speaks each word as 10 samples at 10 per second, and counts its calls. */
-function fakeNarrator(): NarratorLike & { calls: [string, number][] } {
-  const calls: [string, number][] = [];
-  return {
-    calls,
-    status: () => "",
-    speak: (text, speed) => {
-      calls.push([text, speed]);
-      const words = [...text.matchAll(/\S+/g)].map((m, i) => ({ text: m[0], char: m.index, start: i, end: i + 0.5 }));
-      return Promise.resolve({ samples: new Float32Array(10 * words.length).fill(0.1), sampleRate: 10, words });
-    },
-  };
-}
+/** Speech of each word as 10 samples at 10 per second. */
+const speak = (text: string, speed: number): Promise<Speech> => {
+  const words = [...text.matchAll(/\S+/g)].map((m, i) => ({ text: m[0], char: m.index, start: i, end: i + 0.5 }));
+  return Promise.resolve({ samples: new Float32Array(10 * words.length).fill(speed), sampleRate: 10, words });
+};
 
-function memoryStore(): ChapterStore & { kept: Map<string, NarratedChapter> } {
-  const kept = new Map<string, NarratedChapter>();
+function memoryStore(): SpeechStore & { kept: Map<string, Speech> } {
+  const kept = new Map<string, Speech>();
   return {
     kept,
     get: (key) => Promise.resolve(kept.get(key) ?? null),
-    put: (key, chapter) => {
-      kept.set(key, chapter);
+    put: (key, speech) => {
+      kept.set(key, speech);
       return Promise.resolve();
     },
   };
 }
 
-describe("chapter narration", () => {
-  test("the cues of a chapter, and whether it ends the script", () => {
-    expect(chapterCues(script, 0)).toEqual({ cues: [script.cues[0]], final: false });
-    expect(chapterCues(script, 1).final).toBe(true);
+describe("narration one cue at a time", () => {
+  const cues = chapterCues(script, 1);
+
+  test("the cues of a chapter", () => {
+    expect(chapterCues(script, 0)).toEqual([script.cues[0]]);
+    expect(cues.map((c) => c.text)).toEqual(["One heading.", "Two words.", "Three more words."]);
   });
 
-  test("headings at 0.9 with their lead-in, pauses after cues except the script's last", async () => {
-    const narrator = fakeNarrator();
-    const chapter = await narrateChapter(narrator, memoryStore(), script, 1);
-    expect(narrator.calls).toEqual([
-      ["One heading.", 0.9],
-      ["Two words.", 1],
-    ]);
-    const [heading, body] = chapter.meta.cues;
-    // The heading: a 1.4 s lead-in (14 samples), 20 samples of speech, a 1.1 s pause (11).
-    expect(heading).toMatchObject({ start_frame: 0, speech_start_frame: 14, end_frame: 34 });
-    expect(heading?.words.map((w) => w.start_frame)).toEqual([14, 24]);
-    // The body starts after the pause and has none after it: it ends the script.
-    expect(body).toMatchObject({ start_frame: 45, speech_start_frame: 45, end_frame: 65 });
-    expect(chapter.samples.length).toBe(65);
-    expect(chapter.meta.chapters).toEqual([{ first_cue: 0, start_frame: 0, end_frame: 65 }]);
+  test("the join of the speech of each cue is the narration of the cues", async () => {
+    const speeches = await Promise.all(cues.map((c) => speak(c.text, c.kind === "paragraph" ? 1 : 0.9)));
+    expect(joinCues(cues, speeches)).toEqual(await narrateCues(speak, cues));
   });
 
-  test("a chapter whose spoken text did not change comes from the store", async () => {
-    const narrator = fakeNarrator();
+  test("the join of the first cues is the start of the join of all cues", async () => {
+    const speeches = await Promise.all(cues.map((c) => speak(c.text, 1)));
+    const all = joinChapter(cues, speeches);
+    for (const k of [1, 2]) {
+      const part = joinChapter(cues, speeches.slice(0, k));
+      expect(part.meta.cues).toEqual(all.meta.cues.slice(0, k));
+      expect(part.samples).toEqual(all.samples.slice(0, part.samples.length));
+      // The part ends where the next cue starts: after the pause of its last cue.
+      expect(part.samples.length).toBe(all.meta.cues[k]?.start_frame);
+      expect(part.meta.chapters).toEqual([{ first_cue: 0, start_frame: 0, end_frame: part.samples.length }]);
+    }
+  });
+
+  test("a cue's key has its text, speed, voice and model revision, and not its silences", () => {
+    const [heading, paragraph] = cues;
+    if (!heading || !paragraph) throw new Error("no cues");
+    expect(JSON.parse(cueKey(heading))).toMatchObject({ text: "One heading.", speed: 0.9, voice: "bf_emma" });
+    expect(cueKey({ ...paragraph, pause: 0 })).toBe(cueKey({ ...paragraph, leadIn: 1, pause: 0.25 }));
+  });
+
+  test("the store gives the leading cues it has; a narrated cue is kept", async () => {
     const store = memoryStore();
-    const once = await narrateChapter(narrator, store, script, 0);
-    const again = await narrateChapter(narrator, store, script, 0);
-    expect(again).toBe(once);
-    expect(narrator.calls).toHaveLength(1);
+    const spoken: string[] = [];
+    const narrator = {
+      speak: (text: string, speed: number) => {
+        spoken.push(text);
+        return speak(text, speed);
+      },
+    };
+    const [heading, first, second] = cues;
+    if (!heading || !first || !second) throw new Error("no cues");
+    await narrateCue(narrator, store, heading);
+    await narrateCue(narrator, store, second);
+    expect(spoken).toEqual(["One heading.", "Three more words."]);
+    // The second cue is missing: the third is not taken.
+    expect(await storedSpeeches(store, cues)).toHaveLength(1);
+    await narrateCue(narrator, store, first);
+    expect(await storedSpeeches(store, cues)).toHaveLength(3);
+    // A kept cue is not narrated again.
+    await narrateCue(narrator, store, second);
+    expect(spoken).toEqual(["One heading.", "Three more words.", "Two words."]);
   });
 });

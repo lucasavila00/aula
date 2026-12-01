@@ -17,7 +17,6 @@ import type {
   Screen,
   Theme,
   Tracker as RawTracker,
-  ArrowOptions,
   NumberSettings,
 } from "./generated/interfaces/aula-engine-engine.js";
 import type {
@@ -52,7 +51,11 @@ export const FRAME_WIDTH: number = C.frameWidth;
 export const FRAME_HEIGHT: number = C.frameHeight;
 export const WHITE: Color = C.white;
 export const BLACK: Color = C.black;
-export const YELLOW: Color = C.yellow;
+/** Manim's `YELLOW` (`YELLOW_C`). */
+export const YELLOW: Color = "#F7D96F";
+/** Manim's `PURE_YELLOW`: the default colour of `Indicate`, `Flash`, `Circumscribe` and
+ * `SurroundingRectangle`. */
+export const PURE_YELLOW: Color = C.yellow;
 export const PI = Math.PI;
 export const TAU = 2 * Math.PI;
 export const DEGREES = Math.PI / 180;
@@ -63,7 +66,7 @@ export const LARGE_BUFF = 1;
 export const BOLD = "BOLD";
 export const NORMAL = "NORMAL";
 
-export type { ArrowOptions, Theme };
+export type { Theme };
 
 /** A rate function (Manim `rate_func`): linear progress 0..1 to eased progress. */
 export type RateFunc = (t: number) => number;
@@ -83,14 +86,63 @@ export function rawRate(f: RateFunc): RawRate {
   return name === undefined ? { tag: "custom", val: register(f) } : { tag: "named", val: name };
 }
 
+/** `f` on 0..1; 0 below and 1 above (Manim's `unit_interval`). */
+function unitInterval(t: number, f: (t: number) => number): number {
+  return t < 0 ? 0 : t > 1 ? 1 : f(t);
+}
+/** `f` on 0..1; 0 outside (Manim's `zero`). */
+function zeroOutside(t: number, f: (t: number) => number): number {
+  return t < 0 || t > 1 ? 0 : f(t);
+}
+function sigmoidOf(x: number): number {
+  return 1 / (1 + Math.exp(-x));
+}
+/** Manim's `smooth(t, inflection)`, for an inflection that is not the engine's 10. */
+function smoothWith(t: number, inflection: number): number {
+  return unitInterval(t, (u) => {
+    const error = sigmoidOf(-inflection / 2);
+    return Math.min(Math.max((sigmoidOf(inflection * (u - 0.5)) - error) / (1 - 2 * error), 0), 1);
+  });
+}
+
 export const linear: RateFunc = builtin("linear");
-export const smooth: RateFunc = builtin("smooth");
-export const rushInto: RateFunc = builtin("rush-into");
-export const rushFrom: RateFunc = builtin("rush-from");
+/** Slow at the start and the end (Manim `smooth`). The engine runs the default inflection 10. */
+export function smooth(t: number, inflection = 10): number {
+  return inflection === 10 ? engine.rateAt("smooth", t) : smoothWith(t, inflection);
+}
+rateNames.set(smooth, "smooth");
+/** Manim `rush_into`: the first half of `smooth`, stretched. */
+export function rushInto(t: number, inflection = 10): number {
+  return inflection === 10 ? engine.rateAt("rush-into", t) : unitInterval(t, (u) => 2 * smoothWith(u / 2, inflection));
+}
+rateNames.set(rushInto, "rush-into");
+/** Manim `rush_from`: the second half of `smooth`, stretched. */
+export function rushFrom(t: number, inflection = 10): number {
+  return inflection === 10
+    ? engine.rateAt("rush-from", t)
+    : unitInterval(t, (u) => 2 * smoothWith(u / 2 + 0.5, inflection) - 1);
+}
+rateNames.set(rushFrom, "rush-from");
 export const slowInto: RateFunc = builtin("slow-into");
 export const doubleSmooth: RateFunc = builtin("double-smooth");
-export const thereAndBack: RateFunc = builtin("there-and-back");
-export const thereAndBackWithPause: RateFunc = builtin("there-and-back-with-pause");
+/** Manim `there_and_back`: `smooth` to 1 at the middle, then back to 0. */
+export function thereAndBack(t: number, inflection = 10): number {
+  return inflection === 10
+    ? engine.rateAt("there-and-back", t)
+    : zeroOutside(t, (u) => smoothWith(u < 0.5 ? 2 * u : 2 * (1 - u), inflection));
+}
+rateNames.set(thereAndBack, "there-and-back");
+/** Manim `there_and_back_with_pause`: there, a pause of `pauseRatio` of the time at 1, back. */
+export function thereAndBackWithPause(t: number, pauseRatio = 1 / 3): number {
+  if (pauseRatio === 1 / 3) return engine.rateAt("there-and-back-with-pause", t);
+  return zeroOutside(t, (u) => {
+    const a = 2 / (1 - pauseRatio);
+    if (u < 0.5 - pauseRatio / 2) return smoothWith(a * u, 10);
+    if (u < 0.5 + pauseRatio / 2) return 1;
+    return smoothWith(a - a * u, 10);
+  });
+}
+rateNames.set(thereAndBackWithPause, "there-and-back-with-pause");
 export const easeInSine: RateFunc = builtin("ease-in-sine");
 export const easeOutSine: RateFunc = builtin("ease-out-sine");
 export const easeInOutSine: RateFunc = builtin("ease-in-out-sine");
@@ -179,7 +231,7 @@ const collected = new FinalizationRegistry<number>((id) => {
 /** The wrapper of the node of `handle`: the one that exists, or a new Mobject. An unused
  * handle is freed when it is collected (jco's dispose of a handle from a list frees the
  * wrong handle). */
-function wrap(handle: RawMobject): Mobject {
+export function wrap(handle: RawMobject): Mobject {
   return wrappers.get(handle.id())?.deref() ?? new Mobject(handle);
 }
 
@@ -1061,7 +1113,7 @@ function animationOf(label: string, v: Animation, at: string): RawAnimation {
   return v[ANIMATION];
 }
 
-export function isOptions(v: unknown): v is Record<string, unknown> {
+function isOptions(v: unknown): v is Record<string, unknown> {
   return (
     typeof v === "object" && v !== null && !Array.isArray(v) && !(v instanceof Mobject) && !(v instanceof Animation)
   );
@@ -1090,6 +1142,8 @@ export function animations(label: string, items: readonly Animations[]): RawAnim
   return out;
 }
 
+/** The shape functions that Circumscribe draws as a circle: geometry.ts adds `m.Circle`. */
+export const circleFrames = new WeakSet<object>();
 /** The animations of `tracker.animate`. */
 interface TrackerMethods {
   setValue(value: number): Animation;
@@ -1155,13 +1209,17 @@ export interface StyleOptions {
   strokeOpacity?: number;
 }
 
-/** A new shape with the style options applied, in Manim's order. */
-function shape(make: () => RawMobject, style: StyleOptions = {}): Mobject {
-  const m = wrap(make());
+/** `m` with the style options applied, in Manim's order. */
+export function styled<T extends Mobject>(m: T, style: StyleOptions = {}): T {
   if (style.color !== undefined) raw(m).setColor(style.color);
   raw(m).setFill(style.fillColor, style.fillOpacity);
   raw(m).setStroke(style.strokeColor, style.strokeWidth, style.strokeOpacity);
   return m;
+}
+
+/** A new shape with the style options applied, in Manim's order. */
+function shape(make: () => RawMobject, style: StyleOptions = {}): Mobject {
+  return styled(wrap(make()), style);
 }
 
 /** House-font text. All on-screen words use Text. */
@@ -1433,7 +1491,7 @@ export function VGroup(...items: Mobjects[]): Mobject {
 /** Points of rest arguments: points, or arrays of them nested to any depth. */
 export type Points = Point | readonly Points[];
 
-function points(items: readonly Points[]): Point[] {
+export function points(items: readonly Points[]): Point[] {
   const out: Point[] = [];
   const walk = (v: Points): void => {
     if (isPoint(v)) out.push(v);
@@ -1443,76 +1501,10 @@ function points(items: readonly Points[]): Point[] {
   return out;
 }
 
-/** `Polygon(...vertices, opts)`: the vertices are points or arrays of points. */
-export function Polygon(...args: (Points | StyleOptions)[]): Mobject {
-  const [vertices, style] = split<Points, StyleOptions>(args);
-  return shape(() => engine.polygon(points(vertices)), style);
-}
 /** An open polyline through `points` (not in Manim): `Polyline(...points, opts)`. */
 export function Polyline(...args: (Points | StyleOptions)[]): Mobject {
   const [items, style] = split<Points, StyleOptions>(args);
   return shape(() => engine.polyline(points(items)), style);
-}
-export function Rectangle(opts: StyleOptions & { width?: number; height?: number } = {}): Mobject {
-  const { width = 4, height = 2, ...style } = opts;
-  return shape(() => engine.rectangle(width, height), style);
-}
-export function RoundedRectangle(
-  opts: StyleOptions & { width?: number; height?: number; cornerRadius?: number } = {},
-): Mobject {
-  const { width = 4, height = 2, cornerRadius = 0.5, ...style } = opts;
-  return shape(() => engine.roundedRectangle(width, height, cornerRadius), style);
-}
-export function Square(opts: StyleOptions & { sideLength?: number } = {}): Mobject {
-  const { sideLength = 2, ...style } = opts;
-  return shape(() => engine.square(sideLength), style);
-}
-/** An arc of `radius` about `arcCenter`, counter-clockwise from `startAngle` by `angle`. */
-export function Arc(
-  opts: StyleOptions & { radius?: number; startAngle?: number; angle?: number; arcCenter?: Point } = {},
-): Mobject {
-  const { radius = 1, startAngle = 0, angle = TAU / 4, arcCenter = ORIGIN, ...style } = opts;
-  return shape(() => engine.arc(radius, startAngle, angle), style).shift(arcCenter);
-}
-export function Circle(opts: StyleOptions & { radius?: number } = {}): Mobject {
-  const { radius = 1, ...style } = opts;
-  return shape(() => engine.circle(radius), style);
-}
-/** A filled dot: Manim's `fillOpacity` 1 and `strokeWidth` 0. */
-export function Dot(point: Point = ORIGIN, opts: StyleOptions & { radius?: number } = {}): Mobject {
-  const { radius = 0.08, ...style } = opts;
-  return shape(() => engine.dot(point, radius, WHITE), style);
-}
-export function Ellipse(opts: StyleOptions & { width?: number; height?: number } = {}): Mobject {
-  const { width = 2, height = 1, ...style } = opts;
-  return shape(() => engine.ellipse(width, height), style);
-}
-/** A filled ring piece: Manim's `fillOpacity` 1 and `strokeWidth` 0. */
-export function AnnularSector(
-  opts: StyleOptions & { innerRadius?: number; outerRadius?: number; angle?: number; startAngle?: number } = {},
-): Mobject {
-  const { innerRadius = 1, outerRadius = 2, angle = TAU / 4, startAngle = 0, ...style } = opts;
-  return shape(() => engine.annularSector(innerRadius, outerRadius, angle, startAngle), style);
-}
-export function RegularPolygon(n = 6, opts: StyleOptions = {}): Mobject {
-  return shape(() => engine.regularPolygon(n), opts);
-}
-export function Triangle(opts: StyleOptions = {}): Mobject {
-  return shape(() => engine.triangle(), opts);
-}
-export function Star(n = 5, opts: StyleOptions & { outerRadius?: number } = {}): Mobject {
-  const { outerRadius = 1, ...style } = opts;
-  return shape(() => engine.star(n, outerRadius), style);
-}
-/** A line from `start` to `end`. `buff` leaves a gap at both ends; `pathArc` bends it into an
- * arc of that angle (counter-clockwise for a positive angle). */
-export function Line(
-  start: Point = LEFT,
-  end: Point = RIGHT,
-  opts: StyleOptions & { buff?: number; pathArc?: number } = {},
-): Mobject {
-  const { buff = 0, pathArc = 0, ...style } = opts;
-  return shape(() => engine.line(start, end, buff, pathArc), style);
 }
 export function CubicBezier(
   startAnchor: Point,
@@ -1525,48 +1517,6 @@ export function CubicBezier(
 }
 export function DashedVMobject(mobject: Mobject, opts: { numDashes?: number } = {}): Mobject {
   return wrap(engine.dashed(raw(mobject), opts.numDashes ?? 15));
-}
-/** Manim's `DashedLine`; `numDashes` sets the count directly (not in Manim). */
-export function DashedLine(
-  start: Point = LEFT,
-  end: Point = RIGHT,
-  opts: StyleOptions & { dashLength?: number; numDashes?: number } = {},
-): Mobject {
-  const { dashLength = 0.05, numDashes, ...style } = opts;
-  const n = numDashes ?? Math.max(2, Math.ceil((norm(sub(end, start)) / dashLength) * 0.5));
-  return shape(() => engine.dashedLine(start, end, n), style);
-}
-
-function arrowOptions(o: Partial<ArrowOptions>, buff: number): ArrowOptions {
-  return {
-    color: o.color ?? WHITE,
-    strokeWidth: o.strokeWidth ?? 6,
-    buff: o.buff ?? buff,
-    tipLength: o.tipLength ?? 0.35,
-    maxTipLengthToLengthRatio: o.maxTipLengthToLengthRatio ?? 0.25,
-    maxStrokeWidthToLengthRatio: o.maxStrokeWidthToLengthRatio ?? 5,
-  };
-}
-
-export function Arrow(start: Point = LEFT, end: Point = RIGHT, opts: Partial<ArrowOptions> = {}): Mobject {
-  return shape(() => engine.arrow(start, end, arrowOptions(opts, MED_SMALL_BUFF)));
-}
-export function DoubleArrow(start: Point = LEFT, end: Point = RIGHT, opts: Partial<ArrowOptions> = {}): Mobject {
-  return shape(() => engine.doubleArrow(start, end, arrowOptions(opts, MED_SMALL_BUFF)));
-}
-export function Vector(direction: Point = RIGHT, opts: Partial<ArrowOptions> = {}): Mobject {
-  return shape(() => engine.vector(direction, arrowOptions(opts, MED_SMALL_BUFF)));
-}
-export function BackgroundRectangle(
-  mobject: Mobject,
-  opts: { color?: Color; fillOpacity?: number; buff?: number } = {},
-): Mobject {
-  return shape(() =>
-    engine.backgroundRectangle(raw(mobject), opts.color ?? BLACK, opts.fillOpacity ?? 0.75, opts.buff ?? 0),
-  );
-}
-export function SurroundingRectangle(mobject: Mobject, opts: { color?: Color; buff?: number } = {}): Mobject {
-  return shape(() => engine.surroundingRectangle(raw(mobject), opts.color ?? YELLOW, opts.buff ?? SMALL_BUFF));
 }
 /** The options of `putAtTip`, `getText` and `getTex` of a Brace. */
 export interface PutAtTipOptions {
@@ -2311,7 +2261,9 @@ function noteList(notes: Notes): { key: string; values: string[] }[] {
   return Object.entries(notes).map(([key, v]) => ({ key, values: typeof v === "string" ? [v] : [...v] }));
 }
 
-/** Gives the rows to the engine in order; with a scene, it runs each move after its `show`. */
+/** Gives the rows to the engine in order; with a scene, it runs each move after its `show`.
+ * With a scene, it stops at the first paragraph that the narration does not cover (a partial
+ * render): the moves after it do not run. */
 function write(
   handle: RawChapter,
   chapter: ChapterDefinition,
@@ -2320,10 +2272,14 @@ function write(
   scene?: Scene,
 ): void {
   const file = chapter.place.file;
+  const narrated = scene === undefined ? Infinity : handle.narratedParagraphs();
+  let paragraphs = 0;
   handle.header({ ...chapter.place, file: name }, chapter.heading, chapter.metaphor);
   for (const r of rows) {
     const at = placeIn(r.sites, file, name);
     if (r.kind === "paragraph") {
+      paragraphs += 1;
+      if (paragraphs > narrated) return;
       handle.paragraph(at, noteList(r.notes));
     } else if (r.kind === "say") {
       handle.say(at, r.text);
@@ -2421,6 +2377,8 @@ export interface Drawing {
   fps: number;
   /** Run every check and draw no frames. */
   lint: boolean;
+  /** Accept a narration of the first cues of the chapter only (`RenderOptions.partial`). */
+  partial: boolean;
 }
 
 /** A drawn chapter: its text, its problems and lint findings, and its Lottie. */
@@ -2455,22 +2413,34 @@ export function drawRows(chapter: ChapterDefinition, theme: Theme, slot: Chapter
     drawing.name,
     drawing.fps,
     drawing.lint,
+    drawing.partial,
     text,
   );
   const scene = new Scene(handle, chapter.place.file, slot.file);
   write(handle, chapter, rows, slot.file, scene);
+  // A prefix draws only the narrated paragraphs: the others have empty screens.
+  const prefix = handle.narratedParagraphs() < text.paragraphs.length;
   const run = finished(handle);
   run.diagnostics.push(
     ...takeCodeWarnings(chapter.place.file, slot.file),
     ...scene.warnings,
-    ...findings(rows, text, slot.number, slot.count, handle.screens()),
+    ...(prefix ? [] : findings(rows, text, slot.number, slot.count, handle.screens())),
   );
   return run;
 }
 
 /** Draws chapter 0: the title card while the title is spoken. */
 export function drawTitle(theme: Theme, drawing: Drawing): ChapterRun {
-  const handle = engine.Chapter.render(drawing.metaJson, theme, 0, drawing.name, drawing.fps, drawing.lint, undefined);
+  const handle = engine.Chapter.render(
+    drawing.metaJson,
+    theme,
+    0,
+    drawing.name,
+    drawing.fps,
+    drawing.lint,
+    drawing.partial,
+    undefined,
+  );
   handle.titleCard();
   return finished(handle);
 }
