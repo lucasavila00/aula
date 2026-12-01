@@ -26,9 +26,9 @@ export interface Workspace {
 }
 
 /** The folder of a workspace that holds its project folders. */
-export const PROJECTS = "projects";
+const PROJECTS = "projects";
 /** The module of a project folder: its default export is the project. */
-export const PROJECT_MODULE = "index.ts";
+const PROJECT_MODULE = "index.ts";
 
 /** One project, as plain data. Paths are absolute. */
 export interface Project {

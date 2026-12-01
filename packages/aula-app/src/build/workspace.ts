@@ -77,7 +77,10 @@ export async function loadProjects(
     ...found.map((module, i) => `import p${String(i)} from ${JSON.stringify(`./${module}`)};`),
     `export default [${found.map((_, i) => `p${String(i)}`).join(", ")}];`,
   ].join("\n");
-  const tree = { read: (path: string) => (path === LIST ? Promise.resolve(list) : files.read(path)), list: files.list };
+  const tree = {
+    read: (path: string) => (path === LIST ? Promise.resolve(list) : files.read(path)),
+    list: (folder: string) => files.list(folder),
+  };
   const bundled = await bundle(esbuild, tree, LIST, player);
   if (bundled._tag === "Left") return bundled;
   const loaded = await importUserModule(() => modules.load(bundled.right));
