@@ -1,4 +1,4 @@
-//! A chapter drawn against its first cues (a partial render, as the web app draws a chapter
+//! A chapter drawn against its first cues (a prefix, as the web app draws a chapter
 //! while it is narrated) looks the same as the whole chapter, frame by frame, up to its last
 //! frame. The Lottie of a prefix is not the start of the whole Lottie (the recorder decides
 //! keyframes and layers for a whole span), so the test compares rasters.
@@ -12,7 +12,7 @@ use aula_core::anim::fade_in;
 use aula_core::color::WHITE;
 use aula_core::shapes::{circle, square};
 use aula_engine::chapter::FPS;
-use aula_engine::narration::{self, Cue, Word};
+use aula_engine::narration::{Cue, Word};
 use aula_engine::{
     Chapter, ChapterText, Diagnostic, Header, Narration, Options, Place, Theme, Timed,
 };
@@ -45,7 +45,7 @@ const CUES: [(&str, i64, i64, i64); 4] = [
     ("And a circle comes.", 6250, 6250, 9250),
 ];
 
-/// The narration of the first `k` cues of chapter 1 of 2, narrated alone.
+/// The narration of the first `k` cues of the chapter.
 fn meta(k: usize) -> Narration {
     let end = CUES.get(k).map_or(CUES[3].3, |c| c.1);
     let cues = CUES[..k]
@@ -73,15 +73,7 @@ fn meta(k: usize) -> Narration {
             }
         })
         .collect();
-    Narration {
-        sample_rate: RATE as f64,
-        duration_seconds: end as f64 / RATE as f64,
-        cues,
-        chapters: vec![
-            narration::Chapter { first_cue: 0, start_frame: 0, end_frame: 0 },
-            narration::Chapter { first_cue: 0, start_frame: 0, end_frame: end },
-        ],
-    }
+    Narration { sample_rate: RATE as f64, end_frame: end, cues }
 }
 
 fn here() -> Place {
@@ -118,11 +110,11 @@ fn text() -> ChapterText {
 }
 
 /// The Lottie of chapter 1 drawn against its first `k` cues, and the narrated end in frames.
-fn lottie(k: usize, partial: bool) -> Result<(Vec<u8>, usize), Diagnostic> {
+fn lottie(k: usize) -> Result<(Vec<u8>, usize), Diagnostic> {
     let recording = Rc::new(RefCell::new(Recording::default()));
-    let options = Options { lint: false, text: Some(text()), partial };
+    let options = Options { lint: false, text: Some(text()) };
     let sink = Box::new(Recorder(recording.clone()));
-    let mut c = Chapter::new(&meta(k), 1, theme(), options, Some(sink))?;
+    let mut c = Chapter::new(&meta(k), 1, 2, theme(), options, Some(sink));
     let narrated = c.narrated_paragraphs();
     write(&mut c, narrated, true)?;
     let end = (c.chapter_seconds() * FPS).round() as usize;
@@ -138,11 +130,11 @@ fn digest(rgba: &[u8]) -> u64 {
 
 #[test]
 fn a_prefix_looks_like_the_whole_chapter_up_to_its_last_frame() {
-    let (whole, _) = lottie(4, false).unwrap();
+    let (whole, _) = lottie(4).unwrap();
     let mut whole = Player::parse(&whole).unwrap();
     let mut frames: Vec<u64> = Vec::new();
     for k in 1..=3 {
-        let (prefix, end) = lottie(k, true).unwrap();
+        let (prefix, end) = lottie(k).unwrap();
         let mut prefix = Player::parse(&prefix).unwrap();
         let count = prefix.frames();
         if k == 3 {
@@ -159,11 +151,4 @@ fn a_prefix_looks_like_the_whole_chapter_up_to_its_last_frame() {
             assert_eq!(digest(prefix.frame(f as f64)), *expected, "prefix of {k} cues, frame {f}");
         }
     }
-}
-
-#[test]
-fn a_prefix_is_an_error_unless_the_render_is_partial() {
-    let Err(error) = lottie(2, false) else { panic!("a prefix must fail without partial") };
-    assert!(error.message.contains("older than the text"), "{error:?}");
-    assert!(lottie(2, true).is_ok());
 }

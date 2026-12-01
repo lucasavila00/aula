@@ -95,27 +95,23 @@ impl GuestChapter for ChapterRes {
         narration: Narration,
         t: Theme,
         chapter: u32,
+        count: u32,
         name: String,
         lint: bool,
-        partial: bool,
         text: Option<ChapterText>,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
-        let meta = crate::convert::narration(narration);
-        let index = chapter as usize;
-        if meta.chapters.get(index).is_none() {
-            return Err(err(
-                format!(
-                    "the narration is older than the text: it has {} chapters, and {name} is chapter {index}",
-                    meta.chapters.len()
-                ),
-                Some("narrate the current text: run the command again"),
-            ));
-        }
+        let narration = crate::convert::narration(narration);
         let recording = Rc::new(RefCell::new(Recording::default()));
-        let options = Options { lint, text: text.map(chapter_text), partial };
+        let options = Options { lint, text: text.map(chapter_text) };
         let sink = Box::new(Recorder(recording.clone()));
-        let chapter = Chapter::new(&meta, index, theme(t)?, options, Some(sink))
-            .map_err(|d| diagnostic(&d))?;
+        let chapter = Chapter::new(
+            &narration,
+            chapter as usize,
+            count as usize,
+            theme(t)?,
+            options,
+            Some(sink),
+        );
         Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
             inner: RefCell::new(chapter),
             recording,
@@ -123,9 +119,9 @@ impl GuestChapter for ChapterRes {
         }))
     }
 
-    fn title_card(&self) -> Result<(), Diagnostic> {
+    fn title_card(&self, title: String) -> Result<(), Diagnostic> {
         self.row("titleCard", |c| {
-            c.title_card();
+            c.title_card(&title);
             Ok(())
         })
     }

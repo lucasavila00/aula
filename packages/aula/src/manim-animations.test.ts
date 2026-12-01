@@ -3,7 +3,7 @@
 import { expect, test } from "vitest";
 
 import { defineChapter, defineProject, m, readChapter, renderChapter, say, show, paragraph } from "./index.ts";
-import { estimateNarration } from "./text.ts";
+import { estimateNarration, narrationScript } from "./text.ts";
 
 const theme: m.Theme = {
   background: "#000000",
@@ -33,7 +33,7 @@ function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] 
   const project = defineProject({ title: "Moves", theme, chapters: [chapter] });
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
-  const narration = estimateNarration(project.title, [read.value]);
+  const narration = estimateNarration(narrationScript(project.title, [read.value])[1] ?? []);
   const drawn = renderChapter(project, 1, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message)).toEqual([]);
   return lines;

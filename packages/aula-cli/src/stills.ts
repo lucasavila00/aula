@@ -9,7 +9,7 @@ import { FPS } from "@beff/aula/run";
 import type { Location, ChapterText, Narration, NarrationCue } from "@beff/aula/text";
 import type { FsCapability, RenderCapability, SpawnCapability } from "./capabilities.ts";
 import { ffmpeg } from "./media.ts";
-import { chapterCues, expectedFrames } from "./narration.ts";
+import { expectedFrames } from "./narration.ts";
 import { roundEven } from "./progress.ts";
 import { exists } from "./project.ts";
 
@@ -59,16 +59,20 @@ export interface Still {
   frame: number;
 }
 
-/** One still per move of every chapter (`texts`, chapter 1 first), at the move's end state: the
- * last frame before the next move of the chapter starts, or the last frame of the chapter. The
- * frames are on the engine's grid: a move starts at the frame nearest to its word. The title card
- * gets one at 60 % of its speech. */
-export function stillTimes(narration: Narration, texts: readonly ChapterText[]): Still[] {
-  const rate = narration.sampleRate;
-  const grid = (sample: number): number => roundEven((sample / rate) * FPS);
+/** The Lottie frame of audio sample `sample` of narration `n`, on the engine's grid. */
+function grid(n: Narration, sample: number): number {
+  return roundEven((sample / n.sampleRate) * FPS);
+}
+
+/** One still per move of every chapter (`texts`, chapter 1 first; `narrations`, one for each
+ * chapter, 0 the title card), at the move's end state: the last frame before the next move of
+ * the chapter starts, or the last frame of the chapter. The frames are on the engine's grid: a
+ * move starts at the frame nearest to its word. The title card gets one at 60 % of its speech. */
+export function stillTimes(narrations: readonly Narration[], texts: readonly ChapterText[]): Still[] {
   const stills: Still[] = [];
-  const title = chapterCues(narration, 0)[0];
-  if (title) {
+  const first = narrations[0];
+  const title = first?.cues[0];
+  if (first && title) {
     const start = title.speechStartFrame;
     stills.push({
       name: "title",
@@ -76,19 +80,19 @@ export function stillTimes(narration: Narration, texts: readonly ChapterText[]):
       cue: 0,
       place: null,
       note: "title card",
-      frame: grid(start + 0.6 * (title.endFrame - start)) - grid(narration.chapters[0]?.startFrame ?? 0),
+      frame: grid(first, start + 0.6 * (title.endFrame - start)),
     });
   }
   for (const [n, text] of texts.entries()) {
     const chapter = n + 1;
-    const cues = chapterCues(narration, chapter);
-    const f0 = grid(narration.chapters[chapter]?.startFrame ?? 0);
+    const narration = narrations[chapter];
+    if (!narration) continue;
     const moves = text.paragraphs.flatMap((p, k) => {
-      const cue = cues[k + 1];
+      const cue = narration.cues[k + 1];
       if (!cue) return [];
-      return p.moves.map((m) => ({ m, cue: k + 1, start: grid(sampleAt(cue, moveStart(p, m))) - f0 }));
+      return p.moves.map((m) => ({ m, cue: k + 1, start: grid(narration, sampleAt(cue, moveStart(p, m))) }));
     });
-    const end = expectedFrames(narration, chapter, FPS);
+    const end = expectedFrames(narration, FPS);
     for (const [i, { m, cue, start }] of moves.entries()) {
       const next = moves[i + 1]?.start ?? end;
       stills.push({

@@ -490,30 +490,28 @@ interface engine {
     end-frame: u32,
     words: list<narration-word>,
   }
-  /// One chapter of a narration: its first cue and its audio samples `[start-frame, end-frame)`.
-  record narration-chapter { first-cue: u32, start-frame: u32, end-frame: u32 }
-  /// A narration (`aula render` and the web app narrate the script), or its estimate from the
-  /// script: the cues and chapters of the whole project.
+  /// The narration of one chapter (`chapter-narration`), or its estimate from the script
+  /// (`estimate-narration`): its cues in audio samples from the chapter start, and the length of
+  /// its audio (`end-frame`, after the pause of the last cue). A prefix has only the first cues.
   record narration {
     sample-rate: f64,
-    duration-seconds: f64,
+    end-frame: u32,
     cues: list<narration-cue>,
-    chapters: list<narration-chapter>,
   }
 
   /// One narration chapter being built: the rows of the chapter format.
   resource chapter {
     /// The text pass of chapter `chapter` of `count`: no narration, no frames, no checks.
     text-pass: static func(chapter: u32, count: u32, theme: theme) -> result<chapter, diagnostic>;
-    /// The render pass of chapter `chapter` (`name` names the Lottie) against the narration;
-    /// `text` is the chapter's text pass (none for the title card). With `partial`, the
-    /// narration can have only the first cues of the chapter: the runner stops before the
+    /// The render pass of chapter `chapter` of `count` (`name` names the Lottie) against the
+    /// narration of this chapter; `text` is the chapter's text pass (none for the title card).
+    /// A narration with fewer cues than the text is a prefix: the runner stops before the
     /// first paragraph that is not narrated (`narrated-paragraphs`).
-    render: static func(narration: narration, theme: theme, chapter: u32, name: string, lint: bool, partial: bool, text: option<chapter-text>) -> result<chapter, diagnostic>;
+    render: static func(narration: narration, theme: theme, chapter: u32, count: u32, name: string, lint: bool, text: option<chapter-text>) -> result<chapter, diagnostic>;
     /// The paragraphs that the narration covers (render pass).
     narrated-paragraphs: func() -> u32;
-    /// Chapter 0: the title card while the title is spoken.
-    title-card: func() -> result<_, diagnostic>;
+    /// Chapter 0: the title card of the project title, while the title is spoken.
+    title-card: func(title: string) -> result<_, diagnostic>;
     /// The chapter header: its heading and metaphor, before the body.
     header: func(place: location, heading: string, metaphor: string) -> result<_, diagnostic>;
     paragraph: func(place: location, notes: list<note>) -> result<_, diagnostic>;
@@ -563,15 +561,29 @@ interface engine {
   /// What a cue of the narration script is: it sets the speed and the pauses.
   enum cue-kind { title, heading, paragraph }
   /// One cue of the narration script: its text, its kind, the chapter line (`file:line`) of
-  /// its heading or paragraph (none for the title), and the seconds of silence before it
-  /// (`lead-in`) and after it (`pause`, none after the script's last cue).
-  record script-cue { text: string, kind: cue-kind, place: option<string>, lead-in: f64, pause: f64 }
-  /// The narration script: the title, then each chapter's heading and paragraphs.
-  narration-script: func(title: string, texts: list<chapter-text>) -> list<script-cue>;
-  check: func(texts: list<chapter-text>, narration: narration) -> list<diagnostic>;
-  timeline: func(narration: narration, index: u32, text: chapter-text) -> result<list<string>, diagnostic>;
-  /// The narration estimated from the script.
-  estimate-narration: func(title: string, texts: list<chapter-text>) -> narration;
+  /// its heading or paragraph (none for the title), the seconds of silence before it
+  /// (`lead-in`) and after it (`pause`, none after the video's last cue), and the speed of the
+  /// narrator.
+  record script-cue { text: string, kind: cue-kind, place: option<string>, lead-in: f64, pause: f64, speed: f64 }
+  /// The narration script, one list of cues for each chapter: the title card (the title), then
+  /// each chapter (its heading and paragraphs).
+  narration-script: func(title: string, texts: list<chapter-text>) -> list<list<script-cue>>;
+  /// One word that the narrator spoke: its character index in the cue text and its start in
+  /// seconds from the start of the speech.
+  record spoken-word { text: string, %char: u32, start: f64 }
+  /// What the narrator spoke for one cue: the samples of the speech and its words.
+  record spoken-cue { samples: u32, words: list<spoken-word> }
+  /// The narration of a chapter from its script cues and the speech of its first cues
+  /// (`spoken[i]` speaks `cues[i]`; fewer make a prefix), at `sample-rate`: each cue is its
+  /// lead-in, its speech and its pause. The caller puts the samples of each speech at its
+  /// `speech-start-frame`.
+  chapter-narration: func(cues: list<script-cue>, spoken: list<spoken-cue>, sample-rate: f64) -> result<narration, diagnostic>;
+  /// The engine's rules on the text of a chapter against its narration.
+  check: func(text: chapter-text, narration: narration) -> list<diagnostic>;
+  /// Each say and move of a chapter with its line and its second.
+  timeline: func(narration: narration, text: chapter-text) -> list<string>;
+  /// The narration of a chapter estimated from its script cues.
+  estimate-narration: func(cues: list<script-cue>) -> narration;
   paragraph-at: func(text: chapter-text, line: u32) -> option<u32>;
   render-diagnostic: func(d: diagnostic) -> string;
   /// Frames per second of a chapter run and of its Lottie file.

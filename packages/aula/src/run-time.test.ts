@@ -3,7 +3,7 @@
 import { expect, test } from "vitest";
 
 import { defineChapter, defineProject, m, readChapter, renderChapter, say, show, paragraph } from "./index.ts";
-import { estimateNarration } from "./text.ts";
+import { estimateNarration, narrationScript } from "./text.ts";
 
 const theme: m.Theme = {
   background: "#000000",
@@ -45,7 +45,7 @@ function timings(move: (s: m.Scene, probe: (name: string, opts?: m.AnimationOpti
   const project = defineProject({ title: "Clocks", theme, chapters: [chapter] });
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
-  const narration = estimateNarration(project.title, [read.value]);
+  const narration = estimateNarration(narrationScript(project.title, [read.value])[1] ?? []);
   const drawn = renderChapter(project, 1, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   return [...rows].map(([name, row]) => `${name.padEnd(6)} ${row.join(" ")}`);

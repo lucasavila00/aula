@@ -78,13 +78,13 @@ export type RunnerCapability = Capability<"runner", RunnerLike>;
 interface EngineLike {
   /** `# <title>` and each chapter's Markdown, with the chapter line of each heading and paragraph. */
   scriptMarkdown(title: string, texts: readonly ChapterText[]): string;
-  /** The narration script that `aula render` and the web app speak. */
-  narrationScript(title: string, texts: readonly ChapterText[]): ScriptCue[];
-  /** The engine's rules on the texts against a narration. */
-  check(texts: readonly ChapterText[], narration: Narration): Diagnostic[];
-  timeline(narration: Narration, index: number, text: ChapterText): string[];
-  /** The narration estimated from the texts. */
-  estimateNarration(title: string, texts: readonly ChapterText[]): Narration;
+  /** The narration script that `aula render` and the web app speak: the cues of each chapter. */
+  narrationScript(title: string, texts: readonly ChapterText[]): ScriptCue[][];
+  /** The engine's rules on the text of a chapter against its narration. */
+  check(text: ChapterText, narration: Narration): Diagnostic[];
+  timeline(narration: Narration, text: ChapterText): string[];
+  /** The narration of a chapter estimated from its script cues. */
+  estimateNarration(cues: readonly ScriptCue[]): Narration;
   paragraphAt(text: ChapterText, line: number): number | undefined;
   /** The one plain-text form of a diagnostic. */
   renderDiagnostic(diagnostic: Diagnostic): string;

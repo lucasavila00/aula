@@ -27,9 +27,9 @@
 //! Every row takes its place in the chapter file (the JS binding passes the line and
 //! column of the call), so errors and warnings name it. A rule that the chapter breaks
 //! stops it with a [`Diagnostic`] ([`aula_diagnostic::fail`]); a text rule that
-//! does not stop it is recorded in [`Chapter::problems`], so one run reports them all. Time is counted in whole frames from the chapter start, and the chapter
-//! starts on its narration boundary snapped to the global frame grid, so the joined
-//! video never drifts from the audio.
+//! does not stop it is recorded in [`Chapter::problems`], so one run reports them all. Time is
+//! counted in whole frames from the chapter start: the narration of a chapter starts at
+//! sample 0.
 
 use std::collections::HashMap;
 
@@ -71,13 +71,12 @@ pub const FPS: f64 = 15.0;
 pub struct Options {
     /// Lint: run every check, draw no frames (animations jump to their end).
     pub lint: bool,
-    /// The chapter's text from its text pass (`None` only for the title card).
-    pub text: Option<ChapterText>,
-    /// Accept a narration of the first cues only (the web app narrates one cue at a time).
-    /// The runner then stops before the first paragraph that is not narrated
+    /// The chapter's text from its text pass (`None` only for the title card). A narration
+    /// with fewer cues than the text is a prefix (the web app narrates one cue at a time): the
+    /// runner stops before the first paragraph that is not narrated
     /// ([`Chapter::narrated_paragraphs`]), and [`Chapter::finish`] holds the picture to the
-    /// narrated end. Without it, a narration with fewer cues than the text is an error.
-    pub partial: bool,
+    /// narrated end.
+    pub text: Option<ChapterText>,
 }
 
 /// Animations played together (Manim `self.play`).
@@ -153,7 +152,6 @@ pub struct Chapter {
     pub(crate) cues: Vec<Cue>,
     rate: f64,
     pub(crate) fps: f64,
-    f0: i64,
     chapter_frames: i64,
     /// Index of this chapter in the project.
     pub(crate) chapter: usize,
@@ -173,8 +171,8 @@ pub struct Chapter {
     theme: Theme,
     sink: Option<Box<dyn FrameSink>>,
     frames_drawn: usize,
-    /// True when the narration has fewer cues than the text (a [`Options::partial`] render):
-    /// the chapter is drawn up to the narrated end.
+    /// True when the narration has fewer cues than the text: the chapter is drawn up to the
+    /// narrated end.
     prefix: bool,
     finished: bool,
     report: Vec<Diagnostic>,
@@ -236,7 +234,6 @@ impl Chapter {
             cues: vec![],
             rate: 1.0,
             fps: 1.0,
-            f0: 0,
             chapter_frames: 0,
             chapter,
             chapter_count,
@@ -263,46 +260,30 @@ impl Chapter {
         }
     }
 
-    /// The render pass of chapter `chapter` of the narration `meta`. An error for a
-    /// chapter that is not narrated, a narration that is not the chapter's text, or a cue
-    /// window outside the chapter.
+    /// The render pass of chapter `chapter` of `chapter_count` (0 is the title card) against
+    /// `narration`, the narration of this chapter.
     pub fn new(
-        meta: &Narration,
+        narration: &Narration,
         chapter: usize,
+        chapter_count: usize,
         theme: Theme,
         options: Options,
         sink: Option<Box<dyn FrameSink>>,
-    ) -> Result<Chapter, Diagnostic> {
-        let rate = meta.sample_rate;
+    ) -> Chapter {
+        let rate = narration.sample_rate;
         let fps = FPS;
-        let not_narrated = || {
-            Diagnostic::error(format!(
-                "the narration is older than the text: chapter {chapter} has no narration"
-            ))
-            .hint("narrate the current text: run the command again")
-        };
-        let info = meta.chapters.get(chapter).ok_or_else(not_narrated)?;
-        let (start, end) = (info.start_frame, info.end_frame);
-        let frame_of = |sample: i64| round(sample as f64 / rate * fps);
-        let cues = meta.chapter_cues(chapter);
-        let prefix = match &options.text {
-            Some(text) => {
-                check_narration(cues, text, chapter, options.partial)?;
-                cues.len() < text.paragraphs.len() + 1
-            }
-            None => false,
-        };
-        Ok(Chapter {
+        let prefix =
+            options.text.as_ref().is_some_and(|t| narration.cues.len() < t.paragraphs.len() + 1);
+        Chapter {
             prefix,
-            cues: cues.to_vec(),
+            cues: narration.cues.clone(),
             rate,
             fps,
-            f0: frame_of(start),
-            chapter_frames: frame_of(end) - frame_of(start),
+            chapter_frames: round(narration.end_frame as f64 / rate * fps),
             lint: options.lint,
             sink,
-            ..Chapter::blank(chapter, meta.chapters.len(), theme)
-        })
+            ..Chapter::blank(chapter, chapter_count, theme)
+        }
     }
 
     /// The text pass of chapter `chapter` of `chapter_count`: the chapter runs with no
@@ -312,7 +293,7 @@ impl Chapter {
     }
 
     /// The paragraphs that the narration covers: the runner stops before the next one. All
-    /// of them unless the render is [`Options::partial`].
+    /// of them unless the narration is a prefix.
     pub fn narrated_paragraphs(&self) -> usize {
         self.cues.len().saturating_sub(1)
     }
@@ -492,7 +473,7 @@ impl Chapter {
 
     /// Chapter-relative seconds of an audio sample, on the frame grid.
     pub(crate) fn seconds(&self, sample: i64) -> f64 {
-        (self.frame_of(sample) - self.f0) as f64 / self.fps
+        self.frame_of(sample) as f64 / self.fps
     }
 
     /// Seconds since the chapter start.
@@ -753,10 +734,9 @@ impl Chapter {
         Mob::group(self.stage.mobjects.iter().filter(|m| !kept.contains(&m.id())).cloned())
     }
 
-    /// The title card of chapter 0: the project title, spoken by cue 0.
-    pub fn title_card(&mut self) {
-        let title = self.cues[0].text.trim_end_matches(['.', ':', '!', '?']).to_string();
-        self.chapter_card(&title);
+    /// The title card of chapter 0: the project title, shown while cue 0 speaks it.
+    pub fn title_card(&mut self, title: &str) {
+        self.chapter_card(title);
     }
 
     /// The heading in cue 0, big while it is spoken, then docked top-left as the chapter
@@ -806,7 +786,7 @@ impl Chapter {
     /// Pads to the chapter end and runs the final checks. An error when the chapter
     /// overran its narration. Call it last in every chapter.
     ///
-    /// A prefix (an [`Options::partial`] render with fewer cues than the text) holds the
+    /// A prefix (a narration with fewer cues than the text) holds the
     /// picture to the narrated end when the clock is before it. A move that started before
     /// the narrated end runs to its end: the full render has the same frames. There is no
     /// overrun check and no lint report: the text pass checked the whole text, and the
@@ -864,45 +844,6 @@ impl Chapter {
     pub fn background(&self) -> Color {
         self.theme.background
     }
-}
-
-/// An error unless the narration of a chapter is the chapter's text: the heading in cue 0
-/// and one cue per paragraph, character for character. With `partial`, the narration can
-/// stop after any cue: from the heading only to all paragraphs.
-fn check_narration(
-    cues: &[Cue],
-    text: &ChapterText,
-    chapter: usize,
-    partial: bool,
-) -> Result<(), Diagnostic> {
-    let stale = |why: String| {
-        Err(Diagnostic::error(format!(
-            "the narration of chapter {chapter} is older than the text ({why})"
-        ))
-        .hint("narrate the current text: run the command again"))
-    };
-    let whole = text.paragraphs.len() + 1;
-    if cues.is_empty() || cues.len() > whole || (!partial && cues.len() != whole) {
-        return stale(format!(
-            "{} cues for a heading and {} paragraphs",
-            cues.len(),
-            text.paragraphs.len()
-        ));
-    }
-    if cues[0].text.trim_end_matches('.') != text.heading.trim_end_matches('.') {
-        return stale(format!("heading {:?}, narrated {:?}", text.heading, cues[0].text));
-    }
-    for (n, (cue, p)) in cues[1..].iter().zip(&text.paragraphs).enumerate() {
-        if cue.text != p.text() {
-            return stale(format!(
-                "cue {} is {:?}, the chapter says {:?}",
-                n + 1,
-                cue.text,
-                p.text()
-            ));
-        }
-    }
-    Ok(())
 }
 
 /// The first LaTeX in say text: a backslash command (`\frac`) or `$…$` math (a `$` that a
