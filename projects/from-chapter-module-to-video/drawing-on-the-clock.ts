@@ -139,7 +139,6 @@ export default defineChapter({
           m.LaggedStart(m.Create(line), ...audio.map((a) => m.FadeIn(a)), ...ticks.map((t) => m.FadeIn(t)), {
             lagRatio: 0.08,
           }),
-          { runTime: 1.8 },
         );
       }),
       say`This time each move runs, on the first word of the say above it.`,
@@ -148,7 +147,6 @@ export default defineChapter({
           m.LaggedStart(...[plug0, plug1].map((p, i) => p.animate.moveTo([(SAYS[i]?.x0 ?? 0) + 0.22, LINE_Y + 0.45])), {
             lagRatio: 0.35,
           }),
-          { runTime: 2.2 },
         );
       }),
 
@@ -157,18 +155,17 @@ export default defineChapter({
       }),
       say`Inside a move, each call to play runs for its run time, and moves the clock forward.`,
       show`from one dropped plug, an amber bar grows along the time line, as long as its run time`((s) => {
-        s.play(m.GrowFromEdge(bars[0], m.LEFT, { rateFunc: m.linear }), { runTime: 1.4 });
+        s.play(m.GrowFromEdge(bars[0], m.LEFT, { rateFunc: m.linear }));
       }),
       say`The engine records the whole chapter as one Lottie file.`,
       show`one file block labelled Lottie grows out of the time line, from left to right, as the line is played`(
         (s) => {
           s.add(lottie);
-          s.play(m.Transform(lottie, fileBlock(-6.0, SAYS[1].x0, -3.0, 0.6), { rateFunc: m.linear }), { runTime: 1.3 });
+          s.play(m.Transform(lottie, fileBlock(-6.0, SAYS[1].x0, -3.0, 0.6), { rateFunc: m.linear }));
           s.play(
             m.Transform(lottie, fileBlock(-6.0, AUDIO_END, -3.0, 0.6), { rateFunc: m.linear }),
             m.GrowFromEdge(bars[1], m.LEFT, { rateFunc: m.linear }),
             m.FadeIn(lottieName),
-            { runTime: 1.3 },
           );
         },
       ),
@@ -184,19 +181,19 @@ export default defineChapter({
           .setFill(INK, { opacity: 0 })
           .moveTo([(AUDIO_END - 6.0) / 2, -3.0]);
         checkName.nextTo(outline, m.RIGHT, { buff: 0.2 });
-        s.play(m.Transform(lottie, outline), m.FadeIn(checkName), { runTime: 1.0 });
+        s.play(m.Transform(lottie, outline), m.FadeIn(checkName));
       }),
       say`It flags a move that starts more than six tenths of a second after its word.`,
       show`one amber bar slides right, away from its tick; a red bracket marks the gap between the tick and the bar`(
         (s) => {
-          s.play(bars[0].animate.shift([0.8, 0]), plug0.animate.shift([0.8, 0]), { runTime: 1.0 });
-          s.play(m.GrowFromEdge(bracket, m.LEFT), m.FadeIn(gapName), { runTime: 0.8 });
+          s.play(bars[0].animate.shift([0.8, 0]), plug0.animate.shift([0.8, 0]));
+          s.play(m.GrowFromEdge(bracket, m.LEFT), m.FadeIn(gapName));
         },
       ),
       say`And a chapter that plays longer than its narration is an error.`,
       show`the last amber bar grows past the end of the green audio, and its part beyond the end turns red`((s) => {
-        s.play(m.Transform(bars[1], playBar(SAYS[1].x0, 6.0), { rateFunc: m.linear }), { runTime: 1.2 });
-        s.play(m.FadeIn(over), { runTime: 0.6 });
+        s.play(m.Transform(bars[1], playBar(SAYS[1].x0, 6.0), { rateFunc: m.linear }));
+        s.play(m.FadeIn(over));
       }),
 
       paragraph`a second WebAssembly component draws the Lottie frames as PNG files, one Node child process for each chapter that preview draws.`(
@@ -205,23 +202,17 @@ export default defineChapter({
       say`Preview draws the frames with a second WebAssembly component, the renderer.`,
       show`the red marks, the rows and the time line leave; the Lottie file block enters a grey renderer box, and a row of faint frame outlines, one for each frame of the Lottie file, appears beside it toward a grey PNG files box`(
         (s) => {
-          s.play(m.FadeOut(m.VGroup(bracket, gapName, over)), { runTime: 0.4 });
-          s.play(m.FadeOut(m.VGroup(...tileGroups, line, ...audio, ...ticks, ...plugs, ...bars, checkName)), {
-            runTime: 0.5,
-          });
-          s.play(m.Transform(lottie, fileBlock(-6.3, -5.0, LANE_Y, 0.7)), lottieName.animate.moveTo([-5.65, LANE_Y]), {
-            runTime: 0.6,
-          });
-          s.play(m.FadeIn(mid.renderer.group), m.FadeIn(mid.png.group), { runTime: 0.5 });
+          s.play(m.FadeOut(m.VGroup(bracket, gapName, over)));
+          s.play(m.FadeOut(m.VGroup(...tileGroups, line, ...audio, ...ticks, ...plugs, ...bars, checkName)));
+          s.play(m.Transform(lottie, fileBlock(-6.3, -5.0, LANE_Y, 0.7)), lottieName.animate.moveTo([-5.65, LANE_Y]));
+          s.play(m.FadeIn(mid.renderer.group), m.FadeIn(mid.png.group));
           s.play(
             m.FadeOut(m.VGroup(lottie, lottieName), { targetPosition: mid.renderer.frame.getCenter(), scale: 0.3 }),
-            { runTime: 0.7 },
           );
           s.play(
             m.LaggedStart(...mid.frames.map((f) => m.FadeIn(f)), {
               lagRatio: 0.12,
             }),
-            { runTime: 1.3 },
           );
         },
       ),
@@ -231,8 +222,8 @@ export default defineChapter({
           const up = laneGroup(top).shift([0, -LANE_GAP]);
           const down = laneGroup(bottom).shift([0, LANE_GAP]);
           s.add(up, down);
-          s.play(up.animate.shift([0, LANE_GAP]), down.animate.shift([0, -LANE_GAP]), { runTime: 1.0 });
-          s.play(...outlines.map((o) => m.Create(o)), { runTime: 0.8 });
+          s.play(up.animate.shift([0, LANE_GAP]), down.animate.shift([0, -LANE_GAP]));
+          s.play(...outlines.map((o) => m.Create(o)));
         },
       ),
       say`It draws only the frames that a review needs: one at each move, and one each half second.`,
@@ -242,7 +233,6 @@ export default defineChapter({
             ...kept.map((f) => f.animate.setFill(INK, { opacity: 0.35 })),
             m.FadeOut(m.VGroup(...dropped)),
             m.FadeIn(keptName),
-            { runTime: 0.8 },
           );
         },
       ),
@@ -258,10 +248,9 @@ export default defineChapter({
             m.FadeOut(
               m.VGroup(...lanes.flatMap((l) => [l.renderer.group, l.png.group]), ...outlines, keptName, ...others),
             ),
-            { runTime: 0.6 },
           );
-          s.play(m.FadeTransform(m.VGroup(...midKept), m.VGroup(...sheets)), { runTime: 1.2 });
-          s.play(m.FadeIn(m.VGroup(...sheetNames)), m.FadeIn(reviewName), { runTime: 0.8 });
+          s.play(m.FadeTransform(m.VGroup(...midKept), m.VGroup(...sheets)));
+          s.play(m.FadeIn(m.VGroup(...sheetNames)), m.FadeIn(reviewName));
         },
       ),
     ];

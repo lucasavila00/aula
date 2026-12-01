@@ -3,7 +3,7 @@
 // `chapterNarration` places each speech after the lead-in of its cue and before its pause; this
 // module only copies the samples to the places that it gives.
 
-import { chapterNarration, type Narration, type ScriptCue } from "@beff/aula/text";
+import { chapterNarration, type Narration, type NarrationWait, type ScriptCue } from "@beff/aula/text";
 
 import type { Speech } from "./kokoro.ts";
 import type { Timing } from "./narrator.ts";
@@ -37,6 +37,27 @@ export function joinChapter(cues: readonly ScriptCue[], speeches: readonly Speec
   const samples = new Float32Array(narration.endFrame);
   for (const [i, speech] of speeches.entries()) samples.set(speech.samples, narration.cues[i]?.speechStartFrame ?? 0);
   return { samples, narration };
+}
+
+/** The audio of a chapter with the waits of its drawing (`ChapterRun.waits`): before audio
+ * sample `sample` of `samples`, `wait.samples` of silence, while a move that is longer than its
+ * `say` ends. */
+export function withWaits(
+  samples: Float32Array<ArrayBuffer>,
+  waits: readonly NarrationWait[],
+): Float32Array<ArrayBuffer> {
+  if (waits.length === 0) return samples;
+  const out = new Float32Array(samples.length + waits.reduce((sum, w) => sum + w.samples, 0));
+  let from = 0;
+  let to = 0;
+  for (const wait of waits.toSorted((a, b) => a.sample - b.sample)) {
+    const at = Math.min(wait.sample, samples.length);
+    out.set(samples.subarray(from, at), to);
+    to += at - from + wait.samples;
+    from = at;
+  }
+  out.set(samples.subarray(from), to);
+  return out;
 }
 
 /** The narration of a chapter's `cues` on the clock of `timings` (`timings[i]` times

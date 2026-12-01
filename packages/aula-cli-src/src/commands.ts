@@ -2,21 +2,23 @@
 // printed them). A failure that stops a command is thrown where it happens (Problems or an
 // error) and goes up to the CLI entry, which prints it. Warnings do not change the result.
 //
-// The commands take the project that the CLI entry loaded, and run its chapters with readChapter
-// and renderChapter of @beff/aula. `check`, `timeline` and `preview` run on the clock of the
-// narrator (`time`: Kokoro's duration predictor), with no audio. Work files (the Lottie files) go to a temporary folder that
+// The commands take the project that the CLI entry loaded, and run its chapters with readChapter,
+// checkChapter and renderChapter of @beff/aula. `check` needs no narration: a move fills its
+// say, so its checks look at the pictures in the order of the moves. `timeline` and `preview`
+// draw on the clock of the narrator (`time`: for Kokoro, its duration predictor), with no audio;
+// `export` draws on the narration. Work files (the Lottie files) go to a temporary folder that
 // the command removes. A result goes to the path that the command takes.
 
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import { readChapter, renderChapter, type ProjectDefinition } from "@beff/aula";
+import { checkChapter, readChapter, renderChapter, type ProjectDefinition } from "@beff/aula";
 import { zipBytes } from "@beff/aula-bundle/zip";
 import { chapterNames, FPS } from "@beff/aula/run";
 import { check as rules, narrationScript, timeline as timelineOf } from "@beff/aula/text";
-import type { ChapterText, Narration, ScriptCue } from "@beff/aula/text";
-import { SAMPLE_RATE, type Timing, timeChapter } from "@beff/aula-narration";
+import type { ChapterText, Narration, NarrationWait, ScriptCue } from "@beff/aula/text";
+import { type Timing, timeChapter, withWaits } from "@beff/aula-narration";
 import type {
   EnvCapability,
   FsCapability,
@@ -26,7 +28,7 @@ import type {
   RenderCapability,
   SpawnCapability,
 } from "./capabilities.ts";
-import { assemble, ffmpeg, VIDEO } from "./media.ts";
+import { assemble, ffmpeg, VIDEO, wav } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import type { Diagnostic } from "./problems.ts";
 import { error, isError, printDiagnostics, wrongArgument } from "./problems.ts";
@@ -38,23 +40,16 @@ import { chapterText, openCount, openMoves, paragraphCue, placeText, scriptView,
 /** The capabilities of the commands that draw frames. */
 type Draw = EnvCapability | FsCapability | LocksCapability | LogCapability | NarratorCapability | RenderCapability;
 
-/** The narration of each chapter of `chapters` (the narration script) on the clock of the narrator, with no audio. The
- * cues of the chapters in `skip` (that did not load) take no time. */
+/** The narration of each chapter of `chapters` (the narration script) on the clock of the
+ * narrator, with no audio. */
 async function clock(
   capabilities: Capabilities<NarratorCapability>,
   chapters: readonly ScriptCue[][],
-  skip: ReadonlySet<number> = new Set(),
 ): Promise<Narration[]> {
   const narrations: Narration[] = [];
-  for (const [index, cues] of chapters.entries()) {
+  for (const cues of chapters) {
     const timings: Timing[] = [];
-    for (const cue of cues) {
-      timings.push(
-        skip.has(index)
-          ? { samples: 0, sampleRate: SAMPLE_RATE, words: [] }
-          : await capabilities.narrator.time(cue.text, cue.speed),
-      );
-    }
+    for (const cue of cues) timings.push(await capabilities.narrator.time(cue.text, cue.speed));
     narrations.push(timeChapter(cues, timings));
   }
   return narrations;
@@ -86,14 +81,19 @@ async function withWork<T>(
 /** What a chapter draw reports: `ok` is false when errors stopped it. */
 interface Drawn {
   ok: boolean;
+  /** The problems that stopped it, or the warnings at the moves that the narration waits for. */
   findings: Diagnostic[];
   /** The number of Lottie frames of the chapter. */
   frames: number;
+  /** The waits of the narration. */
+  waits: NarrationWait[];
+  /** The narration on the clock of the picture: with the waits. */
+  narration: Narration;
 }
 
-/** Draws chapter `index` against its `narration` with every check, and writes its Lottie file to
- * `lottie`. An open move runs as a hold. The callers report the problems that stopped it, and go
- * on. The caller holds the heavy lock around draws. */
+/** Draws chapter `index` against its `narration`, and writes its Lottie file to `lottie`. An
+ * open move runs as a hold. The callers report the problems that stopped it, and go on. The
+ * caller holds the heavy lock around draws. */
 async function drawChapter(
   capabilities: Capabilities<FsCapability>,
   root: string,
@@ -103,9 +103,12 @@ async function drawChapter(
   lottie: string,
 ): Promise<Drawn> {
   const built = renderChapter(project, index, { host: host(capabilities, root), narration });
-  if (!built.ok || built.value === undefined) return { ok: false, findings: built.diagnostics, frames: 0 };
+  if (!built.ok || built.value === undefined) {
+    return { ok: false, findings: built.diagnostics, frames: 0, waits: [], narration };
+  }
   await capabilities.fs.writeFile(lottie, built.value.lottie, "utf8");
-  return { ok: true, findings: built.diagnostics, frames: built.value.frames };
+  const { frames, waits } = built.value;
+  return { ok: true, findings: built.diagnostics, frames, waits, narration: built.value.narration };
 }
 
 /** The narration of chapter `index`. */
@@ -122,12 +125,9 @@ interface CheckProject {
   warnings: number;
   /** The number of open moves (``show`note` `` with no move function) of the checked chapters. */
   open: number;
-  /** The length of the narration on the narrator's clock, in seconds. */
-  narrationSeconds: number;
 }
 
-/** The findings of `check` on one project, its row, the text of each chapter and the narration
- * on the narrator's clock. */
+/** The findings of `check` on one project, its row and the text of each chapter. */
 interface Checked {
   /** The findings of the checked chapters. */
   findings: Diagnostic[];
@@ -135,8 +135,6 @@ interface Checked {
   others: { errors: number; warnings: number };
   row: CheckProject;
   texts: ChapterText[];
-  /** The narration of each chapter on the narrator's clock (0 is the title card). */
-  narrations: Narration[];
 }
 
 /** The narration script takes a text for each chapter: a chapter that did not load counts as
@@ -144,18 +142,18 @@ interface Checked {
 const EMPTY: ChapterText = { heading: "", metaphor: "", paragraphs: [] };
 
 /** `check` on one project: reads every chapter (its text and text problems) and runs the text
- * rules on each chapter that loaded. With no error in chapters `only` (all when null), it draws
- * them with no frames, with every engine and kit check, on the narrator's clock: the
- * paragraph checks run then, one time. It counts the open moves of chapters `only`. A chapter
- * that does not load is an error finding and is not run. The findings and the row are those of
- * chapters `only`: the other chapters give only their counts, so the check of one chapter does
- * not report the half-written code of another. */
-async function checkProject(
-  capabilities: Capabilities<FsCapability | NarratorCapability>,
+ * rules on each chapter that loaded. With no error in chapters `only` (all when null), it runs
+ * their moves in order with no clock (`checkChapter`), with every engine and kit check: the
+ * paragraph checks run then, one time. It needs no narration. It counts the open moves of
+ * chapters `only`. A chapter that does not load is an error finding and is not run. The
+ * findings and the row are those of chapters `only`: the other chapters give only their
+ * counts, so the check of one chapter does not report the half-written code of another. */
+function checkProject(
+  capabilities: Capabilities<FsCapability>,
   root: string,
   project: ProjectDefinition,
   only: readonly number[] | null,
-): Promise<Checked> {
+): Checked {
   const h = host(capabilities, root);
   const reads = project.chapters.map((_, i) => readChapter(project, i + 1, { host: h }));
   const unloaded = new Map<number, Diagnostic[]>();
@@ -163,21 +161,19 @@ async function checkProject(
     if (r.value === undefined) unloaded.set(i + 1, r.diagnostics);
   });
   const all = reads.map((r) => r.value ?? EMPTY);
-  const n = await clock(capabilities, narrationScript(project.title, all), new Set(unloaded.keys()));
   // The diagnostics of each chapter that loaded: its read, then the text rules.
   const own = new Map<number, Diagnostic[]>();
   reads.forEach((r, i) => {
-    if (r.value !== undefined) own.set(i + 1, [...r.diagnostics, ...rules(r.value, narrationAt(n, i + 1))]);
+    if (r.value !== undefined) own.set(i + 1, [...r.diagnostics, ...rules(r.value)]);
   });
   const targets = (only ?? chapterNames(project).map((_, i) => i)).filter((i) => !unloaded.has(i));
   const inScope = (index: number): boolean => only === null || only.includes(index);
   if (![...own].some(([index, d]) => inScope(index) && d.some(isError))) {
     for (const index of targets) {
-      // The draw runs the rows again: its diagnostics take the place of the read's.
-      const narration = narrationAt(n, index);
-      const run = renderChapter(project, index, { host: h, narration, lint: true });
+      // The check runs the rows again: its diagnostics take the place of the read's.
+      const run = checkChapter(project, index, { host: h });
       const text = all[index - 1];
-      own.set(index, [...run.diagnostics, ...(index === 0 || text === undefined ? [] : rules(text, narration))]);
+      own.set(index, [...run.diagnostics, ...(index === 0 || text === undefined ? [] : rules(text))]);
     }
   }
   const byChapter = [...unloaded, ...[...own].toSorted(([a], [b]) => a - b)];
@@ -193,16 +189,14 @@ async function checkProject(
       errors,
       warnings: reported.length - errors,
       open: openCount(all, targets),
-      narrationSeconds: n.reduce((sum, c) => sum + c.endFrame / c.sampleRate, 0),
     },
     texts: all,
-    narrations: n,
   };
 }
 
 /** The line of one project in `check`. */
 const rowLine = (r: CheckProject): string =>
-  `${r.project}: ${String(r.errors)} errors, ${String(r.warnings)} warnings, ${String(r.open)} open moves, narration ${(r.narrationSeconds / 60).toFixed(1)} min`;
+  `${r.project}: ${String(r.errors)} errors, ${String(r.warnings)} warnings, ${String(r.open)} open moves`;
 
 /** Prints the findings and the line of a checked project, with one line for the findings of the
  * other chapters when there are some. */
@@ -218,17 +212,17 @@ async function printChecked(
   capabilities.log.out(rowLine(checked.row));
 }
 
-/** `aula check`: every check that draws no frames, on `project` (on its chapters `only`, when
- * given). */
+/** `aula check`: every check, with no narration and no frames, on `project` (on its chapters
+ * `only`, when given). */
 export async function check(
-  capabilities: Capabilities<FsCapability | LogCapability | NarratorCapability>,
+  capabilities: Capabilities<FsCapability | LogCapability>,
   root: string,
   project: ProjectDefinition,
   only: readonly string[],
 ): Promise<boolean> {
   const names = chapterNames(project);
   const indexes = only.length === 0 ? null : only.map((name) => chapterIndex(names, name));
-  const checked = await checkProject(capabilities, root, project, indexes);
+  const checked = checkProject(capabilities, root, project, indexes);
   await printChecked(capabilities, root, checked);
   return checked.row.errors === 0;
 }
@@ -244,7 +238,8 @@ export async function script(
 }
 
 /** `aula timeline`: the storyboard header, then each say and move of the chapters
- * (all when none is given) with its line, its second and its note. */
+ * (all when none is given) with its line, its second and its note, on the narrator's clock with
+ * the waits of the narration (each chapter is drawn with no frames). */
 export async function timeline(
   capabilities: Capabilities<FsCapability | LogCapability | NarratorCapability>,
   root: string,
@@ -257,11 +252,22 @@ export async function timeline(
   if (indexes.includes(0)) throw wrongArgument("the title card has no timeline: give a chapter name");
   const all = texts(capabilities, root, project);
   const n = await clock(capabilities, narrationScript(project.title, all));
+  const h = host(capabilities, root);
   capabilities.log.write(header(project));
+  const stopped: Diagnostic[] = [];
   for (const index of indexes) {
     const text = chapterText(capabilities, root, project, index);
     capabilities.log.out(`\n## ${names[index] ?? ""}\nMetaphor: ${text.metaphor}`);
-    for (const line of timelineOf(narrationAt(n, index), text)) capabilities.log.out(line);
+    const run = renderChapter(project, index, { host: h, narration: narrationAt(n, index), lint: true });
+    if (!run.ok || run.value === undefined) {
+      stopped.push(...run.diagnostics);
+      continue;
+    }
+    for (const line of timelineOf(run.value.narration, text)) capabilities.log.out(line);
+  }
+  if (stopped.length) {
+    await printDiagnostics(capabilities, root, stopped);
+    return false;
   }
   return true;
 }
@@ -289,8 +295,8 @@ function targetsOf(project: ProjectDefinition, given: readonly string[]): Target
 /** `aula preview`: checks the chapters (all, or the given ones), then draws them on the
  * narrator's clock into `<folder>/<chapter>/` (or `<chapter>-L<line>/`, the frames of that
  * paragraph): one still for each move with `moves.md`, motion stills every 0.5 seconds, and
- * contact sheets. The pictures are the Lottie frames that the engine gives. It prints the paths
- * it wrote. */
+ * contact sheets. The pictures are the Lottie frames that the engine gives. It prints the
+ * warnings at the moves that the narration waits for, and the paths it wrote. */
 export async function preview(
   capabilities: Capabilities<Draw>,
   root: string,
@@ -300,11 +306,12 @@ export async function preview(
 ): Promise<boolean> {
   const targets = targetsOf(project, given);
   const only = given.length === 0 ? null : [...new Set(targets.map((t) => t.index))];
-  const checked = await checkProject(capabilities, root, project, only);
+  const checked = checkProject(capabilities, root, project, only);
   await printChecked(capabilities, root, checked);
   // Only an error of the chapters that it draws stops the preview.
   if (checked.row.errors > 0) return false;
-  const { texts: all, narrations: n } = checked;
+  const all = checked.texts;
+  const n = await clock(capabilities, narrationScript(project.title, all));
 
   const jobs = targets.map((t) => {
     const base = t.line === null ? t.name : `${t.name}-L${String(t.line)}`;
@@ -316,15 +323,18 @@ export async function preview(
   return withWork(capabilities, async (work) => {
     for (const job of jobs) await capabilities.fs.rm(job.out, { recursive: true, force: true });
     const stopped: Diagnostic[] = [];
+    const waits: Diagnostic[] = [];
     await withHeavy(capabilities, () =>
       parallel(jobs, capabilities.env.parallelism, async (job) => {
         const lottie = path.join(work, `${job.base}.json`);
-        const narration = narrationAt(n, job.index);
-        const drawn = await drawChapter(capabilities, root, project, job.index, narration, lottie);
+        const drawn = await drawChapter(capabilities, root, project, job.index, narrationAt(n, job.index), lottie);
         if (!drawn.ok) {
           stopped.push(...drawn.findings);
           return;
         }
+        waits.push(...drawn.findings.filter((d) => !isError(d)));
+        // The narration with its waits: the frames of the moves and paragraphs.
+        const { narration } = drawn;
         const { text, cue, out } = job;
         const window: [number, number] =
           text === null || cue === null ? [0, drawn.frames] : paragraphWindow(narration, text, cue, drawn.frames);
@@ -343,14 +353,16 @@ export async function preview(
       await printDiagnostics(capabilities, root, stopped);
       return false;
     }
+    await printDiagnostics(capabilities, root, waits);
     for (const line of jobs.flatMap((job) => job.written)) capabilities.log.out(line);
     return true;
   });
 }
 
-/** `aula export`: checks on the predicted clock (it stops on an error or an open move),
- * narrates the script with Kokoro, draws every chapter on the narration, in parallel, at 1280×720
- * and 30 fps, and writes `file`: one H.264 and AAC MP4 file. It keeps no narration. */
+/** `aula export`: checks (it stops on an error or an open move), narrates the script, draws
+ * every chapter on the narration, in parallel, at 1280×720 and 30 fps, puts the waits of the
+ * narration into its audio, and writes `file`: one H.264 and AAC MP4 file. It keeps no
+ * narration. */
 export async function exportVideo(
   capabilities: Capabilities<Draw | NarratorCapability | SpawnCapability>,
   root: string,
@@ -359,7 +371,7 @@ export async function exportVideo(
 ): Promise<boolean> {
   if (!file.endsWith(".mp4")) throw wrongArgument(`the video path must end in .mp4: ${file}`);
   const names = chapterNames(project);
-  const checked = await checkProject(capabilities, root, project, null);
+  const checked = checkProject(capabilities, root, project, null);
   const open = checked.texts.flatMap((t) =>
     openMoves(t).map((m) =>
       error(`show: the move "${m.note}" has no animation yet`, {
@@ -381,13 +393,9 @@ export async function exportVideo(
   return withWork(capabilities, async (work) => {
     const audio = path.join(work, "narration.wav");
     const cues = narrationScript(project.title, checked.texts);
-    const n = await withHeavy(capabilities, () => narrate(capabilities, cues, audio));
-    // Chapter `i` has the video frames from the frame of its start in the whole video to the
-    // frame of the next chapter's start, so the frames stay on the narration.
-    const starts = [0];
-    for (const narration of n) starts.push((starts.at(-1) ?? 0) + narration.endFrame / narration.sampleRate);
-    const firsts = starts.map((seconds) => Math.round(seconds * VIDEO.fps));
-    const clips = names.map((name) => path.join(work, `${name}.mp4`));
+    const narrated = await withHeavy(capabilities, () => narrate(capabilities, cues));
+    const lotties = names.map((name) => path.join(work, `${name}.json`));
+    const drawn: Drawn[] = [];
     const problems: Diagnostic[] = [];
     let done = 0;
     await withHeavy(capabilities, () =>
@@ -395,17 +403,14 @@ export async function exportVideo(
         names.map((_, index) => index),
         capabilities.env.parallelism,
         async (index) => {
-          const lottie = path.join(work, `${names[index] ?? ""}.json`);
-          const drawn = await drawChapter(capabilities, root, project, index, narrationAt(n, index), lottie);
-          if (drawn.ok) {
-            const first = firsts[index] ?? 0;
-            const frames = (firsts[index + 1] ?? first) - first;
-            const from = first / VIDEO.fps - (starts[index] ?? 0);
-            await capabilities.render.clip({ lottie, out: clips[index] ?? "", from, frames });
-          } else problems.push(...drawn.findings);
+          const narration = narrated[index]?.narration;
+          if (narration === undefined) throw new Error(`no narration of chapter ${String(index)}`);
+          const chapter = await drawChapter(capabilities, root, project, index, narration, lotties[index] ?? "");
+          drawn[index] = chapter;
+          if (!chapter.ok) problems.push(...chapter.findings);
           done += 1;
           capabilities.log.out(
-            `[${String(done)}/${String(names.length)}] ${names[index] ?? ""}: ${drawn.ok ? "drawn" : "FAILED"}`,
+            `[${String(done)}/${String(names.length)}] ${names[index] ?? ""}: ${chapter.ok ? "drawn" : "FAILED"}`,
           );
         },
       ),
@@ -414,6 +419,35 @@ export async function exportVideo(
       await printDiagnostics(capabilities, root, problems);
       return false;
     }
+    // The audio of each chapter with the waits of its drawing.
+    const sounds = narrated.map((c, index) => withWaits(c.samples, drawn[index]?.waits ?? []));
+    const samples = new Float32Array(sounds.reduce((sum, s) => sum + s.length, 0));
+    let at = 0;
+    for (const sound of sounds) {
+      samples.set(sound, at);
+      at += sound.length;
+    }
+    const rate = narrated.find((c) => c.narration.sampleRate > 0)?.narration.sampleRate ?? 0;
+    await capabilities.fs.writeFile(audio, wav(samples, rate));
+    capabilities.log.out(`Narrated ${(samples.length / rate / 60).toFixed(1)} minutes`);
+    // Chapter `i` has the video frames from the frame of its start in the whole video to the
+    // frame of the next chapter's start, so the frames stay on the narration.
+    const starts = [0];
+    for (const sound of sounds) starts.push((starts.at(-1) ?? 0) + sound.length / rate);
+    const firsts = starts.map((seconds) => Math.round(seconds * VIDEO.fps));
+    const clips = names.map((name) => path.join(work, `${name}.mp4`));
+    await withHeavy(capabilities, () =>
+      parallel(
+        names.map((_, index) => index),
+        capabilities.env.parallelism,
+        async (index) => {
+          const first = firsts[index] ?? 0;
+          const frames = (firsts[index + 1] ?? first) - first;
+          const from = first / VIDEO.fps - (starts[index] ?? 0);
+          await capabilities.render.clip({ lottie: lotties[index] ?? "", out: clips[index] ?? "", from, frames });
+        },
+      ),
+    );
     await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
     await assemble(capabilities, { work, clips, audio, seconds: starts.at(-1) ?? 0, out: file });
     capabilities.log.out(file);

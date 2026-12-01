@@ -146,12 +146,12 @@ export default defineChapter({
       paragraph`after every play, the engine measures each visible text on the frame.`({ sources: [AUDIT, CHAPTER] }),
       say`After every play, the engine looks at the frame that the play left.`,
       show`a frame outline appears with three short labels and an arrow on it`((s) => {
-        s.play(m.Create(frame), { runTime: 0.7 });
-        s.play(...labels.map((l) => m.FadeIn(l.word)), m.GrowArrow(pointer), { runTime: 0.8 });
+        s.play(m.Create(frame));
+        s.play(...labels.map((l) => m.FadeIn(l.word)), m.GrowArrow(pointer));
       }),
       say`It measures each text that you can see, and puts a box around it.`,
       show`a thin grey measuring box appears around each of the three labels`((s) => {
-        s.play(m.LaggedStart(...labels.map((l) => m.Create(l.box)), { lagRatio: 0.4 }), { runTime: 1.2 });
+        s.play(m.LaggedStart(...labels.map((l) => m.Create(l.box)), { lagRatio: 0.4 }));
       }),
 
       paragraph`a text that is too small, outside the frame, too near another text, under an arrow, or on screen for less than one and a half seconds is a finding.`(
@@ -170,30 +170,28 @@ export default defineChapter({
             m.Line([lx - 0.3, cy - h14 / 2], [lx + 0.3, cy - h14 / 2]).setStroke(INK, { width: 3 }),
           );
           limitLines.add(label("size 14", GREY, 16).nextTo(limitLines, m.DOWN, { buff: 0.15 }));
-          s.play(m.Create(limitLines), { runTime: 0.5 });
-          s.play(total.group.animate.scale(16 / 30), { runTime: 0.7 });
+          s.play(m.Create(limitLines));
+          s.play(total.group.animate.scale(16 / 30));
           small = total.box.copy();
-          s.play(small.animate.moveTo([lx, cy]), { runTime: 0.4 });
-          s.play(small.animate.scale(0.55).setStroke(RED, { width: 3.5 }), { runTime: 0.6 });
+          s.play(small.animate.moveTo([lx, cy]));
+          s.play(small.animate.scale(0.55).setStroke(RED, { width: 3.5 }));
         },
       ),
       say`So is a text that leaves the frame.`,
       show`the first label grows back to its size with a grey box; a second label slides past the frame edge, and its box turns red`(
         (s) => {
-          s.play(m.FadeOut(small), m.FadeOut(limitLines), total.group.animate.scale(30 / 16), { runTime: 0.5 });
-          s.play(loan.group.animate.shift([1.9, 0]), { runTime: 0.6 });
-          s.play(mark(loan, true), { runTime: 0.3 });
+          s.play(m.FadeOut(small), m.FadeOut(limitLines), total.group.animate.scale(30 / 16));
+          s.play(loan.group.animate.shift([1.9, 0]));
+          s.play(mark(loan, true));
         },
       ),
       say`So are two texts nearer than six hundredths of a unit.`,
       show`the second label slides back into the frame with a grey box; then the first two labels slide together until their boxes almost touch, and both boxes turn red`(
         (s) => {
-          s.play(loan.word.animate.shift([-1.9, 0]), loan.box.animate.shift([-1.9, 0]).setStroke(GREY, { width: 2 }), {
-            runTime: 0.5,
-          });
+          s.play(loan.word.animate.shift([-1.9, 0]), loan.box.animate.shift([-1.9, 0]).setStroke(GREY, { width: 2 }));
           const gap = loan.box.left() - total.box.right() - 0.04;
-          s.play(total.group.animate.shift([gap / 2, 0]), loan.group.animate.shift([-gap / 2, 0]), { runTime: 0.8 });
-          s.play(mark(total, true), mark(loan, true), { runTime: 0.3 });
+          s.play(total.group.animate.shift([gap / 2, 0]), loan.group.animate.shift([-gap / 2, 0]));
+          s.play(mark(total, true), mark(loan, true));
         },
       ),
       say`So is an arrow that crosses a text.`,
@@ -204,20 +202,17 @@ export default defineChapter({
             total.box.animate.moveTo([-0.9, 0.6]).setStroke(GREY, { width: 2 }),
             loan.word.animate.moveTo([2.5, 0.6]),
             loan.box.animate.moveTo([2.5, 0.6]).setStroke(GREY, { width: 2 }),
-            { runTime: 0.5 },
           );
-          s.play(m.FadeOut(cash.word), m.FadeIn(cashBar), { runTime: 0.5 });
-          s.play(m.Transform(pointer, across), { runTime: 0.7 });
-          s.play(mark(cash, true), { runTime: 0.3 });
+          s.play(m.FadeOut(cash.word), m.FadeIn(cashBar));
+          s.play(m.Transform(pointer, across));
+          s.play(mark(cash, true));
         },
       ),
       say`A text that leaves the screen in less than one and a half seconds is too brief to read.`,
       show`the arrow swings back, the third box goes back to grey and its bar turns back into its label; a grey bar marks one and a half seconds; a new short text bar appears and fades out while an amber bar under it fills; the amber bar stops short of the grey mark and turns red`(
         (s) => {
-          s.play(mark(cash, false), m.Transform(pointer, m.Arrow(start, [-0.6, -0.9], { buff: 0 }).setColor(INK)), {
-            runTime: 0.5,
-          });
-          s.play(m.FadeOut(cashBar), m.FadeIn(cash.word), { runTime: 0.4 });
+          s.play(mark(cash, false), m.Transform(pointer, m.Arrow(start, [-0.6, -0.9], { buff: 0 }).setColor(INK)));
+          s.play(m.FadeOut(cashBar), m.FadeIn(cash.word));
           const at: m.Point = [2.1, -1.05];
           minimum.moveTo([at[0] + 0.75, at[1]]);
           shown.moveTo([at[0] + 0.45, at[1]]);
@@ -229,7 +224,7 @@ export default defineChapter({
               m.SurroundingRectangle(briefBar, { color: GREY, buff: 0.1 }).setStroke(GREY, { width: 2 }),
             ),
           };
-          s.play(m.Create(minimum), m.FadeIn(minName), { runTime: 0.5 });
+          s.play(m.Create(minimum), m.FadeIn(minName));
           s.play(
             m.Succession(
               m.FadeIn(brief.group, { runTime: 0.15 }),
@@ -238,14 +233,14 @@ export default defineChapter({
             ),
             m.GrowFromEdge(shown, m.LEFT, { runTime: 0.9, rateFunc: m.linear }),
           );
-          s.play(shown.animate.setFill(RED, { opacity: 1 }), { runTime: 0.4 });
+          s.play(shown.animate.setFill(RED, { opacity: 1 }));
         },
       ),
 
       paragraph`each finding points at the chapter line of the call that caused it.`({ sources: [AUDIT, DIAGNOSTIC] }),
       say`Each finding carries the file and line of the call that played it, so it points at your chapter.`,
       show`a grey file and line tag appears at the left, and a red line runs from the red bar to the tag`((s) => {
-        s.play(m.FadeIn(tag, { shift: m.mul(m.RIGHT, 0.3) }), { runTime: 0.7 });
+        s.play(m.FadeIn(tag, { shift: m.mul(m.RIGHT, 0.3) }));
         blame = m
           .Polyline([
             [shown.left() + 0.1, shown.bottom()],
@@ -254,7 +249,7 @@ export default defineChapter({
             [tag.getCenter()[0], tag.bottom()],
           ])
           .setStroke(RED, { width: 3 });
-        s.play(m.Create(blame), { runTime: 1.0 });
+        s.play(m.Create(blame));
       }),
 
       paragraph`the timing checks need no audio: the times come from the durations that Kokoro predicts.`({
@@ -267,10 +262,9 @@ export default defineChapter({
             ...[frame, total.group, loan.group, cash.group, pointer, minimum, shown, minName, tag, blame].map((x) =>
               m.FadeOut(x),
             ),
-            { runTime: 0.6 },
           );
-          s.play(m.Create(timeLine), m.FadeIn(seconds), { runTime: 0.6 });
-          s.play(m.FadeIn(rate), { runTime: 0.4 });
+          s.play(m.Create(timeLine), m.FadeIn(seconds));
+          s.play(m.FadeIn(rate));
           s.play(
             m.LaggedStart(
               ...sentences.map((b, i) =>
@@ -278,18 +272,16 @@ export default defineChapter({
               ),
               { lagRatio: 0.7 },
             ),
-            { runTime: 2.0 },
           );
         },
       ),
       say`Two moves of one paragraph that start less than one point two seconds apart are a finding.`,
       show`the second and third move ticks are close together, and the short gap between them turns red`((s) => {
-        s.play(m.Create(least), m.FadeIn(leastName), { runTime: 0.7 });
+        s.play(m.Create(least), m.FadeIn(leastName));
         s.play(
           m.GrowFromEdge(tooClose, m.LEFT),
           (ticks[1] ?? least).animate.setStroke(RED, { width: 4 }),
           (ticks[2] ?? least).animate.setStroke(RED, { width: 4 }),
-          { runTime: 0.7 },
         );
       }),
 
@@ -303,31 +295,29 @@ export default defineChapter({
         (s) => {
           s.play(
             ...[timeLine, seconds, rate, ...sentences, ...ticks, tooClose, least, leastName].map((x) => m.FadeOut(x)),
-            { runTime: 0.6 },
           );
-          s.play(...paragraphs.map((p) => m.FadeIn(p)), { runTime: 0.6 });
+          s.play(...paragraphs.map((p) => m.FadeIn(p)));
           s.play(
             m.LaggedStart(...stacks.map((k) => m.FadeIn(k.group, { shift: m.mul(m.DOWN, 0.3) })), { lagRatio: 0.4 }),
-            { runTime: 1.4 },
           );
         },
       ),
       say`It does not judge them. A framework's paragraph check gives them a meaning.`,
       show`the first stack passes into a grey check box at the right, and the check draws a short line that ties the dashed shape to its tag`(
         (s) => {
-          s.play(m.Create(check), m.FadeIn(checkName), { runTime: 0.7 });
+          s.play(m.Create(check), m.FadeIn(checkName));
           const first = stacks[0];
           if (first === undefined) return;
           const [cx, cy] = check.getCenter();
-          s.play(first.group.animate.shift([0, -2.3]), { runTime: 0.4 });
-          s.play(first.group.animate.moveTo([cx, first.group.getCenter()[1]]), { runTime: 0.6 });
-          s.play(first.group.animate.moveTo([cx, cy]), { runTime: 0.4 });
+          s.play(first.group.animate.shift([0, -2.3]));
+          s.play(first.group.animate.moveTo([cx, first.group.getCenter()[1]]));
+          s.play(first.group.animate.moveTo([cx, cy]));
           const { dashed, tag: view } = first;
           if (dashed === undefined || view === undefined) return;
           const tie = m
             .Line([dashed.getCenter()[0], dashed.bottom() - 0.04], [view.getCenter()[0], view.top() + 0.04])
             .setStroke(INK, { width: 3 });
-          s.play(m.Create(tie), { runTime: 0.5 });
+          s.play(m.Create(tie));
         },
       ),
     ];

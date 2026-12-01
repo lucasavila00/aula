@@ -9,7 +9,7 @@ export default defineChapter({
     show`a square fades in`((s) => {
       // A finding that only a run of this chapter's moves gives.
       s.warn("the good chapter ran");
-      s.play(m.FadeIn(m.Square({ sideLength: 1 })), { runTime: 0.8 });
+      s.play(m.FadeIn(m.Square({ sideLength: 1 })));
     }),
   ],
 });

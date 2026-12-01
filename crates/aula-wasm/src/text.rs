@@ -89,9 +89,8 @@ pub(crate) fn chapter_narration(
     Ok(narration_record(narration::narration(&lines, &spoken, sample_rate)))
 }
 
-pub(crate) fn check(t: ChapterText, n: Narration) -> Vec<Diagnostic> {
-    let n = crate::convert::narration(n);
-    storyboard::check(&chapter_text(t), &n).iter().map(diagnostic).collect()
+pub(crate) fn check(t: ChapterText) -> Vec<Diagnostic> {
+    storyboard::check(&chapter_text(t)).iter().map(diagnostic).collect()
 }
 
 pub(crate) fn timeline(n: Narration, t: ChapterText) -> Vec<String> {

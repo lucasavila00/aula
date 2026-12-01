@@ -126,32 +126,24 @@ export default defineChapter({
       }),
       say`The engine's clock does not count seconds. It counts whole frames, fifteen each second.`,
       show`a frame grid of grey ticks grows from left to right across the frame`((s) => {
-        s.play(m.Create(grid.base), { runTime: 0.8 });
+        s.play(m.Create(grid.base));
         s.play(
           m.LaggedStart(...grid.ticks.map((t) => m.GrowFromEdge(t, m.DOWN)), { lagRatio: 0.15 }),
           m.FadeIn(framesName),
-          {
-            runTime: 1.6,
-          },
         );
       }),
       say`The narration gives each word its start as an audio sample.`,
       show`a green narration strip appears above the grid, with white word ticks that fall between the frame ticks`(
         (s) => {
-          s.play(m.FadeIn(strip), m.FadeIn(stripName), { runTime: 0.7 });
+          s.play(m.FadeIn(strip), m.FadeIn(stripName));
           s.play(
             m.LaggedStart(...words.map((w) => m.FadeIn(w.mob, { shift: m.mul(m.DOWN, 0.15) })), { lagRatio: 0.2 }),
-            {
-              runTime: 1.2,
-            },
           );
         },
       ),
       say`The engine divides by the sample rate, multiplies by the frames per second, and rounds to the nearest frame.`,
       show`each white word tick slides down onto its nearest grey frame tick`((s) => {
-        s.play(m.LaggedStart(...words.map((w) => w.mob.animate.moveTo([x(w.tick), Y + 0.2])), { lagRatio: 0.25 }), {
-          runTime: 2.2,
-        });
+        s.play(m.LaggedStart(...words.map((w) => w.mob.animate.moveTo([x(w.tick), Y + 0.2])), { lagRatio: 0.25 }));
       }),
 
       paragraph`each chapter has its own narration from sample zero, so its clock starts at frame zero and it ends on a whole frame.`(
@@ -167,14 +159,14 @@ export default defineChapter({
           s.add(stripLeft, stripRight);
           s.add(leftBase, rightBase, leftEnd);
           // The second chapter drops below the first, with its own frame zero at the boundary line.
-          s.play(right.animate.shift([0, -DROP]), { runTime: 1.2 });
+          s.play(right.animate.shift([0, -DROP]));
           boundary.shift([0, -DROP]);
-          s.play(m.Create(boundary), ...zeros.map((z) => m.FadeIn(z)), { runTime: 0.7 });
+          s.play(m.Create(boundary), ...zeros.map((z) => m.FadeIn(z)));
         },
       ),
       say`A chapter lasts as long as its narration, rounded to the nearest frame, and its words still sit on frame ticks.`,
       show`the end of each chapter's green strip sits on a grey frame tick, and each end lights up green`((s) => {
-        s.play(...ends.map((e) => m.Create(e)), { runTime: 1.4 });
+        s.play(...ends.map((e) => m.Create(e)));
       }),
 
       paragraph`a play gives each animation a whole number of frames, and lasts as long as the longest.`({
@@ -195,13 +187,12 @@ export default defineChapter({
               ...ends,
               ...words.filter((w) => w.tick < SPLIT).map((w) => w.mob),
             ].map((o) => m.FadeOut(o)),
-            { runTime: 0.7 },
           );
           s.remove(...grid.ticks.slice(0, SPLIT));
           s.add(...regrid.ticks.slice(0, SPLIT));
-          s.play(m.Create(regrid.base), ...regrid.ticks.slice(SPLIT).map((t) => m.FadeIn(t)), { runTime: 0.6 });
-          s.play(m.Create(startTick), { runTime: 0.5 });
-          s.play(m.GrowFromEdge(shortOutline, m.LEFT), m.GrowFromEdge(longOutline, m.LEFT), { runTime: 1.2 });
+          s.play(m.Create(regrid.base), ...regrid.ticks.slice(SPLIT).map((t) => m.FadeIn(t)));
+          s.play(m.Create(startTick));
+          s.play(m.GrowFromEdge(shortOutline, m.LEFT), m.GrowFromEdge(longOutline, m.LEFT));
         },
       ),
       say`The play lasts as long as the longest. The short one holds its end state, and finish runs for all of them on the last frame.`,
@@ -214,7 +205,7 @@ export default defineChapter({
               m.GrowFromEdge(longBar, m.LEFT, { runTime: 3.0, rateFunc: m.linear }),
             ),
           );
-          s.play(m.Create(finish), { runTime: 0.6 });
+          s.play(m.Create(finish));
         },
       ),
       say`If a word comes later than the clock, the engine draws still frames until that word.`,
@@ -226,13 +217,10 @@ export default defineChapter({
             m.FadeIn(nextWord),
             m.FadeIn(nextSpeech),
             m.FadeIn(nextSpeechTick),
-            {
-              runTime: 0.7,
-            },
           );
-          s.play(m.FadeOut(finish), { runTime: 0.3 });
+          s.play(m.FadeOut(finish));
           for (const still of stills) {
-            s.play(marker.animate.shift([STEP, 0]), m.FadeIn(still), { runTime: 0.45 });
+            s.play(marker.animate.shift([STEP, 0]), m.FadeIn(still));
           }
         },
       ),

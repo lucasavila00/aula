@@ -1,5 +1,6 @@
-//! The layout audits: `audit` after every animation, and the BRIEF check
-//! (`note_removed`).
+//! The layout audits of the order pass: `audit` after every animation, and the BRIEF check
+//! (`note_removed`). The order pass has no clock: a text is brief when it leaves in the move
+//! that shows it, so it is never on screen at the end of a move.
 
 use std::collections::HashMap;
 
@@ -21,8 +22,6 @@ pub(crate) const FRAME_Y: f64 = 3.95;
 pub(crate) const TEXT_GAP: f64 = 0.06;
 /// Smallest font size.
 pub(crate) const MIN_FONT: f64 = 14.0;
-/// Seconds text must stay readable.
-pub(crate) const MIN_VISIBLE: f64 = 1.5;
 
 /// LAYOUT messages by key, in the order of their first message.
 /// Each message starts with the chapter line of the call that raised it.
@@ -36,7 +35,7 @@ pub(crate) struct Layout {
 /// The fix of a layout finding, from the kind in its key (`overlap|…`).
 fn fix(key: &str) -> &'static str {
     match key.split('|').next().unwrap_or("") {
-        "brief" => "keep the text on screen for at least 1.5s, or remove it",
+        "brief" => "keep the text on screen until a later move, or do not show it",
         "tiny" => "make the font size larger",
         "frame" => "move the text into the frame",
         "arrow" => "move the arrow or the text",
@@ -136,10 +135,6 @@ fn touch(p: &Bx, q: &Bx) -> bool {
     dx > -TEXT_GAP && dy > -TEXT_GAP
 }
 
-fn stamp(time: f64) -> String {
-    format!("{time:6.1}s")
-}
-
 fn texts_in(m: &Mob) -> Vec<String> {
     m.family().iter().filter(|p| p.is_text()).map(Mob::text).collect()
 }
@@ -159,13 +154,11 @@ impl Chapter {
     /// Flags anything taken off screen before a viewer could read it.
     pub(crate) fn note_removed(&mut self, m: &Mob) {
         let Some((since, _)) = self.shown_at.remove(&m.id()) else { return };
-        let shown = self.time() - since;
         let words = texts_in(m);
         if let Some(first) = words.first()
-            && shown < MIN_VISIBLE
+            && since == self.moment()
         {
-            let message =
-                format!("{} brief: {} visible {shown:.1}s", stamp(self.time()), debug(first));
+            let message = format!("brief: {} leaves in the move that shows it", debug(first));
             self.layout.set(format!("brief|{}", m.id()), message);
         }
     }
@@ -173,8 +166,7 @@ impl Chapter {
     /// The checks after every animation.
     pub(crate) fn audit(&mut self) {
         let mut boxes = Boxes::default();
-        let time = self.time();
-        let s = stamp(time);
+        let now = self.moment();
         let texts: Vec<Mob> = self
             .family_members()
             .into_iter()
@@ -192,17 +184,17 @@ impl Chapter {
         for (key, since, text) in std::mem::take(&mut self.text_since) {
             if visible_ids.contains(&key) {
                 kept.push((key, since, text));
-            } else if time - since < MIN_VISIBLE && time > since {
+            } else if since == now {
                 self.layout.keep_first(
                     format!("brief|{key}"),
-                    format!("{s} brief: {} readable {:.1}s", debug(&text), time - since),
+                    format!("brief: {} leaves in the move that shows it", debug(&text)),
                 );
             }
         }
         self.text_since = kept;
         for t in &visible {
             if !self.text_since.iter().any(|(k, _, _)| *k == t.id()) {
-                self.text_since.push((t.id(), self.last_play_start, t.text()));
+                self.text_since.push((t.id(), now, t.text()));
             }
         }
         for t in &texts {
@@ -210,14 +202,14 @@ impl Chapter {
             if size < MIN_FONT {
                 self.layout.keep_first(
                     format!("tiny|{}", t.text()),
-                    format!("{s} tiny text ({size:.0}): {}", debug(&t.text())),
+                    format!("tiny text ({size:.0}): {}", debug(&t.text())),
                 );
             }
             let b = boxes.get(t);
             if b.x.abs() + b.width / 2.0 > FRAME_X || b.y.abs() + b.height / 2.0 > FRAME_Y {
                 self.layout.keep_first(
                     format!("frame|{}", t.text()),
-                    format!("{s} off-frame: {}", debug(&t.text())),
+                    format!("off-frame: {}", debug(&t.text())),
                 );
             }
         }
@@ -230,7 +222,7 @@ impl Chapter {
                 {
                     let key = format!("arrow|{}|{:.2}|{:.2}", t.text(), start[0], start[1]);
                     self.layout
-                        .keep_first(key, format!("{s} arrow crosses text: {}", debug(&t.text())));
+                        .keep_first(key, format!("arrow crosses text: {}", debug(&t.text())));
                 }
             }
         }
@@ -242,7 +234,7 @@ impl Chapter {
                     let (lo, hi) = if ta <= tb { (&ta, &tb) } else { (&tb, &ta) };
                     self.layout.keep_first(
                         format!("overlap|{lo}|{hi}"),
-                        format!("{s} text overlap: {} / {}", debug(&ta), debug(&tb)),
+                        format!("text overlap: {} / {}", debug(&ta), debug(&tb)),
                     );
                 }
             }

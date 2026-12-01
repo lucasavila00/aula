@@ -54,15 +54,13 @@ export default defineChapter({
       say`The host's lesson was to`,
       say`read the prospectus before buying. In his account, holders had accepted a contingency clause that could`,
       show`a prospectus sheet unfolds above the erased AT1 rung; holder figures appear above it`((s) => {
-        s.play(m.FadeIn(rung), m.FadeIn(at1), m.FadeIn(schematic), { runTime: 0.6 });
-        s.play(m.FadeIn(doc, { scale: 0.3 }), m.FadeIn(docLabel), m.FadeIn(holders), m.FadeIn(holdersLabel), {
-          runTime: 1,
-        });
+        s.play(m.FadeIn(rung), m.FadeIn(at1), m.FadeIn(schematic));
+        s.play(m.FadeIn(doc, { scale: 0.3 }), m.FadeIn(docLabel), m.FadeIn(holders), m.FadeIn(holdersLabel));
       }),
       say`send the bonds to zero, and had`,
       show`a line from the prospectus runs down into the erased rung`((s) => {
         zeroLine = m.Line(doc.getBottom(), rung.getTop()).setStroke(kit.LOSS, { width: 3, opacity: 1 });
-        s.play(m.Create(zeroLine), { runTime: 0.9 });
+        s.play(m.Create(zeroLine));
       }),
       say`agreed not to litigate, unlike`,
       show`a court track appears to the right; a gate tagged "Host's view" closes across its entrance`((s) => {
@@ -79,8 +77,8 @@ export default defineChapter({
           .Line(m.add(entry, m.mul(m.UP, 0.6)), m.add(entry, m.mul(m.DOWN, 0.6)))
           .setStroke(kit.EQUITY, { width: 7, opacity: 1 });
         gateTag = m.Text("Host's view", { fontSize: 18, color: kit.EQUITY }).nextTo(gate, m.UP, { buff: 0.12 });
-        s.play(m.Create(lane), m.FadeIn(court), { runTime: 0.7 });
-        s.play(m.Create(gate), m.FadeIn(gateTag), { runTime: 0.7 });
+        s.play(m.Create(lane), m.FadeIn(court));
+        s.play(m.Create(gate), m.FadeIn(gateTag));
       }),
       say`the Argentine bondholders who held out and sued.`,
       show`on the far side, a separate group of figures walks into a small court box of their own`((s) => {
@@ -93,11 +91,9 @@ export default defineChapter({
           .arrange(m.RIGHT, { buff: 0.12 })
           .moveTo([2, 1.6]);
         holdoutsLabel = m.Text("holdouts", { fontSize: 18, color: kit.INK }).nextTo(holdouts, m.DOWN, { buff: 0.12 });
-        s.play(m.Create(smallCourt), m.FadeIn(holdouts), m.FadeIn(holdoutsLabel), { runTime: 0.6 });
+        s.play(m.Create(smallCourt), m.FadeIn(holdouts), m.FadeIn(holdoutsLabel));
         const [courtSpot, courtC] = [smallCourt.getCenter(), smallCourt];
-        s.play(holdouts.animate.moveTo(courtSpot), holdoutsLabel.animate.nextTo(courtC, m.DOWN, { buff: 0.12 }), {
-          runTime: 0.7,
-        });
+        s.play(holdouts.animate.moveTo(courtSpot), holdoutsLabel.animate.nextTo(courtC, m.DOWN, { buff: 0.12 }));
       }),
 
       paragraph`the clause did exist and was applied, but the court route was open: about 230 appeals were recorded.`({
@@ -106,14 +102,14 @@ export default defineChapter({
       say`The clause was real: FINMA invoked it. But the claim that holders`,
       show`a violet FINMA arrow runs along the prospectus line into the erased rung`((s) => {
         finma = kit.actor("FINMA", kit.VIOLET, null, 19).moveTo([-2.9, 1]);
-        s.play(m.FadeIn(finma), { runTime: 0.5 });
+        s.play(m.FadeIn(finma));
         push = kit.houseArrow(
           m.add(finma.getBottom(), m.mul(m.LEFT, 0.2)),
           m.add(rung.getCriticalPoint(m.UR), m.mul(m.LEFT, 0.15)),
           kit.VIOLET,
           5,
         );
-        s.play(m.Create(push), { runTime: 0.8 });
+        s.play(m.Create(push));
       }),
       say`could not go to court was too categorical. In May twenty twenty-three,`,
       show`the holdouts' side panel fades; appeal tokens leave the holders toward the gate, and as the first one approaches, the "Host's view" tag lifts off the gate and the gate opens`(
@@ -125,9 +121,6 @@ export default defineChapter({
             m.FadeOut(holdoutsLabel),
             m.FadeOut(smallCourt),
             fadedShift(lifted, m.mul(m.UP, 1.2)),
-            {
-              runTime: 0.8,
-            },
           );
           s.remove(lifted);
           tokens = m.VGroup(
@@ -146,10 +139,9 @@ export default defineChapter({
           });
           // Tokens queue above the court entrance, routed over FINMA rather than through it.
           const waiting = [0, 1, 2].map((i) => m.add(m.add(entry, m.mul(m.RIGHT, 0.45 * i)), m.mul(m.UP, 0.85)));
-          s.play(m.FadeIn(tokens), { runTime: 0.4 });
+          s.play(m.FadeIn(tokens));
           s.play(
             tokens.submobjects.map((t, i) => kit.travel(t, [t.getCenter(), [waiting[i][0], t.getY()], waiting[i]])),
-            { runTime: 1.3 },
           );
         },
       ),
@@ -162,7 +154,6 @@ export default defineChapter({
           tokens.submobjects.map((t, i) => t.animate.moveTo(inside[i])),
           m.FadeIn(may),
           m.FadeIn(count),
-          { runTime: 1 },
         );
       }),
 
@@ -178,9 +169,6 @@ export default defineChapter({
           m.FadeOut(may),
           m.FadeOut(count),
           tokens.animate.shift(m.mul(m.RIGHT, 0.6)),
-          {
-            runTime: 0.9,
-          },
         );
       }),
       say`neither that the investors would win, nor that the write-down was unlawful. Accepting a loss clause, and losing every way to contest how it was applied,`,
@@ -208,9 +196,7 @@ export default defineChapter({
               .nextTo(slots.submobjects[1], m.DOWN, { buff: 0.1 }),
           );
           const laneC = lane.getCenter();
-          s.play(m.Create(slots), m.Create(feeds), m.FadeIn(outcomes), tokens.animate.moveTo(laneC), {
-            runTime: 1.2,
-          });
+          s.play(m.Create(slots), m.Create(feeds), m.FadeIn(outcomes), tokens.animate.moveTo(laneC));
         },
       ),
       say`are different things.`,
@@ -219,9 +205,6 @@ export default defineChapter({
           s.play(
             zeroLine.animate.setStroke({ width: 6 }),
             lane.animate.setStroke(kit.ASSET, { width: 3.5, opacity: 1 }),
-            {
-              runTime: 0.8,
-            },
           );
         },
       ),
@@ -279,16 +262,10 @@ export default defineChapter({
             m.FadeIn(sheet),
             m.FadeIn(insured),
             m.FadeIn(ladder),
-            {
-              runTime: 0.8,
-            },
           );
-          s.play(kit.recap([sheet, insured, ladder], {}), { runTime: 0.9 });
+          s.play(kit.recap([sheet, insured, ladder], {}));
           const slotFill = slot.contents([[450, "new"]]);
-          s.play(
-            slotFill.submobjects.map((part) => m.GrowFromEdge(part, m.DOWN)),
-            { runTime: 0.9 },
-          );
+          s.play(slotFill.submobjects.map((part) => m.GrowFromEdge(part, m.DOWN)));
         },
       ),
       say`drain the cash while the cushion still looks thick, and`,
@@ -298,13 +275,12 @@ export default defineChapter({
             assets: [kit.row("_loans", 50, kit.ASSET), kit.row("cash", 0, kit.CASH)],
             liabilities: [kit.row("_deposits", 30, kit.LIAB)],
           }),
-          { runTime: 1.4 },
         );
       }),
       say`a rescue of the bank can still leave its investors with nothing.`,
       show`the AT1 rung on the ladder empties to a red outline while the rungs around it stay whole`((s) => {
         const size = ladder.rung(1).submobjects[1].fontSize;
-        s.play(ladder.erase(1, "AT1", size), { runTime: 1 });
+        s.play(ladder.erase(1, "AT1", size));
       }),
     ];
   },

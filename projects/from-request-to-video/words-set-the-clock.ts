@@ -144,24 +144,21 @@ export default defineChapter({
       say`The words become sound when the video plays. The Kokoro voice speaks the script on the person's computer, one paragraph at a time.`,
       show`a teal paragraph tile goes into a grey Kokoro box and comes out as a green audio segment on a time line`(
         (s) => {
-          s.play(m.FadeIn(tile, { shift: m.DOWN }), { runTime: 0.7 });
-          s.play(m.FadeIn(kokoro.group), m.Create(line), { runTime: 0.8 });
-          s.play(tile.animate.scale(0.35).moveTo(kokoro.frame.getCenter()), { runTime: 1.1 });
-          s.play(m.ReplacementTransform(tile, seg), { runTime: 1.4 });
+          s.play(m.FadeIn(tile, { shift: m.DOWN }));
+          s.play(m.FadeIn(kokoro.group), m.Create(line));
+          s.play(tile.animate.scale(0.35).moveTo(kokoro.frame.getCenter()));
+          s.play(m.ReplacementTransform(tile, seg));
         },
       ),
       say`The voice also gives the length of each sound it speaks. From these lengths, each word gets a start time.`,
       show`white ticks drop onto the green segment, one at the start of each word`((s) => {
         const from = kokoro.frame.bottom();
         ticks.forEach((t) => t.shift([0, from - 0.1 - t.top()]));
-        s.play(...ticks.map((t) => m.FadeIn(t)), { runTime: 0.5 });
+        s.play(...ticks.map((t) => m.FadeIn(t)));
         s.play(
           m.LaggedStart(...ticks.map((t) => t.animate.shift([0, LINE_Y + SEG_H + 0.08 - t.top()])), { lagRatio: 0.15 }),
-          {
-            runTime: 2.0,
-          },
         );
-        s.play(m.FadeOut(kokoro.group), { runTime: 0.5 });
+        s.play(m.FadeOut(kokoro.group));
       }),
       say`The video From Chapter Module to Video shows how.`,
 
@@ -172,8 +169,8 @@ export default defineChapter({
       show`teal spans mark the words of each say above the line; a playhead runs along the line, an amber move block grows from the first tick of the first say, and the playhead stops at the first tick of the second say`(
         (s) => {
           const first = moves[0];
-          s.play(...spans.map((sp) => m.FadeIn(sp)), { runTime: 0.7 });
-          s.play(m.FadeIn(head), { runTime: 0.4 });
+          s.play(...spans.map((sp) => m.FadeIn(sp)));
+          s.play(m.FadeIn(head));
           const run = SECOND - (SAYS[0]?.[0] ?? 0);
           const speed = 1.4;
           const anims: m.Animation[] = [head.animate({ rateFunc: m.linear, runTime: run / speed }).shift([run, 0])];
@@ -191,18 +188,16 @@ export default defineChapter({
         const second = moves[1];
         if (second === undefined) return;
         const w = MOVES[1] ?? 1;
-        const speed = 1.1;
-        s.play(m.Create(second.hanger), { runTime: 0.3 });
+        s.play(m.Create(second.hanger));
         s.play(
           head.animate({ rateFunc: m.linear }).shift([w, 0]),
           m.GrowFromEdge(second.block, m.LEFT, { rateFunc: m.linear }),
-          { runTime: w / speed },
         );
       }),
       say`Change the words, and the ticks move. The moves move with them.`,
       show`the green segment stretches, its ticks spread out, and the amber move blocks slide right with their ticks`(
         (s) => {
-          s.play(m.FadeOut(head), { runTime: 0.4 });
+          s.play(m.FadeOut(head));
           const newSpans = SAYS.map((words, i) => saySpan(stretched(words[0] ?? 0), stretched(SAY_ENDS[i] ?? 0)));
           s.play(
             m.Transform(seg, segment(SEG_X0, stretched(SEG_X1), LINE_Y, SEG_H)),
@@ -212,7 +207,6 @@ export default defineChapter({
               const x = SAYS[i]?.[0] ?? 0;
               return m.VGroup(mv.hanger, mv.block).animate.shift([stretched(x) - x, 0]);
             }),
-            { runTime: 1.8 },
           );
         },
       ),
@@ -231,30 +225,25 @@ export default defineChapter({
         (s) => {
           s.play(
             m.LaggedStart(...estimated.map((t) => m.FadeIn(t, { shift: m.mul(m.DOWN, 0.4) })), { lagRatio: 0.12 }),
-            { runTime: 1.6 },
           );
-          s.play(m.FadeIn(check.group, { shift: m.LEFT }), { runTime: 0.7 });
+          s.play(m.FadeIn(check.group, { shift: m.LEFT }));
           s.play(
             m.GrowArrow(
               arrow([est(WORDS.length - 1) + 0.15, EST_Y + 0.13], [check.frame.left(), check.frame.getCenter()[1]]),
             ),
-            {
-              runTime: 0.5,
-            },
           );
-          s.play(m.FadeIn(browser.group, { shift: m.LEFT }), { runTime: 0.7 });
+          s.play(m.FadeIn(browser.group, { shift: m.LEFT }));
           s.play(
             m.GrowArrow(
               arrow([LINE_X1 - 0.05, LINE_Y + SEG_H / 2], [browser.frame.left(), browser.frame.getCenter()[1]]),
             ),
-            { runTime: 0.5 },
           );
         },
       ),
       say`The two clocks are usually a few hundredths of a second apart. So only a move very near a limit can change when the person watches.`,
       show`the say spans leave; the two amber move blocks hang again above from their grey ticks, and the gap between the two move starts is marked on the check row and on the browser row: the check gap is a little shorter`(
         (s) => {
-          s.play(...spans.map((sp) => m.FadeOut(sp)), { runTime: 0.5 });
+          s.play(...spans.map((sp) => m.FadeOut(sp)));
           const xs = [est(0), est(SECOND_I)];
           const checkMoves = xs.map((x, i) => {
             const w = MOVES[i] ?? 1;
@@ -266,13 +255,13 @@ export default defineChapter({
               .moveTo([x + w / 2, CHECK_BLOCK_Y]);
             return { hanger, block };
           });
-          s.play(...checkMoves.map((c) => m.Create(c.hanger)), { runTime: 0.4 });
-          s.play(...checkMoves.map((c) => m.GrowFromEdge(c.block, m.LEFT)), { runTime: 0.9 });
+          s.play(...checkMoves.map((c) => m.Create(c.hanger)));
+          s.play(...checkMoves.map((c) => m.GrowFromEdge(c.block, m.LEFT)));
           const real0 = stretched(WORDS[0] ?? 0);
           const real1 = stretched(WORDS[SECOND_I] ?? 0);
           const checkGap = gapMark(xs[0] ?? 0, xs[1] ?? 0, CHECK_GAP_Y, GREY);
           const realGap = gapMark(real0, real1, REAL_GAP_Y, INK);
-          s.play(m.Create(checkGap), m.Create(realGap), { runTime: 1.0 });
+          s.play(m.Create(checkGap), m.Create(realGap));
         },
       ),
     ];

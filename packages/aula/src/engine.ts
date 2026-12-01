@@ -14,6 +14,7 @@ import type {
   RateName,
   Chapter as RawChapter,
   Narration,
+  NarrationWait,
   Screen,
   Theme,
   Tracker as RawTracker,
@@ -3462,6 +3463,8 @@ type RowData =
       readonly call: Call;
       readonly note: string;
       readonly move: ((s: Scene) => void) | undefined;
+      /** The move's own length in seconds; none: the length of its `say`. */
+      readonly seconds: number | undefined;
     };
 
 /** One row of a chapter: `paragraph(…)`, ``say`text` `` or ``show`note`(move)``. */
@@ -3469,10 +3472,20 @@ export interface Row {
   readonly [ROW]: RowData;
 }
 
+/** The options of a move. */
+export interface MoveOptions {
+  /** The move's own length in seconds, for a picture that needs a fixed time. By default a
+   * move is as long as its `say`. The longer one wins: the picture holds until the `say` ends,
+   * or the narration waits until the move ends. */
+  seconds?: number;
+}
+
 /** ``show`note` ``: an open move (no animation yet). Called with its move function, it returns
- * the move: ``show`note`((s) => { … })``. */
+ * the move: ``show`note`((s) => { … })``, or ``show`note`({ seconds: 3 }, (s) => { … })``
+ * with its own length. */
 export interface OpenMove extends Row {
   (move: (s: Scene) => void): Row;
+  (options: MoveOptions, move: (s: Scene) => void): Row;
 }
 
 /** The fields of `defineChapter`: one chapter of a project. */
@@ -3588,13 +3601,22 @@ export function say(strings: TemplateStringsArray): Row {
 }
 
 /** ``show`note` ``: an open move. ``show`note`((s) => { … })``: a move. The note says what
- * changes on screen, and the move changes it, on the first word of the `say` above it.
- * ``show`note`(() => {})`` is a hold. */
+ * changes on screen, and the move changes it, from the first word of the `say` above it to
+ * the end of that `say`. ``show`note`({ seconds: 3 }, (s) => { … })`` gives the move its own
+ * length. ``show`note`(() => {})`` is a hold. */
 export function show(strings: TemplateStringsArray): OpenMove {
   const note = tagText("show", strings);
-  const { call } = row("show", (c) => ({ kind: "show", call: c, note, move: undefined }))[ROW];
-  const close = (move: (s: Scene) => void): Row => ({ [ROW]: { kind: "show", call, note, move } });
-  return Object.assign(close, { [ROW]: { kind: "show", call, note, move: undefined } as const });
+  const open = { kind: "show", note, move: undefined, seconds: undefined } as const;
+  const { call } = row("show", (c) => ({ ...open, call: c }))[ROW];
+  function close(move: (s: Scene) => void): Row;
+  function close(options: MoveOptions, move: (s: Scene) => void): Row;
+  function close(first: MoveOptions | ((s: Scene) => void), second?: (s: Scene) => void): Row {
+    const [options, move] = typeof first === "function" ? [{}, first] : [first, second];
+    if (move === undefined)
+      fault("show: give the move function after the options", "show`note`({ seconds: 3 }, (s) => { … })");
+    return { [ROW]: { kind: "show", call, note, move, seconds: options.seconds } };
+  }
+  return Object.assign(close, { [ROW]: { ...open, call } });
 }
 
 /** The heading cue that a card draws: the input of the hook of the chapter card. */
@@ -3644,8 +3666,10 @@ export class Scene {
     return this.#at ?? placeIn(new Error("place"), this.#slot);
   }
 
-  /** Plays animations together (Manim `self.play`) until the longest ends. `runTime`,
-   * `rateFunc` and `lagRatio` replace the values of every animation, as in Manim. */
+  /** Plays animations together (Manim `self.play`) until the longest ends. `rateFunc` and
+   * `lagRatio` replace the values of every animation, as in Manim. In a move, the play is one
+   * part of the move: the parts share the length of the move, and a play has no `runTime`.
+   * Outside a move (the card), `runTime` replaces the run time of every animation. */
   play(...args: (Animations | { runTime?: number; rateFunc?: RateFunc; lagRatio?: number })[]): void {
     const at = this.#place();
     const [items, o = {}] = split<Animations, { runTime?: number; rateFunc?: RateFunc; lagRatio?: number }>(args);
@@ -3675,14 +3699,15 @@ export class Scene {
   bringToBack(...items: Mobjects[]): void {
     this.#raw.bringToBack(mobjects(items));
   }
-  /** Holds the picture for `duration` seconds (Manim `self.wait`). `frozenFrame` has no
-   * effect: the updaters run on every frame. */
-  wait(duration = 1, _opts: { frozenFrame?: boolean } = {}): void {
+  /** Holds the picture (Manim `self.wait`). In a move, `s.wait()` is one part of the move and
+   * takes no seconds. Outside a move (the card), it holds for `duration` seconds, 1 by
+   * default. `frozenFrame` has no effect: the updaters run on every frame. */
+  wait(duration?: number, _opts: { frozenFrame?: boolean } = {}): void {
     const at = this.#place();
     this.#raw.wait(at, duration);
   }
   /** `wait(duration)` (Manim `pause`). */
-  pause(duration = 1): void {
+  pause(duration?: number): void {
     const at = this.#place();
     this.#raw.wait(at, duration);
   }
@@ -3755,7 +3780,8 @@ export class Scene {
   removeForegroundMobject(mobject: Mobject): void {
     this.removeForegroundMobjects(mobject);
   }
-  /** Fades everything except the docked heading and `keep` (a new canvas). */
+  /** Fades everything except the docked heading and `keep` (a new canvas). In a move, the fade
+   * is one part of the move. */
   fadeAll(opts: { keep?: Mobjects } = {}): void {
     const at = this.#place();
     const keep = mobjects([opts.keep ?? []]);
@@ -3836,7 +3862,7 @@ function write(
     } else if (r.move === undefined) {
       handle.open(at, r.note);
     } else {
-      handle.show(at, r.note);
+      handle.show(at, r.note, r.seconds);
       if (scene !== undefined) {
         moving = true;
         try {
@@ -3935,25 +3961,96 @@ export function readRows(
   return { text, diagnostics: problems };
 }
 
+/** A checked chapter: its text problems, its findings and the parts of each move. */
+interface Ordered {
+  /** Text problems that did not stop the chapter, the engine's checks of the picture, the kit
+   * findings and the paragraph checks. */
+  diagnostics: Diagnostic[];
+  /** The parts of each move (`show` and open move), in order. */
+  parts: Uint32Array;
+}
+
+/** Runs a chapter in the order pass: the moves in list order, with no clock. Each animation
+ * jumps to its end, and the checks look at the picture after it. */
+function orderOf(
+  chapter: ChapterDefinition,
+  theme: Theme,
+  card: Card,
+  slot: ChapterSlot,
+  exists: (path: string) => boolean,
+): Ordered {
+  const rows = rowsOf(chapter);
+  const { text } = textOf(chapter, rows, theme, slot);
+  const handle = engine.Chapter.orderPass(slot.number, slot.count + 1, theme);
+  const scene = new Scene(handle, slot);
+  const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
+  let cardScene: Scene | undefined;
+  write(handle, chapter, rows, slot, scene, () => {
+    cardScene = playCard(handle, slot, placeIn(chapter.call, slot), card, heading);
+  });
+  handle.finish();
+  return {
+    diagnostics: [
+      ...handle.problems(),
+      ...handle.report(),
+      ...(cardScene?.warnings ?? []),
+      ...scene.warnings,
+      ...findings(rows, text, slot, handle.screens(), exists),
+    ],
+    parts: handle.parts(),
+  };
+}
+
+/** Checks a chapter (`aula check`): calls `rows`, then each move in list order, with no clock
+ * and no narration. Each animation jumps to its end, and the engine's checks, the kit findings
+ * and the paragraph checks (with `exists`, `Host.exists`) look at the pictures in order. A
+ * chapter error is thrown (a AulaError, a WIT `result` error or the JS error). */
+export function checkRows(
+  chapter: ChapterDefinition,
+  theme: Theme,
+  card: Card,
+  slot: ChapterSlot,
+  exists: (path: string) => boolean,
+): { diagnostics: Diagnostic[] } {
+  return { diagnostics: orderOf(chapter, theme, card, slot, exists).diagnostics };
+}
+
+/** Checks chapter 0: the card of the project `title`, with no clock. */
+export function checkTitle(title: string, theme: Theme, card: Card, count: number): { diagnostics: Diagnostic[] } {
+  const handle = engine.Chapter.orderPass(0, count + 1, theme);
+  const slot: ChapterSlot = { number: 0, count, source: "", file: "", frames: () => [] };
+  const scene = playCard(handle, slot, { file: "", line: 0, col: 0 }, card, { title, chapter: 0, count, theme });
+  handle.finish();
+  return { diagnostics: [...handle.report(), ...scene.warnings] };
+}
+
 /** How a chapter is drawn against a narration. */
 export interface Drawing {
   /** The narration. */
   narration: Narration;
   /** The name of the Lottie animation. */
   name: string;
-  /** Run every check and draw no frames. */
+  /** Draw no frames: only the clock, the waits and the narration on the clock of the picture. */
   lint: boolean;
   /** The number of chapters with the title card. */
   count: number;
 }
 
-/** A drawn chapter: its text, its problems and lint findings, and its Lottie. */
+/** A drawn chapter: its problems and its Lottie, on the narration clock. */
 export interface ChapterRun {
-  /** Text problems that did not stop the chapter, kit findings and lint findings. */
+  /** Text problems that did not stop the chapter, and a warning at each move that the
+   * narration waits for 1 second or more. The checks of the picture are `checkChapter`'s. */
   diagnostics: Diagnostic[];
   lottie: string;
   frames: number;
   chapterSeconds: number;
+  /** Each wait of the narration: `samples` of silence before audio sample `sample`, while a
+   * move that is longer than its `say` ends. The audio of the chapter has them
+   * (`@beff/aula-narration`'s `withWaits`). */
+  waits: NarrationWait[];
+  /** The narration on the clock of the picture: each cue and word after a wait comes later by
+   * the wait. */
+  narration: Narration;
 }
 
 function finished(handle: RawChapter): ChapterRun {
@@ -3963,21 +4060,24 @@ function finished(handle: RawChapter): ChapterRun {
     lottie: handle.lottie(),
     frames: handle.frames(),
     chapterSeconds: handle.chapterSeconds(),
+    waits: handle.waits(),
+    narration: handle.narration(),
   };
 }
 
-/** Draws a chapter on the narration clock: calls `rows`, then each move in list order, on the
- * first word of its `say`. An open move holds the picture. Then the paragraph checks run, with
- * what was on screen and `exists` (`Host.exists`). A chapter error is thrown (a AulaError, a
- * WIT `result` error or the JS error). */
+/** Draws a chapter on the narration clock: calls `rows` for the order pass, which counts the
+ * parts of each move, then again for the drawing: each move in list order, from the first
+ * word of its `say` to its end (or for its own length), with its parts sharing that time. An
+ * open move holds the picture. When a move is longer than its `say`, the narration waits. A
+ * chapter error is thrown (a AulaError, a WIT `result` error or the JS error). */
 export function drawRows(
   chapter: ChapterDefinition,
   theme: Theme,
   card: Card,
   slot: ChapterSlot,
   drawing: Drawing,
-  exists: (path: string) => boolean,
 ): ChapterRun {
+  const { parts } = orderOf(chapter, theme, card, slot, () => true);
   const rows = rowsOf(chapter);
   const { text } = textOf(chapter, rows, theme, slot);
   const handle = engine.Chapter.render(
@@ -3988,22 +4088,14 @@ export function drawRows(
     drawing.name,
     drawing.lint,
     text,
+    parts,
   );
   const scene = new Scene(handle, slot);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
-  let cardScene: Scene | undefined;
   write(handle, chapter, rows, slot, scene, () => {
-    cardScene = playCard(handle, slot, placeIn(chapter.call, slot), card, heading);
+    playCard(handle, slot, placeIn(chapter.call, slot), card, heading);
   });
-  // A prefix draws only the narrated paragraphs: the others have empty screens.
-  const prefix = handle.narratedParagraphs() < text.paragraphs.length;
-  const run = finished(handle);
-  run.diagnostics.push(
-    ...(cardScene?.warnings ?? []),
-    ...scene.warnings,
-    ...(prefix ? [] : findings(rows, text, slot, handle.screens(), exists)),
-  );
-  return run;
+  return finished(handle);
 }
 
 /** Draws chapter 0: the card of the project `title` while the title is spoken. */
@@ -4016,11 +4108,10 @@ export function drawTitle(title: string, theme: Theme, card: Card, drawing: Draw
     drawing.name,
     drawing.lint,
     undefined,
+    new Uint32Array(0),
   );
   const count = drawing.count - 1;
   const slot: ChapterSlot = { number: 0, count, source: "", file: "", frames: () => [] };
-  const scene = playCard(handle, slot, { file: "", line: 0, col: 0 }, card, { title, chapter: 0, count, theme });
-  const run = finished(handle);
-  run.diagnostics.push(...scene.warnings);
-  return run;
+  playCard(handle, slot, { file: "", line: 0, col: 0 }, card, { title, chapter: 0, count, theme });
+  return finished(handle);
 }

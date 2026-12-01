@@ -96,7 +96,7 @@ export default defineChapter({
             equityName: "_equity",
           },
         );
-        s.play(m.FadeIn(sheet), m.FadeIn(schematic), { runTime: 0.9 });
+        s.play(m.FadeIn(sheet), m.FadeIn(schematic));
         order = [
           ["shareholders", kit.EQUITY],
           ["bondholders", kit.LIAB],
@@ -105,18 +105,15 @@ export default defineChapter({
         ];
         targets = rungTargets(order, 1, -0.6, 3.2, 0.8);
         rungs = ["equity", "_bonds", "_debt", "_dep"].map((key) => sheet.block(key).submobjects[0]);
-        s.play(
-          rungs.map((r, i) => m.Transform(r, targets[i])),
-          { runTime: 1.6 },
-        );
+        s.play(rungs.map((r, i) => m.Transform(r, targets[i])));
       }),
       say`depositors first, then other debt, then bondholders, and`,
       show`the rungs take their names in the host's order, depositors at the bottom, rising up`((s) => {
         names = order.map(([n], i) => m.Text(n, { fontSize: 20, color: kit.INK }).moveTo(targets[i]));
         tag = m.Text("Host's order", { fontSize: 19, color: kit.EQUITY }).nextTo(targets[0], m.UP, { buff: 0.3 });
-        s.play(m.FadeIn(names[3]), m.FadeIn(tag), { runTime: 0.6 });
-        s.play(m.FadeIn(names[2]), { runTime: 0.5 });
-        s.play(m.FadeIn(names[1]), m.FadeIn(names[0]), { runTime: 0.5 });
+        s.play(m.FadeIn(names[3]), m.FadeIn(tag));
+        s.play(m.FadeIn(names[2]));
+        s.play(m.FadeIn(names[1]), m.FadeIn(names[0]));
       }),
       say`shareholders last, with whatever is left.`,
       show`a red loss block lands on the top rung, emptying shareholders first`((s) => {
@@ -125,14 +122,13 @@ export default defineChapter({
           .moveTo(targets[0])
           .shift(m.mul(m.RIGHT, 3.9));
         const lossTag = m.Text("loss", { fontSize: 19, color: kit.LOSS }).nextTo(hit, m.UP, { buff: 0.1 });
-        s.play(m.FadeIn(hit), m.FadeIn(lossTag), { runTime: 0.5 });
+        s.play(m.FadeIn(hit), m.FadeIn(lossTag));
         const topRung = targets[0].getCenter();
         s.play(
           hit.animate.moveTo(topRung).setOpacity(0),
           m.FadeOut(lossTag),
           toMob(rungs[0], kit.erased(targets[0])),
           names[0].animate.setColor(kit.LOSS),
-          { runTime: 1 },
         );
         s.remove(hit);
       }),
@@ -159,7 +155,6 @@ export default defineChapter({
           m.FadeOut(assets.submobjects[2]),
           m.FadeOut(sheet.floor()),
           m.FadeIn(businessLabel),
-          { runTime: 1.2 },
         );
       }),
       say`The business survived a restructuring, but`,
@@ -170,7 +165,7 @@ export default defineChapter({
           .moveTo([-3.6, -0.9]);
         const survivor = m.VGroup(assets.submobjects[0], businessLabel);
         const spot = frame.getCenter();
-        s.play(m.Create(frame), survivor.animate.moveTo(spot), { runTime: 1.2 });
+        s.play(m.Create(frame), survivor.animate.moveTo(spot));
         running = kit.Stream(
           [m.add(frame.getTop(), m.mul(m.UP, 0.05)), m.add(frame.getTop(), m.mul(m.UP, 1.1))],
           kit.CASH,
@@ -192,12 +187,11 @@ export default defineChapter({
           m.FadeIn(holder),
           m.FadeIn(holderLabel),
           m.Create(link),
-          { runTime: 0.9 },
         );
       }),
       say`received nothing.`,
       show`a holder figure linked to the old shares rung receives nothing; the link drops`((s) => {
-        s.play(link.animate.shift(m.mul(m.DOWN, 0.4)).setOpacity(0), { runTime: 0.8 });
+        s.play(link.animate.shift(m.mul(m.DOWN, 0.4)).setOpacity(0));
       }),
 
       paragraph`The host's plan split Credit Suisse into pieces for several buyers, to avoid one oversized Swiss bank.`(
@@ -235,7 +229,6 @@ export default defineChapter({
             m.FadeIn(buyersLabel),
             m.FadeIn(copy),
             m.FadeIn(view),
-            { runTime: 0.9 },
           );
           pieces = m
             .VGroup(...[0, 1, 2].map(() => bankBlock(0.56, 0, 0)))
@@ -244,16 +237,16 @@ export default defineChapter({
           s.remove(copy);
           s.add(pieces);
           const copySpot = copy.getCenter();
-          s.play(pieces.animate.arrange(m.RIGHT, { buff: 0.25 }).moveTo(copySpot), { runTime: 0.8 });
+          s.play(pieces.animate.arrange(m.RIGHT, { buff: 0.25 }).moveTo(copySpot));
         },
       ),
       say`strategic Swiss businesses to UBS,`,
       show`one piece slides into UBS, which grows a little`((s) => {
-        s.play(absorb(pieces.submobjects[0], ubs), { runTime: 1 });
+        s.play(absorb(pieces.submobjects[0], ubs));
       }),
       say`other viable parts to outside buyers. A wholesale takeover, he warned, would leave Switzerland with`,
       show`the other pieces slide to two outside buyer blocks, which grow a little`((s) => {
-        s.play(absorb(pieces.submobjects[1], buyer1), absorb(pieces.submobjects[2], buyer2), { runTime: 1.2 });
+        s.play(absorb(pieces.submobjects[1], buyer1), absorb(pieces.submobjects[2], buyer2));
         s.remove(pieces);
       }),
       say`an even larger concentration of banking risk.`,
@@ -263,7 +256,7 @@ export default defineChapter({
           width: 2,
           opacity: 1,
         });
-        s.play(m.Create(level), { runTime: 1 });
+        s.play(m.Create(level));
       }),
 
       paragraph`FINMA moved the whole bank into UBS, with public money, and services continued.`({ sources: [NOTES] }),
@@ -277,24 +270,19 @@ export default defineChapter({
           toMob(ubs, bankBlock(2.2, -4.2, FLOOR)),
           toMob(buyer1, bankBlock(1, 2, FLOOR)),
           toMob(buyer2, bankBlock(1.1, 3.4, FLOOR)),
-          { runTime: 0.9 },
         );
       }),
       say`approved a takeover of the whole bank by UBS, with`,
       show`the violet FINMA box pushes the whole Credit Suisse block into UBS; the merged block rises far past the level line`(
         (s) => {
           finma = kit.actor("FINMA", kit.VIOLET, null, 19).moveTo([-1.3, FLOOR + 1.5]);
-          s.play(m.FadeIn(finma), m.FadeOut(csLabel), { runTime: 0.5 });
+          s.play(m.FadeIn(finma), m.FadeOut(csLabel));
           merged = bankBlock(4, -4.2, FLOOR);
           const aboveUbs = m.add(ubs.getTop(), m.mul(m.UP, 0.9));
           const finmaSpot: m.Point = [-3, ubs.top() + 1.4];
-          s.play(cs.animate.moveTo(aboveUbs), finma.animate.moveTo(finmaSpot), {
-            runTime: 1.2,
-          });
+          s.play(cs.animate.moveTo(aboveUbs), finma.animate.moveTo(finmaSpot));
           const mergedC = merged;
-          s.play(m.Transform(ubs, merged), m.FadeOut(cs), ubsLabel.animate.nextTo(mergedC, m.DOWN, { buff: 0.12 }), {
-            runTime: 0.8,
-          });
+          s.play(m.Transform(ubs, merged), m.FadeOut(cs), ubsLabel.animate.nextTo(mergedC, m.DOWN, { buff: 0.12 }));
         },
       ),
       say`extraordinary public support and arrangements to`,
@@ -304,7 +292,7 @@ export default defineChapter({
           buff: 0.12,
         });
         publicFlow = kit.Stream([pub.getStart(), pub.getEnd()], kit.CASH, { dots: 4, period: 1 });
-        s.play(m.FadeIn(pub), m.FadeIn(publicLabel), { runTime: 0.7 });
+        s.play(m.FadeIn(pub), m.FadeIn(publicLabel));
         s.add(publicFlow);
       }),
       say`keep banking services running without interruption.`,
@@ -315,7 +303,7 @@ export default defineChapter({
         ];
         service = kit.Stream(out, kit.CASH, { dots: 5, period: 1.1 });
         cust = m.Text("customers", { fontSize: 18, color: kit.CASH }).nextTo(out[1], m.RIGHT, { buff: 0.12 });
-        s.play(m.FadeIn(cust), { runTime: 0.6 });
+        s.play(m.FadeIn(cust));
         s.add(service);
       }),
 
@@ -337,7 +325,6 @@ export default defineChapter({
             toMob(ubs, bankBlock(2.2, -4.2, FLOOR).setOpacity(0)),
             csOut.animate.moveTo([-4.6, -0.6]),
             finma.animate.moveTo([4.6, 0.6]),
-            { runTime: 1 },
           );
           const csSheet = kit.BalanceSheet(
             [kit.row("assets", 100, kit.ASSET)],
@@ -356,7 +343,7 @@ export default defineChapter({
           for (const key of ["assets", "AT1", "Tier 2", "deposits"]) {
             csSheet.block(key).submobjects[2].setOpacity(0);
           }
-          s.play(m.FadeTransform(csOut, csSheet), { runTime: 0.8 });
+          s.play(m.FadeTransform(csOut, csSheet));
           const claims: [string, m.Color][] = [
             ["shares", kit.DIM],
             ["AT1", kit.LIAB],
@@ -371,10 +358,7 @@ export default defineChapter({
           for (const key of ["AT1", "Tier 2", "deposits"]) {
             s.remove(csSheet.block(key).submobjects[2]);
           }
-          s.play(
-            rects.map((r, i) => m.Transform(r, spots[i])),
-            { runTime: 1.1 },
-          );
+          s.play(rects.map((r, i) => m.Transform(r, spots[i])));
           const csTag = m
             .Text("Credit Suisse", { fontSize: 22, color: kit.INK, weight: m.BOLD })
             .nextTo(spots[0], m.UP, { buff: 0.3 });
@@ -383,7 +367,6 @@ export default defineChapter({
             rungNames.map((n) => m.FadeIn(n)),
             m.FadeIn(csTag),
             m.FadeIn(sheetDoc),
-            { runTime: 0.6 },
           );
         },
       ),
@@ -396,7 +379,7 @@ export default defineChapter({
             .Text("CHF 16 billion", { fontSize: 19, color: kit.LOSS })
             .nextTo(at1Label, m.RIGHT, { buff: 0.3 });
           const at1Spot = spots[1];
-          s.play(finma.animate.nextTo(at1Spot, m.RIGHT, { buff: 0.05 }), { runTime: 0.6 });
+          s.play(finma.animate.nextTo(at1Spot, m.RIGHT, { buff: 0.05 }));
           s.play(
             toMob(rects[1], kit.erased(spots[1])),
             m.FadeOut(rungNames[1]),
@@ -404,7 +387,6 @@ export default defineChapter({
             finma.animate.moveTo([4.9, -2.3]),
             m.FadeIn(at1Label),
             m.FadeIn(amount),
-            { runTime: 0.9 },
           );
         },
       ),
@@ -414,20 +396,20 @@ export default defineChapter({
         opened.submobjects[1].setStroke({ opacity: 0 });
         // The contract's text gives way to the same 0 as the emptied AT1 rung.
         sheetZero = m.Text("0", { fontSize: 30, color: kit.LOSS, weight: m.BOLD }).moveTo(opened.submobjects[0]);
-        s.play(m.Transform(sheetDoc, opened), m.FadeIn(sheetZero), { runTime: 1 });
+        s.play(m.Transform(sheetDoc, opened), m.FadeIn(sheetZero));
       }),
       say`Tier Two bonds were excluded.`,
       show`the Tier 2 rung next to it stays solid and full; a ruler shows it whole`((s) => {
         const t2 = spots[2];
         const whole = kit.ruler(t2.bottom(), t2.top(), t2.right() + 0.3, kit.ASSET, 0.14);
-        s.play(m.FadeIn(whole), { runTime: 0.8 });
+        s.play(m.FadeIn(whole));
       }),
       say`Their place in the order of claims did not decide this on its own: these bonds carried`,
       show`the grey shares rung above stays untouched; the empty AT1 sits in the middle of the ladder, out of order`(
         (s) => {
           const top = spots[0];
           const untouched = kit.ruler(top.bottom(), top.top(), top.right() + 0.3, kit.DIM, 0.14);
-          s.play(m.FadeIn(untouched), { runTime: 0.8 });
+          s.play(m.FadeIn(untouched));
         },
       ),
       say`a loss trigger in their own contract.`,
@@ -437,9 +419,7 @@ export default defineChapter({
           .scale(1 / 1.7)
           .moveTo([spots[1].left() + 0.45, spots[1].getY()]);
         clipped.submobjects[1].setStroke({ opacity: 1 });
-        s.play(m.Transform(sheetDoc, clipped), m.FadeOut(sheetZero, { targetPosition: zero.getCenter() }), {
-          runTime: 1,
-        });
+        s.play(m.Transform(sheetDoc, clipped), m.FadeOut(sheetZero, { targetPosition: zero.getCenter() }));
       }),
     ];
   },

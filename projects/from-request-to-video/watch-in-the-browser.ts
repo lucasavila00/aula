@@ -296,19 +296,16 @@ export default defineChapter({
       ),
       say`Last, the agent runs aula web and gives the person its address.`,
       show`a blue browser window opens, with a play bar of five grey chapter blocks`((s) => {
-        s.play(m.FadeIn(win.frame), m.FadeIn(win.chrome), { runTime: 0.8 });
+        s.play(m.FadeIn(win.frame), m.FadeIn(win.chrome));
         s.play(
           m.FadeIn(webName),
           m.LaggedStart(...win.blocks.map((b) => m.FadeIn(b, { shift: m.mul(m.UP, 0.2) })), { lagRatio: 0.25 }),
-          {
-            runTime: 1.0,
-          },
         );
       }),
       say`The page builds the video itself. It narrates one heading or paragraph at a time, and draws the chapter up to the narrated end, on the same engine.`,
       show`a playhead starts on the bar; green fills the first block in short steps, one paragraph at a time, just ahead of the playhead`(
         (s) => {
-          s.play(m.FadeIn(head), { runTime: 0.4 });
+          s.play(m.FadeIn(head));
           s.play(fill(0, 0));
           s.play(m.Succession(fill(0, 1), m.Wait(1.2), fill(0, 2), m.Wait(1.2), fill(1, 0)), runTo(stepX(0, 2), 0.16));
         },
@@ -324,7 +321,7 @@ export default defineChapter({
       ),
       say`Jump ahead, and that chapter is the next one to narrate.`,
       show`the playhead jumps to the fourth block, which fills green before the third`((s) => {
-        s.play(head.animate.moveTo([blockLeft(3), win.barY]), { runTime: 0.5 });
+        s.play(head.animate.moveTo([blockLeft(3), win.barY]));
         s.play(m.Succession(fill(3, 0, 0.35), fill(3, 1, 0.35), fill(3, 2, 0.35)));
         s.play(m.Succession(fill(2, 0, 0.35), fill(2, 1, 0.35), fill(2, 2, 0.35)));
       }),
@@ -341,26 +338,24 @@ export default defineChapter({
       ),
       say`The page keeps the speech of each paragraph in the browser, under its spoken text. aula keeps no narration on disk.`,
       show`each green step of the blocks drops a copy into a grey store box under the window`((s) => {
-        s.play(m.FadeIn(store), m.FadeIn(storeName), { runTime: 0.6 });
+        s.play(m.FadeIn(store), m.FadeIn(storeName));
         s.play(
           m.LaggedStart(...copies.flatMap((row, i) => row.map((c, j) => m.TransformFromCopy(step(i, j), c))), {
             lagRatio: 0.2,
           }),
-          { runTime: 2.6 },
         );
       }),
       say`So scroll back, and the narration is already there.`,
       show`the playhead jumps back to the first block, and its copies come up from the store box with no new narration`(
         (s) => {
           const kept = copies[0] ?? [];
-          s.play(head.animate.moveTo([blockLeft(0), win.barY]), { runTime: 0.4 });
+          s.play(head.animate.moveTo([blockLeft(0), win.barY]));
           const risers = kept.map((c) => c.copy());
           s.add(...risers);
           s.play(
             m.LaggedStart(...risers.map((r, j) => m.Transform(r, stepRect([stepX(0, j), win.barY], stepW, true))), {
               lagRatio: 0.25,
             }),
-            { runTime: 1.3 },
           );
           s.remove(...risers);
           s.play(runTo(stepX(0, 0)));
@@ -373,10 +368,10 @@ export default defineChapter({
           const fresh = stepRect([stepX(2, 1) + stepW * 0.8 + COPY_GAP, STORE_Y], stepW * 0.8, true, COPY_H);
           /** The copies right of the old copy, which move right to make room for the new one. */
           const later = [copies[2]?.[2], ...(copies[3] ?? [])].filter((c): c is m.Mobject => c !== undefined);
-          s.play(m.Transform(edited, stepRect(edited.getCenter(), stepW, false)), { runTime: 0.6 });
-          s.play(...later.map((c) => c.animate.shift([COPY_ROOM, 0])), { runTime: 0.8 });
-          s.play(m.Transform(edited, stepRect(edited.getCenter(), stepW, true)), { runTime: 0.8 });
-          s.play(m.TransformFromCopy(edited, fresh), { runTime: 1.0 });
+          s.play(m.Transform(edited, stepRect(edited.getCenter(), stepW, false)));
+          s.play(...later.map((c) => c.animate.shift([COPY_ROOM, 0])));
+          s.play(m.Transform(edited, stepRect(edited.getCenter(), stepW, true)));
+          s.play(m.TransformFromCopy(edited, fresh));
           allCopies.push(fresh);
         },
       ),
@@ -392,20 +387,17 @@ export default defineChapter({
       say`To share the video, aula bundle packs the project folder, with its kit, into one zip file.`,
       show`the store box leaves; a stack of source pages and a small kit box come from a grey project folder into a small zip box`(
         (s) => {
-          s.play(m.FadeOut(store, storeName, ...allCopies), { runTime: 0.6 });
-          s.play(m.FadeIn(projectFolder), m.FadeIn(folderName), m.FadeIn(zip), m.FadeIn(zipName), { runTime: 0.6 });
-          s.play(...[...pages, kitBox].map((x) => m.FadeIn(x, { shift: m.mul(m.UP, 0.3) })), { runTime: 0.5 });
+          s.play(m.FadeOut(store, storeName, ...allCopies));
+          s.play(m.FadeIn(projectFolder), m.FadeIn(folderName), m.FadeIn(zip), m.FadeIn(zipName));
+          s.play(...[...pages, kitBox].map((x) => m.FadeIn(x, { shift: m.mul(m.UP, 0.3) })));
           s.play(
             m.LaggedStart(
               ...pages.map((x) => x.animate.scale(0.6).moveTo(ZIP_C)),
               kitBox.animate.scale(0.9).moveTo(ZIP_C),
               { lagRatio: 0.2 },
             ),
-            { runTime: 1.6 },
           );
-          s.play(...[...pages, kitBox].map((x) => m.FadeOut(x)), m.Transform(zip, zipBox(ZIP_C, true)), {
-            runTime: 0.5,
-          });
+          s.play(...[...pages, kitBox].map((x) => m.FadeOut(x)), m.Transform(zip, zipBox(ZIP_C, true)));
         },
       ),
       say`Drop the zip on the aula page on GitHub Pages, and that page narrates and plays it.`,
@@ -416,9 +408,8 @@ export default defineChapter({
           m.FadeIn(second.chrome),
           m.FadeIn(pagesName),
           ...second.blocks.map((b) => m.FadeIn(b)),
-          { runTime: 0.7 },
         );
-        s.play(zip.animate.moveTo([PAGES_C[0] - 1.4, PAGES_C[1] + 0.85]), { runTime: 1.0 });
+        s.play(zip.animate.moveTo([PAGES_C[0] - 1.4, PAGES_C[1] + 0.85]));
         s.play(
           m.Succession(...secondSteps.map((x) => m.GrowFromEdge(x, m.LEFT, { runTime: 0.17, rateFunc: m.linear }))),
         );
@@ -438,38 +429,30 @@ export default defineChapter({
               .VGroup(win.frame, win.chrome, ...win.blocks, ...steps.flat(), head)
               .animate.scale(RECAP_SCALE)
               .moveTo(RECAP_WIN_C),
-            { runTime: 1.2 },
           );
-          s.play(m.LaggedStart(...slabs.map((sl) => m.FadeIn(sl, { shift: m.mul(m.DOWN, 0.8) })), { lagRatio: 0.45 }), {
-            runTime: 1.8,
-          });
+          s.play(m.LaggedStart(...slabs.map((sl) => m.FadeIn(sl, { shift: m.mul(m.DOWN, 0.8) })), { lagRatio: 0.45 }));
         },
       ),
       say`The text comes first, and a new reviewer checks it before any code.`,
       show`a small row column comes in on the right, and a red finding mark travels to it from a reviewer figure and leaves`(
         (s) => {
-          s.play(m.LaggedStart(...columnParts(column).map((x) => m.FadeIn(x)), { lagRatio: 0.1 }), m.FadeIn(reviewer), {
-            runTime: 0.8,
-          });
-          s.play(m.FadeIn(mark), { runTime: 0.3 });
+          s.play(m.LaggedStart(...columnParts(column).map((x) => m.FadeIn(x)), { lagRatio: 0.1 }), m.FadeIn(reviewer));
+          s.play(m.FadeIn(mark));
           const to = target === undefined ? [3.4, 0.37] : target.getCenter();
-          s.play(mark.animate.moveTo([to[0] + 0.5, to[1]]), { runTime: 0.9 });
-          s.play(m.FadeOut(mark), { runTime: 0.4 });
+          s.play(mark.animate.moveTo([to[0] + 0.5, to[1]]));
+          s.play(m.FadeOut(mark));
         },
       ),
       say`And the words are the clock: each move starts on its word, in the browser where the person watches.`,
       show`a short time line with white ticks comes in under the window, and amber move blocks drop onto their ticks`(
         (s) => {
-          s.play(m.Create(line), m.FadeIn(seg), { runTime: 0.6 });
-          s.play(m.LaggedStart(...ticks.map((t) => m.FadeIn(t, { shift: m.mul(m.DOWN, 0.3) })), { lagRatio: 0.15 }), {
-            runTime: 0.8,
-          });
+          s.play(m.Create(line), m.FadeIn(seg));
+          s.play(m.LaggedStart(...ticks.map((t) => m.FadeIn(t, { shift: m.mul(m.DOWN, 0.3) })), { lagRatio: 0.15 }));
           const last = steps[3]?.[STEPS - 1];
           const end = last === undefined ? head.getCenter()[0] : last.getCenter()[0] + last.width / 2;
           s.play(
             m.LaggedStart(...moves.map((mv) => m.FadeIn(mv, { shift: m.mul(m.DOWN, 0.5) })), { lagRatio: 0.4 }),
             head.animate({ rateFunc: m.linear }).shift([end - head.getCenter()[0], 0]),
-            { runTime: 1.8 },
           );
         },
       ),

@@ -90,7 +90,7 @@ export default defineChapter({
       }),
       say`The renderer reads the Lottie file with a library called velato.`,
       show`a stack of grey layer bars slides into the blue renderer box at the left`((s) => {
-        s.play(m.FadeIn(box), m.FadeIn(boxName), m.FadeIn(layers), m.FadeIn(layersName), { runTime: 0.7 });
+        s.play(m.FadeIn(box), m.FadeIn(boxName), m.FadeIn(layers), m.FadeIn(layersName));
         s.play(
           m.FadeOut(layersName),
           layers.animate
@@ -98,17 +98,16 @@ export default defineChapter({
             .moveTo([BOX[0], BOX[1] + 0.35])
             .setOpacity(0),
           m.FadeIn(velato),
-          { runTime: 1.1 },
         );
       }),
       say`Ask for a frame number, and vello C P U draws that frame as a grid of pixels, on the processor.`,
       show`a frame number tag goes into the box, and a pixel grid builds at the right, row by row, into the teal box and its label`(
         (s) => {
-          s.play(m.FadeIn(tag), m.FadeIn(vello), { runTime: 0.5 });
-          s.play(tag.animate.moveTo(tagAt), { runTime: 0.8 });
-          s.play(m.GrowArrow(feed), { runTime: 0.4 });
-          s.play(m.GrowArrow(out), { runTime: 0.5 });
-          s.play(m.LaggedStart(...first.rows.map((r) => m.FadeIn(r)), { lagRatio: 0.35 }), { runTime: 1.8 });
+          s.play(m.FadeIn(tag), m.FadeIn(vello));
+          s.play(tag.animate.moveTo(tagAt));
+          s.play(m.GrowArrow(feed));
+          s.play(m.GrowArrow(out));
+          s.play(m.LaggedStart(...first.rows.map((r) => m.FadeIn(r)), { lagRatio: 0.35 }));
         },
       ),
 
@@ -117,9 +116,9 @@ export default defineChapter({
       show`the frame number tag jumps to a later number, and the pixel grid redraws at once into the later picture, with the box moved right`(
         (s) => {
           const next = frameTag(40).moveTo(tagAt);
-          s.play(m.ReplacementTransform(tag, next), { runTime: 0.4 });
+          s.play(m.ReplacementTransform(tag, next));
           tag = next;
-          s.play(m.Transform(first.group, later.group), { runTime: 0.3 });
+          s.play(m.Transform(first.group, later.group));
         },
       ),
 
@@ -130,14 +129,14 @@ export default defineChapter({
       ),
       say`Drawing on the processor is the reference. The same file gives the same pixels on every run.`,
       show`a second pixel grid draws below the first from the same tag`((s) => {
-        s.play(m.GrowArrow(out2), { runTime: 0.5 });
-        s.play(m.LaggedStart(...second.rows.map((r) => m.FadeIn(r)), { lagRatio: 0.35 }), { runTime: 1.8 });
+        s.play(m.GrowArrow(out2));
+        s.play(m.LaggedStart(...second.rows.map((r) => m.FadeIn(r)), { lagRatio: 0.35 }));
       }),
       say`A test draws one frame of an example video two times, and compares every pixel.`,
       show`the two grids slide together and overlap exactly; no pixel differs`((s) => {
-        s.play(m.Uncreate(out2), { runTime: 0.4 });
-        s.play(second.group.animate.shift(m.sub(TOP, LOW)), { runTime: 0.8 });
-        s.play(m.FadeIn(differ, { shift: m.mul(m.UP, 0.15) }), { runTime: 0.6 });
+        s.play(m.Uncreate(out2));
+        s.play(second.group.animate.shift(m.sub(TOP, LOW)));
+        s.play(m.FadeIn(differ, { shift: m.mul(m.UP, 0.15) }));
       }),
 
       paragraph`the renderer also tiles review stills into contact sheets, each still with its name.`({
@@ -145,8 +144,8 @@ export default defineChapter({
       }),
       say`For review, the renderer also tiles stills into a contact sheet, each with its name.`,
       show`the grids leave; six small stills fly into a three by two grid, with a short name under each`((s) => {
-        s.play(...[first.group, second.group, out, differ, feed, tag].map((x) => m.FadeOut(x)), { runTime: 0.5 });
-        s.play(m.Create(sheet), { runTime: 0.5 });
+        s.play(...[first.group, second.group, out, differ, feed, tag].map((x) => m.FadeOut(x)));
+        s.play(m.Create(sheet));
         s.play(
           m.LaggedStart(
             ...tiles.map((t) => {
@@ -155,7 +154,6 @@ export default defineChapter({
             }),
             { lagRatio: 0.25 },
           ),
-          { runTime: 2.0 },
         );
       }),
     ];

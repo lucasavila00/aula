@@ -237,8 +237,8 @@ export default defineChapter({
       say`The work starts with the writer. It writes each chapter as a list of rows.`,
       show`a white writer figure comes in at the left, and a code panel slides in with the rows of the first example's draft chapter: two paragraphs, three says and three shows`(
         (s) => {
-          s.play(m.FadeIn(writer, { shift: m.mul(m.RIGHT, 0.4) }), { runTime: 0.6 });
-          s.play(m.FadeIn(panel, { shift: m.mul(m.LEFT, 0.6) }), m.FadeIn(panelName), { runTime: 1.0 });
+          s.play(m.FadeIn(writer, { shift: m.mul(m.RIGHT, 0.4) }));
+          s.play(m.FadeIn(panel, { shift: m.mul(m.LEFT, 0.6) }), m.FadeIn(panelName));
         },
       ),
       say`A say row holds the next words of the narration. A show row holds a note: what changes on the screen.`,
@@ -250,9 +250,8 @@ export default defineChapter({
             m.FadeOut(panel.background),
             ...(panel.lineNumbers === undefined ? [] : [m.FadeOut(panel.lineNumbers)]),
             m.FadeOut(panelName),
-            { runTime: 1.6 },
           );
-          s.play(writer.animate.moveTo(DESK), { runTime: 0.5 });
+          s.play(writer.animate.moveTo(DESK));
         },
       ),
       say`A show with no function is an open move. The writer writes no functions yet.`,
@@ -262,9 +261,8 @@ export default defineChapter({
           m.LaggedStart(...tiles.slice(DRAFT_ROWS).map((t) => m.FadeIn(t, { shift: m.mul(m.RIGHT, 1.2) })), {
             lagRatio: 0.4,
           }),
-          { runTime: 1.6 },
         );
-        s.play(writer.animate.moveTo(DESK), { runTime: 0.5 });
+        s.play(writer.animate.moveTo(DESK));
       }),
 
       paragraph`the framework's paragraph carries a mechanism and its sources, and its check flags what is missing.`({
@@ -279,21 +277,19 @@ export default defineChapter({
       show`the writer pushes two small tags, mechanism and sources, from its figure onto the grey paragraph bar`(
         (s) => {
           // The tags come on the words "It names the one mechanism".
-          s.wait(4.0);
-          s.play(writer.animate.shift([0.3, 0]), m.LaggedStart(pushTag(mech1), pushTag(src1), { lagRatio: 0.5 }), {
-            runTime: 1.6,
-          });
-          s.play(writer.animate.moveTo(DESK), { runTime: 0.5 });
+          s.wait();
+          s.play(writer.animate.shift([0.3, 0]), m.LaggedStart(pushTag(mech1), pushTag(src1), { lagRatio: 0.5 }));
+          s.play(writer.animate.moveTo(DESK));
         },
       ),
       say`A paragraph with no mechanism or no sources gets a warning. The check also makes sure that each source is a file.`,
       show`the writer pushes only a mechanism tag onto the second paragraph bar, and the bar turns red; the writer pushes a sources tag onto it, and once the tag lands the bar turns grey again`(
         (s) => {
-          s.play(writer.animate.shift([0.3, 0]), pushTag(mech2), { runTime: 1.0 });
-          s.play(writer.animate.moveTo(DESK), m.FadeIn(redBar), { runTime: 0.6 });
-          s.wait(1.2);
-          s.play(writer.animate.shift([0.3, 0]), pushTag(src2), { runTime: 1.0 });
-          s.play(writer.animate.moveTo(DESK), m.FadeOut(redBar), { runTime: 0.6 });
+          s.play(writer.animate.shift([0.3, 0]), pushTag(mech2));
+          s.play(writer.animate.moveTo(DESK), m.FadeIn(redBar));
+          s.wait();
+          s.play(writer.animate.shift([0.3, 0]), pushTag(src2));
+          s.play(writer.animate.moveTo(DESK), m.FadeOut(redBar));
         },
       ),
 
@@ -315,7 +311,6 @@ export default defineChapter({
           s.play(
             ...[mech1, src1, mech2, src2].map((t) => m.FadeOut(t, { shift: m.mul(m.UP, 0.4) })),
             m.FadeIn(engine.group),
-            { runTime: 0.6 },
           );
           // Single file: each tile goes right to the lane before the box, along it to the line of
           // the box, through the box, then along the lane after it back to its height.
@@ -350,14 +345,14 @@ export default defineChapter({
       say`There is no audio. Kokoro predicts how long each sound lasts, and check gets the word times from these durations, with the pauses of the narration.`,
       show`a time line draws under the engine box; the word lines of each teal say tile travel back through the engine and land on the line as grey word ticks`(
         (s) => {
-          s.wait(0.3);
-          s.play(m.Create(line), m.FadeIn(pace), { runTime: 0.8 });
+          s.wait();
+          s.play(m.Create(line), m.FadeIn(pace));
           const trips = says.map((t, i) => {
             const words = (t.words ?? t.body).copy();
             const landed = tickGroups[i] ?? words;
             return m.Succession(words.animate.moveTo(CORE), m.ReplacementTransform(words, landed));
           });
-          s.play(m.LaggedStart(...trips, { lagRatio: 0.45 }), { runTime: 5.0 });
+          s.play(m.LaggedStart(...trips, { lagRatio: 0.45 }));
         },
       ),
       say`On this clock, it finds moves of one paragraph that start less than one point two seconds apart. It also counts the open moves, and gives the length of the video.`,
@@ -371,13 +366,12 @@ export default defineChapter({
               ),
               { lagRatio: 0.3 },
             ),
-            { runTime: 2.0 },
           );
-          s.play(...close.map((x) => x.animate.setFill(ERROR, { opacity: 1 })), m.FadeIn(gap), { runTime: 0.7 });
-          s.wait(1.0);
-          s.play(m.FadeIn(emptySocket), m.FadeIn(openCount), { runTime: 0.6 });
-          s.wait(0.8);
-          s.play(m.GrowFromEdge(lengthBar, m.LEFT), m.FadeIn(lengthName), { runTime: 1.0 });
+          s.play(...close.map((x) => x.animate.setFill(ERROR, { opacity: 1 })), m.FadeIn(gap));
+          s.wait();
+          s.play(m.FadeIn(emptySocket), m.FadeIn(openCount));
+          s.wait();
+          s.play(m.GrowFromEdge(lengthBar, m.LEFT), m.FadeIn(lengthName));
         },
       ),
 
@@ -393,12 +387,9 @@ export default defineChapter({
             ...[engine.group, line, pace, gap, emptySocket, openCount, lengthBar, lengthName, ...ticks, ...marks].map(
               (x) => m.FadeOut(x),
             ),
-            { runTime: 0.7 },
           );
-          s.play(m.VGroup(...tiles).animate.shift([-THROUGH - COL_TOP[0], 0]), { runTime: 0.9 });
-          s.play(m.FadeIn(reviewer, { shift: m.mul(m.LEFT, 0.6) }), writer.animate.moveTo([-2.6, 0.2]), {
-            runTime: 0.8,
-          });
+          s.play(m.VGroup(...tiles).animate.shift([-THROUGH - COL_TOP[0], 0]));
+          s.play(m.FadeIn(reviewer, { shift: m.mul(m.LEFT, 0.6) }), writer.animate.moveTo([-2.6, 0.2]));
         },
       ),
       say`It edits nothing. It gives its findings to the writer.`,
@@ -409,16 +400,15 @@ export default defineChapter({
           const rewritten = m.VGroup(target.body.copy(), wordLines(target.body, [0.48, 0.66]));
           rewritten.shift(m.sub(m.add(writer.getCenter(), [0.6, 0]), slot));
           finding.moveTo(m.add(reviewer.getCenter(), [-0.45, 0.15]));
-          s.play(m.FadeIn(finding), { runTime: 0.3 });
-          s.play(finding.animate.moveTo([target.body.right() - 0.2, slot[1]]), { runTime: 0.7 });
-          s.play(finding.animate.moveTo(m.add(writer.getCenter(), [0.3, 0.3])), { runTime: 0.6 });
+          s.play(m.FadeIn(finding));
+          s.play(finding.animate.moveTo([target.body.right() - 0.2, slot[1]]));
+          s.play(finding.animate.moveTo(m.add(writer.getCenter(), [0.3, 0.3])));
           s.play(
             m.FadeOut(targetTile, { shift: m.mul(m.RIGHT, 0.6) }),
             rewritten.animate.shift(m.sub(slot, rewritten.getCenter())),
             writer.animate.shift([0.3, 0]),
-            { runTime: 0.8 },
           );
-          s.play(m.FadeOut(finding), writer.animate.shift([-0.3, 0]), { runTime: 0.4 });
+          s.play(m.FadeOut(finding), writer.animate.shift([-0.3, 0]));
         },
       ),
       say`Each round has a new reviewer, with no memory of the last one. After three rounds that fail, the agent stops and reports the open findings to the person.`,
@@ -428,24 +418,23 @@ export default defineChapter({
           const fail = (mark: m.Mobject, from: m.Mobject, i: number): void => {
             const tile = column.tiles[i]?.body;
             mark.moveTo(m.add(from.getCenter(), [-0.45, 0.15]));
-            s.play(m.FadeIn(mark), { runTime: 0.3 });
-            s.play(mark.animate.moveTo([(tile?.right() ?? 0) - 0.2, tile?.getCenter()[1] ?? 0]), { runTime: 0.6 });
+            s.play(m.FadeIn(mark));
+            s.play(mark.animate.moveTo([(tile?.right() ?? 0) - 0.2, tile?.getCenter()[1] ?? 0]));
           };
           const [mark2, mark3] = failed;
           if (mark2 === undefined || mark3 === undefined) return;
-          s.play(m.FadeIn(round1), { runTime: 0.5 });
-          s.play(m.FadeOut(reviewer, { shift: m.mul(m.RIGHT, 1.0) }), { runTime: 0.5 });
-          s.play(m.FadeIn(reviewer2, { shift: m.mul(m.LEFT, 1.0) }), m.Transform(round1, round2), { runTime: 0.6 });
+          s.play(m.FadeIn(round1));
+          s.play(m.FadeOut(reviewer, { shift: m.mul(m.RIGHT, 1.0) }));
+          s.play(m.FadeIn(reviewer2, { shift: m.mul(m.LEFT, 1.0) }), m.Transform(round1, round2));
           fail(mark2, reviewer2, 8);
-          s.play(m.FadeOut(reviewer2, { shift: m.mul(m.RIGHT, 1.0) }), { runTime: 0.5 });
-          s.play(m.FadeIn(reviewer3, { shift: m.mul(m.LEFT, 1.0) }), m.Transform(round1, round3), { runTime: 0.6 });
+          s.play(m.FadeOut(reviewer2, { shift: m.mul(m.RIGHT, 1.0) }));
+          s.play(m.FadeIn(reviewer3, { shift: m.mul(m.LEFT, 1.0) }), m.Transform(round1, round3));
           fail(mark3, reviewer3, 10);
-          s.wait(0.4);
-          s.play(m.FadeIn(owner), { runTime: 0.6 });
+          s.wait();
+          s.play(m.FadeIn(owner));
           s.play(
             mark2.animate.moveTo(m.add(owner.getCenter(), [0.45, 0.25])),
             mark3.animate.moveTo(m.add(owner.getCenter(), [0.45, -0.05])),
-            { runTime: 1.0 },
           );
         },
       ),
