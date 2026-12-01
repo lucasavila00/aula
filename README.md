@@ -108,7 +108,4 @@ Dependencies go in one direction: project, then framework, then core. The core n
 
 ## Contributing
 
-aula was called lonim before.
-
-
 Read [AGENTS.md](./AGENTS.md) for the rules of this repository.

@@ -7,7 +7,7 @@
 //   opens (with its picker) or from a project zip. In both builds, a zip that the viewer drops
 //   or opens takes the place of the module's files (src/zip.ts).
 // - The browser's services (time, sound, the narrator, esbuild, modules, storage) come from
-//   src/browser.ts, the one shared module that touches the browser's globals.
+//   src/services.ts, from the `platform` (`window`) that the entry gives to `startApp`.
 //
 // From `files` and the narrator, the app's in-browser build (src/build/) makes `videos` and
 // `build`, which the player (src/player.ts) plays.

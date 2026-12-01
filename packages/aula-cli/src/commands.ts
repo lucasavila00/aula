@@ -63,7 +63,7 @@ type Draw =
   | RunnerCapability
   | SpawnCapability;
 
-/** The text of diagnostics: each one rendered, as the Rust tools printed them. */
+/** The text of diagnostics: each one in the engine's one text form. */
 export function problemsText(capabilities: Capabilities<EngineCapability>, diagnostics: readonly Diagnostic[]): string {
   return diagnostics
     .map((d) => capabilities.engine.renderDiagnostic(d))

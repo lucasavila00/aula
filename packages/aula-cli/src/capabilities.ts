@@ -1,6 +1,6 @@
 // The DIY capabilities of the aula tools: every effect (files, time, child processes, the
-// renderer, the locks, the engine) is a service that `cli.ts` provides once
-// (src/providers.ts) and tests replace with plain fakes.
+// renderer, the locks, the engine) is a service that `cli.ts` provides once and tests replace
+// with plain fakes.
 
 import type { Capability } from "@beff/diy";
 import type { spawn } from "node:child_process";
@@ -59,8 +59,8 @@ export interface RunResult {
   diagnostics: Diagnostic[];
 }
 
-/** The chapter runner (runner.ts, bound to the working directory in cli.ts): reads a chapter or
- * draws it. */
+/** The chapter runner (src/runner.ts, bound to the working directory in cli.ts): reads a chapter
+ * or draws it. */
 export interface RunnerLike {
   /** The project of `folder` (an absolute path): its `index.ts`, imported once. Throws Problems. */
   project(folder: string): Promise<Project>;

@@ -38,7 +38,7 @@ export interface Progress {
   ready?: [number, number][];
   /** The page's status line: what the build does now, empty when it is idle. */
   status?: string;
-  /** The last lines of the log, when the build failed. */
+  /** The error of the workspace's code, when the build failed. */
   error?: string;
   /** Present once a change has made chapters again. */
   changed?: Changed;
