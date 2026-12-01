@@ -31,7 +31,7 @@ function runMove(move: (s: m.Scene) => void): void {
   });
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
-  const render = renderChapter(project, 1, { metaJson: estimateNarration(project.title, [read.value]) });
+  const render = renderChapter(project, 1, { narration: estimateNarration(project.title, [read.value]) });
   if (!render.ok) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));
 }
 

@@ -46,8 +46,6 @@ version = "0.1.0"
 dependencies = [
  "aula-core",
  "aula-diagnostic",
- "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -73,8 +71,6 @@ name = "aula-project"
 version = "0.1.0"
 dependencies = [
  "aula-engine",
- "serde",
- "serde_json",
 ]
 
 [[package]]

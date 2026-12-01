@@ -12,7 +12,7 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 import { zipSync } from "fflate";
 
-import type { ChapterText } from "@beff/aula/text";
+import type { ChapterText, Narration } from "@beff/aula/text";
 import type {
   EngineCapability,
   EnvCapability,
@@ -26,7 +26,6 @@ import type {
 } from "./capabilities.ts";
 import { assemble } from "./media.ts";
 import { narrate } from "./narrate.ts";
-import type { Narration } from "./narration.ts";
 import { LOTTIE_FPS, cueWindow } from "./narration.ts";
 import type { Diagnostic } from "./problems.ts";
 import { error, isError, withSources, wrongArgument } from "./problems.ts";
@@ -122,7 +121,7 @@ async function drawChapter(
   options: { fps: number; video: string; lottie: string; cue: number | null } | null = null,
 ): Promise<Drawn> {
   // The Lottie file is always at the Lottie rate; `options.fps` is the video's.
-  const built = await capabilities.runner.buildChapter(project, index, narration.json, {
+  const built = await capabilities.runner.buildChapter(project, index, narration, {
     fps: LOTTIE_FPS,
     // `check` writes no video: the engine skips the frames and gives the same findings.
     lint: options === null,
@@ -195,7 +194,7 @@ async function checkProject(
   // The text rules do not apply to the empty text of a chapter that did not load.
   const empty = new Set([...unloaded.keys()].map((i) => all[i - 1]?.place?.file));
   const rules = capabilities.engine
-    .check(all, n.json)
+    .check(all, n)
     .filter((d) => !(d.location?.line === 1 && d.location.col === 0 && empty.has(d.location.file)));
   const findings = [...warnings, ...(await withSources(capabilities, root, rules))];
   const targets = (only ?? project.names.map((_, i) => i)).filter((i) => !unloaded.has(i));
@@ -280,7 +279,7 @@ export async function timeline(
   for (const index of indexes) {
     const text = await chapterText(capabilities, root, project, index);
     capabilities.log.out(`\n## ${project.names[index] ?? ""}\nMetaphor: ${text.metaphor}`);
-    for (const line of capabilities.engine.timeline(n.json, index, text)) capabilities.log.out(line);
+    for (const line of capabilities.engine.timeline(n, index, text)) capabilities.log.out(line);
   }
   return true;
 }

@@ -5,11 +5,9 @@
 
 import type { Capabilities } from "@beff/diy";
 import { chaptersOf, narrateCues, wav } from "@beff/aula-narration";
-import type { ScriptCue } from "@beff/aula/text";
+import type { Narration, ScriptCue } from "@beff/aula/text";
 
 import type { FsCapability, KokoroCapability, LogCapability } from "./capabilities.ts";
-import type { Narration } from "./narration.ts";
-import { parseNarration } from "./narration.ts";
 
 /** Narrates the script `cues` into the WAV file `audio`; returns the narration. */
 export async function narrate(
@@ -29,12 +27,10 @@ export async function narrate(
   const duration = narrated.samples.length / narrated.sampleRate;
   await capabilities.fs.writeFile(audio, wav(narrated.samples, narrated.sampleRate));
   capabilities.log.out(`Narrated ${(duration / 60).toFixed(1)} minutes (${capabilities.kokoro.backend})`);
-  return parseNarration(
-    JSON.stringify({
-      sample_rate: narrated.sampleRate,
-      duration_seconds: Math.round(duration * 1000) / 1000,
-      cues: narrated.cues,
-      chapters: chaptersOf(narrated),
-    }),
-  );
+  return {
+    sampleRate: narrated.sampleRate,
+    durationSeconds: Math.round(duration * 1000) / 1000,
+    cues: narrated.cues,
+    chapters: chaptersOf(narrated),
+  };
 }

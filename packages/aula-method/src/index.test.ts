@@ -31,8 +31,8 @@ function diagnostics(chapter: ReturnType<typeof defineChapter>): { check: string
   const project = defineProject({ title: "A project", theme, chapters: [chapter] });
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
-  const metaJson = estimateNarration(project.title, [read.value]);
-  const render = renderChapter(project, 1, { metaJson, lint: true });
+  const narration = estimateNarration(project.title, [read.value]);
+  const render = renderChapter(project, 1, { narration, lint: true });
   const lines = (run: { diagnostics: typeof read.diagnostics }): string[] =>
     run.diagnostics.map((d) => `${d.severity} line ${String(d.location?.line)}: ${d.message}`);
   return { check: lines(read), lint: lines(render) };

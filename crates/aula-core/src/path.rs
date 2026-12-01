@@ -212,6 +212,23 @@ impl Path {
         }
     }
 
+    /// The same path with its points replaced, in the order of [`Path::points`]. Missing
+    /// points keep their place.
+    pub(crate) fn with_points(&self, points: &[P]) -> Path {
+        let mut it = points.iter().copied();
+        let mut next = |p: P| it.next().unwrap_or(p);
+        let subpaths = self
+            .subpaths
+            .iter()
+            .map(|s| Subpath {
+                start: next(s.start),
+                curves: s.curves.iter().map(|c| [next(c[0]), next(c[1]), next(c[2])]).collect(),
+                closed: s.closed,
+            })
+            .collect();
+        Path { subpaths }
+    }
+
     /// The path between aligned paths `a` and `b` at `t`, each point placed by
     /// `f(start, end, t)` (an arc instead of a straight line).
     pub(crate) fn lerp_by(a: &Path, b: &Path, t: f64, f: impl Fn(P, P, f64) -> P) -> Path {

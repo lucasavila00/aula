@@ -66,40 +66,23 @@ The model call of the CLI (`packages/aula-cli/src/kokoro.ts`):
 
 On the example video (6.1 minutes of audio, Apple A18 Pro), MLX takes 65 seconds and the CPU takes 394 seconds. Refer to [#71](https://github.com/lucasavila00/aula/issues/71). The web app's WebGPU narrator runs the same ONNX file in the browser. `aula render` prints the backend.
 
-A narration keeps the cues, the chapters and the word times, in audio samples. The commands give it to the engine as JSON. The estimate from the text has `"estimated": true`:
+A narration keeps the cues, the chapters and the word times, in audio samples. It is one WIT record, `narration` (`crates/aula-wasm/wit/engine.wit`). In Rust it is `aula_engine::Narration`, and in TypeScript it is the generated type `Narration` of `@beff/aula/text`. The estimate from the text has no word times:
 
-```ts
-/** One spoken word of a cue. */
-interface NarrationWord {
-  text: string;
-  /** Character index of the word in the cue text. */
-  char: number;
-  start_frame: number;
+```wit
+record narration-word { text: string, %char: u32, start-frame: u32 }
+record narration-cue {
+  text: string,
+  start-frame: u32,
+  speech-start-frame: u32,
+  end-frame: u32,
+  words: list<narration-word>,
 }
-
-/** One narration cue: the title, a chapter heading or a paragraph. */
-export interface NarrationCue {
-  text: string;
-  start_frame: number;
-  speech_start_frame?: number | null;
-  end_frame: number;
-  words?: NarrationWord[] | null;
-}
-
-/** One chapter: its heading (the title for chapter 0) and its cues. */
-export interface NarrationChapter {
-  first_cue: number;
-  start_frame?: number | null;
-  end_frame?: number | null;
-}
-
-/** A narration, or its estimate from the chapters' text. */
-export interface NarrationMeta {
-  sample_rate: number;
-  duration_seconds: number;
-  cues: NarrationCue[];
-  chapters: NarrationChapter[];
-  estimated?: boolean;
+record narration-chapter { first-cue: u32, start-frame: u32, end-frame: u32 }
+record narration {
+  sample-rate: f64,
+  duration-seconds: f64,
+  cues: list<narration-cue>,
+  chapters: list<narration-chapter>,
 }
 ```
 

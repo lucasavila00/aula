@@ -31,27 +31,27 @@ test("each cue has its lead-in, speech, word times and pause; chapters start at 
     samples: narrated.samples.length,
     cues: narrated.cues.map((cue) => ({
       kind: cue.kind,
-      frames: [cue.start_frame, cue.speech_start_frame, cue.end_frame],
-      words: cue.words.map((w) => `${w.text} ${String(w.start_frame)}-${String(w.end_frame)}`),
+      frames: [cue.startFrame, cue.speechStartFrame, cue.endFrame],
+      words: cue.words.map((w) => `${w.text} ${String(w.startFrame)}`),
     })),
     chapters: chaptersOf(narrated),
   }).toMatchInlineSnapshot(`
     {
       "chapters": [
         {
-          "end_frame": 26,
-          "first_cue": 0,
-          "start_frame": 0,
+          "endFrame": 26,
+          "firstCue": 0,
+          "startFrame": 0,
         },
         {
-          "end_frame": 61,
-          "first_cue": 1,
-          "start_frame": 26,
+          "endFrame": 61,
+          "firstCue": 1,
+          "startFrame": 26,
         },
         {
-          "end_frame": 90,
-          "first_cue": 4,
-          "start_frame": 61,
+          "endFrame": 90,
+          "firstCue": 4,
+          "startFrame": 61,
         },
       ],
       "cues": [
@@ -63,7 +63,7 @@ test("each cue has its lead-in, speech, word times and pause; chapters start at 
           ],
           "kind": "title",
           "words": [
-            "Title. 8-9",
+            "Title. 8",
           ],
         },
         {
@@ -74,8 +74,8 @@ test("each cue has its lead-in, speech, word times and pause; chapters start at 
           ],
           "kind": "heading",
           "words": [
-            "One 40-41",
-            "heading. 41-42",
+            "One 40",
+            "heading. 41",
           ],
         },
         {
@@ -86,8 +86,8 @@ test("each cue has its lead-in, speech, word times and pause; chapters start at 
           ],
           "kind": "paragraph",
           "words": [
-            "First 53-54",
-            "words. 54-55",
+            "First 53",
+            "words. 54",
           ],
         },
         {
@@ -98,8 +98,8 @@ test("each cue has its lead-in, speech, word times and pause; chapters start at 
           ],
           "kind": "paragraph",
           "words": [
-            "Second 57-58",
-            "words. 58-59",
+            "Second 57",
+            "words. 58",
           ],
         },
         {
@@ -110,8 +110,8 @@ test("each cue has its lead-in, speech, word times and pause; chapters start at 
           ],
           "kind": "heading",
           "words": [
-            "Two 75-76",
-            "heading. 76-77",
+            "Two 75",
+            "heading. 76",
           ],
         },
         {
@@ -122,8 +122,8 @@ test("each cue has its lead-in, speech, word times and pause; chapters start at 
           ],
           "kind": "paragraph",
           "words": [
-            "Last 88-89",
-            "words. 89-90",
+            "Last 88",
+            "words. 89",
           ],
         },
       ],
@@ -143,7 +143,7 @@ test("each cue has its lead-in, speech, word times and pause; chapters start at 
 
 test("a chapter that does not end the script keeps the pause after its last cue", async () => {
   const narrated = await narrateCues(speak, CUES.slice(0, 2));
-  expect(narrated.cues.map((cue) => [cue.start_frame, cue.end_frame])).toMatchInlineSnapshot(`
+  expect(narrated.cues.map((cue) => [cue.startFrame, cue.endFrame])).toMatchInlineSnapshot(`
     [
       [
         0,

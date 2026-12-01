@@ -5,10 +5,9 @@
 // pause of a cue are not in the key: `joinCues` adds them.
 
 import type { Capability } from "@beff/diy";
+import type { Narration } from "@beff/aula/text";
 import {
-  type ChapterSpan,
   chapterRanges,
-  type Cue,
   joinCues,
   type NarrationScript,
   REVISION,
@@ -20,27 +19,11 @@ import {
 
 import type { NarratorLike } from "../capabilities.ts";
 
-/** The engine's estimate of a narration (`estimateNarration`): where each cue and chapter
- * starts and each chapter ends before it is narrated. */
-export interface Estimate {
-  sample_rate: number;
-  /** Where the speech of each cue starts. */
-  cues: { start_frame: number }[];
-  chapters: { first_cue: number; start_frame: number; end_frame: number }[];
-}
-
-/** The engine's narration of the first cues of one chapter, narrated alone (the render pass
- * reads it). */
-export interface ChapterMeta {
-  sample_rate: number;
-  cues: Cue[];
-  chapters: ChapterSpan[];
-}
-
-/** The narrated cues of a chapter: their samples (at `meta.sample_rate`) and their cues. */
+/** The narrated cues of a chapter: their samples (at `meta.sampleRate`), and the narration of
+ * the first cues of the chapter, narrated alone (the render pass reads it). */
 export interface NarratedChapter {
   samples: Float32Array;
-  meta: ChapterMeta;
+  meta: Narration;
 }
 
 /** The speech of each narrated cue, by key. */
@@ -93,9 +76,10 @@ export function joinChapter(cues: readonly ScriptCue[], speeches: readonly Speec
   return {
     samples,
     meta: {
-      sample_rate: sampleRate,
+      sampleRate,
+      durationSeconds: samples.length / sampleRate,
       cues: out,
-      chapters: [{ first_cue: 0, start_frame: 0, end_frame: samples.length }],
+      chapters: [{ firstCue: 0, startFrame: 0, endFrame: samples.length }],
     },
   };
 }

@@ -11,7 +11,7 @@ import { drawRows, drawTitle, readRows } from "./engine.ts";
 import { AulaError } from "./errors.ts";
 import { _util } from "./generated/aula.js";
 import { hasPending, takePending } from "./host.ts";
-import type { Diagnostic, Frame, Location, ChapterText } from "./text.ts";
+import type { Diagnostic, Frame, Location, ChapterText, Narration, NarrationChapter } from "./text.ts";
 import { runUserCode } from "./user-code.ts";
 
 export { importUserModule } from "./user-code.ts";
@@ -242,9 +242,8 @@ export function readChapter(
 
 /** How aula draws a chapter against a narration. */
 export interface RenderOptions extends ReadOptions {
-  /** The narration meta (JSON text). Only this chapter must be narrated; with `partial`, only
-   * its first cues. */
-  metaJson: string;
+  /** The narration. Only this chapter must be narrated; with `partial`, only its first cues. */
+  narration: Narration;
   /** Frames per second (default 15, the Lottie rate). */
   fps?: number | undefined;
   /** Run every check and draw no frames. */
@@ -265,7 +264,7 @@ export function renderChapter(
 ): ChapterResult<ChapterRun> {
   const host = options.host ?? PATHS;
   const drawing = {
-    metaJson: options.metaJson,
+    narration: options.narration,
     name: chapterNames(project)[index] ?? "",
     fps: options.fps ?? FPS,
     lint: options.lint ?? false,
@@ -279,19 +278,18 @@ export function renderChapter(
   return attempt(file, host, () => drawRows(chapter, project.theme, slot, drawing));
 }
 
-/** The narration meta of chapter `index` narrated alone (its cues, or its first cues for a
- * partial render, audio samples counted from its start, and its one entry in `chapters`), placed among `total` chapters for the render
- * pass, so the chapter knows its "n / total": the chapters before it start at cue 0, the ones
- * after it at its last cue. */
-export function chapterMeta<M extends { cues: readonly unknown[]; chapters: readonly object[] }>(
-  meta: M,
-  index: number,
-  total: number,
-): M {
-  const chapter = meta.chapters[0];
-  if (chapter === undefined) throw new Error("narration meta has no chapter");
+/** A chapter with no narration that starts at cue `firstCue`. */
+const empty = (firstCue: number): NarrationChapter => ({ firstCue, startFrame: 0, endFrame: 0 });
+
+/** The narration of chapter `index` narrated alone (its cues, or its first cues for a partial
+ * render, audio samples counted from its start, and its one entry in `chapters`), placed among
+ * `total` chapters for the render pass, so the chapter knows its "n / total": the chapters before
+ * it start at cue 0, the ones after it at its last cue. */
+export function chapterMeta(narration: Narration, index: number, total: number): Narration {
+  const chapter = narration.chapters[0];
+  if (chapter === undefined) throw new Error("the narration has no chapter");
   const chapters = Array.from({ length: total }, (_, i) =>
-    i < index ? { first_cue: 0 } : i === index ? chapter : { first_cue: meta.cues.length },
+    i < index ? empty(0) : i === index ? chapter : empty(narration.cues.length),
   );
-  return { ...meta, chapters };
+  return { ...narration, chapters };
 }

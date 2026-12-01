@@ -202,7 +202,7 @@ class Build {
     // Validated, not parsed: lottie-web reads every field, also those the player does not.
     const animation: unknown = JSON.parse(lottie);
     if (!Parsers.LottieAnimation.validate(animation)) throw new Error(`chapter ${String(index)}: not a Lottie file`);
-    const rate = narrated.meta.sample_rate;
+    const rate = narrated.meta.sampleRate;
     this.files[index] = { wav: wav(narrated.samples, rate).buffer, animation, complete };
     this.published[index] = { cues, seconds: narrated.samples.length / rate, rest, complete };
     this.changed();
@@ -229,7 +229,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     if (read._tag === "Left") return read;
     const { script, estimate } = read.right;
     build.titles = chapterRanges(script.cues).map(([first]) => (script.cues[first]?.text ?? "").replace(/[.!?]+$/, ""));
-    build.estimates = estimate.chapters.map((s) => (s.end_frame - s.start_frame) / estimate.sample_rate);
+    build.estimates = estimate.chapters.map((s) => (s.endFrame - s.startFrame) / estimate.sampleRate);
     if (build.files.length !== project.chapters) {
       build.files = Array.from({ length: project.chapters }, () => undefined);
       build.published = [];
@@ -246,14 +246,11 @@ export function localVideos(capabilities: BuildCapabilities): {
       // The estimate of the cues that are not narrated: from the start of the next one to the
       // chapter's end, and more than 0, so a partial chapter ends after its narrated end.
       const span = estimate.chapters[index];
-      const next = estimate.cues[(span?.first_cue ?? 0) + speeches.length];
+      const next = estimate.cues[(span?.firstCue ?? 0) + speeches.length];
       const rest = complete
         ? 0
-        : Math.max(
-            1 / estimate.sample_rate,
-            span && next ? (span.end_frame - next.start_frame) / estimate.sample_rate : 0,
-          );
-      if (!complete && !build.near(index, narrated.samples.length / narrated.meta.sample_rate)) {
+        : Math.max(1 / estimate.sampleRate, span && next ? (span.endFrame - next.startFrame) / estimate.sampleRate : 0);
+      if (!complete && !build.near(index, narrated.samples.length / narrated.meta.sampleRate)) {
         return { _tag: "Right", right: undefined };
       }
       build.doing = { what: "Building", index };
