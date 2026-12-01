@@ -203,7 +203,7 @@ export default defineChapter({
           ],
         },
       ),
-      say`aula preview draws the chapter at five frames a second: one still for each move, and contact sheets.`,
+      say`aula preview draws one still for each move, and contact sheets.`,
       show`the engine and the blue boxes leave, and the three frames grow into a row of three stills, a contact sheet`(
         (s) => {
           s.play(m.FadeOut(engine.group), ...hosts.map((h) => m.FadeOut(h)), { runTime: 0.6 });

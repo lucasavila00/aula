@@ -11,7 +11,7 @@ const RATE = "crates/aula-core/src/rate.rs";
 const TRAIT = [
   "pub trait Animation {",
   "    fn begin(&mut self, stage: &mut Stage);",
-  "    fn interpolate(&mut self, alpha: f64);",
+  "    fn interpolate(&mut self, alpha: f64, stage: &mut Stage);",
   "    fn finish(&mut self, stage: &mut Stage);",
   "}",
 ].join("\n");
@@ -51,8 +51,8 @@ export default defineChapter({
     "a morph: a faint start copy and a solid target copy of the teal box, with an amber progress bar under them that fills from zero to one.",
   rows: () => {
     // Paragraph 1: the trait and the bar that fills in frame steps.
-    const panel = code(TRAIT, { size: 18 });
-    panel.moveTo([-3.2, 0.4]);
+    const panel = code(TRAIT, { size: 15 });
+    panel.moveTo([-3.2, 0.4]).alignTo([-6.85, 0.4], m.LEFT);
     const STEPS = 10;
     const bar = progressBar(1.6, 4.4, 0.4);
     const steps = Array.from({ length: STEPS }, (_, i) => fill(bar.outline, i / STEPS, (i + 1) / STEPS));

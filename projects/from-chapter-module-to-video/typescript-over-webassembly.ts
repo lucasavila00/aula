@@ -139,9 +139,9 @@ export default defineChapter({
           handle = handleTag("handle");
           const start: m.Point = [circle.getCenter()[0], circle.bottom()];
           const end: m.Point = [(tsLeft + tsRight) / 2 + handle.width / 2, panel.bottom() - 0.55];
-          handle.moveTo([start[0] - handle.width / 2, start[1]]);
+          handle.moveTo([end[0] - handle.width / 2, end[1]]);
           thread = m.Line(start, end).setStroke(ENGINE, { width: 2.5 });
-          s.play(m.FadeIn(handle), m.Create(thread), handle.animate.moveTo([end[0] - handle.width / 2, end[1]]), {
+          s.play(m.FadeIn(handle, { shift: [end[0] - start[0], end[1] - start[1]] }), m.Create(thread), {
             runTime: 1.4,
           });
         },
