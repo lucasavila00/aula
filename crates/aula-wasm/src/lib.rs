@@ -31,8 +31,8 @@ mod bindings {
 
 use bindings::aula::engine::types::Diagnostic;
 use bindings::exports::aula::engine::engine::{
-    AnimationBorrow, CircumscribeFrame, CircumscribeSettings, CodeBlock, CodeSettings,
-    FlashSettings, Glyph, Guest, GuestAnimation, Mismatches, Rate, RateName, TextSettings,
+    AnimationBorrow, CircumscribeFrame, CircumscribeSettings, CodeSettings, FlashSettings, Glyph,
+    Guest, GuestAnimation, Mismatches, Rate, RateName, TextSettings,
 };
 
 pub(crate) use convert::err;
@@ -374,7 +374,7 @@ impl Guest for Component {
     fn text(content: String, settings: TextSettings) -> Result<mobject::Handle, Diagnostic> {
         mobject::text(content, settings)
     }
-    fn code(code: String, settings: CodeSettings) -> Result<CodeBlock, Diagnostic> {
+    fn code(code: String, settings: CodeSettings) -> Result<mobject::Handle, Diagnostic> {
         mobject::code(code, settings)
     }
     fn tex(name: String, parts: Vec<Vec<Glyph>>, c: String) -> Result<mobject::Handle, Diagnostic> {
