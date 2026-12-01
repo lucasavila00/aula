@@ -2,7 +2,9 @@ import { m, defineChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { AUDIO, CODE, ERROR, GREY, HOST, INK, TEXT, box, label, rowColumn, segment, tick, timeLine } from "./parts.ts";
+import { kit } from "example-kit";
+
+const { AUDIO, CODE, ERROR, GREY, HOST, INK, TEXT, box, label, rowColumn, segment, tick, timeLine } = kit.aula;
 
 const RUN = "packages/aula/src/run.ts";
 const ENGINE = "packages/aula/src/engine.ts";

@@ -23,13 +23,12 @@ A project uses this skill through its own short skill. The project skill gives i
 
 - The **coordinator** starts the other agents, runs the commands of steps 0 and 9, and runs the gates.
 - The **writer** writes the texts: the project module, and in each chapter the `heading`, the `metaphor` and the rows, with no functions.
-- One **animator** for each chapter writes the function of each `show` of its chapter.
+- One **animator** for each chapter writes the function of each `show` of its chapter, applies the picture findings of its chapter and polishes it (steps 5, 7 and 8).
 - A **reviewer** has a new context, edits nothing, and is a new agent in each round. Refer to [REVIEW.md](REVIEW.md).
-- One **polish** agent for each chapter does step 8.
 
 The coordinator starts each agent with its brief (refer to [Briefs](#briefs)). It does not wait for a group of agents: each chapter goes to its next step when its agent finishes.
 
-The roles are a default. The coordinator can also take the writer, animator and polish roles, and a project can join or split roles. With more than 3 chapters, the coordinator does not animate: it gives each chapter to an animator, and it acts on each report before other work. One rule does not change: a reviewer has a new context and does not edit. If you cannot start other agents, do each role in turn, but start each review with no memory of the work: read only what the reviewer reads.
+The roles are a default. The coordinator can also take the writer and animator roles, and a project can join or split roles. With more than 3 chapters, the coordinator does not animate: it gives each chapter to an animator, and it acts on each report before other work. One rule does not change: a reviewer has a new context and does not edit. If you cannot start other agents, do each role in turn, but start each review with no memory of the work: read only what the reviewer reads.
 
 ## The commands
 
@@ -94,7 +93,7 @@ Follow [The text review](REVIEW.md#the-text-review). **Exit**: `PASS`, or findin
 
 **Role**: one animator for each chapter, in parallel. A chapter starts when the text review gives no finding on it, also when other chapters are still in step 3. Do not animate a paragraph before its text passes: a finding on it deletes the functions. **Reads**: this step, its chapter module, `aula timeline <project> <chapter>`, the storyboard header, RULES.md (Pictures), the project guide and the kit, the timing rules ([Timing on spoken words](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#timing-on-spoken-words) and [Run times](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md#run-times)), and the type declarations of `@beff/aula`. `grep -r` the package folder in the `node_modules` of the repository (`node_modules/@beff/aula/`, also when it is a link) for the names and signatures: `engine.d.ts` has the mobjects, the animations and the scene `s`, and `manim.d.ts` lists the names of `m`. In a link to a source checkout of aula, they are `src/engine.ts` and `src/manim.ts`. Do not read all of the Chapters and API pages. **Edits**: the function of each open move of its chapter.
 
-Before the animators start, the coordinator makes one function for each recurring object of the storyboard header, in a module of the project or in the kit. Each chapter, and the recap, draws the object with that function, so that it looks the same in each chapter (Storyboards 5). An animator does not draw a recurring object again in its own way.
+Before the animators start, the coordinator makes one kit function for each recurring object of the storyboard header. No animator starts before each of these functions exists. Each chapter, and the recap, draws the object with that function, so that it looks the same in each chapter (Storyboards 5). An animator does not draw a recurring object again in its own way.
 
 1. Give each ``show`note` `` its function: ``show`note`((s) => { … })``. The function makes the picture that the note says, and nothing more.
 2. The frame is approximately 14.2 units wide and 8 units high, with the origin at the center. The chapter heading docks at the top left: keep the picture below it. Objects for the whole chapter go before the `return [` of `rows`. An object that one move makes and a later move uses is a `let` before `return [`.
@@ -114,13 +113,13 @@ When each chapter passed this step, one more new reviewer reviews the whole vide
 
 ## Step 7: apply the picture findings
 
-**Role**: the animator of the chapter. As in step 5. When a finding adds an object or changes what a move shows, change the note of that move in the same edit, so that the note says what the picture shows. Do not change the narration. When no word of the narration changes, step 2 does not run again. **Exit**: step 6 again, for the changed chapters only, with the [later-round brief](#briefs).
+**Role**: the animator of the chapter. As in step 5. A finding names one move, but its rule applies to the full chapter: find each move of the chapter that breaks the same rule, and fix it in the same edit. When a finding adds an object or changes what a move shows, change the note of that move in the same edit, so that the note says what the picture shows. Do not change the narration. When no word of the narration changes, step 2 does not run again. **Exit**: step 6 again, for the changed chapters only, with the [later-round brief](#briefs).
 
 ## Step 8: polish
 
-**Role**: one polish agent for each chapter, as soon as the review of its chapter ends, one round. **Reads**: the polish findings, and the stills and motion sheets of its chapter (`aula preview <project> <folder> <chapter>`). **Edits**: the functions of its chapter.
+**Role**: the animator of the chapter, as soon as the review of its chapter ends, one round. **Reads**: the polish findings, and the stills and motion sheets of its chapter (`aula preview <project> <folder> <chapter>`). **Edits**: the functions of its chapter.
 
-The polish agent fixes small, local defects: motion timing, leftovers, overlaps, a label that does not fit. It adds no object and does not change what a move shows. It reads the sheets, because the checks do not find each collision. It adds no ideas. It does not change the narration, the notes, other chapters or the kit. It reports a problem that needs a larger change, and does not fix it. It previews its chapter again and looks at the new sheets. Polish needs no new review. **Exit**: the chapter has no defect that is cheap to fix, and `aula preview` of the chapter has no findings.
+The animator fixes only the polish findings that it gets: small, local defects, for example motion timing, leftovers, overlaps, a label that does not fit. It adds no object and does not change what a move shows. It adds no ideas. It does not change the narration, the notes, other chapters or the kit. It reports a problem that needs a larger change, and does not fix it. Then it runs one preview of its chapter and looks at the new sheets, because the checks do not find each collision. Polish needs no new review. **Exit**: each polish finding is fixed or reported, and `aula preview` of the chapter has no findings.
 
 ## Step 9: watch
 
@@ -144,11 +143,11 @@ Copy the brief of the role. Put the names in place of `<project>`, `<chapter>`, 
 
 **Animator** (step 5):
 
-> You animate chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 5 of SKILL.md and only what it lists, then do step 5. For names and signatures, `grep -r` the type declarations in `node_modules/@beff/aula/` (step 5 gives the files). Draw the recurring objects with the functions of `<module>`. Edit only the functions of the open moves in `<file>`. Preview into `<folder>`. Do not hide an object from the checks (Pictures 13). `preview` runs `check`: do not run `aula check` before it. Report when the preview has no findings and you looked at the sheets.
+> You animate chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 5 of SKILL.md and only what it lists, then do step 5. For names and signatures, `grep -r` the type declarations in `node_modules/@beff/aula/` (step 5 gives the files). Draw the recurring objects with their kit functions: `<functions>`. Edit only the functions of the open moves in `<file>`. Preview into `<folder>`. Do not hide an object from the checks (Pictures 13). `preview` runs `check`: do not run `aula check` before it. Report when the preview has no findings and you looked at the sheets.
 
 **Picture reviewer** (step 6):
 
-> You review the pictures of chapter `<chapter>` of the aula video `<project>`. You edit nothing. Read REVIEW.md and RULES.md. Run `aula preview <project> <folder> <chapter>`. Look at its contact sheets first, with no narration. Then read `moves.md` and `aula timeline <project> <chapter>`. Do not open the chapter modules. Follow "The picture review" of REVIEW.md. Give no blocking finding, or the findings, each blocking or polish.
+> You review the pictures of chapter `<chapter>` of the aula video `<project>`. You edit nothing. Read REVIEW.md and RULES.md. Run `aula preview <project> <folder> <chapter>`. Look at its contact sheets first, with no narration. Then read `moves.md` and `aula timeline <project> <chapter>`. Do not open the chapter modules. Follow "The picture review" of REVIEW.md. Give no blocking finding, or the findings, each blocking or polish. List each polish defect that is cheap to fix, as a polish finding.
 
 **Picture reviewer, later round** (step 6 again): the same brief, and add: "The blocking findings of the earlier round are: `<findings>`. Say for each if it is fixed."
 
@@ -156,11 +155,11 @@ For the review of the whole video, use the same brief with "the whole video" in 
 
 **Animator, findings** (step 7):
 
-> You apply the picture findings of chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 7 of SKILL.md and do it. The blocking findings are: `<findings>`. Do only these. Polish findings wait for step 8. Change the note of each move whose picture changes, in the same edit. Do not change the words of a `say`. Edit only `<file>`. Preview into `<folder>` and look at the sheets. Do not hide an object from the checks (Pictures 13). `preview` runs `check`: do not run `aula check` before it. Report when the preview has no findings.
+> You apply the picture findings of chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 7 of SKILL.md and do it. The blocking findings are: `<findings>`. Do only these, but apply the rule of each finding to each move of the chapter. Polish findings wait for step 8. Change the note of each move whose picture changes, in the same edit. Do not change the words of a `say`. Edit only `<file>`. Preview into `<folder>` and look at the sheets. Do not hide an object from the checks (Pictures 13). `preview` runs `check`: do not run `aula check` before it. Report when the preview has no findings.
 
-**Polish** (step 8):
+**Animator, polish** (step 8, to the same animator):
 
-> You polish chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 8 of SKILL.md and do it. The polish findings are: `<findings>`. Run `aula preview <project> <folder> <chapter>` and look at the stills and the motion sheets. `preview` runs `check`: do not run `aula check` before it. Edit only the functions in `<file>`. Report a problem that needs a larger change, and do not fix it. Do not hide an object from the checks (Pictures 13). Report when the preview has no findings.
+> The review of chapter `<chapter>` ended. Read step 8 of SKILL.md and do it. The polish findings are: `<findings>`. Fix only these, in the functions of `<file>`. Report a problem that needs a larger change, and do not fix it. Then run one `aula preview <project> <folder> <chapter>` and look at the stills and the motion sheets. Do not hide an object from the checks (Pictures 13). Report when the preview has no findings.
 
 ## Where a finding goes
 
