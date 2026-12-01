@@ -12,7 +12,7 @@ import { Capabilities } from "@beff/diy";
 import type { SpawnCapability } from "./capabilities.ts";
 import { render } from "./generated/aula-render.js";
 import { createRender } from "./render.ts";
-import { paragraphWindow, stillsOf } from "@beff/aula-project";
+import { paragraphWindow, pictureGroups, stillsOf } from "@beff/aula-project";
 
 const capabilities = Capabilities.create<SpawnCapability>({ spawn });
 
@@ -132,8 +132,7 @@ test("a still has the pixels of the Lottie frame of its move", { timeout: 60_000
   await createRender(capabilities, "node").pictures({
     lottie,
     out,
-    window: [0, drawn.value.frames],
-    stills,
+    groups: pictureGroups([0, drawn.value.frames], stills),
   });
   const player = render.Player.parse(await fs.readFile(lottie));
   expect(stills.map((s) => s.note)).toEqual(["a square fades in", "a circle fades in"]);

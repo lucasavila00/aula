@@ -1,5 +1,5 @@
-// The app's build: one object over the workspace's projects and the narrator. A video is built
-// in the page while it plays, and the player watches the state of its build.
+// The video build of the web app: one object over the workspace's projects and the narrator. A
+// video is built while it plays, and the player watches the state of its build.
 //
 // A watch loads the workspace fresh (the project modules, bundled from the files, so
 // edits show), then narrates one cue at a time, in the order of a queue of chapters: from the
@@ -33,18 +33,27 @@ import type { Diagnostic } from "@beff/aula/text";
 import {
   joinChapter,
   type NarratedChapter,
+  narrateCue,
   type Narrator,
   type ScriptCue,
   type Speech,
+  type SpeechStoreCapability,
+  storedSpeeches,
   timeChapter,
   type Timing,
 } from "@beff/aula-narration";
 import type { Narration } from "@beff/aula/text";
 
-import type { BuildLike, BuildWatcher, LottieAnimation, NarratorCapability } from "../capabilities.ts";
-import type { BuildState, BuiltChapter, TimelineChapter } from "../types.ts";
-import { narrateCue, type SpeechStoreCapability, storedSpeeches } from "./narration.ts";
-import type { LocalProject } from "@beff/aula-project";
+import type {
+  BuildLike,
+  BuildState,
+  BuildWatcher,
+  BuiltChapter,
+  LottieAnimation,
+  NarratorCapability,
+  TimelineChapter,
+} from "./video-types.ts";
+import type { LocalProject } from "./workspace.ts";
 
 /** The build draws a chapter after a cue only when its published part ends less than this many
  * seconds after the player's position. */

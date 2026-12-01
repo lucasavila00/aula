@@ -23,8 +23,8 @@
 import type { Capabilities } from "@beff/diy";
 import type { Diagnostic } from "@beff/aula/text";
 
-import type { BuildState, BuiltChapter, TimelineChapter } from "./types.ts";
-import type { AudioCapability, BuildCapability, LottieAnimation, Sound, Voice } from "./capabilities.ts";
+import type { BuildCapability, BuildState, BuiltChapter, LottieAnimation, TimelineChapter } from "@beff/aula-project";
+import type { AudioCapability, Sound, Voice } from "./capabilities.ts";
 import { chapterAt } from "./timeline.ts";
 
 /** Seconds between scheduling and the first sample, so no chapter starts late. */

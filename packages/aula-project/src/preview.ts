@@ -69,6 +69,31 @@ export function pictureStills(
   return { window, stills };
 }
 
+/** One folder of review pictures: a picture at each tile's frame, named `<name>.png`, and the
+ * contact sheets `sheet-NN.png` that tile them `cols`×`rows`. */
+export interface TileGroup {
+  folder: string;
+  cols: number;
+  rows: number;
+  tiles: { name: string; frame: number }[];
+}
+
+/** The picture folders of a chapter: `stills/`, a still at the frame of each move, and `motion/`,
+ * a motion still each half second of the frames `[from, to)` of `window` (frame
+ * `floor(k × FPS / 2)`, named by its chapter second). Move stills miss defects mid-motion and the
+ * final state, so reviews also look at the motion stills. */
+export function pictureGroups(window: readonly [number, number], stills: readonly Still[]): TileGroup[] {
+  const [from, to] = window;
+  const motion: { name: string; frame: number }[] = [];
+  for (let k = Math.ceil((from * 2) / FPS); Math.floor((k * FPS) / 2) < to; k++) {
+    motion.push({ name: `t${(k / 2).toFixed(1).padStart(5, "0")}s`, frame: Math.floor((k * FPS) / 2) });
+  }
+  return [
+    { folder: "stills", cols: 3, rows: 3, tiles: stills.map((s) => ({ name: s.name, frame: s.frame })) },
+    { folder: "motion", cols: 4, rows: 4, tiles: motion },
+  ];
+}
+
 /** The text of `moves.md`: one line for each still, with its place, its second and its note. */
 export function movesMarkdown(stills: readonly Still[]): string {
   return stills
