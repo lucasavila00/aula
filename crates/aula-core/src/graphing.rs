@@ -71,16 +71,34 @@ impl Mob {
         self.clone()
     }
 
-    /// Manim's `points`: the node's own curves as `[a0, h0, h1, a1]`, one after another.
+    /// Manim's `points`: the node's own curves as `[a0, h0, h1, a1]`, one after another. A
+    /// closed subpath without curves (from [`Mob::set_points`] of one point) is that point.
     pub fn points(&self) -> Vec<P> {
-        self.bezier_tuples().into_iter().flatten().collect()
+        let n = self.node();
+        n.path
+            .subpaths
+            .iter()
+            .flat_map(|s| {
+                if s.curves.is_empty() && s.closed {
+                    vec![s.start]
+                } else {
+                    s.tuples().flatten().collect()
+                }
+            })
+            .collect()
     }
 
     /// Manim `set_points(points)`: the node's own path from control points, four for each
     /// curve (`[a0, h0, h1, a1]`). A curve that does not start where the last one ended
     /// starts a new subpath; a subpath that ends at its start is closed. The style stays.
-    /// None when the count is not a multiple of 4.
+    /// One point is a path of that point and no curves (Manim's `VectorizedPoint`). None
+    /// when the count is not 1 or a multiple of 4.
     pub fn set_points(&self, points: &[P]) -> Option<Mob> {
+        if let [p] = points {
+            self.node_mut().path =
+                Path::single(Subpath { start: *p, curves: vec![], closed: true });
+            return Some(self.clone());
+        }
         if !points.len().is_multiple_of(4) {
             return None;
         }
@@ -114,7 +132,8 @@ mod points_tests {
         b.set_points(&a.points()).unwrap();
         assert!(b.is_closed() && (b.width() - 2.0).abs() < 1e-9);
         assert_eq!(b.stroke_width(), 4.0);
-        assert!(b.set_points(&[[0.0, 0.0]]).is_none());
+        assert_eq!(b.set_points(&[[1.0, 2.0]]).unwrap().points(), vec![[1.0, 2.0]]);
+        assert!(b.set_points(&[[0.0, 0.0], [1.0, 1.0]]).is_none());
     }
 }
 

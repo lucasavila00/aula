@@ -316,7 +316,7 @@ interface engine {
   rectangle: func(width: f64, height: f64) -> result<mobject, diagnostic>;
   rounded-rectangle: func(width: f64, height: f64, radius: f64) -> result<mobject, diagnostic>;
   square: func(side: f64) -> result<mobject, diagnostic>;
-  arc: func(radius: f64, start-angle: f64, angle: f64) -> result<mobject, diagnostic>;
+  arc: func(radius: f64, start-angle: f64, angle: f64, num-components: u32) -> result<mobject, diagnostic>;
   circle: func(radius: f64) -> result<mobject, diagnostic>;
   dot: func(p: point, radius: f64, color: color) -> result<mobject, diagnostic>;
   ellipse: func(width: f64, height: f64) -> result<mobject, diagnostic>;

@@ -404,12 +404,13 @@ impl Guest for Component {
     fn square(side: f64) -> Result<mobject::Handle, Diagnostic> {
         Ok(mobject::wrap(aula_core::shapes::square(num("Square", "sideLength", side)?)))
     }
-    fn arc(r: f64, start: f64, angle: f64) -> Result<mobject::Handle, Diagnostic> {
+    fn arc(r: f64, start: f64, angle: f64, n: u32) -> Result<mobject::Handle, Diagnostic> {
         let l = "Arc";
         Ok(mobject::wrap(aula_core::shapes::arc(
             num(l, "radius", r)?,
             num(l, "startAngle", start)?,
             num(l, "angle", angle)?,
+            n as usize,
         )))
     }
     fn circle(r: f64) -> Result<mobject::Handle, Diagnostic> {

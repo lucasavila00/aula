@@ -336,7 +336,7 @@ test("colours: setColor of the node only, gradients, fadeTo, getColor, interpola
       "mixed": "#800080",
       "own": [
         "#00FF00",
-        "#FFFFFF",
+        "#FC6255",
       ],
       "radial": [
         "#FFFFFF",
@@ -443,7 +443,7 @@ test("become with matchHeight and matchCenter, matchPoints, and set", () => {
       ],
       "kept": [
         "#FF0000",
-        16,
+        32,
       ],
       "sized": [
         4,

@@ -261,11 +261,12 @@ function polygonTip(vertices: readonly Point[], o: TipOptions, fill: number, str
   const t = new ArrowTipMobject(pathNode(corners(vertices)));
   return styled(t, { fillOpacity: fill, strokeWidth: stroke, ...o });
 }
-/** A triangle tip that points left before it is placed (Manim `ArrowTriangleTip`). */
+/** A triangle tip that points left before it is placed (Manim `ArrowTriangleTip`). Alone, it is
+ * blue, as Manim's `Triangle`; on a path, it takes the colour of the path. */
 export function ArrowTriangleTip(opts: TipOptions = {}): ArrowTipMobject {
   const { fillOpacity = 0, strokeWidth = 3, length = 0.35, width = 0.35, startAngle = PI, ...style } = opts;
   const [vs] = regularVertices(3, 1, startAngle);
-  const t = polygonTip([...vs, vs[0] ?? ORIGIN], style, fillOpacity, strokeWidth);
+  const t = polygonTip([...vs, vs[0] ?? ORIGIN], { color: BLUE, ...style }, fillOpacity, strokeWidth);
   return t.stretchToFitWidth(length).stretchToFitHeight(width);
 }
 export function ArrowTriangleFilledTip(opts: TipOptions = {}): ArrowTipMobject {
@@ -275,7 +276,7 @@ export function ArrowTriangleFilledTip(opts: TipOptions = {}): ArrowTipMobject {
 export function ArrowCircleTip(opts: TipOptions = {}): ArrowTipMobject {
   const { fillOpacity = 0, strokeWidth = 3, length = 0.35, startAngle: _ = PI, ...style } = opts;
   const t = new ArrowTipMobject(engine.circle(1));
-  styled(t, { fillOpacity, strokeWidth, ...style });
+  styled(t, { color: RED, fillOpacity, strokeWidth, ...style });
   return t.stretchToFitWidth(length).stretchToFitHeight(length);
 }
 export function ArrowCircleFilledTip(opts: TipOptions = {}): ArrowTipMobject {
@@ -416,11 +417,22 @@ export class TipableVMobjectMobject extends Mobject {
   /** Moves the end of the path (or its start) to the base of `tip` (Manim
    * `reset_endpoints_based_on_tip`). */
   resetEndpointsBasedOnTip(tip: ArrowTipMobject, atStart: boolean): this {
+    if (!(this instanceof ArrowMobject)) {
+      // Manim's put_start_and_end_on: the whole family scales and turns about the start, so a
+      // tip that is already on keeps its tip point and turns with the path.
+      const [start, end] = [this.getStart(), this.getEnd()];
+      if (same(start, end, 0)) return this;
+      const [s1, e1] = atStart ? [tip.base, end] : [start, tip.base];
+      const [v0, v1] = [sub(end, start), sub(e1, s1)];
+      return this.scale(norm(v1) / norm(v0), { aboutPoint: start })
+        .rotate(angleOf(v1) - angleOf(v0), { aboutPoint: start })
+        .shift(sub(s1, start));
+    }
+    // An arrow's scale keeps its tips (Manim `Arrow.scale`): only the own path moves.
     const ps = this.getPoints();
     const [start, end] = [ps[0], ps.at(-1)];
     if (start === undefined || end === undefined || same(start, end, 0)) return this;
     const [s1, e1] = atStart ? [tip.base, end] : [start, tip.base];
-    // Only the own path moves: rotated and scaled about its start, as Manim's put_start_and_end_on.
     const [v0, v1] = [sub(end, start), sub(e1, s1)];
     const k = norm(v1) / norm(v0);
     const turn = angleOf(v1) - angleOf(v0);
@@ -500,20 +512,6 @@ function tipable<T extends TipableVMobjectMobject>(m: T, opts: TipableOptions): 
 
 // --- arcs ------------------------------------------------------------------------------
 
-/** The points of Manim's arc: `numComponents` anchors on the unit circle, from `startAngle`. */
-function arcPoints(startAngle: number, angle: number, numComponents: number): Point[] {
-  const n = Math.max(2, Math.round(numComponents));
-  const anchors = Array.from({ length: n }, (_, i): Point => {
-    const a = startAngle + (angle * i) / (n - 1);
-    return [Math.cos(a), Math.sin(a)];
-  });
-  const k = (4 / 3) * Math.tan(angle / (n - 1) / 4);
-  return anchors.slice(1).flatMap((b, i) => {
-    const a = anchors[i] ?? b;
-    return [a, add(a, mul([-a[1], a[0]], k)), sub(b, mul([-b[1], b[0]], k)), b];
-  });
-}
-
 /** An arc: Manim's `Arc`, with its centre methods. */
 export class ArcMobject extends TipableVMobjectMobject {
   /** The centre of the circle of the first curve (Manim `get_arc_center`), or the origin when
@@ -550,9 +548,8 @@ export type ArcOptions = TipableOptions & {
 /** An arc of `radius` about `arcCenter`, counter-clockwise from `startAngle` by `angle`. */
 export function Arc(opts: ArcOptions = {}): ArcMobject {
   const { radius = 1, startAngle = 0, angle = TAU / 4, numComponents = 9, arcCenter = ORIGIN, ...rest } = opts;
-  const m = new ArcMobject(engine.arc(1, startAngle, angle));
-  m.setPoints(arcPoints(startAngle, angle, numComponents).map((p) => add(mul(p, radius), arcCenter)));
-  return tipable(m, rest);
+  const m = new ArcMobject(engine.arc(radius, startAngle, angle, Math.max(2, Math.round(numComponents))));
+  return tipable(m.shift(arcCenter), rest);
 }
 
 /** The options of ArcBetweenPoints (Manim's keyword arguments). */
@@ -638,7 +635,7 @@ function circleThrough(p1: Point, p2: Point, p3: Point, opts: StyleOptions): Cir
 /** A circle of `radius` (Manim `Circle`). */
 export function Circle(opts: StyleOptions & { radius?: number } = {}): CircleMobject {
   const { radius = 1, ...style } = opts;
-  return styled(new CircleMobject(engine.circle(radius)), style);
+  return styled(new CircleMobject(engine.circle(radius)), { color: RED, ...style });
 }
 /** The circle through three points (Manim `Circle.from_three_points`). */
 Circle.fromThreePoints = (p1: Point, p2: Point, p3: Point, opts: StyleOptions = {}): CircleMobject =>
@@ -669,7 +666,7 @@ export function LabeledDot(
 }
 export function Ellipse(opts: StyleOptions & { width?: number; height?: number } = {}): CircleMobject {
   const { width = 2, height = 1, ...style } = opts;
-  return styled(new CircleMobject(engine.ellipse(width, height)), style);
+  return styled(new CircleMobject(engine.ellipse(width, height)), { color: RED, ...style });
 }
 /** The options of AnnularSector (Manim's keyword arguments). */
 export type AnnularSectorOptions = StyleOptions & {
@@ -697,12 +694,9 @@ export function Annulus(
   opts: StyleOptions & { innerRadius?: number; outerRadius?: number; arcCenter?: Point } = {},
 ): CircleMobject {
   const { innerRadius = 1, outerRadius = 2, arcCenter = ORIGIN, ...style } = opts;
-  const outer = arcPoints(0, TAU, 9).map((p) => mul(p, outerRadius));
-  const inner = arcPoints(0, TAU, 9)
-    .map((p) => mul(p, innerRadius))
-    .toReversed();
   const m = new CircleMobject(engine.circle(outerRadius));
-  m.setPoints([...outer, ...inner]);
+  const inner = new CircleMobject(engine.circle(innerRadius)).getPoints().toReversed();
+  m.setPoints([...m.getPoints(), ...inner]);
   styled(m, { fillOpacity: 1, strokeWidth: 0, color: WHITE });
   return styled(m, style).shift(arcCenter);
 }
@@ -1020,7 +1014,11 @@ function makeArrow<T extends ArrowMobject>(
   if (!plain) {
     m.addTip(endShape === undefined ? {} : { tipShape: endShape });
     if (double) m.addTip({ atStart: true, ...(tipShapeStart === undefined ? {} : { tipShape: tipShapeStart }) });
-    setOwnStrokeWidth(m, Math.min(strokeWidth, maxStrokeWidthToLengthRatio * m.getLength()));
+    // Manim sets the width from the length with the tips on; a DoubleArrow sets it again in
+    // `Arrow.scale`, from the shaft between its tips.
+    const ps = m.getPoints();
+    const length = double ? norm(sub(ps.at(-1) ?? ORIGIN, ps[0] ?? ORIGIN)) : m.getLength();
+    setOwnStrokeWidth(m, Math.min(strokeWidth, maxStrokeWidthToLengthRatio * length));
   }
   return styled(m, style);
 }
@@ -1247,12 +1245,12 @@ export function Polygram(...args: (readonly Point[] | StyleOptions)[]): Polygram
   const first = groups[0] ?? [];
   const m = new PolygramMobject(engine.polygon([...first]));
   if (groups.length > 1) m.setPoints(groups.flatMap(closedRing));
-  return styled(m, style);
+  return styled(m, { color: BLUE, ...style });
 }
 /** `Polygon(...vertices, opts)`: the vertices are points or arrays of points. */
 export function Polygon(...args: (Points | StyleOptions)[]): PolygramMobject {
   const [vertices, style] = split<Points, StyleOptions>(args);
-  return styled(new PolygramMobject(engine.polygon(flatPoints(vertices))), style);
+  return styled(new PolygramMobject(engine.polygon(flatPoints(vertices))), { color: BLUE, ...style });
 }
 /** The vertex groups of a regular star polygon {numVertices/density} (Manim `RegularPolygram`). */
 function regularGroups(numVertices: number, density: number, radius: number, startAngle?: number): Point[][] {
@@ -1291,7 +1289,7 @@ export function RegularPolygon(
   if (radius !== undefined || startAngle !== undefined) {
     m.setPoints(closedRing(regularVertices(n, radius ?? 1, startAngle)[0]));
   }
-  return styled(m, style);
+  return styled(m, { color: BLUE, ...style });
 }
 export function Triangle(opts: StyleOptions & { radius?: number; startAngle?: number } = {}): PolygramMobject {
   const { radius, startAngle, ...style } = opts;
@@ -1299,7 +1297,7 @@ export function Triangle(opts: StyleOptions & { radius?: number; startAngle?: nu
   if (radius !== undefined || startAngle !== undefined) {
     m.setPoints(closedRing(regularVertices(3, radius ?? 1, startAngle)[0]));
   }
-  return styled(m, style);
+  return styled(m, { color: BLUE, ...style });
 }
 /** The options of Star (Manim's keyword arguments). */
 export type StarOptions = StyleOptions & {
@@ -1324,7 +1322,7 @@ export function Star(n = 5, opts: StarOptions = {}): PolygramMobject {
   const [ins] = regularVertices(n, inner, s + innerAngle);
   const m = new PolygramMobject(engine.star(n, outerRadius));
   m.setPoints(closedRing(outs.flatMap((o, i) => [o, ins[i] ?? o])));
-  return styled(m, style);
+  return styled(m, { color: BLUE, ...style });
 }
 
 /** The options of Rectangle (Manim's keyword arguments). */
