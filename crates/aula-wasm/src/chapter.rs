@@ -100,6 +100,7 @@ impl GuestChapter for ChapterRes {
         name: String,
         fps: f64,
         lint: bool,
+        partial: bool,
         text: Option<ChapterText>,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         let meta = Meta::parse(&meta).map_err(|e| {
@@ -120,7 +121,7 @@ impl GuestChapter for ChapterRes {
         }
         let fps = num("render", "fps", fps)?;
         let recording = Rc::new(RefCell::new(Recording::default()));
-        let options = Options { fps, lint, text: text.map(chapter_text) };
+        let options = Options { fps, lint, text: text.map(chapter_text), partial };
         let sink = Box::new(Recorder(recording.clone()));
         let chapter = Chapter::new(&meta, index, theme(t)?, options, Some(sink))
             .map_err(|d| diagnostic(&d))?;
@@ -256,6 +257,10 @@ impl GuestChapter for ChapterRes {
 
     fn frames(&self) -> u32 {
         self.recording.borrow().frames() as u32
+    }
+
+    fn narrated_paragraphs(&self) -> u32 {
+        self.inner.borrow().narrated_paragraphs() as u32
     }
 
     fn chapter_seconds(&self) -> f64 {

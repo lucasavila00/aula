@@ -10,7 +10,7 @@ describe("timeline", () => {
   });
 
   test("the chapter at a second", () => {
-    const chapters = [0, 3, 5].map((start) => ({ title: "", start, ready: true }));
+    const chapters = [0, 3, 5].map((start) => ({ title: "", start, ready: true, narrated: 0, complete: true }));
     expect(chapterAt(chapters, 0)).toBe(0);
     expect(chapterAt(chapters, 4)).toBe(1);
     expect(chapterAt(chapters, 99)).toBe(2);

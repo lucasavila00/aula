@@ -52,7 +52,11 @@ export const FRAME_WIDTH: number = C.frameWidth;
 export const FRAME_HEIGHT: number = C.frameHeight;
 export const WHITE: Color = C.white;
 export const BLACK: Color = C.black;
-export const YELLOW: Color = C.yellow;
+/** Manim's `YELLOW` (`YELLOW_C`). */
+export const YELLOW: Color = "#F7D96F";
+/** Manim's `PURE_YELLOW`: the default colour of `Indicate`, `Flash`, `Circumscribe` and
+ * `SurroundingRectangle`. */
+export const PURE_YELLOW: Color = C.yellow;
 export const PI = Math.PI;
 export const TAU = 2 * Math.PI;
 export const DEGREES = Math.PI / 180;
@@ -83,14 +87,63 @@ function rateFunc(f: RateFunc): RawRate {
   return name === undefined ? { tag: "custom", val: register(f) } : { tag: "named", val: name };
 }
 
+/** `f` on 0..1; 0 below and 1 above (Manim's `unit_interval`). */
+function unitInterval(t: number, f: (t: number) => number): number {
+  return t < 0 ? 0 : t > 1 ? 1 : f(t);
+}
+/** `f` on 0..1; 0 outside (Manim's `zero`). */
+function zeroOutside(t: number, f: (t: number) => number): number {
+  return t < 0 || t > 1 ? 0 : f(t);
+}
+function sigmoidOf(x: number): number {
+  return 1 / (1 + Math.exp(-x));
+}
+/** Manim's `smooth(t, inflection)`, for an inflection that is not the engine's 10. */
+function smoothWith(t: number, inflection: number): number {
+  return unitInterval(t, (u) => {
+    const error = sigmoidOf(-inflection / 2);
+    return Math.min(Math.max((sigmoidOf(inflection * (u - 0.5)) - error) / (1 - 2 * error), 0), 1);
+  });
+}
+
 export const linear: RateFunc = builtin("linear");
-export const smooth: RateFunc = builtin("smooth");
-export const rushInto: RateFunc = builtin("rush-into");
-export const rushFrom: RateFunc = builtin("rush-from");
+/** Slow at the start and the end (Manim `smooth`). The engine runs the default inflection 10. */
+export function smooth(t: number, inflection = 10): number {
+  return inflection === 10 ? engine.rateAt("smooth", t) : smoothWith(t, inflection);
+}
+rateNames.set(smooth, "smooth");
+/** Manim `rush_into`: the first half of `smooth`, stretched. */
+export function rushInto(t: number, inflection = 10): number {
+  return inflection === 10 ? engine.rateAt("rush-into", t) : unitInterval(t, (u) => 2 * smoothWith(u / 2, inflection));
+}
+rateNames.set(rushInto, "rush-into");
+/** Manim `rush_from`: the second half of `smooth`, stretched. */
+export function rushFrom(t: number, inflection = 10): number {
+  return inflection === 10
+    ? engine.rateAt("rush-from", t)
+    : unitInterval(t, (u) => 2 * smoothWith(u / 2 + 0.5, inflection) - 1);
+}
+rateNames.set(rushFrom, "rush-from");
 export const slowInto: RateFunc = builtin("slow-into");
 export const doubleSmooth: RateFunc = builtin("double-smooth");
-export const thereAndBack: RateFunc = builtin("there-and-back");
-export const thereAndBackWithPause: RateFunc = builtin("there-and-back-with-pause");
+/** Manim `there_and_back`: `smooth` to 1 at the middle, then back to 0. */
+export function thereAndBack(t: number, inflection = 10): number {
+  return inflection === 10
+    ? engine.rateAt("there-and-back", t)
+    : zeroOutside(t, (u) => smoothWith(u < 0.5 ? 2 * u : 2 * (1 - u), inflection));
+}
+rateNames.set(thereAndBack, "there-and-back");
+/** Manim `there_and_back_with_pause`: there, a pause of `pauseRatio` of the time at 1, back. */
+export function thereAndBackWithPause(t: number, pauseRatio = 1 / 3): number {
+  if (pauseRatio === 1 / 3) return engine.rateAt("there-and-back-with-pause", t);
+  return zeroOutside(t, (u) => {
+    const a = 2 / (1 - pauseRatio);
+    if (u < 0.5 - pauseRatio / 2) return smoothWith(a * u, 10);
+    if (u < 0.5 + pauseRatio / 2) return 1;
+    return smoothWith(a - a * u, 10);
+  });
+}
+rateNames.set(thereAndBackWithPause, "there-and-back-with-pause");
 export const easeInSine: RateFunc = builtin("ease-in-sine");
 export const easeOutSine: RateFunc = builtin("ease-out-sine");
 export const easeInOutSine: RateFunc = builtin("ease-in-out-sine");
@@ -863,12 +916,12 @@ export function GrowArrow(arrow: Mobject, opts: AnimationOptions = {}): Animatio
   return anim("GrowArrow", () => engine.growArrow(raw(arrow)), opts);
 }
 /** Scales the mobject by `scaleFactor` and gives it `color`, then goes back (rate
- * `thereAndBack`). The default colour is Manim's `PURE_YELLOW`, `m.YELLOW`. */
+ * `thereAndBack`). The default colour is `m.PURE_YELLOW`, as in Manim. */
 export function Indicate(
   mobject: Mobject,
   opts: AnimationOptions & { scaleFactor?: number; color?: Color } = {},
 ): Animation {
-  const { scaleFactor = 1.2, color = YELLOW, ...rest } = opts;
+  const { scaleFactor = 1.2, color = PURE_YELLOW, ...rest } = opts;
   return anim("Indicate", () => engine.indicate(raw(mobject), scaleFactor, color), rest);
 }
 /** The shape of Circumscribe: `m.Rectangle` or `m.Circle`. */
@@ -899,7 +952,7 @@ export function Circumscribe(
     fadeOut = false,
     timeWidth = 0.3,
     buff = SMALL_BUFF,
-    color = YELLOW,
+    color = PURE_YELLOW,
     strokeWidth = 4,
     ...rest
   } = o;
@@ -931,7 +984,7 @@ export function Flash(pointOrMobject: Point | Mobject, opts: FlashOptions = {}):
     numLines = 12,
     flashRadius = 0.1,
     lineStrokeWidth = 3,
-    color = YELLOW,
+    color = PURE_YELLOW,
     timeWidth = 1,
     ...rest
   } = opts;
@@ -1488,7 +1541,7 @@ export function BackgroundRectangle(
   );
 }
 export function SurroundingRectangle(mobject: Mobject, opts: { color?: Color; buff?: number } = {}): Mobject {
-  return shape(() => engine.surroundingRectangle(raw(mobject), opts.color ?? YELLOW, opts.buff ?? SMALL_BUFF));
+  return shape(() => engine.surroundingRectangle(raw(mobject), opts.color ?? PURE_YELLOW, opts.buff ?? SMALL_BUFF));
 }
 /** The options of `putAtTip`, `getText` and `getTex` of a Brace. */
 export interface PutAtTipOptions {
@@ -2234,7 +2287,9 @@ function noteList(notes: Notes): { key: string; values: string[] }[] {
   return Object.entries(notes).map(([key, v]) => ({ key, values: typeof v === "string" ? [v] : [...v] }));
 }
 
-/** Gives the rows to the engine in order; with a scene, it runs each move after its `show`. */
+/** Gives the rows to the engine in order; with a scene, it runs each move after its `show`.
+ * With a scene, it stops at the first paragraph that the narration does not cover (a partial
+ * render): the moves after it do not run. */
 function write(
   handle: RawChapter,
   chapter: ChapterDefinition,
@@ -2243,10 +2298,14 @@ function write(
   scene?: Scene,
 ): void {
   const file = chapter.place.file;
+  const narrated = scene === undefined ? Infinity : handle.narratedParagraphs();
+  let paragraphs = 0;
   handle.header({ ...chapter.place, file: name }, chapter.heading, chapter.metaphor);
   for (const r of rows) {
     const at = placeIn(r.sites, file, name);
     if (r.kind === "paragraph") {
+      paragraphs += 1;
+      if (paragraphs > narrated) return;
       handle.paragraph(at, noteList(r.notes));
     } else if (r.kind === "say") {
       handle.say(at, r.text);
@@ -2344,6 +2403,8 @@ export interface Drawing {
   fps: number;
   /** Run every check and draw no frames. */
   lint: boolean;
+  /** Accept a narration of the first cues of the chapter only (`RenderOptions.partial`). */
+  partial: boolean;
 }
 
 /** A drawn chapter: its text, its problems and lint findings, and its Lottie. */
@@ -2378,22 +2439,34 @@ export function drawRows(chapter: ChapterDefinition, theme: Theme, slot: Chapter
     drawing.name,
     drawing.fps,
     drawing.lint,
+    drawing.partial,
     text,
   );
   const scene = new Scene(handle, chapter.place.file, slot.file);
   write(handle, chapter, rows, slot.file, scene);
+  // A prefix draws only the narrated paragraphs: the others have empty screens.
+  const prefix = handle.narratedParagraphs() < text.paragraphs.length;
   const run = finished(handle);
   run.diagnostics.push(
     ...takeCodeWarnings(chapter.place.file, slot.file),
     ...scene.warnings,
-    ...findings(rows, text, slot.number, slot.count, handle.screens()),
+    ...(prefix ? [] : findings(rows, text, slot.number, slot.count, handle.screens())),
   );
   return run;
 }
 
 /** Draws chapter 0: the title card while the title is spoken. */
 export function drawTitle(theme: Theme, drawing: Drawing): ChapterRun {
-  const handle = engine.Chapter.render(drawing.metaJson, theme, 0, drawing.name, drawing.fps, drawing.lint, undefined);
+  const handle = engine.Chapter.render(
+    drawing.metaJson,
+    theme,
+    0,
+    drawing.name,
+    drawing.fps,
+    drawing.lint,
+    drawing.partial,
+    undefined,
+  );
   handle.titleCard();
   return finished(handle);
 }
