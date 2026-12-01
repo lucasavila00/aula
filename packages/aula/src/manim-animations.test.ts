@@ -146,6 +146,25 @@ test("the ApplyMethod family morphs into a target that it makes when it begins",
   `);
 });
 
+test("ApplyComplexFunction moves the points in straight lines, as Manim CE 0.22.1 does (#328)", () => {
+  const lines = run((s, log) => {
+    const box = m.Square({ sideLength: 2, color: m.WHITE });
+    const probe = m.Dot();
+    const atAlpha = (alpha: number): void => {
+      if (Math.abs(alpha - 7 / 15) > 1e-9) return;
+      const first = box.getPoints()[0] ?? m.ORIGIN;
+      log(`alpha 7/15: first point [${first[0].toFixed(4)}, ${first[1].toFixed(4)}], width ${box.width.toFixed(4)}`);
+    };
+    s.play(
+      m.ApplyComplexFunction(([re, im]) => [-im, re], box),
+      m.UpdateFromAlphaFunc(probe, (_, alpha) => atAlpha(alpha), { rateFunc: m.linear }),
+      { runTime: 1 },
+    );
+  });
+  // Manim CE 0.22.1 at alpha 7/15: the first point is [0.16738092406936, 1], and the box is ±1.
+  expect(lines).toEqual(["alpha 7/15: first point [0.1674, 1.0000], width 2.0000"]);
+});
+
 test("movement, rotation, numbers and updater animations end where Manim CE ends", () => {
   const lines = run((s, log) => {
     const dot = m.Dot();
