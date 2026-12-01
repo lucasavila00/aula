@@ -118,12 +118,14 @@
       {
         "files": [
           "packages/aula-bundle/src/index.ts",
+          "packages/aula-app/src/narrator/tiny-voca-worker.ts",
           "packages/aula-app/src/narrator/worker.ts",
           "packages/aula-app/src/webaudio.ts",
           "packages/aula-cli-src/src/cli.ts",
           "packages/aula-cli-src/src/locks.ts",
           "packages/aula-cli-src/src/render-child.ts",
           "packages/aula-cli-src/src/web/server.ts",
+          "packages/dizione/index.ts",
           "packages/aula-web-pages/src/main.ts",
           "packages/aula/src/user-code.ts"
         ]
@@ -133,6 +135,7 @@
   "ignorePatterns": [
     "**/generated/**",
     "packages/aula-cli-src/web/app/**",
+    "packages/dizione/src/**",
     "crates/**"
   ],
   "overrides": [
@@ -229,6 +232,7 @@
         "packages/aula-web-node/src/**/*.ts",
         "packages/aula-web-pages/src/**/*.ts",
         "packages/aula-web-pages/bundle-videos.ts",
+        "packages/aula-app/src/narrator/tiny-voca-worker.ts",
         "packages/aula-app/src/narrator/worker.ts"
       ],
       "rules": {

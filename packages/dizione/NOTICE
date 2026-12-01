@@ -1,0 +1,18 @@
+dizione, the text front end of tiny-voca, in plain JavaScript.
+
+Copied from https://github.com/n4ze3m/tiny-voca at commit
+789f433e70ec782006f86a43f4b91a4a986dde3b:
+
+- src/*.js except src/gguf.js: js/dizione/*.js, with no change.
+- src/gguf.js: lines 1 to 71 of js/tiny-voca.js (the GGUF reader), with one
+  comment line added at the top.
+
+aula wrote index.ts and src/*.d.ts.
+
+Copyright Muhammed Nazeem. Licensed under the Apache License, Version 2.0
+(LICENSE).
+
+The phonemizer data is not in this package. It is in the file
+gguf/tiny-voca-js.gguf of https://huggingface.co/n4ze3m/tiny-voca (Apache-2.0).
+Its dictionary comes from the CMU Pronouncing Dictionary (BSD-2-Clause,
+Copyright (C) 1993-2015 Carnegie Mellon University).

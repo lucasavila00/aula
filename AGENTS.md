@@ -29,6 +29,10 @@
 - Check a change to one chapter with `aula check <folder> <chapter>` and `aula preview` stills. Build a whole video only when someone will watch it, or when an engine change affects every chapter.
 - Do not write wait or poll loops. Run a command in the foreground, or in the background and wait for its completion notice. The heavy lock makes heavy jobs wait.
 - Push and let CI run the test suites. Run tests locally to debug a failure.
+- Use few GitHub API calls. The account has 5,000 REST calls an hour, and every agent shares them. `gh run watch` and `gh pr checks --watch` poll every 3 seconds by default: always pass `--interval 60`, run one watch for each CI run, in the background, and wait for its completion notice. Do not run `gh pr checks`, `gh pr view` or `gh run list` again and again to see if something changed.
+- Push over SSH, with git: `git push git@github.com:lucasavila00/aula.git HEAD:<branch>`. SSH can push every file, `.github/workflows/` too, and it uses no API call.
+- If a `gh` call fails with "API rate limit exceeded", stop the `gh` calls until the reset time (`gh api rate_limit`) and do local work.
 - Add a changeset (`pnpm changeset`) to each PR that changes a published package.
 - Write issues and PR descriptions for a reader who does not know the conversation.
+- Before you open an issue, read [Known issues](docs/agents/known-issues.md). Do not report a limit that it lists.
 - Do not force push to `main` or rewrite its history.
