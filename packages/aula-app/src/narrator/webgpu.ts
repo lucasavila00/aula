@@ -33,7 +33,8 @@ export function workerNarrator(make: () => Worker): NarratorLike {
     // An error that the worker did not catch, or a worker that did not load: it stops.
     made.addEventListener("error", (event) => {
       made.terminate();
-      for (const request of waiting.values()) request.reject(new Error(`the narrator stopped: ${event.message || "its worker did not load"}`));
+      for (const request of waiting.values())
+        request.reject(new Error(`the narrator stopped: ${event.message || "its worker did not load"}`));
       waiting.clear();
       changed("");
       worker = null;

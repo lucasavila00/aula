@@ -273,7 +273,9 @@ test("a narrator error shows its message, and playback stops", async () => {
     const handle = await folder.getFileHandle("a-bank-in-two-columns.ts");
     const text = await (await handle.getFile()).text();
     const writable = await handle.createWritable();
-    await writable.write(text.replace(/heading: "A bank in two columns[^"]*"/, 'heading: "A bank in two columns, failed"'));
+    await writable.write(
+      text.replace(/heading: "A bank in two columns[^"]*"/, 'heading: "A bank in two columns, failed"'),
+    );
     await writable.close();
   });
   await expect(page.getByRole("alert")).toContainText("narration failed: the GPU device was lost", { timeout: 30_000 });

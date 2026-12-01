@@ -71,7 +71,8 @@ function output(outputs: unknown, name: string): unknown {
 }
 
 const STARTING = "Starting the narrator…";
-const STARTING_SLOW = "Starting the narrator… The first start takes longer: the browser prepares the model for the GPU.";
+const STARTING_SLOW =
+  "Starting the narrator… The first start takes longer: the browser prepares the model for the GPU.";
 
 async function load(): Promise<{ voice: Voice; infer: Infer; phonemize: Phonemize }> {
   status("Loading the narrator…");
