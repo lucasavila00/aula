@@ -38,32 +38,38 @@ export interface FilesModule {
   mount?(nav: HTMLElement, changed: () => void, fail: (message: string) => void): void;
 }
 
-/** One built chapter: its narration (a 16-bit mono PCM WAV file) and its Lottie animation. */
+/** One built chapter, or its first cues: its narration (a 16-bit mono PCM WAV file) and its
+ * Lottie animation. The Lottie can be longer than the WAV: a move that starts before the
+ * narrated end runs to its end. */
 export interface ChapterFiles {
   wav: ArrayBuffer;
   animation: LottieAnimation;
+  /** True when all the chapter's cues are in the files. */
+  complete: boolean;
 }
 
 /** The videos and the files of their built chapters. */
 export interface VideosLike {
   /** The videos to list; a Left has the error of the workspace's code. */
   list(): Promise<Either<string, Video[]>>;
-  /** Chapter `index` of video `slug`; waits while the build has not made it yet. Null when the
-   * build stopped before it (its progress has the error). */
+  /** Chapter `index` of video `slug`, as far as it is built; waits while the build has not made
+   * any of it yet. Null when the build stopped before it (its progress has the error). */
   chapter(slug: string, index: number): Promise<ChapterFiles | null>;
 }
 export type VideosCapability = Capability<"videos", VideosLike>;
 
 /** The build of a video, which runs while the video plays. */
 export interface BuildLike {
-  /** Starts the build of `slug`, unless one runs. */
+  /** Starts the build of `slug`, unless one runs. The builds of other videos stop after their
+   * current cue: the narrator speaks for the video being watched. */
   watch(slug: string): Promise<void>;
   /** The viewer sought to video second `seconds`: the build makes that chapter next. */
   seek(slug: string, seconds: number): Promise<void>;
   /** The timeline, the status line, the error and the last change (a "changed" event) of the
    * build of `slug`. The player asks also after the build ends: after a change, the build
-   * makes the changed chapters again. */
-  progress(slug: string): Promise<Progress>;
+   * makes the changed chapters again. `position` is the player's video second: the build draws
+   * a chapter after each cue only near it. */
+  progress(slug: string, position: number): Promise<Progress>;
 }
 export type BuildCapability = Capability<"build", BuildLike>;
 

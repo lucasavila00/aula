@@ -2014,7 +2014,9 @@ function noteList(notes: Notes): { key: string; values: string[] }[] {
   return Object.entries(notes).map(([key, v]) => ({ key, values: typeof v === "string" ? [v] : [...v] }));
 }
 
-/** Gives the rows to the engine in order; with a scene, it runs each move after its `show`. */
+/** Gives the rows to the engine in order; with a scene, it runs each move after its `show`.
+ * With a scene, it stops at the first paragraph that the narration does not cover (a partial
+ * render): the moves after it do not run. */
 function write(
   handle: RawChapter,
   chapter: ChapterDefinition,
@@ -2023,10 +2025,14 @@ function write(
   scene?: Scene,
 ): void {
   const file = chapter.place.file;
+  const narrated = scene === undefined ? Infinity : handle.narratedParagraphs();
+  let paragraphs = 0;
   handle.header({ ...chapter.place, file: name }, chapter.heading, chapter.metaphor);
   for (const r of rows) {
     const at = placeIn(r.sites, file, name);
     if (r.kind === "paragraph") {
+      paragraphs += 1;
+      if (paragraphs > narrated) return;
       handle.paragraph(at, noteList(r.notes));
     } else if (r.kind === "say") {
       handle.say(at, r.text);
@@ -2124,6 +2130,8 @@ export interface Drawing {
   fps: number;
   /** Run every check and draw no frames. */
   lint: boolean;
+  /** Accept a narration of the first cues of the chapter only (`RenderOptions.partial`). */
+  partial: boolean;
 }
 
 /** A drawn chapter: its text, its problems and lint findings, and its Lottie. */
@@ -2158,22 +2166,34 @@ export function drawRows(chapter: ChapterDefinition, theme: Theme, slot: Chapter
     drawing.name,
     drawing.fps,
     drawing.lint,
+    drawing.partial,
     text,
   );
   const scene = new Scene(handle, chapter.place.file, slot.file);
   write(handle, chapter, rows, slot.file, scene);
+  // A prefix draws only the narrated paragraphs: the others have empty screens.
+  const prefix = handle.narratedParagraphs() < text.paragraphs.length;
   const run = finished(handle);
   run.diagnostics.push(
     ...takeCodeWarnings(chapter.place.file, slot.file),
     ...scene.warnings,
-    ...findings(rows, text, slot.number, slot.count, handle.screens()),
+    ...(prefix ? [] : findings(rows, text, slot.number, slot.count, handle.screens())),
   );
   return run;
 }
 
 /** Draws chapter 0: the title card while the title is spoken. */
 export function drawTitle(theme: Theme, drawing: Drawing): ChapterRun {
-  const handle = engine.Chapter.render(drawing.metaJson, theme, 0, drawing.name, drawing.fps, drawing.lint, undefined);
+  const handle = engine.Chapter.render(
+    drawing.metaJson,
+    theme,
+    0,
+    drawing.name,
+    drawing.fps,
+    drawing.lint,
+    drawing.partial,
+    undefined,
+  );
   handle.titleCard();
   return finished(handle);
 }

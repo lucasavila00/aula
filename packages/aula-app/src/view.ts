@@ -100,7 +100,7 @@ export class Page implements View {
   chapters(chapters: readonly TimelineChapter[], duration: number): void {
     const items = chapters.map((chapter) => {
       const button = this.document.createElement("button");
-      button.classList.toggle("pending", !chapter.ready);
+      button.classList.toggle("pending", !chapter.complete);
       const at = this.document.createElement("span");
       at.className = "at";
       at.textContent = clock(chapter.start);

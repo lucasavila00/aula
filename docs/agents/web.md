@@ -22,15 +22,19 @@ The page lists the projects of the workspace's entry module. An open move (a `sh
 
 One click builds and plays the video in the page:
 
-- The page narrates the video one chapter at a time, with the same script as `aula narrate`. It keeps each narrated chapter in the browser, so an unchanged chapter is not narrated again.
-- It plays the whole video as one timeline. A seek into a chapter that is not built makes the page build that chapter next.
+- The page narrates the video one cue (a heading or a paragraph) at a time, with the same script as `aula narrate`. It keeps the speech of each narrated cue in the browser, keyed by its text, its speed, the voice and the model revision. A cue that did not change is not narrated again.
+- After a cue, the page draws the chapter again up to the narrated end. The frames are the same as the frames of the whole chapter. Playback starts after a few seconds of narration, not after a whole chapter.
+- It plays the whole video as one timeline. Where the narration stops, playback waits, like a video that buffers. It starts, and continues after a wait, when 3 seconds are ready after the position, when the rest of the video is ready, or when the build stops.
+- A seek into a chapter that is not built makes the page build that chapter next, from its first cue. The page can change the chapter between two cues.
+- The page draws a chapter after each cue only when playback is near it (less than 30 seconds ahead). Else it draws the chapter once, when all its cues are narrated.
+- When you choose another video, the build of the video before it stops after its current cue.
 - When the build fails, the page shows the diagnostic with the `file:line:col` of the workspace file, as the CLI does.
 
 The page accepts some TypeScript that Node does not run. `aula check` and CI are the authority on what a chapter can contain.
 
 ## Edits
 
-When you save a file, the page builds the workspace again, without a reload, and keeps the playback position. A chapter whose spoken text did not change keeps its narration. When the workspace does not load, the page shows the error until the next change.
+When you save a file, the page builds the workspace again, without a reload, and keeps the playback position. A cue whose spoken text did not change keeps its narration. A chapter is replaced only when its narration or its picture differs. More cues of a chapter are not a change: the player adds them to the chapter that it has. When the workspace does not load, the page shows the error until the next change.
 
 ## Settings
 
@@ -45,7 +49,7 @@ Each build has a default: `aula web` uses its own narration API, and the Pages b
 
 The Pages build is published on each push to `main`.
 
-Before you open a folder, the page lists some example projects of this repository. Their files are in the build. The page narrates them in the browser, as it narrates any project, and keeps each narrated chapter. The list `EXAMPLES` in `packages/aula-web-pages/src/examples.ts` names the examples, by their folder in `projects/`. To change the examples, change the list.
+Before you open a folder, the page lists some example projects of this repository. Their files are in the build. The page narrates them in the browser, as it narrates any project, and keeps each narrated cue. The list `EXAMPLES` in `packages/aula-web-pages/src/examples.ts` names the examples, by their folder in `projects/`. To change the examples, change the list.
 
 The large **Open your own folder** button opens a workspace folder. Then the page lists the projects of that folder in place of the examples. The page remembers the folder.
 

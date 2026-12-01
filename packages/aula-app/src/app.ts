@@ -5,7 +5,7 @@
 import { Capabilities } from "@beff/diy";
 import type { Either } from "@beff/aula/errors";
 
-import type { ChapterStore, ChapterStoreCapability } from "./build/narration.ts";
+import type { SpeechStore, SpeechStoreCapability } from "./build/narration.ts";
 import { localVideos, type WorkspaceCapability } from "./build/videos.ts";
 import type { LocalProject } from "./build/workspace.ts";
 import type {
@@ -40,8 +40,8 @@ export interface Services {
   /** Calls `show` with the message of each error that went up to the page (its `error` and
    * `unhandledrejection` events). */
   onError(show: (message: string) => void): void;
-  /** Narrated chapters, kept between visits. */
-  store: ChapterStore;
+  /** The speech of narrated cues, kept between visits. */
+  store: SpeechStore;
   settings: SettingsStorage;
 }
 
@@ -75,7 +75,7 @@ export function runApp(services: Services, defaults: Settings, files: FilesModul
   const built = localVideos(
     Capabilities.extend(
       capabilities,
-      Capabilities.create<ChapterStoreCapability | WorkspaceCapability>({
+      Capabilities.create<SpeechStoreCapability | WorkspaceCapability>({
         workspace: {
           projects: async () => {
             const workspace = files.files();

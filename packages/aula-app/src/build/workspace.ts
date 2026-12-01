@@ -37,8 +37,9 @@ export interface LocalProject {
   /** The narration script and its estimate, both from the engine, from the chapters' texts; a
    * Left has the diagnostics' text. */
   script(): Either<string, { script: NarrationScript; estimate: Estimate }>;
-  /** The Lottie JSON of chapter `index` against the narration of that chapter alone; a Left has
-   * the diagnostics' text. */
+  /** The Lottie JSON of chapter `index` against the narration of the first cues of that chapter
+   * alone (a partial render: the chapter is drawn up to the narrated end); a Left has the
+   * diagnostics' text. */
   render(index: number, meta: ChapterMeta): Either<string, string>;
 }
 
@@ -115,7 +116,7 @@ function localProject(definition: Engine.ProjectDefinition, theme: Theme): Local
     },
     render: (index, meta) => {
       const metaJson = JSON.stringify(chapterMeta(meta, index, count));
-      const run = Engine.renderChapter(definition, index, { theme, host: HOST, metaJson });
+      const run = Engine.renderChapter(definition, index, { theme, host: HOST, metaJson, partial: true });
       if (!run.ok || run.value === undefined) return { _tag: "Left", left: texts(run.diagnostics) };
       return { _tag: "Right", right: run.value.lottie };
     },
