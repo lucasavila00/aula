@@ -4,11 +4,27 @@
 // Audio. Both sides are aula's code, in the same run: the messages are read as their types.
 
 import type { Either } from "@beff/aula/errors";
-import type { Diagnostic } from "@beff/aula/text";
+import { type Diagnostic, renderDiagnostic } from "@beff/aula/text";
 import type { BuildState, BuiltChapter, Video } from "@beff/aula-project";
 
 import type { NarratorState } from "../narrator/choice.ts";
 import type { MadeNarrator } from "../narrator/options.ts";
+
+/** A diagnostic with its text, as `renderDiagnostic` of `@beff/aula/text` writes it. The text
+ * needs the engine, which only the build worker loads: so the build worker writes it, and the
+ * page shows it (`diagnosticText`). */
+type ShownDiagnostic = Diagnostic & { text: string };
+
+/** `diagnostics` with their texts, in the build worker. */
+export const shown = (diagnostics: readonly Diagnostic[]): ShownDiagnostic[] =>
+  diagnostics.map((diagnostic) => ({ ...diagnostic, text: renderDiagnostic(diagnostic) }));
+
+/** The text of a diagnostic that the build worker gave (`shown`), in the page. */
+export function diagnosticText(diagnostic: Diagnostic): string {
+  const text: unknown = Reflect.get(diagnostic, "text");
+  if (typeof text !== "string") throw new Error(`a diagnostic with no text: ${diagnostic.message}`);
+  return text;
+}
 
 /** A question of the build worker about the workspace's files: its name (null when there are no
  * files), the text of a file, or the subfolders of a folder. */

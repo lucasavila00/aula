@@ -29,7 +29,14 @@ import { portNarrator } from "../narrator/port.ts";
 import { frames } from "./frames.ts";
 import { lottieParts } from "./lottie-parts.ts";
 import { buildNarrators } from "./narrators.ts";
-import type { ChapterMessage, FilesAnswer, FilesQuestion, FromBuild, ToBuild } from "./protocol.ts";
+import {
+  type ChapterMessage,
+  type FilesAnswer,
+  type FilesQuestion,
+  type FromBuild,
+  shown,
+  type ToBuild,
+} from "./protocol.ts";
 
 /** What the build worker's entry file gives. */
 export interface BuildHostEnv {
@@ -115,14 +122,16 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       changed.push([index, { ...rest, samples, lottie: lottieParts(animation) }]);
     });
     sent = chapters;
-    env.post({ kind: "state", watch, state, count: chapters.length, chapters: changed }, transfer);
+    const texts = { ...state, errors: shown(state.errors), warnings: shown(state.warnings) };
+    env.post({ kind: "state", watch, state: texts, count: chapters.length, chapters: changed }, transfer);
   };
 
   return (message) => {
     switch (message.kind) {
       case "list":
         void built.build.list().then((videos) => {
-          env.post({ kind: "listed", id: message.id, videos }, []);
+          const listed = videos._tag === "Left" ? { _tag: "Left" as const, left: shown(videos.left) } : videos;
+          env.post({ kind: "listed", id: message.id, videos: listed }, []);
         });
         return;
       case "watch":

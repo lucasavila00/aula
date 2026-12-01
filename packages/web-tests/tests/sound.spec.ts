@@ -9,8 +9,8 @@ import { expect, test } from "@playwright/test";
 // than the steps of the tone itself.
 declare global {
   interface Window {
-    /** The samples that the page played, in blocks. */
-    played: Float32Array[];
+    /** The samples that the page played, in blocks, each with its audio time. */
+    played: { time: number; samples: Float32Array }[];
     /** The sample rate of the page's audio context. */
     playedRate: number;
   }
@@ -84,7 +84,7 @@ test("the sound has no step when it starts, stops, grows and jumps to another ch
         // oxlint-disable-next-line typescript/no-deprecated -- the simplest tap: Chromium runs it
         const recorder = this.createScriptProcessor(4096, 1, 1);
         recorder.addEventListener("audioprocess", (event) => {
-          window.played.push(event.inputBuffer.getChannelData(0).slice());
+          window.played.push({ time: event.playbackTime, samples: event.inputBuffer.getChannelData(0).slice() });
         });
         this.tap.connect(recorder);
         recorder.connect(super.destination);
@@ -117,23 +117,32 @@ test("the sound has no step when it starts, stops, grows and jumps to another ch
     await page.waitForTimeout(6_000);
   }
   await play.click();
-  const { steps, rate, loud } = await page.evaluate(() => {
-    let previous = 0;
-    let at = 0;
+  const { steps, gaps, loud } = await page.evaluate(() => {
+    const rate = window.playedRate;
+    let previous: number | null = null;
+    /** The audio time where the next block starts, when no block is missing. */
+    let next: number | null = null;
+    let missing = 0;
     let loudest = 0;
     const found: { at: number; step: number }[] = [];
-    for (const block of window.played) {
-      for (const sample of block) {
-        const step = Math.abs(sample - previous);
-        if (step > 0.05) found.push({ at, step });
+    for (const { time, samples } of window.played) {
+      // A slow machine can skip a block of the tap: the test does not compare the samples on
+      // both sides of the hole. That is a hole in the recording, not in the page's sound.
+      if (next !== null && Math.abs(time - next) > 0.5 / rate) {
+        missing++;
+        previous = null;
+      }
+      samples.forEach((sample, i) => {
+        const step = previous === null ? 0 : Math.abs(sample - previous);
+        if (step > 0.05) found.push({ at: time + i / rate, step });
         loudest = Math.max(loudest, Math.abs(sample));
         previous = sample;
-        at++;
-      }
+      });
+      next = time + samples.length / rate;
     }
-    return { steps: found, rate: window.playedRate, loud: loudest };
+    return { steps: found, gaps: missing, loud: loudest };
   });
-  const summary = `${String(steps.length)} steps larger than 0.05 in the sound (largest ${Math.max(0, ...steps.map((s) => s.step)).toFixed(3)}) at seconds ${steps.map((s) => (s.at / rate).toFixed(2)).join(", ")}`;
+  const summary = `${String(steps.length)} steps larger than 0.05 in the sound (largest ${Math.max(0, ...steps.map((s) => s.step)).toFixed(3)}) at seconds ${steps.map((s) => s.at.toFixed(2)).join(", ")}; ${String(gaps)} holes in the recording`;
   console.log(summary);
   test.info().annotations.push({ type: "clicks", description: summary });
   // The tone played: the test heard the sound.
