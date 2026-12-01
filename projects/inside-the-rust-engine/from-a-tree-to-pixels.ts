@@ -9,31 +9,31 @@ export default defineChapter({
   metaphor: "the three core objects side by side: the scene tree, the frame grid and the pixel grid.",
   rows: () => {
     // Left: the scene tree and the teal box that it draws.
-    const group = treeNode("group", [-4.6, 1.9]);
-    const boxNode = treeNode("box", [-5.4, 0.9], 1.1);
-    const textNode = treeNode("text", [-3.8, 0.9], 1.1);
+    const group = treeNode("group", [-4.6, 1.3]);
+    const boxNode = treeNode("box", [-5.4, 0.2], 1.1);
+    const textNode = treeNode("text", [-3.8, 0.2], 1.1);
     const tree = m.VGroup(edge(group, boxNode), edge(group, textNode), group, boxNode, textNode);
-    const pic = picture([-4.6, -1.0], 0.9);
+    const pic = picture([-4.6, -1.7], 1.0);
 
     // Center: the frame grid, the narration strip and one word tick between two frame ticks.
-    const grid = frameGrid(-1.6, 0.4, 9, -0.6);
+    const grid = frameGrid(-2.0, 0.5, 9, -1.1);
     const strip = m
-      .Rectangle({ width: 3.2, height: 0.36 })
+      .Rectangle({ width: 4.0, height: 0.45 })
       .setStroke(AUDIO, { width: 2 })
       .setFill(AUDIO, { opacity: 0.35 })
-      .moveTo([0, 0.35]);
-    const word = wordTick(grid.x(4) + 0.17, 0.2, 0.3);
+      .moveTo([0, 0.0]);
+    const word = wordTick(grid.x(4) + 0.21, -0.2, 0.36);
 
     // Right: one lane with keyframe dots, and the pixel grid.
-    const lane = m.Line([2.8, 1.4], [6.2, 1.4]).setStroke(GREY, { width: 6 });
+    const lane = m.Line([2.6, 1.2], [6.6, 1.2]).setStroke(GREY, { width: 6 });
     const dots = [0, 3, 4, 5].map((i) =>
       m
-        .Dot([3.0 + i * 0.42, 1.4], { radius: 0.09 })
+        .Dot([2.85 + i * 0.5, 1.2], { radius: 0.09 })
         .setFill(VALUE, { opacity: 1 })
         .setStroke(VALUE, { width: 0 }),
     );
     const inside = (c: number, r: number): boolean => c >= 3 && c <= 10 && r >= 2 && r <= 6;
-    const pixels = pixelGrid([4.5, -0.9], 14, 9, 0.24, (c, r) => (inside(c, r) ? PIC : "#1B222B"));
+    const pixels = pixelGrid([4.6, -1.0], 14, 9, 0.28, (c, r) => (inside(c, r) ? PIC : "#1B222B"));
 
     return [
       paragraph`recap: a tree of nodes morphs on a clock of whole frames, and the frames become pixels.`({
@@ -47,7 +47,7 @@ export default defineChapter({
       say`The clock counts whole frames, and every word snaps to one.`,
       show`at the center, the frame grid comes back, and a white word tick slides down onto its frame tick`((s) => {
         s.play(m.FadeIn(grid.group), m.FadeIn(strip), m.FadeIn(word), { runTime: 0.7 });
-        s.play(word.animate.moveTo([grid.x(4), -0.45]), { runTime: 0.9 });
+        s.play(word.animate.moveTo([grid.x(4), -0.92]), { runTime: 0.9 });
       }),
       say`The engine records the frames as Lottie layers and checks them, and the renderer draws them as the same pixels every time.`,
       show`at the right, a lane with keyframe dots comes back, and a pixel grid builds beside it`((s) => {

@@ -129,3 +129,33 @@ export function pixelGrid(
   }
   return { group: m.VGroup(...lines), rows: lines };
 }
+
+/** A word drawn as its letter shapes only, not as a text: the engine's text checks do not apply
+ * to it. A chapter that shows a text breaking those rules draws the text this way. */
+export function glyphWord(text: string, size: number, color: m.Color = INK): m.Mobject {
+  const t = m.Text(text, { fontSize: size, color });
+  return m.VGroup(...t.submobjects.map((g) => g.copy()));
+}
+
+/** A dashed rectangle outline made of short lines, `width` by `height`, at `center`. */
+export function dashedOutline(width: number, height: number, center: m.Point, color: m.Color = INK): m.Mobject {
+  const [cx, cy] = center;
+  const [x0, x1, y0, y1] = [cx - width / 2, cx + width / 2, cy - height / 2, cy + height / 2];
+  const dashes: m.Mobject[] = [];
+  const side = (a: m.Point, b: m.Point, n: number): void => {
+    for (let i = 0; i < n; i += 1) {
+      const t0 = i / n;
+      const t1 = (i + 0.55) / n;
+      dashes.push(
+        m
+          .Line([a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0], [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1])
+          .setStroke(color, { width: 2.5 }),
+      );
+    }
+  };
+  side([x0, y1], [x1, y1], 5);
+  side([x1, y1], [x1, y0], 3);
+  side([x1, y0], [x0, y0], 5);
+  side([x0, y0], [x0, y1], 3);
+  return m.VGroup(...dashes);
+}

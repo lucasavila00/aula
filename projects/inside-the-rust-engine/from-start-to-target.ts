@@ -61,7 +61,7 @@ export default defineChapter({
     const finishName = label("finish", INK, 20).nextTo(finishTick, m.UP, { buff: 0.1 });
     const frameName = label("frames", GREY, 18).nextTo(bar.outline, m.UP, { buff: 0.2 });
 
-    // Paragraph 2: the start and target copies, their points, and the box in the middle.
+    // Paragraph 2: the start and target copies and their points.
     const start = picture([-4.3, 0.8]);
     start.group.setOpacity(0.25);
     const target = picture([4.3, 0.8]);
@@ -73,11 +73,12 @@ export default defineChapter({
     const startDots = dotsOf(start.box);
     const targetDots = dotsOf(target.box);
     const pairs = startDots.map((d, i) =>
-      m.Line(d.getCenter(), (targetDots[i] ?? d).getCenter()).setStroke(GREY, { width: 1.5, opacity: 0.6 }),
+      // Each pair bows by its own arc, so pairs on one edge do not overlap.
+      m
+        .Line(d.getCenter(), (targetDots[i] ?? d).getCenter(), { pathArc: (i - 3.5) * 0.1 })
+        .setStroke(GREY, { width: 1.5, opacity: 0.7 }),
     );
-    const middle = picture([0, 0.8]);
-    const lowBar = progressBar(-2.2, 4.4, -2.1);
-    const full = fill(lowBar.outline, 0, 1);
+    let full: m.Mobject;
 
     // Paragraph 3: the rate graph and the dot on it.
     const G = 2.6;
@@ -104,7 +105,8 @@ export default defineChapter({
         (s) => {
           s.play(m.FadeIn(bar.group), m.FadeIn(frameName), { runTime: 0.6 });
           s.wait(0.8);
-          s.play(m.Succession(...steps.map((x) => m.FadeIn(x, { runTime: 0.3, rateFunc: m.linear }))));
+          // One play for each step: a FadeIn inside a Succession shows its object before its turn.
+          for (const x of steps) s.play(m.FadeIn(x), { runTime: 0.3, rateFunc: m.linear });
           s.play(m.Create(finishTick), m.FadeIn(finishName), { runTime: 0.6 });
         },
       ),
@@ -114,10 +116,14 @@ export default defineChapter({
       show`the code panel leaves; a faint copy of the teal box appears at the left as the start, and a solid copy at the right as the target`(
         (s) => {
           s.play(
-            ...[panel, ...steps, finishTick, finishName, frameName].map((x) => m.FadeOut(x)),
-            m.ReplacementTransform(bar.group, lowBar.group),
-            { runTime: 0.6 },
+            ...[panel, finishTick, finishName, frameName].map((x) => m.FadeOut(x)),
+            m.VGroup(bar.group, ...steps).animate.shift([-3.8, -2.5]),
+            { runTime: 0.8 },
           );
+          s.play(m.LaggedStart(...[...steps].reverse().map((x) => m.FadeOut(x)), { lagRatio: 0.5 }), {
+            runTime: 0.8,
+            rateFunc: m.linear,
+          });
           s.play(m.FadeIn(start.group), m.FadeIn(startName), m.FadeIn(target.group), m.FadeIn(targetName), {
             runTime: 0.8,
           });
@@ -136,10 +142,15 @@ export default defineChapter({
         },
       ),
       say`A fade in starts from a transparent copy and ends on the node as it is.`,
-      show`the pairing lines leave; the progress bar fills, and the box in the middle goes from transparent to solid as the bar fills`(
+      show`the pairing lines, the dots and the faint start copy leave; the target box empties to transparent, then the progress bar fills, and the box turns from transparent to solid at the target's place as the bar fills`(
         (s) => {
-          s.play(...[...pairs, ...startDots, ...targetDots].map((x) => m.FadeOut(x)), { runTime: 0.5 });
-          s.play(m.GrowFromEdge(full, m.LEFT, { rateFunc: m.linear }), m.FadeIn(middle.group), { runTime: 2.0 });
+          s.play(...[...pairs, ...startDots, ...targetDots, start.group, startName].map((x) => m.FadeOut(x)), {
+            runTime: 0.5,
+          });
+          // The target empties to its transparent start state, then fades in as the bar fills.
+          s.play(m.FadeOut(target.group), { runTime: 0.4 });
+          full = fill(bar.outline, 0, 1);
+          s.play(m.GrowFromEdge(full, m.LEFT, { rateFunc: m.linear }), m.FadeIn(target.group), { runTime: 2.0 });
         },
       ),
 
@@ -147,8 +158,8 @@ export default defineChapter({
       say`The progress is linear. A rate function bends it.`,
       show`a small graph appears: a straight grey diagonal, and the amber S curve of smooth over it`((s) => {
         s.play(
-          ...[start.group, startName, target.group, targetName, lowBar.group, full].map((x) => m.FadeOut(x)),
-          middle.group.animate.moveTo([-4.6, -2.3]),
+          ...[targetName, bar.group, full].map((x) => m.FadeOut(x)),
+          target.group.animate.moveTo([-4.6, -2.3]),
           { runTime: 0.7 },
         );
         s.play(m.Create(xAxis), m.Create(yAxis), m.FadeIn(xName), { runTime: 0.5 });
@@ -160,7 +171,7 @@ export default defineChapter({
         s.play(m.FadeIn(runner), { runTime: 0.4 });
         s.play(
           m.UpdateFromAlphaFunc(runner, (d, a) => d.moveTo(at(a, smooth(a))), { rateFunc: m.linear }),
-          middle.group.animate({ rateFunc: m.smooth }).moveTo([4.6, -2.3]),
+          target.group.animate({ rateFunc: m.smooth }).moveTo([4.6, -2.3]),
           { runTime: 2.4 },
         );
       }),

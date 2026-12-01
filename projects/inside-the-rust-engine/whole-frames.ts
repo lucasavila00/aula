@@ -2,7 +2,7 @@ import { defineChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { AUDIO, FAINT, GREY, INK, VALUE, frameGrid, label, wordTick } from "./parts.ts";
+import { AUDIO, FAINT, GREY, VALUE, frameGrid, label, wordTick } from "./parts.ts";
 
 const CHAPTER = "crates/aula-engine/src/chapter.rs";
 const NARRATION = "crates/aula-engine/src/narration.rs";
@@ -35,7 +35,8 @@ export default defineChapter({
         .moveTo([(x0 + x1) / 2, STRIP_Y + 0.25]);
     const stripLeft = stripPart(-6, x(SPLIT));
     const stripRight = stripPart(x(SPLIT), 6);
-    const strip = m.VGroup(stripLeft, stripRight);
+    /** The strip as one piece, until the chapters split it. */
+    const strip = stripPart(-6, 6);
     const stripName = label("narration", AUDIO, 20).nextTo(strip, m.UP, { buff: 0.15 }).alignTo(strip, m.LEFT);
     /** Each word: its frame tick and its offset from it, in steps (under one half, so the tick is the nearest). */
     const WORDS: [number, number][] = [
@@ -77,9 +78,16 @@ export default defineChapter({
     const shortOutline = outline(shortBar);
     const longOutline = outline(longBar);
     const startTick = m.Line([x(START), Y], [x(START), 1.05]).setStroke(VALUE, { width: 2.5 });
-    const finish = m.Line([x(LONG_END), Y], [x(LONG_END), 1.05]).setStroke(INK, { width: 4 });
+    const finish = m.Line([x(LONG_END), Y], [x(LONG_END), 1.05]).setStroke(VALUE, { width: 4 });
     const NEXT_WORD = 18;
     const nextWord = wordTick(x(NEXT_WORD), Y + 0.35, 0.5);
+    /** A short piece of narration above the next word: its tick marks a word start. */
+    const nextSpeech = m
+      .Rectangle({ width: 3 * STEP, height: 0.5 })
+      .setStroke(AUDIO, { width: 2 })
+      .setFill(AUDIO, { opacity: 0.3 })
+      .moveTo([x(NEXT_WORD) + STEP / 2, STRIP_Y + 0.25]);
+    const nextSpeechTick = wordTick(x(NEXT_WORD), STRIP_Y + 0.05, 0.4);
     const marker = m
       .Triangle()
       .scale(0.16)
@@ -132,6 +140,8 @@ export default defineChapter({
         s.add(shared.group);
         s.bringToBack(shared.group);
         s.remove(grid.base);
+        s.remove(strip);
+        s.add(stripLeft, stripRight);
         const leftBase = m.Line([x(0), Y], [x(SPLIT), Y]).setStroke(GREY, { width: 2 });
         s.add(leftBase, rightBase);
         // The second chapter drops below the shared grid; its boundary line still points up at a shared tick.
@@ -173,8 +183,8 @@ export default defineChapter({
         s.play(m.Create(finish), { runTime: 0.6 });
       }),
       say`If a word comes later than the clock, the engine draws still frames until that word.`,
-      show`an amber clock marker on the grid steps across the gap to the next word tick, one still frame at a time`((s) => {
-        s.play(...[shortBar, longBar, shortOutline, longOutline, startTick].map((o) => m.FadeOut(o)), m.FadeIn(marker), m.FadeIn(nextWord), {
+      show`an amber clock marker on the grid steps across the gap to the next word tick, under a short green narration piece, one still frame at a time`((s) => {
+        s.play(...[shortBar, longBar, shortOutline, longOutline, startTick].map((o) => m.FadeOut(o)), m.FadeIn(marker), m.FadeIn(nextWord), m.FadeIn(nextSpeech), m.FadeIn(nextSpeechTick), {
           runTime: 0.7,
         });
         s.play(m.FadeOut(finish), { runTime: 0.3 });

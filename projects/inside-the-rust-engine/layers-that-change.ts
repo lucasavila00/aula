@@ -79,28 +79,31 @@ export default defineChapter({
       m
         .Rectangle({ width: col(7) + 0.6 - (col(1) - 0.3), height: 0.2 })
         .setStroke(GREY, { width: 0 })
-        .setFill(GREY, { opacity: 0.55 })
+        .setFill(FAINT, { opacity: 1 })
         .moveTo([(col(1) - 0.3 + col(7) + 0.6) / 2, y]),
     );
+    // The dots again, as new leaves drawn above the bars.
+    const keptBoxDots = boxDots.map((d) => d.copy());
+    const keptLetterDots = letterDots.map((d) => d.copy());
     const icon = pathIcon(1);
     const slideDots = [0, 1, 2, 3, 4].flatMap((k) => [dot(k, 4), dot(k, 5)]);
     const bendIcons = [pathIcon(6, 0.08), pathIcon(7, 0.18)];
 
     // Paragraph 3: the panel of one letter lane.
     const glyph = m.Text("aula", { fontSize: 140, color: INK }).submobjects[0] ?? m.VGroup();
-    glyph.setFill(INK, { opacity: 0 }).setStroke(INK, { width: 3 }).moveTo([-1.1, -2.2]);
+    glyph.setFill(INK, { opacity: 0 }).setStroke(INK, { width: 3 }).moveTo([-1.1, -2.1]);
     const swatch = m
       .Square({ sideLength: 0.7 })
       .setStroke(GREY, { width: 2 })
       .setFill(INK, { opacity: 1 })
-      .moveTo([1.1, -2.2]);
+      .moveTo([1.1, -2.1]);
     const panel = m
       .RoundedRectangle({ width: 4.6, height: 1.75, cornerRadius: 0.1 })
       .setStroke(GREY, { width: 2.5 })
       .setFill(FAINT, { opacity: 0.4 })
       .moveTo([0, -2.35]);
-    const pathName = label("path", INK, 18).moveTo([-0.25, -2.75]);
-    const fillName = label("fill", INK, 18).nextTo(swatch, m.RIGHT, { buff: 0.2 });
+    const pathName = label("path", INK, 18).moveTo([-1.1, -2.9]);
+    const fillName = label("fill", INK, 18).moveTo([1.1, -2.9]);
 
     return [
       paragraph`the recorder is the frame sink: on every frame it reads each leaf and keeps its look only when it changes.`({
@@ -134,17 +137,22 @@ export default defineChapter({
       }),
       say`Each stretch of frames that a leaf is on screen becomes one shape layer of a Lottie file.`,
       show`each lane becomes a solid bar from the frame where the leaf appears to the frame where it leaves`((s) => {
-        s.play(...lines.map((l) => m.FadeOut(l)), ...bars.map((b) => m.GrowFromEdge(b, m.LEFT)), { runTime: 1.0 });
-        s.bringToFront(...boxDots, ...letterDots);
+        s.play(
+          ...lines.map((l) => m.FadeOut(l)),
+          ...bars.map((b) => m.GrowFromEdge(b, m.LEFT)),
+          ...[...boxDots, ...letterDots].map((d) => m.FadeOut(d)),
+          ...[...keptBoxDots, ...keptLetterDots].map((d) => m.FadeIn(d)),
+          { runTime: 1.0 },
+        );
       }),
       say`When a change only moves or scales the outline, the path stays fixed, and the layer gets position and scale keyframes.`,
       show`the box slides right in the strip; its lane keeps one path icon, and an amber position keyframe dot appears on each frame of the slide`(
         (s) => {
-          const firstDot = boxDots[0] ?? icon;
+          const firstDot = keptBoxDots[0] ?? icon;
           s.play(m.ReplacementTransform(firstDot, icon), { runTime: 0.6 });
           const moved = [4, 5, 6, 7].map((i) => {
             const f = frames[i];
-            const to = contents(i, { dx: i === 4 ? 0.15 : 0.3, bright: true, bend: 0 });
+            const to = contents(i, { dx: i === 4 ? 0.1 : 0.2, bright: true, bend: 0 });
             return f === null || f === undefined
               ? []
               : [f.box.animate.become(to.box), f.bar.animate.become(to.bar)];
@@ -158,7 +166,7 @@ export default defineChapter({
         (s) => {
           const bent = [6, 7].map((i) => {
             const f = frames[i];
-            const to = contents(i, { dx: 0.3, bright: true, bend: i === 6 ? 0.08 : 0.18 });
+            const to = contents(i, { dx: 0.2, bright: true, bend: i === 6 ? 0.08 : 0.18 });
             return f === null || f === undefined ? [] : [f.box.animate.become(to.box)];
           });
           s.play(...bent.flat(), { runTime: 0.9 });

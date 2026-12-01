@@ -148,13 +148,11 @@ export default defineChapter({
       say`When a handle moves a group, every point of every node under it moves.`,
       show`the copy leaves; the group node moves, and the teal box and its label shift right together`((s) => {
         s.play(m.FadeOut(copyTree), m.FadeOut(copyName), { runTime: 0.5 });
-        const end: m.Point = [group.left() + 0.3, group.getCenter()[1]];
+        // The handle a pushes: the whole tree under the group moves as one, with its handles, and so
+        // does the picture that it draws.
+        s.play(a.animate.shift([0.25, 0]), { runTime: 0.4 });
         s.play(
-          group.animate.shift([0.3, 0]),
-          ...pointers.map((p, i) => {
-            const tag = i === 0 ? a : b;
-            return m.Transform(p, m.Arrow([tag.right(), tag.getCenter()[1]], end, { buff: 0.06 }).setColor(INK));
-          }),
+          m.VGroup(tree, a, b, ...pointers).animate.shift([0.55, 0]),
           pic.group.animate.shift([1.2, 0]),
           { runTime: 1.2 },
         );

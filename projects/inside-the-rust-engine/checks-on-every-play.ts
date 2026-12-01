@@ -1,6 +1,8 @@
-import { defineChapter, say, show } from "@beff/aula";
+import { defineChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
+
+import { FAINT, GREY, INK, RED, dashedOutline, glyphWord, label } from "./parts.ts";
 
 const AUDIT = "crates/aula-engine/src/audit.rs";
 const CHAPTER = "crates/aula-engine/src/chapter.rs";
@@ -9,51 +11,249 @@ const STORYBOARD = "crates/aula-project/src/storyboard.rs";
 const ESTIMATE = "crates/aula-project/src/narration.rs";
 const DIAGNOSTIC = "crates/aula-diagnostic/src/lib.rs";
 
+/** A label on the inspected frame, with its measuring box. */
+interface Measured {
+  word: m.Mobject;
+  box: m.Mobject;
+  group: m.Mobject;
+}
+
+/** A label of the inspected frame, drawn as letter shapes, with its grey measuring box. */
+function measured(text: string, center: m.Point): Measured {
+  const word = glyphWord(text, 30).moveTo(center);
+  const box = m.SurroundingRectangle(word, { color: GREY, buff: 0.1 }).setStroke(GREY, { width: 2 });
+  return { word, box, group: m.VGroup(word, box) };
+}
+
+/** The box turns red (true) or grey (false). */
+const mark = (l: Measured, red: boolean): m.Animation =>
+  l.box.animate.setStroke(red ? RED : GREY, { width: red ? 3.5 : 2 });
+
+/** A grey stack under a paragraph: two text boxes and one dashed shape. */
+function stack(x: number, top: number): { group: m.Mobject; dashed: m.Mobject } {
+  const texts = [0, 1].map((i) =>
+    m
+      .Rectangle({ width: 1.2, height: 0.3 })
+      .setStroke(GREY, { width: 0 })
+      .setFill(GREY, { opacity: 0.8 })
+      .moveTo([x, top - 0.3 - i * 0.45]),
+  );
+  const dashed = dashedOutline(1.2, 0.45, [x, top - 1.3], INK);
+  return { group: m.VGroup(...texts, dashed), dashed };
+}
+
 export default defineChapter({
   heading: "Checks on every play",
   metaphor:
     "a frame under inspection: each text on it gets a grey measuring box, and a box that breaks a rule turns red and points a red line at its chapter line.",
   rows: () => {
+    const frame = m.Rectangle({ width: 7, height: 3.8 }).setStroke(INK, { width: 3 }).moveTo([0.8, -0.4]);
+    const total = measured("total", [-0.9, 0.6]);
+    const loan = measured("loan", [2.5, 0.6]);
+    const cash = measured("cash", [0.8, -1.3]);
+    const labels = [total, loan, cash];
+    const start: m.Point = [-2.0, -1.9];
+    const pointer = m.Arrow(start, [-0.6, -0.9], { buff: 0 }).setColor(INK);
+    const across = m.Arrow(start, [2.6, -1.0], { buff: 0 }).setColor(INK);
+
+    // Paragraph 2: the brief text and its time bar.
+    const minimum = m.Rectangle({ width: 1.5, height: 0.16 }).setStroke(GREY, { width: 2 });
+    const shown = m.Rectangle({ width: 0.9, height: 0.16 }).setStroke(RED, { width: 0 }).setFill(RED, { opacity: 1 });
+    const minName = label("1.5 s", GREY, 18);
+
+    // Paragraph 3: the file and line tag.
+    const tagWords = label("chapter.ts:36", INK, 18);
+    const tag = m.VGroup(
+      m
+        .RoundedRectangle({ width: tagWords.width + 0.3, height: tagWords.height + 0.2, cornerRadius: 0.06 })
+        .setStroke(GREY, { width: 1.5 })
+        .setFill(FAINT, { opacity: 1 }),
+      tagWords,
+    ).moveTo([-5.0, -1.0]);
+
+    // Paragraph 4: the estimated time line, one unit for each second.
+    const lineY = -0.6;
+    const x0 = -5.6;
+    const durations = [4.3, 0.7, 3.4];
+    const starts = [x0, x0 + 4.3, x0 + 5.0];
+    const timeLine = m.Line([x0, lineY], [x0 + 9.4, lineY]).setStroke(GREY, { width: 2.5 });
+    const seconds = label("seconds", GREY, 18).nextTo(timeLine, m.DOWN, { buff: 0.15 }).alignTo(timeLine, m.RIGHT);
+    const sentences = durations.map((d, i) =>
+      m
+        .RoundedRectangle({ width: d - 0.1, height: 0.22, cornerRadius: 0.06 })
+        .setStroke(INK, { width: 0 })
+        .setFill(GREY, { opacity: 0.6 })
+        .moveTo([(starts[i] ?? 0) + d / 2, lineY + 0.55]),
+    );
+    const ticks = starts.map((x) => m.Line([x, lineY - 0.12], [x, lineY + 0.85]).setStroke(INK, { width: 4 }));
+    const rate = label("17.4 chars/s", GREY, 18).moveTo([-3.4, lineY + 1.3]);
+    const gapX = starts[1] ?? 0;
+    const tooClose = m
+      .Rectangle({ width: 0.7, height: 0.14 })
+      .setStroke(RED, { width: 0 })
+      .setFill(RED, { opacity: 1 })
+      .moveTo([gapX + 0.35, lineY]);
+    const least = m.Line([gapX, lineY - 0.45], [gapX + 1.2, lineY - 0.45]).setStroke(GREY, { width: 3 });
+    let blame: m.Mobject = m.VGroup();
+    const leastName = label("1.2 s", GREY, 18).nextTo(least, m.DOWN, { buff: 0.12 });
+
+    // Paragraph 5: three paragraphs, their stacks, and the check of a framework.
+    const paragraphs = [-4.6, -2.6, -0.6].map((x, i) =>
+      m.VGroup(
+        m
+          .Rectangle({ width: 1.6, height: 0.5 })
+          .setStroke(GREY, { width: 2.5 })
+          .setFill(FAINT, { opacity: 1 })
+          .moveTo([x, 1.3]),
+        label(`paragraph ${i + 1}`, INK, 16).moveTo([x, 1.3]),
+      ),
+    );
+    const stacks = [-4.6, -2.6, -0.6].map((x) => stack(x, 0.9));
+    const check = m.VGroup(
+      m
+        .RoundedRectangle({ width: 2.6, height: 2.2, cornerRadius: 0.1 })
+        .setStroke(GREY, { width: 3 })
+        .setFill(GREY, { opacity: 0.15 })
+        .moveTo([4.2, -0.4]),
+    );
+    const checkName = label("paragraph check", GREY, 18).nextTo(check, m.UP, { buff: 0.12 });
+
     return [
       paragraph`after every play, the engine measures each visible text on the frame.`({ sources: [AUDIT, CHAPTER] }),
       say`After every play, the engine looks at the frame that the play left.`,
-      show`a frame outline appears with three short labels and an arrow on it`,
+      show`a frame outline appears with three short labels and an arrow on it`((s) => {
+        s.play(m.Create(frame), { runTime: 0.7 });
+        s.play(...labels.map((l) => m.FadeIn(l.word)), m.GrowArrow(pointer), { runTime: 0.8 });
+      }),
       say`It measures each text that you can see, and puts a box around it.`,
-      show`a thin grey measuring box appears around each of the three labels`,
+      show`a thin grey measuring box appears around each of the three labels`((s) => {
+        s.play(m.LaggedStart(...labels.map((l) => m.Create(l.box)), { lagRatio: 0.4 }), { runTime: 1.2 });
+      }),
 
       paragraph`a text that is too small, outside the frame, too near another text, under an arrow, or on screen for less than one and a half seconds is a finding.`({
         sources: [AUDIT],
       }),
       say`A text smaller than size fourteen is a finding.`,
-      show`one label shrinks, and its measuring box turns red`,
+      show`one label shrinks, and its measuring box turns red`((s) => {
+        s.play(total.group.animate.scale(0.4), { runTime: 0.7 });
+        s.play(mark(total, true), { runTime: 0.4 });
+      }),
       say`So is a text that leaves the frame.`,
-      show`the first label grows back to its size with a grey box; a second label slides past the frame edge, and its box turns red`,
+      show`the first label grows back to its size with a grey box; a second label slides past the frame edge, and its box turns red`(
+        (s) => {
+          s.play(total.group.animate.scale(2.5), { runTime: 0.4 });
+          s.play(mark(total, false), { runTime: 0.2 });
+          s.play(loan.group.animate.shift([1.9, 0]), { runTime: 0.6 });
+          s.play(mark(loan, true), { runTime: 0.3 });
+        },
+      ),
       say`So are two texts nearer than six hundredths of a unit.`,
-      show`the second label slides back into the frame with a grey box; then the first two labels slide together until their boxes almost touch, and both boxes turn red`,
+      show`the second label slides back into the frame with a grey box; then the first two labels slide together until their boxes almost touch, and both boxes turn red`(
+        (s) => {
+          s.play(loan.group.animate.shift([-1.9, 0]), { runTime: 0.4 });
+          s.play(mark(loan, false), { runTime: 0.2 });
+          const gap = loan.box.left() - total.box.right() - 0.04;
+          s.play(total.group.animate.shift([gap / 2, 0]), loan.group.animate.shift([-gap / 2, 0]), { runTime: 0.8 });
+          s.play(mark(total, true), mark(loan, true), { runTime: 0.3 });
+        },
+      ),
       say`So is an arrow that crosses a text.`,
-      show`the two labels move apart with grey boxes; the arrow swings across the third label, and that box turns red`,
+      show`the two labels move apart with grey boxes; the arrow swings across the third label, and that box turns red`(
+        (s) => {
+          s.play(
+            total.group.animate.moveTo([-0.9, 0.6]),
+            loan.group.animate.moveTo([2.5, 0.6]),
+            { runTime: 0.4 },
+          );
+          s.play(mark(total, false), mark(loan, false), { runTime: 0.2 });
+          s.play(m.Transform(pointer, across), { runTime: 0.7 });
+          s.play(mark(cash, true), { runTime: 0.3 });
+        },
+      ),
       say`A text that leaves the screen in less than one and a half seconds is too brief to read.`,
-      show`the labels go back to grey; one label fades out early, and a short red bar under it marks the time it was on screen`,
+      show`the labels go back to grey; one label fades out early, and a short red bar under it marks the time it was on screen`(
+        (s) => {
+          s.play(mark(cash, false), m.Transform(pointer, m.Arrow(start, [-0.6, -0.9], { buff: 0 }).setColor(INK)), {
+            runTime: 0.5,
+          });
+          const at: m.Point = [loan.box.left(), loan.box.bottom() - 0.3];
+          minimum.moveTo([at[0] + 0.75, at[1]]);
+          shown.moveTo([at[0] + 0.45, at[1]]);
+          minName.nextTo(minimum, m.RIGHT, { buff: 0.12 });
+          s.play(m.FadeOut(loan.group), { runTime: 0.5 });
+          s.play(m.Create(minimum), m.FadeIn(minName), m.GrowFromEdge(shown, m.LEFT), { runTime: 0.8 });
+        },
+      ),
 
       paragraph`each finding points at the chapter line of the call that caused it.`({ sources: [AUDIT, DIAGNOSTIC] }),
       say`Each finding carries the file and line of the call that played it, so it points at your chapter.`,
-      show`a grey file and line tag appears at the left, and a red line runs from the red bar to the tag`,
+      show`a grey file and line tag appears at the left, and a red line runs from the red bar to the tag`((s) => {
+        s.play(m.FadeIn(tag, { shift: m.mul(m.RIGHT, 0.3) }), { runTime: 0.7 });
+        blame = m
+          .Polyline([
+            [shown.getCenter()[0], shown.top()],
+            [shown.getCenter()[0], 2.0],
+            [tag.getCenter()[0], 2.0],
+            [tag.getCenter()[0], tag.top()],
+          ])
+          .setStroke(RED, { width: 3 });
+        s.play(m.Create(blame), { runTime: 1.0 });
+      }),
 
       paragraph`the timing checks run on the text alone, with times estimated from its length.`({
         sources: [STORYBOARD, ESTIMATE, CHAPTER],
       }),
       say`The timing checks need no voice. aula estimates the times from the text alone, at seventeen point four characters each second.`,
-      show`the frame leaves; a grey time line appears with three move ticks on it, spaced by the length of their sentences`,
+      show`the frame leaves; a grey time line appears with three move ticks on it, spaced by the length of their sentences`(
+        (s) => {
+          s.play(
+            ...[frame, total.group, cash.group, pointer, minimum, shown, minName, tag, blame].map((x) => m.FadeOut(x)),
+            { runTime: 0.6 },
+          );
+          s.play(m.Create(timeLine), m.FadeIn(seconds), { runTime: 0.6 });
+          s.play(m.FadeIn(rate), { runTime: 0.4 });
+          s.play(
+            m.LaggedStart(
+              ...sentences.map((b, i) =>
+                m.AnimationGroup(m.FadeIn(ticks[i] ?? b), m.GrowFromEdge(b, m.LEFT, { runTime: 0.5 })),
+              ),
+              { lagRatio: 0.7 },
+            ),
+            { runTime: 2.0 },
+          );
+        },
+      ),
       say`Two moves of one paragraph that start less than one point two seconds apart are a finding.`,
-      show`the second and third move ticks are close together, and the short gap between them turns red`,
+      show`the second and third move ticks are close together, and the short gap between them turns red`((s) => {
+        s.play(m.Create(least), m.FadeIn(leastName), { runTime: 0.7 });
+        s.play(m.GrowFromEdge(tooClose, m.LEFT), (ticks[1] ?? least).animate.setStroke(RED, { width: 4 }), (ticks[2] ?? least).animate.setStroke(RED, { width: 4 }), { runTime: 0.7 });
+      }),
 
       paragraph`the engine records the texts and dashed shapes of each paragraph, and a framework's check gives them a meaning.`({
         sources: [SCREEN],
       }),
       say`The engine also records which texts and dashed shapes were on screen during each paragraph.`,
-      show`the time line leaves; under each paragraph of a short row, a small stack of grey text boxes and one dashed shape collects`,
+      show`the time line leaves; under each paragraph of a short row, a small stack of grey text boxes and one dashed shape collects`(
+        (s) => {
+          s.play(
+            ...[timeLine, seconds, rate, ...sentences, ...ticks, tooClose, least, leastName].map((x) => m.FadeOut(x)),
+            { runTime: 0.6 },
+          );
+          s.play(...paragraphs.map((p) => m.FadeIn(p)), { runTime: 0.6 });
+          s.play(
+            m.LaggedStart(...stacks.map((k) => m.FadeIn(k.group, { shift: m.mul(m.DOWN, 0.3) })), { lagRatio: 0.4 }),
+            { runTime: 1.4 },
+          );
+        },
+      ),
       say`It does not judge them. A framework's paragraph check gives them a meaning.`,
-      show`one stack passes into a grey check box at the right, which marks a dashed shape red`,
+      show`one stack passes into a grey check box at the right, which marks a dashed shape red`((s) => {
+        s.play(m.Create(check), m.FadeIn(checkName), { runTime: 0.7 });
+        const first = stacks[0];
+        if (first === undefined) return;
+        s.play(first.group.animate.moveTo(check.getCenter()), { runTime: 1.0 });
+        s.play(first.dashed.animate.setStroke(RED, { width: 3.5 }), { runTime: 0.5 });
+      }),
     ];
   },
 });
