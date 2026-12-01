@@ -111,8 +111,10 @@ export default defineChapter({
       m.VGroup(
         fileBlock(x - 1.5, x + 1.5, 0, 2.4),
         ...Array.from({ length: cols * rows }, (_, i) =>
-          frame(x - ((cols - 1) * 0.6) / 2 + (i % cols) * 0.6, ((rows - 1) * 0.5) / 2 - Math.floor(i / cols) * 0.5)
-            .scale(2),
+          frame(
+            x - ((cols - 1) * 0.6) / 2 + (i % cols) * 0.6,
+            ((rows - 1) * 0.5) / 2 - Math.floor(i / cols) * 0.5,
+          ).scale(2),
         ),
       );
     const sheets = [sheetAt(-2.2, 3, 3), sheetAt(2.2, 4, 4)] as const;
@@ -230,9 +232,11 @@ export default defineChapter({
         },
       ),
       say`It draws only the frames that a review needs: one at each move, and one each half second.`,
-      show`most frames in the lanes fade out; one frame in three stays, under a label of the moves and the half seconds`((s) => {
-        s.play(m.FadeOut(m.VGroup(...dropped)), m.FadeIn(keptName), { runTime: 0.8 });
-      }),
+      show`most frames in the lanes fade out; one frame in three stays, under a label of the moves and the half seconds`(
+        (s) => {
+          s.play(m.FadeOut(m.VGroup(...dropped)), m.FadeIn(keptName), { runTime: 0.8 });
+        },
+      ),
 
       paragraph`the renderer tiles the stills and the motion frames into contact sheets for the review.`({
         sources: [CHILD, CLI, "packages/aula-method/REVIEW.md"],
@@ -240,10 +244,9 @@ export default defineChapter({
       say`Last, the renderer tiles these pictures into contact sheets, and the reviewer reads them.`,
       show`the kept frames of the three lanes gather into two grid sheets, stills and motion, under a blue review label`(
         (s) => {
-          s.play(
-            m.FadeOut(m.VGroup(...lanes.flatMap((l) => [l.renderer.group, l.png.group]), ...outlines, keptName)),
-            { runTime: 0.6 },
-          );
+          s.play(m.FadeOut(m.VGroup(...lanes.flatMap((l) => [l.renderer.group, l.png.group]), ...outlines, keptName)), {
+            runTime: 0.6,
+          });
           s.play(m.FadeTransform(m.VGroup(...kept), m.VGroup(...sheets)), { runTime: 1.2 });
           s.play(m.FadeIn(m.VGroup(...sheetNames)), m.FadeIn(reviewName), { runTime: 0.8 });
         },

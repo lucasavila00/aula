@@ -157,10 +157,7 @@ function folder(name: string, center: m.Point): { group: m.Mobject; frame: m.Mob
 }
 
 /** The panel of the speak call of the CLI's narrator: the model call `infer` goes in. */
-const NARRATE_CALL = [
-  "return (text, speed) =>",
-  "  speak(voice, infer, phonemize, text, speed);",
-].join("\n");
+const NARRATE_CALL = ["return (text, speed) =>", "  speak(voice, infer, phonemize, text, speed);"].join("\n");
 
 // A hash as a short row of bars (no invented digits on screen): two texts, two patterns.
 const hashBars = (heights: readonly number[]): m.Mobject =>

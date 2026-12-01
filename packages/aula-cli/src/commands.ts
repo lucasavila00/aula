@@ -27,16 +27,7 @@ import { projectFiles } from "./project-zip.ts";
 import type { Project } from "./project.ts";
 import { chapterIndex, header } from "./project.ts";
 import { LOTTIE_FPS, paragraphWindow, parallel, stillsOf } from "./stills.ts";
-import {
-  chapterText,
-  estimate,
-  openCount,
-  paragraphCue,
-  placeText,
-  readChapters,
-  scriptView,
-  texts,
-} from "./texts.ts";
+import { chapterText, estimate, openCount, paragraphCue, placeText, readChapters, scriptView, texts } from "./texts.ts";
 
 /** The capabilities of the commands that draw frames. */
 type Draw =
@@ -326,7 +317,9 @@ export async function preview(
           text === null || cue === null
             ? [0, drawn.frames]
             : paragraphWindow(capabilities, n, index, text, cue, drawn.frames);
-        const stills = stillsOf(capabilities, n, index, text, drawn.frames).filter((s) => cue === null || s.cue === cue);
+        const stills = stillsOf(capabilities, n, index, text, drawn.frames).filter(
+          (s) => cue === null || s.cue === cue,
+        );
         const sheets = await capabilities.render.pictures({ lottie, out, window, stills });
         const moves = stills.map((still) => {
           const at = still.place ? placeText(still.place) : "title card";

@@ -154,7 +154,10 @@ test("a chapter that does not end the script keeps the pause after its last cue"
 const silent: Speech = { samples: new Float32Array(0), sampleRate: 10, words: [] };
 
 test("empty audio is an error", () => {
-  expect(() => joinCues(CUES, CUES.map(() => silent))).toThrowErrorMatchingInlineSnapshot(
-    `[Error: the narrator returned empty or invalid audio for "Title."]`,
-  );
+  expect(() =>
+    joinCues(
+      CUES,
+      CUES.map(() => silent),
+    ),
+  ).toThrowErrorMatchingInlineSnapshot(`[Error: the narrator returned empty or invalid audio for "Title."]`);
 });
