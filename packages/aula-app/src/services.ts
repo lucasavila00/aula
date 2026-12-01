@@ -67,23 +67,18 @@ export type Narrator = "server" | "webgpu" | "tiny-voca-f2" | "tiny-voca-m2";
 /** The narrator `narrator` of `platform`. */
 function narratorOf(platform: Platform, narrator: Narrator): NarratorLike {
   const { Worker } = platform;
-  switch (narrator) {
-    case "server":
-      return httpNarrator((url, init) => platform.fetch(url, init));
-    case "webgpu":
-      return workerNarrator(
-        kokoroId("webgpu"),
-        () => new Worker(new URL("./narrator/worker.ts", import.meta.url), { type: "module" }),
-      );
-    case "tiny-voca-f2":
-    case "tiny-voca-m2": {
-      const voice = narrator === "tiny-voca-f2" ? "F2" : "M2";
-      return workerNarrator(
-        tinyVocaId(voice, "wasm"),
-        () => new Worker(new URL("./narrator/tiny-voca-worker.ts", import.meta.url), { type: "module", name: voice }),
-      );
-    }
+  if (narrator === "server") return httpNarrator((url, init) => platform.fetch(url, init));
+  if (narrator === "webgpu") {
+    return workerNarrator(
+      kokoroId("webgpu"),
+      () => new Worker(new URL("./narrator/worker.ts", import.meta.url), { type: "module" }),
+    );
   }
+  const voice = narrator === "tiny-voca-f2" ? "F2" : "M2";
+  return workerNarrator(
+    tinyVocaId(voice, "wasm"),
+    () => new Worker(new URL("./narrator/tiny-voca-worker.ts", import.meta.url), { type: "module", name: voice }),
+  );
 }
 
 /** Starts the app on `platform`, with the build's narrator and the entry's files module. */

@@ -53,7 +53,7 @@ describe("tiny-voca", () => {
 
   test("each word gets the phones it aligns to, also when context joins or changes them", () => {
     // In context, "the" is read "thi" before a vowel, with no space after "from".
-    const spoken = [..."fromthiedge"].map((phoneme, k) => ({ phoneme, start: k / 10, end: (k + 1) / 10 }));
+    const spoken = "fromthiedge".split("").map((phoneme, k) => ({ phoneme, start: k / 10, end: (k + 1) / 10 }));
     expect(alignWords("from the — edge", spoken, phonemize)).toEqual([
       { text: "from", char: 0, start: 0, end: 0.4 },
       { text: "the", char: 5, start: 0.4, end: 0.7 },
