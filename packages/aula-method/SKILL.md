@@ -108,11 +108,11 @@ Follow [The text review](REVIEW.md#the-text-review). **Exit**: `PASS`, or findin
 
 Follow [The picture review](REVIEW.md#the-picture-review). **Exit**: no blocking finding. Each finding is blocking or polish. A finding that adds an object or changes what a move shows is blocking, also when it is small. With blocking findings, go to step 7. Then go to step 8 for that chapter.
 
-When each chapter passed this step, one more new reviewer reviews the whole video, only for what crosses chapters (refer to [The picture review](REVIEW.md#the-picture-review)). Polish does not wait for it. A blocking finding goes to step 7 for its chapter.
+When each chapter passed this step, one more new reviewer reviews the whole video, only for what crosses chapters (refer to [The picture review](REVIEW.md#the-picture-review)). Polish does not wait for it. A blocking finding goes to step 7 for its chapter, and a polish finding to step 8 for its chapter.
 
 ## Step 7: apply the picture findings
 
-**Role**: the animator of the chapter. As in step 5. When a finding adds an object or changes what a move shows, change the note of that move in the same edit, so that the note says what the picture shows. Do not change the narration. When no word of the narration changes, step 2 does not run again. **Exit**: step 6 again, for the changed chapters only.
+**Role**: the animator of the chapter. As in step 5. When a finding adds an object or changes what a move shows, change the note of that move in the same edit, so that the note says what the picture shows. Do not change the narration. When no word of the narration changes, step 2 does not run again. **Exit**: step 6 again, for the changed chapters only, with the [later-round brief](#briefs).
 
 ## Step 8: polish
 
@@ -146,7 +146,9 @@ Copy the brief of the role. Put the names in place of `<project>`, `<chapter>`, 
 
 **Picture reviewer** (step 6):
 
-> You review the pictures of chapter `<chapter>` of the aula video `<project>`. You edit nothing. Read REVIEW.md and RULES.md. Run `aula preview <project> <folder> <chapter>`. Look at its contact sheets first, with no narration. Then read `moves.md` and `aula timeline <project> <chapter>`. Follow "The picture review" of REVIEW.md. Give no blocking finding, or the findings, each blocking or polish.
+> You review the pictures of chapter `<chapter>` of the aula video `<project>`. You edit nothing. Read REVIEW.md and RULES.md. Run `aula preview <project> <folder> <chapter>`. Look at its contact sheets first, with no narration. Then read `moves.md` and `aula timeline <project> <chapter>`. Do not open the chapter modules. Follow "The picture review" of REVIEW.md. Give no blocking finding, or the findings, each blocking or polish.
+
+**Picture reviewer, later round** (step 6 again): the same brief, and add: "The blocking findings of the earlier round are: `<findings>`. Say for each if it is fixed."
 
 For the review of the whole video, use the same brief with "the whole video" in place of the chapter, `aula preview <project> <folder>` and `aula timeline <project>`. It follows "The whole video" in REVIEW.md.
 
