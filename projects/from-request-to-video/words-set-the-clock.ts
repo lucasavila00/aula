@@ -4,12 +4,12 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { CODE, ENGINE, GREY, INK, TEXT, box, label, segment, tick, timeLine } = kit.aula;
+const { CODE, ENGINE, GREY, HOST, INK, TEXT, arrow, box, label, segment, tick, timeLine } = kit.aula;
 
 /** The time line: its height and its ends. */
 const LINE_Y = -1.0;
 const LINE_X0 = -5.7;
-const LINE_X1 = 4.3;
+const LINE_X1 = 4.0;
 /** The green segment of one spoken paragraph: its ends (schematic). */
 const SEG_X0 = -5.0;
 const SEG_X1 = 1.5;
@@ -35,8 +35,32 @@ const SPAN_Y = LINE_Y + 1.0;
 const STRETCH = 1.35;
 const stretched = (x: number): number => SEG_X0 + (x - SEG_X0) * STRETCH;
 /** How far each estimated tick is from its real tick (schematic). */
-const ESTIMATE = [0.12, -0.1, 0.16, -0.14, 0.08, 0.18, -0.12, 0.1, -0.16];
+const ESTIMATE = [0.12, -0.1, 0.16, -0.14, 0.08, -0.3, -0.12, 0.1, -0.16];
 const EST_Y = LINE_Y + SEG_H + 0.1;
+/** The amber blocks of the check row stand above the grey ticks. */
+const CHECK_BLOCK_Y = EST_Y + 0.75;
+/** The gap marks: above the check blocks, below the browser blocks. */
+const CHECK_GAP_Y = CHECK_BLOCK_Y + 0.45;
+const REAL_GAP_Y = BLOCK_Y - 0.45;
+
+/** The gap between two move starts, from `x0` to `x1` at height `y`: a line with an end mark at each end. */
+function gapMark(x0: number, x1: number, y: number, color: m.Color): m.Mobject {
+  return m.VGroup(
+    m.Line([x0, y], [x1, y]).setStroke(color, { width: 2.5 }),
+    m.Line([x0, y - 0.12], [x0, y + 0.12]).setStroke(color, { width: 2.5 }),
+    m.Line([x1, y - 0.12], [x1, y + 0.12]).setStroke(color, { width: 2.5 }),
+  );
+}
+
+/** The blue browser window: a frame with a title bar, and its name above it. */
+function browserWindow(center: m.Point): { group: m.Mobject; frame: m.Mobject } {
+  const b = box("browser", HOST, { width: 1.7, height: 0.9 });
+  b.group.shift(m.sub(center, b.frame.getCenter()));
+  const bar = m
+    .Line([b.frame.left(), b.frame.top() - 0.22], [b.frame.right(), b.frame.top() - 0.22])
+    .setStroke(HOST, { width: 2 });
+  return { group: m.VGroup(b.group, bar), frame: b.frame };
+}
 
 /** The teal paragraph tile: a tile with lines for its words. */
 function paragraphTile(center: m.Point): m.Mobject {
@@ -101,8 +125,12 @@ export default defineChapter({
         .Line([stretched(x) + (ESTIMATE[i] ?? 0), EST_Y], [stretched(x) + (ESTIMATE[i] ?? 0), EST_Y + 0.26])
         .setStroke(GREY, { width: 2.5 }),
     );
-    const estName = label("estimated", GREY, 20);
-    const realName = label("real", INK, 20);
+    const check = box("check", HOST, { width: 1.7, height: 0.6 });
+    check.group.shift(m.sub([5.4, EST_Y + 0.55], check.frame.getCenter()));
+    const browser = browserWindow([5.4, LINE_Y - 0.55]);
+    const est = (i: number): number => stretched(WORDS[i] ?? 0) + (ESTIMATE[i] ?? 0);
+    /** The index of the first word of the second say. */
+    const SECOND_I = SAYS[0]?.length ?? 0;
 
     return [
       paragraph`the narration speaks each paragraph and gives every word a start time.`({
@@ -193,17 +221,49 @@ export default defineChapter({
         },
       ),
       say`Check, timeline and preview use the estimated word times. The browser and render use the real ones.`,
-      show`a row of grey estimated ticks drops in just above the white ticks, each one near its white tick`((s) => {
-        const end = LINE_X1;
-        estName.moveTo([end + 0.25 + estName.width / 2, EST_Y + 0.13]);
-        realName.moveTo([end + 0.25 + realName.width / 2, LINE_Y + SEG_H / 2]);
-        s.play(m.FadeIn(realName), { runTime: 0.5 });
-        s.play(m.LaggedStart(...estimated.map((t) => m.FadeIn(t, { shift: m.mul(m.DOWN, 0.4) })), { lagRatio: 0.12 }), {
-          runTime: 1.6,
-        });
-        s.play(m.FadeIn(estName), { runTime: 0.5 });
-      }),
+      show`a row of grey estimated ticks drops in just above the white ticks, each one near its white tick; a blue check box is joined to the grey row and a blue browser window to the white row`(
+        (s) => {
+          s.play(
+            m.LaggedStart(...estimated.map((t) => m.FadeIn(t, { shift: m.mul(m.DOWN, 0.4) })), { lagRatio: 0.12 }),
+            { runTime: 1.6 },
+          );
+          s.play(m.FadeIn(check.group, { shift: m.LEFT }), { runTime: 0.7 });
+          s.play(m.GrowArrow(arrow([LINE_X1 - 0.05, EST_Y + 0.13], [check.frame.left(), check.frame.getCenter()[1]])), {
+            runTime: 0.5,
+          });
+          s.play(m.FadeIn(browser.group, { shift: m.LEFT }), { runTime: 0.7 });
+          s.play(
+            m.GrowArrow(
+              arrow([LINE_X1 - 0.05, LINE_Y + SEG_H / 2], [browser.frame.left(), browser.frame.getCenter()[1]]),
+            ),
+            { runTime: 0.5 },
+          );
+        },
+      ),
       say`So the pacing rules of check are approximate. The person sees real pacing problems when they watch.`,
+      show`the say spans leave; the two amber move blocks hang again above from their grey ticks, and the gap between the two move starts is marked on the check row and on the browser row: the check gap is a little shorter`(
+        (s) => {
+          s.play(...spans.map((sp) => m.FadeOut(sp)), { runTime: 0.5 });
+          const xs = [est(0), est(SECOND_I)];
+          const checkMoves = xs.map((x, i) => {
+            const w = MOVES[i] ?? 1;
+            const hanger = m.Line([x, EST_Y + 0.26], [x, CHECK_BLOCK_Y - BLOCK_H / 2]).setStroke(CODE, { width: 2.5 });
+            const block = m
+              .RoundedRectangle({ width: w, height: BLOCK_H, cornerRadius: 0.05 })
+              .setStroke(CODE, { width: 2.5 })
+              .setFill(CODE, { opacity: 0.45 })
+              .moveTo([x + w / 2, CHECK_BLOCK_Y]);
+            return { hanger, block };
+          });
+          s.play(...checkMoves.map((c) => m.Create(c.hanger)), { runTime: 0.4 });
+          s.play(...checkMoves.map((c) => m.GrowFromEdge(c.block, m.LEFT)), { runTime: 0.9 });
+          const real0 = stretched(WORDS[0] ?? 0);
+          const real1 = stretched(WORDS[SECOND_I] ?? 0);
+          const checkGap = gapMark(xs[0] ?? 0, xs[1] ?? 0, CHECK_GAP_Y, GREY);
+          const realGap = gapMark(real0, real1, REAL_GAP_Y, INK);
+          s.play(m.Create(checkGap), m.Create(realGap), { runTime: 1.0 });
+        },
+      ),
     ];
   },
 });
