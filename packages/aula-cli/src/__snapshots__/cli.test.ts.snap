@@ -9,7 +9,7 @@ defineProject({ title, theme, chapters }). <chapter> is a chapter name such as
 title card). Each chapter module holds its script, storyboard notes and
 animations; messages name its lines (file:line:col).
 
-aula check <folder> [<chapter> ...] [--json]
+aula check <folder> [<chapter> ...]
                                           every check that draws no frames
 aula preview <folder> <out> [<chapter>[:<line>] ...]
                                           pictures for review at 5 fps: per chapter, the

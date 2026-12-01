@@ -28,9 +28,8 @@ import { assemble } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import type { Narration } from "./narration.ts";
 import { LOTTIE_FPS, cueWindow } from "./narration.ts";
-import type { CheckDocument, CheckProject } from "./parsers.ts";
 import type { Diagnostic } from "./problems.ts";
-import { diagnosticJson, error, isError, withSources, wrongArgument } from "./problems.ts";
+import { error, isError, withSources, wrongArgument } from "./problems.ts";
 import { Progress } from "./progress.ts";
 import { projectFiles } from "./project-zip.ts";
 import type { Project } from "./project.ts";
@@ -80,18 +79,9 @@ function printDiagnostics(
   for (const d of diagnostics) capabilities.log.out(capabilities.engine.renderDiagnostic(d));
 }
 
-/** `value` as JSON on one line, with the keys of each object sorted. */
-function sortedJson(value: unknown): string {
-  return JSON.stringify(value, (_key, v: unknown) =>
-    typeof v === "object" && v !== null && !Array.isArray(v)
-      ? Object.fromEntries(Object.entries(v).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
-      : v,
-  );
-}
-
 /** Runs `f` holding the host's heavy lock. */
 async function withHeavy<T>(capabilities: Capabilities<LocksCapability>, f: () => Promise<T>): Promise<T> {
-  const release = await capabilities.locks.heavy({});
+  const release = await capabilities.locks.heavy();
   try {
     return await f();
   } finally {
@@ -153,6 +143,17 @@ async function drawChapter(
 /** One diagnostic as a text, to drop repeats. */
 const key = (d: Diagnostic): string =>
   JSON.stringify([d.severity, d.message, d.location?.file, d.location?.line, d.location?.col]);
+
+/** The line of `check` for one project. */
+interface CheckProject {
+  project: string;
+  errors: number;
+  warnings: number;
+  /** The number of open moves (``show`note` `` with no move function) of the checked chapters. */
+  open: number;
+  /** The length of the estimated narration, in seconds. */
+  narrationSeconds: number;
+}
 
 /** The findings of `check` on one project, its row, the text of each chapter (empty for a
  * chapter that did not load) and the estimated narration. */
@@ -245,14 +246,10 @@ export async function check(
   root: string,
   project: Project,
   only: readonly string[],
-  json: boolean,
 ): Promise<boolean> {
   const indexes = only.length === 0 ? null : only.map((name) => chapterIndex(project.names, name));
   const checked = await checkProject(capabilities, root, project, indexes);
-  if (json) {
-    const doc = { diagnostics: checked.findings.map(diagnosticJson), projects: [checked.row] };
-    capabilities.log.out(sortedJson(doc satisfies CheckDocument));
-  } else printChecked(capabilities, checked);
+  printChecked(capabilities, checked);
   return checked.row.errors === 0;
 }
 

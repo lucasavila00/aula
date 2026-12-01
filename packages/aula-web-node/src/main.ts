@@ -12,9 +12,7 @@ startApp(
   httpFiles(
     (url) => fetch(url),
     (url, message) => {
-      new EventSource(url).addEventListener("message", (event) => {
-        message(String(event.data));
-      });
+      new EventSource(url).addEventListener("message", () => message());
     },
   ),
 );

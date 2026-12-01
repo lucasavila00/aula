@@ -17,7 +17,7 @@ Each command reads the project's modules. A result goes to the path that the com
 
 | Command | Description |
 | --- | --- |
-| [`check <folder> [<chapter> ...] [--json]`](#check) | Every check that draws no frames. CI runs it. |
+| [`check <folder> [<chapter> ...]`](#check) | Every check that draws no frames. CI runs it. |
 | [`preview <folder> <out> [<chapter>[:<line>] ...]`](#preview) | Pictures for review at 5 fps: videos, stills and contact sheets. |
 | [`render <folder> <file.mp4>`](#render) | The final video at 15 fps, narrated in the same run. |
 | [`web [<folder>] [--port N]`](./web.md) | The web app: watch the videos of each subfolder with `index.ts`, and of the folder itself, in a browser, built while they play. Also the narration API. |
@@ -113,7 +113,7 @@ To edit a zip that you get, unzip it and open the folder: `aula web <folder>`, o
 ## Files
 
 - Work files (the narration audio of `render`, the Lottie files and the chapter videos) go to a new folder in the system's temporary folder. The command deletes it when it ends.
-- The Kokoro model files go to the `models/` folder of aula's cache folder: `~/Library/Caches/aula/` on macOS, `$XDG_CACHE_HOME/aula/` or `~/.cache/aula/` on Linux, and `%LOCALAPPDATA%\aula\` on Windows.
+- The Kokoro model files go to `~/.cache/aula/models/`.
 - Results go to the paths that the commands take: `preview` writes to `<out>`, `render` writes `<file.mp4>` and `<file>.srt`, and `bundle` writes `<file.zip>`.
 
 ## Locks
@@ -152,46 +152,3 @@ error: say: called before the first paragraph()
 - A `check` finding points at the `play`, `say`, `show` or `paragraph` line that caused it.
 
 Fix the first error first: a later error can come from it. An error stops the chapter; a warning does not stop it.
-
-## JSON output
-
-`check --json` prints one JSON document on one line, with sorted keys, and no other text. `projects` has the one project. Each diagnostic has the same fields as the text form.
-
-```ts
-/** A location in the `--json` form. */
-interface LocationJson {
-  file: string;
-  line: number;
-  column: number;
-}
-
-/** A diagnostic in the `--json` form. */
-export interface DiagnosticJson {
-  severity: "error" | "warning";
-  message: string;
-  location: LocationJson | null;
-  source: string | null;
-  stack: { function: string; location: LocationJson }[];
-  hint: string | null;
-  related: { label: string; location: LocationJson }[];
-}
-```
-
-```ts
-/** One project in `check --json`. */
-export interface CheckProject {
-  project: string;
-  errors: number;
-  warnings: number;
-  /** The number of open moves (``show`note` `` with no move function) of the checked chapters. */
-  open: number;
-  /** The length of the estimated narration, in seconds. */
-  narrationSeconds: number;
-}
-
-/** `check --json`: `projects` has the one project. */
-export interface CheckDocument {
-  diagnostics: DiagnosticJson[];
-  projects: CheckProject[];
-}
-```

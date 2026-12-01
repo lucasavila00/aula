@@ -28,7 +28,7 @@ defineProject({ title, theme, chapters }). <chapter> is a chapter name such as
 title card). Each chapter module holds its script, storyboard notes and
 animations; messages name its lines (file:line:col).
 
-aula check <folder> [<chapter> ...] [--json]
+aula check <folder> [<chapter> ...]
                                           every check that draws no frames
 aula preview <folder> <out> [<chapter>[:<line>] ...]
                                           pictures for review at 5 fps: per chapter, the
@@ -50,7 +50,6 @@ Errors make the exit code 1. Warnings do not change it.`;
 /** The parsed command line after the command. */
 export interface Args {
   positional: string[];
-  flags: Set<string>;
   values: Map<string, number>;
 }
 
@@ -61,7 +60,7 @@ const VALUED: Readonly<Record<string, string>> = {
 
 /** Parses the arguments after the command; `allowed` are its options. */
 export function parse(argv: readonly string[], allowed: readonly string[]): Args {
-  const args: Args = { positional: [], flags: new Set(), values: new Map() };
+  const args: Args = { positional: [], values: new Map() };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i] ?? "";
     const what = VALUED[arg];
@@ -72,9 +71,7 @@ export function parse(argv: readonly string[], allowed: readonly string[]): Args
       if (!/^[0-9]+$/.test(value)) throw wrongArgument(`${arg} ${value} is not a number`);
       args.values.set(arg, Number(value));
     } else if (arg.startsWith("--")) {
-      if (!allowed.includes(arg))
-        throw wrongArgument(`unknown option ${arg}`, "run `aula help` for the options of each command");
-      args.flags.add(arg);
+      throw wrongArgument(`unknown option ${arg}`, "run `aula help` for the options of each command");
     } else {
       args.positional.push(arg);
     }
@@ -83,7 +80,6 @@ export function parse(argv: readonly string[], allowed: readonly string[]): Args
 }
 
 const OPTIONS: Readonly<Record<string, readonly string[]>> = {
-  check: ["--json"],
   web: ["--port"],
 };
 
@@ -120,7 +116,7 @@ export async function run(
   switch (command) {
     case "check": {
       const [r, only] = await projectOf(0, Infinity);
-      return commands.check(capabilities, cwd, r, only, args.flags.has("--json"));
+      return commands.check(capabilities, cwd, r, only);
     }
     case "preview": {
       const [r, [out = "", ...only]] = await projectOf(1, Infinity);

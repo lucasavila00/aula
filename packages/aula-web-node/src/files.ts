@@ -7,8 +7,8 @@ import { type FilesLike, type FilesModule, Parsers } from "aula-app";
 /** The part of `fetch` this module uses. */
 export type Get = (url: string) => Promise<Response>;
 
-/** Opens a server-sent event stream: calls `message` with each event's data. */
-export type Events = (url: string, message: (data: string) => void) => void;
+/** Opens a server-sent event stream: calls `message` at each event. */
+export type Events = (url: string, message: () => void) => void;
 
 const encode = (path: string): string => path.split("/").map(encodeURIComponent).join("/");
 
@@ -28,10 +28,7 @@ export function httpFiles(fetch: Get, events: Events): FilesModule {
       return Parsers.Folders.parse(await response.json()).folders;
     },
     watch: (changed) => {
-      events("/changes", (data) => {
-        const event = Parsers.ChangeEvent.safeParse(JSON.parse(data));
-        if (event.success) changed(event.data.paths);
-      });
+      events("/changes", changed);
     },
   };
   return { files: () => files };

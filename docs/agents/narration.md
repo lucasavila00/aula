@@ -13,7 +13,7 @@ aula keeps no narration on disk:
 
 ## Requirements
 
-- The first narration downloads the Kokoro model files into the `models/` folder of aula's cache folder. Refer to [CLI](./cli.md#files).
+- The first narration downloads the Kokoro model files into `~/.cache/aula/models/`. Refer to [CLI](./cli.md#files).
 - On Apple Silicon, [uv](https://docs.astral.sh/uv/) is on the `PATH`, and uv can get Python 3.11 or later. aula does not install uv. On first use, uv makes the environment of the MLX model.
 - On other machines, narration needs only Node.
 

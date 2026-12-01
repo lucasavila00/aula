@@ -24,7 +24,6 @@ import type {
   SpawnCapability,
   WatchCapability,
 } from "./capabilities.ts";
-import { userCache } from "./cache.ts";
 import { createKokoro } from "./kokoro.ts";
 import { createLocks } from "./locks.ts";
 import { createRender } from "./render.ts";
@@ -55,11 +54,11 @@ const runner = await import("./runner.ts");
 
 const locks = createLocks(base, path.join(os.homedir(), ".cache/aula/heavy.lock"));
 const render = createRender(base, process.execPath);
-// Kokoro's model files are in aula's user cache folder. MLX on Apple Silicon.
+// Kokoro's model files are in ~/.cache/aula/models. MLX on Apple Silicon.
 const kokoro = createKokoro(
   base,
   fetch,
-  path.join(userCache(process.platform, os.homedir(), process.env), "models"),
+  path.join(os.homedir(), ".cache/aula/models"),
   process.platform === "darwin" && process.arch === "arm64",
 );
 const capabilities = Capabilities.extend(
@@ -92,11 +91,9 @@ async function main(argv: readonly string[]): Promise<number> {
       watch: (folder, changed) => {
         // A folder that is not there is not watched.
         if (!existsSync(folder)) return { close: () => undefined };
-        const watcher = watch(folder, (_event, name) => {
-          changed(name === null ? null : path.join(folder, name));
-        });
+        const watcher = watch(folder, () => changed());
         // The folder went away: any of its modules may have changed.
-        watcher.on("error", () => changed(null));
+        watcher.on("error", () => changed());
         return watcher;
       },
     });

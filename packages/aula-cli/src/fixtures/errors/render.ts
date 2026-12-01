@@ -27,7 +27,11 @@ for (const chapter of errors.chapters) {
   const result =
     read.text === undefined
       ? read
-      : await buildChapter(capabilities, ROOT, alone, 1, estimateNarration("Errors", [read.text]), { lint: true });
+      : await buildChapter(capabilities, ROOT, alone, 1, estimateNarration("Errors", [read.text]), {
+          fps: 15,
+          lint: true,
+          lottiePath: null,
+        });
   out.push(result.diagnostics.map(renderDiagnostic).join("\n"));
 }
 // A project module with a wrong default export names the module.

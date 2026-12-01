@@ -5,7 +5,7 @@
 
 Each command takes the path of a project folder (the folder with `index.ts`). There is no workspace: aula does not search upward for a `projects/` folder, and the name `projects/` has no meaning.
 
-- `aula check <folder> [<chapter> ...] [--json]`, `aula preview <folder> <out> …`, `aula render <folder> <file.mp4>`, `aula bundle <folder> <file.zip>`, `aula script <folder>` and `aula timeline <folder> …`. `check` checks one project: the `projects` list of `check --json` has one row.
+- `aula check <folder> [<chapter> ...]`, `aula preview <folder> <out> …`, `aula render <folder> <file.mp4>`, `aula bundle <folder> <file.zip>`, `aula script <folder>` and `aula timeline <folder> …`. `check` checks one project.
 - `aula web [<folder>]` (default: the current folder) shows each subfolder that has `index.ts`, and the folder itself if it has `index.ts`. The page of a folder that you open, and of a zip, finds the projects in the same way.
 - Messages name files by their paths from the working directory.
 - `@beff/aula-method`: the type `SourcesWorkspace` is now `SourcesRoot`, and the message of `missingSources` is `this path is not a file`.

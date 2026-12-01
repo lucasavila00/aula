@@ -9,33 +9,19 @@ import type { Capabilities } from "@beff/diy";
 
 import * as Engine from "@beff/aula";
 import type { Host } from "@beff/aula/run";
-import type { Diagnostic, ChapterText } from "@beff/aula/text";
-import type { FsCapability, RunnerLike } from "./capabilities.ts";
+import type { ChapterText } from "@beff/aula/text";
+import type { FsCapability, RunResult, RunnerLike } from "./capabilities.ts";
 import { Problems, error, withSources, wrongArgument } from "./problems.ts";
 import { type LoadedProject, PROJECT_MODULE, exists, projectOf } from "./project.ts";
 
-/** A runner result: `ok` is false when errors stopped the chapter. */
-export interface RunResult {
-  ok: boolean;
-  diagnostics: Diagnostic[];
-}
-
 /** Options of a render pass. */
-export interface BuildOptions {
-  /** Frames per second (default 15, the Lottie rate). */
-  fps?: number | undefined;
+interface BuildOptions {
+  /** Frames per second. */
+  fps: number;
   /** Run every check and draw no frames. */
-  lint?: boolean | undefined;
-  /** Where to write the Lottie JSON (atomically); without it the result carries `lottie`. */
-  lottiePath?: string | null | undefined;
-}
-
-/** A built chapter. */
-export interface BuildResult extends RunResult {
-  frames: number;
-  chapterSeconds: number;
-  lottie?: string | undefined;
-  lottiePath?: string | undefined;
+  lint: boolean;
+  /** Where to write the Lottie JSON; with null, the chapter is drawn and no file is written. */
+  lottiePath: string | null;
 }
 
 /** The glue between a chapter and the engine: its frames are never a chapter place. */
@@ -43,9 +29,6 @@ const GLUE = [
   `${path.dirname(new URL(import.meta.resolve("@beff/aula")).pathname)}/`,
   new URL(import.meta.url).pathname,
 ];
-
-/** Counts the Lottie files written, for unique temporary names. */
-let writes = 0;
 
 /** How the runner names stack frames: absolute paths of the user's own files, from `root` (the
  * working directory). Installed packages are not the user's. */
@@ -100,29 +83,18 @@ export async function buildChapter(
   project: LoadedProject,
   index: number,
   metaJson: string,
-  options: BuildOptions = {},
-): Promise<BuildResult> {
+  options: BuildOptions,
+): Promise<RunResult & { frames: number }> {
   const run = Engine.renderChapter(project, index, {
     host: host(root),
     metaJson,
-    fps: options.fps ?? undefined,
-    lint: options.lint ?? undefined,
+    fps: options.fps,
+    lint: options.lint,
   });
   const diagnostics = await withSources(capabilities, root, run.diagnostics);
-  if (run.value === undefined) return { ok: false, diagnostics, frames: 0, chapterSeconds: 0 };
-  const result: BuildResult = {
-    ok: run.ok,
-    diagnostics,
-    frames: run.value.frames,
-    chapterSeconds: run.value.chapterSeconds,
-  };
-  const lottiePath = options.lottiePath ?? undefined;
-  if (lottiePath === undefined) return { ...result, lottie: run.value.lottie };
-  writes += 1;
-  const temporary = `${lottiePath}.${String(writes)}.tmp`;
-  await capabilities.fs.writeFile(temporary, run.value.lottie, "utf8");
-  await capabilities.fs.rename(temporary, lottiePath);
-  return { ...result, lottiePath };
+  if (run.value === undefined) return { ok: false, diagnostics, frames: 0 };
+  if (options.lottiePath !== null) await capabilities.fs.writeFile(options.lottiePath, run.value.lottie, "utf8");
+  return { ok: run.ok, diagnostics, frames: run.value.frames };
 }
 
 /** The runner in this process, with `root` (the working directory) for the file names: it imports
