@@ -198,6 +198,12 @@ importers:
         specifier: ^0.0.36
         version: 0.0.36
 
+  packages/aula-std:
+    dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../aula
+
   packages/aula-web-node:
     dependencies:
       aula-app:
@@ -226,9 +232,15 @@ importers:
 
   packages/dev-scripts:
     dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../aula
       esbuild-wasm:
         specifier: ^0.28.2
         version: 0.28.2
+      lottie-web:
+        specifier: ^5.13.0
+        version: 5.13.0
     devDependencies:
       '@types/wicg-file-system-access':
         specifier: ^2023.10.7

@@ -395,3 +395,22 @@ fn brief() {
     let lines = layout(&s);
     assert!(lines.iter().any(|l| l.contains("brief: \"cash\" visible")), "{lines:#?}");
 }
+
+/// The hooks of the card: the times of the heading cue, and the chrome that `clear` and
+/// `canvas` leave.
+#[test]
+fn the_card_hooks_give_the_heading_cue_and_keep_the_chrome() {
+    assert_eq!(Chapter::text_pass(1, 2, theme()).heading_cue(), None);
+    let options = Options { lint: true, text: Some(text_of()) };
+    let mut s = Chapter::new(&meta(), 1, 2, theme(), options, None);
+    // Cue 0 speaks from sample 2000 to 42000 at 24 kHz: frames 1 and 26 at 15 fps.
+    assert_eq!(s.heading_cue(), Some((1.0 / 15.0, 26.0 / 15.0)));
+    let (card, other) = (label("A heading", 24.0), label("other", 21.0));
+    s.add(&card);
+    s.add(&other);
+    s.set_chrome(vec![card.clone()]);
+    assert_eq!(s.canvas().children(), vec![other.clone()]);
+    assert_eq!(s.mobjects(), vec![other]);
+    s.clear_stage();
+    assert!(s.mobjects().is_empty());
+}

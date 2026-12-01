@@ -10,6 +10,8 @@
 // (`exists`), for the paragraph checks.
 import type { ChapterDefinition, ChapterRun, ChapterSlot, ProjectDefinition, StackFrame } from "./engine.ts";
 import { drawRows, drawTitle, readRows } from "./engine.ts";
+// After engine.ts: the standard library imports `@beff/aula`, which needs engine.ts complete.
+import { card as stdCard } from "./std.ts";
 import { AulaError } from "./errors.ts";
 import { _util, engine } from "./generated/aula.js";
 import { hasPending, takePending } from "./host.ts";
@@ -276,7 +278,7 @@ export interface RenderOptions extends ReadOptions {
 /** Draws chapter `index` (0 is the title card) of `project`: its Lottie, its length in frames
  * and the lint findings. */
 export function renderChapter(
-  project: Pick<ProjectDefinition, "title" | "chapters" | "theme">,
+  project: Pick<ProjectDefinition, "title" | "chapters" | "theme" | "card">,
   index: number,
   options: RenderOptions,
 ): ChapterResult<ChapterRun> {
@@ -287,9 +289,10 @@ export function renderChapter(
     lint: options.lint ?? false,
     count: project.chapters.length + 1,
   };
-  if (index === 0) return attempt("", host, () => drawTitle(project.title, project.theme, drawing));
+  const card = project.card ?? stdCard;
+  if (index === 0) return attempt("", host, () => drawTitle(project.title, project.theme, card, drawing));
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = slotOf(project, chapter, index, host);
-  return attempt(slot.source, host, () => drawRows(chapter, project.theme, slot, drawing, (p) => host.exists(p)));
+  return attempt(slot.source, host, () => drawRows(chapter, project.theme, card, slot, drawing, (p) => host.exists(p)));
 }

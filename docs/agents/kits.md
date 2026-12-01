@@ -254,7 +254,7 @@ Run `aula check` from the folder that the paths start from, such as the reposito
 
 ## Themes
 
-The engine draws the chrome: the title card, the chapter cards and the docked heading. The `theme` gives their colours and text sizes. A kit exports it, and each project gives it to `defineProject({ theme })`. Refer to [Getting started](./getting-started.md#make-a-first-project).
+The card of the standard library draws the chrome: the title card, the chapter cards and the docked heading. The `theme` gives their colours and text sizes. A kit exports it, and each project gives it to `defineProject({ theme })`. Refer to [Getting started](./getting-started.md#make-a-first-project).
 
 ```ts
 /** The chrome the engine draws (title card, chapter card, docked heading). A project gives it to
@@ -272,6 +272,37 @@ export const theme: m.Theme = {
 ```
 
 Keep one meaning for each colour in all projects. Write the meanings in the palette's doc comment.
+
+## Replace the card
+
+`@beff/aula` exports the standard library as the namespace `std`. Its `card` is the default card of every project: the big heading while the heading is spoken, then the heading docks in the top left with its number. A kit or a project can give another card to `defineProject({ card })`. A card is a function of the scene and the `Heading`, and it draws with `m`, as a move does:
+
+```ts
+import { defineProject, m, std, type Card } from "@beff/aula";
+
+/** The card of the standard library, with the number above the heading. */
+const card: Card = (s, heading) => {
+  const number = `${heading.chapter} of ${heading.count}`;
+  const big = std.chapterCard(heading.title, heading.chapter > 0 ? number : "", heading.theme);
+  s.wait(Math.max(0, heading.start - s.time));
+  heading.chrome(big);
+  s.play(m.FadeIn(big), { runTime: 0.8 });
+  s.wait(Math.max(0, heading.end + 0.3 - s.time));
+  s.play(big.animate.scale(0.45).toCorner(m.UL, { buff: 0.35 }), { runTime: 0.7 });
+};
+
+export default defineProject({ title, theme, card, chapters: [chapter] });
+```
+
+The `Heading` has:
+
+- `title`: the heading of the chapter, or the project title on the title card (chapter 0).
+- `chapter`: the number of the chapter, from 1, or 0 for the title card. `count`: the number of chapters.
+- `theme`: the `theme` of the project.
+- `start` and `end`: the seconds where the speech of the heading starts and ends.
+- `chrome(...mobjects)`: makes the objects the chrome. `s.fadeAll`, `s.clear`, `s.canvas()` and `s.getTopLevelMobjects()` leave them, and the reading checks skip them. The overlap checks see them. Each call replaces the list. Call it before the first play that shows them.
+
+aula calls the card after the header of each chapter, and on the title card, only when it draws the chapter. The card must end before the first word of the first paragraph: a later end makes the first move late. `std.chapterCard(title, kicker, theme)` and `std.dockedHeading(title, number, theme)` are the two pictures of the default card, for a card that keeps one of them.
 
 ## Where a component goes
 
