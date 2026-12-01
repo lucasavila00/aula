@@ -40,6 +40,7 @@ import {
   estimate,
   openCount,
   openMoves,
+  paragraphCue,
   placeText,
   scriptView,
   texts,
@@ -316,8 +317,7 @@ export async function preview(
     if (t.line !== null) {
       const text = all[t.index - 1];
       if (text === undefined) throw new Error(`no text of chapter ${t.name}`);
-      const p = capabilities.engine.paragraphAt(text, t.line);
-      cue = p === undefined ? 0 : p + 1;
+      cue = paragraphCue(capabilities, text, t.name, t.line);
     }
     const out = path.join(folder, base);
     return { ...t, base, cue, out, video: path.join(out, `${t.name}.mp4`) };

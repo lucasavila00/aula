@@ -8,7 +8,7 @@ import type { EngineCapability, FsCapability, RunnerCapability } from "./capabil
 import type { Narration } from "./narration.ts";
 import { parseNarration } from "./narration.ts";
 import type { Diagnostic } from "./problems.ts";
-import { Problems, withSources } from "./problems.ts";
+import { Problems, withSources, wrongArgument } from "./problems.ts";
 import type { Workspace, Project } from "./project.ts";
 
 /** The text of chapter `index` (from 1). Throws Problems. */
@@ -22,6 +22,21 @@ export async function chapterText(
   if (!result.ok || !result.text)
     throw new Problems(await withSources(capabilities, workspace.root, result.diagnostics));
   return result.text;
+}
+
+/** The local cue (1 is the first paragraph) of the paragraph of chapter `name` that holds its line
+ * `line`. Throws when the line is in no paragraph, with the lines where the paragraphs start. */
+export function paragraphCue(
+  capabilities: Capabilities<EngineCapability>,
+  text: ChapterText,
+  name: string,
+  line: number,
+): number {
+  const p = capabilities.engine.paragraphAt(text, line);
+  if (p !== undefined) return p + 1;
+  const starts = text.paragraphs.flatMap((q) => (q.place ? [String(q.place.line)] : []));
+  const list = starts.length > 1 ? `${starts.slice(0, -1).join(", ")} and ${starts.at(-1) ?? ""}` : starts.join("");
+  throw wrongArgument(`line ${String(line)} of ${name} is in no paragraph; the paragraphs start at lines ${list}`);
 }
 
 /** The text of every chapter (chapter 1 first); throws the problems of all chapters. */
