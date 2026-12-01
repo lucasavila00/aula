@@ -31,7 +31,7 @@ import type {
   Sound,
   Voice,
 } from "./capabilities.ts";
-import type { LottieAnimation } from "./parsers.ts";
+import type { LottieAnimation } from "./capabilities.ts";
 import { chapterAt, samples } from "./timeline.ts";
 
 /** How often the player asks for the build's progress, in milliseconds. */

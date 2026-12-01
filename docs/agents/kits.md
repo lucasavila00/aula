@@ -1,6 +1,6 @@
 # Kits
 
-A kit is a userspace package of components, a palette and a `theme`. aula ships no kit: each repository writes its own. [`kit`](../../kit) is the reference. It has only what the example projects need.
+A kit is a userspace package of components, a palette and a `theme`. aula ships no kit: each repository writes its own. [`example-kit`](../../packages/example-kit) is the reference. It has only what the example projects need.
 
 A kit imports `m` from `@beff/aula`, as a chapter does. It exports one namespace object, as `example-kit` exports `kit`:
 
@@ -248,7 +248,7 @@ A chapter check cannot read files. `missingSources` of `@beff/aula-method` check
 projects/bank/the-court.ts:56: "notes/court.md": this path is not a file: correct the path or add the file
 ```
 
-A repository runs it from its `check` script with a short script. It imports each project module and gives the projects to `missingSources`. This repository runs [check-sources.ts](../../scripts/check-sources.ts) from `pnpm test`:
+A repository runs it from its `check` script with a short script. It imports each project module and gives the projects to `missingSources`. This repository runs [check-sources.ts](../../packages/dev-scripts/check-sources.ts) from `pnpm test`:
 
 ```ts
 const root = path.dirname(import.meta.dirname);

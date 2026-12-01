@@ -268,7 +268,11 @@ export default defineChapter({
       }),
 
       paragraph`the framework's paragraph carries a mechanism and its sources, and its check flags what is missing.`({
-        sources: ["packages/aula-method/src/index.ts", "packages/aula-method/RULES.md", "scripts/check-sources.ts"],
+        sources: [
+          "packages/aula-method/src/index.ts",
+          "packages/aula-method/RULES.md",
+          "packages/dev-scripts/check-sources.ts",
+        ],
       }),
       say`The writer uses the paragraph of the framework, not the one of the core. It names the one mechanism that the viewer must understand, and its sources.`,
       show`the writer pushes two small tags, mechanism and sources, from its figure onto the grey paragraph bar`(

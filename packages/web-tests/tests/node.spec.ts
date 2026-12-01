@@ -131,7 +131,7 @@ test("a clean finish: the video plays to the end, with no build internals shown"
 
 // The chapter of the first example's chapter 1, and the kit's palette (a linked package).
 const CHAPTER = new URL("../../../examples/two-columns/a-bank-in-two-columns.ts", import.meta.url);
-const PALETTE = new URL("../../../kit/palette.ts", import.meta.url);
+const PALETTE = new URL("../../example-kit/palette.ts", import.meta.url);
 
 /** Replaces `from` with `to` in `file`; returns the old text. */
 const edit = async (file: URL, from: string, to: string): Promise<string> => {

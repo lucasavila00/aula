@@ -60,7 +60,11 @@ function files(folder: string, keep: (path: string) => boolean, as = folder): { 
  * in `node_modules` the kit and the framework package that the kit imports. */
 const EXAMPLES_FOLDER = [
   ...files("examples", (p) => !p.endsWith(".test.ts") && /\.(ts|js|json)$/.test(p), ""),
-  ...files("kit", (p) => !p.endsWith(".test.ts") && /\.(ts|js|json)$/.test(p), "node_modules/example-kit"),
+  ...files(
+    "packages/example-kit",
+    (p) => !p.endsWith(".test.ts") && /\.(ts|js|json)$/.test(p),
+    "node_modules/example-kit",
+  ),
   ...files(
     "packages/aula-method",
     (p) => p.endsWith("/package.json") || (/\/src\/[^/]+\.ts$/.test(p) && !p.endsWith(".test.ts")),
