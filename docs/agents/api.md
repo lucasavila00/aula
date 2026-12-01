@@ -331,7 +331,7 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **The default shape style** is a white stroke of width 4 and no fill, for every shape. In Manim, `Circle` is red, and `Polygram` and `Polygon` are blue. Give `color` for another colour.
 - **`Rectangle`'s colour** is the `color` option. In Manim, `color` is also its first positional argument.
 - **Text** uses the house font, Nunito Sans. `Code` uses JetBrains Mono. It has no `code_file` (read the file in the chapter), and `formatterStyle` has two of bat's themes, not the Pygments styles. `MathTex` and `Tex` use MathJax and its TeX font. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
-- **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the engine with the `theme` of the workspace. Refer to [Kits](./kits.md#themes).
+- **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the engine with the `theme` of the project. Refer to [Kits](./kits.md#themes).
 - **Boolean operations** (`Union`, `Intersection`, `Difference`, `Exclusion`) cut curves into short straight pieces. Manim keeps the curves. The shapes are even-odd: a hole in a mobject is a hole.
 - **`ImplicitFunction`** looks for the curve on a grid of `2 ** minDepth` cells on each side (at most `maxQuads` cells). Manim makes the grid finer near the curve.
 - **`Vector.coordinateLabel`** gives a `MathTex` matrix, not a `Matrix`.

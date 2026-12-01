@@ -6,18 +6,18 @@ import { zipFiles } from "./zip.ts";
 test("a zip's files: their text, the subfolders of a folder, and null for a missing file", async () => {
   const files = zipFiles(
     zipSync({
-      "package.json": strToU8(`{"aula":{"entry":"projects/a/index.ts","theme":"kit"}}`),
-      "projects/a/index.ts": strToU8("export default 1;"),
+      "index.ts": strToU8("export default 1;"),
+      "pictures/a/vault.svg": strToU8("<svg/>"),
       "node_modules/kit/package.json": strToU8("{}"),
       "node_modules/@scope/b/index.js": strToU8(""),
     }),
   );
   expect({
-    entry: await files.read("projects/a/index.ts"),
-    missing: await files.read("projects/a/other.ts"),
+    entry: await files.read("index.ts"),
+    missing: await files.read("other.ts"),
     root: await files.list(""),
     modules: await files.list("node_modules"),
-    none: await files.list("projects/a"),
+    none: await files.list("pictures/a"),
   }).toMatchInlineSnapshot(`
     {
       "entry": "export default 1;",
@@ -29,7 +29,7 @@ test("a zip's files: their text, the subfolders of a folder, and null for a miss
       "none": [],
       "root": [
         "node_modules",
-        "projects",
+        "pictures",
       ],
     }
   `);

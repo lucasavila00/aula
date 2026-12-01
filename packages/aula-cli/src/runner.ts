@@ -1,30 +1,25 @@
-// The chapter runner: imports the workspace's entry module (its projects and their chapters), reads
+// The chapter runner: imports the workspace's project modules (and with them their chapters), reads
 // a chapter or draws it on the engine (readChapter and renderChapter in @beff/aula), and turns
 // every failure into a diagnostic at the module line: an engine rule, a kit error, a JS error,
 // an import or syntax error. Chapters run in this process, on the one engine instance.
-import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
 
 import * as Engine from "@beff/aula";
 import type { Host } from "@beff/aula/run";
-import type { Diagnostic, ChapterText, Theme } from "@beff/aula/text";
+import type { Diagnostic, ChapterText } from "@beff/aula/text";
 import type { FsCapability, RunnerLike } from "./capabilities.ts";
 import { Problems, error, withSources } from "./problems.ts";
-import { Parsers } from "./parsers.ts";
-import { type LoadedProject, type Project, type Workspace, pickProject, projectsOf } from "./project.ts";
-
-/** What the runner needs of the workspace: its root (diagnostics name files from it), its entry
- * module, and the theme of its chrome (the module named by the "theme" key of
- * its "aula" config). */
-export interface RunnerWorkspace {
-  root: string;
-  entry: string;
-  theme: Theme;
-}
+import {
+  type LoadedProject,
+  type Project,
+  type Workspace,
+  pickProject,
+  projectModules,
+  projectsOf,
+} from "./project.ts";
 
 /** A runner result: `ok` is false when errors stopped the chapter. */
 export interface RunResult {
@@ -74,35 +69,24 @@ function propertyOf(e: unknown, key: string): unknown {
   return typeof e === "object" && e !== null ? Reflect.get(e, key) : undefined;
 }
 
-/** Imports the entry module, and with it every project and chapter module. Its default export is
- * one project or the list of the projects. A wrong export throws
- * Problems; an import error goes up as it is, and the CLI reports it at its line. */
-export async function loadProjects(workspace: RunnerWorkspace): Promise<LoadedProject[]> {
-  const { root, entry } = workspace;
-  const rel = path.relative(root, entry);
-  const module: unknown = await import(pathToFileURL(entry).href);
-  const exported: unknown = propertyOf(module, "default");
-  const list: unknown = Engine.isProjectDefinition(exported) ? [exported] : exported;
-  const at = { file: rel, line: 1, col: 0 };
-  if (!Array.isArray(list)) {
-    throw new Problems([
-      error(`${rel} has no default export that is a project or lists the projects`, {
-        location: at,
-        hint: "write `export default [firstVideo, secondVideo];` with the default exports of the project modules",
-      }),
-    ]);
-  }
+/** Imports the project modules `modules` (absolute paths), and with them every chapter module.
+ * The default export of each is its project. A wrong export throws Problems; an import error
+ * goes up as it is, and the CLI reports it at its line. */
+export async function loadProjects(workspace: Workspace, modules: readonly string[]): Promise<LoadedProject[]> {
   const definitions: Engine.ProjectDefinition[] = [];
-  for (const [i, d] of list.entries()) {
-    if (!Engine.isProjectDefinition(d)) {
+  for (const file of modules) {
+    const module: unknown = await import(pathToFileURL(file).href);
+    const exported: unknown = propertyOf(module, "default");
+    if (!Engine.isProjectDefinition(exported)) {
+      const rel = path.relative(workspace.root, file);
       throw new Problems([
-        error(`item ${String(i)} of the default export of ${rel} is not made by defineProject`, {
-          location: at,
-          hint: "list the default exports of the project modules: export default defineProject({ … })",
+        error(`the default export of ${rel} is not made by defineProject`, {
+          location: { file: rel, line: 1, col: 0 },
+          hint: "write `export default defineProject({ title, theme, chapters: [ … ] })`",
         }),
       ]);
     }
-    definitions.push(d);
+    definitions.push(exported);
   }
   return projectsOf(workspace, definitions);
 }
@@ -110,12 +94,12 @@ export async function loadProjects(workspace: RunnerWorkspace): Promise<LoadedPr
 /** Reads chapter `index` (from 1): what its chapter writes. */
 export async function chapterText(
   capabilities: Capabilities<FsCapability>,
-  workspace: RunnerWorkspace,
+  workspace: Workspace,
   project: LoadedProject,
   index: number,
 ): Promise<RunResult & { text?: ChapterText | undefined }> {
-  const { root, theme } = workspace;
-  const run = Engine.readChapter(project, index, { theme, host: host(root) });
+  const { root } = workspace;
+  const run = Engine.readChapter(project, index, { host: host(root) });
   const diagnostics = await withSources(capabilities, root, run.diagnostics);
   return run.value === undefined ? { ok: false, diagnostics } : { ok: run.ok, diagnostics, text: run.value };
 }
@@ -124,15 +108,14 @@ export async function chapterText(
  * its Lottie, its length in frames and the lint findings. Only that chapter must be narrated. */
 export async function buildChapter(
   capabilities: Capabilities<FsCapability>,
-  workspace: RunnerWorkspace,
+  workspace: Workspace,
   project: LoadedProject,
   index: number,
   metaJson: string,
   options: BuildOptions = {},
 ): Promise<BuildResult> {
-  const { root, theme } = workspace;
+  const { root } = workspace;
   const run = Engine.renderChapter(project, index, {
-    theme,
     host: host(root),
     metaJson,
     fps: options.fps ?? undefined,
@@ -155,11 +138,13 @@ export async function buildChapter(
   return { ...result, lottiePath };
 }
 
-/** The runner of a workspace in this process: it imports the entry module once, on first use.
+/** The runner of a workspace in this process: it imports the project modules once, on first use.
  * The commands use it. */
-export function inProcess(capabilities: Capabilities<FsCapability>, workspace: RunnerWorkspace): RunnerLike {
+export function inProcess(capabilities: Capabilities<FsCapability>, workspace: Workspace): RunnerLike {
   let loaded: Promise<LoadedProject[]> | null = null;
-  const projects = (): Promise<LoadedProject[]> => (loaded ??= loadProjects(workspace));
+  const load = async (): Promise<LoadedProject[]> =>
+    loadProjects(workspace, await projectModules(capabilities, workspace));
+  const projects = (): Promise<LoadedProject[]> => (loaded ??= load());
   const find = async (project: Project): Promise<LoadedProject> => pickProject(await projects(), project.slug);
   return {
     projects,
@@ -167,16 +152,4 @@ export function inProcess(capabilities: Capabilities<FsCapability>, workspace: R
     buildChapter: async (project, index, metaJson, options) =>
       buildChapter(capabilities, workspace, await find(project), index, metaJson, options),
   };
-}
-
-/** What the runner needs of `workspace`: the `theme` export of its theme module. */
-export async function runnerWorkspace(workspace: Workspace): Promise<RunnerWorkspace> {
-  const themeFile = createRequire(path.join(workspace.root, "package.json")).resolve(workspace.theme);
-  const parsed = Parsers.ThemeModule.safeParse(await import(pathToFileURL(themeFile).href));
-  if (!parsed.success) {
-    throw new Error(
-      `the theme module "${workspace.theme}" must export \`theme\`, a Theme: ${printErrors(parsed.errors)}`,
-    );
-  }
-  return { ...workspace, theme: parsed.data.theme };
 }

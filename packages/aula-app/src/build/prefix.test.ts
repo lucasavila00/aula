@@ -48,7 +48,7 @@ const chapter = defineChapter({
     }),
   ],
 });
-const project = defineProject({ title: "Prefix", chapters: [chapter] });
+const project = defineProject({ title: "Prefix", theme, chapters: [chapter] });
 
 const RATE = 1000;
 /** The speech of a text: 1.5 s ("Then it grows." 0.25 s, the last paragraph 3 s, so the whole
@@ -65,7 +65,7 @@ const speech = (text: string): Speech => {
   };
 };
 
-const read = readChapter(project, 1, { theme });
+const read = readChapter(project, 1);
 if (read.value === undefined) throw new Error("the chapter did not read");
 const texts: ChapterText[] = [read.value];
 const script = narrationScript(project.title, texts);
@@ -85,7 +85,7 @@ function metaOf(index: number, k: number): string {
 /** Draws chapter `index` against its first `k` cues: what ran and what it made. */
 function draw(index: number, k: number, partial = true) {
   moves.length = 0;
-  const run = renderChapter(project, index, { theme, metaJson: metaOf(index, k), partial });
+  const run = renderChapter(project, index, { metaJson: metaOf(index, k), partial });
   return {
     moves: [...moves],
     diagnostics: run.diagnostics.map((d) => `${d.severity}: ${d.message}`),

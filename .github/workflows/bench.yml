@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       project:
-        description: The project slug. Empty gives the largest example in examples/.
+        description: The project slug. Empty gives the largest example in examples/projects/.
         required: false
         default: ""
 
