@@ -4,8 +4,9 @@ use std::cell::{RefCell, RefMut};
 use std::rc::Rc;
 
 use aula_core::Mob;
-use aula_engine::{Chapter, Header, Options, Play, theme};
+use aula_engine::{Chapter, Header, Options, Play, Trace, theme};
 use aula_lottie::{Recorder, Recording};
+use serde_json::{Value as Json, json};
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note};
 use crate::bindings::exports::aula::engine::engine::{
@@ -19,8 +20,47 @@ use crate::{Callback, color, err, num, run, take_all};
 pub(crate) struct ChapterRes {
     inner: RefCell<Chapter>,
     recording: Rc<RefCell<Recording>>,
+    trace: Rc<RefCell<Trace>>,
     name: String,
     fps: f64,
+}
+
+/// Writes the Lottie recording and the scene trace from the same frames.
+struct Sinks {
+    recording: Rc<RefCell<Recording>>,
+    trace: Rc<RefCell<Trace>>,
+}
+
+impl aula_engine::FrameSink for Sinks {
+    fn frame(&mut self, mobjects: &[Mob]) {
+        Recorder(self.recording.clone()).frame(mobjects);
+        self.trace.borrow_mut().frame(mobjects);
+    }
+}
+
+/// The trace as JSON: one list of leaves per frame.
+fn trace_json(trace: &Trace) -> String {
+    let frames: Vec<Vec<Json>> = trace
+        .frames
+        .iter()
+        .map(|leaves| {
+            leaves
+                .iter()
+                .map(|leaf| {
+                    json!({
+                        "points": leaf.points,
+                        "fill": leaf.fill,
+                        "fillOpacity": leaf.fill_opacity,
+                        "stroke": leaf.stroke,
+                        "strokeOpacity": leaf.stroke_opacity,
+                        "strokeWidth": leaf.stroke_width,
+                        "closed": leaf.closed,
+                    })
+                })
+                .collect()
+        })
+        .collect();
+    serde_json::to_string(&frames).expect("trace JSON")
 }
 
 impl ChapterRes {
@@ -88,6 +128,7 @@ impl GuestChapter for ChapterRes {
         Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
             inner: RefCell::new(Chapter::text_pass(chapter as usize, count as usize, theme(t)?)),
             recording: Rc::default(),
+            trace: Rc::default(),
             name: String::new(),
             fps: aula_lottie::FPS,
         }))
@@ -119,8 +160,22 @@ impl GuestChapter for ChapterRes {
         Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
             inner: RefCell::new(chapter),
             recording,
+            trace: Rc::default(),
             name,
             fps,
+        }))
+    }
+
+    fn scene() -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
+        let recording = Rc::new(RefCell::new(Recording::default()));
+        let trace = Rc::new(RefCell::new(Trace::default()));
+        let sink = Box::new(Sinks { recording: recording.clone(), trace: trace.clone() });
+        Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
+            inner: RefCell::new(Chapter::scene(Some(sink))),
+            recording,
+            trace,
+            name: "scene".into(),
+            fps: 15.0,
         }))
     }
 
@@ -292,6 +347,10 @@ impl GuestChapter for ChapterRes {
         let bg = self.inner.borrow().background();
         let json = self.recording.borrow().lottie(&self.name, self.fps, [bg.r, bg.g, bg.b]);
         serde_json::to_string(&json).expect("Lottie JSON")
+    }
+
+    fn trace(&self) -> String {
+        trace_json(&self.trace.borrow())
     }
 
     fn frames(&self) -> u32 {

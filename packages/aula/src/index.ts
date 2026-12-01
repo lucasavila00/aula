@@ -5,9 +5,10 @@
 //   import { defineProject } from "@beff/aula";
 //
 // readChapter and renderChapter run a chapter, as the CLI and the web app do.
+// renderScene runs a Manim construct, with no narration.
 export * as m from "./manim.ts";
 export { defineChapter, defineProject, isProjectDefinition, paragraph, say, show, tagText } from "./engine.ts";
-export { readChapter, renderChapter } from "./run.ts";
+export { readChapter, renderChapter, renderScene } from "./run.ts";
 export type {
   ChapterDefinition,
   ChapterFields,
@@ -18,6 +19,8 @@ export type {
   Finding,
   Notes,
   OpenMove,
+  Leaf,
+  SceneRun,
   ProjectDefinition,
   ProjectFields,
   Instant,

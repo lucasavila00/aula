@@ -3982,3 +3982,39 @@ export function drawTitle(title: string, theme: Theme, drawing: Drawing): Chapte
   handle.titleCard(title);
   return finished(handle);
 }
+
+/** One leaf of one frame of a scene, in frame units, y up. */
+export interface Leaf {
+  /** Anchors and handles. */
+  points: Point[];
+  /** Fill colour: red, green, blue, each 0..=1. */
+  fill: [number, number, number];
+  /** Fill opacity, 0..=1. */
+  fillOpacity: number;
+  /** Stroke colour: red, green, blue, each 0..=1. */
+  stroke: [number, number, number];
+  /** Stroke opacity, 0..=1. */
+  strokeOpacity: number;
+  /** Stroke width in Manim units (1 = 0.01 frame units). */
+  strokeWidth: number;
+  /** The path is closed. */
+  closed: boolean;
+}
+
+/** A drawn scene: its Lottie, its frame count and the leaves of each frame. */
+export interface SceneRun {
+  lottie: string;
+  frames: number;
+  trace: Leaf[][];
+}
+
+/** Draws `draw` as a Manim construct. `s.play` and `s.wait` run from t = 0 at 15 frames a
+ * second, on a black background. There is no project, no narration and no heading. */
+export function renderScene(draw: (s: Scene) => void): SceneRun {
+  const handle = engine.Chapter.scene();
+  draw(new Scene(handle, "scene", "scene"));
+  handle.finish();
+  const trace: unknown = JSON.parse(handle.trace());
+  if (!Array.isArray(trace)) fault("renderScene: the trace is not a list of frames");
+  return { lottie: handle.lottie(), frames: handle.frames(), trace: trace as Leaf[][] };
+}

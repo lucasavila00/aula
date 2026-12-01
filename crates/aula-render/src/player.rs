@@ -108,11 +108,21 @@ impl Player {
     /// Renders frame `frame` and returns its RGBA pixels (opaque: the files have a
     /// background layer).
     pub(crate) fn frame(&mut self, frame: f64) -> &[u8] {
+        self.draw(frame);
+        self.pixmap.data_as_u8_slice()
+    }
+
+    /// The PNG of frame `frame`.
+    pub(crate) fn png(&mut self, frame: f64) -> Result<Vec<u8>, String> {
+        self.draw(frame);
+        self.pixmap.clone().into_png().map_err(|e| e.to_string())
+    }
+
+    fn draw(&mut self, frame: f64) {
         self.context.reset();
         let mut sink = Sink(&mut self.context);
         self.renderer.append(&self.composition, frame, Affine::IDENTITY, 1.0, &mut sink);
         self.context.flush();
         self.context.render(&mut self.pixmap, &mut self.resources);
-        self.pixmap.data_as_u8_slice()
     }
 }

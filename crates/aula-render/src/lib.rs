@@ -64,6 +64,10 @@ impl GuestPlayer for PlayerResource {
     fn frame(&self, frame: f64) -> Vec<u8> {
         self.0.borrow_mut().frame(frame).to_vec()
     }
+
+    fn png(&self, frame: f64) -> Result<Vec<u8>, String> {
+        self.0.borrow_mut().png(frame)
+    }
 }
 
 #[cfg(test)]
