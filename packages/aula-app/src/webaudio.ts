@@ -1,5 +1,7 @@
 // Web Audio as the `audio` capability: one context, made on first use (inside a click), and
-// one gain. The entry file passes in how to make the context.
+// one gain. The entry file passes in how to make the context. Each voice has a gain of its own:
+// its level rises from 0 when it starts and falls to 0 before it stops, so no start or stop is
+// a click.
 //
 // The browser or the system can stop the context at any time: a page in the background, a call,
 // another app that takes the sound. Then its state is "suspended" or "interrupted", and its clock
@@ -9,6 +11,9 @@
 // Only a failure that is not an interruption rejects.
 
 import type { AudioLike } from "./capabilities.ts";
+
+/** The time constant of a change of the output level, in seconds. */
+const SMOOTH = 0.01;
 
 /** The next `statechange` of `context`. */
 const changed = (context: AudioContext): Promise<"changed"> =>
@@ -83,18 +88,40 @@ export function webAudio(create: () => AudioContext): AudioLike {
       buffer.copyToChannel(samples, 0);
       return {
         duration: buffer.duration,
-        start: (when, offset) => {
+        start: (when, offset, fade) => {
           const source = context.createBufferSource();
           source.buffer = buffer;
-          source.connect(gain);
+          // Each voice has its own level: it rises at the start and falls before the stop.
+          const voice = context.createGain();
+          voice.gain.setValueAtTime(0, when);
+          voice.gain.linearRampToValueAtTime(1, when + fade);
+          source.connect(voice).connect(gain);
           source.start(when, offset);
-          return { stop: () => source.stop() };
+          let stopped = false;
+          return {
+            stop: (at, out) => {
+              if (stopped) return;
+              stopped = true;
+              // A stop before the start: it plays nothing.
+              if (at < when) {
+                source.stop(at);
+                return;
+              }
+              // After the rise: the fall starts from the full level, with no other event after
+              // it, so no event needs to be cancelled.
+              const from = Math.max(at, when + fade);
+              voice.gain.setValueAtTime(1, from);
+              voice.gain.linearRampToValueAtTime(0, from + out);
+              source.stop(from + out);
+            },
+          };
         },
       };
     },
     volume: (value) => {
       level = value;
-      if (made) made.gain.gain.value = value;
+      // A change of level in one step is a click too: it goes there in a few milliseconds.
+      if (made) made.gain.gain.setTargetAtTime(value, made.context.currentTime, SMOOTH);
     },
   };
 }

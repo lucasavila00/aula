@@ -1,11 +1,9 @@
 import type { Narrator } from "@beff/aula-narration";
 import { describe, expect, test } from "vitest";
 
-import { type NarratorPanel, narratorChoice } from "./choice.ts";
+import { buildNarrators } from "../build/narrators.ts";
+import { type NarratorPanel, type NarratorState, narratorChoice } from "./choice.ts";
 import type { NarratorOption } from "./options.ts";
-
-/** The browser of the tests: the options do not use it. */
-const ENV = null;
 
 /** A status listener that ignores the status. */
 const quiet = (): void => undefined;
@@ -13,19 +11,23 @@ const quiet = (): void => undefined;
 /** A timer that never runs: no step is slow. */
 const NO_TIMER = { after: () => quiet };
 
+/** The narrators of the options, by their ids: the build worker opens them. */
+const NARRATORS = new Map<string, Narrator>();
+
 /** A narrator option that runs when `runs`, with a narrator that speaks silence. `made` counts
  * the narrators that it makes; `status` sends a step. */
 function option(key: string, runs: boolean) {
   const counts = { made: 0 };
   let status: (step: string) => void = quiet;
-  const narrator: Narrator = {
-    id: `${key}-voice`,
+  const id = `${key}-voice`;
+  NARRATORS.set(id, {
+    id,
     speak: () => Promise.resolve({ samples: new Float32Array(1), sampleRate: 10, words: [] }),
     time: () => Promise.resolve({ samples: 1, sampleRate: 10, words: [] }),
     onStatus: (changed) => {
       status = changed;
     },
-  };
+  });
   const made: NarratorOption<null> = {
     key,
     label: `The ${key}`,
@@ -33,10 +35,44 @@ function option(key: string, runs: boolean) {
     available: () => Promise.resolve(runs ? null : "needs a thing"),
     make: () => {
       counts.made++;
-      return narrator;
+      return { id, link: { kind: "server" } };
     },
   };
   return { option: made, counts, status: (step: string) => status(step) };
+}
+
+/** The setting of the page over `options`, and the narrators of the build worker, connected as
+ * the app connects them (with no messages between them). The build's side gives the chosen
+ * narrator and its steps. */
+function setting(options: NarratorOption<null>[], kept: { get(): string | null; set(key: string): void }) {
+  let changed: (key: string, state: NarratorState) => void = quiet;
+  const build = buildNarrators({
+    open: ({ id }) => {
+      const narrator = NARRATORS.get(id);
+      if (!narrator) throw new Error(`no narrator ${id}`);
+      return narrator;
+    },
+    timer: NO_TIMER,
+    changed: (key, state) => {
+      changed(key, state);
+    },
+  });
+  const choice = narratorChoice(options, null, kept, {
+    add: (key, made) => {
+      build.add(key, made);
+    },
+    choose: (key, note) => {
+      build.choose(key, note);
+    },
+    onState: (listener) => {
+      changed = listener;
+    },
+  });
+  return {
+    ...choice,
+    current: () => build.current(),
+    onStatus: (listener: (step: string) => void) => build.onStatus(listener),
+  };
 }
 
 /** A kept choice in memory. */
@@ -58,7 +94,7 @@ const settle = async (): Promise<void> => {
 };
 
 /** The last panel that the setting showed. */
-function watch(choice: ReturnType<typeof narratorChoice>): () => NarratorPanel {
+function watch(choice: ReturnType<typeof setting>): () => NarratorPanel {
   let last: NarratorPanel | null = null;
   choice.panel((panel) => {
     last = panel;
@@ -75,7 +111,7 @@ describe("the narrator setting", () => {
     const first = option("first", true);
     const second = option("second", true);
     const { kept, store } = memory();
-    const choice = narratorChoice([off.option, first.option, second.option], ENV, store, NO_TIMER);
+    const choice = setting([off.option, first.option, second.option], store);
     const panel = watch(choice);
     expect((await choice.current()).id).toBe("first-voice");
     await settle();
@@ -94,7 +130,7 @@ describe("the narrator setting", () => {
   test("the chosen narrator is made when the page opens, and a new one at the choice, so that each starts to load", async () => {
     const first = option("first", true);
     const second = option("second", true);
-    const choice = narratorChoice([first.option, second.option], ENV, memory().store, NO_TIMER);
+    const choice = setting([first.option, second.option], memory().store);
     await settle();
     // Before the page asks for a speech.
     expect(first.counts.made).toBe(1);
@@ -110,19 +146,19 @@ describe("the narrator setting", () => {
     const first = option("first", true);
     const second = option("second", true);
     const { kept, store } = memory();
-    const choice = narratorChoice([first.option, second.option], ENV, store, NO_TIMER);
+    const choice = setting([first.option, second.option], store);
     expect(await choice.choose("second")).toBe(true);
     expect(await choice.choose("second")).toBe(false);
     expect(kept.value).toBe("second");
     expect((await choice.current()).id).toBe("second-voice");
-    const next = narratorChoice([first.option, second.option], ENV, store, NO_TIMER);
+    const next = setting([first.option, second.option], store);
     expect((await next.current()).id).toBe("second-voice");
   });
 
   test("a kept choice that does not run here gives the default; a narrator that does not run cannot be chosen", async () => {
     const off = option("off", false);
     const on = option("on", true);
-    const choice = narratorChoice([off.option, on.option], ENV, memory("off").store, NO_TIMER);
+    const choice = setting([off.option, on.option], memory("off").store);
     expect((await choice.current()).id).toBe("on-voice");
     expect(await choice.choose("off")).toBe(false);
   });
@@ -130,7 +166,7 @@ describe("the narrator setting", () => {
   test("each narrator shows its step, then Ready. after its first speech; the build sees the steps of the chosen one", async () => {
     const first = option("first", true);
     const second = option("second", true);
-    const choice = narratorChoice([first.option, second.option], ENV, memory().store, NO_TIMER);
+    const choice = setting([first.option, second.option], memory().store);
     const panel = watch(choice);
     const steps: string[] = [];
     choice.onStatus((step) => steps.push(step));
@@ -142,7 +178,8 @@ describe("the narrator setting", () => {
     await narrator.speak("Hello.", 1);
     await settle();
     expect(panel().rows[0]?.state).toBe("Ready.");
-    expect(steps).toEqual(["downloading the narrator, 12 of 29 MB", ""]);
+    // The step of the chosen narrator at the choice (none yet), then each change.
+    expect(steps).toEqual(["", "downloading the narrator, 12 of 29 MB", ""]);
     // The same narrator again: made one time.
     await choice.current();
     expect(first.counts.made).toBe(1);
@@ -150,7 +187,7 @@ describe("the narrator setting", () => {
 
   test("with no narrator that runs here, the speech fails with what each one needs", async () => {
     const off = option("off", false);
-    const choice = narratorChoice([off.option], ENV, memory().store, NO_TIMER);
+    const choice = setting([off.option], memory().store);
     const panel = watch(choice);
     const narrator = await choice.current();
     await expect(narrator.speak("Hello.", 1)).rejects.toThrow("No narrator runs here: The off needs a thing.");

@@ -72,7 +72,9 @@ export class Page implements View {
       loop: false,
       autoplay: false,
       animationData: animation,
-      rendererSettings: { preserveAspectRatio: "xMidYMid meet" },
+      // lottie-web makes the elements of a layer when the layer first shows, not all of them
+      // (hundreds) at the load: the load holds the page's thread for less than a millisecond.
+      rendererSettings: { preserveAspectRatio: "xMidYMid meet", progressiveLoad: true },
     });
     const old = this.pictures.get(index);
     old?.animation.destroy();

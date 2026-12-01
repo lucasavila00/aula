@@ -1,4 +1,4 @@
-// The tiny-voca narrator worker (services.ts starts it), an entry file: tiny-voca's ONNX export
+// The tiny-voca narrator worker (the page starts it: start.ts), an entry file: tiny-voca's ONNX export
 // on ONNX Runtime Web's WebAssembly backend (tiny-voca-wasm.ts), with dizione as its text front end, and the
 // pipeline of @beff/aula-narration. The worker's name is the voice (F2 or M2). It needs no
 // WebGPU.
@@ -27,19 +27,13 @@ import {
 import { PHONEMIZER_BYTES, phonemizerOf } from "dizione";
 
 import { ORT_WASM_BYTES } from "./ort-wasm.ts";
-import { errorMessage, type SpeakRequest, type WorkerMessage } from "./protocol.ts";
+import { narratorEndpoint } from "./protocol.ts";
 import { wasmInfer } from "./tiny-voca-wasm.ts";
 
-const post = (message: WorkerMessage): void => {
-  // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
-  self.postMessage(message);
-};
-
-// The one handler of the worker: a rejection that no code handles goes to the page, which stops
-// with it. An error that the worker throws reaches the page as the worker's `error` event.
-self.addEventListener("unhandledrejection", (event) => {
-  post(errorMessage(event.reason));
-});
+// The port to the build worker, from the page: the requests come on it, and the answers, the
+// steps and an error that no code handles go on it.
+const endpoint = narratorEndpoint(self);
+const post = endpoint.post;
 
 const status = (text: string): void => {
   post({ kind: "status", text });
@@ -84,12 +78,9 @@ const ready = load();
 // One request at a time.
 let queue: Promise<void> = Promise.resolve();
 
-self.addEventListener("message", (event: MessageEvent<SpeakRequest>) => {
-  const { id, text, speed } = event.data;
+endpoint.requests(({ id, text, speed }) => {
   queue = queue.then(async () => {
     const speech = await speakTinyVoca(await ready, voiceOf(self.name), text, speed);
-    self.postMessage({ kind: "speech", id, ...speech } satisfies WorkerMessage, {
-      transfer: [speech.samples.buffer],
-    });
+    post({ kind: "speech", id, ...speech }, [speech.samples.buffer]);
   });
 });

@@ -2,10 +2,11 @@ import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 
-// The real narrator workers of the Pages build (not the fake of pages.spec.ts). The page posts
-// its first speech request as soon as it starts a worker. A worker that is not ready to take it
-// when its module starts (a top-level await under its imports, #384) loses it, and the page waits
-// for ever.
+// The real narrator workers and the build worker of the Pages build (not the fake of
+// pages.spec.ts). The page posts its first message as soon as it starts a worker: the port to the
+// build worker, or the first request of the build. A worker that is not ready to take it when its
+// module starts (a top-level await under its imports, #384) loses it, and the page waits for
+// ever.
 //
 // Here the model downloads from Hugging Face never end, so CI downloads no model and the load
 // does not fail. The test posts a message with no request in it (null) at once. The worker's
@@ -45,7 +46,29 @@ for (const [worker, voice] of [
         }),
       { url: asset(worker), name: voice },
     );
-    // The listener destructures the request (`const { id, text, speed } = event.data`).
+    // The listener destructures the page's message (`const { port } = event.data`).
     expect(answer).toMatch(/destructure.*null/);
   });
 }
+
+test("the build worker reads a message posted when it starts", async ({ page }) => {
+  await page.goto("/");
+  // The build worker gives each error to the page as a message (`kind: "error"`), with its stack.
+  const answer: unknown = await page.evaluate(
+    async (url) =>
+      new Promise((resolve) => {
+        const made = new Worker(url, { type: "module" });
+        made.addEventListener("message", (event: MessageEvent<{ kind: string; message?: string }>) => {
+          if (event.data.kind === "error") resolve(event.data.message);
+        });
+        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
+        made.postMessage(null);
+        setTimeout(() => {
+          resolve("no answer");
+        }, 60_000);
+      }),
+    "/assets/build-worker.js",
+  );
+  // The listener reads the kind of the message.
+  expect(answer).toMatch(/null.*kind/);
+});

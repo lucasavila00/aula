@@ -145,9 +145,13 @@ test.beforeAll(async ({ browser }) => {
   });
   await page.addInitScript((steps: string[]) => {
     // The narrators' workers (Vite's assets/worker-<hash>.js and
-    // assets/tiny-voca-worker-<hash>.js) are a fake that calls `fakeNarrator`; other workers
-    // (esbuild's) are real.
+    // assets/tiny-voca-worker-<hash>.js) are a fake that calls `fakeNarrator`; the build worker
+    // is real. As the real narrator worker, the fake gets a port to the build worker from the
+    // page: the requests come on it, and the fake posts its steps and answers there.
     class FakeNarrator extends EventTarget {
+      port: MessagePort | null = null;
+      /** The messages before the port. */
+      early: unknown[] = [];
       // The steps of the real worker's start, from when the page makes it, each one until the
       // test releases it.
       started = (async () => {
@@ -158,18 +162,27 @@ test.beforeAll(async ({ browser }) => {
         }
         this.post({ kind: "status", text: "" });
       })();
-      post(data: unknown): void {
-        this.dispatchEvent(new MessageEvent("message", { data }));
+      post(data: unknown, transfer: Transferable[] = []): void {
+        if (this.port) this.port.postMessage(data, transfer);
+        else this.early.push(data);
       }
-      postMessage({ id, text }: { id: number; text: string }): void {
+      postMessage({ port }: { port: MessagePort }): void {
+        this.port = port;
+        port.addEventListener("message", (event: MessageEvent<{ id: number; text: string }>) => {
+          this.speak(event.data);
+        });
+        port.start();
+        for (const data of this.early.splice(0)) port.postMessage(data);
+      }
+      speak({ id, text }: { id: number; text: string }): void {
         void this.started.then(async () => {
           const answer = await window.fakeNarrator(text);
           if ("error" in answer) {
             this.post({ kind: "error", message: answer.error, stack: "" });
             return;
           }
-          const { words, samples } = answer;
-          this.post({ kind: "speech", id, samples: new Float32Array(samples), sampleRate: 24_000, words });
+          const samples = new Float32Array(answer.samples);
+          this.post({ kind: "speech", id, samples, sampleRate: 24_000, words: answer.words }, [samples.buffer]);
         });
       }
       terminate(): void {
@@ -477,9 +490,10 @@ test("an error in the narrator worker stops the app with the error screen", asyn
 });
 
 test("an error thrown in a build step stops the app with the error screen and its place", async ({ browser }) => {
-  // A page of its own, where the store of narrated cues fails: the build reads the store before
-  // it narrates a cue. So the narrator speaks no cue. The narrator starts when the page opens:
-  // here its worker is a fake that does nothing, so that CI downloads no model.
+  // A page of its own, where the store of narrated cues in the build worker fails: the build
+  // reads the store before it narrates a cue. So the narrator speaks no cue. The narrator starts
+  // when the page opens: here its worker is a fake that does nothing, so that CI downloads no
+  // model.
   const other = await browser.newPage();
   await other.addInitScript(() => {
     class IdleNarrator extends EventTarget {
@@ -498,17 +512,19 @@ test("an error thrown in a build step stops the app with the error screen and it
             : Reflect.construct(real, args),
       }),
     });
-    Object.defineProperty(crypto.subtle, "digest", {
-      value: () => {
-        throw new Error("the store failed in a test");
-      },
-    });
   });
+  const started = other.waitForEvent("worker", (worker) => worker.url().endsWith("/assets/build-worker.js"));
   await other.goto("/");
+  // The store keys each cue by its SHA-256: with no digest, the build worker's code throws.
+  await (
+    await started
+  ).evaluate(() => {
+    Object.defineProperty(crypto.subtle, "digest", { value: undefined });
+  });
   await other.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO.title }).click();
   const screen = other.getByRole("alert");
   await expect(screen).toContainText("The app stopped because of an error.", { timeout: 60_000 });
-  await expect(screen).toContainText("the store failed in a test");
+  await expect(screen).toContainText("crypto.subtle.digest is not a function");
   await expect(screen.locator(".place")).toHaveText(/^at \S+:\d+:\d+$/);
   await expect(screen.locator(".stack")).toContainText(/assets\/\S+\.js:\d+:\d+/);
   await expect(other.locator("main")).toHaveCount(0);

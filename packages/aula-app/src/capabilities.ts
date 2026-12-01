@@ -67,17 +67,21 @@ export interface FilesModule {
   mount?(slots: FilesSlots, controls: FilesControls): void;
 }
 
-/** A playing sound; `stop()` silences it. */
+/** A playing sound. A sound that starts or stops at full level in the middle of its waveform is
+ * an audible click: so its level rises from 0 at its start, and falls to 0 before it stops. */
 export interface Voice {
-  stop(): void;
+  /** Silences it: its level falls from 1 to 0 in `fade` seconds from audio time `at` (or from the
+   * end of its rise, when that comes later), then it stops. */
+  stop(at: number, fade: number): void;
 }
 
 /** Decoded samples, ready to play. */
 export interface Sound {
   /** Its length, in seconds. */
   readonly duration: number;
-  /** Plays from `offset` seconds into the sound, at audio time `when`. */
-  start(when: number, offset: number): Voice;
+  /** Plays from `offset` seconds into the sound, at audio time `when`. Its level rises from 0
+   * to 1 in `fade` seconds. */
+  start(when: number, offset: number, fade: number): Voice;
 }
 
 /** Sound on one audio clock (Web Audio). */
