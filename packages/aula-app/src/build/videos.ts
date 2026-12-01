@@ -168,16 +168,12 @@ class Build {
           : "Starting…";
     return {
       building: this.running,
-      step: "",
-      published: this.files.filter(Boolean).length,
       chapters,
       duration: this.files.reduce((sum, _, i) => sum + this.duration(i), 0),
       ready,
       status: line,
       ...(this.error === null ? {} : { error: this.error }),
-      ...(this.revisions.some((r) => r > 0)
-        ? { changed: { type: "changed" as const, revisions: [...this.revisions] } }
-        : {}),
+      ...(this.revisions.some((r) => r > 0) ? { changed: { revisions: [...this.revisions] } } : {}),
     };
   }
 
@@ -377,7 +373,7 @@ export function localVideos(capabilities: BuildCapabilities): {
       progress: (slug, position) => {
         const build = builds.get(slug);
         if (build) build.position = position;
-        return Promise.resolve(build ? build.progress(capabilities.narrator.status()) : { building: false, step: "" });
+        return Promise.resolve(build ? build.progress(capabilities.narrator.status()) : { building: false });
       },
     },
   };
