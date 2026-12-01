@@ -201,8 +201,8 @@ test.beforeAll(async ({ browser }) => {
         contexts.push(this);
       }
       override resume(): Promise<void> {
-        const { failure, mode } = window.fakeAudio;
-        if (failure !== null) return Promise.reject(new DOMException(failure, "NotAllowedError"));
+        const { failure: refused, mode } = window.fakeAudio;
+        if (refused !== null) return Promise.reject(new DOMException(refused, "NotAllowedError"));
         if (!this.interrupted) return super.resume();
         if (mode === "reject") {
           return Promise.reject(new DOMException("Cannot resume an interrupted AudioContext.", "InvalidStateError"));
@@ -218,16 +218,11 @@ test.beforeAll(async ({ browser }) => {
       }
     }
     // The state is "interrupted" while the context is interrupted.
-    const state = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, "state")?.get;
-    if (!state) throw new Error("no AudioContext state");
     Object.defineProperty(Interruptible.prototype, "state", {
       get(this: Interruptible): unknown {
-        return this.interrupted ? "interrupted" : state.call(this);
+        return this.interrupted ? "interrupted" : Reflect.get(BaseAudioContext.prototype, "state", this);
       },
     });
-    const visibility = (): void => {
-      document.dispatchEvent(new Event("visibilitychange"));
-    };
     Object.defineProperty(document, "visibilityState", { get: () => (hidden ? "hidden" : "visible") });
     Object.defineProperty(document, "hidden", { get: () => hidden });
     Object.defineProperty(window, "AudioContext", { value: Interruptible });
@@ -236,15 +231,15 @@ test.beforeAll(async ({ browser }) => {
       failure: null,
       hide: () => {
         hidden = true;
-        visibility();
+        document.dispatchEvent(new Event("visibilitychange"));
         for (const context of contexts) {
           context.interrupted = true;
-          void AudioContext.prototype.suspend.call(context);
+          void context.suspend();
         }
       },
       show: () => {
         hidden = false;
-        visibility();
+        document.dispatchEvent(new Event("visibilitychange"));
       },
       end: () => {
         for (const context of contexts) {
@@ -254,7 +249,7 @@ test.beforeAll(async ({ browser }) => {
         }
       },
       suspend: async () => {
-        for (const context of contexts) await AudioContext.prototype.suspend.call(context);
+        for (const context of contexts) await context.suspend();
       },
     };
   });
