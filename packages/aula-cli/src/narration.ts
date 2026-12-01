@@ -1,8 +1,7 @@
 // A narration (or its estimate): its cues and chapters, as the commands read them. The engine's
 // functions take the JSON text itself (`json`).
 
-import type { NarrationCue, NarrationChapter } from "./parsers.ts";
-import { Parsers } from "./parsers.ts";
+import type { NarrationCue, NarrationChapter, NarrationMeta } from "./parsers.ts";
 import { fault } from "@beff/aula/errors";
 import { roundEven } from "./progress.ts";
 
@@ -27,7 +26,7 @@ const chapter = (s: NarrationChapter): Narration["chapters"][number] => ({
 
 /** A narration from its JSON text. */
 export function parseNarration(json: string): Narration {
-  const data = Parsers.NarrationMeta.parse(JSON.parse(json));
+  const data: NarrationMeta = JSON.parse(json);
   return {
     json,
     sampleRate: data.sample_rate,

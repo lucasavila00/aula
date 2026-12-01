@@ -42,7 +42,8 @@ export interface NarrationChapter {
   end_frame?: number | null;
 }
 
-/** A narration, or its estimate from the chapters' text. */
+/** A narration, or its estimate from the chapters' text. The engine writes it, so it is not
+ * validated. */
 export interface NarrationMeta {
   sample_rate: number;
   duration_seconds: number;
@@ -50,10 +51,6 @@ export interface NarrationMeta {
   chapters: NarrationChapter[];
   estimated?: boolean;
 }
-
-/** One answer of the MLX runner (narration/kokoro_mlx.py): the audio (base64 of 32-bit little-endian
- * floats) and each token's duration in frames, or a failure. */
-export type MlxAnswer = { audio: string; durations: number[] } | { error: string };
 
 /** One project in `check --json`. */
 export interface CheckProject {
@@ -74,8 +71,6 @@ export interface CheckDocument {
 
 export const Parsers = parse.buildParsers<{
   PackageJson: PackageJson;
-  NarrationMeta: NarrationMeta;
   KokoroTokenizer: KokoroTokenizer;
-  MlxAnswer: MlxAnswer;
   SpeakRequest: SpeakRequest;
 }>();

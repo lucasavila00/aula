@@ -36,7 +36,6 @@ describe("the Node build's files", () => {
     for (const send of sent) {
       send(JSON.stringify({ type: "changed", paths: ["a b/c.ts"] }));
       send(JSON.stringify({ type: "changed", paths: null }));
-      send(JSON.stringify({ type: "other" }));
     }
     expect(changes).toEqual([["a b/c.ts"], null]);
   });

@@ -16,7 +16,6 @@ import {
   renderDiagnostic,
 } from "@beff/aula/text";
 import type { FilesLike } from "../capabilities.ts";
-import { Parsers } from "../parsers.ts";
 import { bundle, type Bundle, type Esbuild, type ImportMap, projectModules } from "@beff/aula-cli/src/bundle.ts";
 import { mapStack } from "./callsites.ts";
 import type { ChapterMeta, Estimate } from "./narration.ts";
@@ -113,7 +112,7 @@ function localProject(definition: Engine.ProjectDefinition): LocalProject {
         if (run.value === undefined) return { _tag: "Left", left: texts(run.diagnostics) };
         chapters.push(run.value);
       }
-      const estimate = Parsers.Estimate.parse(JSON.parse(estimateNarration(definition.title, chapters)));
+      const estimate: Estimate = JSON.parse(estimateNarration(definition.title, chapters));
       return { _tag: "Right", right: { script: { cues: narrationScript(definition.title, chapters) }, estimate } };
     },
     render: (index, meta) => {
