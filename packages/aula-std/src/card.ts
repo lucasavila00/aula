@@ -7,6 +7,8 @@
 // all the layout and the motion are here, with the public API.
 import { m, type Card, type Heading } from "@beff/aula";
 
+import type { Theme } from "./theme.ts";
+
 /** The gap between the docked heading and its chapter number, also on each frame while the
  * heading docks. */
 export const NUMBER_GAP = 0.3;
@@ -31,7 +33,7 @@ function twoDigits(n: number): string {
 
 /** The big heading of a card: a group of the heading, the kicker above it (an empty group when
  * `kicker` is "") and an accent rule below it. */
-export function chapterCard(title: string, kicker: string, theme: m.Theme): m.Mobject {
+export function chapterCard(title: string, kicker: string, theme: Theme): m.Mobject {
   const big = m.Text(title, { fontSize: theme.headingSize, color: theme.heading, weight: m.BOLD });
   if (big.width > CARD_WIDTH) big.scaleToFitWidth(CARD_WIDTH);
   big.moveTo([0, 0.2]);
@@ -48,7 +50,7 @@ export function chapterCard(title: string, kicker: string, theme: m.Theme): m.Mo
 
 /** The docked heading: a group of the heading in the top left and its number after it (an
  * empty group when `number` is ""). */
-export function dockedHeading(title: string, number: string, theme: m.Theme): m.Mobject {
+export function dockedHeading(title: string, number: string, theme: Theme): m.Mobject {
   const small = m
     .Text(title, { fontSize: theme.dockedSize, color: theme.docked, weight: m.BOLD })
     .toCorner(m.UL, { buff: 0.35 });

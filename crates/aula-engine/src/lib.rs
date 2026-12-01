@@ -6,8 +6,6 @@
 //! - [`audit`]: the layout checks that print `LAYOUT` lines.
 //! - [`screen`]: the texts and dashed shapes on screen while each paragraph plays.
 //! - [`narration`]: the narration ([`Narration`]) and the word clock.
-//! - [`theme`]: the chrome: the workspace's [`Theme`] for the chapter card and the docked
-//!   label.
 //!
 //! The engine does no I/O: the CLI reads the narration and passes a [`FrameSink`]
 //! that rasterizes and encodes frames. In lint mode there is no sink: animations jump
@@ -18,13 +16,10 @@ pub mod chapter;
 pub mod narration;
 pub mod screen;
 pub mod text;
-pub mod theme;
 
 pub use aula_core::Anim;
 pub use aula_diagnostic::{Diagnostic, Location, Severity};
-pub use chapter::{
-    Chapter, DEFAULT_RUN_TIME, FrameSink, Header, IntoAnims, Options, Play, Theme, Timed,
-};
+pub use chapter::{Chapter, DEFAULT_RUN_TIME, FrameSink, Header, IntoAnims, Options, Play, Timed};
 pub use narration::Narration;
 pub use screen::{Instant, Screen, Shown};
 pub use text::{ChapterText, Move, ParagraphText, Place, Say};

@@ -5,7 +5,7 @@
 ## Code
 
 - A project is a folder with `index.ts` (`defineProject`), its chapter modules and its other files. Each command takes the path of the project folder. No file lists the projects, and `package.json` has no aula configuration. A project imports only its own files and packages, so `aula bundle` zips the folder with its packages. Do not add a second shape.
-- Keep the engine domain-agnostic. Domain components, palettes and checks belong in userspace kits. `kit` is only an example of one: add to it only what the videos and examples need.
+- Keep the engine domain-agnostic. Domain components, palettes and checks belong in userspace kits. The generic presentation of every video (the chapter card, the docked heading, the theme) belongs in the TypeScript standard library (`packages/aula-std`). The engine gives it only small hooks. Refer to [The layers](docs/agents/development.md#the-layers-engine-std-and-kits). `kit` is only an example of one: add to it only what the videos and examples need.
 - Fix defects in the engine first. When a review finds a defect, ask if the engine could prevent it with a better API, a safer default or an automatic check.
 - Every effect (files, time, child processes, the environment) is a DIY capability that the entry point passes in. Only entry files touch `process`, `Date`, `performance` or `globalThis` (`.oxlintrc.json`).
 - Tests use plain fake capabilities. Mocks are forbidden in TypeScript (`.oxlintrc.json`).

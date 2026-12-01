@@ -40,11 +40,11 @@ The picture of a video has three layers:
 
 | Layer | Holds | Opinions |
 | --- | --- | --- |
-| Engine (Rust, `crates/`) | Drawing, the clock, the narration placement, the checks and the Lottie output. No card. | None |
-| Standard library (TypeScript, `packages/aula-std`) | The generic parts of every video: the chapter card and the docked heading. Each one is a default that a project can replace. | Good defaults only |
+| Engine (Rust, `crates/`) | Drawing, the clock, the narration placement, the checks and the Lottie output. No card and no theme. | None |
+| Standard library (TypeScript, `packages/aula-std`) | The generic parts of every video: the chapter card, the docked heading and the theme (the sizes and the default colours). Each one is a default that a project can replace. | Good defaults only |
 | Kits (userspace, such as `example-kit`) | The parts of a domain: palettes, recurring objects, extra checks. | Yes |
 
-The standard library is guest code: it draws with the public API (`m`), as a chapter or a kit does. It imports `@beff/aula`. `@beff/aula` imports it by its path (`src/std.ts`), so the package graph has no cycle. `@beff/aula` exports it as the namespace `std`, and its build compiles it into `dist/std/` (`scripts/dist.ts`). The runner (`run.ts`) gives `std.card` to a project with no `card`. Keep `std` free of top-level code that uses `m`: the module graph of `@beff/aula` and `std` is a cycle, and a module of the cycle can run before `m` is ready.
+The standard library is guest code: it draws with the public API (`m`), as a chapter or a kit does. It imports `@beff/aula`. `@beff/aula` imports it by its path (`src/std.ts`), so the package graph has no cycle. `@beff/aula` exports it as the namespace `std`, and its build compiles it into `dist/std/` (`scripts/dist.ts`). The runner (`run.ts`) gives `std.card` to a project with no `card`, and `std.theme` to a project with no `theme`. Keep `std` free of top-level code that uses `m`: the module graph of `@beff/aula` and `std` is a cycle, and a module of the cycle can run before `m` is ready.
 
 The standard library needs a few hooks from the engine. Keep them few and small: the hook gives a time or keeps a list, and the logic stays in TypeScript.
 
@@ -52,6 +52,8 @@ The standard library needs a few hooks from the engine. Keep them few and small:
 | --- | --- | --- | --- |
 | The heading cue | `heading-cue` | `heading_cue` | The seconds where the speech of cue 0 (the heading, or the title on the title card) starts and ends, on the frame grid. |
 | The chrome | `chrome` | `set_chrome` | The objects of the card and the docked heading. `fadeAll`, `clear`, `canvas` and `mobjects` leave them, and the reading checks skip them. The overlap checks see them. |
+
+The engine takes only one value of the theme: the colour of the frame (`background` of `chapter.render`), for the Lottie file. The text pass takes no theme.
 
 The engine does not draw the card: after the `header` row, the runner (`engine.ts`, `playCard`) calls the card of the project on its own scene, with the place of the `defineChapter` call. The title card is the card alone.
 

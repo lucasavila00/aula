@@ -19,18 +19,7 @@ import {
 import { estimateNarration, narrationScript } from "@beff/aula/text";
 
 import { card, chapterCard, dockedHeading, NUMBER_GAP } from "./card.ts";
-
-/** The sizes of the default theme. */
-const theme: m.Theme = {
-  background: "#0F1318",
-  heading: "#ECE7DC",
-  accent: "#E9B04A",
-  docked: "#7E8A96",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
-};
+import { theme } from "./theme.ts";
 
 /** The heading of #333: 28 characters. */
 const LONG = "A buffer for each column set";
@@ -79,7 +68,8 @@ function frames(played: Card): Seen[] {
       rows: () => [paragraph(), say`A line ends there, and it then restarts.`, show`nothing moves`(() => {})],
     }),
   );
-  const project = defineProject({ title: "Gaps", theme, card: watched, chapters });
+  // The default theme: the project gives none.
+  const project = defineProject({ title: "Gaps", card: watched, chapters });
   const texts = [1, 2, 3, 4].map((i) => {
     const read = readChapter(project, i);
     if (read.value === undefined) throw new Error(`chapter ${i} did not read`);

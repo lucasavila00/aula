@@ -15,7 +15,6 @@ import type {
   Chapter as RawChapter,
   Narration,
   Screen,
-  Theme,
   Tracker as RawTracker,
   NumberSettings,
   CapStyle as RawCapStyle,
@@ -30,6 +29,7 @@ import type {
   ParagraphText as RawParagraphText,
 } from "./generated/interfaces/aula-engine-types.js";
 import { fault } from "./errors.ts";
+import type { Theme } from "./std.ts";
 import {
   getSmoothCubicBezierHandlePoints,
   shoelaceDirection,
@@ -3507,8 +3507,9 @@ export interface ProjectFields {
   title: string;
   /** The storyboard header: recurring objects, symbols and colour rules. */
   storyboard?: string;
-  /** The theme of the chrome (title card, chapter card, docked heading): the `theme` of a kit. */
-  theme: Theme;
+  /** The colours and text sizes of the chrome (title card, chapter cards, docked heading) and
+   * the colour of the frame. The default is the theme of the standard library, `std.theme`. */
+  theme?: Theme;
   /** The chapter card and the docked heading of each chapter and of the title card. The
    * default is the card of the standard library, `std.card`. */
   card?: Card;
@@ -3517,7 +3518,9 @@ export interface ProjectFields {
 }
 
 /** What `defineProject` returns. */
-export interface ProjectDefinition extends Required<Omit<ProjectFields, "card">> {
+export interface ProjectDefinition extends Required<Omit<ProjectFields, "card" | "theme">> {
+  /** The theme that the project gives, if any. */
+  readonly theme?: Theme;
   /** The card that the project gives, if any. */
   readonly card?: Card;
   readonly [PROJECT]: true;
@@ -3529,14 +3532,6 @@ export interface ProjectDefinition extends Required<Omit<ProjectFields, "card">>
 /** `export default defineProject({ title, storyboard, theme, chapters })`: one project, in the
  * `index.ts` of its folder. Makes no engine call. */
 export function defineProject(fields: ProjectFields): ProjectDefinition {
-  // Node strips the types, so a project with no theme reaches this call.
-  const theme: unknown = fields.theme;
-  if (typeof theme !== "object" || theme === null) {
-    fault(
-      "defineProject: the project has no theme",
-      'give it the theme of its kit: `import { theme } from "<kit>"`, then defineProject({ title, theme, chapters })',
-    );
-  }
   return { [PROJECT]: true, storyboard: "", ...fields, call: new Error("defineProject") };
 }
 
@@ -3913,10 +3908,9 @@ function playCard(
 function textOf(
   chapter: ChapterDefinition,
   rows: readonly RowData[],
-  theme: Theme,
   slot: ChapterSlot,
 ): { text: RawChapterText; problems: Diagnostic[] } {
-  const handle = engine.Chapter.textPass(slot.number, slot.count + 1, theme);
+  const handle = engine.Chapter.textPass(slot.number, slot.count + 1);
   write(handle, chapter, rows, slot);
   handle.finish();
   return { text: handle.text(), problems: handle.problems() };
@@ -3927,11 +3921,10 @@ function textOf(
  * `result` error or the JS error). */
 export function readRows(
   chapter: ChapterDefinition,
-  theme: Theme,
   slot: ChapterSlot,
 ): { text: RawChapterText; diagnostics: Diagnostic[] } {
   const rows = rowsOf(chapter);
-  const { text, problems } = textOf(chapter, rows, theme, slot);
+  const { text, problems } = textOf(chapter, rows, slot);
   return { text, diagnostics: problems };
 }
 
@@ -3979,10 +3972,10 @@ export function drawRows(
   exists: (path: string) => boolean,
 ): ChapterRun {
   const rows = rowsOf(chapter);
-  const { text } = textOf(chapter, rows, theme, slot);
+  const { text } = textOf(chapter, rows, slot);
   const handle = engine.Chapter.render(
     drawing.narration,
-    theme,
+    theme.background,
     slot.number,
     drawing.count,
     drawing.name,
@@ -4010,7 +4003,7 @@ export function drawRows(
 export function drawTitle(title: string, theme: Theme, card: Card, drawing: Drawing): ChapterRun {
   const handle = engine.Chapter.render(
     drawing.narration,
-    theme,
+    theme.background,
     0,
     drawing.count,
     drawing.name,

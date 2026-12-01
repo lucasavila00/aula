@@ -11,7 +11,7 @@
 import type { ChapterDefinition, ChapterRun, ChapterSlot, ProjectDefinition, StackFrame } from "./engine.ts";
 import { drawRows, drawTitle, readRows } from "./engine.ts";
 // After engine.ts: the standard library imports `@beff/aula`, which needs engine.ts complete.
-import { card as stdCard } from "./std.ts";
+import { card as stdCard, theme as stdTheme } from "./std.ts";
 import { AulaError } from "./errors.ts";
 import { _util, engine } from "./generated/aula.js";
 import { hasPending, takePending } from "./host.ts";
@@ -253,7 +253,7 @@ function slotOf(
 /** Reads chapter `index` (from 1) of `project`: its text and its text problems, with no move
  * run. The paragraph checks run only when the chapter is drawn (`renderChapter`). */
 export function readChapter(
-  project: Pick<ProjectDefinition, "title" | "chapters" | "theme">,
+  project: Pick<ProjectDefinition, "title" | "chapters">,
   index: number,
   options: ReadOptions = {},
 ): ChapterResult<ChapterText> {
@@ -261,7 +261,7 @@ export function readChapter(
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = slotOf(project, chapter, index, host);
-  const run = attempt(slot.source, host, () => readRows(chapter, project.theme, slot));
+  const run = attempt(slot.source, host, () => readRows(chapter, slot));
   return { ok: run.ok, diagnostics: run.diagnostics, value: run.value?.text };
 }
 
@@ -290,9 +290,10 @@ export function renderChapter(
     count: project.chapters.length + 1,
   };
   const card = project.card ?? stdCard;
-  if (index === 0) return attempt("", host, () => drawTitle(project.title, project.theme, card, drawing));
+  const theme = project.theme ?? stdTheme;
+  if (index === 0) return attempt("", host, () => drawTitle(project.title, theme, card, drawing));
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = slotOf(project, chapter, index, host);
-  return attempt(slot.source, host, () => drawRows(chapter, project.theme, card, slot, drawing, (p) => host.exists(p)));
+  return attempt(slot.source, host, () => drawRows(chapter, theme, card, slot, drawing, (p) => host.exists(p)));
 }

@@ -51,7 +51,7 @@ Run each command in that folder as `pnpm aula <command> <folder>`, such as `pnpm
 
 ## Make a first project
 
-A project is one folder that makes one video. Its `index.ts` has a default export that comes from `defineProject`: a title, a theme, a storyboard header and the chapters in order. The folder also has the chapter modules (one module for each chapter, with any file name) and the other files of the project, such as its notes and pictures.
+A project is one folder that makes one video. Its `index.ts` has a default export that comes from `defineProject`: a title, a theme (optional), a storyboard header and the chapters in order. The folder also has the chapter modules (one module for each chapter, with any file name) and the other files of the project, such as its notes and pictures.
 
 ```ts
 import { defineProject } from "@beff/aula";
@@ -66,7 +66,7 @@ export default defineProject({
 });
 ```
 
-The `theme` styles the title card, the chapter cards and the docked heading. A project imports it from its kit. Refer to [Kits](./kits.md#themes).
+The `theme` styles the title card, the chapter cards and the docked heading. A project imports it from its kit. With no `theme`, the project has the theme of the standard library, `std.theme`. Refer to [Kits](./kits.md#themes).
 
 A project imports only the files of its own folder and packages (aula, its kit, other npm packages). Then the folder is complete: `aula bundle` zips it with its packages, and the web app plays the zip. Put the parts that two projects use in a kit.
 

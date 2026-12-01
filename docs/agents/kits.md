@@ -254,22 +254,26 @@ Run `aula check` from the folder that the paths start from, such as the reposito
 
 ## Themes
 
-The card of the standard library draws the chrome: the title card, the chapter cards and the docked heading. The `theme` gives their colours and text sizes. A kit exports it, and each project gives it to `defineProject({ theme })`. Refer to [Getting started](./getting-started.md#make-a-first-project).
+The card of the standard library draws the chrome: the title card, the chapter cards and the docked heading. The `theme` gives their colours and text sizes, and the colour of the frame (`background`). A kit exports it, and each project gives it to `defineProject({ theme })`. With no `theme`, a project has the theme of the standard library, `std.theme`. Refer to [Getting started](./getting-started.md#make-a-first-project).
+
+A kit spreads `std.theme` and gives the colours of its palette. It keeps the text sizes of the standard library:
 
 ```ts
-/** The chrome the engine draws (title card, chapter card, docked heading). A project gives it to
- * `defineProject({ theme })`. */
-export const theme: m.Theme = {
-  background: BG,
-  heading: INK,
-  accent: EQUITY,
-  docked: DIM,
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
-};
+/** The theme of the chrome (title card, chapter card, docked heading): the theme of the standard
+ * library in the colours of this palette. A project gives it to `defineProject({ theme })`. */
+export const theme: m.Theme = { ...std.theme, background: BG, heading: INK, accent: EQUITY, docked: DIM };
 ```
+
+| Field | Default | What it sets |
+| --- | --- | --- |
+| `background` | `#0F1318` | The colour of the frame. |
+| `heading` | `#ECE7DC` | The big heading of the card. |
+| `accent` | `#E9B04A` | The kicker and the rule of the card, and the docked chapter number. |
+| `docked` | `#7E8A96` | The docked heading. |
+| `headingSize` | 52 | The font size of the big heading. |
+| `kickerSize` | 20 | The font size of the kicker. |
+| `dockedSize` | 24 | The font size of the docked heading. |
+| `numberSize` | 16 | The font size of the docked chapter number. |
 
 Keep one meaning for each colour in all projects. Write the meanings in the palette's doc comment.
 

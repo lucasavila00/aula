@@ -5,15 +5,13 @@ use std::rc::Rc;
 
 use aula_core::anim::{animate, fade_in, fade_out};
 use aula_core::code::{Background, CodeOptions, Panel, code};
-use aula_core::color::WHITE;
+use aula_core::color::{BLACK, WHITE};
 use aula_core::graphing::{NumberLineOpts, number_line};
 use aula_core::shapes::{ArrowOpts, arrow, line, rectangle};
 use aula_core::text::text;
 use aula_core::{Color, Mob};
 use aula_engine::narration::{Cue, Word};
-use aula_engine::{
-    Chapter, ChapterText, Diagnostic, FrameSink, Header, Narration, Options, Theme, Timed,
-};
+use aula_engine::{Chapter, ChapterText, Diagnostic, FrameSink, Header, Narration, Options, Timed};
 
 /// The place of the call: this test file and line.
 macro_rules! here {
@@ -57,19 +55,6 @@ fn label(content: &str, size: f64) -> Mob {
     text(content, size, WHITE, false)
 }
 
-fn theme() -> Theme {
-    Theme {
-        background: Color::hex("#000000"),
-        heading: WHITE,
-        accent: WHITE,
-        docked: WHITE,
-        heading_size: 52.0,
-        kicker_size: 20.0,
-        docked_size: 24.0,
-        number_size: 16.0,
-    }
-}
-
 struct Count(Rc<RefCell<usize>>);
 impl FrameSink for Count {
     fn frame(&mut self, _: &[Mob]) {
@@ -92,7 +77,7 @@ fn written(s: &mut Chapter, between: &dyn Fn(&mut Chapter)) -> Result<(), Diagno
 }
 
 fn text_with(between: &dyn Fn(&mut Chapter)) -> ChapterText {
-    let mut s = Chapter::text_pass(1, 2, theme());
+    let mut s = Chapter::text_pass(1, 2);
     written(&mut s, between).unwrap();
     s.text().clone()
 }
@@ -114,7 +99,7 @@ fn run_finish(
     between: &dyn Fn(&mut Chapter),
 ) -> (Chapter, Result<(), Diagnostic>) {
     let options = Options { lint: sink.is_none(), text: Some(text_with(between)) };
-    let mut s = Chapter::new(&meta(), 1, 2, theme(), options, sink);
+    let mut s = Chapter::new(&meta(), 1, 2, BLACK, options, sink);
     let finished = written(&mut s, between);
     (s, finished)
 }
@@ -131,7 +116,7 @@ fn layout(s: &Chapter) -> Vec<String> {
 fn chapter_has_exactly_its_frames() {
     let count = Rc::new(RefCell::new(0));
     let options = Options { lint: false, text: Some(text_of()) };
-    let mut s = Chapter::new(&meta(), 1, 2, theme(), options, Some(Box::new(Count(count.clone()))));
+    let mut s = Chapter::new(&meta(), 1, 2, BLACK, options, Some(Box::new(Count(count.clone()))));
     written(&mut s, &|s| s.play(&here!(), fade_in(&label("label", 21.0)))).unwrap();
     // round(240000/24000*15)
     assert_eq!(*count.borrow(), 150);
@@ -140,10 +125,10 @@ fn chapter_has_exactly_its_frames() {
 
 /// Runs `body` twice, as the build does: the text pass, then the render pass.
 fn two_passes(body: &dyn Fn(&mut Chapter)) -> Chapter {
-    let mut t = Chapter::text_pass(1, 2, theme());
+    let mut t = Chapter::text_pass(1, 2);
     body(&mut t);
     let options = Options { lint: true, text: Some(t.text().clone()) };
-    let mut s = Chapter::new(&meta(), 1, 2, theme(), options, None);
+    let mut s = Chapter::new(&meta(), 1, 2, BLACK, options, None);
     body(&mut s);
     s
 }
@@ -400,9 +385,9 @@ fn brief() {
 /// `canvas` leave.
 #[test]
 fn the_card_hooks_give_the_heading_cue_and_keep_the_chrome() {
-    assert_eq!(Chapter::text_pass(1, 2, theme()).heading_cue(), None);
+    assert_eq!(Chapter::text_pass(1, 2).heading_cue(), None);
     let options = Options { lint: true, text: Some(text_of()) };
-    let mut s = Chapter::new(&meta(), 1, 2, theme(), options, None);
+    let mut s = Chapter::new(&meta(), 1, 2, BLACK, options, None);
     // Cue 0 speaks from sample 2000 to 42000 at 24 kHz: frames 1 and 26 at 15 fps.
     assert_eq!(s.heading_cue(), Some((1.0 / 15.0, 26.0 / 15.0)));
     let (card, other) = (label("A heading", 24.0), label("other", 21.0));

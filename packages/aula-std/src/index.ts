@@ -3,3 +3,4 @@
 // video has, in TypeScript over the public API (`m`): a project can replace each of them. Kits
 // add the opinions of a domain on top. `@beff/aula` ships it as the namespace `std`.
 export { card, chapterCard, dockedHeading, NUMBER_GAP } from "./card.ts";
+export { theme, type Theme } from "./theme.ts";
