@@ -63,7 +63,19 @@ describe("bundle", () => {
     expect(await bundle(esbuild, tree(broken), "videos/index.ts", imports)).toMatchInlineSnapshot(`
       {
         "_tag": "Left",
-        "left": "videos/first.ts:1:17: Unexpected ";"",
+        "left": [
+          {
+            "location": {
+              "col": 17,
+              "file": "videos/first.ts",
+              "line": 1,
+            },
+            "message": "Unexpected ";"",
+            "related": [],
+            "severity": "error",
+            "stack": [],
+          },
+        ],
       }
     `);
   });
@@ -83,7 +95,19 @@ describe("bundle", () => {
     expect(await bundle(esbuild, tree(missing), "videos/index.ts", imports)).toMatchInlineSnapshot(`
       {
         "_tag": "Left",
-        "left": "videos/first.ts:1:15: cannot find the package "lodash" in node_modules or the workspace packages",
+        "left": [
+          {
+            "location": {
+              "col": 15,
+              "file": "videos/first.ts",
+              "line": 1,
+            },
+            "message": "cannot find the package "lodash" in node_modules or the workspace packages",
+            "related": [],
+            "severity": "error",
+            "stack": [],
+          },
+        ],
       }
     `);
   });

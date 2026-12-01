@@ -1,5 +1,5 @@
 // The DIY capabilities of the aula tools: every effect (files, time, child processes, the
-// renderer, the locks, the engine) is a service that `cli.ts` provides once and tests replace
+// renderer, the locks) is a service that `cli.ts` provides once and tests replace
 // with plain fakes.
 
 import type { Capability } from "@beff/diy";
@@ -7,9 +7,7 @@ import type { spawn } from "node:child_process";
 import type { existsSync } from "node:fs";
 import type * as fsPromises from "node:fs/promises";
 
-import type { Diagnostic, ChapterText, Narration, ScriptCue } from "@beff/aula/text";
 import type { Speech } from "@beff/aula-narration";
-import type { Project } from "./project.ts";
 
 /** The file operations the tools use: a subset of `node:fs/promises`, and `existsSync`, which
  * never throws. */
@@ -52,44 +50,6 @@ export interface RenderLike {
   sheets(paths: readonly string[], folder: string, cols: number, rows: number): Promise<string[]>;
 }
 export type RenderCapability = Capability<"render", RenderLike>;
-
-/** A runner result: `ok` is false when errors stopped the chapter. */
-export interface RunResult {
-  ok: boolean;
-  diagnostics: Diagnostic[];
-}
-
-/** The chapter runner (src/runner.ts, bound to the working directory in cli.ts): reads a chapter
- * or draws it. */
-export interface RunnerLike {
-  /** The project of `folder` (an absolute path): its `index.ts`, imported once. Throws Problems. */
-  project(folder: string): Promise<Project>;
-  chapterText(project: Project, index: number): Promise<RunResult & { text?: ChapterText | undefined }>;
-  buildChapter(
-    project: Project,
-    index: number,
-    narration: Narration,
-    options: { fps: number; lint: boolean; lottiePath: string | null },
-  ): Promise<RunResult & { frames: number }>;
-}
-export type RunnerCapability = Capability<"runner", RunnerLike>;
-
-/** The engine's pure text functions (the WebAssembly component). */
-interface EngineLike {
-  /** `# <title>` and each chapter's Markdown, with the chapter line of each heading and paragraph. */
-  scriptMarkdown(title: string, texts: readonly ChapterText[]): string;
-  /** The narration script that `aula render` and the web app speak: the cues of each chapter. */
-  narrationScript(title: string, texts: readonly ChapterText[]): ScriptCue[][];
-  /** The engine's rules on the text of a chapter against its narration. */
-  check(text: ChapterText, narration: Narration): Diagnostic[];
-  timeline(narration: Narration, text: ChapterText): string[];
-  /** The narration of a chapter estimated from its script cues. */
-  estimateNarration(cues: readonly ScriptCue[]): Narration;
-  paragraphAt(text: ChapterText, line: number): number | undefined;
-  /** The one plain-text form of a diagnostic. */
-  renderDiagnostic(diagnostic: Diagnostic): string;
-}
-export type EngineCapability = Capability<"engine", EngineLike>;
 
 /** Kokoro v1.0 with the `bf_emma` voice (src/kokoro.ts): speaks `text` at `speed` (1 is
  * normal), loading the model on the first text. */

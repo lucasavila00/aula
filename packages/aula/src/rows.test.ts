@@ -19,7 +19,7 @@ const theme: Theme = {
 };
 
 /** Diagnostics name this file by its base name. */
-const host = { frames: v8Frames, name: (file: string) => path.basename(file) };
+const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
 
 /** Reads a one-chapter project with these rows. The snapshots below have the line numbers of
  * this file. */
@@ -102,14 +102,14 @@ test("timeline prints the chapter file and the notes under each paragraph", () =
   expect(timeline(estimateNarration(narrationScript("Rows", [text])[1] ?? []), text)).toMatchInlineSnapshot(`
     [
       "Rows (6.2 s)  rows.test.ts",
-      "   95    2.8s paragraph",
+      "   94    2.8s paragraph",
       "        mechanism: a square tiles the plane.",
       "        sources: notes/a.md, notes/b.md",
-      "   96    2.8s   say  A square with sides of one unit has an area of one.",
-      "   97    2.8s   show a unit square fades in",
-      "   98    6.0s paragraph",
-      "   99    6.0s   say  So.",
-      "  100    6.0s   open it holds",
+      "   95    2.8s   say  A square with sides of one unit has an area of one.",
+      "   96    2.8s   show a unit square fades in",
+      "   97    6.0s paragraph",
+      "   98    6.0s   say  So.",
+      "   99    6.0s   open it holds",
     ]
   `);
 });

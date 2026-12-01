@@ -189,12 +189,6 @@ importers:
 
   packages/dev-scripts:
     dependencies:
-      '@beff/aula':
-        specifier: workspace:*
-        version: link:../aula
-      '@beff/aula-method':
-        specifier: workspace:*
-        version: link:../aula-method
       esbuild-wasm:
         specifier: ^0.28.2
         version: 0.28.2

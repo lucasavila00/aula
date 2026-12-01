@@ -4,19 +4,17 @@ import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
+import type { ProjectDefinition } from "@beff/aula";
 import type {
-  EngineCapability,
   EnvCapability,
   FsCapability,
   KokoroCapability,
   LocksCapability,
   LogCapability,
   RenderCapability,
-  RunnerCapability,
   SpawnCapability,
 } from "./capabilities.ts";
 import * as commands from "./commands.ts";
-import type { Project } from "./project.ts";
 import { wrongArgument } from "./problems.ts";
 
 export const USAGE = `\
@@ -87,55 +85,60 @@ const OPTIONS: Readonly<Record<string, readonly string[]>> = {
 export const isHelp = (command: string | undefined): boolean =>
   command === undefined || command === "help" || command === "-h" || command === "--help";
 
-/** Runs the project commands of one command line; resolves true when it found no error. `web`
- * is cli.ts's. `cwd` is the working directory of the command line: paths are relative to it. */
+/** The number of arguments after the project folder of each project command: `[min, max]`. */
+const ARITY: Readonly<Record<string, readonly [number, number]>> = {
+  check: [0, Infinity],
+  preview: [1, Infinity],
+  render: [1, 1],
+  bundle: [1, 1],
+  script: [0, 0],
+  timeline: [0, Infinity],
+};
+
+/** The project folder (absolute, from `cwd`) of a project command, and the arguments after it.
+ * Throws for an unknown command or a wrong number of arguments. */
+export function folderArgs(cwd: string, command: string, args: Args): { folder: string; rest: string[] } {
+  const arity = ARITY[command];
+  if (arity === undefined) throw wrongArgument(`unknown command ${command}`, "run `aula help` for the commands");
+  const [folder, ...rest] = args.positional;
+  if (folder === undefined) throw wrongArgument("missing <folder>: the project folder, which has index.ts");
+  if (rest.length < arity[0] || rest.length > arity[1])
+    throw wrongArgument("wrong number of arguments", "run `aula help` for the usage");
+  return { folder: path.resolve(cwd, folder), rest };
+}
+
+/** Runs project command `command` on `project`, which the CLI entry loaded, with the arguments
+ * `rest` after its folder; resolves true when it found no error. `web` is cli.ts's. `cwd` is the
+ * working directory of the command line: paths are relative to it. */
 export async function run(
   capabilities: Capabilities<
-    | EngineCapability
     | EnvCapability
     | FsCapability
     | KokoroCapability
     | LocksCapability
     | LogCapability
     | RenderCapability
-    | RunnerCapability
     | SpawnCapability
   >,
   cwd: string,
   command: string,
-  args: Args,
+  project: ProjectDefinition,
+  rest: readonly string[],
 ): Promise<boolean> {
-  // The project folder (first positional) and `min..=max` more positionals.
-  const projectOf = async (min: number, max: number): Promise<[Project, string[]]> => {
-    const [folder, ...rest] = args.positional;
-    if (folder === undefined) throw wrongArgument("missing <folder>: the project folder, which has index.ts");
-    if (rest.length < min || rest.length > max)
-      throw wrongArgument("wrong number of arguments", "run `aula help` for the usage");
-    return [await capabilities.runner.project(path.resolve(cwd, folder)), rest];
-  };
+  const [first = "", ...more] = rest;
   switch (command) {
-    case "check": {
-      const [r, only] = await projectOf(0, Infinity);
-      return commands.check(capabilities, cwd, r, only);
-    }
-    case "preview": {
-      const [r, [out = "", ...only]] = await projectOf(1, Infinity);
-      return commands.preview(capabilities, cwd, r, path.resolve(cwd, out), only);
-    }
-    case "render": {
-      const [r, [file = ""]] = await projectOf(1, 1);
-      return commands.render(capabilities, cwd, r, path.resolve(cwd, file));
-    }
-    case "bundle": {
-      const [r, [file = ""]] = await projectOf(1, 1);
-      return commands.bundle(capabilities, r, path.resolve(cwd, file));
-    }
+    case "check":
+      return commands.check(capabilities, cwd, project, rest);
+    case "preview":
+      return commands.preview(capabilities, cwd, project, path.resolve(cwd, first), more);
+    case "render":
+      return commands.render(capabilities, cwd, project, path.resolve(cwd, first));
+    case "bundle":
+      return commands.bundle(capabilities, project, path.resolve(cwd, first));
     case "script":
-      return commands.script(capabilities, cwd, (await projectOf(0, 0))[0]);
-    case "timeline": {
-      const [r, only] = await projectOf(0, Infinity);
-      return commands.timeline(capabilities, cwd, r, only);
-    }
+      return commands.script(capabilities, cwd, project);
+    case "timeline":
+      return commands.timeline(capabilities, cwd, project, rest);
     default:
       throw wrongArgument(`unknown command ${command}`, "run `aula help` for the commands");
   }

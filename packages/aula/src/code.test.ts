@@ -69,7 +69,7 @@ test("a language with no grammar is an error at the Code call", () => {
   const theme = { background: "#000000", heading: m.WHITE, accent: m.YELLOW, docked: m.WHITE };
   const sizes = { headingSize: 52, kickerSize: 20, dockedSize: 24, numberSize: 16 };
   const project = defineProject({ title: "Code", theme: { ...theme, ...sizes }, chapters: [chapter] });
-  const host = { frames: v8Frames, name: (file: string) => path.basename(file) };
+  const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
   const { ok, diagnostics } = readChapter(project, 1, { host });
   expect(ok).toBe(false);
   expect(diagnostics.map((d) => [d.severity, d.message, d.location?.file])).toMatchInlineSnapshot(`

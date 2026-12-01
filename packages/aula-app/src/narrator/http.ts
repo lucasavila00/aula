@@ -21,7 +21,8 @@ function floats(base64: string): Float32Array {
 /** The narrator of the page's server. */
 export function httpNarrator(fetch: PostJson): NarratorLike {
   return {
-    status: () => "",
+    // The server's narrator is ready.
+    onStatus: () => undefined,
     speak: async (text, speed) => {
       const response = await fetch("/speak", {
         method: "POST",

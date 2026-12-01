@@ -6,7 +6,8 @@
 // (`frames`) when the chapter runs: in Node, from the V8 text of its stack (`v8Frames`, the
 // default); in the browser, the app maps the bundle's frames back to the checkout's files. The
 // host also says how a frame's file is named in diagnostics (`name`). Frames that `name` drops
-// (the engine, the runner) are glue, never a chapter place.
+// (the engine, the runner) are glue, never a chapter place. It also says if a file exists
+// (`exists`), for the paragraph checks.
 import type { ChapterDefinition, ChapterRun, ChapterSlot, ProjectDefinition, StackFrame } from "./engine.ts";
 import { drawRows, drawTitle, readRows } from "./engine.ts";
 import { AulaError } from "./errors.ts";
@@ -27,6 +28,10 @@ export interface Host {
   /** The name of a frame's file in diagnostics (a path from the workspace root), or undefined
    * for a frame that is not a workspace file. */
   name(file: string): string | undefined;
+  /** True when `path`, from the working directory (as the paths in diagnostics are), is a
+   * file. The paragraph checks get it (`CheckedChapter.exists`). The CLI reads the file
+   * system; the web app has no files, and gives true. */
+  exists(path: string): boolean;
 }
 
 /** Frames per second of the Lottie files. */
@@ -79,8 +84,8 @@ export function v8Frames(made: Error): StackFrame[] {
   return out;
 }
 
-/** The host of Node: V8 frames, each file named by its path. */
-const NODE: Host = { frames: v8Frames, name: (file) => file };
+/** The host of Node: V8 frames, each file named by its path, and each path taken as a file. */
+const NODE: Host = { frames: v8Frames, name: (file) => file, exists: () => true };
 
 /** The place of a define call (`defineChapter`, `defineProject`): the frame of its caller, as
  * `host` reads it. */
@@ -245,7 +250,8 @@ function slotOf(
   };
 }
 
-/** Reads chapter `index` (from 1) of `project`: its text, with no move run. */
+/** Reads chapter `index` (from 1) of `project`: its text and its text problems, with no move
+ * run. The paragraph checks run only when the chapter is drawn (`renderChapter`). */
 export function readChapter(
   project: Pick<ProjectDefinition, "title" | "chapters" | "theme">,
   index: number,
@@ -290,5 +296,5 @@ export function renderChapter(
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = slotOf(project, chapter, index, host);
-  return attempt(slot.source, host, () => drawRows(chapter, project.theme, slot, drawing));
+  return attempt(slot.source, host, () => drawRows(chapter, project.theme, slot, drawing, (p) => host.exists(p)));
 }
