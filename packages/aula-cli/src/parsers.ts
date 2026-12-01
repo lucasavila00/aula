@@ -18,39 +18,6 @@ export interface PackageJson {
   workspaces?: string[];
 }
 
-/** One spoken word of a cue. */
-interface NarrationWord {
-  text: string;
-  /** Character index of the word in the cue text. */
-  char: number;
-  start_frame: number;
-}
-
-/** One narration cue: the title, a chapter heading or a paragraph. */
-export interface NarrationCue {
-  text: string;
-  start_frame: number;
-  speech_start_frame?: number | null;
-  end_frame: number;
-  words?: NarrationWord[] | null;
-}
-
-/** One chapter: its heading (the title for chapter 0) and its cues. */
-export interface NarrationChapter {
-  first_cue: number;
-  start_frame?: number | null;
-  end_frame?: number | null;
-}
-
-/** A narration, or its estimate from the chapters' text. */
-export interface NarrationMeta {
-  sample_rate: number;
-  duration_seconds: number;
-  cues: NarrationCue[];
-  chapters: NarrationChapter[];
-  estimated?: boolean;
-}
-
 /** One answer of the MLX runner (narration/kokoro_mlx.py): the audio (base64 of 32-bit little-endian
  * floats) and each token's duration in frames, or a failure. */
 export type MlxAnswer = { audio: string; durations: number[] } | { error: string };
@@ -74,7 +41,6 @@ export interface CheckDocument {
 
 export const Parsers = parse.buildParsers<{
   PackageJson: PackageJson;
-  NarrationMeta: NarrationMeta;
   KokoroTokenizer: KokoroTokenizer;
   MlxAnswer: MlxAnswer;
   SpeakRequest: SpeakRequest;

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type { ChapterText } from "@beff/aula/text";
+import type { ChapterText, Narration } from "@beff/aula/text";
 import type { FsCapability } from "./capabilities.ts";
 import { findWorkspace, pickProject, projectModules } from "./project.ts";
 import { buildChapter, loadProjects, chapterText } from "./runner.ts";
@@ -17,20 +17,26 @@ const RATE = 24_000;
 const WORD = RATE / 4;
 
 /** A fake narrator: the chapter's heading, then one cue per paragraph, a quarter second a word. */
-function narrate(text: ChapterText) {
+function narrate(text: ChapterText): Narration {
   let frame = 0;
   const cue = (said: string) => {
     let char = 0;
     const words = said.split(" ").map((word) => {
-      const w = { text: word, char, start_frame: frame };
+      const w = { text: word, char, startFrame: frame };
       char += word.length + 1;
       frame += WORD;
       return w;
     });
-    return { text: said, start_frame: words[0]?.start_frame ?? frame, end_frame: frame, words };
+    const start = words[0]?.startFrame ?? frame;
+    return { text: said, startFrame: start, speechStartFrame: start, endFrame: frame, words };
   };
   const cues = [text.heading, ...text.paragraphs.map((p) => p.says.map((s) => s.text).join(" "))].map(cue);
-  return { sample_rate: RATE, cues, chapters: [{ first_cue: 0, start_frame: 0, end_frame: frame }] };
+  return {
+    sampleRate: RATE,
+    durationSeconds: frame / RATE,
+    cues,
+    chapters: [{ firstCue: 0, startFrame: 0, endFrame: frame }],
+  };
 }
 
 // The two-columns example chapter runs in Node on the WebAssembly engine, as `aula web` builds it.
@@ -47,7 +53,7 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
   expect(text.text.heading).toBe("A bank in two columns");
   expect(text.text.paragraphs.map((p) => p.says.length)).toEqual([2, 2]);
 
-  const meta = JSON.stringify(chapterMeta(narrate(text.text), 1, project.names.length));
+  const meta = chapterMeta(narrate(text.text), 1, project.names.length);
   // The fake narrator starts the first paragraph right after the heading, before the heading
   // animation ends, so lint finds the first play late. (Vitest transforms the chapter module:
   // runner.test.ts checks the lines under plain Node.)

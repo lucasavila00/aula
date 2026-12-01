@@ -24,9 +24,9 @@ import readline from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { slugOf } from "../packages/aula/src/run.ts";
+import type { Narration } from "../packages/aula/src/text.ts";
 import { loadProjects } from "../packages/aula-app/src/build/workspace.ts";
 import {
-  type ChapterMeta,
   chapterCues,
   joinChapter,
   narrateCue,
@@ -231,7 +231,7 @@ async function lottieBuild(
   const kokoro = createKokoro(effects, fetch, models, appleSilicon);
   // Each cue is narrated once: the store keeps nothing.
   const store: SpeechStore = { get: async () => null, put: async () => undefined };
-  const metas: ChapterMeta[] = [];
+  const metas: Narration[] = [];
   await heavy(async () => {
     for (let index = 0; index < project.chapters; index++) {
       const cues = chapterCues(script.right.script, index);

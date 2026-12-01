@@ -3,7 +3,7 @@
 // each cue: a lead-in before and a pause after. The CLI narrates the whole script; the web app narrates
 // one cue at a time and joins the cues of a chapter narrated so far (`joinCues`).
 
-import type { ScriptCue } from "@beff/aula/text";
+import type { NarrationChapter, NarrationCue, ScriptCue } from "@beff/aula/text";
 
 import type { Speech } from "./kokoro.ts";
 
@@ -14,29 +14,8 @@ export interface NarrationScript {
   cues: ScriptCue[];
 }
 
-/** One word of a narrated cue, in audio samples. */
-export interface CueWord {
-  text: string;
-  char: number;
-  start_frame: number;
-  end_frame: number;
-}
-
-/** One narrated cue, in audio samples: where its lead-in starts, where its speech starts and
- * ends, and its words. */
-export interface Cue extends Pick<ScriptCue, "text" | "kind"> {
-  start_frame: number;
-  speech_start_frame: number;
-  end_frame: number;
-  words: CueWord[];
-}
-
-/** A chapter of a narration: its first cue and its audio samples `[start_frame, end_frame)`. */
-export interface ChapterSpan {
-  first_cue: number;
-  start_frame: number;
-  end_frame: number;
-}
+/** One narrated cue of the narration (`NarrationCue`), and its kind in the script. */
+export interface Cue extends NarrationCue, Pick<ScriptCue, "kind"> {}
 
 /** Each chapter's `[first, stop)` cue indexes: the title, then one chapter per heading. */
 export function chapterRanges(cues: readonly Pick<ScriptCue, "kind">[]): [number, number][] {
@@ -95,14 +74,13 @@ export function joinCues(cues: readonly ScriptCue[], speeches: readonly Speech[]
     out.push({
       text: cue.text,
       kind: cue.kind,
-      start_frame: at,
-      speech_start_frame: speechStart,
-      end_frame: end,
+      startFrame: at,
+      speechStartFrame: speechStart,
+      endFrame: end,
       words: speech.words.map((w) => ({
         text: w.text,
         char: w.char,
-        start_frame: speechStart + Math.round(w.start * rate),
-        end_frame: speechStart + Math.round(w.end * rate),
+        startFrame: speechStart + Math.round(w.start * rate),
       })),
     });
     parts.push(new Float32Array(lead), speech.samples, new Float32Array(after));
@@ -118,10 +96,10 @@ export function joinCues(cues: readonly ScriptCue[], speeches: readonly Speech[]
 }
 
 /** The chapters of narrated cues: one per `chapterRanges` range, each up to the next. */
-export function chaptersOf(narrated: NarratedCues): ChapterSpan[] {
+export function chaptersOf(narrated: NarratedCues): NarrationChapter[] {
   return chapterRanges(narrated.cues).map(([first, stop]) => ({
-    first_cue: first,
-    start_frame: narrated.cues[first]?.start_frame ?? 0,
-    end_frame: narrated.cues[stop]?.start_frame ?? narrated.samples.length,
+    firstCue: first,
+    startFrame: narrated.cues[first]?.startFrame ?? 0,
+    endFrame: narrated.cues[stop]?.startFrame ?? narrated.samples.length,
   }));
 }

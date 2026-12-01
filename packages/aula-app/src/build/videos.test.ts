@@ -1,10 +1,11 @@
 import { Capabilities } from "@beff/diy";
 import type { NarrationScript, ScriptCue, Speech } from "@beff/aula-narration";
+import type { Narration } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
 import type { NarratorCapability } from "../capabilities.ts";
 
-import type { Estimate, SpeechStoreCapability } from "./narration.ts";
+import type { SpeechStoreCapability } from "./narration.ts";
 import { localVideos, type WorkspaceCapability } from "./videos.ts";
 import type { LocalProject } from "./workspace.ts";
 
@@ -22,23 +23,31 @@ const SCRIPT: ScriptCue[] = [
   cue("B one.", "paragraph"),
   cue("B two.", "paragraph"),
 ];
-/** At 10 samples a second: the chapters are 2, 6, 40 and 10 s. */
-const ESTIMATE: Estimate = {
-  sample_rate: 10,
-  cues: [0, 20, 30, 50, 80, 480, 500, 540].map((start_frame) => ({ start_frame })),
-  chapters: [
-    { first_cue: 0, start_frame: 0, end_frame: 20 },
-    { first_cue: 1, start_frame: 20, end_frame: 80 },
-    { first_cue: 4, start_frame: 80, end_frame: 480 },
-    { first_cue: 5, start_frame: 480, end_frame: 580 },
+/** An estimate at 10 samples a second: the cues start at `starts`. Only the starts matter. */
+const estimateOf = (starts: number[], chapters: Narration["chapters"]): Narration => ({
+  sampleRate: 10,
+  durationSeconds: (chapters.at(-1)?.endFrame ?? 0) / 10,
+  cues: starts.map((startFrame) => ({
+    text: "",
+    startFrame,
+    speechStartFrame: startFrame,
+    endFrame: startFrame,
+    words: [],
+  })),
+  chapters,
+});
+/** The chapters are 2, 6, 40 and 10 s. */
+const ESTIMATE = estimateOf(
+  [0, 20, 30, 50, 80, 480, 500, 540],
+  [
+    { firstCue: 0, startFrame: 0, endFrame: 20 },
+    { firstCue: 1, startFrame: 20, endFrame: 80 },
+    { firstCue: 4, startFrame: 80, endFrame: 480 },
+    { firstCue: 5, startFrame: 480, endFrame: 580 },
   ],
-};
+);
 /** The other project: its title only. */
-const OTHER: Estimate = {
-  sample_rate: 10,
-  cues: [{ start_frame: 0 }],
-  chapters: [{ first_cue: 0, start_frame: 0, end_frame: 20 }],
-};
+const OTHER = estimateOf([0], [{ firstCue: 0, startFrame: 0, endFrame: 20 }]);
 
 /** A build over two fake projects ("demo" and "other") and a fake narrator. `rendered` records
  * each draw: the chapter and its cue count. The narrator speaks each cue in 1 s, and "Two." in
@@ -49,7 +58,7 @@ function setup(options: { fail?: number; store?: Map<string, Speech> } = {}) {
   /** Each chapter's picture: a test edits it. */
   const pictures: string[] = [];
   const script: NarrationScript = { cues: [...SCRIPT] };
-  const project = (slug: string, cues: () => ScriptCue[], estimate: Estimate): LocalProject => ({
+  const project = (slug: string, cues: () => ScriptCue[], estimate: Narration): LocalProject => ({
     slug,
     title: slug,
     chapters: estimate.chapters.length,

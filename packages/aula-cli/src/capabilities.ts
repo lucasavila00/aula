@@ -7,7 +7,7 @@ import type { spawn } from "node:child_process";
 import type { existsSync } from "node:fs";
 import type * as fsPromises from "node:fs/promises";
 
-import type { Diagnostic, ChapterText, ScriptCue } from "@beff/aula/text";
+import type { Diagnostic, ChapterText, Narration, ScriptCue } from "@beff/aula/text";
 import type { Speech } from "@beff/aula-narration";
 import type { Project } from "./project.ts";
 
@@ -69,7 +69,7 @@ export interface RunnerLike {
   buildChapter(
     project: Project,
     index: number,
-    metaJson: string,
+    narration: Narration,
     options: { fps: number; lint: boolean; lottiePath: string | null },
   ): Promise<RunResult & { frames: number }>;
 }
@@ -82,12 +82,12 @@ interface EngineLike {
   /** The narration script that `aula render` and the web app speak. */
   narrationScript(title: string, texts: readonly ChapterText[]): ScriptCue[];
   storyboardView(header: string, texts: readonly ChapterText[]): string;
-  /** The engine's rules on the texts against a narration (JSON text). */
-  check(texts: readonly ChapterText[], narrationJson: string): Diagnostic[];
+  /** The engine's rules on the texts against a narration. */
+  check(texts: readonly ChapterText[], narration: Narration): Diagnostic[];
   narrationLength(seconds: number): string;
-  timeline(narrationJson: string, index: number, text: ChapterText): string[];
-  /** The narration estimated from the texts (JSON text, `"estimated": true`). */
-  estimateNarration(title: string, texts: readonly ChapterText[]): string;
+  timeline(narration: Narration, index: number, text: ChapterText): string[];
+  /** The narration estimated from the texts. */
+  estimateNarration(title: string, texts: readonly ChapterText[]): Narration;
   paragraphAt(text: ChapterText, line: number): number | undefined;
   /** The one plain-text form of a diagnostic. */
   renderDiagnostic(diagnostic: Diagnostic): string;

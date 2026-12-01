@@ -5,9 +5,7 @@
 //! whether a storyboard is *good*.
 
 use aula_engine::narration::sample_at;
-use aula_engine::{ChapterText, Diagnostic, ParagraphText, Place};
-
-use crate::narration::Narration;
+use aula_engine::{ChapterText, Diagnostic, Narration, ParagraphText, Place};
 
 /// The least seconds between consecutive moves in one cue.
 pub const MIN_MOVE_GAP: f64 = aula_engine::chapter::MIN_GAP;
@@ -44,10 +42,9 @@ fn move_times(narration: &Narration, index: usize, cue: usize, p: &ParagraphText
     let cues = narration.chapter_cues(index);
     let start = narration.chapters[index].start_frame;
     let Some(item) = cues.get(cue) else { return vec![] };
-    let engine = item.engine();
     p.moves
         .iter()
-        .map(|m| (sample_at(&engine, p.move_start(m)) - start) as f64 / narration.sample_rate)
+        .map(|m| (sample_at(item, p.move_start(m)) - start) as f64 / narration.sample_rate)
         .collect()
 }
 
@@ -62,12 +59,11 @@ pub fn timeline(narration: &Narration, index: usize, text: &ChapterText) -> Vec<
         vec![format!("{} ({:.1} s)  {file}", text.heading, narration.chapter_seconds(index))];
     for (n, p) in text.paragraphs.iter().enumerate() {
         let Some(cue) = cues.get(n + 1) else { break };
-        let engine = cue.engine();
-        let at = |char: usize| (sample_at(&engine, char) - start) as f64 / rate;
+        let at = |char: usize| (sample_at(cue, char) - start) as f64 / rate;
         let line = p.place.as_ref().map_or(0, |p| p.line);
         out.push(format!(
             "{line:>5} {:6.1}s paragraph",
-            (cue.speech_start() - start) as f64 / rate
+            (cue.speech_start_frame - start) as f64 / rate
         ));
         for (key, values) in &p.notes {
             out.push(format!("        {key}: {}", values.join(", ")));
@@ -180,7 +176,7 @@ mod tests {
     }
 
     fn estimate(texts: &[ChapterText]) -> Narration {
-        Narration::estimate(&crate::narration::script("T", texts))
+        crate::narration::estimate(&crate::narration::script("T", texts))
     }
 
     #[test]

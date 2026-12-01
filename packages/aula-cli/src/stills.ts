@@ -5,12 +5,10 @@ import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import type { Location, ChapterText } from "@beff/aula/text";
+import type { Location, ChapterText, Narration, NarrationCue } from "@beff/aula/text";
 import type { FsCapability, RenderCapability, SpawnCapability } from "./capabilities.ts";
 import { ffmpeg } from "./media.ts";
-import type { Narration } from "./narration.ts";
-import { chapterCues, expectedFrames, LOTTIE_FPS, speechStart } from "./narration.ts";
-import type { NarrationCue } from "./parsers.ts";
+import { chapterCues, expectedFrames, LOTTIE_FPS } from "./narration.ts";
 import { roundEven } from "./progress.ts";
 import { exists } from "./project.ts";
 
@@ -20,14 +18,14 @@ const PAUSE: Readonly<Record<string, number>> = { ",": 3, ";": 5, ":": 5, ".": 7
  * of the word that holds it or follows it, from the word timings, or a character estimate
  * weighted by punctuation. */
 function sampleAt(cue: NarrationCue, index: number): number {
-  if (cue.words?.length) {
+  if (cue.words.length) {
     for (const w of cue.words) {
       const length = Array.from(w.text).length;
-      if ((w.char <= index && index < w.char + length) || w.char >= index) return w.start_frame;
+      if ((w.char <= index && index < w.char + length) || w.char >= index) return w.startFrame;
     }
-    return cue.end_frame;
+    return cue.endFrame;
   }
-  const start = speechStart(cue);
+  const start = cue.speechStartFrame;
   const weights = [0];
   let running = 0;
   for (const c of cue.text) {
@@ -35,7 +33,7 @@ function sampleAt(cue: NarrationCue, index: number): number {
     weights.push(running);
   }
   const at = weights[Math.min(index, weights.length - 1)] ?? 0;
-  return Math.trunc(start + (at / running) * (cue.end_frame - start));
+  return Math.trunc(start + (at / running) * (cue.endFrame - start));
 }
 
 type Paragraph = ChapterText["paragraphs"][number];
@@ -70,14 +68,14 @@ export function stillTimes(narration: Narration, texts: readonly ChapterText[]):
   const stills: Still[] = [];
   const title = chapterCues(narration, 0)[0];
   if (title) {
-    const start = speechStart(title);
+    const start = title.speechStartFrame;
     stills.push({
       name: "title",
       chapter: 0,
       cue: 0,
       place: null,
       note: "title card",
-      frame: grid(start + 0.6 * (title.end_frame - start)) - grid(narration.chapters[0]?.startFrame ?? 0),
+      frame: grid(start + 0.6 * (title.endFrame - start)) - grid(narration.chapters[0]?.startFrame ?? 0),
     });
   }
   for (const [n, text] of texts.entries()) {

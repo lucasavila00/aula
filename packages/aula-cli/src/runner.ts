@@ -9,7 +9,7 @@ import type { Capabilities } from "@beff/diy";
 
 import * as Engine from "@beff/aula";
 import type { Host } from "@beff/aula/run";
-import type { Diagnostic, ChapterText } from "@beff/aula/text";
+import type { Diagnostic, ChapterText, Narration } from "@beff/aula/text";
 import type { FsCapability, RunnerLike } from "./capabilities.ts";
 import { Problems, error, withSources } from "./problems.ts";
 import {
@@ -104,20 +104,20 @@ export async function chapterText(
   return run.value === undefined ? { ok: false, diagnostics } : { ok: run.ok, diagnostics, text: run.value };
 }
 
-/** Draws chapter `index` (0 is the title card) against the narration meta JSON:
+/** Draws chapter `index` (0 is the title card) against the narration:
  * its Lottie, its length in frames and the lint findings. Only that chapter must be narrated. */
 export async function buildChapter(
   capabilities: Capabilities<FsCapability>,
   workspace: Workspace,
   project: LoadedProject,
   index: number,
-  metaJson: string,
+  narration: Narration,
   options: BuildOptions = {},
 ): Promise<BuildResult> {
   const { root } = workspace;
   const run = Engine.renderChapter(project, index, {
     host: host(root),
-    metaJson,
+    narration,
     fps: options.fps ?? undefined,
     lint: options.lint ?? undefined,
   });
@@ -149,7 +149,7 @@ export function inProcess(capabilities: Capabilities<FsCapability>, workspace: W
   return {
     projects,
     chapterText: async (project, index) => chapterText(capabilities, workspace, await find(project), index),
-    buildChapter: async (project, index, metaJson, options) =>
-      buildChapter(capabilities, workspace, await find(project), index, metaJson, options),
+    buildChapter: async (project, index, narration, options) =>
+      buildChapter(capabilities, workspace, await find(project), index, narration, options),
   };
 }

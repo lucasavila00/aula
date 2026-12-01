@@ -779,15 +779,15 @@ impl Guest for Component {
     }
     fn check(
         texts: Vec<bindings::aula::engine::types::ChapterText>,
-        narration: String,
-    ) -> Result<Vec<Diagnostic>, Diagnostic> {
+        narration: bindings::exports::aula::engine::engine::Narration,
+    ) -> Vec<Diagnostic> {
         text::check(texts, narration)
     }
     fn narration_length(seconds: f64) -> String {
         aula_project::storyboard::narration_length(seconds)
     }
     fn timeline(
-        narration: String,
+        narration: bindings::exports::aula::engine::engine::Narration,
         index: u32,
         t: bindings::aula::engine::types::ChapterText,
     ) -> Result<Vec<String>, Diagnostic> {
@@ -796,7 +796,7 @@ impl Guest for Component {
     fn estimate_narration(
         title: String,
         texts: Vec<bindings::aula::engine::types::ChapterText>,
-    ) -> String {
+    ) -> bindings::exports::aula::engine::engine::Narration {
         text::estimate_narration(title, texts)
     }
     fn paragraph_at(t: bindings::aula::engine::types::ChapterText, line: u32) -> Option<u32> {
