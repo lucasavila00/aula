@@ -193,6 +193,9 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
+      '@beff/diy':
+        specifier: ^0.0.36
+        version: 0.0.36
     devDependencies:
       phonemizer:
         specifier: ^1.2.1

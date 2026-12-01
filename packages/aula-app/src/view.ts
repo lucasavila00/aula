@@ -5,8 +5,7 @@
 import lottie, { type AnimationItem } from "lottie-web/build/player/lottie_light";
 import { type Diagnostic, renderDiagnostic } from "@beff/aula/text";
 
-import type { TimelineChapter, Video } from "./types.ts";
-import type { LottieAnimation } from "./capabilities.ts";
+import type { LottieAnimation, TimelineChapter, Video } from "@beff/aula-project";
 import type { NarratorPanel } from "./narrator/choice.ts";
 import type { Moment, Player, View } from "./player.ts";
 import { bar, clock } from "./timeline.ts";

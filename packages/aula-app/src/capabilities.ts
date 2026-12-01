@@ -9,22 +9,12 @@
 // - The browser's services (time, sound, the narrator, esbuild, modules, storage) come from
 //   src/services.ts, from the `platform` (`window`) that the entry gives to `startApp`.
 //
-// From `files` and the narrator, the app's in-browser build (src/build/) makes `build`, whose
-// state the player (src/player.ts) plays.
+// From `files` and the narrator, the video build of @beff/aula-project makes `build`, whose
+// state the player (src/player.ts) plays. Its capability types are @beff/aula-project's.
 
 import type { Capability } from "@beff/diy";
-import type { Either } from "@beff/aula/errors";
-import type { Diagnostic } from "@beff/aula/text";
-
-import type { Narrator, Speech as NarrationSpeech } from "@beff/aula-narration";
-import type { BuildState, Video } from "./types.ts";
-
-/** The part of a chapter's Lottie file that the player reads; lottie-web reads the rest. */
-export interface LottieAnimation {
-  /** Frames per second. */
-  fr: number;
-  layers: unknown[];
-}
+import type { Speech as NarrationSpeech } from "@beff/aula-narration";
+import type { Video } from "@beff/aula-project";
 
 /** The files of the workspace, by paths from its root (`/`-separated, no leading `/`). */
 export interface FilesLike {
@@ -77,28 +67,6 @@ export interface FilesModule {
   mount?(slots: FilesSlots, controls: FilesControls): void;
 }
 
-/** What a watch of a build gets. */
-export interface BuildWatcher {
-  /** Called with the build's state at once, then after each change. */
-  changed(state: BuildState): void;
-  /** The player's video second: the build draws a chapter after each cue only near it. */
-  position(): number;
-}
-
-/** The build of the workspace's videos, which runs while a video plays. */
-export interface BuildLike {
-  /** The videos to list; a Left has the diagnostics of the workspace's code. */
-  list(): Promise<Either<Diagnostic[], Video[]>>;
-  /** Builds `name`, unless its build runs, and gives its state to `watcher` until the next
-   * watch, also after the build ends: after an edit, the build makes the changed chapters
-   * again. The builds of other videos stop after their current cue: the narrator speaks for the
-   * video being watched. */
-  watch(name: string, watcher: BuildWatcher): void;
-  /** The viewer sought to video second `seconds`: the build makes that chapter next. */
-  seek(name: string, seconds: number): void;
-}
-export type BuildCapability = Capability<"build", BuildLike>;
-
 /** A playing sound; `stop()` silences it. */
 export interface Voice {
   stop(): void;
@@ -130,14 +98,3 @@ export type AudioCapability = Capability<"audio", AudioLike>;
 
 /** Speech of one text: mono samples at `sampleRate`, and each word's time. */
 export type Speech = NarrationSpeech;
-
-/** The narrator that the person chose in the narrator setting (src/narrator/choice.ts). The
- * choice can change while the page runs. */
-export interface ChosenNarrator {
-  /** The chosen narrator now. A build reads it at the start of each pass. */
-  current(): Promise<Narrator>;
-  /** Calls `changed` with each step of the chosen narrator that a person sees, and with "" when
-   * there is none (`Narrator.onStatus`). */
-  onStatus(changed: (status: string) => void): void;
-}
-export type NarratorCapability = Capability<"narrator", ChosenNarrator>;
