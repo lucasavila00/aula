@@ -25,16 +25,17 @@ Each command reads the project's modules. A result goes to the path that the com
 | [`script <folder>`](#script-and-timeline) | Prints the narration text, with lines. |
 | [`timeline <folder> [<chapter> ...]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note. |
 
-`check`, `preview` and `timeline` do not narrate. `export` narrates in its run. They use the estimated clock, which has the word times that aula estimates from the text. aula keeps no narration on disk. `aula web` narrates on demand, and the browser keeps its narrations. Refer to [Narration](./narration.md).
+`check`, `preview` and `timeline` do not narrate. `export` narrates in its run. `check`, `preview`, `timeline` and the check of `export` use the predicted clock: Kokoro's duration predictor gives the length of each phoneme, with no audio, and aula gets the word times from these lengths. aula keeps no narration on disk. `aula web` narrates on demand, and the browser keeps its narrations. Refer to [Narration](./narration.md#word-timings).
 
 ## check
 
-`check` runs the text rules on each chapter that loads. When there is no error, it runs the code of each chapter with all the engine checks, then the paragraph checks of the kit, one time, with what was on screen. It draws no frames and writes no files.
+`check` runs the text rules on each chapter that loads. When there is no error, it runs the code of each chapter with all the engine checks, then the paragraph checks of the kit, one time, with what was on screen. It draws no frames and writes no files, other than the download of the predictor on first use.
 
 - With chapters, it runs the code of only those chapters. The text rules always run on the whole project. It prints only the findings of those chapters, and only their errors change the result. When the other chapters have findings, one line gives their count: `other chapters: N errors, M warnings`.
 - **Sources**: a paragraph check can ask if a path, from the working directory, is a file. The paragraph of `@beff/aula-method` reports each path in its `sources` that is not a file. Run `check` from the folder that the paths start from. Refer to [Kits](./kits.md#check-the-sources).
-- A chapter that does not load is an error finding, with its load error. `check` still checks the other chapters, and the narration estimate counts that chapter as empty.
-- **The clock**: `check` estimates the word times from the text. The pacing rules are approximate, so a finding near a limit can change on the narration. A person sees real pacing problems when they watch.
+- A chapter that does not load is an error finding, with its load error. `check` still checks the other chapters, and the clock counts that chapter as empty.
+- **The clock**: `check` uses the predicted word times. The length of a cue on this clock differs from the real audio by median 0.08 seconds, maximum 0.30 seconds. So a move very near a limit can change when the audio plays.
+- **The predictor**: the first run downloads the duration predictor (56 MB) into `~/.cache/aula/models/`. When the predictor cannot load, `check`, `preview` and `timeline` stop with the error. They have no other clock.
 - **Open moves**: a ``show`note` `` with no move function runs as a hold. It is not a finding. `check` counts the open moves. With chapters, it counts only the open moves of those chapters.
 
 The text rules:
@@ -49,7 +50,7 @@ Style rules belong to the kit. A kit reports them from a paragraph check or with
 
 ## preview
 
-`preview` runs `check` on its chapters and prints the findings. When there is no error, it draws the chapters on the estimated clock. It does not narrate. An open move is drawn as a hold.
+`preview` runs `check` on its chapters and prints the findings. When there is no error, it draws the chapters on the predicted clock. It does not narrate. An open move is drawn as a hold.
 
 The pictures are PNG files of the frames of the Lottie file, at the frames that the engine gives. aula needs no video tool.
 
@@ -114,12 +115,12 @@ To edit a zip that you get, unzip it and open the folder: `aula web <folder>`, o
 ## script and timeline
 
 - `script` prints the narration as Markdown for people to read, with the chapter line of each heading and paragraph. No tool reads this Markdown.
-- `timeline` prints the storyboard header, then for each chapter (all, or the given chapters) its file and its metaphor, and each paragraph with its notes, each `say` and each move, with its line, its second and its note. The seconds are on the estimated clock, as in `check`.
+- `timeline` prints the storyboard header, then for each chapter (all, or the given chapters) its file and its metaphor, and each paragraph with its notes, each `say` and each move, with its line, its second and its note. The seconds are on the predicted clock, as in `check`.
 
 ## Files
 
 - Work files (the Lottie files, and for `export` the narration audio and the chapter videos) go to a new folder in the system's temporary folder. The command deletes it when it ends.
-- The Kokoro model files go to `~/.cache/aula/models/`.
+- The Kokoro model files go to `~/.cache/aula/models/`: the model and the voice when a command narrates, and the duration predictor when a command times the video.
 - Results go to the paths that the commands take: `preview` writes to `<out>`, `export` writes `<file.mp4>`, and `bundle` writes `<file.zip>`.
 
 ## Locks

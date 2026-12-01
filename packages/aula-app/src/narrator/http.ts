@@ -1,10 +1,11 @@
-// The narrator of `aula web`: the `POST /speak` API of the server that serves the page (a
-// `SpeakRequest` in, a `SpeakAnswer` out: see @beff/aula-narration's src/speak.ts).
+// The narrator of `aula web`: the `POST /speak` and `POST /time` API of the server that serves
+// the page (a `SpeakRequest` in, a `SpeakAnswer` or a `TimeAnswer` out: see
+// @beff/aula-narration's src/speak.ts).
 //
-// The server starts its model on its first text, under the heavy lock. Until its first answer,
-// the step (@beff/aula-narration's steps.ts) is the start. After it, there is no step.
+// The server starts its model on its first speech, under the heavy lock. Until its first
+// answer, the step (@beff/aula-narration's steps.ts) is the start. After it, there is no step.
 
-import { kokoroId, type Narrator, type SpeakRequest, type Speech, timingOf } from "@beff/aula-narration";
+import { kokoroId, type Narrator, type SpeakRequest, type Speech } from "@beff/aula-narration";
 
 import { Parsers } from "../parsers.ts";
 
@@ -14,7 +15,7 @@ export type PostJson = (
   init: { method: "POST"; headers: Record<string, string>; body: string },
 ) => Promise<Response>;
 
-/** The step until the server's first answer. */
+/** The step until the server's first speech. */
 export const SERVER_START = "starting the narrator on this computer";
 
 /** A status listener that ignores the status. */
@@ -31,25 +32,30 @@ function floats(base64: string): Float32Array {
 export function httpNarrator(fetch: PostJson): Narrator {
   let changed: (status: string) => void = quiet;
   let started = false;
-  const speak = async (text: string, speed: number): Promise<Speech> => {
-    if (!started) changed(SERVER_START);
-    const response = await fetch("/speak", {
+  const post = async (route: string, text: string, speed: number): Promise<unknown> => {
+    const response = await fetch(route, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text, speed } satisfies SpeakRequest),
     });
     if (!response.ok) throw new Error(`the narrator: HTTP ${String(response.status)} ${await response.text()}`);
-    const answer = Parsers.SpeakAnswer.parse(await response.json());
-    if (!started) {
-      started = true;
-      changed("");
-    }
-    return { samples: floats(answer.samples), sampleRate: answer.sample_rate, words: answer.words };
+    return response.json();
   };
   return {
     id: kokoroId("server"),
-    speak,
-    time: async (text, speed) => timingOf(await speak(text, speed)),
+    speak: async (text, speed): Promise<Speech> => {
+      if (!started) changed(SERVER_START);
+      const answer = Parsers.SpeakAnswer.parse(await post("/speak", text, speed));
+      if (!started) {
+        started = true;
+        changed("");
+      }
+      return { samples: floats(answer.samples), sampleRate: answer.sample_rate, words: answer.words };
+    },
+    time: async (text, speed) => {
+      const answer = Parsers.TimeAnswer.parse(await post("/time", text, speed));
+      return { samples: answer.samples, sampleRate: answer.sample_rate, words: answer.words };
+    },
     onStatus: (listener) => {
       changed = listener;
     },

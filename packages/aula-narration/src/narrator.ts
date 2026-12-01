@@ -9,6 +9,7 @@
 import type { WordTime } from "./align.ts";
 import { type Infer, type Phonemize, type Speech, speak, type Voice } from "./kokoro.ts";
 import { MODEL, REVISION, VOICE } from "./model.ts";
+import { type Predict, time } from "./predict.ts";
 
 /** The clock of one text with no audio: the length of its speech, in samples at `sampleRate`,
  * and each word's time. */
@@ -36,13 +37,6 @@ export interface Narrator {
 /** The id of Kokoro v1.0 (the pinned revision, the voice) on `backend`. */
 export const kokoroId = (backend: string): string => `${MODEL}@${REVISION}/${VOICE}/${backend}`;
 
-/** The clock of a speech: its length and its words, with no samples. */
-export const timingOf = (speech: Speech): Timing => ({
-  samples: speech.samples.length,
-  sampleRate: speech.sampleRate,
-  words: speech.words,
-});
-
 /** What the shared Kokoro pipeline needs from a backend: the voice, the model call and the
  * phonemizer. */
 export interface KokoroParts {
@@ -51,19 +45,51 @@ export interface KokoroParts {
   phonemize: Phonemize;
 }
 
-/** Kokoro on `backend`: the shared pipeline around the model call of `load`, which runs on the
- * first text. A failed load (a download, a runner) leaves nothing, so the next text tries
- * again. One load runs at a time: the callers narrate one text at a time. */
-export function kokoroNarrator(backend: string, load: () => Promise<KokoroParts>): Narrator {
-  let ready: KokoroParts | null = null;
-  const say = async (text: string, speed: number): Promise<Speech> => {
-    ready ??= await load();
-    return speak(ready.voice, ready.infer, ready.phonemize, text, speed);
+/** What the clock of Kokoro needs: the voice, the duration predictor and the phonemizer. */
+export interface PredictorParts {
+  voice: Voice;
+  predict: Predict;
+  phonemize: Phonemize;
+}
+
+/** `load` on its first call, one time; a failed load is tried again on the next call. */
+function once<T>(load: () => Promise<T>): () => Promise<T> {
+  let loading: Promise<T> | null = null;
+  return async () => {
+    if (loading) return loading;
+    const started = load();
+    loading = started;
+    let loaded = false;
+    try {
+      const value = await started;
+      loaded = true;
+      return value;
+    } finally {
+      if (!loaded) loading = null;
+    }
   };
+}
+
+/** Kokoro on `backend`: the shared pipeline around the model call of `load`, and the clock of
+ * the duration predictor of `predictor`. Each loads on its first text. A failed load (a
+ * download, a runner) leaves nothing, so the next text tries again. */
+export function kokoroNarrator(
+  backend: string,
+  load: () => Promise<KokoroParts>,
+  predictor: () => Promise<PredictorParts>,
+): Narrator {
+  const model = once(load);
+  const clock = once(predictor);
   return {
     id: kokoroId(backend),
-    speak: say,
-    time: async (text, speed) => timingOf(await say(text, speed)),
+    speak: async (text, speed) => {
+      const { voice, infer, phonemize } = await model();
+      return speak(voice, infer, phonemize, text, speed);
+    },
+    time: async (text, speed) => {
+      const { voice, predict, phonemize } = await clock();
+      return time(voice, predict, phonemize, text, speed);
+    },
     onStatus: () => undefined,
   };
 }

@@ -110,7 +110,7 @@ describe("the steps of a narrator", () => {
     const { timer, pass } = manualTimer();
     const { narrator, step, release } = slowNarrator();
     const steps: string[] = [];
-    const watched = watchSteps(narrator, timer, (text) => steps.push(text));
+    const speak = watchSteps(narrator, timer, (text) => steps.push(text));
     step("downloading the narrator, 1 of 29 MB");
     pass(SLOW_STEP - 1);
     step("downloading the narrator, 2 of 29 MB");
@@ -119,7 +119,7 @@ describe("the steps of a narrator", () => {
     pass(1);
     expect(steps.at(-1)).toBe(`downloading the narrator, 2 of 29 MB${SLOW_SUFFIX}`);
     step("");
-    const speech = watched.speak("Hello.", 1);
+    const speech = speak("Hello.", 1);
     pass(SLOW_STEP);
     expect(steps.slice(-2)).toEqual(["", SLOW_SPEECH]);
     release();
@@ -127,7 +127,7 @@ describe("the steps of a narrator", () => {
     await settle();
     expect(steps.at(-1)).toBe("");
     // A speech after it: no step until it is slow.
-    const quick = watched.speak("Hi.", 1);
+    const quick = speak("Hi.", 1);
     pass(SLOW_STEP - 1);
     release();
     await quick;

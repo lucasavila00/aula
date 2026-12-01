@@ -3,7 +3,8 @@
 // worker; the model loads on the first request. The worker posts each of its steps
 // (@beff/aula-narration's steps.ts) as a status.
 
-import { type Narrator, timingOf } from "@beff/aula-narration";
+import { estimateNarration } from "@beff/aula/text";
+import type { Narrator } from "@beff/aula-narration";
 
 import type { Speech } from "../capabilities.ts";
 import type { SpeakRequest, WorkerMessage } from "./protocol.ts";
@@ -55,7 +56,12 @@ export function workerNarrator(id: string, make: () => Worker): Narrator {
   return {
     id,
     speak,
-    time: async (text, speed) => timingOf(await speak(text, speed)),
+    // The page has no duration predictor: until a cue is narrated, its clock is the engine's
+    // estimate from the text, with no word times.
+    time: (text, speed) => {
+      const estimate = estimateNarration([{ text, kind: "paragraph", leadIn: 0, pause: 0, speed }]);
+      return Promise.resolve({ samples: estimate.endFrame, sampleRate: estimate.sampleRate, words: [] });
+    },
     onStatus: (listener) => {
       changed = listener;
     },

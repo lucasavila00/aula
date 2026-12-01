@@ -12,7 +12,7 @@
 // step to a speech that takes that long, for every narrator.
 
 import type { Speech } from "./kokoro.ts";
-import type { Narrator, Timing } from "./narrator.ts";
+import type { Narrator } from "./narrator.ts";
 
 /** Milliseconds after which a step that did not change says that it takes longer than usual. */
 export const SLOW_STEP = 30_000;
@@ -104,15 +104,16 @@ export interface StepTimer {
   after(ms: number, run: () => void): () => void;
 }
 
-/** `narrator` with each of its steps posted to `changed`. A step that does not change for `SLOW_STEP`
- * gets `SLOW_SUFFIX`, and a speech with no step that takes `SLOW_STEP` gets the step `SLOW_SPEECH`. */
+/** The speech of `narrator`, with each of its steps posted to `changed`. A step that does not
+ * change for `SLOW_STEP` gets `SLOW_SUFFIX`, and a speech with no step that takes `SLOW_STEP`
+ * gets the step `SLOW_SPEECH`. */
 export function watchSteps(
   narrator: Narrator,
   timer: StepTimer,
   changed: (step: string) => void,
-): Pick<Narrator, "speak" | "time"> {
+): (text: string, speed: number) => Promise<Speech> {
   let step = "";
-  let speaking = 0;
+  let speaking = false;
   /** The last text posted to `changed`. */
   let posted = "";
   const post = (text: string): void => {
@@ -126,7 +127,7 @@ export function watchSteps(
     cancel();
     cancel = (): void => undefined;
     post(text);
-    const slow = text !== "" ? `${text}${SLOW_SUFFIX}` : speaking > 0 ? SLOW_SPEECH : "";
+    const slow = text !== "" ? `${text}${SLOW_SUFFIX}` : speaking ? SLOW_SPEECH : "";
     if (slow !== "") {
       cancel = timer.after(SLOW_STEP, () => {
         post(slow);
@@ -137,20 +138,15 @@ export function watchSteps(
     step = text;
     show(text);
   });
-  const timed =
-    <T>(run: (text: string, speed: number) => Promise<T>) =>
-    async (text: string, speed: number): Promise<T> => {
-      speaking++;
+  // The callers narrate one text at a time.
+  return async (text, speed) => {
+    speaking = true;
+    if (step === "") show("");
+    try {
+      return await narrator.speak(text, speed);
+    } finally {
+      speaking = false;
       if (step === "") show("");
-      try {
-        return await run(text, speed);
-      } finally {
-        speaking--;
-        if (step === "") show("");
-      }
-    };
-  return {
-    speak: timed<Speech>((text, speed) => narrator.speak(text, speed)),
-    time: timed<Timing>((text, speed) => narrator.time(text, speed)),
+    }
   };
 }

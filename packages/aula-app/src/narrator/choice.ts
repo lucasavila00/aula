@@ -111,7 +111,7 @@ export function narratorChoice<Env>(
       changed();
     });
     const speak = async (text: string, speed: number): Promise<Speech> => {
-      const speech = await watched.speak(text, speed);
+      const speech = await watched(text, speed);
       if (!ready.has(option.key)) {
         ready.add(option.key);
         changed();
@@ -121,7 +121,7 @@ export function narratorChoice<Env>(
     const outer: Narrator = {
       id: inner.id,
       speak,
-      time: (text, speed) => watched.time(text, speed),
+      time: (text, speed) => inner.time(text, speed),
       onStatus: quiet,
     };
     made.set(option.key, outer);
