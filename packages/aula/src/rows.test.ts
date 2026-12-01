@@ -56,7 +56,7 @@ test("the tags take only a template", () => {
 
 test("a line break in the text is an error at the row", () => {
   expect(failure(() => [paragraph(), say`one\ntwo`])).toMatchInlineSnapshot(
-    `"rows.test.ts:57: say: write the text on one line"`,
+    `"rows.test.ts:58: say: write the text on one line"`,
   );
   expect(failure(() => [paragraph(), say`ok`, show`one\rtwo`])).toMatchInlineSnapshot(
     `"rows.test.ts:60: show: write the text on one line"`,
@@ -89,7 +89,6 @@ test("reading the text runs no move, and each row has the line of its call", () 
   `);
 });
 
-// Vitest transforms the module, so the lines of the timeline are lines of the transformed module.
 test("timeline prints the chapter file and the notes under each paragraph", () => {
   const text = read(() => [
     paragraph({ mechanism: "a square tiles the plane.", sources: ["notes/a.md", "notes/b.md"] }),
@@ -103,14 +102,14 @@ test("timeline prints the chapter file and the notes under each paragraph", () =
   expect(timeline(estimateNarration(narrationScript("Rows", [text])[1] ?? []), text)).toMatchInlineSnapshot(`
     [
       "Rows (6.2 s)  rows.test.ts",
-      "   91    2.8s paragraph",
+      "   95    2.8s paragraph",
       "        mechanism: a square tiles the plane.",
       "        sources: notes/a.md, notes/b.md",
-      "   95    2.8s   say  A square with sides of one unit has an area of one.",
-      "   96    2.8s   show a unit square fades in",
-      "   97    6.0s paragraph",
-      "   98    6.0s   say  So.",
-      "   99    6.0s   open it holds",
+      "   96    2.8s   say  A square with sides of one unit has an area of one.",
+      "   97    2.8s   show a unit square fades in",
+      "   98    6.0s paragraph",
+      "   99    6.0s   say  So.",
+      "  100    6.0s   open it holds",
     ]
   `);
 });
