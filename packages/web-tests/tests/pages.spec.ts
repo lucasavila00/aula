@@ -218,9 +218,9 @@ test("the page lists the real videos; one click opens a video's zip, narrates it
     // The next step: a new hold, then the release of this one.
     const before = step;
     step = holding();
-    before.release();
+    before?.release();
   }
-  step.release();
+  step?.release();
   step = null;
   await expect(status).toHaveText(/^Narrating chapter 1 of \d+: cue 1 of 1$/);
   gate.release();
