@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 
-import type { ScriptCue, Speech } from "@beff/aula-narration";
-
-import { cueKey, narrateCue, type SpeechStore, storedSpeeches } from "./narration.ts";
+import { cueKey, narrateCue, type SpeechStore, storedSpeeches } from "./cues.ts";
+import type { ScriptCue } from "@beff/aula/text";
+import type { Speech } from "./kokoro.ts";
 
 const cues: ScriptCue[] = [
   { text: "One heading.", kind: "heading", leadIn: 1.4, pause: 1.1, speed: 0.9 },

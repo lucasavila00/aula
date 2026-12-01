@@ -288,7 +288,7 @@ export default defineChapter({
         {
           sources: [
             "docs/agents/web.md",
-            "packages/aula-app/src/build/videos.ts",
+            "packages/aula-project/src/videos.ts",
             "packages/aula-app/src/player.ts",
             "docs/agents/narration.md",
           ],
@@ -333,7 +333,7 @@ export default defineChapter({
         {
           sources: [
             "packages/aula-app/src/build/store.ts",
-            "packages/aula-app/src/build/narration.ts",
+            "packages/aula-narration/src/cues.ts",
             "docs/agents/narration.md",
             "docs/agents/web.md",
           ],

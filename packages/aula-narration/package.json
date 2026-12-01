@@ -1,8 +1,8 @@
 {
   "name": "@beff/aula-narration",
   "private": true,
-  "type": "module",
   "description": "The narration pipeline of aula, shared by the aula command and the web app: Kokoro v1.0 phonemes, batching, pauses and word times around one model call.",
+  "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@beff/aula": "workspace:*"
+    "@beff/aula": "workspace:*",
+    "@beff/diy": "^0.0.36"
   },
   "devDependencies": {
     "phonemizer": "^1.2.1"

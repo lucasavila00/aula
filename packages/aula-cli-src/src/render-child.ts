@@ -26,45 +26,25 @@ function payload(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-/** A picture and its name. */
-interface Tile {
-  name: string;
-  png: Uint8Array;
-}
-
-/** Writes each tile as `<folder>/<name>.png`, and the sheets `<folder>/sheet-NN.png` that tile
- * them `cols`×`rows` with their names. Returns the sheet paths. */
-async function save(tiles: readonly Tile[], folder: string, cols: number, rows: number): Promise<string[]> {
-  await mkdir(folder, { recursive: true });
-  for (const tile of tiles) await writeFile(path.join(folder, `${tile.name}.png`), tile.png);
-  const sheets: string[] = [];
-  const per = cols * rows;
-  for (let page = 0; page * per < tiles.length; page++) {
-    const out = path.join(folder, `sheet-${String(page).padStart(2, "0")}.png`);
-    await writeFile(out, render.sheet(tiles.slice(page * per, (page + 1) * per), cols, rows));
-    sheets.push(out);
-  }
-  return sheets;
-}
-
-/** The pictures of one chapter: a still at the frame of each move, a motion still each half
- * second of the window (frame `floor(k × fps / 2)`, named by its chapter second), and their
- * contact sheets. Move stills miss defects mid-motion and the final state, so reviews also look
- * at the motion stills. */
+/** Writes the pictures of each group of `job`: each tile as `<out>/<folder>/<name>.png`, and the
+ * sheets `<out>/<folder>/sheet-NN.png` that tile them `cols`×`rows` with their names. Returns the
+ * sheet paths. */
 async function pictures(job: Pictures): Promise<string[]> {
   const player = render.Player.parse(await readFile(job.lottie));
-  const fps = player.fps();
-  const stills = job.stills.map((s) => ({ name: s.name, png: player.png(s.frame) }));
-  const [from, to] = job.window;
-  const motion: Tile[] = [];
-  for (let k = Math.ceil((from * 2) / fps); Math.floor((k * fps) / 2) < to; k++) {
-    const name = `t${(k / 2).toFixed(1).padStart(5, "0")}s`;
-    motion.push({ name, png: player.png(Math.floor((k * fps) / 2)) });
+  const sheets: string[] = [];
+  for (const group of job.groups) {
+    const folder = path.join(job.out, group.folder);
+    const tiles = group.tiles.map((t) => ({ name: t.name, png: player.png(t.frame) }));
+    await mkdir(folder, { recursive: true });
+    for (const tile of tiles) await writeFile(path.join(folder, `${tile.name}.png`), tile.png);
+    const per = group.cols * group.rows;
+    for (let page = 0; page * per < tiles.length; page++) {
+      const out = path.join(folder, `sheet-${String(page).padStart(2, "0")}.png`);
+      await writeFile(out, render.sheet(tiles.slice(page * per, (page + 1) * per), group.cols, group.rows));
+      sheets.push(out);
+    }
   }
-  return [
-    ...(await save(stills, path.join(job.out, "stills"), 3, 3)),
-    ...(await save(motion, path.join(job.out, "motion"), 4, 4)),
-  ];
+  return sheets;
 }
 
 /** Runs ffmpeg quietly with `args`, writing `input` to its stdin; the error has ffmpeg's message. */

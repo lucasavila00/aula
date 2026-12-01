@@ -48,12 +48,12 @@ The JS packages have four layers. Imports go down only:
 | --- | --- | --- | --- |
 | `aula-cli-src` | shell | The `aula` command: argv, the capabilities, printing, exit codes, locks, the renderer's child processes, the Kokoro model call (ONNX Runtime and the MLX child) and the `aula web` server. | core |
 | `@beff/aula-cli` | shell | The published bundle of `aula-cli-src`, with the private core packages inlined. No sources. | core |
-| `aula-app` | shell | The web app: the player, the page, Web Audio, OPFS, the narrator workers. | core |
+| `aula-app` | shell | The web app: the player, the page, Web Audio, OPFS, the narrator workers, the narrator setting and the source maps of the loaded bundles. | core |
 | `aula-web-node`, `aula-web-pages` | shell | The two builds of `aula-app`: an entry file and a files module each. | core, `aula-app` |
 | `@beff/aula` | core | The authoring API (`.`) with the standard library (`m`: the Manim API, the chapter card and the theme), the engine binding, the text views (`./text`), the run support (`./run`) and the errors (`./errors`). | core |
-| `@beff/aula-narration` | core | The narration pipeline around one model call: phonemes, batches, alignment, the join of a chapter, the model files. | core |
+| `@beff/aula-narration` | core | The narration pipeline around one model call: phonemes, batches, alignment, the join of a chapter, the model files, the narrator interface and the speech cache of cues (`cues.ts`). | core |
 | `@beff/aula-bundle` | core | The bundler of projects (esbuild-wasm over a tree of files), and the project modules of a tree. | core |
-| `@beff/aula-project` | core | The project operations: `check`, the timeline, the script, the plan of `preview` (targets, stills, frame windows, `moves.md`), the plan of `export` (its check gate and the frames of each chapter), chapter names, diagnostics, and the projects of a workspace as the web app runs them (`loadProjects`). `./node` has the Node parts: the host, the project load and the source lines. | core |
+| `@beff/aula-project` | core | The project operations: `check`, the timeline, the script, the plan of `preview` (targets, stills, frame windows, the picture folders and `moves.md`), the plan of `export` (its check gate and the frames of each chapter), chapter names and diagnostics. For the web app: the projects of a workspace (`loadProjects`), the stack frames of bundled code (`bundleFrames`) and the video build that narrates while it plays (`localVideos`, with its state and capability types). `./node` has the Node parts: the host, the project load and the source lines. | core |
 | `dizione` | core | The text front end of the tiny-voca narrator: English text to phoneme ids and stress. Copied from tiny-voca. | none |
 | `@beff/aula-method` | userspace | The framework: SKILL.md, RULES.md, REVIEW.md and the checks of `paragraph`. | core |
 | `example-kit`, `projects`, `examples` | userspace | A kit, the real videos and the examples. | core, userspace |
@@ -65,10 +65,7 @@ The app's builds ship `@beff/aula` and `@beff/aula-method` as entry chunks for t
 
 Only three packages are public: `@beff/aula`, `@beff/aula-method` and `@beff/aula-cli`. `@beff/aula-cli` is one esbuild bundle, so a private package costs nothing: it has no version and no install step. Split the code by role, not by what npm publishes. A public package can also be a build of private source packages, as `@beff/aula-cli` is. If `@beff/aula` becomes such a build, its public API and its type declarations stay the same for projects.
 
-The moves of [#347](https://github.com/lucasavila00/aula/issues/347) make the CLI and the app thin:
-
-- The app's video build (`packages/aula-app/src/build/videos.ts`) moves into `@beff/aula-project` next. The plan of the motion stills (now in `render-child.ts`) moves there too.
-- The narrator code moves under [#341](https://github.com/lucasavila00/aula/issues/341): the pipeline is core (`@beff/aula-narration`), and each model call is a shell capability.
+The CLI and the app call the same core functions ([#347](https://github.com/lucasavila00/aula/issues/347)). Put new logic in a core package, and keep a shell to its I/O. The Kokoro model calls of the CLI (`packages/aula-cli-src/src/kokoro.ts`) are shell capabilities around the pipeline of `@beff/aula-narration`.
 
 ## The layers: engine, `m` and kits
 
