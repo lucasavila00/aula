@@ -12,32 +12,6 @@ use crate::narration::Narration;
 /// The least seconds between consecutive moves in one cue.
 pub const MIN_MOVE_GAP: f64 = aula_engine::chapter::MIN_GAP;
 
-/// The narration length line `check` prints (4–6 min is a target, not a rule).
-pub fn narration_length(seconds: f64) -> String {
-    format!("Narration: {:.1} min ({:.0} s)", seconds / 60.0, seconds)
-}
-
-/// The chapter storyboards as one text for review: the project header, then per chapter
-/// its heading and metaphor, and per paragraph its moves, each
-/// with its `chapter.js` line and the first words of the `say` it starts on.
-pub fn view(header: &str, texts: &[ChapterText]) -> String {
-    let mut out = header.trim_end().to_string() + "\n";
-    for (n, t) in texts.iter().enumerate() {
-        let at = t.place.as_ref().map(|p| p.to_string()).unwrap_or_default();
-        out += &format!("\n## Chapter {}: {}\n{at}\nMetaphor: {}\n", n + 1, t.heading, t.metaphor);
-        for p in &t.paragraphs {
-            let at = p.place.as_ref().map(|p| p.to_string()).unwrap_or_default();
-            out += &format!("\n### {at}\n");
-            for m in &p.moves {
-                let word = head(&p.says[m.say].text, 40);
-                let state = if m.done { "show" } else { "open" };
-                out += &format!("- line {} {state} \"{word}…\": {}\n", m.place.line, m.note);
-            }
-        }
-    }
-    out
-}
-
 /// Seconds after the chapter start of each move of paragraph `p` (cue `cue` of the
 /// chapter `index`), from the narration word times or the estimate.
 fn move_times(narration: &Narration, index: usize, cue: usize, p: &ParagraphText) -> Vec<f64> {
@@ -145,10 +119,6 @@ pub fn check(texts: &[ChapterText], narration: &Narration) -> Vec<Diagnostic> {
     problems
 }
 
-fn head(text: &str, n: usize) -> String {
-    text.chars().take(n).collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -228,10 +198,5 @@ mod tests {
         assert!(lines[1].ends_with("s paragraph"), "{lines:?}");
         assert_eq!(lines[2], "        mechanism: the row grows.");
         assert_eq!(lines[3], "        labels: row, $250,000");
-    }
-
-    #[test]
-    fn narration_length_is_printed_not_judged() {
-        assert_eq!(narration_length(363.0), "Narration: 6.0 min (363 s)");
     }
 }

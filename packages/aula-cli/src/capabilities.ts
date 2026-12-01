@@ -81,10 +81,8 @@ interface EngineLike {
   scriptMarkdown(title: string, texts: readonly ChapterText[]): string;
   /** The narration script that `aula render` and the web app speak. */
   narrationScript(title: string, texts: readonly ChapterText[]): ScriptCue[];
-  storyboardView(header: string, texts: readonly ChapterText[]): string;
   /** The engine's rules on the texts against a narration (JSON text). */
   check(texts: readonly ChapterText[], narrationJson: string): Diagnostic[];
-  narrationLength(seconds: number): string;
   timeline(narrationJson: string, index: number, text: ChapterText): string[];
   /** The narration estimated from the texts (JSON text, `"estimated": true`). */
   estimateNarration(title: string, texts: readonly ChapterText[]): string;
