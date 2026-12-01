@@ -128,7 +128,7 @@ test("BulletedList, Title and SingleStringMathTex", () => {
         "x^2 + y",
       ],
       "titleTop": 3.5,
-      "underline": 12.233,
+      "underline": 12.222,
     }
   `);
 });

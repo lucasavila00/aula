@@ -1,6 +1,6 @@
 //! Contact sheets: review stills tiled with their names.
 
-use aula_core::{FRAME_HEIGHT, FRAME_WIDTH, SCALE, UL};
+use aula_core::{PIXEL_HEIGHT, PIXEL_WIDTH, SCALE, UL};
 use vello_cpu::color::{AlphaColor, Srgb};
 use vello_cpu::kurbo::{BezPath, Rect};
 use vello_cpu::{Pixmap, RenderContext, Resources};
@@ -14,8 +14,8 @@ fn fill(ctx: &mut RenderContext, mob: &aula_core::Mob, offset: (f64, f64)) {
         }
         let at = |p: [f64; 2]| {
             (
-                offset.0 + (p[0] + FRAME_WIDTH / 2.0) * SCALE,
-                offset.1 + (FRAME_HEIGHT / 2.0 - p[1]) * SCALE,
+                offset.0 + PIXEL_WIDTH as f64 / 2.0 + p[0] * SCALE,
+                offset.1 + PIXEL_HEIGHT as f64 / 2.0 - p[1] * SCALE,
             )
         };
         let mut path = BezPath::new();
@@ -63,8 +63,8 @@ pub(crate) fn tile(tiles: &[(&str, &[u8])], cols: u32, rows: u32) -> Result<Vec<
         // The name in yellow on a black strip, top-left.
         let mob =
             aula_core::text::text(name, 14.0, aula_core::color::YELLOW, false).to_corner(UL, 0.08);
-        let right = (mob.right() + FRAME_WIDTH / 2.0) * SCALE + 4.0;
-        let bottom = (FRAME_HEIGHT / 2.0 - mob.bottom()) * SCALE + 4.0;
+        let right = PIXEL_WIDTH as f64 / 2.0 + mob.right() * SCALE + 4.0;
+        let bottom = PIXEL_HEIGHT as f64 / 2.0 - mob.bottom() * SCALE + 4.0;
         labels.set_paint(AlphaColor::<Srgb>::new([0.0, 0.0, 0.0, 1.0]));
         labels.fill_rect(&Rect::new(x as f64, y as f64, x as f64 + right, y as f64 + bottom));
         fill(&mut labels, &mob, (x as f64, y as f64));

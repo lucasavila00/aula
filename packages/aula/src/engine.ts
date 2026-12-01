@@ -58,6 +58,8 @@ export const DL: Point = C.dl;
 export const DR: Point = C.dr;
 export const FRAME_WIDTH: number = C.frameWidth;
 export const FRAME_HEIGHT: number = C.frameHeight;
+/** The width of a frame in pixels (854). */
+export const PIXEL_WIDTH: number = C.pixelWidth;
 export const WHITE: Color = C.white;
 export const BLACK: Color = C.black;
 /** Manim's `YELLOW` (`YELLOW_C`). */
