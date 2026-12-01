@@ -1,4 +1,4 @@
-/** The sources check: each path in a paragraph's `sources` is a file of the workspace. It reads
+/** The sources check: each path in a paragraph's `sources` is a file under a root folder. It reads
  * each chapter with `readChapter`, so no move runs, and reads the `sources` note of each
  * paragraph (the `paragraph` of the method, also the ones that a kit wraps). */
 import { readChapter, type ProjectDefinition } from "@beff/aula";
@@ -9,20 +9,20 @@ function isPath(source: string): boolean {
   return !/\s/.test(source) && !source.includes("://") && /[/.]/.test(source);
 }
 
-/** What `missingSources` needs of the workspace. */
-export interface SourcesWorkspace {
-  /** The absolute path of the workspace root, with no `/` at the end. */
+/** The folder that the source paths are relative to, such as the repository root. */
+export interface SourcesRoot {
+  /** Its absolute path, with no `/` at the end. */
   root: string;
   /** True when `file`, a path relative to `root`, is a file. */
   exists: (file: string) => boolean;
 }
 
-/** One message for each path in `sources` that is not a file of the workspace, as
+/** One message for each path in `sources` that is not a file under the root, as
  * `<chapter file>:<line>: <message>`, for each chapter of each project. An empty list means
  * that each path is a file. A chapter that does not read gives no messages: `aula check`
  * reports it. */
-export function missingSources(projects: readonly ProjectDefinition[], workspace: SourcesWorkspace): string[] {
-  const { root, exists } = workspace;
+export function missingSources(projects: readonly ProjectDefinition[], from: SourcesRoot): string[] {
+  const { root, exists } = from;
   const prefix = `${root}/`;
   const host = { name: (file: string) => (file.startsWith(prefix) ? file.slice(prefix.length) : undefined) };
   const out: string[] = [];
@@ -34,9 +34,7 @@ export function missingSources(projects: readonly ProjectDefinition[], workspace
         const sources = p.notes.find((note) => note.key === "sources")?.values ?? [];
         for (const source of sources) {
           if (isPath(source) && !exists(source)) {
-            out.push(
-              `${at}${JSON.stringify(source)}: this path is not a file of the workspace: correct the path or add the file`,
-            );
+            out.push(`${at}${JSON.stringify(source)}: this path is not a file: correct the path or add the file`);
           }
         }
       }

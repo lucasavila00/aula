@@ -14,7 +14,7 @@ import {
   type Shown,
 } from "@beff/aula";
 
-export { missingSources, type SourcesWorkspace } from "./sources.ts";
+export { missingSources, type SourcesRoot } from "./sources.ts";
 
 /** The notes of one paragraph. */
 export interface ParagraphNotes {

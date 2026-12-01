@@ -1,6 +1,6 @@
 # Getting started
 
-This page is for the agent that makes a video. The person asks for the video and watches it in `aula web`. The agent makes the workspace, writes the chapters, checks them and gives the person the `aula web` address.
+This page is for the agent that makes a video. The person asks for the video and watches it in `aula web`. The agent makes the project, writes the chapters, checks them and gives the person the `aula web` address.
 
 ## Install the packages
 
@@ -15,7 +15,7 @@ pnpm add @beff/aula @beff/aula-cli @beff/aula-method
 pnpm add -D typescript @types/node
 ```
 
-TypeScript checks the names of `m` in the chapters. Put a `tsconfig.json` in the workspace:
+TypeScript checks the names of `m` in the chapters. Put a `tsconfig.json` next to `package.json`:
 
 ```json
 { "compilerOptions": { "module": "nodenext", "target": "es2024", "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "types": ["node"] } }
@@ -33,26 +33,26 @@ aula runs these tools. It does not install them:
 - ffmpeg on the `PATH` (`brew install ffmpeg`, `apt-get install ffmpeg`).
 - On Apple Silicon, [uv](https://docs.astral.sh/uv/) and Python 3.11 or later, for the narration on the GPU. Refer to [Narration](./narration.md#requirements).
 
-## Make the workspace
+## Make the project
 
-A workspace is a folder that has a `projects` folder. A project is one folder in it, `projects/<name>/`, with `index.ts`. No file lists the projects, and `package.json` has no aula configuration. The CLI finds the nearest folder that has `projects`, from the working directory upward. The folder [`examples`](../../examples) of this repository is an example:
+A project is a folder with `index.ts`. Each command takes the path of the project folder. No file lists the projects, and `package.json` has no aula configuration. A simple layout keeps the projects next to `package.json`:
 
 ```text
 package.json                    the dependencies: aula and the kit
-projects/
-  first-video/
-    index.ts                    the project module: defineProject
-    double-the-side.ts          one chapter module
-  first-video-draft/
-    index.ts
-    double-the-side.ts
+tsconfig.json
+first-video/
+  index.ts                      the project module: defineProject
+  double-the-side.ts            one chapter module
+first-video-draft/
+  index.ts
+  double-the-side.ts
 ```
 
-Run each command from the workspace as `pnpm aula <command>`. In this repository, run the commands of this page in `examples/`. aula keeps no narration on disk. A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
+Run each command in that folder as `pnpm aula <command> <folder>`, such as `pnpm aula check first-video`. In this repository, the folder [`examples`](../../examples) has this layout: run the commands of this page from the repository root, with `examples/` before the folder name (`pnpm aula check examples/first-video`, `pnpm aula web examples`). aula keeps no narration on disk. A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
 
 ## Make a first project
 
-A project is one folder that makes one video. Its `index.ts` has a default export that comes from `defineProject`: a title, a theme, a storyboard header and the chapters in order. The folder also has the chapter modules (one module for each chapter, with any file name) and the other files of the project, such as its notes and pictures. Commands name a project by the slug of its title (`first-video-draft`).
+A project is one folder that makes one video. Its `index.ts` has a default export that comes from `defineProject`: a title, a theme, a storyboard header and the chapters in order. The folder also has the chapter modules (one module for each chapter, with any file name) and the other files of the project, such as its notes and pictures.
 
 ```ts
 import { defineProject } from "@beff/aula";
@@ -116,7 +116,7 @@ pnpm aula timeline first-video-draft
 pnpm aula web
 ```
 
-`web` prints the address of a local page. The page lists the projects. An open move holds the picture. Refer to [Web app](./web.md).
+`web` prints the address of a local page. The page lists the projects of the current folder: each subfolder with `index.ts`. An open move holds the picture. Refer to [Web app](./web.md).
 
 ## Animate the moves
 
@@ -154,7 +154,7 @@ pnpm aula render first-video out/first-video.mp4
 
 ## A project skill
 
-A workspace can have its own short skill. It says "follow the aula skill", and adds the paths, what a source is, the extra review items and the gates of the project. Refer to [How a project adds to this skill](../../packages/aula-method/SKILL.md#how-a-project-adds-to-this-skill). The [example project skill](../../examples/skills/example-video/SKILL.md) and the [bank project's guide](../../examples/bank-funding-and-solvency/GUIDE.md) are models.
+A repository can have its own short skill. It says "follow the aula skill", and adds the paths, what a source is, the extra review items and the gates of the project. Refer to [How a project adds to this skill](../../packages/aula-method/SKILL.md#how-a-project-adds-to-this-skill). The [example project skill](../../examples/skills/example-video/SKILL.md) and the [bank project's guide](../../examples/bank-funding-and-solvency/GUIDE.md) are models.
 
 ## Next steps
 

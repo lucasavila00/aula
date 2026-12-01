@@ -11,8 +11,8 @@ import { Capabilities } from "@beff/diy";
 import { defineProject } from "@beff/aula";
 import { estimateNarration, renderDiagnostic } from "@beff/aula/text";
 import type { FsCapability } from "../../capabilities.ts";
-import { projectsOf } from "../../project.ts";
-import { buildChapter, chapterText, host, loadProjects } from "../../runner.ts";
+import { projectOf } from "../../project.ts";
+import { buildChapter, chapterText, host, loadProject } from "../../runner.ts";
 import { diagnosticsOf } from "../../problems.ts";
 import { importUserModule } from "@beff/aula/run";
 import errors from "./index.ts";
@@ -21,15 +21,14 @@ import { theme } from "./theme.ts";
 const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
 const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
 const out: string[] = [];
-const workspace = { root: ROOT };
 for (const chapter of errors.chapters) {
-  const [alone] = projectsOf(workspace, [defineProject({ title: "Errors", theme, chapters: [chapter] })]);
-  if (alone === undefined) throw new Error("no fixture project");
-  const read = await chapterText(capabilities, workspace, alone, 1);
+  const alone = projectOf(defineProject({ title: "Errors", theme, chapters: [chapter] }));
+  const read = await chapterText(capabilities, ROOT, alone, 1);
   const result =
     read.text === undefined
       ? read
-      : await buildChapter(capabilities, workspace, alone, 1, estimateNarration("Errors", [read.text]), {
+      : await buildChapter(capabilities, ROOT, alone, 1, estimateNarration("Errors", [read.text]), {
+          fps: 15,
           lint: true,
           lottiePath: null,
         });
@@ -38,6 +37,6 @@ for (const chapter of errors.chapters) {
 // A project module with a wrong default export names the module.
 const broken = fileURLToPath(new URL("../broken/index.ts", import.meta.url));
 // The CLI entry reports it as this does.
-const loaded = await importUserModule(() => loadProjects(workspace, [broken]));
+const loaded = await importUserModule(() => loadProject(ROOT, broken));
 out.push(loaded._tag === "Right" ? "loaded" : diagnosticsOf(loaded.left, host(ROOT)).map(renderDiagnostic).join("\n"));
 console.log(JSON.stringify(out));

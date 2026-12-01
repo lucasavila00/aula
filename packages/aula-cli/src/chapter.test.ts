@@ -9,8 +9,7 @@ import { expect, test } from "vitest";
 
 import type { ChapterText } from "@beff/aula/text";
 import type { FsCapability } from "./capabilities.ts";
-import { findWorkspace, pickProject, projectModules } from "./project.ts";
-import { buildChapter, loadProjects, chapterText } from "./runner.ts";
+import { buildChapter, loadProject, chapterText } from "./runner.ts";
 import { chapterMeta } from "@beff/aula/run";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -37,12 +36,9 @@ function narrate(text: ChapterText) {
 // The two-columns example chapter runs in Node on the WebAssembly engine, as `aula web` builds it.
 test("the two-columns chapter compiles to Lottie against a fake narration", async () => {
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
-  // The examples are a workspace of their own.
-  const runner = findWorkspace(capabilities, path.join(ROOT, "examples"));
-  const modules = await projectModules(capabilities, runner);
-  const project = pickProject(await loadProjects(runner, modules), "two-columns");
+  const project = await loadProject(ROOT, path.join(ROOT, "examples/two-columns/index.ts"));
 
-  const text = await chapterText(capabilities, runner, project, 1);
+  const text = await chapterText(capabilities, ROOT, project, 1);
   expect(text.diagnostics).toEqual([]);
   if (text.text === undefined) throw new Error("no text");
   expect(text.text.heading).toBe("A bank in two columns");
@@ -52,14 +48,14 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
   // The fake narrator starts the first paragraph right after the heading, before the heading
   // animation ends, so lint finds the first play late. (Vitest transforms the chapter module:
   // runner.test.ts checks the lines under plain Node.)
-  const linted = await buildChapter(capabilities, runner, project, 1, meta, { lint: true, lottiePath: null });
+  const linted = await buildChapter(capabilities, ROOT, project, 1, meta, { lint: true, lottiePath: null });
   expect(linted.diagnostics).toMatchInlineSnapshot(`
     [
       {
         "hint": "shorten the plays before this say, or split the say at the word where its move starts",
         "location": {
           "col": 29,
-          "file": "projects/two-columns/a-bank-in-two-columns.ts",
+          "file": "examples/two-columns/a-bank-in-two-columns.ts",
           "line": 21,
         },
         "message": "the move of this say starts 1.0s after its first word",
@@ -68,7 +64,7 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
             "label": "late play",
             "location": {
               "col": 7,
-              "file": "projects/two-columns/a-bank-in-two-columns.ts",
+              "file": "examples/two-columns/a-bank-in-two-columns.ts",
               "line": 24,
             },
           },
@@ -81,7 +77,7 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
   `);
 
   const lottiePath = path.join(await fs.mkdtemp(path.join(os.tmpdir(), "aula-chapter-")), "chapter.json");
-  const built = await buildChapter(capabilities, runner, project, 1, meta, { lint: false, lottiePath });
+  const built = await buildChapter(capabilities, ROOT, project, 1, meta, { lint: false, lottiePath });
   expect(built.ok).toBe(true);
   // The video covers the fake narration: 22 words at a quarter second.
   expect(built.frames).toBeGreaterThanOrEqual(Math.ceil(5.5 * 15));
