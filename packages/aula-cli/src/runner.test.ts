@@ -41,6 +41,6 @@ test("a show before the first say of its paragraph names its line", async () => 
   await expect(rendered[7]).toMatchFileSnapshot("fixtures/errors/show-first.diagnostic.txt");
 });
 
-test("an entry module item that defineProject did not make names the module", async () => {
+test("a project module whose default export defineProject did not make names the module", async () => {
   await expect(rendered[8]).toMatchFileSnapshot("fixtures/broken/diagnostic.txt");
 });

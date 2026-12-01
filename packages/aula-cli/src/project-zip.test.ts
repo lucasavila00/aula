@@ -22,9 +22,8 @@ async function folder(files: Record<string, string>): Promise<string> {
   return root;
 }
 
-test("a project zip: the files that the project uses, the kit in node_modules, and the project folder", async () => {
+test("a project zip: the project folder at the root, and each package it imports in node_modules", async () => {
   const root = await folder({
-    "package.json": JSON.stringify({ aula: { entry: "videos/index.ts", theme: "my-kit" } }),
     "pnpm-workspace.yaml": "packages:\n  - kit\n",
     "kit/package.json": JSON.stringify({ name: "my-kit", exports: { ".": "./index.ts" } }),
     "kit/index.ts": `import { m } from "@beff/aula";\nimport { ink } from "./palette.ts";\nexport const theme = { ink, m };\n`,
@@ -33,7 +32,7 @@ test("a project zip: the files that the project uses, the kit in node_modules, a
     "node_modules/lib/package.json": JSON.stringify({ name: "lib", main: "main.js" }),
     "node_modules/lib/main.js": "export const twice = (x) => 2 * x;\n",
     "node_modules/lib/other.js": "export const other = 1;\n",
-    "videos/index.ts": [
+    "projects/vault/index.ts": [
       `import { defineProject } from "@beff/aula";`,
       `import { paragraph } from "@beff/aula-method";`,
       `import { theme } from "my-kit";`,
@@ -41,26 +40,37 @@ test("a project zip: the files that the project uses, the kit in node_modules, a
       `import chapter from "./chapter.ts";`,
       `export default defineProject({ title: String(twice(1)), chapters: [chapter], theme, paragraph });`,
     ].join("\n"),
-    "videos/chapter.ts": "export default 1;\n",
-    "videos/notes.md": "# Notes\n",
-    "videos/pictures/vault.png": "png",
-    "videos/.hidden": "x",
-    "other/index.ts": "export default 2;\n",
+    "projects/vault/chapter.ts": "export default 1;\n",
+    "projects/vault/notes.md": "# Notes\n",
+    "projects/vault/pictures/vault.png": "png",
+    "projects/vault/.hidden": "x",
+    "projects/other/index.ts": "export default 2;\n",
   });
-  const files = await projectFiles(capabilities, esbuild, root, "videos/index.ts", "my-kit");
+  const files = await projectFiles(capabilities, esbuild, root, "projects/vault");
   await fs.rm(root, { recursive: true });
   expect(Object.fromEntries(files)).toMatchInlineSnapshot(`
     {
+      "chapter.ts": "projects/vault/chapter.ts",
+      "index.ts": "projects/vault/index.ts",
       "node_modules/lib/main.js": "node_modules/lib/main.js",
       "node_modules/lib/package.json": "node_modules/lib/package.json",
       "node_modules/my-kit/index.ts": "kit/index.ts",
       "node_modules/my-kit/package.json": "kit/package.json",
       "node_modules/my-kit/palette.ts": "kit/palette.ts",
-      "package.json": null,
-      "videos/chapter.ts": "videos/chapter.ts",
-      "videos/index.ts": "videos/index.ts",
-      "videos/notes.md": "videos/notes.md",
-      "videos/pictures/vault.png": "videos/pictures/vault.png",
+      "notes.md": "projects/vault/notes.md",
+      "pictures/vault.png": "projects/vault/pictures/vault.png",
     }
   `);
+});
+
+test("a file outside the project folder that is in no package stops the zip", async () => {
+  const root = await folder({
+    "projects/shared.ts": "export const helper = 1;\n",
+    "projects/vault/index.ts": `import { helper } from "../shared.ts";\nexport default helper;\n`,
+  });
+  const failed = projectFiles(capabilities, esbuild, root, "projects/vault");
+  await expect(failed).rejects.toThrowErrorMatchingInlineSnapshot(
+    `[Error: projects/vault/ imports projects/shared.ts, which is not in the project folder and not in a package: move the file into projects/vault/, or import it from a package (a kit)]`,
+  );
+  await fs.rm(root, { recursive: true });
 });

@@ -8,6 +8,9 @@ importers:
 
   .:
     devDependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:packages/aula
       '@beff/aula-cli':
         specifier: workspace:*
         version: link:packages/aula-cli
@@ -35,9 +38,6 @@ importers:
       esbuild-wasm:
         specifier: ^0.28.2
         version: 0.28.2
-      example-kit:
-        specifier: workspace:*
-        version: link:kit
       knip:
         specifier: ^6.49.0
         version: 6.49.0
@@ -68,6 +68,10 @@ importers:
       example-kit:
         specifier: workspace:*
         version: link:../kit
+    devDependencies:
+      '@beff/aula-cli':
+        specifier: workspace:*
+        version: link:../packages/aula-cli
 
   kit:
     dependencies:
