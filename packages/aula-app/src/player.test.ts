@@ -23,24 +23,24 @@ function setup() {
   let watcher: BuildWatcher | null = null;
   /** The build's chapter objects: a part that did not change is the same object. */
   const built: (BuiltChapter | undefined)[] = [];
-  const chapterOf = (index: number, part: Part | null): BuiltChapter | undefined => {
-    if (part === null) return undefined;
+  const chapterOf = (index: number, piece: Part | null): BuiltChapter | undefined => {
+    if (piece === null) return undefined;
     const old = built[index];
     if (
       old &&
-      old.samples.length === Math.round(10 * part.narrated) &&
-      old.complete === part.complete &&
-      old.revision === part.revision
+      old.samples.length === Math.round(10 * piece.narrated) &&
+      old.complete === piece.complete &&
+      old.revision === piece.revision
     ) {
       return old;
     }
     // Silence at 10 samples per second.
     const chapter: BuiltChapter = {
-      samples: new Float32Array(Math.round(10 * part.narrated)),
+      samples: new Float32Array(Math.round(10 * piece.narrated)),
       rate: 10,
       animation: { fr: 10, layers: [] },
-      complete: part.complete,
-      revision: part.revision,
+      complete: piece.complete,
+      revision: piece.revision,
     };
     built[index] = chapter;
     return chapter;

@@ -33,6 +33,10 @@ const LEAD = 0.03;
  * position. */
 const BUFFER = 3;
 
+/** True when two timeline chapters show the same. */
+const same = (a: TimelineChapter, b: TimelineChapter | undefined): boolean =>
+  a.title === b?.title && a.start === b.start && a.complete === b.complete;
+
 export type PlayerCapabilities = Capabilities<AudioCapability | BuildCapability>;
 
 /** What the player shows: the pictures, the chapters, the status line and errors. */
@@ -273,8 +277,6 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     current.duration = state.duration;
     current.ready = state.ready;
     const timeline = state.timeline;
-    const same = (a: TimelineChapter, b: TimelineChapter | undefined): boolean =>
-      a.title === b?.title && a.start === b.start && a.complete === b.complete;
     if (timeline.length !== current.chapters.length || !timeline.every((c, i) => same(c, current.chapters[i]))) {
       const moved = timeline.some((chapter, i) => chapter.start !== current.chapters[i]?.start);
       if (moved) retime(current, timeline);

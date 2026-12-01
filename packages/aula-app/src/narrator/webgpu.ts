@@ -4,10 +4,13 @@
 import type { NarratorLike, Speech } from "../capabilities.ts";
 import type { SpeakRequest, WorkerMessage } from "./protocol.ts";
 
+/** A status listener that ignores the status. */
+const quiet = (): void => undefined;
+
 /** The narrator over the worker that `make` starts. */
 export function workerNarrator(make: () => Worker): NarratorLike {
   let worker: Worker | null = null;
-  let changed: (status: string) => void = () => undefined;
+  let changed: (status: string) => void = quiet;
   let next = 0;
   const waiting = new Map<number, { resolve: (speech: Speech) => void; reject: (error: Error) => void }>();
   const get = (): Worker => {
