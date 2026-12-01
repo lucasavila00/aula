@@ -61,10 +61,17 @@ impl Layout {
             None => self.entries.push((key, self.place.clone(), message)),
         }
     }
-    /// The findings, in order, each at the line of the call that showed it.
+    /// The findings, in order, each at the line of the call that showed it. A finding with the
+    /// message and the place of one before it (a text and the group that holds it) is dropped.
     pub fn diagnostics(&self) -> Vec<aula_diagnostic::Diagnostic> {
+        let mut seen: Vec<(&Place, &String)> = vec![];
         self.entries
             .iter()
+            .filter(|(_, place, message)| {
+                let new = !seen.contains(&(place, message));
+                seen.push((place, message));
+                new
+            })
             .map(|(key, place, message)| {
                 aula_diagnostic::Diagnostic::warning(message.trim_start())
                     .at(place.clone())

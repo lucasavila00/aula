@@ -27,7 +27,7 @@ title card). Each chapter module holds its script, storyboard notes and
 animations; messages name its lines (file:line:col).
 
 aula check <folder> [<chapter> ...]
-                                          every check that draws no frames
+                                          every check, with no narration and no frames
 aula preview <folder> <out> [<chapter>[:<line>] ...]
                                           PNG pictures for review: per chapter, stills,
                                           motion stills, contact sheets and moves.md

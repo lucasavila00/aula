@@ -28,7 +28,7 @@ export interface NarratorOption<Env = NarratorEnv> {
   label: string;
   /** What it needs before its first speech: the download, or where it runs. */
   size: string;
-  /** True when it is the reference narrator of `aula check` (Kokoro, ONNX on the CPU, pinned):
+  /** True when it is the reference narrator of `aula preview` and `aula timeline` (Kokoro, ONNX on the CPU, pinned):
    * its pacing is the same as the pacing of `check`. */
   reference: boolean;
   /** Null when this browser and this build can run it; else what it needs, after its label

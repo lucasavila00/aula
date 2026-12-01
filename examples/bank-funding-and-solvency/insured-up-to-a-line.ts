@@ -54,6 +54,7 @@ export default defineChapter({
     let uninsured: m.Mobject;
     let ties: [string, m.Mobject][];
     let lid: m.Mobject;
+    let regulators: m.Mobject;
     let closed: m.Mobject;
     let axes: m.Mobject;
     let rates: m.Mobject;
@@ -335,15 +336,15 @@ export default defineChapter({
             .setStroke(kit.VIOLET, { width: 4, opacity: 1 })
             .setFill(kit.VIOLET, { opacity: 0.7 })
             .moveTo([(left + right) / 2, lidY]);
-          const regulators = kit.actor("regulators", kit.VIOLET, null, 18).nextTo(lid, m.RIGHT, { buff: 0.15 });
+          regulators = kit.actor("regulators", kit.VIOLET, null, 18).nextTo(lid, m.RIGHT, { buff: 0.15 });
           closed = kit.dateTag("March 10");
           s.play(m.FadeIn(regulators), m.FadeIn(closed));
           s.play(m.GrowFromEdge(lid, m.RIGHT));
-          s.play(m.FadeOut(regulators));
         },
       ),
       say`interest-rate and liquidity risks, and`,
       show`an April 2023 tag; a small rate line climbs beside the bank, next to its emptied cash slice`((s) => {
+        s.play(m.FadeOut(regulators));
         const ax0: m.Point = [-6.3, 0.2];
         axes = m.VGroup(
           m.Line(ax0, m.add(ax0, m.mul(m.RIGHT, 1.4))).setStroke(kit.DIM, { width: 2, opacity: 1 }),

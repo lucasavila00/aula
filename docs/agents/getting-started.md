@@ -101,14 +101,14 @@ Refer to [Chapters](./chapters.md) for each call, and to [RULES.md](../../packag
 pnpm aula check first-video-draft
 ```
 
-`check` runs every check that draws no frames. It needs no narration: Kokoro's duration predictor gives the word times, with no audio. The first run downloads the predictor (56 MB). An open move runs as a hold, so it is not a problem. `check` prints each problem as a diagnostic, then the number of open moves and the narration length. Refer to [CLI](./cli.md#diagnostics).
+`check` runs every check that draws no frames. It needs no narration and no clock: it runs the moves in order and checks the picture after each play. An open move runs as a hold, so it is not a problem. `check` prints each problem as a diagnostic, then the number of open moves. Refer to [CLI](./cli.md#diagnostics).
 
 ```bash
 pnpm aula script first-video-draft
 pnpm aula timeline first-video-draft
 ```
 
-`script` prints the narration text, and `timeline` prints each paragraph with its notes, and each `say` and move with its line and its second.
+`script` prints the narration text, and `timeline` prints each paragraph with its notes, and each `say` and move with its line and its second. `timeline` times the words with Kokoro's duration predictor, with no audio: the first run downloads it (56 MB).
 
 ## Play it in the web player
 
@@ -120,7 +120,7 @@ pnpm aula web
 
 ## Animate the moves
 
-Give each `show` its move: ``show`note`((s) => { … })``. Do not change the texts. Objects for the whole chapter go before `return [` in `rows`. The finished chapter of this example is in the [README](../../README.md#a-chapter). Check the types and one chapter, then look at its pictures. `tsc` finds a name that `m` does not have; `check` gives only `… is not a function`.
+Give each `show` its move: ``show`note`((s) => { … })``. A move lasts as long as its `say`, and its plays share that time: give a play no `runTime` (refer to [Chapters](./chapters.md#how-a-move-fills-its-say)). Do not change the texts. Objects for the whole chapter go before `return [` in `rows`. The finished chapter of this example is in the [README](../../README.md#a-chapter). Check the types and one chapter, then look at its pictures. `tsc` finds a name that `m` does not have; `check` gives only `… is not a function`.
 
 ```bash
 pnpm exec tsc --noEmit
@@ -128,7 +128,7 @@ pnpm aula check first-video 01-double-the-side
 pnpm aula preview first-video /tmp/preview 01-double-the-side
 ```
 
-`check` and `preview` use the predicted word times: they do not narrate. `preview` writes PNG pictures of the chapter into `/tmp/preview/01-double-the-side/`: one still for each move, one frame each 0.5 seconds, and contact sheets. `01-double-the-side:22` draws only the paragraph that holds line 22. Refer to [CLI](./cli.md#preview).
+`preview` uses the predicted word times: it does not narrate. It prints a warning at each move that the narration waits for 1 second or more. It writes PNG pictures of the chapter into `/tmp/preview/01-double-the-side/`: one still for each move, one frame each 0.5 seconds, and contact sheets. `01-double-the-side:22` draws only the paragraph that holds line 22. Refer to [CLI](./cli.md#preview).
 
 ## Give the video to the person
 

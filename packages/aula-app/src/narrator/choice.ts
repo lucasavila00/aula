@@ -30,13 +30,13 @@ interface NarratorRow {
 /** What the setting shows. */
 export interface NarratorPanel {
   rows: NarratorRow[];
-  /** One short line: the pacing of the chosen narrator can differ from `aula check`, or no
+  /** One short line: the pacing of the chosen narrator can differ from `aula preview`, or no
    * narrator runs here; "" when there is nothing to say. */
   note: string;
 }
 
-/** The note when the chosen narrator is not the reference of `aula check`. */
-export const NOT_REFERENCE = "The pacing can differ a little from aula check.";
+/** The note when the chosen narrator is not the reference of `aula preview`. */
+export const NOT_REFERENCE = "The pacing can differ a little from aula preview.";
 
 /** The narrators that the setting can change. */
 export interface NarratorChoice extends ChosenNarrator {

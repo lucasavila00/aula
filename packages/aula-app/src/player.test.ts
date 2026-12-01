@@ -61,6 +61,7 @@ function setup() {
       ready,
       status: "",
       errors: [],
+      warnings: [],
       chapters: lengths.map((_, index) => chapterOf(index, parts[index] ?? null)),
     };
   };
@@ -115,6 +116,7 @@ function setup() {
     recover: () => {
       errors.length = 0;
     },
+    warn: () => undefined,
     build: () => undefined,
   };
   const player = createPlayer(capabilities, view);

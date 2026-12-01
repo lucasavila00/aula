@@ -174,9 +174,9 @@ if (n > 3 || !columns.every((c) => c <= 2)) {
 
 ### Editorial rules
 
-aula checks only the structure of the chapters and the timing of their moves. A kit chooses its own style rules, and reports them in two ways:
+aula checks only the structure of the chapters and the layout of their pictures. A kit chooses its own style rules, and reports them in two ways:
 
-- A rule on the text is a paragraph check. `paragraph(notes, check)` takes the notes of the paragraph (plain data that `aula timeline` prints) and one function. aula calls it one time, when the rows are complete, with the paragraph and the chapter text, and reports the findings that it returns. `aula check` prints each finding with its `file:line:col`.
+- A rule on the text is a paragraph check. `paragraph(notes, check)` takes the notes of the paragraph (plain data that `aula timeline` prints) and one function. aula calls it one time, when the chapter is checked (`aula check`, `checkChapter`), with the paragraph and the chapter text, and reports the findings that it returns. `aula check` prints each finding with its `file:line:col`.
 - A rule on the picture reports from a move with `s.warn(message, at?)`. It reads the Mobjects that the kit made. `aula check` prints it.
 
 ```ts
@@ -191,7 +191,7 @@ export interface Finding {
 export type Check = (p: CheckedParagraph, chapter: CheckedChapter) => Finding[];
 ```
 
-The paragraph is a `CheckedParagraph`: its place, its index, its notes, its says, its moves and its `screen`. `screen.instants` are the instants of the paragraph, one for each animation that changes the screen. An instant has `texts`, the texts on screen at the end of the animation (`m.Text`, not `m.Code` or `m.MathTex`), one for each text object, and `dashed`, the dashed shapes on screen (`m.DashedVMobject`, `m.DashedLine`). Each has `id`, the same for the same object in every instant, `place`, the line of the call that first showed it, and `low` and `high`, the corners of its bounds at that instant. The moves run only when the chapter is drawn, so when it is only read, there are no instants. The chapter is a `CheckedChapter`: its text, its number and the number of chapters. A finding is a message that says the fix.
+The paragraph is a `CheckedParagraph`: its place, its index, its notes, its says, its moves and its `screen`. `screen.instants` are the instants of the paragraph, one for each animation that changes the screen. An instant has `texts`, the texts on screen at the end of the animation (`m.Text`, not `m.Code` or `m.MathTex`), one for each text object, and `dashed`, the dashed shapes on screen (`m.DashedVMobject`, `m.DashedLine`). Each has `id`, the same for the same object in every instant, `place`, the line of the call that first showed it, and `low` and `high`, the corners of its bounds at that instant. The moves run only when the chapter is checked or drawn, so when it is only read, there are no instants. The chapter is a `CheckedChapter`: its text, its number and the number of chapters. A finding is a message that says the fix.
 
 ### The paragraph of the method
 
@@ -239,7 +239,7 @@ export function paragraph(strings: TemplateStringsArray): (notes: Omit<Paragraph
 }
 ```
 
-A chapter of the bank project writes ``paragraph`mechanism`({ sources })`` with this `paragraph`. The check is a pure function of data. aula calls it one time, after the chapter is drawn, so a test draws a chapter with `renderChapter` on the estimated narration (`estimateNarration` of `@beff/aula/text`) and `lint: true`.
+A chapter of the bank project writes ``paragraph`mechanism`({ sources })`` with this `paragraph`. The check is a pure function of data. aula calls it one time, when the chapter is checked, so a test checks a chapter with `checkChapter` (refer to [Tests](#tests)). It needs no narration.
 
 ### Check the sources
 
@@ -302,7 +302,7 @@ The `Heading` has:
 - `start` and `end`: the seconds where the speech of the heading starts and ends.
 - `chrome(...mobjects)`: makes the objects the chrome. `s.fadeAll`, `s.clear`, `s.canvas()` and `s.getTopLevelMobjects()` leave them, and the reading checks skip them. The overlap checks see them. Each call replaces the list. Call it before the first play that shows them.
 
-aula calls the card after the header of each chapter, and on the title card, only when it draws the chapter. The card must end before the first word of the first paragraph: a later end makes the first move late. `std.chapterCard(title, kicker, theme)` and `std.dockedHeading(title, number, theme)` are the two pictures of the default card, for a card that keeps one of them.
+aula calls the card after the header of each chapter, and on the title card, only when it draws the chapter. The card must end before the first word of the first paragraph: a later end makes the narration wait. `std.chapterCard(title, kicker, theme)` and `std.dockedHeading(title, number, theme)` are the two pictures of the default card, for a card that keeps one of them.
 
 ## Where a component goes
 
@@ -343,11 +343,11 @@ test("a sheet follows its recap panel", () => {
 });
 ```
 
-To test a full chapter, call `readChapter(project, number)` from `@beff/aula`, as the CLI does. It needs no narration and no files, and it calls no move. It gives `{ ok, diagnostics, value }`: `value` is the chapter's text, and `diagnostics` are its text problems. To draw the chapter and run its paragraph checks, call `renderChapter(project, number, { narration, lint: true })` with the narration of that chapter, for example its estimate: `estimateNarration(narrationScript(project.title, texts)[number])` of `@beff/aula/text`:
+To test a full chapter, call `readChapter(project, number)` from `@beff/aula`, as the CLI does. It needs no narration and no files, and it calls no move. It gives `{ ok, diagnostics, value }`: `value` is the chapter's text, and `diagnostics` are its text problems. To run its moves and its paragraph checks, as `aula check` does, call `checkChapter(project, number)`. It needs no narration and no clock. It gives `{ ok, diagnostics }`: the text problems, the checks of the picture, the kit findings and the paragraph checks. `renderChapter(project, number, { narration })` only draws on a narration, and it runs no paragraph check.
 
 ```ts
 import { expect, test } from "vitest";
-import { readChapter } from "@beff/aula";
+import { checkChapter, readChapter } from "@beff/aula";
 
 import project from "../../examples/two-columns/index.ts";
 
@@ -369,5 +369,9 @@ test("the chapter reads with its heading and its moves", () => {
       ],
     }
   `);
+});
+
+test("the chapter passes its checks", () => {
+  expect(checkChapter(project, 1).diagnostics).toEqual([]);
 });
 ```

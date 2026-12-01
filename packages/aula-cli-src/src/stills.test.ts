@@ -37,9 +37,9 @@ test("the still of a move is just before the next move", () => {
     rows: () => [
       paragraph(),
       say`The tiles arrive one by one, while we count them from the left wall to the right wall of the room.`,
-      show`the tiles arrive one by one`((s) => {
+      show`the tiles arrive one by one`({ seconds: 8 }, (s) => {
         const tiles = Array.from({ length: 8 }, (_, i) => m.Square({ sideLength: 0.5 }).shift([i - 4, 0]));
-        s.play(m.LaggedStart(...tiles.map((t) => m.FadeIn(t)), { lagRatio: 1 }), { runTime: 8 });
+        s.play(m.LaggedStart(...tiles.map((t) => m.FadeIn(t)), { lagRatio: 1 }));
       }),
       say`Then the floor is done.`,
       show`the floor flashes`,
@@ -113,9 +113,9 @@ test("a still has the pixels of the Lottie frame of its move", { timeout: 60_000
         rows: () => [
           paragraph(),
           say`A square comes in.`,
-          show`a square fades in`((s) => s.play(m.FadeIn(m.Square({ sideLength: 2 })), { runTime: 0.5 })),
+          show`a square fades in`((s) => s.play(m.FadeIn(m.Square({ sideLength: 2 })))),
           say`Then a circle comes in.`,
-          show`a circle fades in`((s) => s.play(m.FadeIn(m.Circle({ radius: 1 }).shift([3, 0])), { runTime: 0.5 })),
+          show`a circle fades in`((s) => s.play(m.FadeIn(m.Circle({ radius: 1 }).shift([3, 0])))),
         ],
       }),
     ],

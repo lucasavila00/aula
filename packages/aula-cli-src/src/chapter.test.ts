@@ -46,36 +46,13 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
   expect(text.value.paragraphs.map((p) => p.says.length)).toEqual([2, 2]);
 
   const meta = narrate(text.value);
-  // The fake narrator starts the first paragraph right after the heading, before the heading
-  // animation ends, so lint finds the first play late. (Vitest transforms the chapter module:
-  // runner.test.ts checks the lines under plain Node.)
+  // The fake narrator starts the first paragraph right after the heading, before the chapter
+  // card ends, so the narration waits for the card before the first word.
   const linted = renderChapter(project, 1, { host: h, narration: meta, lint: true });
-  expect(linted.diagnostics).toMatchInlineSnapshot(`
-    [
-      {
-        "hint": "shorten the plays before this say, or split the say at the word where its move starts",
-        "location": {
-          "col": 10,
-          "file": "examples/two-columns/a-bank-in-two-columns.ts",
-          "line": 21,
-        },
-        "message": "the move of this say starts 1.0s after its first word",
-        "related": [
-          {
-            "label": "late play",
-            "location": {
-              "col": 11,
-              "file": "examples/two-columns/a-bank-in-two-columns.ts",
-              "line": 24,
-            },
-          },
-        ],
-        "severity": "warning",
-        "source": undefined,
-        "stack": [],
-      },
-    ]
-  `);
+  expect(linted.diagnostics).toEqual([]);
+  expect(linted.value?.waits.length).toBe(1);
+  const first = linted.value?.narration.cues[1]?.speechStartFrame ?? 0;
+  expect(first).toBeGreaterThan(meta.cues[1]?.speechStartFrame ?? 0);
 
   const built = renderChapter(project, 1, { host: h, narration: meta });
   expect(built.ok).toBe(true);

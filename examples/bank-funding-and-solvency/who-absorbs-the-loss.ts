@@ -121,12 +121,10 @@ export default defineChapter({
           .chip(0.8, kit.LOSS, { width: 3.2, opacity: 0.75 })
           .moveTo(targets[0])
           .shift(m.mul(m.RIGHT, 3.9));
-        const lossTag = m.Text("loss", { fontSize: 19, color: kit.LOSS }).nextTo(hit, m.UP, { buff: 0.1 });
-        s.play(m.FadeIn(hit), m.FadeIn(lossTag));
+        s.play(m.FadeIn(hit));
         const topRung = targets[0].getCenter();
         s.play(
           hit.animate.moveTo(topRung).setOpacity(0),
-          m.FadeOut(lossTag),
           toMob(rungs[0], kit.erased(targets[0])),
           names[0].animate.setColor(kit.LOSS),
         );
