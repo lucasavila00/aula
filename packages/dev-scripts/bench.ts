@@ -23,20 +23,20 @@ import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { slugOf } from "../packages/aula/src/run.ts";
-import { loadProjects } from "../packages/aula-app/src/build/workspace.ts";
+import { slugOf } from "../aula/src/run.ts";
+import { loadProjects } from "../aula-app/src/build/workspace.ts";
 import {
   type ChapterMeta,
   chapterCues,
   joinChapter,
   narrateCue,
   type SpeechStore,
-} from "../packages/aula-app/src/build/narration.ts";
-import { createKokoro } from "../packages/aula-cli/src/kokoro.ts";
-import { createLocks } from "../packages/aula-cli/src/locks.ts";
-import { chapterRanges, narrateCues, type ScriptCue } from "../packages/aula-narration/src/index.ts";
+} from "../aula-app/src/build/narration.ts";
+import { createKokoro } from "../aula-cli/src/kokoro.ts";
+import { createLocks } from "../aula-cli/src/locks.ts";
+import { chapterRanges, narrateCues, type ScriptCue } from "../aula-narration/src/index.ts";
 
-const root = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
+const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
 const CLI = path.join(root, "packages/aula-cli/src/cli.ts");
 const out = path.join(root, ".cache/bench");
 const profiles = path.join(out, "profiles");

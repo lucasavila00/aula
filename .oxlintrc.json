@@ -8,7 +8,7 @@
     "vitest"
   ],
   "jsPlugins": [
-    "./scripts/lint-plugin.ts"
+    "./packages/dev-scripts/lint-plugin.ts"
   ],
   "categories": {
     "correctness": "error",

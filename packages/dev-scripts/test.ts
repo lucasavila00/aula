@@ -7,9 +7,9 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { createLocks } from "../packages/aula-cli/src/locks.ts";
+import { createLocks } from "../aula-cli/src/locks.ts";
 
-const root = fileURLToPath(new URL("..", import.meta.url));
+const root = fileURLToPath(new URL("../..", import.meta.url));
 // The reproducibility test runs Kokoro: a heavy job, so it holds the host's heavy lock.
 const locks = createLocks(
   {
@@ -23,7 +23,7 @@ const REPRODUCIBILITY = "packages/aula-cli/src/reproducibility.test.ts";
 const suites: { name: string; command: string; args: string[]; cwd: string; heavy?: boolean }[] = [
   { name: "Rust", command: "cargo", args: ["test", "--workspace", "--locked"], cwd: root },
   { name: "Vitest", command: "pnpm", args: ["exec", "vitest", "run", "--exclude", REPRODUCIBILITY], cwd: root },
-  { name: "Sources", command: "node", args: ["scripts/check-sources.ts"], cwd: root },
+  { name: "Sources", command: "node", args: ["packages/dev-scripts/check-sources.ts"], cwd: root },
   {
     name: "Vitest (narration reproducibility)",
     command: "pnpm",

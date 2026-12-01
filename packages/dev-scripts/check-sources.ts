@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { isProjectDefinition, type ProjectDefinition } from "@beff/aula";
 import { missingSources } from "@beff/aula-method";
 
-const root = path.dirname(import.meta.dirname);
+const root = path.resolve(import.meta.dirname, "../..");
 const projects: ProjectDefinition[] = [];
 for (const parent of ["projects", "examples"]) {
   for (const name of readdirSync(path.join(root, parent)).toSorted()) {
