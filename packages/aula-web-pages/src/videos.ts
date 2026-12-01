@@ -2,8 +2,7 @@
 // a project zip of each with `aula bundle` (bundle-videos.ts), into public/videos/, with
 // videos/index.json, which lists them. The page lists them and opens one as it opens any project zip.
 
-/** One video: the slug of its title (its name in `aula bundle`, and the name of its zip) and the
- * title. */
+/** One video: the slug of its title (the name of its zip) and the title. */
 interface Video {
   slug: string;
   title: string;

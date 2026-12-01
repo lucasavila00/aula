@@ -1,8 +1,4 @@
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import * as fs from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
@@ -11,12 +7,12 @@ import * as engine from "@beff/aula/text";
 import type { ChapterText, Narration } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
-import type { EngineCapability, FsCapability } from "./capabilities.ts";
+import type { EngineCapability } from "./capabilities.ts";
 import { subtitles } from "./media.ts";
 import { cueWindow } from "./narration.ts";
 import { Problems } from "./problems.ts";
 import { theme } from "./fixtures/errors/theme.ts";
-import { findWorkspace, header, pickProject, projectModules, projectsOf, chapterIndex } from "./project.ts";
+import { header, projectOf, chapterIndex } from "./project.ts";
 import { USAGE, parse } from "./run.ts";
 import { openCount, paragraphCue } from "./texts.ts";
 
@@ -142,45 +138,12 @@ describe("aula CLI", () => {
     expect(USAGE).toMatchSnapshot();
   });
 
-  test("the workspace is the nearest folder with projects/; a project is a folder with index.ts", async () => {
-    const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
-    const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "aula-workspace-")));
-    for (const folder of ["projects/b-video/pictures", "projects/a-video", "projects/notes"]) {
-      await fs.mkdir(path.join(root, folder), { recursive: true });
-    }
-    for (const file of ["projects/b-video/index.ts", "projects/a-video/index.ts", "projects/notes/notes.md"]) {
-      await fs.writeFile(path.join(root, file), "");
-    }
-    const workspace = findWorkspace(capabilities, path.join(root, "projects/b-video/pictures"));
-    expect(workspace).toEqual({ root });
-    expect(await projectModules(capabilities, workspace)).toEqual([
-      path.join(root, "projects/a-video/index.ts"),
-      path.join(root, "projects/b-video/index.ts"),
-    ]);
-    expect(() => findWorkspace(capabilities, path.join(root, "projects"))).not.toThrow();
-    await fs.rm(root, { recursive: true });
-    expect(() => findWorkspace(capabilities, root)).toThrow(/^No aula workspace in /);
-
+  test("a project: its slug, its chapter names and its storyboard header", () => {
     const chapter = defineChapter({ heading: "Who absorbs the loss?", metaphor: "m", rows: () => [] });
-    const demo = defineProject({ title: "Démo: Two Columns", theme, chapters: [chapter] });
-    const [project] = projectsOf(workspace, [demo]);
-    expect(project?.slug).toBe("demo-two-columns");
-    expect(project?.names).toEqual(["title", "01-who-absorbs-the-loss"]);
-    expect(project && header(project)).toBe("# Démo: Two Columns\n");
-    const projects = projectsOf(workspace, [demo, defineProject({ title: "Other", theme, chapters: [chapter] })]);
-    expect(pickProject(projects, "other")).toBe(projects[1]);
-    expect(() => pickProject(projects, "0")).toThrow(/^No project '0'/);
-    expect(() => pickProject(projects, "nope")).toThrowErrorMatchingInlineSnapshot(`
-      [
-        {
-          "message": "No project 'nope': use one of [demo-two-columns, other]",
-          "related": [],
-          "severity": "error",
-          "stack": [],
-        },
-      ]
-    `);
-    expect(() => projectsOf(workspace, [demo, demo])).toThrow("give each project its own title");
+    const project = projectOf(defineProject({ title: "Démo: Two Columns", theme, chapters: [chapter] }));
+    expect(project.slug).toBe("demo-two-columns");
+    expect(project.names).toEqual(["title", "01-who-absorbs-the-loss"]);
+    expect(header(project)).toBe("# Démo: Two Columns\n");
   });
 
   test("subtitles follow the cue speech", () => {
@@ -233,9 +196,10 @@ describe("aula CLI", () => {
     "a closed output pipe does not stop a command: it runs to the end, with no error",
     { timeout: 60_000 },
     async () => {
-      // As `aula timeline first-video | head -0`: the reader closes stdout before the first line.
-      const child = spawn("node", [fileURLToPath(new URL("cli.ts", import.meta.url)), "timeline", "first-video"], {
-        cwd: fileURLToPath(new URL("../../../examples", import.meta.url)),
+      // As `aula timeline examples/first-video | head -0`: the reader closes stdout before the first line.
+      const cli = fileURLToPath(new URL("cli.ts", import.meta.url));
+      const child = spawn("node", [cli, "timeline", "examples/first-video"], {
+        cwd: fileURLToPath(new URL("../../..", import.meta.url)),
         stdio: ["ignore", "pipe", "pipe"],
       });
       child.stdout.destroy();

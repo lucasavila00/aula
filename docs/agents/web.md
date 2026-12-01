@@ -2,16 +2,16 @@
 
 This page is the technical reference. For how the person watches the video, refer to [Watch the video](../humans/watch.md).
 
-The web app builds and plays the video of a project in the browser: any project of a workspace, or the one project of a project folder. It has two builds of the same app:
+The web app builds and plays the video of a project in the browser: the projects of a folder (each subfolder with `index.ts`, and the folder itself if it has `index.ts`). It has two builds of the same app:
 
-- **`aula web`** serves it for the workspace on your computer, with the workspace's files and a narration server.
-- **The GitHub Pages build** (https://lucasavila00.github.io/aula/) runs fully in the browser. It lists the real videos of this repository. You can open a workspace folder on your computer, and the page builds and plays its projects without a server.
+- **`aula web [<folder>]`** serves it for a folder on your computer (the default is the current folder), with the folder's files and a narration server.
+- **The GitHub Pages build** (https://lucasavila00.github.io/aula/) runs fully in the browser. It lists the real videos of this repository. You can open a folder on your computer, and the page builds and plays its projects without a server.
 
 Both builds open a [project zip](#project-zips), the file that `aula bundle` makes.
 
 ```bash
 pnpm aula web
-pnpm aula web --port 8080
+pnpm aula web examples --port 8080
 ```
 
 - `--port N` sets the port. The default is a free port.
@@ -20,7 +20,7 @@ The command prints the address (`http://127.0.0.1:<port>/`). It listens only on 
 
 ## The page
 
-The page lists the projects that it finds by folder. In a project folder (it has `index.ts`, as a project zip has), it finds that one project. In a workspace, it finds each `projects/<name>/index.ts`. An open move (a `show` with no move function) holds the picture.
+The page lists the projects of the folder: the folder itself when it has `index.ts` (a project folder, or a project zip), then each subfolder that has `index.ts`, in the order of the folder names. A package that a project imports, such as its kit, is in the `node_modules` folder of the folder or of the project. Packages above the folder are out of reach: the page reads only the files of the folder. An open move (a `show` with no move function) holds the picture.
 
 The sidebar has two parts, in the same layout in both builds:
 
@@ -35,13 +35,13 @@ One click builds and plays the video in the page:
 - A seek into a chapter that is not built makes the page build that chapter next, from its first cue. The page can change the chapter between two cues.
 - The page draws a chapter after each cue only when playback is near it (less than 30 seconds ahead). Else it draws the chapter once, when all its cues are narrated.
 - When you choose another video, the build of the video before it stops after its current cue.
-- When the build fails, the page shows the diagnostic with the `file:line:col` of the workspace file, as the CLI does.
+- When the build fails, the page shows the diagnostic with the `file:line:col` of the file, as the CLI does.
 
 The page accepts some TypeScript that Node does not run. `aula check` and CI are the authority on what a chapter can contain.
 
 ## Edits
 
-When you save a file, the page builds the workspace again, without a reload, and keeps the playback position. A cue whose spoken text did not change keeps its narration. A chapter is replaced only when its narration or its picture differs. More cues of a chapter are not a change: the player adds them to the chapter that it has. When the workspace does not load, the page shows the error until the next change.
+When you save a file, the page builds the projects again, without a reload, and keeps the playback position. A cue whose spoken text did not change keeps its narration. A chapter is replaced only when its narration or its picture differs. More cues of a chapter are not a change: the player adds them to the chapter that it has. When the projects do not load, the page shows the error until the next change.
 
 ## The narrator
 
@@ -67,7 +67,7 @@ The Pages build is published on each push to `main`.
 
 The page lists every real video of this repository: each project of `projects/`. The build makes a project zip of each with `aula bundle` (`packages/aula-web-pages/bundle-videos.ts`), and ships the zips and their list, `videos/index.json`, in `videos/`. A new real video in `projects/` is on the page after the next build, with no other change. The examples of `examples/` are not on the page. A click on a video opens its zip, as any zip. The video stays in its place in the list, highlighted. The page narrates it in the browser, as it narrates any project, and keeps each narrated cue.
 
-**Open a folder** opens a workspace folder or a project folder (an unzipped project zip). Then the page lists the projects of that folder after the real videos. A project that is also a real video shows one time. After a reload, open the folder again.
+**Open a folder** opens a folder of projects or a project folder (an unzipped project zip). Then the page lists the projects of that folder after the real videos. A project that is also a real video shows one time. After a reload, open the folder again.
 
 To open a folder, the browser must have the File System Access API. The WebGPU narrator needs WebGPU. Use Chrome or Edge.
 

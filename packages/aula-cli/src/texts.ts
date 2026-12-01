@@ -8,18 +8,17 @@ import type { ChapterText, Narration } from "@beff/aula/text";
 import type { EngineCapability, FsCapability, RunnerCapability } from "./capabilities.ts";
 import type { Diagnostic } from "./problems.ts";
 import { Problems, withSources, wrongArgument } from "./problems.ts";
-import type { Workspace, Project } from "./project.ts";
+import type { Project } from "./project.ts";
 
 /** The text of chapter `index` (from 1). Throws Problems. */
 export async function chapterText(
   capabilities: Capabilities<FsCapability | RunnerCapability>,
-  workspace: Workspace,
+  root: string,
   project: Project,
   index: number,
 ): Promise<ChapterText> {
   const result = await capabilities.runner.chapterText(project, index);
-  if (!result.ok || !result.text)
-    throw new Problems(await withSources(capabilities, workspace.root, result.diagnostics));
+  if (!result.ok || !result.text) throw new Problems(await withSources(capabilities, root, result.diagnostics));
   return result.text;
 }
 
@@ -44,10 +43,10 @@ export type Read = Either<Diagnostic[], ChapterText>;
 /** The text of every chapter (chapter 1 first); throws the problems of all chapters. */
 export async function texts(
   capabilities: Capabilities<FsCapability | RunnerCapability>,
-  workspace: Workspace,
+  root: string,
   project: Project,
 ): Promise<ChapterText[]> {
-  const { chapters } = await readChapters(capabilities, workspace, project);
+  const { chapters } = await readChapters(capabilities, root, project);
   const problems = chapters.flatMap((c) => (c._tag === "Left" ? c.left : []));
   if (problems.length) throw new Problems(problems);
   return chapters.flatMap((c) => (c._tag === "Right" ? [c.right] : []));
@@ -57,7 +56,7 @@ export async function texts(
  * read (text rules and kit findings). `check` reports the problems of the others. */
 export async function readChapters(
   capabilities: Capabilities<FsCapability | RunnerCapability>,
-  workspace: Workspace,
+  root: string,
   project: Project,
 ): Promise<{ chapters: Read[]; warnings: Diagnostic[] }> {
   const results = await Promise.all(project.modules.map((_, i) => capabilities.runner.chapterText(project, i + 1)));
@@ -67,7 +66,7 @@ export async function readChapters(
     if (r.ok && r.text) {
       chapters.push({ _tag: "Right", right: r.text });
       warnings.push(...r.diagnostics);
-    } else chapters.push({ _tag: "Left", left: await withSources(capabilities, workspace.root, r.diagnostics) });
+    } else chapters.push({ _tag: "Left", left: await withSources(capabilities, root, r.diagnostics) });
   }
   return { chapters, warnings };
 }
@@ -75,10 +74,10 @@ export async function readChapters(
 /** The script for review, with the chapter line of each heading and paragraph. */
 export async function scriptView(
   capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
-  workspace: Workspace,
+  root: string,
   project: Project,
 ): Promise<string> {
-  return capabilities.engine.scriptMarkdown(project.title, await texts(capabilities, workspace, project));
+  return capabilities.engine.scriptMarkdown(project.title, await texts(capabilities, root, project));
 }
 
 /** The narration timings estimated from the chapters' text, as the narration would read it. */

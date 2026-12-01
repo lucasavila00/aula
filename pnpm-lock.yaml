@@ -68,10 +68,6 @@ importers:
       example-kit:
         specifier: workspace:*
         version: link:../kit
-    devDependencies:
-      '@beff/aula-cli':
-        specifier: workspace:*
-        version: link:../packages/aula-cli
 
   kit:
     dependencies:
