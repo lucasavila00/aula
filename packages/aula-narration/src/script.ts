@@ -6,7 +6,7 @@
 import { chapterNarration, type Narration, type ScriptCue } from "@beff/aula/text";
 
 import type { Speech } from "./kokoro.ts";
-import type { Timing } from "./narrator.ts";
+import type { Narrator, Timing } from "./narrator.ts";
 
 export type { ScriptCue };
 
@@ -49,4 +49,43 @@ export function timeChapter(cues: readonly ScriptCue[], timings: readonly Timing
     words: t.words.map((w) => ({ text: w.text, char: w.char, start: w.start })),
   }));
   return chapterNarration(cues, spoken, rate);
+}
+
+/** The narration of a video's script: its audio, the chapters one after the other, at
+ * `sampleRate`, and the narration of each chapter. */
+export interface NarratedScript {
+  samples: Float32Array<ArrayBuffer>;
+  sampleRate: number;
+  narrations: Narration[];
+}
+
+/** Narrates the script `chapters` (the cues of each chapter) with `narrator`, one cue at a time:
+ * each cue is spoken alone, and `joinChapter` places it. `speaking` gets the number of each cue
+ * (from 1), the number of cues and the cue, before its speech. */
+export async function narrateScript(
+  narrator: Pick<Narrator, "speak">,
+  chapters: readonly (readonly ScriptCue[])[],
+  speaking: (number: number, count: number, cue: ScriptCue) => void,
+): Promise<NarratedScript> {
+  const count = chapters.reduce((sum, c) => sum + c.length, 0);
+  let spoken = 0;
+  const narrated: NarratedChapter[] = [];
+  for (const cues of chapters) {
+    const speeches: Speech[] = [];
+    for (const cue of cues) {
+      spoken += 1;
+      speaking(spoken, count, cue);
+      speeches.push(await narrator.speak(cue.text, cue.speed));
+    }
+    narrated.push(joinChapter(cues, speeches));
+  }
+  const samples = new Float32Array(narrated.reduce((sum, c) => sum + c.samples.length, 0));
+  let at = 0;
+  for (const c of narrated) {
+    samples.set(c.samples, at);
+    at += c.samples.length;
+  }
+  const sampleRate = narrated.find((c) => c.narration.sampleRate > 0)?.narration.sampleRate ?? 0;
+  if (sampleRate === 0) throw new Error("the script has no cues");
+  return { samples, sampleRate, narrations: narrated.map((c) => c.narration) };
 }

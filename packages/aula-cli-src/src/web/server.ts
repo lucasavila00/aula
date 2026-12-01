@@ -27,6 +27,7 @@ import { basename, dirname, join } from "node:path";
 import type { Capabilities } from "@beff/diy";
 import { AulaError } from "@beff/aula/errors";
 import type { SpeakAnswer, TimeAnswer } from "@beff/aula-narration";
+import { speakAnswer, timeAnswer } from "@beff/aula-narration/node";
 
 import type {
   ClockCapability,
@@ -126,18 +127,13 @@ function narrator(capabilities: Capabilities<LocksCapability | NarratorCapabilit
   const speak = async (text: string, speed: number): Promise<SpeakAnswer> => {
     const release = await capabilities.locks.heavy();
     try {
-      const spoken = await capabilities.narrator.speak(text, speed);
-      const bytes = new Uint8Array(spoken.samples.buffer, spoken.samples.byteOffset, spoken.samples.byteLength);
-      return { sample_rate: spoken.sampleRate, samples: Buffer.from(bytes).toString("base64"), words: spoken.words };
+      return speakAnswer(await capabilities.narrator.speak(text, speed));
     } finally {
       await release();
     }
   };
   return {
-    time: async (text, speed) => {
-      const timing = await capabilities.narrator.time(text, speed);
-      return { sample_rate: timing.sampleRate, samples: timing.samples, words: timing.words };
-    },
+    time: async (text, speed) => timeAnswer(await capabilities.narrator.time(text, speed)),
     speak: async (text, speed) => {
       const before = turn;
       const { promise, resolve: done } = Promise.withResolvers<void>();
