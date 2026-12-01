@@ -78,7 +78,8 @@ export function pageFiles(access: PageAccess): FilesModule {
       videos.append(element("p", NOTE, "Videos. Each plays in this browser."));
       const listVideos = async (): Promise<void> => {
         const text = new TextDecoder().decode(await access.download(VIDEO_LIST));
-        for (const { slug, title } of (JSON.parse(text) as VideoList).videos) {
+        const list: VideoList = JSON.parse(text);
+        for (const { slug, title } of list.videos) {
           const video = element("button", "", title);
           video.addEventListener("click", () => {
             void openZip(videoZip(slug));
