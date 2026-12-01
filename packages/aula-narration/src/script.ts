@@ -28,7 +28,7 @@ export const speedOf = (cue: ScriptCue): number => (cue.kind === "paragraph" ? 1
 
 /** Narrated cues: their samples at `sampleRate`, and the cues in samples from the start. */
 export interface NarratedCues {
-  samples: Float32Array;
+  samples: Float32Array<ArrayBuffer>;
   sampleRate: number;
   cues: Cue[];
 }

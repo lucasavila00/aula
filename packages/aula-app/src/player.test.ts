@@ -1,97 +1,88 @@
 import { Capabilities } from "@beff/diy";
+import type { Diagnostic } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
-import type { Changed, Progress } from "./types.ts";
-import type {
-  AudioCapability,
-  BuildCapability,
-  ClockCapability,
-  VideosCapability,
-  ChapterFiles,
-} from "./capabilities.ts";
+import type { BuildState, BuiltChapter } from "./types.ts";
+import type { AudioCapability, BuildCapability, BuildWatcher } from "./capabilities.ts";
 import { createPlayer, type View } from "./player.ts";
 
-const noop = (): void => undefined;
-
-/** Lets pending promise callbacks run. */
-const settle = async (): Promise<void> => {
-  for (let i = 0; i < 20; i++) await Promise.resolve();
-};
-
-/** A WAV file of `seconds` of silence at 10 samples per second. */
-const wav = (seconds: number): ArrayBuffer => {
-  const bytes = new ArrayBuffer(44 + 2 * Math.round(10 * seconds));
-  new DataView(bytes).setUint32(24, 10, true);
-  return bytes;
-};
-
-/** The built part of a chapter: its narrated seconds, and whether it is complete. */
+/** The built part of a chapter: its narrated seconds, whether it is complete, and its revision. */
 interface Part {
   narrated: number;
   complete: boolean;
+  revision: number;
 }
-const done = (narrated: number): Part => ({ narrated, complete: true });
-const part = (narrated: number): Part => ({ narrated, complete: false });
+const done = (narrated: number, revision = 0): Part => ({ narrated, complete: true, revision });
+const part = (narrated: number): Part => ({ narrated, complete: false, revision: 0 });
 
-/** The build's timeline: each chapter's length, and its built part (null: none yet). */
-const timeline = (lengths: number[], parts: (Part | null)[], building = true): Progress => {
-  let at = 0;
-  const chapters = lengths.map((length, index) => {
-    const start = at;
-    at += length;
-    const built = parts[index] ?? null;
-    return {
-      title: `S${String(index)}`,
-      start,
-      ready: built !== null,
-      narrated: built?.narrated ?? 0,
-      complete: built?.complete ?? false,
-    };
-  });
-  return { building, chapters, duration: at };
-};
+/** An error diagnostic of the workspace's code. */
+const failure = (message: string): Diagnostic => ({ severity: "error", message, stack: [], related: [] });
 
-/** A fake build and its files, a fake audio clock and a view that records what it shows. */
+/** A fake build, a fake audio clock and a view that records what it shows. */
 function setup() {
-  const progress: Progress[] = [];
-  /** The files the build has: each chapter's part, from the last progress. */
-  let built: (Part | null)[] = [];
+  let watcher: BuildWatcher | null = null;
+  /** The build's chapter objects: a part that did not change is the same object. */
+  const built: (BuiltChapter | undefined)[] = [];
+  const chapterOf = (index: number, part: Part | null): BuiltChapter | undefined => {
+    if (part === null) return undefined;
+    const old = built[index];
+    if (
+      old &&
+      old.samples.length === Math.round(10 * part.narrated) &&
+      old.complete === part.complete &&
+      old.revision === part.revision
+    ) {
+      return old;
+    }
+    // Silence at 10 samples per second.
+    const chapter: BuiltChapter = {
+      samples: new Float32Array(Math.round(10 * part.narrated)),
+      rate: 10,
+      animation: { fr: 10, layers: [] },
+      complete: part.complete,
+      revision: part.revision,
+    };
+    built[index] = chapter;
+    return chapter;
+  };
+  /** The build's state: each chapter's length, and its built part (null: none yet). */
+  const timeline = (lengths: number[], parts: (Part | null)[], building = true): BuildState => {
+    let at = 0;
+    const chapters = lengths.map((length, index) => {
+      const start = at;
+      at += length;
+      return { title: `S${String(index)}`, start, complete: parts[index]?.complete ?? false };
+    });
+    const ready: [number, number][] = [];
+    return {
+      building,
+      timeline: chapters,
+      duration: at,
+      ready,
+      status: "",
+      errors: [],
+      chapters: lengths.map((_, index) => chapterOf(index, parts[index] ?? null)),
+    };
+  };
   const seeks: number[] = [];
   const started: [number, number][] = [];
   const stopped: number[] = [];
   const shown: (number | null)[] = [];
   const loads: number[] = [];
   const errors: string[] = [];
-  let wake = noop;
   let time = 0;
   const audio = { time: () => time, advance: (seconds: number) => (time += seconds) };
-  const capabilities = Capabilities.create<AudioCapability | BuildCapability | ClockCapability | VideosCapability>({
-    videos: {
-      list: () => Promise.resolve({ _tag: "Right", right: [] }),
-      chapter: (_slug, index): Promise<ChapterFiles> => {
-        loads.push(index);
-        const files = built[index];
-        return Promise.resolve({
-          wav: wav(files?.narrated ?? 0),
-          animation: { fr: 10, layers: [] },
-          complete: files?.complete ?? false,
-        });
-      },
-    },
+  const capabilities = Capabilities.create<AudioCapability | BuildCapability>({
     build: {
-      watch: () => Promise.resolve(),
+      list: () => Promise.resolve({ _tag: "Right", right: [] }),
+      watch: (_slug, watching) => {
+        watcher = watching;
+        watcher.changed({ ...timeline([], []), building: true });
+      },
       seek: (_slug, seconds) => {
         seeks.push(seconds);
-        return Promise.resolve();
-      },
-      progress: () => {
-        const next = progress.shift() ?? { building: true };
-        if (next.chapters)
-          built = next.chapters.map((c) => (c.ready ? { narrated: c.narrated, complete: c.complete } : null));
-        return Promise.resolve(next);
       },
     },
-    clock: { sleep: () => new Promise((resolve) => (wake = resolve)) },
     audio: {
       unlock: () => undefined,
       now: () => time,
@@ -107,16 +98,19 @@ function setup() {
     },
   });
   const view: View = {
-    add: (_index, animation) => 10 * animation.fr,
+    add: (index, animation) => {
+      loads.push(index);
+      return 10 * animation.fr;
+    },
     show: (index) => {
       shown.push(index);
     },
     clear: () => undefined,
     chapters: () => undefined,
     status: () => undefined,
-    fail: (message, detail) => {
-      if (detail === undefined) throw new Error(message);
-      errors.push(detail);
+    fail: (message, diagnostics) => {
+      if (diagnostics === undefined) throw new Error(message);
+      errors.push(...diagnostics.map((d) => d.message));
     },
     recover: () => {
       errors.length = 0;
@@ -124,31 +118,28 @@ function setup() {
     build: () => undefined,
   };
   const player = createPlayer(capabilities, view);
-  /** The next progress answer, then one poll. */
-  const poll = async (answer: Progress): Promise<void> => {
-    progress.push(answer);
-    wake();
-    await settle();
+  /** The build's next state. */
+  const publish = (state: BuildState): void => {
+    watcher?.changed(state);
   };
   /** The audio time and the offset of the last sound started. */
   const last = (): [number, number] => started.at(-1) ?? [NaN, NaN];
-  return { player, poll, seeks, started, stopped, last, shown, audio, loads, errors };
+  return { player, publish, timeline, seeks, started, stopped, last, shown, audio, loads, errors };
 }
 
 describe("the player", () => {
-  test("plays built chapters back to back and waits where the build has not reached", async () => {
-    const { player, poll, started, last, audio } = setup();
+  test("plays built chapters back to back and waits where the build has not reached", () => {
+    const { player, publish, timeline, started, last, audio } = setup();
     player.choose("a");
-    await settle();
     expect(player.tick()?.playback).toBe("waiting");
-    await poll(timeline([4, 4], [done(4), null]));
+    publish(timeline([4, 4], [done(4), null]));
     expect(started).toEqual([[0.03, 0]]);
     audio.advance(1.03);
     expect(player.tick()).toMatchObject({ now: 1, playback: "playing" });
     // Past the built part: the clock waits at the next chapter's start.
     audio.advance(3.5);
     expect(player.tick()).toMatchObject({ now: 4, playback: "waiting" });
-    await poll(timeline([4, 4], [done(4), done(4)], false));
+    publish(timeline([4, 4], [done(4), done(4)], false));
     expect(last()[1]).toBe(0);
     audio.advance(1.03);
     expect(player.tick()?.playback).toBe("playing");
@@ -157,34 +148,34 @@ describe("the player", () => {
     expect(player.tick()).toMatchObject({ now: 8, playback: "ended" });
   });
 
-  test("starts when 3 s are ready, waits at the narrated end, and continues when 3 s are ready again", async () => {
-    const { player, poll, started, last, audio } = setup();
+  test("starts when 3 s are ready, waits at the narrated end, and continues when 3 s are ready again", () => {
+    const { player, publish, timeline, started, last, audio } = setup();
     player.choose("a");
-    await poll(timeline([10], [part(2)]));
+    publish(timeline([10], [part(2)]));
     expect(player.tick()?.playback).toBe("waiting");
     expect(started).toEqual([]);
-    await poll(timeline([10], [part(3.5)]));
+    publish(timeline([10], [part(3.5)]));
     expect(started).toEqual([[0.03, 0]]);
     audio.advance(4);
     // The narrated end of the chapter: playback waits there.
     expect(player.tick()).toMatchObject({ now: 3.5, playback: "waiting" });
-    await poll(timeline([10], [part(5)]));
+    publish(timeline([10], [part(5)]));
     expect(player.tick()?.playback).toBe("waiting");
     expect(started).toHaveLength(1);
-    await poll(timeline([10], [part(7)]));
+    publish(timeline([10], [part(7)]));
     expect(started).toHaveLength(2);
     expect(last()[1]).toBeCloseTo(3.5);
     expect(player.tick()?.playback).toBe("playing");
   });
 
-  test("a longer part of the chapter that plays adds only its new sound, from the old end", async () => {
-    const { player, poll, started, stopped, audio, loads } = setup();
+  test("a longer part of the chapter that plays adds only its new sound, from the old end", () => {
+    const { player, publish, timeline, started, stopped, audio, loads } = setup();
     player.choose("a");
-    await poll(timeline([10, 4], [part(4)]));
+    publish(timeline([10, 4], [part(4)]));
     expect(started).toEqual([[0.03, 0]]);
     audio.advance(1.03);
     // The narration is longer than the estimate: chapter 1 moves; the sound that plays stays.
-    await poll(timeline([12, 4], [part(6)]));
+    publish(timeline([12, 4], [part(6)]));
     expect(loads).toEqual([0, 0]);
     expect(started).toHaveLength(2);
     expect(started[1]?.[0]).toBeCloseTo(4.03);
@@ -195,114 +186,118 @@ describe("the player", () => {
     expect(player.tick()?.now).toBeCloseTo(5);
   });
 
-  test("a longer part of a chapter that does not play schedules no sound", async () => {
-    const { player, poll, started, stopped, loads } = setup();
+  test("a longer part of a chapter that does not play schedules no sound", () => {
+    const { player, publish, timeline, started, stopped, loads } = setup();
     player.choose("a");
-    await poll(timeline([4, 4, 10], [done(4), null, part(1)]));
+    publish(timeline([4, 4, 10], [done(4), null, part(1)]));
     expect(started).toEqual([[0.03, 0]]);
-    await poll(timeline([4, 4, 10], [done(4), null, part(2)]));
+    publish(timeline([4, 4, 10], [done(4), null, part(2)]));
     expect(loads).toEqual([0, 2, 2]);
     expect(started).toHaveLength(1);
     expect(stopped).toEqual([]);
   });
 
-  test("the video does not end at the narrated end of a partial last chapter", async () => {
-    const { player, poll, audio } = setup();
+  test("the video does not end at the narrated end of a partial last chapter", () => {
+    const { player, publish, timeline, audio } = setup();
     player.choose("a");
     // The narration is longer than the estimate: the timeline ends at the narrated end.
-    await poll(timeline([4], [part(4)]));
+    publish(timeline([4], [part(4)]));
     audio.advance(4.5);
     expect(player.tick()).toMatchObject({ now: 4, playback: "waiting" });
-    await poll(timeline([4], [done(4)], false));
+    publish(timeline([4], [done(4)], false));
     expect(player.tick()).toMatchObject({ now: 4, playback: "ended" });
   });
 
-  test("the last 2 s of a video play at once", async () => {
-    const { player, poll, last } = setup();
+  test("the last 2 s of a video play at once", () => {
+    const { player, publish, timeline, last } = setup();
     player.choose("a");
-    await poll(timeline([4, 2], [done(4), done(2)]));
+    publish(timeline([4, 2], [done(4), done(2)]));
     player.seek(4);
     expect(last()[1]).toBe(0);
     expect(player.tick()).toMatchObject({ now: 4, playback: "playing" });
   });
 
-  test("a build that stops with 1 s ahead plays that second", async () => {
-    const { player, poll, started } = setup();
+  test("a build that stops with 1 s ahead plays that second", () => {
+    const { player, publish, timeline, started } = setup();
     player.choose("a");
-    await poll(timeline([10], [part(1)]));
+    publish(timeline([10], [part(1)]));
     expect(started).toEqual([]);
-    await poll({ ...timeline([10], [part(1)], false), error: "error: the narrator failed" });
+    publish({ ...timeline([10], [part(1)], false), errors: [failure("the narrator failed")] });
     expect(started).toEqual([[0.03, 0]]);
   });
 
-  test("a seek into a chapter that is not narrated waits for 3 s after the seek point", async () => {
-    const { player, poll, seeks, started, last } = setup();
+  test("a seek into a chapter that is not narrated waits for 3 s after the seek point", () => {
+    const { player, publish, timeline, seeks, started, last } = setup();
     player.choose("a");
-    await poll(timeline([4, 10, 4], [null, null, null]));
+    publish(timeline([4, 10, 4], [null, null, null]));
     player.seek(10);
     expect(seeks).toEqual([10]);
-    await poll(timeline([4, 10, 4], [null, part(7), null]));
+    publish(timeline([4, 10, 4], [null, part(7), null]));
     expect(player.tick()).toMatchObject({ now: 10, playback: "waiting" });
     expect(started).toEqual([]);
-    await poll(timeline([4, 10, 4], [null, part(9.5), null]));
+    publish(timeline([4, 10, 4], [null, part(9.5), null]));
     expect(last()[1]).toBeCloseTo(6);
   });
 
-  test("a seek past the end of a chapter that is shorter than its estimate moves into the next", async () => {
-    const { player, poll, last, shown } = setup();
+  test("a seek past the end of a chapter that is shorter than its estimate moves into the next", () => {
+    const { player, publish, timeline, last, shown } = setup();
     player.choose("a");
-    await poll(timeline([4, 10, 4], [null, null, null]));
+    publish(timeline([4, 10, 4], [null, null, null]));
     player.seek(10);
     // Chapter 1 is 5 s: second 10 is 1 s into chapter 2.
-    await poll(timeline([4, 5, 4], [null, done(5), null]));
+    publish(timeline([4, 5, 4], [null, done(5), null]));
     expect(player.tick()).toMatchObject({ now: 10, playback: "waiting" });
-    await poll(timeline([4, 5, 4], [null, done(5), done(4)]));
+    publish(timeline([4, 5, 4], [null, done(5), done(4)]));
     expect(last()[1]).toBeCloseTo(1);
     player.tick();
     expect(shown.at(-1)).toBe(2);
   });
 
-  test("a seek moves the clock, tells the build, and shows that chapter once built", async () => {
-    const { player, poll, seeks, started, shown } = setup();
+  test("a seek moves the clock, tells the build, and shows that chapter once built", () => {
+    const { player, publish, timeline, seeks, started, shown } = setup();
     player.choose("a");
-    await poll(timeline([2, 2, 2], [null, null, null]));
+    publish(timeline([2, 2, 2], [null, null, null]));
     player.seek(4.5);
-    await settle();
     expect(seeks).toEqual([4.5]);
     expect(player.tick()).toMatchObject({ now: 4.5, playback: "waiting" });
     expect(shown.at(-1)).toBeNull();
-    await poll(timeline([2, 2, 2], [null, null, done(2)]));
+    publish(timeline([2, 2, 2], [null, null, done(2)]));
     expect(started).toEqual([[0.03, 0.5]]);
     player.tick();
     expect(shown.at(-1)).toBe(2);
   });
 
-  test("a change drops the changed chapters, loads them again and keeps the position", async () => {
-    const { player, poll, last, audio, loads } = setup();
+  test("a new revision of a chapter plays again from the position", () => {
+    const { player, publish, timeline, last, audio, loads } = setup();
     player.choose("a");
-    await poll(timeline([2, 2], [done(2), done(2)]));
+    publish(timeline([2, 2], [done(2), done(2)]));
     expect(loads).toEqual([0, 1]);
     audio.advance(2.53);
     expect(player.tick()?.now).toBeCloseTo(2.5);
-    // Chapter 1's module changed: the build makes it again.
-    const changed: Changed = { revisions: [0, 1] };
-    await poll({ ...timeline([2, 2], [done(2), null]), changed });
-    expect(player.tick()?.playback).toBe("waiting");
-    expect(player.tick()?.now).toBeCloseTo(2.5);
-    expect(loads).toEqual([0, 1]);
-    await poll({ ...timeline([2, 2], [done(2), done(2)]), changed });
+    // Chapter 1's module changed: the build replaces it with its new revision.
+    publish(timeline([2, 2], [done(2), done(2, 1)]));
     expect(loads).toEqual([0, 1, 1]);
     // Chapter 1 plays again from the same second.
     expect(last()[1]).toBeCloseTo(0.5);
     expect(player.tick()?.playback).toBe("playing");
+    expect(player.tick()?.now).toBeCloseTo(2.5);
   });
 
-  test("the error of a failed import hides once the files import again", async () => {
-    const { player, poll, errors } = setup();
+  test("a state that does not change a chapter loads nothing", () => {
+    const { player, publish, timeline, loads, started } = setup();
     player.choose("a");
-    await poll({ ...timeline([2], [done(2)]), error: "error: the import failed" });
-    expect(errors).toEqual(["error: the import failed"]);
-    await poll(timeline([2], [done(2)]));
+    publish(timeline([2, 2], [done(2), part(1)]));
+    publish({ ...timeline([2, 2], [done(2), part(1)]), status: "Narrating chapter 2 of 2…" });
+    expect(loads).toEqual([0, 1]);
+    expect(started).toHaveLength(1);
+  });
+
+  test("the error of a failed import hides once the files import again", () => {
+    const { player, publish, timeline, errors } = setup();
+    player.choose("a");
+    publish({ ...timeline([2], [done(2)]), errors: [failure("the import failed")] });
+    expect(errors).toEqual(["the import failed"]);
+    publish(timeline([2], [done(2)]));
     expect(errors).toEqual([]);
   });
 });

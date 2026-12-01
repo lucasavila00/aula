@@ -22,7 +22,7 @@ import type { NarratorLike } from "../capabilities.ts";
 /** The narrated cues of a chapter: their samples (at `meta.sampleRate`), and the narration of
  * the first cues of the chapter, narrated alone (the render pass reads it). */
 export interface NarratedChapter {
-  samples: Float32Array;
+  samples: Float32Array<ArrayBuffer>;
   meta: Narration;
 }
 
