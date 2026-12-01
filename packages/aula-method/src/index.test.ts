@@ -10,6 +10,7 @@ import {
   type OpenMove,
   type Row,
 } from "@beff/aula";
+import { v8Frames } from "@beff/aula/run";
 import { estimateNarration, narrationScript } from "@beff/aula/text";
 
 import { findings, paragraph, type ParagraphNotes } from "./index.ts";
@@ -36,7 +37,7 @@ function diagnostics(
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
   const narration = estimateNarration(narrationScript(project.title, [read.value])[1] ?? []);
-  const host = { name: (file: string) => file, exists };
+  const host = { frames: v8Frames, name: (file: string) => file, exists };
   const render = renderChapter(project, 1, { narration, lint: true, host });
   return render.diagnostics.map((d) => `${d.severity} line ${String(d.location?.line)}: ${d.message}`);
 }
@@ -64,10 +65,10 @@ test("each broken rule is a warning", () => {
   );
   expect(diagnostics(broken)).toMatchInlineSnapshot(`
     [
-      "warning line 56: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
-      "warning line 56: the paragraph has no sources (give its sources, or ["recap"])",
-      "warning line 56: slide pattern ("caption"): show it, don't write it",
-      "warning line 56: the video must end with a recap paragraph (sources: ["recap"])",
+      "warning line 62: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
+      "warning line 62: the paragraph has no sources (give its sources, or ["recap"])",
+      "warning line 64: slide pattern ("caption"): show it, don't write it",
+      "warning line 62: the video must end with a recap paragraph (sources: ["recap"])",
     ]
   `);
 });
@@ -91,7 +92,7 @@ test("a kit adds its own findings", () => {
   ]);
   expect(diagnostics(chapter(wrapped, say`The square grows.`, show`the square grows`))).toMatchInlineSnapshot(`
     [
-      "warning line 79: name the unit",
+      "warning line 93: name the unit",
     ]
   `);
 });
@@ -121,8 +122,8 @@ test("a text on screen has at most three words and does not repeat the narration
   });
   expect(diagnostics(texts)).toMatchInlineSnapshot(`
     [
-      "warning line 97: text on screen over 3 words: "one big square of four"; make it shorter",
-      "warning line 97: text on screen repeats the narration: "holds four unit"; use other words",
+      "warning line 114: text on screen over 3 words: "one big square of four"; make it shorter",
+      "warning line 114: text on screen repeats the narration: "holds four unit"; use other words",
     ]
   `);
 });
@@ -142,11 +143,11 @@ test("a dashed shape needs an attribution text near it", () => {
   }).toMatchInlineSnapshot(`
     {
       "far": [
-        "warning line 109: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
+        "warning line 135: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
       ],
       "near": [],
       "other": [
-        "warning line 109: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
+        "warning line 135: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
       ],
     }
   `);
@@ -181,7 +182,7 @@ test("a dashed shape is compared with each attribution text where it is at that 
   }).toMatchInlineSnapshot(`
     {
       "bothTextsFar": [
-        "warning line 145: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
+        "warning line 179: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
       ],
       "sameTextTwice": [],
       "textMovedNear": [],
@@ -200,8 +201,8 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
   );
   expect(diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
     [
-      "warning line 159: "notes/squares.md": this path is not a file: correct the path or add the file",
-      "warning line 159: the video must end with a recap paragraph (sources: ["recap"])",
+      "warning line 196: "notes/squares.md": this path is not a file: correct the path or add the file",
+      "warning line 196: the video must end with a recap paragraph (sources: ["recap"])",
     ]
   `);
 });

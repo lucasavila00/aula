@@ -12,7 +12,7 @@ import { pathToFileURL } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import { isProjectDefinition, type ProjectDefinition } from "@beff/aula";
-import type { Host } from "@beff/aula/run";
+import { definedAt, type Host, v8Frames } from "@beff/aula/run";
 import type { FsCapability } from "./capabilities.ts";
 import { Problems, error, wrongArgument } from "./problems.ts";
 
@@ -35,6 +35,7 @@ const GLUE = [
  * system for `exists`. */
 export function host(capabilities: Capabilities<FsCapability>, root: string): Host {
   return {
+    frames: v8Frames,
     name: (file) =>
       file.startsWith("/") && !file.includes("/node_modules/") && !GLUE.some((g) => file.startsWith(g))
         ? path.relative(root, file)
@@ -77,7 +78,7 @@ export async function loadProject(
 }
 
 /** The folder of a project: the folder of its `index.ts`. */
-export const folderOf = (project: ProjectDefinition): string => path.dirname(project.place.file);
+export const folderOf = (project: ProjectDefinition): string => path.dirname(definedAt(project).file);
 
 /** The name of a project: the name of its folder, in messages and in the line of `check`. */
 export const nameOf = (project: ProjectDefinition): string => path.basename(folderOf(project));

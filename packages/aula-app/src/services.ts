@@ -8,7 +8,7 @@ import esbuildWasm from "esbuild-wasm/esbuild.wasm?url";
 
 import { runApp, type Services } from "./app.ts";
 import { SOURCE_PREFIX } from "@beff/aula-bundle";
-import { registerSourceMap } from "./build/callsites.ts";
+import { registerSourceMap } from "./build/frames.ts";
 import { opfsStore } from "./build/store.ts";
 import { loadProjects, type ModulesLike } from "./build/workspace.ts";
 import type { FilesModule } from "./capabilities.ts";

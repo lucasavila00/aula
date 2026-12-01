@@ -306,12 +306,10 @@ interface engine {
     font-size: f64,
     line-spacing: f64,
   }
-  /// A code block, and a warning when the engine has no grammar for its language (the code
-  /// is then plain text).
-  record code-block { block: mobject, warning: option<string> }
   /// Highlighted source code: the children are the background, the line numbers (when
-  /// asked) and the code lines; each line's children are its glyphs.
-  code: func(code: string, settings: code-settings) -> result<code-block, diagnostic>;
+  /// asked) and the code lines; each line's children are its glyphs. A language with no
+  /// grammar is an error.
+  code: func(code: string, settings: code-settings) -> result<mobject, diagnostic>;
   v-group: func(children: list<borrow<mobject>>) -> mobject;
   polygon: func(points: list<point>) -> result<mobject, diagnostic>;
   polyline: func(points: list<point>) -> result<mobject, diagnostic>;
