@@ -17,7 +17,7 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
-import { Session } from "node:inspector/promises";
+import { type Profiler, Session } from "node:inspector/promises";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
@@ -104,11 +104,9 @@ async function aula(
   return { seconds: since(start), lines, pid: child.pid ?? 0 };
 }
 
-/** The parts of a `.cpuprofile` that this script reads. */
-interface CpuProfile {
-  nodes: { id: number; callFrame: { functionName: string; url: string } }[];
-  samples: number[];
-  timeDeltas: number[];
+/** A `.cpuprofile` file holds one `Profiler.Profile`. */
+function isProfile(value: unknown): value is Profiler.Profile {
+  return typeof value === "object" && value !== null && "nodes" in value && Array.isArray(value.nodes);
 }
 
 /** CPU seconds: busy (not idle), and in WebAssembly code. */
@@ -117,13 +115,13 @@ interface Cpu {
   wasm: number;
 }
 
-function cpuOf(profile: CpuProfile): Cpu {
+function cpuOf(profile: Profiler.Profile): Cpu {
   const frames = new Map(profile.nodes.map((n) => [n.id, n.callFrame]));
   let busy = 0;
   let wasm = 0;
-  profile.samples.forEach((id, i) => {
+  (profile.samples ?? []).forEach((id, i) => {
     const frame = frames.get(id);
-    const us = profile.timeDeltas[i] ?? 0;
+    const us = profile.timeDeltas?.[i] ?? 0;
     if (frame === undefined || frame.functionName === "(idle)" || frame.functionName === "(program)") return;
     busy += us;
     if (frame.url.startsWith("wasm://")) wasm += us;
@@ -140,7 +138,8 @@ async function rolesOf(folder: string, pid: number): Promise<Roles> {
   const roles: Roles = {};
   for (const name of await fs.readdir(folder)) {
     if (!name.endsWith(".cpuprofile")) continue;
-    const profile = JSON.parse(await fs.readFile(path.join(folder, name), "utf8")) as CpuProfile;
+    const profile: unknown = JSON.parse(await fs.readFile(path.join(folder, name), "utf8"));
+    if (!isProfile(profile)) throw new Error(`${name} is not a CPU profile`);
     const sheets = profile.nodes.some(
       (n) => n.callFrame.functionName === "sheets" && n.callFrame.url.includes("render-child"),
     );
@@ -248,7 +247,7 @@ async function lottieBuild(
   const { profile } = await session.post("Profiler.stop");
   session.disconnect();
   await fs.writeFile(path.join(profiles, "lottie-build.cpuprofile"), JSON.stringify(profile));
-  esbuild.stop();
+  await esbuild.stop();
   return {
     chapters: project.chapters,
     steps: {
@@ -256,7 +255,7 @@ async function lottieBuild(
       "script (readChapter)": read,
       "renderChapter, every chapter": render,
     },
-    cpu: cpuOf(profile as CpuProfile),
+    cpu: cpuOf(profile),
     cues: script.right.script.cues,
   };
 }
