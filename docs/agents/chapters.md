@@ -52,8 +52,10 @@ The module has imports, plain constants (source paths, numbers) and one `export 
 
 1. aula calls `rows` to read the chapter. Each call makes new objects and must return the same rows.
 2. To read the text (`script`, `timeline`, the text rules of `check`, the narration, the web app), aula uses the rows and calls no move.
-3. To check the picture (`check`), aula calls the moves in list order, with no clock: the order pass. Each animation jumps to its end, and the checks look at the picture after each play. The order pass also counts the parts of each move.
-4. To draw (`preview`, `export`, the web app), aula calls the moves again, each from the first word of its `say`, on the narration clock. So a move function runs more than once: it must make the same calls each time.
+3. To check the picture (`check`), aula calls the moves in list order, with no clock: the order pass. Each animation jumps to its end, and the checks look at the picture after each play.
+4. To draw (`preview`, `export`, the web app), aula calls `rows` again and each move one time, as Manim's `construct()`, from the first word of its `say`, on the narration clock. aula knows the parts of a move only when it ends, so it records each part at the longest length that the part can get, and then compresses it to its final length. Refer to [How long a move takes](#how-long-a-move-takes).
+
+Each command calls `rows` and the moves again: `check`, `preview`, `export` and the web app must draw the same picture. So keep the state of a chapter in `rows`, and do not use `Math.random` or `Date` in it.
 
 ## The title card, the chapter cards and the docked heading
 
@@ -89,7 +91,7 @@ Each `show` has its timing, also an open move and a hold. ``show`note` `` with n
 | `s.wait()` | Holds the picture for one part of the move. In a move, `s.wait(seconds)` is an error. |
 | `s.fadeAll({ keep })` | Fades everything out, except the docked heading and the objects in `keep`. It is one part of the move. |
 | `s.canvas()` | Everything on screen except the docked heading, as one group. |
-| `s.time` | The seconds since the chapter start. |
+| `s.time` | The seconds since the chapter start. In a move, the clock of the move: the start of the move plus the Manim seconds of its parts so far (the run time of each play, 1 second for each `s.wait()` and `s.fadeAll`). |
 | `s.warn(message, at)` | A kit finding on the picture: a warning with a message that says the fix. `aula check` prints it. Refer to [Kits](./kits.md#editorial-rules). |
 
 ## State across moves
@@ -152,6 +154,20 @@ show`the big square turns once, slowly``3s`((s) => {
 The first move takes 40% of its `say`, in three equal parts. The second move lasts 3 seconds. Its `say` is shorter, so the narration waits for the move to end, and `preview` warns at the move.
 
 Outside a move (the card of a kit), Manim's run times hold: `runTime` of `s.play`, the run time of each animation and `s.wait(seconds)`. Refer to [Run times](./api.md#run-times).
+
+## Updaters in a move
+
+A move runs one time. aula knows the length of each part only when the move ends, so it records each part on a tape at the longest length that the part can get, then compresses the part to its final length. An updater has one of two clocks:
+
+- **The clock of the move.** An updater with no `dt` (`alwaysRedraw`, `always`, `f(m) => …`) runs on the tape, between the frames of the animations, so it follows them exactly. An updater with `dt` runs there only with `{ clock: "move" }`: `mob.addUpdater((m, dt) => …, { clock: "move" })`. Its `dt` is then Manim seconds: in each part, it moves as far as in Manim (the run time of the play, 1 second for a wait or a fade), so its speed on screen changes with the length of the part. `TracedPath`, `AnimatedBoundary` and `ChangeSpeed.addUpdater` follow other objects, so they use this clock.
+- **The real clock.** Each other updater with `dt` (a pulse, a flow of dots, `alwaysShift`, `alwaysRotate`, `cycleAnimation`) does not run on the tape. When the move ends, it runs on the final frames of the move with real seconds. So its speed is the same in the move and in the hold after it.
+
+The object of an updater on the real clock, and its members, are closed in a move from its first part (the first `s.play`, `s.wait()` or `s.fadeAll`). Before the first part, the move can read and change it: the move starts then on both clocks.
+
+- A read or a change of it from the move code, after the first part, is an error at its line: `getCenter: this object runs on the real clock, so a move cannot read or change it after its first part`, with the fix `read or change it before the first play of the move, or give its dt updater { clock: "move" }`.
+- An animation of it (`m.FadeOut(stream)`, or of a group that holds it) and an `s.fadeAll` that fades it are errors at the play: `s.play: this changes an object on the real clock in a move`. Stop its updater first (`clearUpdaters`) before the first play of the move, or keep it with `s.fadeAll({ keep })`.
+- `s.add` and `s.remove` of it work at each place in a move: it starts or stops on the next whole frame.
+- A read of it from a group, from `s.canvas()` or from another updater is not checked: it gives its state at the start of the move. An updater on the real clock that reads another object gets the state of that object at the end of the move.
 
 ## Rules
 

@@ -34,7 +34,7 @@ const length = m.norm(m.sub(b, a)); // 3
 
 ## `animate`, updaters and trackers
 
-`mob.animate`, `mob.width`, `mob.height` and `mob.submobjects` work as in Manim. `addUpdater`, `removeUpdater`, `ValueTracker` and `alwaysRedraw` work as in Manim. `removeUpdater(f)` removes the updater `f` from this node only.
+`mob.animate`, `mob.width`, `mob.height` and `mob.submobjects` work as in Manim. `addUpdater`, `removeUpdater`, `ValueTracker` and `alwaysRedraw` work as in Manim. `removeUpdater(f)` removes the updater `f` from this node only. In a move, an updater with `dt` runs on the real clock, unless `addUpdater(f, { clock: "move" })` puts it on the clock of the move: refer to [Updaters in a move](./chapters.md#updaters-in-a-move).
 
 Each node of the picture has one `m.Mobject`, so `===` compares nodes: `group.submobjects[0] === circle` is true when `circle` is the first submobject of `group`. A copy is a new node. As in Manim, `group[i]` is submobject `i` (a negative `i` counts from the end; out of range, it is undefined), `group.length` is the number of submobjects, and `for (const mob of group)` goes through the submobjects.
 
@@ -81,7 +81,7 @@ The other methods of Manim's `Mobject` work as in Manim, with the options in one
 - Style: `setColor(color, { family })`, `fade(darkness, { family })` and `fadeTo(color, alpha, { family })` change only this node with `family: false`. `getColor()` is the stroke colour, or the fill colour when there is no stroke. `setZIndex(z, { family })` and the `zIndex` property: the frame draws the members on the stage sorted by `zIndex`, so a higher value is on top; equal values keep the order of the stage.
 - `become(mob, { matchHeight, matchWidth, matchCenter, stretch })`.
 - `alignData(mob)`, `interpolate(a, b, alpha, pathFunc)` and `interpolateColor(a, b, alpha)` morph by hand, for example in `UpdateFromAlphaFunc`. `interpolate` needs the same number of points: call `a.alignData(b)` first. `alignPoints`, `alignSubmobjects`, `nullPointAlign`, `addNMoreSubmobjects` and `pushSelfIntoSubmobjects` are the steps of `alignData`.
-- Updaters: `addUpdater(f, { index, callUpdater })`, `getUpdaters()`, `getFamilyUpdaters()`, `getTimeBasedUpdaters()` and `hasTimeBasedUpdater()` (an updater with two parameters takes `dt`), `matchUpdaters(mob)`, and `{ recursive }` on `update`, `clearUpdaters`, `suspendUpdating` and `resumeUpdating`. `mob.always.nextTo(label, m.UP)` adds an updater that calls the method on every frame, and calls it now.
+- Updaters: `addUpdater(f, { index, callUpdater, clock })`, `getUpdaters()`, `getFamilyUpdaters()`, `getTimeBasedUpdaters()` and `hasTimeBasedUpdater()` (an updater with two parameters takes `dt`), `matchUpdaters(mob)`, and `{ recursive }` on `update`, `clearUpdaters`, `suspendUpdating` and `resumeUpdating`. `mob.always.nextTo(label, m.UP)` adds an updater that calls the method on every frame, and calls it now.
 
 ```ts
 const row = m.VGroup(m.Square(), m.Circle(), m.Triangle()).arrangeInGrid({ cols: 3, colAlignments: "lcr" });
@@ -117,7 +117,7 @@ const length = wave.getArcLength();
 - `s.clear()` removes every object now, with no animation. The docked heading stays.
 - `s.getTopLevelMobjects()` and `s.getMobjectFamilyMembers()`: the objects on the stage, without the docked heading.
 - `s.addUpdater(f)` runs `f(dt)` on every frame, after the updaters of the objects. `s.removeUpdater(f)` removes it. `s.updateMobjects(dt)` and `s.updateSelf(dt)` run the updaters now.
-- `s.pause(duration)` is `s.wait(duration)`: in a move, `s.pause()` is one part. `s.time` is the seconds since the chapter start.
+- `s.pause(duration)` is `s.wait(duration)`: in a move, `s.pause()` is one part. `s.time` is the seconds since the chapter start; in a move, it is the clock of the move (refer to [the scene calls](./chapters.md#the-calls)).
 
 ## Targets and saved states
 
@@ -315,7 +315,7 @@ const typing = m.TypeWithCursor(m.Text("hello"), m.Rectangle({ width: 0.05, heig
 
 ## Run times
 
-In a chapter move, the timing after the note gives the length of the move: a share of its `say` (`` `25%` ``) or seconds (`` `3s` ``). Each play is one part of the move, and the parts share the length of the move. Refer to [How long a move takes](./chapters.md#how-long-a-move-takes). In a play of a move, the run times below are relative lengths: the play keeps their proportions, and stretches or shrinks them so that the longest fills the part. `s.play(…, { runTime })` and `s.wait(seconds)` in a move are errors. Unlike Manim's `construct()`, which runs once, the function of a move runs at least twice: once to count its parts (the order pass) and once to draw them. So it must make the same calls each time: no `Math.random`, and no outside state that changes between the runs. When a run makes more parts than the order pass counted, aula stops at the call: `s.play: this move made 2 parts in the order pass and more now`. `preview` warns at a play that runs 3 times the run time of its animations, or more: give the move a smaller share, or, for a slow motion on purpose, give its animation that `runTime`.
+In a chapter move, the timing after the note gives the length of the move: a share of its `say` (`` `25%` ``) or seconds (`` `3s` ``). Each play is one part of the move, and the parts share the length of the move. Refer to [How long a move takes](./chapters.md#how-long-a-move-takes). In a play of a move, the run times below are relative lengths: the play keeps their proportions, and stretches or shrinks them so that the longest fills the part. `s.play(…, { runTime })` and `s.wait(seconds)` in a move are errors. As Manim's `construct()`, the function of a move runs one time for each drawing. An updater with `dt` runs on the real clock in a move, unless it has `{ clock: "move" }`: refer to [Updaters in a move](./chapters.md#updaters-in-a-move). `preview` warns at a play that runs 3 times the run time of its animations, or more: give the move a smaller share, or, for a slow motion on purpose, give its animation that `runTime`.
 
 Outside a move (the card of a kit), run times are in seconds, as in Manim CE. The Manim parity tests run there.
 

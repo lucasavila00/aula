@@ -22,10 +22,10 @@
 //! 1. **Text** ([`Chapter::text_pass`]): the rows only, with no move, no narration and no
 //!    timing. It collects the [`ChapterText`]: the chapter's narration script and storyboard.
 //! 2. **Order** ([`Chapter::order_pass`]): the rows and the calls of the moves, with no clock.
-//!    Each animation jumps to its end, and the checks look at the picture after each one. It
-//!    counts the parts of each move ([`Chapter::parts`]). This is `aula check`.
-//! 3. **Render** ([`Chapter::new`] with the text and the parts in [`Options`]): the rows and
-//!    the calls of the moves, on the narration word times.
+//!    Each animation jumps to its end, and the checks look at the picture after each one. This
+//!    is `aula check`.
+//! 3. **Render** ([`Chapter::new`] with the text in [`Options`]): the rows and the calls of the
+//!    moves, on the narration word times. Each move runs once.
 //!
 //! **A move takes a share of its say.** A move starts on the first word of its `say`. Each
 //! move states its timing ([`Length::parse`]): a share of its `say` (`"25%"`), which scales
@@ -38,6 +38,27 @@
 //! more is a warning at its move. A play that runs [`SLOW_PLAY`] times the natural run time of
 //! its animations or more is a warning at the play.
 //!
+//! **A move runs once, on a tape.** The number of parts of a move is known only when the move
+//! ends. So the render pass records each part on a tape that is never shorter than its final
+//! length: part `i` gets `max(ceil(L × w_i / (w_1 + … + w_i)), MIN_PART)` frames, where `L` is
+//! the length of the move and `w` the weight of each part in the split (1 for each part: they
+//! split the move equally). The parts after it can only make the share of part `i` smaller.
+//! When the move ends, [`Chapter`] splits the move, and the sink compresses each part to its
+//! final frames ([`FrameSink::retime`]): the factor is never above 1, and a part that would
+//! stretch is an engine bug at the move. Each part records its Manim length (the run time of a
+//! play, 1 second for a wait or a fade), for a split by Manim lengths.
+//!
+//! **Two clocks.** An updater with no `dt`, and an updater on the move clock
+//! ([`aula_core::Clock::Move`]), runs on the tape: it gets the Manim seconds of its part
+//! (`m_i` over the tape frames of the part), and [`Chapter::time`] in a move is the start of
+//! the move plus the Manim seconds played. An updater on the real clock
+//! ([`aula_core::Clock::Real`]) does not run on the tape. When the move ends, it runs on the
+//! final frames of the move with real seconds ([`step`]), so its speed is the same in the move
+//! and in the hold after it, and the sink records the looks of its object at whole frames
+//! ([`FrameSink::real`]). Its object is closed in the move: an animation or a fade of it is an
+//! error, and the runner makes a read of it from the move code an error
+//! ([`Chapter::closed`]). Outside a move, all updaters run together on the real clock.
+//!
 //! Every row takes its place in the chapter file (the JS binding passes the line and
 //! column of the call), so errors and warnings name it. A rule that the chapter breaks
 //! stops it with a [`Diagnostic`] ([`aula_diagnostic::fail`]); a text rule that
@@ -45,12 +66,12 @@
 //! counted in whole frames from the chapter start: the narration of a chapter starts at
 //! sample 0.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use aula_diagnostic::Diagnostic;
 
 use aula_core::anim::fade_out;
-use aula_core::{Anim, Color, Mob, Stage};
+use aula_core::{Anim, Clock, Color, Mob, Stage};
 
 use crate::audit::Layout;
 use crate::narration::{Cue, Narration, frame_at, sample_at};
@@ -64,6 +85,10 @@ pub const LONG_WAIT: f64 = 1.0;
 /// A play in a move that runs this many times the natural run time of its animations, or more,
 /// is a warning at the play (above [`MIN_PART`]).
 pub const SLOW_PLAY: f64 = 3.0;
+/// The Manim length of a wait and of a fade of the canvas in a move, in seconds.
+const PART_SECONDS: f64 = 1.0;
+/// The fix of a change of an object on the real clock in a move.
+const CLOSED_HINT: &str = "an object with a dt updater runs on the real clock, and a move does not change it: stop its updater before the first play of the move (clearUpdaters), or give the updater { clock: \"move\" }";
 /// The fix of a move with no timing or a wrong one.
 const TIMING_HINT: &str =
     "write the share of its say after the note, as show`note``25%`, or seconds, as show`note``3s`";
@@ -122,8 +147,17 @@ pub struct Header<'a> {
 
 /// Receives each drawn frame (the CLI rasterizes and encodes it).
 pub trait FrameSink {
-    /// Called once per output frame with the stage's top-level objects.
-    fn frame(&mut self, mobjects: &[Mob]);
+    /// Called once for each frame with the stage's top-level objects: at output frame `at`,
+    /// or on the tape of a move (`None`), whose time [`FrameSink::retime`] gives when the move
+    /// ends. The leaves in `held` (by id) are on the real clock: they keep their place and their
+    /// look on the tape, and [`FrameSink::real`] gives their looks.
+    fn frame(&mut self, mobjects: &[Mob], at: Option<i64>, held: &HashSet<usize>);
+    /// The move ends: the output times (in frames, not always whole) of its tape frames, the
+    /// last `times.len()` frames.
+    fn retime(&mut self, _times: &[f64]) {}
+    /// After [`FrameSink::retime`], the leaves on the real clock at whole output frame `at` of
+    /// the move.
+    fn real(&mut self, _at: i64, _leaves: &[Mob]) {}
 }
 
 /// Frames per second of a chapter run and of its Lottie file.
@@ -139,9 +173,6 @@ pub struct Options {
     /// ([`Chapter::narrated_paragraphs`]), and [`Chapter::finish`] holds the picture to the
     /// narrated end.
     pub text: Option<ChapterText>,
-    /// The parts of each move (`show` and `open`), in order: [`Chapter::parts`] of the order
-    /// pass.
-    pub parts: Vec<usize>,
 }
 
 /// Animations played together (Manim `self.play`).
@@ -215,20 +246,42 @@ enum Pass {
     Render,
 }
 
-/// The move that runs now: its place and the frames of its parts.
+/// The move that runs now, on its tape (see the module documentation).
 struct Moving {
     place: Place,
-    /// The frames of each part, in order (empty in the order pass, which only counts).
-    parts: Vec<i64>,
-    /// The parts played so far.
-    played: usize,
+    /// The length of the move in frames (0 in the order pass).
+    frames: i64,
+    /// The output frame where the move starts.
+    start: i64,
+    /// Each part so far.
+    parts: Vec<TapePart>,
+    /// The sum of the weights of the parts so far.
+    weights: f64,
+    /// The Manim seconds played so far: the move clock.
+    seconds: f64,
+    /// The tape frames recorded so far.
+    tape: usize,
+    /// The objects on the real clock on the stage, from each tape frame where they changed.
+    real: Vec<(usize, Vec<Mob>)>,
+}
+
+/// One part of a move on the tape.
+struct TapePart {
+    /// Its frames on the tape.
+    tape: i64,
+    /// Its Manim length in seconds: the run time of a play, 1 for a wait or a fade. The tape
+    /// gives it to the updaters on the move clock.
+    manim: f64,
+    /// For a play: the natural run time of its animations, and its place (the slow-play
+    /// warning, when the part has its final length).
+    play: Option<(f64, Place)>,
 }
 
 /// One part of a move, or a call outside a move (the card).
 enum Part {
     /// Outside a move: Manim's own run times.
     Free,
-    /// In a move: this many frames (0 in the order pass).
+    /// In a move: this many frames on the tape (0 in the order pass).
     Of(i64),
 }
 
@@ -238,6 +291,26 @@ fn split(frames: i64, count: usize, least: i64) -> Vec<i64> {
     let n = count as i64;
     let total = frames.max(least * n);
     (0..n).map(|k| total * (k + 1) / n - total * k / n).collect()
+}
+
+/// The output times of the tape frames of a move that starts at output frame `start`, with
+/// `tapes[i]` tape frames and `finals[i]` final frames for part `i`. Tape frame `k` of a part
+/// shows it at `(k + 1) / tape`: its time is that share of the part's frames after the frame
+/// before the part, so the last one is on the last frame of the part. A part with more final
+/// frames than tape frames would stretch: its tape and final frames are the error.
+fn compress(start: i64, tapes: &[i64], finals: &[i64]) -> Result<Vec<f64>, (i64, i64)> {
+    let mut times = Vec::with_capacity(tapes.iter().sum::<i64>() as usize);
+    let mut at = start;
+    for (&tape, &frames) in tapes.iter().zip(finals) {
+        if frames > tape {
+            return Err((tape, frames));
+        }
+        for k in 0..tape {
+            times.push((at - 1) as f64 + ((k + 1) * frames) as f64 / tape as f64);
+        }
+        at += frames;
+    }
+    Ok(times)
 }
 
 /// One narration chapter being built. See the module documentation.
@@ -277,8 +350,6 @@ pub struct Chapter {
     pub(crate) written: ChapterText,
     /// The narration of the chapter on the audio clock (the render pass).
     narration: Narration,
-    /// The parts of each move: counted in the order pass, given to the render pass.
-    parts: Vec<usize>,
     /// The moves (`show` and `open`) written so far.
     moves: usize,
     /// The move that runs now, until the next row.
@@ -363,7 +434,6 @@ impl Chapter {
             pass: Pass::Render,
             written: ChapterText::default(),
             narration: Narration { sample_rate: 1.0, end_frame: 0, cues: vec![] },
-            parts: vec![],
             moves: 0,
             moving: None,
             say_frames: 0,
@@ -390,7 +460,6 @@ impl Chapter {
         Chapter {
             prefix,
             narration: narration.clone(),
-            parts: options.parts,
             cues: narration.cues.clone(),
             rate,
             fps,
@@ -412,8 +481,7 @@ impl Chapter {
 
     /// The order pass of chapter `chapter` of `chapter_count` (`aula check`): the rows and the
     /// moves with no narration, no clock and no frames. Each animation jumps to its end, and
-    /// the checks look at the picture after it. [`Chapter::parts`] gives the parts of each
-    /// move.
+    /// the checks look at the picture after it.
     pub fn order_pass(chapter: usize, chapter_count: usize) -> Chapter {
         Chapter {
             pass: Pass::Order,
@@ -421,10 +489,14 @@ impl Chapter {
         }
     }
 
-    /// The parts of each move (`show` and `open`) in order: the plays, the fades and the
-    /// waits with no seconds that it made (the order pass).
-    pub fn parts(&self) -> &[usize] {
-        &self.parts
+    /// In a move, the ids of the objects on the real clock on the stage and of all their
+    /// members: the move code does not read or change them (the runner checks it before each
+    /// part). Empty outside a move.
+    pub fn closed(&self) -> Vec<usize> {
+        if self.moving.is_none() {
+            return vec![];
+        }
+        self.stage.on_real_clock().iter().flat_map(Mob::family).map(|m| m.id()).collect()
     }
 
     /// Each wait of the narration (the render pass): the audio sample where the narration
@@ -509,7 +581,7 @@ impl Chapter {
         place: &Place,
         notes: Vec<(String, Vec<String>)>,
     ) -> Result<(), Diagnostic> {
-        self.moving = None;
+        self.end_move()?;
         let place = self.here(place);
         if let Some(before) = self.written.paragraphs.last().filter(|p| p.says.is_empty()) {
             let at = before.place.clone().unwrap_or_default();
@@ -541,7 +613,7 @@ impl Chapter {
     /// The next words of the narration, on one line. The move after it starts on its
     /// first word.
     pub fn say(&mut self, place: &Place, text: &str) -> Result<(), Diagnostic> {
-        self.moving = None;
+        self.end_move()?;
         let place = self.here(place);
         if text.trim().is_empty() {
             self.problem(
@@ -642,7 +714,7 @@ impl Chapter {
         note: &str,
         timing: Option<&str>,
     ) -> Result<(), Diagnostic> {
-        self.moving = None;
+        self.end_move()?;
         let place = self.here(place);
         let length = length(timing, &place)?;
         self.note(place.clone(), note, timing.unwrap_or_default(), false)?;
@@ -657,67 +729,126 @@ impl Chapter {
         note: &str,
         timing: Option<&str>,
     ) -> Result<(), Diagnostic> {
-        self.moving = None;
+        self.end_move()?;
         let place = self.here(place);
         let length = length(timing, &place)?;
         self.note(place.clone(), note, timing.unwrap_or_default(), true)?;
         self.start_move(place, length)
     }
 
-    /// Starts the move at `place`: the order pass counts its parts, and the render pass
-    /// splits its length into them.
+    /// Starts the move at `place`, of length `length`: its parts go on a tape until the move
+    /// ends ([`Chapter::end_move`]).
     fn start_move(&mut self, place: Place, length: Length) -> Result<(), Diagnostic> {
-        let index = self.moves;
         self.moves += 1;
-        match self.pass {
-            Pass::Text => return Ok(()),
-            Pass::Order => self.parts.push(0),
-            Pass::Render => {}
+        if self.pass == Pass::Text {
+            return Ok(());
         }
-        let parts = if self.pass == Pass::Render {
-            let Some(&count) = self.parts.get(index) else {
-                return Err(Diagnostic::error(
-                    "this move has no parts from the order pass: an engine bug",
-                )
-                .at(place));
-            };
-            let frames = match length {
-                Length::Share(share) => round(share * self.say_frames as f64),
-                Length::Seconds(seconds) => round(seconds * self.fps),
-            };
-            split(frames, count, round(MIN_PART * self.fps))
-        } else {
-            vec![]
+        let frames = match (self.pass, length) {
+            (Pass::Render, Length::Share(share)) => round(share * self.say_frames as f64),
+            (Pass::Render, Length::Seconds(seconds)) => round(seconds * self.fps),
+            _ => 0,
         };
         self.last_move = Some(place.clone());
-        self.moving = Some(Moving { place, parts, played: 0 });
+        self.moving = Some(Moving {
+            place,
+            frames,
+            start: self.frame,
+            parts: vec![],
+            weights: 0.0,
+            seconds: 0.0,
+            tape: 0,
+            real: vec![],
+        });
         Ok(())
     }
 
-    /// The next part of the move that runs (`call` makes it), or [`Part::Free`] outside a
-    /// move. The render pass makes no more parts than the order pass counted.
-    fn next_part(&mut self, call: &str, place: &Place) -> Result<Part, Diagnostic> {
-        let pass = self.pass;
-        let Some(moving) = self.moving.as_mut() else { return Ok(Part::Free) };
-        moving.played += 1;
-        match pass {
-            Pass::Order => {
-                if let Some(count) = self.parts.last_mut() {
-                    *count += 1;
-                }
-                Ok(Part::Of(0))
-            }
-            _ => match moving.parts.get(moving.played - 1) {
-                Some(&frames) => Ok(Part::Of(frames)),
-                None => Err(Diagnostic::error(format!(
-                    "{call}: this move made {} parts in the order pass and more now",
-                    moving.parts.len()
-                ))
-                .at(place.clone())
-                .related("the move", moving.place.clone())
-                .hint("a move makes the same calls on each run: do not read the time or a random number to choose them")),
-            },
+    /// The next part of the move that runs, of `manim` Manim seconds (`play`: the natural run
+    /// time of its animations, with its place), or [`Part::Free`] outside a move. In the render
+    /// pass, the part gets its frames on the tape: the most that the split can give it.
+    fn next_part(&mut self, manim: f64, play: Option<(f64, Place)>) -> Part {
+        let least = round(MIN_PART * self.fps);
+        let render = self.pass == Pass::Render;
+        let Some(moving) = self.moving.as_mut() else { return Part::Free };
+        // The parts split the move equally: each has weight 1. A split by Manim lengths gives
+        // each part the weight `manim`; the bound holds for any weights.
+        let weight = 1.0;
+        moving.weights += weight;
+        let tape = if render {
+            ((moving.frames as f64 * weight / moving.weights).ceil() as i64).max(least)
+        } else {
+            0
+        };
+        moving.parts.push(TapePart { tape, manim, play });
+        Part::Of(tape)
+    }
+
+    /// Ends the move that runs, if any. The render pass splits its length into its parts, and
+    /// compresses the tape of each part to its final frames. Then the updaters on the real
+    /// clock run on these frames. An engine bug when a part is longer than its tape.
+    fn end_move(&mut self) -> Result<(), Diagnostic> {
+        let Some(moving) = self.moving.take() else { return Ok(()) };
+        if self.pass != Pass::Render {
+            return Ok(());
         }
+        let finals = split(moving.frames, moving.parts.len(), round(MIN_PART * self.fps));
+        let tapes: Vec<i64> = moving.parts.iter().map(|p| p.tape).collect();
+        let times = compress(moving.start, &tapes, &finals).map_err(|(tape, frames)| {
+            Diagnostic::error(format!(
+                "a part of this move takes {frames} frames, more than its {tape} frames on the tape: an engine bug"
+            ))
+            .at(moving.place.clone())
+        })?;
+        for (part, &frames) in moving.parts.iter().zip(&finals) {
+            if let Some((natural, place)) = &part.play {
+                self.slow_play(frames, *natural, place);
+            }
+        }
+        let at = moving.start + finals.iter().sum::<i64>();
+        let drawing = !self.lint && self.sink.is_some();
+        if drawing && let Some(sink) = self.sink.as_mut() {
+            sink.retime(&times);
+        }
+        for o in moving.start..at {
+            // The objects on the real clock of the tape frame on show at `o`.
+            let shown = times.partition_point(|&t| t <= o as f64).saturating_sub(1);
+            let Some((_, real)) = moving.real.iter().rev().find(|(from, _)| *from <= shown) else {
+                break;
+            };
+            let dt = step(o - moving.start, self.fps);
+            for m in real {
+                m.update_clock(dt, false, Some(Clock::Real));
+            }
+            if drawing && let Some(sink) = self.sink.as_mut() {
+                let leaves: Vec<Mob> = real.iter().flat_map(Mob::family).collect();
+                sink.real(o, &leaves);
+            }
+        }
+        if drawing {
+            self.frames_drawn += (at - moving.start) as usize;
+        }
+        self.frame = at;
+        Ok(())
+    }
+
+    /// In a move: an error at `place` when `call` changes an object on the real clock (the
+    /// family of one of `mobs`).
+    fn closed_check(&self, call: &str, place: &Place, mobs: &[Mob]) -> Result<(), Diagnostic> {
+        if self.moving.is_none() {
+            return Ok(());
+        }
+        let closed: HashSet<usize> = self.closed().into_iter().collect();
+        if closed.is_empty() {
+            return Ok(());
+        }
+        if mobs.iter().flat_map(Mob::family).any(|m| closed.contains(&m.id())) {
+            return Err(Diagnostic::error(format!(
+                "{call}: this changes an object on the real clock in a move"
+            ))
+            .at(place.clone())
+            .related("the move", self.moving.as_ref().map(|m| m.place.clone()).unwrap_or_default())
+            .hint(CLOSED_HINT));
+        }
+        Ok(())
     }
 
     // --- frames ---------------------------------------------------------------
@@ -731,9 +862,11 @@ impl Chapter {
         self.frame_of(sample) as f64 / self.fps
     }
 
-    /// Seconds since the chapter start.
+    /// Seconds since the chapter start. In a move, the move clock: the start of the move plus
+    /// the Manim seconds played.
     pub fn time(&self) -> f64 {
-        self.frame as f64 / self.fps
+        let played = self.moving.as_ref().map_or(0.0, |m| m.seconds);
+        self.frame as f64 / self.fps + played
     }
 
     /// The chapter's length in seconds: the narration and its waits.
@@ -752,19 +885,37 @@ impl Chapter {
         &self.report
     }
 
-    /// Draws one frame: frame `k` of a play or a wait. The updaters get [`step`] `k`.
-    fn advance(&mut self, draw: bool, k: i64) {
-        let dt = step(k, self.fps);
-        self.stage.update(dt);
+    /// Draws one frame: frame `k` of `frames` of a play or a wait. Outside a move, the
+    /// updaters get [`step`] `k`. On the `tape` of a move, only the updaters on the move clock
+    /// run, and they get their share of the Manim seconds of the part.
+    fn advance(&mut self, k: i64, frames: i64, tape: bool) {
+        let drawing = !self.lint && self.sink.is_some();
+        let Some(moving) = self.moving.as_mut().filter(|_| tape) else {
+            let dt = step(k, self.fps);
+            self.stage.update(dt);
+            self.update_self(dt);
+            if drawing && let Some(sink) = self.sink.as_mut() {
+                sink.frame(&self.stage.mobjects, Some(self.frame), &HashSet::new());
+                self.frames_drawn += 1;
+            }
+            self.frame += 1;
+            return;
+        };
+        let manim = moving.parts.last().map_or(0.0, |p| p.manim);
+        let dt = manim * ((k + 1) as f64 / frames as f64 - k as f64 / frames as f64);
+        moving.seconds += dt;
+        self.stage.update_clock(dt, Some(Clock::Move));
         self.update_self(dt);
-        if draw
-            && !self.lint
-            && let Some(sink) = self.sink.as_mut()
-        {
-            sink.frame(&self.stage.mobjects);
-            self.frames_drawn += 1;
+        let real = self.stage.on_real_clock();
+        let Some(moving) = self.moving.as_mut() else { return };
+        if moving.real.last().is_none_or(|(_, last)| *last != real) {
+            moving.real.push((moving.tape, real.clone()));
         }
-        self.frame += 1;
+        moving.tape += 1;
+        if drawing && let Some(sink) = self.sink.as_mut() {
+            let held: HashSet<usize> = real.iter().flat_map(Mob::family).map(|m| m.id()).collect();
+            sink.frame(&self.stage.mobjects, None, &held);
+        }
     }
 
     /// Holds the picture (Manim `wait`). In a move it is one part of the move and has no
@@ -772,14 +923,16 @@ impl Chapter {
     /// whole frames).
     pub fn hold(&mut self, place: &Place, seconds: Option<f64>) -> Result<(), Diagnostic> {
         let place = self.here(place);
-        match self.next_part("s.wait", &place)? {
-            Part::Of(_) if seconds.is_some() => Err(Diagnostic::error(
+        if self.moving.is_some() && seconds.is_some() {
+            return Err(Diagnostic::error(
                 "s.wait: a wait in a move has no seconds: it is one part of the move",
             )
             .at(place)
-            .hint("write s.wait(): the parts of a move split its length, a share of its say")),
-            Part::Of(frames) => {
-                self.wait_frames(frames);
+            .hint("write s.wait(): the parts of a move split its length, a share of its say"));
+        }
+        match self.next_part(PART_SECONDS, None) {
+            Part::Of(tape) => {
+                self.tape_frames(tape);
                 Ok(())
             }
             Part::Free => {
@@ -802,7 +955,17 @@ impl Chapter {
             return;
         }
         for k in 0..frames {
-            self.advance(true, k);
+            self.advance(k, frames, false);
+        }
+    }
+
+    /// Holds the picture for `frames` frames of the tape of a move.
+    fn tape_frames(&mut self, frames: i64) {
+        if self.pass != Pass::Render {
+            return;
+        }
+        for k in 0..frames {
+            self.advance(k, frames, true);
         }
     }
 
@@ -875,16 +1038,19 @@ impl Chapter {
     pub fn play(&mut self, place: &Place, play: impl Into<Play>) -> Result<(), Diagnostic> {
         let place = self.here(place);
         let play = play.into();
-        let part = self.next_part("s.play", &place)?;
-        if let Part::Of(_) = part
-            && play.run_time.is_some()
-        {
+        if self.moving.is_some() && play.run_time.is_some() {
             return Err(Diagnostic::error(
                 "s.play: a play in a move has no runTime: it is one part of the move",
             )
             .at(place)
             .hint("remove runTime: the parts of a move split its length, a share of its say; to change it, write the timing after the note, as show`note``40%` or show`note``3s`"));
         }
+        let targets: Vec<Mob> = play.anims.iter().filter_map(|a| a.0.mobject()).collect();
+        self.closed_check("s.play", &place, &targets)?;
+        // The Manim length of the play: its run time, or the longest run time of its animations.
+        let natural = play.anims.iter().map(|a| a.length()).fold(0.0, f64::max);
+        let manim = if natural > 0.0 { natural } else { aula_core::anim::RUN_TIME };
+        let part = self.next_part(manim, Some((natural, place.clone())));
         if self.pass == Pass::Order
             && let Some((first, second)) = shared_object(&play.anims)
         {
@@ -898,7 +1064,7 @@ impl Chapter {
         }
         let frames = match part {
             Part::Free => None,
-            Part::Of(frames) => Some(frames),
+            Part::Of(tape) => Some(tape),
         };
         self.play_now(play, frames);
         Ok(())
@@ -921,7 +1087,7 @@ impl Chapter {
         }
     }
 
-    /// Plays now, wherever the narration is: for `part` frames (a part of a move), or for
+    /// Plays now, wherever the narration is: for `part` frames of the tape of a move, or for
     /// the run times of its animations (`None`).
     fn play_now(&mut self, play: impl Into<Play>, part: Option<i64>) {
         let Play { mut anims, run_time } = play.into();
@@ -948,7 +1114,6 @@ impl Chapter {
             // A part: the longest animation lasts the part, the others in proportion.
             Some(frames) => {
                 let longest = seconds.iter().copied().fold(0.0, f64::max);
-                self.slow_play(frames, longest);
                 seconds
                     .iter()
                     .map(|&s| {
@@ -989,14 +1154,15 @@ impl Chapter {
                     a.0.finish(&mut self.stage);
                 }
             }
-            self.advance(true, k);
+            self.advance(k, frames, part.is_some());
         }
     }
 
-    /// The render pass: a warning at the play when its part of `frames` runs [`SLOW_PLAY`]
-    /// times the natural run time of its animations (`natural` seconds, the longest), or
-    /// more. A part at the floor ([`MIN_PART`]) is not the choice of the move: it has none.
-    fn slow_play(&mut self, frames: i64, natural: f64) {
+    /// The render pass: a warning at the play at `place` when its part of `frames` runs
+    /// [`SLOW_PLAY`] times the natural run time of its animations (`natural` seconds, the
+    /// longest), or more. A part at the floor ([`MIN_PART`]) is not the choice of the move: it
+    /// has none.
+    fn slow_play(&mut self, frames: i64, natural: f64, place: &Place) {
         let seconds = frames as f64 / self.fps;
         if natural <= 0.0 || frames <= round(MIN_PART * self.fps) || seconds < SLOW_PLAY * natural {
             return;
@@ -1006,7 +1172,7 @@ impl Chapter {
                 "this play runs {seconds:.1} s, {:.1} times the {natural:.1} s of its animations: it moves slowly",
                 seconds / natural
             ))
-            .at(self.layout.place.clone())
+            .at(place.clone())
             .hint("give the move a smaller share of its say, as show`note``10%`; for a slow motion on purpose, give its animation that runTime"),
         );
     }
@@ -1037,7 +1203,17 @@ impl Chapter {
     /// outside a move).
     pub fn clear(&mut self, place: &Place, keep: &[&Mob]) -> Result<(), Diagnostic> {
         let place = self.here(place);
-        let part = self.next_part("s.fadeAll", &place)?;
+        let kept: Vec<usize> = keep
+            .iter()
+            .copied()
+            .chain(self.chrome.iter())
+            .flat_map(Mob::family)
+            .map(|m| m.id())
+            .collect();
+        let leaving: Vec<Mob> =
+            self.stage.mobjects.iter().filter(|m| !kept.contains(&m.id())).cloned().collect();
+        self.closed_check("s.fadeAll", &place, &leaving)?;
+        let part = self.next_part(PART_SECONDS, None);
         self.fade_canvas(keep, part);
         Ok(())
     }
@@ -1115,7 +1291,7 @@ impl Chapter {
     /// overrun check and no lint report: the text pass checked the whole text, and the
     /// paragraphs after the narrated end are not drawn.
     pub fn finish(&mut self) -> Result<(), Diagnostic> {
-        self.moving = None;
+        self.end_move()?;
         if self.prefix {
             self.wait_frames(self.chapter_frames + self.delay - self.frame);
             self.finished = true;
@@ -1176,7 +1352,35 @@ fn latex_in(text: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{latex_in, step};
+    use super::{compress, latex_in, split, step};
+
+    /// The frames on the tape of part `i` (from 0) of a move of `frames` frames, as
+    /// `Chapter::next_part` gives them with equal weights.
+    fn tape(frames: i64, i: i64) -> i64 {
+        ((frames as f64 / (i + 1) as f64).ceil() as i64).max(8)
+    }
+
+    #[test]
+    fn the_split_never_gives_a_part_more_than_its_tape() {
+        for frames in 0..400 {
+            for count in 1..16 {
+                let finals = split(frames, count, 8);
+                let tapes: Vec<i64> = (0..count as i64).map(|i| tape(frames, i)).collect();
+                for (i, (f, t)) in finals.iter().zip(&tapes).enumerate() {
+                    assert!(f <= t, "{frames} frames, {count} parts: part {i} has {f} > {t}");
+                }
+                assert!(compress(0, &tapes, &finals).is_ok());
+            }
+        }
+    }
+
+    #[test]
+    fn a_part_longer_than_its_tape_is_an_error() {
+        // The factor of each part is its final frames over its tape frames: never above 1.
+        assert_eq!(compress(10, &[8, 4], &[8, 5]), Err((4, 5)));
+        let times = compress(10, &[4, 2], &[2, 2]).unwrap();
+        assert_eq!(times, [9.5, 10.0, 10.5, 11.0, 12.0, 13.0]);
+    }
 
     #[test]
     fn frame_steps_add_up_to_the_time_as_in_manim() {

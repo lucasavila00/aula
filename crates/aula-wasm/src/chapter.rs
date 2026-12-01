@@ -94,12 +94,10 @@ impl GuestChapter for ChapterRes {
         name: String,
         lint: bool,
         text: Option<ChapterText>,
-        parts: Vec<u32>,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         let narration = crate::convert::narration(narration);
         let recording = Rc::new(RefCell::new(Recording::default()));
-        let parts = parts.into_iter().map(|p| p as usize).collect();
-        let options = Options { lint, text: text.map(chapter_text), parts };
+        let options = Options { lint, text: text.map(chapter_text) };
         let sink = Box::new(Recorder(recording.clone()));
         let chapter = Chapter::new(
             &narration,
@@ -159,6 +157,10 @@ impl GuestChapter for ChapterRes {
             s.add(&m);
             Ok(())
         })
+    }
+
+    fn closed(&self) -> Vec<u32> {
+        self.inner.borrow().closed().into_iter().map(|id| id as u32).collect()
     }
 
     fn remove(&self, m: MobjectBorrow<'_>) -> Result<(), Diagnostic> {
@@ -279,10 +281,6 @@ impl GuestChapter for ChapterRes {
 
     fn screens(&self) -> Vec<Screen> {
         self.inner.borrow().screens().iter().map(wit_screen).collect()
-    }
-
-    fn parts(&self) -> Vec<u32> {
-        self.inner.borrow().parts().iter().map(|&p| p as u32).collect()
     }
 
     fn waits(&self) -> Vec<NarrationWait> {

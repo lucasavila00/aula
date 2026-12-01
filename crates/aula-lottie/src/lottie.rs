@@ -15,8 +15,19 @@
 //!
 //! Layers keep the engine's drawing order. Text is already glyph outlines, so the
 //! file has no text layers, fonts or images.
+//!
+//! **Times.** Each recorded frame has its time on the output frame grid. Outside a move, it is
+//! a whole frame. A move runs once and records each of its parts on a tape that is never
+//! shorter than the part. When the move ends, the engine compresses each part to its final
+//! length ([`FrameSink::retime`]): the frames of the tape get times between whole frames, and
+//! the last frame of each part lands on the last whole frame of the part. A keyframe keeps the
+//! time of its frame. Layer in and out points round up to the next whole frame, and so does a
+//! hold keyframe when no keyframe follows it before that frame: an instant change stays on the
+//! grid. A property keeps about two keyframes for each output frame at most. The leaves of an
+//! object on the real clock ([`aula_core::Clock::Real`]) keep their place and their look on the
+//! tape; the engine gives their looks at whole frames after the move ([`FrameSink::real`]).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use aula_core::{Mob, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
@@ -61,14 +72,31 @@ fn near(a: Pt, b: Pt) -> bool {
 }
 
 fn look(m: &Mob) -> Option<Look> {
+    look_of(m, false)
+}
+
+/// The look of a leaf on the real clock: as [`look`], but a leaf that draws nothing now keeps
+/// its paths, with no fill and no stroke. Its layer stays, so the looks after its move
+/// continue it.
+fn held_look(m: &Mob) -> Look {
+    look_of(m, true).unwrap_or_else(|| Look {
+        paths: vec![],
+        fill: [0.0; 4],
+        stroke: [0.0; 5],
+        ends: [cap(m.node().style.cap), join(m.node().style.joint)],
+    })
+}
+
+/// The look of `m`; with `hidden`, also when it draws nothing (with no fill and no stroke).
+fn look_of(m: &Mob, hidden: bool) -> Option<Look> {
     let n = m.node();
-    if n.path.is_empty() {
+    if n.path.is_empty() && !hidden {
         return None;
     }
     let s = n.style;
     let fill = s.fill_opacity > 0.0;
     let stroke = s.stroke_width > 0.0 && s.stroke_opacity > 0.0;
-    if !fill && !stroke {
+    if !fill && !stroke && !hidden {
         return None;
     }
     let mut paths = Vec::new();
@@ -115,36 +143,80 @@ fn look(m: &Mob) -> Option<Look> {
     })
 }
 
-/// A stretch of frames `[start, end)` during which a leaf is on screen, with its look
+/// One change of the look of a leaf: the recorded frame, the recorded frame before it where
+/// the leaf was seen (none for the first), and the look.
+struct Change {
+    frame: usize,
+    before: Option<usize>,
+    look: Rc<Look>,
+}
+
+/// A stretch of recorded frames `[start, end)` during which a leaf is on screen, with its look
 /// at each frame where it changed.
 struct Span {
     start: usize,
     end: usize,
     /// The leaf's `z_index`: a new value starts a new span, in its new place.
     z: f64,
-    changes: Vec<(usize, Rc<Look>)>,
+    changes: Vec<Change>,
+    /// The last recorded frame where the leaf was seen.
+    seen: usize,
+}
+
+impl Span {
+    /// The leaf is seen at recorded frame `f` with look `l`.
+    fn see(&mut self, f: usize, l: Look) {
+        if *self.changes.last().unwrap().look != l {
+            self.changes.push(Change { frame: f, before: Some(self.seen), look: Rc::new(l) });
+        }
+        self.seen = f;
+    }
 }
 
 /// Everything recorded about one chapter.
 #[derive(Default)]
 pub struct Recording {
-    frames: usize,
+    /// The output time of each recorded frame, in frames (NaN on the tape of a move until
+    /// its retime).
+    times: Vec<f64>,
+    /// The output frames: one more than the last.
+    end: usize,
     /// Kept alive so that node ids stay unique.
     mobs: HashMap<usize, Mob>,
     spans: Vec<Span>,
     /// Open span of each leaf on screen at the last frame.
     open: HashMap<usize, usize>,
+    /// The spans of each leaf, in order.
+    of_leaf: HashMap<usize, Vec<usize>>,
     /// Spans from bottom to top.
     order: Vec<usize>,
 }
 
 impl Recording {
-    fn frame(&mut self, mobjects: &[Mob]) {
-        let f = self.frames;
+    /// Records a frame of the stage at the next whole output frame.
+    pub fn frame(&mut self, mobjects: &[Mob]) {
+        self.record(mobjects, Some(self.end), &HashSet::new());
+    }
+
+    /// The output frame where recorded frame `f` shows first: its time rounded up.
+    fn shown(&self, f: usize) -> usize {
+        self.times[f].ceil() as usize
+    }
+
+    /// Records a frame of the stage at output frame `at`, or on the tape of a move (`None`).
+    /// The leaves in `held` (on the real clock) keep their place, and their look does not
+    /// change.
+    fn record(&mut self, mobjects: &[Mob], at: Option<usize>, held: &HashSet<usize>) {
+        let f = self.times.len();
+        self.times.push(at.map_or(f64::NAN, |at| at as f64));
+        if let Some(at) = at {
+            self.end = self.end.max(at + 1);
+        }
         let mut drawn: Vec<(usize, Look, f64)> = Vec::new();
         for top in mobjects {
             for m in top.family() {
-                if let Some(l) = look(&m) {
+                let l = if held.contains(&m.id()) { Some(held_look(&m)) } else { look(&m) };
+                if let Some(l) = l {
                     self.mobs.entry(m.id()).or_insert_with(|| m.clone());
                     drawn.push((m.id(), l, m.z_index()));
                 }
@@ -159,7 +231,7 @@ impl Recording {
         self.open.retain(|id, span| {
             let s = &self.spans[*span];
             let keep = present.get(id).is_some_and(|z| *z == s.z)
-                && present_ends.get(id).is_some_and(|e| *e == s.changes[0].1.ends);
+                && present_ends.get(id).is_some_and(|e| *e == s.changes[0].look.ends);
             if !keep {
                 self.spans[*span].end = f;
             }
@@ -183,17 +255,17 @@ impl Recording {
         let mut previous: Option<usize> = None;
         for (id, l, z) in drawn {
             let span = match self.open.get(&id) {
+                Some(&s) if held.contains(&id) => s,
                 Some(&s) => {
-                    let changes = &mut self.spans[s].changes;
-                    if *changes.last().unwrap().1 != l {
-                        changes.push((f, Rc::new(l)));
-                    }
+                    self.spans[s].see(f, l);
                     s
                 }
                 None => {
                     let s = self.spans.len();
-                    self.spans.push(Span { start: f, end: 0, z, changes: vec![(f, Rc::new(l))] });
+                    let change = Change { frame: f, before: None, look: Rc::new(l) };
+                    self.spans.push(Span { start: f, end: 0, z, changes: vec![change], seen: f });
                     self.open.insert(id, s);
+                    self.of_leaf.entry(id).or_default().push(s);
                     // Above the leaf drawn just before it on this frame.
                     let at = previous
                         .and_then(|p| self.order.iter().position(|&o| o == p))
@@ -204,22 +276,53 @@ impl Recording {
             };
             previous = Some(span);
         }
-        self.frames += 1;
     }
 
-    /// Frames recorded.
+    /// The tape of a move ends: its last `times.len()` recorded frames get their output times.
+    fn retime(&mut self, times: &[f64]) {
+        let from = self.times.len() - times.len();
+        self.times[from..].copy_from_slice(times);
+        if let Some(last) = times.last() {
+            self.end = self.end.max(last.floor() as usize + 1);
+        }
+    }
+
+    /// The looks of `leaves` (on the real clock) at whole output frame `at`, after the retime
+    /// of their move. A leaf that is not on screen at `at` is skipped.
+    fn real(&mut self, at: usize, leaves: &[Mob]) {
+        let f = self.times.len();
+        self.times.push(at as f64);
+        self.end = self.end.max(at + 1);
+        for m in leaves {
+            let Some(spans) = self.of_leaf.get(&m.id()) else { continue };
+            let covers = |s: usize| {
+                let span = &self.spans[s];
+                let open = self.open.get(&m.id()) == Some(&s);
+                self.shown(span.start) <= at && (open || self.shown(span.end) > at)
+            };
+            if let Some(s) = spans.iter().copied().rev().find(|&s| covers(s)) {
+                self.spans[s].see(f, held_look(m));
+            }
+        }
+    }
+
+    /// Output frames recorded.
     pub fn frames(&self) -> usize {
-        self.frames
+        self.end
     }
 
     /// The Lottie document at the engine's [`FPS`], `background` behind everything.
     pub fn lottie(&self, name: &str, background: [f64; 3]) -> Json {
-        let end = self.frames.max(1);
+        let end = self.end.max(1);
         let mut layers: Vec<Json> = Vec::new();
-        for (index, &s) in self.order.iter().rev().enumerate() {
+        for &s in self.order.iter().rev() {
             let span = &self.spans[s];
-            let stop = if self.open.values().any(|&o| o == s) { end } else { span.end };
-            layers.push(layer(index + 1, span, stop));
+            let start = self.shown(span.start);
+            let open = self.open.values().any(|&o| o == s);
+            let stop = if open { end } else { self.shown(span.end) };
+            if stop > start {
+                layers.push(layer(layers.len() + 1, span, start, stop, &self.times));
+            }
         }
         let (w, h) = (PIXEL_WIDTH as f64, PIXEL_HEIGHT as f64);
         let rect = Bez {
@@ -272,8 +375,16 @@ fn longest_increasing(xs: &[usize]) -> Vec<bool> {
 pub struct Recorder(pub Rc<std::cell::RefCell<Recording>>);
 
 impl FrameSink for Recorder {
-    fn frame(&mut self, mobjects: &[Mob]) {
-        self.0.borrow_mut().frame(mobjects);
+    fn frame(&mut self, mobjects: &[Mob], at: Option<i64>, held: &HashSet<usize>) {
+        self.0.borrow_mut().record(mobjects, at.map(|at| at as usize), held);
+    }
+
+    fn retime(&mut self, times: &[f64]) {
+        self.0.borrow_mut().retime(times);
+    }
+
+    fn real(&mut self, at: i64, leaves: &[Mob]) {
+        self.0.borrow_mut().real(at as usize, leaves);
     }
 }
 
@@ -396,10 +507,34 @@ impl Encoding {
     }
 }
 
-/// An animated property from `(frame, value)` samples: equal neighbours merge, and a sample
-/// interpolates linearly to the next one when `joins(next frame)`, else it holds until the
-/// frame before the next sample.
-fn animated(samples: Vec<(usize, Json)>, wrap: bool, joins: &dyn Fn(usize) -> bool) -> Json {
+/// Where the samples of one layer are in time.
+struct Timing<'a> {
+    /// The output time of each recorded frame, in frames.
+    times: &'a [f64],
+    /// The recorded frame before each change of the layer where its leaf was seen.
+    before: HashMap<usize, usize>,
+}
+
+/// A keyframe time: a whole frame as an integer, else rounded to 1/10000 of a frame.
+fn key_time(t: f64) -> Json {
+    if t.fract() == 0.0 { json!(t as i64) } else { json!(r4(t)) }
+}
+
+/// An animated property from `(frame, value)` samples (recorded frames): equal neighbours
+/// merge, and a sample interpolates linearly to the next one when `joins(next frame)`, else it
+/// holds until the frame before the next sample where the leaf was seen. Each keyframe is at
+/// the output time of its frame. A hold rounds up to the next whole frame when the next
+/// keyframe comes after that frame. A linear keyframe between two linear segments of its
+/// neighbouring frames, less than half an output frame after the keyframe before it, is left
+/// out (a compressed part of a move has many samples in each output frame): its two segments
+/// are joined, so the one segment in their place still changes only the path or only the
+/// transform (#340). A keyframe on a whole frame stays (the last sample of each part).
+fn animated(
+    samples: Vec<(usize, Json)>,
+    wrap: bool,
+    joins: &dyn Fn(usize) -> bool,
+    timing: &Timing,
+) -> Json {
     let mut kept: Vec<(usize, Json)> = Vec::new();
     for s in samples {
         if kept.last().is_none_or(|k| k.1 != s.1) {
@@ -409,28 +544,51 @@ fn animated(samples: Vec<(usize, Json)>, wrap: bool, joins: &dyn Fn(usize) -> bo
     if kept.len() == 1 {
         return fixed(kept.pop().unwrap().1);
     }
-    let value = |v: &Json| if wrap || v.is_number() { json!([v]) } else { v.clone() };
-    let linear = |t: usize, v: &Json| json!({"t": t, "s": value(v), "o": {"x": 0.0, "y": 0.0}, "i": {"x": 1.0, "y": 1.0}});
-    let hold = |t: usize, v: &Json| json!({"t": t, "s": value(v), "h": 1});
-    let mut keys = Vec::new();
+    let before = |f: usize| timing.before.get(&f).copied();
+    // The keyframes in recorded frames: the frame, whether it holds, and the value.
+    let mut keys: Vec<(usize, bool, &Json)> = Vec::new();
     for (k, (t, v)) in kept.iter().enumerate() {
         match kept.get(k + 1) {
-            None => keys.push(hold(*t, v)),
+            None => keys.push((*t, true, v)),
             Some((next, _)) => {
-                if next - t > 1 {
-                    keys.push(hold(*t, v));
+                let last = before(*next).unwrap_or(*t);
+                if last != *t {
+                    keys.push((*t, true, v));
                     if joins(*next) {
-                        keys.push(linear(next - 1, v));
+                        keys.push((last, false, v));
                     }
-                } else if joins(*next) {
-                    keys.push(linear(*t, v));
                 } else {
-                    keys.push(hold(*t, v));
+                    keys.push((*t, !joins(*next), v));
                 }
             }
         }
     }
-    json!({"a": 1, "k": keys})
+    let value = |v: &Json| if wrap || v.is_number() { json!([v]) } else { v.clone() };
+    let time = |f: usize| timing.times[f];
+    let mut out = Vec::new();
+    let mut last = f64::NEG_INFINITY;
+    for (i, &(f, hold, v)) in keys.iter().enumerate() {
+        let t = time(f);
+        let thin = !hold
+            && t.fract() != 0.0
+            && t - last < 0.5
+            && i > 0
+            && !keys[i - 1].1
+            && before(f) == Some(keys[i - 1].0)
+            && keys.get(i + 1).is_some_and(|k| before(k.0) == Some(f));
+        if thin {
+            continue;
+        }
+        if hold {
+            let up = t.ceil();
+            let t = if keys.get(i + 1).is_none_or(|k| time(k.0) > up) { up } else { t };
+            out.push(json!({"t": key_time(t), "s": value(v), "h": 1}));
+        } else {
+            out.push(json!({"t": key_time(t), "s": value(v), "o": {"x": 0.0, "y": 0.0}, "i": {"x": 1.0, "y": 1.0}}));
+        }
+        last = t;
+    }
+    json!({"a": 1, "k": out})
 }
 
 /// Per-axis scale and offset that map path `a` onto `b`, if `b` is `a` moved and
@@ -482,7 +640,9 @@ fn fit(a: &[Bez], b: &[Bez]) -> Option<[f64; 4]> {
     Some(m)
 }
 
-fn layer(index: usize, span: &Span, stop: usize) -> Json {
+/// The layer of `span`, shown from output frame `start` to `stop`; `times` gives the output
+/// time of each recorded frame.
+fn layer(index: usize, span: &Span, start: usize, stop: usize, times: &[f64]) -> Json {
     // Split each look into a base path and a transform of it.
     let mut base: Option<Rc<Look>> = None;
     let mut paths: Vec<(usize, Vec<Bez>)> = Vec::new();
@@ -491,7 +651,7 @@ fn layer(index: usize, span: &Span, stop: usize) -> Json {
     // Whether each change frame joins the change before it (`Encoding::joins`).
     let mut joined: HashMap<usize, bool> = HashMap::new();
     let mut last: Option<Encoding> = None;
-    for (f, l) in &span.changes {
+    for Change { frame: f, look: l, .. } in &span.changes {
         let stroked = l.stroke[3] > 0.0;
         let m = base
             .as_ref()
@@ -518,6 +678,10 @@ fn layer(index: usize, span: &Span, stop: usize) -> Json {
         styles.push((*f, l.fill, stroke));
     }
     let joins = |f: usize| joined.get(&f).copied().unwrap_or(false);
+    let timing = Timing {
+        times,
+        before: span.changes.iter().filter_map(|c| Some((c.frame, c.before?))).collect(),
+    };
     let count = paths.iter().map(|p| p.1.len()).max().unwrap_or(0);
     let mut items: Vec<Json> = Vec::new();
     for k in 0..count {
@@ -527,12 +691,17 @@ fn layer(index: usize, span: &Span, stop: usize) -> Json {
             .collect();
         let uniform = uniform_paths(raw.iter().map(|r| r.1.clone()).collect());
         let samples = raw.iter().zip(&uniform).map(|((f, _), u)| (*f, bez(u))).collect();
-        items.push(json!({"ty": "sh", "ks": animated(samples, true, &joins)}));
+        items.push(json!({"ty": "sh", "ks": animated(samples, true, &joins, &timing)}));
     }
     let any_stroke = styles.iter().any(|s| s.2[3] > 0.0);
     let any_fill = styles.iter().any(|s| s.1[3] > 0.0);
     let track = |get: &dyn Fn(&[f64; 4], &[f64; 5]) -> Json| {
-        animated(styles.iter().map(|(f, fill, st)| (*f, get(fill, st))).collect(), false, &joins)
+        animated(
+            styles.iter().map(|(f, fill, st)| (*f, get(fill, st))).collect(),
+            false,
+            &joins,
+            &timing,
+        )
     };
     // Lottie draws earlier items on top: stroke above fill, as the engine draws. The miter
     // limit is Cairo's default (Manim sets none).
@@ -542,7 +711,7 @@ fn layer(index: usize, span: &Span, stop: usize) -> Json {
             "c": track(&|_, s| json!([r4(s[0]), r4(s[1]), r4(s[2]), 1.0])),
             "o": track(&|_, s| json!(r2(s[3] * 100.0))),
             "w": track(&|_, s| json!(r2(s[4]))),
-            "lc": span.changes[0].1.ends[0], "lj": span.changes[0].1.ends[1], "ml": 10,
+            "lc": span.changes[0].look.ends[0], "lj": span.changes[0].look.ends[1], "ml": 10,
         }));
     }
     if any_fill {
@@ -558,14 +727,16 @@ fn layer(index: usize, span: &Span, stop: usize) -> Json {
         moves.iter().map(|(f, m)| (*f, json!([r2(m[2]), r2(m[3])]))).collect(),
         false,
         &joins,
+        &timing,
     );
     let scale = animated(
         moves.iter().map(|(f, m)| (*f, json!([r4(m[0] * 100.0), r4(m[1] * 100.0)]))).collect(),
         false,
         &joins,
+        &timing,
     );
     json!({
-        "ty": 4, "nm": format!("leaf {index}"), "ind": index, "ip": span.start, "op": stop,
+        "ty": 4, "nm": format!("leaf {index}"), "ind": index, "ip": start, "op": stop,
         "st": 0, "sr": 1, "ao": 0, "ddd": 0, "bm": 0, "ks": transform(position, scale),
         "shapes": [{"ty": "gr", "nm": "leaf", "it": items}],
     })
@@ -742,6 +913,103 @@ mod tests {
                 !(moves(path, t) && (moves(p, t) || moves(s, t))),
                 "frame {t}: the path and the transform interpolate together"
             );
+        }
+    }
+
+    /// The intervals of output time where `prop` interpolates between two different values.
+    fn segments(prop: &Json) -> Vec<(f64, f64)> {
+        if prop["a"] != 1 {
+            return vec![];
+        }
+        let keys = prop["k"].as_array().unwrap();
+        keys.windows(2)
+            .filter(|w| w[0]["h"] != 1 && w[0]["s"] != w[1]["s"])
+            .map(|w| (w[0]["t"].as_f64().unwrap(), w[1]["t"].as_f64().unwrap()))
+            .collect()
+    }
+
+    /// A part of a move: 20 frames on the tape, compressed to the output frames 2 to 6 after
+    /// the whole frames 0 and 1. A rectangle moves on each tape frame.
+    #[test]
+    fn a_compressed_part_keeps_its_keyframes_between_whole_frames() {
+        let none = HashSet::new();
+        let rect = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
+        let mut r = Recording::default();
+        r.record(std::slice::from_ref(&rect), Some(0), &none);
+        r.record(std::slice::from_ref(&rect), Some(1), &none);
+        for _ in 0..20 {
+            rect.shift([0.1, 0.0]);
+            r.record(std::slice::from_ref(&rect), None, &none);
+        }
+        let times: Vec<f64> = (0..20).map(|k| 1.0 + f64::from(k + 1) * 5.0 / 20.0).collect();
+        r.retime(&times);
+        r.record(std::slice::from_ref(&rect), Some(7), &none);
+        assert_eq!(r.frames(), 8);
+        let doc = r.lottie("t", [0.0, 0.0, 0.0]);
+        let layer = &doc["layers"][0];
+        assert_eq!((layer["ip"].as_u64(), layer["op"].as_u64()), (Some(0), Some(8)));
+        let keys = layer["ks"]["p"]["k"].as_array().unwrap();
+        let t: Vec<f64> = keys.iter().map(|k| k["t"].as_f64().unwrap()).collect();
+        // A hold at 0, the start of the motion at frame 1, the samples of the tape between
+        // whole frames, and the last sample of the part on frame 6.
+        assert_eq!(&t[..2], [0.0, 1.0]);
+        assert!(t.iter().any(|t| t.fract() != 0.0), "{t:?}");
+        assert!(t.windows(2).all(|w| w[0] < w[1]), "{t:?}");
+        assert_eq!(keys.last().unwrap()["t"], 6);
+        assert_eq!(keys.last().unwrap()["s"], json!([120.1, 0.0]));
+        // About two keyframes for each output frame, not four.
+        for frame in 1..6 {
+            let inside = t.iter().filter(|&&t| t > f64::from(frame) && t <= f64::from(frame + 1));
+            assert!(inside.count() <= 2, "frame {frame}: {t:?}");
+        }
+    }
+
+    /// #340 on a compressed tape: the growth and the morph of
+    /// `a_layer_never_interpolates_its_path_and_its_transform_together`, each frame at half an
+    /// output frame. The thinning leaves out keyframes, but no segment interpolates the path and
+    /// the transform together.
+    #[test]
+    fn a_compressed_layer_never_interpolates_its_path_and_its_transform_together() {
+        use aula_core::anim::{Stage, grow_from_center, replacement_transform};
+        use aula_core::shapes::polyline;
+        let none = HashSet::new();
+        let gold = Color::hex("#EBB24C");
+        let cup = |w: f64| {
+            polyline(&[[-w / 2.0, 1.1], [-w / 2.0, 0.0], [w / 2.0, 0.0], [w / 2.0, 1.1]])
+                .set_stroke(gold, 4.0, 1.0)
+        };
+        let big = cup(1.3).move_to([-1.0, 0.0]);
+        let small = cup(2.0).scale(0.25).move_to([2.0, 1.0]);
+        let mut stage = Stage { mobjects: vec![], foreground: vec![] };
+        let mut r = Recording::default();
+        let mut frames = 0;
+        let mut play = |mut anim: aula_core::anim::Anim, stage: &mut Stage, r: &mut Recording| {
+            anim.0.begin(stage);
+            for k in 1..=8 {
+                anim.0.interpolate(f64::from(k) / 8.0, stage);
+                r.record(&stage.mobjects, None, &none);
+                frames += 1;
+            }
+            anim.0.finish(stage);
+        };
+        play(grow_from_center(&big, None), &mut stage, &mut r);
+        play(replacement_transform(&big, &small), &mut stage, &mut r);
+        let times: Vec<f64> = (0..frames).map(|k| f64::from(k + 1) * 0.5).collect();
+        r.retime(&times);
+        for at in 9..12 {
+            r.record(&stage.mobjects, Some(at), &none);
+        }
+        let doc = r.lottie("t", [0.0, 0.0, 0.0]);
+        let layers = doc["layers"].as_array().unwrap();
+        let cup_layer = layers.iter().find(|l| l["ks"]["s"]["a"] == 1).unwrap();
+        let path = segments(&cup_layer["shapes"][0]["it"][0]["ks"]);
+        let transform: Vec<(f64, f64)> =
+            [segments(&cup_layer["ks"]["p"]), segments(&cup_layer["ks"]["s"])].concat();
+        assert!(!path.is_empty() && !transform.is_empty());
+        for &(a, b) in &path {
+            for &(c, d) in &transform {
+                assert!(b.min(d) - a.max(c) <= 1e-9, "path {a}..{b} and transform {c}..{d}");
+            }
         }
     }
 
