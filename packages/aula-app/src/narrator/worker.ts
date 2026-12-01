@@ -29,12 +29,18 @@ import {
 
 import { Parsers } from "../parsers.ts";
 import { hasWebGPU } from "./gpu.ts";
-import type { SpeakRequest, WorkerMessage } from "./protocol.ts";
+import { errorMessage, type SpeakRequest, type WorkerMessage } from "./protocol.ts";
 
 const post = (message: WorkerMessage): void => {
   // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
   self.postMessage(message);
 };
+
+// The one handler of the worker: a rejection that no code handles goes to the page, which stops
+// with it. An error that the worker throws reaches the page as the worker's `error` event.
+self.addEventListener("unhandledrejection", (event) => {
+  post(errorMessage(event.reason));
+});
 
 const bytes = async (url: string): Promise<Response> => {
   const response = await fetch(url);
@@ -113,15 +119,10 @@ let queue: Promise<void> = Promise.resolve();
 self.addEventListener("message", (event: MessageEvent<SpeakRequest>) => {
   const { id, text, speed } = event.data;
   queue = queue.then(async () => {
-    try {
-      const { voice, infer, phonemize } = await ready;
-      const speech = await speak(voice, infer, phonemize, text, speed);
-      self.postMessage({ kind: "speech", id, ...speech } satisfies WorkerMessage, {
-        transfer: [speech.samples.buffer],
-      });
-    } catch (error) {
-      status("");
-      post({ kind: "failed", id, error: error instanceof Error ? error.message : String(error) });
-    }
+    const { voice, infer, phonemize } = await ready;
+    const speech = await speak(voice, infer, phonemize, text, speed);
+    self.postMessage({ kind: "speech", id, ...speech } satisfies WorkerMessage, {
+      transfer: [speech.samples.buffer],
+    });
   });
 });
