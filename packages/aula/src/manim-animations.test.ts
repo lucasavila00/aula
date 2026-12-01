@@ -299,6 +299,26 @@ test("updaters: always, fAlways, alwaysShift, alwaysRotate, turnAnimationIntoUpd
   `);
 });
 
+test("cycleAnimation wraps to the start on the frame where the cycle ends, as in Manim CE (#330)", () => {
+  const lines = run((s, log) => {
+    const square = m.Square({ sideLength: 1, color: m.WHITE });
+    // oxlint-disable-next-line typescript/unbound-method -- Manim's ApplyMethod takes a method of a Mobject
+    m.cycleAnimation(m.ApplyMethod(square.shift, m.RIGHT));
+    s.add(square);
+    const xs: number[] = [];
+    const record = (): void => {
+      xs.push(square.getPoints()[0]?.[0] ?? Number.NaN);
+    };
+    s.addUpdater(record);
+    s.wait(2);
+    s.removeUpdater(record);
+    log(`frames 14 to 16: ${xs.slice(14, 17).map((x) => x.toFixed(4)).join(" ")}`);
+  });
+  // Manim CE 0.22.1: 1.4936541801409713, then 0.5 (the corner before the shift), then
+  // 0.5063458198590287.
+  expect(lines).toEqual(["frames 14 to 16: 1.4937 0.5000 0.5063"]);
+});
+
 test("Animation options and members: name, remover, introducer, rate functions, run time", () => {
   const box = m.Square();
   const a = m.FadeIn(box, { name: "in", runTime: 2 });
