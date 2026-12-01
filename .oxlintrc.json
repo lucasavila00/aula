@@ -120,10 +120,10 @@
           "packages/aula-bundle/src/index.ts",
           "packages/aula-app/src/narrator/worker.ts",
           "packages/aula-app/src/webaudio.ts",
-          "packages/aula-cli/src/cli.ts",
-          "packages/aula-cli/src/locks.ts",
-          "packages/aula-cli/src/render-child.ts",
-          "packages/aula-cli/src/web/server.ts",
+          "packages/aula-cli-src/src/cli.ts",
+          "packages/aula-cli-src/src/locks.ts",
+          "packages/aula-cli-src/src/render-child.ts",
+          "packages/aula-cli-src/src/web/server.ts",
           "packages/aula-web-pages/src/main.ts",
           "packages/aula/src/user-code.ts"
         ]
@@ -132,7 +132,7 @@
   },
   "ignorePatterns": [
     "**/generated/**",
-    "packages/aula-cli/web/app/**",
+    "packages/aula-cli-src/web/app/**",
     "crates/**"
   ],
   "overrides": [
@@ -220,9 +220,9 @@
     },
     {
       "files": [
-        "packages/aula-cli/src/cli.ts",
-        "packages/aula-cli/src/render-child.ts",
-        "packages/aula-cli/src/reproducibility.test.ts",
+        "packages/aula-cli-src/src/cli.ts",
+        "packages/aula-cli-src/src/render-child.ts",
+        "packages/aula-cli-src/src/reproducibility.test.ts",
         "packages/aula/scripts/engine-build.ts",
         "packages/dev-scripts/*.ts",
         "packages/web-tests/playwright.config.ts",
@@ -238,7 +238,7 @@
     {
       "files": [
         "packages/aula/**/*.ts",
-        "packages/aula-cli/**/*.ts",
+        "packages/aula-cli-src/**/*.ts",
         "packages/aula-narration/**/*.ts",
         "packages/aula-app/**/*.ts",
         "packages/aula-web-node/**/*.ts",

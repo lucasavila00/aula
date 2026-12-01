@@ -18,12 +18,12 @@ pnpm install
 | Folder | Contents |
 | --- | --- |
 | `packages/aula` | `@beff/aula` (published): the TypeScript layer over the generated engine component. |
-| `packages/aula-cli` | `aula-cli` (private): the sources of the `aula` command and their development dependencies. The CLI and its commands, media, the renderer, the locks and the web server (`src/`), the built web app (`web/app/`), the MLX model runner of the narration (`narration/`, a uv project), and the bundle script (`scripts/bundle.ts`). |
-| `packages/aula-cli-npm` | `@beff/aula-cli` (published): only the built bundle of `aula-cli` and its files (`dist/`, ignored by Git), the README and the dependencies of the bundle. |
+| `packages/aula-cli-src` | `aula-cli-src` (private): the sources of the `aula` command and their development dependencies. The CLI and its commands, media, the renderer, the locks and the web server (`src/`), the built web app (`web/app/`), the MLX model runner of the narration (`narration/`, a uv project), and the bundle script (`scripts/bundle.ts`). |
+| `packages/aula-cli` | `@beff/aula-cli` (published): only the built bundle of `aula-cli-src` and its files (`dist/`, ignored by Git), the README and the dependencies of the bundle. |
 | `packages/aula-narration` | `@beff/aula-narration` (private, in the CLI bundle): the narration pipeline that the CLI and the web app share, and the types of `POST /speak`. |
 | `packages/aula-bundle` | `@beff/aula-bundle` (private, in the CLI bundle): the bundler of projects that `aula bundle` and the web app share. |
 | `packages/aula-app` | The web app, in TypeScript (private): the player, the in-browser build, the narrators and the stylesheet (Tailwind CSS). It has no entry file. See [Web app](./web.md). |
-| `packages/aula-web-node` | The web app's build for `aula web` (private): its entry file and its files module. Vite builds it into `packages/aula-cli/web/app/`; `pnpm install` and the CLI's `pnpm build` do this. |
+| `packages/aula-web-node` | The web app's build for `aula web` (private): its entry file and its files module. Vite builds it into `packages/aula-cli-src/web/app/`; `pnpm install` and the CLI's `pnpm build` do this. |
 | `packages/aula-web-pages` | The web app's GitHub Pages build (private): its entry file, its files module (every real video of `projects/` as a project zip, a zip from a link, and a folder that you open). `pnpm --filter aula-web-pages build` builds it into `dist/`. |
 | `packages/aula-method` | `@beff/aula-method` (published): the framework over the core. SKILL.md, RULES.md, REVIEW.md and the checks of `paragraph`. No core package imports it: a lint rule in `.oxlintrc.json` fails on such an import. |
 | `packages/web-tests` | The Playwright tests of the web player (private). |
@@ -61,7 +61,7 @@ The engine's narration script (`narrationScript`) has one list of cues for each 
 
 One engine function, `chapterNarration`, puts the cues of a chapter on its timeline: each cue is its lead-in, its speech and its pause, from sample 0. The narrator gives it the sample count and the words of each speech. The estimate (`estimateNarration`) gives it the sample counts of 17.4 characters a second at the speed of each cue.
 
-The model call of the CLI (`packages/aula-cli/src/kokoro.ts`):
+The model call of the CLI (`packages/aula-cli-src/src/kokoro.ts`):
 
 - On Apple Silicon, MLX runs it on the GPU. `narration/kokoro_mlx.py` (a uv project with a lock file, `mlx-audio`, pinned weights revision) takes the phonemes and the style on stdin and gives the audio and the durations on stdout. The CLI starts it with `uv run --locked` on the first text and keeps it open.
 - Elsewhere, onnxruntime-node runs it in the CLI process, on the CPU provider, with four threads. This is the reproducible reference.
@@ -88,7 +88,7 @@ record narration {
 
 Two tests examine the determinism on one machine, and CI runs both:
 
-- `packages/aula-cli/src/reproducibility.test.ts` narrates one sentence two times on the CPU, with two new sessions, and compares the samples and the word timings. `pnpm test` runs it alone, under the heavy lock.
+- `packages/aula-cli-src/src/reproducibility.test.ts` narrates one sentence two times on the CPU, with two new sessions, and compares the samples and the word timings. `pnpm test` runs it alone, under the heavy lock.
 - `crates/aula-render` draws one frame of the `two-columns` example two times, and compares the pixels.
 
 The fonts are in `crates/aula-core/fonts/`: Nunito Sans for `Text` and JetBrains Mono for `Code`. Both have the SIL Open Font License (`OFL.txt`, `OFL-JetBrainsMono.txt`).
@@ -99,7 +99,7 @@ The app is `packages/aula-app`, in TypeScript: the player, the in-browser build,
 
 | Package | Files module | Narrator | Output |
 | --- | --- | --- | --- |
-| `packages/aula-web-node` | `aula web`'s routes (`src/files.ts`) | the server's narration API | `packages/aula-cli/web/app/`, which the CLI package ships |
+| `packages/aula-web-node` | `aula web`'s routes (`src/files.ts`) | the server's narration API | `packages/aula-cli-src/web/app/`, which the CLI package ships |
 | `packages/aula-web-pages` | the zips of the real videos of `projects/` (`src/videos.ts`, made by `bundle-videos.ts`), a zip from `?src=`, and a folder that you open, with its button (`src/files.ts`) | WebGPU | `packages/aula-web-pages/dist/` |
 
 To build the Pages build: `pnpm --filter aula-web-pages build`.
@@ -170,12 +170,12 @@ Write the documentation in short, plain [Simplified Technical English](https://w
 
 ## Releases
 
-npm has three packages: `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method`. They are one fixed version group in [changesets](../../.changeset/README.md). Add a changeset (`pnpm changeset`) to each PR that changes a published package. A change to `aula-cli`, `@beff/aula-narration` or `@beff/aula-bundle` is a change to `@beff/aula-cli`.
+npm has three packages: `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method`. They are one fixed version group in [changesets](../../.changeset/README.md). Add a changeset (`pnpm changeset`) to each PR that changes a published package. A change to `aula-cli-src`, `@beff/aula-narration` or `@beff/aula-bundle` is a change to `@beff/aula-cli`.
 
-`@beff/aula` and `@beff/aula-method` are TypeScript compiled by `tsc` (`pnpm --filter <package> build`). `@beff/aula-cli` is one bundle, with the layout of the CLI of [beff](https://github.com/lucasavila00/beff) (`beff-wasm` and `@beff/cli`): the private package `aula-cli` (`packages/aula-cli`) has the sources and the development dependencies, and the published package `@beff/aula-cli` (`packages/aula-cli-npm`) has only the bundle, the files that it reads at run time and its run-time dependencies. The published manifest has no development dependencies and names no private package. `pnpm --filter aula-cli build` builds the web app, then runs `scripts/bundle.ts`, which writes `packages/aula-cli-npm/dist/`:
+`@beff/aula` and `@beff/aula-method` are TypeScript compiled by `tsc` (`pnpm --filter <package> build`). `@beff/aula-cli` is one bundle, with the layout of the CLI of [beff](https://github.com/lucasavila00/beff) (`beff-wasm` and `@beff/cli`): the private package `aula-cli-src` (`packages/aula-cli-src`) has the sources and the development dependencies, and the published package `@beff/aula-cli` (`packages/aula-cli`) has only the bundle, the files that it reads at run time and its run-time dependencies. The published manifest has no development dependencies and names no private package. `pnpm --filter aula-cli-src build` builds the web app, then runs `scripts/bundle.ts`, which writes `packages/aula-cli/dist/`:
 
 - esbuild bundles `src/cli.ts` and `src/render-child.ts` into `dist/src/`, with the private packages (`@beff/aula-narration`, `@beff/aula-bundle`) and the npm packages that bundle well. The lazy imports stay in their own files.
 - It copies the files that the CLI reads at run time into `dist/`: the renderer's core wasm files, the web app (`web/app/`) and the MLX runner (`narration/`). `dist/` mirrors the package, so `src/package.ts` finds them in a checkout and in the npm package.
-- The dependencies that stay out of the bundle are the dependencies of `@beff/aula-cli`: `@beff/aula` (the chapters import the same engine as the CLI), `esbuild-wasm` (it reads its own wasm file) and `onnxruntime-node` (native binaries). `aula-cli` has the same three; keep their ranges the same in both packages.
+- The dependencies that stay out of the bundle are the dependencies of `@beff/aula-cli`: `@beff/aula` (the chapters import the same engine as the CLI), `esbuild-wasm` (it reads its own wasm file) and `onnxruntime-node` (native binaries). `aula-cli-src` has the same three; keep their ranges the same in both packages.
 
-In a checkout, `pnpm aula` runs the source (`src/cli.ts` of `aula-cli`); the npm package runs the bundle (`dist/src/cli.js`). CI packs the three packages, checks that the CLI manifest has no development dependencies and no private names, installs the tarballs in an empty folder and runs `aula check` on an example there. A GitHub release runs `.github/workflows/publish.yml`: it builds and packs the three packages, then publishes them to npm with OIDC.
+In a checkout, `pnpm aula` runs the source (`src/cli.ts` of `aula-cli-src`); the npm package runs the bundle (`dist/src/cli.js`). CI packs the three packages, checks that the CLI manifest has no development dependencies and no private names, installs the tarballs in an empty folder and runs `aula check` on an example there. A GitHub release runs `.github/workflows/publish.yml`: it builds and packs the three packages, then publishes them to npm with OIDC.

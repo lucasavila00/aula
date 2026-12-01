@@ -1,3 +1,0 @@
-error: the default export of packages/aula-cli/src/fixtures/broken/index.ts is not made by defineProject
- --> packages/aula-cli/src/fixtures/broken/index.ts:1
-  = hint: write `export default defineProject({ title, theme, chapters: [ … ] })`

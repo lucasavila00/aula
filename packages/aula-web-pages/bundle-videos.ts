@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { type VideoList, VIDEO_LIST, videoZip } from "./src/videos.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
-const cli = fileURLToPath(new URL("../aula-cli/src/cli.ts", import.meta.url));
+const cli = fileURLToPath(new URL("../aula-cli-src/src/cli.ts", import.meta.url));
 const out = (path: string): string => fileURLToPath(new URL(`public/${path}`, import.meta.url));
 
 /** The name and the title of each project of projects/ (each folder with index.ts), in the order

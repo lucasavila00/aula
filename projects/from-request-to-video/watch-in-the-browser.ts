@@ -382,7 +382,7 @@ export default defineChapter({
       ),
 
       paragraph`aula bundle packs the files of the project into a zip that the page on GitHub Pages can play.`({
-        sources: ["docs/agents/web.md", "docs/agents/cli.md", "packages/aula-cli/src/project-zip.ts"],
+        sources: ["docs/agents/web.md", "docs/agents/cli.md", "packages/aula-cli-src/src/project-zip.ts"],
       }),
       say`To share the video, aula bundle packs the project folder, with its kit, into one zip file.`,
       show`the store box leaves; a stack of source pages and a small kit box come from a grey project folder into a small zip box`(

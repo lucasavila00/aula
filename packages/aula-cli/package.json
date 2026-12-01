@@ -1,28 +1,30 @@
 {
-  "name": "aula-cli",
-  "private": true,
+  "name": "@beff/aula-cli",
+  "version": "0.0.0",
   "type": "module",
-  "description": "The sources of the aula command (private). `pnpm build` bundles them into packages/aula-cli-npm, the published @beff/aula-cli.",
-  "bin": {
-    "aula": "src/cli.ts"
+  "description": "The aula command: runs chapter modules on the @beff/aula engine, checks and lints them, writes PNG pictures for review, makes project zips, and serves the web player with narration.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucasavila00/aula.git",
+    "directory": "packages/aula-cli"
   },
-  "scripts": {
-    "prepare": "beff -p beff.json",
-    "build:parsers": "beff -p beff.json",
-    "build": "pnpm --filter aula-web-node build && node scripts/bundle.ts",
-    "typecheck": "tsc --noEmit -p ."
+  "bin": {
+    "aula": "dist/src/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=24"
   },
   "dependencies": {
     "@beff/aula": "workspace:*",
     "esbuild-wasm": "^0.28.2",
     "onnxruntime-node": "^1.31.1"
-  },
-  "devDependencies": {
-    "@beff/aula-bundle": "workspace:*",
-    "@beff/aula-narration": "workspace:*",
-    "@beff/client": "^1.0.1",
-    "@beff/diy": "^0.0.36",
-    "fflate": "^0.8.3",
-    "phonemizer": "^1.2.1"
   }
 }

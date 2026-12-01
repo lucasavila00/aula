@@ -2,7 +2,7 @@
 // -> a component (`jco new`) -> JS + core wasm in a `generated` folder (`jco transpile`).
 // - the engine: crates/aula-wasm -> packages/aula/src/generated, with the host imports
 //   mapped to src/host.ts;
-// - the renderer: crates/aula-render -> packages/aula-cli/src/generated.
+// - the renderer: crates/aula-render -> packages/aula-cli-src/src/generated.
 // `pnpm build:engine` and the package's `prepare` run it. A published package ships the built
 // components.
 import { spawnSync } from "node:child_process";
@@ -30,7 +30,7 @@ const COMPONENTS: Component[] = [
   },
   {
     crate: "aula-render",
-    out: join(ROOT, "packages/aula-cli/src/generated"),
+    out: join(ROOT, "packages/aula-cli-src/src/generated"),
     name: "aula-render",
   },
 ];

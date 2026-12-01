@@ -199,7 +199,7 @@ export default defineChapter({
           sources: [
             "packages/aula-method/SKILL.md",
             "packages/aula-method/REVIEW.md",
-            "packages/aula-cli/src/commands.ts",
+            "packages/aula-cli-src/src/commands.ts",
           ],
         },
       ),
