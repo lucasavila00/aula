@@ -39,7 +39,7 @@ test("shuffle gives the same order in each run of a chapter", () => {
           paragraph(),
           say`Eight squares change their order.`,
           show`the squares shuffle``1s`((s) => {
-            const squares = Array.from({ length: 8 }, (_, i) =>
+            const squares: m.Mobject[] = Array.from({ length: 8 }, (_, i) =>
               m
                 .Square()
                 .scale(0.5)
