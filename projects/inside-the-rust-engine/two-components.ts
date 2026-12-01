@@ -112,11 +112,11 @@ export default defineChapter({
     );
     const reportName = label("panic", RED, 18).moveTo([-3.6, 1.65]);
 
-    /** A result travels back from the engine's door to the host, and stays there. */
+    /** A result travels back just under the return arrow, from the engine's door to the host, and stays beside the host box. */
     const back = (s: m.Scene, x: m.Mobject): void => {
-      x.moveTo([engineDoor.left() - 0.2 - x.width / 2, y(-0.7)]);
+      x.moveTo([engineDoor.left() - 0.1 - x.width / 2, y(-0.55)]);
       s.play(m.FadeIn(x));
-      s.play(x.animate.moveTo([host.getCenter()[0], y(-0.7)]));
+      s.play(x.animate.moveTo([host.right() + 0.1 + x.width / 2, y(-0.55)]));
     };
     /** A call: a white dot goes from the host into the engine's door. */
     const call = (s: m.Scene): void => {

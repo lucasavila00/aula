@@ -160,16 +160,22 @@ export default defineChapter({
       show`the video frame, the grey arrow and the engine box leave; the code panel shrinks into a small grey outline chapter tile, two more chapter tiles slide down out of it, and a grey project box draws around the three``90%`(
         (s) => {
           const [first, ...more] = chapters;
-          if (first === undefined) return;
-          // A copy shrinks into the tile, so the panel keeps its shape for paragraph 3.
+          const [firstFrame, firstName] = first?.submobjects ?? [];
+          if (first === undefined || firstFrame === undefined || firstName === undefined) return;
+          // A copy shrinks into the tile frame, so the panel keeps its shape for paragraph 3. The
+          // tile's name fades in when the tile has its size.
           const ghost = panel.copy();
           s.remove(panel);
           s.add(ghost);
           s.play(
             ...[panelName, video, videoName, toVideo, rust.group].map((x) => m.FadeOut(x)),
-            m.FadeTransform(ghost, first),
+            m.FadeTransform(ghost, firstFrame),
           );
+          s.remove(firstFrame);
+          firstName.setOpacity(0);
+          s.add(first);
           s.play(
+            firstName.animate.setOpacity(1),
             ...more.map((c) => m.TransformFromCopy(first, c)),
             m.Create(project.frame),
             m.FadeIn(project.name),

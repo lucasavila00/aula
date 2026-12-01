@@ -103,7 +103,8 @@ export default defineChapter({
         .moveTo([(x(from) + x(to)) / 2, 0.475]);
     const shares = [share(START, MID), share(MID, END)];
     const startTick = m.Line([x(START), Y], [x(START), 1.05]).setStroke(VALUE, { width: 2.5 });
-    const finish = m.Line([x(MID), Y], [x(MID), 1.05]).setStroke(VALUE, { width: 4 });
+    /** The finish tick: thicker than the divider of the outlines, and below the ruler, so that it stands out from it. */
+    const finish = m.Line([x(MID), Y - 0.3], [x(MID), 1.05]).setStroke(VALUE, { width: 7 });
     /** The end of the move: its share of the say ends here, and the picture holds. */
     const endWord = m.Line([x(END), Y], [x(END), 1.05]).setStroke(VALUE, { width: 2.5 });
     const nextWord = wordTick(x(NEXT_WORD), Y + 0.35, 0.5);
