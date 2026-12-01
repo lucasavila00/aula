@@ -192,7 +192,7 @@ test("the narrator setting lists only Kokoro in this browser, ready after its fi
   await expect(setting.getByRole("radio")).toHaveCount(1);
   const webgpu = setting.getByRole("radio", { name: /^Kokoro in this browser/ });
   await expect(webgpu).toBeChecked();
-  await expect(setting.locator("label", { has: webgpu })).toContainText("Ready.");
+  await expect(setting.locator("label", { hasText: "Kokoro in this browser" })).toContainText("Ready.");
   await expect(page.locator("nav .narrator .note")).toHaveText("The pacing can differ a little from aula check.");
 });
 

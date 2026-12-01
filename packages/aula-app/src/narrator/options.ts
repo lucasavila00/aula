@@ -11,7 +11,7 @@ import { httpNarrator, type PostJson } from "./http.ts";
 import { workerNarrator } from "./webgpu.ts";
 
 /** What a narrator option can use: the parts of the browser that the entry gives, and the build. */
-export interface NarratorEnv {
+interface NarratorEnv {
   /** True in the build of `aula web`: its server has the narration API (`POST /speak`). */
   server: boolean;
   fetch: PostJson;

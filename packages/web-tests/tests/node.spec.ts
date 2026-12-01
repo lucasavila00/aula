@@ -88,7 +88,9 @@ test("the narrator setting: the server's narrator by default, and the page keeps
   const webgpu = setting.getByRole("radio", { name: /^Kokoro in this browser/ });
   await expect(setting.getByRole("radio")).toHaveCount(2);
   await expect(server).toBeChecked();
-  await expect(setting.locator("label", { has: webgpu })).toContainText("Downloads 330 MB one time.");
+  await expect(setting.locator("label", { hasText: "Kokoro in this browser" })).toContainText(
+    "Downloads 330 MB one time.",
+  );
   await expect(other.locator("nav .narrator .note")).toHaveText("The pacing can differ a little from aula check.");
   await webgpu.check();
   await other.reload();

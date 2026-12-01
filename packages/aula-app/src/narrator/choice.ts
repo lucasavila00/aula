@@ -19,7 +19,7 @@ export interface KeptChoice {
 }
 
 /** One narrator in the setting. */
-export interface NarratorRow {
+interface NarratorRow {
   key: string;
   label: string;
   /** What it needs (`NarratorOption.size`), its current step, or "Ready." after a speech. */
