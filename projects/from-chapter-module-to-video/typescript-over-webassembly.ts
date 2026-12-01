@@ -151,7 +151,7 @@ export default defineChapter({
         sources: [ENGINE_TS, RUN, WIT],
       }),
       say`Each row crosses the wall the same way, with its file and its line.`,
-      show`the code panel leaves; a teal say tile and an amber show tile cross the wall, each with a small grey file and line tag``25%`(
+      show`the code panel leaves; a teal say tile and an amber show tile cross the wall, each with a small grey file and line tag``50%`(
         (s) => {
           s.play(...[panel, call, circle, handle, thread].map((x) => m.FadeOut(x)));
           const column = rowColumn(["say", "show"], { width: 1.6, top: [-4.4, 0.4] });

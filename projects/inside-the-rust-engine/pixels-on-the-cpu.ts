@@ -107,7 +107,7 @@ export default defineChapter({
         );
       }),
       say`Ask for a frame number, and vello C P U draws that frame as a grid of pixels, on the processor.`,
-      show`a frame number tag goes into the box, and a pixel grid builds at the right, row by row, into the teal box and its label``25%`(
+      show`a frame number tag goes into the box, and a pixel grid builds at the right, row by row, into the teal box and its label``50%`(
         (s) => {
           s.play(m.FadeIn(tag), m.FadeIn(vello));
           s.play(tag.animate.moveTo(tagAt));

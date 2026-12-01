@@ -153,7 +153,7 @@ export default defineChapter({
         s.play(m.Create(callback), m.FadeIn(callbackName));
       }),
       say`The renderer's world only exports. It cannot call anything outside itself.`,
-      show`the code panel changes to the three lines of the renderer world; the host sends a call arrow into the renderer's door and a return arrow comes back, but no call starts from the renderer``100%`(
+      show`the code panel changes to the three lines of the renderer world; the host sends a call arrow into the renderer's door and a return arrow comes back, but no call starts from the renderer``50%`(
         (s) => {
           s.play(m.FadeOut(enginePanel), m.FadeIn(renderPanel));
           s.play(m.Create(toRenderer));

@@ -167,7 +167,7 @@ export default defineChapter({
         },
       ),
       say`The voice also gives the length of each sound it speaks. From these lengths, each word gets a start time.`,
-      show`white ticks drop onto the green segment, one at the start of each word``45%`((s) => {
+      show`white ticks drop onto the green segment, one at the start of each word``55%`((s) => {
         const from = kokoro.frame.bottom();
         ticks.forEach((t) => t.shift([0, from - 0.1 - t.top()]));
         s.play(...ticks.map((t) => m.FadeIn(t)));
@@ -265,7 +265,7 @@ export default defineChapter({
         },
       ),
       say`A move can also set its own length, in seconds. Then the longer one wins.`,
-      show`the grey row, its blocks, the preview box, the browser and their arrows leave; the second amber move block drops down out of the way, and the first amber move block grows to the right, past the first tick of the second say``25%`(
+      show`the grey row, its blocks, the preview box, the browser and their arrows leave; the second amber move block drops down out of the way, and the first amber move block grows to the right, past the first tick of the second say``40%`(
         (s) => {
           s.play(
             ...[...estimated, ...checkMoves.flatMap((c) => [c.hanger, c.block]), check.group, browser.group].map((x) =>

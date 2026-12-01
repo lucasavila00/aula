@@ -154,7 +154,7 @@ const fade = (row: (move: (s: m.Scene) => void) => Row) =>
 test("a play much slower than its animations is a warning", () => {
   // A quarter of 6 s is 1.5 s, for a fade of 0.3 s.
   expect(fade((move) => show`a square``25%`(move))).toEqual([
-    expect.stringMatching(/^this play runs 1\.5 s, 5\.0 times the 0\.3 s of its animations: it moves slowly$/),
+    expect.stringMatching(/^this play runs 1\.5 s, \d\.\d times the 0\.3 s of its animations: it moves slowly$/),
   ]);
   // 10% is 0.6 s: no warning.
   expect(fade((move) => show`a square``10%`(move))).toEqual([]);

@@ -222,7 +222,7 @@ export default defineChapter({
         sources: [TEXT_TS, SCRIPT, DEVELOPMENT],
       }),
       say`From the text, the engine makes the narration script: the title, then each heading and each paragraph, one cue each.`,
-      show`the teal paragraph blocks lay themselves end to end along a horizontal time line: a short title cue, a heading cue, then paragraph cues``25%`(
+      show`the teal paragraph blocks lay themselves end to end along a horizontal time line: a short title cue, a heading cue, then paragraph cues``60%`(
         (s) => {
           const landed = cues.map((c) => c.copy());
           cues.forEach((c, i) => c.moveTo([-0.4 + (CUES[i] ?? 0) / 2 - 1.2, 2.0 - i * 0.62]));
@@ -233,7 +233,7 @@ export default defineChapter({
         },
       ),
       say`Each cue gets a lead-in before it and a pause after it.`,
-      show`small gaps open before and after each cue, pushing the cues apart along the line``25%`((s) => {
+      show`small gaps open before and after each cue, pushing the cues apart along the line``40%`((s) => {
         s.play(
           ...cues.map((c, i) => {
             const dx = (SPREAD[i] ?? 0) - (PACKED[i] ?? 0);
@@ -272,7 +272,7 @@ export default defineChapter({
         sources: [SCRIPT, PHONEMIZE, KOKORO],
       }),
       say`Each cue is spoken alone. eSpeak turns its words into British English phonemes.`,
-      show`the code panel leaves; one paragraph cue lifts off the time line into a small grey eSpeak NG box, and comes out as a strip of small phoneme squares``25%`(
+      show`the code panel leaves; one paragraph cue lifts off the time line into a small grey eSpeak NG box, and comes out as a strip of small phoneme squares``50%`(
         (s) => {
           const spoken = cues[SPOKEN] ?? line;
           s.play(m.FadeOut(panel), m.FadeOut(highlight), m.FadeOut(webApp), ...names.map((n) => m.FadeOut(n)));
@@ -305,7 +305,7 @@ export default defineChapter({
         sources: [KOKORO, CLI_KOKORO],
       }),
       say`Each batch is one call to the Kokoro model. It gives back the audio, and how long it speaks each phoneme.`,
-      show`each batch passes through a grey model box and comes out as a waveform, each phoneme square stretched to its own width``45%`(
+      show`each batch passes through a grey model box and comes out as a waveform, each phoneme square stretched to its own width``60%`(
         (s) => {
           s.play(
             m.FadeOut(cap),
@@ -377,7 +377,7 @@ export default defineChapter({
         },
       ),
       say`Change one word, and the hash of that paragraph changes. Only that paragraph is narrated again.`,
-      show`the text block of the spoken paragraph comes back to its slot on the time line, and its words line gets longer; a new hash grows from it into a new browser folder beside the old one, then new audio with its word ticks grows from it into the new folder; the old folder and the other cues do not change``25%`(
+      show`the text block of the spoken paragraph comes back to its slot on the time line, and its words line gets longer; a new hash grows from it into a new browser folder beside the old one, then new audio with its word ticks grows from it into the new folder; the old folder and the other cues do not change``60%`(
         (s) => {
           const x0 = SPREAD[SPOKEN] ?? 0;
           const edited = cueBlock(x0, x0 + (CUES[SPOKEN] ?? 0));

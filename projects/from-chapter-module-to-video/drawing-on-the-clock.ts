@@ -213,16 +213,25 @@ export default defineChapter({
         s.play(m.Transform(lottie, outline), m.FadeIn(checkName));
       }),
       say`A move can also give its length in seconds. If it is longer than its say, the narration waits for it.`,
-      show`the first move's grey hold line leaves and its amber bar grows past the tick of the second say; the second say, with its green audio, its ticks, its plug, its bar and its hold line, slides right to the end of the bar, and a gap with no audio opens``25%`(
+      show`the first move's grey hold line leaves and its two amber parts stretch, in two equal parts, past the tick of the second say; the second say, with its green audio, its ticks, its plug, its bar and its hold line, slides right to the end of the bar, a gap with no audio opens, and the check outline stretches with the line``25%`(
         (s) => {
+          // The move in seconds: its two parts still split its length equally.
+          const end = SAYS[1].x0 - BAR_GAP + LONGER;
+          const mid = (SAYS[0].x0 + end - BAR_GAP) / 2;
           s.play(
             m.FadeOut(holds[0]),
-            m.Transform(parts[1], playBar(PART_END + BAR_GAP, SAYS[1].x0 - BAR_GAP + LONGER)),
+            m.Transform(parts[0], playBar(SAYS[0].x0, mid)),
+            m.Transform(parts[1], playBar(mid + BAR_GAP, end)),
           );
-          const later = [audio[1], ...ticks.slice(SAYS[0].words.length), plug1, last, holds[1]].filter(
+          const later = [audio[1], ...ticks.slice(SAYS[0].words.length), plug1, last, holds[1], checkName].filter(
             (x): x is m.Mobject => x !== undefined,
           );
-          s.play(...later.map((x) => x.animate.shift([LONGER, 0])));
+          const longer = m
+            .Rectangle({ width: AUDIO_END + LONGER + 6.0, height: 0.4 })
+            .setStroke(GREY, { width: 1.5 })
+            .setFill(INK, { opacity: 0 })
+            .moveTo([(AUDIO_END + LONGER - 6.0) / 2, -3.0]);
+          s.play(...later.map((x) => x.animate.shift([LONGER, 0])), m.Transform(lottie, longer));
         },
       ),
       say`Preview warns when the narration waits for one second or more.`,

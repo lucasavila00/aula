@@ -192,14 +192,14 @@ export default defineChapter({
         s.play(m.GrowArrow(request));
       }),
       say`Later, the person watches the video in a browser, and asks for changes in plain words.`,
-      show`a blue browser window with a play bar opens on the right, and an arrow goes from it back to the person``25%`(
+      show`a blue browser window with a play bar opens on the right, and an arrow goes from it back to the person``40%`(
         (s) => {
           s.play(m.FadeIn(browser, { scale: 0.6 }));
           s.play(m.Create(back));
         },
       ),
       say`This video follows one video through every step between the request and the browser.`,
-      show`a grey path draws from the agent to the browser window``60%`((s) => {
+      show`a grey path draws from the agent to the browser window``25%`((s) => {
         s.play(m.Create(path));
       }),
 
@@ -264,7 +264,7 @@ export default defineChapter({
         },
       ),
       say`Each layer uses only the layers under it. The core never imports the framework, and a lint rule fails on such an import.`,
-      show`grey arrows point down from project to framework and from framework to core; a red arrow starts up from core to framework and breaks``25%`(
+      show`grey arrows point down from project to framework and from framework to core; a red arrow starts up from core to framework and breaks``40%`(
         (s) => {
           // Fade the arrows in whole, and draw the red one at a constant rate, so no arrow shows as a dot.
           s.play(m.LaggedStart(...downs.map((a) => m.FadeIn(a, { shift: m.mul(m.DOWN, 0.25) })), { lagRatio: 0.5 }));

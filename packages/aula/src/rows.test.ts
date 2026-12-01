@@ -114,10 +114,10 @@ test("timeline prints the chapter file and the notes under each paragraph", () =
       "        mechanism: a square tiles the plane.",
       "        sources: notes/a.md, notes/b.md",
       "  103    2.8s   say  A square with sides of one unit has an area of one.",
-      "  104    2.8s   show a unit square fades in",
+      "  104    2.8s   show a unit square fades in (25%)",
       "  105    6.0s paragraph",
       "  106    6.0s   say  So.",
-      "  107    6.0s   open it holds",
+      "  107    6.0s   open it holds (25%)",
     ]
   `);
 });

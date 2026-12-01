@@ -229,7 +229,7 @@ export default defineChapter({
         },
       ),
       say`A say row holds the next words of the narration. A show row holds a note: what changes on the screen.`,
-      show`the writer steps toward the column as the code panel turns into the row column: a grey paragraph bar, then teal say tiles and amber show tiles, each show with an empty socket``25%`(
+      show`the writer steps toward the column as the code panel turns into the row column: a grey paragraph bar, then teal say tiles and amber show tiles, each show with an empty socket``35%`(
         (s) => {
           s.play(
             writer.animate.shift([0.3, 0]),
@@ -264,7 +264,7 @@ export default defineChapter({
       }),
       say`The writer uses the paragraph of the framework, not the one of the core.`,
       say`It names the one mechanism that the viewer must understand, and its sources.`,
-      show`the writer pushes two small tags, mechanism and sources, from its figure onto the grey paragraph bar``25%`(
+      show`the writer pushes two small tags, mechanism and sources, from its figure onto the grey paragraph bar``40%`(
         (s) => {
           s.play(writer.animate.shift([0.3, 0]), m.LaggedStart(pushTag(mech1), pushTag(src1), { lagRatio: 0.5 }));
           s.play(writer.animate.moveTo(DESK));
@@ -327,7 +327,7 @@ export default defineChapter({
         },
       ),
       say`Check needs no audio and no clock. It runs the moves one after the other, and looks at the picture after each one.`,
-      show`a plain line draws under the engine box; each amber show tile drops an amber move mark onto it, in order, at equal steps``25%`(
+      show`a plain line draws under the engine box; each amber show tile drops an amber move mark onto it, in order, at equal steps``55%`(
         (s) => {
           marks.forEach((x, i) => x.moveTo(sockets[i]?.getCenter() ?? CORE));
           s.play(m.Create(line));

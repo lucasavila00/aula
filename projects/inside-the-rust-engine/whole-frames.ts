@@ -101,6 +101,12 @@ export default defineChapter({
     /** The end of the move: its share of the say ends here, and the picture holds. */
     const endWord = m.Line([x(END), Y], [x(END), 1.05]).setStroke(VALUE, { width: 2.5 });
     const nextWord = wordTick(x(NEXT_WORD), Y + 0.35, 0.5);
+    /** The say of the move, from its first word to the first word of the next say: the move takes a share of it. */
+    const sayBar = m
+      .Rectangle({ width: x(NEXT_WORD) - x(START), height: 0.18 })
+      .setStroke(AUDIO, { width: 2 })
+      .setFill(AUDIO, { opacity: 0.35 })
+      .moveTo([(x(START) + x(NEXT_WORD)) / 2, 1.3]);
     /** A short piece of narration above the next word: its tick marks a word start. */
     const nextSpeech = m
       .Rectangle({ width: 3 * STEP, height: 0.5 })
@@ -181,7 +187,7 @@ export default defineChapter({
         },
       ),
       say`A move gets the frames of its share of the say, from the first word of the say. Each play in it gets an equal part, in whole frames.`,
-      show`the narration strips and the second chapter leave, and the first chapter's grid grows back to full width; an amber tick marks the first word of a say, a second amber tick the end of the move's share, and the frames between them split into two equal amber outlines, one for each play``25%`(
+      show`the narration strips and the second chapter leave, and the first chapter's grid grows back to full width; a thin green bar marks a say from its first word to the word tick of the next say; an amber tick marks the first word of the say, a second amber tick the end of the move's share, and the frames between them split into two equal amber outlines, one for each play``25%`(
         (s) => {
           s.play(
             ...[
@@ -199,7 +205,7 @@ export default defineChapter({
           s.remove(...grid.ticks.slice(0, SPLIT));
           s.add(...regrid.ticks.slice(0, SPLIT));
           s.play(m.Create(regrid.base), ...regrid.ticks.slice(SPLIT).map((t) => m.FadeIn(t)));
-          s.play(m.Create(startTick), m.FadeIn(endWord));
+          s.play(m.Create(startTick), m.FadeIn(endWord), m.FadeIn(sayBar), m.FadeIn(nextWord));
           s.play(...shares.map((o) => m.GrowFromEdge(o, m.LEFT)));
         },
       ),
@@ -223,7 +229,6 @@ export default defineChapter({
           s.play(
             ...[shortBar, longBar, secondBar, ...shares, startTick, finish].map((o) => m.FadeOut(o)),
             m.FadeIn(marker),
-            m.FadeIn(nextWord),
             m.FadeIn(nextSpeech),
             m.FadeIn(nextSpeechTick),
           );

@@ -246,7 +246,7 @@ export default defineChapter({
 
       paragraph`each finding points at the chapter line of the call that caused it.`({ sources: [AUDIT, DIAGNOSTIC] }),
       say`Each finding carries the file and line of the call that played it, so it points at your chapter.`,
-      show`a grey file and line tag appears at the left, and a red line runs from the red bar to the tag``100%`((s) => {
+      show`a grey file and line tag appears at the left, and a red line runs from the red bar to the tag``40%`((s) => {
         s.play(m.FadeIn(tag, { shift: m.mul(m.RIGHT, 0.3) }));
         blame = m
           .Polyline([

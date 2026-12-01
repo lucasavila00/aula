@@ -307,7 +307,7 @@ export default defineChapter({
         );
       }),
       say`The page builds the video itself. It narrates one heading or paragraph at a time, and draws the chapter up to the narrated end, on the same engine.`,
-      show`a playhead starts on the bar; green fills the first block in short steps, one paragraph at a time, just ahead of the playhead``55%`(
+      show`a playhead starts on the bar; green fills the first block in short steps, one paragraph at a time, just ahead of the playhead``80%`(
         (s) => {
           s.play(m.FadeIn(head));
           s.play(fill(0, 0));
@@ -315,7 +315,7 @@ export default defineChapter({
         },
       ),
       say`Playback starts after a few seconds. Where the narration stops, it waits, like a video that buffers.`,
-      show`the playhead catches up with the green edge in the second block and waits there until the next green step fills``40%`(
+      show`the playhead catches up with the green edge in the second block and waits there until the next green step fills``70%`(
         (s) => {
           s.play(runTo(stepLeft(1, 1) - STEP_GAP / 2));
           s.play(m.Wait(1.4));
@@ -341,7 +341,7 @@ export default defineChapter({
         },
       ),
       say`The page keeps the speech of each paragraph in the browser, under its spoken text. aula keeps no narration on disk.`,
-      show`each green step of the blocks drops a copy into a grey store box under the window``25%`((s) => {
+      show`each green step of the blocks drops a copy into a grey store box under the window``50%`((s) => {
         s.play(m.FadeIn(store), m.FadeIn(storeName));
         s.play(
           m.LaggedStart(...copies.flatMap((row, i) => row.map((c, j) => m.TransformFromCopy(step(i, j), c))), {
@@ -450,7 +450,7 @@ export default defineChapter({
         },
       ),
       say`And the words are the clock: each move starts on its word, in the browser where the person watches.`,
-      show`a short time line with white ticks comes in under the window, and amber move blocks drop onto their ticks``25%`(
+      show`a short time line with white ticks comes in under the window, and amber move blocks drop onto their ticks``45%`(
         (s) => {
           s.play(m.Create(line), m.FadeIn(seg));
           s.play(m.LaggedStart(...ticks.map((t) => m.FadeIn(t, { shift: m.mul(m.DOWN, 0.3) })), { lagRatio: 0.15 }));

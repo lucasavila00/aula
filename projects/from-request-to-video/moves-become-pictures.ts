@@ -175,7 +175,7 @@ export default defineChapter({
         s.play(m.FadeIn(engine.group, { shift: m.mul(m.DOWN, 0.3) }));
       }),
       say`It runs each move on its word, and records the chapter as one Lottie file, an animation that a player draws.`,
-      show`a plugged row column slides into the engine box, and a strip of three frames, one for each show tile, comes out of its right side; in the second frame one square sits out of place``50%`(
+      show`a plugged row column slides into the engine box, and a strip of three frames, one for each show tile, comes out of its right side; in the second frame one square sits out of place``35%`(
         (s) => {
           const last = m.VGroup(parts[2]?.whole ?? m.VGroup(), ...(plugs[2] ?? []));
           // The engine draws over the column, so the column goes in behind its frame.

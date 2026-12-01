@@ -108,13 +108,13 @@ export default defineChapter({
         },
       ),
       say`Begin prepares it. Interpolate runs once for each frame, with the progress from zero to one. Finish sets the end state.`,
-      show`at the right, an amber progress bar appears with a first tick that marks begin, fills from zero to one in steps, one step for each frame, and a final tick marks finish``45%`(
+      show`at the right, an amber progress bar appears with a first tick that marks begin, fills from zero to one in steps, one step for each frame, and a final tick marks finish``35%`(
         (s) => {
           s.play(m.FadeIn(bar.group), m.FadeIn(frameName));
           s.play(m.Create(beginTick), m.FadeIn(beginName));
           s.wait();
-          // One play for each step: a FadeIn inside a Succession shows its object before its turn.
-          for (const x of steps) s.play(m.FadeIn(x), { rateFunc: m.linear });
+          // One play: a Succession introduces each step at its turn.
+          s.play(m.Succession(...steps.map((x) => m.FadeIn(x, { rateFunc: m.linear }))));
           s.play(m.Create(finishTick), m.FadeIn(finishName));
         },
       ),
@@ -137,7 +137,7 @@ export default defineChapter({
         },
       ),
       say`On begin, the morph builds a start state and a target state for every node of the tree, and gives both the same number of points.`,
-      show`each copy gets the same row of small point dots along its outline, and grey lines pair each start dot with its target dot``85%`(
+      show`each copy gets the same row of small point dots along its outline, and grey lines pair each start dot with its target dot``45%`(
         (s) => {
           s.wait();
           s.play(
@@ -148,7 +148,7 @@ export default defineChapter({
         },
       ),
       say`A fade in starts from a transparent copy and ends on the node as it is.`,
-      show`the pairing lines, the dots and the faint start copy leave; the target box empties to transparent, then the progress bar fills, and the box turns from transparent to solid at the target's place as the bar fills``25%`(
+      show`the pairing lines, the dots and the faint start copy leave; the target box empties to transparent, then the progress bar fills, and the box turns from transparent to solid at the target's place as the bar fills``55%`(
         (s) => {
           s.play(...[...pairs, ...startDots, ...targetDots, start.group, startName].map((x) => m.FadeOut(x)));
           // The target empties to its transparent start state, then fades in as the bar fills.
@@ -189,7 +189,7 @@ export default defineChapter({
         },
       ),
       say`The default, smooth, starts slow and ends slow, so the box eases in and out.`,
-      show`a dot runs along the S curve while the box moves from left to right, slow at both ends``25%`((s) => {
+      show`a dot runs along the S curve while the box moves from left to right, slow at both ends``60%`((s) => {
         s.play(m.FadeIn(runner));
         s.play(
           m.UpdateFromAlphaFunc(runner, (d, a) => d.moveTo(at(a, smooth(a))), { rateFunc: m.linear }),

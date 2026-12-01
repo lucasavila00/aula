@@ -115,7 +115,7 @@ export default defineChapter({
         },
       ),
       say`It never calls a move function.`,
-      show`as each show tile enters the engine box, its amber plug comes off and stays outside, in a small pile at the left of the box``45%`(
+      show`as each show tile enters the engine box, its amber plug comes off and stays outside, in a small pile at the left of the box``50%`(
         (s) => {
           const [show1, para2, say2, show2] = tiles.slice(2);
           const [plug1, plug2] = plugs;
@@ -137,7 +137,7 @@ export default defineChapter({
         sources: [ENGINE, "packages/aula/src/text.ts", "crates/aula-wasm/wit/engine.wit"],
       }),
       say`Out comes the chapter text: each paragraph, with its words and its notes.`,
-      show`a stack of teal paragraph blocks slides out of the bottom of the engine box``25%`((s) => {
+      show`a stack of teal paragraph blocks slides out of the bottom of the engine box``40%`((s) => {
         s.play(m.LaggedStart(...blocks.map((b) => m.FadeIn(b, { shift: m.mul(m.DOWN, 0.9) })), { lagRatio: 0.5 }));
         s.play(m.FadeIn(textName));
       }),
