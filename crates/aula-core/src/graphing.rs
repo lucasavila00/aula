@@ -4,7 +4,7 @@
 
 use crate::color::Color;
 use crate::geometry::{P, Vec2Ext};
-use crate::mobject::{Mob, Style};
+use crate::mobject::{Kind, Mob, Style};
 use crate::numbers::{Number, decimal_number};
 use crate::path::{Path, Subpath};
 use crate::shapes::line;
@@ -191,7 +191,7 @@ fn n2p(start: P, end: P, min: f64, max: f64, x: f64) -> P {
 /// Manim `NumberLine(x_range, ...)`: the line (its own path, from `min` to `max`), and its
 /// children: with `include_tip`, the tip at the end, then the ticks (a group) and the numbers
 /// (a group, empty without numbers). As in Manim's `add_tip`, the line stops at the base of
-/// the tip, and [`Mob::end`] is the tip point.
+/// the tip, and [`Mob::end`] is the tip point. The line is a [`Kind::Axis`], not an arrow.
 pub fn number_line(o: &NumberLineOpts) -> Mob {
     let [min, max, _] = o.x_range;
     let style =
@@ -206,6 +206,7 @@ pub fn number_line(o: &NumberLineOpts) -> Mob {
     let (start, end) = (nl.start(), nl.end());
     if o.include_tip && nl.add_tip(o.tip_height, o.tip_width, false) {
         nl.child(0).set_stroke_parts(Some(o.color), Some(o.stroke_width), None);
+        nl.node_mut().kind = Kind::Axis;
     }
     let ticks = Mob::group([]);
     if o.include_ticks {

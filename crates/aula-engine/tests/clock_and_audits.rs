@@ -6,7 +6,8 @@ use std::rc::Rc;
 use aula_core::anim::{animate, fade_in, fade_out};
 use aula_core::code::{Background, CodeOptions, Panel, code};
 use aula_core::color::WHITE;
-use aula_core::shapes::{ArrowOpts, arrow, rectangle};
+use aula_core::graphing::{NumberLineOpts, number_line};
+use aula_core::shapes::{ArrowOpts, arrow, line, rectangle};
 use aula_core::text::text;
 use aula_core::{Color, Mob};
 use aula_engine::narration::{Cue, Word};
@@ -300,6 +301,51 @@ fn overlap_and_crossings() {
     for w in ["text overlap: \"cash\" / \"debt\"", "arrow crosses text: \"bonds\""] {
         assert!(lines.iter().any(|l| l.ends_with(w)), "missing {w:?} in {lines:#?}");
     }
+}
+
+/// An axis of `Axes`: a number line from -2 to 2 with a tip and numbers, at `rotation`.
+fn axis(length: f64, rotation: f64) -> Mob {
+    number_line(&NumberLineOpts {
+        x_range: [-2.0, 2.0, 1.0],
+        length: Some(length),
+        unit_size: 1.0,
+        include_ticks: true,
+        tick_size: 0.1,
+        numbers_with_elongated_ticks: vec![],
+        longer_tick_multiple: 2.0,
+        exclude_origin_tick: true,
+        rotation,
+        stroke_width: 2.0,
+        color: WHITE,
+        include_tip: true,
+        tip_width: 0.35,
+        tip_height: 0.35,
+        include_numbers: true,
+        font_size: 24.0,
+        label_direction: [0.0, -1.0],
+        line_to_number_buff: 0.25,
+        num_decimal_places: 0,
+        numbers_to_exclude: vec![0.0],
+        numbers_to_include: None,
+    })
+}
+
+#[test]
+fn axes_are_not_arrows_but_a_line_with_a_tip_is() {
+    let tipped = line([-3.0, -3.0], [3.0, -3.0]);
+    assert!(tipped.add_tip(0.35, 0.35, false));
+    let lines = audit(vec![
+        axis(8.0, 0.0),
+        axis(4.0, std::f64::consts::FRAC_PI_2),
+        label("x", 21.0).move_to([3.0, 0.0]),
+        label("y", 21.0).move_to([0.0, 1.5]),
+        tipped,
+        label("bonds", 21.0).move_to([0.0, -3.0]),
+    ]);
+    let crossings: Vec<&String> =
+        lines.iter().filter(|l| l.contains("arrow crosses text")).collect();
+    assert_eq!(crossings.len(), 1, "{lines:#?}");
+    assert!(crossings[0].ends_with("arrow crosses text: \"bonds\""), "{lines:#?}");
 }
 
 /// A code block with a long line 1 and a short line 2 (no line numbers), centred on the origin.
