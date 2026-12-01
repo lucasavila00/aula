@@ -215,6 +215,21 @@ test("movement, rotation, numbers and updater animations end where Manim CE ends
   `);
 });
 
+test("UntypeWithCursor leaves the cursor on the stage, as Manim CE does (#329)", () => {
+  const lines = run((s, log) => {
+    const text = m.Text("II", { color: m.WHITE });
+    const cursor = m.Rectangle({ width: 0.05, height: 0.4, color: m.WHITE });
+    s.add(text, cursor);
+    s.play(m.UntypeWithCursor(text, cursor));
+    const stage = s.canvas().getFamily();
+    log(
+      `text ${String(stage.includes(text))}, cursor ${String(stage.includes(cursor))}, fill ${fix(cursor.getFillOpacity())}, stroke ${fix(cursor.getStrokeOpacity())}`,
+    );
+  });
+  // Manim CE 0.22.1 removes the text and keeps the cursor, with fill and stroke opacity 1.
+  expect(lines).toEqual(["text false, cursor true, fill 1.00, stroke 1.00"]);
+});
+
 test("creation and text animations show the parts as in Manim CE", () => {
   const lines = run((s, log) => {
     const word = m.Text("abc");
