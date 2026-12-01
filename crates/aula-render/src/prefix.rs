@@ -11,6 +11,7 @@ use aula_core::Color;
 use aula_core::anim::fade_in;
 use aula_core::color::WHITE;
 use aula_core::shapes::{circle, square};
+use aula_engine::chapter::FPS;
 use aula_engine::narration::{Cue, Word};
 use aula_engine::{
     Chapter, ChapterText, Diagnostic, Header, Narration, Options, Place, Theme, Timed,
@@ -19,7 +20,6 @@ use aula_lottie::{Recorder, Recording};
 
 use crate::Player;
 
-const FPS: f64 = 15.0;
 const RATE: i64 = 1000;
 
 fn theme() -> Theme {
@@ -112,13 +112,13 @@ fn text() -> ChapterText {
 /// The Lottie of chapter 1 drawn against its first `k` cues, and the narrated end in frames.
 fn lottie(k: usize) -> Result<(Vec<u8>, usize), Diagnostic> {
     let recording = Rc::new(RefCell::new(Recording::default()));
-    let options = Options { fps: FPS, lint: false, text: Some(text()) };
+    let options = Options { lint: false, text: Some(text()) };
     let sink = Box::new(Recorder(recording.clone()));
     let mut c = Chapter::new(&meta(k), 1, 2, theme(), options, Some(sink));
     let narrated = c.narrated_paragraphs();
     write(&mut c, narrated, true)?;
     let end = (c.chapter_seconds() * FPS).round() as usize;
-    let json = recording.borrow().lottie("prefix", FPS, [0.0, 0.0, 0.0]);
+    let json = recording.borrow().lottie("prefix", [0.0, 0.0, 0.0]);
     Ok((serde_json::to_vec(&json).unwrap(), end))
 }
 

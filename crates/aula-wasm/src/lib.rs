@@ -913,6 +913,9 @@ impl Guest for Component {
     fn render_diagnostic(d: Diagnostic) -> String {
         convert::from_wit(d).render()
     }
+    fn fps() -> f64 {
+        aula_engine::chapter::FPS
+    }
 }
 
 /// The Mobject that `call-redraw` handed back (an empty group when it threw).
