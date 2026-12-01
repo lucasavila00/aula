@@ -1,10 +1,13 @@
-// Bundles TypeScript modules of a workspace with esbuild (WebAssembly): from one entry module, it
-// follows the imports through the `tree` (the files of the workspace), strips the types, and
-// writes one ES module with its source map and the list of the files it read. The web app runs
-// it in the page on a folder or a zip; `aula bundle` runs it on the disk to find the files of a
-// project zip. `@beff/aula`, `@beff/aula-method` and the kit stay external: the import map
-// (`imports`) gives each of them the URL of its module, so every bundle shares one engine and
-// one kit.
+// Bundles TypeScript modules with esbuild (WebAssembly): from one entry module, it follows the
+// imports through the `tree` (the files of a workspace, or of one project folder), strips the
+// types, and writes one ES module with its source map and the list of the files it read. The web
+// app runs it in the page on a folder or a zip; `aula bundle` runs it on the disk to find the
+// files of a project zip. `@beff/aula` and `@beff/aula-method` stay external: the import map
+// (`imports`) gives each of them the URL of its module, so every bundle shares one engine. A kit
+// is a package like any other: the bundle has it.
+//
+// `projectModules` finds the projects of a tree, as the CLI finds them on the disk: the tree is
+// one project folder (it has `index.ts`), or a workspace (each `projects/<folder>/index.ts`).
 //
 // esbuild strips types a little more permissively than Node's type stripping (it accepts
 // enums and parameter properties, for example). The CLI under Node, and CI, stay the
@@ -81,9 +84,11 @@ function treePlugin(tree: Tree, imports: ImportMap): Plugin {
         // esbuild names some entry points with a leading "./".
         if (args.kind === "entry-point") return { path: join("", args.path) ?? args.path, namespace: "tree" };
         if (!args.path.startsWith("./") && !args.path.startsWith("../")) {
-          const found = await resolveBare(tree, args.path, args.importer);
+          const found = await resolvePackage(tree, args.path, args.importer);
           if (found !== null) return { path: found, namespace: "tree" };
-          return { errors: [{ text: `cannot find the package "${args.path}" in node_modules` }] };
+          return {
+            errors: [{ text: `cannot find the package "${args.path}" in node_modules or the workspace packages` }],
+          };
         }
         const path = join(dirname(args.importer), args.path);
         if (path === null) return { errors: [{ text: `"${args.path}" is outside the folder you opened` }] };
@@ -238,15 +243,29 @@ async function workspaceFolders(tree: Tree): Promise<string[]> {
   return folders;
 }
 
-/** The module file of the package `name` in the workspace: under `node_modules`, else among
- * the workspace packages. */
-export async function resolvePackage(tree: Tree, name: string): Promise<string> {
-  const installed = await resolveBare(tree, name, "package.json");
+/** The module of the bare `specifier` imported by `importer`: under `node_modules`, else among
+ * the workspace packages (a folder that a browser opens has no links to them); null when no
+ * package has that name. */
+export async function resolvePackage(tree: Tree, specifier: string, importer: string): Promise<string | null> {
+  const installed = await resolveBare(tree, specifier, importer);
   if (installed !== null) return installed;
+  const { name, subpath } = packageOf(specifier);
   for (const folder of await workspaceFolders(tree)) {
     if (manifest(`${folder}/package.json`, await tree.read(`${folder}/package.json`))?.name !== name) continue;
-    const found = await packageModule(tree, folder, ".");
-    if (found !== null) return found;
+    return packageModule(tree, folder, subpath);
   }
-  throw new Error(`cannot find the package "${name}" in node_modules or the workspace packages`);
+  return null;
+}
+
+/** The project modules of `tree`, by paths from its root: `index.ts` when the tree is one
+ * project folder (a project zip), else each `projects/<folder>/index.ts` of a workspace, in the
+ * order of the folder names. */
+export async function projectModules(tree: Tree): Promise<string[]> {
+  if ((await tree.read("index.ts")) !== null) return ["index.ts"];
+  const modules: string[] = [];
+  for (const name of (await tree.list("projects")).toSorted()) {
+    const module = `projects/${name}/index.ts`;
+    if ((await tree.read(module)) !== null) modules.push(module);
+  }
+  return modules;
 }

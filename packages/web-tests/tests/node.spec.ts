@@ -85,7 +85,7 @@ test("the workspace's files: only inside it, no hidden files", async ({ request 
   expect((await request.get("/files/package.json")).status()).toBe(200);
   expect((await request.get("/files/.git/config")).status()).toBe(404);
   expect((await request.get("/files/..%2Fsecret")).status()).toBe(404);
-  const listing: { folders: string[] } = await (await request.get("/folders/examples")).json();
+  const listing: { folders: string[] } = await (await request.get("/folders/projects")).json();
   expect(listing.folders).toContain("two-columns");
 });
 
@@ -135,7 +135,7 @@ test("settings: the default narrator is this server", async () => {
 });
 
 // The chapter of the first example's chapter 1, and the kit's palette (a linked workspace package).
-const CHAPTER = new URL("../../../examples/two-columns/a-bank-in-two-columns.ts", import.meta.url);
+const CHAPTER = new URL("../../../examples/projects/two-columns/a-bank-in-two-columns.ts", import.meta.url);
 const PALETTE = new URL("../../../kit/palette.ts", import.meta.url);
 
 /** Replaces `from` with `to` in `file`; returns the old text. */

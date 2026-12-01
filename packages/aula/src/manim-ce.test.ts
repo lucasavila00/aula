@@ -59,15 +59,25 @@ function signatures(t: ts.Type): readonly ts.Signature[] {
   return [...t.getCallSignatures(), ...t.getConstructSignatures()];
 }
 
-/** True when some signature has a parameter `name`, or a parameter type with property `name`. */
-function hasOption(t: ts.Type, name: string): boolean {
+/** CE parameter names that JavaScript reserves: the parameter at the same place covers them. */
+const reserved = new Set(["function", "class", "default", "in", "new", "delete", "import", "export"]);
+
+/** The object types of a parameter: its type without undefined, the members of a union, and
+ * the items of a rest parameter. Arrays and tuples (points) are not option objects. */
+function optionTypes(p: ts.Symbol): ts.Type[] {
+  let pt = checker.getNonNullableType(checker.getTypeOfSymbol(p));
+  if (checker.isArrayType(pt)) pt = checker.getIndexTypeOfType(pt, ts.IndexKind.Number) ?? pt;
+  const parts = pt.isUnion() ? pt.types : [pt];
+  return parts.filter((x) => !checker.isArrayType(x) && !checker.isTupleType(x));
+}
+
+/** True when some signature has a parameter `name`, or a parameter type with property `name`.
+ * A reserved word at place `index` of the CE options is covered by a parameter at that place. */
+function hasOption(t: ts.Type, name: string, index: number): boolean {
   return signatures(t).some((sig) =>
-    sig.parameters.some((p) => {
-      if (p.name === name) return true;
-      const pt = checker.getNonNullableType(checker.getTypeOfSymbol(p));
-      const parts = pt.isUnion() ? pt.types : [pt];
-      return parts.some((x) => x.getProperty(name) !== undefined);
-    }),
+    reserved.has(name)
+      ? sig.parameters.length > index
+      : sig.parameters.some((p) => p.name === name || optionTypes(p).some((x) => x.getProperty(name) !== undefined)),
   );
 }
 
@@ -93,8 +103,8 @@ function missing(): string[] {
       continue;
     }
     const t = typeOf(symbol);
-    for (const o of e.options ?? []) {
-      if (!skip.has(`${e.name}(${o})`) && !hasOption(t, o)) out.push(`${e.name}(${o})`);
+    for (const [i, o] of (e.options ?? []).entries()) {
+      if (!skip.has(`${e.name}(${o})`) && !hasOption(t, o, i)) out.push(`${e.name}(${o})`);
     }
     const owners = e.kind === "namespace" ? [t] : instances(t);
     for (const member of e.members ?? []) {
@@ -105,8 +115,8 @@ function missing(): string[] {
         out.push(key);
         continue;
       }
-      for (const o of member.options ?? []) {
-        if (!skip.has(`${key}(${o})`) && !hasOption(mt, o)) out.push(`${key}(${o})`);
+      for (const [i, o] of (member.options ?? []).entries()) {
+        if (!skip.has(`${key}(${o})`) && !hasOption(mt, o, i)) out.push(`${key}(${o})`);
       }
     }
   }

@@ -62,7 +62,7 @@ aula draws these for every video. A chapter does not draw them.
 - Each chapter starts with its chapter card: the `heading` of `defineChapter` and the chapter number, such as `01 / 05`.
 - After the card, the heading and the number dock at the top-left, and stay there while the chapter plays. Keep the picture below them.
 
-The `theme` of the workspace gives their colours and text sizes. aula gives their layout. Refer to [Kits](./kits.md#themes).
+The `theme` of the project gives their colours and text sizes. aula gives their layout. Refer to [Kits](./kits.md#themes).
 
 ## The calls
 

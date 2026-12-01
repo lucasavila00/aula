@@ -4,28 +4,13 @@
 
 import parse from "../generated/parser.js";
 
-import type { Theme } from "@beff/aula/text";
 import type { KokoroTokenizer } from "@beff/aula-narration";
 import type { DiagnosticJson } from "./problems.ts";
 import type { SpeakRequest } from "./web/types.ts";
 
-/** The "aula" field of a workspace's package.json; paths relative to that folder. */
-interface AulaConfig {
-  /** The entry module: its default export lists the projects, or is one project. */
-  entry: string;
-  /** The module (specifier, resolved from this folder) whose `theme` export styles the chrome. */
-  theme: string;
-}
-
-/** The theme module of a workspace: its `theme` export. */
-export interface ThemeModule {
-  theme: Theme;
-}
-
-/** The part of a package.json that aula reads: the workspace's "aula" field, and how a
- * package names its module and its workspace packages (the web app's bundler). */
+/** The part of a package.json that aula reads: how a package names its module and its
+ * workspace packages (the bundler of the web app and of `aula bundle`). */
 export interface PackageJson {
-  aula?: AulaConfig;
   name?: string;
   exports?: unknown;
   module?: string;
@@ -90,7 +75,6 @@ export interface CheckDocument {
 export const Parsers = parse.buildParsers<{
   PackageJson: PackageJson;
   NarrationMeta: NarrationMeta;
-  ThemeModule: ThemeModule;
   KokoroTokenizer: KokoroTokenizer;
   MlxAnswer: MlxAnswer;
   SpeakRequest: SpeakRequest;

@@ -11,7 +11,7 @@ const CHAPTERS = "docs/agents/chapters.md";
 const RUNNER = "packages/aula-cli/src/runner.ts";
 const PROJECT = "packages/aula-cli/src/project.ts";
 
-/** The defineChapter call of examples/first-video-draft/double-the-side.ts, shortened. Its line
+/** The defineChapter call of examples/projects/first-video-draft/double-the-side.ts, shortened. Its line
  * numbers start at the line of the call. */
 const EXCERPT = [
   "export default defineChapter({",
@@ -84,13 +84,13 @@ export default defineChapter({
     rust.group.shift(m.sub([4.3, -2.75], rust.frame.getCenter()));
     const toVideo = arrow([panel.right() + 0.05, -0.4], [video.left() - 0.05, -0.4]);
 
-    // Paragraph 2: the project box inside the entry box, and the Node box that imports it.
+    // Paragraph 2: the project box inside the projects box, and the Node box that imports it.
     const project = box("project", GREY, { width: 3.4, height: 2.9, fill: 0 });
     project.frame.moveTo([1.4, -1.0]);
     project.name.nextTo(project.frame, m.UP, { buff: 0.12 });
     const chapters = [0, 1, 2].map((i) => chapterTile([1.4, -0.2 - i * 0.8]));
     const chapterFrames = chapters.map((c) => c.submobjects[0] ?? c);
-    const entry = box("entry", GREY, { width: 4.4, height: 4.2, fill: 0 });
+    const entry = box("projects", GREY, { width: 4.4, height: 4.2, fill: 0 });
     entry.frame.moveTo([1.4, -0.75]);
     entry.name.nextTo(entry.frame, m.UP, { buff: 0.12 });
     const pkgFrame = m
@@ -98,8 +98,8 @@ export default defineChapter({
       .setStroke(GREY, { width: 2.5 })
       .setFill(GREY, { opacity: 0.25 })
       .moveTo([5.2, 2.0]);
-    const pkg = m.VGroup(pkgFrame, label("package.json", INK, 20).moveTo([5.2, 2.0]));
-    const pkgArrow = arrow([5.2, 1.66], [entry.frame.right() + 0.05, 0.7]);
+    const pkg = m.VGroup(pkgFrame, label("index.ts", INK, 20).moveTo([5.2, 2.0]));
+    const pkgArrow = arrow([5.2, 1.66], [project.frame.right() + 0.05, 0.2]);
     const node = box("Node", HOST, { width: 1.8, height: 1.3, fill: 0.35 });
     node.frame.moveTo([-3.6, -0.75]);
     node.name.nextTo(node.frame, m.UP, { buff: 0.12 });
@@ -142,7 +142,7 @@ export default defineChapter({
         s.play(m.FadeIn(rust.group, { shift: m.mul(m.UP, 0.2) }), { runTime: 0.8 });
       }),
 
-      paragraph`the command line tool finds every chapter by importing one entry module.`({
+      paragraph`the command line tool finds every chapter by importing the index module of each project folder.`({
         sources: [RUNNER, PROJECT, "docs/agents/getting-started.md"],
       }),
       say`A project module lists its chapters in order.`,
@@ -159,16 +159,16 @@ export default defineChapter({
           );
         },
       ),
-      say`An entry module lists the projects, and the aula field of package dot json names the entry module.`,
-      show`the project box sits inside a larger entry box, and a small package.json tile points an arrow at the entry box`(
+      say`A project is one folder of the projects folder, and the file index dot t s of that folder is the project module.`,
+      show`the project box sits inside a larger projects box, and a small index.ts tile points an arrow at the project box`(
         (s) => {
           s.play(m.Create(entry.frame), m.FadeIn(entry.name), { runTime: 0.9 });
           s.play(m.FadeIn(pkg, { shift: m.mul(m.DOWN, 0.2) }), { runTime: 0.6 });
           s.play(m.GrowArrow(pkgArrow), { runTime: 0.6 });
         },
       ),
-      say`To find the chapters, the command line tool imports that entry module, and with it every module that it imports.`,
-      show`a blue Node box at the left sends an arrow into the entry box; the project box, then each chapter tile, turns from outline to solid in import order`(
+      say`To find the chapters, the command line tool imports each project module, and with it every module that it imports.`,
+      show`a blue Node box at the left sends an arrow into the projects box; the project box, then each chapter tile, turns from outline to solid in import order`(
         (s) => {
           s.play(m.FadeIn(node.group), { runTime: 0.6 });
           s.play(m.GrowArrow(nodeArrow), { runTime: 0.8 });

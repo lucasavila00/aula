@@ -9,8 +9,8 @@ interface Video {
   title: string;
 }
 
-/** videos/index.json: the videos, in the order of projects/index.ts. Our own build writes it
- * (bundle-videos.ts), so the page reads it as this type, with no validation. */
+/** videos/index.json: the videos, in the order of the folder names of projects/. Our own build
+ * writes it (bundle-videos.ts), so the page reads it as this type, with no validation. */
 export interface VideoList {
   videos: Video[];
 }
