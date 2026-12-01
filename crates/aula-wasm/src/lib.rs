@@ -31,8 +31,8 @@ mod bindings {
 
 use bindings::aula::engine::types::Diagnostic;
 use bindings::exports::aula::engine::engine::{
-    AnimationBorrow, CircumscribeFrame, CircumscribeSettings, CodeSettings,
-    FlashSettings, Glyph, Guest, GuestAnimation, Mismatches, Rate, RateName, TextSettings,
+    AnimationBorrow, CircumscribeFrame, CircumscribeSettings, CodeSettings, FlashSettings, Glyph,
+    Guest, GuestAnimation, Mismatches, Rate, RateName, TextSettings,
 };
 
 pub(crate) use convert::err;

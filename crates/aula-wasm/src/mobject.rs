@@ -8,9 +8,9 @@ use aula_core::{Color, Mob, P, motion};
 use crate::bindings::aula::engine::host;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{
-    Animation, ArrowOptions, CapStyle, CodeBackground, CodeSettings, CodeStyle,
-    EngineConstants, Glyph, GuestMobject, GuestTracker, JointType, Mobject, MobjectBorrow,
-    NumberLineSettings, NumberSettings, TextSettings,
+    Animation, ArrowOptions, CapStyle, CodeBackground, CodeSettings, CodeStyle, EngineConstants,
+    Glyph, GuestMobject, GuestTracker, JointType, Mobject, MobjectBorrow, NumberLineSettings,
+    NumberSettings, TextSettings,
 };
 use crate::{AnimationRes, Callback, color, err, hex, num, pt, pts, run, threw};
 
