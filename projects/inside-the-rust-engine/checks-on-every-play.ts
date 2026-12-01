@@ -2,7 +2,7 @@ import { defineChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { FAINT, GREY, INK, RED, label } from "./parts.ts";
+import { FAINT, GREY, INK, RED, VALUE, label } from "./parts.ts";
 
 const AUDIT = "crates/aula-engine/src/audit.rs";
 const CHAPTER = "crates/aula-engine/src/chapter.rs";
@@ -73,11 +73,14 @@ export default defineChapter({
     let small: m.Mobject = m.VGroup();
     const start: m.Point = [-2.0, -1.9];
     const pointer = m.Arrow(start, [-0.6, -0.9], { buff: 0 }).setColor(INK);
-    const across = m.Arrow(start, [2.6, -1.0], { buff: 0 }).setColor(INK);
+    const across = m.Arrow([-0.2, -1.6], [1.5, -1.0], { buff: 0 }).setColor(INK);
 
     // Paragraph 2: the brief text and its time bar.
     const minimum = m.Rectangle({ width: 1.5, height: 0.16 }).setStroke(GREY, { width: 2 });
-    const shown = m.Rectangle({ width: 0.9, height: 0.16 }).setStroke(RED, { width: 0 }).setFill(RED, { opacity: 1 });
+    const shown = m
+      .Rectangle({ width: 0.9, height: 0.16 })
+      .setStroke(VALUE, { width: 0 })
+      .setFill(VALUE, { opacity: 1 });
     const minName = label("1.5 s", GREY, 18);
 
     // Paragraph 3: the file and line tag.
@@ -209,7 +212,7 @@ export default defineChapter({
         },
       ),
       say`A text that leaves the screen in less than one and a half seconds is too brief to read.`,
-      show`the arrow swings back, the third box goes back to grey and its bar turns back into its label; a grey bar marks one and a half seconds; a new short text bar appears and fades out while a red bar under it fills, and the red bar stops short of the grey mark`(
+      show`the arrow swings back, the third box goes back to grey and its bar turns back into its label; a grey bar marks one and a half seconds; a new short text bar appears and fades out while an amber bar under it fills; the amber bar stops short of the grey mark and turns red`(
         (s) => {
           s.play(mark(cash, false), m.Transform(pointer, m.Arrow(start, [-0.6, -0.9], { buff: 0 }).setColor(INK)), {
             runTime: 0.5,
@@ -235,6 +238,7 @@ export default defineChapter({
             ),
             m.GrowFromEdge(shown, m.LEFT, { runTime: 0.9, rateFunc: m.linear }),
           );
+          s.play(shown.animate.setFill(RED, { opacity: 1 }), { runTime: 0.4 });
         },
       ),
 
