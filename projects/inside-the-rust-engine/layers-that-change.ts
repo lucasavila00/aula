@@ -28,7 +28,7 @@ export default defineChapter({
       say`When a change only moves or scales the outline, the path stays fixed, and the layer gets position and scale keyframes.`,
       show`the box slides right in the strip; its lane keeps one path icon, and an amber position keyframe dot appears on each frame of the slide`,
       say`Any other change keyframes the path itself.`,
-      show`the box bends into a new outline; in its lane, a second path icon appears at that frame`,
+      show`the box bends into a new outline over several frames; in its lane, an amber path keyframe appears on each frame of the bend`,
 
       paragraph`text is already glyph outlines, so the Lottie file holds only paths and colours.`({
         sources: [LOTTIE, TEXT],

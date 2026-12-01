@@ -2,7 +2,7 @@ import { defineChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { FAINT, GREY, INK, VALUE, code, edge, label, picture, stripFrame, treeNode } from "./parts.ts";
+import { FAINT, GREY, INK, code, edge, label, picture, stripFrame, treeNode } from "./parts.ts";
 
 const CORE = "crates/aula-core/src/lib.rs";
 const MOBJECT = "crates/aula-core/src/mobject.rs";
@@ -13,13 +13,13 @@ const SIBLING = "projects/from-chapter-module-to-video/index.ts";
 /** The struct line of crates/aula-core/src/mobject.rs. */
 const MOB = "pub struct Mob(Rc<RefCell<Node>>);";
 
-/** A small handle tag: a name in an amber outline. */
+/** A small handle tag: a name in a grey outline. */
 function handleTag(name: string, center: m.Point): m.Mobject {
   const words = label(name, INK, 20);
   const frame = m
     .RoundedRectangle({ width: 0.62, height: 0.44, cornerRadius: 0.06 })
-    .setStroke(VALUE, { width: 2.5 })
-    .setFill(VALUE, { opacity: 0.2 })
+    .setStroke(INK, { width: 2.5 })
+    .setFill(GREY, { opacity: 0.5 })
     .moveTo(center);
   return m.VGroup(frame, words.moveTo(center));
 }
@@ -67,7 +67,7 @@ export default defineChapter({
     const a = handleTag("a", [-6.2, 2.2]);
     const b = handleTag("b", [-6.2, 1.2]);
     const pointers = [a, b].map((t) =>
-      m.Arrow([t.right(), t.getCenter()[1]], [group.left(), group.getCenter()[1]], { buff: 0.06 }).setColor(VALUE),
+      m.Arrow([t.right(), t.getCenter()[1]], [group.left(), group.getCenter()[1]], { buff: 0.06 }).setColor(INK),
     );
     const copyGroup = treeNode("group", [0.3, 1.7]);
     const copyBox = treeNode("box", [-0.6, 0.5], 1.0);
@@ -123,7 +123,7 @@ export default defineChapter({
         sources: [MOBJECT],
       }),
       say`In Rust, a Mob is a shared handle to one node.`,
-      show`a code panel with the Mob struct appears at the top right, and one amber handle tag, a, at the left points a line into the group node`(
+      show`a code panel with the Mob struct appears at the top right, and one grey handle tag, a, at the left points a line into the group node`(
         (s) => {
           s.play(
             ...[slotLine, ...slots, ...letters.flatMap((l) => [l.frame, l.outline, l.line])].map((x) => m.FadeOut(x)),
@@ -134,11 +134,11 @@ export default defineChapter({
         },
       ),
       say`Clone the handle, and both names change the same node.`,
-      show`a second tag, b, points a line into the same group node; a change made through b turns the group node amber, and a's line ends on that same amber node`(
+      show`a second tag, b, points a line into the same group node; a change made through b thickens the group node's outline, and a's line ends on that same thick outline`(
         (s) => {
           s.play(m.FadeIn(b), m.GrowArrow(pointers[1] ?? b), { runTime: 0.8 });
           const frame = group.submobjects[0] ?? group;
-          s.play(frame.animate.setStroke(VALUE, { width: 3 }).setFill(VALUE, { opacity: 0.35 }), { runTime: 0.8 });
+          s.play(frame.animate.setStroke(INK, { width: 7 }), { runTime: 0.8 });
         },
       ),
       say`Copy makes a new tree.`,
@@ -153,7 +153,7 @@ export default defineChapter({
           group.animate.shift([0.3, 0]),
           ...pointers.map((p, i) => {
             const tag = i === 0 ? a : b;
-            return m.Transform(p, m.Arrow([tag.right(), tag.getCenter()[1]], end, { buff: 0.06 }).setColor(VALUE));
+            return m.Transform(p, m.Arrow([tag.right(), tag.getCenter()[1]], end, { buff: 0.06 }).setColor(INK));
           }),
           pic.group.animate.shift([1.2, 0]),
           { runTime: 1.2 },
@@ -162,14 +162,16 @@ export default defineChapter({
 
       paragraph`the stage is the list of top-level nodes, in drawing order.`({ sources: [ANIM] }),
       say`The stage is the list of the top-level nodes, in the order that they are drawn.`,
-      show`the code panel leaves; a grey stage bar appears under the tree with two slots, group then arrow, left to right; in the picture, a white arrow is drawn over the teal box, on top, because its slot is later`(
+      show`the code panel leaves; a second top-level node, arrow, appears beside the group node; a grey stage bar appears under the tree with two slots, group then arrow, left to right; in the picture, a white arrow is drawn over the teal box, on top, because its slot is later`(
         (s) => {
-          s.play(m.FadeOut(panel), { runTime: 0.4 });
+          const arrowNode = treeNode("arrow", [-1.3, 1.7]);
+          s.play(m.FadeOut(panel), m.FadeIn(arrowNode, { shift: m.mul(m.LEFT, 0.3) }), { runTime: 0.6 });
           s.play(m.Create(stageBar), m.FadeIn(stageName), { runTime: 0.6 });
           const first = treeNode("group", [-4.6, -1.25], 1.4);
           const second = treeNode("arrow", [-2.6, -1.25], 1.4);
-          s.play(m.TransformFromCopy(group, first), { runTime: 0.7 });
-          s.play(m.FadeIn(second, { shift: m.mul(m.DOWN, 0.2) }), m.GrowArrow(pointer), { runTime: 0.8 });
+          s.play(m.TransformFromCopy(group, first), { runTime: 0.6 });
+          s.play(m.TransformFromCopy(arrowNode, second), { runTime: 0.6 });
+          s.play(m.GrowArrow(pointer), { runTime: 0.7 });
         },
       ),
     ];
