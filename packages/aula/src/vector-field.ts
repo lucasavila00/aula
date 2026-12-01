@@ -24,7 +24,7 @@ import { AnimationGroup, Create, Succession, UpdateFromAlphaFunc } from "./anima
 import { BLUE_E, GREEN, RED } from "./colors-palette.ts";
 import { type ParsableManimColor, colorToRgb, colorToRgba, interpolateColor, rgbToColor } from "./colors.ts";
 import { partialPoints } from "./curves.ts";
-import { engine } from "./generated/aula.js";
+import { engine } from "./load.ts";
 import { type ArrowSettings, Vector } from "./geometry.ts";
 import { YELLOW } from "./engine.ts";
 import { sigmoid } from "./utils.ts";

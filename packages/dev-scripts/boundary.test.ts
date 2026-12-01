@@ -6,8 +6,9 @@
 //   where it lands. Tooling may import any package, and no other package imports tooling;
 // - no hand-written TypeScript type or interface mirrors a WIT type: the engine-facing types
 //   come only from the jco output of crates/aula-wasm/wit/engine.wit. A type that names a class
-//   of its file is a wrapper, not a mirror.
-import { execFileSync } from "node:child_process";
+//   of its file is a wrapper, not a mirror;
+// - an import of a core package does no async work: no top-level await in its module graph.
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -203,5 +204,35 @@ test("no hand-written type mirrors a WIT type", () => {
       if (names.has(name)) bad.push(`${file}: ${name}`);
     }
   }
+  expect(bad).toEqual([]);
+});
+
+/** The module entries of a package: the `.ts` files of the `exports` of its package.json. */
+function entries(folder: string): string[] {
+  const manifest: unknown = JSON.parse(readFileSync(path.join(ROOT, folder, "package.json"), "utf8"));
+  const exported: unknown = typeof manifest === "object" && manifest !== null ? Reflect.get(manifest, "exports") : {};
+  return Object.values(typeof exported === "object" && exported !== null ? exported : {})
+    .filter((file): file is string => typeof file === "string" && file.endsWith(".ts"))
+    .map((file) => path.join(folder, file));
+}
+
+test("an import of a core package does no async work: no top-level await", () => {
+  // A module worker adds its `message` listener when its imports are done. A top-level await
+  // under them (the engine's WebAssembly, #384) holds the worker, and the worker loses the
+  // first request. Node's require() of an ES module fails on a top-level await anywhere in its
+  // module graph (ERR_REQUIRE_ASYNC_MODULE). The engine and any other wasm load on their first
+  // use instead.
+  const core = Object.keys(LAYERS).filter((folder) => LAYERS[folder] === "core");
+  const files = core.flatMap(entries);
+  expect(files).toContain("packages/aula/src/index.ts");
+  expect(files).toContain("packages/aula-narration/src/index.ts");
+  const bad = files.flatMap((file) => {
+    const run = spawnSync(process.execPath, ["-e", "require(process.argv[1])", path.join(ROOT, file)], {
+      cwd: ROOT,
+      encoding: "utf8",
+    });
+    if (run.status === 0) return [];
+    return [`${file}: ${run.stderr.split("\n").find((line) => line.includes("Error")) ?? run.stderr}`];
+  });
   expect(bad).toEqual([]);
 });
