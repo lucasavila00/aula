@@ -51,7 +51,7 @@ impl Chapter {
     pub(crate) fn record_screen(&mut self, texts: &[&Mob]) {
         let Some(index) = self.written.paragraphs.len().checked_sub(1) else { return };
         let chrome: Vec<usize> =
-            self.header.iter().flat_map(|m| m.family()).map(|m| m.id()).collect();
+            self.chrome.iter().flat_map(|m| m.family()).map(|m| m.id()).collect();
         let dashed: Vec<Mob> = self
             .stage
             .family()

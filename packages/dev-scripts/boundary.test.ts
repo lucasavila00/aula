@@ -30,6 +30,7 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   "packages/aula": "core",
   "packages/aula-narration": "core",
   "packages/aula-bundle": "core",
+  "packages/aula-std": "core",
   "packages/aula-method": "userspace",
   "packages/example-kit": "userspace",
   projects: "userspace",
