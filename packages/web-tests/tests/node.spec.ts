@@ -125,9 +125,10 @@ test("the status line names the narrator's start, then each cue", async ({ brows
   await other.goto("/");
   await other.locator("nav ul button", { hasText: title }).first().click();
   const status = other.locator(".statusbar");
-  // Until the server's first answer, the narrator starts.
+  // The page times every cue with POST /time first (the real server). Then, until the first
+  // answer of POST /speak, the narrator starts.
   await expect(status).toHaveText(/^Narrating chapter 1 of \d+: starting the narrator on this computer$/, {
-    timeout: 60_000,
+    timeout: 3 * 60_000,
   });
   await expect.poll(() => held.length).toBe(1);
   held.shift()?.();
