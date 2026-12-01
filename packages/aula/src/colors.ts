@@ -255,7 +255,10 @@ ManimColor.parse = (color: ParsableManimColor, alpha = 1): ManimColorObject => M
 /** A ManimColor as a type. */
 export type ManimColor = ManimColorObject;
 /** Manim's `RGBA`: another name of `ManimColor`. */
-export const RGBA = ManimColor;
+export const RGBA: typeof ManimColor = Object.assign(
+  (value?: ParsableManimColor, alpha = 1): ManimColorObject => ManimColor(value, alpha),
+  ManimColor,
+);
 export type RGBA = ManimColorObject;
 
 /** A ManimColor that keeps hue, saturation and value (Manim `HSV`). */

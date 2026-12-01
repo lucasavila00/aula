@@ -43,6 +43,7 @@ test("ManimColor parses as CE does and converts", () => {
     m.ManimColor.fromHsl([2 / 3, 1, 0.5]).toHex(),
     String(c),
     c.equals(m.ManimColor("#FF0000")),
+    m.RGBA.fromHex("#00F").toHex(),
   ]).toMatchInlineSnapshot(`
     [
       "#FF0000",
@@ -89,6 +90,7 @@ test("ManimColor parses as CE does and converts", () => {
       "#0000FF",
       "#FF0000",
       true,
+      "#0000FF",
     ]
   `);
   expect(() => m.ManimColor("no such colour")).toThrow('no colour is named "no such colour"');
