@@ -1,6 +1,6 @@
 ---
 "@beff/aula": minor
-"@beff/aula-narration": minor
+"@beff/aula-cli": minor
 ---
 
 A `show` between `paragraph()` and the first `say` of that paragraph is an error: a move starts on the first word of the `say` above it, so put the `show` below the first `say`. `check`, `lint` and `render` stop on it. A move's `say` in the chapter text is an index, not an option.

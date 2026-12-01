@@ -50,12 +50,26 @@ jobs:
       - run: pnpm test
       # Every chapter of every project and example runs, with every check and no frames.
       - run: for folder in projects/*/ examples/*/; do [ ! -f "$folder/index.ts" ] || pnpm aula check "$folder"; done
-      - name: Pack the npm packages
+      # The three npm packages, and the CLI from its tarball in an empty folder: an example with
+      # its kit runs `aula check` there, without the workspace.
+      - name: Pack the npm packages and check an example from the install
         run: |
           pnpm --filter @beff/aula build
-          pnpm --filter @beff/aula-narration build
           pnpm --filter @beff/aula-cli build
           pnpm --filter @beff/aula-method build
+          for package in aula aula-cli aula-method; do
+            pnpm --dir "packages/$package" pack --out "$RUNNER_TEMP/$package.tgz"
+          done
+          ls -l "$RUNNER_TEMP"/*.tgz
+          install="$RUNNER_TEMP/install"
+          mkdir "$install"
+          cp -r examples/first-video packages/example-kit "$install/"
+          cd "$install"
+          echo '{ "private": true, "type": "module" }' > package.json
+          # The kit is a plain folder here: its workspace dependency comes from the install.
+          (cd example-kit && npm pkg delete dependencies)
+          npm install "$RUNNER_TEMP/aula.tgz" "$RUNNER_TEMP/aula-cli.tgz" "$RUNNER_TEMP/aula-method.tgz" ./example-kit
+          npx aula check first-video
 
   # The web player in Chromium, against the Node server: one build of an example.
   web:

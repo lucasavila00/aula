@@ -1,6 +1,4 @@
 ---
-"@beff/aula-bundle": minor
-"@beff/aula-narration": minor
 "@beff/aula-cli": minor
 "@beff/aula": patch
 "@beff/aula-method": patch

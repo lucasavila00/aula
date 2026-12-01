@@ -1,6 +1,5 @@
 ---
 "@beff/aula": minor
-"@beff/aula-narration": minor
 "@beff/aula-cli": minor
 ---
 

@@ -1,7 +1,6 @@
 ---
 "@beff/aula": minor
 "@beff/aula-cli": minor
-"@beff/aula-narration": minor
 ---
 
 The project is renamed to aula. The old name is lonim (packages `@beff/lonim`, `@beff/lonim-cli` and `@beff/lonim-narration`, and the command `lonim`). There are no aliases.

@@ -132,6 +132,13 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
+      esbuild-wasm:
+        specifier: ^0.28.2
+        version: 0.28.2
+      onnxruntime-node:
+        specifier: ^1.31.1
+        version: 1.31.1
+    devDependencies:
       '@beff/aula-bundle':
         specifier: workspace:*
         version: link:../aula-bundle
@@ -144,15 +151,9 @@ importers:
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36
-      esbuild-wasm:
-        specifier: ^0.28.2
-        version: 0.28.2
       fflate:
         specifier: ^0.8.3
         version: 0.8.3
-      onnxruntime-node:
-        specifier: ^1.31.1
-        version: 1.31.1
       phonemizer:
         specifier: ^1.2.1
         version: 1.2.1

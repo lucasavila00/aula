@@ -25,6 +25,7 @@ import {
 } from "@beff/aula-narration";
 
 import type { FsCapability, KokoroLike, LogCapability, SpawnCapability } from "./capabilities.ts";
+import { PACKAGE } from "./package.ts";
 import { Parsers } from "./parsers.ts";
 import { exists } from "./project.ts";
 import { status } from "./process.ts";
@@ -40,7 +41,7 @@ export type Fetch = (url: string, init: { headers: Record<string, string> }) => 
 const THREADS = 4;
 
 /** The MLX runner's folder: a uv project (pyproject.toml, uv.lock) with kokoro_mlx.py. */
-const NARRATION = fileURLToPath(new URL("../narration", import.meta.url));
+const NARRATION = fileURLToPath(new URL("narration", PACKAGE));
 
 /** The bytes of model file `file`, downloaded into `folder` on first use. */
 async function modelFile(

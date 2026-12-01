@@ -18,9 +18,9 @@ pnpm install
 | Folder | Contents |
 | --- | --- |
 | `packages/aula` | `@beff/aula` (published): the TypeScript layer over the generated engine component. |
-| `packages/aula-cli` | `@beff/aula-cli` (published): the CLI and its commands, media, the renderer, the locks and the web server (`src/`), the built web app (`web/app/`), and the MLX model runner of the narration (`narration/`, a uv project). |
-| `packages/aula-narration` | `@beff/aula-narration` (published): the narration pipeline that the CLI and the web app share, and the types of `POST /speak`. |
-| `packages/aula-bundle` | `@beff/aula-bundle` (published): the bundler of projects that `aula bundle` and the web app share. |
+| `packages/aula-cli` | `@beff/aula-cli` (published, as one bundle): the CLI and its commands, media, the renderer, the locks and the web server (`src/`), the built web app (`web/app/`), the MLX model runner of the narration (`narration/`, a uv project), and the bundle script (`scripts/bundle.ts`). |
+| `packages/aula-narration` | `@beff/aula-narration` (private, in the CLI bundle): the narration pipeline that the CLI and the web app share, and the types of `POST /speak`. |
+| `packages/aula-bundle` | `@beff/aula-bundle` (private, in the CLI bundle): the bundler of projects that `aula bundle` and the web app share. |
 | `packages/aula-app` | The web app, in TypeScript (private): the player, the in-browser build, the narrators and the stylesheet (Tailwind CSS). It has no entry file. See [Web app](./web.md). |
 | `packages/aula-web-node` | The web app's build for `aula web` (private): its entry file and its files module. Vite builds it into `packages/aula-cli/web/app/`; `pnpm install` and the CLI's `pnpm build` do this. |
 | `packages/aula-web-pages` | The web app's GitHub Pages build (private): its entry file, its files module (every real video of `projects/` as a project zip, a zip from a link, and a folder that you open). `pnpm --filter aula-web-pages build` builds it into `dist/`. |
@@ -169,4 +169,12 @@ Write the documentation in short, plain [Simplified Technical English](https://w
 
 ## Releases
 
-All the published packages are one fixed version group in [changesets](../../.changeset/README.md). Add a changeset (`pnpm changeset`) to each PR that changes a published package. A GitHub release runs `.github/workflows/publish.yml`: it builds the packages, then publishes them to npm with OIDC.
+npm has three packages: `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method`. They are one fixed version group in [changesets](../../.changeset/README.md). Add a changeset (`pnpm changeset`) to each PR that changes a published package. A change to `@beff/aula-narration` or `@beff/aula-bundle` is a change to `@beff/aula-cli`.
+
+`@beff/aula` and `@beff/aula-method` are TypeScript compiled by `tsc` (`pnpm --filter <package> build`). `@beff/aula-cli` is one bundle, made the same way as the bundled CLI of [beff](https://github.com/lucasavila00/beff). `pnpm --filter @beff/aula-cli build` builds the web app, then runs `scripts/bundle.ts`:
+
+- esbuild bundles `src/cli.ts` and `src/render-child.ts` into `dist/src/`, with the private packages (`@beff/aula-narration`, `@beff/aula-bundle`) and the npm packages that bundle well. The lazy imports stay in their own files.
+- It copies the files that the CLI reads at run time into `dist/`: the renderer's core wasm files, the web app (`web/app/`) and the MLX runner (`narration/`). `dist/` mirrors the package, so `src/package.ts` finds them in a checkout and in the npm package.
+- The dependencies that stay out of the bundle are the normal dependencies of the package: `@beff/aula` (the chapters import the same engine as the CLI), `esbuild-wasm` (it reads its own wasm file) and `onnxruntime-node` (native binaries). The bundled packages are development dependencies.
+
+In a checkout, `pnpm aula` runs the source (`src/cli.ts`); the npm package runs the bundle (`publishConfig.bin`). CI packs the three packages, installs the tarballs in an empty folder and runs `aula check` on an example there. A GitHub release runs `.github/workflows/publish.yml`: it builds and packs the three packages, then publishes them to npm with OIDC.
