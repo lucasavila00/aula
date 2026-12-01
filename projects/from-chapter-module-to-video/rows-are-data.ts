@@ -144,15 +144,19 @@ export default defineChapter({
         sources: [RUNNER, PROJECT, "docs/agents/getting-started.md"],
       }),
       say`A project module lists its chapters in order.`,
-      show`the code panel, the video frame and the engine box leave; three small chapter tiles stack inside a grey project box`((s) => {
-        s.play(...[panel, panelName, video, videoName, toVideo, rust.group].map((x) => m.FadeOut(x)), { runTime: 0.6 });
-        s.play(
-          m.Create(project.frame),
-          m.FadeIn(project.name),
-          m.LaggedStart(...chapters.map((c) => m.FadeIn(c, { shift: m.mul(m.DOWN, 0.2) })), { lagRatio: 0.3 }),
-          { runTime: 1.0 },
-        );
-      }),
+      show`the code panel, the video frame and the engine box leave; three small chapter tiles stack inside a grey project box`(
+        (s) => {
+          s.play(...[panel, panelName, video, videoName, toVideo, rust.group].map((x) => m.FadeOut(x)), {
+            runTime: 0.6,
+          });
+          s.play(
+            m.Create(project.frame),
+            m.FadeIn(project.name),
+            m.LaggedStart(...chapters.map((c) => m.FadeIn(c, { shift: m.mul(m.DOWN, 0.2) })), { lagRatio: 0.3 }),
+            { runTime: 1.0 },
+          );
+        },
+      ),
       say`An entry module lists the projects, and the aula field of package dot json names the entry module.`,
       show`the project box sits inside a larger entry box, and a small package.json tile points an arrow at the entry box`(
         (s) => {

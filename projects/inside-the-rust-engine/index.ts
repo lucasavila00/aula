@@ -17,6 +17,7 @@ Recurring objects:
 - The frame grid: a horizontal ruler of evenly spaced grey ticks, one tick for each video frame. A green strip above it is the narration audio, with short white ticks for word starts.
 - The film strip: a row of small frames, left to right, each a still of the picture.
 - Component boxes: a violet box for the engine component and a blue box for the renderer component, each with a WIT tag at its edge.
+- The text bar: a grey bar of the size of a text stands for a text that is only counted or measured, or that would break a rule on screen. It is not a text.
 - The host: a grey box for the JavaScript side that runs a component.
 - Code panels: m.Code excerpts of the real Rust and WIT files, a few lines each.
 
