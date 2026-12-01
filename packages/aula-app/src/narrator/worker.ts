@@ -1,4 +1,4 @@
-// The narrator worker (webgpu.ts starts it), an entry file: Kokoro v1.0 (ONNX, full precision)
+// The narrator worker (the page starts it: start.ts), an entry file: Kokoro v1.0 (ONNX, full precision)
 // with the `bf_emma` voice on WebGPU, through Transformers.js. Like kokoro-js, it calls the
 // model directly, here the export that also returns each token's duration, so
 // @beff/aula-narration times every phoneme and word. Without
@@ -29,18 +29,12 @@ import {
 
 import { Parsers } from "../parsers.ts";
 import { hasWebGPU } from "./gpu.ts";
-import { errorMessage, type SpeakRequest, type WorkerMessage } from "./protocol.ts";
+import { narratorEndpoint } from "./protocol.ts";
 
-const post = (message: WorkerMessage): void => {
-  // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
-  self.postMessage(message);
-};
-
-// The one handler of the worker: a rejection that no code handles goes to the page, which stops
-// with it. An error that the worker throws reaches the page as the worker's `error` event.
-self.addEventListener("unhandledrejection", (event) => {
-  post(errorMessage(event.reason));
-});
+// The port to the build worker, from the page: the requests come on it, and the answers, the
+// steps and an error that no code handles go on it.
+const endpoint = narratorEndpoint(self);
+const post = endpoint.post;
 
 const bytes = async (url: string): Promise<Response> => {
   const response = await fetch(url);
@@ -116,13 +110,10 @@ const ready = load();
 // One request at a time: the GPU runs one model call at a time anyway.
 let queue: Promise<void> = Promise.resolve();
 
-self.addEventListener("message", (event: MessageEvent<SpeakRequest>) => {
-  const { id, text, speed } = event.data;
+endpoint.requests(({ id, text, speed }) => {
   queue = queue.then(async () => {
     const { voice, infer, phonemize } = await ready;
     const speech = await speak(voice, infer, phonemize, text, speed);
-    self.postMessage({ kind: "speech", id, ...speech } satisfies WorkerMessage, {
-      transfer: [speech.samples.buffer],
-    });
+    post({ kind: "speech", id, ...speech }, [speech.samples.buffer]);
   });
 });

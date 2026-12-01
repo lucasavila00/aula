@@ -3,12 +3,13 @@
 // status line and errors. markup.ts holds the markup.
 
 import lottie, { type AnimationItem } from "lottie-web/build/player/lottie_light";
-import { type Diagnostic, renderDiagnostic } from "@beff/aula/text";
+import type { Diagnostic } from "@beff/aula/text";
 
 import type { LottieAnimation, TimelineChapter, Video } from "@beff/aula-project";
 import type { NarratorPanel } from "./narrator/choice.ts";
 import type { Moment, Player, View } from "./player.ts";
 import { bar, clock } from "./timeline.ts";
+import { diagnosticText } from "./build/protocol.ts";
 
 const find = <T extends Element>(root: ParentNode, selector: string, kind: new () => T): T => {
   const found = root.querySelector(selector);
@@ -72,7 +73,9 @@ export class Page implements View {
       loop: false,
       autoplay: false,
       animationData: animation,
-      rendererSettings: { preserveAspectRatio: "xMidYMid meet" },
+      // lottie-web makes the elements of a layer when the layer first shows, not all of them
+      // (hundreds) at the load: the load holds the page's thread for less than a millisecond.
+      rendererSettings: { preserveAspectRatio: "xMidYMid meet", progressiveLoad: true },
     });
     const old = this.pictures.get(index);
     old?.animation.destroy();
@@ -140,7 +143,7 @@ export class Page implements View {
     this.alert.replaceChildren(text);
     if (diagnostics.length > 0) {
       const log = this.document.createElement("pre");
-      log.textContent = diagnostics.map((d) => renderDiagnostic(d)).join("\n");
+      log.textContent = diagnostics.map((d) => diagnosticText(d)).join("\n");
       this.alert.append(log);
     }
     this.alert.hidden = false;
@@ -157,7 +160,7 @@ export class Page implements View {
     const text = this.document.createElement("p");
     text.textContent = "The timing warnings of the drawn chapters:";
     const log = this.document.createElement("pre");
-    log.textContent = diagnostics.map((d) => renderDiagnostic(d)).join("\n");
+    log.textContent = diagnostics.map((d) => diagnosticText(d)).join("\n");
     this.notes.replaceChildren(text, log);
   }
 

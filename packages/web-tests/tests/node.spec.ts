@@ -294,19 +294,19 @@ const crashScreen = async (other: Page, message: string) => {
 };
 
 test("an error thrown in a build step stops the app with the error screen and its place", async ({ browser }) => {
-  // A page of its own, where the store of narrated cues fails: the build reads the store before
-  // it narrates a cue.
+  // A page of its own, where the store of narrated cues in the build worker fails: the build
+  // reads the store before it narrates a cue.
   const other = await browser.newPage();
-  await other.addInitScript(() => {
-    Object.defineProperty(crypto.subtle, "digest", {
-      value: () => {
-        throw new Error("the store failed in a test");
-      },
-    });
-  });
+  const started = other.waitForEvent("worker", (worker) => worker.url().endsWith("/assets/build-worker.js"));
   await other.goto("/");
+  // The store keys each cue by its SHA-256: with no digest, the build worker's code throws.
+  await (
+    await started
+  ).evaluate(() => {
+    Object.defineProperty(crypto.subtle, "digest", { value: undefined });
+  });
   await other.locator("nav ul button", { hasText: title }).first().click();
-  const screen = await crashScreen(other, "the store failed in a test");
+  const screen = await crashScreen(other, "crypto.subtle.digest is not a function");
   await expect(screen.locator(".place")).toHaveText(/^at \S+:\d+:\d+$/);
   await expect(screen.locator(".stack")).toContainText(/assets\/\S+\.js:\d+:\d+/);
   await other.close();
@@ -314,7 +314,8 @@ test("an error thrown in a build step stops the app with the error screen and it
 
 test("an error in a narrator worker stops the app with the error screen and its place", async ({ browser }) => {
   // A page of its own, with tiny-voca as the chosen narrator, and a fake of its worker that
-  // fails as a worker that throws: the page gets the worker's `error` event.
+  // fails as a worker that throws: the page gets the worker's `error` event. The page starts
+  // the narrator and gives it its port when it opens: the error comes then.
   const other = await browser.newPage();
   await other.addInitScript(() => {
     localStorage.setItem("aula-narrator", "tiny-voca-m2");
@@ -343,7 +344,6 @@ test("an error in a narrator worker stops the app with the error screen and its 
     });
   });
   await other.goto("/");
-  await other.locator("nav ul button", { hasText: title }).first().click();
   const screen = await crashScreen(other, "the narrator stopped: Uncaught Error: the worker failed in a test");
   await expect(screen.locator(".place")).toHaveText("at http://127.0.0.1/assets/tiny-voca-worker-test.js:12:34");
   await other.close();

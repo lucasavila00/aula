@@ -5,19 +5,28 @@
 // To add a narrator, add one entry to `NARRATORS` and put its key in the order of each build
 // (`ORDER`): the setting shows it with no other change.
 
-import { kokoroId, type Narrator, tinyVocaId } from "@beff/aula-narration";
+import { kokoroId, tinyVocaId } from "@beff/aula-narration";
 
 import { hasWebGPU } from "./gpu.ts";
-import { httpNarrator, type PostJson } from "./http.ts";
-import { workerNarrator } from "./webgpu.ts";
+import { narratorWorker } from "./start.ts";
 
 /** What a narrator option can use: the parts of the browser that the entry gives, and the build. */
 interface NarratorEnv {
   /** True in the build of `aula web`: its server has the narration API (`POST /speak`). */
   server: boolean;
-  fetch: PostJson;
   Worker: new (url: URL, options: WorkerOptions) => Worker;
   navigator: Navigator;
+}
+
+/** How the build worker reaches a narrator: the narration API of the page's server (http.ts), or
+ * the port to a narrator worker that the page started (start.ts, port.ts). */
+type NarratorLink = { kind: "server" } | { kind: "worker"; port: MessagePort };
+
+/** A narrator that the page made, for the build worker: the identity of its voice
+ * (`Narrator.id`) and its link. */
+export interface MadeNarrator {
+  id: string;
+  link: NarratorLink;
 }
 
 /** One narrator that the setting can offer, in the browser `Env`. */
@@ -31,10 +40,10 @@ export interface NarratorOption<Env = NarratorEnv> {
   /** Null when this browser and this build can run it; else what it needs, after its label
    * ("needs WebGPU (Chrome or Edge)"). */
   available(env: Env): Promise<string | null>;
-  /** The narrator. The page makes it when it opens (the chosen narrator) or when the person
-   * chooses it the first time, and keeps it. A narrator in the browser starts to load its model
-   * when it is made. */
-  make(env: Env): Narrator;
+  /** The narrator, for the build worker. The page makes it when it opens (the chosen narrator)
+   * or when the person chooses it the first time, and keeps it. A narrator in the browser starts
+   * its worker when it is made, and the worker loads its model. */
+  make(env: Env): MadeNarrator;
 }
 
 /** The narrators, by key. */
@@ -45,7 +54,7 @@ const NARRATORS: Readonly<Record<string, NarratorOption>> = Object.fromEntries(
       label: "Kokoro on this computer",
       size: "aula web speaks with MLX or the CPU. No download in the browser.",
       available: (env: NarratorEnv) => Promise.resolve(env.server ? null : "needs aula web"),
-      make: (env: NarratorEnv) => httpNarrator(env.fetch),
+      make: (): MadeNarrator => ({ id: kokoroId("server"), link: { kind: "server" } }),
     },
     {
       key: "kokoro-webgpu",
@@ -53,22 +62,26 @@ const NARRATORS: Readonly<Record<string, NarratorOption>> = Object.fromEntries(
       size: "WebGPU. Downloads 330 MB one time.",
       available: async (env: NarratorEnv) =>
         (await hasWebGPU(env.navigator)) ? null : "needs WebGPU (Chrome or Edge)",
-      make: ({ Worker }: NarratorEnv) =>
-        workerNarrator(
-          kokoroId("webgpu"),
-          () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
-        ),
+      make: ({ Worker }: NarratorEnv): MadeNarrator => ({
+        id: kokoroId("webgpu"),
+        link: {
+          kind: "worker",
+          port: narratorWorker(() => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })),
+        },
+      }),
     },
     {
       key: "tiny-voca-m2",
       label: "tiny-voca in this browser",
       size: "American English, smaller and faster than Kokoro. Downloads 39 MB one time.",
       available: () => Promise.resolve(null),
-      make: ({ Worker }: NarratorEnv) =>
-        workerNarrator(
-          tinyVocaId("wasm"),
-          () => new Worker(new URL("./tiny-voca-worker.ts", import.meta.url), { type: "module" }),
-        ),
+      make: ({ Worker }: NarratorEnv): MadeNarrator => ({
+        id: tinyVocaId("wasm"),
+        link: {
+          kind: "worker",
+          port: narratorWorker(() => new Worker(new URL("./tiny-voca-worker.ts", import.meta.url), { type: "module" })),
+        },
+      }),
     },
   ].map((option) => [option.key, option]),
 );

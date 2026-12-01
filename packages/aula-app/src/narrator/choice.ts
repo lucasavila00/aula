@@ -1,19 +1,18 @@
-// The narrator setting: the narrators of options.ts that this browser and this build can run,
-// the one that the person chose, and the state of each (what it needs, its loading, ready).
+// The narrator setting of the page: the narrators of options.ts that this browser and this build
+// can run, the one that the person chose, and the state of each (what it needs, its loading,
+// ready).
 //
 // The page keeps the choice (`KeptChoice`, the browser's storage). With no kept choice, or a
-// kept choice that does not run here, the narrator is the first one that runs here. The build
-// reads the chosen narrator at the start of each pass, so a new choice takes effect after the
-// current cue, when the app refreshes the build. The page makes the chosen narrator when it
-// opens, and a new one at the choice: a narrator starts to load its model when it is made
-// (options.ts), so its download runs while the page loads and builds the project, not after the
-// person presses play. The stored speech is keyed by `Narrator.id`: a cue is narrated again only
-// when the chosen narrator has not spoken it.
+// kept choice that does not run here, the narrator is the first one that runs here. The page
+// makes the chosen narrator when it opens, and a new one at the choice: a narrator in the browser
+// starts its worker when it is made (options.ts), so its download runs while the page loads and
+// builds the project, not after the person presses play. The page gives each narrator that it
+// makes, and the choice, to the build worker (`NarratorBuild`): the build worker speaks with the
+// narrator (src/build/narrators.ts) and gives back the state of each narrator for the setting.
 
-import { type Narrator, type Speech, type StepTimer, stepSentence, watchSteps } from "@beff/aula-narration";
+import { stepSentence } from "@beff/aula-narration";
 
-import type { ChosenNarrator } from "@beff/aula-project";
-import type { NarratorOption } from "./options.ts";
+import type { MadeNarrator, NarratorOption } from "./options.ts";
 
 /** The choice that the page keeps between visits: the key of an option. */
 export interface KeptChoice {
@@ -38,8 +37,26 @@ export interface NarratorPanel {
   note: string;
 }
 
+/** The state of a narrator in the build worker: its step ("" when there is none) and whether it
+ * spoke. */
+export interface NarratorState {
+  step: string;
+  ready: boolean;
+}
+
+/** The build worker's side of the narrators. */
+export interface NarratorBuild {
+  /** Gives the build a narrator that the page made, by the key of its option. */
+  add(key: string, made: MadeNarrator): void;
+  /** The chosen narrator: the key of an option that the page gave, or null when no narrator runs
+   * here, with `note`, the reason. A build reads it at the start of each pass. */
+  choose(key: string | null, note: string): void;
+  /** Calls `changed` after each change of the state of a narrator that the page gave. */
+  onState(changed: (key: string, state: NarratorState) => void): void;
+}
+
 /** The narrators that the setting can change. */
-export interface NarratorChoice extends ChosenNarrator {
+export interface NarratorChoice {
   /** Calls `show` with the setting now (after the check of what runs here) and after each change. */
   panel(show: (panel: NarratorPanel) => void): void;
   /** Chooses the option `key` and keeps it. False when it is the chosen one already, or when it
@@ -47,25 +64,19 @@ export interface NarratorChoice extends ChosenNarrator {
   choose(key: string): Promise<boolean>;
 }
 
-/** A status listener that ignores the status. */
-const quiet = (): void => undefined;
-
-/** The setting over `options` (best first). `timer` tells when a step takes longer than usual
- * (@beff/aula-narration's steps.ts). */
+/** The setting over `options` (best first), whose narrators speak in `build`. */
 export function narratorChoice<Env>(
   options: readonly NarratorOption<Env>[],
   env: Env,
   kept: KeptChoice,
-  timer: StepTimer,
+  build: NarratorBuild,
 ): NarratorChoice {
   /** The options that run here, and the reasons of the others. */
   const checked = Promise.all(options.map(async (option) => ({ option, reason: await option.available(env) })));
   const usable = checked.then((all) => all.flatMap(({ option, reason }) => (reason === null ? [option] : [])));
   let chosen: string | null = null;
-  const made = new Map<string, Narrator>();
-  const steps = new Map<string, string>();
-  const ready = new Set<string>();
-  let status: (status: string) => void = quiet;
+  const made = new Set<string>();
+  const states = new Map<string, NarratorState>();
   let show: ((panel: NarratorPanel) => void) | null = null;
 
   const pick = async (): Promise<NarratorOption<Env> | null> => {
@@ -79,9 +90,9 @@ export function narratorChoice<Env>(
 
   /** What the setting says of `option`: its step, "Ready." after a speech, or what it needs. */
   const state = (option: NarratorOption<Env>): string => {
-    const step = steps.get(option.key) ?? "";
-    if (step !== "") return stepSentence(step);
-    return ready.has(option.key) ? "Ready." : option.size;
+    const now = states.get(option.key);
+    if (now !== undefined && now.step !== "") return stepSentence(now.step);
+    return now?.ready === true ? "Ready." : option.size;
   };
   const panel = async (): Promise<NarratorPanel> => {
     const all = await checked;
@@ -98,53 +109,29 @@ export function narratorChoice<Env>(
     const to = show;
     if (to) void panel().then(to);
   };
+  build.onState((key, now) => {
+    states.set(key, now);
+    changed();
+  });
 
-  /** The narrator of `option`: made once, with its state kept for the setting. */
-  const narrator = (option: NarratorOption<Env>): Narrator => {
-    const known = made.get(option.key);
-    if (known) return known;
-    const inner = option.make(env);
-    const watched = watchSteps(inner, timer, (step) => {
-      steps.set(option.key, step);
-      if (option.key === chosen) status(step);
-      changed();
-    });
-    const speak = async (text: string, speed: number): Promise<Speech> => {
-      const speech = await watched(text, speed);
-      if (!ready.has(option.key)) {
-        ready.add(option.key);
-        changed();
-      }
-      return speech;
-    };
-    const outer: Narrator = {
-      id: inner.id,
-      speak,
-      time: (text, speed) => inner.time(text, speed),
-      onStatus: quiet,
-    };
-    made.set(option.key, outer);
-    return outer;
+  /** Makes the narrator of `option` one time, and gives it to the build. */
+  const make = (option: NarratorOption<Env>): void => {
+    if (made.has(option.key)) return;
+    made.add(option.key);
+    build.add(option.key, option.make(env));
   };
 
   // The chosen narrator starts to load now, with the page.
-  void pick().then((option) => option && narrator(option));
+  // A choice of the person before this point made and gave its own narrator.
+  void pick().then(async (option) => {
+    if (!option) build.choose(null, (await panel()).note);
+    else if (chosen === option.key && !made.has(option.key)) {
+      make(option);
+      build.choose(option.key, "");
+    }
+  });
 
   return {
-    current: async () => {
-      const option = await pick();
-      if (option) return narrator(option);
-      const { note } = await panel();
-      return {
-        id: "none",
-        speak: () => Promise.reject(new Error(note)),
-        time: () => Promise.reject(new Error(note)),
-        onStatus: quiet,
-      };
-    },
-    onStatus: (listener) => {
-      status = listener;
-    },
     panel: (listener) => {
       show = listener;
       changed();
@@ -152,12 +139,12 @@ export function narratorChoice<Env>(
     choose: async (key) => {
       const runs = await usable;
       const current = await pick();
-      if (key === current?.key || !runs.some((option) => option.key === key)) return false;
+      const option = runs.find((o) => o.key === key);
+      if (key === current?.key || !option) return false;
       chosen = key;
       kept.set(key);
-      const option = runs.find((o) => o.key === key);
-      if (option) narrator(option);
-      status(steps.get(key) ?? "");
+      make(option);
+      build.choose(key, "");
       changed();
       return true;
     },
