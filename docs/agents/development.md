@@ -21,7 +21,7 @@ pnpm install
 | `packages/aula-cli-src` | `aula-cli-src` (private): the sources of the `aula` command and their development dependencies. The CLI and its commands, media, the renderer, the locks and the web server (`src/`), the built web app (`web/app/`), the MLX model runner of the narration (`narration/`, a uv project), and the bundle script (`scripts/bundle.ts`). |
 | `packages/aula-cli` | `@beff/aula-cli` (published): only the built bundle of `aula-cli-src` and its files (`dist/`, ignored by Git), the README and the dependencies of the bundle. |
 | `packages/aula-narration` | `@beff/aula-narration` (private, in the CLI bundle): the narration pipeline that the CLI and the web app share, and the types of `POST /speak`. |
-| `packages/aula-bundle` | `@beff/aula-bundle` (private, in the CLI bundle): the bundler of projects that `aula bundle` and the web app share. |
+| `packages/aula-bundle` | `@beff/aula-bundle` (private, in the CLI bundle): the bundler of projects that `aula bundle` and the web app share, and the project zip in both directions (`./zip`: the package files of a project, the zip bytes, and the files of a zip). |
 | `packages/aula-project` | `@beff/aula-project` (private, in the CLI bundle): the project operations of `check`, `timeline`, `script` and `preview`. Refer to [Packages](#packages). |
 | `packages/aula-app` | The web app, in TypeScript (private): the player, the in-browser build, the narrators and the stylesheet (Tailwind CSS). It has no entry file. See [Web app](./web.md). |
 | `packages/aula-web-node` | The web app's build for `aula web` (private): its entry file and its files module. Vite builds it into `packages/aula-cli-src/web/app/`; `pnpm install` and the CLI's `pnpm build` do this. |
@@ -67,7 +67,6 @@ Only three packages are public: `@beff/aula`, `@beff/aula-method` and `@beff/aul
 The moves of [#347](https://github.com/lucasavila00/aula/issues/347) make the CLI and the app thin:
 
 - The app's own project loading and video build (`packages/aula-app/src/build/`) move into `@beff/aula-project`, so the CLI and the app call the same functions. The plan of the motion stills (now in `render-child.ts`) moves there too.
-- The files of a project zip (`project-zip.ts`) move to `@beff/aula-bundle`.
 - The narrator code moves under [#341](https://github.com/lucasavila00/aula/issues/341): the pipeline is core (`@beff/aula-narration`), and each model call is a shell capability.
 
 ## The pipeline
@@ -141,12 +140,14 @@ The fonts are in `crates/aula-core/fonts/`: Nunito Sans for `Text` and JetBrains
 
 ## The web app
 
-The app is `packages/aula-app`, in TypeScript: the player, the in-browser build, the narrators, the capability interfaces and one Tailwind CSS stylesheet. It has no entry file and does not touch the browser's globals: `startApp(window, narrator, files)` takes them from the entry file. Each build is a package with only its entry file and its platform modules. The two differ only in their files module and their narrator:
+The app is `packages/aula-app`, in TypeScript: the player, the in-browser build, the narrators, the capability interfaces and one Tailwind CSS stylesheet. It has no entry file and does not touch the browser's globals: `startApp(window, { server }, files)` takes them from the entry file. Each build is a package with only its entry file and its platform modules. The two differ only in their files module and in `server`, which is true when the page's server has the narration API:
 
-| Package | Files module | Narrator | Output |
+| Package | Files module | `server` | Output |
 | --- | --- | --- | --- |
-| `packages/aula-web-node` | `aula web`'s routes (`src/files.ts`) | the server's narration API | `packages/aula-cli-src/web/app/`, which the CLI package ships |
-| `packages/aula-web-pages` | the zips of the real videos of `projects/` (`src/videos.ts`, made by `bundle-videos.ts`), a zip from `?src=`, and a folder that you open, with its button (`src/files.ts`) | WebGPU | `packages/aula-web-pages/dist/` |
+| `packages/aula-web-node` | `aula web`'s routes (`src/files.ts`) | true | `packages/aula-cli-src/web/app/`, which the CLI package ships |
+| `packages/aula-web-pages` | the zips of the real videos of `projects/` (`src/videos.ts`, made by `bundle-videos.ts`), a zip from `?src=`, and a folder that you open, with its button (`src/files.ts`) | false | `packages/aula-web-pages/dist/` |
+
+The narrator setting (`src/narrator/choice.ts`) lists the narrators of `NARRATORS` (`src/narrator/options.ts`) that run in the page, and keeps the person's choice in `localStorage`. The build reads the chosen narrator at the start of each pass, and a new choice refreshes the build, as an edit does. Refer to [Web app](./web.md#the-narrator).
 
 To build the Pages build: `pnpm --filter aula-web-pages build`.
 
@@ -155,7 +156,7 @@ A build in the page:
 aula does not define which TypeScript syntax a chapter can use. The CLI runs chapter modules with the user's Node, and the page bundles them with esbuild. Each accepts what its tool accepts, and that is intended. A user who needs other syntax, for example `enum`, runs Node with a loader of their choice. Do not report the difference as a defect.
 
 
-1. The page finds the project modules of the folder (its `index.ts`, and the `index.ts` of each subfolder) and bundles them, with their kits, with esbuild-wasm (`@beff/aula-bundle`, which `aula bundle` also runs to find the packages of a project zip). It runs the bundle on the engine's WebAssembly component. The page provides `@beff/aula` and `@beff/aula-method` as entry chunks of its build (`assets/aula.js` and `assets/aula-method.js`): the bundle imports them by URL, so it shares the page's engine. A folder, a zip and an example are each a tree of files (`FilesLike`): the folder, or a zip in memory (`packages/aula-app/src/zip.ts`).
+1. The page finds the project modules of the folder (its `index.ts`, and the `index.ts` of each subfolder) and bundles them, with their kits, with esbuild-wasm (`@beff/aula-bundle`, which `aula bundle` also runs to find the packages of a project zip). It runs the bundle on the engine's WebAssembly component. The page provides `@beff/aula` and `@beff/aula-method` as entry chunks of its build (`assets/aula.js` and `assets/aula-method.js`): the bundle imports them by URL, so it shares the page's engine. A folder, a zip and an example are each a tree of files (`FilesLike`): the folder, or a zip in memory (`zipTree` of `@beff/aula-bundle/zip`).
 2. The narrator speaks the video one cue at a time, from the engine's narration script. The page keeps the speech of each narrated cue in OPFS (the folder `narrated-cues`), keyed by its text, its speed and the narrator's `id`.
 3. After a cue, the page joins the narrated cues of the chapter (`joinChapter` of `@beff/aula-narration`) and draws the chapter against them with `renderChapter`: the runner stops before the first paragraph that is not narrated. The player plays the whole video as one timeline, with the narration audio as the clock, and waits at the narrated end.
 
@@ -174,7 +175,7 @@ The routes of `aula web` (each `GET` route also answers `HEAD`):
 | `GET /changes` | Server-sent events: one `changed` event each time files that the page read change. |
 | `POST /speak` | The narration API. Refer to [Web app](./web.md#the-narration-api). |
 
-The Playwright tests in `packages/web-tests` play an example in Chromium in both builds. CI has no WebGPU: the tests of the Pages build choose a narration server and answer it with a fake narrator.
+The Playwright tests in `packages/web-tests` play an example in Chromium in both builds. CI has no WebGPU: the tests of the Pages build give the page a fake WebGPU adapter and put a fake narrator in place of the narrator's worker.
 
 ## Errors
 

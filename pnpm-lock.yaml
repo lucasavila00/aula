@@ -126,6 +126,9 @@ importers:
       esbuild-wasm:
         specifier: ^0.28.2
         version: 0.28.2
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
 
   packages/aula-cli:
     dependencies:
@@ -166,9 +169,6 @@ importers:
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36
-      fflate:
-        specifier: ^0.8.3
-        version: 0.8.3
       phonemizer:
         specifier: ^1.2.1
         version: 1.2.1

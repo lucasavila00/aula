@@ -131,6 +131,13 @@ export type AudioCapability = Capability<"audio", AudioLike>;
 /** Speech of one text: mono samples at `sampleRate`, and each word's time. */
 export type Speech = NarrationSpeech;
 
-/** The narrator of the build (src/narrator/): Kokoro on WebGPU in a worker, or the narration API
- * of `aula web`. */
-export type NarratorCapability = Capability<"narrator", Narrator>;
+/** The narrator that the person chose in the narrator setting (src/narrator/choice.ts). The
+ * choice can change while the page runs. */
+export interface ChosenNarrator {
+  /** The chosen narrator now. A build reads it at the start of each pass. */
+  current(): Promise<Narrator>;
+  /** Calls `changed` with each step of the chosen narrator that a person sees, and with "" when
+   * there is none (`Narrator.onStatus`). */
+  onStatus(changed: (status: string) => void): void;
+}
+export type NarratorCapability = Capability<"narrator", ChosenNarrator>;

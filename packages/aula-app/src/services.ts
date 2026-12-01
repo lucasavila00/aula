@@ -1,6 +1,6 @@
 // The app's browser services, made from the globals that the entry file passes in (`window`):
-// time, Web Audio, the narrators (a worker for Kokoro on WebGPU, `fetch` for a narration
-// server), esbuild-wasm and Blob-URL modules for the workspace's code, OPFS for narrated
+// time, Web Audio, the narrator setting (src/narrator/: the narrators that run here, the
+// choice kept in `localStorage`), esbuild-wasm and Blob-URL modules for the workspace's code, OPFS for narrated
 // cues. `startApp` is the whole app.
 
 import * as esbuild from "esbuild-wasm";
@@ -12,8 +12,8 @@ import { registerSourceMap } from "./build/frames.ts";
 import { opfsStore } from "./build/store.ts";
 import { loadProjects, type ModulesLike } from "./build/workspace.ts";
 import type { FilesModule } from "./capabilities.ts";
-import { httpNarrator } from "./narrator/http.ts";
-import { workerNarrator } from "./narrator/webgpu.ts";
+import { narratorChoice } from "./narrator/choice.ts";
+import { NARRATORS } from "./narrator/options.ts";
 import { webAudio } from "./webaudio.ts";
 
 /** The browser globals the app uses: the entry file passes `window`. */
@@ -24,6 +24,7 @@ export interface Platform {
   AudioContext: new () => AudioContext;
   Worker: new (url: URL, options: WorkerOptions) => Worker;
   navigator: Navigator;
+  localStorage: Storage;
   crypto: Crypto;
   addEventListener: Window["addEventListener"];
 }
@@ -58,13 +59,18 @@ async function cueFolder(storage: StorageManager): Promise<FileSystemDirectoryHa
   return root.getDirectoryHandle("narrated-cues", { create: true });
 }
 
-/** The build's one narrator: `aula web`'s own narration API (`POST /speak` on the page's
- * server), or Kokoro on WebGPU in this browser. */
-export type Narrator = "server" | "webgpu";
+/** What differs between the builds, apart from the files module. */
+interface AppBuild {
+  /** True in the build of `aula web`: the page's server has the narration API (`POST /speak`). */
+  server: boolean;
+}
 
-/** Starts the app on `platform`, with the build's narrator and the entry's files module. */
-export function startApp(platform: Platform, narrator: Narrator, files: FilesModule): void {
-  const { Worker, AudioContext } = platform;
+/** The key of the chosen narrator in the browser's `localStorage`. */
+const CHOICE = "aula-narrator";
+
+/** Starts the app on `platform`, with the build and the entry's files module. */
+export function startApp(platform: Platform, build: AppBuild, files: FilesModule): void {
+  const { AudioContext } = platform;
   let cues: Promise<FileSystemDirectoryHandle> | null = null;
   const digest = async (text: string): Promise<string> => {
     const hash = await platform.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -74,10 +80,21 @@ export function startApp(platform: Platform, narrator: Narrator, files: FilesMod
     document: platform.document,
     frame: (callback) => platform.requestAnimationFrame(callback),
     audio: webAudio(() => new AudioContext()),
-    narrator:
-      narrator === "server"
-        ? httpNarrator((url, init) => platform.fetch(url, init))
-        : workerNarrator(() => new Worker(new URL("./narrator/worker.ts", import.meta.url), { type: "module" })),
+    narrator: narratorChoice(
+      NARRATORS,
+      {
+        server: build.server,
+        fetch: (url, init) => platform.fetch(url, init),
+        Worker: platform.Worker,
+        navigator: platform.navigator,
+      },
+      {
+        get: () => platform.localStorage.getItem(CHOICE),
+        set: (key) => {
+          platform.localStorage.setItem(CHOICE, key);
+        },
+      },
+    ),
     projects: async (workspace) => loadProjects(workspace, modules, await esbuildReady(), PLAYER),
     store: opfsStore(() => (cues ??= cueFolder(platform.navigator.storage)), digest),
     onError: (show) => {
