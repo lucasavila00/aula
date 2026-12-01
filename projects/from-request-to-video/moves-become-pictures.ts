@@ -173,6 +173,8 @@ export default defineChapter({
       show`a plugged row column slides into the engine box, and a strip of three frames, one for each show tile, comes out of its right side; in the second frame one square sits out of place`(
         (s) => {
           const last = m.VGroup(parts[2]?.whole ?? m.VGroup(), ...(plugs[2] ?? []));
+          // The engine draws over the column, so the column goes in behind its frame.
+          s.bringToFront(engine.group);
           s.play(last.animate.moveTo(engine.frame.getCenter()), { runTime: 0.8 });
           s.play(last.animate.scale(0.2).setOpacity(0), { runTime: 0.5 });
           s.remove(last);
