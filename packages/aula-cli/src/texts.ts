@@ -4,10 +4,8 @@
 import type { Capabilities } from "@beff/diy";
 
 import type { Either } from "@beff/aula/errors";
-import type { ChapterText } from "@beff/aula/text";
+import type { ChapterText, Narration } from "@beff/aula/text";
 import type { EngineCapability, FsCapability, RunnerCapability } from "./capabilities.ts";
-import type { Narration } from "./narration.ts";
-import { parseNarration } from "./narration.ts";
 import type { Diagnostic } from "./problems.ts";
 import { Problems, withSources, wrongArgument } from "./problems.ts";
 import type { Project } from "./project.ts";
@@ -88,7 +86,7 @@ export function estimate(
   project: Project,
   chapters: readonly ChapterText[],
 ): Narration {
-  return parseNarration(capabilities.engine.estimateNarration(project.title, chapters));
+  return capabilities.engine.estimateNarration(project.title, chapters);
 }
 
 /** The open moves of a chapter text: each `show` with no move function. */

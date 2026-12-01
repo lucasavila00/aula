@@ -9,8 +9,9 @@ use aula_core::color::WHITE;
 use aula_core::shapes::{ArrowOpts, arrow, rectangle};
 use aula_core::text::text;
 use aula_core::{Color, Mob};
+use aula_engine::narration::{self, Cue, Word};
 use aula_engine::{
-    Chapter, ChapterText, Diagnostic, FrameSink, Header, Meta, Options, Theme, Timed,
+    Chapter, ChapterText, Diagnostic, FrameSink, Header, Narration, Options, Theme, Timed,
 };
 
 /// The place of the call: this test file and line.
@@ -22,30 +23,38 @@ macro_rules! here {
 
 /// A two-chapter narration at 24 kHz: chapter 0 is a 2 s title, chapter 1 has a
 /// heading cue (2 s) and one paragraph cue with word timings, 10 s in all.
-fn meta() -> Meta {
-    let json = r#"{
-      "sample_rate": 24000,
-      "chapters": [
-        {"first_cue": 0, "start_frame": 0, "end_frame": 48000},
-        {"first_cue": 1, "start_frame": 48000, "end_frame": 288000}
-      ],
-      "cues": [
-        {"text": "Title.", "start_frame": 0, "speech_start_frame": 2400, "end_frame": 40000},
-        {"text": "A heading.", "start_frame": 48000, "speech_start_frame": 50000, "end_frame": 90000},
-        {"text": "A line ends there. It then restarts.", "start_frame": 96000,
-         "speech_start_frame": 100000, "end_frame": 280000,
-         "words": [
-           {"text": "A", "char": 0, "start_frame": 100000},
-           {"text": "line", "char": 2, "start_frame": 110000},
-           {"text": "ends", "char": 7, "start_frame": 130000},
-           {"text": "there", "char": 12, "start_frame": 150000},
-           {"text": "It", "char": 19, "start_frame": 190000},
-           {"text": "then", "char": 22, "start_frame": 200000},
-           {"text": "restarts", "char": 27, "start_frame": 220000}
-         ]}
-      ]
-    }"#;
-    Meta::parse(json).unwrap()
+fn meta() -> Narration {
+    let cue = |text: &str, start_frame, speech_start_frame, end_frame, words| Cue {
+        text: text.into(),
+        start_frame,
+        speech_start_frame,
+        end_frame,
+        words,
+    };
+    let words = [
+        ("A", 0, 100000),
+        ("line", 2, 110000),
+        ("ends", 7, 130000),
+        ("there", 12, 150000),
+        ("It", 19, 190000),
+        ("then", 22, 200000),
+        ("restarts", 27, 220000),
+    ]
+    .map(|(text, char, start_frame)| Word { text: text.into(), char, start_frame })
+    .to_vec();
+    Narration {
+        sample_rate: 24000.0,
+        duration_seconds: 12.0,
+        chapters: vec![
+            narration::Chapter { first_cue: 0, start_frame: 0, end_frame: 48000 },
+            narration::Chapter { first_cue: 1, start_frame: 48000, end_frame: 288000 },
+        ],
+        cues: vec![
+            cue("Title.", 0, 2400, 40000, vec![]),
+            cue("A heading.", 48000, 50000, 90000, vec![]),
+            cue("A line ends there. It then restarts.", 96000, 100000, 280000, words),
+        ],
+    }
 }
 
 fn label(content: &str, size: f64) -> Mob {

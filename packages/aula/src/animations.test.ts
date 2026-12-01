@@ -33,8 +33,8 @@ function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] 
   const project = defineProject({ title: "Marks", theme, chapters: [chapter] });
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
-  const metaJson = estimateNarration(project.title, [read.value]);
-  const drawn = renderChapter(project, 1, { metaJson });
+  const narration = estimateNarration(project.title, [read.value]);
+  const drawn = renderChapter(project, 1, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   return lines;
 }

@@ -1,0 +1,405 @@
+// Manim CE's animations (#181): the classes that m did not have, the options and members of
+// Animation, and the animations that you write as a subclass of m.Animation.
+import { expect, test } from "vitest";
+
+import { defineChapter, defineProject, m, readChapter, renderChapter, say, show, paragraph } from "./index.ts";
+import { estimateNarration } from "./text.ts";
+
+const theme: m.Theme = {
+  background: "#000000",
+  heading: "#FFFFFF",
+  accent: "#FFFF00",
+  docked: "#888888",
+  headingSize: 52,
+  kickerSize: 20,
+  dockedSize: 24,
+  numberSize: 16,
+};
+
+/** Runs `move` in a chapter at 4 frames a second and returns the lines that it logs. */
+function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] {
+  const lines: string[] = [];
+  const chapter = defineChapter({
+    heading: "Moves",
+    metaphor: "a move",
+    rows: () => [
+      paragraph(),
+      say`Many shapes move, turn, grow and fade, and numbers count, and letters appear one at a time, and a wave runs along a line, and dots fly in along a spiral, and a path follows a point, and a frame goes around the box, and then the shapes trade places, and the picture rests for a long while at the end of the chapter, before the next chapter starts with its own heading and its own words, which take some time to say. The shapes keep moving while the words go on, and the moves take their time, one after another, until the last one ends and the picture is still again.`,
+      show`the moves play`((s) => {
+        move(s, (line) => lines.push(line));
+      }),
+    ],
+  });
+  const project = defineProject({ title: "Moves", theme, chapters: [chapter] });
+  const read = readChapter(project, 1);
+  if (read.value === undefined) throw new Error("the chapter did not read");
+  const narration = estimateNarration(project.title, [read.value]);
+  const drawn = renderChapter(project, 1, { narration });
+  expect(drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message)).toEqual([]);
+  return lines;
+}
+
+const fix = (x: number): string => (Math.abs(x) < 5e-3 ? 0 : x).toFixed(2);
+const at = (p: m.Point): string => `[${fix(p[0])}, ${fix(p[1])}]`;
+
+test("each new animation has Manim CE's default run time", () => {
+  const lines = run((s, log) => {
+    const row = (name: string, make: () => m.Animation): void => {
+      const start = s.time;
+      s.play(make());
+      log(`${name}: ${(s.time - start).toFixed(2)}`);
+    };
+    const box = m.Square();
+    s.add(box);
+    row("Wait", () => m.Wait());
+    row("Wait(2)", () => m.Wait(2));
+    row("FocusOn", () => m.FocusOn(box));
+    row("ApplyPointwiseFunction", () => m.ApplyPointwiseFunction((p) => p, box));
+    row("ApplyWave", () => m.ApplyWave(box));
+    row("Homotopy", () => m.Homotopy((x, y) => [x, y], box));
+    row("Rotating", () => m.Rotating(box));
+    row("Broadcast", () => m.Broadcast(m.Circle()));
+    row("Blink", () => m.Blink(box));
+    row("LaggedStartMap", () => m.LaggedStartMap(m.FadeIn, m.VGroup(m.Dot(), m.Dot())));
+    row("AddTextLetterByLetter, 5 letters", () => m.AddTextLetterByLetter(m.Text("hello")));
+    row("ShowPassingFlash", () => m.ShowPassingFlash(m.Line()));
+    row("Wiggle", () => m.Wiggle(box));
+    row("ChangeSpeed, 2x", () => m.ChangeSpeed(m.Wait(2), { 0: 2, 1: 2 }));
+  });
+  expect(lines).toMatchInlineSnapshot(`
+    [
+      "Wait: 1.00",
+      "Wait(2): 2.00",
+      "FocusOn: 2.00",
+      "ApplyPointwiseFunction: 3.00",
+      "ApplyWave: 2.00",
+      "Homotopy: 3.00",
+      "Rotating: 5.00",
+      "Broadcast: 3.00",
+      "Blink: 1.50",
+      "LaggedStartMap: 2.00",
+      "AddTextLetterByLetter, 5 letters: 0.50",
+      "ShowPassingFlash: 1.00",
+      "Wiggle: 2.00",
+      "ChangeSpeed, 2x: 1.00",
+    ]
+  `);
+});
+
+test("the ApplyMethod family morphs into a target that it makes when it begins", () => {
+  const lines = run((s, log) => {
+    const box = m.Square({ sideLength: 1 });
+    s.add(box);
+    // oxlint-disable-next-line typescript/unbound-method -- Manim's ApplyMethod, always and fAlways take a method of a Mobject
+    s.play(m.ApplyMethod(box.shift, m.RIGHT));
+    log(`ApplyMethod(box.shift, RIGHT): ${at(box.getCenter())}`);
+    s.play(m.ScaleInPlace(box, 2));
+    log(`ScaleInPlace 2: width ${fix(box.width)}`);
+    s.play(m.FadeToColor(box, "#FF0000"));
+    log(`FadeToColor: ${box.getStrokeColor()}`);
+    s.play(m.ApplyFunction((b) => b.moveTo([0, 1]), box));
+    log(`ApplyFunction: ${at(box.getCenter())}`);
+    s.play(
+      m.ApplyMatrix(
+        [
+          [2, 0],
+          [0, 1],
+        ],
+        box,
+      ),
+    );
+    log(`ApplyMatrix [[2, 0], [0, 1]]: width ${fix(box.width)}, center ${at(box.getCenter())}`);
+    s.play(m.ApplyComplexFunction(([a, b]) => [-b, a], box));
+    log(`ApplyComplexFunction z * i: center ${at(box.getCenter())}`);
+    s.play(m.ApplyPointwiseFunctionToCenter((p) => m.add(p, m.DOWN), box));
+    log(`ApplyPointwiseFunctionToCenter: ${at(box.getCenter())}`);
+    s.play(m.ShrinkToCenter(box));
+    log(`ShrinkToCenter: width ${fix(box.width)}`);
+    const a = m.Dot([-2, 0]);
+    const b = m.Dot([2, 0]);
+    const c = m.Dot([0, 2]);
+    s.play(m.CyclicReplace(a, b, c));
+    log(`CyclicReplace: ${at(a.getCenter())} ${at(b.getCenter())} ${at(c.getCenter())}`);
+    s.play(m.Swap(a, b));
+    log(`Swap: ${at(a.getCenter())} ${at(b.getCenter())}`);
+    const late = m.Dot();
+    // oxlint-disable-next-line typescript/unbound-method -- Manim's ApplyMethod, always and fAlways take a method of a Mobject
+    const anim = m.ApplyMethod(late.shift, m.UP);
+    late.moveTo([3, 0]);
+    s.play(anim);
+    log(`the target is made at the start: ${at(late.getCenter())}`);
+  });
+  expect(lines).toMatchInlineSnapshot(`
+    [
+      "ApplyMethod(box.shift, RIGHT): [1.00, 0.00]",
+      "ScaleInPlace 2: width 2.00",
+      "FadeToColor: #FF0000",
+      "ApplyFunction: [0.00, 1.00]",
+      "ApplyMatrix [[2, 0], [0, 1]]: width 4.00, center [0.00, 1.00]",
+      "ApplyComplexFunction z * i: center [-1.00, 0.00]",
+      "ApplyPointwiseFunctionToCenter: [-1.00, -1.00]",
+      "ShrinkToCenter: width 0.00",
+      "CyclicReplace: [2.00, 0.00] [0.00, 2.00] [-2.00, 0.00]",
+      "Swap: [0.00, 2.00] [2.00, 0.00]",
+      "the target is made at the start: [3.00, 1.00]",
+    ]
+  `);
+});
+
+test("movement, rotation, numbers and updater animations end where Manim CE ends", () => {
+  const lines = run((s, log) => {
+    const dot = m.Dot();
+    s.play(m.MoveAlongPath(dot, m.Line([0, 0], [3, 1])));
+    log(`MoveAlongPath: ${at(dot.getCenter())}`);
+    const bar = m.Rectangle({ width: 2, height: 0.2 });
+    s.play(m.Rotating(bar, { angle: m.PI / 2, runTime: 1 }));
+    log(`Rotating π/2: width ${fix(bar.width)}, height ${fix(bar.height)}`);
+    s.play(m.Rotate(bar, m.PI / 2, { aboutEdge: m.LEFT }));
+    log(`Rotate about the left edge: ${at(bar.getCenter())}`);
+    const n = m.DecimalNumber(0);
+    s.play(m.ChangeDecimalToValue(n, 42));
+    log(`ChangeDecimalToValue: ${n.getValue().toFixed(2)}`);
+    s.play(m.ChangingDecimal(n, (t) => 10 * t));
+    log(`ChangingDecimal: ${n.getValue().toFixed(2)}`);
+    const line = m.Line([-1, 0], [1, 0]);
+    s.play(m.Homotopy((x, y, _z, t) => [x, y + t], line));
+    log(`Homotopy y + t: ${at(line.getCenter())}`);
+    s.play(m.ComplexHomotopy(([x, y], t) => [x + t, y], line));
+    log(`ComplexHomotopy z + t: ${at(line.getCenter())}`);
+    s.play(m.PhaseFlow(() => [1, 0], line, { virtualTime: 2 }));
+    log(`PhaseFlow [1, 0] for 2: ${at(line.getCenter())}`);
+    const leader = m.Dot();
+    const follower = m.Dot([1, 0]);
+    s.add(follower);
+    s.play(leader.animate.shift(m.UP), m.MaintainPositionRelativeTo(follower, leader));
+    log(`MaintainPositionRelativeTo: ${at(follower.getCenter())}`);
+    const seen: string[] = [];
+    s.play(m.UpdateFromFunc(dot, () => seen.push("f"), { runTime: 0.5 }));
+    log(`UpdateFromFunc calls: ${String(seen.length)}`);
+    s.play(m.Wiggle(bar, { scaleValue: 2, nWiggles: 2 }));
+    log(`Wiggle settles: ${at(bar.getCenter())}`);
+  });
+  expect(lines).toMatchInlineSnapshot(`
+    [
+      "MoveAlongPath: [3.00, 1.00]",
+      "Rotating π/2: width 0.20, height 2.00",
+      "Rotate about the left edge: [-0.10, 0.10]",
+      "ChangeDecimalToValue: 42.00",
+      "ChangingDecimal: 10.00",
+      "Homotopy y + t: [0.00, 1.00]",
+      "ComplexHomotopy z + t: [1.00, 1.00]",
+      "PhaseFlow [1, 0] for 2: [3.00, 1.00]",
+      "MaintainPositionRelativeTo: [1.00, 1.00]",
+      "UpdateFromFunc calls: 4",
+      "Wiggle settles: [-0.10, 0.10]",
+    ]
+  `);
+});
+
+test("creation and text animations show the parts as in Manim CE", () => {
+  const lines = run((s, log) => {
+    const word = m.Text("abc");
+    const anim = m.AddTextLetterByLetter(word, { timePerChar: 0.5 });
+    s.play(anim);
+    log(`AddTextLetterByLetter: ${word.submobjects.map((l) => fix(l.getFillOpacity())).join(" ")}`);
+    s.play(m.RemoveTextLetterByLetter(word));
+    log(`RemoveTextLetterByLetter: on stage ${String(s.canvas().getFamily().includes(word))}`);
+    const typed = m.Text("type");
+    const cursor = m.Rectangle({ width: 0.05, height: 0.5 });
+    s.play(m.TypeWithCursor(typed, cursor));
+    log(`TypeWithCursor: the cursor is right of the text ${String(cursor.left() >= typed.submobjects[3]!.right())}`);
+    const dots = m.VGroup(m.Dot([-1, 0]), m.Dot([0, 0]), m.Dot([1, 0]));
+    s.play(m.ShowSubmobjectsOneByOne(dots));
+    log(`ShowSubmobjectsOneByOne: ${dots.submobjects.map((d) => fix(d.getFillOpacity())).join(" ")}`);
+    const shapes = m.VGroup(m.Square({ sideLength: 0.5 }).shift(m.LEFT), m.Square({ sideLength: 0.5 }).shift(m.RIGHT));
+    s.play(m.SpiralIn(shapes));
+    log(`SpiralIn: ${shapes.submobjects.map((x) => at(x.getCenter())).join(" ")}`);
+    const box = m.Square();
+    s.play(m.DrawBorderThenFill(box, { strokeColor: "#FF0000", strokeWidth: 8 }));
+    log(`DrawBorderThenFill ends with the own style: ${box.getStrokeColor()} ${fix(box.getStrokeWidth())}`);
+    s.play(m.Write(m.Text("gone"), { reverse: true }));
+    s.play(m.Uncreate(box, { reverseRateFunction: false }));
+    log(`Write(reverse) and Uncreate remove: ${String(s.canvas().getFamily().includes(box))}`);
+    const flash = m.Line();
+    s.play(m.ShowPassingFlash(flash, { timeWidth: 0.5 }));
+    log(
+      `ShowPassingFlash restores the path: ${fix(flash.getLength())}, on stage ${String(s.canvas().getFamily().includes(flash))}`,
+    );
+    const spun = m.Square();
+    const added = m.Dot([3, 3]);
+    s.play(m.SpinInFromNothing(spun, { pointColor: "#00FF00" }), m.Add(added));
+    const stage = s.canvas().getFamily();
+    log(
+      `SpinInFromNothing and Add: on stage ${String(stage.includes(spun))} ${String(stage.includes(added))}, width ${fix(spun.width)}`,
+    );
+  });
+  expect(lines).toMatchInlineSnapshot(`
+    [
+      "AddTextLetterByLetter: 1.00 1.00 1.00",
+      "RemoveTextLetterByLetter: on stage false",
+      "TypeWithCursor: the cursor is right of the text true",
+      "ShowSubmobjectsOneByOne: 0.00 0.00 1.00",
+      "SpiralIn: [-1.00, 0.00] [1.00, 0.00]",
+      "DrawBorderThenFill ends with the own style: #FFFFFF 4.00",
+      "Write(reverse) and Uncreate remove: false",
+      "ShowPassingFlash restores the path: 2.00, on stage false",
+      "SpinInFromNothing and Add: on stage true true, width 2.00",
+    ]
+  `);
+});
+
+test("updaters: always, fAlways, alwaysShift, alwaysRotate, turnAnimationIntoUpdater and TracedPath", () => {
+  const lines = run((s, log) => {
+    const dot = m.Dot();
+    const label = m.Text("x", { fontSize: 24 });
+    // oxlint-disable-next-line typescript/unbound-method -- Manim's ApplyMethod, always and fAlways take a method of a Mobject
+    m.always(label.nextTo, dot, m.UP);
+    const value = m.ValueTracker(0);
+    const n = m.DecimalNumber(0);
+    // oxlint-disable-next-line typescript/unbound-method -- Manim's ApplyMethod, always and fAlways take a method of a Mobject
+    m.fAlways(n.setValue, () => value.getValue());
+    s.add(dot, label, n);
+    s.play(dot.animate.moveTo([2, 0]), value.animate.setValue(5));
+    log(`always(label.nextTo, dot, UP): above ${String(label.bottom() > dot.top())}, x ${fix(label.getX())}`);
+    log(`fAlways(n.setValue, …): ${n.getValue().toFixed(2)}`);
+    const mover = m.Dot();
+    s.add(m.alwaysShift(mover, m.RIGHT, 1));
+    s.wait(1);
+    log(`alwaysShift 1 a second, 1 second: ${fix(mover.getX())}`);
+    mover.clearUpdaters();
+    const turner = m.Line([0, 0], [1, 0]);
+    s.add(m.alwaysRotate(turner, m.PI / 2, { aboutPoint: m.ORIGIN }));
+    s.wait(1);
+    log(`alwaysRotate π/2 a second: angle ${fix(turner.getAngle())}`);
+    turner.clearUpdaters();
+    const box = m.Square({ sideLength: 1 });
+    s.add(m.turnAnimationIntoUpdater(box.animate.shift(m.RIGHT)));
+    s.wait(2);
+    log(`turnAnimationIntoUpdater: ${at(box.getCenter())}, updaters ${String(box.hasUpdaters())}`);
+    const spot = m.Dot();
+    const trail = m.TracedPath(() => spot.getCenter());
+    s.add(trail, spot);
+    s.play(spot.animate.shift(m.RIGHT));
+    log(`TracedPath ends at the dot: ${at(trail.getEnd())}`);
+    const ring = m.AnimatedBoundary(m.Circle());
+    s.add(ring);
+    s.wait(1);
+    log(`AnimatedBoundary has its two copies: ${String(ring.submobjects.length)}`);
+  });
+  expect(lines).toMatchInlineSnapshot(`
+    [
+      "always(label.nextTo, dot, UP): above true, x 2.00",
+      "fAlways(n.setValue, …): 5.00",
+      "alwaysShift 1 a second, 1 second: 1.00",
+      "alwaysRotate π/2 a second: angle 1.57",
+      "turnAnimationIntoUpdater: [1.00, 0.00], updaters false",
+      "TracedPath ends at the dot: [1.00, 0.00]",
+      "AnimatedBoundary has its two copies: 2",
+    ]
+  `);
+});
+
+test("Animation options and members: name, remover, introducer, rate functions, run time", () => {
+  const box = m.Square();
+  const a = m.FadeIn(box, { name: "in", runTime: 2 });
+  const b = m.Uncreate(box);
+  const c = m.Create(box, { rateFunc: m.linear, reverseRateFunction: true });
+  expect({
+    name: a.name,
+    runTime: a.getRunTime(),
+    fadeIn: [a.isIntroducer(), a.isRemover()],
+    uncreate: [b.isIntroducer(), b.isRemover(), b.reverseRateFunction],
+    rate: [c.getRateFunc() === m.linear, c.getSubAlpha(0.25, 0, 1)],
+    mobjects: a.getAllMobjects().length,
+    target: m.Indicate(box).createTarget()?.width,
+    write: m.Write(m.Text("ab")).lagRatio,
+    timings: m
+      .LaggedStart(m.Wait(1), m.Wait(1), { lagRatio: 0.5 })
+      .buildAnimationsWithTimings()
+      .map(([, s, e]) => [s, e]),
+  }).toMatchInlineSnapshot(`
+    {
+      "fadeIn": [
+        true,
+        false,
+      ],
+      "mobjects": 2,
+      "name": "in",
+      "rate": [
+        true,
+        0.75,
+      ],
+      "runTime": 2,
+      "target": 2.4,
+      "timings": [
+        [
+          0,
+          1,
+        ],
+        [
+          0.5,
+          1.5,
+        ],
+      ],
+      "uncreate": [
+        false,
+        true,
+        true,
+      ],
+      "write": 0.2,
+    }
+  `);
+  const set = m.Wait(1).setRunTime(3).setName("pause");
+  expect([set.runTime, set.name]).toMatchInlineSnapshot(`
+    [
+      3,
+      "pause",
+    ]
+  `);
+});
+
+test("an animation that you write: extend m.Animation or m.TransformAnimation", () => {
+  class Spin extends m.Animation {
+    override interpolateMobject(alpha: number): void {
+      const start = this.startingMobject;
+      if (start === undefined) return;
+      this.mobject?.becomePointsOf(start).rotate(this.rateFunc(alpha) * m.PI);
+    }
+  }
+  class Double extends m.TransformAnimation {
+    override createTarget(): m.Mobject | undefined {
+      return this.mobject?.copy().scale(2);
+    }
+  }
+  const lines = run((s, log) => {
+    const bar = m.Rectangle({ width: 2, height: 0.2 });
+    s.play(new Spin(bar, { runTime: 2, rateFunc: m.linear }));
+    log(`Spin π: width ${fix(bar.width)}`);
+    s.play(new Double(bar));
+    log(`Double: width ${fix(bar.width)}`);
+    s.play(m.Transform(bar, m.Circle(), { pathFunc: (a, b, t) => a.map((p, i) => m.lerp(p, b[i] ?? p, t)) }));
+    log(`Transform with pathFunc: width ${fix(bar.width)}`);
+  });
+  expect(lines).toMatchInlineSnapshot(`
+    [
+      "Spin π: width 2.00",
+      "Double: width 4.00",
+      "Transform with pathFunc: width 2.00",
+    ]
+  `);
+});
+
+test("errors name the animation", () => {
+  const box = m.Square();
+  const shift = (v: m.Point): m.Mobject => box.shift(v);
+  expect(() => m.ApplyMethod(shift, m.UP)).toThrowErrorMatchingInlineSnapshot(
+    `[AulaError: ApplyMethod: method must be a method of a Mobject, such as mob.shift]`,
+  );
+  expect(() => m.Transform(box)).toThrowErrorMatchingInlineSnapshot(`[AulaError: Transform: targetMobject is missing]`);
+  expect(() => m.ApplyMatrix([[1, 2, 3]], box)).toThrowErrorMatchingInlineSnapshot(
+    `[AulaError: ApplyMatrix: the matrix must be 2x2 or 3x3]`,
+  );
+  expect(() => m.AddTextLetterByLetter(m.VGroup())).toThrowErrorMatchingInlineSnapshot(
+    `[AulaError: AddTextLetterByLetter: the text has no letters]`,
+  );
+});

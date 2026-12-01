@@ -45,8 +45,8 @@ function timings(move: (s: m.Scene, probe: (name: string, opts?: m.AnimationOpti
   const project = defineProject({ title: "Clocks", theme, chapters: [chapter] });
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
-  const metaJson = estimateNarration(project.title, [read.value]);
-  const drawn = renderChapter(project, 1, { metaJson });
+  const narration = estimateNarration(project.title, [read.value]);
+  const drawn = renderChapter(project, 1, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   return [...rows].map(([name, row]) => `${name.padEnd(6)} ${row.join(" ")}`);
 }

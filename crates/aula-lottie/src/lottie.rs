@@ -43,6 +43,8 @@ struct Look {
     fill: [f64; 4],
     /// r, g, b, opacity, width in pixels.
     stroke: [f64; 5],
+    /// Lottie's line cap and line join (`lc`, `lj`).
+    ends: [u8; 2],
 }
 
 fn px(p: Pt) -> Pt {
@@ -108,6 +110,7 @@ fn look(m: &Mob) -> Option<Look> {
             if stroke { s.stroke_opacity.min(1.0) } else { 0.0 },
             s.stroke_width * 0.01 * SCALE,
         ],
+        ends: [cap(s.cap), join(s.joint)],
     })
 }
 
@@ -116,6 +119,8 @@ fn look(m: &Mob) -> Option<Look> {
 struct Span {
     start: usize,
     end: usize,
+    /// The leaf's `z_index`: a new value starts a new span, in its new place.
+    z: f64,
     changes: Vec<(usize, Rc<Look>)>,
 }
 
@@ -135,19 +140,25 @@ pub struct Recording {
 impl Recording {
     fn frame(&mut self, mobjects: &[Mob]) {
         let f = self.frames;
-        let mut drawn: Vec<(usize, Look)> = Vec::new();
+        let mut drawn: Vec<(usize, Look, f64)> = Vec::new();
         for top in mobjects {
             for m in top.family() {
                 if let Some(l) = look(&m) {
                     self.mobs.entry(m.id()).or_insert_with(|| m.clone());
-                    drawn.push((m.id(), l));
+                    drawn.push((m.id(), l, m.z_index()));
                 }
             }
         }
-        // Close the spans of leaves that left.
-        let present: std::collections::HashSet<usize> = drawn.iter().map(|d| d.0).collect();
+        // Manim draws the members sorted by `z_index` (a stable sort). A layer has one cap and
+        // one join: a change of them starts a new span, as a change of `z_index` does.
+        let present_ends: HashMap<usize, [u8; 2]> = drawn.iter().map(|d| (d.0, d.1.ends)).collect();
+        drawn.sort_by(|a, b| a.2.total_cmp(&b.2));
+        // Close the spans of leaves that left or changed their `z_index`.
+        let present: HashMap<usize, f64> = drawn.iter().map(|d| (d.0, d.2)).collect();
         self.open.retain(|id, span| {
-            let keep = present.contains(id);
+            let s = &self.spans[*span];
+            let keep = present.get(id).is_some_and(|z| *z == s.z)
+                && present_ends.get(id).is_some_and(|e| *e == s.changes[0].1.ends);
             if !keep {
                 self.spans[*span].end = f;
             }
@@ -169,7 +180,7 @@ impl Recording {
             }
         }
         let mut previous: Option<usize> = None;
-        for (id, l) in drawn {
+        for (id, l, z) in drawn {
             let span = match self.open.get(&id) {
                 Some(&s) => {
                     let changes = &mut self.spans[s].changes;
@@ -180,7 +191,7 @@ impl Recording {
                 }
                 None => {
                     let s = self.spans.len();
-                    self.spans.push(Span { start: f, end: 0, changes: vec![(f, Rc::new(l))] });
+                    self.spans.push(Span { start: f, end: 0, z, changes: vec![(f, Rc::new(l))] });
                     self.open.insert(id, s);
                     // Above the leaf drawn just before it on this frame.
                     let at = previous
@@ -262,6 +273,24 @@ pub struct Recorder(pub Rc<std::cell::RefCell<Recording>>);
 impl FrameSink for Recorder {
     fn frame(&mut self, mobjects: &[Mob]) {
         self.0.borrow_mut().frame(mobjects);
+    }
+}
+
+/// Lottie's line cap: 1 butt, 2 round, 3 square.
+fn cap(c: aula_core::CapStyle) -> u8 {
+    match c {
+        aula_core::CapStyle::Auto | aula_core::CapStyle::Butt => 1,
+        aula_core::CapStyle::Round => 2,
+        aula_core::CapStyle::Square => 3,
+    }
+}
+
+/// Lottie's line join: 1 miter, 2 round, 3 bevel.
+fn join(j: aula_core::JointType) -> u8 {
+    match j {
+        aula_core::JointType::Auto | aula_core::JointType::Miter => 1,
+        aula_core::JointType::Round => 2,
+        aula_core::JointType::Bevel => 3,
     }
 }
 
@@ -483,7 +512,7 @@ fn layer(index: usize, span: &Span, stop: usize) -> Json {
             "c": track(&|_, s| json!([r4(s[0]), r4(s[1]), r4(s[2]), 1.0])),
             "o": track(&|_, s| json!(r2(s[3] * 100.0))),
             "w": track(&|_, s| json!(r2(s[4]))),
-            "lc": 1, "lj": 1, "ml": 4,
+            "lc": span.changes[0].1.ends[0], "lj": span.changes[0].1.ends[1], "ml": 4,
         }));
     }
     if any_fill {
@@ -540,7 +569,7 @@ mod tests {
         use aula_core::anim::Stage;
         let red = rectangle(1.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
         let blue = rectangle(1.0, 1.0).set_fill(Color::hex("#0000FF"), 1.0);
-        let mut stage = Stage { mobjects: vec![red.clone(), blue.clone()] };
+        let mut stage = Stage { mobjects: vec![red.clone(), blue.clone()], foreground: vec![] };
         let mut r = Recording::default();
         r.frame(&stage.mobjects);
         r.frame(&stage.mobjects);
@@ -580,7 +609,7 @@ mod tests {
         let white = Color::hex("#FFFFFF");
         let from = text("other", 18.0, white, false);
         let to = text("not compressed", 18.0, white, false).shift([0.5, -0.3]);
-        let mut stage = Stage { mobjects: vec![from.clone()] };
+        let mut stage = Stage { mobjects: vec![from.clone()], foreground: vec![] };
         let mut r = Recording::default();
         r.frame(&stage.mobjects);
         let mut anim = transform(&from, &to);

@@ -214,6 +214,7 @@ pub fn tex(parts: Vec<Vec<Path>>, color: Color, name: &'static str) -> Mob {
         stroke: color,
         stroke_opacity: 1.0,
         stroke_width: 0.0,
+        ..Style::default()
     };
     let parts: Vec<Mob> = parts
         .into_iter()
