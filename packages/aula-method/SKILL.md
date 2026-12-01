@@ -148,7 +148,7 @@ Copy the brief of the role. Put the names in place of `<project>`, `<chapter>`, 
 
 **Picture reviewer** (step 6):
 
-> You review the pictures of chapter `<chapter>` of the aula video `<project>`. You edit nothing. Read REVIEW.md and RULES.md. Run `aula preview <project> <folder> <chapter>`. Look at its contact sheets first, with no narration. Then read `moves.md` and `aula timeline <project> <chapter>`. Do not open the chapter modules. Follow "The picture review" of REVIEW.md. Give no blocking finding, or the findings, each blocking or polish.
+> You review the pictures of chapter `<chapter>` of the aula video `<project>`. You edit nothing. Read REVIEW.md and RULES.md. Run `aula preview <project> <folder> <chapter>`. Look at its contact sheets first, with no narration. Then read `moves.md` and `aula timeline <project> <chapter>`. Do not open the chapter modules. Follow "The picture review" of REVIEW.md. Give no blocking finding, or the findings, each blocking or polish. List each polish defect that is cheap to fix, as a polish finding.
 
 **Picture reviewer, later round** (step 6 again): the same brief, and add: "The blocking findings of the earlier round are: `<findings>`. Say for each if it is fixed."
 
