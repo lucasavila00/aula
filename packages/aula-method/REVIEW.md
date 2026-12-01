@@ -57,6 +57,6 @@ Review one chapter as soon as its animator finishes. Read the folder of `aula pr
 2. **Compare.** Read `moves.md` (the line, the second and the note of each still), `aula timeline <project>` (the words that each move goes with) and RULES.md. For each move: Does the picture agree with its note? Is something crowded, unreadable, a slide, a leftover, or not the metaphor? Does the picture obey its own arithmetic (Pictures 5)?
 3. **Verdict:** no blocking finding, or the list of findings. Mark each finding blocking or polish.
 
-**The whole video.** When each chapter passed its review, one new reviewer reads `aula preview <project> <folder>` for what crosses chapters only: each recurring object, symbol and colour of the storyboard header keeps its look and its meaning (Storyboards 5). It does not review each chapter again.
+**The whole video.** When each chapter passed its review, one new reviewer reads the last preview folder of each chapter for what crosses chapters only: each recurring object, symbol and colour of the storyboard header keeps its look and its meaning (Storyboards 5). It does not review each chapter again.
 
 Teaching value is first. Polish is second and never blocks a video.
