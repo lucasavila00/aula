@@ -111,7 +111,7 @@ export default defineChapter({
       paragraph`the clock counts whole frames, and each word time from the narration snaps to the nearest frame.`({
         sources: [CHAPTER, NARRATION, LOTTIE],
       }),
-      say`The engine's clock does not count seconds. It counts whole frames, fifteen each second in the video.`,
+      say`The engine's clock does not count seconds. It counts whole frames, fifteen each second.`,
       show`a frame grid of grey ticks grows from left to right across the frame`((s) => {
         s.play(m.Create(grid.base), { runTime: 0.8 });
         s.play(
@@ -141,11 +141,13 @@ export default defineChapter({
         });
       }),
 
-      paragraph`each chapter starts on the global frame grid, so the joined video never drifts from the audio.`({
-        sources: [CHAPTER],
-      }),
-      say`Each chapter starts on its narration boundary, snapped to the same grid.`,
-      show`the grid splits into two chapters at a grey boundary line; the second chapter's first tick sits on a tick of the shared grid`(
+      paragraph`each chapter has its own narration from sample zero, so its clock starts at frame zero and it ends on a whole frame.`(
+        {
+          sources: [CHAPTER, NARRATION],
+        },
+      ),
+      say`Each chapter has its own narration, from sample zero. So its clock starts at frame zero.`,
+      show`the grid splits into two chapters at a grey boundary line; the second chapter drops down, and its first tick is its own frame zero`(
         (s) => {
           s.add(shared.group);
           s.bringToBack(shared.group);
@@ -160,8 +162,8 @@ export default defineChapter({
           s.play(m.Create(boundary), { runTime: 0.7 });
         },
       ),
-      say`So when the chapters are joined, the picture never drifts from the audio.`,
-      show`the two chapters join end to end; the word ticks of the second chapter still sit on frame ticks`((s) => {
+      say`A chapter lasts as long as its narration, rounded to the nearest frame, and its words still sit on frame ticks.`,
+      show`the second chapter moves back up beside the first; its word ticks still sit on frame ticks`((s) => {
         s.play(
           right.animate.shift([0, DROP]),
           m.Transform(boundary, m.Line([x(SPLIT), Y], [x(SPLIT), STRIP_Y + 0.75]).setStroke(GREY, { width: 3 })),

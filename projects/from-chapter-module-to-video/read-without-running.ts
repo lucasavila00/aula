@@ -134,8 +134,8 @@ export default defineChapter({
         },
       ),
 
-      paragraph`the engine returns the chapter text, and each paragraph, word and note keeps its place.`({
-        sources: [ENGINE, "packages/aula/src/text.ts"],
+      paragraph`the engine returns the chapter text, and each paragraph, say and move keeps its place.`({
+        sources: [ENGINE, "packages/aula/src/text.ts", "crates/aula-wasm/wit/engine.wit"],
       }),
       say`Out comes the chapter text: each paragraph, with its words and its notes.`,
       show`a stack of teal paragraph blocks slides out of the bottom of the engine box`((s) => {
