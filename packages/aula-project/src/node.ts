@@ -95,11 +95,7 @@ export const nameOf = (project: ProjectDefinition): string => path.basename(fold
 
 /** `d` with its source line from the file under `root` (the workspace root), when it has a
  * location, no source yet, and the file has that line. */
-export async function withSource(
-  capabilities: Fs,
-  root: string,
-  d: Diagnostic,
-): Promise<Diagnostic> {
+export async function withSource(capabilities: Fs, root: string, d: Diagnostic): Promise<Diagnostic> {
   if (d.source !== undefined || d.location === undefined) return d;
   const file = path.resolve(root, d.location.file);
   if (!capabilities.fs.existsSync(file)) return d;
