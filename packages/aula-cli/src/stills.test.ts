@@ -6,16 +6,15 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { defineChapter, defineProject, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula";
-import * as engine from "@beff/aula/text";
 import { estimateNarration, type Narration, narrationScript, type Theme } from "@beff/aula/text";
 import { Capabilities } from "@beff/diy";
 
-import type { EngineCapability, SpawnCapability } from "./capabilities.ts";
+import type { SpawnCapability } from "./capabilities.ts";
 import { render } from "./generated/aula-render.js";
 import { createRender } from "./render.ts";
 import { paragraphWindow, stillsOf } from "./stills.ts";
 
-const capabilities = Capabilities.create<EngineCapability | SpawnCapability>({ engine, spawn });
+const capabilities = Capabilities.create<SpawnCapability>({ spawn });
 
 const theme: Theme = {
   background: "#000000",
@@ -52,12 +51,12 @@ test("the still of a move is just before the next move", () => {
   const { value: text } = readChapter(defineProject({ title: "Floors", theme, chapters: [chapter] }), 1);
   if (text === undefined) throw new Error("the chapter did not read");
   const narration = estimateNarration(narrationScript("Floors", [text])[1] ?? []);
-  const stills = stillsOf(capabilities, narration, text, 160);
+  const stills = stillsOf(narration, text, 160);
   expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
-      "L0049 frame 125: the tiles arrive one by one",
-      "L0054 frame 151: the floor flashes",
-      "L0057 frame 159: the floor dims",
+      "L0048 frame 125: the tiles arrive one by one",
+      "L0053 frame 151: the floor flashes",
+      "L0056 frame 159: the floor dims",
     ]
   `);
 });
@@ -90,7 +89,7 @@ test("the still of a move is on the frame grid, before a next move that rounds d
       },
     ],
   };
-  const stills = stillsOf(capabilities, narration, text, 75);
+  const stills = stillsOf(narration, text, 75);
   expect(stills.map((s) => `${s.note}: frame ${String(s.frame)}`)).toMatchInlineSnapshot(`
     [
       "a square: frame 29",
@@ -98,7 +97,7 @@ test("the still of a move is on the frame grid, before a next move that rounds d
     ]
   `);
   // The paragraph starts at its cue, 1 s after the chapter start, and runs to the chapter end.
-  expect(paragraphWindow(capabilities, narration, text, 1, 75)).toEqual([15, 75]);
+  expect(paragraphWindow(narration, text, 1, 75)).toEqual([15, 75]);
 });
 
 // The preview writes each still from the Lottie file at the frame of its move: the same PNG file
@@ -129,7 +128,7 @@ test("a still has the pixels of the Lottie frame of its move", { timeout: 60_000
   const out = await fs.mkdtemp(path.join(os.tmpdir(), "aula-stills-"));
   const lottie = path.join(out, "chapter.json");
   await fs.writeFile(lottie, drawn.value.lottie);
-  const stills = stillsOf(capabilities, narration, text, drawn.value.frames);
+  const stills = stillsOf(narration, text, drawn.value.frames);
   await createRender(capabilities, "node").pictures({
     lottie,
     out,

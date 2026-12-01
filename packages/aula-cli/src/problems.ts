@@ -6,8 +6,8 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import { diagnosticOf, type Host } from "@beff/aula/run";
-import type { Diagnostic, Location } from "@beff/aula/text";
-import type { FsCapability } from "./capabilities.ts";
+import { renderDiagnostic, type Diagnostic, type Location } from "@beff/aula/text";
+import type { FsCapability, LogCapability } from "./capabilities.ts";
 
 export type { Diagnostic };
 
@@ -56,11 +56,13 @@ async function withSource(capabilities: Capabilities<FsCapability>, root: string
   return line === undefined || d.location.line < 1 ? d : { ...d, source: line.replace(/\r$/, "") };
 }
 
-/** `withSource` on each diagnostic. */
-export function withSources(
-  capabilities: Capabilities<FsCapability>,
+/** Prints each diagnostic in the engine's one text form, with its source line from the file
+ * under `root`: each with `print` (default: `log.out`). */
+export async function printDiagnostics(
+  capabilities: Capabilities<FsCapability | LogCapability>,
   root: string,
   diagnostics: readonly Diagnostic[],
-): Promise<Diagnostic[]> {
-  return Promise.all(diagnostics.map((d) => withSource(capabilities, root, d)));
+  print: (text: string) => void = (text) => capabilities.log.out(text),
+): Promise<void> {
+  for (const d of diagnostics) print(renderDiagnostic(await withSource(capabilities, root, d)));
 }

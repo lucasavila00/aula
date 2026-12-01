@@ -13,14 +13,12 @@ import { Capabilities } from "@beff/diy";
 
 import type {
   ClockCapability,
-  EngineCapability,
   EnvCapability,
   FsCapability,
   KokoroCapability,
   LocksCapability,
   LogCapability,
   RenderCapability,
-  RunnerCapability,
   SpawnCapability,
   WatchCapability,
 } from "./capabilities.ts";
@@ -46,11 +44,9 @@ const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability 
   spawn,
 });
 
-const engine = await import("@beff/aula/text");
-const { problemsText } = await import("./commands.ts");
-const { diagnosticsOf, withSources } = await import("./problems.ts");
-const { USAGE, isHelp, optionsOf, parse, run, webOptions } = await import("./run.ts");
-const runner = await import("./runner.ts");
+const { diagnosticsOf, printDiagnostics } = await import("./problems.ts");
+const { host, loadProject } = await import("./project.ts");
+const { USAGE, folderArgs, isHelp, optionsOf, parse, run, webOptions } = await import("./run.ts");
 
 const locks = createLocks(base, path.join(os.homedir(), ".cache/aula/heavy.lock"));
 const render = createRender(base, process.execPath);
@@ -63,8 +59,7 @@ const kokoro = createKokoro(
 );
 const capabilities = Capabilities.extend(
   base,
-  Capabilities.create<EngineCapability | KokoroCapability | LocksCapability | RenderCapability>({
-    engine,
+  Capabilities.create<KokoroCapability | LocksCapability | RenderCapability>({
     kokoro,
     locks,
     render,
@@ -100,19 +95,18 @@ async function main(argv: readonly string[]): Promise<number> {
     await serve(Capabilities.extend(capabilities, web), { ...webOptions(cwd, args), stop: stop.signal });
     return 0;
   }
-  // The runner of the chapters, in this process.
-  const all = Capabilities.extend(
-    capabilities,
-    Capabilities.create<RunnerCapability>({ runner: runner.inProcess(capabilities, cwd) }),
-  );
-  return (await run(all, cwd, command, args)) ? 0 : 1;
+  // The project, loaded one time: its chapters run in this process, on the one engine instance.
+  const { folder, rest: after } = folderArgs(cwd, command, args);
+  const project = await loadProject(capabilities, cwd, folder);
+  return (await run(capabilities, cwd, command, project, after)) ? 0 : 1;
 }
 
 try {
   process.exitCode = await main(process.argv.slice(2));
 } catch (e) {
   // An error of a user module is at its line, from the working directory.
-  const diagnostics = await withSources(capabilities, cwd, diagnosticsOf(e, runner.host(cwd)));
-  capabilities.log.err(problemsText(capabilities, diagnostics));
+  await printDiagnostics(capabilities, cwd, diagnosticsOf(e, host(capabilities, cwd)), (text) =>
+    capabilities.log.err(text.trimEnd()),
+  );
   process.exitCode = 1;
 }
