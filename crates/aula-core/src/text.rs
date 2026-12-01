@@ -51,6 +51,18 @@ pub(crate) fn glyph_style(color: Color) -> Style {
 /// `origin` on the baseline: for each glyph that is not whitespace, the byte index of its
 /// character in `line` and its outline.
 pub(crate) fn shape_line(face: &Face<'_>, line: &str, scale: f64, origin: P) -> Vec<(usize, Path)> {
+    shape_run(face, line, scale, origin, 0.0).0
+}
+
+/// [`shape_line`] with a slant (the tangent of the shear of a faux italic about the
+/// baseline), and the advance of the pen.
+fn shape_run(
+    face: &Face<'_>,
+    line: &str,
+    scale: f64,
+    origin: P,
+    slant: f64,
+) -> (Vec<(usize, Path)>, f64) {
     let mut buffer = UnicodeBuffer::new();
     buffer.push_str(line);
     // No ligatures; no contextual alternates either, which join `===` in a monospace font.
@@ -65,6 +77,7 @@ pub(crate) fn shape_line(face: &Face<'_>, line: &str, scale: f64, origin: P) -> 
         if !character.is_whitespace() {
             let mut outline = Outline {
                 scale,
+                slant,
                 origin: [
                     origin[0] + (pen + pos.x_offset as f64) * scale,
                     origin[1] + pos.y_offset as f64 * scale,
@@ -82,11 +95,12 @@ pub(crate) fn shape_line(face: &Face<'_>, line: &str, scale: f64, origin: P) -> 
         }
         pen += pos.x_advance as f64;
     }
-    glyphs
+    (glyphs, pen * scale)
 }
 
 struct Outline {
     scale: f64,
+    slant: f64,
     origin: P,
     subpaths: Vec<Subpath>,
     current: Option<Subpath>,
@@ -94,7 +108,8 @@ struct Outline {
 
 impl Outline {
     fn at(&self, x: f32, y: f32) -> P {
-        [self.origin[0] + x as f64 * self.scale, self.origin[1] + y as f64 * self.scale]
+        let (x, y) = (x as f64 * self.scale, y as f64 * self.scale);
+        [self.origin[0] + x + y * self.slant, self.origin[1] + y]
     }
     fn last(&self) -> P {
         self.current.as_ref().map_or([0.0, 0.0], |s| s.end())
@@ -181,34 +196,86 @@ pub fn text_colored(
     bold: bool,
     t2c: &[(String, Color)],
 ) -> Mob {
-    let face = face(bold);
-    let scale = EM_PER_SIZE * size / face.units_per_em() as f64;
-    let line_height = (face.ascender() - face.descender() + face.line_gap()) as f64 * scale;
+    let style = TextStyle { bold, t2c: t2c.to_vec(), ..TextStyle::default() };
+    text_styled(content, size, color, &style)
+}
+
+/// The tangent of the shear of a faux italic: the house font has no italic face.
+pub const SLANT: f64 = 0.2;
+
+/// The options of Manim's `Text` besides the size and the colour. Each `t2*` key selects
+/// characters as in [`t2c_ranges`], and a later key wins.
+#[derive(Clone, Debug, Default)]
+pub struct TextStyle {
+    /// The semibold face for every character that no `t2w` key selects.
+    pub bold: bool,
+    /// A faux italic for every character that no `t2s` key selects.
+    pub italic: bool,
+    /// The distance between baselines as a factor of the font's line height.
+    pub line_spacing: Option<f64>,
+    /// A colour, by key.
+    pub t2c: Vec<(String, Color)>,
+    /// Bold (the semibold face) or regular, by key.
+    pub t2w: Vec<(String, bool)>,
+    /// Italic (slanted) or upright, by key.
+    pub t2s: Vec<(String, bool)>,
+}
+
+/// The characters that each key selects, with its value.
+fn keyed_ranges<T: Copy>(keys: &[(String, T)], content: &str) -> Vec<(Vec<(usize, usize)>, T)> {
+    keys.iter().map(|(key, v)| (t2c_ranges(key, content), *v)).collect()
+}
+
+/// The value of the last key whose characters include byte `at`, else `default`.
+fn keyed<T: Copy>(ranges: &[(Vec<(usize, usize)>, T)], at: usize, default: T) -> T {
+    ranges
+        .iter()
+        .rev()
+        .find(|(rs, _)| rs.iter().any(|&(a, b)| (a..b).contains(&at)))
+        .map_or(default, |(_, v)| *v)
+}
+
+/// Text (Manim `Text`) with its colour, weight, slant and line spacing options. Each
+/// line is shaped in runs of one weight and slant; the pen goes on across runs.
+pub fn text_styled(content: &str, size: f64, color: Color, o: &TextStyle) -> Mob {
+    let regular = face(false);
+    let scale = EM_PER_SIZE * size / regular.units_per_em() as f64;
+    let line_height = (regular.ascender() - regular.descender() + regular.line_gap()) as f64
+        * scale
+        * o.line_spacing.unwrap_or(1.0);
     let style = glyph_style(color);
-    let ranges: Vec<(Vec<(usize, usize)>, Color)> =
-        t2c.iter().map(|(key, c)| (t2c_ranges(key, content), *c)).collect();
-    let colour_at = |at: usize| {
-        ranges
-            .iter()
-            .rev()
-            .find(|(rs, _)| rs.iter().any(|&(a, b)| (a..b).contains(&at)))
-            .map_or(color, |(_, c)| *c)
-    };
+    let colours = keyed_ranges(&o.t2c, content);
+    let weights = keyed_ranges(&o.t2w, content);
+    let slants = keyed_ranges(&o.t2s, content);
     let mut offset = 0;
-    let glyphs: Vec<Mob> = content
-        .split('\n')
-        .enumerate()
-        .flat_map(|(row, line)| {
-            let start = offset;
-            offset += line.len() + 1;
-            shape_line(face, line, scale, [0.0, -(row as f64) * line_height])
-                .into_iter()
-                .map(move |(at, path)| (start + at, path))
-        })
-        .map(|(at, path)| {
-            Mob::new(Kind::Shape, path, glyph_style(colour_at(at))).named("VMobjectFromSVGPath")
-        })
-        .collect();
+    let mut glyphs: Vec<Mob> = Vec::new();
+    for (row, line) in content.split('\n').enumerate() {
+        let start = offset;
+        offset += line.len() + 1;
+        let baseline = -(row as f64) * line_height;
+        let mut pen = 0.0;
+        let mut run_start = 0;
+        let chars: Vec<(usize, char)> = line.char_indices().collect();
+        let look =
+            |i: usize| (keyed(&weights, start + i, o.bold), keyed(&slants, start + i, o.italic));
+        for k in 0..chars.len() {
+            let end = chars.get(k + 1).map_or(line.len(), |c| c.0);
+            if end < line.len() && look(end) == look(run_start) {
+                continue;
+            }
+            let (bold, italic) = look(run_start);
+            let run = &line[run_start..end];
+            let slant = if italic { SLANT } else { 0.0 };
+            let (shaped, advance) = shape_run(face(bold), run, scale, [pen, baseline], slant);
+            for (at, path) in shaped {
+                let at = start + run_start + at;
+                let mob = Mob::new(Kind::Shape, path, glyph_style(keyed(&colours, at, color)));
+                glyphs.push(mob.named("VMobjectFromSVGPath"));
+            }
+            pen += advance;
+            run_start = end;
+        }
+    }
     let info = TextInfo {
         text: content.chars().filter(|c| !c.is_whitespace()).collect(),
         content: content.to_string(),
@@ -259,5 +326,24 @@ mod tests {
         let t = text_colored("a b\nb", 21.0, WHITE, false, &[("b".into(), yellow)]);
         let fills: Vec<bool> = t.children().iter().map(|g| g.fill_color() == yellow).collect();
         assert_eq!(fills, vec![false, true, true]);
+    }
+
+    #[test]
+    fn runs_keep_the_pen_and_the_glyph_count() {
+        let plain = text("ab cd", 21.0, WHITE, false);
+        let style = TextStyle { t2w: vec![("cd".into(), true)], ..TextStyle::default() };
+        let mixed = text_styled("ab cd", 21.0, WHITE, &style);
+        assert_eq!(mixed.children().len(), 4);
+        assert!(mixed.width() > plain.width());
+        let italic =
+            text_styled("H", 21.0, WHITE, &TextStyle { italic: true, ..TextStyle::default() });
+        assert!(italic.width() > text("H", 21.0, WHITE, false).width());
+        let spaced = text_styled(
+            "a\na",
+            21.0,
+            WHITE,
+            &TextStyle { line_spacing: Some(2.0), ..TextStyle::default() },
+        );
+        assert!(spaced.height() > text("a\na", 21.0, WHITE, false).height() * 1.5);
     }
 }

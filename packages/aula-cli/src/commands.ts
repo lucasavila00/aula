@@ -28,7 +28,7 @@ import type {
 import { assemble } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import type { Narration } from "./narration.ts";
-import { cueWindow, chapterStart } from "./narration.ts";
+import { cueWindow } from "./narration.ts";
 import type { CheckDocument, CheckProject } from "./parsers.ts";
 import type { Diagnostic } from "./problems.ts";
 import { diagnosticJson, error, isError, withSources, wrongArgument } from "./problems.ts";
@@ -36,7 +36,7 @@ import { Progress } from "./progress.ts";
 import { projectFiles } from "./project-zip.ts";
 import type { Workspace, Project } from "./project.ts";
 import { chapterIndex, header } from "./project.ts";
-import { grab, motion, parallel, stillTimes, tile, videoStills } from "./stills.ts";
+import { grab, motion, parallel, stillTimes, tile, videoSeconds } from "./stills.ts";
 import {
   chapterText,
   estimate,
@@ -117,7 +117,7 @@ async function withWork<T>(
 interface Drawn {
   ok: boolean;
   findings: Diagnostic[];
-  /** When it drew, the chapter times where the video starts and ends. */
+  /** When it drew, the chapter's Lottie frames `[from, to)` that the video shows. */
   window: [number, number] | null;
 }
 
@@ -144,7 +144,7 @@ async function drawChapter(
   if (options === null) return drawn;
   const range: [number, number] =
     options.cue === null ? [0, built.frames] : cueWindow(narration, index, options.cue, built.frames);
-  drawn.window = [range[0] / FPS, range[1] / FPS];
+  drawn.window = range;
   await capabilities.fs.mkdir(path.dirname(options.video), { recursive: true });
   await capabilities.render.video(options.lottie, options.video, options.fps, range);
   return drawn;
@@ -369,15 +369,13 @@ export async function preview(
     const stills = stillTimes(n, all);
     for (const job of jobs) {
       capabilities.log.out(job.video);
-      // A paragraph starts at the first animation at or after its cue.
-      const [offset, stop] = windows.get(job.out) ?? [0, 0];
-      // The next move can be after the video (a paragraph window): then the still is its last frame.
-      const mine = videoStills(
-        stills.filter((still) => still.chapter === job.index && (job.cue === null || still.cue === job.cue)),
-        chapterStart(n, job.index) + offset,
-        stop - offset,
-        PREVIEW_FPS,
-      );
+      // A paragraph starts at the first animation at or after its cue. The next move can be after
+      // the video (a paragraph window): then the still is its last frame.
+      const window = windows.get(job.out) ?? [0, 0];
+      const offset = window[0] / FPS;
+      const mine = stills
+        .filter((still) => still.chapter === job.index && (job.cue === null || still.cue === job.cue))
+        .map((still) => ({ ...still, seconds: videoSeconds(still.frame, window, PREVIEW_FPS) }));
       const inside = (name: string): string => path.join(job.out, name);
       const frames = await grab(capabilities, job.video, mine, inside("stills"), capabilities.env.parallelism);
       const moves = mine.map((still) => {

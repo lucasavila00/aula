@@ -1093,8 +1093,18 @@ class Tracker {
     this.#raw.setValue(value);
     return this;
   }
-  incrementValue(delta: number): this {
-    return this.setValue(this.getValue() + delta);
+  incrementValue(dValue: number): this {
+    return this.setValue(this.getValue() + dValue);
+  }
+  /** Sets the value between the values of two trackers at `alpha` (Manim `interpolate`).
+   * `pathFunc` maps `[a, 0]`, `[b, 0]` and `alpha` to the point whose x is the value. */
+  interpolate(
+    mobject1: Tracker,
+    mobject2: Tracker,
+    alpha: number,
+    pathFunc: (a: Point, b: Point, alpha: number) => Point = lerp,
+  ): this {
+    return this.setValue(pathFunc([mobject1.getValue(), 0], [mobject2.getValue(), 0], alpha)[0]);
   }
   /** `tracker.animate.setValue(v)`, `tracker.animate.incrementValue(d)`, or with the
    * animation options first: `tracker.animate({ rateFunc }).setValue(v)`. */
@@ -1146,20 +1156,152 @@ function shape(make: () => RawMobject, style: StyleOptions = {}): Mobject {
   return styled(wrap(make()), style);
 }
 
-/** House-font text. All on-screen words use Text. */
-export function Text(
+/** A text weight (Manim's `weight` and `t2w`): `m.BOLD` and the heavier weights use the house
+ * font's semibold face; the others use its regular face. */
+export type Weight = string;
+/** A text slant (Manim's `slant` and `t2s`): `"ITALIC"` and `"OBLIQUE"` slant the glyphs. */
+export type Slant = string;
+
+const HEAVY_WEIGHTS = new Set(["BOLD", "SEMIBOLD", "ULTRABOLD", "HEAVY", "ULTRAHEAVY"]);
+const isBold = (w: Weight): boolean => HEAVY_WEIGHTS.has(w);
+const isItalic = (s: Slant): boolean => s === "ITALIC" || s === "OBLIQUE";
+
+/** The options of Text and MarkupText (Manim's keyword arguments). */
+export interface TextOptions {
+  fontSize?: number;
+  color?: Color;
+  fillOpacity?: number;
+  strokeWidth?: number;
+  /** Manim's `line_spacing`: -1 (the default) is the font's spacing; another value puts the
+   * baselines `(1 + lineSpacing) / 1.3` times as far apart. */
+  lineSpacing?: number;
+  slant?: Slant;
+  weight?: Weight;
+  /** A colour for each occurrence of a substring, or for a slice `"[start:end]"` of the
+   * text (spaces count). A later key wins where two overlap. */
+  t2c?: Readonly<Record<string, Color>>;
+  /** A slant for each key, as `t2c`. */
+  t2s?: Readonly<Record<string, Slant>>;
+  /** A weight for each key, as `t2c`. */
+  t2w?: Readonly<Record<string, Weight>>;
+  /** A colour gradient for each key, as `t2c`. */
+  t2g?: Readonly<Record<string, readonly Color[]>>;
+  /** Colours spread over the characters, first to last. */
+  gradient?: readonly Color[];
+  /** The number of spaces for each tab. */
+  tabWidth?: number;
+  /** Scales the text to this height. */
+  height?: number;
+  /** Scales the text to this width. */
+  width?: number;
+}
+
+/** Manim's `_find_indexes`: the [start, end) character ranges of `key` in `text`. */
+function textRanges(key: string, text: string): [number, number][] {
+  const chars = Array.from(text);
+  const slice = /^\[(-?\d*):(-?\d*)\]$/.exec(key);
+  if (slice !== null) {
+    const n = chars.length;
+    const at = (x: string | undefined, d: number): number => {
+      const v = x === undefined || x === "" ? d : Number(x);
+      return Math.min(Math.max(v < 0 ? n + v : v, 0), n);
+    };
+    const [a, b] = [at(slice[1], 0), at(slice[2], n)];
+    return a < b ? [[a, b]] : [];
+  }
+  if (key === "") return [];
+  const out: [number, number][] = [];
+  const k = Array.from(key).length;
+  for (let i = 0; i + k <= chars.length; i++) {
+    if (chars.slice(i, i + k).join("") === key) out.push([i, i + k]);
+  }
+  return out;
+}
+
+function hexOf(c: Color): [number, number, number] {
+  const n = Number.parseInt(c.slice(1, 7), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+/** Manim's `color_gradient`: `n` colours spread evenly over `colors`. */
+function gradientColors(colors: readonly Color[], n: number): Color[] {
+  if (colors.length === 0) return [];
+  if (colors.length === 1 || n <= 1) return Array.from({ length: n }, () => colors[0] ?? WHITE);
+  return Array.from({ length: n }, (_, i) => {
+    const x = (i / (n - 1)) * (colors.length - 1);
+    const j = Math.min(Math.floor(x), colors.length - 2);
+    const a = hexOf(colors[j] ?? WHITE);
+    const b = hexOf(colors[j + 1] ?? WHITE);
+    const t = x - j;
+    const rgb = a.map((v, k) => Math.round(v + ((b[k] ?? 0) - v) * t));
+    return `#${rgb.map((v) => v.toString(16).padStart(2, "0").toUpperCase()).join("")}`;
+  });
+}
+
+/** The glyph index of each character that has a glyph (not whitespace), else -1. */
+function glyphIndexes(text: string): number[] {
+  let next = 0;
+  return Array.from(text).map((c) => (/\s/.test(c) ? -1 : next++));
+}
+
+/** Colours the glyphs of `mob` (the text `text`) with `gradient` and each `t2g` key. */
+function textGradients(
+  mob: Mobject,
   text: string,
-  opts: {
-    fontSize?: number;
-    color?: Color;
-    weight?: typeof BOLD | typeof NORMAL;
-    /** A colour for each occurrence of a substring, or for a slice `"[start:end]"` of the
-     * text (spaces count). A later key wins where two overlap. */
-    t2c?: Readonly<Record<string, Color>>;
-  } = {},
-): Mobject {
-  const { fontSize = 48, color = WHITE, weight = NORMAL, t2c = {} } = opts;
-  return wrap(engine.text(text, fontSize, color, weight === BOLD, Object.entries(t2c)));
+  gradient: readonly Color[] | undefined,
+  t2g: Readonly<Record<string, readonly Color[]>>,
+): void {
+  const glyphs = mob.submobjects;
+  const index = glyphIndexes(text);
+  const paint = (from: number, to: number, colors: readonly Color[]): void => {
+    const ids = index.slice(from, to).filter((i) => i >= 0);
+    gradientColors(colors, ids.length).forEach((c, k) => glyphs[ids[k] ?? -1]?.setColor(c));
+  };
+  if (gradient !== undefined) paint(0, index.length, gradient);
+  for (const [key, colors] of Object.entries(t2g)) {
+    for (const [a, b] of textRanges(key, text)) paint(a, b, colors);
+  }
+}
+
+/** House-font text (Manim `Text`). All on-screen words use Text. Its submobjects are the
+ * glyphs, one for each character that is not whitespace. */
+export function Text(text: string, opts: TextOptions = {}): Mobject {
+  const {
+    fontSize = 48,
+    color = WHITE,
+    fillOpacity = 1,
+    strokeWidth = 0,
+    lineSpacing = -1,
+    slant = NORMAL,
+    weight = NORMAL,
+    t2c = {},
+    t2s = {},
+    t2w = {},
+    t2g = {},
+    gradient,
+    tabWidth = 4,
+    height,
+    width,
+  } = opts;
+  const content = text.replaceAll("\t", " ".repeat(tabWidth));
+  const mob = wrap(
+    engine.text(content, {
+      size: fontSize,
+      color,
+      bold: isBold(weight),
+      italic: isItalic(slant),
+      ...(lineSpacing === -1 ? {} : { lineSpacing: (1 + lineSpacing) / 1.3 }),
+      t2c: Object.entries(t2c),
+      t2w: Object.entries(t2w).map(([k, w]) => [k, isBold(w)]),
+      t2s: Object.entries(t2s).map(([k, v]) => [k, isItalic(v)]),
+    }),
+  );
+  textGradients(mob, content, gradient, t2g);
+  if (fillOpacity !== 1) mob.setFill({ opacity: fillOpacity });
+  if (strokeWidth !== 0) mob.setStroke({ width: strokeWidth });
+  if (height !== undefined) mob.scaleToFitHeight(height);
+  if (width !== undefined) mob.scaleToFitWidth(width);
+  return mob;
 }
 
 /** The background panel of Code (Manim's `background_config`). Colours default to the
@@ -1313,15 +1455,38 @@ function texParts(strings: readonly string[], isolate: readonly string[]): strin
 /** A formula: Manim's `MathTex` or `Tex`. Its submobjects are the parts, one for each
  * argument, `{{ … }}` group and isolated substring; each part's submobjects are its glyphs. */
 export class MathTexMobject extends Mobject {
-  /** The LaTeX of each part (Manim `tex_strings`). */
-  readonly texStrings: readonly string[];
+  #texStrings: readonly string[];
   /** The whole LaTeX (Manim `tex_string`). */
   readonly texString: string;
 
   constructor(handle: RawMobject, texStrings: readonly string[], texString: string) {
     super(handle);
-    this.texStrings = texStrings;
+    this.#texStrings = texStrings;
     this.texString = texString;
+  }
+  /** The LaTeX of each part (Manim `tex_strings`). */
+  get texStrings(): readonly string[] {
+    return this.#texStrings;
+  }
+  /** The whole LaTeX (Manim `get_tex_string`). */
+  getTexString(): string {
+    return this.texString;
+  }
+  /** Sets the opacity of the parts that match `tex`; with `remainingOpacity`, the other parts
+   * take that opacity first (Manim `set_opacity_by_tex`). */
+  setOpacityByTex(tex: string, opacity = 0.5, remainingOpacity?: number, opts: TexMatch = {}): this {
+    if (remainingOpacity !== undefined) this.setOpacity(remainingOpacity);
+    for (const part of this.getPartsByTex(tex, opts).submobjects) part.setOpacity(opacity);
+    return this;
+  }
+  /** Sorts the parts by their LaTeX (Manim `sort_alphabetically`). */
+  sortAlphabetically(): this {
+    const parts = this.submobjects.map((part, i) => ({ part, tex: this.#texStrings[i] ?? "" }));
+    parts.sort((a, b) => (a.tex < b.tex ? -1 : a.tex > b.tex ? 1 : 0));
+    this.remove(...parts.map((p) => p.part));
+    this.add(...parts.map((p) => p.part));
+    this.#texStrings = parts.map((p) => p.tex);
+    return this;
   }
 
   override copy(): MathTexMobject {
@@ -1439,72 +1604,27 @@ export function CubicBezier(
 ): Mobject {
   return shape(() => engine.cubicBezier(startAnchor, startHandle, endHandle, endAnchor), opts);
 }
-export function DashedVMobject(mobject: Mobject, opts: { numDashes?: number } = {}): Mobject {
-  return wrap(engine.dashed(raw(mobject), opts.numDashes ?? 15));
-}
-/** The options of `putAtTip`, `getText` and `getTex` of a Brace. */
-export interface PutAtTipOptions {
-  /** True (the default): `nextTo` the tip. False: the centre goes out from the tip. */
-  useNextTo?: boolean;
-  buff?: number;
-}
-
-/** A brace: Manim's `Brace`, with its label methods. */
-export class BraceMobject extends Mobject {
-  readonly #direction: Point;
-
-  constructor(handle: RawMobject, direction: Point) {
-    super(handle);
-    this.#direction = direction;
-  }
-  override copy(): BraceMobject {
-    return new BraceMobject(raw(this).copy(), this.#direction);
-  }
-  /** The point of the tip (Manim `get_tip`). */
-  getTip(): Point {
-    return this.getCriticalPoint(this.#direction);
-  }
-  /** The unit vector from the centre to the tip (Manim `get_direction`). */
-  getDirection(): Point {
-    const v = sub(this.getTip(), this.getCenter());
-    const n = norm(v);
-    return n === 0 ? this.#direction : mul(v, 1 / n);
-  }
-  /** Puts `mobject` at the tip and returns the brace (Manim `put_at_tip`). */
-  putAtTip(mobject: Mobject, opts: PutAtTipOptions = {}): this {
-    const { useNextTo = true, buff = MED_SMALL_BUFF } = opts;
-    const d = this.getDirection();
-    if (useNextTo) mobject.nextTo(this.getTip(), [Math.round(d[0]), Math.round(d[1])], { buff });
-    else mobject.moveTo(this.getTip()).shift(mul(d, mobject.width / 2 + buff));
-    return this;
-  }
-  /** A `Tex` of the strings, at the tip (Manim `get_text`). */
-  getText(...args: (string | PutAtTipOptions)[]): MathTexMobject {
-    const [strings, o] = split<string, PutAtTipOptions>(args);
-    const label = Tex(...strings);
-    this.putAtTip(label, o);
-    return label;
-  }
-  /** A `MathTex` of the strings, at the tip (Manim `get_tex`). */
-  getTex(...args: (string | PutAtTipOptions)[]): MathTexMobject {
-    const [strings, o] = split<string, PutAtTipOptions>(args);
-    const label = MathTex(...strings);
-    this.putAtTip(label, o);
-    return label;
-  }
+/** The options of DashedVMobject (Manim's keyword arguments). */
+export interface DashedVMobjectOptions {
+  numDashes?: number;
+  /** The share of the length that the dashes cover. */
+  dashedRatio?: number;
+  /** Moves the dashes along the path, in periods (dash and gap). */
+  dashOffset?: number;
+  /** As in Manim, the style of `vmobject` replaces it. */
+  color?: Color;
+  /** True: the dashes have the same length. False: proportions count curves. */
+  equalLengths?: boolean;
 }
 
-/** A brace as a type: what Brace returns. */
-export type Brace = BraceMobject;
-
-/** A curly brace `buff` from the side of `mobject` in `direction` (`m.DOWN`, `m.UP`,
- * `m.LEFT` or `m.RIGHT`). */
-export function Brace(mobject: Mobject, direction: Point = DOWN, opts: { buff?: number } = {}): BraceMobject {
-  // The side that the engine draws the brace on.
-  const side: Point = direction[1] > 0 ? UP : direction[0] > 0 ? RIGHT : direction[0] < 0 ? LEFT : DOWN;
-  return new BraceMobject(engine.brace(raw(mobject), direction, opts.buff ?? 0.2), side);
+/** `vmobject` as dashes (Manim `DashedVMobject`), in the style of `vmobject`. */
+export function DashedVMobject(vmobject: Mobject, opts: DashedVMobjectOptions = {}): Mobject {
+  const { numDashes = 15, dashedRatio = 0.5, dashOffset = 0, equalLengths = true } = opts;
+  if (!Number.isSafeInteger(numDashes) || numDashes < 0) {
+    wrong("DashedVMobject", `numDashes must be a whole number; got ${String(numDashes)}`);
+  }
+  return wrap(engine.dashed(raw(vmobject), numDashes, dashedRatio, dashOffset, equalLengths));
 }
-
 /** The options of DecimalNumber and Integer (Manim's keyword arguments). */
 export interface DecimalNumberOptions {
   numDecimalPlaces?: number;
@@ -1518,6 +1638,10 @@ export interface DecimalNumberOptions {
   edgeToFix?: Point;
   fontSize?: number;
   color?: Color;
+  /** The stroke width of the glyphs (default 0). */
+  strokeWidth?: number;
+  /** The fill opacity of the glyphs (default 1). */
+  fillOpacity?: number;
 }
 
 /** A number that `setValue` changes: Manim's `DecimalNumber`. Its submobjects are the glyphs. */
@@ -1533,8 +1657,8 @@ export class DecimalNumberMobject extends Mobject {
     raw(this).setValue(number);
     return this;
   }
-  incrementValue(delta = 1): this {
-    return this.setValue(this.getValue() + delta);
+  incrementValue(deltaT = 1): this {
+    return this.setValue(this.getValue() + deltaT);
   }
 }
 
@@ -1573,11 +1697,19 @@ function numberSettings(label: string, o: DecimalNumberOptions, places: number):
 
 /** A number in the house font (Manim `DecimalNumber`): `DecimalNumber(3.14159, { numDecimalPlaces: 3 })`. */
 export function DecimalNumber(number = 0, opts: DecimalNumberOptions = {}): DecimalNumberMobject {
-  return new DecimalNumberMobject(engine.decimalNumber(number, numberSettings("DecimalNumber", opts, 2)));
+  const n = new DecimalNumberMobject(engine.decimalNumber(number, numberSettings("DecimalNumber", opts, 2)));
+  return numberStyle(n, opts);
+}
+
+/** The stroke width and fill opacity of a number's glyphs; `setValue` keeps them. */
+function numberStyle<T extends Mobject>(n: T, o: DecimalNumberOptions): T {
+  if (o.strokeWidth !== undefined && o.strokeWidth !== 0) n.setStroke({ width: o.strokeWidth });
+  if (o.fillOpacity !== undefined && o.fillOpacity !== 1) n.setFill({ opacity: o.fillOpacity });
+  return n;
 }
 /** A whole number (Manim `Integer`): `DecimalNumber` with no decimal places. */
 export function Integer(number = 0, opts: DecimalNumberOptions = {}): IntegerMobject {
-  return new IntegerMobject(engine.decimalNumber(number, numberSettings("Integer", opts, 0)));
+  return numberStyle(new IntegerMobject(engine.decimalNumber(number, numberSettings("Integer", opts, 0))), opts);
 }
 
 /** `[min, max]` or `[min, max, step]` (the step defaults to 1). */

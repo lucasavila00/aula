@@ -885,7 +885,7 @@ export function DashedLine(
   const line = engine.line(s, e, buff, pathArc);
   const length = norm(sub(e, s));
   const n = numDashes ?? Math.max(2, Math.ceil((length / dashLength) * dashedRatio));
-  const m = new DashedLineMobject(engine.dashed(line, n));
+  const m = new DashedLineMobject(engine.dashed(line, n, 0.5, 0, true));
   if (dashedRatio !== 0.5) {
     const whole = line.getPoints();
     const dash = dashedRatio / n;
