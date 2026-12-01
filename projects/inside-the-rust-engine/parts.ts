@@ -38,10 +38,7 @@ export const frameBox = (width: number, height: number, color: m.Color, fill = 0
     .setFill(color, { opacity: fill });
 
 /** The teal picture: a box with a short white label, at `center`, at `scale`. */
-export function picture(
-  center: m.Point,
-  scale = 1,
-): { group: m.Mobject; box: m.Mobject; text: m.Mobject } {
+export function picture(center: m.Point, scale = 1): { group: m.Mobject; box: m.Mobject; text: m.Mobject } {
   const box = m
     .RoundedRectangle({ width: 2.2 * scale, height: 1.3 * scale, cornerRadius: 0.12 * scale })
     .setStroke(PIC, { width: 4 * scale })
@@ -148,7 +145,10 @@ export function dashedOutline(width: number, height: number, center: m.Point, co
       const t1 = (i + 0.55) / n;
       dashes.push(
         m
-          .Line([a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0], [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1])
+          .Line(
+            [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0],
+            [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1],
+          )
           .setStroke(color, { width: 2.5 }),
       );
     }

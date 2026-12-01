@@ -43,20 +43,20 @@ function miniBox(center: m.Point, look: Look): m.Mobject {
 function contents(i: number, look: Look): { box: m.Mobject; bar: m.Mobject } {
   const center: m.Point = [col(i) + look.dx, STRIP_Y];
   const box = miniBox(center, look);
-  const bar = m
-    .Line([center[0] - 0.13, STRIP_Y], [center[0] + 0.13, STRIP_Y])
-    .setStroke(INK, { width: 4 });
+  const bar = m.Line([center[0] - 0.13, STRIP_Y], [center[0] + 0.13, STRIP_Y]).setStroke(INK, { width: 4 });
   return { box, bar };
 }
 
 /** An amber dot in lane `lane` at frame `i`: a look the recorder kept. */
-const dot = (lane: number, i: number): m.Mobject =>
-  m.Dot([col(i), LANES[lane] ?? 0], { radius: 0.09 }).setColor(VALUE);
+const dot = (lane: number, i: number): m.Mobject => m.Dot([col(i), LANES[lane] ?? 0], { radius: 0.09 }).setColor(VALUE);
 
 /** An amber path icon in the box lane at frame `i`: a small outline, bowed by `bend`. */
 function pathIcon(i: number, bend = 0): m.Mobject {
   const look: Look = { dx: 0, bright: false, bend };
-  return miniBox([col(i), LANES[0]], look).scale(0.55).setStroke(VALUE, { width: 3 }).setFill(VALUE, { opacity: 0 });
+  return miniBox([col(i), LANES[0]], look)
+    .scale(0.55)
+    .setStroke(VALUE, { width: 3 })
+    .setFill(VALUE, { opacity: 0 });
 }
 
 /** The recording of paragraph 1: frame 0 is empty, the box appears at frame 1 and gets a brighter
@@ -69,7 +69,10 @@ export default defineChapter({
     "the recording: a film strip of frames above, and under it one horizontal lane for each leaf node, with amber keyframe dots only where its look changes.",
   rows: () => {
     const outlines = Array.from({ length: 8 }, (_, i) =>
-      m.Rectangle({ width: 1.2, height: 0.72 }).setStroke(GREY, { width: 2 }).moveTo([col(i), STRIP_Y]),
+      m
+        .Rectangle({ width: 1.2, height: 0.72 })
+        .setStroke(GREY, { width: 2 })
+        .moveTo([col(i), STRIP_Y]),
     );
     const frames = Array.from({ length: 8 }, (_, i) => (i === 0 ? null : contents(i, first(i))));
     const names = LANE_NAMES.map((n, k) => label(n, INK, 18).moveTo([-6.1, LANES[k] ?? 0]));
@@ -121,16 +124,20 @@ export default defineChapter({
     const fillName = label("fill", INK, 18).moveTo([1.1, -2.9]);
 
     return [
-      paragraph`the recorder is the frame sink: on every frame it reads each leaf and keeps its look only when it changes.`({
-        sources: [LOTTIE, LOTTIE_LIB],
-      }),
+      paragraph`the recorder is the frame sink: on every frame it reads each leaf and keeps its look only when it changes.`(
+        {
+          sources: [LOTTIE, LOTTIE_LIB],
+        },
+      ),
       say`The engine hands each frame to a recorder.`,
       show`a film strip of frames runs along the top; each frame shows the teal box and its label`((s) => {
         s.play(
           m.LaggedStart(
             ...outlines.map((o, i) => {
               const f = frames[i];
-              return f === null || f === undefined ? m.FadeIn(o) : m.AnimationGroup(m.FadeIn(o), m.FadeIn(f.box), m.FadeIn(f.bar));
+              return f === null || f === undefined
+                ? m.FadeIn(o)
+                : m.AnimationGroup(m.FadeIn(o), m.FadeIn(f.box), m.FadeIn(f.bar));
             }),
             { lagRatio: 0.25 },
           ),
@@ -147,9 +154,11 @@ export default defineChapter({
         },
       ),
 
-      paragraph`each stretch on screen becomes one Lottie layer, and a move or a scale becomes keyframes of its transform.`({
-        sources: [LOTTIE],
-      }),
+      paragraph`each stretch on screen becomes one Lottie layer, and a move or a scale becomes keyframes of its transform.`(
+        {
+          sources: [LOTTIE],
+        },
+      ),
       say`Each stretch of frames that a leaf is on screen becomes one shape layer of a Lottie file.`,
       show`each lane becomes a solid bar from the frame where the leaf appears to the frame where it leaves`((s) => {
         s.play(
@@ -168,9 +177,7 @@ export default defineChapter({
           const moved = [4, 5, 6, 7].map((i) => {
             const f = frames[i];
             const to = contents(i, { dx: i === 4 ? 0.16 : 0.32, bright: true, bend: 0 });
-            return f === null || f === undefined
-              ? []
-              : [f.box.animate.become(to.box), f.bar.animate.become(to.bar)];
+            return f === null || f === undefined ? [] : [f.box.animate.become(to.box), f.bar.animate.become(to.bar)];
           });
           s.play(...moved.flat(), { runTime: 0.9 });
           s.play(m.LaggedStart(...slideDots.map((d) => m.GrowFromCenter(d)), { lagRatio: 0.1 }), { runTime: 1.0 });
@@ -185,7 +192,9 @@ export default defineChapter({
             return f === null || f === undefined ? [] : [f.box.animate.become(to.box)];
           });
           s.play(...bent.flat(), { runTime: 0.9 });
-          s.play(m.LaggedStart(...bendIcons.map((b) => m.FadeIn(b, { scale: 0.5 })), { lagRatio: 0.4 }), { runTime: 0.9 });
+          s.play(m.LaggedStart(...bendIcons.map((b) => m.FadeIn(b, { scale: 0.5 })), { lagRatio: 0.4 }), {
+            runTime: 0.9,
+          });
         },
       ),
 

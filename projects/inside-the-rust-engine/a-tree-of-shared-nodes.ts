@@ -58,7 +58,11 @@ export default defineChapter({
         .setFill(FAINT, { opacity: 1 })
         .moveTo(center);
       const outline = glyph.copy().scale(1.2).moveTo(center);
-      return { frame, outline, line: m.Line([-2.5, textNode.bottom()], [center[0], frame.top()]).setStroke(GREY, { width: 2 }) };
+      return {
+        frame,
+        outline,
+        line: m.Line([-2.5, textNode.bottom()], [center[0], frame.top()]).setStroke(GREY, { width: 2 }),
+      };
     });
 
     // Paragraph 3: the struct, two handles, and the copy.

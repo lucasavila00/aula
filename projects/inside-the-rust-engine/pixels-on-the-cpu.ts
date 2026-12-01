@@ -82,10 +82,7 @@ export default defineChapter({
       const caption = label(name, GREY, 16).nextTo(still, m.DOWN, { buff: 0.1 });
       return { still, caption };
     });
-    const sheet = m
-      .Rectangle({ width: 5.1, height: 3.1 })
-      .setStroke(GREY, { width: 2 })
-      .moveTo([3.7, -0.38]);
+    const sheet = m.Rectangle({ width: 5.1, height: 3.1 }).setStroke(GREY, { width: 2 }).moveTo([3.7, -0.38]);
 
     return [
       paragraph`the renderer parses the Lottie file with velato, and vello_cpu draws a frame as pixels.`({
@@ -96,7 +93,10 @@ export default defineChapter({
         s.play(m.FadeIn(box), m.FadeIn(boxName), m.FadeIn(layers), m.FadeIn(layersName), { runTime: 0.7 });
         s.play(
           m.FadeOut(layersName),
-          layers.animate.scale(0.55).moveTo([BOX[0], BOX[1] + 0.35]).setOpacity(0),
+          layers.animate
+            .scale(0.55)
+            .moveTo([BOX[0], BOX[1] + 0.35])
+            .setOpacity(0),
           m.FadeIn(velato),
           { runTime: 1.1 },
         );
@@ -123,9 +123,11 @@ export default defineChapter({
         },
       ),
 
-      paragraph`the CPU drawing is the reference: the same file gives the same pixels, and a test draws one frame twice.`({
-        sources: [PLAYER, RENDER],
-      }),
+      paragraph`the CPU drawing is the reference: the same file gives the same pixels, and a test draws one frame twice.`(
+        {
+          sources: [PLAYER, RENDER],
+        },
+      ),
       say`Drawing on the processor is the reference. The same file gives the same pixels on every run.`,
       show`a second pixel grid draws below the first from the same tag`((s) => {
         s.play(m.GrowArrow(out2), { runTime: 0.5 });

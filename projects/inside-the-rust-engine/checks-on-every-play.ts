@@ -63,13 +63,15 @@ export default defineChapter({
 
     // Paragraph 3: the file and line tag.
     const tagWords = label("chapter.ts:36", INK, 18);
-    const tag = m.VGroup(
-      m
-        .RoundedRectangle({ width: tagWords.width + 0.3, height: tagWords.height + 0.2, cornerRadius: 0.06 })
-        .setStroke(GREY, { width: 1.5 })
-        .setFill(FAINT, { opacity: 1 }),
-      tagWords,
-    ).moveTo([-5.0, -1.0]);
+    const tag = m
+      .VGroup(
+        m
+          .RoundedRectangle({ width: tagWords.width + 0.3, height: tagWords.height + 0.2, cornerRadius: 0.06 })
+          .setStroke(GREY, { width: 1.5 })
+          .setFill(FAINT, { opacity: 1 }),
+        tagWords,
+      )
+      .moveTo([-5.0, -1.0]);
 
     // Paragraph 4: the estimated time line, one unit for each second.
     const lineY = -0.6;
@@ -130,9 +132,11 @@ export default defineChapter({
         s.play(m.LaggedStart(...labels.map((l) => m.Create(l.box)), { lagRatio: 0.4 }), { runTime: 1.2 });
       }),
 
-      paragraph`a text that is too small, outside the frame, too near another text, under an arrow, or on screen for less than one and a half seconds is a finding.`({
-        sources: [AUDIT],
-      }),
+      paragraph`a text that is too small, outside the frame, too near another text, under an arrow, or on screen for less than one and a half seconds is a finding.`(
+        {
+          sources: [AUDIT],
+        },
+      ),
       say`A text smaller than size fourteen is a finding.`,
       show`one label shrinks, and its measuring box turns red`((s) => {
         s.play(total.group.animate.scale(0.4), { runTime: 0.7 });
@@ -141,7 +145,9 @@ export default defineChapter({
       say`So is a text that leaves the frame.`,
       show`the first label grows back to its size with a grey box; a second label slides past the frame edge, and its box turns red`(
         (s) => {
-          s.play(total.word.animate.scale(2.5), total.box.animate.scale(2.5).setStroke(GREY, { width: 2 }), { runTime: 0.5 });
+          s.play(total.word.animate.scale(2.5), total.box.animate.scale(2.5).setStroke(GREY, { width: 2 }), {
+            runTime: 0.5,
+          });
           s.play(loan.group.animate.shift([1.9, 0]), { runTime: 0.6 });
           s.play(mark(loan, true), { runTime: 0.3 });
         },
@@ -216,7 +222,9 @@ export default defineChapter({
       show`the frame leaves; a grey time line appears with three move ticks on it, spaced by the length of their sentences`(
         (s) => {
           s.play(
-            ...[frame, total.group, loan.group, cash.group, pointer, minimum, shown, minName, tag, blame].map((x) => m.FadeOut(x)),
+            ...[frame, total.group, loan.group, cash.group, pointer, minimum, shown, minName, tag, blame].map((x) =>
+              m.FadeOut(x),
+            ),
             { runTime: 0.6 },
           );
           s.play(m.Create(timeLine), m.FadeIn(seconds), { runTime: 0.6 });
@@ -235,12 +243,19 @@ export default defineChapter({
       say`Two moves of one paragraph that start less than one point two seconds apart are a finding.`,
       show`the second and third move ticks are close together, and the short gap between them turns red`((s) => {
         s.play(m.Create(least), m.FadeIn(leastName), { runTime: 0.7 });
-        s.play(m.GrowFromEdge(tooClose, m.LEFT), (ticks[1] ?? least).animate.setStroke(RED, { width: 4 }), (ticks[2] ?? least).animate.setStroke(RED, { width: 4 }), { runTime: 0.7 });
+        s.play(
+          m.GrowFromEdge(tooClose, m.LEFT),
+          (ticks[1] ?? least).animate.setStroke(RED, { width: 4 }),
+          (ticks[2] ?? least).animate.setStroke(RED, { width: 4 }),
+          { runTime: 0.7 },
+        );
       }),
 
-      paragraph`the engine records the texts and dashed shapes of each paragraph, and a framework's check gives them a meaning.`({
-        sources: [SCREEN],
-      }),
+      paragraph`the engine records the texts and dashed shapes of each paragraph, and a framework's check gives them a meaning.`(
+        {
+          sources: [SCREEN],
+        },
+      ),
       say`The engine also records which texts and dashed shapes were on screen during each paragraph.`,
       show`the time line leaves; under each paragraph of a short row, a small stack of grey text boxes and one dashed shape collects`(
         (s) => {

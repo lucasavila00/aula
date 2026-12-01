@@ -111,45 +111,52 @@ export default defineChapter({
       say`The engine's clock does not count seconds. It counts whole frames, fifteen each second in the video.`,
       show`a frame grid of grey ticks grows from left to right across the frame`((s) => {
         s.play(m.Create(grid.base), { runTime: 0.8 });
-        s.play(m.LaggedStart(...grid.ticks.map((t) => m.GrowFromEdge(t, m.DOWN)), { lagRatio: 0.15 }), m.FadeIn(framesName), {
-          runTime: 1.6,
-        });
+        s.play(
+          m.LaggedStart(...grid.ticks.map((t) => m.GrowFromEdge(t, m.DOWN)), { lagRatio: 0.15 }),
+          m.FadeIn(framesName),
+          {
+            runTime: 1.6,
+          },
+        );
       }),
       say`The narration gives each word its start as an audio sample.`,
-      show`a green narration strip appears above the grid, with white word ticks that fall between the frame ticks`((s) => {
-        s.play(m.FadeIn(strip), m.FadeIn(stripName), { runTime: 0.7 });
-        s.play(m.LaggedStart(...words.map((w) => m.FadeIn(w.mob, { shift: m.mul(m.DOWN, 0.15) })), { lagRatio: 0.2 }), {
-          runTime: 1.2,
-        });
-      }),
+      show`a green narration strip appears above the grid, with white word ticks that fall between the frame ticks`(
+        (s) => {
+          s.play(m.FadeIn(strip), m.FadeIn(stripName), { runTime: 0.7 });
+          s.play(
+            m.LaggedStart(...words.map((w) => m.FadeIn(w.mob, { shift: m.mul(m.DOWN, 0.15) })), { lagRatio: 0.2 }),
+            {
+              runTime: 1.2,
+            },
+          );
+        },
+      ),
       say`The engine divides by the sample rate, multiplies by the frames per second, and rounds to the nearest frame.`,
       show`each white word tick slides down onto its nearest grey frame tick`((s) => {
-        s.play(
-          m.LaggedStart(
-            ...words.map((w) => w.mob.animate.moveTo([x(w.tick), Y + 0.2])),
-            { lagRatio: 0.25 },
-          ),
-          { runTime: 2.2 },
-        );
+        s.play(m.LaggedStart(...words.map((w) => w.mob.animate.moveTo([x(w.tick), Y + 0.2])), { lagRatio: 0.25 }), {
+          runTime: 2.2,
+        });
       }),
 
       paragraph`each chapter starts on the global frame grid, so the joined video never drifts from the audio.`({
         sources: [CHAPTER],
       }),
       say`Each chapter starts on its narration boundary, snapped to the same grid.`,
-      show`the grid splits into two chapters at a grey boundary line; the second chapter's first tick sits on a tick of the shared grid`((s) => {
-        s.add(shared.group);
-        s.bringToBack(shared.group);
-        s.remove(grid.base);
-        s.remove(strip);
-        s.add(stripLeft, stripRight);
-        const leftBase = m.Line([x(0), Y], [x(SPLIT), Y]).setStroke(GREY, { width: 2 });
-        s.add(leftBase, rightBase);
-        // The second chapter drops below the shared grid; its boundary line still points up at a shared tick.
-        s.play(right.animate.shift([0, -DROP]), { runTime: 1.2 });
-        boundary.shift([0, -DROP]);
-        s.play(m.Create(boundary), { runTime: 0.7 });
-      }),
+      show`the grid splits into two chapters at a grey boundary line; the second chapter's first tick sits on a tick of the shared grid`(
+        (s) => {
+          s.add(shared.group);
+          s.bringToBack(shared.group);
+          s.remove(grid.base);
+          s.remove(strip);
+          s.add(stripLeft, stripRight);
+          const leftBase = m.Line([x(0), Y], [x(SPLIT), Y]).setStroke(GREY, { width: 2 });
+          s.add(leftBase, rightBase);
+          // The second chapter drops below the shared grid; its boundary line still points up at a shared tick.
+          s.play(right.animate.shift([0, -DROP]), { runTime: 1.2 });
+          boundary.shift([0, -DROP]);
+          s.play(m.Create(boundary), { runTime: 0.7 });
+        },
+      ),
       say`So when the chapters are joined, the picture never drifts from the audio.`,
       show`the two chapters join end to end; the word ticks of the second chapter still sit on frame ticks`((s) => {
         s.play(
@@ -173,26 +180,37 @@ export default defineChapter({
         s.play(m.GrowFromEdge(shortOutline, m.LEFT), m.GrowFromEdge(longOutline, m.LEFT), { runTime: 1.2 });
       }),
       say`The play lasts as long as the longest. The short one holds its end state, and finish runs for all of them on the last frame.`,
-      show`the short bar ends and stays full while the long bar keeps growing, then both get a finish tick on the last frame`((s) => {
-        // The fills run at one speed: the short bar is full after 4 frames, the long one after 11.
-        s.play(
-          m.AnimationGroup(
-            m.GrowFromEdge(shortBar, m.LEFT, { runTime: 1.1, rateFunc: m.linear }),
-            m.GrowFromEdge(longBar, m.LEFT, { runTime: 3.0, rateFunc: m.linear }),
-          ),
-        );
-        s.play(m.Create(finish), { runTime: 0.6 });
-      }),
+      show`the short bar ends and stays full while the long bar keeps growing, then both get a finish tick on the last frame`(
+        (s) => {
+          // The fills run at one speed: the short bar is full after 4 frames, the long one after 11.
+          s.play(
+            m.AnimationGroup(
+              m.GrowFromEdge(shortBar, m.LEFT, { runTime: 1.1, rateFunc: m.linear }),
+              m.GrowFromEdge(longBar, m.LEFT, { runTime: 3.0, rateFunc: m.linear }),
+            ),
+          );
+          s.play(m.Create(finish), { runTime: 0.6 });
+        },
+      ),
       say`If a word comes later than the clock, the engine draws still frames until that word.`,
-      show`an amber clock marker on the grid steps across the gap to the next word tick, under a short green narration piece, one still frame at a time`((s) => {
-        s.play(...[shortBar, longBar, shortOutline, longOutline, startTick].map((o) => m.FadeOut(o)), m.FadeIn(marker), m.FadeIn(nextWord), m.FadeIn(nextSpeech), m.FadeIn(nextSpeechTick), {
-          runTime: 0.7,
-        });
-        s.play(m.FadeOut(finish), { runTime: 0.3 });
-        for (const still of stills) {
-          s.play(marker.animate.shift([STEP, 0]), m.FadeIn(still), { runTime: 0.45 });
-        }
-      }),
+      show`an amber clock marker on the grid steps across the gap to the next word tick, under a short green narration piece, one still frame at a time`(
+        (s) => {
+          s.play(
+            ...[shortBar, longBar, shortOutline, longOutline, startTick].map((o) => m.FadeOut(o)),
+            m.FadeIn(marker),
+            m.FadeIn(nextWord),
+            m.FadeIn(nextSpeech),
+            m.FadeIn(nextSpeechTick),
+            {
+              runTime: 0.7,
+            },
+          );
+          s.play(m.FadeOut(finish), { runTime: 0.3 });
+          for (const still of stills) {
+            s.play(marker.animate.shift([STEP, 0]), m.FadeIn(still), { runTime: 0.45 });
+          }
+        },
+      ),
     ];
   },
 });

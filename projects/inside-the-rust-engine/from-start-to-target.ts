@@ -42,7 +42,7 @@ function fill(outline: m.Mobject, from: number, to: number): m.Mobject {
     .Rectangle({ width: w * (to - from), height: outline.height })
     .setStroke(VALUE, { width: 0 })
     .setFill(VALUE, { opacity: 0.75 })
-    .moveTo([outline.left() + w * (from + to) / 2, outline.getCenter()[1]]);
+    .moveTo([outline.left() + (w * (from + to)) / 2, outline.getCenter()[1]]);
 }
 
 export default defineChapter({
@@ -70,7 +70,9 @@ export default defineChapter({
     const targetName = label("target", GREY, 20).nextTo(target.box, m.UP, { buff: 0.15 });
     const POINTS = 8;
     const dotsOf = (box: m.Mobject): m.Mobject[] =>
-      Array.from({ length: POINTS }, (_, i) => m.Dot(box.pointFromProportion(i / POINTS), { radius: 0.06 }).setColor(INK));
+      Array.from({ length: POINTS }, (_, i) =>
+        m.Dot(box.pointFromProportion(i / POINTS), { radius: 0.06 }).setColor(INK),
+      );
     const startDots = dotsOf(start.box);
     const targetDots = dotsOf(target.box);
     const pairs = startDots.map((d, i) =>
@@ -112,7 +114,9 @@ export default defineChapter({
         },
       ),
 
-      paragraph`most animations are a morph: each node moves from a start state to a target state.`({ sources: [ANIM] }),
+      paragraph`most animations are a morph: each node moves from a start state to a target state.`({
+        sources: [ANIM],
+      }),
       say`Most animations are one kind, a morph.`,
       show`the code panel leaves; a faint copy of the teal box appears at the left as the start, and a solid copy at the right as the target`(
         (s) => {
@@ -156,23 +160,27 @@ export default defineChapter({
           full.stretchToFitWidth(width * 0.001, { aboutEdge: m.LEFT });
           s.add(full);
           s.play(
-            m.UpdateFromAlphaFunc(full, (f, a) => f.stretchToFitWidth(width * Math.max(a, 0.001), { aboutEdge: m.LEFT }), {
-              rateFunc: m.linear,
-            }),
+            m.UpdateFromAlphaFunc(
+              full,
+              (f, a) => f.stretchToFitWidth(width * Math.max(a, 0.001), { aboutEdge: m.LEFT }),
+              {
+                rateFunc: m.linear,
+              },
+            ),
             m.FadeIn(target.group),
             { runTime: 2.0 },
           );
         },
       ),
 
-      paragraph`a rate function bends the linear progress, so the motion starts and ends slowly.`({ sources: [RATE, ANIM] }),
+      paragraph`a rate function bends the linear progress, so the motion starts and ends slowly.`({
+        sources: [RATE, ANIM],
+      }),
       say`The progress is linear. A rate function bends it.`,
       show`a small graph appears: a straight grey diagonal, and the amber S curve of smooth over it`((s) => {
-        s.play(
-          ...[targetName, bar.group, full].map((x) => m.FadeOut(x)),
-          target.group.animate.moveTo([-4.6, -2.3]),
-          { runTime: 0.7 },
-        );
+        s.play(...[targetName, bar.group, full].map((x) => m.FadeOut(x)), target.group.animate.moveTo([-4.6, -2.3]), {
+          runTime: 0.7,
+        });
         s.play(m.Create(xAxis), m.Create(yAxis), m.FadeIn(xName), { runTime: 0.5 });
         s.play(m.Create(diagonal), { runTime: 0.6 });
         s.play(m.Create(curve), m.FadeIn(label("smooth", VALUE, 20).moveTo(at(1.25, 0.95))), { runTime: 0.9 });

@@ -46,7 +46,13 @@ export default defineChapter({
     const returnOut = arrow([engineDoor.left(), y(-0.25)], [host.right(), y(-0.25)], GREY);
     // The callback: a call that starts in the engine, over the door, down to the host.
     const callback = m.VGroup(
-      m.Polyline([[engineDoor.left() - 0.08, engineDoor.top()], [engineDoor.left() - 0.08, 1.4], [host.getCenter()[0], 1.4]]).setStroke(GREY, { width: 4 }),
+      m
+        .Polyline([
+          [engineDoor.left() - 0.08, engineDoor.top()],
+          [engineDoor.left() - 0.08, 1.4],
+          [host.getCenter()[0], 1.4],
+        ])
+        .setStroke(GREY, { width: 4 }),
       arrow([host.getCenter()[0], 1.4], [host.getCenter()[0], host.top()], GREY),
     );
     const callbackName = label("callback", GREY, 18).moveTo([-3.6, 1.65]);
@@ -54,11 +60,23 @@ export default defineChapter({
     const under = -3.1;
     const rx = 4.0;
     const toRenderer = m.VGroup(
-      m.Polyline([[host.getCenter()[0] - 0.2, host.bottom()], [host.getCenter()[0] - 0.2, under], [rx - 0.25, under]]).setStroke(INK, { width: 4 }),
+      m
+        .Polyline([
+          [host.getCenter()[0] - 0.2, host.bottom()],
+          [host.getCenter()[0] - 0.2, under],
+          [rx - 0.25, under],
+        ])
+        .setStroke(INK, { width: 4 }),
       arrow([rx - 0.25, under], [rx - 0.25, rendererDoor.bottom()], INK),
     );
     const fromRenderer = m.VGroup(
-      m.Polyline([[rx + 0.25, rendererDoor.bottom()], [rx + 0.25, under - 0.35], [host.getCenter()[0] + 0.2, under - 0.35]]).setStroke(GREY, { width: 4 }),
+      m
+        .Polyline([
+          [rx + 0.25, rendererDoor.bottom()],
+          [rx + 0.25, under - 0.35],
+          [host.getCenter()[0] + 0.2, under - 0.35],
+        ])
+        .setStroke(GREY, { width: 4 }),
       arrow([host.getCenter()[0] + 0.2, under - 0.35], [host.getCenter()[0] + 0.2, host.bottom()], GREY),
     );
     const enginePanel = code(ENGINE_WORLD, { size: 20 });
@@ -72,10 +90,15 @@ export default defineChapter({
       .setStroke(GREY, { width: 3 })
       .setFill(GREY, { opacity: 0.8 })
       .moveTo([-1.2, 0.0]);
-    const diag = m.VGroup(
-      m.RoundedRectangle({ width: 1.55, height: 0.44, cornerRadius: 0.06 }).setStroke(RED, { width: 2.5 }).setFill(RED, { opacity: 0.3 }),
-      label("diagnostic", INK, 18),
-    ).moveTo([-1.2, -0.9]);
+    const diag = m
+      .VGroup(
+        m
+          .RoundedRectangle({ width: 1.55, height: 0.44, cornerRadius: 0.06 })
+          .setStroke(RED, { width: 2.5 })
+          .setFill(RED, { opacity: 0.3 }),
+        label("diagnostic", INK, 18),
+      )
+      .moveTo([-1.2, -0.9]);
     const report = arrow([engineDoor.left(), y(-0.25)], [host.right(), y(-0.25)], RED);
     const reportName = label("panic", RED, 18).nextTo(report, m.DOWN, { buff: 0.1 });
 
@@ -90,9 +113,13 @@ export default defineChapter({
       }),
       say`Each has a WIT file, a typed list of everything that crosses its edge. Nothing else gets in or out.`,
       show`a WIT tag attaches to the edge of each box, as its only door`((s) => {
-        s.play(m.FadeIn(engineDoor, { shift: m.mul(m.RIGHT, 0.4) }), m.FadeIn(rendererDoor, { shift: m.mul(m.UP, 0.4) }), {
-          runTime: 0.9,
-        });
+        s.play(
+          m.FadeIn(engineDoor, { shift: m.mul(m.RIGHT, 0.4) }),
+          m.FadeIn(rendererDoor, { shift: m.mul(m.UP, 0.4) }),
+          {
+            runTime: 0.9,
+          },
+        );
       }),
 
       paragraph`the engine world imports the host and exports the engine; the renderer imports nothing.`({
@@ -126,10 +153,9 @@ export default defineChapter({
       say`In the engine, every call that can fail returns a result: a value, or a diagnostic with its place and its fix.`,
       show`the code panel leaves; a first call goes in through the engine's door and a grey value travels back along the return arrow to the host; then a second call goes in and a red diagnostic tag travels back to the host`(
         (s) => {
-          s.play(
-            ...[renderPanel, toRenderer, fromRenderer, callback, callbackName].map((x) => m.FadeOut(x)),
-            { runTime: 0.6 },
-          );
+          s.play(...[renderPanel, toRenderer, fromRenderer, callback, callbackName].map((x) => m.FadeOut(x)), {
+            runTime: 0.6,
+          });
           const back = (x: m.Mobject): void => {
             x.moveTo([engineDoor.left() - 0.2 - x.width / 2, y(-0.7)]);
             s.play(m.FadeIn(x), { runTime: 0.3 });
@@ -154,14 +180,18 @@ export default defineChapter({
         },
       ),
       say`A Rust panic is an engine bug. A hook reports it to the host first, and then the instance stops.`,
-      show`the engine box turns red and a red arrow carries a report to the host box, then the engine box goes dark`((s) => {
-        s.play(m.FadeOut(returnOut), engine.animate.setStroke(RED, { width: 3 }).setFill(RED, { opacity: 0.3 }), {
-          runTime: 0.7,
-        });
-        s.play(m.GrowArrow(report), m.FadeIn(reportName), { runTime: 0.7 });
-        s.wait(0.6);
-        s.play(engine.animate.setStroke(GREY, { width: 3, opacity: 0.4 }).setFill("#000000", { opacity: 0.6 }), { runTime: 0.8 });
-      }),
+      show`the engine box turns red and a red arrow carries a report to the host box, then the engine box goes dark`(
+        (s) => {
+          s.play(m.FadeOut(returnOut), engine.animate.setStroke(RED, { width: 3 }).setFill(RED, { opacity: 0.3 }), {
+            runTime: 0.7,
+          });
+          s.play(m.GrowArrow(report), m.FadeIn(reportName), { runTime: 0.7 });
+          s.wait(0.6);
+          s.play(engine.animate.setStroke(GREY, { width: 3, opacity: 0.4 }).setFill("#000000", { opacity: 0.6 }), {
+            runTime: 0.8,
+          });
+        },
+      ),
     ];
   },
 });
