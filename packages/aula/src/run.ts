@@ -12,7 +12,7 @@ import { drawRows, drawTitle, readRows } from "./engine.ts";
 import { AulaError } from "./errors.ts";
 import { _util } from "./generated/aula.js";
 import { hasPending, takePending } from "./host.ts";
-import type { Diagnostic, Frame, Location, ChapterText, Narration, NarrationChapter } from "./text.ts";
+import type { Diagnostic, Frame, Location, ChapterText, Narration } from "./text.ts";
 import { runUserCode } from "./user-code.ts";
 
 export { importUserModule } from "./user-code.ts";
@@ -261,17 +261,14 @@ export function readChapter(
 
 /** How aula draws a chapter against a narration. */
 export interface RenderOptions extends ReadOptions {
-  /** The narration. Only this chapter must be narrated; with `partial`, only its first cues. */
+  /** The narration of this chapter. With fewer cues than the chapter's text (a prefix, as the
+   * web app narrates a chapter while it plays), the chapter is drawn up to the narrated end,
+   * with no overrun check and no paragraph checks. */
   narration: Narration;
   /** Frames per second (default 15, the Lottie rate). */
   fps?: number | undefined;
   /** Run every check and draw no frames. */
   lint?: boolean | undefined;
-  /** Accept a narration of the first cues of the chapter only, from its heading to all its
-   * paragraphs: the chapter is drawn up to the narrated end, with no overrun check and no
-   * paragraph checks. Only the web app sets it, to play a chapter while it is narrated.
-   * Without it, a narration with fewer cues than the chapter's text is an error. */
-  partial?: boolean | undefined;
 }
 
 /** Draws chapter `index` (0 is the title card) of `project`: its Lottie, its length in frames
@@ -287,27 +284,11 @@ export function renderChapter(
     name: chapterNames(project)[index] ?? "",
     fps: options.fps ?? FPS,
     lint: options.lint ?? false,
-    partial: options.partial ?? false,
+    count: project.chapters.length + 1,
   };
-  if (index === 0) return attempt("", host, () => drawTitle(project.theme, drawing));
+  if (index === 0) return attempt("", host, () => drawTitle(project.title, project.theme, drawing));
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = slotOf(project, chapter, index, host);
   return attempt(slot.source, host, () => drawRows(chapter, project.theme, slot, drawing));
-}
-
-/** A chapter with no narration that starts at cue `firstCue`. */
-const empty = (firstCue: number): NarrationChapter => ({ firstCue, startFrame: 0, endFrame: 0 });
-
-/** The narration of chapter `index` narrated alone (its cues, or its first cues for a partial
- * render, audio samples counted from its start, and its one entry in `chapters`), placed among
- * `total` chapters for the render pass, so the chapter knows its "n / total": the chapters before
- * it start at cue 0, the ones after it at its last cue. */
-export function chapterMeta(narration: Narration, index: number, total: number): Narration {
-  const chapter = narration.chapters[0];
-  if (chapter === undefined) throw new Error("the narration has no chapter");
-  const chapters = Array.from({ length: total }, (_, i) =>
-    i < index ? empty(0) : i === index ? chapter : empty(narration.cues.length),
-  );
-  return { ...narration, chapters };
 }
