@@ -20,6 +20,7 @@
   "devDependencies": {
     "@beff/aula-bundle": "workspace:*",
     "@beff/aula-narration": "workspace:*",
+    "@beff/aula-project": "workspace:*",
     "@beff/client": "^1.0.1",
     "@beff/diy": "^0.0.36",
     "phonemizer": "^1.2.1"

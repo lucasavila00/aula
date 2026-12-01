@@ -4,20 +4,12 @@
 
 import type { Capability } from "@beff/diy";
 import type { spawn } from "node:child_process";
-import type { existsSync } from "node:fs";
-import type * as fsPromises from "node:fs/promises";
 
 import type { Narrator } from "@beff/aula-narration";
 
-/** The file operations the tools use: a subset of `node:fs/promises`, and `existsSync`, which
- * never throws. */
-type FsLike = Pick<
-  typeof fsPromises,
-  "readFile" | "writeFile" | "rename" | "rm" | "mkdir" | "mkdtemp" | "readdir" | "stat"
-> & {
-  existsSync: typeof existsSync;
-};
-export type FsCapability = Capability<"fs", FsLike>;
+/** The file operations the tools use (@beff/aula-project defines them, so the core and the CLI
+ * take the same capability). */
+export type { FsCapability } from "@beff/aula-project/node";
 
 /** Time: `now()` in milliseconds (monotonic), `timeout(seconds)` an AbortSignal that fires then. */
 interface ClockLike {
