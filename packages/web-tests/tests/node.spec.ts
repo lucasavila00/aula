@@ -7,6 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { createLocks } from "../../aula-cli-src/src/locks.ts";
 import { EXAMPLES } from "../examples.ts";
+import { idleNarrators } from "../idle-narrator.ts";
 
 // The Node build, served by `aula web`: one build of the first example project, from
 // scratch, in the page, narrated by the server's own narration API (its default narrator: CI
@@ -76,9 +77,13 @@ test("lists the projects of the folder, then the open action", async () => {
 });
 
 test("the narrator setting: the server's narrator by default, and the page keeps a choice", async ({ browser }) => {
-  // A page of its own, with a WebGPU adapter, so the setting lists every narrator. It plays no
-  // video, so no narrator downloads its model.
+  // A page of its own, with a WebGPU adapter, so the setting lists every narrator. The page
+  // starts the chosen narrator when it opens and at each choice. Here the narrator workers are a
+  // fake that does nothing: the real Kokoro worker has no WebGPU adapter (the fake adapter is
+  // only the page's), so it would stop the app with the error screen at a time that the test
+  // does not control.
   const other = await browser.newPage();
+  await other.addInitScript(idleNarrators);
   await other.addInitScript(() => {
     Object.defineProperty(navigator, "gpu", { value: { requestAdapter: () => Promise.resolve({}) } });
   });
