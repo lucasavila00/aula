@@ -77,12 +77,14 @@ interface engine {
   use types.{point, color, diagnostic, location, note, chapter-text};
 
   /// One object on screen: its id (the same in every instant while it lives), the chapter line
-  /// of the call that first showed it, its text as written (empty for a shape) and the corners
-  /// of its bounds at that instant.
-  record shown { id: u32, place: location, text: string, low: point, high: point }
-  /// What was on screen at the end of one animation: the texts (`Text`, not code or
-  /// formulas), one for each text object, and the dashed shapes.
-  record instant { texts: list<shown>, dashed: list<shown> }
+  /// of the call that first showed it, its text as written (empty for a shape), the corners
+  /// of its bounds at that instant, and how opaque it is drawn then (from 0 to 1: the largest
+  /// fill opacity of a text's glyphs, the largest stroke opacity of a dashed shape's dashes).
+  record shown { id: u32, place: location, text: string, low: point, high: point, opacity: f64 }
+  /// What was on screen at the end of one animation: the chapter line of the move that played
+  /// it (its `show`), the texts (`Text`, not code or formulas), one for each text object, and
+  /// the dashed shapes.
+  record instant { place: location, texts: list<shown>, dashed: list<shown> }
   /// What was on screen while one paragraph played: its instants in order, each one time.
   record screen { instants: list<instant> }
 

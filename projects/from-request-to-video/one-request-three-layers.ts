@@ -91,6 +91,7 @@ export default defineChapter({
     // Paragraph 1: the person, the agent, the browser window and the path between them.
     const person = kit.figure({ color: INK, scale: 1.5 }).moveTo([-6.2, ROW]);
     const agent = kit.figure({ color: INK, scale: 1.5, label: "agent", size: 20 }).moveTo([-4.4, ROW - 0.12]);
+    const agentName = agent.submobjects[1] ?? agent;
     const request = arrow([-5.75, ROW], [-4.85, ROW], INK);
     const browser = browserWindow([5.3, ROW]);
     const backStart: m.Point = [4.6, ROW + 1.08];
@@ -133,9 +134,22 @@ export default defineChapter({
     const sources = m.VGroup(
       ...[2, 1, 0].map((k) => kit.document(GREY, 0.4, 0.5).moveTo([0.0 + k * 0.12, PROJECT_Y - 0.1 + k * 0.1])),
     );
+    // A kit of pictures: three small shapes in a box, not the word, so the labels on screen stay few.
     const kitBox = m.VGroup(
       box("", GREY, { width: 1.0, height: 0.8, fill: 0.1 }).frame.moveTo([1.6, PROJECT_Y - 0.05]),
-      label("kit", INK, 18).moveTo([1.6, PROJECT_Y + 0.17]),
+      m
+        .Circle({ radius: 0.08 })
+        .setStroke(INK, { width: 2 })
+        .moveTo([1.33, PROJECT_Y + 0.17]),
+      m
+        .Square({ sideLength: 0.16 })
+        .setStroke(INK, { width: 2 })
+        .moveTo([1.6, PROJECT_Y + 0.17]),
+      m
+        .Triangle()
+        .scale(0.1)
+        .setStroke(INK, { width: 2 })
+        .moveTo([1.87, PROJECT_Y + 0.17]),
     );
 
     // Paragraph 4: the dependency arrows and the project's check.
@@ -213,10 +227,13 @@ export default defineChapter({
         },
       ),
       say`Under the skill, aula has three layers.`,
-      show`the path and the step boxes leave, and three grey slabs stack up in the middle of the screen`((s) => {
-        s.play(m.FadeOut(path, steps), m.FadeOut(back));
-        s.play(m.LaggedStart(...slabs.map((b) => m.FadeIn(b, { shift: m.mul(m.DOWN, 0.4) })), { lagRatio: 0.4 }));
-      }),
+      show`the path, the step boxes and the agent's name leave, and three grey slabs stack up in the middle of the screen`(
+        (s) => {
+          // The agent's name has done its job: it leaves with the path, so the layers get the labels.
+          s.play(m.FadeOut(path, steps), m.FadeOut(back), m.FadeOut(agentName));
+          s.play(m.LaggedStart(...slabs.map((b) => m.FadeIn(b, { shift: m.mul(m.DOWN, 0.4) })), { lagRatio: 0.4 }));
+        },
+      ),
       say`The core, at the bottom, is the engine and the command line tool. It knows rows, word times and pictures.`,
       show`the bottom slab gets the name core, and a violet engine box and a blue command line box appear in it`(
         (s) => {
@@ -232,10 +249,12 @@ export default defineChapter({
         },
       ),
       say`The project, on top, belongs to the person: the sources, a kit of pictures, and its own rules.`,
-      show`the top slab gets the name project, and a stack of source pages and a small kit box appear in it`((s) => {
-        s.play(m.FadeIn(projectName));
-        s.play(m.FadeIn(sources, { shift: m.mul(m.DOWN, 0.3) }), m.FadeIn(kitBox));
-      }),
+      show`the top slab gets the name project, and a stack of source pages and a small kit box of three shapes appear in it`(
+        (s) => {
+          s.play(m.FadeIn(projectName));
+          s.play(m.FadeIn(sources, { shift: m.mul(m.DOWN, 0.3) }), m.FadeIn(kitBox));
+        },
+      ),
 
       paragraph`dependencies go down only, so the core stays free of any subject and a project adds its own checks without a change to aula.`(
         {
