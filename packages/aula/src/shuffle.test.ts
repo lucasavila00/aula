@@ -1,0 +1,62 @@
+// `shuffle` gives the same order in each run of a chapter (#406): `check`, `preview`, `export`
+// and the web app run the same chapter many times, and each run must draw the same picture.
+import { expect, test } from "vitest";
+
+import {
+  checkChapter,
+  defineChapter,
+  defineProject,
+  m,
+  paragraph,
+  readChapter,
+  renderChapter,
+  say,
+  show,
+} from "./index.ts";
+import { estimateNarration, narrationScript } from "./text.ts";
+
+const theme: m.Theme = {
+  background: "#000000",
+  heading: "#FFFFFF",
+  accent: "#FFFF00",
+  docked: "#888888",
+  headingSize: 52,
+  kickerSize: 20,
+  dockedSize: 24,
+  numberSize: 16,
+};
+
+test("shuffle gives the same order in each run of a chapter", () => {
+  const orders: string[] = [];
+  const project = defineProject({
+    title: "Shuffle",
+    theme,
+    chapters: [
+      defineChapter({
+        heading: "Shuffle",
+        metaphor: "a deck",
+        rows: () => [
+          paragraph(),
+          say`Eight squares change their order.`,
+          show`the squares shuffle``1s`((s) => {
+            const squares = Array.from({ length: 8 }, (_, i) => m.Square().scale(0.5).shift([i * 1.5 - 5.25, 0]));
+            const g = m.VGroup(...squares);
+            g.shuffle();
+            orders.push(g.submobjects.map((x) => squares.indexOf(x)).join(""));
+            s.play(m.FadeIn(g));
+          }),
+        ],
+      }),
+    ],
+  });
+  expect(checkChapter(project, 1).diagnostics).toEqual([]);
+  expect(checkChapter(project, 1).diagnostics).toEqual([]);
+  const read = readChapter(project, 1);
+  if (read.value === undefined) throw new Error("the chapter did not read");
+  const narration = estimateNarration(narrationScript(project.title, [read.value])[1] ?? []);
+  expect(renderChapter(project, 1, { narration }).diagnostics).toEqual([]);
+  // Two checks, and the order pass and the drawing of the render.
+  expect(orders.length).toBe(4);
+  expect(new Set(orders).size).toBe(1);
+  expect(orders[0]).not.toBe("01234567");
+});
