@@ -86,9 +86,8 @@ const chapterBlock = (center: m.Point, width: number, built: boolean): m.Mobject
 /** The same block, at the place and size of `block`, grey or green. */
 const restyled = (block: m.Mobject, built: boolean): m.Mobject => chapterBlock(block.getCenter(), block.width, built);
 
-/** The violet playhead at `x` on a play bar at height `y`. */
-const playhead = (x: number, y: number): m.Mobject =>
-  m.Line([x, y - 0.32], [x, y + 0.32]).setStroke(ENGINE, { width: 4 });
+/** The white playhead at `x` on a play bar at height `y`. */
+const playhead = (x: number, y: number): m.Mobject => m.Line([x, y - 0.32], [x, y + 0.32]).setStroke(INK, { width: 4 });
 
 /** A grey folder: a block with a tab at its top left. */
 function folder(center: m.Point): m.Mobject {
@@ -306,11 +305,18 @@ export default defineChapter({
         },
       ),
       say`Save an edit, and the page builds again and keeps your place. Only a chapter whose words changed is narrated again.`,
-      show`the third block turns grey and then green again while the playhead stays where it is, and the other blocks stay green`(
+      show`the third block turns grey and its copy leaves the store; the block turns green again and a new copy drops into the store, while the playhead stays where it is and the other blocks and copies stay`(
         (s) => {
-          s.play(...turn(2, false));
+          const third = win.blocks[2];
+          const stale = copies[2];
+          const fresh = chapterBlock([blockX(2), STORE_Y], win.blockW * 0.7, true);
+          s.play(...turn(2, false), ...(stale === undefined ? [] : [m.FadeOut(stale, { shift: m.mul(m.DOWN, 0.3) })]), {
+            runTime: 0.7,
+          });
           s.play(m.Wait(0.8));
           s.play(...turn(2, true, 0.8));
+          s.play(third === undefined ? m.FadeIn(fresh) : m.TransformFromCopy(third, fresh), { runTime: 1.0 });
+          copies[2] = fresh;
         },
       ),
 
