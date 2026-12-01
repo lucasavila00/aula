@@ -594,10 +594,14 @@ test("the arcs have Manim CE 0.22.1's points (#264)", () => {
     AnnularSector: points(m.AnnularSector()),
     Sector: points(m.Sector()),
     VectorizedPoint: points(m.VectorizedPoint()),
+    ArrowCircleTip: points(m.ArrowCircleTip(), 4),
+    ArrowCircleFilledTip: points(m.ArrowCircleFilledTip(), 4),
   }).toMatchInlineSnapshot(`
     {
       "AnnotationDot": "32: [0.104, 0] [0.104, 0.027583]",
       "AnnularSector": "72: [1, 0]",
+      "ArrowCircleFilledTip": "32: [0.175, 0] [0.175, 0.046413] [0.156563, 0.090925] [0.123744, 0.123744]",
+      "ArrowCircleTip": "32: [0.175, 0] [0.175, 0.046413] [0.156563, 0.090925] [0.123744, 0.123744]",
       "Circle": "32: [1, 0] [1, 0.265216] [0.894643, 0.51957] [0.707107, 0.707107]",
       "Dot": "32: [0.08, 0] [0.08, 0.021217] [0.071571, 0.041566] [0.056569, 0.056569]",
       "Ellipse": "32: [1, 0] [1, 0.132608] [0.894643, 0.259785] [0.707107, 0.353553]",
@@ -625,7 +629,13 @@ test("the default colours are Manim CE's", () => {
     Circle: colors(m.Circle()),
     Ellipse: colors(m.Ellipse()),
     Polygon: colors(m.Polygon([0, 0], [1, 0], [0, 1])),
-    Polygram: colors(m.Polygram([[0, 0], [1, 0], [0, 1]])),
+    Polygram: colors(
+      m.Polygram([
+        [0, 0],
+        [1, 0],
+        [0, 1],
+      ]),
+    ),
     RegularPolygram: colors(m.RegularPolygram(5)),
     RegularPolygon: colors(m.RegularPolygon(6)),
     Triangle: colors(m.Triangle()),
