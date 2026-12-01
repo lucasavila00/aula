@@ -2,7 +2,7 @@
 // time; a files module's question about a link goes above them), "Your own video" (the files
 // module's folder picker, the button that opens a project zip, and one short line), and the
 // narrator setting (the narrators that run here, and one short line). Then the player, the
-// chapters and the status line.
+// errors, the warnings, the chapters and the status line.
 
 export const MARKUP = `
     <nav>
@@ -54,6 +54,7 @@ export const MARKUP = `
         </div>
       </div>
       <div class="error" role="alert" hidden></div>
+      <div class="warnings" hidden></div>
       <ol class="chapters" aria-label="Chapters"></ol>
     </main>
     <div class="statusbar" hidden></div>

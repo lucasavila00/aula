@@ -57,6 +57,9 @@ export interface BuildState {
   status: string;
   /** The diagnostics of the workspace's code that stopped the build; empty when none did. */
   errors: Diagnostic[];
+  /** The warnings of the built chapters: a warning at each move that the narration waits for
+   * 1 second or more. */
+  warnings: Diagnostic[];
   /** Each chapter (by index) as far as it is built; undefined before its first cues are. */
   chapters: (BuiltChapter | undefined)[];
 }

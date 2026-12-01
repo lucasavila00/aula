@@ -32,6 +32,7 @@ One click builds and plays the video in the page:
 
 - The page narrates the video one cue (a heading or a paragraph) at a time, with the engine's narration script. It keeps the speech of each narrated cue in the browser, keyed by its text, its speed and the narrator (the model, its revision, the voice and the backend). A cue that did not change is not narrated again.
 - After a cue, the page draws the chapter again up to the narrated end. The frames are the same as the frames of the whole chapter. Playback starts after a few seconds of narration, not after a whole chapter.
+- When a move is longer than its `say`, the page puts the narration wait into the audio as silence, as `aula export` does. Under the player, the page shows the narration-wait warnings of the drawn chapters: each move that the narration waits for 1 second or more. Refer to [Chapters](./chapters.md#how-a-move-fills-its-say).
 - It plays the whole video as one timeline. Where the narration stops, playback waits, like a video that buffers. It starts, and continues after a wait, when 3 seconds are ready after the position, when the rest of the video is ready, or when the build stops.
 - A seek into a chapter that is not built makes the page build that chapter next, from its first cue. The page can change the chapter between two cues.
 - The page draws a chapter after each cue only when playback is near it (less than 30 seconds ahead). Else it draws the chapter once, when all its cues are narrated.
@@ -68,10 +69,13 @@ The **Narrator** part of the sidebar lists the narrators that this browser and t
   | The speech of a cue | Narrating chapter 1 of 9: cue 3 of 14 |
 
   tiny-voca starts ONNX Runtime and the model, then the phonemizer. Kokoro in this browser starts the model on the GPU, then eSpeak NG. Kokoro on this computer shows "starting the narrator on this computer" until the first answer of the server. A step that does not change for 30 seconds gets "(longer than usual)". A speech that takes 30 seconds shows "the speech takes longer than usual".
-- When the chosen narrator is not the reference narrator of `aula check` (Kokoro, ONNX Runtime on the CPU, pinned), the page shows one line: "The pacing can differ a little from aula check." The page cannot see the backend of the server, so it shows the line for both narrators.
 - After a new choice, the page narrates the video on show again with the new narrator, from the playback position, after the current cue. The speech of a cue is kept by narrator: the page does not use the speech of another narrator, and it does not narrate a cue again that the chosen narrator spoke before. The other videos are narrated again only when you watch them.
 
-To add a narrator, add one entry to `NARRATORS` in `packages/aula-app/src/narrator/options.ts`: its key, its label, what it needs before its first speech, whether it is the reference, its availability check and the function that makes its `Narrator`. Then put its key in the order of each build (`ORDER` in the same file). The setting shows it with no other change.
+To add a narrator:
+
+1. Make its `Narrator` in Node, with its own `time` and `speak` (as `createTinyVoca` of `@beff/aula-narration/node` does). Refer to [Narration](./narration.md#narrators-and-backends).
+2. Add a test of the same word times on each of its backends that CI can run (`packages/dev-scripts/same-times.test.ts`).
+3. Add one entry to `NARRATORS` in `packages/aula-app/src/narrator/options.ts`: its key, its label, what it needs before its first speech, its availability check and the function that makes its `Narrator`. Then put its key in the order of each build (`ORDER` in the same file). The setting shows it with no other change.
 
 ## Project zips
 

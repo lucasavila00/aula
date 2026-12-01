@@ -1,4 +1,4 @@
-// Narration on the CPU (the reference path, not MLX) is reproducible on one machine: one sentence, narrated
+// Kokoro on the CPU (not MLX) is reproducible on one machine: one sentence, narrated
 // two times by two fresh Kokoro sessions, gives the same samples and the same word times.
 // Outside CI it skips when the Kokoro model files are missing; in CI they download on first
 // use, and the workflow caches them. It runs Kokoro: `pnpm test` runs it alone, under the

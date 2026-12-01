@@ -488,30 +488,40 @@ interface engine {
     cues: list<narration-cue>,
   }
 
+  /// One wait of the narration: before audio sample `sample`, `samples` of silence, while a
+  /// move that is longer than its say ends.
+  record narration-wait { sample: u32, samples: u32 }
+
   /// One narration chapter being built: the rows of the chapter format.
   resource chapter {
-    /// The text pass of chapter `chapter` of `count`: no narration, no frames, no checks.
+    /// The text pass of chapter `chapter` of `count`: no move, no narration, no frames, no checks.
     text-pass: static func(chapter: u32, count: u32) -> result<chapter, diagnostic>;
+    /// The order pass of chapter `chapter` of `count` (`aula check`): the moves with no clock
+    /// and no frames, and the checks of the picture after each animation. `parts` gives the
+    /// parts of each move.
+    order-pass: static func(chapter: u32, count: u32) -> result<chapter, diagnostic>;
     /// The render pass of chapter `chapter` of `count` (`name` names the Lottie) against the
     /// narration of this chapter, on frames of colour `background`; `text` is the chapter's text
-    /// pass (none for the title card).
+    /// pass (none for the title card), and `parts` the parts of each move from its order pass.
     /// A narration with fewer cues than the text is a prefix: the runner stops before the
     /// first paragraph that is not narrated (`narrated-paragraphs`).
-    render: static func(narration: narration, background: color, chapter: u32, count: u32, name: string, lint: bool, text: option<chapter-text>) -> result<chapter, diagnostic>;
+    render: static func(narration: narration, background: color, chapter: u32, count: u32, name: string, lint: bool, text: option<chapter-text>, parts: list<u32>) -> result<chapter, diagnostic>;
     /// The paragraphs that the narration covers (render pass).
     narrated-paragraphs: func() -> u32;
     /// The chapter header: its heading and metaphor, before the body.
     header: func(place: location, heading: string, metaphor: string) -> result<_, diagnostic>;
     paragraph: func(place: location, notes: list<note>) -> result<_, diagnostic>;
     say: func(place: location, text: string) -> result<_, diagnostic>;
-    show: func(place: location, note: string) -> result<_, diagnostic>;
+    /// A move: its note and its own length in seconds (none: the length of its say).
+    show: func(place: location, note: string, seconds: option<f64>) -> result<_, diagnostic>;
     open: func(place: location, note: string) -> result<_, diagnostic>;
     play: func(place: location, anims: list<borrow<animation>>, run-time: option<f64>) -> result<_, diagnostic>;
     add: func(m: borrow<mobject>) -> result<_, diagnostic>;
     remove: func(m: borrow<mobject>) -> result<_, diagnostic>;
     /// Moves the objects to the back of the stage, in their order (Manim `bring_to_back`).
     bring-to-back: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
-    wait: func(place: location, seconds: f64) -> result<_, diagnostic>;
+    /// A hold: one part of a move (no seconds), or `seconds` outside a move (none: 1).
+    wait: func(place: location, seconds: option<f64>) -> result<_, diagnostic>;
     fade-all: func(place: location, keep: list<borrow<mobject>>) -> result<_, diagnostic>;
     canvas: func() -> result<mobject, diagnostic>;
     /// The objects on the stage, without the docked heading (Manim `Scene.mobjects`).
@@ -539,10 +549,18 @@ interface engine {
     text: func() -> chapter-text;
     /// Text problems that did not stop the chapter.
     problems: func() -> list<diagnostic>;
-    /// The lint findings, after `finish`.
+    /// The findings, after `finish`: the checks of the order pass, or the long waits of the
+    /// narration of the render pass.
     report: func() -> list<diagnostic>;
-    /// What was on screen while each paragraph played, in order (render pass, after `finish`).
+    /// What was on screen while each paragraph played, in order (order pass, after `finish`).
     screens: func() -> list<screen>;
+    /// The parts of each move (`show` and `open`), in order (order pass).
+    parts: func() -> list<u32>;
+    /// Each wait of the narration (render pass, after `finish`).
+    waits: func() -> list<narration-wait>;
+    /// The narration on the clock of the picture: each cue and word after a wait comes later
+    /// by the wait (render pass, after `finish`).
+    narration: func() -> narration;
     /// The Lottie document (JSON text) of the render pass.
     lottie: func() -> string;
     frames: func() -> u32;
@@ -574,8 +592,8 @@ interface engine {
   /// lead-in, its speech and its pause. The caller puts the samples of each speech at its
   /// `speech-start-frame`.
   chapter-narration: func(cues: list<script-cue>, spoken: list<spoken-cue>, sample-rate: f64) -> result<narration, diagnostic>;
-  /// The engine's rules on the text of a chapter against its narration.
-  check: func(text: chapter-text, narration: narration) -> list<diagnostic>;
+  /// The engine's rules on the text of a chapter.
+  check: func(text: chapter-text) -> list<diagnostic>;
   /// Each say and move of a chapter with its line and its second.
   timeline: func(narration: narration, text: chapter-text) -> list<string>;
   /// Where a paragraph starts (its cue start, the lead-in included) and where each of its moves

@@ -891,11 +891,8 @@ impl Guest for Component {
     ) -> Result<bindings::exports::aula::engine::engine::Narration, Diagnostic> {
         text::chapter_narration(cues, spoken, sample_rate)
     }
-    fn check(
-        t: bindings::aula::engine::types::ChapterText,
-        narration: bindings::exports::aula::engine::engine::Narration,
-    ) -> Vec<Diagnostic> {
-        text::check(t, narration)
+    fn check(t: bindings::aula::engine::types::ChapterText) -> Vec<Diagnostic> {
+        text::check(t)
     }
     fn timeline(
         narration: bindings::exports::aula::engine::engine::Narration,

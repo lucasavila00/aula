@@ -1,8 +1,8 @@
-// Run times as in Manim CE: each animation has its own, groups combine them, and `s.play`'s
-// `runTime` replaces the run time of every animation.
+// Run times as in Manim CE, in a scene outside a chapter (the card): each animation has its
+// own, groups combine them, and `s.play`'s `runTime` replaces the run time of every animation.
 import { expect, test } from "vitest";
 
-import { defineChapter, defineProject, m, readChapter, renderChapter, say, show, paragraph } from "./index.ts";
+import { defineProject, m, renderChapter } from "./index.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
 const theme: m.Theme = {
@@ -25,28 +25,19 @@ function timings(move: (s: m.Scene, probe: (name: string, opts?: m.AnimationOpti
     rows.set(name, []);
     return m.UpdateFromAlphaFunc(m.Dot(), (_, alpha) => now.set(name, alpha), { rateFunc: m.linear, ...opts });
   };
-  const chapter = defineChapter({
-    heading: "Clocks",
-    metaphor: "a clock",
-    rows: () => [
-      paragraph(),
-      say`One clock ticks for a long time, and the other clocks tick after it, one at a time, until all stop.`,
-      show`the clocks tick`((s) => {
-        // An updater runs once at each frame, after the animations.
-        const clock = m.Dot().addUpdater(() => {
-          for (const [name, row] of rows) row.push(now.has(name) ? (now.get(name) ?? 0).toFixed(2) : "  - ");
-        });
-        s.add(clock);
-        move(s, probe);
-        s.remove(clock);
-      }),
-    ],
-  });
-  const project = defineProject({ title: "Clocks", theme, chapters: [chapter] });
-  const read = readChapter(project, 1);
-  if (read.value === undefined) throw new Error("the chapter did not read");
-  const narration = estimateNarration(narrationScript(project.title, [read.value])[1] ?? []);
-  const drawn = renderChapter(project, 1, { narration });
+  // The card is a scene outside a chapter: Manim's run times hold there.
+  const card = (s: m.Scene): void => {
+    // An updater runs once at each frame, after the animations.
+    const clock = m.Dot().addUpdater(() => {
+      for (const [name, row] of rows) row.push(now.has(name) ? (now.get(name) ?? 0).toFixed(2) : "  - ");
+    });
+    s.add(clock);
+    move(s, probe);
+    s.remove(clock);
+  };
+  const project = defineProject({ title: "Clocks", theme, chapters: [], card });
+  const narration = estimateNarration(narrationScript(project.title, [])[0] ?? []);
+  const drawn = renderChapter(project, 0, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   return [...rows].map(([name, row]) => `${name.padEnd(6)} ${row.join(" ")}`);
 }

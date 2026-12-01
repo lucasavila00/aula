@@ -21,7 +21,7 @@ const ASIDE_FIGURE_Y = -0.8;
 /** One finished show row of examples/first-video/double-the-side.ts, as it stands there. */
 const EXCERPT = [
   "show`three more unit squares grow beside it, into a square of side two`((s) => {",
-  "  s.play(...more.map((t) => m.GrowFromCenter(t)), { runTime: 0.8 });",
+  "  s.play(...more.map((t) => m.GrowFromCenter(t)));",
   "}),",
 ].join("\n");
 
@@ -132,7 +132,6 @@ export default defineChapter({
         s.play(
           ...parts.map((p) => m.FadeIn(p.whole, { shift: m.mul(m.DOWN, 0.2) })),
           ...animators.map((a) => m.FadeIn(a, { shift: m.mul(m.UP, 0.2) })),
-          { runTime: 1.0 },
         );
       }),
       say`An animator gives each show a function. It draws with m, which has the names of the Manim library.`,
@@ -142,7 +141,6 @@ export default defineChapter({
             ...plugs.map((ps) => m.AnimationGroup(...ps.map((p) => m.FadeIn(p, { shift: m.mul(m.LEFT, 0.5) })))),
             { lagRatio: 0.35 },
           ),
-          { runTime: 1.4 },
         );
       }),
       say`For example, this function makes three squares grow. It draws only what its note says, and it changes no words.`,
@@ -155,9 +153,8 @@ export default defineChapter({
               return whole.animate.scale(ASIDE).moveTo([x, ASIDE_TOP - (whole.height * ASIDE) / 2]);
             }),
             ...animators.map((a, i) => a.animate.moveTo([(ASIDE_XS[i] ?? 0) + 0.05, ASIDE_FIGURE_Y])),
-            { runTime: 1.0 },
           );
-          s.play(m.FadeIn(panel, { shift: m.mul(m.UP, 0.2) }), m.FadeIn(panelName), { runTime: 0.8 });
+          s.play(m.FadeIn(panel, { shift: m.mul(m.UP, 0.2) }), m.FadeIn(panelName));
         },
       ),
 
@@ -173,9 +170,9 @@ export default defineChapter({
       ),
       say`The engine is written in Rust and built as WebAssembly. So the same engine runs in Node and in the browser.`,
       show`the code panel leaves; a violet engine box sits on two blue boxes, Node and browser`((s) => {
-        s.play(m.FadeOut(panel), m.FadeOut(panelName), { runTime: 0.6 });
-        s.play(...hosts.map((h) => m.FadeIn(h, { shift: m.mul(m.UP, 0.2) })), { runTime: 0.6 });
-        s.play(m.FadeIn(engine.group, { shift: m.mul(m.DOWN, 0.3) }), { runTime: 0.7 });
+        s.play(m.FadeOut(panel), m.FadeOut(panelName));
+        s.play(...hosts.map((h) => m.FadeIn(h, { shift: m.mul(m.UP, 0.2) })));
+        s.play(m.FadeIn(engine.group, { shift: m.mul(m.DOWN, 0.3) }));
       }),
       say`It runs each move on its word, and records the chapter as one Lottie file, an animation that a player draws.`,
       show`a plugged row column slides into the engine box, and a strip of three frames, one for each show tile, comes out of its right side; in the second frame one square sits out of place`(
@@ -183,12 +180,11 @@ export default defineChapter({
           const last = m.VGroup(parts[2]?.whole ?? m.VGroup(), ...(plugs[2] ?? []));
           // The engine draws over the column, so the column goes in behind its frame.
           s.bringToFront(engine.group);
-          s.play(last.animate.moveTo(engine.frame.getCenter()), { runTime: 0.8 });
-          s.play(last.animate.scale(0.2).setOpacity(0), { runTime: 0.5 });
+          s.play(last.animate.moveTo(engine.frame.getCenter()));
+          s.play(last.animate.scale(0.2).setOpacity(0));
           s.remove(last);
           s.play(
             m.LaggedStart(...frames.map((f) => m.FadeIn(f.group, { shift: m.mul(m.RIGHT, 0.5) })), { lagRatio: 0.3 }),
-            { runTime: 1.4 },
           );
         },
       ),
@@ -206,42 +202,38 @@ export default defineChapter({
       say`aula preview draws one still for each move, and contact sheets.`,
       show`the engine and the blue boxes leave, and the three frames grow into a row of three stills, a contact sheet`(
         (s) => {
-          s.play(m.FadeOut(engine.group), ...hosts.map((h) => m.FadeOut(h)), { runTime: 0.6 });
+          s.play(m.FadeOut(engine.group), ...hosts.map((h) => m.FadeOut(h)));
           s.play(
             ...frames.map((f, i) => f.group.animate.scale(STILL_SCALE).moveTo(cells[i] ?? [0, 0])),
             m.FadeIn(sheetName),
-            { runTime: 1.2 },
           );
         },
       ),
       say`A new reviewer looks at the sheets first, with no sound, and says what each chapter shows.`,
       show`a reviewer figure comes in beside the sheet, and a red finding mark lands on the still with the square out of place`(
         (s) => {
-          s.play(m.FadeIn(reviewer, { shift: m.mul(m.LEFT, 0.5) }), { runTime: 0.7 });
-          s.play(m.FadeIn(finding), { runTime: 0.3 });
+          s.play(m.FadeIn(reviewer, { shift: m.mul(m.LEFT, 0.5) }));
+          s.play(m.FadeIn(finding));
           s.play(
             finding
               .animate({ pathArc: -m.PI / 3 })
               .moveTo(m.add(marked?.outline.getCorner(m.UR) ?? [0, 0], [-0.12, -0.12])),
-            { runTime: 0.8 },
           );
-          s.play(marked?.outline.animate.setStroke(ERROR, { width: 3 }) ?? m.Wait(0.1), { runTime: 0.4 });
+          s.play(marked?.outline.animate.setStroke(ERROR, { width: 3 }) ?? m.Wait(0.1));
         },
       ),
       say`A blocking finding goes back to the animator. Then one polish round fixes small defects, and it does not block.`,
       show`the red mark travels back to the animator figure, and the marked still is drawn again with its squares in place`(
         (s) => {
           const animator = animators[2] ?? reviewer;
-          s.play(finding.animate({ pathArc: m.PI / 4 }).moveTo(m.add(animator.getCorner(m.UR), [0.05, 0.05])), {
-            runTime: 1.0,
-          });
+          s.play(finding.animate({ pathArc: m.PI / 4 }).moveTo(m.add(animator.getCorner(m.UR), [0.05, 0.05])));
           if (marked === undefined) return;
           // The picture again, with its squares in place: its first square sits on the old first square.
           const fixed = picture(MARKED, false).scale(STILL_SCALE);
           fixed.shift(m.sub(anchor(marked.picture), anchor(fixed)));
-          s.play(m.FadeOut(marked.picture), { runTime: 0.4 });
-          s.play(m.Create(fixed), marked.outline.animate.setStroke(GREY, { width: 2 }), { runTime: 0.8 });
-          s.play(m.FadeOut(finding), { runTime: 0.5 });
+          s.play(m.FadeOut(marked.picture));
+          s.play(m.Create(fixed), marked.outline.animate.setStroke(GREY, { width: 2 }));
+          s.play(m.FadeOut(finding));
         },
       ),
     ];

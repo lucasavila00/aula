@@ -9,9 +9,9 @@ use aula_lottie::{Recorder, Recording};
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note};
 use crate::bindings::exports::aula::engine::engine::{
-    AnimationBorrow, GuestChapter, MobjectBorrow, Narration, Screen,
+    AnimationBorrow, GuestChapter, MobjectBorrow, Narration, NarrationWait, Screen,
 };
-use crate::convert::{chapter_text, diagnostic, place, wit_screen, wit_text};
+use crate::convert::{chapter_text, diagnostic, narration_record, place, wit_screen, wit_text};
 use crate::mobject::{Handle, of, wrap};
 use crate::{Callback, color, err, num, run, take_all};
 
@@ -75,6 +75,17 @@ impl GuestChapter for ChapterRes {
         }))
     }
 
+    fn order_pass(
+        chapter: u32,
+        count: u32,
+    ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
+        Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
+            inner: RefCell::new(Chapter::order_pass(chapter as usize, count as usize)),
+            recording: Rc::default(),
+            name: String::new(),
+        }))
+    }
+
     fn render(
         narration: Narration,
         background: crate::bindings::aula::engine::types::Color,
@@ -83,10 +94,12 @@ impl GuestChapter for ChapterRes {
         name: String,
         lint: bool,
         text: Option<ChapterText>,
+        parts: Vec<u32>,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         let narration = crate::convert::narration(narration);
         let recording = Rc::new(RefCell::new(Recording::default()));
-        let options = Options { lint, text: text.map(chapter_text) };
+        let parts = parts.into_iter().map(|p| p as usize).collect();
+        let options = Options { lint, text: text.map(chapter_text), parts };
         let sink = Box::new(Recorder(recording.clone()));
         let chapter = Chapter::new(
             &narration,
@@ -119,8 +132,13 @@ impl GuestChapter for ChapterRes {
         self.row("say", |c| c.say(&place(&at), &text))
     }
 
-    fn show(&self, at: Location, note: String) -> Result<(), Diagnostic> {
-        self.row("show", |c| c.show(&place(&at), &note))
+    fn show(&self, at: Location, note: String, seconds: Option<f64>) -> Result<(), Diagnostic> {
+        let seconds = seconds
+            .map(|x| {
+                self::seconds("show", "seconds", x, f64::MIN_POSITIVE, "a number of seconds > 0")
+            })
+            .transpose()?;
+        self.row("show", |c| c.show(&place(&at), &note, seconds))
     }
 
     fn open(&self, at: Location, note: String) -> Result<(), Diagnostic> {
@@ -137,10 +155,7 @@ impl GuestChapter for ChapterRes {
             .map(|x| seconds("s.play", "runTime", x, f64::MIN_POSITIVE, "a number of seconds > 0"))
             .transpose()?;
         let anims = take_all("s.play", &anims)?;
-        self.row("play", |s| {
-            s.play(&place(&at), Play { anims, run_time });
-            Ok(())
-        })
+        self.row("play", |s| s.play(&place(&at), Play { anims, run_time }))
     }
 
     fn add(&self, m: MobjectBorrow<'_>) -> Result<(), Diagnostic> {
@@ -167,21 +182,17 @@ impl GuestChapter for ChapterRes {
         })
     }
 
-    fn wait(&self, at: Location, duration: f64) -> Result<(), Diagnostic> {
-        let duration = seconds("s.wait", "duration", duration, 0.0, "a number of seconds >= 0")?;
-        self.row("wait", |s| {
-            s.hold(&place(&at), duration);
-            Ok(())
-        })
+    fn wait(&self, at: Location, duration: Option<f64>) -> Result<(), Diagnostic> {
+        let duration = duration
+            .map(|x| seconds("s.wait", "duration", x, 0.0, "a number of seconds >= 0"))
+            .transpose()?;
+        self.row("wait", |s| s.hold(&place(&at), duration))
     }
 
     fn fade_all(&self, at: Location, keep: Vec<MobjectBorrow<'_>>) -> Result<(), Diagnostic> {
         let keep: Vec<Mob> = keep.iter().map(of).collect();
         let keep: Vec<&Mob> = keep.iter().collect();
-        self.row("fadeAll", |s| {
-            s.clear(&place(&at), &keep);
-            Ok(())
-        })
+        self.row("fadeAll", |s| s.clear(&place(&at), &keep))
     }
 
     fn canvas(&self) -> Result<Handle, Diagnostic> {
@@ -273,6 +284,25 @@ impl GuestChapter for ChapterRes {
 
     fn screens(&self) -> Vec<Screen> {
         self.inner.borrow().screens().iter().map(wit_screen).collect()
+    }
+
+    fn parts(&self) -> Vec<u32> {
+        self.inner.borrow().parts().iter().map(|&p| p as u32).collect()
+    }
+
+    fn waits(&self) -> Vec<NarrationWait> {
+        let waits = self.inner.borrow().waits();
+        waits
+            .into_iter()
+            .map(|(sample, samples)| NarrationWait {
+                sample: sample as u32,
+                samples: samples as u32,
+            })
+            .collect()
+    }
+
+    fn narration(&self) -> Narration {
+        narration_record(self.inner.borrow().narration())
     }
 
     fn lottie(&self) -> String {

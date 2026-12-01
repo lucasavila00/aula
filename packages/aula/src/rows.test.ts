@@ -71,6 +71,7 @@ test("reading the text runs no move, and each row has the line of its call", () 
     show`it fades in`(() => {
       moves += 1;
     }),
+    say`It holds.`,
     show`it holds`,
   ]).value;
   expect(moves).toBe(0);
@@ -83,10 +84,17 @@ test("reading the text runs no move, and each row has the line of its call", () 
   expect(lines).toMatchInlineSnapshot(`
     [
       "+1 say A square, "one" and 'two'.",
+      "+5 say It holds.",
       "+2 show it fades in",
-      "+5 open it holds",
+      "+6 open it holds",
     ]
   `);
+});
+
+test("a say has one move at most: a move fills its say", () => {
+  expect(failure(() => [paragraph(), say`A square.`, show`it fades in`(() => {}), show`it holds`])).toContain(
+    "show: the say above already has a move",
+  );
 });
 
 test("timeline prints the chapter file and the notes under each paragraph", () => {
@@ -102,14 +110,14 @@ test("timeline prints the chapter file and the notes under each paragraph", () =
   expect(timeline(estimateNarration(narrationScript("Rows", [text])[1] ?? []), text)).toMatchInlineSnapshot(`
     [
       "Rows (6.2 s)  rows.test.ts",
-      "   94    2.8s paragraph",
+      "  102    2.8s paragraph",
       "        mechanism: a square tiles the plane.",
       "        sources: notes/a.md, notes/b.md",
-      "   95    2.8s   say  A square with sides of one unit has an area of one.",
-      "   96    2.8s   show a unit square fades in",
-      "   97    6.0s paragraph",
-      "   98    6.0s   say  So.",
-      "   99    6.0s   open it holds",
+      "  103    2.8s   say  A square with sides of one unit has an area of one.",
+      "  104    2.8s   show a unit square fades in",
+      "  105    6.0s paragraph",
+      "  106    6.0s   say  So.",
+      "  107    6.0s   open it holds",
     ]
   `);
 });

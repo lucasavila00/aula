@@ -193,7 +193,7 @@ export default defineChapter({
       }),
       say`In mid-March twenty twenty-three, discussing Credit Suisse, the host pointed out that`,
       show`the date tag and the bank name set; the balance sheet appears with a tall cash slice`((s) => {
-        s.play(m.FadeIn(sheet), m.FadeIn(cs), m.FadeIn(date), m.FadeIn(schematic), { runTime: 0.9 });
+        s.play(m.FadeIn(sheet), m.FadeIn(cs), m.FadeIn(date), m.FadeIn(schematic));
       }),
       say`a bank serving wealthy clients does not need a mass panic.`,
       show`the deposits block splits into a dozen thick slabs, each roped to a large depositor figure; a thin strip at the bottom ropes to a still crowd of small figures`(
@@ -207,7 +207,6 @@ export default defineChapter({
             crowds.map(([, item]) => m.FadeIn(item)),
             ropes.map(([, r]) => m.Create(r)),
             m.FadeIn(clients),
-            { runTime: 0.9 },
           );
         },
       ),
@@ -215,12 +214,12 @@ export default defineChapter({
       show`several large figures turn and walk right; their ropes pull taut, and their slabs begin to slide out but stay attached to the column`(
         (s) => {
           step = (keys: string[]) => keys.map((key) => shifted(need(people, key), m.mul(m.RIGHT, 0.7)));
-          s.play(step(["_d4", "_d3"]), { runTime: 0.9 });
+          s.play(step(["_d4", "_d3"]));
         },
       ),
       say`tell their friends to follow.`,
       show`more large figures turn and follow, their ropes taut too; the small crowd stays still`((s) => {
-        s.play(step(["_d2", "_d1"]), { runTime: 0.8 });
+        s.play(step(["_d2", "_d1"]));
       }),
 
       paragraph`each withdrawal removes cash and an equal deposit; the cushion keeps its thickness; cash is what runs out.`(
@@ -237,7 +236,7 @@ export default defineChapter({
             withCash(26),
             liab(["_r1", "_r2", "_d1", "_d2", "_d3", "_f1", "_f2"], []),
           );
-          s.play(anims, m.FadeOut(cs), m.FadeOut(date), m.FadeOut(clients), { runTime: 1.6 });
+          s.play(anims, m.FadeOut(cs), m.FadeOut(date), m.FadeOut(clients));
           tidy(s, leaving);
         },
       ),
@@ -247,7 +246,7 @@ export default defineChapter({
       show`a ruler beside the cushion shows its old height; the cushion rides down and matches the ruler exactly`(
         (s) => {
           bar = sheet.cushionRuler(0.35, kit.EQUITY);
-          s.play(m.FadeIn(bar), { runTime: 0.3 });
+          s.play(m.FadeIn(bar));
           [anims, leaving] = depart(
             sheet,
             ropes,
@@ -256,7 +255,7 @@ export default defineChapter({
             withCash(20),
             liab(["_r1", "_r2", "_d1", "_d2", "_f1", "_f2"], []),
           );
-          s.play(anims, shifted(bar, m.mul(m.DOWN, 6 * UNIT)), { runTime: 1 });
+          s.play(anims, shifted(bar, m.mul(m.DOWN, 6 * UNIT)));
           tidy(s, leaving);
         },
       ),
@@ -270,7 +269,7 @@ export default defineChapter({
           withCash(14),
           liab(["_r1", "_r2", "_d1", "_f1", "_f2"], []),
         );
-        s.play(anims, bar.animate.shift(m.mul(m.DOWN, 6 * UNIT)).setOpacity(0), { runTime: 1.2 });
+        s.play(anims, bar.animate.shift(m.mul(m.DOWN, 6 * UNIT)).setOpacity(0));
         tidy(s, leaving);
         s.remove(bar);
       }),
@@ -291,7 +290,6 @@ export default defineChapter({
           m.FadeIn(market),
           sold.animate.stretchToFitWidth(1.1, { aboutEdge: m.ORIGIN }).moveTo(atMarket),
           sheet.to({ assets: selling, liabilities: liab3 }),
-          { runTime: 1 },
         );
         const price = kit
           .chip(4 * UNIT, kit.CASH, { width: 1.1 })
@@ -303,15 +301,13 @@ export default defineChapter({
         s.remove(sold);
         const soldAtLoss = LOANS.concat([kit.rowStyled("_sale", 6, kit.LOSS, "hole"), kit.row("cash", 18, kit.CASH)]);
         const cashPoint = sheet.point("cash", m.ORIGIN);
-        s.play(price.animate.moveTo(cashPoint).setOpacity(0), sheet.to({ assets: soldAtLoss }), {
-          runTime: 1,
-        });
+        s.play(price.animate.moveTo(cashPoint).setOpacity(0), sheet.to({ assets: soldAtLoss }));
         s.remove(price);
       }),
       say`That difference is a real loss, and`,
       show`the missing part of the loan block stays at the market as a red piece`((s) => {
         lossLabel = m.Text("loss", { fontSize: 19, color: kit.LOSS }).nextTo(red, m.UP, { buff: 0.1 });
-        s.play(m.FadeIn(lossLabel), { runTime: 0.6 });
+        s.play(m.FadeIn(lossLabel));
       }),
       say`it comes straight out of the cushion. A thinner cushion frightens more depositors, and`,
       show`the red piece flies to the cushion, which thins by exactly that amount`((s) => {
@@ -320,12 +316,11 @@ export default defineChapter({
         // Over the top of both columns, then down into the cap: never across the cash.
         const above = e1 + 0.45;
         const start = red.getCenter();
-        s.play(kit.travel(red, [start, [start[0], above], [right, above]]), m.FadeOut(lossLabel), { runTime: 0.7 });
+        s.play(kit.travel(red, [start, [start[0], above], [right, above]]), m.FadeOut(lossLabel));
         const colW = sheet.colW();
         s.play(
           red.animate.stretchToFitWidth(colW, { aboutEdge: m.ORIGIN }).moveTo(sliceTop).setOpacity(0),
           sheet.to({ assets: loansAnd(18) }),
-          { runTime: 0.6 },
         );
         s.remove(red);
       }),
@@ -333,7 +328,7 @@ export default defineChapter({
       show`as the cushion thins, the figures nearest it turn and leave at once with their slabs, faster than before; the cash slice drops with them and the next loan block heads to the market`(
         (s) => {
           [anims, leaving] = depart(sheet, ropes, gone, ["_r2"], loansAnd(12), liab(["_r1", "_d1", "_f1", "_f2"], []));
-          s.play(anims, { runTime: 0.8 });
+          s.play(anims);
           tidy(s, leaving);
         },
       ),
@@ -349,7 +344,7 @@ export default defineChapter({
           names = m.VGroup(...rivals.submobjects.map((r) => r.submobjects[1]));
           names.setOpacity(0);
           lines = rivalPipes(sheet, boxes.submobjects, 9, 0);
-          s.play(m.FadeIn(cs), m.FadeIn(boxes), m.FadeIn(lines), { runTime: 0.9 });
+          s.play(m.FadeIn(cs), m.FadeIn(boxes), m.FadeIn(lines));
         },
       ),
       say`Deutsche Bank and Société Générale, were limiting their dealings with Credit Suisse. For any bank,`,
@@ -359,20 +354,19 @@ export default defineChapter({
           names.animate.shift(m.mul(m.RIGHT, 0.5)).setOpacity(1),
           shifted(boxes, m.mul(m.RIGHT, 0.5)),
           m.Transform(lines, narrowed),
-          { runTime: 1.2 },
         );
       }),
       say`funding that is not renewed drains cash`,
       show`the pipes close; both of their slabs leave the column`((s) => {
         shut = rivalPipes(sheet, boxes.submobjects, 0.5, 0.5).setOpacity(0);
         [anims, leaving] = depart(sheet, ropes, gone, ["_f1", "_f2"], loansAnd(4), liab(["_r1", "_d1"], []));
-        s.play(anims, m.Transform(lines, shut), { runTime: 1.4 });
+        s.play(anims, m.Transform(lines, shut));
         tidy(s, leaving);
         s.remove(lines);
       }),
       say`just like a departing customer.`,
       show`the cash slice drops by the same amount as the two slabs`((s) => {
-        s.play(rivals.animate.shift(m.mul(m.RIGHT, 1.6)).setOpacity(0), { runTime: 0.9 });
+        s.play(rivals.animate.shift(m.mul(m.RIGHT, 1.6)).setOpacity(0));
         s.remove(rivals);
         s.remove(boxes);
         s.remove(names);
@@ -396,13 +390,13 @@ export default defineChapter({
           ];
           feed = kit.flowPipe(route, kit.VIOLET, 14, 0.4);
           flow = kit.Stream(route, kit.CASH, { dots: 6, period: 1.2 });
-          s.play(m.FadeOut(cs), m.FadeIn(feed), sheet.to({ assets: loansAnd(18), liabilities: liab5 }), { runTime: 1 });
+          s.play(m.FadeOut(cs), m.FadeIn(feed), sheet.to({ assets: loansAnd(18), liabilities: liab5 }));
           s.add(flow);
         },
       ),
       say`stop the forced sales. But it`,
       show`the loan block halfway to the market slides back into the column`((s) => {
-        s.play(shifted(sheet.block("_l1"), m.mul(m.LEFT, 0.6)).setRateFunc(m.thereAndBack), { runTime: 1.1 });
+        s.play(shifted(sheet.block("_l1"), m.mul(m.LEFT, 0.6)).setRateFunc(m.thereAndBack));
       }),
       say`cannot repair the loss already taken, or`,
       show`the cushion stays at its thinned height; a ruler shows the missing piece still missing`((s) => {
@@ -413,7 +407,7 @@ export default defineChapter({
           .setStroke(kit.LOSS, { width: 2.5, opacity: 1 })
           .setFill(kit.LOSS, { opacity: kit.LOSS_FILL })
           .moveTo([right, ey1 + 3 * UNIT]);
-        s.play(m.FadeOut(market), m.FadeIn(full), m.Create(missing), { runTime: 1 });
+        s.play(m.FadeOut(market), m.FadeIn(full), m.Create(missing));
       }),
       say`make customers and lenders stay. For Credit Suisse, the host doubted that`,
       show`depositor figures keep walking off with their slabs while the pipe runs`((s) => {
@@ -432,7 +426,6 @@ export default defineChapter({
           withdrawAnims,
           shifted(walker, m.mul(m.RIGHT, 2.6)),
           walkerRope.animate.setOpacity(0),
-          { runTime: 1.4 },
         );
         s.remove(blocks);
         s.remove(walkerRope);
@@ -444,7 +437,7 @@ export default defineChapter({
           amount = m.Text("$54 billion", { fontSize: 20, color: kit.VIOLET }).nextTo(feedStart, m.UP, { buff: 0.15 });
           amount.shift([feedStart[0] - amount.left(), 0]);
           view = m.Text("Host's view", { fontSize: 19, color: kit.EQUITY }).nextTo(walker, m.UP, { buff: 0.2 });
-          s.play(m.FadeIn(cs), m.FadeIn(amount), m.FadeIn(view), { runTime: 0.8 });
+          s.play(m.FadeIn(cs), m.FadeIn(amount), m.FadeIn(view));
         },
       ),
 
@@ -484,7 +477,6 @@ export default defineChapter({
             m.FadeOut(oldRope),
             sheet.to({ assets: START_ASSETS, liabilities: START_LIAB }),
             returning,
-            { runTime: 1.4 },
           );
           s.remove(oldRope);
           ropes = makeRopes(sheet);
@@ -497,7 +489,6 @@ export default defineChapter({
             ropes.map(([, r]) => m.Create(r)),
             m.FadeIn(m.VGroup(...frames)),
             m.FadeIn(lines),
-            { runTime: 0.8 },
           );
         },
       ),
@@ -506,19 +497,19 @@ export default defineChapter({
         [eb, et] = sheet.span("equity");
         ratio = m.Text("13.5%", { fontSize: 22, color: kit.EQUITY, weight: m.BOLD }).moveTo([right, et + 0.3]);
         const july = kit.dateTag("July 2022");
-        s.play(m.FadeIn(ratio), m.FadeIn(july), { runTime: 0.8 });
+        s.play(m.FadeIn(ratio), m.FadeIn(july));
       }),
       say`A ratio measures the cushion. It does not show`,
       show`a ruler measures the cushion's thickness`((s) => {
         const measure = kit.ruler(eb, et, right + w + 0.3, kit.EQUITY, 0.14);
-        s.play(m.FadeIn(measure), { runTime: 0.6 });
+        s.play(m.FadeIn(measure));
         tagged = m.VGroup(measure, ratio);
       }),
       say`the cash on hand today, or`,
       show`depositor figures pull slabs and the cash slice drains toward zero; the cushion and its ruler do not move`(
         (s) => {
           [anims, leaving] = depart(sheet, ropes, gone, SLABS, withCash(8), liab(["_r1", "_r2", "_f1", "_f2"], []));
-          s.play(anims, shifted(tagged, m.mul(m.DOWN, 24 * UNIT)), { runTime: 1.4 });
+          s.play(anims, shifted(tagged, m.mul(m.DOWN, 24 * UNIT)));
           tidy(s, leaving);
         },
       ),
@@ -526,7 +517,7 @@ export default defineChapter({
       show`the rival banks' pipes close and their slabs leave; the cushion still does not move`((s) => {
         shut = rivalPipes(sheet, frames, 0.5, 0.5).setOpacity(0);
         [anims, leaving] = depart(sheet, ropes, gone, ["_f1", "_f2"], withCash(0), liab(["_r1", "_r2"], []));
-        s.play(anims, m.Transform(lines, shut), shifted(tagged, m.mul(m.DOWN, 8 * UNIT)), { runTime: 1.2 });
+        s.play(anims, m.Transform(lines, shut), shifted(tagged, m.mul(m.DOWN, 8 * UNIT)));
         tidy(s, leaving);
         s.remove(lines);
       }),

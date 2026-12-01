@@ -2,7 +2,7 @@
 // TransformMatchingShapes (issue #149).
 import { expect, test } from "vitest";
 
-import { defineChapter, defineProject, m, readChapter, renderChapter, say, show, paragraph } from "./index.ts";
+import { defineProject, m, renderChapter } from "./index.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
 const theme: m.Theme = {
@@ -16,31 +16,22 @@ const theme: m.Theme = {
   numberSize: 16,
 };
 
-/** Plays `move` at 15 frames a second. `look` runs once at each frame, after the animations; the
- * result is its value at each frame, and the error diagnostics of the render. */
+/** Plays `move` at 15 frames a second in a scene outside a chapter (the card), where Manim's
+ * run times hold. `look` runs once at each frame, after the animations; the result is its value
+ * at each frame, and the error diagnostics of the render. */
 function frames(move: (s: m.Scene) => void, look: () => string) {
   const seen: string[] = [];
-  const chapter = defineChapter({
-    heading: "Frames",
-    metaphor: "a film",
-    rows: () => [
-      paragraph(),
-      say`The film runs frame by frame, and each frame is a little different from the frame before it.`,
-      show`the frames`((s) => {
-        const camera = m.Dot().addUpdater(() => {
-          seen.push(look());
-        });
-        s.add(camera);
-        move(s);
-        s.remove(camera);
-      }),
-    ],
-  });
-  const project = defineProject({ title: "Frames", theme, chapters: [chapter] });
-  const read = readChapter(project, 1);
-  if (read.value === undefined) throw new Error("the chapter did not read");
-  const narration = estimateNarration(narrationScript(project.title, [read.value])[1] ?? []);
-  const drawn = renderChapter(project, 1, { narration });
+  const card = (s: m.Scene): void => {
+    const camera = m.Dot().addUpdater(() => {
+      seen.push(look());
+    });
+    s.add(camera);
+    move(s);
+    s.remove(camera);
+  };
+  const project = defineProject({ title: "Frames", theme, chapters: [], card });
+  const narration = estimateNarration(narrationScript(project.title, [])[0] ?? []);
+  const drawn = renderChapter(project, 0, { narration });
   const errors = drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message);
   return { seen, errors };
 }

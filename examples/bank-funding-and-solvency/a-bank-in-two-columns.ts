@@ -77,13 +77,11 @@ export default defineChapter({
         const floor = sheet.floor();
         floor.setStroke({ opacity: 0 });
         s.add(sheet);
-        s.play(floor.animate.setStroke({ opacity: 1 }), rise, m.FadeIn(schematic), { runTime: 1.2 });
+        s.play(floor.animate.setStroke({ opacity: 1 }), rise, m.FadeIn(schematic));
       }),
       say`mostly loans, with a slice of cash on top. On the right, what it owes:`,
       show`the left column fills: a tall loans block, then a thin cash slice settles on top`((s) => {
-        s.play(reveal(sheet.block("loans").submobjects[2]), reveal(sheet.block("cash").submobjects[2]), {
-          runTime: 0.8,
-        });
+        s.play(reveal(sheet.block("loans").submobjects[2]), reveal(sheet.block("cash").submobjects[2]));
       }),
       say`deposits, money it must repay to its customers.`,
       show`the right column fills with a deposits block, shorter than the left; thin lines run from it to three customer figures`(
@@ -93,7 +91,7 @@ export default defineChapter({
             .arrange(m.DOWN, { buff: 0.45 })
             .moveTo([right + 3.4, base + 1.6]);
           custLabel = m.Text("customers", { fontSize: 19, color: kit.LIAB }).nextTo(customers, m.RIGHT, { buff: 0.25 });
-          s.play(reveal(sheet.block("deposits").submobjects[2]), { runTime: 0.8 });
+          s.play(reveal(sheet.block("deposits").submobjects[2]));
           ties = m.VGroup(
             ...customers.submobjects.map((item) =>
               m
@@ -101,7 +99,7 @@ export default defineChapter({
                 .setStroke(kit.LIAB, { width: 1.5, opacity: 1 }),
             ),
           );
-          s.play(m.FadeIn(customers), m.Create(ties), m.FadeIn(custLabel), { runTime: 0.7 });
+          s.play(m.FadeIn(customers), m.Create(ties), m.FadeIn(custLabel));
         },
       ),
 
@@ -109,11 +107,11 @@ export default defineChapter({
       say`The gap at the top of the right-hand column is equity. It is simply`,
       show`an outline traces the empty space between the top of deposits and the height of the left column`((s) => {
         gap = kit.ruler(sheet.span("equity")[0], sheet.top("a"), right + w + 0.35, kit.INK, 0.14);
-        s.play(m.Create(gap), { runTime: 1 });
+        s.play(m.Create(gap));
       }),
       say`what the bank owns minus what it owes: the cushion that absorbs losses.`,
       show`the outlined gap fills gold as the equity cushion, exactly closing the difference`((s) => {
-        s.play(sheet.to({ equityStyle: "solid" }), m.FadeOut(gap), { runTime: 1 });
+        s.play(sheet.to({ equityStyle: "solid" }), m.FadeOut(gap));
         old = sheet.cushionRuler(0.35, kit.EQUITY);
       }),
 
@@ -125,7 +123,7 @@ export default defineChapter({
         const first = customers.submobjects[0];
         plus = kit.chip(15 * UNIT, kit.CASH, { width: 0.9, label: "+15", size: 20 }).moveTo(first.getCenter());
         const aboveCash: m.Point = [left, sheet.top("a") + 0.6];
-        s.play(kit.travel(plus, [first.getCenter(), [right, sheet.top("l") + 0.9], aboveCash]), { runTime: 1.2 });
+        s.play(kit.travel(plus, [first.getCenter(), [right, sheet.top("l") + 0.9], aboveCash]));
       }),
       say`cash grows by fifteen,`,
       show`the chunk lands on the cash slice, which grows by 15`((s) => {
@@ -141,7 +139,6 @@ export default defineChapter({
             .setFill(kit.LIAB, { opacity: 0 })
             .setStroke(kit.LIAB, { width: 2, opacity: 0 }),
           sheet.to({ assets: DEPOSITED, liabilities: DEPOSITS }),
-          { runTime: 1.6 },
         );
         s.remove(plus);
         s.remove(twin);
@@ -151,8 +148,8 @@ export default defineChapter({
       say`The cushion stays exactly the same.`,
       show`a ruler cut to the cushion's old height slides up beside it and matches it exactly`((s) => {
         const nw = sheet.cushionRuler(0.35, kit.EQUITY);
-        s.play(m.FadeIn(old), { runTime: 0.4 });
-        s.play(m.Transform(old, nw), { runTime: 1 });
+        s.play(m.FadeIn(old));
+        s.play(m.Transform(old, nw));
       }),
 
       paragraph`funding pressure acts on the inflow: less comes in, and keeping it costs more, paid out of cash.`({
@@ -177,21 +174,15 @@ export default defineChapter({
             m.FadeOut(custLabel),
             m.FadeIn(fund),
             m.FadeIn(fundLabel),
-            {
-              runTime: 0.7,
-            },
           );
           s.add(inflow);
         },
       ),
       say`The first is funding pressure: the money flowing in becomes`,
       show`the pipe narrows and the incoming dots thin out`((s) => {
-        s.play(fund.animate.setStroke({ width: 5 }), { runTime: 0.9 });
+        s.play(fund.animate.setStroke({ width: 5 }));
         inflow.setRate(0.35);
-        s.play(
-          inflow.submobjects.map((d) => d.animate.scale(0.6)),
-          { runTime: 0.3 },
-        );
+        s.play(inflow.submobjects.map((d) => d.animate.scale(0.6)));
       }),
       say`harder, or more expensive, to raise and to keep.`,
       show`interest dots leave the cash slice back toward the pipe, bigger and more frequent; each one shaves the cash slice and the cushion by the same small amount`(
@@ -214,7 +205,6 @@ export default defineChapter({
             m.FadeIn(interestLine),
             m.FadeIn(intLabel),
             sheet.to({ assets: [kit.row("loans", 55, kit.ASSET), kit.row("cash", 24, kit.CASH)] }),
-            { runTime: 1.6 },
           );
           s.add(interest);
         },
@@ -243,7 +233,6 @@ export default defineChapter({
           m.FadeOut(intLabel),
           queue.animate.shift(m.mul(m.LEFT, 5)),
           m.FadeIn(due),
-          { runTime: 1 },
         );
       }),
       say`the cash slice runs out, even though`,
@@ -266,9 +255,8 @@ export default defineChapter({
               liabilities: [kit.row("deposits", 43, kit.LIAB)],
             }),
             unpaid.animate.setColor(kit.LOSS),
-            { runTime: 1.6 },
           );
-          s.play(paid.animate.setOpacity(0), settled.animate.setOpacity(0), { runTime: 0.2 });
+          s.play(paid.animate.setOpacity(0), settled.animate.setOpacity(0));
         },
       ),
       say`the loans still outweigh everything the bank owes.`,
@@ -280,7 +268,7 @@ export default defineChapter({
             .moveTo(sheet.point("loans", m.ORIGIN))
             .shift(m.mul(m.DOWN, 0.6));
           held = sheet.cushionRuler(0.35, kit.EQUITY);
-          s.play(m.FadeIn(locks), m.FadeIn(held), { runTime: 0.8 });
+          s.play(m.FadeIn(locks), m.FadeIn(held));
         },
       ),
 
@@ -301,7 +289,6 @@ export default defineChapter({
             m.FadeOut(due),
             backHome,
             sheet.to({ assets: DEPOSITED, liabilities: DEPOSITS }),
-            { runTime: 1.2 },
           );
           s.remove(paid);
         },
@@ -318,10 +305,8 @@ export default defineChapter({
               .moveTo([left, base + newLoans * UNIT + h / 2]);
           };
           const b1 = bite(55, 40);
-          s.play(m.FadeIn(b1), { runTime: 0.4 });
-          s.play(slideOff(b1), sheet.to({ assets: [kit.row("loans", 40, kit.ASSET), kit.row("cash", 27, kit.CASH)] }), {
-            runTime: 0.8,
-          });
+          s.play(m.FadeIn(b1));
+          s.play(slideOff(b1), sheet.to({ assets: [kit.row("loans", 40, kit.ASSET), kit.row("cash", 27, kit.CASH)] }));
           s.remove(b1);
         },
       ),
@@ -329,8 +314,8 @@ export default defineChapter({
       show`a second bite takes the left column below the top of the deposits; the space between them becomes a red hole`(
         (s) => {
           const b2 = bite(40, 30);
-          s.play(m.FadeIn(b2), { runTime: 0.4 });
-          s.play(slideOff(b2), sheet.to({ assets: HOLED }), { runTime: 0.9 });
+          s.play(m.FadeIn(b2));
+          s.play(slideOff(b2), sheet.to({ assets: HOLED }));
           s.remove(b2);
         },
       ),
@@ -368,19 +353,16 @@ export default defineChapter({
               assets: [kit.row("loans", 30, kit.ASSET), kit.row("cash", 33, kit.CASH)],
               liabilities: [kit.row("deposits", 73, kit.LIAB)],
             }),
-            { runTime: 0.9 },
           );
           s.add(inStream);
-          s.play(m.FadeIn(outPipe), m.FadeIn(outLabel), sheet.to({ assets: HOLED, liabilities: DEPOSITS }), {
-            runTime: 0.9,
-          });
+          s.play(m.FadeIn(outPipe), m.FadeIn(outLabel), sheet.to({ assets: HOLED, liabilities: DEPOSITS }));
           s.add(outStream);
         },
       ),
       say`The hole stays the same size.`,
       show`the flows keep running; a ruler beside the hole stays exactly the same length`((s) => {
         const holeRuler = kit.ruler(sheet.top("a"), sheet.top("l"), left - w - 0.3, kit.LOSS, 0.14);
-        s.play(m.FadeIn(holeRuler), { runTime: 0.6 });
+        s.play(m.FadeIn(holeRuler));
       }),
     ];
   },

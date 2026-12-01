@@ -190,6 +190,9 @@ importers:
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36
+      dizione:
+        specifier: workspace:*
+        version: link:../dizione
       onnxruntime-node:
         specifier: 1.31.1
         version: 1.31.1
@@ -243,6 +246,9 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
+      '@beff/diy':
+        specifier: ^0.0.36
+        version: 0.0.36
       dizione:
         specifier: workspace:*
         version: link:../dizione
