@@ -65,9 +65,9 @@ const holdHeavy = (): { locked: Promise<void>; release: () => Promise<void> } =>
 
 test("lists the workspace's projects, then the open action", async () => {
   for (const example of EXAMPLES) {
-    await expect(page.getByRole("list", { name: "Videos" }).getByRole("button", { name: example.title, exact: true })).toHaveCount(
-      1,
-    );
+    await expect(
+      page.getByRole("list", { name: "Videos" }).getByRole("button", { name: example.title, exact: true }),
+    ).toHaveCount(1);
   }
   const own = page.getByRole("region", { name: "Your own video" });
   await expect(own.getByRole("button", { name: "Open a .zip file" })).toBeVisible();
