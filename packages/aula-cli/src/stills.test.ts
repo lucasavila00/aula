@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 
 import { defineChapter, defineProject, m, paragraph, readChapter, say, show } from "@beff/aula";
-import { estimateNarration, type Theme } from "@beff/aula/text";
+import { estimateNarration, type Narration, type Theme } from "@beff/aula/text";
 
-import { cueWindow, LOTTIE_FPS, parseNarration } from "./narration.ts";
+import { cueWindow, LOTTIE_FPS } from "./narration.ts";
 import { stillTimes, videoSeconds } from "./stills.ts";
 
 const theme: Theme = {
@@ -40,7 +40,7 @@ test("the still of a move is just before the next move", () => {
   });
   const { value: text } = readChapter(defineProject({ title: "Floors", theme, chapters: [chapter] }), 1);
   if (text === undefined) throw new Error("the chapter did not read");
-  const narration = parseNarration(estimateNarration("Floors", [text]));
+  const narration = estimateNarration("Floors", [text]);
   const stills = stillTimes(narration, [text]);
   expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
@@ -64,29 +64,28 @@ test("the still of a move is on the frame grid, before a next move that rounds d
   });
   const { value: text } = readChapter(defineProject({ title: "Grid", theme, chapters: [chapter] }), 1);
   if (text === undefined) throw new Error("the chapter did not read");
-  const narration = parseNarration(
-    JSON.stringify({
-      sample_rate: 1000,
-      duration_seconds: 6,
-      chapters: [
-        { first_cue: 0, start_frame: 0, end_frame: 1000 },
-        { first_cue: 1, start_frame: 1000, end_frame: 6000 },
-      ],
-      cues: [
-        { text: "Grid.", start_frame: 0, end_frame: 1000 },
-        { text: "Grid.", start_frame: 1000, end_frame: 2000 },
-        {
-          text: "First. Then.",
-          start_frame: 2000,
-          end_frame: 6000,
-          words: [
-            { text: "First.", char: 0, start_frame: 2000 },
-            { text: "Then.", char: 7, start_frame: 3026 },
-          ],
-        },
-      ],
-    }),
-  );
+  const narration: Narration = {
+    sampleRate: 1000,
+    durationSeconds: 6,
+    chapters: [
+      { firstCue: 0, startFrame: 0, endFrame: 1000 },
+      { firstCue: 1, startFrame: 1000, endFrame: 6000 },
+    ],
+    cues: [
+      { text: "Grid.", startFrame: 0, speechStartFrame: 0, endFrame: 1000, words: [] },
+      { text: "Grid.", startFrame: 1000, speechStartFrame: 1000, endFrame: 2000, words: [] },
+      {
+        text: "First. Then.",
+        startFrame: 2000,
+        speechStartFrame: 2000,
+        endFrame: 6000,
+        words: [
+          { text: "First.", char: 0, startFrame: 2000 },
+          { text: "Then.", char: 7, startFrame: 3026 },
+        ],
+      },
+    ],
+  };
   const stills = stillTimes(narration, [text]).filter((s) => s.chapter === 1);
   const shown = (window: [number, number]): string[] =>
     stills.map((s) => {

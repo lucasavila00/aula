@@ -39,7 +39,7 @@ use aula_core::anim::fade_out;
 use aula_core::{Anim, Color, Mob, Stage, UP};
 
 use crate::audit::Layout;
-use crate::narration::{Cue, Meta, sample_at};
+use crate::narration::{Cue, Narration, sample_at};
 use crate::screen::Screen;
 use crate::text::{ChapterText, Move, ParagraphText, Place, Say};
 
@@ -266,7 +266,7 @@ impl Chapter {
     /// chapter that is not narrated, a narration that is not the chapter's text, or a cue
     /// window outside the chapter.
     pub fn new(
-        meta: &Meta,
+        meta: &Narration,
         chapter: usize,
         theme: Theme,
         options: Options,
@@ -281,8 +281,7 @@ impl Chapter {
             .hint("narrate the current text: run the command again")
         };
         let info = meta.chapters.get(chapter).ok_or_else(not_narrated)?;
-        let start = info.start_frame.ok_or_else(not_narrated)?;
-        let end = info.end_frame.ok_or_else(not_narrated)?;
+        let (start, end) = (info.start_frame, info.end_frame);
         let frame_of = |sample: i64| round(sample as f64 / rate * fps);
         let cues = meta.chapter_cues(chapter);
         let prefix = match &options.text {
@@ -401,7 +400,7 @@ impl Chapter {
                 ))
                 .at(self.layout.place.clone()));
             };
-            let time = self.seconds(item.speech_start_frame.unwrap_or(item.start_frame));
+            let time = self.seconds(item.speech_start_frame);
             self.late = None;
             if time > self.time() {
                 self.wait(time - self.time());
@@ -770,7 +769,7 @@ impl Chapter {
         };
         let big = self.theme.chapter_card(title, &number);
         let item = &self.cues[cue];
-        let start = self.seconds(item.speech_start_frame.unwrap_or(item.start_frame));
+        let start = self.seconds(item.speech_start_frame);
         self.wait(start - self.time());
         // The heading is chrome from its first frame: `clear` keeps it.
         self.header = vec![big.clone()];

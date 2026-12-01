@@ -477,15 +477,39 @@ interface engine {
     number-size: f64,
   }
 
+  /// One spoken word of a cue: its character index in the cue text and the audio sample where
+  /// it starts.
+  record narration-word { text: string, %char: u32, start-frame: u32 }
+  /// One cue of a narration (the title, a chapter heading or a paragraph), in audio samples:
+  /// where its lead-in starts, where its speech starts and ends, and its words (none in an
+  /// estimate).
+  record narration-cue {
+    text: string,
+    start-frame: u32,
+    speech-start-frame: u32,
+    end-frame: u32,
+    words: list<narration-word>,
+  }
+  /// One chapter of a narration: its first cue and its audio samples `[start-frame, end-frame)`.
+  record narration-chapter { first-cue: u32, start-frame: u32, end-frame: u32 }
+  /// A narration (`aula render` and the web app narrate the script), or its estimate from the
+  /// script: the cues and chapters of the whole project.
+  record narration {
+    sample-rate: f64,
+    duration-seconds: f64,
+    cues: list<narration-cue>,
+    chapters: list<narration-chapter>,
+  }
+
   /// One narration chapter being built: the rows of the chapter format.
   resource chapter {
     /// The text pass of chapter `chapter` of `count`: no narration, no frames, no checks.
     text-pass: static func(chapter: u32, count: u32, theme: theme) -> result<chapter, diagnostic>;
-    /// The render pass of chapter `chapter` (`name` names the Lottie) against the narration
-    /// meta JSON; `text` is the chapter's text pass (none for the title card). With
-    /// `partial`, the narration can have only the first cues of the chapter: the runner stops
-    /// before the first paragraph that is not narrated (`narrated-paragraphs`).
-    render: static func(meta-json: string, theme: theme, chapter: u32, name: string, fps: f64, lint: bool, partial: bool, text: option<chapter-text>) -> result<chapter, diagnostic>;
+    /// The render pass of chapter `chapter` (`name` names the Lottie) against the narration;
+    /// `text` is the chapter's text pass (none for the title card). With `partial`, the
+    /// narration can have only the first cues of the chapter: the runner stops before the
+    /// first paragraph that is not narrated (`narrated-paragraphs`).
+    render: static func(narration: narration, theme: theme, chapter: u32, name: string, fps: f64, lint: bool, partial: bool, text: option<chapter-text>) -> result<chapter, diagnostic>;
     /// The paragraphs that the narration covers (render pass).
     narrated-paragraphs: func() -> u32;
     /// Chapter 0: the title card while the title is spoken.
@@ -544,10 +568,10 @@ interface engine {
   record script-cue { text: string, kind: cue-kind, place: option<string>, lead-in: f64, pause: f64 }
   /// The narration script: the title, then each chapter's heading and paragraphs.
   narration-script: func(title: string, texts: list<chapter-text>) -> list<script-cue>;
-  check: func(texts: list<chapter-text>, narration-json: string) -> result<list<diagnostic>, diagnostic>;
-  timeline: func(narration-json: string, index: u32, text: chapter-text) -> result<list<string>, diagnostic>;
-  /// The narration estimated from the script (JSON text, `"estimated": true`).
-  estimate-narration: func(title: string, texts: list<chapter-text>) -> string;
+  check: func(texts: list<chapter-text>, narration: narration) -> list<diagnostic>;
+  timeline: func(narration: narration, index: u32, text: chapter-text) -> result<list<string>, diagnostic>;
+  /// The narration estimated from the script.
+  estimate-narration: func(title: string, texts: list<chapter-text>) -> narration;
   paragraph-at: func(text: chapter-text, line: u32) -> option<u32>;
   render-diagnostic: func(d: diagnostic) -> string;
 }

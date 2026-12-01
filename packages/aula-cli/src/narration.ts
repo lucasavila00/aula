@@ -1,44 +1,14 @@
-// A narration (or its estimate): its cues and chapters, as the commands read them. The engine's
-// functions take the JSON text itself (`json`).
+// A narration (or its estimate): its cues and chapters, as the commands read them.
 
-import type { NarrationCue, NarrationChapter } from "./parsers.ts";
-import { Parsers } from "./parsers.ts";
+import type { Narration, NarrationChapter, NarrationCue } from "@beff/aula/text";
 import { fault } from "@beff/aula/errors";
 import { roundEven } from "./progress.ts";
 
 /** Frames per second of the Lottie files. */
 export const LOTTIE_FPS = 15;
 
-/** A narration (or its estimate). */
-export interface Narration {
-  /** The JSON text. */
-  json: string;
-  sampleRate: number;
-  durationSeconds: number;
-  cues: NarrationCue[];
-  chapters: { firstCue: number; startFrame: number; endFrame: number }[];
-}
-
-const chapter = (s: NarrationChapter): Narration["chapters"][number] => ({
-  firstCue: s.first_cue,
-  startFrame: s.start_frame ?? 0,
-  endFrame: s.end_frame ?? 0,
-});
-
-/** A narration from its JSON text. */
-export function parseNarration(json: string): Narration {
-  const data = Parsers.NarrationMeta.parse(JSON.parse(json));
-  return {
-    json,
-    sampleRate: data.sample_rate,
-    durationSeconds: data.duration_seconds,
-    cues: data.cues,
-    chapters: data.chapters.map(chapter),
-  };
-}
-
 /** Chapter `index`; throws past the last one. */
-function chapterAt(n: Narration, index: number): Narration["chapters"][number] {
+function chapterAt(n: Narration, index: number): NarrationChapter {
   const s = n.chapters[index];
   if (!s)
     throw new Error(
@@ -59,11 +29,6 @@ export function expectedFrames(n: Narration, index: number, fps: number): number
   return roundEven((s.endFrame / n.sampleRate) * fps) - roundEven((s.startFrame / n.sampleRate) * fps);
 }
 
-/** Where a cue's speech starts. */
-export function speechStart(cue: NarrationCue): number {
-  return cue.speech_start_frame ?? cue.start_frame;
-}
-
 /** `[start, end)` Lottie frames of local cue `cue` of chapter `index`. */
 export function cueWindow(n: Narration, index: number, cue: number, frames: number): [number, number] {
   const list = chapterCues(n, index);
@@ -72,5 +37,5 @@ export function cueWindow(n: Narration, index: number, cue: number, frames: numb
   const frame = (sample: number): number => roundEven((sample / n.sampleRate) * LOTTIE_FPS);
   const f0 = frame(chapterAt(n, index).startFrame);
   const next = list[cue + 1];
-  return [Math.max(frame(start.start_frame) - f0, 0), next ? Math.max(frame(next.start_frame) - f0, 0) : frames];
+  return [Math.max(frame(start.startFrame) - f0, 0), next ? Math.max(frame(next.startFrame) - f0, 0) : frames];
 }

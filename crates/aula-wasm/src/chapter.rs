@@ -4,12 +4,12 @@ use std::cell::{RefCell, RefMut};
 use std::rc::Rc;
 
 use aula_core::Mob;
-use aula_engine::{Chapter, Header, Meta, Options, Play, theme};
+use aula_engine::{Chapter, Header, Options, Play, theme};
 use aula_lottie::{Recorder, Recording};
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note};
 use crate::bindings::exports::aula::engine::engine::{
-    AnimationBorrow, GuestChapter, MobjectBorrow, Screen, Theme,
+    AnimationBorrow, GuestChapter, MobjectBorrow, Narration, Screen, Theme,
 };
 use crate::convert::{chapter_text, diagnostic, place, wit_screen, wit_text};
 use crate::mobject::{Handle, of, wrap};
@@ -94,7 +94,7 @@ impl GuestChapter for ChapterRes {
     }
 
     fn render(
-        meta: String,
+        narration: Narration,
         t: Theme,
         chapter: u32,
         name: String,
@@ -103,12 +103,7 @@ impl GuestChapter for ChapterRes {
         partial: bool,
         text: Option<ChapterText>,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
-        let meta = Meta::parse(&meta).map_err(|e| {
-            err(
-                format!("the narration JSON: {e}"),
-                Some("narrate the current text: run the command again"),
-            )
-        })?;
+        let meta = crate::convert::narration(narration);
         let index = chapter as usize;
         if meta.chapters.get(index).is_none() {
             return Err(err(

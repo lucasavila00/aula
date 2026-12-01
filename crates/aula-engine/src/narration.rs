@@ -1,10 +1,8 @@
 //! A narration (from `aula render` or the web app, or its estimate) and the word clock: the audio
-//! sample of a character position in a cue.
-
-use serde::Deserialize;
+//! sample of a character position in a cue. The WIT record `narration` has the same fields.
 
 /// One spoken word of a cue.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug)]
 pub struct Word {
     /// The word as written.
     pub text: String,
@@ -14,56 +12,57 @@ pub struct Word {
     pub start_frame: i64,
 }
 
-/// One narration cue (a heading or a paragraph).
-#[derive(Clone, Debug, Deserialize)]
+/// One narration cue: the title, a chapter heading or a paragraph.
+#[derive(Clone, Debug)]
 pub struct Cue {
     /// The spoken text.
     pub text: String,
-    /// First audio sample of the cue (including its lead-in pause).
+    /// First audio sample of the cue (with its lead-in pause).
     pub start_frame: i64,
-    /// Where speech starts, if after `start_frame`.
-    pub speech_start_frame: Option<i64>,
+    /// Where speech starts.
+    pub speech_start_frame: i64,
     /// Where speech ends.
     pub end_frame: i64,
-    /// Word timings, from Kokoro's phoneme durations.
-    #[serde(default)]
-    pub words: Option<Vec<Word>>,
+    /// Word timings, from Kokoro's phoneme durations. None in an estimate.
+    pub words: Vec<Word>,
 }
 
-/// One chapter (a `##` heading and its paragraphs). Chapters that are not narrated yet
-/// (`aula web` streams) have only `first_cue`.
-#[derive(Clone, Debug, Deserialize)]
-pub struct ChapterMeta {
+/// One chapter: the title or a `##` heading, and its paragraphs.
+#[derive(Clone, Debug)]
+pub struct Chapter {
     /// Index of the chapter's first cue.
-    pub(crate) first_cue: usize,
+    pub first_cue: usize,
     /// First audio sample.
-    pub(crate) start_frame: Option<i64>,
+    pub start_frame: i64,
     /// Last audio sample (exclusive).
-    pub(crate) end_frame: Option<i64>,
+    pub end_frame: i64,
 }
 
-/// The narration metadata the engine needs.
-#[derive(Clone, Debug, Deserialize)]
-pub struct Meta {
+/// A narration, or its estimate from the script.
+#[derive(Clone, Debug)]
+pub struct Narration {
     /// Audio samples per second.
-    pub(crate) sample_rate: f64,
+    pub sample_rate: f64,
+    /// The length of the audio.
+    pub duration_seconds: f64,
     /// All cues of the project.
-    pub(crate) cues: Vec<Cue>,
+    pub cues: Vec<Cue>,
     /// All chapters of the project.
-    pub chapters: Vec<ChapterMeta>,
+    pub chapters: Vec<Chapter>,
 }
 
-impl Meta {
-    /// Parses the narration JSON.
-    pub fn parse(json: &str) -> Result<Meta, serde_json::Error> {
-        serde_json::from_str(json)
-    }
-
+impl Narration {
     /// The cues of chapter `index`.
-    pub(crate) fn chapter_cues(&self, index: usize) -> &[Cue] {
+    pub fn chapter_cues(&self, index: usize) -> &[Cue] {
         let first = self.chapters[index].first_cue;
         let stop = self.chapters.get(index + 1).map_or(self.cues.len(), |s| s.first_cue);
         &self.cues[first..stop]
+    }
+
+    /// The audio seconds of chapter `index`.
+    pub fn chapter_seconds(&self, index: usize) -> f64 {
+        let s = &self.chapters[index];
+        (s.end_frame - s.start_frame) as f64 / self.sample_rate
     }
 }
 
@@ -93,8 +92,8 @@ fn text_weights(text: &str) -> Vec<f64> {
 /// Past the last word it is the cue's speech end.
 pub fn sample_at(cue: &Cue, index: usize) -> i64 {
     let text = &cue.text;
-    if let Some(words) = cue.words.as_ref().filter(|w| !w.is_empty()) {
-        for w in words {
+    if !cue.words.is_empty() {
+        for w in &cue.words {
             let len = w.text.chars().count();
             if (w.char <= index && index < w.char + len) || w.char >= index {
                 return w.start_frame;
@@ -102,7 +101,7 @@ pub fn sample_at(cue: &Cue, index: usize) -> i64 {
         }
         return cue.end_frame;
     }
-    let start = cue.speech_start_frame.unwrap_or(cue.start_frame);
+    let start = cue.speech_start_frame;
     let weights = text_weights(text);
     let index = index.min(weights.len() - 1);
     let estimate =
@@ -118,16 +117,18 @@ mod tests {
         Cue {
             text: "A line ends there.".into(),
             start_frame: 0,
-            speech_start_frame: Some(100),
+            speech_start_frame: 100,
             end_frame: 1900,
-            words: words.then(|| {
+            words: if words {
                 vec![
                     Word { text: "A".into(), char: 0, start_frame: 100 },
                     Word { text: "line".into(), char: 2, start_frame: 300 },
                     Word { text: "ends".into(), char: 7, start_frame: 800 },
                     Word { text: "there".into(), char: 12, start_frame: 1200 },
                 ]
-            }),
+            } else {
+                vec![]
+            },
         }
     }
 
