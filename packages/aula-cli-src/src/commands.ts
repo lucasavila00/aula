@@ -12,13 +12,16 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import { renderChapter, type ProjectDefinition } from "@beff/aula";
-import type { Narration } from "@beff/aula/text";
+import { chapterNames } from "@beff/aula/run";
+import { narrationScript, type Narration } from "@beff/aula/text";
 import { zipBytes } from "@beff/aula-bundle/zip";
 import {
   chapterIndexes,
   checkProject,
   type Checked,
+  clipPlan,
   type Diagnostic,
+  exportCheck,
   movesMarkdown,
   narrationAt,
   pictureStills,
@@ -27,9 +30,20 @@ import {
   scriptView,
   targetChapters,
   timelineView,
+  wrongArgument,
 } from "@beff/aula-project";
 import { folderOf, nameOf } from "@beff/aula-project/node";
-import type { EnvCapability, FsCapability, LocksCapability, LogCapability, RenderCapability } from "./capabilities.ts";
+import type {
+  EnvCapability,
+  FsCapability,
+  NarratorCapability,
+  LocksCapability,
+  LogCapability,
+  RenderCapability,
+  SpawnCapability,
+} from "./capabilities.ts";
+import { assemble, ffmpeg, VIDEO } from "./media.ts";
+import { narrate } from "./narrate.ts";
 import { printDiagnostics } from "./problems.ts";
 import { projectFiles } from "./project-zip.ts";
 import { host } from "./project.ts";
@@ -198,6 +212,62 @@ export async function preview(
       return false;
     }
     for (const line of jobs.flatMap((job) => job.written)) capabilities.log.out(line);
+    return true;
+  });
+}
+
+/** `aula export`: checks on the estimated narration (it stops on an error or an open move),
+ * narrates the script with Kokoro, draws every chapter on the narration, in parallel, at 1280×720
+ * and 30 fps, and writes `file`: one H.264 and AAC MP4 file. It keeps no narration. */
+export async function exportVideo(
+  capabilities: Capabilities<Draw | NarratorCapability | SpawnCapability>,
+  root: string,
+  project: ProjectDefinition,
+  file: string,
+): Promise<boolean> {
+  if (!file.endsWith(".mp4")) throw wrongArgument(`the video path must end in .mp4: ${file}`);
+  const names = chapterNames(project);
+  const checked = exportCheck(project, host(capabilities, root));
+  await printChecked(capabilities, root, project, checked);
+  if (checked.errors > 0) {
+    capabilities.log.out(`export ${nameOf(project)}: stopped at check: fix the errors above`);
+    return false;
+  }
+  // Before the narration, which takes minutes.
+  await ffmpeg(capabilities, ["-version"]);
+
+  return withWork(capabilities, async (work) => {
+    const audio = path.join(work, "narration.wav");
+    const cues = narrationScript(project.title, checked.texts);
+    const n = await withHeavy(capabilities, () => narrate(capabilities, cues, audio));
+    const plan = clipPlan(n, VIDEO.fps);
+    const clips = names.map((name) => path.join(work, `${name}.mp4`));
+    const problems: Diagnostic[] = [];
+    let done = 0;
+    await withHeavy(capabilities, () =>
+      parallel(
+        names.map((_, index) => index),
+        capabilities.env.parallelism,
+        async (index) => {
+          const lottie = path.join(work, `${names[index] ?? ""}.json`);
+          const drawn = await drawChapter(capabilities, root, project, index, narrationAt(n, index), lottie);
+          const clip = plan.clips[index] ?? { from: 0, frames: 0 };
+          if (drawn.ok) await capabilities.render.clip({ lottie, out: clips[index] ?? "", ...clip });
+          else problems.push(...drawn.findings);
+          done += 1;
+          capabilities.log.out(
+            `[${String(done)}/${String(names.length)}] ${names[index] ?? ""}: ${drawn.ok ? "drawn" : "FAILED"}`,
+          );
+        },
+      ),
+    );
+    if (problems.length) {
+      await printDiagnostics(capabilities, root, problems);
+      return false;
+    }
+    await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
+    await assemble(capabilities, { work, clips, audio, seconds: plan.seconds, out: file });
+    capabilities.log.out(file);
     return true;
   });
 }

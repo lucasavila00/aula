@@ -53,7 +53,7 @@ The JS packages have four layers. Imports go down only:
 | std (planned, [#350](https://github.com/lucasavila00/aula/issues/350)) | core | The TypeScript standard library: good defaults that a project can replace, such as the chapter card and the theme, taken out of the Rust engine. A private source package that ships inside `@beff/aula` (for example `@beff/aula/std`). Kits build their opinions on it. | core |
 | `@beff/aula-narration` | core | The narration pipeline around one model call: phonemes, batches, alignment, the join of a chapter, the model files. | core |
 | `@beff/aula-bundle` | core | The bundler of projects (esbuild-wasm over a tree of files), and the project modules of a tree. | core |
-| `@beff/aula-project` | core | The project operations: `check`, the timeline, the script, the plan of `preview` (targets, stills, frame windows, `moves.md`), chapter names and diagnostics. `./node` has the Node parts: the host, the project load and the source lines. | core |
+| `@beff/aula-project` | core | The project operations: `check`, the timeline, the script, the plan of `preview` (targets, stills, frame windows, `moves.md`), the plan of `export` (its check gate and the frames of each chapter), chapter names and diagnostics. `./node` has the Node parts: the host, the project load and the source lines. | core |
 | `@beff/aula-method` | userspace | The framework: SKILL.md, RULES.md, REVIEW.md and the checks of `paragraph`. | core |
 | `example-kit`, `projects`, `examples` | userspace | A kit, the real videos and the examples. | core (also std), userspace |
 | `dev-scripts`, `web-tests` | tooling | The test runner, the benchmark, the lint plugin, the boundary test and the Playwright tests. | all |
@@ -72,7 +72,7 @@ The moves of [#347](https://github.com/lucasavila00/aula/issues/347) make the CL
 ## The pipeline
 
 1. Each chapter runs on the engine component, on the narration clock (the estimate in the CLI, the Kokoro narration in the web app). The engine records one Lottie file for each chapter and reports the lint checks. The browser plays the Lottie file with the narration.
-2. For `aula preview`, the renderer component draws the Lottie frames that the engine gives with velato on vello_cpu, and encodes them as PNG files, in one Node child process for each chapter (`src/render-child.ts`). The renderer also makes the contact sheets. The `two-columns` example is the fixture of the tests of the CLI, the renderer and the web player.
+2. For `aula preview`, the renderer component draws the Lottie frames that the engine gives with velato on vello_cpu, and encodes them as PNG files, in one Node child process for each chapter (`src/render-child.ts`). For `aula export`, the same child draws each chapter at 1280 × 720 and 30 fps (`rgba`, raw pixels; the player gives the frames between the 15 fps keyframes) into `ffmpeg`, and `src/media.ts` joins the chapter videos with the narration audio. The renderer also makes the contact sheets. The `two-columns` example is the fixture of the tests of the CLI, the renderer and the web player.
 
 The process locks (`src/locks.ts`) are exclusive SQLite transactions on lock files, with Node's `node:sqlite`. Refer to [CLI](./cli.md#locks).
 
@@ -95,10 +95,12 @@ A narrator owns its whole pipeline. Kokoro v1.0 is one narrator with four backen
 
 - `phonemize.ts`: eSpeak NG (the `phonemizer` package, WebAssembly) gives the British English phonemes. Only the phonemes in the model's vocabulary stay.
 - `kokoro.ts`: the phonemes are split into batches of at most 510, at a sentence, a clause or a word. Each batch is one model call. Its leading and trailing silence is cut, and the pause after a sentence or a clause mark is made longer.
-- `align.ts`: Kokoro's phoneme durations give each source word a start and an end, with no second speech model:
-  1. Spaces in Kokoro's phoneme stream separate the spoken words.
-  2. Each source word is phonemized alone, to count its spoken words. For example, "2023," gives five spoken words.
-  3. The two sequences are walked in order, to give each source word a start and an end.
+- `align.ts`: Kokoro's phoneme durations give each source word a start and an end, with no second speech model (`timesOfWords` of `kokoro.ts`, around `alignWords`):
+  1. Each source word is phonemized alone. In context, eSpeak NG joins short words ("from the" is one spoken word) and changes the sounds at word edges ("the" before a vowel), so the spoken words do not match the source words one to one.
+  2. The sounds of the words read alone are aligned to the spoken sounds with the fewest edits. Spaces, marks and stress marks are not sounds.
+  3. Each spoken sound belongs to one source word. A word starts at its first sound and ends at its last sound.
+
+  `alignWords` does not know Kokoro: a narrator of another model can use it with its own phones.
 - `script.ts`: each cue of a chapter is spoken alone, at the speed of its script cue. `joinChapter` gives the sample count and the words of each speech to the engine's `chapterNarration`, then copies the samples to the places that it gives.
 - `model.ts`: the pinned model files (`onnx-community/Kokoro-82M-v1.0-ONNX-timestamped`, full precision, the `bf_emma` voice).
 

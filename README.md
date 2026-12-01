@@ -64,7 +64,7 @@ npm has three packages: `@beff/aula` (the engine), `@beff/aula-cli` (the `aula` 
 - The animation API is Manim CE in camelCase on `m` (`m.<ManimName>`). Refer to [API](./docs/agents/api.md).
 - Diagnostics are messages with the fix. Refer to [CLI](./docs/agents/cli.md#diagnostics).
 - A project is one folder: `index.ts` (`defineProject`), the chapter modules and the project's other files. Each command takes the path of the project folder. `aula bundle` zips the folder with its packages, and the web app plays the zip.
-- Commands: `check`, `preview`, `web`, `bundle`, `script`, `timeline`.
+- Commands: `check`, `preview`, `web`, `export`, `bundle`, `script`, `timeline`.
 - Kits are plain TypeScript functions. A kit adds its own checks. aula has no domain components.
 - The production steps are in [SKILL.md](./packages/aula-method/SKILL.md) of `@beff/aula-method`, with [RULES.md](./packages/aula-method/RULES.md) and [REVIEW.md](./packages/aula-method/REVIEW.md).
 
