@@ -434,8 +434,12 @@ interface engine {
     /// The text pass of chapter `chapter` of `count`: no narration, no frames, no checks.
     text-pass: static func(chapter: u32, count: u32, theme: theme) -> result<chapter, diagnostic>;
     /// The render pass of chapter `chapter` (`name` names the Lottie) against the narration
-    /// meta JSON; `text` is the chapter's text pass (none for the title card).
-    render: static func(meta-json: string, theme: theme, chapter: u32, name: string, fps: f64, lint: bool, text: option<chapter-text>) -> result<chapter, diagnostic>;
+    /// meta JSON; `text` is the chapter's text pass (none for the title card). With
+    /// `partial`, the narration can have only the first cues of the chapter: the runner stops
+    /// before the first paragraph that is not narrated (`narrated-paragraphs`).
+    render: static func(meta-json: string, theme: theme, chapter: u32, name: string, fps: f64, lint: bool, partial: bool, text: option<chapter-text>) -> result<chapter, diagnostic>;
+    /// The paragraphs that the narration covers (render pass).
+    narrated-paragraphs: func() -> u32;
     /// Chapter 0: the title card while the title is spoken.
     title-card: func() -> result<_, diagnostic>;
     /// The chapter header: its heading and metaphor, before the body.

@@ -11,7 +11,7 @@ const CHAPTERS = "docs/agents/chapters.md";
 const RUNNER = "packages/aula-cli/src/runner.ts";
 const PROJECT = "packages/aula-cli/src/project.ts";
 
-/** The defineChapter call of projects/first-video-draft/double-the-side.ts, shortened. Its line
+/** The defineChapter call of examples/first-video-draft/double-the-side.ts, shortened. Its line
  * numbers start at the line of the call. */
 const EXCERPT = [
   "export default defineChapter({",

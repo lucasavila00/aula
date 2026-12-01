@@ -2,7 +2,7 @@
   "private": true,
   "packageManager": "pnpm@10.34.9",
   "aula": {
-    "entry": "projects/index.ts",
+    "entry": "videos.ts",
     "theme": "example-kit"
   },
   "scripts": {
@@ -11,19 +11,20 @@
     "test": "node scripts/test.ts",
     "bench": "node scripts/bench.ts",
     "typecheck": "pnpm -r --if-present typecheck",
-    "format": "oxfmt --ignore-path=.gitignore --ignore-path=.oxfmtignore packages projects",
-    "format:check": "oxfmt --check --ignore-path=.gitignore --ignore-path=.oxfmtignore packages projects",
+    "format": "oxfmt --ignore-path=.gitignore --ignore-path=.oxfmtignore packages projects examples kit videos.ts",
+    "format:check": "oxfmt --check --ignore-path=.gitignore --ignore-path=.oxfmtignore packages projects examples kit videos.ts",
     "test:web": "pnpm --filter web-tests test",
-    "lint": "oxlint --type-aware --deny-warnings packages projects",
+    "lint": "oxlint --type-aware --deny-warnings packages projects examples kit",
     "diy:check": "diy-cli -p diy.json",
     "knip": "knip",
-    "check:sources": "node projects/check-sources.ts",
+    "check:sources": "node",
     "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm diy:check && pnpm knip && pnpm test"
   },
   "devDependencies": {
     "@beff/cli": "^1.0.1",
     "@beff/diy-cli": "^0.0.36",
     "@beff/aula-cli": "workspace:*",
+    "@beff/aula-method": "workspace:*",
     "@bytecodealliance/jco": "^1.42.0",
     "@changesets/cli": "^2.29.0",
     "@playwright/test": "^1.65.1",
