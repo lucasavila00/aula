@@ -11,7 +11,7 @@ export type { ScriptCue };
 
 /** The narration of a chapter, or of its first cues, and its audio samples. */
 export interface NarratedChapter {
-  samples: Float32Array;
+  samples: Float32Array<ArrayBuffer>;
   narration: Narration;
 }
 
