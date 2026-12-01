@@ -6,7 +6,7 @@ import { AUDIO, GREY, PIC, VALUE, frameGrid, label, wordTick } from "./parts.ts"
 
 const CHAPTER = "crates/aula-engine/src/chapter.rs";
 const NARRATION = "crates/aula-engine/src/narration.rs";
-const LOTTIE = "crates/aula-lottie/src/lib.rs";
+const LOTTIE = "crates/aula-lottie/src/lottie.rs";
 
 /** The run time of a bar: its outline, before it fills. */
 const outline = (b: m.Mobject): m.Mobject =>
