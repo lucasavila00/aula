@@ -37,7 +37,7 @@ function check(sources: string[]): string[] {
 test("a path that is not a file is an error at the paragraph's line", () => {
   expect(check(["notes/squares.md", "notes/square.md"])).toMatchInlineSnapshot(`
     [
-      "sources.test.ts:25: "notes/squares.md": this path is not a file: correct the path or add the file",
+      "sources.test.ts:26: "notes/squares.md": this path is not a file: correct the path or add the file",
     ]
   `);
 });
