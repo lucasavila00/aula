@@ -17,9 +17,10 @@
 // player's position. Else it draws the chapter once, when it is complete. At the start of a chapter, it joins all the leading cues
 // that the store has, with no call of the narrator, and draws them once.
 //
-// After an edit (`refresh`), the build loads the workspace again and goes over every chapter
-// again, from the viewer's position on. A cue whose spoken text did not change keeps its speech
-// (the store has it). The build keeps what it made of each chapter for each cue count. Files
+// After an edit or a change of the chosen narrator (`refresh`), the build loads the workspace
+// again and goes over every chapter again, from the viewer's position on, with the narrator
+// that is chosen at the start of the pass. A cue whose spoken text did not change keeps its
+// speech when the store has it from that narrator. The build keeps what it made of each chapter for each cue count. Files
 // with more cues than the published ones, whose first cues are the published cues, are growth:
 // they replace the files and keep the revision. Files with as many cues as the published ones,
 // or fewer, replace them only when they differ from what that cue count made before, and then
@@ -204,7 +205,8 @@ class Build {
 /** The build over the projects of `capabilities.workspace`. */
 export function localVideos(capabilities: BuildCapabilities): {
   build: BuildLike;
-  /** Files changed: each build makes its chapters again, and replaces those that differ. */
+  /** Files or the chosen narrator changed: each build that is not halted makes its chapters
+   * again, and replaces those that differ. */
   refresh(): void;
 } {
   const builds = new Map<string, Build>();
@@ -220,6 +222,9 @@ export function localVideos(capabilities: BuildCapabilities): {
   const pass = async (name: string, build: Build): Promise<Either<Diagnostic[], void>> => {
     const projects = await capabilities.workspace.projects();
     if (projects._tag === "Left") return projects;
+    // The narrator of this whole pass: another choice refreshes the build, and the next pass
+    // reads it.
+    const voice = await capabilities.narrator.current();
     const project = projects.right.find((p) => p.name === name);
     if (!project) throw new Error(`the workspace has no project ${name}`);
     const read = project.script();
@@ -268,7 +273,7 @@ export function localVideos(capabilities: BuildCapabilities): {
       build.doing = { what: "Narrating", index };
       build.changed();
       // The cues that the store has: joined and drawn once.
-      const speeches = await storedSpeeches(capabilities.store, capabilities.narrator.id, cues);
+      const speeches = await storedSpeeches(capabilities.store, voice.id, cues);
       if (speeches.length > 0) {
         const first = drawn(index, cues, speeches);
         if (first._tag === "Left") return first;
@@ -280,7 +285,7 @@ export function localVideos(capabilities: BuildCapabilities): {
         if (cue === undefined) break;
         build.doing = { what: "Narrating", index };
         build.changed();
-        speeches.push(await narrateCue(capabilities.narrator, capabilities.store, cue));
+        speeches.push(await narrateCue(voice, capabilities.store, cue));
         const next = drawn(index, cues, speeches);
         if (next._tag === "Left") return next;
       }
