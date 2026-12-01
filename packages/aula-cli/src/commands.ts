@@ -413,7 +413,6 @@ export async function render(
 ): Promise<boolean> {
   if (!file.endsWith(".mp4")) throw wrongArgument(`the video path must end in .mp4: ${file}`);
   const srt = `${file.slice(0, -".mp4".length)}.srt`;
-  const name = project.name;
   capabilities.log.out("== check");
   const checked = await checkProject(capabilities, root, project, null);
   const all = checked.texts;
@@ -429,7 +428,7 @@ export async function render(
   checked.row.errors += open.length;
   printChecked(capabilities, checked);
   if (checked.row.errors > 0) {
-    capabilities.log.out(`render ${name}: stopped at check: fix the errors above`);
+    capabilities.log.out(`render ${project.name}: stopped at check: fix the errors above`);
     return false;
   }
 
@@ -466,7 +465,7 @@ export async function render(
         },
       ),
     );
-    if (failed) throw new Error(`render ${name}: a chapter failed (see above)`);
+    if (failed) throw new Error(`render ${project.name}: a chapter failed (see above)`);
 
     capabilities.log.out("== assemble");
     await assemble(capabilities, { work, narrations: n, audio, videos, fps: RENDER_FPS, video: file, subtitles: srt });

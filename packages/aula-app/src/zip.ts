@@ -32,8 +32,8 @@ export function zipFiles(bytes: Uint8Array, name: string): FilesLike {
       const names = new Set<string>();
       for (const path of files.keys()) {
         if (!path.startsWith(prefix)) continue;
-        const [name, ...rest] = path.slice(prefix.length).split("/");
-        if (name !== undefined && rest.length > 0) names.add(name);
+        const [first, ...rest] = path.slice(prefix.length).split("/");
+        if (first !== undefined && rest.length > 0) names.add(first);
       }
       return Promise.resolve([...names].toSorted());
     },
