@@ -215,7 +215,7 @@ export function wrong(label: string, message: string, hint?: string): never {
 }
 
 /** The Mobjects of rest arguments, arrays flattened. */
-export function mobjects(items: readonly Mobjects[]): RawMobject[] {
+function mobjects(items: readonly Mobjects[]): RawMobject[] {
   return items.flatMap((v) => (v instanceof Mobject ? [raw(v)] : mobjects(v)));
 }
 
@@ -1197,7 +1197,7 @@ export interface TextOptions {
 }
 
 /** Manim's `_find_indexes`: the [start, end) character ranges of `key` in `text`. */
-export function textRanges(key: string, text: string): [number, number][] {
+function textRanges(key: string, text: string): [number, number][] {
   const chars = Array.from(text);
   const slice = /^\[(-?\d*):(-?\d*)\]$/.exec(key);
   if (slice !== null) {
@@ -1224,7 +1224,7 @@ function hexOf(c: Color): [number, number, number] {
 }
 
 /** Manim's `color_gradient`: `n` colours spread evenly over `colors`. */
-export function gradientColors(colors: readonly Color[], n: number): Color[] {
+function gradientColors(colors: readonly Color[], n: number): Color[] {
   if (colors.length === 0) return [];
   if (colors.length === 1 || n <= 1) return Array.from({ length: n }, () => colors[0] ?? WHITE);
   return Array.from({ length: n }, (_, i) => {
