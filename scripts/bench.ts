@@ -32,7 +32,6 @@ import {
   narrateCue,
   type SpeechStore,
 } from "../packages/aula-app/src/build/narration.ts";
-import { userCache } from "../packages/aula-cli/src/cache.ts";
 import { createKokoro } from "../packages/aula-cli/src/kokoro.ts";
 import { createLocks } from "../packages/aula-cli/src/locks.ts";
 import { chapterRanges, narrateCues, type ScriptCue } from "../packages/aula-narration/src/index.ts";
@@ -44,7 +43,7 @@ const CLI = path.join(root, "packages/aula-cli/src/cli.ts");
 const out = path.join(root, ".cache/bench");
 const profiles = path.join(out, "profiles");
 const log = { out: console.log, write: (text: string) => process.stdout.write(text), err: console.error };
-const models = path.join(userCache(process.platform, os.homedir(), process.env), "models");
+const models = path.join(os.homedir(), ".cache/aula/models");
 const appleSilicon = process.platform === "darwin" && process.arch === "arm64";
 const effects = {
   clock: { now: () => performance.now(), timeout: (s: number) => AbortSignal.timeout(s * 1000) },

@@ -24,7 +24,6 @@ import type {
   SpawnCapability,
   WatchCapability,
 } from "./capabilities.ts";
-import { userCache } from "./cache.ts";
 import { createKokoro } from "./kokoro.ts";
 import { createLocks } from "./locks.ts";
 import { createRender } from "./render.ts";
@@ -56,11 +55,11 @@ const runner = await import("./runner.ts");
 
 const locks = createLocks(base, path.join(os.homedir(), ".cache/aula/heavy.lock"));
 const render = createRender(base, process.execPath);
-// Kokoro's model files are in aula's user cache folder. MLX on Apple Silicon.
+// Kokoro's model files are in ~/.cache/aula/models. MLX on Apple Silicon.
 const kokoro = createKokoro(
   base,
   fetch,
-  path.join(userCache(process.platform, os.homedir(), process.env), "models"),
+  path.join(os.homedir(), ".cache/aula/models"),
   process.platform === "darwin" && process.arch === "arm64",
 );
 const capabilities = Capabilities.extend(

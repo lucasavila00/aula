@@ -114,7 +114,7 @@ To edit a zip that you get, unzip it and open the folder: `aula web`, or the fol
 ## Files
 
 - Work files (the narration audio of `render`, the Lottie files and the chapter videos) go to a new folder in the system's temporary folder. The command deletes it when it ends.
-- The Kokoro model files go to the `models/` folder of aula's cache folder: `~/Library/Caches/aula/` on macOS, `$XDG_CACHE_HOME/aula/` or `~/.cache/aula/` on Linux, and `%LOCALAPPDATA%\aula\` on Windows.
+- The Kokoro model files go to `~/.cache/aula/models/`.
 - Results go to the paths that the commands take: `preview` writes to `<folder>`, `render` writes `<file.mp4>` and `<file>.srt`, and `bundle` writes `<file.zip>`.
 
 ## Locks
