@@ -16,9 +16,10 @@ const TRAIT = [
   "}",
 ].join("\n");
 
+const sigmoid = (x: number): number => 1 / (1 + Math.exp(-x));
+
 /** Manim's smooth (crates/aula-core/src/rate.rs), to draw its curve. */
 function smooth(t: number): number {
-  const sigmoid = (x: number): number => 1 / (1 + Math.exp(-x));
   const error = sigmoid(-5);
   return Math.min(1, Math.max(0, (sigmoid(10 * (t - 0.5)) - error) / (1 - 2 * error)));
 }
@@ -120,7 +121,7 @@ export default defineChapter({
             m.VGroup(bar.group, ...steps).animate.shift([-3.8, -2.5]),
             { runTime: 0.8 },
           );
-          s.play(m.LaggedStart(...[...steps].reverse().map((x) => m.FadeOut(x)), { lagRatio: 0.5 }), {
+          s.play(m.LaggedStart(...steps.toReversed().map((x) => m.FadeOut(x)), { lagRatio: 0.5 }), {
             runTime: 0.8,
             rateFunc: m.linear,
           });

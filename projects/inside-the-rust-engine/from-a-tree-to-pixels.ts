@@ -4,6 +4,9 @@ import { paragraph } from "@beff/aula-method";
 
 import { AUDIO, GREY, PIC, VALUE, edge, frameGrid, picture, pixelGrid, treeNode, wordTick } from "./parts.ts";
 
+/** The pixels of the teal box in the pixel grid. */
+const inside = (c: number, r: number): boolean => c >= 3 && c <= 10 && r >= 2 && r <= 6;
+
 export default defineChapter({
   heading: "From a tree to pixels",
   metaphor: "the three core objects side by side: the scene tree, the frame grid and the pixel grid.",
@@ -32,7 +35,6 @@ export default defineChapter({
         .setFill(VALUE, { opacity: 1 })
         .setStroke(VALUE, { width: 0 }),
     );
-    const inside = (c: number, r: number): boolean => c >= 3 && c <= 10 && r >= 2 && r <= 6;
     const pixels = pixelGrid([4.6, -1.0], 14, 9, 0.28, (c, r) => (inside(c, r) ? PIC : "#1B222B"));
 
     return [

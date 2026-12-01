@@ -29,7 +29,7 @@ interface Look {
 /** The mini box of a strip frame: a rectangle whose top bows up by `bend`. */
 function miniBox(center: m.Point, look: Look): m.Mobject {
   const [x, y] = center;
-  const w = 0.3;
+  const w = 0.24;
   const h = 0.17;
   const top = (t: number): m.Point => [x - w + 2 * w * t, y + h + look.bend * Math.sin(Math.PI * t)];
   const points: m.Point[] = [[x - w, y - h], [x + w, y - h], ...[1, 0.75, 0.5, 0.25, 0].map(top)];
@@ -59,14 +59,15 @@ function pathIcon(i: number, bend = 0): m.Mobject {
   return miniBox([col(i), LANES[0]], look).scale(0.55).setStroke(VALUE, { width: 3 }).setFill(VALUE, { opacity: 0 });
 }
 
+/** The recording of paragraph 1: frame 0 is empty, the box appears at frame 1 and gets a brighter
+ * fill at frame 3. */
+const first = (i: number): Look => ({ dx: 0, bright: i >= 3, bend: 0 });
+
 export default defineChapter({
   heading: "Layers that change",
   metaphor:
     "the recording: a film strip of frames above, and under it one horizontal lane for each leaf node, with amber keyframe dots only where its look changes.",
   rows: () => {
-    // The recording of paragraph 1: frame 0 is empty, the box appears at frame 1 and gets a
-    // brighter fill at frame 3.
-    const first = (i: number): Look => ({ dx: 0, bright: i >= 3, bend: 0 });
     const outlines = Array.from({ length: 8 }, (_, i) =>
       m.Rectangle({ width: 1.2, height: 0.72 }).setStroke(GREY, { width: 2 }).moveTo([col(i), STRIP_Y]),
     );
@@ -77,10 +78,10 @@ export default defineChapter({
     const letterDots = [1, 2, 3, 4].map((k) => dot(k, 1));
     const bars = LANES.map((y) =>
       m
-        .Rectangle({ width: col(7) + 0.6 - (col(1) - 0.3), height: 0.2 })
+        .Rectangle({ width: col(7) + 0.6 - (col(1) - 0.6), height: 0.2 })
         .setStroke(GREY, { width: 0 })
         .setFill(FAINT, { opacity: 1 })
-        .moveTo([(col(1) - 0.3 + col(7) + 0.6) / 2, y]),
+        .moveTo([(col(1) - 0.6 + col(7) + 0.6) / 2, y]),
     );
     // The dots again, as new leaves drawn above the bars.
     const keptBoxDots = boxDots.map((d) => d.copy());
@@ -102,6 +103,20 @@ export default defineChapter({
       .setStroke(GREY, { width: 2.5 })
       .setFill(FAINT, { opacity: 0.4 })
       .moveTo([0, -2.35]);
+    // The opened lane stays marked: an outline around it and a grey link down to the panel.
+    const laneY = LANES[1];
+    const laneMark = m
+      .Rectangle({ width: col(7) - col(1) + 1.35, height: 0.34 })
+      .setStroke(INK, { width: 2 })
+      .moveTo([(col(1) + col(7)) / 2, laneY]);
+    const link = m
+      .Polyline([
+        [col(1) - 0.68, laneY],
+        [-3.95, laneY],
+        [-3.95, -2.35],
+        [-2.3, -2.35],
+      ])
+      .setStroke(GREY, { width: 2.5 });
     const pathName = label("path", INK, 18).moveTo([-1.1, -2.9]);
     const fillName = label("fill", INK, 18).moveTo([1.1, -2.9]);
 
@@ -152,7 +167,7 @@ export default defineChapter({
           s.play(m.ReplacementTransform(firstDot, icon), { runTime: 0.6 });
           const moved = [4, 5, 6, 7].map((i) => {
             const f = frames[i];
-            const to = contents(i, { dx: i === 4 ? 0.1 : 0.2, bright: true, bend: 0 });
+            const to = contents(i, { dx: i === 4 ? 0.16 : 0.32, bright: true, bend: 0 });
             return f === null || f === undefined
               ? []
               : [f.box.animate.become(to.box), f.bar.animate.become(to.bar)];
@@ -166,7 +181,7 @@ export default defineChapter({
         (s) => {
           const bent = [6, 7].map((i) => {
             const f = frames[i];
-            const to = contents(i, { dx: 0.2, bright: true, bend: i === 6 ? 0.08 : 0.18 });
+            const to = contents(i, { dx: 0.32, bright: true, bend: i === 6 ? 0.08 : 0.18 });
             return f === null || f === undefined ? [] : [f.box.animate.become(to.box)];
           });
           s.play(...bent.flat(), { runTime: 0.9 });
@@ -180,7 +195,8 @@ export default defineChapter({
       say`Text is already letter outlines, so the file has no fonts and no text layers. It holds only paths and colours.`,
       show`one letter lane opens: inside it are only a path of the letter's outline and a fill colour`((s) => {
         const lane = bars[1] ?? panel;
-        s.play(m.TransformFromCopy(lane, panel), { runTime: 0.9 });
+        s.play(m.Create(laneMark), { runTime: 0.5 });
+        s.play(m.TransformFromCopy(lane, panel), m.Create(link), { runTime: 0.9 });
         s.play(m.Create(glyph), m.FadeIn(pathName), { runTime: 1.0 });
         s.play(m.FadeIn(swatch), m.FadeIn(fillName), { runTime: 0.7 });
       }),

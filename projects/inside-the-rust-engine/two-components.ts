@@ -26,6 +26,9 @@ function witTag(center: m.Point, vertical: boolean): m.Mobject {
   return m.VGroup(plate, word.moveTo(center));
 }
 
+/** A height of the boxes' middle row, `dy` above it. */
+const y = (dy: number): number => -0.5 + dy;
+
 export default defineChapter({
   heading: "Two components",
   metaphor:
@@ -39,7 +42,6 @@ export default defineChapter({
     const rendererDoor = witTag([4.0, renderer.bottom()], false);
     const host = frameBox(1.7, 1.3, GREY, 0.3).moveTo([-5.6, -0.5]);
     const hostName = label("host", INK).moveTo(host.getCenter());
-    const y = (dy: number): number => -0.5 + dy;
     const callIn = arrow([host.right(), y(0.25)], [engineDoor.left(), y(0.25)], INK);
     const returnOut = arrow([engineDoor.left(), y(-0.25)], [host.right(), y(-0.25)], GREY);
     // The callback: a call that starts in the engine, over the door, down to the host.

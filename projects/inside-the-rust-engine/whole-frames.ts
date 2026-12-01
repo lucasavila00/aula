@@ -8,6 +8,10 @@ const CHAPTER = "crates/aula-engine/src/chapter.rs";
 const NARRATION = "crates/aula-engine/src/narration.rs";
 const LOTTIE = "crates/aula-lottie/src/lib.rs";
 
+/** The run time of a bar: its outline, before it fills. */
+const outline = (b: m.Mobject): m.Mobject =>
+  m.Rectangle({ width: b.width, height: b.height }).setStroke(VALUE, { width: 2.5 }).moveTo(b.getCenter());
+
 export default defineChapter({
   heading: "Whole frames",
   metaphor:
@@ -72,9 +76,6 @@ export default defineChapter({
     const LONG_END = 13;
     const shortBar = bar(0.2, SHORT_END);
     const longBar = bar(0.75, LONG_END);
-    /** The run time of a bar: its outline, before it fills. */
-    const outline = (b: m.Mobject): m.Mobject =>
-      m.Rectangle({ width: b.width, height: b.height }).setStroke(VALUE, { width: 2.5 }).moveTo(b.getCenter());
     const shortOutline = outline(shortBar);
     const longOutline = outline(longBar);
     const startTick = m.Line([x(START), Y], [x(START), 1.05]).setStroke(VALUE, { width: 2.5 });
