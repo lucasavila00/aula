@@ -92,12 +92,12 @@ Follow [The text review](REVIEW.md#the-text-review). **Exit**: `PASS`, or findin
 
 ## Step 5: animate
 
-**Role**: one animator for each chapter, in parallel. **Reads**: this step, its chapter module, `aula timeline <project> <chapter>`, the storyboard header, RULES.md (Pictures), the project guide and the kit, the timing rules ([Timing on spoken words](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#timing-on-spoken-words) and [Run times](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md#run-times)), and the type declarations in `node_modules/@beff/aula`. Read or `grep` the declarations for the names and signatures of `m` and of the scene `s`. Do not read all of the Chapters and API pages. **Edits**: the function of each open move of its chapter.
+**Role**: one animator for each chapter, in parallel. A chapter starts when the text review gives no finding on it, also when other chapters are still in step 3. Do not animate a paragraph before its text passes: a finding on it deletes the functions. **Reads**: this step, its chapter module, `aula timeline <project> <chapter>`, the storyboard header, RULES.md (Pictures), the project guide and the kit, the timing rules ([Timing on spoken words](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#timing-on-spoken-words) and [Run times](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md#run-times)), and the type declarations in `node_modules/@beff/aula`. Read or `grep` the declarations for the names and signatures of `m` and of the scene `s`. Do not read all of the Chapters and API pages. **Edits**: the function of each open move of its chapter.
 
 1. Give each ``show`note` `` its function: ``show`note`((s) => { … })``. The function makes the picture that the note says, and nothing more.
 2. The frame is approximately 14.2 units wide and 8 units high, with the origin at the center. The chapter heading docks at the top left: keep the picture below it. Objects for the whole chapter go before the `return [` of `rows`. An object that one move makes and a later move uses is a `let` before `return [`.
 3. To start a move on a later word, split its `say` at that word into two adjacent `say` rows. Do not change the words or the notes. If a note cannot be drawn, stop and report it (refer to [Where a finding goes](#where-a-finding-goes)).
-4. Run `aula check <project> <chapter>` and fix each finding. Its line gives the open moves of your chapter only.
+4. Run `tsc --noEmit`, then `aula check <project> <chapter>`, and fix each finding. `tsc` finds a name that `m` or a mobject does not have. `aula check` gives only `… is not a function` for it. The line of `check` gives the open moves of your chapter only.
 5. Run `aula preview <project> <folder> <chapter>:<line>` for one paragraph, or `<chapter>` for the chapter. Look at the stills and the contact sheets yourself before you report.
 
 **Exit**: no open move and no findings in the chapter, and the animator looked at its sheets. Then step 6 for that chapter, also when other animators did not finish.
@@ -199,13 +199,14 @@ The project's kit can add checks in code: its `paragraph` calls ``paragraph`…`
 
 ## Set up a workspace
 
-aula needs Node 24 or later and ffmpeg on the `PATH`. On Apple Silicon, the narration also needs [uv](https://docs.astral.sh/uv/) and Python 3.11 or later. aula does not install these tools. Install the packages with the package manager of the workspace, for example `pnpm add @beff/aula @beff/aula-cli @beff/aula-method`.
+aula needs Node 24 or later and ffmpeg on the `PATH`. On Apple Silicon, the narration also needs [uv](https://docs.astral.sh/uv/) and Python 3.11 or later. aula does not install these tools. Install the packages with the package manager of the workspace, for example `pnpm add @beff/aula @beff/aula-cli @beff/aula-method` and `pnpm add -D typescript @types/node`.
 
 A workspace has these files:
 
 | File | Contents |
 | --- | --- |
 | `package.json` | An `aula` field: `{ "entry": "./index.ts", "theme": "./theme.ts" }`. Each value is a module specifier, resolved from the workspace root: a relative path or a package name. |
+| `tsconfig.json` | `{ "compilerOptions": { "module": "nodenext", "target": "es2024", "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "types": ["node"] } }`. Relative imports end in `.ts`. |
 | `index.ts` | The entry module. Its default export is the list of the projects, in order. Start with `export default []`, so that `aula check` runs. Add each new project to it. |
 | `theme.ts` | Exports `theme` (type `m.Theme`): `background`, `heading`, `accent` and `docked` (colours, `"#RRGGBB"`), and `headingSize`, `kickerSize`, `dockedSize` and `numberSize` (text sizes, for example 52, 20, 24 and 16). A project with a kit uses the kit's theme. |
 | `projects/<slug>/index.ts` | The project module: `export default defineProject({ title, storyboard, chapters })`. |
