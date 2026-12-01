@@ -8,7 +8,6 @@ const { GREY, HOST, INK, arrow, box, engineBox, label, rowColumn, tag } = kit.au
 
 const ENGINE = "packages/aula/src/engine.ts";
 const CHAPTERS = "docs/agents/chapters.md";
-const RUNNER = "packages/aula-cli/src/runner.ts";
 const PROJECT = "packages/aula-cli/src/project.ts";
 
 /** The defineChapter call of examples/first-video-draft/double-the-side.ts, shortened. Its line
@@ -143,7 +142,7 @@ export default defineChapter({
       }),
 
       paragraph`the command line tool finds every chapter by importing the index module of each project folder.`({
-        sources: [RUNNER, PROJECT, "docs/agents/getting-started.md"],
+        sources: [PROJECT, "docs/agents/getting-started.md"],
       }),
       say`A project module lists its chapters in order.`,
       show`the code panel, the video frame and the engine box leave; three small chapter tiles stack inside a grey project box`(

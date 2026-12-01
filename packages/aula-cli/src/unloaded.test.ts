@@ -1,24 +1,12 @@
-import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import * as engine from "@beff/aula/text";
 import { expect, test } from "vitest";
 
-import type {
-  EngineCapability,
-  FsCapability,
-  LogCapability,
-  RenderCapability,
-  RunnerCapability,
-  SpawnCapability,
-} from "./capabilities.ts";
+import type { FsCapability, LogCapability } from "./capabilities.ts";
 import { check } from "./commands.ts";
-import { projectOf } from "./project.ts";
-import { createRender } from "./render.ts";
-import { buildChapter, chapterText } from "./runner.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -26,29 +14,15 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 /** `aula check` on the fixture project, whose chapter 2 does not load: its result and output. */
 async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
-  const base = Capabilities.create<FsCapability | LogCapability | SpawnCapability>({
+  const capabilities = Capabilities.create<FsCapability | LogCapability>({
     fs: { ...fs, existsSync },
     log: {
       out: (line) => void out.push(line),
       write: (text) => void out.push(text),
       err: (line) => void out.push(line),
     },
-    spawn,
   });
-  const project = projectOf(unloaded);
-  const capabilities = Capabilities.extend(
-    base,
-    Capabilities.create<EngineCapability | RenderCapability | RunnerCapability>({
-      engine,
-      render: createRender(base, "node"),
-      runner: {
-        project: async () => project,
-        chapterText: async (_, index) => chapterText(base, ROOT, project, index),
-        buildChapter: async (_, index, meta, options) => buildChapter(base, ROOT, project, index, meta, options),
-      },
-    }),
-  );
-  const ok = await check(capabilities, ROOT, project, only);
+  const ok = await check(capabilities, ROOT, unloaded, only);
   return { ok, out };
 }
 

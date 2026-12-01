@@ -1,94 +1,52 @@
-// The text of a project's chapters (read in the runner) and what is made from
-// it: the review views and the estimated narration.
+// The text of a project's chapters (readChapter of @beff/aula) and what is made from it: the
+// review views.
 
 import type { Capabilities } from "@beff/diy";
 
-import type { Either } from "@beff/aula/errors";
-import type { ChapterText, Narration } from "@beff/aula/text";
-import type { EngineCapability, FsCapability, RunnerCapability } from "./capabilities.ts";
-import type { Diagnostic } from "./problems.ts";
-import { Problems, withSources, wrongArgument } from "./problems.ts";
-import type { Project } from "./project.ts";
+import { readChapter, type ProjectDefinition } from "@beff/aula";
+import { paragraphAt, scriptMarkdown, type ChapterText } from "@beff/aula/text";
+import type { FsCapability } from "./capabilities.ts";
+import { Problems, wrongArgument } from "./problems.ts";
+import { host } from "./project.ts";
 
 /** The text of chapter `index` (from 1). Throws Problems. */
-export async function chapterText(
-  capabilities: Capabilities<FsCapability | RunnerCapability>,
+export function chapterText(
+  capabilities: Capabilities<FsCapability>,
   root: string,
-  project: Project,
+  project: ProjectDefinition,
   index: number,
-): Promise<ChapterText> {
-  const result = await capabilities.runner.chapterText(project, index);
-  if (!result.ok || !result.text) throw new Problems(await withSources(capabilities, root, result.diagnostics));
-  return result.text;
+): ChapterText {
+  const result = readChapter(project, index, { host: host(capabilities, root) });
+  if (!result.ok || !result.value) throw new Problems(result.diagnostics);
+  return result.value;
 }
 
 /** The local cue (1 is the first paragraph) of the paragraph of chapter `name` that holds its line
  * `line`. Throws when the line is in no paragraph, with the lines where the paragraphs start. */
-export function paragraphCue(
-  capabilities: Capabilities<EngineCapability>,
-  text: ChapterText,
-  name: string,
-  line: number,
-): number {
-  const p = capabilities.engine.paragraphAt(text, line);
+export function paragraphCue(text: ChapterText, name: string, line: number): number {
+  const p = paragraphAt(text, line);
   if (p !== undefined) return p + 1;
   const starts = text.paragraphs.flatMap((q) => (q.place ? [String(q.place.line)] : []));
   const list = starts.length > 1 ? `${starts.slice(0, -1).join(", ")} and ${starts.at(-1) ?? ""}` : starts.join("");
   throw wrongArgument(`line ${String(line)} of ${name} is in no paragraph; the paragraphs start at lines ${list}`);
 }
 
-/** A chapter's text, or the problems of the chapter that did not load. */
-export type Read = Either<Diagnostic[], ChapterText>;
-
 /** The text of every chapter (chapter 1 first); throws the problems of all chapters. */
-export async function texts(
-  capabilities: Capabilities<FsCapability | RunnerCapability>,
+export function texts(
+  capabilities: Capabilities<FsCapability>,
   root: string,
-  project: Project,
-): Promise<ChapterText[]> {
-  const { chapters } = await readChapters(capabilities, root, project);
-  const problems = chapters.flatMap((c) => (c._tag === "Left" ? c.left : []));
+  project: ProjectDefinition,
+): ChapterText[] {
+  const h = host(capabilities, root);
+  const reads = project.chapters.map((_, i) => readChapter(project, i + 1, { host: h }));
+  const problems = reads.flatMap((r) => (r.ok && r.value ? [] : r.diagnostics));
   if (problems.length) throw new Problems(problems);
-  return chapters.flatMap((c) => (c._tag === "Right" ? [c.right] : []));
-}
-
-/** What reading each chapter gives (chapter 1 first), and the warnings of the chapters that
- * read (text rules and kit findings). `check` reports the problems of the others. */
-export async function readChapters(
-  capabilities: Capabilities<FsCapability | RunnerCapability>,
-  root: string,
-  project: Project,
-): Promise<{ chapters: Read[]; warnings: Diagnostic[] }> {
-  const results = await Promise.all(project.modules.map((_, i) => capabilities.runner.chapterText(project, i + 1)));
-  const warnings: Diagnostic[] = [];
-  const chapters: Read[] = [];
-  for (const r of results) {
-    if (r.ok && r.text) {
-      chapters.push({ _tag: "Right", right: r.text });
-      warnings.push(...r.diagnostics);
-    } else chapters.push({ _tag: "Left", left: await withSources(capabilities, root, r.diagnostics) });
-  }
-  return { chapters, warnings };
+  return reads.flatMap((r) => (r.value ? [r.value] : []));
 }
 
 /** The script for review, with the chapter line of each heading and paragraph. */
-export async function scriptView(
-  capabilities: Capabilities<EngineCapability | FsCapability | RunnerCapability>,
-  root: string,
-  project: Project,
-): Promise<string> {
-  return capabilities.engine.scriptMarkdown(project.title, await texts(capabilities, root, project));
-}
-
-/** The narration of each chapter (0 is the title card) estimated from the chapters' text, as
- * the narration would read it. */
-export function estimate(
-  capabilities: Capabilities<EngineCapability>,
-  project: Project,
-  chapters: readonly ChapterText[],
-): Narration[] {
-  const script = capabilities.engine.narrationScript(project.title, chapters);
-  return script.map((cues) => capabilities.engine.estimateNarration(cues));
+export function scriptView(capabilities: Capabilities<FsCapability>, root: string, project: ProjectDefinition): string {
+  return scriptMarkdown(project.title, texts(capabilities, root, project));
 }
 
 /** The open moves of a chapter text: each `show` with no move function. */
