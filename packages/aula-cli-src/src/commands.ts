@@ -19,7 +19,7 @@ import type { ChapterText, Narration } from "@beff/aula/text";
 import type {
   EnvCapability,
   FsCapability,
-  KokoroCapability,
+  NarratorCapability,
   LocksCapability,
   LogCapability,
   RenderCapability,
@@ -329,7 +329,7 @@ export async function preview(
  * narrates the script with Kokoro, draws every chapter on the narration, in parallel, at 1280×720
  * and 30 fps, and writes `file`: one H.264 and AAC MP4 file. It keeps no narration. */
 export async function exportVideo(
-  capabilities: Capabilities<Draw | KokoroCapability | SpawnCapability>,
+  capabilities: Capabilities<Draw | NarratorCapability | SpawnCapability>,
   root: string,
   project: ProjectDefinition,
   file: string,

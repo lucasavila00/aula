@@ -6,14 +6,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { defineChapter, defineProject, m, paragraph, say, show } from "@beff/aula";
-import type { Speech } from "@beff/aula-narration";
+import { type Narrator, type Speech, timingOf } from "@beff/aula-narration";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import type {
   EnvCapability,
   FsCapability,
-  KokoroCapability,
+  NarratorCapability,
   LocksCapability,
   LogCapability,
   RenderCapability,
@@ -29,19 +29,23 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 /** A narrator that speaks each word in 0.3 seconds (7200 samples at 24 kHz), as a quiet tone. */
 const RATE = 24_000;
-const kokoro = {
-  speak: (text: string): Promise<Speech> => {
-    const words = text.split(/\s+/).filter(Boolean);
-    const samples = Float32Array.from({ length: words.length * 7200 }, (_, i) => 0.1 * Math.sin(i / 10));
-    let char = 0;
-    const times = words.map((word, i) => {
-      char = text.indexOf(word, char);
-      const at = { text: word, char, start: i * 0.3, end: (i + 1) * 0.3 };
-      char += word.length;
-      return at;
-    });
-    return Promise.resolve({ samples, sampleRate: RATE, words: times });
-  },
+const speak = (text: string): Promise<Speech> => {
+  const words = text.split(/\s+/).filter(Boolean);
+  const samples = Float32Array.from({ length: words.length * 7200 }, (_, i) => 0.1 * Math.sin(i / 10));
+  let char = 0;
+  const times = words.map((word, i) => {
+    char = text.indexOf(word, char);
+    const at = { text: word, char, start: i * 0.3, end: (i + 1) * 0.3 };
+    char += word.length;
+    return at;
+  });
+  return Promise.resolve({ samples, sampleRate: RATE, words: times });
+};
+const narrator: Narrator = {
+  id: "test",
+  speak,
+  time: async (text) => timingOf(await speak(text)),
+  onStatus: () => undefined,
 };
 
 const chapter = defineChapter({
@@ -88,8 +92,8 @@ test.skipIf(!media)(
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<KokoroCapability | LocksCapability | RenderCapability>({
-        kokoro,
+      Capabilities.create<NarratorCapability | LocksCapability | RenderCapability>({
+        narrator,
         locks: { heavy: () => Promise.resolve(() => Promise.resolve()) },
         render: createRender(base, "node"),
       }),
@@ -123,7 +127,7 @@ test("export stops at check on an open move", async () => {
   const capabilities = Capabilities.create<
     | EnvCapability
     | FsCapability
-    | KokoroCapability
+    | NarratorCapability
     | LocksCapability
     | LogCapability
     | RenderCapability
@@ -137,7 +141,7 @@ test("export stops at check on an open move", async () => {
       err: (line) => void out.push(line),
     },
     spawn,
-    kokoro,
+    narrator,
     locks: { heavy: () => Promise.resolve(() => Promise.resolve()) },
     render: createRender(Capabilities.create<SpawnCapability>({ spawn }), "node"),
   });
