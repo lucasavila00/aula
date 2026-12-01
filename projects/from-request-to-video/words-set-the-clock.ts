@@ -112,7 +112,6 @@ export default defineChapter({
   rows: () => {
     const line = timeLine(LINE_X0, LINE_X1, LINE_Y);
     const tile = paragraphTile([-4.4, 1.7]);
-    const tileName = label("paragraph", TEXT, 20).nextTo(tile, m.UP, { buff: 0.12 });
     const kokoro = box("Kokoro", GREY, { width: 2.0, height: 1.3, fill: 0.16 });
     kokoro.group.moveTo([-0.6, 1.65]);
     const seg = segment(SEG_X0, SEG_X1, LINE_Y, SEG_H);
@@ -123,7 +122,7 @@ export default defineChapter({
     const estimated = WORDS.map((x, i) =>
       m
         .Line([stretched(x) + (ESTIMATE[i] ?? 0), EST_Y], [stretched(x) + (ESTIMATE[i] ?? 0), EST_Y + 0.26])
-        .setStroke(GREY, { width: 2.5 }),
+        .setStroke(GREY, { width: 4.5 }),
     );
     const check = box("check", HOST, { width: 1.7, height: 0.6 });
     check.group.shift(m.sub([5.4, EST_Y + 0.55], check.frame.getCenter()));
@@ -143,9 +142,9 @@ export default defineChapter({
       say`When the text passes, the words become sound. The Kokoro voice speaks the script on the person's computer, one paragraph at a time.`,
       show`a teal paragraph tile goes into a grey Kokoro box and comes out as a green audio segment on a time line`(
         (s) => {
-          s.play(m.FadeIn(tile, { shift: m.DOWN }), m.FadeIn(tileName), { runTime: 0.7 });
+          s.play(m.FadeIn(tile, { shift: m.DOWN }), { runTime: 0.7 });
           s.play(m.FadeIn(kokoro.group), m.Create(line), { runTime: 0.8 });
-          s.play(m.FadeOut(tileName), tile.animate.scale(0.35).moveTo(kokoro.frame.getCenter()), { runTime: 1.1 });
+          s.play(tile.animate.scale(0.35).moveTo(kokoro.frame.getCenter()), { runTime: 1.1 });
           s.play(m.ReplacementTransform(tile, seg), { runTime: 1.4 });
         },
       ),
@@ -160,6 +159,7 @@ export default defineChapter({
             runTime: 2.0,
           },
         );
+        s.play(m.FadeOut(kokoro.group), { runTime: 0.5 });
       }),
       say`The video From Chapter Module to Video shows how.`,
 
@@ -170,7 +170,7 @@ export default defineChapter({
       show`teal spans mark the words of each say above the line; a playhead runs along the line, an amber move block grows from the first tick of the first say, and the playhead stops at the first tick of the second say`(
         (s) => {
           const first = moves[0];
-          s.play(m.FadeOut(kokoro.group), ...spans.map((sp) => m.FadeIn(sp)), { runTime: 0.7 });
+          s.play(...spans.map((sp) => m.FadeIn(sp)), { runTime: 0.7 });
           s.play(m.FadeIn(head), { runTime: 0.4 });
           const run = SECOND - (SAYS[0]?.[0] ?? 0);
           const speed = 1.4;
@@ -228,9 +228,14 @@ export default defineChapter({
             { runTime: 1.6 },
           );
           s.play(m.FadeIn(check.group, { shift: m.LEFT }), { runTime: 0.7 });
-          s.play(m.GrowArrow(arrow([LINE_X1 - 0.05, EST_Y + 0.13], [check.frame.left(), check.frame.getCenter()[1]])), {
-            runTime: 0.5,
-          });
+          s.play(
+            m.GrowArrow(
+              arrow([est(WORDS.length - 1) + 0.15, EST_Y + 0.13], [check.frame.left(), check.frame.getCenter()[1]]),
+            ),
+            {
+              runTime: 0.5,
+            },
+          );
           s.play(m.FadeIn(browser.group, { shift: m.LEFT }), { runTime: 0.7 });
           s.play(
             m.GrowArrow(
