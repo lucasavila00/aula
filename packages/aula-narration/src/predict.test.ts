@@ -50,13 +50,13 @@ test("time gives the length and the word times from the durations, with no audio
         "words": [
           {
             "char": 0,
-            "end": 1.57,
+            "end": 1.07,
             "start": 0.07,
             "text": "one",
           },
           {
             "char": 4,
-            "end": 3.15,
+            "end": 3.07,
             "start": 2.07,
             "text": "two",
           },

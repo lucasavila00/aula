@@ -94,11 +94,13 @@ A narrator owns its whole pipeline. Kokoro v1.0 is one narrator with four backen
 
 - `phonemize.ts`: eSpeak NG (the `phonemizer` package, WebAssembly) gives the British English phonemes. Only the phonemes in the model's vocabulary stay.
 - `kokoro.ts`: the phonemes are split into batches of at most 510, at a sentence, a clause or a word. Each batch is one model call. Its leading and trailing silence is cut, and the pause after a sentence or a clause mark is made longer.
-- `align.ts`: Kokoro's phoneme durations give each source word a start and an end, with no second speech model:
-  1. Spaces in Kokoro's phoneme stream separate the spoken words.
-  2. Each source word is phonemized alone, to count its spoken words. For example, "2023," gives five spoken words.
-  3. The two sequences are walked in order, to give each source word a start and an end.
-- `predict.ts`: `time` is `speak` without the decoder. The duration predictor gives the length of each token. The pad tokens go, and the trim is a fixed part: the audio keeps 0.07 seconds before the first phoneme, and a batch is 0.35 seconds shorter than its phonemes. The model leaves the pause after a mark in the durations, so `time` adds only the pause between two batches. `check`, `preview` and `timeline` use it. On the 94 cues of the three real videos, against the CPU narration: the length of a cue is off by median 0.08 seconds, maximum 0.30 seconds, and the start of a word by median 0.04 seconds, 90th percentile 0.12 seconds, maximum 0.35 seconds.
+- `align.ts`: Kokoro's phoneme durations give each source word a start and an end, with no second speech model (`timesOfWords` of `kokoro.ts`, around `alignWords`):
+  1. Each source word is phonemized alone. In context, eSpeak NG joins short words ("from the" is one spoken word) and changes the sounds at word edges ("the" before a vowel), so the spoken words do not match the source words one to one.
+  2. The sounds of the words read alone are aligned to the spoken sounds with the fewest edits. Spaces, marks and stress marks are not sounds.
+  3. Each spoken sound belongs to one source word. A word starts at its first sound and ends at its last sound.
+
+  `alignWords` does not know Kokoro: a narrator of another model can use it with its own phones.
+- `predict.ts`: `time` is `speak` without the decoder. The duration predictor gives the length of each token. The pad tokens go, and the trim is a fixed part: the audio keeps 0.07 seconds before the first phoneme, and a batch is 0.35 seconds shorter than its phonemes. The model leaves the pause after a mark in the durations, so `time` adds only the pause between two batches. The word times come from the same `timesOfWords` as the narration. `check`, `preview` and `timeline` use it. On the 94 cues of the three real videos, against the CPU narration: the length of a cue is off by median 0.08 seconds, maximum 0.30 seconds, and the start of a word by median 0.04 seconds, 90th percentile 0.12 seconds, maximum 0.35 seconds.
 - `script.ts`: each cue of a chapter is spoken alone, at the speed of its script cue. `joinChapter` gives the sample count and the words of each speech to the engine's `chapterNarration`, then copies the samples to the places that it gives. `timeChapter` does the same with the clock of each cue, with no samples.
 - `model.ts`: the pinned model files (`onnx-community/Kokoro-82M-v1.0-ONNX-timestamped`, full precision, the `bf_emma` voice).
 
