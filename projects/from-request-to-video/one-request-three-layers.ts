@@ -119,7 +119,8 @@ export default defineChapter({
     // Paragraph 3: the layer stack and what each layer holds.
     const slabs = [slab(CORE_Y), slab(FRAMEWORK_Y), slab(PROJECT_Y)];
     const coreName = slabName("core", CORE_Y);
-    const engine = box("", ENGINE, { width: 1.5, height: 0.62, fill: 0.3 }).frame.moveTo([-0.7, CORE_Y]);
+    const engineFrame = box("", ENGINE, { width: 1.5, height: 0.62, fill: 0.3 }).frame.moveTo([-0.7, CORE_Y]);
+    const engine = m.VGroup(engineFrame, label("engine", INK, 18).moveTo([-0.7, CORE_Y]));
     const cliFrame = box("", HOST, { width: 2.05, height: 0.62, fill: 0.3 }).frame.moveTo([1.2, CORE_Y]);
     const cli = m.VGroup(cliFrame, label("command line", INK, 18).moveTo([1.2, CORE_Y]));
     const frameworkName = slabName("framework", FRAMEWORK_Y);

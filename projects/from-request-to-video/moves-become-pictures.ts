@@ -163,7 +163,12 @@ export default defineChapter({
 
       paragraph`the Rust engine, built as WebAssembly, runs each move on its word and records each chapter as one Lottie file.`(
         {
-          sources: ["docs/agents/development.md", "crates/aula-wasm/wit/engine.wit", "packages/aula/src/run.ts"],
+          sources: [
+            "docs/agents/development.md",
+            "crates/aula-wasm/wit/engine.wit",
+            "packages/aula/src/run.ts",
+            "projects/inside-the-rust-engine/index.ts",
+          ],
         },
       ),
       say`The engine is written in Rust and built as WebAssembly. So the same engine runs in Node and in the browser.`,

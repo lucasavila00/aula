@@ -4,7 +4,7 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { CODE, ENGINE, GREY, HOST, INK, TEXT, arrow, box, label, segment, tick, timeLine } = kit.aula;
+const { CODE, GREY, HOST, INK, TEXT, arrow, box, label, segment, tick, timeLine } = kit.aula;
 
 /** The time line: its height and its ends. */
 const LINE_Y = -1.0;
@@ -101,9 +101,8 @@ function moveBlock(x: number, w: number): { hanger: m.Mobject; block: m.Mobject 
   return { hanger, block };
 }
 
-/** The violet playhead at `x`. */
-const playhead = (x: number): m.Mobject =>
-  m.Line([x, LINE_Y - 0.35], [x, LINE_Y + 1.45]).setStroke(ENGINE, { width: 4 });
+/** The white playhead at `x`. */
+const playhead = (x: number): m.Mobject => m.Line([x, LINE_Y - 0.35], [x, LINE_Y + 1.45]).setStroke(INK, { width: 4 });
 
 export default defineChapter({
   heading: "Words set the clock",
