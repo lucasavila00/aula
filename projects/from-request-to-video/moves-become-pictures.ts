@@ -4,7 +4,7 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { CODE, ERROR, GREY, HOST, INK, box, engineBox, label, rowColumn } = kit.aula;
+const { ERROR, GREY, HOST, INK, box, engineBox, label, rowColumn } = kit.aula;
 
 /** The rows of one chapter. The plugs of its sockets are built, and a move adds them. */
 const ROWS = ["paragraph", "say", "show", "say", "show", "say", "show"] as const;
@@ -70,6 +70,9 @@ function frame(step: number): { group: m.Mobject; outline: m.Mobject; picture: m
   const shown = picture(step, step === MARKED);
   return { group: m.VGroup(outline, shown), outline, picture: shown };
 }
+
+/** The center of the first square of a still's picture. */
+const anchor = (p: m.Mobject): m.Point => (p.submobjects[0] ?? p).getCenter();
 
 export default defineChapter({
   heading: "Moves become pictures",
@@ -230,7 +233,6 @@ export default defineChapter({
           if (marked === undefined) return;
           // The picture again, with its squares in place: its first square sits on the old first square.
           const fixed = picture(MARKED, false).scale(STILL_SCALE);
-          const anchor = (p: m.Mobject): m.Point => (p.submobjects[0] ?? p).getCenter();
           fixed.shift(m.sub(anchor(marked.picture), anchor(fixed)));
           s.play(m.FadeOut(marked.picture), { runTime: 0.4 });
           s.play(m.Create(fixed), marked.outline.animate.setStroke(GREY, { width: 2 }), { runTime: 0.8 });
