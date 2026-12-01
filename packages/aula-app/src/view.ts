@@ -1,11 +1,13 @@
-// The page: the list of videos (each one time, the chosen one highlighted), the player's controls and pictures (lottie-web's light SVG
-// build), the chapters, the status line and errors. index.html holds the markup.
+// The page: the list of videos (each one time, the chosen one highlighted), the narrator
+// setting, the player's controls and pictures (lottie-web's light SVG build), the chapters, the
+// status line and errors. markup.ts holds the markup.
 
 import lottie, { type AnimationItem } from "lottie-web/build/player/lottie_light";
 import { type Diagnostic, renderDiagnostic } from "@beff/aula/text";
 
 import type { TimelineChapter, Video } from "./types.ts";
 import type { LottieAnimation } from "./capabilities.ts";
+import type { NarratorPanel } from "./narrator/choice.ts";
 import type { Moment, Player, View } from "./player.ts";
 import { bar, clock } from "./timeline.ts";
 
@@ -186,6 +188,51 @@ export class Page implements View {
         return item;
       }),
     );
+  }
+
+  /** The narrator setting: one radio button for each narrator, with its state, and the note.
+   * A click on a narrator calls `choose` with its key. The rows of the same narrators are
+   * updated in place, so a click is not lost while a narrator loads. */
+  narrators(panel: NarratorPanel, choose: (key: string) => void): void {
+    const section = find(this.document, "nav .narrator", HTMLElement);
+    const choices = find(section, ".choices", HTMLElement);
+    const same =
+      choices.children.length === panel.rows.length &&
+      panel.rows.every((row, i) => choices.children[i]?.querySelector("input")?.value === row.key);
+    if (!same) {
+      choices.replaceChildren(
+        ...panel.rows.map((row) => {
+          const input = this.document.createElement("input");
+          input.type = "radio";
+          input.name = "narrator";
+          input.value = row.key;
+          input.className = "mt-1";
+          input.addEventListener("change", () => {
+            if (input.checked) choose(row.key);
+          });
+          const label = this.document.createElement("span");
+          label.className = "block";
+          label.textContent = row.label;
+          const state = this.document.createElement("span");
+          state.className = "state block text-sm text-[#6e6e73]";
+          const text = this.document.createElement("span");
+          text.append(label, state);
+          const item = this.document.createElement("label");
+          item.append(input, text);
+          return item;
+        }),
+      );
+    }
+    panel.rows.forEach((row, i) => {
+      const item = choices.children[i];
+      const input = item?.querySelector("input");
+      const state = item?.querySelector(".state");
+      if (input) input.checked = row.chosen;
+      if (state) state.textContent = row.state;
+    });
+    const note = find(section, ".note", HTMLElement);
+    note.textContent = panel.note;
+    note.hidden = panel.note === "";
   }
 
   /** Chooses the video `name` of the list, as a click on it does. */

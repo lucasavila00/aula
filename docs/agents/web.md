@@ -22,10 +22,11 @@ The command prints the address (`http://127.0.0.1:<port>/`). It listens only on 
 
 The page lists the projects of the folder: the folder itself when it has `index.ts` (a project folder, or a project zip), then each subfolder that has `index.ts`, in the order of the folder names. A package that a project imports, such as its kit, is in the `node_modules` folder of the folder or of the project. Packages above the folder are out of reach: the page reads only the files of the folder. An open move (a `show` with no move function) holds the picture.
 
-The sidebar has two parts, in the same layout in both builds:
+The sidebar has three parts, in the same layout in both builds:
 
 1. **Videos**, at the top: each video one time. The selected video is highlighted. Its chapters show under the player.
-2. **Your own video**, at the bottom: **Open a folder** (the Pages build only) and **Open a .zip file**, with one short line about them.
+2. **Your own video**, near the bottom: **Open a folder** (the Pages build only) and **Open a .zip file**, with one short line about them.
+3. **Narrator**, at the bottom: the narrators that run in this browser. Refer to [The narrator](#the-narrator).
 
 One click builds and plays the video in the page:
 
@@ -45,10 +46,21 @@ When you save a file, the page builds the projects again, without a reload, and 
 
 ## The narrator
 
-Each build has one narrator, Kokoro v1.0 with the `bf_emma` voice:
+The **Narrator** part of the sidebar lists the narrators that this browser and this build can run. Today they are two, both Kokoro v1.0 with the `bf_emma` voice:
 
-- `aula web` uses its own [narration API](#the-narration-api).
-- The Pages build runs Kokoro on WebGPU in the browser. The first use downloads the model (approximately 330 MB) into the browser's cache.
+| Narrator | Where it runs | Available |
+| --- | --- | --- |
+| **Kokoro on this computer** | The [narration API](#the-narration-api) of `aula web`: MLX on Apple Silicon, else the CPU. | Only in `aula web`. |
+| **Kokoro in this browser** | WebGPU, in a worker. The first use downloads the model (approximately 330 MB) into the browser's cache. | When the browser gives a WebGPU adapter (Chrome or Edge). |
+
+- The default is the first narrator of the list that runs. So `aula web` uses its server, and the Pages build uses WebGPU.
+- Click a narrator to choose it. The page keeps the choice in the browser (`localStorage`, key `aula-narrator`). A kept choice that does not run in this browser is not used: the page uses the default.
+- Each narrator shows its state: what it needs before its first speech (the download, or where it runs), the current step while it loads, then "Ready.".
+- When the chosen narrator is not the reference narrator of `aula check` (Kokoro, ONNX Runtime on the CPU, pinned), the page shows one line: "The pacing can differ a little from aula check." The page cannot see the backend of the server, so it shows the line for both narrators.
+- After a new choice, the page narrates the video on show again with the new narrator, from the playback position, after the current cue. The speech of a cue is kept by narrator: the page does not use the speech of another narrator, and it does not narrate a cue again that the chosen narrator spoke before. The other videos are narrated again only when you watch them.
+- When no narrator runs (the Pages build in a browser with no WebGPU), the narration fails with what each narrator needs.
+
+To add a narrator, add one entry to `NARRATORS` in `packages/aula-app/src/narrator/options.ts`: its key, its label, what it needs before its first speech, whether it is the reference, its availability check and the function that makes its `Narrator`. The setting shows it with no other change. The order of the list is the order of preference.
 
 ## Project zips
 

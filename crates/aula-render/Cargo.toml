@@ -1,6 +1,6 @@
 [package]
 name = "aula-render"
-description = "The renderer of aula as a WebAssembly component (WIT in wit/render.wit): Lottie frames as PNG files with velato on vello_cpu, and contact sheets."
+description = "The renderer of aula as a WebAssembly component (WIT in wit/render.wit): Lottie frames as PNG files or raw video frames with velato on vello_cpu, and contact sheets."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

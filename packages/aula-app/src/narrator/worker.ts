@@ -26,6 +26,7 @@ import {
 } from "@beff/aula-narration";
 
 import { Parsers } from "../parsers.ts";
+import { hasWebGPU } from "./gpu.ts";
 import type { SpeakRequest, WorkerMessage } from "./protocol.ts";
 
 /** Milliseconds after which a step says that it takes longer than usual. */
@@ -55,15 +56,6 @@ const status = (text: string, slow = ""): void => {
   }
 };
 
-/** True when the browser gives a WebGPU adapter. */
-async function webgpu(): Promise<boolean> {
-  const gpu: unknown = Reflect.get(navigator, "gpu");
-  const request: unknown = typeof gpu === "object" && gpu !== null ? Reflect.get(gpu, "requestAdapter") : undefined;
-  if (typeof request !== "function") return false;
-  const adapter: unknown = await Reflect.apply(request, gpu, []);
-  return typeof adapter === "object" && adapter !== null;
-}
-
 /** The data of output `name` of a model call. */
 function output(outputs: unknown, name: string): unknown {
   const tensor: unknown = typeof outputs === "object" && outputs !== null ? Reflect.get(outputs, name) : undefined;
@@ -76,7 +68,8 @@ const STARTING_SLOW =
 
 async function load(): Promise<{ voice: Voice; infer: Infer; phonemize: Phonemize }> {
   status("Loading the narrator…");
-  if (!(await webgpu())) throw new Error("this browser has no WebGPU: narration needs it. Use Chrome or Edge.");
+  if (!(await hasWebGPU(navigator)))
+    throw new Error("this browser has no WebGPU: narration needs it. Use Chrome or Edge.");
   let shown = -1;
   const [model, tokenizer, voiceFile] = await Promise.all([
     StyleTextToSpeech2Model.from_pretrained(MODEL, {

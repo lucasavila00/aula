@@ -1,10 +1,10 @@
 // aula-app: the web app, shared by its two builds (packages/aula-web-node for `aula web`,
 // packages/aula-web-pages for GitHub Pages). A build's entry file calls `startApp` with
-// `window`, its narrator and its files module.
+// `window`, its build (whether its server narrates) and its files module.
 // oxlint-disable-next-line import/no-unassigned-import -- the stylesheet is imported for its effect
 import "./app.css";
 
-export { startApp, type Narrator, type Platform } from "./services.ts";
+export { startApp, type Platform } from "./services.ts";
 export type { FilesLike, FilesModule } from "./capabilities.ts";
 export { fileIn, folderIn } from "./handles.ts";
 export { zipName } from "./zip.ts";
