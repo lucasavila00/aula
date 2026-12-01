@@ -76,8 +76,8 @@ test("lists the projects of the folder, then the open action", async () => {
 });
 
 test("the narrator setting: the server's narrator by default, and the page keeps a choice", async ({ browser }) => {
-  // A page of its own, with a WebGPU adapter, so the setting lists both narrators. It plays no
-  // video, so the WebGPU narrator does not download its model.
+  // A page of its own, with a WebGPU adapter, so the setting lists every narrator. It plays no
+  // video, so no narrator downloads its model.
   const other = await browser.newPage();
   await other.addInitScript(() => {
     Object.defineProperty(navigator, "gpu", { value: { requestAdapter: () => Promise.resolve({}) } });
@@ -86,7 +86,9 @@ test("the narrator setting: the server's narrator by default, and the page keeps
   const setting = other.getByRole("radiogroup", { name: "Narrator" });
   const server = setting.getByRole("radio", { name: /^Kokoro on this computer/ });
   const webgpu = setting.getByRole("radio", { name: /^Kokoro in this browser/ });
-  await expect(setting.getByRole("radio")).toHaveCount(2);
+  await expect(setting.getByRole("radio")).toHaveCount(4);
+  await expect(setting.getByRole("radio", { name: /^tiny-voca \(female\) in this browser/ })).toBeVisible();
+  await expect(setting.getByRole("radio", { name: /^tiny-voca \(male\) in this browser/ })).toBeVisible();
   await expect(server).toBeChecked();
   await expect(setting.locator("label", { hasText: "Kokoro in this browser" })).toContainText(
     "Downloads 330 MB one time.",
