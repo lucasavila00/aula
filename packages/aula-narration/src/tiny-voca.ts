@@ -1,6 +1,6 @@
 // tiny-voca (https://huggingface.co/n4ze3m/tiny-voca): a second narrator, small and fast, with
-// two American English voices, F2 and M2. It owns its whole pipeline and shares no step with
-// Kokoro:
+// the American English male voice M2 of the model. It owns its whole pipeline and shares no
+// step with Kokoro:
 //
 // 1. The text is cut into sentences, as tiny-voca's own `speak_text` cuts it. A sentence that
 //    is too long for one model call is cut at its clauses, then at its words.
@@ -45,9 +45,9 @@ export const TINY_VOCA_FILES = {
 export const tinyVocaUrl = (file: ModelFile): string =>
   `https://huggingface.co/${TINY_VOCA_MODEL}/resolve/${TINY_VOCA_REVISION}/${file.path}`;
 
-/** The voices, in the order of the model's `voice` input. */
-export const TINY_VOCA_VOICES = ["F2", "M2"] as const;
-export type TinyVocaVoice = (typeof TINY_VOCA_VOICES)[number];
+/** The voice of the narrator: M2, an American English male voice. `index` is its value in the
+ * model's `voice` input. */
+const VOICE = { name: "M2", index: 1 } as const;
 
 /** Audio samples per second, and samples per frame of a token length (fixed by the model). */
 const SAMPLE_RATE = 24_000;
@@ -141,23 +141,13 @@ function limited(audio: Float32Array): Float32Array {
   return audio.map((sample) => sample * scale);
 }
 
-/** Speaks `text` at `speed` with `voice`, and times each of its words. */
-export async function speakTinyVoca(
-  parts: TinyVocaParts,
-  voice: TinyVocaVoice,
-  text: string,
-  speed: number,
-): Promise<Speech> {
+/** Speaks `text` at `speed`, and times each of its words. */
+export async function speakTinyVoca(parts: TinyVocaParts, text: string, speed: number): Promise<Speech> {
   const calls = utterances(parts.phonemize, text);
   if (!calls.length) throw new Error(`Nothing to say: ${JSON.stringify(text)} has no phonemes`);
   const pieces: { audio: Float32Array; edges: number[]; symbols: readonly string[] }[] = [];
   for (const phonemes of calls) {
-    const { audio, durations } = await parts.infer(
-      phonemes.ids,
-      phonemes.stress,
-      TINY_VOCA_VOICES.indexOf(voice),
-      speed,
-    );
+    const { audio, durations } = await parts.infer(phonemes.ids, phonemes.stress, VOICE.index, speed);
     pieces.push({ audio, edges: tokenEdges(durations, audio.length), symbols: phonemes.symbols });
   }
   // Cut the start token of the first call and the end token of the last: the silence before
@@ -190,5 +180,5 @@ export async function speakTinyVoca(
 }
 
 /** The id of tiny-voca (the pinned revision, the voice) on `backend`. */
-export const tinyVocaId = (voice: TinyVocaVoice, backend: string): string =>
-  `${TINY_VOCA_MODEL}@${TINY_VOCA_REVISION}/${voice}/${backend}`;
+export const tinyVocaId = (backend: string): string =>
+  `${TINY_VOCA_MODEL}@${TINY_VOCA_REVISION}/${VOICE.name}/${backend}`;

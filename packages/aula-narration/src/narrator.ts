@@ -7,14 +7,14 @@
 // the word times are this package's, so every backend of one narrator gives the same word times.
 // - Kokoro v1.0 (`bf_emma`): ONNX Runtime on the CPU, MLX, WebGPU, and the narration API of
 //   `aula web`. Its `time` is the duration predictor.
-// - tiny-voca (M2, F2): ONNX Runtime on the CPU in the CLI, WebAssembly in the browser. Its
+// - tiny-voca (M2): ONNX Runtime on the CPU in the CLI, WebAssembly in the browser. Its
 //   `time` is `speak` without the samples.
 
 import type { WordTime } from "./align.ts";
 import { type Infer, type Phonemize, type Speech, speak, type Voice } from "./kokoro.ts";
 import { MODEL, REVISION, VOICE } from "./model.ts";
 import { type Predict, time } from "./predict.ts";
-import { speakTinyVoca, tinyVocaId, type TinyVocaParts, type TinyVocaVoice } from "./tiny-voca.ts";
+import { speakTinyVoca, tinyVocaId, type TinyVocaParts } from "./tiny-voca.ts";
 
 /** The clock of one text with no audio: the length of its speech, in samples at `sampleRate`,
  * and each word's time. */
@@ -99,15 +99,14 @@ export function kokoroNarrator(
   };
 }
 
-/** tiny-voca with `voice` on `backend`: its pipeline around the model call of `load`, which
- * loads on the first text. The model gives the length of each token only with the audio, so
+/** tiny-voca on `backend`: its pipeline around the model call of `load`, which loads on the
+ * first text. The model gives the length of each token only with the audio, so
  * `time` is `speak` without the samples. */
-export function tinyVocaNarrator(voice: TinyVocaVoice, backend: string, load: () => Promise<TinyVocaParts>): Narrator {
+export function tinyVocaNarrator(backend: string, load: () => Promise<TinyVocaParts>): Narrator {
   const model = once(load);
-  const speakIt = async (text: string, speed: number): Promise<Speech> =>
-    speakTinyVoca(await model(), voice, text, speed);
+  const speakIt = async (text: string, speed: number): Promise<Speech> => speakTinyVoca(await model(), text, speed);
   return {
-    id: tinyVocaId(voice, backend),
+    id: tinyVocaId(backend),
     speak: speakIt,
     time: async (text, speed) => {
       const { samples, sampleRate, words } = await speakIt(text, speed);

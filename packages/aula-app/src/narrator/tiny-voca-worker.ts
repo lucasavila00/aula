@@ -1,7 +1,6 @@
 // The tiny-voca narrator worker (services.ts starts it), an entry file: tiny-voca's ONNX export
 // on ONNX Runtime Web's WebAssembly backend (tiny-voca-wasm.ts), with dizione as its text front end, and the
-// pipeline of @beff/aula-narration. The worker's name is the voice (F2 or M2). It needs no
-// WebGPU.
+// pipeline of @beff/aula-narration. It needs no WebGPU.
 //
 // It starts when the page makes the narrator (choice.ts): when the page opens, or at the choice.
 // It downloads the pinned model from Hugging Face (21 MB) and dizione's phonemizer tables from
@@ -19,9 +18,7 @@ import {
   speakTinyVoca,
   startStep,
   TINY_VOCA_FILES,
-  TINY_VOCA_VOICES,
   type TinyVocaParts,
-  type TinyVocaVoice,
   tinyVocaUrl,
 } from "@beff/aula-narration";
 import { PHONEMIZER_BYTES, phonemizerOf } from "dizione";
@@ -53,13 +50,6 @@ async function download(url: string, size: number, progress: DownloadProgress): 
   return progress.read(response, size);
 }
 
-/** The voice of this worker: its name. */
-function voiceOf(name: string): TinyVocaVoice {
-  const voice = TINY_VOCA_VOICES.find((v) => v === name);
-  if (!voice) throw new Error(`no tiny-voca voice ${JSON.stringify(name)}: use ${TINY_VOCA_VOICES.join(" or ")}`);
-  return voice;
-}
-
 async function load(): Promise<TinyVocaParts> {
   const progress = downloadProgress(status);
   const { model: file } = TINY_VOCA_FILES;
@@ -87,7 +77,7 @@ let queue: Promise<void> = Promise.resolve();
 self.addEventListener("message", (event: MessageEvent<SpeakRequest>) => {
   const { id, text, speed } = event.data;
   queue = queue.then(async () => {
-    const speech = await speakTinyVoca(await ready, voiceOf(self.name), text, speed);
+    const speech = await speakTinyVoca(await ready, text, speed);
     self.postMessage({ kind: "speech", id, ...speech } satisfies WorkerMessage, {
       transfer: [speech.samples.buffer],
     });

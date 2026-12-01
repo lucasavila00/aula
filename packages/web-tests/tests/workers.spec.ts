@@ -21,18 +21,15 @@ function asset(name: string): string {
   return `/assets/${file}`;
 }
 
-for (const [worker, voice] of [
-  ["tiny-voca-worker", "M2"],
-  ["worker", ""],
-] as const) {
+for (const worker of ["tiny-voca-worker", "worker"]) {
   test(`the ${worker} reads a message posted when it starts`, async ({ page, context }) => {
     // Held: the request never gets an answer.
     await context.route("https://huggingface.co/**", () => undefined);
     await page.goto("/");
     const answer: unknown = await page.evaluate(
-      async ({ url, name }) =>
+      async (url) =>
         new Promise((resolve) => {
-          const made = new Worker(url, { type: "module", name });
+          const made = new Worker(url, { type: "module" });
           // Only the error of the listener: the Kokoro worker's load also fails (no WebGPU).
           made.addEventListener("error", (event) => {
             if (event.message.includes("destructure")) resolve(event.message);
@@ -43,7 +40,7 @@ for (const [worker, voice] of [
             resolve("no answer");
           }, 60_000);
         }),
-      { url: asset(worker), name: voice },
+      asset(worker),
     );
     // The listener destructures the request (`const { id, text, speed } = event.data`).
     expect(answer).toMatch(/destructure.*null/);
