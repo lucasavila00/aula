@@ -433,9 +433,9 @@ export async function bundle(
   file: string,
 ): Promise<boolean> {
   if (!file.endsWith(".zip")) throw new Error(`the zip path must end in .zip: ${file}`);
-  const at = folderOf(project);
-  const root = path.parse(at).root;
-  const folder = path.relative(root, at).split(path.sep).join("/");
+  const home = folderOf(project);
+  const root = path.parse(home).root;
+  const folder = path.relative(root, home).split(path.sep).join("/");
   const esbuild = await import("esbuild-wasm");
   const files = await projectFiles(capabilities, esbuild, root, folder).finally(() => esbuild.stop());
   const entries: Record<string, Uint8Array> = {};

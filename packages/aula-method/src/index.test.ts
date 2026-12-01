@@ -28,7 +28,10 @@ const theme: m.Theme = {
 /** The diagnostics of `check` on a one-chapter project: it reads the chapter, then runs its code
  * on the estimated narration, where the paragraph checks run. Each is
  * `<severity> line <n>: <message>`. `exists` says which paths are files. */
-function diagnostics(chapter: ReturnType<typeof defineChapter>, exists = (_: string) => true): string[] {
+function diagnostics(
+  chapter: ReturnType<typeof defineChapter>,
+  exists: (path: string) => boolean = () => true,
+): string[] {
   const project = defineProject({ title: "A project", theme, chapters: [chapter] });
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
