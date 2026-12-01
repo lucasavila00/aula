@@ -144,7 +144,7 @@ export default defineChapter({
         sources: [RUNNER, PROJECT, "docs/agents/getting-started.md"],
       }),
       say`A project module lists its chapters in order.`,
-      show`the code panel and the video frame leave; three small chapter tiles stack inside a grey project box`((s) => {
+      show`the code panel, the video frame and the engine box leave; three small chapter tiles stack inside a grey project box`((s) => {
         s.play(...[panel, panelName, video, videoName, toVideo, rust.group].map((x) => m.FadeOut(x)), { runTime: 0.6 });
         s.play(
           m.Create(project.frame),
