@@ -46,7 +46,7 @@ const COL_SCALE = 0.85;
 const CORE: m.Point = [0.3, 0.9];
 const THROUGH = 8.9;
 
-/** The time line of the estimated clock. */
+/** The time line of the predicted clock. */
 const LINE_Y = -1.5;
 const LINE_X0 = -5.6;
 const LINE_X1 = 2.8;
@@ -179,7 +179,7 @@ export default defineChapter({
     const line = timeLine(LINE_X0, LINE_X1, LINE_Y);
     const tickXs = Array.from({ length: TICKS }, (_, i) => TICK_X0 + i * TICK_STEP);
     const ticks = tickXs.map((x) => kit.aula.tick(x, LINE_Y, 0.2).setStroke(GREY, { width: 2.5 }));
-    const pace = label("17 chars/s", GREY, 18).moveTo([LINE_X0 + 0.7, LINE_Y + 0.55]);
+    const pace = label("predicted", GREY, 18).moveTo([LINE_X0 + 0.7, LINE_Y + 0.55]);
     const says = column.tiles.filter((t) => t.kind === "say");
     const sockets = column.tiles.flatMap((t) => (t.socket === undefined ? [] : [t.socket]));
     /** The first tick of each say: its show starts there. */
@@ -297,13 +297,13 @@ export default defineChapter({
         },
       ),
 
-      paragraph`aula check runs the chapters with every check and draws no frames, on a clock estimated from the text.`(
+      paragraph`aula check runs the chapters with every check and draws no frames, on a clock that Kokoro predicts with no audio.`(
         {
           sources: [
             "packages/aula-cli-src/src/commands.ts",
             "packages/aula/src/run.ts",
             "docs/agents/narration.md",
-            "crates/aula-project/src/narration.rs",
+            "packages/aula-narration/src/predict.ts",
             "docs/agents/chapters.md",
           ],
         },
@@ -311,10 +311,12 @@ export default defineChapter({
       say`Now the agent runs aula check. It runs each chapter on the engine with every check, and draws no frames. An open move only holds the picture.`,
       show`the row column slides into the violet engine box tile by tile, and the empty sockets pass through as they are`(
         (s) => {
-          s.play(...[mech1, src1, mech2, src2].map((t) => m.FadeOut(t, { shift: m.mul(m.UP, 0.4) })), {
-            runTime: 0.6,
-          });
-          s.play(m.FadeIn(engine.group), { runTime: 0.6 });
+          // The tags leave while the engine comes in: the say after this one starts on time.
+          s.play(
+            ...[mech1, src1, mech2, src2].map((t) => m.FadeOut(t, { shift: m.mul(m.UP, 0.4) })),
+            m.FadeIn(engine.group),
+            { runTime: 0.6 },
+          );
           // Single file: each tile goes right to the lane before the box, along it to the line of
           // the box, through the box, then along the lane after it back to its height.
           const paths = tiles.map((t) => {
@@ -345,8 +347,8 @@ export default defineChapter({
           );
         },
       ),
-      say`There is no narration. Check estimates the word times from the text: about seventeen characters a second, with the pauses of the narration.`,
-      show`a time line draws under the engine box; the word lines of each teal say tile travel back through the engine and land on the line as grey word ticks, at an even pace`(
+      say`There is no audio. Kokoro predicts how long each sound lasts, and check gets the word times from these durations, with the pauses of the narration.`,
+      show`a time line draws under the engine box; the word lines of each teal say tile travel back through the engine and land on the line as grey word ticks`(
         (s) => {
           s.wait(0.3);
           s.play(m.Create(line), m.FadeIn(pace), { runTime: 0.8 });

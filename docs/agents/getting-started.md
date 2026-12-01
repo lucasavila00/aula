@@ -100,7 +100,7 @@ Refer to [Chapters](./chapters.md) for each call, and to [RULES.md](../../packag
 pnpm aula check first-video-draft
 ```
 
-`check` runs every check that draws no frames. It needs no narration: it estimates the timings from the text. An open move runs as a hold, so it is not a problem. `check` prints each problem as a diagnostic, then the number of open moves and the narration length. Refer to [CLI](./cli.md#diagnostics).
+`check` runs every check that draws no frames. It needs no narration: Kokoro's duration predictor gives the word times, with no audio. The first run downloads the predictor (56 MB). An open move runs as a hold, so it is not a problem. `check` prints each problem as a diagnostic, then the number of open moves and the narration length. Refer to [CLI](./cli.md#diagnostics).
 
 ```bash
 pnpm aula script first-video-draft
@@ -127,7 +127,7 @@ pnpm aula check first-video 01-double-the-side
 pnpm aula preview first-video /tmp/preview 01-double-the-side
 ```
 
-`check` and `preview` use the word times that aula estimates from the text: they do not narrate. `preview` writes PNG pictures of the chapter into `/tmp/preview/01-double-the-side/`: one still for each move, one frame each 0.5 seconds, and contact sheets. `01-double-the-side:22` draws only the paragraph that holds line 22. Refer to [CLI](./cli.md#preview).
+`check` and `preview` use the predicted word times: they do not narrate. `preview` writes PNG pictures of the chapter into `/tmp/preview/01-double-the-side/`: one still for each move, one frame each 0.5 seconds, and contact sheets. `01-double-the-side:22` draws only the paragraph that holds line 22. Refer to [CLI](./cli.md#preview).
 
 ## Give the video to the person
 

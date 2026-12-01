@@ -6,5 +6,6 @@ export * from "./kokoro.ts";
 export * from "./model.ts";
 export * from "./narrator.ts";
 export * from "./phonemize.ts";
+export * from "./predict.ts";
 export * from "./script.ts";
 export type * from "./speak.ts";

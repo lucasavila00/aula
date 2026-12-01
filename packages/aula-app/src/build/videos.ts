@@ -5,10 +5,10 @@
 // edits show), then narrates one cue at a time, in the order of a queue of chapters: from the
 // start, or, after a seek into a chapter not built yet, from that chapter on, then the gaps
 // before it. A seek can change the chapter between two cues. Until a chapter is narrated, its
-// length is the engine's estimate from the script, so the timeline spans the whole video from
-// the start. While it is narrated, its length is the longer of the estimate and the narrated
-// part with the estimate of its other cues, so a partial chapter always ends after its
-// narrated end. Once it is complete, its length is the narrated length.
+// length is the narrator's clock (`time`: for Kokoro, its duration predictor), so the timeline
+// spans the whole video from the start. While it is narrated, its length is the longer of the
+// clock and the narrated part with the clock of its other cues, so a partial chapter always
+// ends after its narrated end. Once it is complete, its length is the narrated length.
 //
 // After a cue, the build joins the chapter's narrated cues and draws the chapter again against
 // them (a prefix: the frames up to the narrated end are those of the whole chapter), and
@@ -29,7 +29,15 @@
 import type { Capabilities, Capability } from "@beff/diy";
 import type { Either } from "@beff/aula/errors";
 import type { Diagnostic } from "@beff/aula/text";
-import { joinChapter, type NarratedChapter, type ScriptCue, type Speech } from "@beff/aula-narration";
+import {
+  joinChapter,
+  type NarratedChapter,
+  type ScriptCue,
+  type Speech,
+  timeChapter,
+  type Timing,
+} from "@beff/aula-narration";
+import type { Narration } from "@beff/aula/text";
 
 import type { BuildLike, BuildWatcher, LottieAnimation, NarratorCapability } from "../capabilities.ts";
 import type { BuildState, BuiltChapter, TimelineChapter } from "../types.ts";
@@ -54,7 +62,7 @@ export type BuildCapabilities = Capabilities<NarratorCapability | SpeechStoreCap
 interface Published {
   cues: string[];
   seconds: number;
-  /** The estimated seconds of the cues that are not narrated yet. */
+  /** The seconds of the cues that are not narrated yet, on the narrator's clock. */
   rest: number;
   complete: boolean;
 }
@@ -62,7 +70,7 @@ interface Published {
 /** One build, with its queue: what the player sees of it. */
 class Build {
   titles: string[] = [];
-  /** Each chapter's estimated seconds. */
+  /** Each chapter's seconds on the narrator's clock. */
   estimates: number[] = [];
   /** Each chapter's published files. */
   files: (BuiltChapter | undefined)[] = [];
@@ -101,8 +109,8 @@ class Build {
     this.watcher?.changed(this.state());
   }
 
-  /** Chapter `index`'s seconds on the timeline: the estimate until its narration with the
-   * estimate of its other cues is longer, and the narration once it is complete. */
+  /** Chapter `index`'s seconds on the timeline: the clock until its narration with the clock
+   * of its other cues is longer, and the narration once it is complete. */
   duration(index: number): number {
     const estimate = this.estimates[index] ?? 0;
     const published = this.published[index];
@@ -208,6 +216,23 @@ export function localVideos(capabilities: BuildCapabilities): {
   refresh(): void;
 } {
   const builds = new Map<string, Build>();
+  /** The clock of each cue that the narrator timed, by its narrator, text and speed. */
+  const timed = new Map<string, Timing>();
+  /** The narration of each chapter of `script` on the narrator's clock, with no audio. */
+  const clock = async (script: readonly ScriptCue[][]): Promise<Narration[]> => {
+    const narrations: Narration[] = [];
+    for (const cues of script) {
+      const timings: Timing[] = [];
+      for (const cue of cues) {
+        const key = JSON.stringify([capabilities.narrator.id, cue.text, cue.speed]);
+        const timing = timed.get(key) ?? (await capabilities.narrator.time(cue.text, cue.speed));
+        timed.set(key, timing);
+        timings.push(timing);
+      }
+      narrations.push(timeChapter(cues, timings));
+    }
+    return narrations;
+  };
   let narrator = "";
   capabilities.narrator.onStatus((status) => {
     narrator = status;
@@ -224,7 +249,8 @@ export function localVideos(capabilities: BuildCapabilities): {
     if (!project) throw new Error(`the workspace has no project ${name}`);
     const read = project.script();
     if (read._tag === "Left") return read;
-    const { script, estimates } = read.right;
+    const { script } = read.right;
+    const estimates = await clock(script);
     build.titles = project.titles;
     build.estimates = estimates.map((e) => e.endFrame / e.sampleRate);
     if (build.files.length !== project.chapters) {
@@ -244,7 +270,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     ): Either<Diagnostic[], void> => {
       const narrated = joinChapter(cues, speeches);
       const complete = speeches.length === cues.length;
-      // The estimate of the cues that are not narrated: from the start of the next one to the
+      // The clock of the cues that are not narrated: from the start of the next one to the
       // chapter's end, and more than 0, so a partial chapter ends after its narrated end.
       const estimate = estimates[index];
       const next = estimate?.cues[speeches.length];

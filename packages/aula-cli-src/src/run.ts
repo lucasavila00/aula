@@ -5,7 +5,14 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import type { ProjectDefinition } from "@beff/aula";
-import type { EnvCapability, FsCapability, LocksCapability, LogCapability, RenderCapability } from "./capabilities.ts";
+import type {
+  EnvCapability,
+  FsCapability,
+  LocksCapability,
+  LogCapability,
+  NarratorCapability,
+  RenderCapability,
+} from "./capabilities.ts";
 import * as commands from "./commands.ts";
 import { wrongArgument } from "./problems.ts";
 
@@ -100,7 +107,9 @@ export function folderArgs(cwd: string, command: string, args: Args): { folder: 
  * `rest` after its folder; resolves true when it found no error. `web` is cli.ts's. `cwd` is the
  * working directory of the command line: paths are relative to it. */
 export async function run(
-  capabilities: Capabilities<EnvCapability | FsCapability | LocksCapability | LogCapability | RenderCapability>,
+  capabilities: Capabilities<
+    EnvCapability | FsCapability | LocksCapability | LogCapability | NarratorCapability | RenderCapability
+  >,
   cwd: string,
   command: string,
   project: ProjectDefinition,

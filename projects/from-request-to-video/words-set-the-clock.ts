@@ -34,7 +34,7 @@ const SPAN_Y = LINE_Y + 1.0;
 /** The stretch of the segment when the words change. */
 const STRETCH = 1.35;
 const stretched = (x: number): number => SEG_X0 + (x - SEG_X0) * STRETCH;
-/** How far each estimated tick is from its real tick (schematic). */
+/** How far each predicted tick is from its real tick (schematic). */
 const ESTIMATE = [0.12, -0.1, 0.16, -0.14, 0.08, -0.3, -0.12, 0.1, -0.16];
 const EST_Y = LINE_Y + SEG_H + 0.1;
 /** The amber blocks of the check row stand above the grey ticks. */
@@ -217,13 +217,17 @@ export default defineChapter({
         },
       ),
 
-      paragraph`check, timeline and preview time the video on the estimated clock and the browser on the real one, so the pacing of check is approximate.`(
+      paragraph`check, timeline and preview time the video on the predicted clock and the browser on the real one, so a move very near a limit can change when the audio plays.`(
         {
-          sources: ["packages/aula-method/SKILL.md", "docs/agents/narration.md"],
+          sources: [
+            "packages/aula-method/SKILL.md",
+            "docs/agents/narration.md",
+            "packages/aula-narration/src/predict.ts",
+          ],
         },
       ),
-      say`Check, timeline and preview use the estimated word times. The browser uses the real ones.`,
-      show`a row of grey estimated ticks drops in just above the white ticks, each one near its white tick; a blue check box is joined to the grey row and a blue browser window to the white row`(
+      say`Check, timeline and preview use the word times that Kokoro predicts, with no audio. The browser uses the real ones.`,
+      show`a row of grey predicted ticks drops in just above the white ticks, each one near its white tick; a blue check box is joined to the grey row and a blue browser window to the white row`(
         (s) => {
           s.play(
             m.LaggedStart(...estimated.map((t) => m.FadeIn(t, { shift: m.mul(m.DOWN, 0.4) })), { lagRatio: 0.12 }),
@@ -247,7 +251,7 @@ export default defineChapter({
           );
         },
       ),
-      say`So the pacing rules of check are approximate. The person sees real pacing problems when they watch.`,
+      say`The two clocks are usually a few hundredths of a second apart. So only a move very near a limit can change when the person watches.`,
       show`the say spans leave; the two amber move blocks hang again above from their grey ticks, and the gap between the two move starts is marked on the check row and on the browser row: the check gap is a little shorter`(
         (s) => {
           s.play(...spans.map((sp) => m.FadeOut(sp)), { runTime: 0.5 });

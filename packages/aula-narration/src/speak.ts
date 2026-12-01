@@ -1,7 +1,7 @@
-// The narration route of `aula web` (`POST /speak`): the web app calls it in both of its builds,
-// and the aula command answers it.
+// The narration routes of `aula web` (`POST /speak` and `POST /time`): the web app calls them,
+// and the aula command answers them.
 
-/** `POST /speak`: the text to speak, and its speed (1 is normal; headings use 0.9). */
+/** `POST /speak` and `POST /time`: the text, and its speed (1 is normal; headings use 0.9). */
 export interface SpeakRequest {
   text: string;
   speed: number;
@@ -21,5 +21,13 @@ interface SpeechWord {
 export interface SpeakAnswer {
   sample_rate: number;
   samples: string;
+  words: SpeechWord[];
+}
+
+/** The answer of `POST /time`: the clock of the text with no audio (Kokoro's duration
+ * predictor): its length in samples at `sample_rate`, and each word's time. */
+export interface TimeAnswer {
+  sample_rate: number;
+  samples: number;
   words: SpeechWord[];
 }

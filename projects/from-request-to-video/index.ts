@@ -16,7 +16,7 @@ Recurring objects:
 - The layer stack: three grey slabs, core at the bottom, framework in the middle, project on top.
 - The row column: a chapter's rows as a stack of tiles, in time order. A paragraph row is a thin grey bar, a say row is a teal tile with short teal lines for its words, a show row is an amber tile with a socket at its right. A move function is an amber plug in the socket. An empty socket is an open move.
 - The engine: one violet box.
-- The time line: a horizontal line. A green segment is narration audio, a short white tick is the start of a word. A grey tick is an estimated word start.
+- The time line: a horizontal line. A green segment is narration audio, a short white tick is the start of a word. A grey tick is a predicted word start.
 - The browser window: a blue window with a play bar of chapter blocks. A grey block is not built yet; green fills a block in steps, one paragraph at a time, as it is narrated and built.
 - A finding: a small red mark that travels from a reviewer to the tile or still that it is about.
 - Code panels: m.Code excerpts of the real files, a few lines each.
