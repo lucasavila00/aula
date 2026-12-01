@@ -63,7 +63,8 @@ For each chapter, it writes the folder `<folder>/<chapter>/`, or `<folder>/<chap
 | `moves.md` | Each move: its line, its second, its note and its still. |
 | `stills/L0131.png` | One still for each move, at its end state: the last frame before the next move starts, or before the end of the chapter. The name is the line of the move in the chapter module. |
 | `stills/sheet-00.jpg` | Contact sheets (3 × 3) of the stills. |
-| `motion/sheet-00.jpg` | Contact sheets (4 × 4) of one frame every 0.5 seconds. |
+| `motion/t012.5s.png` | One frame every 0.5 seconds. The name is the second of the chapter. Open one at full size when a sheet is too small to read. |
+| `motion/sheet-00.jpg` | Contact sheets (4 × 4) of these frames. |
 
 Give the chapter folders to a reviewer, with the output of `script` and `timeline`. Refer to the picture review of [REVIEW.md](../../packages/aula-method/REVIEW.md#the-picture-review).
 
@@ -104,7 +105,7 @@ To edit a zip that you get, unzip it and open the folder: `aula web`, or the fol
 ## script and timeline
 
 - `script` prints the narration as Markdown for people to read, with the chapter line of each heading and paragraph. No tool reads this Markdown.
-- `timeline` prints the storyboard header, then for each chapter (all, or the given chapters) its file and its metaphor, and each paragraph with its notes, each `say` and each move, with its line, its second and its note.. The seconds are on the estimated clock, as in `check`.
+- `timeline` prints the storyboard header, then for each chapter (all, or the given chapters) its file and its metaphor, and each paragraph with its notes, each `say` and each move, with its line, its second and its note. The seconds are on the estimated clock, as in `check`.
 
 ## Files
 

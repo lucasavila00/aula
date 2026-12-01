@@ -92,14 +92,14 @@ Follow [The text review](REVIEW.md#the-text-review). **Exit**: `PASS`, or findin
 
 ## Step 5: animate
 
-**Role**: one animator for each chapter, in parallel. **Reads**: this step, its chapter module, `aula timeline <project> <chapter>`, the storyboard header, RULES.md (Pictures), the project guide and the kit, the timing rules ([Timing on spoken words](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#timing-on-spoken-words) and [Run times](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md#run-times)), and the type declarations of `@beff/aula`. `grep -r` the package folder in the `node_modules` of the workspace (`node_modules/@beff/aula/`, also when it is a link) for the names and signatures: `engine.d.ts` has the mobjects, the animations and the scene `s`, and `manim.d.ts` lists the names of `m`. In a link to a source checkout of aula, they are `src/engine.ts` and `src/manim.ts`. Do not read all of the Chapters and API pages. **Edits**: the function of each open move of its chapter.
+**Role**: one animator for each chapter, in parallel. A chapter starts when the text review gives no finding on it, also when other chapters are still in step 3. Do not animate a paragraph before its text passes: a finding on it deletes the functions. **Reads**: this step, its chapter module, `aula timeline <project> <chapter>`, the storyboard header, RULES.md (Pictures), the project guide and the kit, the timing rules ([Timing on spoken words](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#timing-on-spoken-words) and [Run times](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md#run-times)), and the type declarations of `@beff/aula`. `grep -r` the package folder in the `node_modules` of the workspace (`node_modules/@beff/aula/`, also when it is a link) for the names and signatures: `engine.d.ts` has the mobjects, the animations and the scene `s`, and `manim.d.ts` lists the names of `m`. In a link to a source checkout of aula, they are `src/engine.ts` and `src/manim.ts`. Do not read all of the Chapters and API pages. **Edits**: the function of each open move of its chapter.
 
 Before the animators start, the coordinator makes one function for each recurring object of the storyboard header, in a module of the project or in the kit. Each chapter, and the recap, draws the object with that function, so that it looks the same in each chapter (Storyboards 5). An animator does not draw a recurring object again in its own way.
 
 1. Give each ``show`note` `` its function: ``show`note`((s) => { … })``. The function makes the picture that the note says, and nothing more.
 2. The frame is approximately 14.2 units wide and 8 units high, with the origin at the center. The chapter heading docks at the top left: keep the picture below it. Objects for the whole chapter go before the `return [` of `rows`. An object that one move makes and a later move uses is a `let` before `return [`.
 3. To start a move on a later word, split its `say` at that word into two adjacent `say` rows. Do not change the words or the notes. If a note cannot be drawn, stop and report it (refer to [Where a finding goes](#where-a-finding-goes)).
-4. Run `aula check <project> <chapter>` and fix each finding. Its line gives the open moves of your chapter only.
+4. Run `tsc --noEmit`, then `aula check <project> <chapter>`, and fix each finding. `tsc` finds a name that `m` or a mobject does not have. `aula check` gives only `… is not a function` for it. The line of `check` gives the open moves of your chapter only.
 5. Run `aula preview <project> <folder> <chapter>:<line>` for one paragraph, or `<chapter>` for the chapter. Look at the stills and the contact sheets yourself before you report.
 
 **Exit**: no open move and no findings in the chapter, and the animator looked at its sheets. Then step 6 for that chapter, also when other animators did not finish.
@@ -110,11 +110,11 @@ Before the animators start, the coordinator makes one function for each recurrin
 
 Follow [The picture review](REVIEW.md#the-picture-review). **Exit**: no blocking finding. Each finding is blocking or polish. A finding that adds an object or changes what a move shows is blocking, also when it is small. With blocking findings, go to step 7. Then go to step 8 for that chapter.
 
-When each chapter passed this step, one more new reviewer reviews the whole video, only for what crosses chapters (refer to [The picture review](REVIEW.md#the-picture-review)). Polish does not wait for it. A blocking finding goes to step 7 for its chapter.
+When each chapter passed this step, one more new reviewer reviews the whole video, only for what crosses chapters (refer to [The picture review](REVIEW.md#the-picture-review)). Polish does not wait for it. A blocking finding goes to step 7 for its chapter, and a polish finding to step 8 for its chapter.
 
 ## Step 7: apply the picture findings
 
-**Role**: the animator of the chapter. As in step 5. When a finding adds an object or changes what a move shows, change the note of that move in the same edit, so that the note says what the picture shows. Do not change the narration. When no word of the narration changes, step 2 does not run again. **Exit**: step 6 again, for the changed chapters only.
+**Role**: the animator of the chapter. As in step 5. When a finding adds an object or changes what a move shows, change the note of that move in the same edit, so that the note says what the picture shows. Do not change the narration. When no word of the narration changes, step 2 does not run again. **Exit**: step 6 again, for the changed chapters only, with the [later-round brief](#briefs).
 
 ## Step 8: polish
 
@@ -148,7 +148,9 @@ Copy the brief of the role. Put the names in place of `<project>`, `<chapter>`, 
 
 **Picture reviewer** (step 6):
 
-> You review the pictures of chapter `<chapter>` of the aula video `<project>`. You edit nothing. Read REVIEW.md and RULES.md. Run `aula preview <project> <folder> <chapter>`. Look at its contact sheets first, with no narration. Then read `moves.md` and `aula timeline <project> <chapter>`. Follow "The picture review" of REVIEW.md. Give no blocking finding, or the findings, each blocking or polish.
+> You review the pictures of chapter `<chapter>` of the aula video `<project>`. You edit nothing. Read REVIEW.md and RULES.md. Run `aula preview <project> <folder> <chapter>`. Look at its contact sheets first, with no narration. Then read `moves.md` and `aula timeline <project> <chapter>`. Do not open the chapter modules. Follow "The picture review" of REVIEW.md. Give no blocking finding, or the findings, each blocking or polish.
+
+**Picture reviewer, later round** (step 6 again): the same brief, and add: "The blocking findings of the earlier round are: `<findings>`. Say for each if it is fixed."
 
 For the review of the whole video, use the same brief with "the whole video" in place of the chapter, `aula preview <project> <folder>` and `aula timeline <project>`. It follows "The whole video" in REVIEW.md.
 
@@ -205,13 +207,14 @@ The project's kit can add checks in code: its `paragraph` calls ``paragraph`…`
 
 ## Set up a workspace
 
-aula needs Node 24 or later and ffmpeg on the `PATH`. On Apple Silicon, the narration also needs [uv](https://docs.astral.sh/uv/) and Python 3.11 or later. aula does not install these tools. Install the packages with the package manager of the workspace, for example `pnpm add @beff/aula @beff/aula-cli @beff/aula-method`.
+aula needs Node 24 or later and ffmpeg on the `PATH`. On Apple Silicon, the narration also needs [uv](https://docs.astral.sh/uv/) and Python 3.11 or later. aula does not install these tools. Install the packages with the package manager of the workspace, for example `pnpm add @beff/aula @beff/aula-cli @beff/aula-method` and `pnpm add -D typescript @types/node`.
 
 A workspace has these files:
 
 | File | Contents |
 | --- | --- |
 | `package.json` | An `aula` field: `{ "entry": "./index.ts", "theme": "./theme.ts" }`. Each value is a module specifier, resolved from the workspace root: a relative path or a package name. |
+| `tsconfig.json` | `{ "compilerOptions": { "module": "nodenext", "target": "es2024", "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "types": ["node"] } }`. Relative imports end in `.ts`. |
 | `index.ts` | The entry module. Its default export is the list of the projects, in order. Start with `export default []`, so that `aula check` runs. Add each new project to it. |
 | `theme.ts` | Exports `theme` (type `m.Theme`): `background`, `heading`, `accent` and `docked` (colours, `"#RRGGBB"`), and `headingSize`, `kickerSize`, `dockedSize` and `numberSize` (text sizes, for example 52, 20, 24 and 16). A project with a kit uses the kit's theme. |
 | `projects/<slug>/index.ts` | The project module: `export default defineProject({ title, storyboard, chapters })`. |
