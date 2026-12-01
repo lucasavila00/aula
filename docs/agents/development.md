@@ -144,7 +144,11 @@ uv run --no-project --with onnx==1.19.1 python -c 'import onnx.utils, sys; onnx.
 The model call of the CLI (`createKokoro` of `@beff/aula-narration/node`; the CLI's `src/kokoro.ts` gives it its effects). The entry file picks the backend:
 
 - On Apple Silicon, MLX runs it on the GPU. `packages/aula-cli-src/narration/kokoro_mlx.py` (a uv project with a lock file, `mlx-audio`, pinned weights revision) takes the phonemes and the style on stdin and gives the audio and the durations on stdout. The CLI starts it with `uv run --locked` on the first text and keeps it open. `mlxProtocol` of `@beff/aula-narration/node` writes the requests and reads the answers.
-- Elsewhere, onnxruntime-node runs it in the CLI process, on the CPU provider, with four threads. This is the reproducible reference.
+- Elsewhere, onnxruntime-node runs it in the CLI process, on the CPU provider, with four threads. It gives the same audio on each run on one machine.
+
+tiny-voca also runs in Node: `createTinyVoca` of `@beff/aula-narration/node` (onnxruntime-node, one thread, and dizione), with its own `time` and `speak`. The commands use Kokoro.
+
+`packages/dev-scripts/same-times.test.ts` checks that every backend of one narrator gives the same word times, for the backends that CI can run: tiny-voca on onnxruntime-node and on ONNX Runtime Web (WebAssembly, `packages/aula-app/src/narrator/tiny-voca-wasm.ts`, in Node), and Kokoro's duration predictor against the durations of the full model (`kokoroClocks`). `pnpm test` runs it with the reproducibility test, under the heavy lock.
 
 On the example video (6.1 minutes of audio, Apple A18 Pro), MLX takes 65 seconds and the CPU takes 394 seconds. Refer to [#71](https://github.com/lucasavila00/aula/issues/71). The web app's WebGPU narrator runs the same ONNX file in the browser.
 
@@ -204,7 +208,7 @@ The tiny-voca narrators (the default of the Pages build) have their own pipeline
 - `packages/dizione`: the text front end, dizione in plain JavaScript, copied from tiny-voca (Apache-2.0, `NOTICE`). Its data is `phonemizer.gguf` (2.5 MB, committed): the tables, the dictionary and the letter-to-sound model of the GGUF file `gguf/tiny-voca-js.gguf` of the model repository, without the weights of the speech model. `tables.ts` pins the source file and the SHA-256 of the extraction. `pnpm phonemizer-tables` (`packages/dev-scripts/phonemizer-tables.ts`) writes it again. `packages/dev-scripts/phonemizer-tables.test.ts` checks that the committed file is the extraction of the source, and that dizione gives the same phonemes from both for each cue of `projects/`.
 - `packages/aula-app/src/narrator/tiny-voca-worker.ts`: the worker. ONNX Runtime Web runs the ONNX export on WebAssembly, with one thread, or four in a cross-origin isolated page. The page checks no hash: the URLs are pinned and come over HTTPS. The CLI checks the SHA-256 of its cached files.
 
-The model gives the length of each token only with the audio, so its `time` is `speak` without the samples. It makes its own noise, so two runs give a little different audio, but the same word times. `check` does not use it.
+The model gives the length of each token only with the audio, so its `time` is `speak` without the samples (`tinyVocaNarrator`). It makes its own noise, so two runs give a little different audio, but the same word times.
 
 The routes of `aula web` (each `GET` route also answers `HEAD`):
 
