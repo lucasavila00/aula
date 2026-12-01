@@ -576,3 +576,106 @@ test("Vector.coordinateLabel and TipableVMobject", () => {
   expect([empty.hasPoints(), empty.getDefaultTipLength()]).toEqual([false, 0.2]);
   expect(() => empty.getTip()).toThrowErrorMatchingInlineSnapshot(`[AulaError: getTip: the Mobject has no tip]`);
 });
+
+/** The point count and the first `n` points, rounded to 6 decimals. */
+function points(mob: m.Mobject, n = 1): string {
+  const ps = mob.getPoints();
+  const f = (x: number): string => String(Math.round(x * 1e6) / 1e6 + 0);
+  const shown = ps.slice(0, n).map((p) => `[${p.map(f).join(", ")}]`);
+  return `${String(ps.length)}: ${shown.join(" ")}`;
+}
+
+test("the arcs have Manim CE 0.22.1's points (#264)", () => {
+  expect({
+    Circle: points(m.Circle({ radius: 1 }), 4),
+    Ellipse: points(m.Ellipse({ width: 2, height: 1 }), 4),
+    Dot: points(m.Dot(m.ORIGIN, { radius: 0.08 }), 4),
+    AnnotationDot: points(m.AnnotationDot(), 2),
+    AnnularSector: points(m.AnnularSector()),
+    Sector: points(m.Sector()),
+    VectorizedPoint: points(m.VectorizedPoint()),
+  }).toMatchInlineSnapshot(`
+    {
+      "AnnotationDot": "32: [0.104, 0] [0.104, 0.027583]",
+      "AnnularSector": "72: [1, 0]",
+      "Circle": "32: [1, 0] [1, 0.265216] [0.894643, 0.51957] [0.707107, 0.707107]",
+      "Dot": "32: [0.08, 0] [0.08, 0.021217] [0.071571, 0.041566] [0.056569, 0.056569]",
+      "Ellipse": "32: [1, 0] [1, 0.132608] [0.894643, 0.259785] [0.707107, 0.353553]",
+      "Sector": "72: [0, 0]",
+      "VectorizedPoint": "1: [0, 0]",
+    }
+  `);
+});
+
+test("DoubleArrow sets its stroke width from the shaft between its tips, as Manim CE", () => {
+  const plain = m.DoubleArrow();
+  const bent = m.DoubleArrow(m.LEFT, m.RIGHT, { tipShapeStart: m.StealthTip });
+  expect([points(plain), plain.getStrokeWidth(), bent.getStrokeWidth() < 6]).toMatchInlineSnapshot(`
+    [
+      "4: [-0.4, 0]",
+      4,
+      true,
+    ]
+  `);
+});
+
+test("the default colours are Manim CE's", () => {
+  const colors = (mob: m.Mobject): string => `${mob.getStrokeColor()} ${mob.getFillColor()}`;
+  expect({
+    Circle: colors(m.Circle()),
+    Ellipse: colors(m.Ellipse()),
+    Polygon: colors(m.Polygon([0, 0], [1, 0], [0, 1])),
+    Polygram: colors(m.Polygram([[0, 0], [1, 0], [0, 1]])),
+    RegularPolygram: colors(m.RegularPolygram(5)),
+    RegularPolygon: colors(m.RegularPolygon(6)),
+    Triangle: colors(m.Triangle()),
+    Star: colors(m.Star()),
+    ConvexHull: colors(m.ConvexHull([0, 0], [1, 0], [0, 1])),
+    ArrowTriangleTip: colors(m.ArrowTriangleTip()),
+    ArrowCircleTip: colors(m.ArrowCircleTip()),
+    Square: colors(m.Square()),
+    Arc: colors(m.Arc()),
+    Line: colors(m.Line()),
+    Dot: colors(m.Dot()),
+    ArrowTip: colors(m.Arrow().getTip()),
+  }).toMatchInlineSnapshot(`
+    {
+      "Arc": "#FFFFFF #FFFFFF",
+      "ArrowCircleTip": "#FC6255 #FC6255",
+      "ArrowTip": "#FFFFFF #FFFFFF",
+      "ArrowTriangleTip": "#58C4DD #58C4DD",
+      "Circle": "#FC6255 #FC6255",
+      "ConvexHull": "#58C4DD #58C4DD",
+      "Dot": "#FFFFFF #FFFFFF",
+      "Ellipse": "#FC6255 #FC6255",
+      "Line": "#FFFFFF #FFFFFF",
+      "Polygon": "#58C4DD #58C4DD",
+      "Polygram": "#58C4DD #58C4DD",
+      "RegularPolygon": "#58C4DD #58C4DD",
+      "RegularPolygram": "#58C4DD #58C4DD",
+      "Square": "#FFFFFF #FFFFFF",
+      "Star": "#58C4DD #58C4DD",
+      "Triangle": "#58C4DD #58C4DD",
+    }
+  `);
+});
+
+test("CurvedDoubleArrow turns its end tip with the path, as Manim CE", () => {
+  const arrow = m.CurvedDoubleArrow([-1, 0], [1, 0]);
+  const tip = arrow.getTip();
+  const path = arrow.getPoints();
+  const last = path.at(-1) ?? m.ORIGIN;
+  const towardsTip = m.sub(tip.tipPoint, tip.base);
+  const along = m.sub(last, path.at(-2) ?? last);
+  const cross = towardsTip[0] * along[1] - towardsTip[1] * along[0];
+  expect(r([tip.tipPoint, m.norm(m.sub(tip.base, last)), cross])).toMatchInlineSnapshot(`
+    [
+      [
+        1,
+        0,
+      ],
+      0,
+      0,
+    ]
+  `);
+});

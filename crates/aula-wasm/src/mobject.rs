@@ -651,7 +651,7 @@ impl GuestMobject for MobjectRes {
         self.m().set_points(&ps).map(|_| ()).ok_or_else(|| {
             err(
                 format!(
-                    "{l}: points must have four points for each curve (a multiple of 4); got {}",
+                    "{l}: points must be one point or four points for each curve (a multiple of 4); got {}",
                     ps.len()
                 ),
                 Some(

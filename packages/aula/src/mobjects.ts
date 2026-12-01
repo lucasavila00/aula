@@ -146,7 +146,7 @@ export class VectorizedPointMobject extends Mobject {
   }
   /** Moves the point to `newLoc` (Manim `set_location`). */
   setLocation(newLoc: Point): this {
-    return this.setPoints([newLoc, newLoc, newLoc, newLoc]);
+    return this.setPoints([newLoc]);
   }
   override copy(): VectorizedPointMobject {
     const c = new VectorizedPointMobject(raw(this).copy());

@@ -33,19 +33,43 @@ pub fn rectangle(width: f64, height: f64) -> Mob {
     polygon(&[[w, h], [-w, h], [-w, -h], [w, -h]]).named("Rectangle")
 }
 
-/// Cubic curves of a circular arc (at most a quarter turn per curve).
-fn arc_curves(centre: P, radius: f64, start: f64, angle: f64) -> (P, Vec<[P; 3]>) {
-    let pieces = ((angle.abs() / FRAC_PI_2).ceil() as usize).max(1);
-    let step = angle / pieces as f64;
+/// Manim's `Arc` default: 9 anchors, so 8 cubics.
+const ARC_COMPONENTS: usize = 9;
+
+/// Cubic curves of a circular arc, built as Manim's `Arc` builds them: `num_components`
+/// anchors evenly spaced on the unit circle, handles along the tangents, then scaled by
+/// `radius` and moved to `centre`.
+fn arc_curves(
+    centre: P,
+    radius: f64,
+    start: f64,
+    angle: f64,
+    num_components: usize,
+) -> (P, Vec<[P; 3]>) {
+    let n = num_components.max(2);
+    let step = angle / (n - 1) as f64;
     let k = 4.0 / 3.0 * (step / 4.0).tan();
-    let at = |a: f64| centre.add([radius * a.cos(), radius * a.sin()]);
-    let tangent = |a: f64| [-a.sin() * radius, a.cos() * radius];
-    let mut curves = Vec::with_capacity(pieces);
-    for i in 0..pieces {
-        let (a0, a1) = (start + step * i as f64, start + step * (i + 1) as f64);
-        curves.push([at(a0).add(tangent(a0).mul(k)), at(a1).sub(tangent(a1).mul(k)), at(a1)]);
-    }
-    (at(start), curves)
+    let unit = |i: usize| {
+        let a = if i == n - 1 { start + angle } else { start + step * i as f64 };
+        [a.cos(), a.sin()]
+    };
+    let place = |p: P| centre.add(p.mul(radius));
+    let curves = (0..n - 1)
+        .map(|i| {
+            let (a0, a1) = (unit(i), unit(i + 1));
+            let h1 = a0.add([-a0[1], a0[0]].mul(k));
+            let h2 = a1.sub([-a1[1], a1[0]].mul(k));
+            [place(h1), place(h2), place(a1)]
+        })
+        .collect();
+    (place(unit(0)), curves)
+}
+
+/// The same curves walked backwards (Manim's `reverse_points`).
+fn reversed(start: P, curves: &[[P; 3]]) -> (P, Vec<[P; 3]>) {
+    let ends: Vec<P> = std::iter::once(start).chain(curves.iter().map(|c| c[2])).collect();
+    let back = curves.iter().enumerate().rev().map(|(i, c)| [c[1], c[0], ends[i]]).collect();
+    (*ends.last().unwrap(), back)
 }
 
 /// A rectangle with rounded corners of `radius`, centred on the origin.
@@ -62,7 +86,7 @@ pub fn rounded_rectangle(width: f64, height: f64, radius: f64) -> Mob {
     let mut curves: Vec<[P; 3]> = Vec::new();
     let mut last: Option<P> = None;
     for (centre, a) in corners {
-        let (s, arc) = arc_curves(centre, r, a, FRAC_PI_2);
+        let (s, arc) = arc_curves(centre, r, a, FRAC_PI_2, 2);
         if let Some(l) = last {
             curves.push(straight(l, s));
         } else {
@@ -76,15 +100,16 @@ pub fn rounded_rectangle(width: f64, height: f64, radius: f64) -> Mob {
     shape(Path::single(Subpath { start: s0, curves, closed: true })).named("RoundedRectangle")
 }
 
-/// A circular arc (Manim `Arc`), counter-clockwise from `start_angle` by `angle`.
-pub fn arc(radius: f64, start_angle: f64, angle: f64) -> Mob {
-    let (start, curves) = arc_curves([0.0, 0.0], radius, start_angle, angle);
+/// A circular arc (Manim `Arc`), counter-clockwise from `start_angle` by `angle`, of
+/// `num_components - 1` cubics.
+pub fn arc(radius: f64, start_angle: f64, angle: f64, num_components: usize) -> Mob {
+    let (start, curves) = arc_curves([0.0, 0.0], radius, start_angle, angle, num_components);
     shape(Path::single(Subpath { start, curves, closed: false })).named("Arc")
 }
 
-/// A circle of `radius` centred on the origin, starting at angle 0.
+/// A circle of `radius` centred on the origin, starting at angle 0 (Manim `Circle`: 8 cubics).
 pub fn circle(radius: f64) -> Mob {
-    let (start, curves) = arc_curves([0.0, 0.0], radius, 0.0, TAU);
+    let (start, curves) = arc_curves([0.0, 0.0], radius, 0.0, TAU, ARC_COMPONENTS);
     shape(Path::single(Subpath { start, curves, closed: true })).named("Circle")
 }
 
@@ -105,7 +130,7 @@ pub fn line_with(start: P, end: P, buff: f64, path_arc: f64) -> Mob {
     let m = if path_arc == 0.0 {
         line(start, end)
     } else {
-        arc(1.0, 0.0, path_arc).put_start_and_end_on(start, end).named("Line")
+        arc(1.0, 0.0, path_arc, ARC_COMPONENTS).put_start_and_end_on(start, end).named("Line")
     };
     if buff > 0.0 {
         let chord = end.sub(start).norm();
@@ -323,6 +348,10 @@ pub fn double_arrow(start: P, end: P, o: ArrowOpts) -> Mob {
     let unit = e.sub(s).mul(1.0 / e.sub(s).norm().max(1e-9));
     let shaft_start = s.add(unit.mul(e.sub(base).norm()));
     a.node_mut().path = Path::polyline(&[shaft_start, base], false);
+    // Manim's `Arrow.scale` sets the width again, from the shaft between the two tips.
+    let shaft = base.sub(shaft_start).norm();
+    let width = o.stroke_width.min(o.max_stroke_width_to_length_ratio * shaft);
+    a.node_mut().style.stroke_width = width;
     let mid = s.add(e).mul(0.5);
     let back = tip.rotate_about(std::f64::consts::PI, mid);
     a.add(&back);
@@ -365,12 +394,13 @@ pub fn surrounding_rectangle(mob: &Mob, color: Color, buff: f64) -> Mob {
 /// Manim `AnnularSector(inner_radius, outer_radius, angle, start_angle)`: a filled ring
 /// piece centred on the origin (white fill, no stroke, as in Manim).
 pub fn annular_sector(inner: f64, outer: f64, angle: f64, start_angle: f64) -> Mob {
-    let (o0, mut curves) = arc_curves([0.0, 0.0], outer, start_angle, angle);
-    let (i0, inner_curves) = arc_curves([0.0, 0.0], inner, start_angle + angle, -angle);
+    let (i0, mut curves) = arc_curves([0.0, 0.0], inner, start_angle, angle, ARC_COMPONENTS);
+    let (o0, outer_curves) = arc_curves([0.0, 0.0], outer, start_angle, angle, ARC_COMPONENTS);
+    let (o1, outer_back) = reversed(o0, &outer_curves);
+    curves.push(straight(curves.last().unwrap()[2], o1));
+    curves.extend(outer_back);
     curves.push(straight(curves.last().unwrap()[2], i0));
-    curves.extend(inner_curves);
-    curves.push(straight(curves.last().unwrap()[2], o0));
-    shape(Path::single(Subpath { start: o0, curves, closed: true }))
+    shape(Path::single(Subpath { start: i0, curves, closed: true }))
         .set_fill(WHITE, 1.0)
         .set_stroke(WHITE, 0.0, 1.0)
         .named("AnnularSector")

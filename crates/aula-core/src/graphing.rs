@@ -71,16 +71,30 @@ impl Mob {
         self.clone()
     }
 
-    /// Manim's `points`: the node's own curves as `[a0, h0, h1, a1]`, one after another.
+    /// Manim's `points`: the node's own curves as `[a0, h0, h1, a1]`, one after another. A
+    /// subpath without curves is its one point (Manim's `VectorizedPoint`).
     pub fn points(&self) -> Vec<P> {
-        self.bezier_tuples().into_iter().flatten().collect()
+        let n = self.node();
+        n.path
+            .subpaths
+            .iter()
+            .flat_map(|s| {
+                if s.curves.is_empty() { vec![s.start] } else { s.tuples().flatten().collect() }
+            })
+            .collect()
     }
 
     /// Manim `set_points(points)`: the node's own path from control points, four for each
     /// curve (`[a0, h0, h1, a1]`). A curve that does not start where the last one ended
     /// starts a new subpath; a subpath that ends at its start is closed. The style stays.
-    /// None when the count is not a multiple of 4.
+    /// One point is a path of that point and no curves (Manim's `VectorizedPoint`). None
+    /// when the count is not 1 or a multiple of 4.
     pub fn set_points(&self, points: &[P]) -> Option<Mob> {
+        if let [p] = points {
+            self.node_mut().path =
+                Path::single(Subpath { start: *p, curves: vec![], closed: true });
+            return Some(self.clone());
+        }
         if !points.len().is_multiple_of(4) {
             return None;
         }

@@ -182,7 +182,7 @@ const width = m.Brace(axes.xAxis, m.DOWN).getText("time");
 
 ## Shapes and layout
 
-Every shape takes Manim's style options with its geometry options: `color` (the fill and stroke colour), then `fillColor`, `fillOpacity`, `strokeColor`, `strokeWidth` and `strokeOpacity`. A shape with no style options has a white stroke of width 4 and no fill; `Dot` and `AnnularSector` have a white fill and no stroke.
+Every shape takes Manim's style options with its geometry options: `color` (the fill and stroke colour), then `fillColor`, `fillOpacity`, `strokeColor`, `strokeWidth` and `strokeOpacity`. A shape with no style options has Manim's default style: a stroke of width 4 and no fill, white for most shapes, red for `Circle` and `Ellipse`, and blue for `Polygon`, `Polygram`, `RegularPolygon`, `RegularPolygram`, `Triangle`, `Star` and `ConvexHull`. `Dot` and `AnnularSector` have a white fill and no stroke.
 
 - `m.Line(start, end, { buff, pathArc })`: `buff` cuts a gap from both ends. `pathArc` bends the line into an arc of that angle, counter-clockwise for a positive angle.
 - `m.Arc({ radius, startAngle, angle, arcCenter })`.
@@ -462,7 +462,6 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **`ComplexValueTracker`** holds `[re, im]`: JavaScript has no complex numbers.
 - **`BraceLabel.shiftBrace`** replaces the brace in the group. In Manim, the old brace stays in the group.
 - **`Group`** is a `VGroup`, and `VDict` gives `vdict[key]` as `get(key)` and `set(key, value)`.
-- **The default shape style** is a white stroke of width 4 and no fill, for every shape. In Manim, `Circle` is red, and `Polygram` and `Polygon` are blue. Give `color` for another colour.
 - **`Rectangle`'s colour** is the `color` option. In Manim, `color` is also its first positional argument.
 - **Text** uses the house font, Nunito Sans. `Code` uses JetBrains Mono. It has no `code_file` (read the file in the chapter), and `formatterStyle` has two of bat's themes, not the Pygments styles. `MathTex` and `Tex` use MathJax and its TeX font. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
 - **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the engine with the `theme` of the project. Refer to [Kits](./kits.md#themes).
@@ -470,7 +469,6 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **`ImplicitFunction`** looks for the curve on a grid of `2 ** minDepth` cells on each side (at most `maxQuads` cells). Manim makes the grid finer near the curve.
 - **`Vector.coordinateLabel`** gives a `MathTex` matrix, not a `Matrix`.
 - **`Arc.getArcCenter`** prints no warning when it gives the origin.
-- **A tip that `addTip` adds** moves only the own path of the line to the base of the tip. In Manim, `put_start_and_end_on` also turns the tip at the other end a little.
 - **`tip.length`** of a tip is the length of its vector, as in Manim. It is not the number of submobjects.
 - **`BackgroundRectangle.setStyle(fillOpacity)`** takes only the fill opacity, as Manim uses it.
 - **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `becomePointsOf`, the `numDashes` option of `DashedLine` (the number of dashes, in place of `dashLength`), and the names in the "Not in Manim" row.
