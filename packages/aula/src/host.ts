@@ -75,6 +75,26 @@ export function callRate(id: number, t: number): number | undefined {
   return undefined;
 }
 
+/** The points of a path function. When it returns no list of points, the error is kept as if
+ * it threw. */
+export function callPath(id: number, starts: Point[], ends: Point[], t: number): Point[] | undefined {
+  const r = run(id, [starts, ends, t]);
+  if (r === null) return undefined;
+  const v = r.value;
+  const ok =
+    Array.isArray(v) &&
+    v.length === starts.length &&
+    v.every((p: unknown) => Array.isArray(p) && typeof p[0] === "number" && typeof p[1] === "number");
+  if (ok) return v.map((p: Point): Point => [p[0], p[1]]);
+  pending.push(
+    aulaError(
+      `pathFunc: returned ${String(v)} for t = ${String(t)}`,
+      "a path function returns one point [x, y] for each start point",
+    ),
+  );
+  return undefined;
+}
+
 export function dropCallback(id: number): void {
   table.delete(id);
 }

@@ -17,6 +17,7 @@ mod mobject;
 mod text;
 
 use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 
 use aula_core::{Anim, Color, Mob, P};
 
@@ -31,7 +32,7 @@ mod bindings {
 use bindings::aula::engine::types::Diagnostic;
 use bindings::exports::aula::engine::engine::{
     AnimationBorrow, CircumscribeFrame, CircumscribeSettings, CodeBlock, CodeSettings,
-    FlashSettings, Glyph, Guest, GuestAnimation, Rate, RateName,
+    FlashSettings, Glyph, Guest, GuestAnimation, Mismatches, Rate, RateName,
 };
 
 pub(crate) use convert::err;
@@ -164,11 +165,29 @@ pub(crate) fn hex(c: Color) -> String {
 // --- animations ----------------------------------------------------------------------
 
 /// An animation until it is played or put in another one.
-pub(crate) struct AnimationRes(RefCell<Option<Anim>>);
+/// The stage of its own is for `begin`, `interpolate` and `finish` from JS.
+pub(crate) struct AnimationRes(RefCell<Option<Anim>>, RefCell<aula_core::Stage>);
 
 impl AnimationRes {
     pub(crate) fn handle(a: Anim) -> bindings::exports::aula::engine::engine::Animation {
-        bindings::exports::aula::engine::engine::Animation::new(AnimationRes(RefCell::new(Some(a))))
+        bindings::exports::aula::engine::engine::Animation::new(AnimationRes(
+            RefCell::new(Some(a)),
+            RefCell::new(aula_core::Stage::default()),
+        ))
+    }
+
+    /// Runs `f` on the animation in place, with the stage of its own.
+    fn drive(
+        &self,
+        label: &str,
+        f: impl FnOnce(&mut Anim, &mut aula_core::Stage),
+    ) -> Result<(), Diagnostic> {
+        run(|| {
+            let mut a = take(self, label, "this animation")?;
+            f(&mut a, &mut self.1.borrow_mut());
+            *self.0.borrow_mut() = Some(a);
+            Ok(())
+        })
     }
 
     fn edit(&self, label: &str, f: impl FnOnce(Anim) -> Anim) -> Result<(), Diagnostic> {
@@ -197,6 +216,14 @@ pub(crate) fn take_all(
         .enumerate()
         .map(|(i, a)| take(a.get::<AnimationRes>(), label, &format!("animation {i}")))
         .collect()
+}
+
+fn mismatches_of(m: Mismatches) -> aula_core::anim::Mismatches {
+    match m {
+        Mismatches::Fade => aula_core::anim::Mismatches::Fade,
+        Mismatches::Transform => aula_core::anim::Mismatches::Transform,
+        Mismatches::FadeTransform => aula_core::anim::Mismatches::FadeTransform,
+    }
 }
 
 fn named(r: RateName) -> fn(f64) -> f64 {
@@ -282,6 +309,27 @@ impl GuestAnimation for AnimationRes {
     fn set_remover(&self) -> Result<(), Diagnostic> {
         self.edit("remover", Anim::remover)
     }
+    fn set_path_func(&self, f: u32) -> Result<(), Diagnostic> {
+        let cb = Rc::new(Callback(f));
+        self.edit("pathFunc", |a| {
+            a.path_func(Rc::new(move |starts: &[P], ends: &[P], t: f64| {
+                let s: Vec<(f64, f64)> = starts.iter().map(|p| (p[0], p[1])).collect();
+                let e: Vec<(f64, f64)> = ends.iter().map(|p| (p[0], p[1])).collect();
+                match bindings::aula::engine::host::call_path(cb.id(), &s, &e, t) {
+                    Some(ps) if ps.len() == starts.len() => {
+                        ps.into_iter().map(|(x, y)| [x, y]).collect()
+                    }
+                    _ => {
+                        threw();
+                        starts.to_vec()
+                    }
+                }
+            }))
+        })
+    }
+    fn set_suspend_updating(&self, suspend: bool) -> Result<(), Diagnostic> {
+        self.edit("suspendMobjectUpdating", |a| a.suspend_updating(suspend))
+    }
     fn set_path_arc(&self, angle: f64) -> Result<(), Diagnostic> {
         let angle = num("pathArc", "pathArc", angle)?;
         self.edit("pathArc", |a| a.path_arc(angle))
@@ -295,6 +343,24 @@ impl GuestAnimation for AnimationRes {
             "a number of seconds > 0",
         )?;
         self.edit("runTime", |a| a.with_run_time(x))
+    }
+    fn begin(&self) -> Result<(), Diagnostic> {
+        self.drive("begin", |a, stage| a.0.begin(stage))
+    }
+    fn interpolate(&self, alpha: f64) -> Result<(), Diagnostic> {
+        let alpha = num("interpolate", "alpha", alpha)?;
+        self.drive("interpolate", |a, _| a.0.interpolate(alpha))
+    }
+    fn finish(&self) -> Result<(), Diagnostic> {
+        self.drive("finish", |a, stage| a.0.finish(stage))
+    }
+    fn run_time(&self) -> Result<f64, Diagnostic> {
+        self.0.borrow().as_ref().map(Anim::length).ok_or_else(|| {
+            err(
+                "runTime: this animation was already played or put in another animation".into(),
+                Some("an Animation plays once: make a new one for each play"),
+            )
+        })
     }
 }
 
@@ -568,6 +634,7 @@ impl Guest for Component {
         target: mobject::Borrow<'_>,
         source_keys: Vec<String>,
         target_keys: Vec<String>,
+        mismatches: Mismatches,
     ) -> Result<mobject::AnimHandle, Diagnostic> {
         let (s, t) = (mobject::of(&source), mobject::of(&target));
         for (param, m, keys) in [("source", &s, &source_keys), ("target", &t, &target_keys)] {
@@ -586,6 +653,7 @@ impl Guest for Component {
             &t,
             &source_keys,
             &target_keys,
+            mismatches_of(mismatches),
         )))
     }
     fn fade_in(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
@@ -601,8 +669,26 @@ impl Guest for Component {
         let p = pt("FadeOut", "targetPosition", p)?;
         Ok(AnimationRes::handle(aula_core::motion::fade_out_to(&mobject::of(&m), p)))
     }
-    fn fade_transform(a: mobject::Borrow<'_>, b: mobject::Borrow<'_>) -> mobject::AnimHandle {
-        AnimationRes::handle(aula_core::motion::fade_transform(&mobject::of(&a), &mobject::of(&b)))
+    fn fade_transform(
+        a: mobject::Borrow<'_>,
+        b: mobject::Borrow<'_>,
+        stretch: bool,
+        dim: u32,
+    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        if dim > 1 {
+            return Err(wrong(
+                "FadeTransform",
+                "dimToMatch",
+                "0 (x) or 1 (y)",
+                format!("the number {dim}"),
+            ));
+        }
+        Ok(AnimationRes::handle(aula_core::motion::fade_transform(
+            &mobject::of(&a),
+            &mobject::of(&b),
+            stretch,
+            dim as usize,
+        )))
     }
     fn create(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
         AnimationRes::handle(aula_core::anim::create(&mobject::of(&m)))
@@ -610,8 +696,8 @@ impl Guest for Component {
     fn uncreate(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
         AnimationRes::handle(aula_core::anim::uncreate(&mobject::of(&m)))
     }
-    fn write(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
-        AnimationRes::handle(aula_core::effects::write(&mobject::of(&m)))
+    fn write(m: mobject::Borrow<'_>, reverse: bool) -> mobject::AnimHandle {
+        AnimationRes::handle(aula_core::effects::write(&mobject::of(&m), reverse))
     }
     fn unwrite(m: mobject::Borrow<'_>, reverse: bool) -> mobject::AnimHandle {
         AnimationRes::handle(aula_core::effects::unwrite(&mobject::of(&m), reverse))
@@ -619,10 +705,14 @@ impl Guest for Component {
     fn transform_matching_shapes(
         source: mobject::Borrow<'_>,
         target: mobject::Borrow<'_>,
+        key_map: Vec<(String, String)>,
+        mismatches: Mismatches,
     ) -> mobject::AnimHandle {
         AnimationRes::handle(aula_core::anim::transform_matching_shapes(
             &mobject::of(&source),
             &mobject::of(&target),
+            &key_map,
+            mismatches_of(mismatches),
         ))
     }
     fn rate_at(name: RateName, t: f64) -> f64 {
@@ -635,28 +725,47 @@ impl Guest for Component {
             _ => f64::NAN,
         }
     }
-    fn draw_border_then_fill(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
-        AnimationRes::handle(aula_core::effects::draw_border_then_fill(&mobject::of(&m)))
+    fn draw_border_then_fill(
+        m: mobject::Borrow<'_>,
+        stroke_width: Option<f64>,
+        stroke_color: Option<String>,
+    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        let l = "DrawBorderThenFill";
+        let w = stroke_width.map(|w| num(l, "strokeWidth", w)).transpose()?;
+        let c = stroke_color.map(|c| color(l, "strokeColor", &c)).transpose()?;
+        Ok(AnimationRes::handle(aula_core::effects::draw_border_then_fill(&mobject::of(&m), w, c)))
     }
     fn grow_from_point(
         m: mobject::Borrow<'_>,
         p: (f64, f64),
+        point_color: Option<String>,
     ) -> Result<mobject::AnimHandle, Diagnostic> {
         let p = pt("GrowFromPoint", "point", p)?;
-        Ok(AnimationRes::handle(aula_core::anim::grow_from_point(&mobject::of(&m), p)))
+        let c = point_color.map(|c| color("GrowFromPoint", "pointColor", &c)).transpose()?;
+        Ok(AnimationRes::handle(aula_core::anim::grow_from_point(&mobject::of(&m), p, c)))
     }
     fn grow_from_edge(
         m: mobject::Borrow<'_>,
         e: (f64, f64),
+        point_color: Option<String>,
     ) -> Result<mobject::AnimHandle, Diagnostic> {
         let e = pt("GrowFromEdge", "edge", e)?;
-        Ok(AnimationRes::handle(aula_core::anim::grow_from_edge(&mobject::of(&m), e)))
+        let c = point_color.map(|c| color("GrowFromEdge", "pointColor", &c)).transpose()?;
+        Ok(AnimationRes::handle(aula_core::anim::grow_from_edge(&mobject::of(&m), e, c)))
     }
-    fn grow_from_center(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
-        AnimationRes::handle(aula_core::anim::grow_from_center(&mobject::of(&m)))
+    fn grow_from_center(
+        m: mobject::Borrow<'_>,
+        point_color: Option<String>,
+    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        let c = point_color.map(|c| color("GrowFromCenter", "pointColor", &c)).transpose()?;
+        Ok(AnimationRes::handle(aula_core::anim::grow_from_center(&mobject::of(&m), c)))
     }
-    fn grow_arrow(a: mobject::Borrow<'_>) -> mobject::AnimHandle {
-        AnimationRes::handle(aula_core::anim::grow_arrow(&mobject::of(&a)))
+    fn grow_arrow(
+        a: mobject::Borrow<'_>,
+        point_color: Option<String>,
+    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        let c = point_color.map(|c| color("GrowArrow", "pointColor", &c)).transpose()?;
+        Ok(AnimationRes::handle(aula_core::anim::grow_arrow(&mobject::of(&a), c)))
     }
     fn indicate(
         m: mobject::Borrow<'_>,
@@ -699,15 +808,6 @@ impl Guest for Component {
             num(l, "timeWidth", o.time_width)?,
         )))
     }
-    fn wiggle(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
-        AnimationRes::handle(aula_core::effects::wiggle(&mobject::of(&m)))
-    }
-    fn move_along_path(m: mobject::Borrow<'_>, path: mobject::Borrow<'_>) -> mobject::AnimHandle {
-        AnimationRes::handle(aula_core::motion::move_along_path(
-            &mobject::of(&m),
-            &mobject::of(&path),
-        ))
-    }
     fn rotate(
         m: mobject::Borrow<'_>,
         angle: f64,
@@ -716,16 +816,28 @@ impl Guest for Component {
         let (angle, about) = (num("Rotate", "angle", angle)?, pt("Rotate", "aboutPoint", about)?);
         Ok(AnimationRes::handle(aula_core::motion::rotate(&mobject::of(&m), angle, about)))
     }
-    fn update_from_alpha(m: mobject::Borrow<'_>, f: u32) -> mobject::AnimHandle {
-        let cb = Callback(f);
-        AnimationRes::handle(aula_core::anim::update_from_alpha(
-            &mobject::of(&m),
-            move |_, alpha| {
-                if !bindings::aula::engine::host::call_alpha(cb.id(), alpha) {
-                    threw();
-                }
-            },
-        ))
+    fn driven(
+        m: Option<mobject::Borrow<'_>>,
+        begin: u32,
+        step: u32,
+        finish: u32,
+        run_time: f64,
+    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        let run_time =
+            chapter::seconds("Animation", "runTime", run_time, 0.0, "a number of seconds >= 0")?;
+        fn call(cb: &Callback, alpha: f64) {
+            if !bindings::aula::engine::host::call_alpha(cb.id(), alpha) {
+                threw();
+            }
+        }
+        let (b, s, f) = (Callback(begin), Callback(step), Callback(finish));
+        Ok(AnimationRes::handle(aula_core::anim::driven(
+            m.as_ref().map(mobject::of).as_ref(),
+            move || call(&b, 0.0),
+            move |alpha| call(&s, alpha),
+            move || call(&f, 1.0),
+            run_time,
+        )))
     }
     fn animation_group(anims: Vec<AnimationBorrow<'_>>) -> Result<mobject::AnimHandle, Diagnostic> {
         Ok(AnimationRes::handle(aula_core::anim::group(take_all("AnimationGroup", &anims)?)))

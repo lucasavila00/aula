@@ -64,6 +64,9 @@ interface host {
   call-point: func(id: u32, p: point) -> option<point>;
   /// A rate function `f(t)`: none when it threw or did not return a finite number.
   call-rate: func(id: u32, t: f64) -> option<f64>;
+  /// A path function `f(starts, ends, t)` (Manim `path_func`): the points at progress `t`;
+  /// none when it threw or did not return the points.
+  call-path: func(id: u32, starts: list<point>, ends: list<point>, t: f64) -> option<list<point>>;
   /// The engine no longer holds callback `id`.
   drop-callback: func(id: u32);
   /// A Rust panic (an engine bug): the message, before the trap.
@@ -212,8 +215,20 @@ interface engine {
     set-scale: func(k: f64) -> result<_, diagnostic>;
     set-remover: func() -> result<_, diagnostic>;
     set-path-arc: func(angle: f64) -> result<_, diagnostic>;
+    /// Manim's `path_func`: JS function `f` (called through `call-path`) places the points of
+    /// a morph.
+    set-path-func: func(f: u32) -> result<_, diagnostic>;
+    /// Manim's `suspend_mobject_updating`: false keeps the updaters of a morph running.
+    set-suspend-updating: func(suspend: bool) -> result<_, diagnostic>;
     /// Manim's `run_time`, in seconds.
     set-run-time: func(seconds: f64) -> result<_, diagnostic>;
+    /// Manim's `begin`, `interpolate(alpha)` (linear progress) and `finish`, on a stage of
+    /// its own: JS drives the animation (in an updater, or inside a driven animation).
+    begin: func() -> result<_, diagnostic>;
+    interpolate: func(alpha: f64) -> result<_, diagnostic>;
+    finish: func() -> result<_, diagnostic>;
+    /// The run time in seconds: the one that was set, or the default of the animation.
+    run-time: func() -> result<f64, diagnostic>;
   }
 
   resource tracker {
@@ -351,17 +366,21 @@ interface engine {
   fade-in: func(m: borrow<mobject>) -> animation;
   fade-out: func(m: borrow<mobject>) -> animation;
   fade-out-to: func(m: borrow<mobject>, p: point) -> result<animation, diagnostic>;
-  fade-transform: func(a: borrow<mobject>, b: borrow<mobject>) -> animation;
+  /// `stretch` false fits `dim-to-match` (0 x, 1 y) and keeps the shape.
+  fade-transform: func(a: borrow<mobject>, b: borrow<mobject>, stretch: bool, dim-to-match: u32) -> result<animation, diagnostic>;
   create: func(m: borrow<mobject>) -> animation;
   uncreate: func(m: borrow<mobject>) -> animation;
-  write: func(m: borrow<mobject>) -> animation;
+  /// `reverse`: the last part first, and `m` is removed at the end.
+  write: func(m: borrow<mobject>, reverse: bool) -> animation;
   /// Manim `Unwrite(m, reverse)`: `write` with the rate function backwards, then removed.
   unwrite: func(m: borrow<mobject>, reverse: bool) -> animation;
-  draw-border-then-fill: func(m: borrow<mobject>) -> animation;
-  grow-from-point: func(m: borrow<mobject>, p: point) -> result<animation, diagnostic>;
-  grow-from-edge: func(m: borrow<mobject>, edge: point) -> result<animation, diagnostic>;
-  grow-from-center: func(m: borrow<mobject>) -> animation;
-  grow-arrow: func(arrow: borrow<mobject>) -> animation;
+  /// `stroke-width` and `stroke-color`, when given, are the width and colour of every outline.
+  draw-border-then-fill: func(m: borrow<mobject>, stroke-width: option<f64>, stroke-color: option<color>) -> result<animation, diagnostic>;
+  /// `point-color`: the colour at the start of the growth.
+  grow-from-point: func(m: borrow<mobject>, p: point, point-color: option<color>) -> result<animation, diagnostic>;
+  grow-from-edge: func(m: borrow<mobject>, edge: point, point-color: option<color>) -> result<animation, diagnostic>;
+  grow-from-center: func(m: borrow<mobject>, point-color: option<color>) -> result<animation, diagnostic>;
+  grow-arrow: func(arrow: borrow<mobject>, point-color: option<color>) -> result<animation, diagnostic>;
   indicate: func(m: borrow<mobject>, scale-factor: f64, color: color) -> result<animation, diagnostic>;
   /// The shape of `circumscribe`.
   enum circumscribe-frame { rectangle, circle }
@@ -386,19 +405,23 @@ interface engine {
     time-width: f64,
   }
   flash: func(p: point, options: flash-settings) -> result<animation, diagnostic>;
-  wiggle: func(m: borrow<mobject>) -> animation;
-  move-along-path: func(m: borrow<mobject>, path: borrow<mobject>) -> animation;
   rotate: func(m: borrow<mobject>, angle: f64, about: point) -> result<animation, diagnostic>;
   /// Parts of `source` and `target` with the same key morph, in order; the others fade.
   /// At the end `target` takes the place of `source`. One key for each child.
-  transform-matching: func(source: borrow<mobject>, target: borrow<mobject>, source-keys: list<string>, target-keys: list<string>) -> result<animation, diagnostic>;
+  /// What a matching transform does with the parts that have no match.
+  enum mismatches { fade, transform, fade-transform }
+  transform-matching: func(source: borrow<mobject>, target: borrow<mobject>, source-keys: list<string>, target-keys: list<string>, mismatches: mismatches) -> result<animation, diagnostic>;
   /// Manim `TransformMatchingShapes`: members with points match by their shape.
-  transform-matching-shapes: func(source: borrow<mobject>, target: borrow<mobject>) -> animation;
+  /// `key-map`: a source key and the target key it matches.
+  transform-matching-shapes: func(source: borrow<mobject>, target: borrow<mobject>, key-map: list<tuple<string, string>>, mismatches: mismatches) -> animation;
   /// The value of built-in rate function `name` at `t` (Manim clamps `t` to 0..1; `there-and-back`
   /// and `there-and-back-with-pause` are 0 outside it).
   rate-at: func(name: rate-name, t: f64) -> f64;
-  /// Calls JS function `f` (alpha) on every frame, rate smooth.
-  update-from-alpha: func(m: borrow<mobject>, f: u32) -> animation;
+  /// An animation that JS drives: callbacks `begin`, `step` (the linear progress, every
+  /// frame) and `finish` (call-alpha; begin gets 0, finish 1). `m`, when given, is added to
+  /// the stage at the start, and removed at the end by `set-remover`. `run-time` is the
+  /// default run time.
+  driven: func(m: option<borrow<mobject>>, begin: u32, step: u32, finish: u32, run-time: f64) -> result<animation, diagnostic>;
   animation-group: func(anims: list<borrow<animation>>) -> result<animation, diagnostic>;
   lagged-start: func(anims: list<borrow<animation>>, lag-ratio: f64) -> result<animation, diagnostic>;
   succession: func(anims: list<borrow<animation>>) -> result<animation, diagnostic>;

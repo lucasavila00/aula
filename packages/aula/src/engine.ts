@@ -78,7 +78,7 @@ function builtin(name: RateName): RateFunc {
 }
 
 /** The engine's form of `f`: a built-in name, or a JS function in the callback table. */
-function rateFunc(f: RateFunc): RawRate {
+export function rawRate(f: RateFunc): RawRate {
   const name = rateNames.get(f);
   return name === undefined ? { tag: "custom", val: register(f) } : { tag: "named", val: name };
 }
@@ -148,7 +148,7 @@ const RAW = Symbol("aula.mobject");
 const ANIMATION = Symbol("aula.animation");
 
 /** The engine handle of a Mobject. */
-function raw(m: Mobject): RawMobject {
+export function raw(m: Mobject): RawMobject {
   return m[RAW];
 }
 
@@ -157,7 +157,7 @@ function isPoint(v: unknown): v is Point {
 }
 
 /** An argument error with Manim's name of the function. */
-function wrong(label: string, message: string, hint?: string): never {
+export function wrong(label: string, message: string, hint?: string): never {
   return fault(`${label}: ${message}`, hint);
 }
 
@@ -190,9 +190,53 @@ const INDEX = /^-?\d+$/;
 const indexing: ProxyHandler<Mobject> = {
   get(target, key, receiver) {
     if (typeof key === "string" && INDEX.test(key)) return target.submobjects.at(Number(key));
-    return Reflect.get(target, key, receiver);
+    const value: unknown = Reflect.get(target, key, receiver);
+    if (typeof value !== "function" || typeof key !== "string" || !isMethod(target, key)) return value;
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the receiver is the Proxy of this Mobject, and a method takes any arguments
+    return bound(receiver as Mobject, key, value as (...args: never[]) => unknown);
   },
 };
+
+/** The Mobject of a method that `mob.method` gave (Python's `method.__self__`). */
+export const METHOD_SELF = Symbol("aula.methodSelf");
+/** The unbound function of such a method (Python's `method.__func__`). */
+export const METHOD_FUNC = Symbol("aula.methodFunc");
+
+/** A method of a Mobject, bound to it: `m.ApplyMethod(mob.shift, m.UP)` and `m.always(mob.nextTo,
+ * …)` find the Mobject, as Python's bound methods do. */
+export interface BoundMethod {
+  (...args: never[]): unknown;
+  readonly [METHOD_SELF]: Mobject;
+  readonly [METHOD_FUNC]: (...args: never[]) => unknown;
+}
+
+const boundMethods = new WeakMap<Mobject, Map<string, BoundMethod>>();
+
+/** True when `key` is a method of the class of `target` (not a getter, not the constructor). */
+function isMethod(target: object, key: string): boolean {
+  if (key === "constructor") return false;
+  for (let o: object | null = Object.getPrototypeOf(target); o !== null; o = Object.getPrototypeOf(o)) {
+    const d = Object.getOwnPropertyDescriptor(o, key);
+    if (d !== undefined) return typeof d.value === "function";
+  }
+  return false;
+}
+
+function bound(self: Mobject, key: string, f: (...args: never[]) => unknown): BoundMethod {
+  let methods = boundMethods.get(self);
+  if (methods === undefined) {
+    methods = new Map();
+    boundMethods.set(self, methods);
+  }
+  const known = methods.get(key);
+  if (known !== undefined && known[METHOD_FUNC] === f) return known;
+  const method = Object.assign((...args: never[]): unknown => Reflect.apply(f, self, args), {
+    [METHOD_SELF]: self,
+    [METHOD_FUNC]: f,
+  });
+  methods.set(key, method);
+  return method;
+}
 
 /** One node of the picture tree. Each node has one Mobject: `group[0] === circle` when `circle`
  * is the first child of `group`. `group[i]` is child `i` (negative from the end), `length` is
@@ -638,30 +682,307 @@ export class Mobject {
 
 // --- animations ------------------------------------------------------------------------
 
-/** The options every animation takes. */
+/** The options every animation takes (Manim's `Animation` keyword arguments). */
 export interface AnimationOptions {
+  /** The rate function: `smooth` unless the animation has another default. */
   rateFunc?: RateFunc;
+  /** Staggers the family members: each starts when the one before it is this fraction done. */
   lagRatio?: number;
-  remover?: boolean;
   /** Seconds (Manim `run_time`): 1 by default, the length of its animations for a group. The
    * `runTime` of `s.play` replaces it. */
   runTime?: number;
+  /** Runs the rate function backwards: `rateFunc(1 - t)`. */
+  reverseRateFunction?: boolean;
+  /** The name of the animation (Manim shows it while it renders). */
+  name?: string;
+  /** Removes the mobject from the stage at the end. */
+  remover?: boolean;
+  /** Pauses the updaters of the mobject while the animation plays. */
+  suspendMobjectUpdating?: boolean;
+  /** Marks an animation that brings its mobject onto the stage (Manim `introducer`). */
+  introducer?: boolean;
 }
 
-/** One animation: it plays once. */
+/** What an engine animation is made with, before its Animation exists. */
+interface EngineMade {
+  handle: RawAnimation;
+  /** The rate function of the engine animation when none is given. */
+  rate: RateFunc;
+  lagRatio: number;
+  introducer: boolean;
+  remover: boolean;
+}
+
+/** The animations that run in JavaScript (`begin`, `interpolate` and `finish` of the class). */
+const drivenAnimations = new WeakSet<Animation>();
+
+/** True when `a` runs in JavaScript: a subclass of `m.Animation` that its class drives, not an
+ * engine animation. */
+export function isDriven(a: Animation): boolean {
+  return drivenAnimations.has(a);
+}
+
+/** The engine animation of the next Animation that is made (see `engineAnimation`). */
+let made: EngineMade | undefined;
+
+/** The families with points of `mobjects`, member by member (Manim
+ * `get_all_families_zipped`): the zip stops at the shortest family. */
+function familiesZipped(list: readonly Mobject[]): Mobject[][] {
+  const families = list.map((m) => m.getFamily().filter((f) => f.hasPoints()));
+  const out: Mobject[][] = [];
+  for (let i = 0; families.length > 0 && families.every((f) => i < f.length); i++) {
+    out.push(families.map((f) => f[i]).filter((x): x is Mobject => x !== undefined));
+  }
+  return out;
+}
+
+/** One animation: it plays once. Make your own animation as in Manim: extend `m.Animation` and
+ * override `interpolateMobject(alpha)` or `interpolateSubmobject(submobject, start, alpha)`.
+ * Such an animation runs in JavaScript, with the engine's clock:
+ *
+ *   class Spin extends m.Animation {
+ *     interpolateMobject(alpha: number) {
+ *       this.mobject?.becomePointsOf(this.startingMobject!).rotate(this.rateFunc(alpha) * m.TAU);
+ *     }
+ *   }
+ *   s.play(new Spin(square, { runTime: 2 }));
+ */
 export class Animation {
   readonly [ANIMATION]: RawAnimation;
+  /** The animated mobject (Manim `mobject`), or undefined (`Wait`, a group). */
+  mobject: Mobject | undefined;
+  /** The copy that `begin` keeps (Manim `starting_mobject`). */
+  startingMobject: Mobject | undefined;
+  name: string | undefined;
+  lagRatio: number;
+  reverseRateFunction: boolean;
+  #suspend: boolean;
+  /** The rate function (Manim `rate_func`). */
+  rateFunc: RateFunc;
+  readonly #remover: boolean;
+  readonly #introducer: boolean;
+  /** True for an animation that runs in JavaScript (`begin`, `interpolate`, `finish` here). */
+  readonly #driven: boolean;
 
-  constructor(handle: RawAnimation) {
-    this[ANIMATION] = handle;
+  constructor(mobject?: Mobject, opts: AnimationOptions = {}) {
+    const engineMade = made;
+    made = undefined;
+    this.mobject = mobject;
+    this.startingMobject = undefined;
+    this.name = opts.name;
+    this.reverseRateFunction = opts.reverseRateFunction ?? false;
+    this.#suspend = opts.suspendMobjectUpdating ?? true;
+    this.#remover = opts.remover ?? engineMade?.remover ?? false;
+    this.#introducer = opts.introducer ?? engineMade?.introducer ?? false;
+    this.lagRatio = opts.lagRatio ?? engineMade?.lagRatio ?? 0;
+    this.rateFunc = opts.rateFunc ?? engineMade?.rate ?? smooth;
+    if (engineMade === undefined) {
+      this.#driven = true;
+      drivenAnimations.add(this);
+      this[ANIMATION] = engine.driven(
+        mobject === undefined ? undefined : raw(mobject),
+        register(() => {
+          this.begin();
+        }),
+        register((alpha: number) => {
+          this.interpolate(alpha);
+        }),
+        register(() => {
+          this.finish();
+        }),
+        opts.runTime ?? 1,
+      );
+      if (this.#remover) this[ANIMATION].setRemover();
+      return;
+    }
+    this.#driven = false;
+    this[ANIMATION] = engineMade.handle;
+    const h = this[ANIMATION];
+    if (opts.rateFunc !== undefined || this.reverseRateFunction) h.setRateFunc(rawRate(this.#engineRate()));
+    if (opts.lagRatio !== undefined) h.setLagRatio(opts.lagRatio);
+    if (opts.remover === true) h.setRemover();
+    if (opts.runTime !== undefined) h.setRunTime(opts.runTime);
+    if (opts.suspendMobjectUpdating !== undefined) h.setSuspendUpdating(opts.suspendMobjectUpdating);
   }
 
-  /** Manim `set_rate_func`: a built-in rate function such as `m.smooth`, or any `(t) => number`. */
-  setRateFunc(f: RateFunc): this {
-    this[ANIMATION].setRateFunc(rateFunc(f));
+  /** The rate function that the engine runs: `rateFunc`, backwards with `reverseRateFunction`. */
+  #engineRate(): RateFunc {
+    const f = this.rateFunc;
+    return this.reverseRateFunction ? (t: number) => f(1 - t) : f;
+  }
+
+  /** Pauses the updaters of the mobject while the animation plays (Manim
+   * `suspend_mobject_updating`). */
+  get suspendMobjectUpdating(): boolean {
+    return this.#suspend;
+  }
+  set suspendMobjectUpdating(suspend: boolean) {
+    this.#suspend = suspend;
+    if (!this.#driven) this[ANIMATION].setSuspendUpdating(suspend);
+  }
+  /** The run time in seconds (Manim `run_time`). */
+  get runTime(): number {
+    return this.getRunTime();
+  }
+  set runTime(seconds: number) {
+    this.setRunTime(seconds);
+  }
+  /** Prepares the animation and sets the start (Manim `begin`). The engine calls it when the
+   * animation starts; call it yourself only to drive an animation in an updater. */
+  begin(): void {
+    if (!this.#driven) {
+      this[ANIMATION].begin();
+      return;
+    }
+    this.startingMobject = this.createStartingMobject();
+    if (this.suspendMobjectUpdating) this.mobject?.suspendUpdating();
+    this.interpolate(0);
+  }
+  /** Sets the end (Manim `finish`). */
+  finish(): void {
+    if (!this.#driven) {
+      this[ANIMATION].finish();
+      return;
+    }
+    this.interpolate(1);
+    if (this.suspendMobjectUpdating) this.mobject?.resumeUpdating();
+  }
+  /** Removes the mobject from `scene` when the animation is a remover (Manim
+   * `clean_up_from_scene`). The engine does this at the end of a play. */
+  cleanUpFromScene(scene: Scene): void {
+    if (this.isRemover() && this.mobject !== undefined) scene.remove(this.mobject);
+  }
+  /** A copy of the mobject, which `begin` keeps (Manim `create_starting_mobject`). */
+  createStartingMobject(): Mobject | undefined {
+    return this.mobject?.copy();
+  }
+  /** The mobjects of the animation (Manim `get_all_mobjects`). */
+  getAllMobjects(): Mobject[] {
+    return [this.mobject, this.startingMobject].filter((x): x is Mobject => x !== undefined);
+  }
+  /** The family members with points of each of `getAllMobjects()`, zipped (Manim
+   * `get_all_families_zipped`). */
+  getAllFamiliesZipped(): Mobject[][] {
+    return familiesZipped(this.getAllMobjects());
+  }
+  /** Runs the updaters of the other mobjects of the animation (Manim `update_mobjects`). */
+  updateMobjects(dt: number): void {
+    for (const m of this.getAllMobjectsToUpdate()) m.update(dt);
+  }
+  /** `getAllMobjects()` without the animated mobject (Manim `get_all_mobjects_to_update`). */
+  getAllMobjectsToUpdate(): Mobject[] {
+    return this.getAllMobjects().filter((m) => m !== this.mobject);
+  }
+  /** Sets the animation at linear progress `alpha`, 0 to 1 (Manim `interpolate`). */
+  interpolate(alpha: number): void {
+    if (this.#driven) this.interpolateMobject(alpha);
+    else this[ANIMATION].interpolate(alpha);
+  }
+  /** Sets the mobject at linear progress `alpha` (Manim `interpolate_mobject`): calls
+   * `interpolateSubmobject` for each family member, with its own progress. */
+  interpolateMobject(alpha: number): void {
+    if (!this.#driven) {
+      this[ANIMATION].interpolate(alpha);
+      return;
+    }
+    const families = this.getAllFamiliesZipped();
+    families.forEach((members, i) => {
+      const [submobject, starting, ...rest] = members;
+      if (submobject === undefined || starting === undefined) return;
+      const subAlpha = this.getSubAlpha(alpha, i, families.length);
+      // Manim passes the extra members (an outline, a target copy) before alpha.
+      const step: unknown = Reflect.get(this, "interpolateSubmobject");
+      if (typeof step === "function") Reflect.apply(step, this, [submobject, starting, ...rest, subAlpha]);
+    });
+  }
+  /** Sets one family member at its progress (Manim `interpolate_submobject`). It does nothing
+   * here: an animation that you write overrides it. */
+  // oxlint-disable-next-line no-unused-vars -- Manim's signature: an animation that you write uses them
+  interpolateSubmobject(submobject: Mobject, startingSubmobject: Mobject, alpha: number): this {
     return this;
   }
+  /** The progress of member `index` of `numSubmobjects`, with `lagRatio` and the rate function
+   * (Manim `get_sub_alpha`). */
+  getSubAlpha(alpha: number, index: number, numSubmobjects: number): number {
+    const full = (numSubmobjects - 1) * this.lagRatio + 1;
+    const t = Math.min(1, Math.max(0, alpha * full - index * this.lagRatio));
+    return this.reverseRateFunction ? this.rateFunc(1 - t) : this.rateFunc(t);
+  }
+  setRunTime(runTime: number): this {
+    this[ANIMATION].setRunTime(runTime);
+    return this;
+  }
+  /** The run time in seconds: the one that was set, or the default of the animation. */
+  getRunTime(): number {
+    return this[ANIMATION].runTime();
+  }
+  /** Manim `set_rate_func`: a built-in rate function such as `m.smooth`, or any `(t) => number`. */
+  setRateFunc(rateFunc: RateFunc): this {
+    this.rateFunc = rateFunc;
+    if (!this.#driven) this[ANIMATION].setRateFunc(rawRate(this.#engineRate()));
+    return this;
+  }
+  getRateFunc(): RateFunc {
+    return this.rateFunc;
+  }
+  /** Sets `lagRatio`, as the `lagRatio` option does. */
+  setLagRatio(lagRatio: number): this {
+    this.lagRatio = lagRatio;
+    if (!this.#driven) this[ANIMATION].setLagRatio(lagRatio);
+    return this;
+  }
+  setName(name: string): this {
+    this.name = name;
+    return this;
+  }
+  /** True when the animation removes its mobject at the end. */
+  isRemover(): boolean {
+    return this.#remover;
+  }
+  /** True when the animation brings its mobject onto the stage. */
+  isIntroducer(): boolean {
+    return this.#introducer;
+  }
 }
+
+/** The options of an engine animation that are not Manim's keyword arguments of its call. */
+export interface EngineDefaults {
+  rate?: RateFunc;
+  lagRatio?: number;
+  introducer?: boolean;
+  remover?: boolean;
+}
+
+/** An engine animation as an Animation (or a subclass `Cls`): `opts` are the caller's options,
+ * `defaults` the defaults of the engine animation. */
+export function engineAnimation<T extends Animation>(
+  Cls: new (mobject?: Mobject, opts?: AnimationOptions) => T,
+  handle: RawAnimation,
+  mobject: Mobject | undefined,
+  opts: AnimationOptions & { pathArc?: number; shift?: Point; scale?: number; pathFunc?: PathFunc } = {},
+  defaults: EngineDefaults = {},
+): T {
+  made = {
+    handle,
+    rate: defaults.rate ?? smooth,
+    lagRatio: defaults.lagRatio ?? 0,
+    introducer: defaults.introducer ?? false,
+    remover: defaults.remover ?? false,
+  };
+  const a = new Cls(mobject, opts);
+  if (opts.shift !== undefined) handle.setShift(opts.shift);
+  if (opts.scale !== undefined) handle.setScale(opts.scale);
+  if (opts.pathArc !== undefined) handle.setPathArc(opts.pathArc);
+  if (opts.pathFunc !== undefined) {
+    const f = opts.pathFunc;
+    handle.setPathFunc(register((starts: Point[], ends: Point[], t: number) => f(starts, ends, t)));
+  }
+  return a;
+}
+
+/** Manim's `path_func`: the points at progress `alpha`, from the start points and the end
+ * points of one family member. */
+export type PathFunc = (startPoints: Point[], endPoints: Point[], alpha: number) => Point[];
 
 /** The Mobject methods that return the Mobject (they chain on `.animate`). */
 type Chaining = {
@@ -678,23 +999,42 @@ export type AnimationBuilder = Animation &
   BuilderMethods &
   ((opts: AnimationOptions & { pathArc?: number }) => AnimationBuilder);
 
+/** Sets the options of a made animation, as the options of its call would. */
+function configure(a: Animation, o: AnimationOptions & { pathArc?: number }): void {
+  const h = a[ANIMATION];
+  if (o.reverseRateFunction !== undefined) a.reverseRateFunction = o.reverseRateFunction;
+  if (o.rateFunc !== undefined || o.reverseRateFunction === true) a.setRateFunc(o.rateFunc ?? a.rateFunc);
+  if (o.lagRatio !== undefined) a.setLagRatio(o.lagRatio);
+  if (o.remover === true) h.setRemover();
+  if (o.runTime !== undefined) h.setRunTime(o.runTime);
+  if (o.pathArc !== undefined) h.setPathArc(o.pathArc);
+  if (o.suspendMobjectUpdating !== undefined) h.setSuspendUpdating(o.suspendMobjectUpdating);
+  if (o.name !== undefined) a.name = o.name;
+}
+
 function builder(m: Mobject): AnimationBuilder {
   const target = m.copy();
-  const animation = new Animation(engine.animateTo(raw(m), raw(target)));
+  const animation = engineAnimation(Animation, engine.animateTo(raw(m), raw(target)), m);
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a Proxy has the type of its target; the traps make it a builder
   const self = new Proxy(() => undefined, {
     apply(_t, _this, args: unknown[]) {
-      withOptions(animation, "animate", isOptions(args[0]) ? args[0] : {});
+      configure(animation, isOptions(args[0]) ? args[0] : {});
       return self;
     },
     get(_t, key) {
-      if (typeof key === "symbol" || key in animation) return Reflect.get(animation, key);
+      if (typeof key === "symbol" || key in animation) {
+        const value: unknown = Reflect.get(animation, key);
+        return typeof value === "function" ? value.bind(animation) : value;
+      }
       const method: unknown = Reflect.get(target, key);
       if (typeof method !== "function") return undefined;
       return (...args: unknown[]) => {
         Reflect.apply(method, target, args);
         return self;
       };
+    },
+    set(_t, key, value) {
+      return Reflect.set(animation, key, value);
     },
     getPrototypeOf() {
       return Animation.prototype;
@@ -706,6 +1046,11 @@ function builder(m: Mobject): AnimationBuilder {
 /** Animations as `s.play` and the groups take them: arrays flatten. */
 export type Animations = Animation | readonly Animations[];
 
+/** The Animations of rest arguments, arrays flattened. */
+export function animationList(items: readonly Animations[]): Animation[] {
+  return items.flatMap((v) => (v instanceof Animation ? [v] : animationList(v)));
+}
+
 function animationOf(label: string, v: Animation, at: string): RawAnimation {
   if (v[ANIMATION].used()) {
     fault(
@@ -716,21 +1061,21 @@ function animationOf(label: string, v: Animation, at: string): RawAnimation {
   return v[ANIMATION];
 }
 
-function isOptions(v: unknown): v is Record<string, unknown> {
+export function isOptions(v: unknown): v is Record<string, unknown> {
   return (
     typeof v === "object" && v !== null && !Array.isArray(v) && !(v instanceof Mobject) && !(v instanceof Animation)
   );
 }
 
 /** Rest arguments `T` with an optional options object `O` last. */
-function split<T, O>(args: readonly (T | O)[]): [T[], O | undefined] {
+export function split<T, O>(args: readonly (T | O)[]): [T[], O | undefined] {
   const last = args.at(-1);
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an options object is the last argument only
   return isOptions(last) ? [args.slice(0, -1) as T[], last as O] : [[...args] as T[], undefined];
 }
 
-/** The animations of rest arguments (arrays flatten), each checked. */
-function animations(label: string, items: readonly Animations[]): RawAnimation[] {
+/** The engine animations of rest arguments (arrays flatten), each checked. */
+export function animations(label: string, items: readonly Animations[]): RawAnimation[] {
   const out: RawAnimation[] = [];
   const walk = (v: Animations, at: string): void => {
     if (v instanceof Animation) out.push(animationOf(label, v, at));
@@ -743,273 +1088,6 @@ function animations(label: string, items: readonly Animations[]): RawAnimation[]
     walk(v, `animations[${String(i)}]`);
   });
   return out;
-}
-
-function withOptions(
-  a: Animation,
-  label: string,
-  o: AnimationOptions & { pathArc?: number; shift?: Point; scale?: number },
-): Animation {
-  const h = a[ANIMATION];
-  if (o.shift !== undefined) h.setShift(o.shift);
-  if (o.scale !== undefined) h.setScale(o.scale);
-  if (o.pathArc !== undefined) h.setPathArc(o.pathArc);
-  if (o.rateFunc !== undefined) h.setRateFunc(rateFunc(o.rateFunc));
-  if (o.lagRatio !== undefined) h.setLagRatio(o.lagRatio);
-  if (o.remover === true) h.setRemover();
-  if (o.runTime !== undefined) h.setRunTime(o.runTime);
-  if (label === "") return a;
-  return a;
-}
-
-function anim(
-  label: string,
-  make: () => RawAnimation,
-  o: AnimationOptions & { pathArc?: number; shift?: Point; scale?: number } = {},
-): Animation {
-  return withOptions(new Animation(make()), label, o);
-}
-
-export function Transform(
-  mobject: Mobject,
-  target: Mobject,
-  opts: AnimationOptions & { pathArc?: number } = {},
-): Animation {
-  return anim("Transform", () => engine.transform(raw(mobject), raw(target)), opts);
-}
-export function ReplacementTransform(
-  mobject: Mobject,
-  target: Mobject,
-  opts: AnimationOptions & { pathArc?: number } = {},
-): Animation {
-  return anim("ReplacementTransform", () => engine.replacementTransform(raw(mobject), raw(target)), opts);
-}
-/** A copy of `mobject` morphs into `target`, which is added; `mobject` stays (Manim
- * `TransformFromCopy`). */
-export function TransformFromCopy(
-  mobject: Mobject,
-  target: Mobject,
-  opts: AnimationOptions & { pathArc?: number } = {},
-): Animation {
-  return anim("TransformFromCopy", () => engine.transformFromCopy(raw(mobject), raw(target)), opts);
-}
-/** Morphs `mobject` into its `target` (Manim `MoveToTarget`): call `generateTarget()` first. */
-export function MoveToTarget(mobject: Mobject, opts: AnimationOptions & { pathArc?: number } = {}): Animation {
-  return anim("MoveToTarget", () => engine.moveToTarget(raw(mobject)), opts);
-}
-/** Morphs `mobject` back into the state that `saveState()` kept (Manim `Restore`). */
-export function Restore(mobject: Mobject, opts: AnimationOptions & { pathArc?: number } = {}): Animation {
-  return anim("Restore", () => engine.restore(raw(mobject)), opts);
-}
-/** The options of FadeIn (Manim's keyword arguments). */
-export type FadeInOptions = AnimationOptions & { shift?: Point; scale?: number };
-/** The options of FadeOut (Manim's keyword arguments). */
-export type FadeOutOptions = AnimationOptions & { shift?: Point; scale?: number; targetPosition?: Point };
-
-/** The mobject that a fade plays: the one mobject, or a group of them (Manim `Group`). */
-function faded(first: Mobject, others: readonly Mobject[]): Mobject {
-  return others.length === 0 ? first : VGroup(first, ...others);
-}
-
-/** Fades in one or more mobjects: `FadeIn(a, b, { shift })`. Several fade in as one group. */
-export function FadeIn(mobject: Mobject, ...more: (Mobject | FadeInOptions)[]): Animation {
-  const [others, o] = split<Mobject, FadeInOptions>(more);
-  return anim("FadeIn", () => engine.fadeIn(raw(faded(mobject, others))), o);
-}
-/** Fades out one or more mobjects, then removes them: `FadeOut(a, b, { shift })`. Several fade
- * out as one group. */
-export function FadeOut(mobject: Mobject, ...more: (Mobject | FadeOutOptions)[]): Animation {
-  const [others, o = {}] = split<Mobject, FadeOutOptions>(more);
-  const { targetPosition, ...rest } = o;
-  const target = faded(mobject, others);
-  if (targetPosition !== undefined) return anim("FadeOut", () => engine.fadeOutTo(raw(target), targetPosition), rest);
-  return anim("FadeOut", () => engine.fadeOut(raw(target)), rest);
-}
-/** `a` stretches onto `b` while fading out, and `b` fades in. */
-export function FadeTransform(mobject: Mobject, target: Mobject, opts: AnimationOptions = {}): Animation {
-  return anim("FadeTransform", () => engine.fadeTransform(raw(mobject), raw(target)), opts);
-}
-export function Create(mobject: Mobject, opts: AnimationOptions = {}): Animation {
-  return anim("Create", () => engine.create(raw(mobject)), opts);
-}
-export function Uncreate(mobject: Mobject, opts: AnimationOptions = {}): Animation {
-  return anim("Uncreate", () => engine.uncreate(raw(mobject)), opts);
-}
-/** Draws the mobject part by part, outline then fill: 1 second by default, or 2 seconds from 15
- * parts with points. */
-export function Write(mobject: Mobject, opts: AnimationOptions = {}): Animation {
-  return anim("Write", () => engine.write(raw(mobject)), opts);
-}
-/** `Write` backwards, then removed (Manim `Unwrite`). With `reverse` (the default) the last
- * part is erased first. */
-export function Unwrite(mobject: Mobject, opts: AnimationOptions & { reverse?: boolean } = {}): Animation {
-  const { reverse = true, ...rest } = opts;
-  return anim("Unwrite", () => engine.unwrite(raw(mobject), reverse), rest);
-}
-/** Draws the outlines, then fills them (2 seconds by default). */
-export function DrawBorderThenFill(mobject: Mobject, opts: AnimationOptions = {}): Animation {
-  return anim("DrawBorderThenFill", () => engine.drawBorderThenFill(raw(mobject)), opts);
-}
-export function GrowFromPoint(mobject: Mobject, point: Point, opts: AnimationOptions = {}): Animation {
-  return anim("GrowFromPoint", () => engine.growFromPoint(raw(mobject), point), opts);
-}
-export function GrowFromEdge(mobject: Mobject, edge: Point, opts: AnimationOptions = {}): Animation {
-  return anim("GrowFromEdge", () => engine.growFromEdge(raw(mobject), edge), opts);
-}
-export function GrowFromCenter(mobject: Mobject, opts: AnimationOptions = {}): Animation {
-  return anim("GrowFromCenter", () => engine.growFromCenter(raw(mobject)), opts);
-}
-export function GrowArrow(arrow: Mobject, opts: AnimationOptions = {}): Animation {
-  return anim("GrowArrow", () => engine.growArrow(raw(arrow)), opts);
-}
-/** Scales the mobject by `scaleFactor` and gives it `color`, then goes back (rate
- * `thereAndBack`). The default colour is Manim's `PURE_YELLOW`, `m.YELLOW`. */
-export function Indicate(
-  mobject: Mobject,
-  opts: AnimationOptions & { scaleFactor?: number; color?: Color } = {},
-): Animation {
-  const { scaleFactor = 1.2, color = YELLOW, ...rest } = opts;
-  return anim("Indicate", () => engine.indicate(raw(mobject), scaleFactor, color), rest);
-}
-/** The shape of Circumscribe: `m.Rectangle` or `m.Circle`. */
-export type CircumscribeShape = typeof Rectangle | typeof Circle;
-/** The options of Circumscribe (Manim's keyword arguments). */
-export type CircumscribeOptions = AnimationOptions & {
-  shape?: CircumscribeShape;
-  fadeIn?: boolean;
-  fadeOut?: boolean;
-  timeWidth?: number;
-  buff?: number;
-  color?: Color;
-  strokeWidth?: number;
-};
-/** A temporary line around the mobject: `Circumscribe(mob, m.Circle, opts)` or
- * `Circumscribe(mob, opts)`. With no fades, a flash of `timeWidth` passes around the shape.
- * `fadeIn` fades the shape in (else it is drawn), and `fadeOut` fades it out (else it is
- * undrawn), each in half the run time. */
-export function Circumscribe(
-  mobject: Mobject,
-  shapeOrOpts: CircumscribeShape | CircumscribeOptions = {},
-  opts: CircumscribeOptions = {},
-): Animation {
-  const o = typeof shapeOrOpts === "function" ? { ...opts, shape: shapeOrOpts } : shapeOrOpts;
-  const {
-    shape: frame = Rectangle,
-    fadeIn = false,
-    fadeOut = false,
-    timeWidth = 0.3,
-    buff = SMALL_BUFF,
-    color = YELLOW,
-    strokeWidth = 4,
-    ...rest
-  } = o;
-  const options = {
-    shape: frame === Circle ? ("circle" as const) : ("rectangle" as const),
-    fadeIn,
-    fadeOut,
-    timeWidth,
-    buff,
-    color,
-    strokeWidth,
-  };
-  return anim("Circumscribe", () => engine.circumscribe(raw(mobject), options), rest);
-}
-/** The options of Flash (Manim's keyword arguments). */
-export type FlashOptions = AnimationOptions & {
-  lineLength?: number;
-  numLines?: number;
-  flashRadius?: number;
-  lineStrokeWidth?: number;
-  color?: Color;
-  timeWidth?: number;
-};
-/** Lines that flash outward around a point, or around the center of a mobject. Each line runs
- * from `flashRadius` to `flashRadius + lineLength` from the center. */
-export function Flash(pointOrMobject: Point | Mobject, opts: FlashOptions = {}): Animation {
-  const {
-    lineLength = 0.2,
-    numLines = 12,
-    flashRadius = 0.1,
-    lineStrokeWidth = 3,
-    color = YELLOW,
-    timeWidth = 1,
-    ...rest
-  } = opts;
-  const point = pointOrMobject instanceof Mobject ? pointOrMobject.getCenter() : pointOrMobject;
-  const options = { lineLength, numLines, flashRadius, lineStrokeWidth, color, timeWidth };
-  return anim("Flash", () => engine.flash(point, options), rest);
-}
-/** Grows the mobject a little and rocks it, then settles back (2 seconds by default). */
-export function Wiggle(mobject: Mobject, opts: AnimationOptions = {}): Animation {
-  return anim("Wiggle", () => engine.wiggle(raw(mobject)), opts);
-}
-export function MoveAlongPath(mobject: Mobject, path: Mobject, opts: AnimationOptions = {}): Animation {
-  return anim("MoveAlongPath", () => engine.moveAlongPath(raw(mobject), raw(path)), opts);
-}
-export function Rotate(
-  mobject: Mobject,
-  angle: number = PI,
-  opts: AnimationOptions & { aboutPoint?: Point } = {},
-): Animation {
-  const { aboutPoint, ...rest } = opts;
-  return anim("Rotate", () => engine.rotate(raw(mobject), angle, aboutPoint ?? mobject.getCenter()), rest);
-}
-/** Calls `update(m, alpha)` on every frame (rate smooth). */
-export function UpdateFromAlphaFunc(
-  mobject: Mobject,
-  update: (m: Mobject, alpha: number) => void,
-  opts: AnimationOptions = {},
-): Animation {
-  const id = register((alpha: number) => {
-    update(mobject, alpha);
-  });
-  return anim("UpdateFromAlphaFunc", () => engine.updateFromAlpha(raw(mobject), id), opts);
-}
-/** Parts with the same LaTeX morph into each other, the others fade; at the end `target`
- * takes the place of `mobject` (Manim `TransformMatchingTex`). */
-export function TransformMatchingTex(
-  mobject: MathTexMobject,
-  target: MathTexMobject,
-  opts: AnimationOptions & { pathArc?: number } = {},
-): Animation {
-  return anim(
-    "TransformMatchingTex",
-    () => engine.transformMatching(raw(mobject), raw(target), [...mobject.texStrings], [...target.texStrings]),
-    opts,
-  );
-}
-/** Parts with the same shape (the same points after each is centred and scaled to height
- * 1) morph into each other, the others fade; at the end `target` takes the place of
- * `mobject` (Manim `TransformMatchingShapes`). */
-export function TransformMatchingShapes(
-  mobject: Mobject,
-  target: Mobject,
-  opts: AnimationOptions & { pathArc?: number } = {},
-): Animation {
-  return anim("TransformMatchingShapes", () => engine.transformMatchingShapes(raw(mobject), raw(target)), opts);
-}
-/** Plays animations as one. */
-export function AnimationGroup(...args: (Animations | AnimationOptions)[]): Animation {
-  const [items, o] = split<Animations, AnimationOptions>(args);
-  return anim("AnimationGroup", () => engine.animationGroup(animations("AnimationGroup", items)), o);
-}
-export function LaggedStart(...args: (Animations | AnimationOptions)[]): Animation {
-  const [items, o = {}] = split<Animations, AnimationOptions>(args);
-  const { lagRatio = 0.05, ...rest } = o;
-  return anim("LaggedStart", () => engine.laggedStart(animations("LaggedStart", items), lagRatio), rest);
-}
-export function Succession(...args: (Animations | AnimationOptions)[]): Animation {
-  const [items, o] = split<Animations, AnimationOptions>(args);
-  return anim("Succession", () => engine.succession(animations("Succession", items)), o);
-}
-/** Holds the picture for `runTime` seconds, as an animation (Manim `Wait`): a pause in a
- * `Succession`. */
-export function Wait(runTime = 1): Animation {
-  return anim("Wait", () => engine.wait(), { runTime });
-}
-/** Plays the animations to their end at once, off stage (not in Manim). */
-export function settle(...items: Animations[]): void {
-  engine.settle(animations("settle", items));
 }
 
 /** The animations of `tracker.animate`. */
@@ -1046,8 +1124,8 @@ class Tracker {
     const t = this.#raw;
     let options: AnimationOptions = {};
     const methods: TrackerMethods = {
-      setValue: (value) => withOptions(new Animation(t.animateTo(value)), "animate", options),
-      incrementValue: (delta) => withOptions(new Animation(t.animateBy(delta)), "animate", options),
+      setValue: (value) => engineAnimation(Animation, t.animateTo(value), undefined, options),
+      incrementValue: (delta) => engineAnimation(Animation, t.animateBy(delta), undefined, options),
     };
     const call = (opts: AnimationOptions): TrackerMethods => {
       options = opts;
@@ -1930,10 +2008,10 @@ export function Axes(opts: AxesOptions = {}): AxesMobject {
   return axes.shift(mul(axes.c2p((xRange[0] + xRange[1]) / 2, (yRange[0] + yRange[1]) / 2), -1));
 }
 
-/** Rebuilt by `make` on every frame. */
-export function alwaysRedraw(make: () => Mobject): Mobject {
+/** The Mobject that `func` makes, made again on every frame (Manim `always_redraw`). */
+export function alwaysRedraw(func: () => Mobject): Mobject {
   const id = register(() => {
-    engine.redrawn(raw(make()));
+    engine.redrawn(raw(func()));
   });
   return shape(() => engine.alwaysRedraw(id));
 }
@@ -2152,12 +2230,11 @@ export class Scene {
   play(...args: (Animations | { runTime?: number; rateFunc?: RateFunc; lagRatio?: number })[]): void {
     const at = this.#place();
     const [items, o = {}] = split<Animations, { runTime?: number; rateFunc?: RateFunc; lagRatio?: number }>(args);
-    const list = animations("s.play", items);
-    for (const a of list) {
-      if (o.rateFunc !== undefined) a.setRateFunc(rateFunc(o.rateFunc));
+    for (const a of animationList(items)) {
+      if (o.rateFunc !== undefined) a.setRateFunc(o.rateFunc);
       if (o.lagRatio !== undefined) a.setLagRatio(o.lagRatio);
     }
-    this.#raw.play(at, list, o.runTime);
+    this.#raw.play(at, animations("s.play", items), o.runTime);
   }
   add(...items: Mobjects[]): void {
     for (const r of mobjects(items)) {
