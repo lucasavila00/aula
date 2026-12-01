@@ -65,6 +65,7 @@ export default defineChapter({
     let level: m.Mobject;
     let march: m.Mobject;
     let finma: m.Mobject;
+    let amount: m.Mobject;
     let merged: m.Mobject;
     let pub: m.Mobject;
     let publicLabel: m.Mobject;
@@ -388,20 +389,19 @@ export default defineChapter({
         },
       ),
       say`were written down to zero.`,
-      show`the FINMA box pushes into the AT1 rung, which empties to a red outline with a large 0; a CHF 16 billion tag`(
+      show`the FINMA box pushes into the AT1 rung, which empties to a red outline with a large 0, and the box leaves; a CHF 16 billion tag`(
         (s) => {
           zero = m.Text("0", { fontSize: 34, color: kit.LOSS, weight: m.BOLD }).moveTo(spots[1]);
           const at1Label = m.Text("AT1", { fontSize: 20, color: kit.LOSS }).nextTo(spots[1], m.RIGHT, { buff: 0.2 });
-          const amount = m
-            .Text("CHF 16 billion", { fontSize: 19, color: kit.LOSS })
-            .nextTo(at1Label, m.RIGHT, { buff: 0.3 });
+          amount = m.Text("CHF 16 billion", { fontSize: 19, color: kit.LOSS }).nextTo(at1Label, m.RIGHT, { buff: 0.3 });
           const at1Spot = spots[1];
           s.play(finma.animate.nextTo(at1Spot, m.RIGHT, { buff: 0.05 }), { runTime: 0.6 });
           s.play(
             toMob(rects[1], kit.erased(spots[1])),
             m.FadeOut(rungNames[1]),
             m.FadeIn(zero),
-            finma.animate.moveTo([4.9, -2.3]),
+            // FINMA has acted: it leaves, so the labels on screen stay few.
+            m.FadeOut(finma),
             m.FadeIn(at1Label),
             m.FadeIn(amount),
             { runTime: 0.9 },
@@ -409,13 +409,15 @@ export default defineChapter({
         },
       ),
       say`FINMA invoked their contractual viability-event clause and emergency legislation.`,
-      show`the clipped contract sheet opens beside the empty rung, showing the same 0`((s) => {
-        const opened = sheetDoc.copy().scale(1.7).nextTo(spots[1], m.LEFT, { buff: 0.3 }).shift(m.mul(m.UP, 0.1));
-        opened.submobjects[1].setStroke({ opacity: 0 });
-        // The contract's text gives way to the same 0 as the emptied AT1 rung.
-        sheetZero = m.Text("0", { fontSize: 30, color: kit.LOSS, weight: m.BOLD }).moveTo(opened.submobjects[0]);
-        s.play(m.Transform(sheetDoc, opened), m.FadeIn(sheetZero), { runTime: 1 });
-      }),
+      show`the CHF 16 billion tag leaves; the clipped contract sheet opens beside the empty rung, showing the same 0`(
+        (s) => {
+          const opened = sheetDoc.copy().scale(1.7).nextTo(spots[1], m.LEFT, { buff: 0.3 }).shift(m.mul(m.UP, 0.1));
+          opened.submobjects[1].setStroke({ opacity: 0 });
+          // The contract's text gives way to the same 0 as the emptied AT1 rung.
+          sheetZero = m.Text("0", { fontSize: 30, color: kit.LOSS, weight: m.BOLD }).moveTo(opened.submobjects[0]);
+          s.play(m.FadeOut(amount), m.Transform(sheetDoc, opened), m.FadeIn(sheetZero), { runTime: 1 });
+        },
+      ),
       say`Tier Two bonds were excluded.`,
       show`the Tier 2 rung next to it stays solid and full; a ruler shows it whole`((s) => {
         const t2 = spots[2];

@@ -2,7 +2,7 @@ import { defineChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { FAINT, GREY, INK, code, edge, label, picture, stripFrame, treeNode } from "./parts.ts";
+import { FAINT, GREY, INK, blankNode, code, edge, label, picture, stripFrame, treeNode } from "./parts.ts";
 
 const CORE = "crates/aula-core/src/lib.rs";
 const MOBJECT = "crates/aula-core/src/mobject.rs";
@@ -73,9 +73,10 @@ export default defineChapter({
     const pointers = [a, b].map((t) =>
       m.Arrow([t.right(), t.getCenter()[1]], [group.left(), group.getCenter()[1]], { buff: 0.06 }).setColor(INK),
     );
-    const copyGroup = treeNode("group", [0.3, 1.7]);
-    const copyBox = treeNode("box", [-0.6, 0.5], 1.0);
-    const copyText = treeNode("text", [1.2, 0.5], 1.0);
+    // The copy has the same shape with no node names: its one label, copy, keeps the labels on screen few.
+    const copyGroup = blankNode([0.3, 1.7]);
+    const copyBox = blankNode([-0.6, 0.5], 1.0);
+    const copyText = blankNode([1.2, 0.5], 1.0);
     const copyTree = m.VGroup(edge(copyGroup, copyBox), edge(copyGroup, copyText), copyGroup, copyBox, copyText);
     const copyName = label("copy", GREY, 20).nextTo(copyTree, m.DOWN, { buff: 0.2 });
 
@@ -146,9 +147,11 @@ export default defineChapter({
         },
       ),
       say`Copy makes a new tree.`,
-      show`a second, separate grey tree grows beside the first as the copy, with no line from the handle tags`((s) => {
-        s.play(m.FadeIn(copyTree, { shift: m.mul(m.RIGHT, 0.4) }), m.FadeIn(copyName), { runTime: 0.9 });
-      }),
+      show`a second, separate grey tree of the same shape, with no node names, grows beside the first as the copy, with no line from the handle tags`(
+        (s) => {
+          s.play(m.FadeIn(copyTree, { shift: m.mul(m.RIGHT, 0.4) }), m.FadeIn(copyName), { runTime: 0.9 });
+        },
+      ),
       say`When a handle moves a group, every point of every node under it moves.`,
       show`the copy leaves; the group node moves, and the teal box and its label shift right together`((s) => {
         s.play(m.FadeOut(copyTree), m.FadeOut(copyName), { runTime: 0.5 });
@@ -165,10 +168,16 @@ export default defineChapter({
 
       paragraph`the stage is the list of top-level nodes, in drawing order.`({ sources: [ANIM] }),
       say`The stage is the list of the top-level nodes, in the order that they are drawn.`,
-      show`the code panel leaves; a second top-level node, arrow, appears beside the group node; a grey stage bar appears under the tree with two slots, group then arrow, left to right; in the picture, a white arrow is drawn over the teal box, on top, because its slot is later`(
+      show`the code panel and the handle tags leave; a second top-level node, arrow, appears beside the group node; a grey stage bar appears under the tree with two slots, group then arrow, left to right; in the picture, a white arrow is drawn over the teal box, on top, because its slot is later`(
         (s) => {
           const arrowNode = treeNode("arrow", [-1.3, 1.7]);
-          s.play(m.FadeOut(panel), m.FadeIn(arrowNode, { shift: m.mul(m.LEFT, 0.3) }), { runTime: 0.6 });
+          // The handle tags have done their job: they leave with the code panel.
+          s.play(
+            m.FadeOut(panel),
+            ...[a, b, ...pointers].map((x) => m.FadeOut(x)),
+            m.FadeIn(arrowNode, { shift: m.mul(m.LEFT, 0.3) }),
+            { runTime: 0.6 },
+          );
           s.play(m.Create(stageBar), m.FadeIn(stageName), { runTime: 0.6 });
           const first = treeNode("group", [-4.6, -1.25], 1.4);
           const second = treeNode("arrow", [-2.6, -1.25], 1.4);

@@ -187,7 +187,7 @@ export default defineChapter({
         (s) => {
           s.play(m.FadeOut(tiles), m.FadeOut(refusal), { runTime: 0.6 });
           const cx = -2.2;
-          const rows = [1, 2, 3].map((n, i) => {
+          const rows = [1, 2].map((n, i) => {
             const y = 0.4 - i * 0.6;
             const cell = m
               .Rectangle({ width: 0.55, height: 0.6 })
@@ -204,8 +204,7 @@ export default defineChapter({
           if (first === undefined) return;
           slotY = first.slot.getCenter()[1];
           slotRight = first.slot.right();
-          const tableName = label("table", GREY).nextTo(first.slot, m.UP, { buff: 0.12 });
-          table = m.VGroup(...rows.flatMap((r) => [r.cell, r.slot, r.digit]), tableName);
+          table = m.VGroup(...rows.flatMap((r) => [r.cell, r.slot, r.digit]));
           blockFrame = m
             .RoundedRectangle({ width: 1.8, height: 0.46, cornerRadius: 0.06 })
             .setStroke(CODE, { width: 2.5 })

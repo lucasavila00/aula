@@ -450,7 +450,7 @@ export default defineChapter({
 
       paragraph`a capital ratio measures the cushion, not the cash today or tomorrow's funding.`({ sources: [NOTES] }),
       say`A strong capital figure does not settle this either. In July twenty twenty-two, Credit Suisse reported a core capital ratio of`,
-      show`a visible rewind: slabs, figures and cash fly back and the sheet returns to its starting shape; the cushion is thick`(
+      show`a visible rewind: slabs, figures and cash fly back and the sheet returns to its starting shape; the rival boxes return without their names; the cushion is thick`(
         (s) => {
           flow.hide();
           s.remove(flow);
@@ -488,12 +488,14 @@ export default defineChapter({
           );
           s.remove(oldRope);
           ropes = makeRopes(sheet);
+          // The rival boxes return without their names: this paragraph does not name them, and the
+          // ratio and its date need the room among the labels on screen.
           rivals = rivalsBoxes();
           frames = rivals.submobjects.map((r) => r.submobjects[0]);
           lines = rivalPipes(sheet, frames, 9, 0);
           s.play(
             ropes.map(([, r]) => m.Create(r)),
-            m.FadeIn(rivals),
+            m.FadeIn(m.VGroup(...frames)),
             m.FadeIn(lines),
             { runTime: 0.8 },
           );

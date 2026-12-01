@@ -205,3 +205,50 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
     ]
   `);
 });
+
+/** `count` short texts in columns of five, from `x`, each at the opacity `opacity`. */
+const column = (count: number, x = -5, opacity = 1) =>
+  Array.from({ length: count }, (_, i) =>
+    m
+      .Text(`n${String(i)}`, { fontSize: 20 })
+      .moveTo([x + Math.floor(i / 5) * 2, 3 - (i % 5) * 1.2])
+      .setOpacity(opacity),
+  );
+
+/** Eight texts, then `count` more at `opacity`. */
+const eightAnd = (count: number, opacity: number) =>
+  onScreen((s) => {
+    s.play(...column(8).map((t) => m.FadeIn(t)), { runTime: 0.5 });
+    s.play(...column(count, 1, opacity).map((t) => m.FadeIn(t)), { runTime: 0.5 });
+  });
+
+test("more than about eight labels on screen at one instant is a warning at the move; a text counts while it is more than half opaque", () => {
+  expect({
+    eight: diagnostics(onScreen((s) => s.play(...column(8).map((t) => m.FadeIn(t)), { runTime: 0.5 }))),
+    nine: diagnostics(onScreen((s) => s.play(...column(9).map((t) => m.FadeIn(t)), { runTime: 0.5 }))),
+    nineThenFewer: diagnostics(
+      onScreen((s) => {
+        const texts = column(9);
+        s.play(...texts.map((t) => m.FadeIn(t)), { runTime: 0.5 });
+        s.wait(1.5);
+        s.play(...texts.slice(0, 3).map((t) => m.FadeOut(t)), { runTime: 0.5 });
+      }),
+    ),
+    fourFaint: diagnostics(eightAnd(4, 0.4)),
+    twoOverHalf: diagnostics(eightAnd(2, 0.6)),
+  }).toMatchInlineSnapshot(`
+    {
+      "eight": [],
+      "fourFaint": [],
+      "nine": [
+        "warning line 107: 9 labels on screen (about 8 at most): show fewer labels at one time, or split the picture",
+      ],
+      "nineThenFewer": [
+        "warning line 107: 9 labels on screen (about 8 at most): show fewer labels at one time, or split the picture",
+      ],
+      "twoOverHalf": [
+        "warning line 107: 10 labels on screen (about 8 at most): show fewer labels at one time, or split the picture",
+      ],
+    }
+  `);
+});
