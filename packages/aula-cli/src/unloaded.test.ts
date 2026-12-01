@@ -51,7 +51,7 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
       },
     }),
   );
-  const ok = await check(capabilities, workspace, [project], only, false);
+  const ok = await check(capabilities, workspace, [project], only);
   return { ok, out };
 }
 

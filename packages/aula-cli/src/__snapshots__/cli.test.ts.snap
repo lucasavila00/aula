@@ -10,7 +10,7 @@ projects/. <project> is the slug of a project's title, such as first-video.
 and the slug of its heading), or title (the title card). Each chapter module holds its script, storyboard notes
 and animations; messages name its lines (file:line:col).
 
-aula check [<project> [<chapter> ...]] [--json]
+aula check [<project> [<chapter> ...]]
                                           every check that draws no frames; with no
                                           project, on every project of the workspace
 aula preview <project> <folder> [<chapter>[:<line>] ...]

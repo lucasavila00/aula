@@ -17,7 +17,7 @@ Each command reads the project's modules. A result goes to the path that the com
 
 | Command | Description |
 | --- | --- |
-| [`check [<project> [<chapter> ...]] [--json]`](#check) | Every check that draws no frames. CI runs it. |
+| [`check [<project> [<chapter> ...]]`](#check) | Every check that draws no frames. CI runs it. |
 | [`preview <project> <folder> [<chapter>[:<line>] ...]`](#preview) | Pictures for review at 5 fps: videos, stills and contact sheets. |
 | [`render <project> <file.mp4>`](#render) | The final video at 15 fps, narrated in the same run. |
 | [`web [--port N]`](./web.md) | The web app: watch any video in a browser, built while it plays. Also the narration API. |
@@ -153,46 +153,3 @@ error: say: called before the first paragraph()
 - A `check` finding points at the `play`, `say`, `show` or `paragraph` line that caused it.
 
 Fix the first error first: a later error can come from it. An error stops the chapter; a warning does not stop it.
-
-## JSON output
-
-`check --json` prints one JSON document on one line, with sorted keys, and no other text. The document has the same shape for one project and for all projects. Each diagnostic has the same fields as the text form.
-
-```ts
-/** A location in the `--json` form. */
-interface LocationJson {
-  file: string;
-  line: number;
-  column: number;
-}
-
-/** A diagnostic in the `--json` form. */
-export interface DiagnosticJson {
-  severity: "error" | "warning";
-  message: string;
-  location: LocationJson | null;
-  source: string | null;
-  stack: { function: string; location: LocationJson }[];
-  hint: string | null;
-  related: { label: string; location: LocationJson }[];
-}
-```
-
-```ts
-/** One project in `check --json`. */
-export interface CheckProject {
-  project: string;
-  errors: number;
-  warnings: number;
-  /** The number of open moves (``show`note` `` with no move function) of the checked chapters. */
-  open: number;
-  /** The length of the estimated narration, in seconds. */
-  narrationSeconds: number;
-}
-
-/** `check --json`: the same shape for one project and for all projects. */
-export interface CheckDocument {
-  diagnostics: DiagnosticJson[];
-  projects: CheckProject[];
-}
-```
