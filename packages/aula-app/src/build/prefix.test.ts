@@ -17,7 +17,7 @@ const theme: m.Theme = {
   numberSize: 16,
 };
 
-/** The moves that ran in the last render: the order pass, then the drawing. */
+/** The moves that ran in the last render. Each move runs once. */
 const moves: string[] = [];
 
 const chapter = defineChapter({
@@ -81,8 +81,7 @@ function draw(index: number, k: number) {
   moves.length = 0;
   const run = renderChapter(project, index, { narration: narrationOf(index, k) });
   return {
-    // The order pass runs the three moves first; then the drawing runs its moves.
-    moves: moves.slice(3),
+    moves: [...moves],
     diagnostics: run.diagnostics.map((d) => `${d.severity}: ${d.message}`),
     frames: run.value?.frames,
     narratedFrames: run.value === undefined ? undefined : Math.round(run.value.chapterSeconds * 15),

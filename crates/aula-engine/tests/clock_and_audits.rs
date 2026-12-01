@@ -702,7 +702,6 @@ fn an_updater_on_the_real_clock_keeps_its_speed_in_the_move_and_the_hold() {
 #[test]
 fn a_move_does_not_animate_an_object_on_the_real_clock() {
     use aula_core::Clock;
-    let line = line!() + 11;
     let s = &mut Chapter::order_pass(1, 2);
     let dot = aula_core::shapes::dot([0.0, 0.0], 0.1, WHITE);
     dot.add_keyed_updater(1, false, Clock::Real, |m, dt| {
@@ -714,6 +713,7 @@ fn a_move_does_not_animate_an_object_on_the_real_clock() {
     s.add(&dot);
     s.show(&here!(), "the dot fades", Some("25%")).unwrap();
     assert_eq!(s.closed(), [dot.id()]);
+    let line = line!() + 1;
     let played = s.play(&here!(), fade_out(&dot)).unwrap_err();
     assert_eq!(played.message, "s.play: this changes an object on the real clock in a move");
     assert_eq!(played.location.as_ref().map(|l| l.line), Some(line));

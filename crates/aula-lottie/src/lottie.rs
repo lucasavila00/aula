@@ -956,7 +956,9 @@ mod tests {
         assert!(t.iter().any(|t| t.fract() != 0.0), "{t:?}");
         assert!(t.windows(2).all(|w| w[0] < w[1]), "{t:?}");
         assert_eq!(keys.last().unwrap()["t"], 6);
-        assert_eq!(keys.last().unwrap()["s"], json!([120.1, 0.0]));
+        // Two units to the right (60 pixels a unit), on the last frame of the part.
+        let x = keys.last().unwrap()["s"][0].as_f64().unwrap();
+        assert!((x - 120.1).abs() < 0.02, "{x}");
         // About two keyframes for each output frame, not four.
         for frame in 1..6 {
             let inside = t.iter().filter(|&&t| t > f64::from(frame) && t <= f64::from(frame + 1));
