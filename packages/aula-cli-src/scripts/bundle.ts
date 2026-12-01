@@ -2,7 +2,7 @@
 // bundles its CLI: this private package has the sources and the development dependencies, and
 // packages/aula-cli (the published @beff/aula-cli) has only the bundle, the files that it reads
 // at run time and the dependencies of the bundle. esbuild bundles the two entry points (the CLI and
-// the render process) with the workspace packages (@beff/aula-narration, @beff/aula-bundle) and the
+// the render process) with the workspace packages (@beff/aula-narration, @beff/aula-bundle, @beff/aula-project) and the
 // npm packages that bundle well. Then it copies the files that the CLI reads at run time. dist/
 // mirrors this package (dist/src/ has the code), so `PACKAGE` (src/package.ts) holds in both.
 //

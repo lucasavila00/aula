@@ -49,13 +49,3 @@ export function paragraphWindow(
   if (start === undefined) throw new Error(`paragraph ${String(cue)} is not narrated`);
   return [start, paragraphs[cue]?.start ?? frames];
 }
-
-/** Runs `task` on each item with at most `limit` at a time. Resolves when all ended; a task's
- * error goes up as it is. */
-export async function parallel<T>(items: readonly T[], limit: number, task: (item: T) => Promise<void>): Promise<void> {
-  let next = 0;
-  const worker = async (): Promise<void> => {
-    for (let item = items[next++]; item !== undefined; item = items[next++]) await task(item);
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-}
