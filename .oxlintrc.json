@@ -119,7 +119,6 @@
         "files": [
           "packages/aula-cli/src/bundle.ts",
           "packages/aula-app/src/narrator/worker.ts",
-          "packages/aula-app/src/settings.ts",
           "packages/aula-app/src/webaudio.ts",
           "packages/aula-cli/src/cli.ts",
           "packages/aula-cli/src/locks.ts",

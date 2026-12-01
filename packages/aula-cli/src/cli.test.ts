@@ -11,7 +11,6 @@ import type { EngineCapability } from "./capabilities.ts";
 import { subtitles } from "./media.ts";
 import { cueWindow, parseNarration } from "./narration.ts";
 import { Problems } from "./problems.ts";
-import { Progress } from "./progress.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { header, projectOf, chapterIndex } from "./project.ts";
 import { USAGE, parse } from "./run.ts";
@@ -162,13 +161,6 @@ describe("aula CLI", () => {
     expect(subtitles(n)).toBe(
       "1\n00:00:00,000 --> 00:00:01,500\nTitle.\n\n2\n00:00:02,000 --> 01:02:05,250\nLines end.\n",
     );
-  });
-
-  test("progress counts the items done, with no times", () => {
-    const p = new Progress(3);
-    expect(p.line("S0")).toBe("[0/3] S0");
-    p.advance();
-    expect(p.line("S1")).toBe("[1/3] S1");
   });
 
   test("cues select a frame window of the chapter", () => {

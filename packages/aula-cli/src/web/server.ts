@@ -14,9 +14,7 @@
 // - `POST /speak`: the narration API. The body is a `SpeakRequest` (JSON: `text`, `speed`); the
 //   answer is a `SpeakAnswer` (JSON: `sample_rate`, `samples` as base64 32-bit little-endian
 //   floats, `words` with their start and end in seconds). Kokoro v1.0 with the `bf_emma` voice
-//   speaks it (src/kokoro.ts, the pipeline of `aula render`), one text at a time, each under the host's heavy lock. The route
-//   allows any origin (CORS), so the GitHub Pages build of the app can narrate with a local
-//   `aula web`.
+//   speaks it (src/kokoro.ts, the pipeline of `aula render`), one text at a time, each under the host's heavy lock.
 
 import { once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -82,14 +80,6 @@ function changes(capabilities: Capabilities<ClockCapability | WatchCapability>):
 /** The largest `POST /speak` body, in bytes. */
 const MAX_BODY = 1 << 20;
 
-/** The CORS headers of the narration route. */
-const CORS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-  "Access-Control-Allow-Private-Network": "true",
-};
-
 /** Serves the app on `127.0.0.1:<port>` (0 picks a free port) until `stop` aborts (the CLI
  * aborts it on SIGINT or SIGTERM). */
 export async function serve(
@@ -103,7 +93,7 @@ export async function serve(
       const fix = error instanceof AulaError && error.hint !== undefined ? `: ${error.hint}` : "";
       const message = `${error instanceof Error ? error.message : String(error)}${fix}`;
       capabilities.log.err(`aula web: ${request.url ?? ""}: ${message}`);
-      if (!response.headersSent) send(request, response, `${message}\n`, "text/plain", 500, CORS);
+      if (!response.headersSent) send(request, response, `${message}\n`, "text/plain", 500);
       else response.destroy();
     });
   });
@@ -160,14 +150,12 @@ function send(
   body: string | Uint8Array,
   kind: string,
   status: number,
-  headers: Record<string, string> = {},
 ): void {
   const data = typeof body === "string" ? Buffer.from(body) : body;
   response.writeHead(status, {
     "Content-Type": kind,
     "Cache-Control": "no-cache",
     "Content-Length": data.length,
-    ...headers,
   });
   if (request.method === "HEAD") response.end();
   else response.end(data);
@@ -243,21 +231,17 @@ async function answer(
 ): Promise<void> {
   const path = new URL(request.url ?? "/", "http://localhost").pathname;
   if (path === "/speak") {
-    if (request.method === "OPTIONS") {
-      send(request, response, "", "text/plain", 204, CORS);
-      return;
-    }
     if (request.method !== "POST") {
-      send(request, response, "Use POST\n", "text/plain", 405, CORS);
+      send(request, response, "Use POST\n", "text/plain", 405);
       return;
     }
     const parsed = Parsers.SpeakRequest.safeParse(JSON.parse(await readBody(request)));
     if (!parsed.success) {
-      send(request, response, 'The body must be {"text": <text>, "speed": <number>}\n', "text/plain", 400, CORS);
+      send(request, response, 'The body must be {"text": <text>, "speed": <number>}\n', "text/plain", 400);
       return;
     }
     const spoken = await narration.speak(parsed.data.text, parsed.data.speed);
-    send(request, response, JSON.stringify(spoken), "application/json", 200, CORS);
+    send(request, response, JSON.stringify(spoken), "application/json", 200);
     return;
   }
   if (request.method !== "GET" && request.method !== "HEAD") {

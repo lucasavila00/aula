@@ -1,7 +1,7 @@
 {
   "name": "aula-app",
   "private": true,
-  "description": "The aula web app, shared by its two builds (aula-web-node for `aula web`, aula-web-pages for GitHub Pages): the player, the in-browser build, the settings and the narrators.",
+  "description": "The aula web app, shared by its two builds (aula-web-node for `aula web`, aula-web-pages for GitHub Pages): the player, the in-browser build and the narrators.",
   "type": "module",
   "scripts": {
     "prepare": "beff -p beff.json",
