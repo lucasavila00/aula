@@ -25,7 +25,13 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { slugOf } from "../packages/aula/src/run.ts";
 import { loadProjects } from "../packages/aula-app/src/build/workspace.ts";
-import { type ChapterMeta, type ChapterStore, narrateChapter } from "../packages/aula-app/src/build/narration.ts";
+import {
+  type ChapterMeta,
+  chapterCues,
+  joinChapter,
+  narrateCue,
+  type SpeechStore,
+} from "../packages/aula-app/src/build/narration.ts";
 import { userCache } from "../packages/aula-cli/src/cache.ts";
 import { createKokoro } from "../packages/aula-cli/src/kokoro.ts";
 import { createLocks } from "../packages/aula-cli/src/locks.ts";
@@ -210,12 +216,15 @@ async function lottieBuild(
   const read = since(start);
   log.out("\n== Narration of every chapter, as the app narrates it (not timed)");
   const kokoro = createKokoro(effects, fetch, models, appleSilicon);
-  // Each chapter is narrated once: the store keeps nothing.
-  const store: ChapterStore = { get: async () => null, put: async () => undefined };
+  // Each cue is narrated once: the store keeps nothing.
+  const store: SpeechStore = { get: async () => null, put: async () => undefined };
   const metas: ChapterMeta[] = [];
   await heavy(async () => {
     for (let index = 0; index < project.chapters; index++) {
-      metas.push((await narrateChapter(kokoro, store, script.right.script, index)).meta);
+      const cues = chapterCues(script.right.script, index);
+      const speeches = [];
+      for (const cue of cues) speeches.push(await narrateCue(kokoro, store, cue));
+      metas.push(joinChapter(cues, speeches).meta);
     }
   });
   const session = new Session();

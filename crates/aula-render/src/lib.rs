@@ -67,6 +67,9 @@ impl GuestPlayer for PlayerResource {
 }
 
 #[cfg(test)]
+mod prefix;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

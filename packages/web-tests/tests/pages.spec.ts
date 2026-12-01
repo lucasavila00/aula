@@ -25,6 +25,13 @@ let page: Page;
 /** The texts the page asked the fake narrator to speak. */
 const spoken: string[] = [];
 
+/** A text that the fake narrator holds until the test releases it: a slow narrator. */
+let held: { text: string; released: Promise<void>; release: () => void } | null = null;
+const hold = (text: string): void => {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  held = { text, released: promise, release: resolve };
+};
+
 /** A real video of projects/: the Pages build ships its zip. */
 const VIDEO = { slug: "from-chapter-module-to-video", title: "From Chapter Module to Video" };
 
@@ -71,6 +78,7 @@ test.beforeAll(async ({ browser }) => {
       return;
     }
     const { text }: { text: string } = route.request().postDataJSON();
+    if (held?.text === text) await held.released;
     spoken.push(text);
     const words = [...text.matchAll(/\S+/g)].map((m, i) => ({
       text: m[0],
@@ -145,13 +153,34 @@ test("opening a folder lists its projects in place of the zip", async () => {
   await expect(page.getByRole("button", { name: /Open another folder \(now workspace\)/ })).toBeVisible();
 });
 
-test("one click builds and plays a video in the page, to its end", async () => {
+test("one click plays a video in the page while it narrates, waits at the narrated end, and plays to its end", async () => {
+  // A slow narrator: the last paragraph of chapter 1 waits until the test releases it.
+  const last = "So equity is the gap between them.";
+  hold(last);
   await page.locator("nav ul button", { hasText: first.title }).first().click();
-  await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  const main = page.locator("main");
+  const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
+  const chapter = page.getByRole("list", { name: "Chapters" }).getByRole("button").nth(1);
+  // Playback starts and goes into chapter 1 before chapter 1 is fully narrated.
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect(page.locator(".stage > div[data-index]")).not.toHaveCount(0);
-  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
-  await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 60_000 });
+  await expect.poll(position, { timeout: 30_000 }).toBeGreaterThan(4);
+  await expect(chapter).toHaveClass(/pending/);
+  expect(spoken).not.toContain(last);
+  // It waits at the narrated end, like a video that buffers.
+  await expect(main).toHaveAttribute("data-playback", "waiting", { timeout: 30_000 });
+  const waited = await position();
+  expect(spoken).not.toContain(last);
+  held?.release();
+  // It continues once the rest is narrated.
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 30_000 });
+  await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(waited + 1);
+  await expect(chapter).not.toHaveClass(/pending/);
+  held = null;
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(main).toHaveAttribute("data-playback", "ended", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
+  expect(spoken).toContain(last);
 });
 
 test("a chapter with m.MathTex builds and plays in the page", async () => {
