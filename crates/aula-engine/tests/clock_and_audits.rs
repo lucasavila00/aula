@@ -9,7 +9,7 @@ use aula_core::color::WHITE;
 use aula_core::shapes::{ArrowOpts, arrow, rectangle};
 use aula_core::text::text;
 use aula_core::{Color, Mob};
-use aula_engine::narration::{self, Cue, Word};
+use aula_engine::narration::{Cue, Word};
 use aula_engine::{
     Chapter, ChapterText, Diagnostic, FrameSink, Header, Narration, Options, Theme, Timed,
 };
@@ -21,8 +21,8 @@ macro_rules! here {
     };
 }
 
-/// A two-chapter narration at 24 kHz: chapter 0 is a 2 s title, chapter 1 has a
-/// heading cue (2 s) and one paragraph cue with word timings, 10 s in all.
+/// The narration of chapter 1 at 24 kHz: a heading cue (2 s) and one paragraph cue with word
+/// timings, 10 s in all.
 fn meta() -> Narration {
     let cue = |text: &str, start_frame, speech_start_frame, end_frame, words| Cue {
         text: text.into(),
@@ -32,27 +32,22 @@ fn meta() -> Narration {
         words,
     };
     let words = [
-        ("A", 0, 100000),
-        ("line", 2, 110000),
-        ("ends", 7, 130000),
-        ("there", 12, 150000),
-        ("It", 19, 190000),
-        ("then", 22, 200000),
-        ("restarts", 27, 220000),
+        ("A", 0, 52000),
+        ("line", 2, 62000),
+        ("ends", 7, 82000),
+        ("there", 12, 102000),
+        ("It", 19, 142000),
+        ("then", 22, 152000),
+        ("restarts", 27, 172000),
     ]
     .map(|(text, char, start_frame)| Word { text: text.into(), char, start_frame })
     .to_vec();
     Narration {
         sample_rate: 24000.0,
-        duration_seconds: 12.0,
-        chapters: vec![
-            narration::Chapter { first_cue: 0, start_frame: 0, end_frame: 48000 },
-            narration::Chapter { first_cue: 1, start_frame: 48000, end_frame: 288000 },
-        ],
+        end_frame: 240000,
         cues: vec![
-            cue("Title.", 0, 2400, 40000, vec![]),
-            cue("A heading.", 48000, 50000, 90000, vec![]),
-            cue("A line ends there. It then restarts.", 96000, 100000, 280000, words),
+            cue("A heading.", 0, 2000, 42000, vec![]),
+            cue("A line ends there. It then restarts.", 48000, 52000, 232000, words),
         ],
     }
 }
@@ -117,9 +112,8 @@ fn run_finish(
     sink: Option<Box<dyn FrameSink>>,
     between: &dyn Fn(&mut Chapter),
 ) -> (Chapter, Result<(), Diagnostic>) {
-    let options =
-        Options { fps: 15.0, lint: sink.is_none(), text: Some(text_with(between)), partial: false };
-    let mut s = Chapter::new(&meta(), 1, theme(), options, sink).unwrap();
+    let options = Options { fps: 15.0, lint: sink.is_none(), text: Some(text_with(between)) };
+    let mut s = Chapter::new(&meta(), 1, 2, theme(), options, sink);
     let finished = written(&mut s, between);
     (s, finished)
 }
@@ -136,13 +130,12 @@ fn layout(s: &Chapter) -> Vec<String> {
 fn chapter_has_exactly_its_frames() {
     for fps in [15.0, 5.0] {
         let count = Rc::new(RefCell::new(0));
-        let options = Options { fps, lint: false, text: Some(text_of()), partial: false };
+        let options = Options { fps, lint: false, text: Some(text_of()) };
         let mut s =
-            Chapter::new(&meta(), 1, theme(), options, Some(Box::new(Count(count.clone()))))
-                .unwrap();
+            Chapter::new(&meta(), 1, 2, theme(), options, Some(Box::new(Count(count.clone()))));
         written(&mut s, &|s| s.play(&here!(), fade_in(&label("label", 21.0)))).unwrap();
-        // round(288000/24000*fps) - round(48000/24000*fps)
-        let expected = (12.0 * fps).round() as usize - (2.0 * fps).round() as usize;
+        // round(240000/24000*fps)
+        let expected = (10.0 * fps).round() as usize;
         assert_eq!(*count.borrow(), expected);
         assert_eq!(s.frames_drawn(), expected);
     }
@@ -152,8 +145,8 @@ fn chapter_has_exactly_its_frames() {
 fn two_passes(body: &dyn Fn(&mut Chapter)) -> Chapter {
     let mut t = Chapter::text_pass(1, 2, theme());
     body(&mut t);
-    let options = Options { fps: 15.0, lint: true, text: Some(t.text().clone()), partial: false };
-    let mut s = Chapter::new(&meta(), 1, theme(), options, None).unwrap();
+    let options = Options { fps: 15.0, lint: true, text: Some(t.text().clone()) };
+    let mut s = Chapter::new(&meta(), 1, 2, theme(), options, None);
     body(&mut s);
     s
 }
@@ -251,17 +244,6 @@ fn overrun_fails() {
     let (_, finished) = run_finish(None, &|s| s.hold(&here!(), 20.0));
     let error = finished.unwrap_err();
     assert!(error.message.contains("overran its narration"), "{error:?}");
-}
-
-#[test]
-fn stale_narration_fails() {
-    let mut text = text_of();
-    text.paragraphs[0].says[1].text.push_str(" More.");
-    let options = Options { fps: 15.0, lint: true, text: Some(text), partial: false };
-    let Err(error) = Chapter::new(&meta(), 1, theme(), options, None) else {
-        panic!("a stale narration must fail");
-    };
-    assert!(error.message.contains("older than the text"), "{error:?}");
 }
 
 /// Plays `objects` in after "A line ends there.", holds 2 s, and returns the LAYOUT lines.

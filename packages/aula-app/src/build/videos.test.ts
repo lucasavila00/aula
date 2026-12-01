@@ -1,5 +1,5 @@
 import { Capabilities } from "@beff/diy";
-import type { NarrationScript, ScriptCue, Speech } from "@beff/aula-narration";
+import type { ScriptCue, Speech } from "@beff/aula-narration";
 import type { Diagnostic, Narration } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
@@ -10,24 +10,21 @@ import type { SpeechStoreCapability } from "./narration.ts";
 import { localVideos, type WorkspaceCapability } from "./videos.ts";
 import type { LocalProject } from "./workspace.ts";
 
-const cue = (text: string, kind: ScriptCue["kind"]): ScriptCue => ({ text, kind, leadIn: 0, pause: 0 });
+const cue = (text: string, kind: ScriptCue["kind"]): ScriptCue => ({ text, kind, leadIn: 0, pause: 0, speed: 1 });
 
 /** Four chapters: the title; a heading and two paragraphs; a heading; a heading and two
  * paragraphs. */
-const SCRIPT: ScriptCue[] = [
-  cue("Title.", "title"),
-  cue("One.", "heading"),
-  cue("A one.", "paragraph"),
-  cue("A two.", "paragraph"),
-  cue("Two.", "heading"),
-  cue("Three.", "heading"),
-  cue("B one.", "paragraph"),
-  cue("B two.", "paragraph"),
+const SCRIPT: ScriptCue[][] = [
+  [cue("Title.", "title")],
+  [cue("One.", "heading"), cue("A one.", "paragraph"), cue("A two.", "paragraph")],
+  [cue("Two.", "heading")],
+  [cue("Three.", "heading"), cue("B one.", "paragraph"), cue("B two.", "paragraph")],
 ];
-/** An estimate at 10 samples a second: the cues start at `starts`. Only the starts matter. */
-const estimateOf = (starts: number[], chapters: Narration["chapters"]): Narration => ({
+/** The estimate of a chapter at 10 samples a second: its cues start at `starts`, and it ends at
+ * `end`. Only the starts and the end matter. */
+const estimateOf = (starts: number[], end: number): Narration => ({
   sampleRate: 10,
-  durationSeconds: (chapters.at(-1)?.endFrame ?? 0) / 10,
+  endFrame: end,
   cues: starts.map((startFrame) => ({
     text: "",
     startFrame,
@@ -35,20 +32,16 @@ const estimateOf = (starts: number[], chapters: Narration["chapters"]): Narratio
     endFrame: startFrame,
     words: [],
   })),
-  chapters,
 });
 /** The chapters are 2, 6, 40 and 10 s. */
-const ESTIMATE = estimateOf(
-  [0, 20, 30, 50, 80, 480, 500, 540],
-  [
-    { firstCue: 0, startFrame: 0, endFrame: 20 },
-    { firstCue: 1, startFrame: 20, endFrame: 80 },
-    { firstCue: 4, startFrame: 80, endFrame: 480 },
-    { firstCue: 5, startFrame: 480, endFrame: 580 },
-  ],
-);
+const ESTIMATES = [
+  estimateOf([0], 20),
+  estimateOf([0, 10, 30], 60),
+  estimateOf([0], 400),
+  estimateOf([0, 20, 60], 100),
+];
 /** The other project: its title only. */
-const OTHER = estimateOf([0], [{ firstCue: 0, startFrame: 0, endFrame: 20 }]);
+const OTHER = [estimateOf([0], 20)];
 
 /** The diagnostic of a chapter that breaks. */
 const broke = (index: number): Diagnostic => ({
@@ -67,21 +60,22 @@ function setup(options: { fail?: number; store?: Map<string, Speech> } = {}) {
   const spoken: string[] = [];
   /** Each chapter's picture: a test edits it. */
   const pictures: string[] = [];
-  const script: NarrationScript = { cues: [...SCRIPT] };
-  const project = (slug: string, cues: () => ScriptCue[], estimate: Narration): LocalProject => ({
+  const script: ScriptCue[][] = SCRIPT.map((c) => [...c]);
+  const project = (slug: string, cues: () => ScriptCue[][], estimates: Narration[]): LocalProject => ({
     slug,
     title: slug,
-    chapters: estimate.chapters.length,
-    script: () => ({ _tag: "Right", right: { script: { cues: [...cues()] }, estimate } }),
-    render: (index, meta) => {
+    chapters: estimates.length,
+    titles: cues().map((c) => (c[0]?.text ?? "").slice(0, -1)),
+    script: () => ({ _tag: "Right", right: { script: cues().map((c) => [...c]), estimates } }),
+    render: (index, narration) => {
       if (index === options.fail) return { _tag: "Left", left: [broke(index)] };
-      if (slug === "demo") rendered.push([index, meta.cues.length]);
+      if (slug === "demo") rendered.push([index, narration.cues.length]);
       return { _tag: "Right", right: JSON.stringify({ fr: 15, layers: [], nm: pictures[index] ?? "" }) };
     },
   });
   const projects = [
-    project("demo", () => script.cues, ESTIMATE),
-    project("other", () => [cue("Other.", "title")], OTHER),
+    project("demo", () => script, ESTIMATES),
+    project("other", () => [[cue("Other.", "title")]], OTHER),
   ];
   const held = new Map<string, Promise<void>>();
   const releases = new Map<string, () => void>();
@@ -233,7 +227,7 @@ describe("the app's build", () => {
     await settle();
     expect(state("demo").chapters[1]).toMatchObject({ complete: false });
     expect(state("demo").chapters[1]?.samples.length).toBe(10);
-    script.cues[3] = cue("A three.", "paragraph");
+    (script[1] ?? [])[2] = cue("A three.", "paragraph");
     built.refresh();
     release("A one.");
     await settle();

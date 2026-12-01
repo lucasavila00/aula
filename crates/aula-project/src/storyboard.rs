@@ -11,34 +11,27 @@ use aula_engine::{ChapterText, Diagnostic, Narration, ParagraphText, Place};
 pub const MIN_MOVE_GAP: f64 = aula_engine::chapter::MIN_GAP;
 
 /// Seconds after the chapter start of each move of paragraph `p` (cue `cue` of the
-/// chapter `index`), from the narration word times or the estimate.
-fn move_times(narration: &Narration, index: usize, cue: usize, p: &ParagraphText) -> Vec<f64> {
-    let cues = narration.chapter_cues(index);
-    let start = narration.chapters[index].start_frame;
-    let Some(item) = cues.get(cue) else { return vec![] };
+/// chapter's narration), from the narration word times or the estimate.
+fn move_times(narration: &Narration, cue: usize, p: &ParagraphText) -> Vec<f64> {
+    let Some(item) = narration.cues.get(cue) else { return vec![] };
     p.moves
         .iter()
-        .map(|m| (sample_at(item, p.move_start(m)) - start) as f64 / narration.sample_rate)
+        .map(|m| sample_at(item, p.move_start(m)) as f64 / narration.sample_rate)
         .collect()
 }
 
-/// The timeline of chapter `index`: its heading and file, then each paragraph with its notes,
-/// and each `say` and move with its chapter line and its second after the chapter start.
-pub fn timeline(narration: &Narration, index: usize, text: &ChapterText) -> Vec<String> {
+/// The timeline of a chapter (`text`, against its `narration`): its heading and file, then
+/// each paragraph with its notes, and each `say` and move with its chapter line and its second
+/// after the chapter start.
+pub fn timeline(narration: &Narration, text: &ChapterText) -> Vec<String> {
     let rate = narration.sample_rate;
-    let start = narration.chapters[index].start_frame;
-    let cues = narration.chapter_cues(index);
     let file = text.place.as_ref().map_or("", |p| p.file.as_str());
-    let mut out =
-        vec![format!("{} ({:.1} s)  {file}", text.heading, narration.chapter_seconds(index))];
+    let mut out = vec![format!("{} ({:.1} s)  {file}", text.heading, narration.seconds())];
     for (n, p) in text.paragraphs.iter().enumerate() {
-        let Some(cue) = cues.get(n + 1) else { break };
-        let at = |char: usize| (sample_at(cue, char) - start) as f64 / rate;
+        let Some(cue) = narration.cues.get(n + 1) else { break };
+        let at = |char: usize| sample_at(cue, char) as f64 / rate;
         let line = p.place.as_ref().map_or(0, |p| p.line);
-        out.push(format!(
-            "{line:>5} {:6.1}s paragraph",
-            (cue.speech_start_frame - start) as f64 / rate
-        ));
+        out.push(format!("{line:>5} {:6.1}s paragraph", cue.speech_start_frame as f64 / rate));
         for (key, values) in &p.notes {
             out.push(format!("        {key}: {}", values.join(", ")));
         }
@@ -63,52 +56,39 @@ pub fn timeline(narration: &Narration, index: usize, text: &ChapterText) -> Vec<
     out
 }
 
-/// The findings of the engine's rules on the chapter texts of a project (chapters 1 on)
-/// against `narration` (the real one or the estimate), each at its chapter line.
-pub fn check(texts: &[ChapterText], narration: &Narration) -> Vec<Diagnostic> {
+/// The findings of the engine's rules on the text of a chapter against its `narration` (the
+/// real one or the estimate), each at its chapter line.
+pub fn check(text: &ChapterText, narration: &Narration) -> Vec<Diagnostic> {
     let mut problems = Vec::new();
     let mut push = |at: &Option<Place>, message: String, hint: &str| {
         let d = Diagnostic::warning(message).at_opt(at.clone());
         problems.push(if hint.is_empty() { d } else { d.hint(hint) });
     };
-    for (n, t) in texts.iter().enumerate() {
-        let index = n + 1;
-        if t.metaphor.trim().is_empty() {
+    if text.metaphor.trim().is_empty() {
+        push(
+            &text.place,
+            "defineChapter: no metaphor".into(),
+            "name the one recurring picture of the chapter",
+        );
+    }
+    for (k, p) in text.paragraphs.iter().enumerate() {
+        let at = &p.place;
+        if p.moves.is_empty() {
             push(
-                &t.place,
-                "defineChapter: no metaphor".into(),
-                "name the one recurring picture of the chapter",
+                at,
+                "the paragraph has no move".into(),
+                "add a show`…` with what changes on screen",
             );
         }
-        if index >= narration.chapters.len()
-            || narration.chapter_cues(index).len() != t.paragraphs.len() + 1
-        {
-            push(
-                &t.place,
-                "the narration is older than the text".into(),
-                "narrate the current text: run the command again",
-            );
-            continue;
-        }
-        for (k, p) in t.paragraphs.iter().enumerate() {
-            let at = &p.place;
-            if p.moves.is_empty() {
+        let times = move_times(narration, k + 1, p);
+        for (pair, m) in times.windows(2).zip(p.moves.iter().skip(1)) {
+            let gap = pair[1] - pair[0];
+            if gap < MIN_MOVE_GAP {
                 push(
-                    at,
-                    "the paragraph has no move".into(),
-                    "add a show`…` with what changes on screen",
+                    &Some(m.place.clone()),
+                    format!("only {gap:.1}s after the move before (min {MIN_MOVE_GAP}s)"),
+                    "merge into one move or start it on a later say",
                 );
-            }
-            let times = move_times(narration, index, k + 1, p);
-            for (pair, m) in times.windows(2).zip(p.moves.iter().skip(1)) {
-                let gap = pair[1] - pair[0];
-                if gap < MIN_MOVE_GAP {
-                    push(
-                        &Some(m.place.clone()),
-                        format!("only {gap:.1}s after the move before (min {MIN_MOVE_GAP}s)"),
-                        "merge into one move or start it on a later say",
-                    );
-                }
             }
         }
     }
@@ -145,13 +125,15 @@ mod tests {
         }
     }
 
-    fn estimate(texts: &[ChapterText]) -> Narration {
-        crate::narration::estimate(&crate::narration::script("T", texts))
+    /// The estimated narration of the one chapter of `text`.
+    fn estimate(text: &ChapterText) -> Narration {
+        let script = crate::narration::script("T", std::slice::from_ref(text));
+        crate::narration::estimate(&script[1])
     }
 
     #[test]
     fn a_clean_chapter_passes() {
-        let texts = [chapter(vec![
+        let text = chapter(vec![
             paragraph(
                 &[
                     "A new square joins the row",
@@ -160,20 +142,20 @@ mod tests {
                 &[(0, "a square appears"), (1, "the row grows")],
             ),
             paragraph(&["So the height stays."], &[(0, "the top line holds")]),
-        ])];
-        assert_eq!(check(&texts, &estimate(&texts)), Vec::<Diagnostic>::new());
+        ]);
+        assert_eq!(check(&text, &estimate(&text)), Vec::<Diagnostic>::new());
     }
 
     #[test]
     fn moves_too_close_and_no_move() {
-        let texts = [chapter(vec![
+        let text = chapter(vec![
             paragraph(
                 &["A square", "joins the row."],
                 &[(0, "a square appears"), (1, "a dashed outline")],
             ),
             paragraph(&["So."], &[]),
-        ])];
-        let problems = check(&texts, &estimate(&texts));
+        ]);
+        let problems = check(&text, &estimate(&text));
         let messages: Vec<&str> = problems.iter().map(|p| p.message.as_str()).collect();
         assert!(messages[0].contains("after the move before"), "{messages:?}");
         assert_eq!(messages[1], "the paragraph has no move");
@@ -187,8 +169,8 @@ mod tests {
             ("mechanism".into(), vec!["the row grows.".into()]),
             ("labels".into(), vec!["row".into(), "$250,000".into()]),
         ];
-        let texts = [chapter(vec![p])];
-        let lines = timeline(&estimate(&texts), 1, &texts[0]);
+        let text = chapter(vec![p]);
+        let lines = timeline(&estimate(&text), &text);
         assert!(lines[0].starts_with("Funding ("), "{lines:?}");
         assert!(lines[0].ends_with(")  chapter.js"), "{lines:?}");
         assert!(lines[1].ends_with("s paragraph"), "{lines:?}");

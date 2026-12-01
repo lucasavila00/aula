@@ -5,10 +5,16 @@
 // renderChapter as the CLI's runner.
 
 import * as Engine from "@beff/aula";
-import type { NarrationScript } from "@beff/aula-narration";
 import type { Either } from "@beff/aula/errors";
-import { chapterMeta, diagnosticOf, type Host, importUserModule, slugOf } from "@beff/aula/run";
-import { type ChapterText, type Diagnostic, estimateNarration, type Narration, narrationScript } from "@beff/aula/text";
+import { diagnosticOf, type Host, importUserModule, slugOf } from "@beff/aula/run";
+import {
+  type ChapterText,
+  type Diagnostic,
+  estimateNarration,
+  type Narration,
+  narrationScript,
+  type ScriptCue,
+} from "@beff/aula/text";
 import type { FilesLike } from "../capabilities.ts";
 import { bundle, type Bundle, type Esbuild, type ImportMap, projectModules } from "@beff/aula-cli/src/bundle.ts";
 import { mapStack } from "./callsites.ts";
@@ -25,13 +31,15 @@ export interface LocalProject {
   title: string;
   /** Chapter count, the title card included. */
   chapters: number;
-  /** The narration script and its estimate, both from the engine, from the chapters' texts; a
-   * Left has the diagnostics. */
-  script(): Either<Diagnostic[], { script: NarrationScript; estimate: Narration }>;
-  /** The Lottie JSON of chapter `index` against the narration of the first cues of that chapter
-   * alone (a partial render: the chapter is drawn up to the narrated end); a Left has the
+  /** The title of each chapter: the project title (the title card), then each heading. */
+  titles: string[];
+  /** The narration script and the estimate of each chapter, both from the engine, from the
+   * chapters' texts; a Left has the diagnostics. */
+  script(): Either<Diagnostic[], { script: ScriptCue[][]; estimates: Narration[] }>;
+  /** The Lottie JSON of chapter `index` against its narration, or the narration of its first
+   * cues (a prefix: the chapter is drawn up to the narrated end); a Left has the
    * diagnostics. */
-  render(index: number, meta: Narration): Either<Diagnostic[], string>;
+  render(index: number, narration: Narration): Either<Diagnostic[], string>;
 }
 
 /** How the browser names stack frames: the bundles' frames map back to the workspace's files
@@ -94,6 +102,7 @@ function localProject(definition: Engine.ProjectDefinition): LocalProject {
     slug: slugOf(definition.title),
     title: definition.title,
     chapters: count,
+    titles: [definition.title, ...definition.chapters.map((c) => c.heading)],
     script: () => {
       const chapters: ChapterText[] = [];
       for (const i of definition.chapters.keys()) {
@@ -101,12 +110,11 @@ function localProject(definition: Engine.ProjectDefinition): LocalProject {
         if (run.value === undefined) return { _tag: "Left", left: run.diagnostics };
         chapters.push(run.value);
       }
-      const estimate = estimateNarration(definition.title, chapters);
-      return { _tag: "Right", right: { script: { cues: narrationScript(definition.title, chapters) }, estimate } };
+      const script = narrationScript(definition.title, chapters);
+      return { _tag: "Right", right: { script, estimates: script.map((cues) => estimateNarration(cues)) } };
     },
-    render: (index, meta) => {
-      const narration = chapterMeta(meta, index, count);
-      const run = Engine.renderChapter(definition, index, { host: HOST, narration, partial: true });
+    render: (index, narration) => {
+      const run = Engine.renderChapter(definition, index, { host: HOST, narration });
       if (!run.ok || run.value === undefined) return { _tag: "Left", left: run.diagnostics };
       return { _tag: "Right", right: run.value.lottie };
     },

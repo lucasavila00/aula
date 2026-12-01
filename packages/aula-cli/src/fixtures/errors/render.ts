@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 
 import { defineProject } from "@beff/aula";
-import { estimateNarration, renderDiagnostic } from "@beff/aula/text";
+import { estimateNarration, narrationScript, renderDiagnostic } from "@beff/aula/text";
 import type { FsCapability } from "../../capabilities.ts";
 import { projectOf } from "../../project.ts";
 import { buildChapter, chapterText, host, loadProject } from "../../runner.ts";
@@ -27,11 +27,14 @@ for (const chapter of errors.chapters) {
   const result =
     read.text === undefined
       ? read
-      : await buildChapter(capabilities, ROOT, alone, 1, estimateNarration("Errors", [read.text]), {
-          fps: 15,
-          lint: true,
-          lottiePath: null,
-        });
+      : await buildChapter(
+          capabilities,
+          ROOT,
+          alone,
+          1,
+          estimateNarration(narrationScript("Errors", [read.text])[1] ?? []),
+          { fps: 15, lint: true, lottiePath: null },
+        );
   out.push(result.diagnostics.map(renderDiagnostic).join("\n"));
 }
 // A project module with a wrong default export names the module.
