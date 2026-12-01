@@ -26,6 +26,7 @@ import {
   exportCheck,
   movesMarkdown,
   narrationAt,
+  pictureGroups,
   pictureStills,
   previewJobs,
   previewTargets,
@@ -215,7 +216,7 @@ export async function preview(
         }
         const { out } = job;
         const { window, stills } = pictureStills(narration, job, drawn.frames);
-        const sheets = await capabilities.render.pictures({ lottie, out, window, stills });
+        const sheets = await capabilities.render.pictures({ lottie, out, groups: pictureGroups(window, stills) });
         await capabilities.fs.mkdir(out, { recursive: true });
         await capabilities.fs.writeFile(path.join(out, "moves.md"), movesMarkdown(stills));
         job.written.push(path.join(out, "moves.md"), ...sheets);

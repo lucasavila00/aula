@@ -8,10 +8,15 @@ import { Capabilities } from "@beff/diy";
 import type { Either } from "@beff/aula/errors";
 import type { Diagnostic } from "@beff/aula/text";
 
-import type { SpeechStore, SpeechStoreCapability } from "./build/narration.ts";
-import { localVideos, type WorkspaceCapability } from "./build/videos.ts";
-import type { LocalProject } from "./build/workspace.ts";
-import type { AudioCapability, BuildCapability, FilesLike, FilesModule, NarratorCapability } from "./capabilities.ts";
+import type { SpeechStore, SpeechStoreCapability } from "@beff/aula-narration";
+import {
+  type BuildCapability,
+  type LocalProject,
+  localVideos,
+  type NarratorCapability,
+  type WorkspaceCapability,
+} from "@beff/aula-project";
+import type { AudioCapability, FilesLike, FilesModule } from "./capabilities.ts";
 import { MARKUP } from "./markup.ts";
 import type { NarratorChoice } from "./narrator/choice.ts";
 import { createPlayer } from "./player.ts";

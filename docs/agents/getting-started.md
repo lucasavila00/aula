@@ -52,7 +52,7 @@ Run each command in that folder as `pnpm aula <command> <folder>`, such as `pnpm
 
 ## Make a first project
 
-A project is one folder that makes one video. Its `index.ts` has a default export that comes from `defineProject`: a title, a theme, a storyboard header, the chapters in order and, if you want another voice, the narrator. The folder also has the chapter modules (one module for each chapter, with any file name) and the other files of the project, such as its notes and pictures.
+A project is one folder that makes one video. Its `index.ts` has a default export that comes from `defineProject`: a title, a theme (optional), a storyboard header, the chapters in order and, if you want another voice, the narrator. The folder also has the chapter modules (one module for each chapter, with any file name) and the other files of the project, such as its notes and pictures.
 
 ```ts
 import { defineProject } from "@beff/aula";
@@ -67,7 +67,7 @@ export default defineProject({
 });
 ```
 
-The `theme` styles the title card, the chapter cards and the docked heading. A project imports it from its kit. Refer to [Kits](./kits.md#themes).
+The `theme` styles the title card, the chapter cards and the docked heading. A project imports it from its kit. With no `theme`, the project has the default theme, `m.theme`. Refer to [Kits](./kits.md#themes).
 
 The `narrator` names the model and the voice that speak the video, for example `narrator: { model: "kokoro-v1.0", voice: "bf_emma" }`. With no `narrator`, tiny-voca speaks with the voice M2. Every command uses it. Refer to [Narration](./narration.md#the-narrator-of-a-project).
 

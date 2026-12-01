@@ -1,12 +1,14 @@
-// The narration in the app's build, one cue at a time, with the pipeline of the CLI
-// (@beff/aula-narration's `joinChapter`): the cues of a chapter of the engine's narration script.
+// The speech of the cues of a chapter of the engine's narration script, one cue at a time, for a
+// build that narrates while it plays (the web app's).
 // The speech of each cue is kept, keyed by its text, its speed and the narrator's id (the model,
 // its revision, the voice and the backend), so a cue whose words did not change is not narrated
 // again. The lead-in and the
 // pause of a cue are not in the key: the engine places them.
 
 import type { Capability } from "@beff/diy";
-import type { Narrator, ScriptCue, Speech } from "@beff/aula-narration";
+import type { Narrator } from "./narrator.ts";
+import type { ScriptCue } from "@beff/aula/text";
+import type { Speech } from "./kokoro.ts";
 
 /** The speech of each narrated cue, by key. */
 export interface SpeechStore {
