@@ -192,6 +192,7 @@ async function lottieBuild(
   const parent = path.dirname(path.resolve(root, folder));
   const at = (file: string): string => path.join(parent, file);
   const files = {
+    name: () => Promise.resolve(path.basename(parent)),
     read: async (file: string) => (existsSync(at(file)) ? fs.readFile(at(file), "utf8") : null),
     list: async (sub: string) => (sub === "" ? [path.basename(folder)] : existsSync(at(sub)) ? folders(at(sub)) : []),
     watch: () => undefined,

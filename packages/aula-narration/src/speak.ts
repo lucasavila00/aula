@@ -1,6 +1,5 @@
-// The HTTP API of `aula web`: the narration route, which the web app (packages/aula-app)
-// calls in both of its builds, and the workspace's files. src/parsers.ts builds the server's
-// Beff validators; the app builds its own from these same types.
+// The narration route of `aula web` (`POST /speak`): the web app calls it in both of its builds,
+// and the aula command answers it.
 
 /** `POST /speak`: the text to speak, and its speed (1 is normal; headings use 0.9). */
 export interface SpeakRequest {
@@ -23,9 +22,4 @@ export interface SpeakAnswer {
   sample_rate: number;
   samples: string;
   words: SpeechWord[];
-}
-
-/** The answer of `GET /folders/<path>`: the names of the folder's subfolders. */
-export interface Folders {
-  folders: string[];
 }

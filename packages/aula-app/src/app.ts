@@ -22,7 +22,7 @@ import type {
 import { MARKUP } from "./markup.ts";
 import { createPlayer } from "./player.ts";
 import { Page } from "./view.ts";
-import { zipFiles } from "./zip.ts";
+import { zipFiles, zipName } from "./zip.ts";
 
 /** The browser's services (src/browser.ts). */
 export interface Services {
@@ -93,14 +93,14 @@ export function runApp(services: Services, files: FilesModule): void {
     if (projects._tag === "Left") page.fail("The videos could not load.", projects.left);
     const listed = projects._tag === "Right" ? projects.right : [];
     const shown = await shelved;
-    const own = listed.filter((project) => !shown.some((video) => video.slug === project.slug));
-    page.videos([...shown, ...own], (slug) => {
-      if (listed.some((project) => project.slug === slug)) player.choose(slug);
+    const own = listed.filter((project) => !shown.some((video) => video.name === project.name));
+    page.videos([...shown, ...own], (name) => {
+      if (listed.some((project) => project.name === name)) player.choose(name);
       // A shelf video that the files do not have: its zip opens, then plays.
-      else if (shelf) void shelf.zip(slug).then(open);
+      else if (shelf) void shelf.zip(name).then((bytes) => open(bytes, name));
     });
     const [only, ...more] = listed;
-    if (play && only !== undefined && more.length === 0) page.pick(only.slug);
+    if (play && only !== undefined && more.length === 0) page.pick(only.name);
   };
   // After an edit, the builds make their chapters again.
   const watched = new WeakSet<FilesLike>();
@@ -112,8 +112,8 @@ export function runApp(services: Services, files: FilesModule): void {
       if (current() === now) built.refresh();
     });
   };
-  const open = async (bytes: Uint8Array): Promise<void> => {
-    opened = zipFiles(bytes);
+  const open = async (bytes: Uint8Array, name: string): Promise<void> => {
+    opened = zipFiles(bytes, name);
     page.recover();
     await list(true);
   };
@@ -143,12 +143,12 @@ export function runApp(services: Services, files: FilesModule): void {
 
 /** The file button and the drop of a zip on the page: each calls `open`. An error goes up to
  * the page's error listener, which shows it. */
-function wireZip(document: Document, open: (bytes: Uint8Array) => Promise<void>): void {
+function wireZip(document: Document, open: (bytes: Uint8Array, name: string) => Promise<void>): void {
   const input = document.querySelector("nav .zip input");
   const button = document.querySelector("nav .open-zip");
   if (!(input instanceof HTMLInputElement) || !(button instanceof HTMLButtonElement)) return;
   const read = async (file: File): Promise<void> => {
-    await open(new Uint8Array(await file.arrayBuffer()));
+    await open(new Uint8Array(await file.arrayBuffer()), zipName(file.name));
   };
   button.addEventListener("click", () => {
     input.click();

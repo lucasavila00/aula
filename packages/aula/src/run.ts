@@ -220,9 +220,7 @@ function chapterOf(
 ): ChapterDefinition | Diagnostic {
   return (
     project.chapters[index - 1] ??
-    error(
-      `${slugOf(project.title)} has chapters 1 to ${String(project.chapters.length)}; there is no chapter ${String(index)}`,
-    )
+    error(`the project has chapters 1 to ${String(project.chapters.length)}; there is no chapter ${String(index)}`)
   );
 }
 

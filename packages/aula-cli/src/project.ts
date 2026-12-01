@@ -80,6 +80,9 @@ export async function loadProject(
 /** The folder of a project: the folder of its `index.ts`. */
 export const folderOf = (project: ProjectDefinition): string => path.dirname(definedAt(project).file);
 
+/** The name of a project: the name of its folder, in messages and in the line of `check`. */
+export const nameOf = (project: ProjectDefinition): string => path.basename(folderOf(project));
+
 /** The storyboard header: `# <title>`, then the project's storyboard. */
 export function header(project: ProjectDefinition): string {
   const body = project.storyboard.trim();

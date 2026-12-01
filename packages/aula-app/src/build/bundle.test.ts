@@ -1,7 +1,7 @@
 import * as esbuild from "esbuild-wasm";
 import { describe, expect, test } from "vitest";
 
-import { type Bundle, bundle, projectModules, resolvePackage, type Tree } from "@beff/aula-cli/src/bundle.ts";
+import { type Bundle, bundle, projectModules, resolvePackage, type Tree } from "@beff/aula-bundle";
 import { original, registerSourceMap } from "./frames.ts";
 
 /** A checkout in memory. */
