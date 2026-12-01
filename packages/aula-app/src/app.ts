@@ -17,6 +17,7 @@ import {
   type WorkspaceCapability,
 } from "@beff/aula-project";
 import type { AudioCapability, FilesLike, FilesModule } from "./capabilities.ts";
+import { type Crash, showCrash } from "./crash.ts";
 import { MARKUP } from "./markup.ts";
 import type { NarratorChoice } from "./narrator/choice.ts";
 import { createPlayer } from "./player.ts";
@@ -34,9 +35,11 @@ export interface Services {
   /** The projects of a workspace's files, bundled and loaded in this page; a Left has the
    * diagnostics of the workspace's code. */
   projects(files: FilesLike): Promise<Either<Diagnostic[], LocalProject[]>>;
-  /** Calls `show` with the message of each error that went up to the page (its `error` and
-   * `unhandledrejection` events). */
-  onError(show: (message: string) => void): void;
+  /** Calls `crash` with each error that went up to the page (its `error` and
+   * `unhandledrejection` events): its message and its place. */
+  onError(crash: (crash: Crash) => void): void;
+  /** Loads the page again. */
+  reload(): void;
   /** The speech of narrated cues, kept between visits. */
   store: SpeechStore;
 }
@@ -69,11 +72,17 @@ export function runApp(services: Services, files: FilesModule): void {
   const all = Capabilities.extend(capabilities, Capabilities.create<BuildCapability>({ build: built.build }));
   const page = new Page(document);
   const player = createPlayer(all, page);
-  // The one handler of the page: an error that went up shows here, and playback stops: it does
-  // not wait for a build that stopped.
-  services.onError((message) => {
-    page.fail(message);
+  // The one handler of the page: an error that went up stops the app. Playback, the builds and
+  // the frame loop stop, and the error screen takes the place of the page. The first error wins.
+  let crashed = false;
+  services.onError((crash) => {
+    if (crashed) return;
+    crashed = true;
     player.pause();
+    built.stop();
+    showCrash(document, crash, () => {
+      services.reload();
+    });
   });
   // Another narrator: the build of the video on show narrates again with it, from the position.
   services.narrator.panel((panel) => {
@@ -87,6 +96,7 @@ export function runApp(services: Services, files: FilesModule): void {
     all.audio.volume(level);
   });
   const tick = (): void => {
+    if (crashed) return;
     services.frame(tick);
     const moment = player.tick();
     if (moment) page.render(moment);

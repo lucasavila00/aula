@@ -21,6 +21,7 @@ export function webAudio(create: () => AudioContext): AudioLike {
       // In a click the context may start, but resume() still rejects when the system interrupted
       // the audio (a call) or has no output device. The player sees that the clock does not run,
       // and the next click tries again.
+      // oxlint-disable-next-line aula/no-swallow -- the fix of #394 (audio after a tab switch) replaces this line
       context.resume().catch(() => undefined);
       const unlock = context.createBufferSource();
       unlock.buffer = context.createBuffer(1, 1, context.sampleRate);

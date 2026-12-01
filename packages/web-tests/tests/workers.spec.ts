@@ -5,8 +5,12 @@ import { expect, test } from "@playwright/test";
 // The real narrator workers of the Pages build (not the fake of pages.spec.ts). The page posts
 // its first speech request as soon as it starts a worker. A worker that is not ready to take it
 // when its module starts (a top-level await under its imports, #384) loses it, and the page waits
-// for ever. Here each model download fails (HTTP 404), so each worker answers the request with a
-// failure: CI downloads no model, and the answer shows that the worker got the request.
+// for ever.
+//
+// Here the model downloads from Hugging Face never end, so CI downloads no model and the load
+// does not fail. The test posts a message with no request in it (null) at once. The worker's
+// `message` listener reads it and throws, and the page gets the worker's `error` event. That
+// error comes only from the listener: a worker that lost the message gives none.
 
 const ASSETS = fileURLToPath(new URL("../../aula-web-pages/dist/assets", import.meta.url));
 
@@ -21,23 +25,27 @@ for (const [worker, voice] of [
   ["tiny-voca-worker", "M2"],
   ["worker", ""],
 ] as const) {
-  test(`the ${worker} answers a request posted when it starts`, async ({ page, context }) => {
-    await context.route("https://huggingface.co/**", (route) => route.fulfill({ status: 404 }));
+  test(`the ${worker} reads a message posted when it starts`, async ({ page, context }) => {
+    // Held: the request never gets an answer.
+    await context.route("https://huggingface.co/**", () => undefined);
     await page.goto("/");
     const answer: unknown = await page.evaluate(
       async ({ url, name }) =>
         new Promise((resolve) => {
           const made = new Worker(url, { type: "module", name });
-          made.addEventListener("message", (event: MessageEvent<{ kind: string }>) => {
-            if (event.data.kind !== "status") resolve(event.data);
+          // Only the error of the listener: the Kokoro worker's load also fails (no WebGPU).
+          made.addEventListener("error", (event) => {
+            if (event.message.includes("destructure")) resolve(event.message);
           });
-          made.addEventListener("error", (event) => resolve({ kind: "error", error: event.message }));
           // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
-          made.postMessage({ id: 7, text: "Hello.", speed: 1 });
-          setTimeout(() => resolve({ kind: "no answer" }), 60_000);
+          made.postMessage(null);
+          setTimeout(() => {
+            resolve("no answer");
+          }, 60_000);
         }),
       { url: asset(worker), name: voice },
     );
-    expect(answer).toMatchObject({ kind: "failed", id: 7 });
+    // The listener destructures the request (`const { id, text, speed } = event.data`).
+    expect(answer).toMatch(/destructure.*null/);
   });
 }
