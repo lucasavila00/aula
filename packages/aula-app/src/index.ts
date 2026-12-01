@@ -6,5 +6,5 @@ import "./app.css";
 
 export { startApp, type Narrator, type Platform } from "./services.ts";
 export type { FilesLike, FilesModule } from "./capabilities.ts";
-export { Parsers } from "./parsers.ts";
+export type { Folders } from "@beff/aula-cli/src/web/types.ts";
 export { fileIn, folderIn } from "./handles.ts";

@@ -9,7 +9,7 @@
 - Fix defects in the engine first. When a review finds a defect, ask if the engine could prevent it with a better API, a safer default or an automatic check.
 - Every effect (files, time, child processes, the environment) is a DIY capability that the entry point passes in. Only entry files touch `process`, `Date`, `performance` or `globalThis` (`.oxlintrc.json`).
 - Tests use plain fake capabilities. Mocks are forbidden in TypeScript (`.oxlintrc.json`).
-- Beff validates the data that crosses a boundary (JSON files, child process output, HTTP).
+- Beff validates data that aula did not write (JSON files, OPFS, HTTP from other servers). Data that aula writes in the same run is read as its type.
 - Keep inference imports lazy (`packages/aula-cli/src/kokoro.ts`, `narration/kokoro_mlx.py`).
 - Get process locks only through `packages/aula-cli/src/locks.ts`.
 - Hard-wire good defaults. Do not add settings, flags or version fields unless something must vary.
@@ -20,7 +20,8 @@
 - `examples/` has the small examples and the test fixtures that the tests, the docs and the bench use, in `examples/<name>/`. The Pages site does not ship them.
 - A new real video is a new folder in `projects/`. A new test case or docs example is a new folder in `examples/`. No file lists them.
 - Do not add a draft or a fixture to `projects/`.
-- Both use the kit (`kit/`, `example-kit`). Run the commands from the repository root with the project folder: `pnpm aula check projects/<name>`, `pnpm aula check examples/<name>`, `pnpm aula web examples`.
+- Both use the kit (`packages/example-kit/`, `example-kit`). Run the commands from the repository root with the project folder: `pnpm aula check projects/<name>`, `pnpm aula check examples/<name>`, `pnpm aula web examples`.
+- A new package goes in `packages/`. No other top-level folder holds JS or TS code: JS and TS live only in `packages/`, `projects/` and `examples/`.
 
 ## Work
 
