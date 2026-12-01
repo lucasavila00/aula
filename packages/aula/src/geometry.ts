@@ -1772,7 +1772,19 @@ function crossings(a: Cubic, b: Cubic): Hit[] {
     if ((fa && fb) || depth > 48) {
       const [r, s] = [sub(pa[3], pa[0]), sub(pb[3], pb[0])];
       const den = cross(r, s);
-      if (Math.abs(den) <= 1e-12 * norm(r) * norm(s)) return;
+      if (Math.abs(den) <= 1e-12 * norm(r) * norm(s)) {
+        // Two straight curves on one line cut each other at the ends of their common part.
+        if (depth > 0 || Math.abs(cross(r, sub(pb[0], pa[0]))) > 1e-9 * norm(r)) return;
+        const on = (q: Point, from: Point, v: Point): number => dot(sub(q, from), v) / dot(v, v);
+        const ends = [
+          { t: on(pb[0], pa[0], r), u: 0 },
+          { t: on(pb[3], pa[0], r), u: 1 },
+          { t: 0, u: on(pa[0], pb[0], s) },
+          { t: 1, u: on(pa[3], pb[0], s) },
+        ];
+        rough.push(...ends.filter((h) => h.t >= 0 && h.t <= 1 && h.u >= 0 && h.u <= 1));
+        return;
+      }
       const t = cross(sub(pb[0], pa[0]), s) / den;
       const u = cross(sub(pb[0], pa[0]), r) / den;
       if (t < -1e-9 || t > 1 + 1e-9 || u < -1e-9 || u > 1 + 1e-9) return;
@@ -1834,13 +1846,36 @@ function cutAll(la: readonly Loop[], lb: readonly Loop[]): [Cubic[], Cubic[]] {
   });
   return [ca.flatMap((c, i) => cutCubic(c, cutsA[i] ?? [])), cb.flatMap((c, i) => cutCubic(c, cutsB[i] ?? []))];
 }
-/** Twice the signed area of a loop, from 16 points on each curve. */
-function loopArea(loop: Loop): number {
-  const ps = loop.flatMap((c) => Array.from({ length: 16 }, (_, i) => cubicAt(c, i / 16)));
-  return ps.reduce((s, p, i) => s + cross(p, ps[(i + 1) % ps.length] ?? p), 0);
+/** Where the curve heads at its start or end: the first handle that is not on the anchor. */
+function heading(c: Cubic, atEnd: boolean): Point {
+  const ds = atEnd
+    ? [sub(c[3], c[2]), sub(c[3], c[1]), sub(c[3], c[0])]
+    : [sub(c[1], c[0]), sub(c[2], c[0]), sub(c[3], c[0])];
+  return ds.find((d) => norm(d) > 1e-12) ?? [1, 0];
 }
-/** The kept pieces joined into closed loops, each turned so that the even-odd fill and the
- * non-zero fill agree. */
+/** The turn from heading `into` to heading `out`, counter-clockwise positive. */
+function turn(into: Point, out: Point): number {
+  return Math.atan2(cross(into, out), dot(into, out));
+}
+/** Two straight pieces in a row on one line become one, as Skia writes them. */
+function mergeLines(loop: Loop): Loop {
+  const inLine = (a: Cubic, b: Cubic): boolean =>
+    isStraight(a) && isStraight(b) && Math.abs(cross(unit(sub(a[3], a[0])), unit(sub(b[3], b[0])))) < 1e-9;
+  const out: Cubic[] = [];
+  for (const c of loop) {
+    const last = out.at(-1);
+    if (last !== undefined && inLine(last, c)) out[out.length - 1] = lineCubic(last[0], c[3]);
+    else out.push(c);
+  }
+  const [first, last] = [out[0], out.at(-1)];
+  if (out.length > 2 && first !== undefined && last !== undefined && inLine(last, first))
+    return [lineCubic(last[0], first[3]), ...out.slice(1, -1)];
+  return out;
+}
+/** The kept pieces, each with the result on its left, joined into closed loops. At a point
+ * where loops touch, each loop takes the piece that turns most to the left, so the loops stay
+ * apart. The outer loops turn counter-clockwise and the holes clockwise, so the even-odd fill
+ * and the non-zero fill agree. */
 function joinLoops(pieces: readonly Cubic[]): Point[] {
   const used = new Set<number>();
   const found: Loop[] = [];
@@ -1850,66 +1885,75 @@ function joinLoops(pieces: readonly Cubic[]): Point[] {
     const loop: Cubic[] = [first];
     for (;;) {
       const last = loop.at(-1) ?? first;
-      if (same(last[3], first[0], 1e-6)) {
+      const into = heading(last, true);
+      let [best, bestTurn] = [-1, -Infinity];
+      pieces.forEach((c, k) => {
+        if (used.has(k) || !same(c[0], last[3], 1e-6)) return;
+        const t = turn(into, heading(c, false));
+        if (t > bestTurn) [best, bestTurn] = [k, t];
+      });
+      const closing = same(first[0], last[3], 1e-6);
+      if (closing && turn(into, heading(first, false)) >= bestTurn) {
         loop[loop.length - 1] = [last[0], last[1], last[2], first[0]];
         break;
       }
-      const free = (k: number): boolean => !used.has(k);
-      let j = pieces.findIndex((c, k) => free(k) && same(c[0], last[3], 1e-6));
-      if (j < 0) j = pieces.findIndex((c, k) => free(k) && same(c[3], last[3], 1e-6));
-      const next = pieces[j];
+      const next = pieces[best];
       if (next === undefined) break;
-      used.add(j);
-      const c = same(next[0], last[3], 1e-6) ? next : reversed(next);
-      loop.push([last[3], c[1], c[2], c[3]]);
+      used.add(best);
+      loop.push([last[3], next[1], next[2], next[3]]);
     }
-    found.push(loop);
+    found.push(mergeLines(loop));
   });
-  return found.flatMap((loop) => {
-    const probe = loop[0] ? cubicAt(loop[0], 0.5) : ORIGIN;
-    const depth = found.filter((o) => o !== loop && insideLoops(probe, [o])).length;
-    const ccw = depth % 2 === 0;
-    const turned = loopArea(loop) > 0 === ccw ? loop : loop.map(reversed).toReversed();
-    return turned.flat();
-  });
+  return found.flat(2);
 }
-type Keep = (fromA: boolean, inOther: boolean) => boolean;
-/** The boundary of the result: the curves of `a` and `b` cut where they cross, kept by `keep`
- * from the side of the other shape that each piece is on, as Skia's path operations do. */
-function boolean(label: string, a: Mobject, b: Mobject, keep: Keep): Point[] {
+/** Whether a point is in the result, from whether it is in each shape. */
+type Op = (inA: boolean, inB: boolean) => boolean;
+/** The boundary of the result, as Skia's path operations make it: the curves of `a` and `b`
+ * cut where they cross. A piece is kept when the result is on one side of it and not on the
+ * other, and it is turned so that the result is on its left. A piece that both shapes have
+ * is kept one time. */
+function boolean(label: string, a: Mobject, b: Mobject, op: Op): Point[] {
   const [la, lb] = [loopsOf(a), loopsOf(b)];
   if (la.length === 0 || lb.length === 0) wrong(label, "each Mobject needs a closed path");
   const [pa, pb] = cutAll(la, lb);
-  const kept = [
-    ...pa.filter((c) => keep(true, insideLoops(cubicAt(c, 0.5), lb))),
-    ...pb.filter((c) => keep(false, insideLoops(cubicAt(c, 0.5), la))),
-  ];
+  const kept: Cubic[] = [];
+  for (const c of [...pa, ...pb]) {
+    const p = cubicAt(c, 0.5);
+    const left = mul(rotated(unit(bezierDerivative(c, 0.5)), PI / 2), 1e-6);
+    const inResult = (q: Point): boolean => op(insideLoops(q, la), insideLoops(q, lb));
+    const [onLeft, onRight] = [inResult(add(p, left)), inResult(sub(p, left))];
+    if (onLeft === onRight) continue;
+    const piece = onLeft ? c : reversed(c);
+    const twin = (k: Cubic): boolean =>
+      same(k[0], piece[0], 1e-7) && same(k[3], piece[3], 1e-7) && same(cubicAt(k, 0.5), p, 1e-7);
+    if (!kept.some(twin)) kept.push(piece);
+  }
   return joinLoops(kept);
 }
-function fold(label: string, ms: readonly Mobject[], keep: Keep, style: StyleOptions): Mobject {
+function fold(label: string, ms: readonly Mobject[], op: Op, style: StyleOptions): Mobject {
   if (ms.length < 2) wrong(label, `${label} needs at least 2 Mobjects`);
   const [first, ...rest] = ms;
   let acc = first ?? wrong(label, "no Mobject");
-  for (const m of rest) acc = wrap(pathNode(boolean(label, acc, m, keep)));
+  for (const m of rest) acc = wrap(pathNode(boolean(label, acc, m, op)));
   return styled(acc, style);
 }
 /** The area inside any of the mobjects (Manim `Union`): `Union(a, b, opts)`. */
 export function Union(...args: (Mobject | StyleOptions)[]): Mobject {
   const [ms, style] = split<Mobject, StyleOptions>(args);
-  return fold("Union", ms, (_, inOther) => !inOther, style ?? {});
+  return fold("Union", ms, (inA, inB) => inA || inB, style ?? {});
 }
 /** The area inside all the mobjects (Manim `Intersection`). */
 export function Intersection(...args: (Mobject | StyleOptions)[]): Mobject {
   const [ms, style] = split<Mobject, StyleOptions>(args);
-  return fold("Intersection", ms, (_, inOther) => inOther, style ?? {});
+  return fold("Intersection", ms, (inA, inB) => inA && inB, style ?? {});
 }
 /** The area of `subject` outside `clip` (Manim `Difference`). */
 export function Difference(subject: Mobject, clip: Mobject, opts: StyleOptions = {}): Mobject {
-  return fold("Difference", [subject, clip], (fromA, inOther) => (fromA ? !inOther : inOther), opts);
+  return fold("Difference", [subject, clip], (inA, inB) => inA && !inB, opts);
 }
 /** The area inside one of the two, not both (Manim `Exclusion`). */
 export function Exclusion(subject: Mobject, clip: Mobject, opts: StyleOptions = {}): Mobject {
-  return fold("Exclusion", [subject, clip], () => true, opts);
+  return fold("Exclusion", [subject, clip], (inA, inB) => inA !== inB, opts);
 }
 
 // --- function graphs -------------------------------------------------------------------

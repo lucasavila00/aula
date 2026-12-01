@@ -525,176 +525,114 @@ test("boolean operations", () => {
   expect(() => m.Union(a)).toThrowErrorMatchingInlineSnapshot(`[AulaError: Union: Union needs at least 2 Mobjects]`);
 });
 
-/** Curves in a fixed order: Skia starts each loop at a point of its own choice. */
-function sorted(curves: m.Point[][]): m.Point[][] {
-  return curves.toSorted((x, y) => (JSON.stringify(x) < JSON.stringify(y) ? -1 : 1));
-}
-/** The curves of a path, rounded and sorted. */
-function curveSet(mob: m.Mobject): m.Point[][] {
+/** The curves of a path, one line each (`x,y` of the 4 points, to 3 decimals), sorted: Skia
+ * starts each loop at a point of its own choice. */
+function curveLines(mob: m.Mobject): string {
   const ps = r(mob.getPoints());
-  const out: m.Point[][] = [];
-  for (let i = 0; i + 3 < ps.length; i += 4) out.push(ps.slice(i, i + 4));
-  return sorted(out);
+  const lines: string[] = [];
+  for (let i = 0; i + 3 < ps.length; i += 4)
+    lines.push(
+      ps
+        .slice(i, i + 4)
+        .map((p) => p.join(","))
+        .join(" "),
+    );
+  return lines.toSorted().join("\n");
+}
+/** The same lines of Manim's curves, sorted. */
+function manim(curves: string): string {
+  return curves
+    .trim()
+    .split("\n")
+    .map((l) => l.trim())
+    .toSorted()
+    .join("\n");
+}
+/** `m.Arc({ angle: m.TAU })` has the 8 curves of Manim's `Circle()`. `m.Circle()` has 4. */
+function manimCircle(): m.Mobject {
+  return m.Arc({ angle: m.TAU });
 }
 
+// The curves of Manim CE 0.22.1 (skia-pathops), rounded to 3 decimals. Manim's zero-length
+// curve, from the closing line of a path, is not here.
 test("boolean operations keep the curves, as Manim CE 0.22.1 does", () => {
-  // The curves of Manim CE 0.22.1 (skia-pathops), rounded to 3 decimals. Manim's last zero-length
-  // curve, from the closing line of the path, is not here. `m.Arc({ angle: m.TAU })` has the 8
-  // curves of Manim's `Circle()`.
-  const circle = (): m.Mobject => m.Arc({ angle: m.TAU });
-  const manimCircles: m.Point[][] = [
-    [
-      [2, 0],
-      [2, 0.265],
-      [1.895, 0.52],
-      [1.707, 0.707],
-    ],
-    [
-      [1.707, 0.707],
-      [1.52, 0.895],
-      [1.265, 1],
-      [1, 1],
-    ],
-    [
-      [1, 1],
-      [0.823, 1],
-      [0.651, 0.953],
-      [0.5, 0.866],
-    ],
-    [
-      [0.5, 0.866],
-      [0.349, 0.953],
-      [0.177, 1],
-      [0, 1],
-    ],
-    [
-      [0, 1],
-      [-0.265, 1],
-      [-0.52, 0.895],
-      [-0.707, 0.707],
-    ],
-    [
-      [-0.707, 0.707],
-      [-0.895, 0.52],
-      [-1, 0.265],
-      [-1, 0],
-    ],
-    [
-      [-1, 0],
-      [-1, -0.265],
-      [-0.895, -0.52],
-      [-0.707, -0.707],
-    ],
-    [
-      [-0.707, -0.707],
-      [-0.52, -0.895],
-      [-0.265, -1],
-      [0, -1],
-    ],
-    [
-      [0, -1],
-      [0.177, -1],
-      [0.349, -0.953],
-      [0.5, -0.866],
-    ],
-    [
-      [0.5, -0.866],
-      [0.651, -0.953],
-      [0.823, -1],
-      [1, -1],
-    ],
-    [
-      [1, -1],
-      [1.265, -1],
-      [1.52, -0.895],
-      [1.707, -0.707],
-    ],
-    [
-      [1.707, -0.707],
-      [1.895, -0.52],
-      [2, -0.265],
-      [2, 0],
-    ],
-  ];
-  const manimSquares: m.Point[][] = [
-    [
-      [2, 2],
-      [1.333, 2],
-      [0.667, 2],
-      [0, 2],
-    ],
-    [
-      [0, 2],
-      [0, 1.667],
-      [0, 1.333],
-      [0, 1],
-    ],
-    [
-      [0, 1],
-      [-0.333, 1],
-      [-0.667, 1],
-      [-1, 1],
-    ],
-    [
-      [-1, 1],
-      [-1, 0.333],
-      [-1, -0.333],
-      [-1, -1],
-    ],
-    [
-      [-1, -1],
-      [-0.333, -1],
-      [0.333, -1],
-      [1, -1],
-    ],
-    [
-      [1, -1],
-      [1, -0.667],
-      [1, -0.333],
-      [1, 0],
-    ],
-    [
-      [1, 0],
-      [1.333, 0],
-      [1.667, 0],
-      [2, 0],
-    ],
-    [
-      [2, 0],
-      [2, 0.667],
-      [2, 1.333],
-      [2, 2],
-    ],
-  ];
-  const manimCircleSquare: m.Point[][] = [
-    [
-      [1, 0],
-      [1, 0.265],
-      [0.895, 0.52],
-      [0.707, 0.707],
-    ],
-    [
-      [0.707, 0.707],
-      [0.52, 0.895],
-      [0.265, 1],
-      [0, 1],
-    ],
-    [
-      [0, 1],
-      [0, 0.667],
-      [0, 0.333],
-      [0, 0],
-    ],
-    [
-      [0, 0],
-      [0.333, 0],
-      [0.667, 0],
-      [1, 0],
-    ],
-  ];
-  expect(curveSet(m.Union(circle(), circle().shift([1, 0])))).toEqual(sorted(manimCircles));
-  expect(curveSet(m.Union(m.Square(), m.Square().shift([1, 1])))).toEqual(sorted(manimSquares));
-  expect(curveSet(m.Intersection(circle(), m.Square().shift([1, 1])))).toEqual(sorted(manimCircleSquare));
+  expect(curveLines(m.Union(manimCircle(), manimCircle().shift([1, 0])))).toBe(
+    manim(`
+2,0 2,0.265 1.895,0.52 1.707,0.707
+1.707,0.707 1.52,0.895 1.265,1 1,1
+1,1 0.823,1 0.651,0.953 0.5,0.866
+0.5,0.866 0.349,0.953 0.177,1 0,1
+0,1 -0.265,1 -0.52,0.895 -0.707,0.707
+-0.707,0.707 -0.895,0.52 -1,0.265 -1,0
+-1,0 -1,-0.265 -0.895,-0.52 -0.707,-0.707
+-0.707,-0.707 -0.52,-0.895 -0.265,-1 0,-1
+0,-1 0.177,-1 0.349,-0.953 0.5,-0.866
+0.5,-0.866 0.651,-0.953 0.823,-1 1,-1
+1,-1 1.265,-1 1.52,-0.895 1.707,-0.707
+1.707,-0.707 1.895,-0.52 2,-0.265 2,0
+`),
+  );
+  expect(curveLines(m.Union(m.Square(), m.Square().shift([1, 1])))).toBe(
+    manim(`
+2,2 1.333,2 0.667,2 0,2
+0,2 0,1.667 0,1.333 0,1
+0,1 -0.333,1 -0.667,1 -1,1
+-1,1 -1,0.333 -1,-0.333 -1,-1
+-1,-1 -0.333,-1 0.333,-1 1,-1
+1,-1 1,-0.667 1,-0.333 1,0
+1,0 1.333,0 1.667,0 2,0
+2,0 2,0.667 2,1.333 2,2
+`),
+  );
+  expect(curveLines(m.Intersection(manimCircle(), m.Square().shift([1, 1])))).toBe(
+    manim(`
+1,0 1,0.265 0.895,0.52 0.707,0.707
+0.707,0.707 0.52,0.895 0.265,1 0,1
+0,1 0,0.667 0,0.333 0,0
+0,0 0.333,0 0.667,0 1,0
+`),
+  );
+});
+
+test("boolean operations of squares that share part of two sides, as Manim CE 0.22.1", () => {
+  const a = (): m.Mobject => m.Square().shift([-0.3, 0]);
+  const b = (): m.Mobject => m.Square().shift([0.3, 0]);
+  expect(curveLines(m.Difference(a(), b()))).toBe(
+    manim(`
+-0.7,-1 -0.7,-0.333 -0.7,0.333 -0.7,1
+-0.7,1 -0.9,1 -1.1,1 -1.3,1
+-1.3,1 -1.3,0.333 -1.3,-0.333 -1.3,-1
+-1.3,-1 -1.1,-1 -0.9,-1 -0.7,-1
+`),
+  );
+  expect(curveLines(m.Intersection(a(), b()))).toBe(
+    manim(`
+0.7,1 0.233,1 -0.233,1 -0.7,1
+-0.7,1 -0.7,0.333 -0.7,-0.333 -0.7,-1
+-0.7,-1 -0.233,-1 0.233,-1 0.7,-1
+0.7,-1 0.7,-0.333 0.7,0.333 0.7,1
+`),
+  );
+  expect(curveLines(m.Exclusion(a(), b()))).toBe(
+    manim(`
+1.3,1 1.1,1 0.9,1 0.7,1
+0.7,1 0.7,0.333 0.7,-0.333 0.7,-1
+0.7,-1 0.9,-1 1.1,-1 1.3,-1
+1.3,-1 1.3,-0.333 1.3,0.333 1.3,1
+-1.3,1 -1.3,0.333 -1.3,-0.333 -1.3,-1
+-1.3,-1 -1.1,-1 -0.9,-1 -0.7,-1
+-0.7,-1 -0.7,-0.333 -0.7,0.333 -0.7,1
+-0.7,1 -0.9,1 -1.1,1 -1.3,1
+`),
+  );
+  expect(curveLines(m.Union(a(), b()))).toBe(
+    manim(`
+1.3,1 0.433,1 -0.433,1 -1.3,1
+-1.3,1 -1.3,0.333 -1.3,-0.333 -1.3,-1
+-1.3,-1 -0.433,-1 0.433,-1 1.3,-1
+1.3,-1 1.3,-0.333 1.3,0.333 1.3,1
+`),
+  );
 });
 
 test("function graphs", () => {
