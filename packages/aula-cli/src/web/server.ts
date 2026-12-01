@@ -127,17 +127,13 @@ export async function serve(
 
 /** The narration: Kokoro in this process, loaded on the first request; one text at a time,
  * each under the heavy lock, so other heavy jobs can run between two texts. */
-function narrator(capabilities: Capabilities<KokoroCapability | LocksCapability | LogCapability>): {
+function narrator(capabilities: Capabilities<KokoroCapability | LocksCapability>): {
   speak(text: string, speed: number): Promise<SpeakAnswer>;
 } {
   // The turn of the text that speaks last: it resolves when that text is done, said or failed.
   let turn: Promise<void> = Promise.resolve();
   const speak = async (text: string, speed: number): Promise<SpeakAnswer> => {
-    const release = await capabilities.locks.heavy({
-      onWait: () => {
-        capabilities.log.out("aula web: waiting for lock 'heavy'");
-      },
-    });
+    const release = await capabilities.locks.heavy();
     try {
       const spoken = await capabilities.kokoro.speak(text, speed);
       const bytes = new Uint8Array(spoken.samples.buffer, spoken.samples.byteOffset, spoken.samples.byteLength);

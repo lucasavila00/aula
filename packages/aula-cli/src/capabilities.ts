@@ -41,7 +41,7 @@ export type Release = () => Promise<void>;
 
 /** The process locks: the host-wide heavy lock (waits; shared inside the process). */
 export interface LocksLike {
-  heavy(options: { onWait?: () => void }): Promise<Release>;
+  heavy(): Promise<Release>;
 }
 export type LocksCapability = Capability<"locks", LocksLike>;
 
