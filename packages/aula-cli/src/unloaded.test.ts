@@ -43,7 +43,7 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
     base,
     Capabilities.create<EngineCapability | RenderCapability | RunnerCapability>({
       engine,
-      render: createRender(base, process.execPath),
+      render: createRender(base, "node"),
       runner: {
         projects: async () => [project],
         chapterText: async (_, index) => chapterText(base, runner, project, index),
