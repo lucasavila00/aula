@@ -7,18 +7,20 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { defineProject, defineChapter } from "@beff/aula";
+import * as engine from "@beff/aula/text";
 import type { ChapterText } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
 import { userCache } from "./cache.ts";
-import type { FsCapability } from "./capabilities.ts";
+import type { EngineCapability, FsCapability } from "./capabilities.ts";
 import { subtitles } from "./media.ts";
 import { cueWindow, parseNarration } from "./narration.ts";
 import { Problems } from "./problems.ts";
 import { Progress } from "./progress.ts";
-import { findWorkspace, header, pickProject, projectsOf, chapterIndex } from "./project.ts";
+import { theme } from "./fixtures/errors/theme.ts";
+import { findWorkspace, header, pickProject, projectModules, projectsOf, chapterIndex } from "./project.ts";
 import { USAGE, parse } from "./run.ts";
-import { openCount } from "./texts.ts";
+import { openCount, paragraphCue } from "./texts.ts";
 
 // A wrong argument throws Problems: the snapshot is its diagnostics.
 expect.addSnapshotSerializer({
@@ -26,6 +28,9 @@ expect.addSnapshotSerializer({
   serialize: (value: Problems, config, indentation, depth, refs, printer) =>
     printer(value.diagnostics, config, indentation, depth, refs),
 });
+
+// A place in a chapter module.
+const placeAt = (line: number) => ({ file: "c.ts", line, col: 1 });
 
 describe("aula CLI", () => {
   test("a chapter is its name, and the title card is title", () => {
@@ -69,6 +74,32 @@ describe("aula CLI", () => {
         3,
         1,
         0,
+      ]
+    `);
+  });
+
+  test("preview <chapter>:<line>: a line in no paragraph is an error with the paragraph lines", () => {
+    const text: ChapterText = {
+      place: placeAt(10),
+      heading: "h",
+      metaphor: "m",
+      paragraphs: [95, 140, 210].map((line) => ({
+        place: placeAt(line),
+        notes: [],
+        says: [{ place: placeAt(line + 1), text: "a" }],
+        moves: [],
+      })),
+    };
+    const capabilities = Capabilities.create<EngineCapability>({ engine });
+    expect(paragraphCue(capabilities, text, "01-a", 150)).toBe(2);
+    expect(() => paragraphCue(capabilities, text, "01-a", 40)).toThrowErrorMatchingInlineSnapshot(`
+      [
+        {
+          "message": "line 40 of 01-a is in no paragraph; the paragraphs start at lines 95, 140 and 210",
+          "related": [],
+          "severity": "error",
+          "stack": [],
+        },
       ]
     `);
   });
@@ -132,30 +163,32 @@ describe("aula CLI", () => {
     `);
   });
 
-  test("the workspace is the nearest package.json with an aula field; a project is a slug or an index", async () => {
+  test("the workspace is the nearest folder with projects/; a project is a folder with index.ts", async () => {
     const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
     const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "aula-workspace-")));
-    await fs.mkdir(path.join(root, "videos"), { recursive: true });
-    await fs.writeFile(
-      path.join(root, "package.json"),
-      JSON.stringify({ aula: { entry: "videos/index.ts", theme: "./theme.ts" } }),
-    );
-    await fs.writeFile(path.join(root, "videos", "package.json"), "{}");
-    const workspace = await findWorkspace(capabilities, path.join(root, "videos"));
-    expect(workspace).toEqual({
-      root,
-      entry: path.join(root, "videos", "index.ts"),
-      theme: "./theme.ts",
-    });
+    for (const folder of ["projects/b-video/pictures", "projects/a-video", "projects/notes"]) {
+      await fs.mkdir(path.join(root, folder), { recursive: true });
+    }
+    for (const file of ["projects/b-video/index.ts", "projects/a-video/index.ts", "projects/notes/notes.md"]) {
+      await fs.writeFile(path.join(root, file), "");
+    }
+    const workspace = findWorkspace(capabilities, path.join(root, "projects/b-video/pictures"));
+    expect(workspace).toEqual({ root });
+    expect(await projectModules(capabilities, workspace)).toEqual([
+      path.join(root, "projects/a-video/index.ts"),
+      path.join(root, "projects/b-video/index.ts"),
+    ]);
+    expect(() => findWorkspace(capabilities, path.join(root, "projects"))).not.toThrow();
     await fs.rm(root, { recursive: true });
+    expect(() => findWorkspace(capabilities, root)).toThrow(/^No aula workspace in /);
 
     const chapter = defineChapter({ heading: "Who absorbs the loss?", metaphor: "m", rows: () => [] });
-    const demo = defineProject({ title: "Démo: Two Columns", chapters: [chapter] });
+    const demo = defineProject({ title: "Démo: Two Columns", theme, chapters: [chapter] });
     const [project] = projectsOf(workspace, [demo]);
     expect(project?.slug).toBe("demo-two-columns");
     expect(project?.names).toEqual(["title", "01-who-absorbs-the-loss"]);
     expect(project && header(project)).toBe("# Démo: Two Columns\n");
-    const projects = projectsOf(workspace, [demo, defineProject({ title: "Other", chapters: [chapter] })]);
+    const projects = projectsOf(workspace, [demo, defineProject({ title: "Other", theme, chapters: [chapter] })]);
     expect(pickProject(projects, "other")).toBe(projects[1]);
     expect(() => pickProject(projects, "0")).toThrow(/^No project '0'/);
     expect(() => pickProject(projects, "nope")).toThrowErrorMatchingInlineSnapshot(`
@@ -228,7 +261,7 @@ describe("aula CLI", () => {
     async () => {
       // As `aula timeline first-video | head -0`: the reader closes stdout before the first line.
       const child = spawn("node", [fileURLToPath(new URL("cli.ts", import.meta.url)), "timeline", "first-video"], {
-        cwd: fileURLToPath(new URL("../../..", import.meta.url)),
+        cwd: fileURLToPath(new URL("../../../examples", import.meta.url)),
         stdio: ["ignore", "pipe", "pipe"],
       });
       child.stdout.destroy();

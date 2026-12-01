@@ -23,9 +23,10 @@ import { pickProject } from "./project.ts";
 export const USAGE = `\
 aula: storyboard-first narrated aula videos.
 
-<project> is the slug of a project's title, such as first-video, from the
-workspace's entry module (package.json "aula": {"entry": ..., "theme":
-...}). <chapter> is a chapter name such as 01-double-the-side (its number
+A project is a folder projects/<name>/ with index.ts, which exports
+defineProject({ title, theme, chapters }). The workspace is the folder that has
+projects/. <project> is the slug of a project's title, such as first-video.
+<chapter> is a chapter name such as 01-double-the-side (its number
 and the slug of its heading), or title (the title card). Each chapter module holds its script, storyboard notes
 and animations; messages name its lines (file:line:col).
 
@@ -39,8 +40,8 @@ aula render <project> <file.mp4>      the final video at 15 fps, narrated in thi
                                           and <file>.srt
 aula web [--port N]                   the web app: watch any video in a browser, built while
                                           it plays; also the narration API (POST /speak)
-aula bundle <project> <file.zip>      the project zip: the source files that the project
-                                          uses, its kit and its assets, to share or host
+aula bundle <project> <file.zip>      the project zip: the project folder, and the
+                                          packages it imports, to share or host
 aula script <project>                 print the narration text with lines
 aula timeline <project> [<chapter> ...]
                                           print each say and move with its line, second

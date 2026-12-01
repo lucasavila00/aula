@@ -16,9 +16,9 @@ import type {
   SpawnCapability,
 } from "./capabilities.ts";
 import { check } from "./commands.ts";
-import { findWorkspace, projectsOf } from "./project.ts";
+import { projectsOf } from "./project.ts";
 import { createRender } from "./render.ts";
-import { buildChapter, chapterText, runnerWorkspace } from "./runner.ts";
+import { buildChapter, chapterText } from "./runner.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -35,9 +35,9 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
     },
     spawn,
   });
-  const workspace = await findWorkspace(base, ROOT);
-  const runner = await runnerWorkspace(workspace);
-  const [project] = projectsOf({ root: ROOT }, [unloaded]);
+  const workspace = { root: ROOT };
+  const runner = workspace;
+  const [project] = projectsOf(workspace, [unloaded]);
   if (project === undefined) throw new Error("no fixture project");
   const capabilities = Capabilities.extend(
     base,

@@ -63,7 +63,7 @@ interface RunResult {
 /** The chapter runner of the workspace (node-engine's runner, bound to the workspace root in cli.ts):
  * reads a chapter or draws it. */
 export interface RunnerLike {
-  /** The workspace's projects: its entry module, imported once. Throws Problems. */
+  /** The workspace's projects: its project modules, imported once. Throws Problems. */
   projects(): Promise<Project[]>;
   chapterText(project: Project, index: number): Promise<RunResult & { text?: ChapterText | undefined }>;
   buildChapter(

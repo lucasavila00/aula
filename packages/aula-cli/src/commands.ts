@@ -10,7 +10,7 @@
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
-import { strToU8, zipSync } from "fflate";
+import { zipSync } from "fflate";
 
 import type { ChapterText } from "@beff/aula/text";
 import type {
@@ -32,11 +32,21 @@ import type { CheckDocument, CheckProject } from "./parsers.ts";
 import type { Diagnostic } from "./problems.ts";
 import { diagnosticJson, error, isError, withSources, wrongArgument } from "./problems.ts";
 import { Progress } from "./progress.ts";
-import { projectFiles, zipManifest } from "./project-zip.ts";
+import { projectFiles } from "./project-zip.ts";
 import type { Workspace, Project } from "./project.ts";
 import { chapterIndex, header } from "./project.ts";
-import { grab, motion, parallel, stillTimes, tile } from "./stills.ts";
-import { chapterText, estimate, openCount, openMoves, placeText, readChapters, scriptView, texts } from "./texts.ts";
+import { grab, motion, parallel, stillTimes, tile, videoStills } from "./stills.ts";
+import {
+  chapterText,
+  estimate,
+  openCount,
+  openMoves,
+  paragraphCue,
+  placeText,
+  readChapters,
+  scriptView,
+  texts,
+} from "./texts.ts";
 
 /** Frames per second of `render`. */
 const RENDER_FPS = 15;
@@ -334,8 +344,7 @@ export async function preview(
     if (t.line !== null) {
       const text = all[t.index - 1];
       if (text === undefined) throw new Error(`no text of chapter ${t.name}`);
-      const p = capabilities.engine.paragraphAt(text, t.line);
-      cue = p === undefined ? 0 : p + 1;
+      cue = paragraphCue(capabilities, text, t.name, t.line);
     }
     const out = path.join(folder, base);
     return { ...t, base, cue, out, video: path.join(out, `${t.name}.mp4`) };
@@ -362,12 +371,13 @@ export async function preview(
       capabilities.log.out(job.video);
       // A paragraph starts at the first animation at or after its cue.
       const [offset, stop] = windows.get(job.out) ?? [0, 0];
-      const start = chapterStart(n, job.index) + offset;
       // The next move can be after the video (a paragraph window): then the still is its last frame.
-      const last = stop - offset - 1 / PREVIEW_FPS;
-      const mine = stills
-        .filter((still) => still.chapter === job.index && (job.cue === null || still.cue === job.cue))
-        .map((still) => ({ ...still, seconds: Math.min(still.seconds - start, last) }));
+      const mine = videoStills(
+        stills.filter((still) => still.chapter === job.index && (job.cue === null || still.cue === job.cue)),
+        chapterStart(n, job.index) + offset,
+        stop - offset,
+        PREVIEW_FPS,
+      );
       const inside = (name: string): string => path.join(job.out, name);
       const frames = await grab(capabilities, job.video, mine, inside("stills"), capabilities.env.parallelism);
       const moves = mine.map((still) => {
@@ -470,9 +480,9 @@ export async function render(
   return true;
 }
 
-/** `aula bundle`: writes `file`, the project zip of `project`: the source files that it uses, its
- * kit, the other files of its folder, and a package.json whose "aula" field names the project
- * module (project-zip.ts). It prints the path, the file count and the size. */
+/** `aula bundle`: writes `file`, the project zip of `project`: its folder as it is, and
+ * `node_modules/<name>/` for each package that it imports (project-zip.ts). It prints the path,
+ * the file count and the size. */
 export async function bundle(
   capabilities: Capabilities<FsCapability | LogCapability>,
   workspace: Workspace,
@@ -480,17 +490,12 @@ export async function bundle(
   file: string,
 ): Promise<boolean> {
   if (!file.endsWith(".zip")) throw new Error(`the zip path must end in .zip: ${file}`);
-  const entry = path.relative(workspace.root, project.file).split(path.sep).join("/");
+  const folder = path.relative(workspace.root, project.folder).split(path.sep).join("/");
   const esbuild = await import("esbuild-wasm");
-  const files = await projectFiles(capabilities, esbuild, workspace.root, entry, workspace.theme).finally(() =>
-    esbuild.stop(),
-  );
+  const files = await projectFiles(capabilities, esbuild, workspace.root, folder).finally(() => esbuild.stop());
   const entries: Record<string, Uint8Array> = {};
   for (const [at, from] of [...files].toSorted(([a], [b]) => a.localeCompare(b))) {
-    entries[at] =
-      from === null
-        ? strToU8(zipManifest(entry, workspace.theme))
-        : new Uint8Array(await capabilities.fs.readFile(path.join(workspace.root, from)));
+    entries[at] = new Uint8Array(await capabilities.fs.readFile(path.join(workspace.root, from)));
   }
   // A fixed time, so the same files make the same zip.
   const zip = zipSync(entries, { mtime: "2000-01-01T12:00:00Z" });

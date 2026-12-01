@@ -1,24 +1,23 @@
-// The files of a project zip (`aula bundle`): the source files that the project uses, at their
-// paths from the workspace root, so that the web app bundles the zip as it bundles a folder.
+// The files of a project zip (`aula bundle`): the project folder as it is, at the root of the zip,
+// and `node_modules/<name>/` for each package that the project imports. So the zip is a project
+// folder that carries its packages: the web app bundles its `index.ts` as it bundles a folder.
 //
-// The files come from a bundle run, not from a list: the bundle step of the web app (bundle.ts)
-// bundles the kit and the project from the disk, and esbuild names the files it read. A file of
-// an installed package is read through the links of pnpm, at its path in `node_modules`. A kit of
-// the workspace goes to `node_modules/<kit>/` of the zip, as a kit from npm. The packages that the
-// player provides (`@beff/aula`, `@beff/aula-method`) stay out. The zip also has the
-// package.json of each package that it has files of, the other files of the project folder (the
-// assets and the notes), and a root package.json whose "aula" field names the project module and
-// the kit.
+// The package files come from a bundle run, not from a list: the bundle step of the web app
+// (bundle.ts) bundles the project from the disk, and esbuild names the files it read. A file of
+// an installed package is read through the links of pnpm, at its path in `node_modules`. A
+// package of the workspace (a kit) goes to `node_modules/<name>/` of the zip, as a package from
+// npm. The packages that the player provides (`@beff/aula`, `@beff/aula-method`) stay out. Each
+// package in the zip has its package.json. The zip has no root package.json.
 
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import { bundle, type Esbuild, type ImportMap, resolvePackage, type Tree } from "./bundle.ts";
+import { bundle, type Esbuild, type ImportMap, type Tree } from "./bundle.ts";
 import type { FsCapability } from "./capabilities.ts";
 import { Parsers } from "./parsers.ts";
 
-/** The packages that the player provides: external in the bundle runs, so not in the zip. */
+/** The packages that the player provides: external in the bundle run, so not in the zip. */
 const PLAYER = ["@beff/aula", "@beff/aula-method"];
 
 /** The files of the folder `root` on the disk, by paths from it. */
@@ -43,70 +42,57 @@ function diskTree(capabilities: Capabilities<FsCapability>, root: string): Tree 
   };
 }
 
-/** The inputs of the bundle of `entry`; a bundle error throws with esbuild's messages. */
-async function inputs(esbuild: Esbuild, tree: Tree, entry: string, external: readonly string[]): Promise<string[]> {
-  const imports: ImportMap = Object.fromEntries(external.map((name) => [name, name]));
-  const bundled = await bundle(esbuild, tree, entry, imports);
-  if (bundled._tag === "Left") throw new Error(bundled.left);
-  return bundled.right.inputs;
-}
-
-/** The folder of the package `name` that holds the module `module`. */
-async function packageFolder(tree: Tree, module: string, name: string): Promise<string> {
-  for (let folder = path.posix.dirname(module); folder !== "."; folder = path.posix.dirname(folder)) {
+/** The folder and the name of the workspace package that holds `file`. A file in no package
+ * throws: a project uses only its own folder and packages. */
+async function workspacePackage(tree: Tree, file: string, project: string): Promise<{ folder: string; name: string }> {
+  for (let folder = path.posix.dirname(file); folder !== "."; folder = path.posix.dirname(folder)) {
     const text = await tree.read(`${folder}/package.json`);
-    if (text !== null && Parsers.PackageJson.parse(JSON.parse(text)).name === name) return folder;
+    const name = text === null ? undefined : Parsers.PackageJson.parse(JSON.parse(text)).name;
+    if (name !== undefined) return { folder, name };
   }
-  throw new Error(`${module}: no package.json named "${name}" in its folder or above`);
+  throw new Error(
+    `${project}/ imports ${file}, which is not in the project folder and not in a package: move the file into ${project}/, or import it from a package (a kit)`,
+  );
 }
 
 /** The package folder in `node_modules` that holds `file`, or null. */
 const installedPackage = (file: string): string | null =>
   /^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(file)?.[1] ?? null;
 
-/** The files of the zip of the project whose module is `entry` (a path from `root`), with the kit
- * `theme`: each path in the zip, and the path on the disk that it is read from (null for the
- * root package.json, which the zip has of its own). */
+/** The files of the zip of the project in `folder` (a path from `root`, the workspace root): each
+ * path in the zip, and the path from `root` that it is read from. */
 export async function projectFiles(
   capabilities: Capabilities<FsCapability>,
   esbuild: Esbuild,
   root: string,
-  entry: string,
-  theme: string,
-): Promise<Map<string, string | null>> {
+  folder: string,
+): Promise<Map<string, string>> {
   const tree = diskTree(capabilities, root);
-  const kitModule = await resolvePackage(tree, theme);
-  const kit = await packageFolder(tree, kitModule, theme);
-  const used = [
-    ...(await inputs(esbuild, tree, kitModule, PLAYER)),
-    ...(await inputs(esbuild, tree, entry, [...PLAYER, theme])),
-  ];
-  const zipPath = (file: string): string =>
-    file.startsWith(`${kit}/`) ? `node_modules/${theme}/${file.slice(kit.length + 1)}` : file;
-  const files = new Map<string, string | null>();
-  const add = (file: string): void => {
-    files.set(zipPath(file), file);
-  };
-  for (const file of used) {
-    add(file);
-    const installed = installedPackage(file);
-    if (installed !== null && (await tree.read(`${installed}/package.json`)) !== null) {
-      add(`${installed}/package.json`);
+  const imports: ImportMap = Object.fromEntries(PLAYER.map((name) => [name, name]));
+  const bundled = await bundle(esbuild, tree, `${folder}/index.ts`, imports);
+  // A bundle error has esbuild's messages.
+  if (bundled._tag === "Left") throw new Error(bundled.left);
+  const files = new Map<string, string>();
+  for (const file of bundled.right.inputs) {
+    if (file.startsWith(`${folder}/`)) continue;
+    const at = file.indexOf("node_modules/");
+    if (at >= 0) {
+      // An installed package keeps its path from the first node_modules folder.
+      files.set(file.slice(at), file);
+      const installed = installedPackage(file);
+      if (installed !== null && (await tree.read(`${installed}/package.json`)) !== null) {
+        files.set(`${installed.slice(at)}/package.json`, `${installed}/package.json`);
+      }
+      continue;
     }
+    const found = await workspacePackage(tree, file, folder);
+    files.set(`node_modules/${found.name}/${file.slice(found.folder.length + 1)}`, file);
+    files.set(`node_modules/${found.name}/package.json`, `${found.folder}/package.json`);
   }
-  add(`${kit}/package.json`);
-  const folder = path.posix.dirname(entry);
-  if (folder !== ".") {
-    for (const name of await capabilities.fs.readdir(path.join(root, folder), { recursive: true })) {
-      const file = `${folder}/${name.split(path.sep).join("/")}`;
-      if (file.split("/").some((part) => part === "node_modules" || part.startsWith("."))) continue;
-      if ((await capabilities.fs.stat(path.join(root, file))).isFile()) add(file);
-    }
+  for (const name of await capabilities.fs.readdir(path.join(root, folder), { recursive: true })) {
+    const file = name.split(path.sep).join("/");
+    if (file.split("/").some((part) => part === "node_modules" || part.startsWith("."))) continue;
+    if ((await capabilities.fs.stat(path.join(root, folder, file))).isFile()) files.set(file, `${folder}/${file}`);
   }
-  files.set("package.json", null);
   return files;
 }
-
-/** The root package.json of a project zip. */
-export const zipManifest = (entry: string, theme: string): string =>
-  `${JSON.stringify({ private: true, type: "module", aula: { entry, theme } }, null, 2)}\n`;

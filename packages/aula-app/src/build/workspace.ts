@@ -1,8 +1,8 @@
-// The workspace, run in the browser: the "aula" field of its package.json names the entry
-// module (its default export lists the projects, or is one project) and the kit (the module whose
-// `theme` export styles the chrome). Each load bundles the kit and the entry module afresh from the files
-// (@beff/aula-cli's bundle.ts), imports them, and runs the chapters on the engine in this page with the same
-// readChapter and renderChapter as the CLI's runner.
+// The projects of a tree of files, run in the browser. The tree is one project folder (a project
+// zip: `index.ts` at its root) or a workspace (each `projects/<folder>/index.ts`). Each load
+// bundles the project modules afresh from the files (@beff/aula-cli's bundle.ts), imports the
+// bundle, and runs the chapters on the engine in this page with the same readChapter and
+// renderChapter as the CLI's runner.
 
 import * as Engine from "@beff/aula";
 import type { NarrationScript } from "@beff/aula-narration";
@@ -14,11 +14,10 @@ import {
   estimateNarration,
   narrationScript,
   renderDiagnostic,
-  type Theme,
 } from "@beff/aula/text";
 import type { FilesLike } from "../capabilities.ts";
 import { Parsers } from "../parsers.ts";
-import { bundle, type Bundle, type Esbuild, type ImportMap, resolvePackage } from "@beff/aula-cli/src/bundle.ts";
+import { bundle, type Bundle, type Esbuild, type ImportMap, projectModules } from "@beff/aula-cli/src/bundle.ts";
 import { mapStack } from "./callsites.ts";
 import type { ChapterMeta, Estimate } from "./narration.ts";
 
@@ -55,54 +54,53 @@ const texts = (diagnostics: readonly Diagnostic[]): string => diagnostics.map((d
 const propertyOf = (value: unknown, key: string): unknown =>
   typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
 
-/** The projects of the workspace in `files`, run with `esbuild`. `player` maps the packages that
- * the page provides (`@beff/aula` and `@beff/aula-method`) to the URLs of their modules. A Left
- * has the error of the workspace's code (a bundle or a module error) as text, at its line; the
- * build shows it. */
+/** The module that the page writes: it imports every project module and lists the projects. */
+const LIST = "aula-projects.ts";
+
+/** The projects in `files`, run with `esbuild`: the one project of a project folder (a zip), or
+ * every project of a workspace. `player` maps the packages that the page provides (`@beff/aula`
+ * and `@beff/aula-method`) to the URLs of their modules. A Left has the error of the workspace's
+ * code (a bundle or a module error) as text, at its line; the build shows it. */
 export async function loadProjects(
   files: FilesLike,
   modules: ModulesLike,
   esbuild: Esbuild,
   player: ImportMap,
 ): Promise<Either<string, LocalProject[]>> {
-  const text = await files.read("package.json");
-  if (text === null) throw new Error("the workspace has no package.json");
-  const config = Parsers.PackageJson.parse(JSON.parse(text)).aula;
-  if (!config) throw new Error('the package.json has no "aula" field: this is not a aula workspace');
-  const load = async (
-    entry: string,
-    imports: ImportMap,
-  ): Promise<Either<string, { url: string; exports: unknown }>> => {
-    const bundled = await bundle(esbuild, files, entry, imports);
-    if (bundled._tag === "Left") return bundled;
-    const loaded = await importUserModule(() => modules.load(bundled.right));
-    if (loaded._tag === "Left") return { _tag: "Left", left: renderDiagnostic(diagnosticOf(loaded.left, entry, HOST)) };
-    return loaded;
-  };
-  // The kit first: the entry's modules import it by name.
-  const kit = await load(await resolvePackage(files, config.theme), player);
-  if (kit._tag === "Left") return kit;
-  const theme = propertyOf(kit.right.exports, "theme");
-  if (!Parsers.Theme.validate(theme)) throw new Error(`${config.theme} has no \`theme\` export`);
-  const entry = config.entry.replace(/^\.\//, "");
-  const projects = await load(entry, { ...player, [config.theme]: kit.right.url });
-  if (projects._tag === "Left") return projects;
-  const exported = propertyOf(projects.right.exports, "default");
-  const list: unknown = Engine.isProjectDefinition(exported) ? [exported] : exported;
-  if (!Array.isArray(list)) {
-    throw new Error(`${entry} has no default export that is a project or lists the projects`);
+  const found = await projectModules(files);
+  if (found.length === 0) {
+    throw new Error(
+      "no project here: open a project folder (it has index.ts) or a workspace (it has projects/<name>/index.ts)",
+    );
   }
-  const out = list.map((definition: unknown, i) => {
+  // One bundle for all the projects, so they share one copy of each kit.
+  const list = [
+    ...found.map((module, i) => `import p${String(i)} from ${JSON.stringify(`./${module}`)};`),
+    `export default [${found.map((_, i) => `p${String(i)}`).join(", ")}];`,
+  ].join("\n");
+  const tree = {
+    read: (path: string) => (path === LIST ? Promise.resolve(list) : files.read(path)),
+    list: (folder: string) => files.list(folder),
+  };
+  const bundled = await bundle(esbuild, tree, LIST, player);
+  if (bundled._tag === "Left") return bundled;
+  const loaded = await importUserModule(() => modules.load(bundled.right));
+  if (loaded._tag === "Left") return { _tag: "Left", left: renderDiagnostic(diagnosticOf(loaded.left, LIST, HOST)) };
+  const exported = propertyOf(loaded.right.exports, "default");
+  if (!Array.isArray(exported)) throw new Error(`${LIST} has no list of projects`);
+  const out = exported.map((definition: unknown, i) => {
     if (!Engine.isProjectDefinition(definition)) {
-      throw new Error(`item ${String(i)} of the default export of ${entry} is not made by defineProject`);
+      throw new Error(
+        `the default export of ${found[i] ?? ""} is not made by defineProject: write \`export default defineProject({ title, theme, chapters: [ … ] })\``,
+      );
     }
-    return localProject(definition, theme);
+    return localProject(definition);
   });
   return { _tag: "Right", right: out };
 }
 
 /** One project, run on the engine. */
-function localProject(definition: Engine.ProjectDefinition, theme: Theme): LocalProject {
+function localProject(definition: Engine.ProjectDefinition): LocalProject {
   const count = definition.chapters.length + 1;
   return {
     slug: slugOf(definition.title),
@@ -111,7 +109,7 @@ function localProject(definition: Engine.ProjectDefinition, theme: Theme): Local
     script: () => {
       const chapters: ChapterText[] = [];
       for (const i of definition.chapters.keys()) {
-        const run = Engine.readChapter(definition, i + 1, { theme, host: HOST });
+        const run = Engine.readChapter(definition, i + 1, { host: HOST });
         if (run.value === undefined) return { _tag: "Left", left: texts(run.diagnostics) };
         chapters.push(run.value);
       }
@@ -120,7 +118,7 @@ function localProject(definition: Engine.ProjectDefinition, theme: Theme): Local
     },
     render: (index, meta) => {
       const metaJson = JSON.stringify(chapterMeta(meta, index, count));
-      const run = Engine.renderChapter(definition, index, { theme, host: HOST, metaJson, partial: true });
+      const run = Engine.renderChapter(definition, index, { host: HOST, metaJson, partial: true });
       if (!run.ok || run.value === undefined) return { _tag: "Left", left: texts(run.diagnostics) };
       return { _tag: "Right", right: run.value.lottie };
     },

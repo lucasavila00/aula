@@ -11,7 +11,7 @@ import { drawRows, drawTitle, readRows } from "./engine.ts";
 import { AulaError } from "./errors.ts";
 import { _util } from "./generated/aula.js";
 import { hasPending, takePending } from "./host.ts";
-import type { Diagnostic, Frame, Location, ChapterText, Theme } from "./text.ts";
+import type { Diagnostic, Frame, Location, ChapterText } from "./text.ts";
 import { runUserCode } from "./user-code.ts";
 
 export { importUserModule } from "./user-code.ts";
@@ -221,23 +221,22 @@ const PATHS: Host = { name: (file) => file };
 
 /** How aula reads a chapter. */
 export interface ReadOptions {
-  theme: Theme;
   /** How diagnostics name files (default: by their paths). */
   host?: Host | undefined;
 }
 
 /** Reads chapter `index` (from 1) of `project`: its text, with no move run. */
 export function readChapter(
-  project: Pick<ProjectDefinition, "title" | "chapters">,
+  project: Pick<ProjectDefinition, "title" | "chapters" | "theme">,
   index: number,
-  options: ReadOptions,
+  options: ReadOptions = {},
 ): ChapterResult<ChapterText> {
   const host = options.host ?? PATHS;
   const chapter = chapterOf(project, index);
   if (!("place" in chapter)) return { ok: false, diagnostics: [chapter] };
   const file = chapter.place.file;
   const slot = { number: index, count: project.chapters.length, file: host.name(file) ?? file };
-  const run = attempt(file, host, () => readRows(chapter, options.theme, slot));
+  const run = attempt(file, host, () => readRows(chapter, project.theme, slot));
   return { ok: run.ok, diagnostics: run.diagnostics, value: run.value?.text };
 }
 
@@ -260,7 +259,7 @@ export interface RenderOptions extends ReadOptions {
 /** Draws chapter `index` (0 is the title card) of `project`: its Lottie, its length in frames
  * and the lint findings. */
 export function renderChapter(
-  project: Pick<ProjectDefinition, "title" | "chapters">,
+  project: Pick<ProjectDefinition, "title" | "chapters" | "theme">,
   index: number,
   options: RenderOptions,
 ): ChapterResult<ChapterRun> {
@@ -272,12 +271,12 @@ export function renderChapter(
     lint: options.lint ?? false,
     partial: options.partial ?? false,
   };
-  if (index === 0) return attempt("", host, () => drawTitle(options.theme, drawing));
+  if (index === 0) return attempt("", host, () => drawTitle(project.theme, drawing));
   const chapter = chapterOf(project, index);
   if (!("place" in chapter)) return { ok: false, diagnostics: [chapter] };
   const file = chapter.place.file;
   const slot = { number: index, count: project.chapters.length, file: host.name(file) ?? file };
-  return attempt(file, host, () => drawRows(chapter, options.theme, slot, drawing));
+  return attempt(file, host, () => drawRows(chapter, project.theme, slot, drawing));
 }
 
 /** The narration meta of chapter `index` narrated alone (its cues, or its first cues for a

@@ -50,15 +50,13 @@ function files(folder: string, keep: (path: string) => boolean, as = folder): { 
   });
 }
 
-/** The workspace the page opens: the root package.json, workspace file and entry, the real
- * videos, the examples, the kit, and the framework package that the kit imports, in `node_modules`. */
+/** The workspace the page opens: the examples workspace of this repository. It has the example
+ * projects (`projects/`), the kit as a workspace package (the workspace file names its folder),
+ * and the framework package that the kit imports, in `node_modules`. */
 const WORKSPACE = [
-  { path: "package.json", text: readFileSync(join(ROOT, "package.json"), "utf8") },
-  { path: "pnpm-workspace.yaml", text: readFileSync(join(ROOT, "pnpm-workspace.yaml"), "utf8") },
-  { path: "videos.ts", text: readFileSync(join(ROOT, "videos.ts"), "utf8") },
-  ...["projects", "examples", "kit"].flatMap((folder) =>
-    files(folder, (p) => !p.endsWith(".test.ts") && /\.(ts|js|json)$/.test(p)),
-  ),
+  { path: "pnpm-workspace.yaml", text: "packages:\n  - kit\n" },
+  ...files("examples/projects", (p) => !p.endsWith(".test.ts") && /\.(ts|js|json)$/.test(p), "projects"),
+  ...files("kit", (p) => !p.endsWith(".test.ts") && /\.(ts|js|json)$/.test(p)),
   ...files(
     "packages/aula-method",
     (p) => p.endsWith("/package.json") || (/\/src\/[^/]+\.ts$/.test(p) && !p.endsWith(".test.ts")),
@@ -67,7 +65,9 @@ const WORKSPACE = [
 ];
 
 test.beforeAll(async ({ browser }) => {
-  execFileSync("node", [join(ROOT, "packages/aula-cli/src/cli.ts"), "bundle", "equity-formula", ZIP], { cwd: ROOT });
+  execFileSync("node", [join(ROOT, "packages/aula-cli/src/cli.ts"), "bundle", "equity-formula", ZIP], {
+    cwd: join(ROOT, "examples"),
+  });
   page = await browser.newPage();
   await page.route(`${NARRATOR}/speak`, async (route) => {
     if (route.request().method() === "OPTIONS") {
@@ -213,7 +213,7 @@ test("an edit in the folder: the page builds the changed chapter again", async (
   const chapters = page.getByRole("list", { name: "Chapters" }).getByRole("button");
   await page.evaluate(async () => {
     let folder = await (await navigator.storage.getDirectory()).getDirectoryHandle("workspace");
-    for (const part of ["examples", "two-columns"]) folder = await folder.getDirectoryHandle(part);
+    for (const part of ["projects", "two-columns"]) folder = await folder.getDirectoryHandle(part);
     const handle = await folder.getFileHandle("a-bank-in-two-columns.ts");
     const text = await (await handle.getFile()).text();
     const writable = await handle.createWritable();
