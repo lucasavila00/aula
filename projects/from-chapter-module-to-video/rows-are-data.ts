@@ -8,7 +8,7 @@ const { GREY, HOST, INK, arrow, box, engineBox, label, rowColumn, tag } = kit.au
 
 const ENGINE = "packages/aula/src/engine.ts";
 const CHAPTERS = "docs/agents/chapters.md";
-const PROJECT = "packages/aula-cli-src/src/project.ts";
+const PROJECT = "packages/aula-project/src/node.ts";
 
 /** The defineChapter call of examples/first-video-draft/double-the-side.ts, shortened. Its line
  * numbers start at the line of the call. */
