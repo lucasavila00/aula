@@ -25,7 +25,26 @@ declare global {
     fakeNarrator(text: string): Promise<{ words: unknown[]; samples: number } | { error: string }>;
     /** Called after each step of the fake narrator's start: it waits while the test holds it. */
     fakeStep(): Promise<void>;
+    /** The page's audio, as a browser stops it in the background. */
+    fakeAudio: FakeAudio;
   }
+}
+
+/** The controls of the page's audio contexts. The test hides and shows the page. While the page
+ * is hidden, the system interrupts each context: its state is "interrupted" and its clock stops.
+ * The interruption ends later, when the test calls `end`, and the context is then "suspended":
+ * nothing starts it again. While a context is interrupted, `resume()` stays pending until the
+ * context runs (WebKit, `mode` "pending") or rejects (Chromium, `mode` "reject"). */
+interface FakeAudio {
+  mode: "pending" | "reject";
+  /** While set, `resume()` rejects with this message: the browser does not start the sound. */
+  failure: string | null;
+  hide(): void;
+  show(): void;
+  /** Ends the interruption of each context. */
+  end(): void;
+  /** Suspends each context, with no interruption. */
+  suspend(): Promise<void>;
 }
 
 /** The steps of the fake narrator's start, as the tiny-voca worker posts them. */
@@ -171,6 +190,69 @@ test.beforeAll(async ({ browser }) => {
       value: async () => (await navigator.storage.getDirectory()).getDirectoryHandle("examples"),
     });
   }, STEPS);
+  await page.addInitScript(() => {
+    // Each audio context of the page, as a browser stops it in the background (FakeAudio).
+    const contexts: Interruptible[] = [];
+    let hidden = false;
+    class Interruptible extends AudioContext {
+      interrupted = false;
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        contexts.push(this);
+      }
+      override resume(): Promise<void> {
+        const { failure: refused, mode } = window.fakeAudio;
+        if (refused !== null) return Promise.reject(new DOMException(refused, "NotAllowedError"));
+        if (!this.interrupted) return super.resume();
+        if (mode === "reject") {
+          return Promise.reject(new DOMException("Cannot resume an interrupted AudioContext.", "InvalidStateError"));
+        }
+        return new Promise((resolve) => {
+          const running = (): void => {
+            if (this.state !== "running") return;
+            this.removeEventListener("statechange", running);
+            resolve();
+          };
+          this.addEventListener("statechange", running);
+        });
+      }
+    }
+    // The state is "interrupted" while the context is interrupted.
+    Object.defineProperty(Interruptible.prototype, "state", {
+      get(this: Interruptible): unknown {
+        return this.interrupted ? "interrupted" : Reflect.get(BaseAudioContext.prototype, "state", this);
+      },
+    });
+    Object.defineProperty(document, "visibilityState", { get: () => (hidden ? "hidden" : "visible") });
+    Object.defineProperty(document, "hidden", { get: () => hidden });
+    Object.defineProperty(window, "AudioContext", { value: Interruptible });
+    window.fakeAudio = {
+      mode: "pending",
+      failure: null,
+      hide: () => {
+        hidden = true;
+        document.dispatchEvent(new Event("visibilitychange"));
+        for (const context of contexts) {
+          context.interrupted = true;
+          void context.suspend();
+        }
+      },
+      show: () => {
+        hidden = false;
+        document.dispatchEvent(new Event("visibilitychange"));
+      },
+      end: () => {
+        for (const context of contexts) {
+          if (!context.interrupted) continue;
+          context.interrupted = false;
+          context.dispatchEvent(new Event("statechange"));
+        }
+      },
+      suspend: async () => {
+        for (const context of contexts) await context.suspend();
+      },
+    };
+  });
   // The narrator starts to load when the page opens: it waits at its first step until the first
   // test releases it.
   step = holding();
@@ -326,6 +408,49 @@ test("an edit in the folder: the page builds the changed chapter again", async (
   await expect(page.getByRole("alert")).toBeHidden();
 });
 
+/** Plays the first example, pauses it, hides the page (the system interrupts the audio), shows
+ * it, and clicks play while the audio is still interrupted. When the interruption ends, the
+ * clock must run again and the position must move on (#394). */
+const playAfterTheBackground = async (mode: FakeAudio["mode"]): Promise<void> => {
+  await page.evaluate((chosen) => {
+    window.fakeAudio.mode = chosen;
+  }, mode);
+  await page.locator("nav ul button", { hasText: first.title }).first().click();
+  const main = page.locator("main");
+  const play = page.locator("main button.play");
+  const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(1);
+  await play.click();
+  await expect(main).toHaveAttribute("data-playback", "paused");
+  const paused = await position();
+  await page.evaluate(() => {
+    window.fakeAudio.hide();
+  });
+  await page.evaluate(() => {
+    window.fakeAudio.show();
+  });
+  await play.click();
+  // The clock does not run during the interruption: playback waits for it.
+  await expect(main).toHaveAttribute("data-playback", "waiting");
+  await page.evaluate(() => {
+    window.fakeAudio.end();
+  });
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 10_000 });
+  await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(paused + 1);
+  await expect(page.getByRole("alert")).toBeHidden();
+  await play.click();
+  await expect(main).toHaveAttribute("data-playback", "paused");
+};
+
+test("after a pause and the background, play starts the sound again (resume() pending while interrupted)", async () => {
+  await playAfterTheBackground("pending");
+});
+
+test("after a pause and the background, play starts the sound again (resume() rejected while interrupted)", async () => {
+  await playAfterTheBackground("reject");
+});
+
 test("an error in the narrator worker stops the app with the error screen", async () => {
   failure = "the GPU device was lost";
   await page.locator("nav ul button", { hasText: first.title }).first().click();
@@ -391,6 +516,27 @@ test("an error thrown in a build step stops the app with the error screen and it
   await screen.getByRole("button", { name: "Reload" }).click();
   await expect(other.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO.title })).toBeVisible();
   await other.close();
+});
+
+test("a sound that does not start stops the app with the error screen", async () => {
+  // The app stopped in the test before: load the page again and open the folder.
+  await page.reload();
+  await page.getByRole("button", { name: "Open a folder" }).click();
+  await page.locator("nav ul button", { hasText: first.title }).first().click();
+  const main = page.locator("main");
+  const play = page.locator("main button.play");
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  await play.click();
+  await expect(main).toHaveAttribute("data-playback", "paused");
+  await page.evaluate(async () => {
+    window.fakeAudio.failure = "the audio device is gone";
+    await window.fakeAudio.suspend();
+  });
+  await play.click();
+  const screen = page.getByRole("alert");
+  await expect(screen).toContainText("The app stopped because of an error.");
+  await expect(screen).toContainText("The sound could not start: the audio device is gone");
+  await expect(page.locator("main")).toHaveCount(0);
 });
 
 test("a link with ?src= names the host, and opens its zip after one click", async () => {
