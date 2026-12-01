@@ -16,7 +16,7 @@ const out = (path: string): string => fileURLToPath(new URL(`public/${path}`, im
 /** The titles of the projects of projects/ (each folder with index.ts), in the order of the folder
  * names. The modules are imported at run time, so this package's types do not cover the chapters. */
 async function titles(): Promise<string[]> {
-  const out: string[] = [];
+  const found: string[] = [];
   for (const name of readdirSync(new URL("../../projects/", import.meta.url)).toSorted()) {
     const file = new URL(`../../projects/${name}/index.ts`, import.meta.url);
     if (!existsSync(file)) continue;
@@ -24,9 +24,9 @@ async function titles(): Promise<string[]> {
     const project = module.default;
     if (typeof project !== "object" || project === null || !("title" in project) || typeof project.title !== "string")
       throw new Error(`projects/${name}/index.ts: the default export must be a project with a title`);
-    out.push(project.title);
+    found.push(project.title);
   }
-  return out;
+  return found;
 }
 
 const videos = (await titles()).map((title) => ({ slug: slugOf(title), title }));
