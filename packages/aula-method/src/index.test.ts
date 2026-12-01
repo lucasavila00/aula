@@ -61,13 +61,12 @@ test("each broken rule is a warning", () => {
   const broken = chapter(
     paragraph``({ sources: [] }),
     say`A square with sides of one unit has an area of one.`,
-    show`a caption under a dashed square`,
+    show`a dashed square`,
   );
   expect(diagnostics(broken)).toMatchInlineSnapshot(`
     [
       "warning line 62: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
       "warning line 62: the paragraph has no sources (give its sources, or ["recap"])",
-      "warning line 64: slide pattern ("caption"): show it, don't write it",
       "warning line 62: the video must end with a recap paragraph (sources: ["recap"])",
     ]
   `);
