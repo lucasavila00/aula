@@ -202,6 +202,16 @@ fn second_half(t: f64) -> f64 {
     aula_core::rate::smooth((2.0 * t - 1.0).max(0.0))
 }
 
+/// The time that the updaters get before frame `k` of a play or a wait: the difference of
+/// the frame times `(k + 1) / fps` and `k / fps`, each `i * (1 / fps)`, as Manim's clock
+/// (`np.arange(0, run_time, 1 / fps)` and `dt = t - last_t`). The steps of a run add up to its
+/// time. A sum of `1 / fps` drifts: 15 steps of `1 / 15` are 0.9999999999999999, so an updater
+/// that wraps at 1 second (`cycleAnimation`) did not wrap on that frame.
+fn step(k: i64, fps: f64) -> f64 {
+    let frame = 1.0 / fps;
+    (k + 1) as f64 * frame - k as f64 * frame
+}
+
 fn round(x: f64) -> i64 {
     x.round_ties_even() as i64
 }
@@ -496,9 +506,11 @@ impl Chapter {
         &self.report
     }
 
-    fn advance(&mut self, draw: bool) {
-        self.stage.update(1.0 / self.fps);
-        self.update_self(1.0 / self.fps);
+    /// Draws one frame: frame `k` of a play or a wait. The updaters get [`step`] `k`.
+    fn advance(&mut self, draw: bool, k: i64) {
+        let dt = step(k, self.fps);
+        self.stage.update(dt);
+        self.update_self(dt);
         if draw
             && !self.lint
             && let Some(sink) = self.sink.as_mut()
@@ -521,8 +533,8 @@ impl Chapter {
         if frames <= 0 || self.text_pass {
             return;
         }
-        for _ in 0..frames {
-            self.advance(true);
+        for k in 0..frames {
+            self.advance(true, k);
         }
     }
 
@@ -672,7 +684,7 @@ impl Chapter {
                     a.0.finish(&mut self.stage);
                 }
             }
-            self.advance(true);
+            self.advance(true, k);
         }
         // Still on screen inside another group counts as visible.
         let after: Vec<usize> = self.stage.family().iter().map(Mob::id).collect();
@@ -869,7 +881,19 @@ fn latex_in(text: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::latex_in;
+    use super::{latex_in, step};
+
+    #[test]
+    fn frame_steps_add_up_to_the_time_as_in_manim() {
+        // #330: Manim's `turn_animation_into_updater` sums the steps; at 15 fps it reaches
+        // 1.0 on frame 15 and wraps a cycle there.
+        let mut total = 0.0;
+        for k in 0..15 {
+            total += step(k, 15.0);
+        }
+        assert_eq!(total, 1.0);
+        assert_eq!(total % 1.0, 0.0);
+    }
 
     #[test]
     fn latex_in_say_text() {
