@@ -5,9 +5,9 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import type { ProjectDefinition } from "@beff/aula";
+import { wrongArgument } from "@beff/aula-project";
 import type { EnvCapability, FsCapability, LocksCapability, LogCapability, RenderCapability } from "./capabilities.ts";
 import * as commands from "./commands.ts";
-import { wrongArgument } from "./problems.ts";
 
 export const USAGE = `\
 aula: storyboard-first narrated aula videos.

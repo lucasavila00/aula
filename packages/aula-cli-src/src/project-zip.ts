@@ -14,9 +14,9 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import { bundle, type Esbuild, type ImportMap, type Tree } from "@beff/aula-bundle";
+import { Problems } from "@beff/aula-project";
 import type { FsCapability } from "./capabilities.ts";
 import { Parsers } from "./parsers.ts";
-import { Problems } from "./problems.ts";
 
 /** The packages that the player provides: external in the bundle run, so not in the zip. */
 const PLAYER = ["@beff/aula", "@beff/aula-method"];
