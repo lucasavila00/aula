@@ -17,7 +17,7 @@ const theme: m.Theme = {
   numberSize: 16,
 };
 
-/** The moves that ran in the last render. */
+/** The moves that ran in the last render: the order pass, then the drawing. */
 const moves: string[] = [];
 
 const chapter = defineChapter({
@@ -32,10 +32,10 @@ const chapter = defineChapter({
     }),
     paragraph(),
     say`Then it grows.`,
-    // Cue 2 is 0.25 s of speech and a 0.25 s pause: this play ends 1.5 s after it.
-    show`the square grows for 2 s`((s) => {
+    // Cue 2 is 0.25 s of speech and a 0.25 s pause: this 2 s move ends 1.5 s after it.
+    show`the square grows for 2 s`({ seconds: 2 }, (s) => {
       moves.push("grows");
-      s.play(m.FadeIn(m.Circle()), { runTime: 2 });
+      s.play(m.FadeIn(m.Circle()));
     }),
     paragraph(),
     say`And a circle comes.`,
@@ -81,7 +81,8 @@ function draw(index: number, k: number) {
   moves.length = 0;
   const run = renderChapter(project, index, { narration: narrationOf(index, k) });
   return {
-    moves: [...moves],
+    // The order pass runs the three moves first; then the drawing runs its moves.
+    moves: moves.slice(3),
     diagnostics: run.diagnostics.map((d) => `${d.severity}: ${d.message}`),
     frames: run.value?.frames,
     narratedFrames: run.value === undefined ? undefined : Math.round(run.value.chapterSeconds * 15),
@@ -104,7 +105,7 @@ test("the chapter card fits in the first cue: of the title and of a chapter", ()
 test("a move that starts before the narrated end runs to its end", () => {
   const run = draw(1, 3);
   expect(run.moves).toEqual(["appears", "grows"]);
-  // The 2 s play starts 0.5 s before the narrated end: it ends about 1.5 s (22 or 23 frames at
+  // The 2 s move starts 0.5 s before the narrated end: it ends about 1.5 s (22 or 23 frames at
   // 15 fps, by the rounding of its start) after it.
   expect((run.frames ?? 0) - (run.narratedFrames ?? 0)).toBeGreaterThanOrEqual(22);
 });

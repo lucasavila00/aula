@@ -117,7 +117,7 @@ const length = wave.getArcLength();
 - `s.clear()` removes every object now, with no animation. The docked heading stays.
 - `s.getTopLevelMobjects()` and `s.getMobjectFamilyMembers()`: the objects on the stage, without the docked heading.
 - `s.addUpdater(f)` runs `f(dt)` on every frame, after the updaters of the objects. `s.removeUpdater(f)` removes it. `s.updateMobjects(dt)` and `s.updateSelf(dt)` run the updaters now.
-- `s.pause(duration)` is `s.wait(duration)`. `s.time` is the seconds since the chapter start.
+- `s.pause(duration)` is `s.wait(duration)`: in a move, `s.pause()` is one part. `s.time` is the seconds since the chapter start.
 
 ## Targets and saved states
 
@@ -160,7 +160,7 @@ const copy = m.Line().setPoints(curve.getPoints());
 
 - `m.ArrowVectorField(func, opts)` draws a `Vector` at each point of the grid of `xRange` and `yRange` (by default the frame, every 0.5). `func` takes a point and gives a vector. The colour comes from `colorScheme` (the length of the vector by default) on the gradient of `colors`, from `minColorSchemeValue` to `maxColorSchemeValue`, or is the one `color`. It takes `lengthFunc`, `opacity` and `vectorConfig`, and has `getVector(point)`.
 - `m.VectorField(func, opts)` has no picture. Every field has `nudge(mob, dt, substeps, pointwise)`, `nudgeSubmobjects`, `getNudgeUpdater`, `startSubmobjectMovement`, `stopSubmobjectMovement`, `fitToCoordinateSystem`, `posToColor`, `shiftFunc` and `scaleFunc` (also `m.VectorField.shiftFunc`).
-- `m.StreamLines(func, opts)` traces agents that start near the points of the grid and move with the field for `virtualTime`. It takes `noiseFactor`, `nRepeats`, `dt`, `virtualTime`, `maxAnchorsPerLine`, `padding`, `strokeWidth` and `opacity`. `create(lagRatio, runTime)` draws the lines. `startAnimation({ warmUp, flowSpeed, timeWidth, rateFunc })` makes them flow on an updater, as in Manim: give the flow time with `s.wait`. `endAnimation()` is an animation that ends the flow.
+- `m.StreamLines(func, opts)` traces agents that start near the points of the grid and move with the field for `virtualTime`. It takes `noiseFactor`, `nRepeats`, `dt`, `virtualTime`, `maxAnchorsPerLine`, `padding`, `strokeWidth` and `opacity`. `create(lagRatio, runTime)` draws the lines. `startAnimation({ warmUp, flowSpeed, timeWidth, rateFunc })` makes them flow on an updater, as in Manim: give the flow time with `s.wait()`, a part of the move. `endAnimation()` is an animation that ends the flow.
 - `m.PMobject(opts)`, `m.Mobject1D(opts)`, `m.Mobject2D(opts)`, `m.PGroup(...clouds)`, `m.PointCloudDot(opts)` and `m.Point(location, opts)` are Manim's point clouds. Each point is a small square, `strokeWidth` pixels of a 1080-pixel-high frame wide. They have Manim's methods: `addPoints(points, { rgbas, color, alpha })`, `addLine`, `setColor`, `setStrokeWidth`, `setColorByGradient`, `setColorsByRadialGradient({ center, radius, innerColor, outerColor })`, `filterOut`, `thinOut`, `sortPoints`, `fadeTo`, `getAllRgbas`, `ingestSubmobjects` and the others. `m.Point` is also the type of a point.
 - `m.ManimBanner(darkTheme)` is Manim's logo. `banner.create()` and `banner.expand(runTime, direction)` are its animations.
 
@@ -315,20 +315,25 @@ const typing = m.TypeWithCursor(m.Text("hello"), m.Rectangle({ width: 0.05, heig
 
 ## Run times
 
-Run times are in seconds, as in Manim CE:
+In a chapter move, the `say` gives the time: each play is one part of the move, and the parts share the length of the move. Refer to [How a move fills its say](./chapters.md#how-a-move-fills-its-say). In a play of a move, the run times below are relative lengths: the play keeps their proportions, and stretches or shrinks them so that the longest fills the part. `s.play(…, { runTime })` and `s.wait(seconds)` in a move are errors.
+
+Outside a move (the card of a kit), run times are in seconds, as in Manim CE. The Manim parity tests run there.
 
 - `runTime` is an option of each animation. An animation with no `runTime` has Manim's default: 1 second, except `Write` (1 second, or 2 seconds when the mobject has 15 or more parts with points), `DrawBorderThenFill` (2 seconds) and `Wiggle` (2 seconds).
-- `s.play(...animations, { runTime })` sets the run time of every animation of the play, also of the animations that have their own. Without it, the play ends when its longest animation ends.
-- `s.play(...animations, { rateFunc, lagRatio })` sets the rate function and the lag ratio of every animation of the play, as in Manim.
+- `s.play(...animations, { runTime })` sets the run time of every animation of the play, also of the animations that have their own. Without it, the play ends when its longest animation ends. Only outside a move.
+- `s.play(...animations, { rateFunc, lagRatio })` sets the rate function and the lag ratio of every animation of the play, as in Manim. Also in a move.
+- `s.wait(seconds)` holds the picture (default 1 second). Only outside a move.
 - `AnimationGroup` plays each animation for its own run time. The group is as long as its longest animation.
 - `LaggedStart(...animations, { lagRatio })` starts each animation when the one before it is `lagRatio` done (default 0.05). The group ends when its last animation ends.
 - `Succession` plays the animations one after another, each for its own run time. `m.Wait(runTime)` (default 1) is an animation that changes nothing: a pause in a `Succession`.
-- A `runTime` on a group (also from `s.play`) stretches the whole group to that time. The parts keep their proportions.
+- A `runTime` on a group stretches the whole group to that time. The parts keep their proportions.
 
 ```ts
 const bars = [m.GrowFromEdge(a, m.DOWN, { runTime: 2 }), m.GrowFromEdge(b, m.DOWN, { runTime: 0.5 })];
-s.play(m.AnimationGroup(...bars), m.FadeIn(label)); // 2 seconds: the label fades in 1 second
-s.play(m.Succession(m.FadeIn(c, { runTime: 0.5 }), m.Wait(1), m.Indicate(c, { runTime: 0.5 }))); // 2 seconds
+// The bar of `a` fills the part, the bar of `b` takes a quarter of it, and the label half of it.
+s.play(m.AnimationGroup(...bars), m.FadeIn(label));
+// The fade and the flash each take a quarter of the part, and the pause half of it.
+s.play(m.Succession(m.FadeIn(c, { runTime: 0.5 }), m.Wait(1), m.Indicate(c, { runTime: 0.5 })));
 ```
 
 ## Text layouts
@@ -445,7 +450,7 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 
 ## Differences from Manim CE
 
-- **Narration:** `defineChapter`, `paragraph`, `say` and `show` are new. `say` and `show` are tagged templates: ``say`text` ``, ``show`note`((s) => { … })``. There is no `construct` method: each move is a function of `s`, the scene (`m.Scene`), as `self` in Manim. The narration clock sets the time of each `s.play`. Refer to [Chapters](./chapters.md).
+- **Narration:** `defineChapter`, `paragraph`, `say` and `show` are new. `say` and `show` are tagged templates: ``say`text` ``, ``show`note`((s) => { … })``. There is no `construct` method: each move is a function of `s`, the scene (`m.Scene`), as `self` in Manim. A move lasts as long as its `say`, and its plays share that time: a play in a move has no `runTime`. Refer to [Chapters](./chapters.md#how-a-move-fills-its-say).
 - **`s.fadeAll({ keep })`** fades out everything except the docked heading and `keep`, in 0.5 seconds. It has no other option. Manim's `clear` removes it with no animation.
 - **Points** have two dimensions.
 - **Colours** are `"#RRGGBB"` strings: `m.BLUE` is `"#58C4DD"`, not a `ManimColor`. Every shape takes such a string. `m.ManimColor(value, alpha)` and `m.HSV` have Manim's methods (`darker`, `lighter`, `interpolate`, `toRgb`, …); `toHex()` gives the string for a shape. The colour functions (`interpolateColor`, `averageColor`, `colorGradient`, `invertColor`, `rgbToColor`, `rgbaToColor`, `randomColor`, `randomBrightColor`) give the string, not a `ManimColor`. A list `[r, g, b]` is from 0 to 1 when no number is above 1, else from 0 to 255: JavaScript has no separate integers, so `[1, 1, 1]` is white. `ManimColor.equals(other)` is Manim's `==`.

@@ -1,17 +1,17 @@
-// The plan of `export`: its check gate, and the video frames of each chapter on the narration.
-// The narration, the drawing and the encoding are the caller's.
+// The plan of `export`: its check gate, and the video frames of each chapter on the narration
+// with its waits. The narration, the drawing and the encoding are the caller's.
 
 import type { ProjectDefinition } from "@beff/aula";
 import type { Host } from "@beff/aula/run";
 import type { Narration } from "@beff/aula/text";
 import { openMoves } from "./chapters.ts";
-import { checkProject, type Checked, type Clock } from "./check.ts";
+import { checkProject, type Checked } from "./check.ts";
 import { error } from "./diagnostics.ts";
 
 /** `check` of every chapter for `export`: an open move is an error too, because a video has no
  * hold for a move that is not written. */
-export async function exportCheck(project: ProjectDefinition, host: Host, narrator: Clock): Promise<Checked> {
-  const checked = await checkProject(project, host, narrator, null);
+export function exportCheck(project: ProjectDefinition, host: Host): Checked {
+  const checked = checkProject(project, host, null);
   const open = checked.texts.flatMap((t) =>
     openMoves(t).map((m) =>
       error(`show: the move "${m.note}" has no animation yet`, {
@@ -29,7 +29,8 @@ export interface Clip {
   frames: number;
 }
 
-/** The clips of the chapters with the narrations `narrations`, at `fps` video frames a second, and
+/** The clips of the chapters with the narrations `narrations` (on the clock of the picture: with
+ * the waits, `ChapterRun.narration`), at `fps` video frames a second, and
  * the length of the video in seconds. Chapter `i` has the video frames from the frame of its start
  * in the whole video to the frame of the next chapter's start, so the frames stay on the
  * narration. */

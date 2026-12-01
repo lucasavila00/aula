@@ -6,7 +6,14 @@
 import * as Engine from "@beff/aula";
 import type { Either } from "@beff/aula/errors";
 import { diagnosticOf, type Host, importUserModule, loadEngine } from "@beff/aula/run";
-import { type ChapterText, type Diagnostic, type Narration, narrationScript, type ScriptCue } from "@beff/aula/text";
+import {
+  type ChapterText,
+  type Diagnostic,
+  type Narration,
+  type NarrationWait,
+  narrationScript,
+  type ScriptCue,
+} from "@beff/aula/text";
 import { bundle, type Bundle, type Esbuild, type ImportMap, projectModules, type Tree } from "@beff/aula-bundle";
 
 /** The files of a workspace: a tree, and its name (the opened folder or zip). */
@@ -33,10 +40,20 @@ export interface LocalProject {
   /** The narration script of the engine, from the chapters' texts; a Left has the
    * diagnostics. */
   script(): Either<Diagnostic[], { script: ScriptCue[][] }>;
-  /** The Lottie JSON of chapter `index` against its narration, or the narration of its first
-   * cues (a prefix: the chapter is drawn up to the narrated end); a Left has the
-   * diagnostics. */
-  render(index: number, narration: Narration): Either<Diagnostic[], string>;
+  /** Chapter `index` drawn against its narration, or the narration of its first cues (a
+   * prefix: the chapter is drawn up to the narrated end); a Left has the diagnostics. */
+  render(index: number, narration: Narration): Either<Diagnostic[], DrawnChapter>;
+}
+
+/** A chapter drawn against its narration. */
+interface DrawnChapter {
+  /** The Lottie JSON. */
+  lottie: string;
+  /** The waits of the narration, while a move that is longer than its say ends: the audio
+   * gets them (`withWaits`). */
+  waits: NarrationWait[];
+  /** A warning at each move that the narration waits for 1 second or more. */
+  warnings: Diagnostic[];
 }
 
 /** The host of a workspace whose code runs from bundles: `frames` maps the bundles' frames back to
@@ -120,7 +137,8 @@ function localProject(name: string, definition: Engine.ProjectDefinition, host: 
     render: (index, narration) => {
       const run = Engine.renderChapter(definition, index, { host, narration });
       if (!run.ok || run.value === undefined) return { _tag: "Left", left: run.diagnostics };
-      return { _tag: "Right", right: run.value.lottie };
+      const { lottie, waits, diagnostics } = run.value;
+      return { _tag: "Right", right: { lottie, waits, warnings: diagnostics } };
     },
   };
 }

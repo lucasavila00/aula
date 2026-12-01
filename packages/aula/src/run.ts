@@ -9,7 +9,7 @@
 // (the engine, the runner) are glue, never a chapter place. It also says if a file exists
 // (`exists`), for the paragraph checks.
 import type { ChapterDefinition, ChapterRun, ChapterSlot, ProjectDefinition, StackFrame } from "./engine.ts";
-import { drawRows, drawTitle, readRows } from "./engine.ts";
+import { checkRows, checkTitle, drawRows, drawTitle, readRows } from "./engine.ts";
 import { card as defaultCard } from "./card.ts";
 import { theme as defaultTheme } from "./theme.ts";
 import { AulaError } from "./errors.ts";
@@ -254,7 +254,7 @@ function slotOf(
 }
 
 /** Reads chapter `index` (from 1) of `project`: its text and its text problems, with no move
- * run. The paragraph checks run only when the chapter is drawn (`renderChapter`). */
+ * run. The paragraph checks run only when the chapter is checked (`checkChapter`). */
 export function readChapter(
   project: Pick<ProjectDefinition, "title" | "chapters">,
   index: number,
@@ -268,18 +268,40 @@ export function readChapter(
   return { ok: run.ok, diagnostics: run.diagnostics, value: run.value?.text };
 }
 
+/** Checks chapter `index` (0 is the title card) of `project`, as `aula check` does: it runs
+ * the moves in list order with no clock and no narration, and gives the text problems, the
+ * engine's checks of the picture after each animation, the kit findings and the paragraph
+ * checks. With sync by construction, no check depends on the length of a `say`. */
+export function checkChapter(
+  project: Pick<ProjectDefinition, "title" | "chapters" | "theme" | "card">,
+  index: number,
+  options: ReadOptions = {},
+): ChapterResult<{ diagnostics: Diagnostic[] }> {
+  const host = options.host ?? NODE;
+  const card = project.card ?? defaultCard;
+  const theme = project.theme ?? defaultTheme;
+  if (index === 0) {
+    return attempt("", host, () => checkTitle(project.title, theme, card, project.chapters.length));
+  }
+  const chapter = chapterOf(project, index);
+  if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
+  const slot = slotOf(project, chapter, index, host);
+  return attempt(slot.source, host, () => checkRows(chapter, theme, card, slot, (p) => host.exists(p)));
+}
+
 /** How aula draws a chapter against a narration. */
 export interface RenderOptions extends ReadOptions {
   /** The narration of this chapter. With fewer cues than the chapter's text (a prefix, as the
-   * web app narrates a chapter while it plays), the chapter is drawn up to the narrated end,
-   * with no overrun check and no paragraph checks. */
+   * web app narrates a chapter while it plays), the chapter is drawn up to the narrated end. */
   narration: Narration;
-  /** Run every check and draw no frames. */
+  /** Draw no frames: only the clock (the waits and the narration on the clock of the
+   * picture). */
   lint?: boolean | undefined;
 }
 
-/** Draws chapter `index` (0 is the title card) of `project`: its Lottie, its length in frames
- * and the lint findings. */
+/** Draws chapter `index` (0 is the title card) of `project` on its narration: its Lottie, its
+ * length in frames, the waits of the narration and the warnings at the moves that the
+ * narration waits for. */
 export function renderChapter(
   project: Pick<ProjectDefinition, "title" | "chapters" | "theme" | "card">,
   index: number,
@@ -298,5 +320,5 @@ export function renderChapter(
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = slotOf(project, chapter, index, host);
-  return attempt(slot.source, host, () => drawRows(chapter, theme, card, slot, drawing, (p) => host.exists(p)));
+  return attempt(slot.source, host, () => drawRows(chapter, theme, card, slot, drawing));
 }
