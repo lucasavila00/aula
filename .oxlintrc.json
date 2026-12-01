@@ -8,7 +8,7 @@
     "vitest"
   ],
   "jsPlugins": [
-    "./scripts/lint-plugin.ts"
+    "./packages/dev-scripts/lint-plugin.ts"
   ],
   "categories": {
     "correctness": "error",
@@ -224,6 +224,7 @@
         "packages/aula-cli/src/render-child.ts",
         "packages/aula-cli/src/reproducibility.test.ts",
         "packages/aula/scripts/engine-build.ts",
+        "packages/dev-scripts/*.ts",
         "packages/web-tests/playwright.config.ts",
         "packages/aula-web-node/src/**/*.ts",
         "packages/aula-web-pages/src/**/*.ts",
