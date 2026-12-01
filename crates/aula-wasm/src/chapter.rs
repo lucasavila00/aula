@@ -13,7 +13,7 @@ use crate::bindings::exports::aula::engine::engine::{
 };
 use crate::convert::{chapter_text, diagnostic, place, wit_screen, wit_text};
 use crate::mobject::{Handle, of, wrap};
-use crate::{color, err, num, run, take_all};
+use crate::{Callback, color, err, num, run, take_all};
 
 /// One chapter being built.
 pub(crate) struct ChapterRes {
@@ -222,6 +222,54 @@ impl GuestChapter for ChapterRes {
 
     fn canvas(&self) -> Result<Handle, Diagnostic> {
         Ok(wrap(self.inner("canvas")?.canvas()))
+    }
+
+    fn mobjects(&self) -> Result<Vec<Handle>, Diagnostic> {
+        Ok(self.inner("mobjects")?.mobjects().into_iter().map(wrap).collect())
+    }
+
+    fn clear(&self) -> Result<(), Diagnostic> {
+        self.inner("clear")?.clear_stage();
+        Ok(())
+    }
+
+    fn add_foreground(&self, ms: Vec<MobjectBorrow<'_>>) -> Result<(), Diagnostic> {
+        let ms: Vec<Mob> = ms.iter().map(of).collect();
+        self.inner("addForegroundMobjects")?.add_foreground(&ms);
+        Ok(())
+    }
+
+    fn remove_foreground(&self, ms: Vec<MobjectBorrow<'_>>) -> Result<(), Diagnostic> {
+        let ms: Vec<Mob> = ms.iter().map(of).collect();
+        self.inner("removeForegroundMobjects")?.remove_foreground(&ms);
+        Ok(())
+    }
+
+    fn replace(&self, old: MobjectBorrow<'_>, new: MobjectBorrow<'_>) -> Result<(), Diagnostic> {
+        if self.inner("replace")?.replace(&of(&old), &of(&new)) {
+            Ok(())
+        } else {
+            Err(err(
+                "s.replace: the old Mobject is not on the stage".to_string(),
+                Some("add it with s.add first, or call s.add(newMobject)"),
+            ))
+        }
+    }
+
+    fn add_updater(&self, f: u32) -> Result<(), Diagnostic> {
+        let cb = Callback(f);
+        let updater = move |dt: f64| {
+            if !crate::bindings::aula::engine::host::call_updater(cb.id(), dt) {
+                crate::threw();
+            }
+        };
+        self.inner("addUpdater")?.add_updater(f, std::rc::Rc::new(updater));
+        Ok(())
+    }
+
+    fn remove_updater(&self, f: u32) -> Result<(), Diagnostic> {
+        self.inner("removeUpdater")?.remove_updater(f);
+        Ok(())
     }
 
     fn time(&self) -> Result<f64, Diagnostic> {

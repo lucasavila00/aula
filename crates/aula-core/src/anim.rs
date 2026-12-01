@@ -38,6 +38,8 @@ use crate::rate::{Rate, linear, smooth, there_and_back};
 pub struct Stage {
     /// Top-level objects.
     pub mobjects: Vec<Mob>,
+    /// Manim's `foreground_mobjects`: each `add` moves them back to the front.
+    pub foreground: Vec<Mob>,
 }
 
 fn restructure(list: &[Mob], remove: &[Mob]) -> Vec<Mob> {
@@ -59,16 +61,53 @@ fn restructure(list: &[Mob], remove: &[Mob]) -> Vec<Mob> {
 impl Stage {
     /// Manim's `Scene.add`: moves `m` to the end; a parent that holds `m` (or any of its
     /// members) is split into its other members.
+    /// The foreground objects go back to the front (Manim adds them after `m`).
     pub fn add(&mut self, m: &Mob) {
-        let family = m.family();
+        let added: Vec<Mob> = std::iter::once(m.clone())
+            .chain(self.foreground.iter().filter(|f| *f != m).cloned())
+            .collect();
+        let family: Vec<Mob> = added.iter().flat_map(Mob::family).collect();
         self.mobjects = restructure(&self.mobjects, &family);
-        self.mobjects.push(m.clone());
+        self.mobjects.extend(added);
     }
 
     /// Manim's `Scene.remove`: removes `m` and its members; a parent that holds one of them
-    /// is split into its other members.
+    /// is split into its other members. It also leaves the foreground.
     pub fn remove(&mut self, m: &Mob) {
         self.mobjects = restructure(&self.mobjects, &m.family());
+        self.foreground = restructure(&self.foreground, &m.family());
+    }
+
+    /// Manim's `Scene.add_foreground_mobjects`: `ms` go to the end of the foreground, then
+    /// to the front of the stage.
+    pub fn add_foreground(&mut self, ms: &[Mob]) {
+        self.foreground.retain(|f| !ms.contains(f));
+        self.foreground.extend(ms.iter().cloned());
+        for m in ms {
+            self.add(m);
+        }
+    }
+
+    /// Manim's `Scene.remove_foreground_mobjects`: `ms` leave the foreground and stay on
+    /// the stage.
+    pub fn remove_foreground(&mut self, ms: &[Mob]) {
+        let family: Vec<Mob> = ms.iter().flat_map(Mob::family).collect();
+        self.foreground = restructure(&self.foreground, &family);
+    }
+
+    /// Manim's `Scene.replace(old, new)`: `new` takes the place of `old` on the stage, in
+    /// the foreground or inside a member; false when `old` is not there.
+    pub fn replace(&mut self, old: &Mob, new: &Mob) -> bool {
+        let mut done = false;
+        for list in [&mut self.mobjects, &mut self.foreground] {
+            if let Some(i) = list.iter().position(|m| m == old) {
+                list[i] = new.clone();
+                done = true;
+            } else if !done {
+                done = list.iter().any(|m| m.replace_child(old, new));
+            }
+        }
+        done
     }
 
     /// Manim's `Scene.bring_to_back`: moves `ms` to the start, in their order; a parent
@@ -753,7 +792,8 @@ impl Animation for Succession {
             }
         }
         self.initial = stage.mobjects.clone();
-        self.scratch = Stage { mobjects: stage.mobjects.clone() };
+        self.scratch =
+            Stage { mobjects: stage.mobjects.clone(), foreground: stage.foreground.clone() };
         self.advance_to(0);
     }
     fn interpolate(&mut self, alpha: f64) {

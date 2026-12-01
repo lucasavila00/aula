@@ -113,6 +113,8 @@ pub struct Node {
     pub(crate) target: Option<Mob>,
     /// Manim's `saved_state` (`save_state`, `Restore`). Not copied by [`Mob::copy`].
     pub(crate) saved_state: Option<Mob>,
+    /// Manim's `z_index`: the frame draws the members of the stage sorted by it (stable).
+    pub(crate) z_index: f64,
 }
 
 /// A per-frame function of a node and the seconds since the last frame (Manim's
@@ -165,6 +167,7 @@ impl Mob {
             updating_suspended: false,
             target: None,
             saved_state: None,
+            z_index: 0.0,
         })))
     }
 
@@ -512,6 +515,49 @@ impl Mob {
         self.clone()
     }
 
+    /// Changes the style of the family, or of the node only (Manim's `family=False`).
+    pub fn restyle(&self, family: bool, f: impl Fn(&mut Style)) -> Mob {
+        if family {
+            self.each_style(f)
+        } else {
+            f(&mut self.node_mut().style);
+            self.clone()
+        }
+    }
+
+    /// Manim's `z_index`.
+    pub fn z_index(&self) -> f64 {
+        self.node().z_index
+    }
+
+    /// Manim `set_z_index(z, family)`.
+    pub fn set_z_index(&self, z: f64, family: bool) -> Mob {
+        let members = if family { self.family() } else { vec![self.clone()] };
+        for m in members {
+            m.node_mut().z_index = z;
+        }
+        self.clone()
+    }
+
+    /// Manim `VMobject.pointwise_become_partial(other, a, b)`: the own path becomes the
+    /// part of `other`'s own path from proportion `a` to `b`.
+    pub fn pointwise_become_partial(&self, other: &Mob, a: f64, b: f64) -> Mob {
+        let path = other.node().path.partial(a, b);
+        self.node_mut().path = path;
+        self.clone()
+    }
+
+    /// Replaces the child `old` with `new` in this node or the first member that holds it;
+    /// false when no member holds it (Manim's `Scene.replace` inside families).
+    pub fn replace_child(&self, old: &Mob, new: &Mob) -> bool {
+        let at = self.node().children.iter().position(|c| c == old);
+        if let Some(i) = at {
+            self.node_mut().children[i] = new.clone();
+            return true;
+        }
+        self.children().iter().any(|c| c.replace_child(old, new))
+    }
+
     /// Fill colour and opacity of the family.
     pub fn set_fill(&self, color: Color, opacity: f64) -> Mob {
         self.each_style(|s| {
@@ -682,6 +728,7 @@ impl Mob {
             updating_suspended: false,
             target: None,
             saved_state: None,
+            z_index: n.z_index,
         })));
         drop(n);
         m
@@ -751,7 +798,13 @@ impl Mob {
 
     /// Removes every updater of the family (Manim `clear_updaters`).
     pub fn clear_updaters(&self) -> Mob {
-        for m in self.family() {
+        self.clear_updaters_of(true)
+    }
+
+    /// Removes the updaters of the family, or of the node only (Manim's `recursive`).
+    pub fn clear_updaters_of(&self, recursive: bool) -> Mob {
+        let members = if recursive { self.family() } else { vec![self.clone()] };
+        for m in members {
             m.node_mut().updaters.clear();
         }
         self.clone()
@@ -765,6 +818,12 @@ impl Mob {
     /// Runs the updaters of the node, then of its children (Manim `update(dt)`); a
     /// suspended node skips itself and its children.
     pub fn update(&self, dt: f64) {
+        self.update_of(dt, true);
+    }
+
+    /// [`Mob::update`]; without `recursive`, the node's own updaters only (Manim's
+    /// `update(dt, recursive)`).
+    pub fn update_of(&self, dt: f64, recursive: bool) {
         if self.node().updating_suspended {
             return;
         }
@@ -772,24 +831,39 @@ impl Mob {
         for f in updaters {
             f(self, dt);
         }
-        for c in self.children() {
-            c.update(dt);
+        if recursive {
+            for c in self.children() {
+                c.update_of(dt, true);
+            }
         }
     }
 
     /// Pauses the updaters of the family (Manim `suspend_updating`).
     pub fn suspend_updating(&self) {
-        for m in self.family() {
+        self.suspend_updating_of(true);
+    }
+
+    /// Pauses the updaters of the family, or of the node only (Manim's `recursive`).
+    pub fn suspend_updating_of(&self, recursive: bool) {
+        let members = if recursive { self.family() } else { vec![self.clone()] };
+        for m in members {
             m.node_mut().updating_suspended = true;
         }
     }
 
     /// Resumes the updaters of the family and runs them once (Manim `resume_updating`).
     pub fn resume_updating(&self) {
-        for m in self.family() {
+        self.resume_updating_of(true);
+    }
+
+    /// Resumes the updaters of the family, or of the node only, and runs them once (Manim's
+    /// `resume_updating(recursive)`).
+    pub fn resume_updating_of(&self, recursive: bool) {
+        let members = if recursive { self.family() } else { vec![self.clone()] };
+        for m in members {
             m.node_mut().updating_suspended = false;
         }
-        self.update(0.0);
+        self.update_of(0.0, recursive);
     }
 
     /// Becomes a copy of `other`: points, styles, children and kind (Manim

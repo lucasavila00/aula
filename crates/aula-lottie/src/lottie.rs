@@ -115,6 +115,8 @@ fn look(m: &Mob) -> Option<Look> {
 struct Span {
     start: usize,
     end: usize,
+    /// The leaf's `z_index`: a new value starts a new span, in its new place.
+    z: f64,
     changes: Vec<(usize, Rc<Look>)>,
 }
 
@@ -134,26 +136,28 @@ pub struct Recording {
 impl Recording {
     fn frame(&mut self, mobjects: &[Mob]) {
         let f = self.frames;
-        let mut drawn: Vec<(usize, Look)> = Vec::new();
+        let mut drawn: Vec<(usize, Look, f64)> = Vec::new();
         for top in mobjects {
             for m in top.family() {
                 if let Some(l) = look(&m) {
                     self.mobs.entry(m.id()).or_insert_with(|| m.clone());
-                    drawn.push((m.id(), l));
+                    drawn.push((m.id(), l, m.z_index()));
                 }
             }
         }
-        // Close the spans of leaves that left.
-        let present: std::collections::HashSet<usize> = drawn.iter().map(|d| d.0).collect();
+        // Manim draws the members sorted by `z_index` (a stable sort).
+        drawn.sort_by(|a, b| a.2.total_cmp(&b.2));
+        // Close the spans of leaves that left or changed their `z_index`.
+        let present: HashMap<usize, f64> = drawn.iter().map(|d| (d.0, d.2)).collect();
         self.open.retain(|id, span| {
-            let keep = present.contains(id);
+            let keep = present.get(id).is_some_and(|z| *z == self.spans[*span].z);
             if !keep {
                 self.spans[*span].end = f;
             }
             keep
         });
         let mut previous: Option<usize> = None;
-        for (id, l) in drawn {
+        for (id, l, z) in drawn {
             let span = match self.open.get(&id) {
                 Some(&s) => {
                     let changes = &mut self.spans[s].changes;
@@ -164,7 +168,7 @@ impl Recording {
                 }
                 None => {
                     let s = self.spans.len();
-                    self.spans.push(Span { start: f, end: 0, changes: vec![(f, Rc::new(l))] });
+                    self.spans.push(Span { start: f, end: 0, z, changes: vec![(f, Rc::new(l))] });
                     self.open.insert(id, s);
                     // Above the leaf drawn just before it on this frame.
                     let at = previous
@@ -505,7 +509,7 @@ mod tests {
         let white = Color::hex("#FFFFFF");
         let from = text("other", 18.0, white, false);
         let to = text("not compressed", 18.0, white, false).shift([0.5, -0.3]);
-        let mut stage = Stage { mobjects: vec![from.clone()] };
+        let mut stage = Stage { mobjects: vec![from.clone()], foreground: vec![] };
         let mut r = Recording::default();
         r.frame(&stage.mobjects);
         let mut anim = transform(&from, &to);

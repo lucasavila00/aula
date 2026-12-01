@@ -145,10 +145,6 @@ interface engine {
     rotate: func(angle: f64) -> result<_, diagnostic>;
     rotate-about: func(angle: f64, about: point) -> result<_, diagnostic>;
     move-to: func(p: point) -> result<_, diagnostic>;
-    move-to-mobject: func(other: borrow<mobject>) -> result<_, diagnostic>;
-    move-to-aligned: func(p: point, edge: point) -> result<_, diagnostic>;
-    next-to: func(other: borrow<mobject>, direction: point, buff: f64, aligned-edge: point) -> result<_, diagnostic>;
-    next-to-point: func(p: point, direction: point, buff: f64, aligned-edge: point) -> result<_, diagnostic>;
     to-corner: func(direction: point, buff: f64) -> result<_, diagnostic>;
     to-edge: func(direction: point, buff: f64) -> result<_, diagnostic>;
     align-to: func(other: borrow<mobject>, direction: point) -> result<_, diagnostic>;
@@ -156,13 +152,18 @@ interface engine {
     replace: func(other: borrow<mobject>, dim: u32, stretch: bool) -> result<_, diagnostic>;
     put-start-and-end-on: func(start: point, end: point) -> result<_, diagnostic>;
     arrange: func(direction: point, buff: f64, center: bool, aligned-edge: point) -> result<_, diagnostic>;
-    /// A missing count fits all the children (Manim's `arrange_in_grid`).
-    arrange-in-grid: func(rows: option<u32>, cols: option<u32>, buff: f64) -> result<_, diagnostic>;
-    set-fill: func(color: option<color>, opacity: option<f64>) -> result<_, diagnostic>;
-    set-stroke: func(color: option<color>, width: option<f64>, opacity: option<f64>) -> result<_, diagnostic>;
-    set-color: func(color: color) -> result<_, diagnostic>;
-    set-opacity: func(opacity: f64) -> result<_, diagnostic>;
-    fade: func(darkness: f64) -> result<_, diagnostic>;
+    /// The style setters change the family, or the node only (Manim's `family`).
+    set-fill: func(color: option<color>, opacity: option<f64>, family: bool) -> result<_, diagnostic>;
+    set-stroke: func(color: option<color>, width: option<f64>, opacity: option<f64>, family: bool) -> result<_, diagnostic>;
+    set-color: func(color: color, family: bool) -> result<_, diagnostic>;
+    set-opacity: func(opacity: f64, family: bool) -> result<_, diagnostic>;
+    fade: func(darkness: f64, family: bool) -> result<_, diagnostic>;
+    /// Manim `set_z_index(z, family)`: the frame draws the members sorted by it.
+    set-z-index: func(z: f64, family: bool) -> result<_, diagnostic>;
+    z-index: func() -> f64;
+    /// Manim `pointwise_become_partial`: the own path becomes the part of `other`'s own path
+    /// from proportion `a` to `b`.
+    pointwise-become-partial: func(other: borrow<mobject>, a: f64, b: f64) -> result<_, diagnostic>;
     fill-opacity: func() -> f64;
     stroke-opacity: func() -> f64;
     stroke-width: func() -> f64;
@@ -176,11 +177,12 @@ interface engine {
     add-updater: func(f: u32, call-now: bool) -> result<_, diagnostic>;
     /// Removes the node's own updaters that `add-updater` added with JS function `f`.
     remove-updater: func(f: u32);
-    clear-updaters: func();
+    /// The updaters of the family, or of the node only (Manim's `recursive`).
+    clear-updaters: func(recursive: bool);
     has-updaters: func() -> bool;
-    update: func(dt: f64) -> result<_, diagnostic>;
-    suspend-updating: func();
-    resume-updating: func();
+    update: func(dt: f64, recursive: bool) -> result<_, diagnostic>;
+    suspend-updating: func(recursive: bool);
+    resume-updating: func(recursive: bool) -> result<_, diagnostic>;
     /// A copy kept as the node's target (Manim `generate_target`).
     generate-target: func() -> mobject;
     target: func() -> option<mobject>;
@@ -452,6 +454,17 @@ interface engine {
     wait: func(place: location, seconds: f64) -> result<_, diagnostic>;
     fade-all: func(place: location, keep: list<borrow<mobject>>) -> result<_, diagnostic>;
     canvas: func() -> result<mobject, diagnostic>;
+    /// The objects on the stage, without the docked heading (Manim `Scene.mobjects`).
+    mobjects: func() -> result<list<mobject>, diagnostic>;
+    /// Removes every object except the docked heading, with no animation (Manim `clear`).
+    clear: func() -> result<_, diagnostic>;
+    add-foreground: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
+    remove-foreground: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
+    /// Manim `Scene.replace(old, new)`: an error when `old` is not on the stage.
+    replace: func(old: borrow<mobject>, new: borrow<mobject>) -> result<_, diagnostic>;
+    /// A scene updater: JS function `f` (dt), called through `call-updater` on every frame.
+    add-updater: func(f: u32) -> result<_, diagnostic>;
+    remove-updater: func(f: u32) -> result<_, diagnostic>;
     time: func() -> result<f64, diagnostic>;
     /// Pads to the chapter end and runs the final checks.
     finish: func() -> result<_, diagnostic>;

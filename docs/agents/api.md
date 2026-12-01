@@ -40,10 +40,11 @@ Each node of the picture has one `m.Mobject`, so `===` compares nodes: `group.su
 
 `mob.animate` chains the methods of a mobject that return the mobject. They change a copy, and the animation morphs `mob` into the copy:
 
-- Position: `shift`, `moveTo`, `nextTo`, `toEdge`, `toCorner`, `alignTo`, `rotate`, `putStartAndEndOn`, `arrange`, `arrangeInGrid`.
-- Size: `scale`, `stretch`, `scaleToFitWidth`, `scaleToFitHeight`, `stretchToFitWidth`, `stretchToFitHeight`, `fitWidth`, `replace`.
-- Style: `setColor`, `setFill`, `setStroke`, `setOpacity`, `fade`.
-- Shape: `become`, `becomePointsOf`, `applyFunction`.
+- Position: `shift`, `moveTo`, `nextTo`, `toEdge`, `toCorner`, `alignTo`, `alignOnBorder`, `shiftOntoScreen`, `center`, `setX`, `setY`, `setCoord`, `matchX`, `matchY`, `matchCoord`, `rotate`, `rotateAboutOrigin`, `flip`, `putStartAndEndOn`, `arrange`, `arrangeInGrid`, `spaceOutSubmobjects`, `applyFunctionToPosition`, `applyFunctionToSubmobjectPositions`.
+- Size: `scale`, `stretch`, `stretchAboutPoint`, `rescaleToFit`, `scaleToFitWidth`, `scaleToFitHeight`, `stretchToFitWidth`, `stretchToFitHeight`, `fitWidth`, `matchWidth`, `matchHeight`, `matchDimSize`, `replace`, `surround`.
+- Style: `setColor`, `setFill`, `setStroke`, `setOpacity`, `fade`, `fadeTo`, `matchColor`, `toOriginalColor`, `setColorByGradient`, `setSubmobjectColorsByGradient`, `setColorsByRadialGradient`, `setSubmobjectColorsByRadialGradient`, `interpolateColor`, `setZIndex`.
+- Shape: `become`, `becomePointsOf`, `matchPoints`, `applyFunction`, `applyMatrix`, `applyComplexFunction`, `applyPointsFunctionAboutPoint`, `reversePoints`, `repeat`, `pointwiseBecomePartial`, `interpolate`.
+- Children: `insert`, `addToBack`, `sort`, `shuffle`, `invert`, `addBackgroundRectangle`.
 
 There is no `setWidth` or `setHeight`: set `mob.width = 3` (Manim's setter, `scaleToFitWidth`), or use `scaleToFitWidth` or `stretchToFitWidth`, and the same for the height. A method that returns a value, such as `getCenter()`, is not in the type of the builder. `tsc` finds a method that the builder does not have. At run time, a method that the mobject does not have is an error: `… is not a function`.
 
@@ -65,6 +66,39 @@ const steady = level.animate({ rateFunc: m.linear }).incrementValue(1);
 const box = m.Square({ sideLength: 1 });
 m.settle(box.animate.moveTo([2, 0]));
 ```
+
+## Mobject methods
+
+The other methods of Manim's `Mobject` work as in Manim, with the options in one last object:
+
+- `m.Mobject({ color, name, zIndex, target })` is an empty Mobject. `instanceof m.Mobject` is true for every Mobject.
+- Children: `insert(index, mob)`, `addToBack(...mobs)`, `sort(pointToNumFunc, { submobFunc })`, `shuffle({ recursive })`, `invert({ recursive })`, `split()`, `nonemptySubmobjects()`, `familyMembersWithPoints()`, `getFamily()`. `set({ width, height, zIndex, name, target })` sets attributes.
+- Points: `getAllPoints()`, `getNumPoints()`, `getPointsDefiningBoundary()`, `getBoundaryPoint(direction)`, `getCenterOfMass()`, `getMidpoint()`, `getStartAndEnd()`, `proportionFromPoint(point)` (an error when the point is not on the path), `getPieces(n)`, `getExtremumAlongDim({ points, dim, key })`, `getCoord(dim, direction)`, `getX(direction)`, `getY(direction)`, `lengthOverDim(dim)`, `reduceAcrossDimension(f, dim)`, `isOffScreen()`, `hasNoPoints()`.
+- Placing: `nextTo(mob, direction, { buff, alignedEdge, submobjectToAlign, indexOfSubmobjectToAlign, coorMask })`, `moveTo(target, { alignedEdge, coorMask })` (`coorMask: [1, 0]` moves along x only), `rotate(angle, { aboutPoint, aboutEdge })`, `flip(axis, { aboutPoint, aboutEdge })` (a mirror image across the line in direction `axis`), `stretch(factor, dim, { aboutPoint, aboutEdge })`, `alignOnBorder(direction, buff)`, `shiftOntoScreen({ buff })`.
+- `arrangeInGrid({ rows, cols, buff, cellAlignment, rowAlignments, colAlignments, rowHeights, colWidths, flowOrder })`: `buff` can be `[horizontal, vertical]`. `rowAlignments` has one character for each row (`u`, `c`, `d`), `colAlignments` one for each column (`l`, `c`, `r`). A size that is `undefined` fits its row or column. `flowOrder` is `"rd"` (right, then down) by default.
+- Style: `setColor(color, { family })`, `fade(darkness, { family })` and `fadeTo(color, alpha, { family })` change only this node with `family: false`. `getColor()` is the stroke colour, or the fill colour when there is no stroke. `setZIndex(z, { family })` and the `zIndex` property: the frame draws the members on the stage sorted by `zIndex`, so a higher value is on top; equal values keep the order of the stage.
+- `become(mob, { matchHeight, matchWidth, matchCenter, stretch })`.
+- `alignData(mob)`, `interpolate(a, b, alpha, pathFunc)` and `interpolateColor(a, b, alpha)` morph by hand, for example in `UpdateFromAlphaFunc`. `interpolate` needs the same number of points: call `a.alignData(b)` first. `alignPoints`, `alignSubmobjects`, `nullPointAlign`, `addNMoreSubmobjects` and `pushSelfIntoSubmobjects` are the steps of `alignData`.
+- Updaters: `addUpdater(f, { index, callUpdater })`, `getUpdaters()`, `getFamilyUpdaters()`, `getTimeBasedUpdaters()` and `hasTimeBasedUpdater()` (an updater with two parameters takes `dt`), `matchUpdaters(mob)`, and `{ recursive }` on `update`, `clearUpdaters`, `suspendUpdating` and `resumeUpdating`. `mob.always.nextTo(label, m.UP)` adds an updater that calls the method on every frame, and calls it now.
+
+```ts
+const row = m.VGroup(m.Square(), m.Circle(), m.Triangle()).arrangeInGrid({ cols: 3, colAlignments: "lcr" });
+row.setColorByGradient(m.YELLOW, m.WHITE);
+const badge = m.Dot().setZIndex(1);
+badge.always.nextTo(row, m.UP);
+const mirrored = m.Polygon([0, 0], [2, 0], [0, 1]).flip(m.UP);
+```
+
+## The scene
+
+`s` is Manim's `self` in `construct`. Besides `play`, `add`, `remove`, `bringToFront`, `bringToBack` and `wait`:
+
+- `s.addForegroundMobjects(...mobs)` adds the mobjects and keeps them in front: each later `add` moves them back to the front. `s.removeForegroundMobjects(...mobs)` stops this; they stay on the stage. `addForegroundMobject` and `removeForegroundMobject` take one.
+- `s.replace(old, new)`: `new` takes the place of `old` on the stage, or inside the object that holds it. An `old` that is not on the stage is an error.
+- `s.clear()` removes every object now, with no animation. The docked heading stays.
+- `s.getTopLevelMobjects()` and `s.getMobjectFamilyMembers()`: the objects on the stage, without the docked heading.
+- `s.addUpdater(f)` runs `f(dt)` on every frame, after the updaters of the objects. `s.removeUpdater(f)` removes it. `s.updateMobjects(dt)` and `s.updateSelf(dt)` run the updaters now.
+- `s.pause(duration)` is `s.wait(duration)`. `s.time` is the seconds since the chapter start.
 
 ## Targets and saved states
 
@@ -267,6 +301,15 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `becomePointsOf`, the `numDashes` option of `DashedLine` (the number of dashes, in place of `dashLength`), and the names in the "Not in Manim" row.
 - **Indexing:** `group[i]`, `group.length` and iteration use the submobjects only. In Manim CE, a mobject that has points of its own (an arrow, for example) is also item 0 of itself. Here `arrow[0]` is its tip.
 - **An animation plays one time.** Make a new animation for each `s.play`.
+- **`m.Mobject`** is the class of every node and also a function: `m.Mobject()` is an empty Mobject. Every Mobject is also a Manim `VMobject`.
+- **`setColor()`** with no colour gives `"#FFFF00"`, Manim's `PURE_YELLOW`. Its `alpha` option has no effect, as in Manim.
+- **`applyComplexFunction`** takes a function of a point `[re, im]` to a point, because JavaScript has no complex numbers. **`applyMatrix`** takes a 2 x 2 matrix, or uses the top-left 2 x 2 part of a 3 x 3 one.
+- **`flip(axis)`** mirrors across the line in direction `axis`. In Manim, it is a half turn about `axis` in 3D; the picture is the same.
+- **`shuffle`** uses a fixed seed: the same chapter gives the same order each time.
+- **`wait({ frozenFrame })`** has no effect: the updaters run on every frame. `generateTarget(useDeepcopy)`, `getFamily(recurse)` and `matchPoints(mob, { copySubmobjects })` also take an argument that has no effect, as in Manim.
+- **`getColor()`** of a Mobject with no stroke is its fill colour, as for Manim's `VMobject`.
+- **Updaters:** `getUpdaters` gives only the updaters that `addUpdater` added. A copy has no updaters.
+- **`s.getTopLevelMobjects()`** does not give the docked heading.
 - **Rate functions** take only `t`. Manim's extra arguments have their default values: `inflection` 10 for `smooth`, `rushInto`, `rushFrom` and `thereAndBack`, and `pause_ratio` 1/3 for `thereAndBackWithPause`. For another value, write your own function. The other Manim rate functions (`smoothstep`, `running_start`, `not_quite_there`, `wiggle`, `lingering`, `exponential_decay`, `squish_rate_func`) are not in `m`.
 - **`TransformMatchingShapes` and `TransformMatchingTex`** match parts one to one, in order. In Manim, all the parts with one key make one group that morphs into the group with that key in the target. The other parts fade in place. In Manim, they also move toward the parts that have no match. There is no `transform_mismatches`, `fade_transform_mismatches` or `key_map`.
 - **`Unwrite(mob, { reverse: false })`** removes the mobject at the end, as with `reverse: true`. In Manim, it stays on the scene with no points.
@@ -291,3 +334,8 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 | `manim._config`, `manim.utils.commands`, `manim.plugins`, `SCENE_NOT_FOUND_MESSAGE`, `CHOOSE_NUMBER_MESSAGE`, `INVALID_NUMBER_MESSAGE`, `NO_SCENE_MESSAGE`, `QUALITIES`, `DEFAULT_QUALITY`, `EPILOG`, `CONTEXT_SETTINGS`, `SHIFT_VALUE`, `CTRL_VALUE` | The Manim command, its settings and its plugins. aula has its own command, and one frame size and frame rate: use `m.FRAME_WIDTH` and `m.FRAME_HEIGHT`. |
 | `manim.utils.file_ops`, `manim.utils.config_ops`, `manim.utils.iterables` | Python helpers for files, dictionaries and lists. Use the JavaScript ones. |
 | `manim.utils.tex`, `manim.utils.tex_templates`, `manim.mobject.text.typst_mobject` | TeX templates and Typst. MathJax draws `MathTex` and `Tex`, with the packages that [Formulas](#formulas) lists. |
+| `Mobject.animationOverrideFor`, `Mobject.addAnimationOverride`, `overrideAnimate`, `Mobject.setDefault`, `Mobject.initColors`, `Mobject.generatePoints` | Hooks for subclasses and defaults for a whole class. A chapter does not subclass a Mobject: give the options, or write a function that makes the mobject or the animation. |
+| `Mobject.poseAtAngle`, `Mobject.rotateAboutOrigin(axis)` | 3D: a point has two numbers. |
+| `Mobject.applyFunction(function)`, `Mobject.applyFunctionToPosition(function)`, `Mobject.applyFunctionToSubmobjectPositions(function)`, `Mobject.applyComplexFunction(function)` | `function` is a reserved word in JavaScript. The parameter is `func`, and a call gives it by its position. |
+| `Scene.updateMeshes` | The meshes of the OpenGL renderer. aula records Lottie. |
+| `Scene.addMobjectsFromAnimations`, `Scene.compileAnimations`, `Scene.compileAnimationData`, `Scene.beginAnimations`, `Scene.isCurrentAnimationFrozenFrame`, `Scene.getMovingMobjects`, `Scene.getMovingAndStaticMobjects`, `Scene.updateToTime`, `Scene.validateRunTime`, `Scene.getRunTime`, `Scene.restructureMobjects`, `Scene.getRestructuredMobjectList` | The steps inside `s.play`, `s.add` and `s.remove`. The engine does them on the narration clock: call `s.play`, `s.add` or `s.remove`. |

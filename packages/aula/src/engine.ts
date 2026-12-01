@@ -166,8 +166,199 @@ function mobjects(items: readonly Mobjects[]): RawMobject[] {
   return items.flatMap((v) => (v instanceof Mobject ? [raw(v)] : mobjects(v)));
 }
 
-/** The callback ids of each updater function, for `removeUpdater`. */
-const updaterIds = new WeakMap<object, number[]>();
+/** An updater of a node: the function and its callback id. */
+interface UpdaterEntry {
+  f: (m: Mobject, dt: number) => void;
+  id: number;
+}
+
+/** The updaters that `addUpdater` gave each node, in order (Manim `updaters`). */
+const updatersOf = new WeakMap<object, UpdaterEntry[]>();
+
+/** The children of `m` become `list`, in order (Manim `m.submobjects = list`). */
+function setSubmobjects(m: Mobject, list: readonly Mobject[]): void {
+  for (const c of raw(m).children()) raw(m).remove(c);
+  for (const c of list) raw(m).add(raw(c));
+}
+
+/** A number from 0 to 1 that is the same in each run (a fixed seed), for `shuffle`. */
+let seed = 0x6d2b79f5;
+function random(): number {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = seed;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+/** `#RRGGBB` to channels 0..255. */
+function rgb(c: Color): [number, number, number] {
+  const n = Number.parseInt(c.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+/** The colour `alpha` of the way from `a` to `b` (Manim `interpolate_color`). */
+function mixColor(a: Color, b: Color, alpha: number): Color {
+  const [x, y] = [rgb(a), rgb(b)];
+  const hex = x.map((v, i) =>
+    Math.round(v + ((y[i] ?? v) - v) * alpha)
+      .toString(16)
+      .padStart(2, "0"),
+  );
+  return `#${hex.join("").toUpperCase()}`;
+}
+
+/** `n` colours evenly along the colours `colors` (Manim `color_gradient`). */
+function gradient(colors: readonly Color[], n: number): Color[] {
+  if (colors.length === 1 || n === 1) return Array.from({ length: n }, () => colors[0] ?? WHITE);
+  return Array.from({ length: n }, (_, i) => {
+    const t = (i / (n - 1)) * (colors.length - 1);
+    const k = Math.min(Math.floor(t), colors.length - 2);
+    return mixColor(colors[k] ?? WHITE, colors[k + 1] ?? WHITE, t - k);
+  });
+}
+
+/** The curves of control points, four for each curve. */
+function curvesOf(controls: readonly Point[]): Point[][] {
+  const out: Point[][] = [];
+  for (let i = 0; i + 3 < controls.length; i += 4) out.push(controls.slice(i, i + 4));
+  return out;
+}
+
+/** The point of cubic `c` at `t`. */
+function bezierAt(c: readonly Point[], t: number): Point {
+  const [a = ORIGIN, b = ORIGIN, d = ORIGIN, e = ORIGIN] = c;
+  const u = 1 - t;
+  const k = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+  return [
+    (k[0] ?? 0) * a[0] + (k[1] ?? 0) * b[0] + (k[2] ?? 0) * d[0] + (k[3] ?? 0) * e[0],
+    (k[0] ?? 0) * a[1] + (k[1] ?? 0) * b[1] + (k[2] ?? 0) * d[1] + (k[3] ?? 0) * e[1],
+  ];
+}
+
+/** The part of cubic `c` from `t0` to `t1`, as a cubic (Manim `partial_bezier_points`). */
+function bezierPart(c: readonly Point[], t0: number, t1: number): Point[] {
+  const p0 = bezierAt(c, t0);
+  const p3 = bezierAt(c, t1);
+  const h = (t1 - t0) / 3;
+  const d = (t: number): Point => {
+    const [a = ORIGIN, b = ORIGIN, e = ORIGIN, f = ORIGIN] = c;
+    const u = 1 - t;
+    return [
+      3 * u * u * (b[0] - a[0]) + 6 * u * t * (e[0] - b[0]) + 3 * t * t * (f[0] - e[0]),
+      3 * u * u * (b[1] - a[1]) + 6 * u * t * (e[1] - b[1]) + 3 * t * t * (f[1] - e[1]),
+    ];
+  };
+  return [p0, add(p0, mul(d(t0), h)), sub(p3, mul(d(t1), h)), p3];
+}
+
+/** The points with `n` more curves: each curve is cut into equal pieces, the first curves
+ * into more (Manim `insert_n_curves_to_point_list` with `bezier_remap`). */
+function insertCurves(n: number, controls: readonly Point[]): Point[] {
+  const curves = curvesOf(controls);
+  if (curves.length === 0) {
+    const p = controls[0] ?? ORIGIN;
+    return Array.from({ length: 4 * n }, () => p);
+  }
+  const target = curves.length + n;
+  const splits = curves.map(() => 0);
+  for (let i = 0; i < target; i++) {
+    const k = Math.floor((i * curves.length) / target);
+    splits[k] = (splits[k] ?? 0) + 1;
+  }
+  return curves.flatMap((c, i) => {
+    const k = splits[i] ?? 1;
+    return Array.from({ length: k }, (_, j) => bezierPart(c, j / k, (j + 1) / k)).flat();
+  });
+}
+
+/** The subpaths of control points: a curve that does not start where the last one ended
+ * starts a new one (Manim `get_subpaths_from_points`). */
+function subpathsOf(controls: readonly Point[]): Point[][] {
+  const out: Point[][] = [];
+  for (const c of curvesOf(controls)) {
+    const last = out.at(-1);
+    const end = last?.at(-1);
+    if (last !== undefined && end !== undefined && c[0] !== undefined && norm(sub(end, c[0])) < 1e-6) last.push(...c);
+    else out.push([...c]);
+  }
+  return out;
+}
+
+/** Subpath `n`, or a point curve at the last point when there is no subpath `n` (Manim
+ * `align_points`). */
+function nthSubpath(list: readonly Point[][], n: number): Point[] {
+  const last = list.at(-1)?.at(-1) ?? ORIGIN;
+  return list[n] ?? [last, last, last, last];
+}
+
+/** The count of rows or columns of `arrangeInGrid`: given, or from the alignments or sizes. */
+function gridSize(n?: number, alignments?: string, sizes?: readonly unknown[]): number | undefined {
+  return n ?? alignments?.length ?? sizes?.length;
+}
+
+/** An invisible mobject with one point (Manim `VectorizedPoint`). */
+function pointMobject(location: Point): Mobject {
+  const p = wrap(engine.vGroup([]));
+  p.setPoints([location, location, location, location]);
+  raw(p).setFill(undefined, 0, true);
+  raw(p).setStroke(undefined, 0, 0, true);
+  return p;
+}
+
+/** The point about which `applyPointsFunctionAboutPoint` and its callers work. */
+function aboutOf(m: Mobject, aboutPoint: Point | undefined, aboutEdge: Point | undefined): Point {
+  return aboutPoint ?? m.getCriticalPoint(aboutEdge ?? ORIGIN);
+}
+
+/** The point options of the methods that change points (Manim `about_point`, `about_edge`). */
+export interface AboutOptions {
+  aboutPoint?: Point;
+  aboutEdge?: Point;
+}
+
+/** The options of `arrangeInGrid` (Manim's keyword arguments). */
+export interface GridOptions {
+  rows?: number;
+  cols?: number;
+  /** The gap between cells, or `[horizontal, vertical]`. */
+  buff?: number | readonly [number, number];
+  cellAlignment?: Point;
+  /** One character for each row, top to bottom: `u` up, `c` centre, `d` down. */
+  rowAlignments?: string;
+  /** One character for each column, left to right: `l` left, `c` centre, `r` right. */
+  colAlignments?: string;
+  /** A height for each row, top to bottom; undefined fits the row. */
+  rowHeights?: readonly (number | undefined)[];
+  /** A width for each column, left to right; undefined fits the column. */
+  colWidths?: readonly (number | undefined)[];
+  /** The fill order: "rd" (the default), "dr", "ld", "dl", "ru", "ur", "lu" or "ul". */
+  flowOrder?: "rd" | "dr" | "ld" | "dl" | "ru" | "ur" | "lu" | "ul";
+}
+
+/** The radial gradient options (Manim `set_colors_by_radial_gradient`). */
+export interface RadialGradientOptions {
+  center?: Point;
+  radius?: number;
+  innerColor?: Color;
+  outerColor?: Color;
+}
+
+/** The options of `addBackgroundRectangle` (Manim's keyword arguments). */
+export interface BackgroundRectangleOptions {
+  color?: Color;
+  opacity?: number;
+  buff?: number;
+}
+
+/** The attributes that `set` changes (Manim `set(**kwargs)`). */
+export interface MobjectAttributes {
+  width?: number;
+  height?: number;
+  name?: string;
+  zIndex?: number;
+  target?: Mobject;
+}
 
 /** The one wrapper of each live node, by `id()`. A live wrapper holds its node, so the id of a
  * live wrapper is not used by another node. */
@@ -198,10 +389,12 @@ const indexing: ProxyHandler<Mobject> = {
  * is the first child of `group`. `group[i]` is child `i` (negative from the end), `length` is
  * the number of children, and `for (const m of group)` goes through the children. Methods
  * that change it return it, so they chain. */
-export class Mobject {
+class MobjectClass {
   readonly [RAW]: RawMobject;
   /** Child `i` (Manim `group[i]`); negative counts from the end. */
   readonly [index: number]: Mobject;
+  /** Manim's `name`: "Mobject" unless the options give one. */
+  name = "Mobject";
 
   constructor(handle: RawMobject) {
     this[RAW] = handle;
@@ -233,23 +426,102 @@ export class Mobject {
     for (const m of mobjects(items)) raw(this).remove(m);
     return this;
   }
-  /** This node and every descendant, depth first. */
-  getFamily(): Mobject[] {
+  /** This node and every descendant, depth first. `recurse` has no effect, as in Manim. */
+  // oxlint-disable-next-line no-unused-vars -- Manim's parameter, which has no effect in Manim either
+  getFamily(recurse = true): Mobject[] {
     return raw(this).family().map(wrap);
+  }
+  /** The family members that have points of their own (Manim `family_members_with_points`). */
+  familyMembersWithPoints(): Mobject[] {
+    return this.getFamily().filter((m) => m.hasPoints());
+  }
+  /** Puts `mobject` at child `index` (Manim `insert`). */
+  insert(index: number, mobject: Mobject): this {
+    const list = this.submobjects.filter((c) => c !== mobject);
+    list.splice(index, 0, mobject);
+    setSubmobjects(this, list);
+    return this;
+  }
+  /** Puts the mobjects first among the children, in their order (Manim `add_to_back`). */
+  addToBack(...items: Mobject[]): this {
+    const front = [...new Set(items)];
+    setSubmobjects(this, [...front, ...this.submobjects.filter((c) => !front.includes(c))]);
+    return this;
+  }
+  /** Sets attributes: `set({ width: 3, zIndex: 2 })` (Manim `set(**kwargs)`). */
+  set(attributes: MobjectAttributes): this {
+    for (const [key, value] of Object.entries(attributes)) Reflect.set(this, key, value);
+    return this;
+  }
+  /** The children that have points or children (Manim `nonempty_submobjects`). */
+  nonemptySubmobjects(): Mobject[] {
+    return this.submobjects.filter((c) => c.hasPoints() || c.length > 0);
+  }
+  /** `[this]` if it has points of its own, then the children (Manim `split`). */
+  split(): Mobject[] {
+    return [...(this.hasPoints() ? [this] : []), ...this.submobjects];
+  }
+  /** The group class of this mobject: `m.VGroup` (Manim `get_group_class`). */
+  getGroupClass(): typeof VGroup {
+    return VGroup;
+  }
+  /** The base class of this mobject: `m.Mobject` (Manim `get_mobject_type_class`). */
+  getMobjectTypeClass(): typeof Mobject {
+    return Mobject;
   }
   /** True when `m` is this node or inside it. */
   contains(m: Mobject): boolean {
     return raw(this).contains(raw(m));
   }
+  /** True when the node has points of its own. */
   hasPoints(): boolean {
     return raw(this).hasPoints();
+  }
+  /** True when the node has no points of its own (Manim `has_no_points`). */
+  hasNoPoints(): boolean {
+    return !this.hasPoints();
+  }
+  /** The number of own control points (Manim `get_num_points`). */
+  getNumPoints(): number {
+    return this.getPoints().length;
+  }
+  /** The names of the point arrays: `["points"]` (Manim `get_array_attrs`). */
+  getArrayAttrs(): string[] {
+    return ["points"];
+  }
+  /** Changes the own points with `func` (Manim `apply_over_attr_arrays`). */
+  applyOverAttrArrays(func: (points: Point[]) => Point[]): this {
+    return this.setPoints(func(this.getPoints()));
+  }
+  /** The points of the whole family (Manim `get_merged_array("points")`). */
+  getMergedArray(arrayAttr: "points" = "points"): Point[] {
+    if (arrayAttr !== "points") wrong("getMergedArray", `the only array is "points"; got ${JSON.stringify(arrayAttr)}`);
+    return this.getFamily().flatMap((m) => m.getPoints());
+  }
+  /** The points of the whole family (Manim `get_all_points`). */
+  getAllPoints(): Point[] {
+    return this.getMergedArray("points");
+  }
+  /** The anchors of the family: the points that set the bounds (Manim
+   * `get_points_defining_boundary`). */
+  getPointsDefiningBoundary(): Point[] {
+    return this.getFamily().flatMap((m) => curvesOf(m.getPoints()).flatMap((c) => [c[0] ?? ORIGIN, c[3] ?? ORIGIN]));
+  }
+  /** `reduceFunc` of the coordinates `dim` of the boundary points; 0 without points (Manim
+   * `reduce_across_dimension`). */
+  reduceAcrossDimension(reduceFunc: (values: number[]) => number, dim: number): number {
+    const boundary = this.getPointsDefiningBoundary();
+    if (boundary.length === 0) return 0;
+    return reduceFunc(boundary.map((p) => p[dim === 0 ? 0 : 1]));
   }
   /** A number for the node while it lives. `a === b` also compares nodes. */
   id(): number {
     return raw(this).id();
   }
   copy(): Mobject {
-    return wrap(raw(this).copy());
+    const c = wrap(raw(this).copy());
+    c.name = this.name;
+    return c;
   }
 
   // measuring
@@ -275,11 +547,138 @@ export class Mobject {
   getBottom(): Point {
     return raw(this).bottomPoint();
   }
-  getX(): number {
-    return raw(this).x();
+  /** The x of the critical point in `direction` (Manim `get_x`). */
+  getX(direction: Point = ORIGIN): number {
+    return this.getCoord(0, direction);
   }
-  getY(): number {
-    return raw(this).y();
+  /** The y of the critical point in `direction` (Manim `get_y`). */
+  getY(direction: Point = ORIGIN): number {
+    return this.getCoord(1, direction);
+  }
+  /** Coordinate `dim` (0 x, 1 y) of the critical point in `direction` (Manim `get_coord`). */
+  getCoord(dim: number, direction: Point = ORIGIN): number {
+    return this.getExtremumAlongDim({ dim, key: direction[dim === 0 ? 0 : 1] });
+  }
+  /** The min (`key` < 0), the middle (0) or the max (> 0) of coordinate `dim` of `points`
+   * (default: the boundary points) (Manim `get_extremum_along_dim`). */
+  getExtremumAlongDim(opts: { points?: readonly Point[]; dim?: number; key?: number } = {}): number {
+    const { points: given, dim = 0, key = 0 } = opts;
+    if (given === undefined) {
+      const c = this.getCriticalPoint(dim === 0 ? [key, 0] : [0, key]);
+      return c[dim === 0 ? 0 : 1];
+    }
+    const values = given.map((p) => p[dim === 0 ? 0 : 1]);
+    const lo = Math.min(...values);
+    const hi = Math.max(...values);
+    return key < 0 ? lo : key === 0 ? (lo + hi) / 2 : hi;
+  }
+  /** The size along `dim`: 0 the width, 1 the height (Manim `length_over_dim`). */
+  lengthOverDim(dim: number): number {
+    return dim === 0 ? this.width : this.height;
+  }
+  /** The mean of the points of the family (Manim `get_center_of_mass`). */
+  getCenterOfMass(): Point {
+    const all = this.getAllPoints();
+    if (all.length === 0) return ORIGIN;
+    return mul(all.reduce(add, ORIGIN), 1 / all.length);
+  }
+  /** The boundary point that is farthest in `direction` (Manim `get_boundary_point`). */
+  getBoundaryPoint(direction: Point): Point {
+    let best: Point = ORIGIN;
+    let most = -Infinity;
+    for (const p of this.getPointsDefiningBoundary()) {
+      const d = p[0] * direction[0] + p[1] * direction[1];
+      if (d > most) [best, most] = [p, d];
+    }
+    return best;
+  }
+  /** The point halfway along the path (Manim `get_midpoint`). */
+  getMidpoint(): Point {
+    return this.pointFromProportion(0.5);
+  }
+  /** `[getStart(), getEnd()]` (Manim `get_start_and_end`). */
+  getStartAndEnd(): [Point, Point] {
+    return [this.getStart(), this.getEnd()];
+  }
+  /** The proportion of the path's length at `point`, which must be on the path (Manim
+   * `proportion_from_point`). */
+  proportionFromPoint(point: Point): number {
+    const curves = this.getCubicBezierTuples();
+    const steps = 64;
+    const lengths = curves.map((c) => {
+      let length = 0;
+      for (let i = 0; i < steps; i++) length += norm(sub(bezierAt(c, (i + 1) / steps), bezierAt(c, i / steps)));
+      return length;
+    });
+    const total = lengths.reduce((a, b) => a + b, 0);
+    let before = 0;
+    for (const [i, c] of curves.entries()) {
+      for (let k = 0; k <= steps; k++) {
+        let t = k / steps;
+        // Refine the nearest sample by halving the step.
+        let h = 1 / steps;
+        for (let r = 0; r < 30; r++) {
+          h /= 2;
+          const [a, b] = [Math.max(0, t - h), Math.min(1, t + h)];
+          const best = [a, t, b].reduce((x, y) =>
+            norm(sub(bezierAt(c, y), point)) < norm(sub(bezierAt(c, x), point)) ? y : x,
+          );
+          t = best;
+        }
+        if (norm(sub(bezierAt(c, t), point)) < 1e-6) {
+          let partial = 0;
+          const n = Math.max(1, Math.round(t * steps));
+          for (let j = 0; j < n; j++) partial += norm(sub(bezierAt(c, ((j + 1) * t) / n), bezierAt(c, (j * t) / n)));
+          return total === 0 ? 0 : (before + partial) / total;
+        }
+      }
+      before += lengths[i] ?? 0;
+    }
+    return wrong("proportionFromPoint", `the point [${point.join(", ")}] is not on the path`);
+  }
+  /** `nPieces` copies of the own path, each one piece of it, as a VGroup (Manim
+   * `get_pieces`). */
+  getPieces(nPieces: number): Mobject {
+    const template = this.copy();
+    setSubmobjects(template, []);
+    return VGroup(
+      Array.from({ length: nPieces }, (_, i) =>
+        template.copy().pointwiseBecomePartial(this, i / nPieces, (i + 1) / nPieces),
+      ),
+    );
+  }
+  /** The own path becomes the part of `mobject`'s own path from proportion `a` to `b`
+   * (Manim `pointwise_become_partial`). */
+  pointwiseBecomePartial(mobject: Mobject, a: number, b: number): this {
+    raw(this).pointwiseBecomePartial(raw(mobject), a, b);
+    return this;
+  }
+  /** The point that orders this mobject among equal `zIndex` values: its center (Manim
+   * `get_z_index_reference_point`). */
+  getZIndexReferencePoint(): Point {
+    return this.getCenter();
+  }
+  /** Manim's `z_index`: the frame draws the members of the stage sorted by it. */
+  get zIndex(): number {
+    return raw(this).zIndex();
+  }
+  set zIndex(value: number) {
+    raw(this).setZIndex(value, false);
+  }
+  /** Sets `zIndex` of the family, or of this node only (Manim `set_z_index`). A higher value is
+   * drawn on top; equal values keep the order of the stage. */
+  setZIndex(zIndexValue: number, opts: { family?: boolean } = {}): this {
+    raw(this).setZIndex(zIndexValue, opts.family ?? true);
+    return this;
+  }
+  /** True when the mobject is fully outside the frame (Manim `is_off_screen`). */
+  isOffScreen(): boolean {
+    return (
+      this.left() > FRAME_WIDTH / 2 ||
+      this.right() < -FRAME_WIDTH / 2 ||
+      this.bottom() > FRAME_HEIGHT / 2 ||
+      this.top() < -FRAME_HEIGHT / 2
+    );
   }
   get width(): number {
     return raw(this).width();
@@ -357,34 +756,124 @@ export class Mobject {
   center(): this {
     return this.moveTo(ORIGIN);
   }
+  /** Moves along `dim` (0 x, 1 y) so that the critical point in `direction` has coordinate
+   * `value` (Manim `set_coord`). */
+  setCoord(value: number, dim: number, direction: Point = ORIGIN): this {
+    const d = value - this.getCoord(dim, direction);
+    return this.shift(dim === 0 ? [d, 0] : [0, d]);
+  }
   /** Moves along x so that the critical point in `direction` has x `x` (Manim `set_x`). */
   setX(x: number, direction: Point = ORIGIN): this {
-    return this.shift([x - this.getCriticalPoint(direction)[0], 0]);
+    return this.setCoord(x, 0, direction);
   }
   /** Moves along y so that the critical point in `direction` has y `y` (Manim `set_y`). */
   setY(y: number, direction: Point = ORIGIN): this {
-    return this.shift([0, y - this.getCriticalPoint(direction)[1]]);
+    return this.setCoord(y, 1, direction);
   }
-  /** Maps every point of the family through `f`. */
-  applyFunction(f: (p: Point) => Point): this {
-    const id = register(f);
+  /** Maps every point of the family through `function`, about `aboutPoint` (the origin by
+   * default) or the critical point `aboutEdge` (Manim `apply_function`). */
+  applyFunction(func: (p: Point) => Point, opts: AboutOptions = {}): this {
+    const about =
+      opts.aboutPoint === undefined && opts.aboutEdge === undefined
+        ? ORIGIN
+        : aboutOf(this, opts.aboutPoint, opts.aboutEdge);
+    const id = register((p: Point) => add(func(sub(p, about)), about));
     raw(this).applyPoints(id);
+    return this;
+  }
+  /** Moves the center to `function(center)` (Manim `apply_functo_position`). */
+  applyFunctionToPosition(func: (p: Point) => Point): this {
+    return this.moveTo(func(this.getCenter()));
+  }
+  /** Moves the center of each child through `function` (Manim
+   * `apply_functo_submobject_positions`). */
+  applyFunctionToSubmobjectPositions(func: (p: Point) => Point): this {
+    for (const c of this.submobjects) c.applyFunctionToPosition(func);
+    return this;
+  }
+  /** Maps the points by a 2 x 2 matrix (or the top-left of a 3 x 3 one), about the origin by
+   * default (Manim `apply_matrix`). */
+  applyMatrix(matrix: readonly (readonly number[])[], opts: AboutOptions = {}): this {
+    const [a = 1, b = 0] = matrix[0] ?? [];
+    const [c = 0, d = 1] = matrix[1] ?? [];
+    return this.applyFunction(([x, y]) => [a * x + b * y, c * x + d * y], opts);
+  }
+  /** Maps the points as complex numbers `[re, im]` (Manim `apply_complex_function`). */
+  applyComplexFunction(func: (z: Point) => Point, opts: AboutOptions = {}): this {
+    return this.applyFunction(func, opts);
+  }
+  /** Changes the own points of each family member with `func`, about `aboutPoint` or the
+   * critical point `aboutEdge` (the center by default) (Manim
+   * `apply_points_funcabout_point`). */
+  applyPointsFunctionAboutPoint(func: (points: Point[]) => Point[], opts: AboutOptions = {}): this {
+    const about = aboutOf(this, opts.aboutPoint, opts.aboutEdge);
+    for (const m of this.familyMembersWithPoints()) {
+      const moved = func(m.getPoints().map((p) => sub(p, about)));
+      m.setPoints(moved.map((p) => add(p, about)));
+    }
+    return this;
+  }
+  /** Reverses the order of the points of each family member (Manim `reverse_points`). */
+  reversePoints(): this {
+    for (const m of this.familyMembersWithPoints()) m.setPoints(m.getPoints().toReversed());
+    return this;
+  }
+  /** Repeats the points of each family member `count` times (Manim `repeat`). */
+  repeat(count: number): this {
+    for (const m of this.familyMembersWithPoints()) {
+      const own = m.getPoints();
+      m.setPoints(Array.from({ length: count }, () => own).flat());
+    }
+    return this;
+  }
+  /** The own points of each family member take those of `mobject`'s family, member by member;
+   * the style stays (Manim `match_points`). */
+  matchPoints(mobject: Mobject, _opts: { copySubmobjects?: boolean } = {}): this {
+    const theirs = mobject.getFamily();
+    this.getFamily().forEach((m, i) => {
+      const other = theirs[i];
+      if (other !== undefined) m.setPoints(other.getPoints());
+    });
     return this;
   }
   shift(vector: Point): this {
     raw(this).shift(vector);
     return this;
   }
-  scale(scaleFactor: number, opts: { aboutPoint?: Point; aboutEdge?: Point } = {}): this {
+  scale(scaleFactor: number, opts: AboutOptions = {}): this {
     const o = opts;
     if (o.aboutPoint !== undefined) raw(this).scaleAbout(scaleFactor, o.aboutPoint ?? ORIGIN);
     else if (o.aboutEdge !== undefined) raw(this).scaleAboutEdge(scaleFactor, o.aboutEdge ?? ORIGIN);
     else raw(this).scale(scaleFactor);
     return this;
   }
-  /** Stretches axis `dim` (0 x, 1 y) by `factor` about the critical point `aboutEdge`. */
-  stretch(factor: number, dim: number, opts: { aboutEdge?: Point } = {}): this {
+  /** Stretches axis `dim` (0 x, 1 y) by `factor` about `aboutPoint` or the critical point
+   * `aboutEdge` (the center by default). */
+  stretch(factor: number, dim: number, opts: AboutOptions = {}): this {
+    if (opts.aboutPoint !== undefined) return this.stretchAboutPoint(factor, dim, opts.aboutPoint);
     raw(this).stretch(factor, dim, opts.aboutEdge ?? ORIGIN);
+    return this;
+  }
+  /** Stretches axis `dim` by `factor` about `point` (Manim `stretch_about_point`). */
+  stretchAboutPoint(factor: number, dim: number, point: Point): this {
+    return this.applyPointsFunctionAboutPoint(
+      (ps) => ps.map(([x, y]) => (dim === 0 ? [x * factor, y] : [x, y * factor])),
+      { aboutPoint: point },
+    );
+  }
+  /** Scales (or with `stretch`, stretches) so that the size along `dim` is `length` (Manim
+   * `rescale_to_fit`). A mobject with no size there does not change. */
+  rescaleToFit(length: number, dim: number, opts: AboutOptions & { stretch?: boolean } = {}): this {
+    const { stretch = false, ...about } = opts;
+    const old = this.lengthOverDim(dim);
+    if (old === 0) return this;
+    return stretch ? this.stretch(length / old, dim, about) : this.scale(length / old, about);
+  }
+  /** Scales the group by `factor` and each child by `1 / factor`: the children move apart
+   * (Manim `space_out_submobjects`). */
+  spaceOutSubmobjects(factor = 1.5, opts: AboutOptions = {}): this {
+    this.scale(factor, opts);
+    for (const c of this.submobjects) c.scale(1 / factor);
     return this;
   }
   stretchToFitHeight(height: number, opts: { aboutEdge?: Point } = {}): this {
@@ -408,32 +897,94 @@ export class Mobject {
     raw(this).fitWidth(width);
     return this;
   }
-  rotate(angle: number, opts: { aboutPoint?: Point } = {}): this {
-    const about = opts.aboutPoint;
-    if (about === undefined) raw(this).rotate(angle);
-    else raw(this).rotateAbout(angle, about);
+  /** Rotates counter-clockwise by `angle` about `aboutPoint` or the critical point
+   * `aboutEdge` (the center by default). */
+  rotate(angle: number, opts: AboutOptions = {}): this {
+    if (opts.aboutPoint === undefined && opts.aboutEdge === undefined) raw(this).rotate(angle);
+    else raw(this).rotateAbout(angle, aboutOf(this, opts.aboutPoint, opts.aboutEdge));
     return this;
   }
-  moveTo(pointOrMobject: Point | Mobject, opts: { alignedEdge?: Point } = {}): this {
-    const edge = opts.alignedEdge;
-    if (pointOrMobject instanceof Mobject) {
-      const target = pointOrMobject;
-      if (edge === undefined) raw(this).moveToMobject(raw(target));
-      else raw(this).moveToAligned(target.getCriticalPoint(edge), edge);
-    } else if (edge === undefined) raw(this).moveTo(pointOrMobject);
-    else raw(this).moveToAligned(pointOrMobject, edge);
-    return this;
+  /** Rotates about the origin (Manim `rotate_about_origin`). */
+  rotateAboutOrigin(angle: number): this {
+    return this.rotate(angle, { aboutPoint: ORIGIN });
+  }
+  /** Mirrors the mobject across the line through its center (or `aboutPoint`, or the critical
+   * point `aboutEdge`) in the direction `axis` (Manim `flip`: a half turn about `axis`). */
+  flip(axis: Point = UP, opts: AboutOptions = {}): this {
+    const n = norm(axis);
+    if (n === 0) return wrong("flip", "axis must not be [0, 0]");
+    const [ux, uy] = mul(axis, 1 / n);
+    return this.applyPointsFunctionAboutPoint(
+      (ps) => ps.map(([x, y]) => [(2 * ux * ux - 1) * x + 2 * ux * uy * y, 2 * ux * uy * x + (2 * uy * uy - 1) * y]),
+      opts,
+    );
+  }
+  /** Moves the critical point `alignedEdge` of the mobject onto the point, or onto the same
+   * critical point of the mobject. `coorMask` `[1, 0]` moves along x only. */
+  moveTo(pointOrMobject: Point | Mobject, opts: { alignedEdge?: Point; coorMask?: Point } = {}): this {
+    const { alignedEdge = ORIGIN, coorMask = [1, 1] } = opts;
+    const target = pointOrMobject instanceof Mobject ? pointOrMobject.getCriticalPoint(alignedEdge) : pointOrMobject;
+    const here = this.getCriticalPoint(alignedEdge);
+    return this.shift([(target[0] - here[0]) * coorMask[0], (target[1] - here[1]) * coorMask[1]]);
   }
   /** Puts the mobject `buff` away from `mobjectOrPoint` in `direction`. With `alignedEdge`,
-   * the edges of both in that direction line up (Manim `aligned_edge`). */
+   * the edges of both in that direction line up (Manim `aligned_edge`).
+   * `submobjectToAlign` or `indexOfSubmobjectToAlign` lines up a child in place of the whole;
+   * `coorMask` `[1, 0]` moves along x only. */
   nextTo(
     mobjectOrPoint: Mobject | Point,
     direction: Point = RIGHT,
-    opts: { buff?: number; alignedEdge?: Point } = {},
+    opts: {
+      buff?: number;
+      alignedEdge?: Point;
+      submobjectToAlign?: Mobject;
+      indexOfSubmobjectToAlign?: number;
+      coorMask?: Point;
+    } = {},
   ): this {
-    const { buff = MED_SMALL_BUFF, alignedEdge = ORIGIN } = opts;
-    if (mobjectOrPoint instanceof Mobject) raw(this).nextTo(raw(mobjectOrPoint), direction, buff, alignedEdge);
-    else raw(this).nextToPoint(mobjectOrPoint, direction, buff, alignedEdge);
+    const {
+      buff = MED_SMALL_BUFF,
+      alignedEdge = ORIGIN,
+      submobjectToAlign,
+      indexOfSubmobjectToAlign,
+      coorMask = [1, 1],
+    } = opts;
+    const child = (m: Mobject, i: number): Mobject =>
+      m.submobjects.at(i) ?? wrong("nextTo", `the Mobject has no submobject ${String(i)}`);
+    let target: Point;
+    if (mobjectOrPoint instanceof Mobject) {
+      const aligner =
+        indexOfSubmobjectToAlign === undefined ? mobjectOrPoint : child(mobjectOrPoint, indexOfSubmobjectToAlign);
+      target = aligner.getCriticalPoint(add(alignedEdge, direction));
+    } else target = mobjectOrPoint;
+    const own =
+      submobjectToAlign ?? (indexOfSubmobjectToAlign === undefined ? this : child(this, indexOfSubmobjectToAlign));
+    const here = own.getCriticalPoint(sub(alignedEdge, direction));
+    const v = add(sub(target, here), mul(direction, buff));
+    return this.shift([v[0] * coorMask[0], v[1] * coorMask[1]]);
+  }
+  /** Moves the critical point in `direction` to the frame edge, `buff` inside (Manim
+   * `align_on_border`). */
+  alignOnBorder(direction: Point, buff = MED_LARGE_BUFF): this {
+    const here = this.getCriticalPoint(direction);
+    const v = [0, 1].map((k) => {
+      const d = direction[k] ?? 0;
+      const sign = Math.sign(d);
+      const half = k === 0 ? FRAME_WIDTH / 2 : FRAME_HEIGHT / 2;
+      return (sign * half - (here[k] ?? 0) - buff * d) * Math.abs(sign);
+    });
+    return this.shift([v[0] ?? 0, v[1] ?? 0]);
+  }
+  /** Moves the mobject inside the frame where an edge is past it, `buff` from the edge
+   * (Manim `shift_onto_screen`). */
+  shiftOntoScreen(opts: { buff?: number } = {}): this {
+    const { buff = MED_LARGE_BUFF } = opts;
+    for (const v of [UP, DOWN, LEFT, RIGHT]) {
+      const dim = v[0] === 0 ? 1 : 0;
+      const max = (dim === 0 ? FRAME_WIDTH / 2 : FRAME_HEIGHT / 2) - buff;
+      const edge = this.getEdgeCenter(v);
+      if (edge[0] * v[0] + edge[1] * v[1] > max) this.toEdge(v, { buff });
+    }
     return this;
   }
   toCorner(corner: Point = DL, opts: { buff?: number } = {}): this {
@@ -455,6 +1006,38 @@ export class Mobject {
     raw(this).replace(raw(mobject), opts.dimToMatch ?? 0, opts.stretch ?? false);
     return this;
   }
+  /** `replace(mobject)`, then a margin of `buff` along `dimToMatch` (Manim `surround`). */
+  surround(mobject: Mobject, opts: { dimToMatch?: number; stretch?: boolean; buff?: number } = {}): this {
+    const { dimToMatch = 0, stretch = false, buff = MED_SMALL_BUFF } = opts;
+    this.replace(mobject, { dimToMatch, stretch });
+    const length = mobject.lengthOverDim(dimToMatch);
+    return length === 0 ? this : this.scale((length + buff) / length);
+  }
+  /** Scales so that the size along `dim` is that of `mobject` (Manim `match_dim_size`). */
+  matchDimSize(mobject: Mobject, dim: number, opts: AboutOptions & { stretch?: boolean } = {}): this {
+    return this.rescaleToFit(mobject.lengthOverDim(dim), dim, opts);
+  }
+  /** Scales to the width of `mobject` (Manim `match_width`). */
+  matchWidth(mobject: Mobject, opts: AboutOptions & { stretch?: boolean } = {}): this {
+    return this.matchDimSize(mobject, 0, opts);
+  }
+  /** Scales to the height of `mobject` (Manim `match_height`). */
+  matchHeight(mobject: Mobject, opts: AboutOptions & { stretch?: boolean } = {}): this {
+    return this.matchDimSize(mobject, 1, opts);
+  }
+  /** Moves along `dim` to the coordinate of `mobject`'s critical point `direction` (Manim
+   * `match_coord`). */
+  matchCoord(mobject: Mobject, dim: number, direction: Point = ORIGIN): this {
+    return this.setCoord(mobject.getCoord(dim, direction), dim, direction);
+  }
+  /** Moves along x to the x of `mobject` (Manim `match_x`). */
+  matchX(mobject: Mobject, direction: Point = ORIGIN): this {
+    return this.matchCoord(mobject, 0, direction);
+  }
+  /** Moves along y to the y of `mobject` (Manim `match_y`). */
+  matchY(mobject: Mobject, direction: Point = ORIGIN): this {
+    return this.matchCoord(mobject, 1, direction);
+  }
   /** Rotates and scales the own straight path so it runs from `start` to `end`. */
   putStartAndEndOn(start: Point, end: Point): this {
     raw(this).putStartAndEndOn(start, end);
@@ -467,12 +1050,137 @@ export class Mobject {
     raw(this).arrange(direction, buff, center, alignedEdge);
     return this;
   }
-  /** Puts the submobjects in a grid, row by row, and keeps the center of the group. With no
-   * `rows` and `cols`, the grid is about square; with one of them, the other fits all the
-   * submobjects. */
-  arrangeInGrid(opts: { rows?: number; cols?: number; buff?: number } = {}): this {
-    raw(this).arrangeInGrid(opts.rows, opts.cols, opts.buff ?? MED_SMALL_BUFF);
+  /** Puts the submobjects in a grid and keeps the center of the group (Manim
+   * `arrange_in_grid`). With no `rows` and `cols`, the grid is about square; with one of them,
+   * the other fits all the submobjects. */
+  arrangeInGrid(opts: GridOptions = {}): this {
+    const { buff = MED_SMALL_BUFF, cellAlignment = ORIGIN, rowAlignments, colAlignments, flowOrder = "rd" } = opts;
+    const mobs: (Mobject | undefined)[] = this.submobjects;
+    const start = this.getCenter();
+    let cols = gridSize(opts.cols, colAlignments, opts.colWidths);
+    let rows = gridSize(opts.rows, rowAlignments, opts.rowHeights);
+    if (rows === undefined && cols === undefined) cols = Math.ceil(Math.sqrt(mobs.length));
+    if (rows === undefined) rows = Math.ceil(mobs.length / (cols ?? 1));
+    if (cols === undefined) cols = Math.ceil(mobs.length / rows);
+    const [r, c] = [rows, cols];
+    if (r * c < mobs.length) {
+      return wrong(
+        "arrangeInGrid",
+        `${String(r)} rows and ${String(c)} columns have too few cells for ${String(mobs.length)} submobjects`,
+      );
+    }
+    const [buffX, buffY] = typeof buff === "number" ? [buff, buff] : buff;
+    const alignments = (
+      a: string | undefined,
+      n: number,
+      map: Record<string, Point>,
+      name: string,
+      keep: Point,
+    ): Point[] => {
+      if (a === undefined)
+        return Array.from({ length: n }, () => [cellAlignment[0] * keep[0], cellAlignment[1] * keep[1]]);
+      if (a.length !== n)
+        wrong("arrangeInGrid", `${name}Alignments has ${String(a.length)} characters for ${String(n)} ${name}s`);
+      return a
+        .split("")
+        .map(
+          (ch) => map[ch] ?? wrong("arrangeInGrid", `${name}Alignments has an unknown character ${JSON.stringify(ch)}`),
+        );
+    };
+    const rowAlign = alignments(rowAlignments, r, { u: UP, c: ORIGIN, d: DOWN }, "row", RIGHT).toReversed();
+    const colAlign = alignments(colAlignments, c, { l: LEFT, c: ORIGIN, r: RIGHT }, "col", UP);
+    const index: Record<string, (i: number, j: number) => number> = {
+      dr: (i, j) => r - i - 1 + j * r,
+      dl: (i, j) => r - i - 1 + (c - j - 1) * r,
+      ur: (i, j) => i + j * r,
+      ul: (i, j) => i + (c - j - 1) * r,
+      rd: (i, j) => (r - i - 1) * c + j,
+      ld: (i, j) => (r - i - 1) * c + (c - j - 1),
+      ru: (i, j) => i * c + j,
+      lu: (i, j) => i * c + (c - j - 1),
+    };
+    const at =
+      index[flowOrder] ??
+      wrong("arrangeInGrid", `flowOrder must be rd, dr, ld, dl, ru, ur, lu or ul; got ${flowOrder}`);
+    const grid = Array.from({ length: r }, (_r, i) => Array.from({ length: c }, (_c, j) => mobs[at(i, j)]));
+    const measuredHeights = grid.map((cells) => Math.max(0, ...cells.map((m) => m?.height ?? 0)));
+    const measuredWidths = Array.from({ length: c }, (_c, j) =>
+      Math.max(0, ...grid.map((cells) => cells[j]?.width ?? 0)),
+    );
+    const sizes = (
+      given: readonly (number | undefined)[] | undefined,
+      n: number,
+      measured: number[],
+      name: string,
+    ): number[] => {
+      const list = given === undefined || given.length === 0 ? Array.from({ length: n }, () => undefined) : [...given];
+      if (list.length !== n) wrong("arrangeInGrid", `${name} has ${String(list.length)} values for ${String(n)}`);
+      return list.map((v, k) => v ?? measured[k] ?? 0);
+    };
+    const heights = sizes(
+      opts.rowHeights === undefined ? undefined : opts.rowHeights.toReversed(),
+      r,
+      measuredHeights,
+      "rowHeights",
+    );
+    const widths = sizes(opts.colWidths, c, measuredWidths, "colWidths");
+    let y = 0;
+    for (let i = 0; i < r; i++) {
+      let x = 0;
+      for (let j = 0; j < c; j++) {
+        const mob = grid[i]?.[j];
+        const w = widths[j] ?? 0;
+        const h = heights[i] ?? 0;
+        if (mob !== undefined) {
+          const align = add(rowAlign[i] ?? ORIGIN, colAlign[j] ?? ORIGIN);
+          const cell: Point = [x + ((align[0] + 1) * w) / 2, y + ((align[1] + 1) * h) / 2];
+          mob.moveTo(cell, { alignedEdge: align });
+        }
+        x += w + buffX;
+      }
+      y += (heights[i] ?? 0) + buffY;
+    }
+    return this.moveTo(start);
+  }
+  /** Sorts the children by `pointToNumFunc` of their centers, or by `submobFunc` (Manim `sort`). */
+  sort(pointToNumFunc: (p: Point) => number = (p) => p[0], opts: { submobFunc?: (m: Mobject) => number } = {}): this {
+    const key = opts.submobFunc ?? ((m: Mobject) => pointToNumFunc(m.getCenter()));
+    const keyed = this.submobjects.map((m) => ({ m, k: key(m) }));
+    keyed.sort((a, b) => a.k - b.k);
+    setSubmobjects(
+      this,
+      keyed.map((e) => e.m),
+    );
     return this;
+  }
+  /** Puts the children in a random order, the same in each run (Manim `shuffle`). */
+  shuffle(opts: { recursive?: boolean } = {}): this {
+    if (opts.recursive === true) for (const c of this.submobjects) c.shuffle({ recursive: true });
+    const list = this.submobjects;
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [list[i], list[j]] = [list[j] ?? this, list[i] ?? this];
+    }
+    setSubmobjects(this, list);
+    return this;
+  }
+  /** Reverses the order of the children (Manim `invert`). */
+  invert(opts: { recursive?: boolean } = {}): this {
+    if (opts.recursive === true) for (const c of this.submobjects) c.invert({ recursive: true });
+    setSubmobjects(this, this.submobjects.toReversed());
+    return this;
+  }
+  /** `arrange` (Manim's older name `arrange_submobjects`). */
+  arrangeSubmobjects(...args: Parameters<MobjectClass["arrange"]>): this {
+    return this.arrange(...args);
+  }
+  /** `sort` (Manim's older name `sort_submobjects`). */
+  sortSubmobjects(...args: Parameters<MobjectClass["sort"]>): this {
+    return this.sort(...args);
+  }
+  /** `shuffle` (Manim's older name `shuffle_submobjects`). */
+  shuffleSubmobjects(...args: Parameters<MobjectClass["shuffle"]>): this {
+    return this.shuffle(...args);
   }
 
   // style
@@ -480,7 +1188,7 @@ export class Mobject {
   setFill(color?: Color | { opacity?: number }, opts: { opacity?: number } = {}): this {
     const c = typeof color === "string" ? color : undefined;
     const o = typeof color === "object" ? color : opts;
-    raw(this).setFill(c, o.opacity);
+    raw(this).setFill(c, o.opacity, true);
     return this;
   }
   /** `setStroke(color, { width, opacity })`; `setStroke({ width })` keeps the colour. */
@@ -490,20 +1198,232 @@ export class Mobject {
   ): this {
     const c = typeof color === "string" ? color : undefined;
     const o = typeof color === "object" ? color : opts;
-    raw(this).setStroke(c, o.width, o.opacity);
+    raw(this).setStroke(c, o.width, o.opacity, true);
     return this;
   }
-  setColor(color: Color): this {
-    raw(this).setColor(color);
+  /** Sets the fill and stroke colour of the family, or of this node only with `family: false`.
+   * `alpha` has no effect, as in Manim. */
+  setColor(color: Color = "#FFFF00", opts: { alpha?: number; family?: boolean } = {}): this {
+    raw(this).setColor(color, opts.family ?? true);
     return this;
   }
   setOpacity(opacity: number): this {
-    raw(this).setOpacity(opacity);
+    raw(this).setOpacity(opacity, true);
     return this;
   }
-  /** Multiplies both opacities by `1 - darkness`. */
-  fade(darkness = 0.5): this {
-    raw(this).fade(darkness);
+  /** Multiplies both opacities by `1 - darkness`, of the family or of this node only. */
+  fade(darkness = 0.5, opts: { family?: boolean } = {}): this {
+    raw(this).fade(darkness, opts.family ?? true);
+    return this;
+  }
+  /** Mixes the colour of each member with points `alpha` of the way to `color` (Manim
+   * `fade_to`). */
+  fadeTo(color: Color, alpha: number, opts: { family?: boolean } = {}): this {
+    if (this.hasPoints()) this.setColor(mixColor(this.getColor(), color, alpha), { family: false });
+    if (opts.family ?? true) for (const c of this.submobjects) c.fadeTo(color, alpha);
+    return this;
+  }
+  /** The stroke colour, or the fill colour when there is no stroke (Manim `get_color`). */
+  getColor(): Color {
+    return this.getStrokeWidth() === 0 || this.getStrokeOpacity() === 0 ? this.getFillColor() : this.getStrokeColor();
+  }
+  /** Gives the family the colour that `getColor` gives (Manim `to_original_color`). */
+  toOriginalColor(): this {
+    return this.setColor(this.getColor());
+  }
+  /** Takes the colour of `mobject` (Manim `match_color`). */
+  matchColor(mobject: Mobject): this {
+    return this.setColor(mobject.getColor());
+  }
+  /** Colours the members with points along the colours, in order (Manim
+   * `set_color_by_gradient`). */
+  setColorByGradient(...colors: Color[]): this {
+    return this.setSubmobjectColorsByGradient(...colors);
+  }
+  /** Colours the members with points along the colours, in order (Manim
+   * `set_submobject_colors_by_gradient`). */
+  setSubmobjectColorsByGradient(...colors: Color[]): this {
+    if (colors.length === 0) return wrong("setColorByGradient", "give at least one colour");
+    if (colors.length === 1) return this.setColor(colors[0]);
+    const mobs = this.familyMembersWithPoints();
+    const list = gradient(colors, mobs.length);
+    mobs.forEach((m, i) => m.setColor(list[i], { family: false }));
+    return this;
+  }
+  /** Colours the members with points by the distance of their centers from `center` (the
+   * center by default): `innerColor` at the center, `outerColor` from `radius` (Manim
+   * `set_colors_by_radial_gradient`). */
+  setColorsByRadialGradient(opts: RadialGradientOptions = {}): this {
+    return this.setSubmobjectColorsByRadialGradient(opts);
+  }
+  /** As `setColorsByRadialGradient` (Manim `set_submobject_colors_by_radial_gradient`). */
+  setSubmobjectColorsByRadialGradient(opts: RadialGradientOptions = {}): this {
+    const { center = this.getCenter(), radius = 1, innerColor = WHITE, outerColor = BLACK } = opts;
+    for (const m of this.familyMembersWithPoints()) {
+      const t = Math.min(norm(sub(m.getCenter(), center)) / radius, 1);
+      m.setColor(mixColor(innerColor, outerColor, t), { family: false });
+    }
+    return this;
+  }
+  /** Adds a `BackgroundRectangle` as the first child (Manim `add_background_rectangle`). */
+  addBackgroundRectangle(opts: BackgroundRectangleOptions = {}): this {
+    const { color, opacity = 0.75, buff } = opts;
+    const rect = BackgroundRectangle(this, {
+      ...(color === undefined ? {} : { color }),
+      fillOpacity: opacity,
+      ...(buff === undefined ? {} : { buff }),
+    });
+    return this.addToBack(rect);
+  }
+  /** Adds a background rectangle to each child (Manim
+   * `add_background_rectangle_to_submobjects`). */
+  addBackgroundRectangleToSubmobjects(opts: BackgroundRectangleOptions = {}): this {
+    for (const c of this.submobjects) c.addBackgroundRectangle(opts);
+    return this;
+  }
+  /** Adds a background rectangle to each member with points (Manim
+   * `add_background_rectangle_to_family_members_with_points`). */
+  addBackgroundRectangleToFamilyMembersWithPoints(opts: BackgroundRectangleOptions = {}): this {
+    for (const m of this.familyMembersWithPoints()) m.addBackgroundRectangle(opts);
+    return this;
+  }
+  /** The own style becomes the mix of the styles of `mobject1` and `mobject2` at `alpha`
+   * (Manim `interpolate_color`). */
+  interpolateColor(mobject1: Mobject, mobject2: Mobject, alpha: number): this {
+    const mix = (a: number, b: number): number => a + (b - a) * alpha;
+    raw(this).setFill(
+      mixColor(mobject1.getFillColor(), mobject2.getFillColor(), alpha),
+      mix(mobject1.getFillOpacity(), mobject2.getFillOpacity()),
+      false,
+    );
+    raw(this).setStroke(
+      mixColor(mobject1.getStrokeColor(), mobject2.getStrokeColor(), alpha),
+      mix(mobject1.getStrokeWidth(), mobject2.getStrokeWidth()),
+      mix(mobject1.getStrokeOpacity(), mobject2.getStrokeOpacity()),
+      false,
+    );
+    return this;
+  }
+  /** The own points become `pathFunc` of the points of `mobject1` and `mobject2` at `alpha`
+   * (a straight line by default), and the own style their mix (Manim `interpolate`). Both must
+   * have the same number of points: call `alignData` first. */
+  interpolate(
+    mobject1: Mobject,
+    mobject2: Mobject,
+    alpha: number,
+    pathFunc: (start: Point[], end: Point[], alpha: number) => Point[] = (a, b, t) =>
+      a.map((p, i) => lerp(p, b[i] ?? p, t)),
+  ): this {
+    const [a, b] = [mobject1.getPoints(), mobject2.getPoints()];
+    if (a.length !== b.length) {
+      wrong(
+        "interpolate",
+        `the mobjects have ${String(a.length)} and ${String(b.length)} points`,
+        "call mobject1.alignData(mobject2) first",
+      );
+    }
+    this.setPoints(pathFunc(a, b, alpha));
+    return this.interpolateColor(mobject1, mobject2, alpha);
+  }
+  /** Makes this family and `mobject`'s family the same shape, with the same number of points
+   * in each member, for `interpolate` (Manim `align_data`). */
+  alignData(mobject: Mobject, opts: { skipPointAlignment?: boolean } = {}): this {
+    this.nullPointAlign(mobject);
+    this.alignSubmobjects(mobject);
+    if (opts.skipPointAlignment !== true) this.alignPoints(mobject);
+    const theirs = mobject.submobjects;
+    this.submobjects.forEach((m, i) => {
+      const other = theirs[i];
+      if (other !== undefined) m.alignData(other, opts);
+    });
+    return this;
+  }
+  /** An invisible mobject with one point at `center` (the center by default) (Manim
+   * `get_point_mobject`). */
+  getPointMobject(center?: Point): Mobject {
+    return pointMobject(center ?? this.getCenter());
+  }
+  /** Gives both own paths the same number of curves, subpath by subpath (Manim
+   * `align_points`). */
+  alignPoints(mobject: Mobject): this {
+    if (this.getNumPoints() === mobject.getNumPoints()) return this;
+    for (const m of [this, mobject]) if (m.hasNoPoints()) m.setPoints(pointMobject(m.getCenter()).getPoints());
+    const [s1, s2] = [subpathsOf(this.getPoints()), subpathsOf(mobject.getPoints())];
+    const [p1, p2]: [Point[], Point[]] = [[], []];
+    for (let n = 0; n < Math.max(s1.length, s2.length); n++) {
+      const [a, b] = [nthSubpath(s1, n), nthSubpath(s2, n)];
+      p1.push(...insertCurves(Math.max(0, (b.length - a.length) / 4), a));
+      p2.push(...insertCurves(Math.max(0, (a.length - b.length) / 4), b));
+    }
+    this.setPoints(p1);
+    mobject.setPoints(p2);
+    return this;
+  }
+  /** Adds curves to the own path until it has as many points as `largerMobject` (Manim
+   * `align_points_with_larger`). */
+  alignPointsWithLarger(largerMobject: Mobject): this {
+    const n = (largerMobject.getNumPoints() - this.getNumPoints()) / 4;
+    return n > 0 ? this.setPoints(insertCurves(n, this.getPoints())) : this;
+  }
+  /** Gives both mobjects the same number of children, with faded copies (Manim
+   * `align_submobjects`). */
+  alignSubmobjects(mobject: Mobject): this {
+    const [n1, n2] = [this.length, mobject.length];
+    this.addNMoreSubmobjects(Math.max(0, n2 - n1));
+    mobject.addNMoreSubmobjects(Math.max(0, n1 - n2));
+    return this;
+  }
+  /** When one of the two has no own points and the other has, the other moves its own path
+   * into a child (Manim `null_point_align`). */
+  nullPointAlign(mobject: Mobject): this {
+    for (const [a, b] of [
+      [this, mobject],
+      [mobject, this],
+    ] as const) {
+      if (a.hasNoPoints() && b.hasPoints()) b.pushSelfIntoSubmobjects();
+    }
+    return this;
+  }
+  /** Moves the own path into a new first child (Manim `push_self_into_submobjects`). */
+  pushSelfIntoSubmobjects(): this {
+    const copy = this.copy();
+    setSubmobjects(copy, []);
+    this.resetPoints();
+    return this.add(copy);
+  }
+  /** Adds `n` children: faded copies of the children, spread evenly (Manim
+   * `add_n_more_submobjects`). */
+  addNMoreSubmobjects(n: number): this {
+    if (n === 0) return this;
+    const current = this.submobjects;
+    if (current.length === 0) {
+      return this.add(...Array.from({ length: n }, () => this.getPointMobject()));
+    }
+    const target = current.length + n;
+    const counts = current.map(() => 0);
+    for (let i = 0; i < target; i++) {
+      const k = Math.floor((i * current.length) / target);
+      counts[k] = (counts[k] ?? 0) + 1;
+    }
+    const list = current.flatMap((m, i) => [
+      m,
+      ...Array.from({ length: Math.max(0, (counts[i] ?? 1) - 1) }, () => this.repeatSubmobject(m).fade(1)),
+    ]);
+    for (const c of raw(this).children()) raw(this).remove(c);
+    for (const c of list) raw(this).add(raw(c));
+    return this;
+  }
+  /** A copy of `submob` (Manim `repeat_submobject`). */
+  repeatSubmobject(submob: Mobject): Mobject {
+    return submob.copy();
+  }
+  /** Removes the own points (Manim `reset_points`). */
+  resetPoints(): this {
+    return this.setPoints([]);
+  }
+  /** Runs `func` on each member with points (Manim `apply_to_family`). */
+  applyToFamily(func: (m: Mobject) => void): this {
+    for (const m of this.familyMembersWithPoints()) func(m);
     return this;
   }
   getFillOpacity(): number {
@@ -528,14 +1448,31 @@ export class Mobject {
     raw(this).becomePointsOf(raw(other));
     return this;
   }
-  /** Becomes a copy of `other`: points, styles, children, kind and flags. */
-  become(other: Mobject): this {
-    raw(this).becomeCopyOf(raw(other));
+  /** Becomes a copy of `mobject`: points, styles, children, kind and flags. `matchHeight`,
+   * `matchWidth` and `stretch` first fit the copy to this size, and `matchCenter` moves it
+   * here (Manim `become`). */
+  become(
+    mobject: Mobject,
+    opts: { matchHeight?: boolean; matchWidth?: boolean; matchCenter?: boolean; stretch?: boolean } = {},
+  ): this {
+    const { matchHeight = false, matchWidth = false, matchCenter = false, stretch = false } = opts;
+    let source = mobject;
+    if (stretch || matchHeight || matchWidth || matchCenter) {
+      source = mobject.copy();
+      if (stretch) source.stretchToFitHeight(this.height).stretchToFitWidth(this.width);
+      else {
+        if (matchHeight) source.matchHeight(this);
+        if (matchWidth) source.matchWidth(this);
+      }
+      if (matchCenter) source.moveTo(this.getCenter());
+    }
+    raw(this).becomeCopyOf(raw(source));
     return this;
   }
   /** Keeps a copy as `target` and returns it (Manim `generate_target`). Change the target,
-   * then play `m.MoveToTarget(mob)`. */
-  generateTarget(): Mobject {
+   * then play `m.MoveToTarget(mob)`. A copy is always deep, so `useDeepcopy` has no effect. */
+  // oxlint-disable-next-line no-unused-vars -- Manim's parameter: a copy is always deep
+  generateTarget(useDeepcopy = false): Mobject {
     return wrap(raw(this).generateTarget());
   }
   /** The target of `generateTarget` (Manim `target`). Reading it without a target is an error. */
@@ -596,38 +1533,125 @@ export class Mobject {
   }
 
   // updaters
-  /** Runs `f(m, dt)` on every frame while on stage; with `callUpdater`, once now with dt 0. */
-  addUpdater(f: (m: this, dt: number) => void, opts: { callUpdater?: boolean } = {}): this {
-    const id = register((dt: number) => {
-      f(this, dt);
-    });
-    updaterIds.set(f, [...(updaterIds.get(f) ?? []), id]);
-    raw(this).addUpdater(id, opts.callUpdater ?? false);
+  /** Runs `updateFunction(m, dt)` on every frame while on stage; with `callUpdater`, once now
+   * with dt 0. `index` puts it at that place among the updaters of this node. */
+  addUpdater(
+    updateFunction: (m: this, dt: number) => void,
+    opts: { index?: number; callUpdater?: boolean } = {},
+  ): this {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the updater is called with this node
+    const f = updateFunction as (m: Mobject, dt: number) => void;
+    const list = updatersOf.get(this) ?? [];
+    const entry = {
+      f,
+      id: register((dt: number) => {
+        f(this, dt);
+      }),
+    };
+    if (opts.index === undefined || opts.index >= list.length) {
+      raw(this).addUpdater(entry.id, false);
+      list.push(entry);
+    } else {
+      // The engine appends: add the updaters again in their new order, with new callback ids
+      // (removing an updater frees its id).
+      for (const e of list) raw(this).removeUpdater(e.id);
+      list.splice(opts.index, 0, entry);
+      for (const e of list) {
+        if (e !== entry) {
+          const g = e.f;
+          e.id = register((dt: number) => {
+            g(this, dt);
+          });
+        }
+        raw(this).addUpdater(e.id, false);
+      }
+    }
+    updatersOf.set(this, list);
+    if (opts.callUpdater === true) f(this, 0);
     return this;
   }
-  /** Removes `f` from the updaters of this node (Manim `remove_updater`). */
-  removeUpdater(f: (m: this, dt: number) => void): this {
-    for (const id of updaterIds.get(f) ?? []) raw(this).removeUpdater(id);
+  /** Removes `updateFunction` from the updaters of this node (Manim `remove_updater`). */
+  removeUpdater(updateFunction: (m: this, dt: number) => void): this {
+    const list = updatersOf.get(this) ?? [];
+    for (const e of list) if (e.f === updateFunction) raw(this).removeUpdater(e.id);
+    updatersOf.set(
+      this,
+      list.filter((e) => e.f !== updateFunction),
+    );
     return this;
   }
-  clearUpdaters(): this {
-    raw(this).clearUpdaters();
+  /** Removes the updaters of the family, or of this node only (Manim `clear_updaters`). */
+  clearUpdaters(opts: { recursive?: boolean } = {}): this {
+    const recursive = opts.recursive ?? true;
+    raw(this).clearUpdaters(recursive);
+    for (const m of recursive ? this.getFamily() : [this]) updatersOf.delete(m);
     return this;
   }
   hasUpdaters(): boolean {
     return raw(this).hasUpdaters();
   }
-  update(dt = 0): this {
-    raw(this).update(dt);
+  /** The updaters of this node, in order (Manim `get_updaters`). */
+  getUpdaters(): ((m: Mobject, dt: number) => void)[] {
+    return (updatersOf.get(this) ?? []).map((e) => e.f);
+  }
+  /** The updaters of the family (Manim `get_family_updaters`). */
+  getFamilyUpdaters(): ((m: Mobject, dt: number) => void)[] {
+    return this.getFamily().flatMap((m) => m.getUpdaters());
+  }
+  /** The updaters of this node that take `dt`: functions of two parameters (Manim
+   * `get_time_based_updaters`). */
+  getTimeBasedUpdaters(): ((m: Mobject, dt: number) => void)[] {
+    return this.getUpdaters().filter((f) => f.length >= 2);
+  }
+  /** True when an updater of this node takes `dt` (Manim `has_time_based_updater`). */
+  hasTimeBasedUpdater(): boolean {
+    return this.getTimeBasedUpdaters().length > 0;
+  }
+  /** The updaters of this node become those of `mobject` (Manim `match_updaters`). */
+  matchUpdaters(mobject: Mobject): this {
+    this.clearUpdaters();
+    for (const f of mobject.getUpdaters()) this.addUpdater(f);
     return this;
   }
-  suspendUpdating(): this {
-    raw(this).suspendUpdating();
+  /** Runs the updaters of the family, or of this node only (Manim `update`). */
+  update(dt = 0, opts: { recursive?: boolean } = {}): this {
+    raw(this).update(dt, opts.recursive ?? true);
     return this;
   }
-  resumeUpdating(): this {
-    raw(this).resumeUpdating();
+  /** Pauses the updaters of the family, or of this node only (Manim `suspend_updating`). */
+  suspendUpdating(opts: { recursive?: boolean } = {}): this {
+    raw(this).suspendUpdating(opts.recursive ?? true);
     return this;
+  }
+  /** Resumes the updaters and runs them once (Manim `resume_updating`). */
+  resumeUpdating(opts: { recursive?: boolean } = {}): this {
+    raw(this).resumeUpdating(opts.recursive ?? true);
+    return this;
+  }
+  /** `mob.always.nextTo(other, m.UP)` adds an updater that calls the method on every frame,
+   * and calls it now (Manim `always`). The methods chain: each adds its own updater. */
+  get always(): UpdaterBuilder {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a Proxy has the type of its target; the trap makes it a builder
+    const self = new Proxy(
+      {},
+      {
+        get: (_t, key) => {
+          if (typeof key === "symbol") return undefined;
+          return (...args: unknown[]) => {
+            this.addUpdater(
+              (m) => {
+                const method: unknown = Reflect.get(m, key);
+                if (typeof method !== "function") wrong("always", `the Mobject has no method ${key}`);
+                else Reflect.apply(method, m, args);
+              },
+              { callUpdater: true },
+            );
+            return self;
+          };
+        },
+      },
+    ) as UpdaterBuilder;
+    return self;
   }
 
   /** Manim's `.animate`: the Mobject methods change a copy, played as one animation. */
@@ -663,13 +1687,44 @@ export class Animation {
   }
 }
 
+/** The options of `m.Mobject(opts)` (Manim's keyword arguments). */
+export interface MobjectOptions {
+  color?: Color;
+  name?: string;
+  target?: Mobject;
+  zIndex?: number;
+}
+
+/** One node of the picture tree (Manim `Mobject`). */
+export type Mobject = MobjectClass;
+
+/** `m.Mobject(opts)` makes an empty Mobject, as Manim's `Mobject()`. `instanceof m.Mobject`
+ * is true for every node. */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the Proxy adds the call of Manim's `Mobject()` to the class
+export const Mobject = new Proxy(MobjectClass, {
+  apply(target, _this, args: [MobjectOptions?]) {
+    const o = args[0] ?? {};
+    const mob = new target(engine.vGroup([]));
+    if (o.color !== undefined) mob.setColor(o.color);
+    if (o.name !== undefined) mob.name = o.name;
+    if (o.target !== undefined) mob.target = o.target;
+    if (o.zIndex !== undefined) mob.setZIndex(o.zIndex);
+    return mob;
+  },
+}) as typeof MobjectClass & ((opts?: MobjectOptions) => Mobject);
+
 /** The Mobject methods that return the Mobject (they chain on `.animate`). */
 type Chaining = {
-  [K in Exclude<keyof Mobject, "animate">]: Mobject[K] extends (...args: never[]) => Mobject ? K : never;
-}[Exclude<keyof Mobject, "animate">];
+  [K in Exclude<keyof Mobject, "animate" | "always">]: Mobject[K] extends (...args: never[]) => Mobject ? K : never;
+}[Exclude<keyof Mobject, "animate" | "always">];
 
 type BuilderMethods = {
   [K in Chaining]: (...args: Parameters<Mobject[K]>) => AnimationBuilder;
+};
+
+/** `mob.always`: each Mobject method that chains adds an updater that calls it. */
+export type UpdaterBuilder = {
+  [K in Chaining]: (...args: Parameters<Mobject[K]>) => UpdaterBuilder;
 };
 
 /** `mob.animate.shift(m.UP).setColor(c)`, or `mob.animate({ rateFunc, pathArc }).shift(m.UP)`: an
@@ -1080,9 +2135,9 @@ export interface StyleOptions {
 /** A new shape with the style options applied, in Manim's order. */
 function shape(make: () => RawMobject, style: StyleOptions = {}): Mobject {
   const m = wrap(make());
-  if (style.color !== undefined) raw(m).setColor(style.color);
-  raw(m).setFill(style.fillColor, style.fillOpacity);
-  raw(m).setStroke(style.strokeColor, style.strokeWidth, style.strokeOpacity);
+  if (style.color !== undefined) raw(m).setColor(style.color, true);
+  raw(m).setFill(style.fillColor, style.fillOpacity, true);
+  raw(m).setStroke(style.strokeColor, style.strokeWidth, style.strokeOpacity, true);
   return m;
 }
 
@@ -2135,6 +3190,8 @@ export class Scene {
   readonly #file: string;
   readonly #name: string;
   readonly #warnings: Diagnostic[] = [];
+  /** The scene updaters and their callback ids (Manim `Scene.updaters`). */
+  readonly #updaters: { func: (dt: number) => void; id: number }[] = [];
 
   constructor(handle: RawChapter, file: string, name: string) {
     this.#raw = handle;
@@ -2179,10 +3236,85 @@ export class Scene {
   bringToBack(...items: Mobjects[]): void {
     this.#raw.bringToBack(mobjects(items));
   }
-  /** Holds the picture for `duration` seconds (Manim `self.wait`). */
-  wait(duration = 1): void {
+  /** Holds the picture for `duration` seconds (Manim `self.wait`). `frozenFrame` has no
+   * effect: the updaters run on every frame. */
+  wait(duration = 1, _opts: { frozenFrame?: boolean } = {}): void {
     const at = this.#place();
     this.#raw.wait(at, duration);
+  }
+  /** `wait(duration)` (Manim `pause`). */
+  pause(duration = 1): void {
+    const at = this.#place();
+    this.#raw.wait(at, duration);
+  }
+  /** The objects on the stage, without the docked heading, that no other object on the stage
+   * holds (Manim `get_top_level_mobjects`). */
+  getTopLevelMobjects(): Mobject[] {
+    const all = this.#raw.mobjects().map(wrap);
+    const families = all.map((m) => m.getFamily());
+    return all.filter((m) => families.filter((f) => f.includes(m)).length === 1);
+  }
+  /** Every object on the stage and all their members (Manim `get_mobject_family_members`). */
+  getMobjectFamilyMembers(): Mobject[] {
+    return [...new Set(this.#raw.mobjects().flatMap((m) => wrap(m).getFamily()))];
+  }
+  /** The values of the attributes `keys` (Manim `get_attrs`). */
+  getAttrs(...keys: string[]): unknown[] {
+    return keys.map((k): unknown => Reflect.get(this, k));
+  }
+  /** Runs the updaters of the objects on the stage now (Manim `update_mobjects`). */
+  updateMobjects(dt: number): void {
+    for (const m of this.#raw.mobjects()) wrap(m).update(dt);
+  }
+  /** Runs the scene updaters now (Manim `update_self`). */
+  updateSelf(dt: number): void {
+    for (const u of this.#updaters.slice()) u.func(dt);
+  }
+  /** True when a scene updater or an updater that takes `dt` is on the stage (Manim
+   * `should_update_mobjects`). */
+  shouldUpdateMobjects(): boolean {
+    return this.#updaters.length > 0 || this.getMobjectFamilyMembers().some((m) => m.hasTimeBasedUpdater());
+  }
+  /** Runs `func(dt)` on every frame, after the updaters of the objects (Manim
+   * `Scene.add_updater`). */
+  addUpdater(func: (dt: number) => void): void {
+    const id = register((dt: number) => {
+      func(dt);
+    });
+    this.#updaters.push({ func, id });
+    this.#raw.addUpdater(id);
+  }
+  /** Removes the scene updater `func` (Manim `Scene.remove_updater`). */
+  removeUpdater(func: (dt: number) => void): void {
+    for (const u of this.#updaters.filter((x) => x.func === func)) this.#raw.removeUpdater(u.id);
+    this.#updaters.splice(0, this.#updaters.length, ...this.#updaters.filter((x) => x.func !== func));
+  }
+  /** `newMobject` takes the place of `oldMobject` on the stage, or inside the object that holds
+   * it (Manim `replace`). `oldMobject` that is not on the stage is an error. */
+  replace(oldMobject: Mobject, newMobject: Mobject): void {
+    this.#raw.replace(raw(oldMobject), raw(newMobject));
+  }
+  /** Removes every object except the docked heading now, with no animation (Manim `clear`). */
+  clear(): void {
+    this.#raw.clear();
+  }
+  /** Adds the mobjects and keeps them in front: each later `add` moves them back to the front
+   * (Manim `add_foreground_mobjects`). */
+  addForegroundMobjects(...items: Mobjects[]): void {
+    this.#raw.addForeground(mobjects(items));
+  }
+  /** `addForegroundMobjects(mobject)` (Manim `add_foreground_mobject`). */
+  addForegroundMobject(mobject: Mobject): void {
+    this.addForegroundMobjects(mobject);
+  }
+  /** The mobjects are no longer kept in front; they stay on the stage (Manim
+   * `remove_foreground_mobjects`). */
+  removeForegroundMobjects(...items: Mobjects[]): void {
+    this.#raw.removeForeground(mobjects(items));
+  }
+  /** `removeForegroundMobjects(mobject)` (Manim `remove_foreground_mobject`). */
+  removeForegroundMobject(mobject: Mobject): void {
+    this.removeForegroundMobjects(mobject);
   }
   /** Fades everything except the docked heading and `keep` (a new canvas). */
   fadeAll(opts: { keep?: Mobjects } = {}): void {
