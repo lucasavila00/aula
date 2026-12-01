@@ -7,12 +7,15 @@ Copied from https://github.com/n4ze3m/tiny-voca at commit
 - src/gguf.js: lines 1 to 71 of js/tiny-voca.js (the GGUF reader), with one
   comment line added at the top.
 
-aula wrote index.ts and src/*.d.ts.
+aula wrote index.ts, tables.ts and src/*.d.ts.
 
 Copyright Muhammed Nazeem. Licensed under the Apache License, Version 2.0
 (LICENSE).
 
-The phonemizer data is not in this package. It is in the file
-gguf/tiny-voca-js.gguf of https://huggingface.co/n4ze3m/tiny-voca (Apache-2.0).
-Its dictionary comes from the CMU Pronouncing Dictionary (BSD-2-Clause,
-Copyright (C) 1993-2015 Carnegie Mellon University).
+phonemizer.gguf is the phonemizer data of the file gguf/tiny-voca-js.gguf of
+https://huggingface.co/n4ze3m/tiny-voca (Apache-2.0), at revision
+5fe06641d0afecb3c04bc9faca2cf64d9b2b1600. tables.ts extracts it with no
+change to the data: the embedded files (the tables, the dictionary and their
+licenses, LICENSE.cmudict and LICENSE.homograph-data) and the tensors of the
+letter-to-sound model. Its dictionary comes from the CMU Pronouncing Dictionary
+(BSD-2-Clause, Copyright (C) 1993-2015 Carnegie Mellon University).
