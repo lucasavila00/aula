@@ -1,0 +1,578 @@
+// Manim CE's geometry in `m` (geometry.ts): arcs, curved arrows, tips, lines, angles,
+// polygrams, shape matchers, labels, boolean operations and function graphs.
+import { expect, test } from "vitest";
+
+import { m } from "./index.ts";
+
+/** Numbers rounded to 3 decimals, for snapshots. */
+function r<T>(v: T): T {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same shape with rounded numbers
+  return JSON.parse(
+    JSON.stringify(v, (_, x: unknown) => (typeof x === "number" ? Math.round(x * 1000) / 1000 + 0 : x)),
+  ) as T;
+}
+function box(mob: m.Mobject): [m.Point, m.Point] | undefined {
+  return r(mob.bounds());
+}
+
+test("ArcBetweenPoints and CurvedArrow bend counter-clockwise by TAU / 4", () => {
+  const arc = m.ArcBetweenPoints([-1, 0], [1, 0]);
+  expect(r([arc.getStart(), arc.getEnd(), arc.getArcCenter()])).toMatchInlineSnapshot(`
+    [
+      [
+        -1,
+        0,
+      ],
+      [
+        1,
+        0,
+      ],
+      [
+        0,
+        1,
+      ],
+    ]
+  `);
+  const byRadius = m.ArcBetweenPoints([-1, 0], [1, 0], { radius: 2 });
+  expect(r(byRadius.getArcCenter()[1])).toMatchInlineSnapshot(`1.732`);
+  expect(() => m.ArcBetweenPoints([-1, 0], [1, 0], { radius: 0.5 })).toThrowErrorMatchingInlineSnapshot(
+    `[AulaError: ArcBetweenPoints: the radius 0.5 is smaller than half the distance between the points (1)]`,
+  );
+  const curved = m.CurvedArrow([-2, 0], [2, 0], { angle: -m.TAU / 4 });
+  expect(curved.hasTip()).toBe(true);
+  expect(curved.length).toBe(1);
+  expect(r(curved.getEnd())).toMatchInlineSnapshot(`
+    [
+      2,
+      0,
+    ]
+  `);
+  expect(r(curved.getTip().length)).toMatchInlineSnapshot(`0.35`);
+  const double = m.CurvedDoubleArrow([-2, 0], [2, 0], { tipShapeStart: m.StealthTip });
+  expect(double.hasStartTip()).toBe(true);
+  expect(r([double.getStart(), double.getEnd()])).toMatchInlineSnapshot(`
+    [
+      [
+        -2,
+        0,
+      ],
+      [
+        2,
+        0,
+      ],
+    ]
+  `);
+});
+
+test("Arrow takes pathArc and tipShape; scale keeps the tip size", () => {
+  const bent = m.Arrow([-2, 0], [2, 0], { pathArc: m.PI / 2 });
+  expect(bent.hasTip()).toBe(true);
+  expect(r(bent.getEnd())).toMatchInlineSnapshot(`
+    [
+      1.807,
+      -0.176,
+    ]
+  `);
+  const square = m.Arrow([-2, 0], [2, 0], { tipShape: m.ArrowSquareTip, buff: 0 });
+  expect(r([square.getTip().tipPoint, square.getTip().getStrokeWidth()])).toMatchInlineSnapshot(`
+    [
+      [
+        2,
+        0,
+      ],
+      3,
+    ]
+  `);
+  const plain = m.Arrow([-2, 0], [2, 0], { buff: 0 });
+  const before = plain.getTip().length;
+  plain.scale(0.5);
+  expect(r([plain.getTip().length - before, plain.getStart(), plain.getEnd()])).toMatchInlineSnapshot(`
+    [
+      0,
+      [
+        -1,
+        0,
+      ],
+      [
+        1,
+        0,
+      ],
+    ]
+  `);
+  expect(r(plain.getDefaultTipLength())).toMatchInlineSnapshot(`0.35`);
+  const copy = plain.copy();
+  expect(copy.hasTip()).toBe(true);
+  expect(copy.getTip() === copy[0]).toBe(true);
+  const double = m.DoubleArrow([-2, 0], [2, 0], { tipShapeEnd: m.ArrowCircleFilledTip });
+  expect([double.hasTip(), double.hasStartTip(), double.getTips().length]).toEqual([true, true, 2]);
+});
+
+test("tips: base, tip point, vector, angle and length", () => {
+  const tips = [m.ArrowTriangleTip(), m.ArrowCircleTip(), m.ArrowSquareFilledTip(), m.StealthTip()];
+  expect(r(tips.map((t) => [t.tipAngle, t.length]))).toMatchInlineSnapshot(`
+    [
+      [
+        3.142,
+        0.35,
+      ],
+      [
+        0,
+        0.35,
+      ],
+      [
+        0.785,
+        0.495,
+      ],
+      [
+        0,
+        0.175,
+      ],
+    ]
+  `);
+  expect(() => m.ArrowTip()).toThrowErrorMatchingInlineSnapshot(`[AulaError: ArrowTip: ArrowTip is abstract]`);
+  const line = m.Line([0, 0], [2, 0]).addTip({ tipShape: m.StealthTip, atStart: true });
+  expect(r([line.getStart(), line.getPoints()[0]])).toMatchInlineSnapshot(`
+    [
+      [
+        0,
+        0,
+      ],
+      [
+        0.219,
+        0,
+      ],
+    ]
+  `);
+  expect(line.popTips().length).toBe(1);
+  expect(line.hasStartTip()).toBe(false);
+});
+
+test("Arc, Circle and the other arcs", () => {
+  const arc = m.Arc({ radius: 2, angle: m.PI, numComponents: 3, arcCenter: [1, 1] });
+  expect(arc.getPoints().length).toBe(8);
+  expect(r([arc.getArcCenter(), arc.stopAngle()])).toMatchInlineSnapshot(`
+    [
+      [
+        1,
+        1,
+      ],
+      3.142,
+    ]
+  `);
+  const circle = m.Circle.fromThreePoints([1, 0], [0, 1], [-1, 0]);
+  expect(r([circle.getCenter(), circle.width, circle.pointAtAngle(m.PI / 2)])).toMatchInlineSnapshot(`
+    [
+      [
+        0,
+        0,
+      ],
+      2,
+      [
+        0,
+        1,
+      ],
+    ]
+  `);
+  const around = m.Circle().surround(m.Square({ sideLength: 2 }));
+  expect(r(around.width)).toMatchInlineSnapshot(`3.394`);
+  expect(box(m.Sector({ radius: 2 }))).toMatchInlineSnapshot(`
+    [
+      [
+        0,
+        0,
+      ],
+      [
+        2,
+        2,
+      ],
+    ]
+  `);
+  const ring = m.Annulus({ innerRadius: 1, outerRadius: 2 });
+  expect([ring.getFillOpacity(), ring.getPoints().length]).toEqual([1, 64]);
+  const dot = m.LabeledDot("42");
+  expect([dot.length, r(dot.getFillColor())]).toMatchInlineSnapshot(`
+    [
+      1,
+      "#FFFFFF",
+    ]
+  `);
+  expect(r(m.AnnotationDot().getFillColor())).toMatchInlineSnapshot(`"#58C4DD"`);
+  const lens = m.ArcPolygon([-1, 0], [1, 0], { angle: m.PI / 2 });
+  expect([lens.arcs.length, lens.getPoints().length]).toEqual([2, 64]);
+  const joined = m.ArcPolygonFromArcs(m.Arc({ angle: m.PI / 2 }), m.Arc({ startAngle: m.PI, angle: m.PI / 2 }));
+  expect(joined.arcs.length).toBe(2);
+  const tangent = m.TangentialArc(m.Line([-3, 0], [3, 0]), m.Line([0, -3], [0, 3]), 1);
+  expect(r([tangent.getStart(), tangent.getEnd()])).toMatchInlineSnapshot(`
+    [
+      [
+        0,
+        1,
+      ],
+      [
+        1,
+        0,
+      ],
+    ]
+  `);
+});
+
+test("Line methods, DashedLine, TangentLine and Elbow", () => {
+  const line = m.Line([0, 0], [2, 2]);
+  expect(r([line.getSlope(), line.getProjection([2, 0])])).toMatchInlineSnapshot(`
+    [
+      1,
+      [
+        1,
+        1,
+      ],
+    ]
+  `);
+  line.setAngle(0).setLength(4);
+  expect(r([line.getStart(), line.getEnd()])).toMatchInlineSnapshot(`
+    [
+      [
+        -0.586,
+        0,
+      ],
+      [
+        3.414,
+        0,
+      ],
+    ]
+  `);
+  const bent = m.Line([-1, 0], [1, 0]).setPathArc(m.PI);
+  expect(box(bent)).toMatchInlineSnapshot(`
+    [
+      [
+        -1,
+        -1,
+      ],
+      [
+        1,
+        0,
+      ],
+    ]
+  `);
+  const between = m.Line(m.Square().shift([-3, 0]), m.Square().shift([3, 0]));
+  expect(r([between.getStart(), between.getEnd()])).toMatchInlineSnapshot(`
+    [
+      [
+        -2,
+        1,
+      ],
+      [
+        2,
+        1,
+      ],
+    ]
+  `);
+  const dashed = m.DashedLine([0, 0], [1, 0], { dashLength: 0.25, dashedRatio: 0.25 });
+  expect(dashed.length).toBe(2);
+  expect(r([dashed.submobjects[0]?.getEnd(), dashed.getFirstHandle(), dashed.getEnd()])).toMatchInlineSnapshot(`
+    [
+      [
+        0.125,
+        0,
+      ],
+      [
+        0.042,
+        0,
+      ],
+      [
+        1,
+        0,
+      ],
+    ]
+  `);
+  const tangent = m.TangentLine(m.Circle(), 0.25, { length: 2 });
+  expect(r([tangent.getStart(), tangent.getEnd()])).toMatchInlineSnapshot(`
+    [
+      [
+        1,
+        1,
+      ],
+      [
+        -1,
+        1,
+      ],
+    ]
+  `);
+  expect(box(m.Elbow({ width: 1 }))).toMatchInlineSnapshot(`
+    [
+      [
+        0,
+        0,
+      ],
+      [
+        1,
+        1,
+      ],
+    ]
+  `);
+});
+
+test("Angle and RightAngle", () => {
+  const [a, b] = [m.Line([0, 0], [2, 0]), m.Line([0, 0], [2, 2])];
+  const angle = m.Angle(a, b, { dot: true });
+  expect(r([angle.getValue({ degrees: true }), angle.length, angle.getLines().length])).toMatchInlineSnapshot(`
+    [
+      45,
+      1,
+      2,
+    ]
+  `);
+  expect(r(m.Angle(a, b, { otherAngle: true }).getValue())).toMatchInlineSnapshot(`-5.498`);
+  expect(r(m.Angle.fromThreePoints([1, 0], [0, 0], [0, 1]).getValue())).toMatchInlineSnapshot(`1.571`);
+  const right = m.RightAngle(m.Line([-1, 0], [1, 0]), m.Line([0, -1], [0, 1]), { length: 0.5 });
+  expect(r(right.getPoints().filter((_, i) => i % 4 === 0))).toMatchInlineSnapshot(`
+    [
+      [
+        0.5,
+        0,
+      ],
+      [
+        0.5,
+        0.5,
+      ],
+    ]
+  `);
+});
+
+test("polygrams: groups, stars, grids, round corners, cutouts and hulls", () => {
+  const hexagram = m.RegularPolygram(6);
+  expect(hexagram.getVertexGroups().map((g) => g.length)).toEqual([3, 3]);
+  const star = m.Star(5, { innerRadius: 0.5, startAngle: 0 });
+  expect(r(star.getVertices().slice(0, 2))).toMatchInlineSnapshot(`
+    [
+      [
+        1,
+        0,
+      ],
+      [
+        0.405,
+        0.294,
+      ],
+    ]
+  `);
+  expect(() => m.Star(4, { density: 2 })).toThrowErrorMatchingInlineSnapshot(
+    `[AulaError: Star: density 2 does not fit 4 points]`,
+  );
+  const grid = m.Rectangle({ width: 4, height: 2, gridXstep: 1, gridYstep: 1 });
+  expect(grid[0]?.submobjects.map((g) => g.length)).toEqual([3, 1]);
+  const square = m.Square({ sideLength: 2 });
+  square.sideLength = 3;
+  expect(r(square.width)).toBe(3);
+  const rounded = m.Square().roundCorners({ radius: 0.5 });
+  expect(box(rounded)).toMatchInlineSnapshot(`
+    [
+      [
+        -1,
+        -1,
+      ],
+      [
+        1,
+        1,
+      ],
+    ]
+  `);
+  const corners = m.RoundedRectangle({ cornerRadius: [0.5, 0] });
+  expect(corners.getPoints().length).toBeGreaterThan(16);
+  const hull = m.ConvexHull([0, 0], [2, 0], [1, 1], [2, 2], [0, 2]);
+  expect(r(hull.getVertices())).toMatchInlineSnapshot(`
+    [
+      [
+        0,
+        0,
+      ],
+      [
+        2,
+        0,
+      ],
+      [
+        2,
+        2,
+      ],
+      [
+        0,
+        2,
+      ],
+    ]
+  `);
+  const cutout = m.Cutout(m.Square({ sideLength: 4 }), m.Circle(), { fillOpacity: 1 });
+  expect(cutout.getPoints().length).toBe(16 + m.Circle().getPoints().length);
+  const groups = m.Polygram(
+    [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+    ],
+    [
+      [2, 0],
+      [3, 0],
+      [2, 1],
+    ],
+  );
+  expect(groups.getVertexGroups().length).toBe(2);
+});
+
+test("shape matchers: several mobjects, corner radius, Cross and Underline", () => {
+  const [a, b] = [m.Square().shift([-2, 0]), m.Circle().shift([2, 0])];
+  const both = m.SurroundingRectangle(a, b, { buff: [0.5, 0], cornerRadius: 0.2 });
+  expect(box(both)).toMatchInlineSnapshot(`
+    [
+      [
+        -3.5,
+        -1,
+      ],
+      [
+        3.5,
+        1,
+      ],
+    ]
+  `);
+  const back = m.BackgroundRectangle(a, b, { fillOpacity: 0.5 });
+  back.pointwiseBecomePartial(back, 0, 0.5);
+  expect(r([back.getFillOpacity(), back.getStrokeWidth()])).toEqual([0.25, 0]);
+  expect(r(back.setStyle(1).getFillOpacity())).toBe(1);
+  const cross = m.Cross(a);
+  expect([cross.length, cross.getStrokeColor(), box(cross)]).toMatchInlineSnapshot(`
+    [
+      2,
+      "#FC6255",
+      [
+        [
+          -3,
+          -1,
+        ],
+        [
+          -1,
+          1,
+        ],
+      ],
+    ]
+  `);
+  const under = m.Underline(a);
+  expect(r([under.width, under.getY()])).toMatchInlineSnapshot(`
+    [
+      2,
+      -1.1,
+    ]
+  `);
+});
+
+test("labels on lines, arrows and polygrams", () => {
+  const label = m.Label("x");
+  expect(label.length).toBe(3);
+  const line = m.LabeledLine("1", { start: [-2, 0], end: [2, 0], labelPosition: 0.25 });
+  expect(r(line.submobjects.at(-1)?.getCenter())).toMatchInlineSnapshot(`
+    [
+      -1,
+      0,
+    ]
+  `);
+  const arrow = m.LabeledArrow("2", { start: [-2, 0], end: [2, 0] });
+  expect(arrow.hasTip()).toBe(true);
+  const polygram = m.LabeledPolygram(
+    [
+      [0, 0],
+      [4, 0],
+      [4, 2],
+      [0, 2],
+    ],
+    { label: "A" },
+  );
+  expect(r(polygram.submobjects.at(-1)?.getCenter())).toMatchInlineSnapshot(`
+    [
+      2,
+      1,
+    ]
+  `);
+});
+
+test("boolean operations", () => {
+  const a = m.Square({ sideLength: 2 });
+  const b = m.Square({ sideLength: 2 }).shift([1, 1]);
+  expect(box(m.Union(a, b))).toMatchInlineSnapshot(`
+    [
+      [
+        -1,
+        -1,
+      ],
+      [
+        2,
+        2,
+      ],
+    ]
+  `);
+  expect(box(m.Intersection(a, b))).toMatchInlineSnapshot(`
+    [
+      [
+        0,
+        0,
+      ],
+      [
+        1,
+        1,
+      ],
+    ]
+  `);
+  const difference = m.Difference(a, b);
+  expect(r(difference.getPoints().length / 4)).toBe(6);
+  const exclusion = m.Exclusion(a, b, { fillOpacity: 1 });
+  expect(r(exclusion.getPoints().length / 4)).toBe(12);
+  const hole = m.Difference(m.Square({ sideLength: 4 }), m.Square({ sideLength: 2 }));
+  expect(hole.getPoints().length / 4).toBe(8);
+  expect(() => m.Union(a)).toThrowErrorMatchingInlineSnapshot(`[AulaError: Union: Union needs at least 2 Mobjects]`);
+});
+
+test("function graphs", () => {
+  const parabola = m.FunctionGraph((x) => x * x, { xRange: [-1, 1, 0.5] });
+  expect(r([parabola.getStart(), parabola.getEnd(), parabola.getPointFromFunction(0.5)])).toMatchInlineSnapshot(`
+    [
+      [
+        -1,
+        1,
+      ],
+      [
+        1,
+        1,
+      ],
+      [
+        0.5,
+        0.25,
+      ],
+    ]
+  `);
+  expect(parabola.getFunction()(3)).toBe(9);
+  const curve = m.ParametricFunction((t) => [Math.cos(t), Math.sin(t)], {
+    tRange: [0, m.PI, 0.1],
+    discontinuities: [m.PI / 2],
+    useSmoothing: false,
+  });
+  expect(r(curve.getPointFromFunction(0))).toEqual([1, 0]);
+  expect(box(curve)).toMatchInlineSnapshot(`
+    [
+      [
+        -1,
+        0,
+      ],
+      [
+        1,
+        1,
+      ],
+    ]
+  `);
+  const circle = m.ImplicitFunction((x, y) => x * x + y * y - 4);
+  const [lo, hi] = circle.bounds() ?? [m.ORIGIN, m.ORIGIN];
+  expect([Math.abs(lo[0] + 2) < 0.05, Math.abs(hi[1] - 2) < 0.05]).toEqual([true, true]);
+});
+
+test("Vector.coordinateLabel and TipableVMobject", () => {
+  const v = m.Vector([2, 1]);
+  const label = v.coordinateLabel();
+  expect(label.texString).toMatchInlineSnapshot(`"\\begin{bmatrix} 2 \\\\ 1 \\end{bmatrix}"`);
+  expect(label.left()).toBeGreaterThan(2);
+  const empty = m.TipableVMobject({ tipLength: 0.2 });
+  expect([empty.hasPoints(), empty.getDefaultTipLength()]).toEqual([false, 0.2]);
+  expect(() => empty.getTip()).toThrowErrorMatchingInlineSnapshot(`[AulaError: getTip: the Mobject has no tip]`);
+});
