@@ -8,38 +8,45 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 
-import { defineProject } from "@beff/aula";
-import { estimateNarration, narrationScript, renderDiagnostic } from "@beff/aula/text";
-import type { FsCapability } from "../../capabilities.ts";
-import { projectOf } from "../../project.ts";
-import { buildChapter, chapterText, host, loadProject } from "../../runner.ts";
-import { diagnosticsOf } from "../../problems.ts";
+import { defineProject, readChapter, renderChapter } from "@beff/aula";
+import { estimateNarration, narrationScript, renderDiagnostic, type Diagnostic } from "@beff/aula/text";
+import type { FsCapability, LogCapability } from "../../capabilities.ts";
+import { host, loadProject } from "../../project.ts";
+import { diagnosticsOf, printDiagnostics } from "../../problems.ts";
 import { importUserModule } from "@beff/aula/run";
 import errors from "./index.ts";
 import { theme } from "./theme.ts";
 
 const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
+let printed: string[] = [];
+const capabilities = Capabilities.create<FsCapability | LogCapability>({
+  fs: { ...fs, existsSync },
+  log: { out: (line) => void printed.push(line), write: () => undefined, err: () => undefined },
+});
+const h = host(capabilities, ROOT);
+/** The diagnostics as the CLI prints them, with their source lines. */
+async function text(diagnostics: readonly Diagnostic[]): Promise<string> {
+  printed = [];
+  await printDiagnostics(capabilities, ROOT, diagnostics);
+  return printed.join("\n");
+}
 const out: string[] = [];
 for (const chapter of errors.chapters) {
-  const alone = projectOf(defineProject({ title: "Errors", theme, chapters: [chapter] }));
-  const read = await chapterText(capabilities, ROOT, alone, 1);
+  const alone = defineProject({ title: "Errors", theme, chapters: [chapter] });
+  const read = readChapter(alone, 1, { host: h });
   const result =
-    read.text === undefined
+    read.value === undefined
       ? read
-      : await buildChapter(
-          capabilities,
-          ROOT,
-          alone,
-          1,
-          estimateNarration(narrationScript("Errors", [read.text])[1] ?? []),
-          { lint: true, lottiePath: null },
-        );
-  out.push(result.diagnostics.map(renderDiagnostic).join("\n"));
+      : renderChapter(alone, 1, {
+          host: h,
+          narration: estimateNarration(narrationScript("Errors", [read.value])[1] ?? []),
+          lint: true,
+        });
+  out.push(await text(result.diagnostics));
 }
 // A project module with a wrong default export names the module.
-const broken = fileURLToPath(new URL("../broken/index.ts", import.meta.url));
+const broken = fileURLToPath(new URL("../broken", import.meta.url));
 // The CLI entry reports it as this does.
-const loaded = await importUserModule(() => loadProject(ROOT, broken));
-out.push(loaded._tag === "Right" ? "loaded" : diagnosticsOf(loaded.left, host(ROOT)).map(renderDiagnostic).join("\n"));
+const loaded = await importUserModule(() => loadProject(capabilities, ROOT, broken));
+out.push(loaded._tag === "Right" ? "loaded" : diagnosticsOf(loaded.left, h).map(renderDiagnostic).join("\n"));
 console.log(JSON.stringify(out));
