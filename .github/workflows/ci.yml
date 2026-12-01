@@ -64,7 +64,7 @@ jobs:
           # The published CLI manifest has no development dependencies and names no private package.
           manifest=$(tar -xOzf "$RUNNER_TEMP/aula-cli.tgz" package/package.json)
           echo "$manifest"
-          ! grep -E 'devDependencies|aula-narration|aula-bundle|aula-cli-src' <<<"$manifest"
+          ! grep -E 'devDependencies|aula-narration|aula-bundle|aula-project|aula-cli-src' <<<"$manifest"
           install="$RUNNER_TEMP/install"
           mkdir "$install"
           cp -r examples/first-video packages/example-kit "$install/"
