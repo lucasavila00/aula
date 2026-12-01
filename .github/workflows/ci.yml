@@ -117,7 +117,7 @@ jobs:
           path: ~/.cache/aula/models/kokoro-v1.0-timestamped
           key: kokoro-v1.0-timestamped-dd4401a9add81ac692d20e240d22ec9dda82cc29
       - run: node packages/aula-cli-src/src/tmp-durations.ts "$RUNNER_TEMP/durations-linux.json"
-      - run: for folder in projects/*/; do /usr/bin/time -f "%e s wall, $folder" pnpm -s aula check "$folder"; done
+      - run: for folder in projects/*/; do [ -f "$folder/index.ts" ] || continue; /usr/bin/time -f "%e s wall, $folder" pnpm -s aula check "$folder"; done
       - uses: actions/upload-artifact@v4
         with:
           name: durations-linux
