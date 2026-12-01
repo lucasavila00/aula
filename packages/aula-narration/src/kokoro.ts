@@ -7,7 +7,7 @@
 // This module is pure: the narrator (the CLI's ONNX Runtime session, the web app's worker)
 // passes in the model run and the phonemizer.
 
-import { type Timing, tokens, type WordTime, wordTimes } from "./align.ts";
+import { type PhonemeTime, tokens, type WordTime, wordTimes } from "./align.ts";
 
 /** Audio samples per second (fixed by Kokoro). */
 export const SAMPLE_RATE = 24_000;
@@ -195,8 +195,8 @@ const REACH = 0.15;
  * the silence the model left, and moves the later timings along (kokoro-onnx's pauses.py). */
 export function insertPauses(
   audio: Float32Array,
-  timings: readonly Timing[],
-): { audio: Float32Array; timings: Timing[] } {
+  timings: readonly PhonemeTime[],
+): { audio: Float32Array; timings: PhonemeTime[] } {
   if (!timings.length) return { audio, timings: [...timings] };
   const frame = Math.max(1, Math.floor(FRAME * SAMPLE_RATE));
   const frames = Math.floor(audio.length / frame);
@@ -210,7 +210,7 @@ export function insertPauses(
   const quiet = (f: number): boolean => f >= 0 && f < frames && (loudness[f] ?? 0) <= limit;
   const reach = Math.floor(REACH / FRAME);
   const parts: Float32Array[] = [];
-  const moved: Timing[] = [];
+  const moved: PhonemeTime[] = [];
   let cut = 0;
   let shift = 0;
   for (const timing of timings) {
@@ -257,7 +257,7 @@ export async function speak(
   const batches = splitPhonemes(phonemes);
   if (!batches.length) throw new Error(`Nothing to say: ${JSON.stringify(text)} has no phonemes`);
   const parts: Float32Array[] = [];
-  let timings: Timing[] = [];
+  let timings: PhonemeTime[] = [];
   let offset = 0;
   for (const [index, batch] of batches.entries()) {
     const { ids, known } = tokenize(voice.vocab, batch);

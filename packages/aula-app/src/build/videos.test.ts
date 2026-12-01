@@ -83,7 +83,9 @@ function setup(options: { fail?: number; store?: Map<string, Speech> } = {}) {
   const capabilities = Capabilities.create<NarratorCapability | SpeechStoreCapability | WorkspaceCapability>({
     workspace: { projects: () => Promise.resolve({ _tag: "Right", right: projects }) },
     narrator: {
+      id: "fake",
       onStatus: () => undefined,
+      time: () => Promise.reject(new Error("the build does not time cues")),
       speak: async (text) => {
         await held.get(text);
         spoken.push(text);

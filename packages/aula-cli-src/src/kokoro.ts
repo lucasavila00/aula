@@ -18,13 +18,13 @@ import {
   FILES,
   fileUrl,
   type Infer,
+  kokoroNarrator,
+  type Narrator,
   REVISION,
-  speak,
-  type Speech,
   voiceOf,
 } from "@beff/aula-narration";
 
-import type { FsCapability, KokoroLike, LogCapability, SpawnCapability } from "./capabilities.ts";
+import type { FsCapability, LogCapability, SpawnCapability } from "./capabilities.ts";
 import { PACKAGE } from "./package.ts";
 import { Parsers } from "./parsers.ts";
 import { exists } from "./project.ts";
@@ -148,34 +148,26 @@ async function mlxInfer(
     });
 }
 
-/** Kokoro with its model files in `models/`: on MLX when `mlx` (Apple Silicon), else on the
- * CPU. */
+/** The backends of Kokoro in the CLI: MLX on Apple Silicon, else ONNX Runtime on the CPU. */
+export type Backend = "mlx" | "cpu";
+
+/** Kokoro on `backend`, with its model files in `models/`. */
 export function createKokoro(
   capabilities: Capabilities<FsCapability | LogCapability | SpawnCapability>,
   fetch: Fetch,
   models: string,
-  mlx: boolean,
-): KokoroLike {
+  backend: Backend,
+): Narrator {
   const folder = path.join(models, "kokoro-v1.0-timestamped", REVISION);
   const read = (file: string): Promise<Uint8Array> => modelFile(capabilities, fetch, folder, file);
-  // The loaded model. A failed load (a download, the runner) leaves it empty, so the next text
-  // tries again. One load runs at a time: the CLI narrates one text at a time, and `aula web`
-  // queues its texts.
-  let ready: ((text: string, speed: number) => Promise<Speech>) | null = null;
-  const load = async (): Promise<(text: string, speed: number) => Promise<Speech>> => {
+  return kokoroNarrator(backend, async () => {
     const tokenizer = Parsers.KokoroTokenizer.parse(JSON.parse(new TextDecoder().decode(await read(FILES.tokenizer))));
     const voice = voiceOf(tokenizer, await read(FILES.voice));
-    const infer = mlx
-      ? await mlxInfer(capabilities, voice.vocab, path.join(models, "kokoro-v1.0", "mlx"))
-      : await cpuInfer(await read(FILES.model));
+    const infer =
+      backend === "mlx"
+        ? await mlxInfer(capabilities, voice.vocab, path.join(models, "kokoro-v1.0", "mlx"))
+        : await cpuInfer(await read(FILES.model));
     const { phonemize: espeak } = await import("phonemizer");
-    const phonemize = britishPhonemizer(espeak, new Set(voice.vocab.keys()));
-    return (text, speed) => speak(voice, infer, phonemize, text, speed);
-  };
-  return {
-    speak: async (text, speed) => {
-      ready ??= await load();
-      return ready(text, speed);
-    },
-  };
+    return { voice, infer, phonemize: britishPhonemizer(espeak, new Set(voice.vocab.keys())) };
+  });
 }
