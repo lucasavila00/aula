@@ -3,14 +3,16 @@
 // `Mobject.getPoints` gives them.
 import type { Point } from "./engine.ts";
 
-/** The control points of SVG path data with `M`, `L`, `H`, `V`, `C` and `Z` (absolute or
+/** The control points of SVG path data with `M`, `L`, `H`, `V`, `C`, `S` and `Z` (absolute or
  * relative), four for each curve, in the SVG's own coordinates (y down). */
 export function svgPathPoints(d: string): Point[] {
-  const tokens = d.match(/[MLHVCZmlhvcz]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/g) ?? [];
+  const tokens = d.match(/[MLHVCSZmlhvcsz]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/g) ?? [];
   const out: Point[] = [];
   let pen: Point = [0, 0];
   let start: Point = [0, 0];
   let command = "";
+  /** The second handle of the last `C` or `S` curve, for `S`. */
+  let handle: Point | undefined;
   let i = 0;
   const num = (): number => Number(tokens[i++]);
   const at = (x: number, y: number, relative: boolean): Point => (relative ? [pen[0] + x, pen[1] + y] : [x, y]);
@@ -27,10 +29,13 @@ export function svgPathPoints(d: string): Point[] {
       if (command === "z" || command === "Z") {
         if (Math.hypot(pen[0] - start[0], pen[1] - start[1]) > 1e-9) line(start);
         pen = start;
+        handle = undefined;
         continue;
       }
     }
     const relative = command === command.toLowerCase();
+    const previous = handle;
+    handle = undefined;
     switch (command.toLowerCase()) {
       case "m":
         pen = at(num(), num(), relative);
@@ -52,7 +57,18 @@ export function svgPathPoints(d: string): Point[] {
         const c = at(num(), num(), relative);
         out.push(pen, a, b, c);
         pen = c;
-        break;
+        handle = b;
+        continue;
+      }
+      case "s": {
+        // The first handle is the last handle of the curve before, mirrored about the pen.
+        const a: Point = previous === undefined ? pen : [2 * pen[0] - previous[0], 2 * pen[1] - previous[1]];
+        const b = at(num(), num(), relative);
+        const c = at(num(), num(), relative);
+        out.push(pen, a, b, c);
+        pen = c;
+        handle = b;
+        continue;
       }
       default:
         i++;

@@ -8,33 +8,24 @@ import {
   type DecimalNumberOptions,
   type Point,
   type StyleOptions,
-  Arrow,
   BLACK,
-  Brace,
-  Circle,
   DL,
   DOWN,
   DR,
-  DashedLine,
   DecimalNumber,
-  Dot,
   FRAME_HEIGHT,
   FRAME_WIDTH,
   LEFT,
-  Line,
   MED_SMALL_BUFF,
   MathTex,
   Mobject,
   ORIGIN,
   PI,
-  Polygon,
   Polyline,
   RIGHT,
-  Rectangle,
   SMALL_BUFF,
   TAU,
   Tex,
-  Triangle,
   UP,
   UR,
   VGroup,
@@ -47,23 +38,30 @@ import {
   sub,
   wrap,
   wrong,
+  styled,
+  YELLOW,
+  PURE_YELLOW,
 } from "./engine.ts";
+import { BLUE, BLUE_D, BLUE_E, GREEN, GREEN_E, MAROON_B, DARK_GREY, LIGHT_GREY } from "./colors-palette.ts";
+import { Brace, type LabelConstructor } from "./braces.ts";
+import {
+  Arrow,
+  Circle,
+  DashedLine,
+  Dot,
+  Line,
+  Polygon,
+  Rectangle,
+  Triangle,
+  type TipShape,
+} from "./geometry.ts";
+import { type ParsableManimColor, invertColor, interpolateColor } from "./colors.ts";
+import { getSmoothCubicBezierHandlePoints } from "./utils.ts";
 import { insertCurves } from "./curves.ts";
 import { engine } from "./generated/aula.js";
 import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";
 import { VDict, type VDictMobject } from "./mobjects.ts";
 
-// Manim's colours that the defaults below use.
-const BLUE = "#58C4DD";
-const BLUE_D = "#29ABCA";
-const BLUE_E = "#236B8E";
-const GREEN = "#83C167";
-const GREEN_E = "#699C52";
-const MAROON_B = "#EC92AB";
-const MANIM_YELLOW = "#F7D96F";
-const PURE_YELLOW = "#FFFF00";
-const DARK_GREY = "#444444";
-const LIGHT_GREY = "#BBBBBB";
 
 // --- scales ------------------------------------------------------------------------------
 
@@ -136,8 +134,6 @@ function fullRange(r: Range): [number, number, number] {
   return [r[0], r[1], r[2] ?? 1];
 }
 
-/** A maker of labels from text: `m.MathTex` (the default), `m.Tex` or `m.Text`. */
-export type LabelConstructor = (text: string) => Mobject;
 
 /** The options of NumberLine (Manim's keyword arguments). */
 export interface NumberLineOptions {
@@ -168,6 +164,8 @@ export interface NumberLineOptions {
   labelConstructor?: LabelConstructor;
   /** The scale of the values (Manim `scaling`): `m.LinearBase()` (the default) or `m.LogBase()`. */
   scaling?: Scale;
+  /** The shape of the tip, such as `m.StealthTip` (default: a filled triangle). */
+  tipShape?: TipShape;
   lineToNumberBuff?: number;
   /** Manim's `decimal_number_config`: the options of the numbers. */
   decimalNumberConfig?: DecimalNumberOptions;
@@ -230,7 +228,7 @@ export class NumberLineMobject extends Mobject {
   get scaling(): Scale {
     return this.#s.scaling;
   }
-  get fontSize(): number {
+  override get fontSize(): number {
     return this.#s.fontSize;
   }
   get labelConstructor(): LabelConstructor {
@@ -385,7 +383,7 @@ export class NumberLineMobject extends Mobject {
           ? value
           : typeof value === "string" && labelConstructor === defaultLabel
             ? Tex(value)
-            : labelConstructor(String(value));
+            : labelConstructor(String(value), { fontSize });
       if (label.fontSize > 0) label.scale(fontSize / label.fontSize);
       labels.add(label.nextTo(this.numberToPoint(x), direction, { buff }));
     }
@@ -396,7 +394,7 @@ export class NumberLineMobject extends Mobject {
   }
   /** A label of text, a number or a mobject, made with the label constructor. */
   createLabelTex(label: string | number | Mobject): Mobject {
-    return label instanceof Mobject ? label : this.#s.labelConstructor(String(label));
+    return label instanceof Mobject ? label : this.#s.labelConstructor(String(label), {});
   }
 }
 
@@ -454,6 +452,14 @@ export function NumberLine(opts: NumberLineOptions = {}): NumberLineMobject {
     ...(opts.numbersToInclude === undefined ? {} : { numbersToInclude: Float64Array.from(opts.numbersToInclude) }),
   });
   const line = new NumberLineMobject(handle, settings);
+  if (opts.tipShape !== undefined && settings.includeTip) {
+    const old = line.tip;
+    if (old !== undefined) line.remove(old);
+    const tip = opts.tipShape({ length: opts.tipHeight ?? 0.35, width: opts.tipWidth ?? 0.35 });
+    tip.setColor(opts.color ?? WHITE);
+    tip.rotate(line.getAngle() - tip.tipAngle);
+    line.add(tip.shift(sub(line.getEnd(), tip.tipPoint)));
+  }
   if (includeNumbers && !plain) {
     if (scaling.customLabels && scaling.getCustomLabels !== undefined) {
       const ticks = line.getTickRange();
@@ -515,26 +521,13 @@ function curveThrough(point: (t: number) => Point, range: readonly [number, numb
   return Polyline(samples).setPointsSmoothly(samples);
 }
 
-function styled(mob: Mobject, opts: StyleOptions): Mobject {
-  if (opts.color !== undefined) mob.setColor(opts.color);
-  if (opts.strokeColor !== undefined || opts.strokeWidth !== undefined || opts.strokeOpacity !== undefined) {
-    mob.setStroke(opts.strokeColor, {
-      ...(opts.strokeWidth === undefined ? {} : { width: opts.strokeWidth }),
-      ...(opts.strokeOpacity === undefined ? {} : { opacity: opts.strokeOpacity }),
-    });
-  }
-  if (opts.fillColor !== undefined || opts.fillOpacity !== undefined) {
-    mob.setFill(opts.fillColor, { ...(opts.fillOpacity === undefined ? {} : { opacity: opts.fillOpacity }) });
-  }
-  return mob;
-}
 
 /** The options of CoordinateSystem (Manim's keyword arguments). */
 export interface CoordinateSystemOptions {
   xRange?: Range;
   yRange?: Range;
-  xLength?: number;
-  yLength?: number;
+  xLength?: number | undefined;
+  yLength?: number | undefined;
 }
 
 /** The common part of Axes and the planes: Manim's `CoordinateSystem`. */
@@ -675,8 +668,19 @@ export abstract class CoordinateSystem extends Mobject {
   }
   /** The graph of `function` (Manim `plot`): a smooth curve through samples, 10 for each step
    * of `xRange` (or every `xRange[2]` with a step). */
-  plot(fn: (x: number) => number, opts: StyleOptions & { xRange?: Range; useVectorized?: boolean } = {}): PlotMobject {
-    const { xRange: r, useVectorized: _, ...style } = opts;
+  plot(
+    fn: (x: number) => number,
+    opts: StyleOptions & {
+      xRange?: Range;
+      useVectorized?: boolean;
+      /** Colours along the graph by value: a list of colours spread over the range of the axis
+       * `colorscaleAxis`, or a list of `[color, pivot]`. */
+      colorscale?: readonly (ParsableManimColor | readonly [ParsableManimColor, number])[];
+      /** The axis of `colorscale`: 0 is x, 1 is y (the default). */
+      colorscaleAxis?: number;
+    } = {},
+  ): PlotMobject {
+    const { xRange: r, useVectorized: _, colorscale, colorscaleAxis = 1, ...style } = opts;
     const t: [number, number, number] = [...this.xRange];
     if (r !== undefined) {
       t[0] = r[0];
@@ -685,8 +689,46 @@ export abstract class CoordinateSystem extends Mobject {
     }
     if (r === undefined || r.length < 3) t[2] /= 10;
     const point = (x: number): Point => this.c2p(x, fn(x));
-    const curve = styled(curveThrough(point, t), { color: MANIM_YELLOW, ...style });
-    return new PlotMobject(raw(curve), fn, point, [t[0], t[1]]);
+    const curve = styled(curveThrough(point, t), style);
+    const graph = new PlotMobject(raw(curve), fn, point, [t[0], t[1]]);
+    if (colorscale !== undefined && colorscale.length > 0) this.#colorscale(graph, colorscale, colorscaleAxis, t);
+    return graph;
+  }
+  /** Manim's `colorscale` of `plot`: each curve of the graph, from one sample to the next,
+   * becomes a submobject in the colour of its first sample; the graph's own stroke is hidden. */
+  #colorscale(
+    graph: PlotMobject,
+    colorscale: readonly (ParsableManimColor | readonly [ParsableManimColor, number])[],
+    axis: number,
+    t: readonly [number, number, number],
+  ): void {
+    const pairs = colorscale.every((c) => Array.isArray(c) && c.length === 2 && typeof c[1] === "number");
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `pairs` checked the form
+    const pivoted = pairs ? (colorscale as readonly (readonly [ParsableManimColor, number])[]) : undefined;
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- without pairs, each item is a colour
+    const colors = pivoted?.map((p) => p[0]) ?? (colorscale as readonly ParsableManimColor[]);
+    const range = axis === 0 ? this.xRange : this.yRange;
+    const pivots =
+      pivoted?.map((p) => p[1]) ??
+      colors.map((_, i) => range[0] + ((range[1] - range[0]) * i) / Math.max(1, colors.length - 1));
+    const colorAt = (v: number): Color => {
+      const first = pivots[0] ?? 0;
+      if (v <= first) return interpolateColor(colors[0] ?? WHITE, colors[0] ?? WHITE, 0);
+      const i = pivots.findIndex((p) => p > v);
+      if (i < 0) return interpolateColor(colors.at(-1) ?? WHITE, colors.at(-1) ?? WHITE, 0);
+      const [p0, p1] = [pivots[i - 1] ?? first, pivots[i] ?? first];
+      return interpolateColor(colors[i - 1] ?? WHITE, colors[i] ?? WHITE, Math.min((v - p0) / (p1 - p0), 1));
+    };
+    const xs = [...arange(t[0], t[1], t[2]), t[1]];
+    const points = graph.getPoints();
+    const width = graph.getStrokeWidth();
+    for (let i = 0; i + 3 < points.length; i += 4) {
+      const x = xs[i / 4] ?? t[1];
+      const value = axis === 0 ? x : graph.underlyingFunction(x);
+      const piece = Polyline(ORIGIN, ORIGIN).setPoints(points.slice(i, i + 4));
+      graph.add(piece.setStroke(colorAt(value), { width }));
+    }
+    graph.setStroke({ opacity: 0 }).submobjects.forEach((p) => p.setStroke({ opacity: 1 }));
   }
   /** The curve where `func(x, y)` is 0 (Manim `plot_implicit_curve`), by marching squares on
    * a grid of about `maxQuads` cells. */
@@ -703,7 +745,7 @@ export abstract class CoordinateSystem extends Mobject {
       const pts = path.map(([x, y]) => this.c2p(x, y));
       return Polyline(pts);
     });
-    return styled(VGroup(parts), { color: MANIM_YELLOW, ...style });
+    return styled(VGroup(parts), style);
   }
   /** The curve of `function(t)` = `[x, y]` in coordinates (Manim `plot_parametric_curve`). */
   plotParametricCurve(
@@ -715,14 +757,14 @@ export abstract class CoordinateSystem extends Mobject {
       const [x, y] = fn(t);
       return this.c2p(x, y);
     };
-    return styled(curveThrough(point, fullRange(tRange)), { color: MANIM_YELLOW, ...style });
+    return styled(curveThrough(point, fullRange(tRange)), style);
   }
   /** The curve of `rFunc(theta)` in polar coordinates (Manim `plot_polar_graph`). */
   plotPolarGraph(rFunc: (theta: number) => number, opts: StyleOptions & { thetaRange?: Range } = {}): Mobject {
     const { thetaRange = [0, TAU, 0.01], ...style } = opts;
     const range = fullRange(thetaRange);
     if (thetaRange.length < 3) range[2] = 0.01;
-    return styled(curveThrough((th) => this.pr2pt(rFunc(th), th), range), { color: MANIM_YELLOW, ...style });
+    return styled(curveThrough((th) => this.pr2pt(rFunc(th), th), range), style);
   }
   /** The point of `graph` at `x` (Manim `input_to_graph_point`). */
   inputToGraphPoint(x: number, graph: Mobject): Point {
@@ -992,10 +1034,6 @@ function isLabelDict(
   return v !== undefined && !Array.isArray(v);
 }
 
-function invertColor(c: Color): Color {
-  const n = Number.parseInt(c.slice(1, 7), 16);
-  return `#${(0xffffff - n).toString(16).padStart(6, "0").toUpperCase()}`;
-}
 
 /** The segments where `f` is 0 on a `side` × `side` grid (marching squares). */
 function marchingSquares(
@@ -1206,6 +1244,8 @@ function halved(s: LineStyle): LineStyle {
 
 /** The options of NumberPlane (Manim's keyword arguments) with those of Axes. */
 export interface NumberPlaneOptions extends AxesOptions {
+  /** True (the default): `applyFunction` makes the lines smooth after it maps them. */
+  makeSmoothAfterApplyingFunctions?: boolean;
   backgroundLineStyle?: LineStyle;
   fadedLineStyle?: LineStyle;
   fadedLineRatio?: number;
@@ -1222,18 +1262,53 @@ export class NumberPlaneMobject extends AxesMobject {
   get fadedLines(): Mobject {
     return this.submobjects[0] ?? VGroup();
   }
+  /** True (the default): `applyFunction` makes the lines smooth curves after it maps them
+   * (Manim `make_smooth_after_applying_functions`). */
+  makeSmoothAfterApplyingFunctions = true;
+  override applyFunction(...args: Parameters<Mobject["applyFunction"]>): this {
+    super.applyFunction(...args);
+    if (this.makeSmoothAfterApplyingFunctions) makeSmooth(this);
+    return this;
+  }
   override copy(): NumberPlaneMobject {
     const handle = raw(this).copy();
-    return new NumberPlaneMobject(handle, copiedAxes(this, handle), this);
+    const c = new NumberPlaneMobject(handle, copiedAxes(this, handle), this);
+    c.makeSmoothAfterApplyingFunctions = this.makeSmoothAfterApplyingFunctions;
+    return c;
   }
-  /** An arrow from the origin to the coordinates (Manim `get_vector`). */
-  getVector(coords: readonly [number, number], opts: Parameters<typeof Arrow>[2] = {}): Mobject {
+  /** An arrow from the origin to the coordinates (Manim `get_vector`). With no coordinates, the
+   * vector of the own path, as on every Mobject. */
+  override getVector(): Point;
+  override getVector(coords: readonly [number, number], opts?: Parameters<typeof Arrow>[2]): Mobject;
+  override getVector(coords?: readonly [number, number], opts: Parameters<typeof Arrow>[2] = {}): Point | Mobject {
+    if (coords === undefined) return super.getVector();
     return Arrow(this.c2p(0, 0), this.c2p(coords[0], coords[1]), { ...opts, buff: 0 });
   }
   /** Splits the curves of each part to at least `numInsertedCurves`, so that a function bends
    * the lines smoothly (Manim `prepare_for_nonlinear_transform`). */
   prepareForNonlinearTransform(numInsertedCurves = 50): this {
     return prepareForNonlinear(this, numInsertedCurves);
+  }
+}
+
+/** Makes each path of `mob`'s family a smooth curve through its anchors, subpath by subpath
+ * (Manim `make_smooth`). */
+function makeSmooth(mob: Mobject): void {
+  for (const part of mob.getFamily()) {
+    const points = part.getPoints();
+    const paths: Point[][] = [];
+    for (let i = 0; i + 3 < points.length; i += 4) {
+      const [a, , , b] = [points[i] ?? ORIGIN, 0, 0, points[i + 3] ?? ORIGIN];
+      const last = paths.at(-1);
+      const end = last?.at(-1);
+      if (last !== undefined && end !== undefined && Math.hypot(end[0] - a[0], end[1] - a[1]) < 1e-9) last.push(b);
+      else paths.push([a, b]);
+    }
+    const smooth = paths.flatMap((anchors) => {
+      const [h1, h2] = getSmoothCubicBezierHandlePoints(anchors);
+      return h1.flatMap((h, i): Point[] => [anchors[i] ?? ORIGIN, h, h2[i] ?? h, anchors[i + 1] ?? ORIGIN]);
+    });
+    if (smooth.length > 0) part.setPoints(smooth);
   }
 }
 
@@ -1279,7 +1354,7 @@ function withLines(axes: [NumberLineMobject, NumberLineMobject], lines: [Mobject
 
 /** Manim's `NumberPlane(opts)`: the frame's grid by default, blue background lines every step. */
 export function NumberPlane(opts: NumberPlaneOptions = {}): NumberPlaneMobject {
-  const { backgroundLineStyle = {}, fadedLineStyle, fadedLineRatio = 1, ...axesOptions } = opts;
+  const { backgroundLineStyle = {}, fadedLineStyle, fadedLineRatio = 1, makeSmoothAfterApplyingFunctions = true, ...axesOptions } = opts;
   const o: AxesOptions = {
     xRange: [-FRAME_WIDTH / 2, FRAME_WIDTH / 2, 1],
     yRange: [-FRAME_HEIGHT / 2, FRAME_HEIGHT / 2, 1],
@@ -1301,7 +1376,9 @@ export function NumberPlane(opts: NumberPlaneOptions = {}): NumberPlaneMobject {
   const yLines = parallelLines(y, x, x.xRange[2], fadedLineRatio);
   const bg: LineStyle = { strokeColor: BLUE_D, strokeWidth: 2, strokeOpacity: 1, ...backgroundLineStyle };
   const handle = withLines(axes, [[...xLines[0], ...yLines[0]], [...xLines[1], ...yLines[1]]], bg, fadedLineStyle);
-  return centred(new NumberPlaneMobject(handle, axes, o));
+  const plane = new NumberPlaneMobject(handle, axes, o);
+  plane.makeSmoothAfterApplyingFunctions = makeSmoothAfterApplyingFunctions;
+  return centred(plane);
 }
 
 /** Manim's `ComplexPlane`: a NumberPlane whose points are complex numbers `[re, im]`. */
@@ -1342,12 +1419,29 @@ export class ComplexPlaneMobject extends NumberPlaneMobject {
     return labels;
   }
   /** Adds `getCoordinateLabels(...numbers)` (Manim `add_coordinates`). */
-  override addCoordinates(...numbers: (number | readonly [number, number] | DecimalNumberOptions | undefined)[]): this {
-    return this.add(this.getCoordinateLabels(...numbers.filter((n) => n !== undefined)));
+  override addCoordinates(
+    ...numbers: (
+      | number
+      | readonly number[]
+      | Readonly<Record<number, string | number | Mobject>>
+      | DecimalNumberOptions
+      | undefined
+    )[]
+  ): this {
+    const parts = numbers.flatMap((n): (number | readonly [number, number] | DecimalNumberOptions)[] => {
+      if (n === undefined) return [];
+      if (typeof n === "number") return [n];
+      if (Array.isArray(n)) return [[n[0] ?? 0, n[1] ?? 0]];
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an object that is not an array is the options
+      return [n as DecimalNumberOptions];
+    });
+    return this.add(this.getCoordinateLabels(...parts));
   }
   override copy(): ComplexPlaneMobject {
     const handle = raw(this).copy();
-    return new ComplexPlaneMobject(handle, copiedAxes(this, handle), this);
+    const c = new ComplexPlaneMobject(handle, copiedAxes(this, handle), this);
+    c.makeSmoothAfterApplyingFunctions = this.makeSmoothAfterApplyingFunctions;
+    return c;
   }
 }
 
@@ -1355,7 +1449,9 @@ export class ComplexPlaneMobject extends NumberPlaneMobject {
 export function ComplexPlane(opts: NumberPlaneOptions = {}): ComplexPlaneMobject {
   const plane = NumberPlane(opts);
   const handle = raw(plane).copy();
-  return new ComplexPlaneMobject(handle, copiedAxes(plane, handle), plane);
+  const c = new ComplexPlaneMobject(handle, copiedAxes(plane, handle), plane);
+  c.makeSmoothAfterApplyingFunctions = plane.makeSmoothAfterApplyingFunctions;
+  return c;
 }
 
 /** The units of the azimuth labels of a PolarPlane. */
@@ -1363,6 +1459,8 @@ export type AzimuthUnits = "PI radians" | "TAU radians" | "degrees" | "gradians"
 
 /** The options of PolarPlane (Manim's keyword arguments). */
 export interface PolarPlaneOptions extends Omit<AxesOptions, "xRange" | "yRange" | "xLength" | "yLength"> {
+  /** True (the default): `applyFunction` makes the lines smooth after it maps them. */
+  makeSmoothAfterApplyingFunctions?: boolean;
   radiusMax?: number;
   /** The width and height; by default 2 units for each unit of radius. */
   size?: number;
@@ -1401,12 +1499,26 @@ export class PolarPlaneMobject extends AxesMobject {
     super(handle, axes, opts);
     this.#p = polar;
   }
+  /** True (the default): `applyFunction` makes the lines smooth curves after it maps them
+   * (Manim `make_smooth_after_applying_functions`). */
+  makeSmoothAfterApplyingFunctions = true;
+  override applyFunction(...args: Parameters<Mobject["applyFunction"]>): this {
+    super.applyFunction(...args);
+    if (this.makeSmoothAfterApplyingFunctions) makeSmooth(this);
+    return this;
+  }
   override copy(): PolarPlaneMobject {
     const handle = raw(this).copy();
-    return new PolarPlaneMobject(handle, copiedAxes(this, handle), this, this.#p);
+    const c = new PolarPlaneMobject(handle, copiedAxes(this, handle), this, this.#p);
+    c.makeSmoothAfterApplyingFunctions = this.makeSmoothAfterApplyingFunctions;
+    return c;
   }
-  /** An arrow from the origin to the coordinates (Manim `get_vector`). */
-  getVector(coords: readonly [number, number], opts: Parameters<typeof Arrow>[2] = {}): Mobject {
+  /** An arrow from the origin to the coordinates (Manim `get_vector`). With no coordinates, the
+   * vector of the own path, as on every Mobject. */
+  override getVector(): Point;
+  override getVector(coords: readonly [number, number], opts?: Parameters<typeof Arrow>[2]): Mobject;
+  override getVector(coords?: readonly [number, number], opts: Parameters<typeof Arrow>[2] = {}): Point | Mobject {
+    if (coords === undefined) return super.getVector();
     return Arrow(this.c2p(0, 0), this.c2p(coords[0], coords[1]), { ...opts, buff: 0 });
   }
   prepareForNonlinearTransform(numInsertedCurves = 50): this {
@@ -1461,9 +1573,9 @@ export class PolarPlaneMobject extends AxesMobject {
     return all;
   }
   /** Adds `getCoordinateLabels(rValues, aValues)` (Manim `add_coordinates`). */
-  override addCoordinates(...values: (readonly number[] | Readonly<Record<number, string | number | Mobject>> | undefined)[]): this {
-    const [r, a] = values;
-    return this.add(this.getCoordinateLabels(Array.isArray(r) ? r : undefined, Array.isArray(a) ? a : undefined));
+  /** Adds the labels of `getCoordinateLabels(rValues, aValues)` (Manim `add_coordinates`). */
+  override addCoordinates(rValues?: readonly number[], aValues?: readonly number[]): this {
+    return this.add(this.getCoordinateLabels(rValues, aValues));
   }
 }
 
@@ -1487,6 +1599,7 @@ export function PolarPlane(opts: PolarPlaneOptions = {}): PolarPlaneMobject {
     backgroundLineStyle = {},
     fadedLineStyle,
     fadedLineRatio = 1,
+    makeSmoothAfterApplyingFunctions = true,
     ...axesOptions
   } = opts;
   const steps: Record<string, number> = { "PI radians": 20, "TAU radians": 20, degrees: 36, gradians: 40, null: 1 };
@@ -1534,7 +1647,9 @@ export function PolarPlane(opts: PolarPlaneOptions = {}): PolarPlaneMobject {
     azimuthLabelBuff,
     azimuthLabelFontSize,
   };
-  return centred(new PolarPlaneMobject(handle, axes, o, settings));
+  const plane = new PolarPlaneMobject(handle, axes, o, settings);
+  plane.makeSmoothAfterApplyingFunctions = makeSmoothAfterApplyingFunctions;
+  return centred(plane);
 }
 
 // --- charts ----------------------------------------------------------------------------------
@@ -1567,7 +1682,7 @@ export class BarChartMobject extends AxesMobject {
     return VGroup(
       this.bars.submobjects.map((bar, i) => {
         const value = this.values[i] ?? 0;
-        const label = labelConstructor(String(value)).setColor(color ?? bar.getFillColor());
+        const label = labelConstructor(String(value), { fontSize }).setColor(color ?? bar.getFillColor());
         if (label.fontSize > 0) label.scale(fontSize / label.fontSize);
         return label.nextTo(bar, value >= 0 ? UP : DOWN, { buff });
       }),
@@ -1657,7 +1772,7 @@ export function BarChart(values: readonly number[], opts: BarChartOptions = {}):
   if (barNames !== undefined) {
     const x = chart.xAxis;
     const labels = barNames.map((name, i) => {
-      const label = x.labelConstructor(name);
+      const label = x.labelConstructor(name, { fontSize: x.fontSize });
       if (label.fontSize > 0) label.scale(x.fontSize / label.fontSize);
       return label.nextTo(x.numberToPoint(i + 0.5), (values[i] ?? 0) < 0 ? UP : DOWN, { buff: x.lineToNumberBuff });
     });
@@ -1715,7 +1830,7 @@ export class SampleSpaceMobject extends Mobject {
   getHorizontalDivision(pList: number | readonly number[], colors: readonly Color[] = [GREEN_E, BLUE_E], vect: Point = DOWN): Mobject {
     return this.getDivisionAlongDimension(pList, 1, colors, vect);
   }
-  getVerticalDivision(pList: number | readonly number[], colors: readonly Color[] = [MAROON_B, MANIM_YELLOW], vect: Point = RIGHT): Mobject {
+  getVerticalDivision(pList: number | readonly number[], colors: readonly Color[] = [MAROON_B, YELLOW], vect: Point = RIGHT): Mobject {
     return this.getDivisionAlongDimension(pList, 0, colors, vect);
   }
   divideHorizontally(pList: number | readonly number[], colors?: readonly Color[], vect?: Point): this {

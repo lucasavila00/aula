@@ -406,3 +406,6 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 | `ManimColorDType` | The NumPy type of a colour. aula has no NumPy. |
 | `ManimColor.gradient` | Manim CE raises `NotImplementedError`. Use `m.colorGradient`. |
 | `binarySearch(function)` | `function` is a JavaScript keyword. The first parameter of `m.binarySearch` is `f`. |
+| `CoordinateSystem(dimension)`, `CoordinateSystem.getZAxis`, `CoordinateSystem.plotSurface`, `Axes.plotLineGraph(zValues)`, `NumberLine.rotateAboutZero(axis)`, `NumberLine.rotateAboutNumber(axis)`, `ArrowVectorField(zRange)`, `ArrowVectorField(threeDimensions)`, `StreamLines(zRange)`, `StreamLines(threeDimensions)` | 3D: a z axis, a surface, or a rotation about an axis that is not the z axis. |
+| `VectorField.getColoredBackgroundImage` | Images. aula has no picture object yet. |
+| `StreamLines.startAnimation(lineAnimationClass)` | The flow of the stream lines is always a passing flash of `timeWidth`. aula animations are not classes that the flow can interpolate. |

@@ -1224,7 +1224,7 @@ function hexOf(c: Color): [number, number, number] {
 }
 
 /** Manim's `color_gradient`: `n` colours spread evenly over `colors`. */
-function gradientColors(colors: readonly Color[], n: number): Color[] {
+export function gradientColors(colors: readonly Color[], n: number): Color[] {
   if (colors.length === 0) return [];
   if (colors.length === 1 || n <= 1) return Array.from({ length: n }, () => colors[0] ?? WHITE);
   return Array.from({ length: n }, (_, i) => {

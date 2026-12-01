@@ -2,7 +2,7 @@
 // Manim-style API, like Vitest's `vi`. Classes, animations, constants, rate functions, vector
 // helpers, the scene of a move (`m.Scene`), and the types (`m.Mobject`,
 // `m.Point`, …).
-export type { Color, Location, Point, Theme } from "./engine.ts";
+export type { Color, Location, Theme } from "./engine.ts";
 export type {
   AnimationBuilder,
   AnimationOptions,
@@ -278,3 +278,6 @@ export * from "./tables.ts";
 export * from "./text-layouts.ts";
 export * from "./graphing.ts";
 export * from "./graph.ts";
+export * from "./pointcloud.ts";
+export * from "./vector-field.ts";
+export * from "./logo.ts";

@@ -6,9 +6,6 @@ import {
   type Point,
   type StyleOptions,
   BLACK,
-  Circle,
-  Dot,
-  Line,
   MathTex,
   Mobject,
   ORIGIN,
@@ -21,6 +18,7 @@ import {
   sub,
   wrong,
 } from "./engine.ts";
+import { Circle, Dot, Line } from "./geometry.ts";
 import { engine } from "./generated/aula.js";
 import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";
 
@@ -353,7 +351,7 @@ function tree(vs: readonly Vertex[], es: readonly Edge[], scale: number, root: V
       const y = o * stack.length;
       if (cp.length === 0) pos.set(p, [obstruction.get(y) ?? 0, y]);
       else {
-        let x = cp.reduce((a, c) => a + (pos.get(c)?.[0] ?? 0), 0) / cp.length;
+        let x = cp.reduce<number>((a, c) => a + (pos.get(c)?.[0] ?? 0), 0) / cp.length;
         pos.set(p, [x, y]);
         const ox = obstruction.get(y) ?? 0;
         if (x < ox) {
@@ -591,5 +589,3 @@ export function DiGraph(vertices: readonly Vertex[], edges: readonly Edge[], opt
   return new GraphMobject(engine.vGroup([])).init(vertices, edges, opts, true);
 }
 
-export type { RawMobject as _RawMobject };
-export { Circle as _Circle, WHITE as _WHITE, raw as _raw };
