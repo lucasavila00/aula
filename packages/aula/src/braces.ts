@@ -112,7 +112,7 @@ export class BraceMobject extends Mobject {
     return this.getPoints()[this.#tip] ?? this.getCenter();
   }
   /** The unit vector from the centre to the tip (Manim `get_direction`). */
-  getDirection(): Point {
+  override getDirection(): Point {
     const v = sub(this.getTip(), this.getCenter());
     const n = norm(v);
     return n === 0 ? DOWN : mul(v, 1 / n);
