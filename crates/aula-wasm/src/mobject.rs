@@ -169,7 +169,9 @@ pub(crate) fn arrow_options(l: &str, o: ArrowOptions) -> Result<ArrowOpts, Diagn
 
 /// Directions, frame size and the engine's colours.
 pub(crate) fn constants() -> EngineConstants {
-    use aula_core::{DL, DOWN, DR, FRAME_HEIGHT, FRAME_WIDTH, LEFT, ORIGIN, RIGHT, UL, UP, UR};
+    use aula_core::{
+        DL, DOWN, DR, FRAME_HEIGHT, FRAME_WIDTH, LEFT, ORIGIN, PIXEL_WIDTH, RIGHT, UL, UP, UR,
+    };
     EngineConstants {
         origin: point(ORIGIN),
         up: point(UP),
@@ -182,6 +184,7 @@ pub(crate) fn constants() -> EngineConstants {
         dr: point(DR),
         frame_width: FRAME_WIDTH,
         frame_height: FRAME_HEIGHT,
+        pixel_width: PIXEL_WIDTH,
         white: hex(WHITE),
         black: hex(BLACK),
         yellow: hex(YELLOW),

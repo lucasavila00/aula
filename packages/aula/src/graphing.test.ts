@@ -281,6 +281,14 @@ test("StreamLines: lines, flow and its end", () => {
   );
 });
 
+// Manim's camera draws each point as a square of `strokeWidth` pixels of the frame: 4 of the 854
+// pixels of the width for a default `Point` (#319).
+test("a Point is a square of its stroke width in pixels", () => {
+  const point = m.Point([1, 0], { color: m.WHITE });
+  expect(r((point.width * 854) / m.FRAME_WIDTH)).toBe(4);
+  expect(r((point.height * 854) / m.FRAME_WIDTH)).toBe(4);
+});
+
 test("point clouds: points, colours and Point", () => {
   const cloud = m.PMobject({ strokeWidth: 4 }).addPoints(
     [

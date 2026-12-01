@@ -4,40 +4,129 @@
 //! [`Player::png`] renders any single frame directly, as a PNG file. CPU rendering is the reference:
 //! the same file renders the same pixels on every run.
 
+use i_overlay::core::fill_rule::FillRule;
+use i_overlay::float::simplify::SimplifyShape;
 use velato::model::fixed;
 use velato::{Composition, RenderSink, Renderer};
-use vello_cpu::kurbo::{self, Affine, BezPath, Shape, StrokeOpts};
+use vello_cpu::kurbo::{self, Affine, BezPath, PathEl, Point, QuadBez, Shape, StrokeOpts};
 use vello_cpu::peniko::{BlendMode, Brush, Fill};
 use vello_cpu::{Pixmap, RenderContext, Resources};
 
-/// How far the straight lines that replace a curve may leave it, in pixels. vello_cpu
-/// flattens at 0.25 px, which moves curved edges by up to a quarter pixel (64 levels of
-/// grey at an edge); Cairo, which draws Manim's frames, flattens at 0.1 px or closer.
-const TOLERANCE: f64 = 0.025;
+/// How far a chord may leave its curve, in pixels: Cairo's default tolerance, which Manim's
+/// camera keeps.
+const CHORD: f64 = 0.1;
+
+/// How far the lines of round joins and caps may leave their arcs, in pixels.
+const ARC: f64 = 0.025;
 
 /// Draws velato's output into a vello_cpu context.
 struct Sink<'a>(&'a mut RenderContext);
 
-/// [`TOLERANCE`] in the units that `transform` maps to pixels.
-fn local(transform: Affine) -> f64 {
-    TOLERANCE / transform.determinant().abs().sqrt().max(1e-9)
+/// Pixels per unit of `transform`.
+fn scale(transform: Affine) -> f64 {
+    transform.determinant().abs().sqrt().max(1e-9)
 }
 
-/// `shape` as straight lines, within [`TOLERANCE`] pixels once `transform` maps it.
-/// vello_cpu then draws the lines as they are.
-fn lines(shape: &impl Shape, transform: Affine) -> BezPath {
-    let tolerance = local(transform);
+/// The largest distance (squared) of the handles `b` and `c` from the chord `a`–`d`
+/// (`_cairo_spline_error_squared`).
+fn chord_error(a: Point, b: Point, c: Point, d: Point) -> f64 {
+    let chord = d - a;
+    let v = chord.hypot2();
+    let off = |p: Point| {
+        let q = p - a;
+        let u = q.dot(chord);
+        let r = if v == 0.0 || u <= 0.0 {
+            q
+        } else if u >= v {
+            q - chord
+        } else {
+            q - chord * (u / v)
+        };
+        r.hypot2()
+    };
+    off(b).max(off(c))
+}
+
+/// Cairo's decomposition of a cubic (`_cairo_spline_decompose`): halve it until both
+/// handles are within the tolerance of the chord, and add the chords to `out`.
+fn split(a: Point, b: Point, c: Point, d: Point, tolerance2: f64, depth: u32, out: &mut BezPath) {
+    let error = chord_error(a, b, c, d);
+    if depth == 0 || error.is_nan() || error < tolerance2 {
+        out.line_to(d);
+        return;
+    }
+    let (ab, bc, cd) = (a.midpoint(b), b.midpoint(c), c.midpoint(d));
+    let (abc, bcd) = (ab.midpoint(bc), bc.midpoint(cd));
+    let m = abc.midpoint(bcd);
+    split(a, ab, abc, m, tolerance2, depth - 1, out);
+    split(m, bcd, cd, d, tolerance2, depth - 1, out);
+}
+
+/// `shape` with its curves as the chords that Cairo draws in their place, within [`CHORD`]
+/// pixels once `transform` maps it. vello_cpu would flatten them at 0.25 px.
+fn chords(shape: &impl Shape, transform: Affine) -> BezPath {
+    let tolerance = CHORD / scale(transform);
+    let tolerance2 = tolerance * tolerance;
     let mut out = BezPath::new();
-    kurbo::flatten(shape.path_elements(tolerance), tolerance, |el| out.push(el));
+    let (mut start, mut last) = (Point::ZERO, Point::ZERO);
+    for el in shape.path_elements(tolerance) {
+        match el {
+            PathEl::MoveTo(p) => {
+                out.move_to(p);
+                (start, last) = (p, p);
+            }
+            PathEl::LineTo(p) => {
+                out.line_to(p);
+                last = p;
+            }
+            PathEl::QuadTo(q, p) => {
+                let c = QuadBez::new(last, q, p).raise();
+                split(c.p0, c.p1, c.p2, c.p3, tolerance2, 24, &mut out);
+                last = p;
+            }
+            PathEl::CurveTo(b, c, p) => {
+                split(last, b, c, p, tolerance2, 24, &mut out);
+                last = p;
+            }
+            PathEl::ClosePath => {
+                out.close_path();
+                last = start;
+            }
+        }
+    }
     out
 }
 
-/// The outline of `shape` stroked with `stroke`, as straight lines. vello_cpu expands
-/// strokes at its 0.25 px tolerance, so the renderer expands them itself.
+/// The outline of `shape` stroked with `stroke`, as straight lines that do not overlap.
+///
+/// The stroke follows Cairo's chords. Where the outline crosses itself (the inner side of
+/// a join), vello_cpu would add the coverage of both layers and draw the pixels too bright,
+/// so the outline is first merged into one shape with the non-zero rule, as Cairo fills it.
 fn outline(shape: &impl Shape, stroke: &fixed::Stroke, transform: Affine) -> BezPath {
-    let tolerance = local(transform);
-    let path = shape.path_elements(tolerance);
-    lines(&kurbo::stroke(path, stroke, &StrokeOpts::default(), tolerance), transform)
+    let tolerance = ARC / scale(transform);
+    let path = chords(shape, transform);
+    let expanded = kurbo::stroke(path.iter(), stroke, &StrokeOpts::default(), tolerance);
+    let mut contours: Vec<Vec<[f64; 2]>> = Vec::new();
+    kurbo::flatten(expanded.iter(), tolerance, |el| match el {
+        PathEl::MoveTo(p) => contours.push(vec![[p.x, p.y]]),
+        PathEl::LineTo(p) => {
+            if let Some(c) = contours.last_mut() {
+                c.push([p.x, p.y]);
+            }
+        }
+        _ => {}
+    });
+    let mut out = BezPath::new();
+    for shape in contours.simplify_shape(FillRule::NonZero) {
+        for contour in shape {
+            let mut points = contour.iter().map(|p| Point::new(p[0], p[1]));
+            let Some(first) = points.next() else { continue };
+            out.move_to(first);
+            points.for_each(|p| out.line_to(p));
+            out.close_path();
+        }
+    }
+    out
 }
 
 impl RenderSink for Sink<'_> {
@@ -49,13 +138,13 @@ impl RenderSink for Sink<'_> {
         shape: &impl Shape,
     ) {
         self.0.set_transform(transform);
-        let clip = lines(shape, transform);
+        let clip = chords(shape, transform);
         self.0.push_layer(Some(&clip), Some(blend.into()), Some(alpha), None, None);
     }
 
     fn push_clip_layer(&mut self, transform: Affine, shape: &impl Shape) {
         self.0.set_transform(transform);
-        self.0.push_clip_layer(&lines(shape, transform));
+        self.0.push_clip_layer(&chords(shape, transform));
     }
 
     fn pop_layer(&mut self) {
@@ -76,7 +165,7 @@ impl RenderSink for Sink<'_> {
         self.0.set_fill_rule(Fill::NonZero);
         let path = match stroke {
             Some(stroke) => outline(shape, stroke, transform),
-            None => lines(shape, transform),
+            None => chords(shape, transform),
         };
         self.0.fill_path(&path);
     }

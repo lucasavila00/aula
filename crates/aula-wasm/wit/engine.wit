@@ -458,6 +458,8 @@ interface engine {
     origin: point, up: point, down: point, left: point, right: point,
     ul: point, ur: point, dl: point, dr: point,
     frame-width: f64, frame-height: f64,
+    /// The width of a frame in pixels.
+    pixel-width: u32,
     white: color, black: color, yellow: color,
   }
   constants: func() -> engine-constants;

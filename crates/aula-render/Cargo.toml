@@ -12,6 +12,7 @@ crate-type = ["rlib"]
 
 [dependencies]
 aula-core.workspace = true
+i_overlay = { version = "9.2", default-features = false }
 velato = { version = "0.12", default-features = false }
 vello_cpu = { version = "0.4", default-features = false, features = ["std", "png", "u8_pipeline"] }
 wit-bindgen = "0.46"
