@@ -60,6 +60,7 @@ The storyboard is the `metaphor` of each chapter, the `storyboard` header of the
     - motion that shows no change of state: flashes, circles around an object, decorative indications;
     - quote boxes, crossed-out claims, question marks as content;
     - a prop that has meaning only with the narration: knobs, gauges, levers, stamps, glowing highlights. [check: these words in a note]
+13. **Nothing hides from the checks.** Draw each text that a viewer can read as a text object (`m.Text`, `m.Tex`, `m.MathTex`, `m.Code`). Draw each dashed outline with the dashed objects of `m` (`m.DashedVMobject`, `m.DashedLine`). Do not draw them as copies of letter shapes, as rows of short lines, or in a different way that the checks cannot see. When `aula check` gives a finding, correct the picture. Do not change how you draw the object to remove the finding. To explain a rule, do not break it on screen: show a correct case, show the limit of the rule as a diagram, or use a plain shape in the place of the text.
 
 ## Priorities
 
