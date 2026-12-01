@@ -4171,10 +4171,7 @@ export function readRows(
   const { text, problems } = textOf(chapter, rows, theme, slot);
   return {
     text,
-    diagnostics: [
-      ...problems,
-      ...findings(rows, text, slot.number, slot.count),
-    ],
+    diagnostics: [...problems, ...findings(rows, text, slot.number, slot.count)],
   };
 }
 
