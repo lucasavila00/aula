@@ -14,6 +14,7 @@ import type {
   Rate as RawRate,
   RateName,
   Chapter as RawChapter,
+  Narration,
   Screen,
   Theme,
   Tracker as RawTracker,
@@ -4209,8 +4210,8 @@ export function readRows(
 
 /** How a chapter is drawn against a narration. */
 export interface Drawing {
-  /** The narration meta (JSON text). */
-  metaJson: string;
+  /** The narration. */
+  narration: Narration;
   /** The name of the Lottie animation. */
   name: string;
   fps: number;
@@ -4246,7 +4247,7 @@ export function drawRows(chapter: ChapterDefinition, theme: Theme, slot: Chapter
   const rows = rowsOf(chapter);
   const { text } = textOf(chapter, rows, theme, slot);
   const handle = engine.Chapter.render(
-    drawing.metaJson,
+    drawing.narration,
     theme,
     slot.number,
     drawing.name,
@@ -4271,7 +4272,7 @@ export function drawRows(chapter: ChapterDefinition, theme: Theme, slot: Chapter
 /** Draws chapter 0: the title card while the title is spoken. */
 export function drawTitle(theme: Theme, drawing: Drawing): ChapterRun {
   const handle = engine.Chapter.render(
-    drawing.metaJson,
+    drawing.narration,
     theme,
     0,
     drawing.name,

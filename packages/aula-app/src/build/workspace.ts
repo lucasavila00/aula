@@ -12,14 +12,13 @@ import {
   type ChapterText,
   type Diagnostic,
   estimateNarration,
+  type Narration,
   narrationScript,
   renderDiagnostic,
 } from "@beff/aula/text";
 import type { FilesLike } from "../capabilities.ts";
-import { Parsers } from "../parsers.ts";
 import { bundle, type Bundle, type Esbuild, type ImportMap, projectModules } from "@beff/aula-cli/src/bundle.ts";
 import { mapStack } from "./callsites.ts";
-import type { ChapterMeta, Estimate } from "./narration.ts";
 
 /** Loads a bundle as a module: its exports, and the URL its stack frames carry (whose source
  * map callsites.ts then knows). */
@@ -35,11 +34,11 @@ export interface LocalProject {
   chapters: number;
   /** The narration script and its estimate, both from the engine, from the chapters' texts; a
    * Left has the diagnostics' text. */
-  script(): Either<string, { script: NarrationScript; estimate: Estimate }>;
+  script(): Either<string, { script: NarrationScript; estimate: Narration }>;
   /** The Lottie JSON of chapter `index` against the narration of the first cues of that chapter
    * alone (a partial render: the chapter is drawn up to the narrated end); a Left has the
    * diagnostics' text. */
-  render(index: number, meta: ChapterMeta): Either<string, string>;
+  render(index: number, meta: Narration): Either<string, string>;
 }
 
 /** How the browser names stack frames: the bundles' frames map back to the workspace's files
@@ -111,12 +110,12 @@ function localProject(definition: Engine.ProjectDefinition): LocalProject {
         if (run.value === undefined) return { _tag: "Left", left: texts(run.diagnostics) };
         chapters.push(run.value);
       }
-      const estimate = Parsers.Estimate.parse(JSON.parse(estimateNarration(definition.title, chapters)));
+      const estimate = estimateNarration(definition.title, chapters);
       return { _tag: "Right", right: { script: { cues: narrationScript(definition.title, chapters) }, estimate } };
     },
     render: (index, meta) => {
-      const metaJson = JSON.stringify(chapterMeta(meta, index, count));
-      const run = Engine.renderChapter(definition, index, { host: HOST, metaJson, partial: true });
+      const narration = chapterMeta(meta, index, count);
+      const run = Engine.renderChapter(definition, index, { host: HOST, narration, partial: true });
       if (!run.ok || run.value === undefined) return { _tag: "Left", left: texts(run.diagnostics) };
       return { _tag: "Right", right: run.value.lottie };
     },

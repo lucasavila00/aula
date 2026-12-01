@@ -4,12 +4,12 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { defineProject, defineChapter } from "@beff/aula";
 import * as engine from "@beff/aula/text";
-import type { ChapterText } from "@beff/aula/text";
+import type { ChapterText, Narration } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
 import type { EngineCapability } from "./capabilities.ts";
 import { subtitles } from "./media.ts";
-import { cueWindow, parseNarration } from "./narration.ts";
+import { cueWindow } from "./narration.ts";
 import { Problems } from "./problems.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { header, projectOf, chapterIndex } from "./project.ts";
@@ -147,34 +147,36 @@ describe("aula CLI", () => {
   });
 
   test("subtitles follow the cue speech", () => {
-    const n = parseNarration(
-      JSON.stringify({
-        sample_rate: 1000,
-        duration_seconds: 3725.25,
-        chapters: [{ first_cue: 0 }],
-        cues: [
-          { text: "Title.", start_frame: 0, end_frame: 1500 },
-          { text: "Lines end.", start_frame: 1500, speech_start_frame: 2000, end_frame: 3725250 },
-        ],
-      }),
-    );
+    const n: Narration = {
+      sampleRate: 1000,
+      durationSeconds: 3725.25,
+      chapters: [{ firstCue: 0, startFrame: 0, endFrame: 3725250 }],
+      cues: [
+        { text: "Title.", startFrame: 0, speechStartFrame: 0, endFrame: 1500, words: [] },
+        { text: "Lines end.", startFrame: 1500, speechStartFrame: 2000, endFrame: 3725250, words: [] },
+      ],
+    };
     expect(subtitles(n)).toBe(
       "1\n00:00:00,000 --> 00:00:01,500\nTitle.\n\n2\n00:00:02,000 --> 01:02:05,250\nLines end.\n",
     );
   });
 
   test("cues select a frame window of the chapter", () => {
-    const n = parseNarration(
-      JSON.stringify({
-        sample_rate: 1000,
-        duration_seconds: 6,
-        chapters: [
-          { first_cue: 0, start_frame: 0, end_frame: 1000 },
-          { first_cue: 1, start_frame: 1000, end_frame: 6000 },
-        ],
-        cues: [0, 1000, 2000, 4000].map((s) => ({ text: "x", start_frame: s, end_frame: s + 900 })),
-      }),
-    );
+    const n: Narration = {
+      sampleRate: 1000,
+      durationSeconds: 6,
+      chapters: [
+        { firstCue: 0, startFrame: 0, endFrame: 1000 },
+        { firstCue: 1, startFrame: 1000, endFrame: 6000 },
+      ],
+      cues: [0, 1000, 2000, 4000].map((s) => ({
+        text: "x",
+        startFrame: s,
+        speechStartFrame: s,
+        endFrame: s + 900,
+        words: [],
+      })),
+    };
     expect([cueWindow(n, 1, 1, 75), cueWindow(n, 1, 2, 75)]).toMatchInlineSnapshot(`
       [
         [

@@ -11,7 +11,10 @@ use aula_core::Color;
 use aula_core::anim::fade_in;
 use aula_core::color::WHITE;
 use aula_core::shapes::{circle, square};
-use aula_engine::{Chapter, ChapterText, Diagnostic, Header, Meta, Options, Place, Theme, Timed};
+use aula_engine::narration::{self, Cue, Word};
+use aula_engine::{
+    Chapter, ChapterText, Diagnostic, Header, Narration, Options, Place, Theme, Timed,
+};
 use aula_lottie::{Recorder, Recording};
 
 use crate::Player;
@@ -43,37 +46,42 @@ const CUES: [(&str, i64, i64, i64); 4] = [
 ];
 
 /// The narration of the first `k` cues of chapter 1 of 2, narrated alone.
-fn meta(k: usize) -> Meta {
+fn meta(k: usize) -> Narration {
     let end = CUES.get(k).map_or(CUES[3].3, |c| c.1);
-    let cues: Vec<serde_json::Value> = CUES[..k]
+    let cues = CUES[..k]
         .iter()
         .map(|&(text, start, speech, end)| {
             let words: Vec<&str> = text.split(' ').collect();
             let step = (end - speech) / words.len() as i64;
             let mut at = 0;
-            let words: Vec<serde_json::Value> = words
+            let words = words
                 .iter()
                 .enumerate()
                 .map(|(i, w)| {
-                    let word = serde_json::json!({
-                        "text": w, "char": at, "start_frame": speech + i as i64 * step
-                    });
+                    let word =
+                        Word { text: (*w).into(), char: at, start_frame: speech + i as i64 * step };
                     at += w.len() + 1;
                     word
                 })
                 .collect();
-            serde_json::json!({
-                "text": text, "start_frame": start, "speech_start_frame": speech,
-                "end_frame": end, "words": words
-            })
+            Cue {
+                text: text.into(),
+                start_frame: start,
+                speech_start_frame: speech,
+                end_frame: end,
+                words,
+            }
         })
         .collect();
-    let json = serde_json::json!({
-        "sample_rate": RATE,
-        "cues": cues,
-        "chapters": [{"first_cue": 0}, {"first_cue": 0, "start_frame": 0, "end_frame": end}],
-    });
-    Meta::parse(&json.to_string()).unwrap()
+    Narration {
+        sample_rate: RATE as f64,
+        duration_seconds: end as f64 / RATE as f64,
+        cues,
+        chapters: vec![
+            narration::Chapter { first_cue: 0, start_frame: 0, end_frame: 0 },
+            narration::Chapter { first_cue: 0, start_frame: 0, end_frame: end },
+        ],
+    }
 }
 
 fn here() -> Place {

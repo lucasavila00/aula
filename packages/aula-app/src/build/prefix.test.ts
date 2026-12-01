@@ -3,7 +3,7 @@
 // picture holds to the narrated end, and a move that started before it runs to its end.
 import { defineChapter, defineProject, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula";
 import { chapterMeta } from "@beff/aula/run";
-import { type ChapterText, narrationScript } from "@beff/aula/text";
+import { type ChapterText, type Narration, narrationScript } from "@beff/aula/text";
 import { chapterRanges, type Speech } from "@beff/aula-narration";
 import { expect, test } from "vitest";
 
@@ -71,21 +71,21 @@ const texts: ChapterText[] = [read.value];
 const script = narrationScript(project.title, texts);
 const ranges = chapterRanges(script);
 
-/** The narration meta of the first `k` cues of chapter `index`, as the app's build joins them. */
-function metaOf(index: number, k: number): string {
+/** The narration of the first `k` cues of chapter `index`, as the app's build joins them. */
+function metaOf(index: number, k: number): Narration {
   const [first = 0, stop = 0] = ranges[index] ?? [];
   const cues = script.slice(first, stop);
   const narrated = joinChapter(
     cues,
     cues.slice(0, k).map((c) => speech(c.text)),
   );
-  return JSON.stringify(chapterMeta(narrated.meta, index, ranges.length));
+  return chapterMeta(narrated.meta, index, ranges.length);
 }
 
 /** Draws chapter `index` against its first `k` cues: what ran and what it made. */
 function draw(index: number, k: number, partial = true) {
   moves.length = 0;
-  const run = renderChapter(project, index, { metaJson: metaOf(index, k), partial });
+  const run = renderChapter(project, index, { narration: metaOf(index, k), partial });
   return {
     moves: [...moves],
     diagnostics: run.diagnostics.map((d) => `${d.severity}: ${d.message}`),
