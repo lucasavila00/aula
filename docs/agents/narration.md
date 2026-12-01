@@ -1,12 +1,15 @@
 # Narration
 
-`aula narrate`, `aula preview` and `aula render` speak the script with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) v1.0 and the British English voice `bf_emma`. The narration is the clock of the chapters.
+`aula render` and `aula web` speak the script with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) v1.0 and the British English voice `bf_emma`. The narration is the clock of the chapters.
 
 ## The script
 
 The narration speaks the title, then for each chapter its heading and its paragraphs. A paragraph is its `say` texts joined with one space. A heading without a final mark ends with a period.
 
-`narrate` writes the audio and the word times to aula's cache folder, keyed by the spoken text. When the cache has the narration of the current text, `narrate` does nothing. Refer to [CLI](./cli.md#files).
+aula keeps no narration on disk:
+
+- `aula render` narrates in its own run, and deletes the audio when it ends.
+- `aula web` narrates a chapter when it is needed. The browser keeps each narrated chapter (in its origin private file system, keyed by the spoken text), so that you can go back and forth without a new narration. Refer to [Web](./web.md).
 
 ## Requirements
 
@@ -20,7 +23,7 @@ You need no API key.
 
 aula gives each word of a `say` a start time. The engine starts the move of each `say` on the first word of that `say`. Refer to [Chapters](./chapters.md#timing-on-spoken-words).
 
-Before narration, `aula check`, `aula timeline` and `aula web` estimate the word times from the text, at approximately 17 characters a second, with the same lead-ins and pauses as the narration.
+`aula check`, `aula preview` and `aula timeline` estimate the word times from the text, at approximately 17 characters a second, with the same lead-ins and pauses as the narration. `aula web` uses the estimate until a chapter is narrated. The pacing rules of `check` are approximate, so the estimate is sufficient for them.
 
 ## Math
 

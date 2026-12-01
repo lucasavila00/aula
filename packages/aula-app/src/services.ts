@@ -7,7 +7,7 @@ import * as esbuild from "esbuild-wasm";
 import esbuildWasm from "esbuild-wasm/esbuild.wasm?url";
 
 import { runApp, type Services } from "./app.ts";
-import { SOURCE_PREFIX } from "./build/bundle.ts";
+import { SOURCE_PREFIX } from "@beff/aula-cli/src/bundle.ts";
 import { registerSourceMap } from "./build/callsites.ts";
 import { opfsStore } from "./build/store.ts";
 import { folderIn } from "./handles.ts";
@@ -32,9 +32,13 @@ export interface Platform {
   addEventListener: Window["addEventListener"];
 }
 
-/** The engine module, the entry chunk `assets/aula.js` beside this file's chunk: the
- * workspace's bundles import it by this URL, so they share the page's engine. */
-const ENGINE = new URL(/* @vite-ignore */ "./aula.js", import.meta.url).href;
+/** The packages that the page provides: the engine and the framework package, the entry chunks
+ * `assets/aula.js` and `assets/aula-method.js` beside this file's chunk. The workspace's bundles
+ * import them by these URLs, so they share the page's engine. */
+const PLAYER = {
+  "@beff/aula": new URL(/* @vite-ignore */ "./aula.js", import.meta.url).href,
+  "@beff/aula-method": new URL(/* @vite-ignore */ "./aula-method.js", import.meta.url).href,
+};
 
 const SETTINGS = "aula.settings";
 
@@ -80,7 +84,7 @@ export function startApp(platform: Platform, defaults: Settings, files: FilesMod
       setting.kind === "server"
         ? httpNarrator((url, init) => platform.fetch(url, init), setting.url)
         : workerNarrator(() => new Worker(new URL("./narrator/worker.ts", import.meta.url), { type: "module" })),
-    projects: async (workspace) => loadProjects(workspace, modules, await esbuildReady(), ENGINE),
+    projects: async (workspace) => loadProjects(workspace, modules, await esbuildReady(), PLAYER),
     store: opfsStore(() => (cues ??= cueFolder(platform.navigator.storage)), digest),
     onError: (show) => {
       platform.addEventListener("error", (event) => {

@@ -18,12 +18,11 @@ import { Parsers } from "./parsers.ts";
 import { type LoadedProject, type Project, type Workspace, pickProject, projectsOf } from "./project.ts";
 
 /** What the runner needs of the workspace: its root (diagnostics name files from it), its entry
- * module and cache folder, and the theme of its chrome (the module named by the "theme" key of
+ * module, and the theme of its chrome (the module named by the "theme" key of
  * its "aula" config). */
 export interface RunnerWorkspace {
   root: string;
   entry: string;
-  cache: string;
   theme: Theme;
 }
 
@@ -75,17 +74,19 @@ function propertyOf(e: unknown, key: string): unknown {
   return typeof e === "object" && e !== null ? Reflect.get(e, key) : undefined;
 }
 
-/** Imports the entry module, and with it every project and chapter module. A wrong export throws
+/** Imports the entry module, and with it every project and chapter module. Its default export is
+ * one project or the list of the projects. A wrong export throws
  * Problems; an import error goes up as it is, and the CLI reports it at its line. */
 export async function loadProjects(workspace: RunnerWorkspace): Promise<LoadedProject[]> {
   const { root, entry } = workspace;
   const rel = path.relative(root, entry);
   const module: unknown = await import(pathToFileURL(entry).href);
-  const list: unknown = propertyOf(module, "default");
+  const exported: unknown = propertyOf(module, "default");
+  const list: unknown = Engine.isProjectDefinition(exported) ? [exported] : exported;
   const at = { file: rel, line: 1, col: 0 };
   if (!Array.isArray(list)) {
     throw new Problems([
-      error(`${rel} has no default export that lists the projects`, {
+      error(`${rel} has no default export that is a project or lists the projects`, {
         location: at,
         hint: "write `export default [firstVideo, secondVideo];` with the default exports of the project modules",
       }),

@@ -17,7 +17,7 @@ const locks = createLocks(
     fs,
     log: { out: console.log, write: console.log, err: console.error },
   },
-  { heavy: path.join(os.homedir(), ".cache/aula/heavy.lock"), projects: path.join(root, ".cache/aula") },
+  path.join(os.homedir(), ".cache/aula/heavy.lock"),
 );
 const REPRODUCIBILITY = "packages/aula-cli/src/reproducibility.test.ts";
 const suites: { name: string; command: string; args: string[]; cwd: string; heavy?: boolean }[] = [

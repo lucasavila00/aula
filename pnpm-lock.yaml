@@ -65,6 +65,9 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
+      '@beff/aula-cli':
+        specifier: workspace:*
+        version: link:../aula-cli
       '@beff/aula-narration':
         specifier: workspace:*
         version: link:../aula-narration
@@ -86,6 +89,9 @@ importers:
       esbuild-wasm:
         specifier: ^0.28.2
         version: 0.28.2
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       lottie-web:
         specifier: ^5.13.0
         version: 5.13.0
@@ -99,9 +105,6 @@ importers:
         specifier: ^8.4.0
         version: 8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)
     devDependencies:
-      '@beff/aula-cli':
-        specifier: workspace:*
-        version: link:../aula-cli
       '@types/wicg-file-system-access':
         specifier: ^2023.10.7
         version: 2023.10.7
@@ -120,6 +123,12 @@ importers:
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36
+      esbuild-wasm:
+        specifier: ^0.28.2
+        version: 0.28.2
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       onnxruntime-node:
         specifier: ^1.31.1
         version: 1.31.1
@@ -159,6 +168,9 @@ importers:
         specifier: workspace:*
         version: link:../aula-app
     devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
       '@types/wicg-file-system-access':
         specifier: ^2023.10.7
         version: 2023.10.7

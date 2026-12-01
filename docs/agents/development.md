@@ -22,7 +22,7 @@ pnpm install
 | `packages/aula-narration` | `@beff/aula-narration` (published): the narration pipeline that the CLI and the web app share. |
 | `packages/aula-app` | The web app, in TypeScript (private): the player, the in-browser build, the settings, the narrators and the stylesheet (Tailwind CSS). It has no entry file. See [Web app](./web.md). |
 | `packages/aula-web-node` | The web app's build for `aula web` (private): its entry file and its files module. Vite builds it into `packages/aula-cli/web/app/`; `pnpm install` and the CLI's `pnpm build` do this. |
-| `packages/aula-web-pages` | The web app's GitHub Pages build (private): its entry file, its files module (the examples, then a folder that you open). `pnpm --filter aula-web-pages build` builds it into `dist/`. |
+| `packages/aula-web-pages` | The web app's GitHub Pages build (private): its entry file, its files module (the examples as project zips, a zip from a link, and a folder that you open). `pnpm --filter aula-web-pages build` builds it into `dist/`. |
 | `packages/aula-method` | `@beff/aula-method` (published): the framework over the core. SKILL.md, RULES.md, REVIEW.md and the checks of `paragraph`. No core package imports it: a lint rule in `.oxlintrc.json` fails on such an import. |
 | `packages/web-tests` | The Playwright tests of the web player (private). |
 | `projects` | The example videos (private), one folder for each project, and `index.ts`, which lists them. `skills/example-video/SKILL.md` is the example of a project skill. Refer to [Examples](./examples.md). |
@@ -31,7 +31,7 @@ pnpm install
 
 ## The pipeline
 
-1. The CLI speaks the script with Kokoro (`@beff/aula-narration`) and maps the phoneme durations to word times. Refer to [Narration](./narration.md).
+1. `aula render` speaks the script with Kokoro (`@beff/aula-narration`) and maps the phoneme durations to word times. Refer to [Narration](./narration.md).
 2. Each chapter runs in Node on the engine component, on the narration clock. The engine records one Lottie file for each chapter and reports the lint checks.
 3. The renderer component draws the Lottie frames with velato on vello_cpu, in one Node child process for each chapter (`src/render-child.ts`). Node writes the frames to `ffmpeg`. The renderer also makes the contact sheets. The `two-columns` example is the fixture of the tests of the CLI, the renderer and the web player.
 4. The CLI assembles `video.mp4` from the chapters with the narration and the subtitles, and checks the sync.
@@ -55,16 +55,16 @@ One TypeScript pipeline, `@beff/aula-narration` (`packages/aula-narration`), doe
 - `script.ts`: each cue is spoken alone. Headings use speed 0.9. The body uses speed 1.0. Each cue of the engine's script gives its silences: its lead-in (`lead_in`) and the pause after it (`pause`). The engine's estimate uses the same silences.
 - `model.ts`: the pinned model files (`onnx-community/Kokoro-82M-v1.0-ONNX-timestamped`, full precision, the `bf_emma` voice).
 
-The CLI writes the script to `script.json`, in the narration folder of the cache: one cue for the title, then for each chapter one cue for its heading and one cue for each paragraph. Each cue has its `text`, its `kind` (`title`, `heading` or `paragraph`) and the chapter line of its row (`place`).
+The engine's narration script (`narrationScript`) has one cue for the title, then for each chapter one cue for its heading and one cue for each paragraph. Each cue has its `text`, its `kind` (`title`, `heading` or `paragraph`) and the chapter line of its row (`place`).
 
 The model call of the CLI (`packages/aula-cli/src/kokoro.ts`):
 
 - On Apple Silicon, MLX runs it on the GPU. `narration/kokoro_mlx.py` (a uv project with a lock file, `mlx-audio`, pinned weights revision) takes the phonemes and the style on stdin and gives the audio and the durations on stdout. The CLI starts it with `uv run --locked` on the first text and keeps it open.
 - Elsewhere, onnxruntime-node runs it in the CLI process, on the CPU provider, with four threads. This is the reproducible reference.
 
-On the example video (6.1 minutes of audio, Apple A18 Pro), MLX takes 65 seconds and the CPU takes 394 seconds. Refer to [#71](https://github.com/lucasavila00/aula/issues/71). The web app's WebGPU narrator runs the same ONNX file in the browser. `narration.meta.json` records the backend.
+On the example video (6.1 minutes of audio, Apple A18 Pro), MLX takes 65 seconds and the CPU takes 394 seconds. Refer to [#71](https://github.com/lucasavila00/aula/issues/71). The web app's WebGPU narrator runs the same ONNX file in the browser. `aula render` prints the backend.
 
-`narration.meta.json` keeps the cues, the chapters and the word times, in audio samples. The estimate from the text has `"estimated": true`:
+A narration keeps the cues, the chapters and the word times, in audio samples. The commands give it to the engine as JSON. The estimate from the text has `"estimated": true`:
 
 ```ts
 /** One spoken word of a cue. */
@@ -91,7 +91,7 @@ export interface NarrationChapter {
   end_frame?: number | null;
 }
 
-/** `narration.meta.json`, or its estimate from the chapters' text. */
+/** A narration, or its estimate from the chapters' text. */
 export interface NarrationMeta {
   sample_rate: number;
   duration_seconds: number;
@@ -115,7 +115,7 @@ The app is `packages/aula-app`, in TypeScript: the player, the in-browser build,
 | Package | Files module | Default narrator | Output |
 | --- | --- | --- | --- |
 | `packages/aula-web-node` | `aula web`'s routes (`src/files.ts`) | the server's narration API | `packages/aula-cli/web/app/`, which the CLI package ships |
-| `packages/aula-web-pages` | the examples (`src/examples.ts`), then a folder that you open, with its button (`src/folder.ts`) | WebGPU | `packages/aula-web-pages/dist/` |
+| `packages/aula-web-pages` | the example zips (`src/examples.ts`, made by `bundle-examples.ts`), a zip from `?src=`, and a folder that you open, with its button (`src/files.ts`) | WebGPU | `packages/aula-web-pages/dist/` |
 
 To build the Pages build: `pnpm --filter aula-web-pages build`.
 
@@ -124,7 +124,7 @@ A build in the page:
 aula does not define which TypeScript syntax a chapter can use. The CLI runs chapter modules with the user's Node, and the page bundles them with esbuild. Each accepts what its tool accepts, and that is intended. A user who needs other syntax, for example `enum`, runs Node with a loader of their choice. Do not report the difference as a defect.
 
 
-1. The page bundles the workspace's entry module and the kit with esbuild-wasm, and runs them on the engine's WebAssembly component.
+1. The page bundles the workspace's entry module and the kit with esbuild-wasm (`packages/aula-cli/src/bundle.ts`, which `aula bundle` also runs to find the files of a project zip), and runs them on the engine's WebAssembly component. The page provides `@beff/aula` and `@beff/aula-method` as entry chunks of its build (`assets/aula.js` and `assets/aula-method.js`): the bundles import them by URL, so they share the page's engine. A folder, a zip and an example are each a tree of files (`FilesLike`): the folder, or a zip in memory (`packages/aula-app/src/zip.ts`).
 2. The narrator speaks the video one cue at a time, from the engine's narration script. The page keeps the speech of each narrated cue in OPFS (the folder `narrated-cues`), keyed by its text, its speed, the voice and the model revision.
 3. After a cue, the page joins the narrated cues of the chapter (`joinCues` of `@beff/aula-narration`) and draws the chapter against them with `renderChapter(…, { partial: true })`: the runner stops before the first paragraph that is not narrated. The player plays the whole video as one timeline, with the narration audio as the clock, and waits at the narrated end.
 
@@ -178,7 +178,7 @@ CI runs all of these on each pull request and each push to `main`, with the Play
 
 ## Benchmarks
 
-`pnpm bench [<project>]` (`scripts/bench.ts`) measures one time each, on one project (by default the largest example in `projects/`), with a warm narration cache (it runs `aula narrate` first, outside the timing): `aula check`; the Lottie build of the watch path of `aula web` (the app's workspace load with esbuild, the script, and `renderChapter` for every chapter, in Node, with a CPU profile); `aula preview` of chapter 1 and of one of its lines; and the narration of chapter 1 on the CPU, and also with MLX on Apple Silicon. For `aula preview`, the table gives the wall time of each step and the CPU and WebAssembly time of the CLI (the Lottie build), of the render children that rasterize frames and of those that write contact sheets (Node `--cpu-prof`). ffmpeg is not in the profiles. The command writes the table to `$GITHUB_STEP_SUMMARY` (or to stdout), the numbers to `.cache/bench/bench.json` and the profiles to `.cache/bench/profiles/`. The aula commands hold the heavy lock, and the narrations hold it too. The workflow `.github/workflows/bench.yml` runs `pnpm bench` on one CI machine, only by hand: `gh workflow run bench.yml [-f project=<slug>]`. It uploads the JSON file and the profiles as the `bench` artifact. It keeps no history: compare the artifacts of two runs.
+`pnpm bench [<project>]` (`scripts/bench.ts`) measures one time each, on one project (by default the largest example in `projects/`): `aula check`; the Lottie build of the watch path of `aula web` (the app's workspace load with esbuild, the script, and `renderChapter` for every chapter, in Node, with a CPU profile; it narrates the chapters first, as the app does, outside the timing); `aula preview` of chapter 1 and of one of its lines; and the narration of chapter 1 on the CPU, and also with MLX on Apple Silicon. For `aula preview`, the table gives the wall time of each step and the CPU and WebAssembly time of the CLI (the Lottie build), of the render children that rasterize frames and of those that write contact sheets (Node `--cpu-prof`). ffmpeg is not in the profiles. The command writes the table to `$GITHUB_STEP_SUMMARY` (or to stdout), the numbers to `.cache/bench/bench.json` and the profiles to `.cache/bench/profiles/`. The aula commands hold the heavy lock, and the narrations hold it too. The workflow `.github/workflows/bench.yml` runs `pnpm bench` on one CI machine, only by hand: `gh workflow run bench.yml [-f project=<slug>]`. It uploads the JSON file and the profiles as the `bench` artifact. It keeps no history: compare the artifacts of two runs.
 
 ## The documentation
 

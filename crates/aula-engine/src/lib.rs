@@ -5,7 +5,7 @@
 //! - [`text`]: [`ChapterText`], the script and storyboard a chapter writes (its text pass).
 //! - [`audit`]: the layout checks that print `LAYOUT` lines.
 //! - [`screen`]: the texts and dashed shapes on screen while each paragraph plays.
-//! - [`narration`]: `narration.meta.json` and the word clock.
+//! - [`narration`]: the narration JSON and the word clock.
 //! - [`theme`]: the chrome: the workspace's [`Theme`] for the chapter card and the docked
 //!   label.
 //!
@@ -26,5 +26,5 @@ pub use chapter::{
     Chapter, DEFAULT_RUN_TIME, FrameSink, Header, IntoAnims, Options, Play, Theme, Timed,
 };
 pub use narration::Meta;
-pub use screen::{Screen, Shown};
+pub use screen::{Instant, Screen, Shown};
 pub use text::{ChapterText, Move, ParagraphText, Place, Say};

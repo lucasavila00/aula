@@ -1,9 +1,10 @@
 // `pnpm bench [<project>]`: one measurement of each, on one project (default: the largest example
-// in projects/), with a warm narration cache (`aula narrate` runs first, outside the timing):
+// in projects/):
 // - `aula check`;
 // - the Lottie build of the watch path (`aula web`): the app's workspace load (esbuild bundles of
 //   the kit and the entry module), the script, and `renderChapter` for every chapter, in this
-//   process, with a CPU profile;
+//   process, with a CPU profile. The chapters are narrated first, as the app narrates them,
+//   outside the timing;
 // - `aula preview` of one chapter and of one line (`<chapter>:<line>`): the steps of the command
 //   and a CPU profile of the CLI (the Lottie build) and of each render child (rasterizing, or
 //   sheet writing);
@@ -24,18 +25,42 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { slugOf } from "../packages/aula/src/run.ts";
 import { loadProjects } from "../packages/aula-app/src/build/workspace.ts";
-import type { ChapterMeta } from "../packages/aula-app/src/build/narration.ts";
-import { userCache, workspaceCache } from "../packages/aula-cli/src/cache.ts";
+import {
+  type ChapterMeta,
+  chapterCues,
+  joinChapter,
+  narrateCue,
+  type SpeechStore,
+} from "../packages/aula-app/src/build/narration.ts";
+import { userCache } from "../packages/aula-cli/src/cache.ts";
 import { createKokoro } from "../packages/aula-cli/src/kokoro.ts";
 import { createLocks } from "../packages/aula-cli/src/locks.ts";
-import { chapterRanges, type Cue, narrateCues, type ScriptCue } from "../packages/aula-narration/src/index.ts";
+import { chapterRanges, narrateCues, type ScriptCue } from "../packages/aula-narration/src/index.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
 const CLI = path.join(root, "packages/aula-cli/src/cli.ts");
 const out = path.join(root, ".cache/bench");
 const profiles = path.join(out, "profiles");
 const log = { out: console.log, write: (text: string) => process.stdout.write(text), err: console.error };
-const cache = userCache(process.platform, os.homedir(), process.env);
+const models = path.join(userCache(process.platform, os.homedir(), process.env), "models");
+const appleSilicon = process.platform === "darwin" && process.arch === "arm64";
+const effects = {
+  clock: { now: () => performance.now(), timeout: (s: number) => AbortSignal.timeout(s * 1000) },
+  fs: { ...fs, existsSync },
+  log,
+  spawn,
+};
+const locks = createLocks(effects, path.join(os.homedir(), ".cache/aula/heavy.lock"));
+
+/** Runs `f` holding the host's heavy lock. */
+async function heavy<T>(f: () => Promise<T>): Promise<T> {
+  const release = await locks.heavy({});
+  try {
+    return await f();
+  } finally {
+    await release();
+  }
+}
 
 /** The example project with the most chapter code: a folder that projects/index.ts imports. Its
  * folder name is its slug. */
@@ -152,48 +177,12 @@ function previewSteps(run: { seconds: number; lines: [string, number][] }): Reco
   };
 }
 
-/** The parts of `narration.meta.json` that this script reads. */
-interface Meta {
-  sample_rate: number;
-  cues: Cue[];
-  chapters: { first_cue: number; start_frame: number; end_frame: number }[];
-}
-
-/** The narration of `project` in the cache: its script and its meta. */
-async function cachedNarration(project: string): Promise<{ cues: ScriptCue[]; meta: Meta }> {
-  const narrations = path.join(workspaceCache(cache, root), project, "narration");
-  const [folder] = (await fs.readdir(narrations)).filter((name) =>
-    existsSync(path.join(narrations, name, "narration.meta.json")),
-  );
-  if (folder === undefined) throw new Error(`${narrations} has no narration: run aula narrate ${project}`);
-  const read = async (name: string): Promise<unknown> =>
-    JSON.parse(await fs.readFile(path.join(narrations, folder, name), "utf8"));
-  const { cues } = (await read("script.json")) as { cues: ScriptCue[] };
-  return { cues, meta: (await read("narration.meta.json")) as Meta };
-}
-
-/** Chapter `index` of the whole narration as the app's build narrates it: alone, with its
- * frames from its own start. */
-function chapterMeta(cues: readonly ScriptCue[], meta: Meta, index: number): ChapterMeta {
-  const [first, stop] = chapterRanges(cues)[index] ?? [0, 0];
-  const span = meta.chapters[index];
-  const start = span?.start_frame ?? 0;
-  const shift = (cue: Cue): Cue => ({
-    ...cue,
-    start_frame: cue.start_frame - start,
-    end_frame: cue.end_frame - start,
-    ...(cue.speech_start_frame == null ? {} : { speech_start_frame: cue.speech_start_frame - start }),
-    ...(cue.words == null ? {} : { words: cue.words.map((w) => ({ ...w, start_frame: w.start_frame - start })) }),
-  });
-  const mine = meta.cues.slice(first, stop).map(shift);
-  const end = (span?.end_frame ?? 0) - start;
-  return { sample_rate: meta.sample_rate, cues: mine, chapters: [{ first_cue: 0, start_frame: 0, end_frame: end }] };
-}
-
 /** The Lottie build of the watch path, in this process as the page runs it: the workspace load
- * (esbuild bundles), the script, then `renderChapter` for every chapter on the cached narration,
- * with a CPU profile of the renders. */
-async function lottieBuild(slug: string): Promise<{ chapters: number; steps: Record<string, number>; cpu: Cpu }> {
+ * (esbuild bundles), the script, then `renderChapter` for every chapter on its narration (made
+ * first, outside the timing), with a CPU profile of the renders. Also the script's cues. */
+async function lottieBuild(
+  slug: string,
+): Promise<{ chapters: number; steps: Record<string, number>; cpu: Cpu; cues: ScriptCue[] }> {
   const esbuild = await import("esbuild-wasm");
   const modules = path.join(out, "modules");
   await fs.mkdir(modules, { recursive: true });
@@ -225,14 +214,28 @@ async function lottieBuild(slug: string): Promise<{ chapters: number; steps: Rec
   const script = project.script();
   if (script._tag === "Left") throw new Error(script.left);
   const read = since(start);
-  const { cues, meta } = await cachedNarration(slug);
+  log.out("\n== Narration of every chapter, as the app narrates it (not timed)");
+  const kokoro = createKokoro(effects, fetch, models, appleSilicon);
+  // Each cue is narrated once: the store keeps nothing.
+  const store: SpeechStore = { get: async () => null, put: async () => undefined };
+  const metas: ChapterMeta[] = [];
+  await heavy(async () => {
+    for (let index = 0; index < project.chapters; index++) {
+      const cues = chapterCues(script.right.script, index);
+      const speeches = [];
+      for (const cue of cues) speeches.push(await narrateCue(kokoro, store, cue));
+      metas.push(joinChapter(cues, speeches).meta);
+    }
+  });
   const session = new Session();
   session.connect();
   await session.post("Profiler.enable");
   await session.post("Profiler.start");
   start = performance.now();
   for (let index = 0; index < project.chapters; index++) {
-    const drawn = project.render(index, chapterMeta(cues, meta, index));
+    const meta = metas[index];
+    if (meta === undefined) throw new Error(`chapter ${String(index)} has no narration`);
+    const drawn = project.render(index, meta);
     if (drawn._tag === "Left") throw new Error(drawn.left);
     log.out(`[${String(index + 1)}/${String(project.chapters)}] built: ${since(start).toFixed(1)} s`);
   }
@@ -249,10 +252,11 @@ async function lottieBuild(slug: string): Promise<{ chapters: number; steps: Rec
       "renderChapter, every chapter": render,
     },
     cpu: cpuOf(profile as CpuProfile),
+    cues: script.right.script.cues,
   };
 }
 
-/** Chapter 1 of the cached script: its name, the line of its first paragraph, and its cues. */
+/** Chapter 1 of the script: its name, the line of its first paragraph, and its cues. */
 function firstChapter(cues: readonly ScriptCue[]): { name: string; line: number; cues: ScriptCue[] } {
   const [first, stop] = chapterRanges(cues)[1] ?? [0, cues.length];
   const chapter = cues.slice(first, stop);
@@ -263,37 +267,23 @@ function firstChapter(cues: readonly ScriptCue[]): { name: string; line: number;
 /** Narrates `cues` on the CPU, or with MLX, holding the heavy lock: the seconds of the narration
  * and of its audio. The model loads first, outside the timing. */
 async function narrate(cues: ScriptCue[], mlx: boolean): Promise<{ seconds: number; audioSeconds: number }> {
-  const capabilities = {
-    clock: { now: () => performance.now(), timeout: (s: number) => AbortSignal.timeout(s * 1000) },
-    fs: { ...fs, existsSync },
-    log,
-    spawn,
-  };
-  const kokoro = createKokoro(capabilities, fetch, path.join(cache, "models"), mlx);
-  const locks = createLocks(capabilities, {
-    heavy: path.join(os.homedir(), ".cache/aula/heavy.lock"),
-    projects: path.join(root, ".cache/aula"),
-  });
+  const kokoro = createKokoro(effects, fetch, models, mlx);
   log.out(`\n== Narration of "${cues[0]?.text ?? ""}" (${kokoro.backend})`);
-  const release = await locks.heavy({});
-  try {
+  return heavy(async () => {
     await kokoro.speak("Warm up.", 1);
     const start = performance.now();
     const narrated = await narrateCues((text, speed) => kokoro.speak(text, speed), cues);
     return { seconds: since(start), audioSeconds: narrated.samples.length / narrated.sampleRate };
-  } finally {
-    await release();
-  }
+  });
 }
 
 const project = process.argv[2] || (await largestProject());
 await fs.rm(out, { recursive: true, force: true });
 await fs.mkdir(profiles, { recursive: true });
 
-await aula(["narrate", project]);
 const check = await aula(["check", project]);
 const lottie = await lottieBuild(project);
-const chapter = firstChapter((await cachedNarration(project)).cues);
+const chapter = firstChapter(lottie.cues);
 const previews: { target: string; seconds: number; steps: Record<string, number>; cpu: Roles }[] = [];
 for (const [what, target] of [
   ["chapter", chapter.name],
@@ -311,7 +301,7 @@ for (const [what, target] of [
 const narrations: Record<string, { seconds: number; audioSeconds: number }> = {
   cpu: await narrate(chapter.cues, false),
 };
-if (process.platform === "darwin" && process.arch === "arm64") narrations["mlx"] = await narrate(chapter.cues, true);
+if (appleSilicon) narrations["mlx"] = await narrate(chapter.cues, true);
 
 const numbers = {
   project,
@@ -323,7 +313,7 @@ const numbers = {
   },
   node: process.version,
   check: { seconds: check.seconds },
-  lottie,
+  lottie: { chapters: lottie.chapters, steps: lottie.steps, cpu: lottie.cpu },
   preview: previews,
   narration: { chapter: chapter.name, ...narrations },
 };

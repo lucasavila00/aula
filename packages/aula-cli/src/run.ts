@@ -17,6 +17,7 @@ import type {
 } from "./capabilities.ts";
 import * as commands from "./commands.ts";
 import type { Project, Workspace } from "./project.ts";
+import { wrongArgument } from "./problems.ts";
 import { pickProject } from "./project.ts";
 
 export const USAGE = `\
@@ -31,13 +32,15 @@ and animations; messages name its lines (file:line:col).
 aula check [<project> [<chapter> ...]] [--json]
                                           every check that draws no frames; with no
                                           project, on every project of the workspace
-aula narrate <project>                the narration audio and the word times, in the cache
 aula preview <project> <folder> [<chapter>[:<line>] ...]
                                           pictures for review at 5 fps: per chapter, the
                                           video, stills, contact sheets and moves.md
-aula render <project> <file.mp4>      the final video at 15 fps, and <file>.srt
+aula render <project> <file.mp4>      the final video at 15 fps, narrated in this run,
+                                          and <file>.srt
 aula web [--port N]                   the web app: watch any video in a browser, built while
                                           it plays; also the narration API (POST /speak)
+aula bundle <project> <file.zip>      the project zip: the source files that the project
+                                          uses, its kit and its assets, to share or host
 aula script <project>                 print the narration text with lines
 aula timeline <project> [<chapter> ...]
                                           print each say and move with its line, second
@@ -66,12 +69,12 @@ export function parse(argv: readonly string[], allowed: readonly string[]): Args
     if (what !== undefined && allowed.includes(arg)) {
       i += 1;
       const value = argv[i];
-      if (value === undefined) throw new Error(`${arg} needs ${what}`);
-      if (!/^[0-9]+$/.test(value)) throw new Error(`${arg} ${value} is not a number`);
+      if (value === undefined) throw wrongArgument(`${arg} needs ${what}`);
+      if (!/^[0-9]+$/.test(value)) throw wrongArgument(`${arg} ${value} is not a number`);
       args.values.set(arg, Number(value));
     } else if (arg.startsWith("--")) {
       if (!allowed.includes(arg))
-        throw new Error(`unknown option ${arg}: run \`aula help\` for the options of each command`);
+        throw wrongArgument(`unknown option ${arg}`, "run `aula help` for the options of each command");
       args.flags.add(arg);
     } else {
       args.positional.push(arg);
@@ -111,10 +114,12 @@ export async function run(
   // The project (first positional) and `min..=max` more positionals.
   const projectOf = async (min: number, max: number): Promise<[Project, string[]]> => {
     const [name, ...rest] = args.positional;
-    if (name === undefined) throw new Error("missing <project>: run `aula help` for the usage");
+    const projects = await capabilities.runner.projects();
+    if (name === undefined)
+      throw wrongArgument(`missing <project>: use one of [${projects.map((p) => p.slug).join(", ")}]`);
     if (rest.length < min || rest.length > max)
-      throw new Error("wrong number of arguments: run `aula help` for the usage");
-    return [pickProject(await capabilities.runner.projects(), name), rest];
+      throw wrongArgument("wrong number of arguments", "run `aula help` for the usage");
+    return [pickProject(projects, name), rest];
   };
   const project = async (): Promise<Project> => (await projectOf(0, 0))[0];
   switch (command) {
@@ -124,8 +129,6 @@ export async function run(
       const projects = name === undefined ? all : [pickProject(all, name)];
       return commands.check(capabilities, workspace, projects, only, args.flags.has("--json"));
     }
-    case "narrate":
-      return commands.narrate(capabilities, workspace, await project());
     case "preview": {
       const [r, [folder = "", ...only]] = await projectOf(1, Infinity);
       return commands.preview(capabilities, workspace, r, path.resolve(cwd, folder), only);
@@ -134,6 +137,10 @@ export async function run(
       const [r, [file = ""]] = await projectOf(1, 1);
       return commands.render(capabilities, workspace, r, path.resolve(cwd, file));
     }
+    case "bundle": {
+      const [r, [file = ""]] = await projectOf(1, 1);
+      return commands.bundle(capabilities, workspace, r, path.resolve(cwd, file));
+    }
     case "script":
       return commands.script(capabilities, workspace, await project());
     case "timeline": {
@@ -141,13 +148,13 @@ export async function run(
       return commands.timeline(capabilities, workspace, r, only);
     }
     default:
-      throw new Error(`unknown command ${command}: run \`aula help\` for the commands`);
+      throw wrongArgument(`unknown command ${command}`, "run `aula help` for the commands");
   }
 }
 
 /** The options of `web`: the port. */
 export function webOptions(args: Args): { port: number } {
-  if (args.positional.length) throw new Error("aula web takes no project: the page lists them all");
+  if (args.positional.length) throw wrongArgument("aula web takes no project: the page lists them all");
   return { port: args.values.get("--port") ?? 0 };
 }
 

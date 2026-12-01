@@ -3,14 +3,14 @@
 //
 // The workspace root is the nearest folder, from the working directory upward, whose
 // `package.json` has an "aula" field: {"entry": <module>, "theme": <module>}, paths relative to
-// that folder. The entry module's default export is the list of the workspace's projects. Lock
+// that folder. The entry module's default export is the list of the workspace's projects, or one
+// project (the entry of a project zip, `aula bundle`). Lock
 // files and the file names in diagnostics are relative to the workspace root; the CLI runs from
 // it.
 //
 // A command names a project by the slug of its title, and a chapter by its name.
-// The title card (`title`) has no chapter: its heading is the project title. The work files of
-// a project (the narration, the Lottie files and chapter videos) go to its cache folder
-// `<cache>/<slug>/` (cache.ts); a result goes to the path that the command takes.
+// The title card (`title`) has no chapter: its heading is the project title. A result goes to
+// the path that the command takes.
 
 import path from "node:path";
 
@@ -19,16 +19,14 @@ import type { Capabilities } from "@beff/diy";
 import type { ProjectDefinition, ChapterDefinition } from "@beff/aula";
 import { chapterNames, slugOf } from "@beff/aula/run";
 import type { FsCapability } from "./capabilities.ts";
-import { workspaceCache } from "./cache.ts";
 import { Parsers } from "./parsers.ts";
+import { wrongArgument } from "./problems.ts";
 
 /** A workspace: absolute paths, and the specifier of its theme module (resolved from `root`). */
 export interface Workspace {
   root: string;
-  /** The entry module: its default export lists the projects. */
+  /** The entry module: its default export lists the projects, or is one project. */
   entry: string;
-  /** The cache folder of the workspace (cache.ts): one subfolder for each project. */
-  cache: string;
   theme: string;
 }
 
@@ -38,7 +36,7 @@ export interface Project {
   file: string;
   /** The folder of that module. */
   folder: string;
-  /** The slug of the title: the project's name in commands and in its cache folder. */
+  /** The slug of the title: the project's name in commands. */
   slug: string;
   /** The project title (chapter 0). */
   title: string;
@@ -48,8 +46,6 @@ export interface Project {
   modules: string[];
   /** The chapter names in narration order: the title card, then `NN-<heading slug>`. */
   names: string[];
-  /** The cache folder of the project, `<cache>/<slug>`: its work files. */
-  cache: string;
 }
 
 /** A project of an imported entry module: with its chapters, chapter 1 first. */
@@ -62,13 +58,8 @@ export function exists(capabilities: Capabilities<FsCapability>, file: string | 
   return capabilities.fs.existsSync(file);
 }
 
-/** The workspace of `cwd`: the nearest folder upward whose package.json has an "aula" field.
- * Its cache folder is in `cacheRoot`, aula's user cache folder (cache.ts). */
-export async function findWorkspace(
-  capabilities: Capabilities<FsCapability>,
-  cwd: string,
-  cacheRoot: string,
-): Promise<Workspace> {
+/** The workspace of `cwd`: the nearest folder upward whose package.json has an "aula" field. */
+export async function findWorkspace(capabilities: Capabilities<FsCapability>, cwd: string): Promise<Workspace> {
   for (let dir = cwd; ; dir = path.dirname(dir)) {
     const file = path.join(dir, "package.json");
     if (exists(capabilities, file)) {
@@ -84,7 +75,6 @@ export async function findWorkspace(
         return {
           root: dir,
           entry: path.resolve(dir, config.entry),
-          cache: workspaceCache(cacheRoot, dir),
           theme: config.theme,
         };
       }
@@ -104,7 +94,7 @@ function relative(workspace: Pick<Workspace, "root">, file: string): string {
 
 /** The projects of the entry module's default export, `definitions` (checked by the caller). */
 export function projectsOf(
-  workspace: Pick<Workspace, "root" | "cache">,
+  workspace: Pick<Workspace, "root">,
   definitions: readonly ProjectDefinition[],
 ): LoadedProject[] {
   const out: LoadedProject[] = [];
@@ -125,7 +115,6 @@ export function projectsOf(
       modules: d.chapters.map((c) => c.place.file),
       chapters: d.chapters,
       names: chapterNames(d),
-      cache: path.join(workspace.cache, slug),
     });
   }
   return out;
@@ -135,7 +124,7 @@ export function projectsOf(
 export function pickProject<P extends Project>(projects: readonly P[], name: string): P {
   const found = projects.find((p) => p.slug === name);
   if (found === undefined) {
-    throw new Error(`No project '${name}': use one of [${projects.map((p) => p.slug).join(", ")}]`);
+    throw wrongArgument(`No project '${name}': use one of [${projects.map((p) => p.slug).join(", ")}]`);
   }
   return found;
 }
@@ -150,5 +139,5 @@ export function header(project: Project): string {
 export function chapterIndex(names: readonly string[], name: string): number {
   const at = names.indexOf(name);
   if (at >= 0) return at;
-  throw new Error(`No chapter '${name}': use one of [${names.join(", ")}]`);
+  throw wrongArgument(`No chapter '${name}': use one of [${names.join(", ")}]`);
 }

@@ -182,6 +182,13 @@ export class Page implements View {
     );
   }
 
+  /** Chooses the video `slug` of the list, as a click on it does. */
+  pick(slug: string): void {
+    for (const button of find(this.document, "nav", HTMLElement).querySelectorAll("ul button")) {
+      if (button instanceof HTMLButtonElement && button.dataset["slug"] === slug) button.click();
+    }
+  }
+
   /** Connects the controls to `player`. `level` sets the output volume. */
   wire(player: Player, level: (volume: number) => void): void {
     const loudness = (): void => {

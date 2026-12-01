@@ -8,7 +8,6 @@ import type { Capabilities } from "@beff/diy";
 import { diagnosticOf, type Host } from "@beff/aula/run";
 import type { Diagnostic, Location } from "@beff/aula/text";
 import type { FsCapability } from "./capabilities.ts";
-import { exists } from "./project.ts";
 
 export type { Diagnostic };
 
@@ -30,6 +29,13 @@ export class Problems extends Error {
   }
 }
 
+/** The error of a wrong command line, such as an unknown project or chapter name: the message
+ * says the fix, and `hint` is only for a message that does not list the valid choices. It has no
+ * location and no frames, because aula's own code is not at fault. */
+export function wrongArgument(message: string, hint?: string): Problems {
+  return new Problems([error(message, hint === undefined ? {} : { hint })]);
+}
+
 /** The diagnostics of anything thrown: Problems as they are, any other error as one diagnostic
  * (an AulaError and an engine error with their own, an error of a workspace module at its line,
  * as `host` names files). */
@@ -42,7 +48,7 @@ export function diagnosticsOf(e: unknown, host: Host): Diagnostic[] {
 async function withSource(capabilities: Capabilities<FsCapability>, root: string, d: Diagnostic): Promise<Diagnostic> {
   if (d.source !== undefined || d.location === undefined) return d;
   const file = path.resolve(root, d.location.file);
-  if (!exists(capabilities, file)) return d;
+  if (!capabilities.fs.existsSync(file)) return d;
   const text = await capabilities.fs.readFile(file, "utf8");
   const lines = text.split("\n");
   if (lines.at(-1) === "") lines.pop();

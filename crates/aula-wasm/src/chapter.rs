@@ -104,7 +104,10 @@ impl GuestChapter for ChapterRes {
         text: Option<ChapterText>,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         let meta = Meta::parse(&meta).map_err(|e| {
-            err(format!("narration.meta.json: {e}"), Some("run `aula narrate <project>`"))
+            err(
+                format!("the narration JSON: {e}"),
+                Some("narrate the current text: run the command again"),
+            )
         })?;
         let index = chapter as usize;
         if meta.chapters.get(index).is_none() {
@@ -113,7 +116,7 @@ impl GuestChapter for ChapterRes {
                     "the narration is older than the text: it has {} chapters, and {name} is chapter {index}",
                     meta.chapters.len()
                 ),
-                Some("run `aula narrate <project>`"),
+                Some("narrate the current text: run the command again"),
             ));
         }
         let fps = num("render", "fps", fps)?;
@@ -189,6 +192,14 @@ impl GuestChapter for ChapterRes {
         let m = of(&m);
         self.row("remove", |s| {
             s.remove(&m);
+            Ok(())
+        })
+    }
+
+    fn bring_to_back(&self, ms: Vec<MobjectBorrow<'_>>) -> Result<(), Diagnostic> {
+        let ms: Vec<_> = ms.iter().map(of).collect();
+        self.row("bringToBack", |s| {
+            s.bring_to_back(&ms);
             Ok(())
         })
     }

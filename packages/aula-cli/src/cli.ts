@@ -37,7 +37,7 @@ process.stdout.on("error", (e: NodeJS.ErrnoException) => {
 
 const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability | LogCapability | SpawnCapability>({
   clock: { now: () => performance.now(), timeout: (seconds) => AbortSignal.timeout(Math.ceil(seconds * 1000)) },
-  env: { variables: process.env, pid: process.pid, parallelism: os.availableParallelism() },
+  env: { variables: process.env, temp: os.tmpdir(), parallelism: os.availableParallelism() },
   fs: { ...fs, existsSync },
   log: {
     out: (line) => process.stdout.write(`${line}\n`),
@@ -54,18 +54,13 @@ const { diagnosticsOf, withSources } = await import("./problems.ts");
 const { USAGE, isHelp, optionsOf, parse, run, webOptions } = await import("./run.ts");
 const runner = await import("./runner.ts");
 
-const locks = createLocks(base, {
-  heavy: path.join(os.homedir(), ".cache/aula/heavy.lock"),
-  projects: ".cache/aula",
-});
+const locks = createLocks(base, path.join(os.homedir(), ".cache/aula/heavy.lock"));
 const render = createRender(base, process.execPath);
-// aula's user cache folder: the workspaces' work files, and Kokoro's model files. MLX on Apple
-// Silicon.
-const cacheRoot = userCache(process.platform, os.homedir(), process.env);
+// Kokoro's model files are in aula's user cache folder. MLX on Apple Silicon.
 const kokoro = createKokoro(
   base,
   fetch,
-  path.join(cacheRoot, "models"),
+  path.join(userCache(process.platform, os.homedir(), process.env), "models"),
   process.platform === "darwin" && process.arch === "arm64",
 );
 const capabilities = Capabilities.extend(
@@ -89,7 +84,7 @@ async function main(argv: readonly string[]): Promise<number> {
     return 0;
   }
   const cwd = process.cwd();
-  const workspace = await findWorkspace(capabilities, cwd, cacheRoot);
+  const workspace = await findWorkspace(capabilities, cwd);
   root = workspace.root;
   process.chdir(workspace.root);
   const args = parse(rest, optionsOf(command));

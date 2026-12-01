@@ -40,7 +40,7 @@ impl Animation for AlongPath {
 /// Manim `MoveAlongPath(mob, path)`: the centre of `mob` follows `path` by arc length.
 pub fn move_along_path(mob: &Mob, path: &Mob) -> Anim {
     let path = path.node().path.clone();
-    Anim::new(Box::new(AlongPath { mob: mob.clone(), path, rate: smooth }))
+    Anim::new(Box::new(AlongPath { mob: mob.clone(), path, rate: Rc::new(smooth) }))
 }
 
 // --- Rotate --------------------------------------------------------------------------
@@ -84,7 +84,13 @@ impl Animation for Rotation {
 
 /// Manim `Rotate(mob, angle, about_point=about)`: turns along the arc.
 pub fn rotate(mob: &Mob, angle: f64, about: P) -> Anim {
-    Anim::new(Box::new(Rotation { mob: mob.clone(), angle, about, start: vec![], rate: smooth }))
+    Anim::new(Box::new(Rotation {
+        mob: mob.clone(),
+        angle,
+        about,
+        start: vec![],
+        rate: Rc::new(smooth),
+    }))
 }
 
 // --- fades ---------------------------------------------------------------------------
@@ -145,7 +151,12 @@ impl ValueTracker {
     }
     /// Manim `tracker.animate.set_value(value)`.
     pub fn animate_to(&self, value: f64) -> Anim {
-        Anim::new(Box::new(Track { cell: self.0.clone(), from: 0.0, to: value, rate: smooth }))
+        Anim::new(Box::new(Track {
+            cell: self.0.clone(),
+            from: 0.0,
+            to: value,
+            rate: Rc::new(smooth),
+        }))
     }
     /// Manim `tracker.animate.increment_value(delta)`.
     pub fn animate_by(&self, delta: f64) -> Anim {

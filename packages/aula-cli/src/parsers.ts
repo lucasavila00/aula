@@ -11,7 +11,7 @@ import type { SpeakRequest } from "./web/types.ts";
 
 /** The "aula" field of a workspace's package.json; paths relative to that folder. */
 interface AulaConfig {
-  /** The entry module: its default export lists the projects. */
+  /** The entry module: its default export lists the projects, or is one project. */
   entry: string;
   /** The module (specifier, resolved from this folder) whose `theme` export styles the chrome. */
   theme: string;
@@ -57,7 +57,7 @@ export interface NarrationChapter {
   end_frame?: number | null;
 }
 
-/** `narration.meta.json`, or its estimate from the chapters' text. */
+/** A narration, or its estimate from the chapters' text. */
 export interface NarrationMeta {
   sample_rate: number;
   duration_seconds: number;
@@ -77,9 +77,7 @@ export interface CheckProject {
   warnings: number;
   /** The number of open moves (``show`note` `` with no move function) of the checked chapters. */
   open: number;
-  /** Where the word times come from: the narration of the current text, or an estimate. */
-  clock: "narration" | "estimate";
-  /** The length of the narration (or of its estimate), in seconds. */
+  /** The length of the estimated narration, in seconds. */
   narrationSeconds: number;
 }
 

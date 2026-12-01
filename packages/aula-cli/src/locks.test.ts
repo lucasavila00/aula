@@ -13,21 +13,11 @@ const fs = { ...fsPromises, existsSync };
 const twoProcesses = async () => {
   const folder = await fsPromises.mkdtemp(path.join(os.tmpdir(), "aula-locks-"));
   const errors: string[] = [];
-  const files = { heavy: path.join(folder, "heavy.lock"), projects: path.join(folder, "projects") };
+  const file = path.join(folder, "heavy.lock");
   const log = { out: () => undefined, write: () => undefined, err: (line: string) => void errors.push(line) };
   const clock = { now: () => 0, timeout: () => new AbortController().signal };
-  return { errors, a: createLocks({ clock, fs, log }, files), b: createLocks({ clock, fs, log }, files) };
+  return { errors, a: createLocks({ clock, fs, log }, file), b: createLocks({ clock, fs, log }, file) };
 };
-
-test("a second project lock fails at once, and works after the release", async () => {
-  const { a, b } = await twoProcesses();
-  const release = await a.project("demo");
-  await expect(b.project("demo")).rejects.toThrow(/^another narration or render of demo is running/);
-  await release();
-  await (
-    await b.project("demo")
-  )();
-});
 
 test("the heavy lock waits for the other process, and its holders in one process share it", async () => {
   const { errors, a, b } = await twoProcesses();

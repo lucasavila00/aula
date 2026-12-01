@@ -5,7 +5,9 @@ This page is the technical reference. For how the person watches the video, refe
 The web app builds and plays the video of any project of a workspace in the browser. It has two builds of the same app:
 
 - **`aula web`** serves it for the workspace on your computer, with the workspace's files and a narration server.
-- **The GitHub Pages build** (https://lucasavila00.github.io/aula/) runs fully in the browser. It shows some example videos of this repository first. You can open a workspace folder on your computer, and the page builds and plays its projects without a server.
+- **The GitHub Pages build** (https://lucasavila00.github.io/aula/) runs fully in the browser. It lists some example videos of this repository. You can open a workspace folder on your computer, and the page builds and plays its projects without a server.
+
+Both builds open a [project zip](#project-zips), the file that `aula bundle` makes.
 
 ```bash
 pnpm aula web
@@ -18,11 +20,11 @@ The command prints the address (`http://127.0.0.1:<port>/`). It listens only on 
 
 ## The page
 
-The page lists the projects of the workspace's entry module. An open move (a `show` with no move function) holds the picture.
+The page lists the projects of the workspace's entry module. The default export of the entry module is the list of the projects, or one project. An open move (a `show` with no move function) holds the picture.
 
 One click builds and plays the video in the page:
 
-- The page narrates the video one cue (a heading or a paragraph) at a time, with the same script as `aula narrate`. It keeps the speech of each narrated cue in the browser, keyed by its text, its speed, the voice and the model revision. A cue that did not change is not narrated again.
+- The page narrates the video one cue (a heading or a paragraph) at a time, with the same script as `aula render`. It keeps the speech of each narrated cue in the browser, keyed by its text, its speed, the voice and the model revision. A cue that did not change is not narrated again.
 - After a cue, the page draws the chapter again up to the narrated end. The frames are the same as the frames of the whole chapter. Playback starts after a few seconds of narration, not after a whole chapter.
 - It plays the whole video as one timeline. Where the narration stops, playback waits, like a video that buffers. It starts, and continues after a wait, when 3 seconds are ready after the position, when the rest of the video is ready, or when the build stops.
 - A seek into a chapter that is not built makes the page build that chapter next, from its first cue. The page can change the chapter between two cues.
@@ -45,13 +47,24 @@ The Settings button chooses the narrator:
 
 Each build has a default: `aula web` uses its own narration API, and the Pages build uses WebGPU. Save keeps your choice in the browser. Reset goes back to the default.
 
+## Project zips
+
+A project zip is the file that [`aula bundle`](./cli.md#bundle) makes: the source files that a project uses, its kit and its assets. The page bundles a zip in the same way as a folder. A zip does not change, so the page does not build it again.
+
+- **Drop** a zip on the page of either build, or click **Open a .zip file**. When the zip has one video, the page plays it.
+- **A link** opens a zip in the Pages build: `https://lucasavila00.github.io/aula/?src=<URL of the zip>`. The page downloads the zip, so its host must allow CORS. GitHub Pages and raw GitHub URLs allow it. The page shows the host of the URL, and opens the zip only after you click **Open the video from \<host\>**.
+
+The page keeps the zip in memory and writes no file. A path in the zip that goes out of its root (`..`) is an error.
+
+The code of a zip runs in the page, as the code of a folder does. It can read what the page keeps in the browser: the settings, the narrated chapters and the folder that you opened last. Open only a zip that you trust. That is why a link waits for a click.
+
 ## The Pages build
 
 The Pages build is published on each push to `main`.
 
-Before you open a folder, the page lists some example projects of this repository. Their files are in the build. The page narrates them in the browser, as it narrates any project, and keeps each narrated cue. The list `EXAMPLES` in `packages/aula-web-pages/src/examples.ts` names the examples, by their folder in `projects/`. To change the examples, change the list.
+The page lists some example projects of this repository. The build makes a project zip of each with `aula bundle` (`packages/aula-web-pages/bundle-examples.ts`), and ships the zips in `examples/`. A click on an example opens its zip, as any zip. The page narrates it in the browser, as it narrates any project, and keeps each narrated cue. The list `EXAMPLES` in `packages/aula-web-pages/src/examples.ts` names the examples, by the slug and the title of each project. To change the examples, change the list.
 
-The large **Open your own folder** button opens a workspace folder. Then the page lists the projects of that folder in place of the examples. The page remembers the folder.
+The large **Open your own folder** button opens a workspace folder. Then the page lists the projects of that folder. The page remembers the folder.
 
 To open a folder, the browser must have the File System Access API. The WebGPU narrator needs WebGPU. Use Chrome or Edge. With a local `aula web`, choose Server in the settings and give its address: the narration API allows any origin.
 

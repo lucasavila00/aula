@@ -191,7 +191,7 @@ export interface Finding {
 export type Check = (p: CheckedParagraph, chapter: CheckedChapter) => Finding[];
 ```
 
-The paragraph is a `CheckedParagraph`: its place, its index, its notes, its says, its moves and its `screen`. `screen.texts` are the texts on screen while the paragraph played (`m.Text`, not `m.Code` or `m.MathTex`), one for each distinct text. `screen.dashed` are the dashed shapes on screen (`m.DashedVMobject`, `m.DashedLine`). Each has `place`, the line of the call that first showed it, and `low` and `high`, the corners of its bounds. The moves run only when the chapter is drawn, so when it is only read, both lists are empty. The chapter is a `CheckedChapter`: its text, its number and the number of chapters. A finding is a message that says the fix.
+The paragraph is a `CheckedParagraph`: its place, its index, its notes, its says, its moves and its `screen`. `screen.instants` are the instants of the paragraph, one for each animation that changes the screen. An instant has `texts`, the texts on screen at the end of the animation (`m.Text`, not `m.Code` or `m.MathTex`), one for each text object, and `dashed`, the dashed shapes on screen (`m.DashedVMobject`, `m.DashedLine`). Each has `id`, the same for the same object in every instant, `place`, the line of the call that first showed it, and `low` and `high`, the corners of its bounds at that instant. The moves run only when the chapter is drawn, so when it is only read, there are no instants. The chapter is a `CheckedChapter`: its text, its number and the number of chapters. A finding is a message that says the fix.
 
 ### The paragraph of the method
 

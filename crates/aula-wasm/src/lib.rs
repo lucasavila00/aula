@@ -30,7 +30,8 @@ mod bindings {
 
 use bindings::aula::engine::types::Diagnostic;
 use bindings::exports::aula::engine::engine::{
-    AnimationBorrow, CodeBlock, CodeSettings, Glyph, Guest, GuestAnimation, RateFunc,
+    AnimationBorrow, CircumscribeFrame, CircumscribeSettings, CodeBlock, CodeSettings,
+    FlashSettings, Glyph, Guest, GuestAnimation, Rate, RateName,
 };
 
 pub(crate) use convert::err;
@@ -198,16 +199,64 @@ pub(crate) fn take_all(
         .collect()
 }
 
-fn rate(r: RateFunc) -> aula_core::rate::Rate {
-    use aula_core::rate;
+fn named(r: RateName) -> fn(f64) -> f64 {
+    use aula_core::rate::*;
     match r {
-        RateFunc::Linear => rate::linear,
-        RateFunc::Smooth => rate::smooth,
-        RateFunc::RushInto => rate::rush_into,
-        RateFunc::RushFrom => rate::rush_from,
-        RateFunc::SlowInto => rate::slow_into,
-        RateFunc::DoubleSmooth => rate::double_smooth,
-        RateFunc::ThereAndBack => rate::there_and_back,
+        RateName::Linear => linear,
+        RateName::Smooth => smooth,
+        RateName::RushInto => rush_into,
+        RateName::RushFrom => rush_from,
+        RateName::SlowInto => slow_into,
+        RateName::DoubleSmooth => double_smooth,
+        RateName::ThereAndBack => there_and_back,
+        RateName::ThereAndBackWithPause => there_and_back_with_pause,
+        RateName::EaseInSine => ease_in_sine,
+        RateName::EaseOutSine => ease_out_sine,
+        RateName::EaseInOutSine => ease_in_out_sine,
+        RateName::EaseInQuad => ease_in_quad,
+        RateName::EaseOutQuad => ease_out_quad,
+        RateName::EaseInOutQuad => ease_in_out_quad,
+        RateName::EaseInCubic => ease_in_cubic,
+        RateName::EaseOutCubic => ease_out_cubic,
+        RateName::EaseInOutCubic => ease_in_out_cubic,
+        RateName::EaseInQuart => ease_in_quart,
+        RateName::EaseOutQuart => ease_out_quart,
+        RateName::EaseInOutQuart => ease_in_out_quart,
+        RateName::EaseInQuint => ease_in_quint,
+        RateName::EaseOutQuint => ease_out_quint,
+        RateName::EaseInOutQuint => ease_in_out_quint,
+        RateName::EaseInExpo => ease_in_expo,
+        RateName::EaseOutExpo => ease_out_expo,
+        RateName::EaseInOutExpo => ease_in_out_expo,
+        RateName::EaseInCirc => ease_in_circ,
+        RateName::EaseOutCirc => ease_out_circ,
+        RateName::EaseInOutCirc => ease_in_out_circ,
+        RateName::EaseInBack => ease_in_back,
+        RateName::EaseOutBack => ease_out_back,
+        RateName::EaseInOutBack => ease_in_out_back,
+        RateName::EaseInElastic => ease_in_elastic,
+        RateName::EaseOutElastic => ease_out_elastic,
+        RateName::EaseInOutElastic => ease_in_out_elastic,
+        RateName::EaseInBounce => ease_in_bounce,
+        RateName::EaseOutBounce => ease_out_bounce,
+        RateName::EaseInOutBounce => ease_in_out_bounce,
+    }
+}
+
+/// Puts rate function `r` on `a`. A JS function that throws or returns no number counts as
+/// a callback that threw (`run` turns it into an error) and gives `t`.
+fn with_rate(a: Anim, r: Rate) -> Anim {
+    match r {
+        Rate::Named(name) => a.rate(named(name)),
+        Rate::Custom(f) => {
+            let cb = Callback(f);
+            a.rate(move |t| {
+                bindings::aula::engine::host::call_rate(cb.id(), t).unwrap_or_else(|| {
+                    threw();
+                    t
+                })
+            })
+        }
     }
 }
 
@@ -215,8 +264,8 @@ impl GuestAnimation for AnimationRes {
     fn used(&self) -> bool {
         self.0.borrow().is_none()
     }
-    fn set_rate_func(&self, r: RateFunc) -> Result<(), Diagnostic> {
-        self.edit("rateFunc", |a| a.rate(rate(r)))
+    fn set_rate_func(&self, r: Rate) -> Result<(), Diagnostic> {
+        self.edit("rateFunc", |a| with_rate(a, r))
     }
     fn set_lag_ratio(&self, x: f64) -> Result<(), Diagnostic> {
         let x = num("lagRatio", "lagRatio", x)?;
@@ -564,6 +613,28 @@ impl Guest for Component {
     fn write(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
         AnimationRes::handle(aula_core::effects::write(&mobject::of(&m)))
     }
+    fn unwrite(m: mobject::Borrow<'_>, reverse: bool) -> mobject::AnimHandle {
+        AnimationRes::handle(aula_core::effects::unwrite(&mobject::of(&m), reverse))
+    }
+    fn transform_matching_shapes(
+        source: mobject::Borrow<'_>,
+        target: mobject::Borrow<'_>,
+    ) -> mobject::AnimHandle {
+        AnimationRes::handle(aula_core::anim::transform_matching_shapes(
+            &mobject::of(&source),
+            &mobject::of(&target),
+        ))
+    }
+    fn rate_at(name: RateName, t: f64) -> f64 {
+        let zero = matches!(name, RateName::ThereAndBack | RateName::ThereAndBackWithPause);
+        match t {
+            t if (0.0..=1.0).contains(&t) => named(name)(t),
+            _ if zero => 0.0,
+            t if t < 0.0 => 0.0,
+            t if t > 1.0 => 1.0,
+            _ => f64::NAN,
+        }
+    }
     fn draw_border_then_fill(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
         AnimationRes::handle(aula_core::effects::draw_border_then_fill(&mobject::of(&m)))
     }
@@ -587,32 +658,45 @@ impl Guest for Component {
     fn grow_arrow(a: mobject::Borrow<'_>) -> mobject::AnimHandle {
         AnimationRes::handle(aula_core::anim::grow_arrow(&mobject::of(&a)))
     }
-    fn indicate(m: mobject::Borrow<'_>) -> mobject::AnimHandle {
-        AnimationRes::handle(aula_core::anim::indicate(&mobject::of(&m)))
+    fn indicate(
+        m: mobject::Borrow<'_>,
+        scale_factor: f64,
+        c: String,
+    ) -> Result<mobject::AnimHandle, Diagnostic> {
+        let l = "Indicate";
+        let (k, c) = (num(l, "scaleFactor", scale_factor)?, color(l, "color", &c)?);
+        Ok(AnimationRes::handle(aula_core::anim::indicate(&mobject::of(&m), k, c)))
     }
     fn circumscribe(
         m: mobject::Borrow<'_>,
-        c: String,
-        buff: f64,
+        o: CircumscribeSettings,
     ) -> Result<mobject::AnimHandle, Diagnostic> {
+        use aula_core::effects::{CircumscribeOpts, Frame};
         let l = "Circumscribe";
-        let (c, buff) = (color(l, "color", &c)?, num(l, "buff", buff)?);
-        Ok(AnimationRes::handle(aula_core::effects::circumscribe_with(&mobject::of(&m), c, buff)))
+        let o = CircumscribeOpts {
+            shape: match o.shape {
+                CircumscribeFrame::Rectangle => Frame::Rectangle,
+                CircumscribeFrame::Circle => Frame::Circle,
+            },
+            fade_in: o.fade_in,
+            fade_out: o.fade_out,
+            time_width: num(l, "timeWidth", o.time_width)?,
+            buff: num(l, "buff", o.buff)?,
+            color: color(l, "color", &o.color)?,
+            stroke_width: num(l, "strokeWidth", o.stroke_width)?,
+        };
+        Ok(AnimationRes::handle(aula_core::effects::circumscribe(&mobject::of(&m), o)))
     }
-    fn flash(
-        p: (f64, f64),
-        c: String,
-        n: u32,
-        radius: f64,
-        length: f64,
-    ) -> Result<mobject::AnimHandle, Diagnostic> {
+    fn flash(p: (f64, f64), o: FlashSettings) -> Result<mobject::AnimHandle, Diagnostic> {
         let l = "Flash";
-        Ok(AnimationRes::handle(aula_core::effects::flash_with(
+        Ok(AnimationRes::handle(aula_core::effects::flash(
             pt(l, "point", p)?,
-            color(l, "color", &c)?,
-            n as usize,
-            num(l, "flashRadius", radius)?,
-            num(l, "lineLength", length)?,
+            num(l, "lineLength", o.line_length)?,
+            o.num_lines as usize,
+            num(l, "flashRadius", o.flash_radius)?,
+            num(l, "lineStrokeWidth", o.line_stroke_width)?,
+            color(l, "color", &o.color)?,
+            num(l, "timeWidth", o.time_width)?,
         )))
     }
     fn wiggle(m: mobject::Borrow<'_>) -> mobject::AnimHandle {

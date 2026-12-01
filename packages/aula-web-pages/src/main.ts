@@ -1,29 +1,11 @@
-// The entry file of the GitHub Pages build: the app with the examples that ship with the build
-// (their files bundled here), then the files of a folder the viewer opens (File System Access,
-// remembered in IndexedDB), and Kokoro on WebGPU as the default narrator. The page narrates the
-// examples as it narrates any project.
+// The entry file of the GitHub Pages build: the app with the examples (project zips that ship
+// with the build, in examples/), a zip at a link (`?src=<url>`), the files of a folder the viewer
+// opens (File System Access, remembered in IndexedDB), and Kokoro on WebGPU as the default
+// narrator. The page narrates every project in the browser.
 
 import { startApp } from "aula-app";
 
-import { exampleFiles } from "./examples.ts";
-import { folderFiles } from "./folder.ts";
-
-/** The files that the examples' workspace may take (examples.ts, `examplePath`), by their path in
- * this repository, each loaded on first read. */
-const sources = Object.fromEntries(
-  Object.entries(
-    import.meta.glob<string>(
-      [
-        "../../../projects/*/**/*.{ts,json}",
-        "../../aula-method/package.json",
-        "../../aula-method/src/*.ts",
-        "!**/*.test.ts",
-        "!**/node_modules/**",
-      ],
-      { query: "?raw", import: "default" },
-    ),
-  ).map(([path, read]) => [path.replace(/^\.\.\/\.\.\/\.\.\//, "").replace(/^\.\.\/\.\.\//, "packages/"), read]),
-);
+import { pageFiles } from "./files.ts";
 
 /** The folder opened last, in IndexedDB. */
 const folders = (): Promise<IDBObjectStore> =>
@@ -51,30 +33,36 @@ async function pick(): Promise<FileSystemDirectoryHandle | null> {
 startApp(
   window,
   { narrator: { kind: "webgpu" } },
-  folderFiles(
-    {
-      pick: () => ("showDirectoryPicker" in window ? pick() : null),
-      recall: async () => {
-        const request = (await folders()).get("last");
-        return new Promise((resolve) => {
-          request.addEventListener("success", () => {
-            resolve(request.result instanceof FileSystemDirectoryHandle ? request.result : null);
-          });
-          request.addEventListener("error", () => {
-            resolve(null);
-          });
+  pageFiles({
+    pick: () => ("showDirectoryPicker" in window ? pick() : null),
+    recall: async () => {
+      const request = (await folders()).get("last");
+      return new Promise((resolve) => {
+        request.addEventListener("success", () => {
+          resolve(request.result instanceof FileSystemDirectoryHandle ? request.result : null);
         });
-      },
-      remember: async (folder) => {
-        (await folders()).put(folder, "last");
-      },
-      every: (callback, ms) => {
-        setInterval(callback, ms);
-      },
-      permitted: async (folder, ask) =>
-        (await (ask ? folder.requestPermission({ mode: "read" }) : folder.queryPermission({ mode: "read" }))) ===
-        "granted",
+        request.addEventListener("error", () => {
+          resolve(null);
+        });
+      });
     },
-    exampleFiles(sources),
-  ),
+    remember: async (folder) => {
+      (await folders()).put(folder, "last");
+    },
+    every: (callback, ms) => {
+      setInterval(callback, ms);
+    },
+    permitted: async (folder, ask) =>
+      (await (ask ? folder.requestPermission({ mode: "read" }) : folder.queryPermission({ mode: "read" }))) ===
+      "granted",
+    download: async (url) => {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
+      return new Uint8Array(await response.arrayBuffer());
+    },
+    src: (() => {
+      const src = new URLSearchParams(location.search).get("src");
+      return src === null ? null : new URL(src, location.href);
+    })(),
+  }),
 );

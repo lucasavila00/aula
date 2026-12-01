@@ -1,5 +1,5 @@
-// ffmpeg, and the assembly of a video from its chapters with the narration audio and the
-// subtitles, with the length and sync checks. The ffmpeg binary is `ffmpeg` on PATH.
+// ffmpeg, and the assembly of a video from its chapters with the narration audio (when there is
+// one) and the subtitles, with the length and sync checks. The ffmpeg binary is `ffmpeg` on PATH.
 
 import path from "node:path";
 
@@ -50,14 +50,15 @@ export function subtitles(narration: Narration): string {
 const signed = (x: number): string => `${x >= 0 ? "+" : ""}${x.toFixed(2)}`;
 
 /** Checks each chapter video's length against the narration, joins them (in the folder `work`),
- * muxes the narration audio `audio` and the subtitles, and checks sync. Writes the subtitles to
+ * muxes the narration audio `audio` (none on the estimated clock) and the subtitles, and checks
+ * sync. Writes the subtitles to
  * `subtitles` and the video to `video`. */
 export async function assemble(
   capabilities: Capabilities<FsCapability | LogCapability | SpawnCapability>,
   options: {
     work: string;
     narration: Narration;
-    audio: string;
+    audio: string | null;
     videos: readonly string[];
     fps: number;
     video: string;
@@ -84,25 +85,16 @@ export async function assemble(
   await ffmpeg(capabilities, ["-f", "concat", "-safe", "0", "-i", concat, "-c", "copy", silent]);
   const final = options.video;
   const audio = options.audio;
+  const inputs = audio === null ? ["-i", silent, "-i", srt] : ["-i", silent, "-i", audio, "-i", srt];
+  const maps =
+    audio === null
+      ? ["-map", "0:v:0", "-map", "1:0"]
+      : ["-map", "0:v:0", "-map", "1:a:0", "-map", "2:0", "-c:a", "aac", "-b:a", "128k"];
   await ffmpeg(capabilities, [
-    "-i",
-    silent,
-    "-i",
-    audio,
-    "-i",
-    srt,
-    "-map",
-    "0:v:0",
-    "-map",
-    "1:a:0",
-    "-map",
-    "2:0",
+    ...inputs,
+    ...maps,
     "-c:v",
     "copy",
-    "-c:a",
-    "aac",
-    "-b:a",
-    "128k",
     "-c:s",
     "mov_text",
     "-metadata:s:s:0",
@@ -114,9 +106,9 @@ export async function assemble(
   const video = await duration(capabilities, silent);
   const diff = video - narration.durationSeconds;
   capabilities.log.out(
-    `video ${video.toFixed(2)}s  audio ${narration.durationSeconds.toFixed(2)}s  diff ${signed(diff)}s`,
+    `video ${video.toFixed(2)}s  narration ${narration.durationSeconds.toFixed(2)}s  diff ${signed(diff)}s`,
   );
   if (Math.abs(diff) > 1 / fps) {
-    throw new Error(`Out of sync: video and audio differ by more than one frame (${final})`);
+    throw new Error(`Out of sync: video and narration differ by more than one frame (${final})`);
   }
 }
