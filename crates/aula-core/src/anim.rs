@@ -1239,7 +1239,7 @@ mod tests {
     fn grow_arrow_grows_the_stroke_width_with_the_length() {
         let mut stage = Stage::default();
         let a = crate::shapes::arrow([-3.0, 0.0], [3.0, 0.0], crate::shapes::ArrowOpts::default());
-        let mut anim = grow_arrow(&a).rate(linear);
+        let mut anim = grow_arrow(&a, None).rate(linear);
         stage.add(&a);
         anim.0.begin(&mut stage);
         anim.0.interpolate(0.005, &mut stage);
