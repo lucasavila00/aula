@@ -7,18 +7,19 @@ import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { defineProject, defineChapter } from "@beff/aula";
+import * as engine from "@beff/aula/text";
 import type { ChapterText } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
 import { userCache } from "./cache.ts";
-import type { FsCapability } from "./capabilities.ts";
+import type { EngineCapability, FsCapability } from "./capabilities.ts";
 import { subtitles } from "./media.ts";
 import { cueWindow, parseNarration } from "./narration.ts";
 import { Problems } from "./problems.ts";
 import { Progress } from "./progress.ts";
 import { findWorkspace, header, pickProject, projectsOf, chapterIndex } from "./project.ts";
 import { USAGE, parse } from "./run.ts";
-import { openCount } from "./texts.ts";
+import { openCount, paragraphCue } from "./texts.ts";
 
 // A wrong argument throws Problems: the snapshot is its diagnostics.
 expect.addSnapshotSerializer({
@@ -26,6 +27,9 @@ expect.addSnapshotSerializer({
   serialize: (value: Problems, config, indentation, depth, refs, printer) =>
     printer(value.diagnostics, config, indentation, depth, refs),
 });
+
+// A place in a chapter module.
+const placeAt = (line: number) => ({ file: "c.ts", line, col: 1 });
 
 describe("aula CLI", () => {
   test("a chapter is its name, and the title card is title", () => {
@@ -69,6 +73,32 @@ describe("aula CLI", () => {
         3,
         1,
         0,
+      ]
+    `);
+  });
+
+  test("preview <chapter>:<line>: a line in no paragraph is an error with the paragraph lines", () => {
+    const text: ChapterText = {
+      place: placeAt(10),
+      heading: "h",
+      metaphor: "m",
+      paragraphs: [95, 140, 210].map((line) => ({
+        place: placeAt(line),
+        notes: [],
+        says: [{ place: placeAt(line + 1), text: "a" }],
+        moves: [],
+      })),
+    };
+    const capabilities = Capabilities.create<EngineCapability>({ engine });
+    expect(paragraphCue(capabilities, text, "01-a", 150)).toBe(2);
+    expect(() => paragraphCue(capabilities, text, "01-a", 40)).toThrowErrorMatchingInlineSnapshot(`
+      [
+        {
+          "message": "line 40 of 01-a is in no paragraph; the paragraphs start at lines 95, 140 and 210",
+          "related": [],
+          "severity": "error",
+          "stack": [],
+        },
       ]
     `);
   });

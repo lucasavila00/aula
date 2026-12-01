@@ -36,7 +36,17 @@ import { projectFiles, zipManifest } from "./project-zip.ts";
 import type { Workspace, Project } from "./project.ts";
 import { chapterIndex, header } from "./project.ts";
 import { grab, motion, parallel, stillTimes, tile } from "./stills.ts";
-import { chapterText, estimate, openCount, openMoves, placeText, readChapters, scriptView, texts } from "./texts.ts";
+import {
+  chapterText,
+  estimate,
+  openCount,
+  openMoves,
+  paragraphCue,
+  placeText,
+  readChapters,
+  scriptView,
+  texts,
+} from "./texts.ts";
 
 /** Frames per second of `render`. */
 const RENDER_FPS = 15;
@@ -334,8 +344,7 @@ export async function preview(
     if (t.line !== null) {
       const text = all[t.index - 1];
       if (text === undefined) throw new Error(`no text of chapter ${t.name}`);
-      const p = capabilities.engine.paragraphAt(text, t.line);
-      cue = p === undefined ? 0 : p + 1;
+      cue = paragraphCue(capabilities, text, t.name, t.line);
     }
     const out = path.join(folder, base);
     return { ...t, base, cue, out, video: path.join(out, `${t.name}.mp4`) };
