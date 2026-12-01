@@ -9,8 +9,7 @@
 // A zip that the viewer drops or opens is the app's own control (aula-app).
 
 import type { FilesLike, FilesModule } from "aula-app";
-import { Parsers } from "./parsers.ts";
-import { VIDEO_LIST, videoZip } from "./videos.ts";
+import { type VideoList, VIDEO_LIST, videoZip } from "./videos.ts";
 import { folderTree } from "./folder-tree.ts";
 
 /** The browser's folder access and downloads, from the entry file. */
@@ -79,7 +78,7 @@ export function pageFiles(access: PageAccess): FilesModule {
       videos.append(element("p", NOTE, "Videos. Each plays in this browser."));
       const listVideos = async (): Promise<void> => {
         const text = new TextDecoder().decode(await access.download(VIDEO_LIST));
-        for (const { slug, title } of Parsers.VideoList.parse(JSON.parse(text)).videos) {
+        for (const { slug, title } of (JSON.parse(text) as VideoList).videos) {
           const video = element("button", "", title);
           video.addEventListener("click", () => {
             void openZip(videoZip(slug));
