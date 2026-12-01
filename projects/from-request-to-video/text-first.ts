@@ -1,62 +1,304 @@
-import { defineChapter, say, show } from "@beff/aula";
+import { m, defineChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
+
+import { kit } from "example-kit";
+
+const { CODE, ENGINE, ERROR, GREY, INK, engineBox, label, rowColumn, tag, timeLine } = kit.aula;
+
+/** Lines 7 to 15 of projects/first-video-draft/double-the-side.ts: the rows of the draft. */
+const EXCERPT = [
+  "    paragraph(),",
+  "    say`A square with sides of one unit has an area of one.`,",
+  "    show`a yellow unit square fades in, with its area under it`,",
+  "",
+  "    paragraph(),",
+  "    say`Now double the length of each side.`,",
+  "    show`three more unit squares grow beside it, into a square of side two`,",
+  "    say`The new square holds four unit squares, so its area is four.`,",
+  "    show`the area under the square changes from one to four`,",
+].join("\n");
+
+/** The rows of the column: the eight rows of the excerpt, then two more says and shows. */
+const KINDS = [
+  "paragraph",
+  "say",
+  "show",
+  "paragraph",
+  "say",
+  "show",
+  "say",
+  "show",
+  "say",
+  "show",
+  "say",
+  "show",
+] as const;
+
+/** The excerpt has eight rows. */
+const DRAFT_ROWS = 8;
+
+/** The top of the row column, and its scale. */
+const COL_TOP: m.Point = [-4.3, 2.4];
+const COL_SCALE = 0.85;
+
+/** Where the engine box stands, and how far the column moves through it. */
+const CORE: m.Point = [0.3, 0.9];
+const THROUGH = 8.9;
+
+/** The time line of the estimated clock. */
+const LINE_Y = -1.5;
+const LINE_X0 = -5.6;
+const LINE_X1 = 2.8;
+const TICK_X0 = -5.3;
+const TICK_STEP = 0.4;
+const TICKS = 20;
+
+/** One tile of the row column with its word lines and its socket. */
+const tileGroup = (t: kit.aula.Tile): m.Mobject =>
+  m.VGroup(...[t.body, t.words, t.socket].filter((x): x is m.Mobject => x !== undefined));
+
+/** An amber move mark under the time line at `x`: a small triangle that points up at the line. */
+const moveMark = (x: number): m.Mobject =>
+  m
+    .Triangle()
+    .scale(0.12)
+    .setStroke(CODE, { width: 0 })
+    .setFill(CODE, { opacity: 1 })
+    .moveTo([x, LINE_Y - 0.17]);
+
+/** A small red finding mark. */
+const findingMark = (): m.Mobject =>
+  m.Circle({ radius: 0.11 }).setStroke(ERROR, { width: 0 }).setFill(ERROR, { opacity: 1 });
+
+/** Two word lines for the say tile at `body`, with the lengths `fractions` of its width. */
+function wordLines(body: m.Mobject, fractions: readonly number[]): m.Mobject {
+  const x0 = body.left() + 0.15;
+  const w = body.width;
+  const top = body.top();
+  return m.VGroup(
+    ...fractions.map((f, i) =>
+      m.Line([x0, top - 0.12 - i * 0.12], [x0 + f * w, top - 0.12 - i * 0.12]).setStroke(kit.aula.TEXT, { width: 3 }),
+    ),
+  );
+}
 
 export default defineChapter({
   heading: "Text first",
   metaphor:
     "the row column: a chapter's rows as a stack of tiles, grey paragraph bars, teal say tiles and amber show tiles whose sockets stay empty while only the text exists.",
-  rows: () => [
-    paragraph`the writer writes each chapter as rows of text, paragraphs, say rows and show notes, with no animation code.`(
-      {
-        sources: [
-          "packages/aula-method/SKILL.md",
-          "projects/first-video-draft/double-the-side.ts",
-          "docs/agents/chapters.md",
-        ],
-      },
-    ),
-    say`The work starts with the writer. It writes each chapter as a list of rows.`,
-    show`a code panel slides in with the rows of the first example's draft chapter: two paragraphs, three says and three shows`,
-    say`A say row holds the next words of the narration. A show row holds a note: what changes on the screen.`,
-    show`the code panel turns into the row column: a grey paragraph bar, then teal say tiles and amber show tiles, each show with an empty socket`,
-    say`A show with no function is an open move. The writer writes no functions yet.`,
-    show`two more say and show tiles stack under the column, and each new socket stays empty`,
+  rows: () => {
+    // Paragraph 1: the code panel and the row column.
+    const panel = kit.aula.code(EXCERPT, 16);
+    panel.moveTo([0.4, -0.4]);
+    const panelName = label("double-the-side.ts").nextTo(panel, m.UP, { buff: 0.15 });
+    const column = rowColumn(KINDS, { width: 2.0, top: COL_TOP, moves: KINDS.map(() => false) });
+    const tiles = column.tiles.map(tileGroup);
+    m.VGroup(...tiles).scale(COL_SCALE, { aboutPoint: COL_TOP });
+    const codeLines = panel.codeLines.submobjects.filter((_, i) => i !== 3);
 
-    paragraph`the framework's paragraph carries a mechanism and its sources, and its check flags what is missing.`({
-      sources: ["packages/aula-method/src/index.ts", "packages/aula-method/RULES.md", "projects/check-sources.ts"],
-    }),
-    say`The writer uses the paragraph of the framework, not the one of the core. It names the one mechanism that the viewer must understand, and its sources.`,
-    show`two small tags, mechanism and sources, clip onto the grey paragraph bar`,
-    say`A paragraph with no mechanism or no sources gets a warning. A check of the workspace makes sure that each source is a file.`,
-    show`a second paragraph bar with no sources tag turns red; a sources tag clips onto it, and it turns grey again`,
+    // Paragraph 2: the tags of the two paragraph bars.
+    const bars = column.tiles.filter((t) => t.kind === "paragraph").map((t) => t.body);
+    const [bar1, bar2] = bars;
+    const tagX = COL_TOP[0] + 1.35;
+    const clip = (t: m.Mobject, x: number, bar: m.Mobject | undefined): m.Mobject =>
+      t.moveTo([x + t.width / 2, bar?.getCenter()[1] ?? 0]);
+    const mech1 = clip(tag("mechanism"), tagX, bar1);
+    const src1 = clip(tag("sources"), mech1.right() + 0.1, bar1);
+    const mech2 = clip(tag("mechanism"), tagX, bar2);
+    const src2 = clip(tag("sources"), mech2.right() + 0.1, bar2);
+    /** The second bar in red: a thicker bar over it, so that the colour reads. */
+    const redBar = m
+      .Rectangle({ width: bar2?.width ?? 1.7, height: 0.13 })
+      .setStroke(ERROR, { width: 0 })
+      .setFill(ERROR, { opacity: 1 })
+      .moveTo(bar2?.getCenter() ?? COL_TOP);
 
-    paragraph`aula check runs the chapters with every check and draws no frames, on a clock estimated from the text.`({
-      sources: [
-        "packages/aula-cli/src/commands.ts",
-        "packages/aula/src/run.ts",
-        "docs/agents/narration.md",
-        "crates/aula-project/src/narration.rs",
-        "docs/agents/chapters.md",
-      ],
-    }),
-    say`Now the agent runs aula check. It runs each chapter on the engine with every check, and draws no frames. An open move only holds the picture.`,
-    show`the row column slides into the violet engine box tile by tile, and the empty sockets pass through as they are`,
-    say`There is no narration. Check estimates the word times from the text: about seventeen characters a second, with the pauses of the narration.`,
-    show`a time line draws under the engine box, and grey word ticks spread along it at an even pace`,
-    say`On this clock, it finds moves of one paragraph that start less than one point two seconds apart. It also counts the open moves, and gives the length of the video.`,
-    show`two amber move marks that sit too close on the line turn red; a count of the empty sockets and a length bar grow beside the line`,
+    // Paragraph 3: the engine, the time line, the move marks, the count and the length.
+    const engine = engineBox(2.4, 1.7);
+    engine.group.shift(m.sub(CORE, engine.frame.getCenter()));
+    const line = timeLine(LINE_X0, LINE_X1, LINE_Y);
+    const tickXs = Array.from({ length: TICKS }, (_, i) => TICK_X0 + i * TICK_STEP);
+    const ticks = tickXs.map((x) => kit.aula.tick(x, LINE_Y, 0.2).setStroke(GREY, { width: 2.5 }));
+    const pace = label("17 chars/s", GREY, 18).moveTo([LINE_X0 + 0.7, LINE_Y + 0.55]);
+    const markAt = [2, 9, 10, 16].map((i) => tickXs[i] ?? 0);
+    const marks = markAt.map(moveMark);
+    const close = [marks[1], marks[2]].filter((x): x is m.Mobject => x !== undefined);
+    const gap = label("< 1.2 s", ERROR, 18).moveTo([((markAt[1] ?? 0) + (markAt[2] ?? 0)) / 2, LINE_Y - 0.55]);
+    const rowY = -2.7;
+    const emptySocket = m
+      .RoundedRectangle({ width: 0.28, height: 0.26, cornerRadius: 0.04 })
+      .setStroke(CODE, { width: 2 })
+      .setFill(CODE, { opacity: 0 })
+      .moveTo([LINE_X0 + 0.2, rowY]);
+    const openCount = label("5 open", INK, 20).nextTo(emptySocket, m.RIGHT, { buff: 0.15 });
+    const lengthX0 = -3.4;
+    const lengthX1 = tickXs.at(-1) ?? LINE_X1;
+    const lengthBar = m
+      .Rectangle({ width: lengthX1 - lengthX0, height: 0.18 })
+      .setStroke(GREY, { width: 0 })
+      .setFill(GREY, { opacity: 0.8 })
+      .moveTo([(lengthX0 + lengthX1) / 2, rowY]);
+    const lengthName = label("length", INK, 20).nextTo(lengthBar, m.DOWN, { buff: 0.12 });
 
-    paragraph`a new reviewer reads only the printed script and timeline, edits nothing, and sends findings back until the text passes.`(
-      {
-        sources: ["packages/aula-method/SKILL.md", "packages/aula-method/REVIEW.md"],
-      },
-    ),
-    say`Then a new agent reviews the text. It reads only what the script and timeline commands print, and the sources.`,
-    show`the engine box and the time line leave; a reviewer figure comes in on the right, and the writer figure stands on the left of the row column`,
-    say`It edits nothing. It gives its findings to the writer.`,
-    show`a red finding mark travels from the reviewer to one say tile; the writer changes the tile, and the mark leaves`,
-    say`Each round has a new reviewer, with no memory of the last one. After three rounds that fail, the agent stops and reports the open findings to the person.`,
-    show`the reviewer figure leaves and a new reviewer figure comes in its place; a round count beside it goes from one to two`,
-  ],
+    // Paragraph 4: the writer, the reviewers and the round count.
+    const person = (name: string): m.Mobject => kit.figure({ color: INK, scale: 1.6, label: name, size: 20 });
+    const writer = person("writer").moveTo([-2.6, 0.2]);
+    const reviewer = person("reviewer").moveTo([3.0, 0.2]);
+    const reviewer2 = person("reviewer").moveTo([3.0, 0.2]);
+    const round1 = label("round 1", INK, 20).nextTo(reviewer, m.DOWN, { buff: 0.35 });
+    const round2 = label("round 2", INK, 20).nextTo(reviewer, m.DOWN, { buff: 0.35 });
+    const finding = findingMark();
+    const target = column.tiles[4];
+
+    return [
+      paragraph`the writer writes each chapter as rows of text, paragraphs, say rows and show notes, with no animation code.`(
+        {
+          sources: [
+            "packages/aula-method/SKILL.md",
+            "projects/first-video-draft/double-the-side.ts",
+            "docs/agents/chapters.md",
+          ],
+        },
+      ),
+      say`The work starts with the writer. It writes each chapter as a list of rows.`,
+      show`a code panel slides in with the rows of the first example's draft chapter: two paragraphs, three says and three shows`(
+        (s) => {
+          s.play(m.FadeIn(panel, { shift: m.mul(m.LEFT, 0.6) }), m.FadeIn(panelName), { runTime: 1.0 });
+        },
+      ),
+      say`A say row holds the next words of the narration. A show row holds a note: what changes on the screen.`,
+      show`the code panel turns into the row column: a grey paragraph bar, then teal say tiles and amber show tiles, each show with an empty socket`(
+        (s) => {
+          s.play(
+            ...codeLines.slice(0, DRAFT_ROWS).map((l, i) => m.ReplacementTransform(l, tiles[i] ?? l)),
+            m.FadeOut(panel.background),
+            ...(panel.lineNumbers === undefined ? [] : [m.FadeOut(panel.lineNumbers)]),
+            m.FadeOut(panelName),
+            { runTime: 1.6 },
+          );
+        },
+      ),
+      say`A show with no function is an open move. The writer writes no functions yet.`,
+      show`two more say and show tiles stack under the column, and each new socket stays empty`((s) => {
+        s.play(
+          m.LaggedStart(...tiles.slice(DRAFT_ROWS).map((t) => m.FadeIn(t, { shift: m.mul(m.DOWN, 0.25) })), {
+            lagRatio: 0.4,
+          }),
+          { runTime: 1.6 },
+        );
+      }),
+
+      paragraph`the framework's paragraph carries a mechanism and its sources, and its check flags what is missing.`({
+        sources: ["packages/aula-method/src/index.ts", "packages/aula-method/RULES.md", "projects/check-sources.ts"],
+      }),
+      say`The writer uses the paragraph of the framework, not the one of the core. It names the one mechanism that the viewer must understand, and its sources.`,
+      show`two small tags, mechanism and sources, clip onto the grey paragraph bar`((s) => {
+        s.play(
+          m.LaggedStart(m.FadeIn(mech1, { shift: m.mul(m.LEFT, 0.4) }), m.FadeIn(src1, { shift: m.mul(m.LEFT, 0.4) }), {
+            lagRatio: 0.5,
+          }),
+          { runTime: 1.2 },
+        );
+      }),
+      say`A paragraph with no mechanism or no sources gets a warning. A check of the workspace makes sure that each source is a file.`,
+      show`a second paragraph bar with no sources tag turns red; a sources tag clips onto it, and it turns grey again`(
+        (s) => {
+          s.play(m.FadeIn(mech2, { shift: m.mul(m.LEFT, 0.4) }), { runTime: 0.6 });
+          s.play(m.FadeIn(redBar), { runTime: 0.6 });
+          s.wait(1.2);
+          s.play(m.FadeIn(src2, { shift: m.mul(m.LEFT, 0.4) }), { runTime: 0.7 });
+          s.play(m.FadeOut(redBar), { runTime: 0.6 });
+        },
+      ),
+
+      paragraph`aula check runs the chapters with every check and draws no frames, on a clock estimated from the text.`(
+        {
+          sources: [
+            "packages/aula-cli/src/commands.ts",
+            "packages/aula/src/run.ts",
+            "docs/agents/narration.md",
+            "crates/aula-project/src/narration.rs",
+            "docs/agents/chapters.md",
+          ],
+        },
+      ),
+      say`Now the agent runs aula check. It runs each chapter on the engine with every check, and draws no frames. An open move only holds the picture.`,
+      show`the row column slides into the violet engine box tile by tile, and the empty sockets pass through as they are`(
+        (s) => {
+          s.play(...[mech1, src1, mech2, src2].map((t) => m.FadeOut(t)), m.FadeIn(engine.group), { runTime: 0.7 });
+          s.play(
+            m.LaggedStart(
+              ...tiles.map((t) => {
+                const out = m.add(t.getCenter(), [THROUGH, 0]);
+                return m.Succession(t.animate.moveTo(CORE), t.animate.moveTo(out));
+              }),
+              { lagRatio: 0.18 },
+            ),
+            { runTime: 4.2 },
+          );
+        },
+      ),
+      say`There is no narration. Check estimates the word times from the text: about seventeen characters a second, with the pauses of the narration.`,
+      show`a time line draws under the engine box, and grey word ticks spread along it at an even pace`((s) => {
+        s.play(m.Create(line), { runTime: 0.8 });
+        s.play(m.LaggedStart(...ticks.map((t) => m.FadeIn(t)), { lagRatio: 0.5 }), m.FadeIn(pace), {
+          runTime: 2.4,
+          rateFunc: m.linear,
+        });
+      }),
+      say`On this clock, it finds moves of one paragraph that start less than one point two seconds apart. It also counts the open moves, and gives the length of the video.`,
+      show`two amber move marks that sit too close on the line turn red; a count of the empty sockets and a length bar grow beside the line`(
+        (s) => {
+          s.play(...marks.map((x) => m.FadeIn(x, { shift: m.mul(m.UP, 0.2) })), { runTime: 0.6 });
+          s.play(...close.map((x) => x.animate.setFill(ERROR, { opacity: 1 })), m.FadeIn(gap), { runTime: 0.7 });
+          s.wait(2.4);
+          s.play(m.FadeIn(emptySocket), m.FadeIn(openCount), { runTime: 0.6 });
+          s.wait(0.8);
+          s.play(m.GrowFromEdge(lengthBar, m.LEFT), m.FadeIn(lengthName), { runTime: 1.0 });
+        },
+      ),
+
+      paragraph`a new reviewer reads only the printed script and timeline, edits nothing, and sends findings back until the text passes.`(
+        {
+          sources: ["packages/aula-method/SKILL.md", "packages/aula-method/REVIEW.md"],
+        },
+      ),
+      say`Then a new agent reviews the text. It reads only what the script and timeline commands print, and the sources.`,
+      show`the engine box and the time line leave; a reviewer figure comes in on the right, and the writer figure stands on the left of the row column`(
+        (s) => {
+          s.play(
+            ...[engine.group, line, pace, gap, emptySocket, openCount, lengthBar, lengthName, ...ticks, ...marks].map(
+              (x) => m.FadeOut(x),
+            ),
+            { runTime: 0.7 },
+          );
+          s.play(m.VGroup(...tiles).animate.shift([-THROUGH - COL_TOP[0], 0]), { runTime: 0.9 });
+          s.play(m.FadeIn(reviewer, { shift: m.mul(m.LEFT, 0.6) }), m.FadeIn(writer, { shift: m.mul(m.RIGHT, 0.6) }), {
+            runTime: 0.8,
+          });
+        },
+      ),
+      say`It edits nothing. It gives its findings to the writer.`,
+      show`a red finding mark travels from the reviewer to one say tile; the writer changes the tile, and the mark leaves`(
+        (s) => {
+          if (target?.words === undefined) return;
+          finding.moveTo(m.add(reviewer.getCenter(), [-0.45, 0.15]));
+          s.play(m.FadeIn(finding), { runTime: 0.4 });
+          s.play(finding.animate.moveTo([target.body.right() - 0.2, target.body.getCenter()[1]]), { runTime: 1.0 });
+          s.play(m.Transform(target.words, wordLines(target.body, [0.48, 0.66])), { runTime: 0.8 });
+          s.play(m.FadeOut(finding), { runTime: 0.5 });
+        },
+      ),
+      say`Each round has a new reviewer, with no memory of the last one. After three rounds that fail, the agent stops and reports the open findings to the person.`,
+      show`the reviewer figure leaves and a new reviewer figure comes in its place; a round count beside it goes from one to two`(
+        (s) => {
+          s.play(m.FadeIn(round1), { runTime: 0.6 });
+          s.wait(0.6);
+          s.play(m.FadeOut(reviewer, { shift: m.mul(m.RIGHT, 1.0) }), { runTime: 0.7 });
+          s.play(m.FadeIn(reviewer2, { shift: m.mul(m.LEFT, 1.0) }), m.Transform(round1, round2), { runTime: 0.8 });
+        },
+      ),
+    ];
+  },
 });
