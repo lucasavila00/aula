@@ -131,28 +131,75 @@ pub fn cubic_bezier(start: P, h1: P, h2: P, end: P) -> Mob {
         .named("CubicBezier")
 }
 
-/// `mobject` cut into `num_dashes` dashes of equal length (Manim `DashedVMobject` with
-/// `dashed_ratio=0.5`). The dashes are the children of a new group and keep the stroke
-/// of `mobject`.
+/// Manim's `DashedVMobject` with its defaults: 15 dashes, half of the length drawn.
 pub fn dashed(mobject: &Mob, num_dashes: usize) -> Mob {
-    let ratio = 0.5;
-    let n = num_dashes.max(1);
+    dashed_pattern(mobject, num_dashes, 0.5, 0.0, true)
+}
+
+/// Manim's `DashedVMobject`: `num_dashes` dashes that cover `ratio` of the path, moved
+/// along it by `offset` periods. With `equal_lengths`, the proportions are of the arc
+/// length, else of the curve count. An open path starts and ends with a dash.
+pub fn dashed_pattern(
+    mobject: &Mob,
+    num_dashes: usize,
+    ratio: f64,
+    offset: f64,
+    equal_lengths: bool,
+) -> Mob {
     let style = mobject.style();
     let mut whole = Path::default();
     for m in mobject.family_with_points() {
         whole.subpaths.extend(m.node().path.subpaths.clone());
     }
-    let void = if whole.is_closed() {
-        (1.0 - ratio) / n as f64
-    } else if n == 1 {
-        1.0 - ratio
-    } else {
-        (1.0 - ratio) / (n - 1) as f64
-    };
-    let dash = ratio / n as f64;
-    let dashes = (0..n).map(|i| {
-        let a = i as f64 * (dash + void);
-        let d = shape(whole.subcurve(a, a + dash));
+    let closed = whole.is_closed();
+    let piece =
+        |a: f64, b: f64| if equal_lengths { whole.subcurve(a, b) } else { whole.partial(a, b) };
+    let mut spans: Vec<(f64, f64)> = vec![];
+    let n = num_dashes;
+    if n > 0 {
+        let dash = ratio / n as f64;
+        let void = if closed {
+            (1.0 - ratio) / n as f64
+        } else if n == 1 {
+            1.0 - ratio
+        } else {
+            (1.0 - ratio) / (n - 1) as f64
+        };
+        let period = dash + void;
+        let phase = offset.rem_euclid(1.0) * period;
+        let pattern = if closed { 1.0 } else { 1.0 + void };
+        let mut starts: Vec<f64> =
+            (0..n).map(|i| (i as f64 * period + phase).rem_euclid(pattern)).collect();
+        let mut ends: Vec<f64> =
+            (0..n).map(|i| (i as f64 * period + dash + phase).rem_euclid(pattern)).collect();
+        if !closed {
+            let last = n - 1;
+            if ends[last] > 1.0 && starts[last] > 1.0 {
+                starts.pop();
+                ends.pop();
+            } else if ends[last] < dash {
+                if starts[last] < 1.0 {
+                    starts.push(0.0);
+                    ends.push(ends[last]);
+                    ends[last] = 1.0;
+                } else {
+                    starts[last] = 0.0;
+                }
+            } else if starts[last] > 1.0 - dash {
+                ends[last] = 1.0;
+            }
+        }
+        spans = starts.into_iter().zip(ends).collect();
+    }
+    let dashes = spans.into_iter().map(|(a, b)| {
+        let path = if b < a {
+            let mut p = piece(a, 1.0);
+            p.subpaths.extend(piece(0.0, b).subpaths);
+            p
+        } else {
+            piece(a, b)
+        };
+        let d = shape(path);
         d.node_mut().style = Style { fill_opacity: 0.0, ..style };
         d
     });
@@ -329,43 +376,6 @@ pub fn annular_sector(inner: f64, outer: f64, angle: f64, start_angle: f64) -> M
         .named("AnnularSector")
 }
 
-/// Manim `Brace(mob, direction, buff)` for `DOWN`, `UP`, `LEFT` or `RIGHT`: a filled curly
-/// brace `buff` from `mob`, as long as the side it faces.
-pub fn brace(mob: &Mob, direction: P, buff: f64) -> Mob {
-    let vertical = direction[0] != 0.0;
-    let half = if vertical { mob.height() } else { mob.width() } / 2.0;
-    let (h, t): (f64, f64) = (0.22, 0.04);
-    let r = (h / 1.5).min(half / 2.0);
-    let ease = |x: f64| x * x * (3.0 - 2.0 * x);
-    // Centre line of a brace whose tip points down, from x = -half to half.
-    let y = |x: f64| {
-        let u = x.abs();
-        if half - u < r {
-            h / 2.0 + h / 2.0 * (1.0 - ease((half - u) / r))
-        } else if u < r {
-            h / 2.0 * ease(u / r)
-        } else {
-            h / 2.0
-        }
-    };
-    let n = 48;
-    let xs: Vec<f64> = (0..=n).map(|i| -half + 2.0 * half * i as f64 / n as f64).collect();
-    let mut points: Vec<P> = xs.iter().map(|&x| [x, y(x) + t / 2.0]).collect();
-    points.extend(xs.iter().rev().map(|&x| [x, y(x) - t / 2.0]));
-    let b = polygon(&points).set_fill(WHITE, 1.0).set_stroke(WHITE, 0.0, 1.0).named("Brace");
-    let angle = if direction[1] > 0.0 {
-        std::f64::consts::PI
-    } else if direction[0] > 0.0 {
-        FRAC_PI_2
-    } else if direction[0] < 0.0 {
-        -FRAC_PI_2
-    } else {
-        0.0
-    };
-    b.rotate_about(angle, [0.0, 0.0]);
-    b.next_to_point(mob.critical(direction), direction, buff)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -403,8 +413,6 @@ mod tests {
     #[test]
     fn marks() {
         let r = rectangle(2.0, 1.0);
-        let b = brace(&r, [0.0, -1.0], 0.2);
-        assert!((b.width() - 2.0).abs() < 1e-6 && b.top() < r.bottom());
         assert!((surrounding_rectangle(&r, WHITE, 0.1).width() - 2.2).abs() < 1e-9);
         let s = annular_sector(0.0, 0.24, std::f64::consts::PI, 0.0);
         assert!((s.width() - 0.48).abs() < 1e-9);
