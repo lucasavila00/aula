@@ -101,6 +101,7 @@ Dependencies go in one direction: project, then framework, then core. The core n
 | [Kits](./docs/agents/kits.md)                       | Components, options, themes, domain checks and kit tests.                        |
 | [CLI](./docs/agents/cli.md)                         | Every command, its options and its output.                                       |
 | [Narration](./docs/agents/narration.md)             | Kokoro, the requirements, word timings and reproducibility.                      |
+| [Narrator research](./docs/agents/narrator-research.md) | Small open-weight text-to-speech models that could be a narrator.            |
 | [Web app](./docs/agents/web.md)                     | `aula web`, the GitHub Pages build, the narrator and the narration API.          |
 | [Examples](./docs/agents/examples.md)               | The example videos and what each one shows.                                      |
 | [Development](./docs/agents/development.md)         | The repository layout, the checks and the releases.                              |
