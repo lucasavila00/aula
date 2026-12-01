@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 
-import { spokenWords, type Timing, wordTimes } from "./align.ts";
+import { spokenWords, type PhonemeTime, wordTimes } from "./align.ts";
 
 /** One timing per character, `step` seconds each. */
-const timed = (phonemes: string, step = 0.1): Timing[] =>
+const timed = (phonemes: string, step = 0.1): PhonemeTime[] =>
   Array.from(phonemes).map((phoneme, i) => ({ phoneme, start: i * step, end: (i + 1) * step }));
 
 /** The spoken counts of each source word under `phonemize`. */

@@ -83,7 +83,16 @@ The process locks (`src/locks.ts`) are exclusive SQLite transactions on lock fil
 
 ## The narration
 
-One TypeScript pipeline, `@beff/aula-narration` (`packages/aula-narration`), does the narration for the CLI, for the `POST /speak` route of `aula web` and for the web app. Each narrator gives it only the model call: token ids, a style and a speed in, audio and the duration of each token out.
+One TypeScript pipeline, `@beff/aula-narration` (`packages/aula-narration`), does the narration for the CLI, for the `POST /speak` route of `aula web` and for the web app.
+
+Every narrator has one interface, `Narrator` (`narrator.ts`):
+
+- `id`: the identity of the voice: the model, its revision, the voice and the backend. The web app keys the stored speech on it.
+- `speak(text, speed)`: the audio and the word times of one text.
+- `time(text, speed)`: the word times and the length of one text, with no audio.
+- `onStatus(changed)`: the step that a person sees (loading, starting a model, a slow speech), or "" when there is none.
+
+A narrator owns its whole pipeline. Kokoro v1.0 is one narrator with four backends: ONNX Runtime on the CPU, MLX, WebGPU and the narration API of `aula web`. `kokoroNarrator(backend, load)` puts the shared pipeline below around the model call of one backend: token ids, a style and a speed in, audio and the duration of each token out. A narrator of another model can share nothing with it.
 
 - `phonemize.ts`: eSpeak NG (the `phonemizer` package, WebAssembly) gives the British English phonemes. Only the phonemes in the model's vocabulary stay.
 - `kokoro.ts`: the phonemes are split into batches of at most 510, at a sentence, a clause or a word. Each batch is one model call. Its leading and trailing silence is cut, and the pause after a sentence or a clause mark is made longer.
@@ -98,7 +107,7 @@ The engine's narration script (`narrationScript`) has one list of cues for each 
 
 One engine function, `chapterNarration`, puts the cues of a chapter on its timeline: each cue is its lead-in, its speech and its pause, from sample 0. The narrator gives it the sample count and the words of each speech. The estimate (`estimateNarration`) gives it the sample counts of 17.4 characters a second at the speed of each cue.
 
-The model call of the CLI (`packages/aula-cli-src/src/kokoro.ts`):
+The model call of the CLI (`packages/aula-cli-src/src/kokoro.ts`). The entry file picks the backend:
 
 - On Apple Silicon, MLX runs it on the GPU. `narration/kokoro_mlx.py` (a uv project with a lock file, `mlx-audio`, pinned weights revision) takes the phonemes and the style on stdin and gives the audio and the durations on stdout. The CLI starts it with `uv run --locked` on the first text and keeps it open.
 - Elsewhere, onnxruntime-node runs it in the CLI process, on the CPU provider, with four threads. This is the reproducible reference.
@@ -147,7 +156,7 @@ aula does not define which TypeScript syntax a chapter can use. The CLI runs cha
 
 
 1. The page finds the project modules of the folder (its `index.ts`, and the `index.ts` of each subfolder) and bundles them, with their kits, with esbuild-wasm (`@beff/aula-bundle`, which `aula bundle` also runs to find the packages of a project zip). It runs the bundle on the engine's WebAssembly component. The page provides `@beff/aula` and `@beff/aula-method` as entry chunks of its build (`assets/aula.js` and `assets/aula-method.js`): the bundle imports them by URL, so it shares the page's engine. A folder, a zip and an example are each a tree of files (`FilesLike`): the folder, or a zip in memory (`packages/aula-app/src/zip.ts`).
-2. The narrator speaks the video one cue at a time, from the engine's narration script. The page keeps the speech of each narrated cue in OPFS (the folder `narrated-cues`), keyed by its text, its speed, the voice and the model revision.
+2. The narrator speaks the video one cue at a time, from the engine's narration script. The page keeps the speech of each narrated cue in OPFS (the folder `narrated-cues`), keyed by its text, its speed and the narrator's `id`.
 3. After a cue, the page joins the narrated cues of the chapter (`joinChapter` of `@beff/aula-narration`) and draws the chapter against them with `renderChapter`: the runner stops before the first paragraph that is not narrated. The player plays the whole video as one timeline, with the narration audio as the clock, and waits at the narrated end.
 
 Edits: `aula web` watches the folders of the files that the page read, also linked packages such as the kit. When files change, it waits for 0.1 seconds without changes, then sends a `changed` event over server-sent events (`GET /changes`). The Pages build checks the files that it read once a second. The page bundles the projects again and goes over every chapter again, from the playback position. A chapter is replaced only when its narration or its picture differs.

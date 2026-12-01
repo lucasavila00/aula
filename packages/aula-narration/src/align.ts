@@ -16,7 +16,7 @@ export interface WordTime {
 }
 
 /** When Kokoro speaks one phoneme, in seconds from the start of the audio. */
-export interface Timing {
+export interface PhonemeTime {
   phoneme: string;
   start: number;
   end: number;
@@ -28,9 +28,9 @@ export function tokens(text: string): { text: string; char: number }[] {
 }
 
 /** The `[start, end]` seconds of each group of phonemes between spaces. */
-export function spokenWords(timings: readonly Timing[]): [number, number][] {
+export function spokenWords(timings: readonly PhonemeTime[]): [number, number][] {
   const words: [number, number][] = [];
-  let current: Timing[] = [];
+  let current: PhonemeTime[] = [];
   const close = (): void => {
     const first = current[0];
     const last = current.at(-1);
@@ -60,7 +60,7 @@ const ms = (seconds: number): number => roundHalfEven(seconds * 1000) / 1000;
 /** Each source word of `text` with its spoken start and end. `spokenCounts[i]` is the number
  * of spoken words of source word `i` alone: its phonemes, split on whitespace, with the same
  * phonemizer and language as the synthesis. */
-export function wordTimes(text: string, timings: readonly Timing[], spokenCounts: readonly number[]): WordTime[] {
+export function wordTimes(text: string, timings: readonly PhonemeTime[], spokenCounts: readonly number[]): WordTime[] {
   const source = tokens(text);
   const spoken = spokenWords(timings);
   if (spoken.length === 0) throw new Error("Kokoro returned no phoneme timings");

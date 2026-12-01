@@ -7,18 +7,12 @@
 import { Capabilities } from "@beff/diy";
 import type { Either } from "@beff/aula/errors";
 import type { Diagnostic } from "@beff/aula/text";
+import type { Narrator } from "@beff/aula-narration";
 
 import type { SpeechStore, SpeechStoreCapability } from "./build/narration.ts";
 import { localVideos, type WorkspaceCapability } from "./build/videos.ts";
 import type { LocalProject } from "./build/workspace.ts";
-import type {
-  AudioCapability,
-  BuildCapability,
-  FilesLike,
-  FilesModule,
-  NarratorCapability,
-  NarratorLike,
-} from "./capabilities.ts";
+import type { AudioCapability, BuildCapability, FilesLike, FilesModule, NarratorCapability } from "./capabilities.ts";
 import { MARKUP } from "./markup.ts";
 import { createPlayer } from "./player.ts";
 import { Page } from "./view.ts";
@@ -31,7 +25,7 @@ export interface Services {
   frame(callback: () => void): void;
   audio: Capabilities<AudioCapability>["audio"];
   /** The build's one narrator. */
-  narrator: NarratorLike;
+  narrator: Narrator;
   /** The projects of a workspace's files, bundled and loaded in this page; a Left has the
    * diagnostics of the workspace's code. */
   projects(files: FilesLike): Promise<Either<Diagnostic[], LocalProject[]>>;
