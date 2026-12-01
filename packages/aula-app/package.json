@@ -12,6 +12,7 @@
     "@beff/client": "^1.0.1",
     "@beff/diy": "^0.0.36",
     "@beff/aula": "workspace:*",
+    "@beff/aula-bundle": "workspace:*",
     "@beff/aula-narration": "workspace:*",
     "@huggingface/transformers": "^4.3.2",
     "@jridgewell/trace-mapping": "^0.3.31",
@@ -21,8 +22,7 @@
     "phonemizer": "^1.2.1",
     "tailwindcss": "^4.3.5",
     "vite": "^8.4.0",
-    "fflate": "^0.8.3",
-    "@beff/aula-cli": "workspace:*"
+    "fflate": "^0.8.3"
   },
   "devDependencies": {
     "@types/wicg-file-system-access": "^2023.10.7"

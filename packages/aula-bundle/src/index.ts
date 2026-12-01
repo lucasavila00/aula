@@ -1,4 +1,4 @@
-// Bundles TypeScript modules with esbuild (WebAssembly): from one entry module, it follows the
+// `@beff/aula-bundle`: bundles TypeScript modules with esbuild (WebAssembly): from one entry module, it follows the
 // imports through the `tree` (the files of the folder that the page opened), strips the
 // types, and writes one ES module with its source map and the list of the files it read. The web
 // app runs it in the page on a folder or a zip; `aula bundle` runs it on the disk to find the
@@ -18,6 +18,8 @@ import type { BuildOptions, BuildResult, Plugin } from "esbuild-wasm";
 import type { Either } from "@beff/aula/errors";
 import type { Diagnostic } from "@beff/aula/text";
 import { type PackageJson, Parsers } from "./parsers.ts";
+
+export type { PackageJson } from "./parsers.ts";
 
 /** The files of a folder, by paths from it (`/`-separated, no leading `/`). */
 export interface Tree {

@@ -32,7 +32,7 @@ export class Page implements View {
   /** Each loaded chapter's picture, by index. */
   private pictures = new Map<number, { element: HTMLElement; animation: AnimationItem }>();
   private shown: number | null = null;
-  /** The slug of the video chosen last: it stays highlighted when the list changes. */
+  /** The name of the video chosen last: it stays highlighted when the list changes. */
   private selected: string | null = null;
   /** True while the viewer drags the seek bar. */
   dragging = false;
@@ -159,24 +159,24 @@ export class Page implements View {
     this.main.dataset["playback"] = moment.playback;
   }
 
-  /** The list of videos; a click on one calls `choose` with its slug. */
-  videos(videos: readonly Video[], choose: (slug: string) => void): void {
+  /** The list of videos; a click on one calls `choose` with its name. */
+  videos(videos: readonly Video[], choose: (name: string) => void): void {
     const nav = find(this.document, "nav", HTMLElement);
     find(nav, ":scope > .muted", HTMLElement).hidden = videos.length > 0;
     const buttons = videos.map((video) => {
       const button = this.document.createElement("button");
-      button.dataset["slug"] = video.slug;
+      button.dataset["name"] = video.name;
       button.textContent = video.title;
-      button.classList.toggle("on", video.slug === this.selected);
+      button.classList.toggle("on", video.name === this.selected);
       return button;
     });
     for (const button of buttons) {
       button.addEventListener("click", () => {
-        this.selected = button.dataset["slug"] ?? null;
+        this.selected = button.dataset["name"] ?? null;
         for (const other of buttons) other.classList.toggle("on", other === button);
         this.playButton.disabled = false;
         this.seekBar.disabled = false;
-        choose(button.dataset["slug"] ?? "");
+        choose(button.dataset["name"] ?? "");
       });
     }
     find(nav, ":scope > ul", HTMLElement).replaceChildren(
@@ -188,10 +188,10 @@ export class Page implements View {
     );
   }
 
-  /** Chooses the video `slug` of the list, as a click on it does. */
-  pick(slug: string): void {
+  /** Chooses the video `name` of the list, as a click on it does. */
+  pick(name: string): void {
     for (const button of find(this.document, "nav", HTMLElement).querySelectorAll("ul button")) {
-      if (button instanceof HTMLButtonElement && button.dataset["slug"] === slug) button.click();
+      if (button instanceof HTMLButtonElement && button.dataset["name"] === name) button.click();
     }
   }
 

@@ -117,7 +117,7 @@
       "error",
       {
         "files": [
-          "packages/aula-cli/src/bundle.ts",
+          "packages/aula-bundle/src/index.ts",
           "packages/aula-app/src/narrator/worker.ts",
           "packages/aula-app/src/webaudio.ts",
           "packages/aula-cli/src/cli.ts",

@@ -6,8 +6,12 @@ import { unzipSync } from "fflate";
 
 import type { FilesLike } from "./capabilities.ts";
 
-/** The files of the zip `bytes`, by paths from its root. A path that leaves the root throws. */
-export function zipFiles(bytes: Uint8Array): FilesLike {
+/** The name of a project zip from its file name: without `.zip`. */
+export const zipName = (file: string): string => file.replace(/\.zip$/i, "");
+
+/** The files of the zip `bytes`, named `name`, by paths from its root. A path that leaves the
+ * root throws. */
+export function zipFiles(bytes: Uint8Array, name: string): FilesLike {
   const files = new Map<string, Uint8Array>();
   for (const [path, data] of Object.entries(unzipSync(bytes))) {
     if (path.endsWith("/")) continue;
@@ -18,6 +22,7 @@ export function zipFiles(bytes: Uint8Array): FilesLike {
   }
   const text = new TextDecoder();
   return {
+    name: () => Promise.resolve(name),
     read: (path) => {
       const data = files.get(path);
       return Promise.resolve(data === undefined ? null : text.decode(data));
@@ -27,8 +32,8 @@ export function zipFiles(bytes: Uint8Array): FilesLike {
       const names = new Set<string>();
       for (const path of files.keys()) {
         if (!path.startsWith(prefix)) continue;
-        const [name, ...rest] = path.slice(prefix.length).split("/");
-        if (name !== undefined && rest.length > 0) names.add(name);
+        const [first, ...rest] = path.slice(prefix.length).split("/");
+        if (first !== undefined && rest.length > 0) names.add(first);
       }
       return Promise.resolve([...names].toSorted());
     },

@@ -3,7 +3,7 @@
 // folder that carries its packages: the web app bundles its `index.ts` as it bundles a folder.
 //
 // The package files come from a bundle run, not from a list: the bundle step of the web app
-// (bundle.ts) bundles the project from the disk, and esbuild names the files it read. A file of
+// (@beff/aula-bundle) bundles the project from the disk, and esbuild names the files it read. A file of
 // an installed package is read through the links of pnpm, at its path in `node_modules`. A
 // package of the workspace (a kit) goes to `node_modules/<name>/` of the zip, as a package from
 // npm. The packages that the player provides (`@beff/aula`, `@beff/aula-method`) stay out. Each
@@ -13,7 +13,7 @@ import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import { bundle, type Esbuild, type ImportMap, type Tree } from "./bundle.ts";
+import { bundle, type Esbuild, type ImportMap, type Tree } from "@beff/aula-bundle";
 import type { FsCapability } from "./capabilities.ts";
 import { Parsers } from "./parsers.ts";
 import { Problems } from "./problems.ts";

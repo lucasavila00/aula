@@ -34,7 +34,7 @@ The roles are a default. The coordinator can also take the writer and animator r
 
 | Command | Use |
 | --- | --- |
-| `aula check <project> [<chapter> ...]` | Every check that draws no frames. It prints the findings, then `<slug of the title>: N errors, M warnings, T open moves, narration <minutes> min`. With chapters, T counts only the open moves of those chapters. |
+| `aula check <project> [<chapter> ...]` | Every check that draws no frames. It prints the findings, then `<folder name>: N errors, M warnings, T open moves, narration <minutes> min`. With chapters, T counts only the open moves of those chapters. |
 | `aula script <project>` | The narration text, with the line of each paragraph. |
 | `aula timeline <project> [<chapter> ...]` | The storyboard header, then each chapter file and metaphor, each paragraph with its notes, and each `say` and move, with its line, its second and its note. |
 | `aula preview <project> <folder> [<chapter>[:<line>] ...]` | It runs `check` first and prints its findings. Then PNG pictures from the Lottie file: for each chapter a folder with `moves.md`, one still for each move (its end state, just before the next move), one frame each 0.5 seconds and contact sheets. `<chapter>:<line>` draws only the paragraph that holds that line. |
@@ -212,7 +212,7 @@ A repository has these files:
 | `package.json` | The dependencies: the aula packages and the kit. It has no aula configuration. |
 | `tsconfig.json` | `{ "compilerOptions": { "module": "nodenext", "target": "es2024", "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "types": ["node"] } }`. Relative imports end in `.ts`. |
 | The kit | A package that exports `theme` (type `m.Theme`): `background`, `heading`, `accent` and `docked` (colours, `"#RRGGBB"`), and `headingSize`, `kickerSize`, `dockedSize` and `numberSize` (text sizes, for example 52, 20, 24 and 16). It also has the parts that two or more projects use. Refer to [Kits](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md). |
-| `<slug>/index.ts` | The project module of the project folder `<slug>/` (the slug of the title, or another name; the folders can also be in one parent folder): `export default defineProject({ title, theme, storyboard, chapters })`, with `theme` from the kit. A new folder with `index.ts` is a new project: do not list it in another file. |
+| `<slug>/index.ts` | The project module of the project folder `<slug>/` (the folder name is the project's name: in `check`, in the web app and in zip names; the folders can also be in one parent folder): `export default defineProject({ title, theme, storyboard, chapters })`, with `theme` from the kit. A new folder with `index.ts` is a new project: do not list it in another file. |
 | `<slug>/<chapter>.ts` | One chapter module for each chapter: `export default defineChapter({ heading, metaphor, rows })`. |
 | `notes/` | The sources, if the project skill gives no other place. |
 

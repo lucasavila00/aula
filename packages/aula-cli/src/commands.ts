@@ -13,14 +13,14 @@ import type { Capabilities } from "@beff/diy";
 import { zipSync } from "fflate";
 
 import { readChapter, renderChapter, type ProjectDefinition } from "@beff/aula";
-import { chapterNames, FPS, slugOf } from "@beff/aula/run";
+import { chapterNames, FPS } from "@beff/aula/run";
 import { check as rules, estimateNarration, narrationScript, timeline as timelineOf } from "@beff/aula/text";
 import type { ChapterText, Narration } from "@beff/aula/text";
 import type { EnvCapability, FsCapability, LocksCapability, LogCapability, RenderCapability } from "./capabilities.ts";
 import type { Diagnostic } from "./problems.ts";
 import { isError, printDiagnostics, wrongArgument } from "./problems.ts";
 import { projectFiles } from "./project-zip.ts";
-import { chapterIndex, folderOf, header, host } from "./project.ts";
+import { chapterIndex, folderOf, header, host, nameOf } from "./project.ts";
 import { paragraphWindow, parallel, stillsOf } from "./stills.ts";
 import { chapterText, openCount, paragraphCue, placeText, scriptView, texts } from "./texts.ts";
 
@@ -148,7 +148,7 @@ function checkProject(
   return {
     findings: reported,
     row: {
-      project: slugOf(project.title),
+      project: nameOf(project),
       errors,
       warnings: reported.length - errors,
       open: openCount(all, targets),

@@ -8,10 +8,11 @@ const server = (files: Record<string, string>, folders: Record<string, string[]>
   const fetch = (url: string): Promise<Response> => {
     asked.push(url);
     const path = decodeURIComponent(url);
+    if (path === "/name") return Promise.resolve(new Response("videos"));
     if (path.startsWith("/files/") && path.slice(7) in files)
       return Promise.resolve(new Response(files[path.slice(7)]));
     if (path.startsWith("/folders/") && path.slice(9) in folders) {
-      return Promise.resolve(Response.json({ folders: folders[path.slice(9)] }));
+      return Promise.resolve(Response.json(folders[path.slice(9)]));
     }
     return Promise.resolve(new Response("Not found", { status: 404 }));
   };
@@ -30,6 +31,7 @@ describe("the Node build's files", () => {
     expect(await files?.read("missing.ts")).toBeNull();
     expect(await files?.list("packages")).toEqual(["kit"]);
     expect(await files?.list("nothing")).toEqual([]);
+    expect(await files?.name()).toBe("videos");
     expect(asked[0]).toBe("/files/a%20b/c.ts");
     let changes = 0;
     files?.watch(() => {

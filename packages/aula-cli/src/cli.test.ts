@@ -2,13 +2,13 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { defineProject, defineChapter } from "@beff/aula";
-import { chapterNames, slugOf } from "@beff/aula/run";
+import { chapterNames } from "@beff/aula/run";
 import type { ChapterText } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
 import { Problems } from "./problems.ts";
 import { theme } from "./fixtures/errors/theme.ts";
-import { header, chapterIndex } from "./project.ts";
+import { header, chapterIndex, nameOf } from "./project.ts";
 import { parse } from "./run.ts";
 import { openCount, paragraphCue } from "./texts.ts";
 
@@ -129,10 +129,10 @@ describe("aula CLI", () => {
     `);
   });
 
-  test("a project: its slug, its chapter names and its storyboard header", () => {
+  test("a project: its folder name, its chapter names and its storyboard header", () => {
     const chapter = defineChapter({ heading: "Who absorbs the loss?", metaphor: "m", rows: () => [] });
     const project = defineProject({ title: "Démo: Two Columns", theme, chapters: [chapter] });
-    expect(slugOf(project.title)).toBe("demo-two-columns");
+    expect(nameOf(project)).toBe("src");
     expect(chapterNames(project)).toEqual(["title", "01-who-absorbs-the-loss"]);
     expect(header(project)).toBe("# Démo: Two Columns\n");
   });
