@@ -155,7 +155,7 @@ export class Page implements View {
     this.notes.hidden = diagnostics.length === 0;
     if (diagnostics.length === 0) return;
     const text = this.document.createElement("p");
-    text.textContent = "The narration waits for these moves:";
+    text.textContent = "The timing warnings of the drawn chapters:";
     const log = this.document.createElement("pre");
     log.textContent = diagnostics.map((d) => renderDiagnostic(d)).join("\n");
     this.notes.replaceChildren(text, log);
