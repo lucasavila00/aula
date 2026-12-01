@@ -108,8 +108,14 @@ impl GuestChapter for ChapterRes {
         let recording = Rc::new(RefCell::new(Recording::default()));
         let options = Options { fps, lint, text: text.map(chapter_text) };
         let sink = Box::new(Recorder(recording.clone()));
-        let chapter =
-            Chapter::new(&narration, chapter as usize, count as usize, theme(t)?, options, Some(sink));
+        let chapter = Chapter::new(
+            &narration,
+            chapter as usize,
+            count as usize,
+            theme(t)?,
+            options,
+            Some(sink),
+        );
         Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
             inner: RefCell::new(chapter),
             recording,

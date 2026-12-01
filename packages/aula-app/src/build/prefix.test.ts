@@ -1,13 +1,10 @@
-// A chapter drawn against its first cues (a partial render, as the app's build draws it while
+// A chapter drawn against its first cues (a prefix, as the app's build draws it while
 // the chapter is narrated): the runner stops at the first paragraph that is not narrated, the
 // picture holds to the narrated end, and a move that started before it runs to its end.
 import { defineChapter, defineProject, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula";
-import { chapterMeta } from "@beff/aula/run";
 import { type ChapterText, type Narration, narrationScript } from "@beff/aula/text";
-import { chapterRanges, type Speech } from "@beff/aula-narration";
+import { joinChapter, type Speech } from "@beff/aula-narration";
 import { expect, test } from "vitest";
-
-import { joinChapter } from "./narration.ts";
 
 const theme: m.Theme = {
   background: "#000000",
@@ -69,23 +66,20 @@ const read = readChapter(project, 1);
 if (read.value === undefined) throw new Error("the chapter did not read");
 const texts: ChapterText[] = [read.value];
 const script = narrationScript(project.title, texts);
-const ranges = chapterRanges(script);
 
 /** The narration of the first `k` cues of chapter `index`, as the app's build joins them. */
-function metaOf(index: number, k: number): Narration {
-  const [first = 0, stop = 0] = ranges[index] ?? [];
-  const cues = script.slice(first, stop);
-  const narrated = joinChapter(
+function narrationOf(index: number, k: number): Narration {
+  const cues = script[index] ?? [];
+  return joinChapter(
     cues,
     cues.slice(0, k).map((c) => speech(c.text)),
-  );
-  return chapterMeta(narrated.meta, index, ranges.length);
+  ).narration;
 }
 
 /** Draws chapter `index` against its first `k` cues: what ran and what it made. */
-function draw(index: number, k: number, partial = true) {
+function draw(index: number, k: number) {
   moves.length = 0;
-  const run = renderChapter(project, index, { narration: metaOf(index, k), partial });
+  const run = renderChapter(project, index, { narration: narrationOf(index, k) });
   return {
     moves: [...moves],
     diagnostics: run.diagnostics.map((d) => `${d.severity}: ${d.message}`),
@@ -113,9 +107,4 @@ test("a move that starts before the narrated end runs to its end", () => {
   // The 2 s play starts 0.5 s before the narrated end: it ends about 1.5 s (22 or 23 frames at
   // 15 fps, by the rounding of its start) after it.
   expect((run.frames ?? 0) - (run.narratedFrames ?? 0)).toBeGreaterThanOrEqual(22);
-});
-
-test("a narration of the first cues is an error unless the render is partial", () => {
-  expect(draw(1, 2, false).diagnostics).toMatchSnapshot();
-  expect(draw(1, 4, false).diagnostics).toEqual(draw(1, 4).diagnostics);
 });

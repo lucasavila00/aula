@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, expectTypeOf, test } from "vitest";
 
 import { defineChapter, defineProject, paragraph, readChapter, say, show, type OpenMove, type Row } from "./index.ts";
-import { estimateNarration, timeline, type Theme } from "./text.ts";
+import { estimateNarration, narrationScript, timeline, type Theme } from "./text.ts";
 
 const theme: Theme = {
   background: "#000000",
@@ -99,7 +99,7 @@ test("timeline prints the chapter file and the notes under each paragraph", () =
     show`it holds`,
   ]).value;
   if (text === undefined) throw new Error("the chapter did not read");
-  expect(timeline(estimateNarration("Rows", [text]), 1, text)).toMatchInlineSnapshot(`
+  expect(timeline(estimateNarration(narrationScript("Rows", [text])[1] ?? []), text)).toMatchInlineSnapshot(`
     [
       "Rows (6.2 s)  rows.test.ts",
       "   91    2.8s paragraph",

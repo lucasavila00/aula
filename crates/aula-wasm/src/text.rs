@@ -76,7 +76,11 @@ pub(crate) fn chapter_narration(
             words: s
                 .words
                 .into_iter()
-                .map(|w| narration::SpokenWord { text: w.text, char: w.char as usize, start: w.start })
+                .map(|w| narration::SpokenWord {
+                    text: w.text,
+                    char: w.char as usize,
+                    start: w.start,
+                })
                 .collect(),
         })
         .collect();

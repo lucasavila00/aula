@@ -74,7 +74,11 @@ pub fn check(text: &ChapterText, narration: &Narration) -> Vec<Diagnostic> {
     for (k, p) in text.paragraphs.iter().enumerate() {
         let at = &p.place;
         if p.moves.is_empty() {
-            push(at, "the paragraph has no move".into(), "add a show`…` with what changes on screen");
+            push(
+                at,
+                "the paragraph has no move".into(),
+                "add a show`…` with what changes on screen",
+            );
         }
         let times = move_times(narration, k + 1, p);
         for (pair, m) in times.windows(2).zip(p.moves.iter().skip(1)) {

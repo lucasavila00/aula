@@ -164,7 +164,10 @@ mod tests {
         let chapters = script("Lines!", &[text]);
         let texts: Vec<Vec<&str>> =
             chapters.iter().map(|c| c.iter().map(|l| l.text.as_str()).collect()).collect();
-        assert_eq!(texts, [vec!["Lines!"], vec!["A line.", "A line ends there. It then restarts."]]);
+        assert_eq!(
+            texts,
+            [vec!["Lines!"], vec!["A line.", "A line ends there. It then restarts."]]
+        );
         assert_eq!(chapters[1][1].kind, Kind::Paragraph);
         assert_eq!(chapters[1][0].place.as_deref(), Some("a.ts:4"));
         assert_eq!(chapters[0][0].place, None);
