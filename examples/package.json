@@ -2,13 +2,17 @@
   "name": "example-videos",
   "private": true,
   "type": "module",
-  "description": "The examples and test fixtures of aula: one folder for each project, listed by index.ts. The kit is its own package, in ../kit.",
+  "description": "The examples and test fixtures of aula: a workspace of its own. Each folder of projects/ with index.ts is one project. The kit is its own package, in ../kit.",
   "scripts": {
+    "aula": "aula",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
     "example-kit": "workspace:*",
     "@beff/aula-method": "workspace:*",
     "@beff/aula": "workspace:*"
+  },
+  "devDependencies": {
+    "@beff/aula-cli": "workspace:*"
   }
 }

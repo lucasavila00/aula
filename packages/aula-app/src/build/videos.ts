@@ -1,7 +1,7 @@
 // The app's build: `videos` and `build` from the workspace's projects and the narrator. A
 // video is built in the page while it plays.
 //
-// A watch loads the workspace fresh (the entry module and the kit, bundled from the files, so
+// A watch loads the workspace fresh (the project modules, bundled from the files, so
 // edits show), then narrates one cue at a time, in the order of a queue of chapters: from the
 // start, or, after a seek into a chapter not built yet, from that chapter on, then the gaps
 // before it. A seek can change the chapter between two cues. Until a chapter is narrated, its

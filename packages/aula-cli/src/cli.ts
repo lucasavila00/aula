@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // `aula`: storyboard-first narrated aula videos. Run it anywhere in a workspace (a folder
-// whose package.json has an "aula" field) as `pnpm aula <command>`. This entry point
+// that has a `projects` folder) as `pnpm aula <command>`. This entry point
 // builds the capabilities once and runs one command.
 
 import { spawn } from "node:child_process";
@@ -84,7 +84,7 @@ async function main(argv: readonly string[]): Promise<number> {
     return 0;
   }
   const cwd = process.cwd();
-  const workspace = await findWorkspace(capabilities, cwd);
+  const workspace = findWorkspace(capabilities, cwd);
   root = workspace.root;
   process.chdir(workspace.root);
   const args = parse(rest, optionsOf(command));
@@ -112,7 +112,7 @@ async function main(argv: readonly string[]): Promise<number> {
   const all = Capabilities.extend(
     capabilities,
     Capabilities.create<RunnerCapability>({
-      runner: runner.inProcess(capabilities, await runner.runnerWorkspace(workspace)),
+      runner: runner.inProcess(capabilities, workspace),
     }),
   );
   return (await run(all, workspace, cwd, command, args)) ? 0 : 1;

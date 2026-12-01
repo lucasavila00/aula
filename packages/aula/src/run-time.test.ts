@@ -42,11 +42,11 @@ function timings(move: (s: m.Scene, probe: (name: string, opts?: m.AnimationOpti
       }),
     ],
   });
-  const project = defineProject({ title: "Clocks", chapters: [chapter] });
-  const read = readChapter(project, 1, { theme });
+  const project = defineProject({ title: "Clocks", theme, chapters: [chapter] });
+  const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
   const metaJson = estimateNarration(project.title, [read.value]);
-  const drawn = renderChapter(project, 1, { theme, metaJson, fps: 4 });
+  const drawn = renderChapter(project, 1, { metaJson, fps: 4 });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   return [...rows].map(([name, row]) => `${name.padEnd(6)} ${row.join(" ")}`);
 }

@@ -50,6 +50,8 @@ jobs:
       - run: pnpm test
       # Every chapter of every project and example runs, with every check and no frames.
       - run: pnpm aula check
+      - run: pnpm aula check
+        working-directory: examples
       - name: Pack the npm packages
         run: |
           pnpm --filter @beff/aula build

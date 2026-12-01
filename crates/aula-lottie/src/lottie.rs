@@ -568,7 +568,7 @@ mod tests {
         use aula_core::anim::Stage;
         let red = rectangle(1.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
         let blue = rectangle(1.0, 1.0).set_fill(Color::hex("#0000FF"), 1.0);
-        let mut stage = Stage { mobjects: vec![red.clone(), blue.clone()] };
+        let mut stage = Stage { mobjects: vec![red.clone(), blue.clone()], foreground: vec![] };
         let mut r = Recording::default();
         r.frame(&stage.mobjects);
         r.frame(&stage.mobjects);
