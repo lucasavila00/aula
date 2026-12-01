@@ -1,6 +1,10 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   // Only entry points that knip cannot see. Each has its reason.
+  "ignoreBinaries": [
+    // A system program that `aula export` starts; it is not an npm package.
+    "ffmpeg"
+  ],
   "workspaces": {
     // A command takes the project folder: no module imports a project module.
     "projects": {
@@ -11,7 +15,9 @@
     },
     "packages/dev-scripts": {
       // The root package.json and .oxlintrc.json run these files by their paths.
-      "entry": ["*.ts"]
+      "entry": ["*.ts"],
+      // spikes.ts loads it into the page by its file path (require.resolve).
+      "ignoreDependencies": ["lottie-web"]
     },
     "packages/aula": {
       // The generated engine component imports it for the WIT interface `aula:engine/host`.

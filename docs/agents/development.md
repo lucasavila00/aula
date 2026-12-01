@@ -26,10 +26,11 @@ pnpm install
 | `packages/aula-app` | The web app, in TypeScript (private): the player, the in-browser build, the narrators and the stylesheet (Tailwind CSS). It has no entry file. See [Web app](./web.md). |
 | `packages/aula-web-node` | The web app's build for `aula web` (private): its entry file and its files module. Vite builds it into `packages/aula-cli-src/web/app/`; `pnpm install` and the CLI's `pnpm build` do this. |
 | `packages/aula-web-pages` | The web app's GitHub Pages build (private): its entry file, its files module (every real video of `projects/` as a project zip, a zip from a link, and a folder that you open). `pnpm --filter aula-web-pages build` builds it into `dist/`. |
+| `packages/aula-std` | `@beff/aula-std` (private, in the `@beff/aula` build): the standard library. Refer to [The layers](#the-layers-engine-std-and-kits). |
 | `packages/aula-method` | `@beff/aula-method` (published): the framework over the core. SKILL.md, RULES.md, REVIEW.md and the checks of `paragraph`. No core package imports it: a lint rule in `.oxlintrc.json` fails on such an import. |
 | `packages/web-tests` | The Playwright tests of the web player (private). |
 | `packages/example-kit` | `example-kit`: an example userspace kit (private), with only the generic parts of the videos and examples. |
-| `packages/dev-scripts` | The scripts of this repository (private): the test runner (`test.ts`), the benchmark (`bench.ts`), the oxlint plugin (`lint-plugin.ts`) and the boundary test of the packages (`boundary.test.ts`). |
+| `packages/dev-scripts` | The scripts of this repository (private): the test runner (`test.ts`), the benchmark (`bench.ts`), the spike detector (`spikes.ts`), the oxlint plugin (`lint-plugin.ts`) and the boundary test of the packages (`boundary.test.ts`). |
 | `projects` | The real videos (private): each folder with `index.ts` is one project. The Pages build ships each of them. |
 | `examples` | The examples and test fixtures (private): each folder with `index.ts` is one project. `skills/example-video/SKILL.md` is the example of a project skill. Refer to [Examples](./examples.md). |
 | `crates/` | The Rust engine (`aula-core`, `aula-engine`, `aula-diagnostic`, `aula-highlight`, `aula-lottie`, `aula-project`), the engine component (`aula-wasm`, with its WIT package `aula:engine`), and the renderer component (`aula-render`, with its WIT package `aula:render`). `.cargo/config.toml` turns on WebAssembly SIMD for both components. `aula-highlight` highlights the code of `m.Code` with syntect and its pure-Rust regex engine, and the syntaxes and themes of bat from the `two-face` crate. |
@@ -50,7 +51,7 @@ The JS packages have four layers. Imports go down only:
 | `aula-app` | shell | The web app: the player, the page, Web Audio, OPFS, the narrator workers. | core |
 | `aula-web-node`, `aula-web-pages` | shell | The two builds of `aula-app`: an entry file and a files module each. | core, `aula-app` |
 | `@beff/aula` | core | The authoring API (`.`), the engine binding, the text views (`./text`), the run support (`./run`) and the errors (`./errors`). | core |
-| std (planned, [#350](https://github.com/lucasavila00/aula/issues/350)) | core | The TypeScript standard library: good defaults that a project can replace, such as the chapter card and the theme, taken out of the Rust engine. A private source package that ships inside `@beff/aula` (for example `@beff/aula/std`). Kits build their opinions on it. | core |
+| `@beff/aula-std` | core | The TypeScript standard library: good defaults that a project can replace, such as the chapter card, taken out of the Rust engine. A private source package that ships inside `@beff/aula` as the namespace `std`. Kits build their opinions on it. Refer to [The layers](#the-layers-engine-std-and-kits). | core |
 | `@beff/aula-narration` | core | The narration pipeline around one model call: phonemes, batches, alignment, the join of a chapter, the model files. | core |
 | `@beff/aula-bundle` | core | The bundler of projects (esbuild-wasm over a tree of files), and the project modules of a tree. | core |
 | `dizione` | core | The text front end of the tiny-voca narrator: English text to phoneme ids and stress. Copied from tiny-voca. | none |
@@ -70,10 +71,33 @@ The moves of [#347](https://github.com/lucasavila00/aula/issues/347) make the CL
 - The files of a project zip (`project-zip.ts`) move to `@beff/aula-bundle`.
 - The narrator code moves under [#341](https://github.com/lucasavila00/aula/issues/341): the pipeline is core (`@beff/aula-narration`), and each model call is a shell capability.
 
+## The layers: engine, std and kits
+
+The picture of a video has three layers:
+
+| Layer | Holds | Opinions |
+| --- | --- | --- |
+| Engine (Rust, `crates/`) | Drawing, the clock, the narration placement, the checks and the Lottie output. No card. | None |
+| Standard library (TypeScript, `packages/aula-std`) | The generic parts of every video: the chapter card and the docked heading. Each one is a default that a project can replace. | Good defaults only |
+| Kits (userspace, such as `example-kit`) | The parts of a domain: palettes, recurring objects, extra checks. | Yes |
+
+The standard library is guest code: it draws with the public API (`m`), as a chapter or a kit does. It imports `@beff/aula`. `@beff/aula` imports it by its path (`src/std.ts`), so the package graph has no cycle. `@beff/aula` exports it as the namespace `std`, and its build compiles it into `dist/std/` (`scripts/dist.ts`). The runner (`run.ts`) gives `std.card` to a project with no `card`. Keep `std` free of top-level code that uses `m`: the module graph of `@beff/aula` and `std` is a cycle, and a module of the cycle can run before `m` is ready.
+
+The standard library needs a few hooks from the engine. Keep them few and small: the hook gives a time or keeps a list, and the logic stays in TypeScript.
+
+| Hook | WIT (`chapter`) | Rust (`Chapter`) | What it does |
+| --- | --- | --- | --- |
+| The heading cue | `heading-cue` | `heading_cue` | The seconds where the speech of cue 0 (the heading, or the title on the title card) starts and ends, on the frame grid. |
+| The chrome | `chrome` | `set_chrome` | The objects of the card and the docked heading. `fadeAll`, `clear`, `canvas` and `mobjects` leave them, and the reading checks skip them. The overlap checks see them. |
+
+The engine does not draw the card: after the `header` row, the runner (`engine.ts`, `playCard`) calls the card of the project on its own scene, with the place of the `defineChapter` call. The title card is the card alone.
+
+The overlap check runs only on the last frame of each play, and `aula check` draws no frame inside a play. So a test of the card checks its frames: `packages/aula-std/src/card.test.ts` measures the gap between the number and a long heading on each frame of the dock.
+
 ## The pipeline
 
 1. Each chapter runs on the engine component, on the narration clock (the estimate in the CLI, the Kokoro narration in the web app). The engine records one Lottie file for each chapter and reports the lint checks. The browser plays the Lottie file with the narration.
-2. For `aula preview`, the renderer component draws the Lottie frames that the engine gives with velato on vello_cpu, and encodes them as PNG files, in one Node child process for each chapter (`src/render-child.ts`). The renderer also makes the contact sheets. The `two-columns` example is the fixture of the tests of the CLI, the renderer and the web player.
+2. For `aula preview`, the renderer component draws the Lottie frames that the engine gives with velato on vello_cpu, and encodes them as PNG files, in one Node child process for each chapter (`src/render-child.ts`). For `aula export`, the same child draws each chapter at 1280 × 720 and 30 fps (`rgba`, raw pixels; the player gives the frames between the 15 fps keyframes) into `ffmpeg`, and `src/media.ts` joins the chapter videos with the narration audio. The renderer also makes the contact sheets. The `two-columns` example is the fixture of the tests of the CLI, the renderer and the web player.
 
 The process locks (`src/locks.ts`) are exclusive SQLite transactions on lock files, with Node's `node:sqlite`. Refer to [CLI](./cli.md#locks).
 
@@ -222,6 +246,12 @@ CI runs all of these on each pull request and each push to `main`, with the Play
 
 `pnpm bench [<folder>]` (`packages/dev-scripts/bench.ts`) measures one time each, on one project folder (by default the largest example in `examples/`): `aula check`; the Lottie build of the watch path of `aula web` (the app's project load with esbuild, the script, and `renderChapter` for every chapter, in Node, with a CPU profile; it narrates the chapters first, as the app does, outside the timing); `aula preview` of chapter 1 and of one of its lines; and the narration of chapter 1 on the CPU, and also with MLX on Apple Silicon. For `aula preview`, the table gives the wall time of each step and the CPU and WebAssembly time of the CLI (the Lottie build), and of the render children that write the PNG files (Node `--cpu-prof`). The command writes the table to `$GITHUB_STEP_SUMMARY` (or to stdout), the numbers to `.cache/bench/bench.json` and the profiles to `.cache/bench/profiles/`. The aula commands hold the heavy lock, and the narrations hold it too. The workflow `.github/workflows/bench.yml` runs `pnpm bench` on one CI machine, only by hand: `gh workflow run bench.yml [-f project=<folder>]`. It uploads the JSON file and the profiles as the `bench` artifact. It keeps no history: compare the artifacts of two runs.
 
+## Spikes
+
+`pnpm spikes <folder>` (`packages/dev-scripts/spikes.ts`) finds one-frame glitches that only the web player shows. It draws each chapter on the estimated narration and plays its Lottie file with lottie-web's light SVG renderer (the renderer of the web app) in Chromium, at four samples per Lottie frame, as a 60 Hz display does. A sample that differs from both of its neighbours while they agree with each other is a spike. The command prints each spike, writes its before, spike and after pictures to `spikes/<project>/`, and exits with 1. The stills of `aula preview` sample whole Lottie frames, so they cannot show a spike. `examples/one-frame-streak` is the fixture of [#338](https://github.com/lucasavila00/aula/issues/338).
+
+It is slow: about 12 samples a second on a CI machine, so about 30 minutes for one project of `projects/`. CI does not run it on each push. The workflow `.github/workflows/spikes.yml` runs it only by hand: `gh workflow run spikes.yml [-f project=<folder>]`. With no folder, it runs every folder of `projects/` and `examples/`. It uploads the pictures as the `spikes` artifact when it finds a spike. Each known cause has a fast engine test that runs on each push: for #338, the test of `crates/aula-lottie` that no layer interpolates its path and its transform together.
+
 ## The documentation
 
 Write the documentation in short, plain [Simplified Technical English](https://www.asd-ste100.org). The pages in `docs/humans/` are for the person who asks for a video and watches it: they have no code. The pages for agents (the README, the other pages in `docs/agents/`, SKILL.md, RULES.md and REVIEW.md) give what to call, its arguments, its result, its errors and their fixes, the commands and their outputs. Internals that contributors need go on this page.
@@ -230,7 +260,7 @@ Write the documentation in short, plain [Simplified Technical English](https://w
 
 npm has three packages: `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method`. They are one fixed version group in [changesets](../../.changeset/README.md). Add a changeset (`pnpm changeset`) to each PR that changes a published package. A change to `aula-cli-src`, `@beff/aula-narration` or `@beff/aula-bundle` is a change to `@beff/aula-cli`.
 
-`@beff/aula` and `@beff/aula-method` are TypeScript compiled by `tsc` (`pnpm --filter <package> build`). `@beff/aula-cli` is one bundle, with the layout of the CLI of [beff](https://github.com/lucasavila00/beff) (`beff-wasm` and `@beff/cli`): the private package `aula-cli-src` (`packages/aula-cli-src`) has the sources and the development dependencies, and the published package `@beff/aula-cli` (`packages/aula-cli`) has only the bundle, the files that it reads at run time and its run-time dependencies. The published manifest has no development dependencies and names no private package. `pnpm --filter aula-cli-src build` builds the web app, then runs `scripts/bundle.ts`, which writes `packages/aula-cli/dist/`:
+`@beff/aula` and `@beff/aula-method` are TypeScript compiled by `tsc` (`pnpm --filter <package> build`). The build of `@beff/aula` also compiles the standard library (`packages/aula-std/src`) into `dist/std/`. A change to `@beff/aula-std` is a change to `@beff/aula`. `@beff/aula-cli` is one bundle, with the layout of the CLI of [beff](https://github.com/lucasavila00/beff) (`beff-wasm` and `@beff/cli`): the private package `aula-cli-src` (`packages/aula-cli-src`) has the sources and the development dependencies, and the published package `@beff/aula-cli` (`packages/aula-cli`) has only the bundle, the files that it reads at run time and its run-time dependencies. The published manifest has no development dependencies and names no private package. `pnpm --filter aula-cli-src build` builds the web app, then runs `scripts/bundle.ts`, which writes `packages/aula-cli/dist/`:
 
 - esbuild bundles `src/cli.ts` and `src/render-child.ts` into `dist/src/`, with the private packages (`@beff/aula-narration`, `@beff/aula-bundle`) and the npm packages that bundle well. The lazy imports stay in their own files.
 - It copies the files that the CLI reads at run time into `dist/`: the renderer's core wasm files, the web app (`web/app/`) and the MLX runner (`narration/`). `dist/` mirrors the package, so `src/package.ts` finds them in a checkout and in the npm package.
