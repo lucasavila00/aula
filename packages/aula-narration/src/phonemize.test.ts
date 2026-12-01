@@ -3,7 +3,7 @@
 import { phonemize as espeak } from "phonemizer";
 import { expect, test } from "vitest";
 
-import { splitPhonemes, tokenize } from "./kokoro.ts";
+import { splitPhonemes, timesOfWords, tokenize } from "./kokoro.ts";
 import { britishPhonemizer } from "./phonemize.ts";
 
 /** The phonemes of Kokoro v1.0's vocabulary (its tokenizer.json). */
@@ -79,4 +79,27 @@ test("phonemes outside the vocabulary are dropped before the model call", () => 
       ],
     }
   `);
+});
+
+test("each word gets the time of its own sounds, also where eSpeak joins short words", async () => {
+  // In context eSpeak NG reads "From the" as one spoken word, and "the" before a vowel as "ðɪ".
+  const text = "From the text, the engine draws the frame.";
+  const phonemes = await phonemize(text);
+  expect(phonemes).toMatchInlineSnapshot(`"fɹʌmðə tˈɛkst, ðɪ ˈɛndʒɪn dɹˈɔːz ðə fɹˈeɪm."`);
+  // One phoneme every 0.1 seconds: a word's time gives the phonemes that it covers.
+  const timings = Array.from(phonemes).map((phoneme, i) => ({ phoneme, start: i / 10, end: (i + 1) / 10 }));
+  const words = await timesOfWords(phonemize, text, timings);
+  expect(words.map((word) => `${word.text} ${phonemes.slice(Math.round(word.start * 10), Math.round(word.end * 10))}`))
+    .toMatchInlineSnapshot(`
+      [
+        "From fɹʌm",
+        "the ðə",
+        "text, tˈɛkst",
+        "the ðɪ",
+        "engine ɛndʒɪn",
+        "draws dɹˈɔːz",
+        "the ðə",
+        "frame. fɹˈeɪm",
+      ]
+    `);
 });

@@ -29,7 +29,7 @@ pnpm install
 | `packages/aula-method` | `@beff/aula-method` (published): the framework over the core. SKILL.md, RULES.md, REVIEW.md and the checks of `paragraph`. No core package imports it: a lint rule in `.oxlintrc.json` fails on such an import. |
 | `packages/web-tests` | The Playwright tests of the web player (private). |
 | `packages/example-kit` | `example-kit`: an example userspace kit (private), with only the generic parts of the videos and examples. |
-| `packages/dev-scripts` | The scripts of this repository (private): the test runner (`test.ts`), the benchmark (`bench.ts`), the oxlint plugin (`lint-plugin.ts`) and the boundary test of the packages (`boundary.test.ts`). |
+| `packages/dev-scripts` | The scripts of this repository (private): the test runner (`test.ts`), the benchmark (`bench.ts`), the spike detector (`spikes.ts`), the oxlint plugin (`lint-plugin.ts`) and the boundary test of the packages (`boundary.test.ts`). |
 | `projects` | The real videos (private): each folder with `index.ts` is one project. The Pages build ships each of them. |
 | `examples` | The examples and test fixtures (private): each folder with `index.ts` is one project. `skills/example-video/SKILL.md` is the example of a project skill. Refer to [Examples](./examples.md). |
 | `crates/` | The Rust engine (`aula-core`, `aula-engine`, `aula-diagnostic`, `aula-highlight`, `aula-lottie`, `aula-project`), the engine component (`aula-wasm`, with its WIT package `aula:engine`), and the renderer component (`aula-render`, with its WIT package `aula:render`). `.cargo/config.toml` turns on WebAssembly SIMD for both components. `aula-highlight` highlights the code of `m.Code` with syntect and its pure-Rust regex engine, and the syntaxes and themes of bat from the `two-face` crate. |
@@ -120,10 +120,12 @@ A narrator owns its whole pipeline. Kokoro v1.0 is one narrator with four backen
 
 - `phonemize.ts`: eSpeak NG (the `phonemizer` package, WebAssembly) gives the British English phonemes. Only the phonemes in the model's vocabulary stay.
 - `kokoro.ts`: the phonemes are split into batches of at most 510, at a sentence, a clause or a word. Each batch is one model call. Its leading and trailing silence is cut, and the pause after a sentence or a clause mark is made longer.
-- `align.ts`: Kokoro's phoneme durations give each source word a start and an end, with no second speech model:
-  1. Spaces in Kokoro's phoneme stream separate the spoken words.
-  2. Each source word is phonemized alone, to count its spoken words. For example, "2023," gives five spoken words.
-  3. The two sequences are walked in order, to give each source word a start and an end.
+- `align.ts`: Kokoro's phoneme durations give each source word a start and an end, with no second speech model (`timesOfWords` of `kokoro.ts`, around `alignWords`):
+  1. Each source word is phonemized alone. In context, eSpeak NG joins short words ("from the" is one spoken word) and changes the sounds at word edges ("the" before a vowel), so the spoken words do not match the source words one to one.
+  2. The sounds of the words read alone are aligned to the spoken sounds with the fewest edits. Spaces, marks and stress marks are not sounds.
+  3. Each spoken sound belongs to one source word. A word starts at its first sound and ends at its last sound.
+
+  `alignWords` does not know Kokoro: a narrator of another model can use it with its own phones.
 - `script.ts`: each cue of a chapter is spoken alone, at the speed of its script cue. `joinChapter` gives the sample count and the words of each speech to the engine's `chapterNarration`, then copies the samples to the places that it gives.
 - `model.ts`: the pinned model files (`onnx-community/Kokoro-82M-v1.0-ONNX-timestamped`, full precision, the `bf_emma` voice).
 
@@ -235,6 +237,12 @@ CI runs all of these on each pull request and each push to `main`, with the Play
 ## Benchmarks
 
 `pnpm bench [<folder>]` (`packages/dev-scripts/bench.ts`) measures one time each, on one project folder (by default the largest example in `examples/`): `aula check`; the Lottie build of the watch path of `aula web` (the app's project load with esbuild, the script, and `renderChapter` for every chapter, in Node, with a CPU profile; it narrates the chapters first, as the app does, outside the timing); `aula preview` of chapter 1 and of one of its lines; and the narration of chapter 1 on the CPU, and also with MLX on Apple Silicon. For `aula preview`, the table gives the wall time of each step and the CPU and WebAssembly time of the CLI (the Lottie build), and of the render children that write the PNG files (Node `--cpu-prof`). The command writes the table to `$GITHUB_STEP_SUMMARY` (or to stdout), the numbers to `.cache/bench/bench.json` and the profiles to `.cache/bench/profiles/`. The aula commands hold the heavy lock, and the narrations hold it too. The workflow `.github/workflows/bench.yml` runs `pnpm bench` on one CI machine, only by hand: `gh workflow run bench.yml [-f project=<folder>]`. It uploads the JSON file and the profiles as the `bench` artifact. It keeps no history: compare the artifacts of two runs.
+
+## Spikes
+
+`pnpm spikes <folder>` (`packages/dev-scripts/spikes.ts`) finds one-frame glitches that only the web player shows. It draws each chapter on the estimated narration and plays its Lottie file with lottie-web's light SVG renderer (the renderer of the web app) in Chromium, at four samples per Lottie frame, as a 60 Hz display does. A sample that differs from both of its neighbours while they agree with each other is a spike. The command prints each spike, writes its before, spike and after pictures to `spikes/<project>/`, and exits with 1. The stills of `aula preview` sample whole Lottie frames, so they cannot show a spike. `examples/one-frame-streak` is the fixture of [#338](https://github.com/lucasavila00/aula/issues/338).
+
+It is slow: about 12 samples a second on a CI machine, so about 30 minutes for one project of `projects/`. CI does not run it on each push. The workflow `.github/workflows/spikes.yml` runs it only by hand: `gh workflow run spikes.yml [-f project=<folder>]`. With no folder, it runs every folder of `projects/` and `examples/`. It uploads the pictures as the `spikes` artifact when it finds a spike. Each known cause has a fast engine test that runs on each push: for #338, the test of `crates/aula-lottie` that no layer interpolates its path and its transform together.
 
 ## The documentation
 
