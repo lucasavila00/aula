@@ -72,7 +72,21 @@ function setup() {
   const loads: number[] = [];
   const errors: string[] = [];
   let time = 0;
-  const audio = { time: () => time, advance: (seconds: number) => (time += seconds) };
+  /** The clock's state: the browser can stop it. */
+  let clock: "running" | "suspended" = "running";
+  const listeners: (() => void)[] = [];
+  /** The starts of the clock that the player asked for. */
+  const resumes: number[] = [];
+  const audio = {
+    time: () => time,
+    advance: (seconds: number) => (clock === "running" ? (time += seconds) : time),
+    /** The browser stops or starts the clock. */
+    set: (state: "running" | "suspended") => {
+      clock = state;
+      for (const listener of listeners) listener();
+    },
+    resumes,
+  };
   const capabilities = Capabilities.create<AudioCapability | BuildCapability>({
     build: {
       list: () => Promise.resolve({ _tag: "Right", right: [] }),
@@ -85,9 +99,15 @@ function setup() {
       },
     },
     audio: {
-      unlock: () => undefined,
+      resume: () => {
+        resumes.push(time);
+        return Promise.resolve();
+      },
+      changed: (listener) => {
+        listeners.push(listener);
+      },
       now: () => time,
-      running: () => true,
+      running: () => clock === "running",
       sound: (samples, rate) => ({
         duration: samples.length / rate,
         start: (when, offset) => {
@@ -148,6 +168,33 @@ describe("the player", () => {
     expect(player.tick()?.now).toBeCloseTo(5);
     audio.advance(3.5);
     expect(player.tick()).toMatchObject({ now: 8, playback: "ended" });
+  });
+
+  test("after the browser stops the clock, a click starts it, and the player plays when it runs", () => {
+    const { player, publish, timeline, started, audio } = setup();
+    player.choose("a");
+    publish(timeline([20], [done(20)], false));
+    expect(started).toHaveLength(1);
+    audio.advance(2.03);
+    player.toggle();
+    expect(player.tick()).toMatchObject({ playback: "paused" });
+    expect(player.tick()?.now).toBeCloseTo(2);
+    // The page goes to the background: the browser stops the clock.
+    audio.set("suspended");
+    player.toggle();
+    // No sound on a clock that does not run: the player starts it and waits for it.
+    expect(audio.resumes).toHaveLength(1);
+    expect(started).toHaveLength(1);
+    expect(player.tick()?.playback).toBe("waiting");
+    // A click while it waits for the clock does not pause.
+    player.toggle();
+    expect(player.tick()?.playback).toBe("waiting");
+    audio.set("running");
+    expect(started).toHaveLength(2);
+    expect(started[1]?.[1]).toBeCloseTo(2);
+    audio.advance(1.03);
+    expect(player.tick()?.playback).toBe("playing");
+    expect(player.tick()?.now).toBeCloseTo(3);
   });
 
   test("starts when 3 s are ready, waits at the narrated end, and continues when 3 s are ready again", () => {

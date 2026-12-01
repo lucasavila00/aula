@@ -19,6 +19,11 @@
 //
 // After an edit, the build makes chapters again and replaces each chapter that differs with a
 // new revision: the player plays the new one from the same position.
+//
+// The browser can stop the audio clock (a page in the background, a call). The player schedules
+// sound only on a clock that runs. Each play, and each click on the controls while it plays,
+// starts the clock again, and the player schedules when the clock runs. A clock that does not
+// start is an error: it goes up to the page's error handler.
 
 import type { Capabilities } from "@beff/diy";
 import type { Diagnostic } from "@beff/aula/text";
@@ -163,7 +168,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   const schedule = (): void => {
     const resumed = running;
     silence();
-    if (!video) return;
+    if (!video || !capabilities.audio.running()) return;
     const current = video;
     const index = chapterAt(current.chapters, anchor);
     if (!playing || !current.loaded[index]) return;
@@ -175,8 +180,26 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     queueFrom(current, index);
   };
 
+  /** The start of the clock in progress, if any. */
+  let waking: Promise<void> | null = null;
+  /** Starts the clock when it does not run. Call it inside a click. A failure is not caught: it
+   * goes up to the page's error handler. */
+  const wake = (): void => {
+    if (waking || capabilities.audio.running()) return;
+    waking = capabilities.audio.resume().finally(() => {
+      waking = null;
+    });
+  };
+  // The clock runs again: play from the position.
+  capabilities.audio.changed(() => {
+    if (playing && !running && capabilities.audio.running()) schedule();
+  });
+
   const play = (): void => {
     if (!video) return;
+    wake();
+    // It plays already: the clock starts, and the sound scheduled on it plays.
+    if (playing) return;
     if (ended) anchor = 0;
     ended = false;
     playing = true;
@@ -195,6 +218,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     anchor = Math.min(Math.max(seconds, 0), current.duration);
     ended = false;
     capabilities.build.seek(current.name, anchor);
+    if (playing) wake();
     // A seek starts again: it waits for the buffer after the new position.
     silence();
     schedule();
@@ -301,7 +325,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
 
   return {
     choose: (name) => {
-      capabilities.audio.unlock();
+      wake();
       silence();
       view.clear();
       anchor = 0;
@@ -326,8 +350,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       });
     },
     toggle: () => {
-      capabilities.audio.unlock();
-      if (playing) pause();
+      // While the browser holds the clock, a click starts it again: it does not pause.
+      if (playing && capabilities.audio.running()) pause();
       else play();
     },
     play,

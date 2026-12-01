@@ -37,6 +37,7 @@ One click builds and plays the video in the page:
 - A seek into a chapter that is not built makes the page build that chapter next, from its first cue. The page can change the chapter between two cues.
 - The page draws a chapter after each cue only when playback is near it (less than 30 seconds ahead). Else it draws the chapter once, when all its cues are narrated.
 - When you choose another video, the build of the video before it stops after its current cue.
+- The browser or the system can stop the sound: a page in the background, a call, another app. Then the audio clock stops, and playback waits. A click on play, on the picture, on a chapter or on the seek bar starts the clock again, and playback continues when the clock runs. During an interruption, the page waits for its end. A sound that the browser does not start is an error: the page shows it.
 - When the build fails, the page shows the diagnostic with the `file:line:col` of the file, as the CLI does.
 
 The page accepts some TypeScript that Node does not run. `aula check` and CI are the authority on what a chapter can contain.
