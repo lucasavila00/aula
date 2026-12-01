@@ -1,0 +1,7 @@
+{
+  "extends": "../tsconfig.base.json",
+  // Chapters index their own literal arrays (`const [a, b] = sheet.blocks`): the flag would only add `!`.
+  "compilerOptions": { "noUncheckedIndexedAccess": false },
+  "include": ["**/*.ts"],
+  "exclude": ["node_modules"]
+}

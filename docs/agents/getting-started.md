@@ -32,7 +32,7 @@ The `aula` field of `package.json` makes its folder a workspace. It names the en
 
 ```json
 "aula": {
-  "entry": "projects/index.ts",
+  "entry": "videos.ts",
   "theme": "example-kit"
 }
 ```
@@ -46,8 +46,8 @@ An entry module that lists the two projects of this page:
 
 ```ts
 // An entry module: its default export lists the projects, in order.
-import firstVideo from "../../projects/first-video/index.ts";
-import firstVideoDraft from "../../projects/first-video-draft/index.ts";
+import firstVideo from "../../examples/first-video/index.ts";
+import firstVideoDraft from "../../examples/first-video-draft/index.ts";
 
 export default [firstVideo, firstVideoDraft];
 ```
@@ -151,7 +151,7 @@ pnpm aula render first-video out/first-video.mp4
 
 ## A project skill
 
-A workspace can have its own short skill. It says "follow the aula skill", and adds the paths, what a source is, the extra review items and the gates of the project. Refer to [How a project adds to this skill](../../packages/aula-method/SKILL.md#how-a-project-adds-to-this-skill). The [example project skill](../../projects/skills/example-video/SKILL.md) and the [bank project's guide](../../projects/bank-funding-and-solvency/GUIDE.md) are models.
+A workspace can have its own short skill. It says "follow the aula skill", and adds the paths, what a source is, the extra review items and the gates of the project. Refer to [How a project adds to this skill](../../packages/aula-method/SKILL.md#how-a-project-adds-to-this-skill). The [example project skill](../../examples/skills/example-video/SKILL.md) and the [bank project's guide](../../examples/bank-funding-and-solvency/GUIDE.md) are models.
 
 ## Next steps
 

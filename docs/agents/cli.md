@@ -31,6 +31,7 @@ Each command reads the project's modules. A result goes to the path that the com
 
 - With no project, it checks every project of the workspace.
 - With chapters, it runs the code of only those chapters. The text rules always run on the whole project.
+- A chapter that does not load is an error finding, with its load error. `check` still checks the other chapters, and the narration estimate counts that chapter as empty.
 - **The clock**: `check` estimates the word times from the text. The pacing rules are approximate, so a finding near a limit can change on the narration. A person sees real pacing problems when they watch.
 - **Open moves**: a ``show`note` `` with no move function runs as a hold. It is not a finding. `check` counts the open moves. With chapters, it counts only the open moves of those chapters.
 
@@ -48,6 +49,7 @@ Style rules belong to the kit. A kit reports them from a paragraph check or with
 
 `preview` runs `check` on its chapters and prints the findings. When there is no error, it draws the chapters at 5 fps on the estimated clock. It does not narrate. An open move is drawn as a hold.
 
+- A chapter that does not load stops only a preview that draws it.
 - With no chapter, it draws all the chapters of the project, and it also writes `<folder>/preview.mp4`: the whole video at 5 fps, with the subtitles and no sound.
 - `<chapter>:<line>` draws only the paragraph that holds line `<line>` of the chapter module. This is the cheapest picture of one move.
 - It deletes the old contents of each chapter folder that it writes.
