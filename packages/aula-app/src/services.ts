@@ -10,7 +10,6 @@ import { runApp, type Services } from "./app.ts";
 import { SOURCE_PREFIX } from "@beff/aula-cli/src/bundle.ts";
 import { registerSourceMap } from "./build/callsites.ts";
 import { opfsStore } from "./build/store.ts";
-import { folderIn } from "./handles.ts";
 import { loadProjects, type ModulesLike } from "./build/workspace.ts";
 import type { FilesModule } from "./capabilities.ts";
 import { httpNarrator } from "./narrator/http.ts";
@@ -58,11 +57,9 @@ const esbuildReady = async (): Promise<typeof esbuild> => {
   return esbuild;
 };
 
-/** The OPFS folder of the narrated cues. The first call removes the folder of the narrated
- * chapters that older versions kept: no code reads it. */
+/** The OPFS folder of the narrated cues. */
 async function cueFolder(storage: StorageManager): Promise<FileSystemDirectoryHandle> {
   const root = await storage.getDirectory();
-  if (await folderIn(root, "narrated-chapters")) await root.removeEntry("narrated-chapters", { recursive: true });
   return root.getDirectoryHandle("narrated-cues", { create: true });
 }
 
