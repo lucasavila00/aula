@@ -1,7 +1,7 @@
 // The app's browser services, made from the globals that the entry file passes in (`window`):
 // time, Web Audio, the narrators (a worker for Kokoro on WebGPU, `fetch` for a narration
 // server), esbuild-wasm and Blob-URL modules for the workspace's code, OPFS for narrated
-// cues, localStorage for the settings. `startApp` is the whole app.
+// cues. `startApp` is the whole app.
 
 import * as esbuild from "esbuild-wasm";
 import esbuildWasm from "esbuild-wasm/esbuild.wasm?url";
@@ -15,7 +15,6 @@ import { loadProjects, type ModulesLike } from "./build/workspace.ts";
 import type { FilesModule } from "./capabilities.ts";
 import { httpNarrator } from "./narrator/http.ts";
 import { workerNarrator } from "./narrator/webgpu.ts";
-import type { Settings } from "./settings.ts";
 import { webAudio } from "./webaudio.ts";
 
 /** The browser globals the app uses: the entry file passes `window`. */
@@ -26,7 +25,6 @@ export interface Platform {
   fetch(url: string, init?: RequestInit): Promise<Response>;
   AudioContext: new () => AudioContext;
   Worker: new (url: URL, options: WorkerOptions) => Worker;
-  localStorage: Storage;
   navigator: Navigator;
   crypto: Crypto;
   addEventListener: Window["addEventListener"];
@@ -39,8 +37,6 @@ const PLAYER = {
   "@beff/aula": new URL(/* @vite-ignore */ "./aula.js", import.meta.url).href,
   "@beff/aula-method": new URL(/* @vite-ignore */ "./aula-method.js", import.meta.url).href,
 };
-
-const SETTINGS = "aula.settings";
 
 /** Bundles as modules: a Blob URL each, its frames mapped through its source map. */
 const modules: ModulesLike = {
@@ -66,9 +62,12 @@ async function cueFolder(storage: StorageManager): Promise<FileSystemDirectoryHa
   return root.getDirectoryHandle("narrated-cues", { create: true });
 }
 
-/** Starts the app on `platform`, with the build's default settings and the entry's files
- * module. */
-export function startApp(platform: Platform, defaults: Settings, files: FilesModule): void {
+/** The build's one narrator: `aula web`'s own narration API (`POST /speak` on the page's
+ * server), or Kokoro on WebGPU in this browser. */
+export type Narrator = "server" | "webgpu";
+
+/** Starts the app on `platform`, with the build's narrator and the entry's files module. */
+export function startApp(platform: Platform, narrator: Narrator, files: FilesModule): void {
   const { Worker, AudioContext } = platform;
   let cues: Promise<FileSystemDirectoryHandle> | null = null;
   const digest = async (text: string): Promise<string> => {
@@ -80,9 +79,9 @@ export function startApp(platform: Platform, defaults: Settings, files: FilesMod
     frame: (callback) => platform.requestAnimationFrame(callback),
     clock: { sleep: (ms) => new Promise((resolve) => platform.setTimeout(resolve, ms)) },
     audio: webAudio(() => new AudioContext()),
-    narrator: (setting) =>
-      setting.kind === "server"
-        ? httpNarrator((url, init) => platform.fetch(url, init), setting.url)
+    narrator:
+      narrator === "server"
+        ? httpNarrator((url, init) => platform.fetch(url, init))
         : workerNarrator(() => new Worker(new URL("./narrator/worker.ts", import.meta.url), { type: "module" })),
     projects: async (workspace) => loadProjects(workspace, modules, await esbuildReady(), PLAYER),
     store: opfsStore(() => (cues ??= cueFolder(platform.navigator.storage)), digest),
@@ -95,15 +94,6 @@ export function startApp(platform: Platform, defaults: Settings, files: FilesMod
         show(reason instanceof Error ? reason.message : String(reason));
       });
     },
-    settings: {
-      load: () => platform.localStorage.getItem(SETTINGS),
-      save: (text) => {
-        platform.localStorage.setItem(SETTINGS, text);
-      },
-      clear: () => {
-        platform.localStorage.removeItem(SETTINGS);
-      },
-    },
   };
-  runApp(services, defaults, files);
+  runApp(services, files);
 }

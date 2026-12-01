@@ -122,8 +122,8 @@ export type AudioCapability = Capability<"audio", AudioLike>;
 /** Speech of one text: mono samples at `sampleRate`, and each word's time. */
 export type Speech = NarrationSpeech;
 
-/** Text to speech with word times. The narrator setting picks the implementation
- * (src/narrator/): Kokoro on WebGPU in a worker, or a narration server at a URL. */
+/** Text to speech with word times. Each build has one implementation (src/narrator/): Kokoro
+ * on WebGPU in a worker, or the narration API of `aula web`. */
 export interface NarratorLike {
   /** Speaks `text` at `speed` (1 is normal). */
   speak(text: string, speed: number): Promise<Speech>;

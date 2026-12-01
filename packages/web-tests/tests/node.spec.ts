@@ -69,16 +69,13 @@ test("lists the workspace's projects", async () => {
   }
 });
 
-test("the narration API speaks a text with word times, for any origin", async ({ request }) => {
+test("the narration API speaks a text with word times", async ({ request }) => {
   const answer = await request.post("/speak", { data: { text: "A bank in two columns.", speed: 1 } });
   expect(answer.status()).toBe(200);
-  expect(answer.headers()["access-control-allow-origin"]).toBe("*");
   const body: { sample_rate: number; samples: string; words: { text: string; start: number }[] } = await answer.json();
   expect(body.sample_rate).toBe(24_000);
   expect(Buffer.from(body.samples, "base64").length).toBeGreaterThan(24_000);
   expect(body.words.map((w) => w.text)).toEqual(["A", "bank", "in", "two", "columns."]);
-  const preflight = await request.fetch("/speak", { method: "OPTIONS" });
-  expect(preflight.status()).toBe(204);
 });
 
 test("the workspace's files: only inside it, no hidden files", async ({ request }) => {
@@ -125,13 +122,6 @@ test("a clean finish: the video plays to the end, with no build internals shown"
   await expect(page.locator("main")).not.toContainText(/Built|Narrating|\d+ chapters?\b|\d+ of \d+/i);
   await expect(page.locator(".statusbar")).toBeHidden();
   await expect(page.locator(".chapters button.pending")).toHaveCount(0);
-});
-
-test("settings: the default narrator is this server", async () => {
-  await page.getByRole("button", { name: "Settings" }).click();
-  await expect(page.getByRole("radio", { name: "Server" })).toBeChecked();
-  await expect(page.getByRole("textbox", { name: "Server URL" })).toHaveValue(new URL(page.url()).origin);
-  await page.getByRole("button", { name: "Cancel" }).click();
 });
 
 // The chapter of the first example's chapter 1, and the kit's palette (a linked workspace package).
