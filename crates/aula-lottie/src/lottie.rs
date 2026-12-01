@@ -511,7 +511,7 @@ mod tests {
         let mut anim = transform(&from, &to);
         anim.0.begin(&mut stage);
         for k in 1..=8 {
-            anim.0.interpolate(k as f64 / 8.0);
+            anim.0.interpolate(k as f64 / 8.0, &mut stage);
             r.frame(&stage.mobjects);
         }
         anim.0.finish(&mut stage);
