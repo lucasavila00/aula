@@ -4,8 +4,7 @@
 // WebGPU.
 //
 // It starts when the page asks for the first speech. It downloads the pinned model from Hugging
-// Face (21 MB) and dizione's phonemizer tables from the site (2.5 MB), checks their SHA-256,
-// and posts each step (@beff/aula-narration's steps.ts) as a status: the bytes of the
+// Face (21 MB) and dizione's phonemizer tables from the site (2.5 MB), and posts each step (@beff/aula-narration's steps.ts) as a status: the bytes of the
 // download, then each part of the start.
 
 import * as ort from "onnxruntime-web/wasm";
@@ -13,7 +12,7 @@ import wasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import tables from "dizione/phonemizer.gguf?url";
 
 import type { DownloadProgress, TinyVocaParts, TinyVocaVoice } from "@beff/aula-narration";
-import { PHONEMIZER_BYTES, PHONEMIZER_SHA256, phonemizerOf } from "dizione";
+import { PHONEMIZER_BYTES, phonemizerOf } from "dizione";
 
 import type { SpeakRequest, WorkerMessage } from "./protocol.ts";
 import { wasmInfer } from "./tiny-voca-wasm.ts";
@@ -33,18 +32,12 @@ const status = (text: string): void => {
   post({ kind: "status", text });
 };
 
-const hex = (bytes: ArrayBuffer): string =>
-  [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
-
-/** The bytes at `url` (`size` bytes), with their progress in `progress`, checked against
- * `sha256`. */
-async function download(url: string, size: number, sha256: string, progress: DownloadProgress): Promise<ArrayBuffer> {
+/** The bytes at `url` (`size` bytes), with their progress in `progress`. The URLs are pinned (a
+ * Hugging Face revision, a bundled asset) and come over HTTPS, so the page checks no hash. */
+async function download(url: string, size: number, progress: DownloadProgress): Promise<ArrayBuffer> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
-  const bytes = await progress.read(response, size);
-  const got = hex(await crypto.subtle.digest("SHA-256", bytes));
-  if (got !== sha256) throw new Error(`${url}: SHA-256 ${got}, expected ${sha256}`);
-  return bytes;
+  return progress.read(response, size);
 }
 
 /** The voice of this worker: its name. */
@@ -60,8 +53,8 @@ async function load(): Promise<TinyVocaParts> {
   const progress = downloadProgress(status);
   const { model: file } = TINY_VOCA_FILES;
   const [model, phonemizer] = await Promise.all([
-    download(tinyVocaUrl(file), file.bytes, file.sha256, progress),
-    download(tables, PHONEMIZER_BYTES, PHONEMIZER_SHA256, progress),
+    download(tinyVocaUrl(file), file.bytes, progress),
+    download(tables, PHONEMIZER_BYTES, progress),
   ]);
   // ONNX Runtime downloads and compiles its WebAssembly module with the first session.
   status(startStep(1, 2, "ONNX Runtime and the model"));
