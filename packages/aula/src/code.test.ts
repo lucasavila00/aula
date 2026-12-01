@@ -72,7 +72,7 @@ test("a language with no grammar is an error at the Code call", () => {
     rows: () => {
       call = new Error("the line before the Code call");
       const listing = m.Code({ codeString: "PRINT 1", language: "klingon" });
-      return [paragraph(), say`A listing.`, show`the listing`((s) => s.add(listing))];
+      return [paragraph(), say`A listing.`, show`the listing``25%`((s) => s.add(listing))];
     },
   });
   const theme = { background: "#000000", heading: m.WHITE, accent: m.YELLOW, docked: m.WHITE };

@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 
 import { EXAMPLES } from "../examples.ts";
+import { idleNarrators } from "../idle-narrator.ts";
 
 // The GitHub Pages build, served as static files. The page lists the real videos of projects/,
 // project zips that the build makes with `aula bundle`, and opens one as any zip: it narrates and
@@ -299,7 +300,7 @@ test("the page lists the real videos; one click opens a video's zip, narrates it
   // The default narrator started to load when the page opened, before the click: the setting
   // shows its first step.
   const setting = page.getByRole("radiogroup", { name: "Narrator" });
-  await expect(setting.locator("label", { hasText: "tiny-voca (male) in this browser" })).toContainText(
+  await expect(setting.locator("label", { hasText: "tiny-voca in this browser" })).toContainText(
     "Downloading the narrator, 0 of 29 MB",
   );
   // A slow narrator: it waits after each step of its start, and before its first speech. The
@@ -331,14 +332,13 @@ test("the page lists the real videos; one click opens a video's zip, narrates it
   expect(spoken).not.toEqual([]);
 });
 
-test("the narrator setting: tiny-voca (male) by default, ready after its first speech, then the others", async () => {
+test("the narrator setting: tiny-voca by default, ready after its first speech, then Kokoro", async () => {
   const setting = page.getByRole("radiogroup", { name: "Narrator" });
-  await expect(setting.getByRole("radio")).toHaveCount(3);
-  await expect(setting.getByRole("radio", { name: /^tiny-voca \(female\) in this browser/ })).toBeVisible();
+  await expect(setting.getByRole("radio")).toHaveCount(2);
   await expect(setting.getByRole("radio", { name: /^Kokoro in this browser/ })).toBeVisible();
-  const male = setting.getByRole("radio", { name: /^tiny-voca \(male\) in this browser/ });
-  await expect(male).toBeChecked();
-  await expect(setting.locator("label", { hasText: "tiny-voca (male) in this browser" })).toContainText("Ready.");
+  const tinyVoca = setting.getByRole("radio", { name: /^tiny-voca in this browser/ });
+  await expect(tinyVoca).toBeChecked();
+  await expect(setting.locator("label", { hasText: "tiny-voca in this browser" })).toContainText("Ready.");
   await expect(page.locator("nav .narrator .note")).toBeHidden();
 });
 
@@ -495,24 +495,7 @@ test("an error thrown in a build step stops the app with the error screen and it
   // when the page opens: here its worker is a fake that does nothing, so that CI downloads no
   // model.
   const other = await browser.newPage();
-  await other.addInitScript(() => {
-    class IdleNarrator extends EventTarget {
-      postMessage(): void {
-        // The test asks for no speech.
-      }
-      terminate(): void {
-        // Nothing to stop.
-      }
-    }
-    Object.defineProperty(window, "Worker", {
-      value: new Proxy(Worker, {
-        construct: (real, args: [URL | string, WorkerOptions?]) =>
-          /\/assets\/(?:tiny-voca-)?worker-[^/]*\.js$/.test(String(args[0]))
-            ? new IdleNarrator()
-            : Reflect.construct(real, args),
-      }),
-    });
-  });
+  await other.addInitScript(idleNarrators);
   const started = other.waitForEvent("worker", (worker) => worker.url().endsWith("/assets/build-worker.js"));
   await other.goto("/");
   // The store keys each cue by its SHA-256: with no digest, the build worker's code throws.

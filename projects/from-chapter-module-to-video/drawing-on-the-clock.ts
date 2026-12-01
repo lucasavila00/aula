@@ -28,8 +28,11 @@ const SAYS = [
 const AUDIO_END = 5.0;
 /** A small gap between two play bars, so that each part reads as one bar. */
 const BAR_GAP = 0.06;
-/** The first move fills its say: two plays, two equal parts, to the first word of the second say. */
-const PART_END = (SAYS[0].x0 + SAYS[1].x0 - BAR_GAP) / 2;
+/** Each move takes a quarter of its say: the first has two plays, two equal parts. */
+const QUARTER_END = SAYS[0].x0 + (SAYS[1].x0 - SAYS[0].x0) / 4;
+const PART_END = (SAYS[0].x0 + QUARTER_END - BAR_GAP) / 2;
+/** The second move ends a quarter of the way to the end of the audio. */
+const LAST_END = SAYS[1].x0 + (AUDIO_END - SAYS[1].x0) / 4;
 /** How much longer than its say the first move is, when it sets its own length (schematic). */
 const LONGER = 1.0;
 
@@ -48,6 +51,10 @@ const playBar = (x0: number, x1: number, color: m.Color = CODE): m.Mobject =>
     .setStroke(color, { width: 0 })
     .setFill(color, { opacity: 1 })
     .moveTo([(x0 + x1) / 2, BAR_Y]);
+
+/** A thin grey hold line from `x0` to `x1` under the time line: the picture holds. */
+const holdLine = (x0: number, x1: number): m.Mobject =>
+  m.Line([x0, BAR_Y], [x1, BAR_Y]).setStroke(GREY, { width: 2.5 });
 
 /** A box with its name above it, its frame centered at `at`. */
 const placed = (name: string, at: m.Point, width: number): ReturnType<typeof box> => {
@@ -89,8 +96,13 @@ export default defineChapter({
     const audio = SAYS.map((w) => segment(w.x0, w.x1, LINE_Y));
     const ticks = SAYS.flatMap((w) => w.words.map((x) => tick(x, LINE_Y)));
     /** The two parts of the first move, then the one part of the second move. */
-    const parts = [playBar(SAYS[0].x0, PART_END), playBar(PART_END + BAR_GAP, SAYS[1].x0 - BAR_GAP)] as const;
-    const last = playBar(SAYS[1].x0, AUDIO_END - BAR_GAP);
+    const parts = [playBar(SAYS[0].x0, PART_END), playBar(PART_END + BAR_GAP, QUARTER_END)] as const;
+    const last = playBar(SAYS[1].x0, LAST_END);
+    /** The holds after each move, to the next say or to the end of the audio. */
+    const holds = [
+      holdLine(QUARTER_END + BAR_GAP, SAYS[1].x0 - BAR_GAP),
+      holdLine(LAST_END + BAR_GAP, AUDIO_END - BAR_GAP),
+    ];
     const [plug0, plug1] = plugs;
     if (plug0 === undefined || plug1 === undefined) throw new Error("two show tiles");
     const lottie = fileBlock(-6.0, -5.95, -3.0, 0.6);
@@ -140,7 +152,7 @@ export default defineChapter({
         sources: [RUN, ENGINE, CHAPTERS, CLOCK],
       }),
       say`To make the picture, aula reads the rows again, with the word times.`,
-      show`the row column stands above the time line of one chapter, with its word ticks`((s) => {
+      show`the row column stands above the time line of one chapter, with its word ticks``50%`((s) => {
         s.play(
           m.LaggedStart(...tileGroups.map((g) => m.FadeIn(g)), { lagRatio: 0.15 }),
           m.LaggedStart(m.Create(line), ...audio.map((a) => m.FadeIn(a)), ...ticks.map((t) => m.FadeIn(t)), {
@@ -149,7 +161,7 @@ export default defineChapter({
         );
       }),
       say`This time each move runs, from the first word of the say above it.`,
-      show`each amber plug drops from its show tile onto the tick of the first word of the say above it`((s) => {
+      show`each amber plug drops from its show tile onto the tick of the first word of the say above it``25%`((s) => {
         s.play(
           m.LaggedStart(...[plug0, plug1].map((p, i) => p.animate.moveTo([(SAYS[i]?.x0 ?? 0) + 0.22, LINE_Y + 0.45])), {
             lagRatio: 0.35,
@@ -157,36 +169,41 @@ export default defineChapter({
         );
       }),
 
-      paragraph`a move fills its say: its plays share the time until the next say in equal parts, and the engine records the chapter as one Lottie file.`(
+      paragraph`a move takes a share of its say, usually a quarter: its plays share that time in equal parts, the picture holds until the next say, and the engine records the chapter as one Lottie file.`(
         {
           sources: [ENGINE, CLOCK, "docs/agents/development.md"],
         },
       ),
-      say`A move lasts until the next say starts. Each call to play in it is one part, and the parts share that time equally.`,
-      show`from the first dropped plug, an amber bar grows along the time line in two equal parts, one for each play, up to the tick of the next say`(
+      say`A move takes a share of its say, usually a quarter. Each call to play in it is one part, and the parts share that time equally. Then the picture holds until the next say.`,
+      show`from the first dropped plug, an amber bar grows along the time line in two equal parts, one for each play, a quarter of the way to the next say; then a thin grey hold line runs on to the tick of the next say``25%`(
         (s) => {
           s.play(m.GrowFromEdge(parts[0], m.LEFT, { rateFunc: m.linear }));
           s.play(m.GrowFromEdge(parts[1], m.LEFT, { rateFunc: m.linear }));
+          s.play(m.Create(holds[0]));
         },
       ),
       say`The engine records the whole chapter as one Lottie file.`,
-      show`one file block labelled Lottie grows out of the time line, from left to right, as the line is played, while the second move's bar fills its say`(
+      show`one file block labelled Lottie grows out of the time line, from left to right, as the line is played, while the second move's bar grows a quarter of its say and its grey hold line runs to the end of the audio``50%`(
         (s) => {
           s.add(lottie);
           s.play(m.Transform(lottie, fileBlock(-6.0, SAYS[1].x0, -3.0, 0.6), { rateFunc: m.linear }));
           s.play(
-            m.Transform(lottie, fileBlock(-6.0, AUDIO_END, -3.0, 0.6), { rateFunc: m.linear }),
+            m.Transform(lottie, fileBlock(-6.0, LAST_END, -3.0, 0.6), { rateFunc: m.linear }),
             m.GrowFromEdge(last, m.LEFT, { rateFunc: m.linear }),
+          );
+          s.play(
+            m.Transform(lottie, fileBlock(-6.0, AUDIO_END, -3.0, 0.6), { rateFunc: m.linear }),
+            m.Create(holds[1]),
             m.FadeIn(lottieName),
           );
         },
       ),
 
-      paragraph`check runs the moves in order with every rule and no clock; a move can set its own length, and when it is longer than its say, the narration waits.`(
+      paragraph`check runs the moves in order with every rule and no clock; a move can give its length in seconds, and when it is longer than its say, the narration waits.`(
         { sources: [COMMANDS, RUN, ENGINE, CLOCK] },
       ),
       say`aula check runs the moves in order with every rule, and draws no frames. It needs no word times.`,
-      show`the Lottie block shrinks to a thin outline; no frames come out of it`((s) => {
+      show`the Lottie block shrinks to a thin outline; no frames come out of it``25%`((s) => {
         const outline = m
           .Rectangle({ width: AUDIO_END + 6.0, height: 0.4 })
           .setStroke(GREY, { width: 1.5 })
@@ -195,18 +212,30 @@ export default defineChapter({
         checkName.nextTo(outline, m.RIGHT, { buff: 0.2 });
         s.play(m.Transform(lottie, outline), m.FadeIn(checkName));
       }),
-      say`A move can also set its own length. If it is longer than its say, the narration waits for it.`,
-      show`the first move's amber bar grows past the tick of the second say; the second say, with its green audio, its ticks, its plug and its bar, slides right to the end of the bar, and a gap with no audio opens`(
+      say`A move can also give its length in seconds. If it is longer than its say, the narration waits for it.`,
+      show`the first move's grey hold line leaves and its two amber parts stretch, in two equal parts, past the tick of the second say; the second say, with its green audio, its ticks, its plug, its bar and its hold line, slides right to the end of the bar, a gap with no audio opens, and the check outline stretches with the line``25%`(
         (s) => {
-          s.play(m.Transform(parts[1], playBar(PART_END + BAR_GAP, SAYS[1].x0 - BAR_GAP + LONGER)));
-          const later = [audio[1], ...ticks.slice(SAYS[0].words.length), plug1, last].filter(
+          // The move in seconds: its two parts still split its length equally.
+          const end = SAYS[1].x0 - BAR_GAP + LONGER;
+          const split = (SAYS[0].x0 + end - BAR_GAP) / 2;
+          s.play(
+            m.FadeOut(holds[0]),
+            m.Transform(parts[0], playBar(SAYS[0].x0, split)),
+            m.Transform(parts[1], playBar(split + BAR_GAP, end)),
+          );
+          const later = [audio[1], ...ticks.slice(SAYS[0].words.length), plug1, last, holds[1], checkName].filter(
             (x): x is m.Mobject => x !== undefined,
           );
-          s.play(...later.map((x) => x.animate.shift([LONGER, 0])));
+          const longer = m
+            .Rectangle({ width: AUDIO_END + LONGER + 6.0, height: 0.4 })
+            .setStroke(GREY, { width: 1.5 })
+            .setFill(INK, { opacity: 0 })
+            .moveTo([(AUDIO_END + LONGER - 6.0) / 2, -3.0]);
+          s.play(...later.map((x) => x.animate.shift([LONGER, 0])), m.Transform(lottie, longer));
         },
       ),
       say`Preview warns when the narration waits for one second or more.`,
-      show`a red bracket marks the gap with no audio, with the name wait`((s) => {
+      show`a red bracket marks the gap with no audio, with the name wait``25%`((s) => {
         s.play(m.GrowFromEdge(bracket, m.LEFT), m.FadeIn(waitName));
       }),
 
@@ -214,10 +243,12 @@ export default defineChapter({
         { sources: [RENDER, CHILD, COMMANDS, "packages/aula-project/src/stills.ts"] },
       ),
       say`Preview draws the frames with a second WebAssembly component, the renderer.`,
-      show`the red marks, the rows and the time line leave; the Lottie file block enters a grey renderer box, and a row of faint frame outlines, one for each frame of the Lottie file, appears beside it toward a grey PNG files box`(
+      show`the red marks, the rows and the time line leave; the Lottie file block enters a grey renderer box, and a row of faint frame outlines, one for each frame of the Lottie file, appears beside it toward a grey PNG files box``25%`(
         (s) => {
           s.play(m.FadeOut(m.VGroup(bracket, waitName)));
-          s.play(m.FadeOut(m.VGroup(...tileGroups, line, ...audio, ...ticks, ...plugs, ...parts, last, checkName)));
+          s.play(
+            m.FadeOut(m.VGroup(...tileGroups, line, ...audio, ...ticks, ...plugs, ...parts, last, holds[1], checkName)),
+          );
           s.play(m.Transform(lottie, fileBlock(-6.3, -5.0, LANE_Y, 0.7)), lottieName.animate.moveTo([-5.65, LANE_Y]));
           s.play(m.FadeIn(mid.renderer.group), m.FadeIn(mid.png.group));
           s.play(
@@ -231,7 +262,7 @@ export default defineChapter({
         },
       ),
       say`Each chapter draws in its own Node child process. The renderer makes each frame a PNG image, and the process saves it as a file.`,
-      show`the renderer and PNG files pair copies into three parallel lanes, one for each chapter, inside three blue process outlines`(
+      show`the renderer and PNG files pair copies into three parallel lanes, one for each chapter, inside three blue process outlines``25%`(
         (s) => {
           const up = laneGroup(top).shift([0, -LANE_GAP]);
           const down = laneGroup(bottom).shift([0, LANE_GAP]);
@@ -241,7 +272,7 @@ export default defineChapter({
         },
       ),
       say`It draws only the frames that a review needs: one at each move, and one each half second.`,
-      show`in each lane only the frame at a move and the frames each half second fill white; the other outlines fade, never drawn`(
+      show`in each lane only the frame at a move and the frames each half second fill white; the other outlines fade, never drawn``50%`(
         (s) => {
           s.play(
             ...kept.map((f) => f.animate.setFill(INK, { opacity: 0.35 })),
@@ -255,7 +286,7 @@ export default defineChapter({
         sources: [CHILD, CLI, "packages/aula-method/REVIEW.md"],
       }),
       say`Last, the renderer tiles these pictures into contact sheets, and the reviewer reads them.`,
-      show`the other lanes leave; the kept frames of the middle chapter gather into that chapter's own two grid sheets, stills and motion, under a blue review label`(
+      show`the other lanes leave; the kept frames of the middle chapter gather into that chapter's own two grid sheets, stills and motion, under a blue review label``25%`(
         (s) => {
           const others = kept.filter((f) => !midKept.includes(f));
           s.play(

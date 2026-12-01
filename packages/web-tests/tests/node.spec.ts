@@ -7,6 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { createLocks } from "../../aula-cli-src/src/locks.ts";
 import { EXAMPLES } from "../examples.ts";
+import { idleNarrators } from "../idle-narrator.ts";
 
 // The Node build, served by `aula web`: one build of the first example project, from
 // scratch, in the page, narrated by the server's own narration API (its default narrator: CI
@@ -76,9 +77,13 @@ test("lists the projects of the folder, then the open action", async () => {
 });
 
 test("the narrator setting: the server's narrator by default, and the page keeps a choice", async ({ browser }) => {
-  // A page of its own, with a WebGPU adapter, so the setting lists every narrator. It plays no
-  // video, so no narrator downloads its model.
+  // A page of its own, with a WebGPU adapter, so the setting lists every narrator. The page
+  // starts the chosen narrator when it opens and at each choice. Here the narrator workers are a
+  // fake that does nothing: the real Kokoro worker has no WebGPU adapter (the fake adapter is
+  // only the page's), so it would stop the app with the error screen at a time that the test
+  // does not control.
   const other = await browser.newPage();
+  await other.addInitScript(idleNarrators);
   await other.addInitScript(() => {
     Object.defineProperty(navigator, "gpu", { value: { requestAdapter: () => Promise.resolve({}) } });
   });
@@ -86,9 +91,8 @@ test("the narrator setting: the server's narrator by default, and the page keeps
   const setting = other.getByRole("radiogroup", { name: "Narrator" });
   const server = setting.getByRole("radio", { name: /^Kokoro on this computer/ });
   const webgpu = setting.getByRole("radio", { name: /^Kokoro in this browser/ });
-  await expect(setting.getByRole("radio")).toHaveCount(4);
-  await expect(setting.getByRole("radio", { name: /^tiny-voca \(female\) in this browser/ })).toBeVisible();
-  await expect(setting.getByRole("radio", { name: /^tiny-voca \(male\) in this browser/ })).toBeVisible();
+  await expect(setting.getByRole("radio")).toHaveCount(3);
+  await expect(setting.getByRole("radio", { name: /^tiny-voca in this browser/ })).toBeVisible();
   await expect(server).toBeChecked();
   await expect(setting.locator("label", { hasText: "Kokoro in this browser" })).toContainText(
     "Downloads 330 MB one time.",
@@ -100,6 +104,19 @@ test("the narrator setting: the server's narrator by default, and the page keeps
   await server.check();
   await other.reload();
   await expect(server).toBeChecked();
+  await other.close();
+});
+
+test("a kept choice of a removed narrator gives the build's default", async ({ browser }) => {
+  // A page of its own that kept the key of a narrator that the app no longer has.
+  const other = await browser.newPage();
+  await other.addInitScript(() => {
+    localStorage.setItem("aula-narrator", "a-removed-narrator");
+  });
+  await other.goto("/");
+  const setting = other.getByRole("radiogroup", { name: "Narrator" });
+  await expect(setting.getByRole("radio", { name: /^Kokoro on this computer/ })).toBeChecked();
+  await expect(other.locator("nav .narrator .note")).toBeHidden();
   await other.close();
 });
 

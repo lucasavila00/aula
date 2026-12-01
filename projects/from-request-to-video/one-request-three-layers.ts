@@ -187,19 +187,19 @@ export default defineChapter({
         },
       ),
       say`A person asks a coding agent for a video. They give it a subject and some sources.`,
-      show`a white person figure on the left sends a short arrow to a second white figure, the agent`((s) => {
+      show`a white person figure on the left sends a short arrow to a second white figure, the agent``25%`((s) => {
         s.play(m.FadeIn(person), m.FadeIn(agent));
         s.play(m.GrowArrow(request));
       }),
       say`Later, the person watches the video in a browser, and asks for changes in plain words.`,
-      show`a blue browser window with a play bar opens on the right, and an arrow goes from it back to the person`(
+      show`a blue browser window with a play bar opens on the right, and an arrow goes from it back to the person``40%`(
         (s) => {
           s.play(m.FadeIn(browser, { scale: 0.6 }));
           s.play(m.Create(back));
         },
       ),
       say`This video follows one video through every step between the request and the browser.`,
-      show`a grey path draws from the agent to the browser window`((s) => {
+      show`a grey path draws from the agent to the browser window``25%`((s) => {
         s.play(m.Create(path));
       }),
 
@@ -207,19 +207,21 @@ export default defineChapter({
         sources: ["docs/humans/set-up.md", "packages/aula-method/SKILL.md"],
       }),
       say`The person tells the agent to install the aula skill.`,
-      show`a small grey document marked skill slides in from the left edge, over the person`((s) => {
+      show`a small grey document marked skill slides in from the left edge, over the person``90%`((s) => {
         // In from the left edge, over the person, to a hold between the request arrow and the arrow back.
         s.add(skill);
         s.play(skill.animate.moveTo([-5.3, ROW + 0.58]));
       }),
       say`The skill tells the agent how to make a video.`,
-      show`the skill document goes into the agent figure`((s) => {
+      show`the skill document goes into the agent figure``25%`((s) => {
         s.play(m.FadeOut(skill, { targetPosition: [-4.4, ROW + 0.05], scale: 0.2 }));
       }),
       say`The skill gives it ten steps, from the start to the watch, with the rules and the reviews.`,
-      show`ten small grey step boxes, with no numbers, line up along the path from the agent to the browser`((s) => {
-        s.play(m.LaggedStart(...steps.submobjects.map((b) => m.GrowFromCenter(b)), { lagRatio: 0.25 }));
-      }),
+      show`ten small grey step boxes, with no numbers, line up along the path from the agent to the browser``25%`(
+        (s) => {
+          s.play(m.LaggedStart(...steps.submobjects.map((b) => m.GrowFromCenter(b)), { lagRatio: 0.25 }));
+        },
+      ),
 
       paragraph`aula has three layers: the core runs a video, the framework says how to make a good one, and the project holds the subject.`(
         {
@@ -227,7 +229,7 @@ export default defineChapter({
         },
       ),
       say`Under the skill, aula has three layers.`,
-      show`the path, the step boxes and the agent's name leave, and three grey slabs stack up in the middle of the screen`(
+      show`the path, the step boxes and the agent's name leave, and three grey slabs stack up in the middle of the screen``25%`(
         (s) => {
           // The agent's name has done its job: it leaves with the path, so the layers get the labels.
           s.play(m.FadeOut(path, steps), m.FadeOut(back), m.FadeOut(agentName));
@@ -235,21 +237,21 @@ export default defineChapter({
         },
       ),
       say`The core, at the bottom, is the engine and the command line tool. It knows rows, word times and pictures.`,
-      show`the bottom slab gets the name core, and a violet engine box and a blue command line box appear in it`(
+      show`the bottom slab gets the name core, and a violet engine box and a blue command line box appear in it``25%`(
         (s) => {
           s.play(m.FadeIn(coreName));
           s.play(m.FadeIn(engine), m.FadeIn(cli));
         },
       ),
       say`The framework, aula method, adds one way to make a video: the skill, the rules for scripts and pictures, and the review rubric.`,
-      show`the middle slab gets the name framework, and three small grey documents, skill, rules and rubric, drop into it`(
+      show`the middle slab gets the name framework, and three small grey documents, skill, rules and rubric, drop into it``25%`(
         (s) => {
           s.play(m.FadeIn(frameworkName));
           s.play(m.LaggedStart(...docs.map((d) => m.FadeIn(d, { shift: m.mul(m.DOWN, 0.6) })), { lagRatio: 0.3 }));
         },
       ),
       say`The project, on top, belongs to the person: the sources, a kit of pictures, and its own rules.`,
-      show`the top slab gets the name project, and a stack of source pages and a small kit box of three shapes appear in it`(
+      show`the top slab gets the name project, and a stack of source pages and a small kit box of three shapes appear in it``40%`(
         (s) => {
           s.play(m.FadeIn(projectName));
           s.play(m.FadeIn(sources, { shift: m.mul(m.DOWN, 0.3) }), m.FadeIn(kitBox));
@@ -262,7 +264,7 @@ export default defineChapter({
         },
       ),
       say`Each layer uses only the layers under it. The core never imports the framework, and a lint rule fails on such an import.`,
-      show`grey arrows point down from project to framework and from framework to core; a red arrow starts up from core to framework and breaks`(
+      show`grey arrows point down from project to framework and from framework to core; a red arrow starts up from core to framework and breaks``40%`(
         (s) => {
           // Fade the arrows in whole, and draw the red one at a constant rate, so no arrow shows as a dot.
           s.play(m.LaggedStart(...downs.map((a) => m.FadeIn(a, { shift: m.mul(m.DOWN, 0.25) })), { lagRatio: 0.5 }));
@@ -276,7 +278,7 @@ export default defineChapter({
       ),
       say`So the core stays free of any subject.`,
       say`A project adds its own checks in its kit, and aula does not change.`,
-      show`an amber check block grows in the kit box of the project slab and plugs down into the framework slab, and the framework and core slabs stay as they are`(
+      show`an amber check block grows in the kit box of the project slab and plugs down into the framework slab, and the framework and core slabs stay as they are``25%`(
         (s) => {
           s.play(m.GrowFromCenter(check));
           s.play(m.GrowFromEdge(prong, m.UP), m.FadeIn(socket));

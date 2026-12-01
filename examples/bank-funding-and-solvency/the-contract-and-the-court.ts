@@ -53,17 +53,17 @@ export default defineChapter({
       ),
       say`The host's lesson was to`,
       say`read the prospectus before buying. In his account, holders had accepted a contingency clause that could`,
-      show`a prospectus sheet unfolds above the erased AT1 rung; holder figures appear above it`((s) => {
+      show`a prospectus sheet unfolds above the erased AT1 rung; holder figures appear above it``25%`((s) => {
         s.play(m.FadeIn(rung), m.FadeIn(at1), m.FadeIn(schematic));
         s.play(m.FadeIn(doc, { scale: 0.3 }), m.FadeIn(docLabel), m.FadeIn(holders), m.FadeIn(holdersLabel));
       }),
       say`send the bonds to zero, and had`,
-      show`a line from the prospectus runs down into the erased rung`((s) => {
+      show`a line from the prospectus runs down into the erased rung``25%`((s) => {
         zeroLine = m.Line(doc.getBottom(), rung.getTop()).setStroke(kit.LOSS, { width: 3, opacity: 1 });
         s.play(m.Create(zeroLine));
       }),
       say`agreed not to litigate, unlike`,
-      show`a court track appears to the right; a gate tagged "Host's view" closes across its entrance`((s) => {
+      show`a court track appears to the right; a gate tagged "Host's view" closes across its entrance``25%`((s) => {
         lane = m
           .RoundedRectangle({ width: 5.8, height: 0.9, cornerRadius: 0.35 })
           .setStroke(kit.INK, { width: 2.5, opacity: 1 })
@@ -81,7 +81,7 @@ export default defineChapter({
         s.play(m.Create(gate), m.FadeIn(gateTag));
       }),
       say`the Argentine bondholders who held out and sued.`,
-      show`on the far side, a separate group of figures walks into a small court box of their own`((s) => {
+      show`on the far side, a separate group of figures walks into a small court box of their own``25%`((s) => {
         smallCourt = m
           .RoundedRectangle({ width: 2, height: 1, cornerRadius: 0.2 })
           .setStroke(kit.INK, { width: 2.5, opacity: 1 })
@@ -100,7 +100,7 @@ export default defineChapter({
         sources: [NOTES],
       }),
       say`The clause was real: FINMA invoked it. But the claim that holders`,
-      show`a violet FINMA arrow runs along the prospectus line into the erased rung`((s) => {
+      show`a violet FINMA arrow runs along the prospectus line into the erased rung``25%`((s) => {
         finma = kit.actor("FINMA", kit.VIOLET, null, 19).moveTo([-2.9, 1]);
         s.play(m.FadeIn(finma));
         push = kit.houseArrow(
@@ -112,7 +112,7 @@ export default defineChapter({
         s.play(m.Create(push));
       }),
       say`could not go to court was too categorical. In May twenty twenty-three,`,
-      show`the holdouts' side panel fades; appeal tokens leave the holders toward the gate, and as the first one approaches, the "Host's view" tag lifts off the gate and the gate opens`(
+      show`the holdouts' side panel fades; appeal tokens leave the holders toward the gate, and as the first one approaches, the "Host's view" tag lifts off the gate and the gate opens``25%`(
         (s) => {
           // The host's gate lifts away with its tag before any appeal passes beneath.
           const lifted = m.VGroup(gate, gateTag);
@@ -146,7 +146,7 @@ export default defineChapter({
         },
       ),
       say`a court recorded about two hundred and thirty appeals from investors.`,
-      show`the tokens roll into the court track; a May 2023 tag and a 230 count`((s) => {
+      show`the tokens roll into the court track; a May 2023 tag and a 230 count``25%`((s) => {
         const inside = [0, 1, 2].map((i) => m.add(lane.getLeft(), m.mul(m.RIGHT, 0.9 + 0.5 * i)));
         may = kit.dateTag("May 2023");
         count = m.Text("230 appeals", { fontSize: 19, color: kit.VIOLET }).nextTo(lane, m.DOWN, { buff: 0.12 });
@@ -162,7 +162,7 @@ export default defineChapter({
       }),
       say`Those appeals showed only that`,
       say`the door was open. They established`,
-      show`the court track's entrance stays clear, tokens inside`((s) => {
+      show`the court track's entrance stays clear, tokens inside``25%`((s) => {
         s.play(
           m.FadeOut(finma),
           m.FadeOut(push),
@@ -172,7 +172,7 @@ export default defineChapter({
         );
       }),
       say`neither that the investors would win, nor that the write-down was unlawful. Accepting a loss clause, and losing every way to contest how it was applied,`,
-      show`two outcome slots appear at the far end of the track (appeal succeeds, appeal fails); the tokens stop mid-track; both slots stay empty`(
+      show`two outcome slots appear at the far end of the track (appeal succeeds, appeal fails); the tokens stop mid-track; both slots stay empty``25%`(
         (s) => {
           slots = m
             .VGroup(
@@ -200,7 +200,7 @@ export default defineChapter({
         },
       ),
       say`are different things.`,
-      show`side by side: the contract route ends at the erased rung, while the court track stays open with tokens inside`(
+      show`side by side: the contract route ends at the erased rung, while the court track stays open with tokens inside``25%`(
         (s) => {
           s.play(
             zeroLine.animate.setStroke({ width: 6 }),
@@ -214,7 +214,7 @@ export default defineChapter({
       ),
       say`So`,
       say`cash, solvency and protection are separate questions. Confidence can`,
-      show`the court chapter fades; the balance sheet, the insurance slot and the claims ladder return and spread into three equal panels; a balance pours into the slot, teal below the cap line and red above it`(
+      show`the court chapter fades; the balance sheet, the insurance slot and the claims ladder return and spread into three equal panels; a balance pours into the slot, teal below the cap line and red above it``25%`(
         (s) => {
           const courtParts = [
             doc,
@@ -269,7 +269,7 @@ export default defineChapter({
         },
       ),
       say`drain the cash while the cushion still looks thick, and`,
-      show`the cash slice drains to zero with an equal deposit slab while the cushion keeps its thickness`((s) => {
+      show`the cash slice drains to zero with an equal deposit slab while the cushion keeps its thickness``25%`((s) => {
         s.play(
           sheet.to({
             assets: [kit.row("_loans", 50, kit.ASSET), kit.row("cash", 0, kit.CASH)],
@@ -278,7 +278,7 @@ export default defineChapter({
         );
       }),
       say`a rescue of the bank can still leave its investors with nothing.`,
-      show`the AT1 rung on the ladder empties to a red outline while the rungs around it stay whole`((s) => {
+      show`the AT1 rung on the ladder empties to a red outline while the rungs around it stay whole``25%`((s) => {
         const size = ladder.rung(1).submobjects[1].fontSize;
         s.play(ladder.erase(1, "AT1", size));
       }),

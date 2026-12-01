@@ -41,8 +41,8 @@ const failure = (rows: () => Row[]): string => {
 test("the tags take only a template", () => {
   expectTypeOf(say).parameters.toEqualTypeOf<[TemplateStringsArray]>();
   expectTypeOf(show).parameters.toEqualTypeOf<[TemplateStringsArray]>();
-  expectTypeOf(show`a note`).toEqualTypeOf<OpenMove>();
-  expectTypeOf(show`a note`(() => {})).toEqualTypeOf<Row>();
+  expectTypeOf(show`a note``25%`).toEqualTypeOf<OpenMove>();
+  expectTypeOf(show`a note``25%`(() => {})).toEqualTypeOf<Row>();
   const n = 4;
   // @ts-expect-error a string is not a template
   expect(() => say("a plain string")).toThrow("say: write the text as it is");
@@ -58,7 +58,7 @@ test("a line break in the text is an error at the row", () => {
   expect(failure(() => [paragraph(), say`one\ntwo`])).toMatchInlineSnapshot(
     `"rows.test.ts:58: say: write the text on one line"`,
   );
-  expect(failure(() => [paragraph(), say`ok`, show`one\rtwo`])).toMatchInlineSnapshot(
+  expect(failure(() => [paragraph(), say`ok`, show`one\rtwo``25%`])).toMatchInlineSnapshot(
     `"rows.test.ts:61: show: write the text on one line"`,
   );
 });
@@ -68,11 +68,11 @@ test("reading the text runs no move, and each row has the line of its call", () 
   const text = read(() => [
     paragraph(),
     say`A square, "one" and 'two'.`,
-    show`it fades in`(() => {
+    show`it fades in``25%`(() => {
       moves += 1;
     }),
     say`It holds.`,
-    show`it holds`,
+    show`it holds``25%`,
   ]).value;
   expect(moves).toBe(0);
   // Vitest transforms the module, so the lines are counted from the paragraph row.
@@ -91,8 +91,8 @@ test("reading the text runs no move, and each row has the line of its call", () 
   `);
 });
 
-test("a say has one move at most: a move fills its say", () => {
-  expect(failure(() => [paragraph(), say`A square.`, show`it fades in`(() => {}), show`it holds`])).toContain(
+test("a say has one move at most", () => {
+  expect(failure(() => [paragraph(), say`A square.`, show`it fades in``25%`(() => {}), show`it holds``25%`])).toContain(
     "show: the say above already has a move",
   );
 });
@@ -101,10 +101,10 @@ test("timeline prints the chapter file and the notes under each paragraph", () =
   const text = read(() => [
     paragraph({ mechanism: "a square tiles the plane.", sources: ["notes/a.md", "notes/b.md"] }),
     say`A square with sides of one unit has an area of one.`,
-    show`a unit square fades in`(() => {}),
+    show`a unit square fades in``25%`(() => {}),
     paragraph(),
     say`So.`,
-    show`it holds`,
+    show`it holds``25%`,
   ]).value;
   if (text === undefined) throw new Error("the chapter did not read");
   expect(timeline(estimateNarration(narrationScript("Rows", [text])[1] ?? []), text)).toMatchInlineSnapshot(`
@@ -114,10 +114,10 @@ test("timeline prints the chapter file and the notes under each paragraph", () =
       "        mechanism: a square tiles the plane.",
       "        sources: notes/a.md, notes/b.md",
       "  103    2.8s   say  A square with sides of one unit has an area of one.",
-      "  104    2.8s   show a unit square fades in",
+      "  104    2.8s   show a unit square fades in (25%)",
       "  105    6.0s paragraph",
       "  106    6.0s   say  So.",
-      "  107    6.0s   open it holds",
+      "  107    6.0s   open it holds (25%)",
     ]
   `);
 });

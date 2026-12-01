@@ -57,7 +57,7 @@ const chapter = defineChapter({
   rows: () => [
     paragraph(),
     say`A square comes in from the left, and it stays in the middle of the frame.`,
-    show`the square comes in`((s) => {
+    show`the square comes in``25%`((s) => {
       s.play(m.FadeIn(m.Square({ sideLength: 2 })));
     }),
   ],
@@ -126,7 +126,11 @@ test("export stops at check on an open move", async () => {
   const open = defineChapter({
     heading: "Open",
     metaphor: "a gap",
-    rows: () => [paragraph(), say`Nothing moves here yet, and the frame waits for its move.`, show`a move to come`],
+    rows: () => [
+      paragraph(),
+      say`Nothing moves here yet, and the frame waits for its move.`,
+      show`a move to come``25%`,
+    ],
   });
   const out: string[] = [];
   const capabilities = Capabilities.create<

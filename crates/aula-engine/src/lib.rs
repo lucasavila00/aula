@@ -20,7 +20,8 @@ pub mod text;
 pub use aula_core::Anim;
 pub use aula_diagnostic::{Diagnostic, Location, Severity};
 pub use chapter::{
-    Chapter, FrameSink, Header, IntoAnims, LONG_WAIT, MIN_PART, Options, Play, Timed,
+    Chapter, FrameSink, Header, IntoAnims, LONG_WAIT, Length, MIN_PART, Options, Play, SLOW_PLAY,
+    Timed,
 };
 pub use narration::Narration;
 pub use screen::{Instant, Screen, Shown};

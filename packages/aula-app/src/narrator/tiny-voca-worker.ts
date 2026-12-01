@@ -1,7 +1,6 @@
 // The tiny-voca narrator worker (the page starts it: start.ts), an entry file: tiny-voca's ONNX export
 // on ONNX Runtime Web's WebAssembly backend (tiny-voca-wasm.ts), with dizione as its text front end, and the
-// pipeline of @beff/aula-narration. The worker's name is the voice (F2 or M2). It needs no
-// WebGPU.
+// pipeline of @beff/aula-narration. It needs no WebGPU.
 //
 // It starts when the page makes the narrator (choice.ts): when the page opens, or at the choice.
 // It downloads the pinned model from Hugging Face (21 MB) and dizione's phonemizer tables from
@@ -19,9 +18,7 @@ import {
   speakTinyVoca,
   startStep,
   TINY_VOCA_FILES,
-  TINY_VOCA_VOICES,
   type TinyVocaParts,
-  type TinyVocaVoice,
   tinyVocaUrl,
 } from "@beff/aula-narration";
 import { PHONEMIZER_BYTES, phonemizerOf } from "dizione";
@@ -47,16 +44,10 @@ async function download(url: string, size: number, progress: DownloadProgress): 
   return progress.read(response, size);
 }
 
-/** The voice of this worker: its name. */
-function voiceOf(name: string): TinyVocaVoice {
-  const voice = TINY_VOCA_VOICES.find((v) => v === name);
-  if (!voice) throw new Error(`no tiny-voca voice ${JSON.stringify(name)}: use ${TINY_VOCA_VOICES.join(" or ")}`);
-  return voice;
-}
-
 async function load(): Promise<TinyVocaParts> {
-  const progress = downloadProgress(status);
   const { model: file } = TINY_VOCA_FILES;
+  // The sizes are pinned, so the first step already has the full total.
+  const progress = downloadProgress(status, file.bytes + PHONEMIZER_BYTES + ORT_WASM_BYTES);
   // ONNX Runtime's WebAssembly file downloads at the same time as the model and the tables, and
   // the session takes its bytes: it does not download it again after them.
   const [model, phonemizer, binary] = await Promise.all([
@@ -80,7 +71,7 @@ let queue: Promise<void> = Promise.resolve();
 
 endpoint.requests(({ id, text, speed }) => {
   queue = queue.then(async () => {
-    const speech = await speakTinyVoca(await ready, voiceOf(self.name), text, speed);
+    const speech = await speakTinyVoca(await ready, text, speed);
     post({ kind: "speech", id, ...speech }, [speech.samples.buffer]);
   });
 });

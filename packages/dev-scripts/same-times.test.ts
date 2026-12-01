@@ -66,7 +66,7 @@ test.skipIf(!tinyVocaPresent && !ci)(
   "tiny-voca gives the same word times on the CPU and on WebAssembly",
   { timeout: 600_000 },
   async () => {
-    const cpu = createTinyVoca(capabilities, { ...options, voice: "M2" });
+    const cpu = createTinyVoca(capabilities, options);
     // The CPU narrator downloads the files; WebAssembly reads them.
     await cpu.time("Warm up.", 1);
     // The browser reads dizione's tables from phonemizer.gguf of the dizione package.
@@ -75,7 +75,7 @@ test.skipIf(!tinyVocaPresent && !ci)(
       infer: await wasmInfer(new Uint8Array(readFileSync(path.join(tinyVocaFolder, TINY_VOCA_FILES.model.path))), 1),
       phonemize: await phonemizerOf(new Uint8Array(gguf).buffer),
     };
-    const wasm = tinyVocaNarrator("M2", "wasm", () => Promise.resolve(parts));
+    const wasm = tinyVocaNarrator("wasm", () => Promise.resolve(parts));
     for (const [text, speed] of TEXTS) {
       const [a, b] = [await cpu.time(text, speed), await wasm.time(text, speed)];
       expect({ text, clock: b }).toEqual({ text, clock: a });
@@ -83,7 +83,7 @@ test.skipIf(!tinyVocaPresent && !ci)(
     }
     // `time` is `speak` without the samples.
     const [text, speed] = TEXTS[2] ?? ["", 1];
-    const spoken = await speakTinyVoca(parts, "M2", text, speed);
+    const spoken = await speakTinyVoca(parts, text, speed);
     expect({ samples: spoken.samples.length, sampleRate: spoken.sampleRate, words: spoken.words }).toEqual(
       await cpu.time(text, speed),
     );

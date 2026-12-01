@@ -163,6 +163,20 @@ describe("the narrator setting", () => {
     expect(await choice.choose("off")).toBe(false);
   });
 
+  test("a kept choice of a removed narrator gives the default", async () => {
+    const first = option("first", true);
+    const second = option("second", true);
+    const { kept, store } = memory("a-removed-narrator");
+    const choice = setting([first.option, second.option], store);
+    const panel = watch(choice);
+    expect((await choice.current()).id).toBe("first-voice");
+    await settle();
+    expect(panel().rows.map((row) => row.chosen)).toEqual([true, false]);
+    expect(panel().note).toBe("");
+    // The page keeps the old key until the person chooses.
+    expect(kept.value).toBe("a-removed-narrator");
+  });
+
   test("each narrator shows its step, then Ready. after its first speech; the build sees the steps of the chosen one", async () => {
     const first = option("first", true);
     const second = option("second", true);

@@ -31,7 +31,7 @@ interface types {
   /// One `say`: the next words of the narration.
   record say { place: location, text: string }
   /// One move: an open move (done false) or a move with a function (done true), after say number `say`.
-  record move { place: location, note: string, done: bool, say: u32 }
+  record move { place: location, note: string, timing: string, done: bool, say: u32 }
   /// One note of a paragraph: a key and its values, which `timeline` prints.
   record note { key: string, values: list<string> }
   record paragraph-text {
@@ -512,9 +512,11 @@ interface engine {
     header: func(place: location, heading: string, metaphor: string) -> result<_, diagnostic>;
     paragraph: func(place: location, notes: list<note>) -> result<_, diagnostic>;
     say: func(place: location, text: string) -> result<_, diagnostic>;
-    /// A move: its note and its own length in seconds (none: the length of its say).
-    show: func(place: location, note: string, seconds: option<f64>) -> result<_, diagnostic>;
-    open: func(place: location, note: string) -> result<_, diagnostic>;
+    /// A move: its note and its timing text, a share of its say (`25%`) or seconds (`3s`). No
+    /// timing is an error.
+    show: func(place: location, note: string, timing: option<string>) -> result<_, diagnostic>;
+    /// An open move: its note and its timing text, as `show`.
+    open: func(place: location, note: string, timing: option<string>) -> result<_, diagnostic>;
     play: func(place: location, anims: list<borrow<animation>>, run-time: option<f64>) -> result<_, diagnostic>;
     add: func(m: borrow<mobject>) -> result<_, diagnostic>;
     remove: func(m: borrow<mobject>) -> result<_, diagnostic>;

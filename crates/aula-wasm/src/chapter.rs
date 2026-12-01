@@ -132,17 +132,12 @@ impl GuestChapter for ChapterRes {
         self.row("say", |c| c.say(&place(&at), &text))
     }
 
-    fn show(&self, at: Location, note: String, seconds: Option<f64>) -> Result<(), Diagnostic> {
-        let seconds = seconds
-            .map(|x| {
-                self::seconds("show", "seconds", x, f64::MIN_POSITIVE, "a number of seconds > 0")
-            })
-            .transpose()?;
-        self.row("show", |c| c.show(&place(&at), &note, seconds))
+    fn show(&self, at: Location, note: String, timing: Option<String>) -> Result<(), Diagnostic> {
+        self.row("show", |c| c.show(&place(&at), &note, timing.as_deref()))
     }
 
-    fn open(&self, at: Location, note: String) -> Result<(), Diagnostic> {
-        self.row("open", |c| c.open(&place(&at), &note))
+    fn open(&self, at: Location, note: String, timing: Option<String>) -> Result<(), Diagnostic> {
+        self.row("open", |c| c.open(&place(&at), &note, timing.as_deref()))
     }
 
     fn play(

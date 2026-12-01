@@ -51,7 +51,7 @@ describe("tiny-voca", () => {
   });
 
   test("speech has no silence before its first word, and each word has its time", async () => {
-    const speech = await speakTinyVoca({ infer, phonemize }, "M2", "Hi you. Go.", 1);
+    const speech = await speakTinyVoca({ infer, phonemize }, "Hi you. Go.", 1);
     // "Hi you." is 9 tokens, "Go." is 5: 26 frames less the first start token, and 18 + 10 less
     // the last end token.
     expect(speech.samples.length).toBe((26 - 10 + 18 - 2) * 256);
@@ -64,6 +64,6 @@ describe("tiny-voca", () => {
   });
 
   test("a text with nothing to pronounce is an error", async () => {
-    await expect(speakTinyVoca({ infer, phonemize }, "F2", ":) !", 1)).rejects.toThrow("Nothing to say");
+    await expect(speakTinyVoca({ infer, phonemize }, ":) !", 1)).rejects.toThrow("Nothing to say");
   });
 });

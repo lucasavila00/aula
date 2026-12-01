@@ -97,6 +97,15 @@ describe("the steps of a narrator", () => {
     expect(new Set(steps).size).toBe(steps.length);
   });
 
+  test("a known total of all the downloads is in the first step, before any response", async () => {
+    const steps: string[] = [];
+    const progress = downloadProgress((step) => steps.push(step), 3_000_000);
+    expect(steps).toEqual(["downloading the narrator, 0 of 3 MB"]);
+    await Promise.all([progress.read(body([1_000_000, 1_000_000]), 2_000_000), progress.read(body([1_000_000]))]);
+    expect(steps.every((step) => step.endsWith(" of 3 MB"))).toBe(true);
+    expect(steps.at(-1)).toBe("downloading the narrator, 3 of 3 MB");
+  });
+
   test("a body with no known size counts its Content-Length, unless it is encoded", async () => {
     const steps: string[] = [];
     const progress = downloadProgress((step) => steps.push(step));
