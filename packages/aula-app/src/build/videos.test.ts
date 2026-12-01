@@ -318,12 +318,15 @@ describe("the app's build", () => {
     await settle();
     // Only the watched video: the other one is narrated again when it is watched.
     expect(spoken).toEqual(all);
-    expect(state("demo").chapters.map((c) => c?.revision)).toEqual([1, 1, 1, 1]);
+    // Each chapter is replaced, also where the word times are the same: the audio differs.
+    const replaced = state("demo").chapters.map((c) => c?.revision ?? 0);
+    expect(replaced.every((revision) => revision > 0)).toBe(true);
     spoken.length = 0;
     choose("fake");
     built.refresh();
     await settle();
     expect(spoken).toEqual([]);
+    expect(state("demo").chapters.every((c, i) => (c?.revision ?? 0) > (replaced[i] ?? 0))).toBe(true);
     expect(state("demo").building).toBe(false);
   });
 

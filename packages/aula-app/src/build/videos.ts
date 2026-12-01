@@ -171,16 +171,17 @@ class Build {
     };
   }
 
-  /** Publishes the files of chapter `index` drawn against `narrated`, by the rules at the top
-   * of this file. */
+  /** Publishes the files of chapter `index` drawn against `narrated`, spoken by narrator
+   * `voice`, by the rules at the top of this file. The narrator's id is part of each cue: the
+   * audio of another narrator differs, also when its word times are the same. */
   publish(
     index: number,
     narrated: NarratedChapter,
     lottie: string,
-    { complete, rest }: Pick<Published, "complete" | "rest">,
+    { complete, rest, voice }: Pick<Published, "complete" | "rest"> & { voice: string },
   ): void {
-    const made = JSON.stringify([narrated.narration, lottie]);
-    const cues = narrated.narration.cues.map((cue) => JSON.stringify(cue));
+    const made = JSON.stringify([voice, narrated.narration, lottie]);
+    const cues = narrated.narration.cues.map((cue) => JSON.stringify([voice, cue]));
     const counts = (this.made[index] ??= new Map());
     const before = counts.get(cues.length);
     counts.set(cues.length, made);
@@ -264,7 +265,7 @@ export function localVideos(capabilities: BuildCapabilities): {
       build.changed();
       const lottie = project.render(index, narrated.narration);
       if (lottie._tag === "Left") return lottie;
-      build.publish(index, narrated, lottie.right, { complete, rest });
+      build.publish(index, narrated, lottie.right, { complete, rest, voice: voice.id });
       return { _tag: "Right", right: undefined };
     };
     for (let index = build.next(); index !== null && !build.stale && !build.halted; index = build.next()) {
