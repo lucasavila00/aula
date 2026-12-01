@@ -36,7 +36,7 @@ use std::collections::HashMap;
 use aula_diagnostic::Diagnostic;
 
 use aula_core::anim::fade_out;
-use aula_core::{Anim, Color, Mob, Stage, UP};
+use aula_core::{Anim, Color, Mob, RIGHT, Stage, UP};
 
 use crate::audit::Layout;
 use crate::narration::{Cue, Narration, frame_at, sample_at};
@@ -759,8 +759,9 @@ impl Chapter {
         self.wait(end - self.time());
         let small = self.theme.docked_label(title, &number);
         // The title docks; the kicker and the rule fade out in place during the first
-        // half and the number fades in beside the docked title during the second, so
-        // the number never slides across the shrinking title.
+        // half and the number fades in during the second. On each frame the number sits
+        // `NUMBER_GAP` after the moving title, so it never touches or crosses the title,
+        // whatever the length of the title. On the last frame it is at its docked place.
         let hide = |m: Mob| {
             aula_core::anim::animate(&m, |t| {
                 t.set_opacity(0.0);
@@ -771,13 +772,26 @@ impl Chapter {
         let member =
             |m: &Mob, i: usize| m.children().get(i).cloned().unwrap_or_else(|| Mob::group([]));
         let number_tag = member(&small, 1);
+        let docked_number = number_tag.copy();
+        let heading = member(&big, 0);
+        let moving = heading.clone();
+        // After the transform in the list, so it reads the title of the same frame.
+        let follow = aula_core::anim::update_from_alpha(&number_tag, move |m, t| {
+            m.become_points_of(&docked_number);
+            m.fade(1.0 - second_half(t));
+            // A title card has no number: an empty group with no bounds.
+            if m.bounds().is_some() && moving.bounds().is_some() {
+                m.next_to(&moving, RIGHT, crate::theme::NUMBER_GAP);
+            }
+        })
+        .rate(|t| t);
         self.header = vec![big.clone(), number_tag.clone()];
         self.play_now(
             vec![
-                aula_core::anim::transform(&member(&big, 0), &member(&small, 0)),
+                aula_core::anim::transform(&heading, &member(&small, 0)),
                 hide(member(&big, 1)),
                 hide(member(&big, 2)),
-                aula_core::anim::fade_in(&number_tag).rate(second_half),
+                follow,
             ]
             .run_time(0.7),
         );

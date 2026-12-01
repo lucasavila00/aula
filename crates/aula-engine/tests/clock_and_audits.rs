@@ -395,3 +395,58 @@ fn brief() {
     let lines = layout(&s);
     assert!(lines.iter().any(|l| l.contains("brief: \"cash\" visible")), "{lines:#?}");
 }
+
+/// What [`Gaps`] saw on each frame where the chapter number is drawn: the gap from the end of
+/// the title to the number, and the opacity of the number.
+type Seen = Rc<RefCell<Vec<(f64, f64)>>>;
+
+/// A sink that measures the gap between the docked title `heading` and the number `01 / 01`.
+struct Gaps {
+    heading: &'static str,
+    seen: Seen,
+}
+impl FrameSink for Gaps {
+    fn frame(&mut self, mobjects: &[Mob]) {
+        let all: Vec<Mob> = mobjects.iter().flat_map(Mob::family).collect();
+        let find = |s: &str| all.iter().find(|m| m.is_text() && m.text() == s).cloned();
+        if let (Some(title), Some(number)) = (find(self.heading), find("01 / 01"))
+            && number.drawn_fill_opacity() > 0.0
+        {
+            let gap = number.left() - title.right();
+            self.seen.borrow_mut().push((gap, number.drawn_fill_opacity()));
+        }
+    }
+}
+
+#[test]
+fn the_number_keeps_its_gap_while_a_long_heading_docks() {
+    // 28 characters at the default theme sizes (issue #333).
+    const HEADING: &str = "A buffer for each column set";
+    let body = |s: &mut Chapter| {
+        s.header(&here!(), Header { heading: HEADING, metaphor: "a sheet" });
+        s.paragraph(&here!(), vec![]).unwrap();
+        s.say(&here!(), "A line ends there.").unwrap();
+        s.say(&here!(), "It then restarts.").unwrap();
+        s.open(&here!(), "the second line rises").unwrap();
+        s.finish().unwrap();
+    };
+    let mut t = Chapter::text_pass(1, 2, theme());
+    body(&mut t);
+    let mut narration = meta();
+    narration.cues[0].text = format!("{HEADING}.");
+    let seen: Seen = Rc::default();
+    let options = Options { lint: false, text: Some(t.text().clone()) };
+    let sink = Gaps { heading: HEADING, seen: seen.clone() };
+    let mut s = Chapter::new(&narration, 1, 2, theme(), options, Some(Box::new(sink)));
+    body(&mut s);
+    let seen = seen.borrow();
+    // The docking frames, where the number fades in.
+    let docking = seen.iter().filter(|(_, opacity)| *opacity < 0.999).count();
+    assert!(docking >= 3, "only {docking} docking frames: {seen:?}");
+    for (gap, opacity) in seen.iter() {
+        assert!(
+            *gap > 0.25,
+            "the number is {gap:.3} after the title at opacity {opacity:.2}: {seen:?}"
+        );
+    }
+}

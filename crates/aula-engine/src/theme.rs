@@ -10,6 +10,9 @@ use aula_core::shapes::line;
 use aula_core::text::text;
 use aula_core::{Color, DOWN, LEFT, Mob, RIGHT, UL, UP};
 
+/// The gap between the docked chapter title and its number, also while the title docks.
+pub(crate) const NUMBER_GAP: f64 = 0.3;
+
 /// The chrome a workspace's theme gives the engine: colours and text sizes of the title card,
 /// the chapter card and the docked chapter label. The engine owns their layout.
 #[derive(Clone, Copy, Debug)]
@@ -55,7 +58,7 @@ impl Theme {
         let tag = if number.is_empty() {
             Mob::group([])
         } else {
-            text(number, self.number_size, self.accent, false).next_to(&small, RIGHT, 0.3)
+            text(number, self.number_size, self.accent, false).next_to(&small, RIGHT, NUMBER_GAP)
         };
         Mob::group([small, tag, Mob::group([])])
     }
