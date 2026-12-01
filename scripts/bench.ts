@@ -55,7 +55,7 @@ const locks = createLocks(effects, path.join(os.homedir(), ".cache/aula/heavy.lo
 
 /** Runs `f` holding the host's heavy lock. */
 async function heavy<T>(f: () => Promise<T>): Promise<T> {
-  const release = await locks.heavy({});
+  const release = await locks.heavy();
   try {
     return await f();
   } finally {

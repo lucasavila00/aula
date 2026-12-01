@@ -91,7 +91,7 @@ function sortedJson(value: unknown): string {
 
 /** Runs `f` holding the host's heavy lock. */
 async function withHeavy<T>(capabilities: Capabilities<LocksCapability>, f: () => Promise<T>): Promise<T> {
-  const release = await capabilities.locks.heavy({});
+  const release = await capabilities.locks.heavy();
   try {
     return await f();
   } finally {
