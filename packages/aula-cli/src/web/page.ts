@@ -4,10 +4,11 @@
 import type { Capabilities } from "@beff/diy";
 
 import type { FsCapability } from "../capabilities.ts";
+import { PACKAGE } from "../package.ts";
 import { exists } from "../project.ts";
 import { fault } from "@beff/aula/errors";
 
-const APP = new URL("../../web/app/", import.meta.url);
+const APP = new URL("web/app/", PACKAGE);
 
 const KINDS = new Map([
   [".html", "text/html; charset=utf-8"],
