@@ -112,6 +112,12 @@ export default defineChapter({
     const src1 = clip(tag("sources"), mech1.right() + 0.1, bar1);
     const mech2 = clip(tag("mechanism"), tagX, bar2);
     const src2 = clip(tag("sources"), mech2.right() + 0.1, bar2);
+    /** The writer pushes a tag from its figure to the place where it was built. */
+    const pushTag = (t: m.Mobject): m.Animation => {
+      const slot = t.getCenter();
+      t.moveTo(m.add(DESK, [0.5, 0]));
+      return m.Succession(m.FadeIn(t, { runTime: 0.2 }), t.animate.moveTo(slot));
+    };
     /** The second bar in red: a thicker bar over it, so that the colour reads. */
     const redBar = m
       .Rectangle({ width: bar2?.width ?? 1.7, height: 0.13 })
@@ -214,22 +220,22 @@ export default defineChapter({
         sources: ["packages/aula-method/src/index.ts", "packages/aula-method/RULES.md", "projects/check-sources.ts"],
       }),
       say`The writer uses the paragraph of the framework, not the one of the core. It names the one mechanism that the viewer must understand, and its sources.`,
-      show`two small tags, mechanism and sources, clip onto the grey paragraph bar`((s) => {
-        s.play(
-          m.LaggedStart(m.FadeIn(mech1, { shift: m.mul(m.LEFT, 0.4) }), m.FadeIn(src1, { shift: m.mul(m.LEFT, 0.4) }), {
-            lagRatio: 0.5,
-          }),
-          { runTime: 1.2 },
-        );
-      }),
-      say`A paragraph with no mechanism or no sources gets a warning. A check of the workspace makes sure that each source is a file.`,
-      show`a second paragraph bar with no sources tag turns red; a sources tag clips onto it, and it turns grey again`(
+      show`the writer pushes two small tags, mechanism and sources, from its figure onto the grey paragraph bar`(
         (s) => {
-          s.play(m.FadeIn(mech2, { shift: m.mul(m.LEFT, 0.4) }), { runTime: 0.6 });
-          s.play(m.FadeIn(redBar), { runTime: 0.6 });
+          s.play(writer.animate.shift([0.3, 0]), m.LaggedStart(pushTag(mech1), pushTag(src1), { lagRatio: 0.5 }), {
+            runTime: 1.6,
+          });
+          s.play(writer.animate.moveTo(DESK), { runTime: 0.5 });
+        },
+      ),
+      say`A paragraph with no mechanism or no sources gets a warning. A check of the workspace makes sure that each source is a file.`,
+      show`the writer pushes only a mechanism tag onto the second paragraph bar, and the bar turns red; the writer pushes a sources tag onto it, and once the tag lands the bar turns grey again`(
+        (s) => {
+          s.play(writer.animate.shift([0.3, 0]), pushTag(mech2), { runTime: 1.0 });
+          s.play(writer.animate.moveTo(DESK), m.FadeIn(redBar), { runTime: 0.6 });
           s.wait(1.2);
-          s.play(m.FadeIn(src2, { shift: m.mul(m.LEFT, 0.4) }), { runTime: 0.7 });
-          s.play(m.FadeOut(redBar), { runTime: 0.6 });
+          s.play(writer.animate.shift([0.3, 0]), pushTag(src2), { runTime: 1.0 });
+          s.play(writer.animate.moveTo(DESK), m.FadeOut(redBar), { runTime: 0.6 });
         },
       ),
 
