@@ -77,6 +77,9 @@ importers:
       '@beff/aula-narration':
         specifier: workspace:*
         version: link:../aula-narration
+      '@beff/aula-project':
+        specifier: workspace:*
+        version: link:../aula-project
       '@beff/client':
         specifier: ^1.0.1
         version: 1.0.1
@@ -200,6 +203,9 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
+      '@beff/aula-bundle':
+        specifier: workspace:*
+        version: link:../aula-bundle
       '@beff/aula-narration':
         specifier: workspace:*
         version: link:../aula-narration

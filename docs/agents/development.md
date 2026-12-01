@@ -55,7 +55,7 @@ The JS packages have four layers. Imports go down only:
 | `@beff/aula-std` | core | The TypeScript standard library: good defaults that a project can replace, such as the chapter card, taken out of the Rust engine. A private source package that ships inside `@beff/aula` as the namespace `std`. Kits build their opinions on it. Refer to [The layers](#the-layers-engine-std-and-kits). | core |
 | `@beff/aula-narration` | core | The narration pipeline around one model call: phonemes, batches, alignment, the join of a chapter, the model files. | core |
 | `@beff/aula-bundle` | core | The bundler of projects (esbuild-wasm over a tree of files), and the project modules of a tree. | core |
-| `@beff/aula-project` | core | The project operations: `check`, the timeline, the script, the plan of `preview` (targets, stills, frame windows, `moves.md`), the plan of `export` (its check gate and the frames of each chapter), chapter names and diagnostics. `./node` has the Node parts: the host, the project load and the source lines. | core |
+| `@beff/aula-project` | core | The project operations: `check`, the timeline, the script, the plan of `preview` (targets, stills, frame windows, `moves.md`), the plan of `export` (its check gate and the frames of each chapter), chapter names, diagnostics, and the projects of a workspace as the web app runs them (`loadProjects`). `./node` has the Node parts: the host, the project load and the source lines. | core |
 | `dizione` | core | The text front end of the tiny-voca narrator: English text to phoneme ids and stress. Copied from tiny-voca. | none |
 | `@beff/aula-method` | userspace | The framework: SKILL.md, RULES.md, REVIEW.md and the checks of `paragraph`. | core |
 | `example-kit`, `projects`, `examples` | userspace | A kit, the real videos and the examples. | core (also std), userspace |
@@ -69,7 +69,7 @@ Only three packages are public: `@beff/aula`, `@beff/aula-method` and `@beff/aul
 
 The moves of [#347](https://github.com/lucasavila00/aula/issues/347) make the CLI and the app thin:
 
-- The app's own project loading and video build (`packages/aula-app/src/build/`) move into `@beff/aula-project`, so the CLI and the app call the same functions. The plan of the motion stills (now in `render-child.ts`) moves there too.
+- The app's video build (`packages/aula-app/src/build/videos.ts`) moves into `@beff/aula-project` next. The plan of the motion stills (now in `render-child.ts`) moves there too.
 - The narrator code moves under [#341](https://github.com/lucasavila00/aula/issues/341): the pipeline is core (`@beff/aula-narration`), and each model call is a shell capability.
 
 ## The layers: engine, std and kits
