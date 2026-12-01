@@ -44,7 +44,7 @@ import type { Narration } from "@beff/aula/text";
 import type { BuildLike, BuildWatcher, LottieAnimation, NarratorCapability } from "../capabilities.ts";
 import type { BuildState, BuiltChapter, TimelineChapter } from "../types.ts";
 import { narrateCue, type SpeechStoreCapability, storedSpeeches } from "./narration.ts";
-import type { LocalProject } from "./workspace.ts";
+import type { LocalProject } from "@beff/aula-project";
 
 /** The build draws a chapter after a cue only when its published part ends less than this many
  * seconds after the player's position. */
