@@ -27,18 +27,19 @@ jobs:
           registry-url: "https://registry.npmjs.org"
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
-      # @beff/aula-cli is one bundle (packages/aula-cli/scripts/bundle.ts): it includes the
-      # private packages (@beff/aula-narration, @beff/aula-bundle) and the web app.
+      # @beff/aula-cli (packages/aula-cli-npm) is one bundle: the private package aula-cli
+      # (packages/aula-cli/scripts/bundle.ts) bundles its sources, the private packages
+      # (@beff/aula-narration, @beff/aula-bundle) and the web app into it.
       - name: Build and pack
         run: |
           pnpm --filter @beff/aula build
-          pnpm --filter @beff/aula-cli build
+          pnpm --filter aula-cli build
           pnpm --filter @beff/aula-method build
-          for package in aula aula-cli aula-method; do
+          for package in aula aula-cli-npm aula-method; do
             pnpm --dir "packages/$package" pack --out "$RUNNER_TEMP/$package.tgz"
           done
       - name: Publish with OIDC
         run: |
-          for package in aula aula-cli aula-method; do
+          for package in aula aula-cli-npm aula-method; do
             npm publish "$RUNNER_TEMP/$package.tgz" --access public
           done

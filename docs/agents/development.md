@@ -18,7 +18,8 @@ pnpm install
 | Folder | Contents |
 | --- | --- |
 | `packages/aula` | `@beff/aula` (published): the TypeScript layer over the generated engine component. |
-| `packages/aula-cli` | `@beff/aula-cli` (published, as one bundle): the CLI and its commands, media, the renderer, the locks and the web server (`src/`), the built web app (`web/app/`), the MLX model runner of the narration (`narration/`, a uv project), and the bundle script (`scripts/bundle.ts`). |
+| `packages/aula-cli` | `aula-cli` (private): the sources of the `aula` command and their development dependencies. The CLI and its commands, media, the renderer, the locks and the web server (`src/`), the built web app (`web/app/`), the MLX model runner of the narration (`narration/`, a uv project), and the bundle script (`scripts/bundle.ts`). |
+| `packages/aula-cli-npm` | `@beff/aula-cli` (published): only the built bundle of `aula-cli` and its files (`dist/`, ignored by Git), the README and the dependencies of the bundle. |
 | `packages/aula-narration` | `@beff/aula-narration` (private, in the CLI bundle): the narration pipeline that the CLI and the web app share, and the types of `POST /speak`. |
 | `packages/aula-bundle` | `@beff/aula-bundle` (private, in the CLI bundle): the bundler of projects that `aula bundle` and the web app share. |
 | `packages/aula-app` | The web app, in TypeScript (private): the player, the in-browser build, the narrators and the stylesheet (Tailwind CSS). It has no entry file. See [Web app](./web.md). |
@@ -169,12 +170,12 @@ Write the documentation in short, plain [Simplified Technical English](https://w
 
 ## Releases
 
-npm has three packages: `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method`. They are one fixed version group in [changesets](../../.changeset/README.md). Add a changeset (`pnpm changeset`) to each PR that changes a published package. A change to `@beff/aula-narration` or `@beff/aula-bundle` is a change to `@beff/aula-cli`.
+npm has three packages: `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method`. They are one fixed version group in [changesets](../../.changeset/README.md). Add a changeset (`pnpm changeset`) to each PR that changes a published package. A change to `aula-cli`, `@beff/aula-narration` or `@beff/aula-bundle` is a change to `@beff/aula-cli`.
 
-`@beff/aula` and `@beff/aula-method` are TypeScript compiled by `tsc` (`pnpm --filter <package> build`). `@beff/aula-cli` is one bundle, made the same way as the bundled CLI of [beff](https://github.com/lucasavila00/beff). `pnpm --filter @beff/aula-cli build` builds the web app, then runs `scripts/bundle.ts`:
+`@beff/aula` and `@beff/aula-method` are TypeScript compiled by `tsc` (`pnpm --filter <package> build`). `@beff/aula-cli` is one bundle, with the layout of the CLI of [beff](https://github.com/lucasavila00/beff) (`beff-wasm` and `@beff/cli`): the private package `aula-cli` (`packages/aula-cli`) has the sources and the development dependencies, and the published package `@beff/aula-cli` (`packages/aula-cli-npm`) has only the bundle, the files that it reads at run time and its run-time dependencies. The published manifest has no development dependencies and names no private package. `pnpm --filter aula-cli build` builds the web app, then runs `scripts/bundle.ts`, which writes `packages/aula-cli-npm/dist/`:
 
 - esbuild bundles `src/cli.ts` and `src/render-child.ts` into `dist/src/`, with the private packages (`@beff/aula-narration`, `@beff/aula-bundle`) and the npm packages that bundle well. The lazy imports stay in their own files.
 - It copies the files that the CLI reads at run time into `dist/`: the renderer's core wasm files, the web app (`web/app/`) and the MLX runner (`narration/`). `dist/` mirrors the package, so `src/package.ts` finds them in a checkout and in the npm package.
-- The dependencies that stay out of the bundle are the normal dependencies of the package: `@beff/aula` (the chapters import the same engine as the CLI), `esbuild-wasm` (it reads its own wasm file) and `onnxruntime-node` (native binaries). The bundled packages are development dependencies.
+- The dependencies that stay out of the bundle are the dependencies of `@beff/aula-cli`: `@beff/aula` (the chapters import the same engine as the CLI), `esbuild-wasm` (it reads its own wasm file) and `onnxruntime-node` (native binaries). `aula-cli` has the same three; keep their ranges the same in both packages.
 
-In a checkout, `pnpm aula` runs the source (`src/cli.ts`); the npm package runs the bundle (`publishConfig.bin`). CI packs the three packages, installs the tarballs in an empty folder and runs `aula check` on an example there. A GitHub release runs `.github/workflows/publish.yml`: it builds and packs the three packages, then publishes them to npm with OIDC.
+In a checkout, `pnpm aula` runs the source (`src/cli.ts` of `aula-cli`); the npm package runs the bundle (`dist/src/cli.js`). CI packs the three packages, checks that the CLI manifest has no development dependencies and no private names, installs the tarballs in an empty folder and runs `aula check` on an example there. A GitHub release runs `.github/workflows/publish.yml`: it builds and packs the three packages, then publishes them to npm with OIDC.

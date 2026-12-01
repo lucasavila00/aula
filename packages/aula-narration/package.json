@@ -1,6 +1,5 @@
 {
   "name": "@beff/aula-narration",
-  "version": "0.0.0",
   "private": true,
   "type": "module",
   "description": "The narration pipeline of aula, shared by the aula command and the web app: Kokoro v1.0 phonemes, batching, pauses and word times around one model call.",
