@@ -59,7 +59,7 @@ test("a line break in the text is an error at the row", () => {
     `"rows.test.ts:58: say: write the text on one line"`,
   );
   expect(failure(() => [paragraph(), say`ok`, show`one\rtwo`])).toMatchInlineSnapshot(
-    `"rows.test.ts:60: show: write the text on one line"`,
+    `"rows.test.ts:61: show: write the text on one line"`,
   );
 });
 
