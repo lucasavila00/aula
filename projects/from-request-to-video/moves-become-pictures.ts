@@ -18,7 +18,7 @@ const ASIDE = 0.5;
 const FIGURE_Y = -1.9;
 const ASIDE_FIGURE_Y = -0.8;
 
-/** One finished show row of examples/first-video/double-the-side.ts, as it stands there. */
+/** One finished show row of examples/projects/first-video/double-the-side.ts, as it stands there. */
 const EXCERPT = [
   "show`three more unit squares grow beside it, into a square of side two`((s) => {",
   "  s.play(...more.map((t) => m.GrowFromCenter(t)), { runTime: 0.8 });",
@@ -125,7 +125,7 @@ export default defineChapter({
 
     return [
       paragraph`after the text passes, one animator for each chapter writes the function of each open move.`({
-        sources: ["packages/aula-method/SKILL.md", "README.md", "examples/first-video/double-the-side.ts"],
+        sources: ["packages/aula-method/SKILL.md", "README.md", "examples/projects/first-video/double-the-side.ts"],
       }),
       say`Now the animators start. Each chapter gets its own animator, and they work at the same time.`,
       show`three row columns with empty sockets stand side by side, each with an animator figure under it`((s) => {

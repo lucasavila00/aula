@@ -6,7 +6,7 @@ import { kit } from "example-kit";
 
 const { CODE, ERROR, GREY, INK, engineBox, label, rowColumn, tag, timeLine } = kit.aula;
 
-/** Lines 7 to 15 of examples/first-video-draft/double-the-side.ts: the rows of the draft. */
+/** Lines 7 to 15 of examples/projects/first-video-draft/double-the-side.ts: the rows of the draft. */
 const EXCERPT = [
   "    paragraph(),",
   "    say`A square with sides of one unit has an area of one.`,",
@@ -229,7 +229,7 @@ export default defineChapter({
         {
           sources: [
             "packages/aula-method/SKILL.md",
-            "examples/first-video-draft/double-the-side.ts",
+            "examples/projects/first-video-draft/double-the-side.ts",
             "docs/agents/chapters.md",
           ],
         },
