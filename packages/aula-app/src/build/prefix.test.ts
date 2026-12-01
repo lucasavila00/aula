@@ -51,9 +51,11 @@ const chapter = defineChapter({
 const project = defineProject({ title: "Prefix", chapters: [chapter] });
 
 const RATE = 1000;
-/** The speech of a text: 1.5 s ("Then it grows." 0.25 s), its words evenly in it. */
+/** The speech of a text: 1.5 s ("Then it grows." 0.25 s, the last paragraph 3 s, so the whole
+ * chapter does not overrun), its words evenly in it. */
+const SECONDS: Record<string, number> = { "Then it grows.": 0.25, "And a circle comes.": 3 };
 const speech = (text: string): Speech => {
-  const seconds = text === "Then it grows." ? 0.25 : 1.5;
+  const seconds = SECONDS[text] ?? 1.5;
   const parts = [...text.matchAll(/\S+/g)];
   const step = seconds / parts.length;
   return {
