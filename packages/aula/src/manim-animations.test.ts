@@ -312,7 +312,8 @@ test("cycleAnimation wraps to the start on the frame where the cycle ends, as in
     s.addUpdater(record);
     s.wait(2);
     s.removeUpdater(record);
-    log(`frames 14 to 16: ${xs.slice(14, 17).map((x) => x.toFixed(4)).join(" ")}`);
+    const frames = xs.slice(14, 17).map((x) => x.toFixed(4));
+    log(`frames 14 to 16: ${frames.join(" ")}`);
   });
   // Manim CE 0.22.1: 1.4936541801409713, then 0.5 (the corner before the shift), then
   // 0.5063458198590287.
