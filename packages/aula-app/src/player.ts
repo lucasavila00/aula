@@ -1,11 +1,19 @@
 // The player: one video, played while it is built.
 //
-// The build computes the timeline (`progress`: the chapters with their start seconds, the
-// video's `duration`, the `ready` spans), the status line and the error, and decides what to
-// build next; the player only plays, and reports seeks. Each built chapter's narration is
-// scheduled at its chapter's start on one audio clock, so consecutive chapters play with no
-// gap, and on every animation frame the view shows the Lottie frame of the chapter at the
-// clock's time. Playback waits where a chapter is not built yet, like a video buffering.
+// The build computes the timeline (`progress`: the chapters with their start seconds and
+// narrated seconds, the video's `duration`, the `ready` spans), the status line and the error,
+// and decides what to build next; the player only plays, and reports seeks and its position.
+// Each built chapter's narration is scheduled at its chapter's start on one audio clock, so
+// consecutive chapters play with no gap, and on every animation frame the view shows the
+// Lottie frame of the chapter at the clock's time.
+//
+// The build publishes a chapter while it is narrated: its first cues. The player plays a
+// chapter up to its narrated end (the length of its WAV), and waits there, like a video that
+// buffers. It starts, and continues after a wait, when `BUFFER` seconds are ready after the
+// position (complete chapters, then the narrated part of the next one), when the rest of the
+// video is ready, or when the build stopped. When a longer part of a chapter arrives, the
+// player replaces its picture (the old frames are the same) and schedules only the new sound:
+// from the old end, at the old end's clock time.
 //
 // The player follows the build also after it ends. After an edit, the build makes chapters
 // again and its progress carries a "changed" event with each chapter's revision: the player
@@ -30,6 +38,9 @@ import { chapterAt, samples } from "./timeline.ts";
 const POLL_MS = 500;
 /** Seconds between scheduling and the first sample, so no chapter starts late. */
 const LEAD = 0.03;
+/** Playback starts, or continues after a wait, when this many seconds are ready after the
+ * position. */
+const BUFFER = 3;
 
 export type PlayerCapabilities = Capabilities<AudioCapability | BuildCapability | ClockCapability | VideosCapability>;
 
@@ -61,6 +72,10 @@ interface Loaded {
   sound: Sound;
   frames: number;
   fps: number;
+  /** The seconds of its narration: the length of its WAV. */
+  narrated: number;
+  /** True when all its cues are loaded. */
+  complete: boolean;
 }
 
 /** The video being watched: its slug, the build's timeline and, per built chapter loaded so
@@ -71,11 +86,15 @@ interface Video {
   duration: number;
   ready: [number, number][];
   loaded: (Loaded | undefined)[];
-  requested: boolean[];
+  /** The part of each chapter last asked for (its narrated seconds and whether it is complete),
+   * or undefined. */
+  requested: (string | undefined)[];
   /** The revision of each chapter as loaded (0 when the build has not changed it). */
   revisions: number[];
   /** True while the page shows the build's error. */
   failed: boolean;
+  /** True while the build runs. */
+  building: boolean;
 }
 
 /** The controls of the player. */
@@ -108,11 +127,18 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
 
   const position = (): number => (running ? anchor + Math.max(0, capabilities.audio.now() - anchorAt) : anchor);
 
-  /** Where the loaded chapters from `index` on end. */
-  const playableFrom = (current: Video, index: number): number => {
-    while (current.loaded[index]) index++;
-    return current.chapters[index]?.start ?? current.duration;
+  /** Where the loaded part from chapter `index` on ends: the complete chapters, then the
+   * narrated part of the next one; `whole` when it is the end of the video. */
+  const playable = (current: Video, index: number): { end: number; whole: boolean } => {
+    for (; ; index++) {
+      const chapter = current.loaded[index];
+      const start = current.chapters[index]?.start;
+      if (start === undefined) return { end: current.duration, whole: true };
+      if (!chapter) return { end: start, whole: false };
+      if (!chapter.complete) return { end: start + chapter.narrated, whole: false };
+    }
   };
+  const playableFrom = (current: Video, index: number): number => playable(current, index).end;
 
   const silence = (): void => {
     for (const voice of voices) voice.stop();
@@ -130,16 +156,29 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     voices.push(sound.start(anchorAt + Math.max(0, start - anchor), Math.max(0, anchor - start)));
   };
 
-  /** Plays from `anchor`: its chapter and the loaded ones after it. */
+  /** Schedules the loaded chapters from `index` on, up to the first partial one. */
+  const queueFrom = (current: Video, index: number): void => {
+    for (let i = index; current.loaded[i]; i++) {
+      queue(current, i);
+      if (current.loaded[i]?.complete !== true) return;
+    }
+  };
+
+  /** Plays from `anchor`: its chapter and the loaded ones after it. From a stop, it waits until
+   * `BUFFER` seconds are ready, the rest of the video is ready or the build stopped. */
   const schedule = (): void => {
+    const resumed = running;
     silence();
     if (!video) return;
     const current = video;
     const index = chapterAt(current.chapters, anchor);
-    if (!playing || !current.loaded[index] || anchor >= playableFrom(current, index)) return;
+    if (!playing || !current.loaded[index]) return;
+    const { end, whole } = playable(current, index);
+    if (anchor >= end) return;
+    if (!resumed && end - anchor < BUFFER && !whole && current.building) return;
     anchorAt = capabilities.audio.now() + LEAD;
     running = true;
-    for (let i = index; current.loaded[i]; i++) queue(current, i);
+    queueFrom(current, index);
   };
 
   const play = (): void => {
@@ -162,6 +201,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     anchor = Math.min(Math.max(seconds, 0), current.duration);
     ended = false;
     void capabilities.build.seek(current.slug, anchor);
+    // A seek starts again: it waits for the buffer after the new position.
+    silence();
     schedule();
   };
 
@@ -177,36 +218,60 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     view.show(index, Math.min(Math.max(frame, 0), chapter.frames - 1));
   };
 
-  /** Loads built chapter `index`, then plays it if playback waits for it. */
+  /** Loads built chapter `index` (all of it, or its first cues), then plays it if playback
+   * waits for it. A longer part of a chapter that plays adds only its new sound. */
   const load = async (current: Video, index: number): Promise<void> => {
     const revision = current.revisions[index] ?? 0;
     const files = await capabilities.videos.chapter(current.slug, index);
     // The build stopped before this chapter: its progress shows why.
     if (files === null) {
-      current.requested[index] = false;
+      current.requested[index] = undefined;
       return;
     }
     const decoded = samples(files.wav);
     if (current !== video) return;
     if ((current.revisions[index] ?? 0) !== revision) {
       // The chapter changed meanwhile: these files may be old. Ask again.
-      current.requested[index] = false;
+      current.requested[index] = undefined;
       return;
     }
+    // The narrated seconds come from the WAV: the Lottie can be longer.
+    const narrated = decoded.samples.length / decoded.rate;
+    const old = current.loaded[index];
+    // Of one revision, only a longer part replaces a loaded chapter.
+    if (old && narrated <= old.narrated && (old.complete || !files.complete)) return;
     const sound = capabilities.audio.sound(decoded.samples, decoded.rate);
     const frames = view.add(index, files.animation);
-    current.loaded[index] = { sound, frames, fps: files.animation.fr };
-    if (running && index === through + 1) {
-      for (let i = index; current.loaded[i]; i++) queue(current, i);
-    } else if (playing && !running) schedule();
+    const chapter: Loaded = { sound, frames, fps: files.animation.fr, narrated, complete: files.complete };
+    current.loaded[index] = chapter;
+    if (!running) {
+      if (playing) schedule();
+      return;
+    }
+    if (old && index === through) {
+      // The chapter that plays grew: its new sound from the old end, at the old end's time.
+      const when = anchorAt + (current.chapters[index]?.start ?? 0) + old.narrated - anchor;
+      if (when - capabilities.audio.now() <= LEAD) {
+        anchor = position();
+        schedule();
+        return;
+      }
+      voices.push(sound.start(when, old.narrated));
+      if (chapter.complete) queueFrom(current, index + 1);
+    } else if (index === through + 1 && current.loaded[through]?.complete === true) {
+      queueFrom(current, index);
+    }
   };
 
-  /** Takes the build's new timeline, keeping the clock in the chapter it plays. */
+  /** Takes the build's new timeline, keeping the clock in the chapter it plays. When only
+   * chapters after the scheduled ones moved, the sound that plays stays. */
   const retime = (current: Video, chapters: TimelineChapter[]): void => {
     const now = position();
     const index = current.chapters.length ? chapterAt(current.chapters, now) : 0;
     const offset = now - (current.chapters[index]?.start ?? 0);
+    const kept = running && chapters.slice(0, through + 1).every((c, i) => c.start === current.chapters[i]?.start);
     current.chapters = chapters;
+    if (kept) return;
     anchor = (chapters[index]?.start ?? 0) + offset;
     if (running) schedule();
   };
@@ -216,14 +281,15 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   const follow = async (current: Video): Promise<void> => {
     await capabilities.build.watch(current.slug);
     for (;;) {
-      const progress = await capabilities.build.progress(current.slug);
+      const progress = await capabilities.build.progress(current.slug, position());
       if (current !== video) return;
+      current.building = progress.building;
       let dropped = false;
       progress.changed?.revisions.forEach((revision, index) => {
         if (revision === (current.revisions[index] ?? 0)) return;
         current.revisions[index] = revision;
         current.loaded[index] = undefined;
-        current.requested[index] = false;
+        current.requested[index] = undefined;
         dropped = true;
       });
       if (running && dropped) {
@@ -240,8 +306,9 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         view.chapters(chapters, current.duration);
       }
       chapters.forEach((chapter, index) => {
-        if (!chapter.ready || current.requested[index]) return;
-        current.requested[index] = true;
+        const part = `${String(chapter.narrated)}${chapter.complete ? " complete" : ""}`;
+        if (!chapter.ready || current.requested[index] === part) return;
+        current.requested[index] = part;
         void load(current, index);
       });
       if (playing && !running) schedule();
@@ -271,6 +338,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         requested: [],
         revisions: [],
         failed: false,
+        building: true,
       };
       video = current;
       view.build("running");
@@ -298,7 +366,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         now = anchor;
       }
       const last = current.chapters.length - 1;
-      if (playing && !running && last >= 0 && current.loaded[last] && anchor >= current.duration) {
+      if (playing && !running && last >= 0 && current.loaded[last]?.complete === true && anchor >= current.duration) {
         playing = false;
         ended = true;
       }

@@ -4,7 +4,7 @@ import { kit } from "example-kit";
 import { paragraph } from "./paragraph.ts";
 
 /** The sources of the chapter: the notes of the project. */
-const NOTES = "projects/bank-funding-and-solvency/notes.md";
+const NOTES = "examples/bank-funding-and-solvency/notes.md";
 
 // A run on one bank: every withdrawal takes cash and an equal deposit slab, a forced
 // sale realizes a loss that comes out of the cushion, and emergency money refills cash

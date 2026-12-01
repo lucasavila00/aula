@@ -1,7 +1,7 @@
-// The entry file of the GitHub Pages build: the app with the examples (project zips that ship
-// with the build, in examples/), a zip at a link (`?src=<url>`), the files of a folder the viewer
-// opens (File System Access, remembered in IndexedDB), and Kokoro on WebGPU as the default
-// narrator. The page narrates every project in the browser.
+// The entry file of the GitHub Pages build: the app with the videos of this repository (project
+// zips that ship with the build, in videos/), a zip at a link (`?src=<url>`), the files of a
+// folder the viewer opens (File System Access, remembered in IndexedDB), and Kokoro on WebGPU as
+// the default narrator. The page narrates every project in the browser.
 
 import { startApp } from "aula-app";
 
