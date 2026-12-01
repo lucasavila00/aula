@@ -4,12 +4,12 @@ use std::cell::{RefCell, RefMut};
 use std::rc::Rc;
 
 use aula_core::Mob;
-use aula_engine::{Chapter, Header, Options, Play, theme};
+use aula_engine::{Chapter, Header, Options, Play};
 use aula_lottie::{Recorder, Recording};
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note};
 use crate::bindings::exports::aula::engine::engine::{
-    AnimationBorrow, GuestChapter, MobjectBorrow, Narration, Screen, Theme,
+    AnimationBorrow, GuestChapter, MobjectBorrow, Narration, Screen,
 };
 use crate::convert::{chapter_text, diagnostic, place, wit_screen, wit_text};
 use crate::mobject::{Handle, of, wrap};
@@ -63,29 +63,13 @@ pub(crate) fn seconds(
     Ok(x)
 }
 
-/// The engine form of a workspace theme, with checked values.
-fn theme(t: Theme) -> Result<theme::Theme, Diagnostic> {
-    let l = "theme";
-    Ok(theme::Theme {
-        background: color(l, "background", &t.background)?,
-        heading: color(l, "heading", &t.heading)?,
-        accent: color(l, "accent", &t.accent)?,
-        docked: color(l, "docked", &t.docked)?,
-        heading_size: num(l, "headingSize", t.heading_size)?,
-        kicker_size: num(l, "kickerSize", t.kicker_size)?,
-        docked_size: num(l, "dockedSize", t.docked_size)?,
-        number_size: num(l, "numberSize", t.number_size)?,
-    })
-}
-
 impl GuestChapter for ChapterRes {
     fn text_pass(
         chapter: u32,
         count: u32,
-        t: Theme,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
-            inner: RefCell::new(Chapter::text_pass(chapter as usize, count as usize, theme(t)?)),
+            inner: RefCell::new(Chapter::text_pass(chapter as usize, count as usize)),
             recording: Rc::default(),
             name: String::new(),
         }))
@@ -93,7 +77,7 @@ impl GuestChapter for ChapterRes {
 
     fn render(
         narration: Narration,
-        t: Theme,
+        background: crate::bindings::aula::engine::types::Color,
         chapter: u32,
         count: u32,
         name: String,
@@ -108,7 +92,7 @@ impl GuestChapter for ChapterRes {
             &narration,
             chapter as usize,
             count as usize,
-            theme(t)?,
+            color("theme", "background", &background)?,
             options,
             Some(sink),
         );

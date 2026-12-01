@@ -1,4 +1,4 @@
-// The card of the standard library: its layout, and the gap between the chapter number and
+// The default card (`m.card`): its layout, and the gap between the chapter number and
 // the heading on each frame while the heading docks (issue #333). The overlap check of the
 // engine runs only on the last frame of each play, and `aula check` draws no frame inside a
 // play, so only this test sees the frames of the dock.
@@ -15,22 +15,11 @@ import {
   show,
   type Card,
   type Heading,
-} from "@beff/aula";
-import { estimateNarration, narrationScript } from "@beff/aula/text";
+} from "./index.ts";
+import { estimateNarration, narrationScript } from "./text.ts";
 
 import { card, chapterCard, dockedHeading, NUMBER_GAP } from "./card.ts";
-
-/** The sizes of the default theme. */
-const theme: m.Theme = {
-  background: "#0F1318",
-  heading: "#ECE7DC",
-  accent: "#E9B04A",
-  docked: "#7E8A96",
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
-};
+import { theme } from "./theme.ts";
 
 /** The heading of #333: 28 characters. */
 const LONG = "A buffer for each column set";
@@ -79,7 +68,8 @@ function frames(played: Card): Seen[] {
       rows: () => [paragraph(), say`A line ends there, and it then restarts.`, show`nothing moves`(() => {})],
     }),
   );
-  const project = defineProject({ title: "Gaps", theme, card: watched, chapters });
+  // The default theme: the project gives none.
+  const project = defineProject({ title: "Gaps", card: watched, chapters });
   const texts = [1, 2, 3, 4].map((i) => {
     const read = readChapter(project, i);
     if (read.value === undefined) throw new Error(`chapter ${i} did not read`);

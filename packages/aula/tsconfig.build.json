@@ -3,12 +3,10 @@
   "compilerOptions": {
     "noEmit": false,
     "outDir": "dist",
-    // The standard library (packages/aula-std) is part of the build: scripts/dist.ts moves its
-    // modules to dist/std/ and the modules of src/ to dist/.
-    "rootDir": "..",
+    "rootDir": "src",
     "declaration": true,
     "rewriteRelativeImportExtensions": true
   },
-  "include": ["src/*.ts", "../aula-std/src/*.ts"],
-  "exclude": ["node_modules", "src/**/*.test.ts", "../aula-std/src/**/*.test.ts"]
+  "include": ["src/*.ts"],
+  "exclude": ["node_modules", "src/**/*.test.ts"]
 }

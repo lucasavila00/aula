@@ -7,33 +7,17 @@ use std::cell::RefCell;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
-use aula_core::Color;
 use aula_core::anim::fade_in;
-use aula_core::color::WHITE;
+use aula_core::color::BLACK;
 use aula_core::shapes::{circle, square};
 use aula_engine::chapter::FPS;
 use aula_engine::narration::{Cue, Word};
-use aula_engine::{
-    Chapter, ChapterText, Diagnostic, Header, Narration, Options, Place, Theme, Timed,
-};
+use aula_engine::{Chapter, ChapterText, Diagnostic, Header, Narration, Options, Place, Timed};
 use aula_lottie::{Recorder, Recording};
 
 use crate::Player;
 
 const RATE: i64 = 1000;
-
-fn theme() -> Theme {
-    Theme {
-        background: Color::hex("#000000"),
-        heading: WHITE,
-        accent: WHITE,
-        docked: WHITE,
-        heading_size: 52.0,
-        kicker_size: 20.0,
-        docked_size: 24.0,
-        number_size: 16.0,
-    }
-}
 
 /// The cues of the chapter, in samples at 1000 a second: the text, the start, the speech
 /// start and the end of the speech. The pause after the heading is 1.1 s, after a paragraph
@@ -104,7 +88,7 @@ fn write(c: &mut Chapter, narrated: usize, moves: bool) -> Result<(), Diagnostic
 }
 
 fn text() -> ChapterText {
-    let mut c = Chapter::text_pass(1, 2, theme());
+    let mut c = Chapter::text_pass(1, 2);
     write(&mut c, usize::MAX, false).unwrap();
     c.text().clone()
 }
@@ -114,7 +98,7 @@ fn lottie(k: usize) -> Result<(Vec<u8>, usize), Diagnostic> {
     let recording = Rc::new(RefCell::new(Recording::default()));
     let options = Options { lint: false, text: Some(text()) };
     let sink = Box::new(Recorder(recording.clone()));
-    let mut c = Chapter::new(&meta(k), 1, 2, theme(), options, Some(sink));
+    let mut c = Chapter::new(&meta(k), 1, 2, BLACK, options, Some(sink));
     let narrated = c.narrated_paragraphs();
     write(&mut c, narrated, true)?;
     let end = (c.chapter_seconds() * FPS).round() as usize;

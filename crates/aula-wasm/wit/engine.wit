@@ -464,19 +464,6 @@ interface engine {
   }
   constants: func() -> engine-constants;
 
-  /// The chrome of a workspace (its kit exports it): colours and text sizes of the title card,
-  /// the chapter card and the docked chapter label. The engine owns their layout.
-  record theme {
-    background: color,
-    heading: color,
-    accent: color,
-    docked: color,
-    heading-size: f64,
-    kicker-size: f64,
-    docked-size: f64,
-    number-size: f64,
-  }
-
   /// One spoken word of a cue: its character index in the cue text and the audio sample where
   /// it starts.
   record narration-word { text: string, %char: u32, start-frame: u32 }
@@ -502,12 +489,13 @@ interface engine {
   /// One narration chapter being built: the rows of the chapter format.
   resource chapter {
     /// The text pass of chapter `chapter` of `count`: no narration, no frames, no checks.
-    text-pass: static func(chapter: u32, count: u32, theme: theme) -> result<chapter, diagnostic>;
+    text-pass: static func(chapter: u32, count: u32) -> result<chapter, diagnostic>;
     /// The render pass of chapter `chapter` of `count` (`name` names the Lottie) against the
-    /// narration of this chapter; `text` is the chapter's text pass (none for the title card).
+    /// narration of this chapter, on frames of colour `background`; `text` is the chapter's text
+    /// pass (none for the title card).
     /// A narration with fewer cues than the text is a prefix: the runner stops before the
     /// first paragraph that is not narrated (`narrated-paragraphs`).
-    render: static func(narration: narration, theme: theme, chapter: u32, count: u32, name: string, lint: bool, text: option<chapter-text>) -> result<chapter, diagnostic>;
+    render: static func(narration: narration, background: color, chapter: u32, count: u32, name: string, lint: bool, text: option<chapter-text>) -> result<chapter, diagnostic>;
     /// The paragraphs that the narration covers (render pass).
     narrated-paragraphs: func() -> u32;
     /// The chapter header: its heading and metaphor, before the body.
