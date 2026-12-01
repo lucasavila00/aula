@@ -3509,12 +3509,17 @@ export interface ProjectFields {
   storyboard?: string;
   /** The theme of the chrome (title card, chapter card, docked heading): the `theme` of a kit. */
   theme: Theme;
+  /** The chapter card and the docked heading of each chapter and of the title card. The
+   * default is the card of the standard library, `std.card`. */
+  card?: Card;
   /** The chapters, in order: the default exports of their chapter modules. */
   chapters: readonly ChapterDefinition[];
 }
 
 /** What `defineProject` returns. */
-export interface ProjectDefinition extends Required<ProjectFields> {
+export interface ProjectDefinition extends Required<Omit<ProjectFields, "card">> {
+  /** The card that the project gives, if any. */
+  readonly card?: Card;
   readonly [PROJECT]: true;
   /** The defineProject call: its second frame is the project module (`definedAt` in
    * `@beff/aula/run`). */
@@ -3592,22 +3597,51 @@ export function show(strings: TemplateStringsArray): OpenMove {
   return Object.assign(close, { [ROW]: { kind: "show", call, note, move: undefined } as const });
 }
 
+/** The heading cue that a card draws: the input of the hook of the chapter card. */
+export interface Heading {
+  /** The heading of the chapter, or the project title on the title card. */
+  readonly title: string;
+  /** The number of the chapter, from 1, or 0 for the title card. */
+  readonly chapter: number;
+  /** The number of chapters, without the title card. */
+  readonly count: number;
+  /** The theme of the project. */
+  readonly theme: Theme;
+  /** Seconds from the chapter start where the speech of the heading starts, on the frame grid. */
+  readonly start: number;
+  /** Seconds from the chapter start where the speech of the heading ends, on the frame grid. */
+  readonly end: number;
+  /** Makes `mobjects` the chrome of the chapter: the card and the docked heading. `s.fadeAll`,
+   * `s.clear`, `s.canvas()` and `s.getTopLevelMobjects()` leave the chrome, and the reading
+   * checks skip it. The overlap checks see it as ordinary text. Each call replaces the list. */
+  chrome(...mobjects: Mobject[]): void;
+}
+
+/** The chapter card: it plays while the heading is spoken and leaves the docked heading. aula
+ * calls it at the start of each chapter, and on the title card, when the chapter is drawn (not
+ * when it is only read). The default is `std.card`; a project gives its own to
+ * `defineProject({ card })`. */
+export type Card = (s: Scene, heading: Heading) => void;
+
 /** The scene of a move, as `self` in a Manim `construct`: the picture calls. */
 export class Scene {
   readonly #raw: RawChapter;
   readonly #slot: ChapterSlot;
+  /** The place of every call, when the scene is not a chapter's (the card). */
+  readonly #at: Location | undefined;
   readonly #warnings: Diagnostic[] = [];
   /** The scene updaters and their callback ids (Manim `Scene.updaters`). */
   readonly #updaters: { func: (dt: number) => void; id: number }[] = [];
 
-  constructor(handle: RawChapter, slot: ChapterSlot) {
+  constructor(handle: RawChapter, slot: ChapterSlot, at?: Location) {
     this.#raw = handle;
     this.#slot = slot;
+    this.#at = at;
   }
 
   /** The place of the calling line: the first frame in the chapter file. */
   #place(): Location {
-    return placeIn(new Error("place"), this.#slot);
+    return this.#at ?? placeIn(new Error("place"), this.#slot);
   }
 
   /** Plays animations together (Manim `self.play`) until the longest ends. `runTime`,
@@ -3785,10 +3819,12 @@ function write(
   rows: readonly RowData[],
   slot: ChapterSlot,
   scene?: Scene,
+  card?: () => void,
 ): void {
   const narrated = scene === undefined ? Infinity : handle.narratedParagraphs();
   let paragraphs = 0;
   handle.header(placeIn(chapter.call, slot), chapter.heading, chapter.metaphor);
+  card?.();
   for (const r of rows) {
     const at = placeIn(r.call, slot);
     if (r.kind === "paragraph") {
@@ -3848,6 +3884,29 @@ function findings(
     }
   }
   return out;
+}
+
+/** Plays `card` for the heading cue of `handle` on its own scene, at place `at`. Gives the
+ * scene: its warnings are the card's findings. */
+function playCard(
+  handle: RawChapter,
+  slot: ChapterSlot,
+  at: Location,
+  card: Card,
+  heading: Pick<Heading, "title" | "chapter" | "count" | "theme">,
+): Scene {
+  const scene = new Scene(handle, slot, at);
+  const [start, end] = handle.headingCue();
+  const chrome = (...items: Mobject[]): void => {
+    handle.chrome(mobjects(items));
+  };
+  moving = true;
+  try {
+    card(scene, { ...heading, start, end, chrome });
+  } finally {
+    moving = false;
+  }
+  return scene;
 }
 
 /** The text of `rows`: a text-only engine chapter, finished. */
@@ -3914,6 +3973,7 @@ function finished(handle: RawChapter): ChapterRun {
 export function drawRows(
   chapter: ChapterDefinition,
   theme: Theme,
+  card: Card,
   slot: ChapterSlot,
   drawing: Drawing,
   exists: (path: string) => boolean,
@@ -3930,16 +3990,24 @@ export function drawRows(
     text,
   );
   const scene = new Scene(handle, slot);
-  write(handle, chapter, rows, slot, scene);
+  const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
+  let cardScene: Scene | undefined;
+  write(handle, chapter, rows, slot, scene, () => {
+    cardScene = playCard(handle, slot, placeIn(chapter.call, slot), card, heading);
+  });
   // A prefix draws only the narrated paragraphs: the others have empty screens.
   const prefix = handle.narratedParagraphs() < text.paragraphs.length;
   const run = finished(handle);
-  run.diagnostics.push(...scene.warnings, ...(prefix ? [] : findings(rows, text, slot, handle.screens(), exists)));
+  run.diagnostics.push(
+    ...(cardScene?.warnings ?? []),
+    ...scene.warnings,
+    ...(prefix ? [] : findings(rows, text, slot, handle.screens(), exists)),
+  );
   return run;
 }
 
 /** Draws chapter 0: the card of the project `title` while the title is spoken. */
-export function drawTitle(title: string, theme: Theme, drawing: Drawing): ChapterRun {
+export function drawTitle(title: string, theme: Theme, card: Card, drawing: Drawing): ChapterRun {
   const handle = engine.Chapter.render(
     drawing.narration,
     theme,
@@ -3949,6 +4017,10 @@ export function drawTitle(title: string, theme: Theme, drawing: Drawing): Chapte
     drawing.lint,
     undefined,
   );
-  handle.titleCard(title);
-  return finished(handle);
+  const count = drawing.count - 1;
+  const slot: ChapterSlot = { number: 0, count, source: "", file: "", frames: () => [] };
+  const scene = playCard(handle, slot, { file: "", line: 0, col: 0 }, card, { title, chapter: 0, count, theme });
+  const run = finished(handle);
+  run.diagnostics.push(...scene.warnings);
+  return run;
 }

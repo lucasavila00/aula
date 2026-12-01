@@ -56,13 +56,13 @@ The module has imports, plain constants (source paths, numbers) and one `export 
 
 ## The title card, the chapter cards and the docked heading
 
-aula draws these for every video. A chapter does not draw them.
+aula draws these for every video. A chapter does not draw them. The card of the standard library (`std.card`) draws them, and a project can replace it (refer to [Kits](./kits.md#replace-the-card)).
 
 - The title card is chapter 0. It shows the title of the project while the narration speaks it.
 - Each chapter starts with its chapter card: the `heading` of `defineChapter` and the chapter number, such as `01 / 05`.
 - After the card, the heading and the number dock at the top-left, and stay there while the chapter plays. Keep the picture below them.
 
-The `theme` of the project gives their colours and text sizes. aula gives their layout. Refer to [Kits](./kits.md#themes).
+The `theme` of the project gives their colours and text sizes. The card gives their layout and their motion. Refer to [Kits](./kits.md#themes).
 
 ## The calls
 

@@ -119,13 +119,6 @@ impl GuestChapter for ChapterRes {
         }))
     }
 
-    fn title_card(&self, title: String) -> Result<(), Diagnostic> {
-        self.row("titleCard", |c| {
-            c.title_card(&title);
-            Ok(())
-        })
-    }
-
     fn header(&self, at: Location, heading: String, metaphor: String) -> Result<(), Diagnostic> {
         self.row("header", |s| {
             s.header(&place(&at), Header { heading: &heading, metaphor: &metaphor });
@@ -261,6 +254,21 @@ impl GuestChapter for ChapterRes {
 
     fn time(&self) -> Result<f64, Diagnostic> {
         Ok(self.inner("time")?.time())
+    }
+
+    fn heading_cue(&self) -> Result<(f64, f64), Diagnostic> {
+        self.inner("headingCue")?.heading_cue().ok_or_else(|| {
+            err(
+                "headingCue: the chapter has no narration".to_string(),
+                Some("the card runs only when the chapter is drawn"),
+            )
+        })
+    }
+
+    fn chrome(&self, ms: Vec<MobjectBorrow<'_>>) -> Result<(), Diagnostic> {
+        let ms: Vec<Mob> = ms.iter().map(of).collect();
+        self.inner("chrome")?.set_chrome(ms);
+        Ok(())
     }
 
     fn finish(&self) -> Result<(), Diagnostic> {
