@@ -1,13 +1,13 @@
 // Bundles TypeScript modules with esbuild (WebAssembly): from one entry module, it follows the
-// imports through the `tree` (the files of a workspace, or of one project folder), strips the
+// imports through the `tree` (the files of the folder that the page opened), strips the
 // types, and writes one ES module with its source map and the list of the files it read. The web
 // app runs it in the page on a folder or a zip; `aula bundle` runs it on the disk to find the
 // files of a project zip. `@beff/aula` and `@beff/aula-method` stay external: the import map
 // (`imports`) gives each of them the URL of its module, so every bundle shares one engine. A kit
 // is a package like any other: the bundle has it.
 //
-// `projectModules` finds the projects of a tree, as the CLI finds them on the disk: the tree is
-// one project folder (it has `index.ts`), or a workspace (each `projects/<folder>/index.ts`).
+// `projectModules` finds the projects of a tree: its `index.ts`, and the `index.ts` of each
+// subfolder.
 //
 // esbuild strips types a little more permissively than Node's type stripping (it accepts
 // enums and parameter properties, for example). The CLI under Node, and CI, stay the
@@ -18,7 +18,7 @@ import type { BuildOptions, BuildResult, Plugin } from "esbuild-wasm";
 import type { Either } from "@beff/aula/errors";
 import { type PackageJson, Parsers } from "./parsers.ts";
 
-/** The files of a workspace, by paths from its root (`/`-separated, no leading `/`). */
+/** The files of a folder, by paths from it (`/`-separated, no leading `/`). */
 export interface Tree {
   /** The text of `path`, or null when there is no such file. */
   read(path: string): Promise<string | null>;
@@ -32,7 +32,7 @@ export interface Esbuild {
 }
 
 /** A bundle: its code (with an inline source map), its source map, whose source names are
- * `SOURCE_PREFIX` and a path from the workspace root, and the paths of the files it read. */
+ * `SOURCE_PREFIX` and a path from the root, and the paths of the files it read. */
 export interface Bundle {
   code: string;
   map: string;
@@ -124,7 +124,7 @@ const message = (m: EsbuildMessage): string => {
 };
 
 /** Bundles the module `entry` (a path from the root) of `tree`; a Left has esbuild's messages (an
- * error of the workspace's code), one `file:line:col: text` a line. */
+ * error of the user's code), one `file:line:col: text` a line. */
 export async function bundle(
   esbuild: Esbuild,
   tree: Tree,
@@ -257,15 +257,11 @@ export async function resolvePackage(tree: Tree, specifier: string, importer: st
   return null;
 }
 
-/** The project modules of `tree`, by paths from its root: `index.ts` when the tree is one
- * project folder (a project zip), else each `projects/<folder>/index.ts` of a workspace, in the
- * order of the folder names. */
+/** The project modules of `tree`, by paths from its root: `index.ts` when it has one (a project
+ * folder, or a project zip), then the `index.ts` of each subfolder, in the order of the folder
+ * names. */
 export async function projectModules(tree: Tree): Promise<string[]> {
-  if ((await tree.read("index.ts")) !== null) return ["index.ts"];
-  const modules: string[] = [];
-  for (const name of (await tree.list("projects")).toSorted()) {
-    const module = `projects/${name}/index.ts`;
-    if ((await tree.read(module)) !== null) modules.push(module);
-  }
-  return modules;
+  const modules = ["index.ts", ...(await tree.list("")).toSorted().map((name) => `${name}/index.ts`)];
+  const found = await Promise.all(modules.map(async (module) => (await tree.read(module)) !== null));
+  return modules.filter((_, i) => found[i]);
 }

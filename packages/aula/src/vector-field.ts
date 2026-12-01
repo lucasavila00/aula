@@ -9,13 +9,9 @@ import {
   type RateFunc,
   FRAME_HEIGHT,
   FRAME_WIDTH,
-  AnimationGroup,
-  Create,
   Mobject,
   ORIGIN,
   Polyline,
-  Succession,
-  UpdateFromAlphaFunc,
   add,
   easeOutSine,
   linear,
@@ -24,6 +20,7 @@ import {
   raw,
   wrong,
 } from "./engine.ts";
+import { AnimationGroup, Create, Succession, UpdateFromAlphaFunc } from "./animations.ts";
 import { BLUE_E, GREEN, RED } from "./colors-palette.ts";
 import { type ParsableManimColor, colorToRgb, colorToRgba, interpolateColor, rgbToColor } from "./colors.ts";
 import { partialPoints } from "./curves.ts";

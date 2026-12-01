@@ -2,16 +2,16 @@
 
 This page is the technical reference. For how the person watches the video, refer to [Watch the video](../humans/watch.md).
 
-The web app builds and plays the video of a project in the browser: any project of a workspace, or the one project of a project folder. It has two builds of the same app:
+The web app builds and plays the video of a project in the browser: the projects of a folder (each subfolder with `index.ts`, and the folder itself if it has `index.ts`). It has two builds of the same app:
 
-- **`aula web`** serves it for the workspace on your computer, with the workspace's files and a narration server.
-- **The GitHub Pages build** (https://lucasavila00.github.io/aula/) runs fully in the browser. It lists the real videos of this repository. You can open a workspace folder on your computer, and the page builds and plays its projects without a server.
+- **`aula web [<folder>]`** serves it for a folder on your computer (the default is the current folder), with the folder's files and a narration server.
+- **The GitHub Pages build** (https://lucasavila00.github.io/aula/) runs fully in the browser. It lists the real videos of this repository. You can open a folder on your computer, and the page builds and plays its projects without a server.
 
 Both builds open a [project zip](#project-zips), the file that `aula bundle` makes.
 
 ```bash
 pnpm aula web
-pnpm aula web --port 8080
+pnpm aula web examples --port 8080
 ```
 
 - `--port N` sets the port. The default is a free port.
@@ -20,7 +20,12 @@ The command prints the address (`http://127.0.0.1:<port>/`). It listens only on 
 
 ## The page
 
-The page lists the projects that it finds by folder. In a project folder (it has `index.ts`, as a project zip has), it finds that one project. In a workspace, it finds each `projects/<name>/index.ts`. An open move (a `show` with no move function) holds the picture.
+The page lists the projects of the folder: the folder itself when it has `index.ts` (a project folder, or a project zip), then each subfolder that has `index.ts`, in the order of the folder names. A package that a project imports, such as its kit, is in the `node_modules` folder of the folder or of the project. Packages above the folder are out of reach: the page reads only the files of the folder. An open move (a `show` with no move function) holds the picture.
+
+The sidebar has two parts, in the same layout in both builds:
+
+1. **Videos**, at the top: each video one time. The selected video is highlighted. Its chapters show under the player.
+2. **Your own video**, at the bottom: **Open a folder** (the Pages build only) and **Open a .zip file**, with one short line about them.
 
 One click builds and plays the video in the page:
 
@@ -30,22 +35,20 @@ One click builds and plays the video in the page:
 - A seek into a chapter that is not built makes the page build that chapter next, from its first cue. The page can change the chapter between two cues.
 - The page draws a chapter after each cue only when playback is near it (less than 30 seconds ahead). Else it draws the chapter once, when all its cues are narrated.
 - When you choose another video, the build of the video before it stops after its current cue.
-- When the build fails, the page shows the diagnostic with the `file:line:col` of the workspace file, as the CLI does.
+- When the build fails, the page shows the diagnostic with the `file:line:col` of the file, as the CLI does.
 
 The page accepts some TypeScript that Node does not run. `aula check` and CI are the authority on what a chapter can contain.
 
 ## Edits
 
-When you save a file, the page builds the workspace again, without a reload, and keeps the playback position. A cue whose spoken text did not change keeps its narration. A chapter is replaced only when its narration or its picture differs. More cues of a chapter are not a change: the player adds them to the chapter that it has. When the workspace does not load, the page shows the error until the next change.
+When you save a file, the page builds the projects again, without a reload, and keeps the playback position. A cue whose spoken text did not change keeps its narration. A chapter is replaced only when its narration or its picture differs. More cues of a chapter are not a change: the player adds them to the chapter that it has. When the projects do not load, the page shows the error until the next change.
 
-## Settings
+## The narrator
 
-The Settings button chooses the narrator:
+Each build has one narrator, Kokoro v1.0 with the `bf_emma` voice:
 
-- **WebGPU**: Kokoro v1.0 with the `bf_emma` voice, in the browser. The first use downloads the model (approximately 330 MB) into the browser's cache.
-- **Server**: a narration server at a URL, such as `aula web` (see [the narration API](#the-narration-api)).
-
-Each build has a default: `aula web` uses its own narration API, and the Pages build uses WebGPU. Save keeps your choice in the browser. Reset goes back to the default.
+- `aula web` uses its own [narration API](#the-narration-api).
+- The Pages build runs Kokoro on WebGPU in the browser. The first use downloads the model (approximately 330 MB) into the browser's cache.
 
 ## Project zips
 
@@ -56,21 +59,21 @@ A project zip is the file that [`aula bundle`](./cli.md#bundle) makes: the proje
 
 The page keeps the zip in memory and writes no file. A path in the zip that goes out of its root (`..`) is an error.
 
-The code of a zip runs in the page, as the code of a folder does. It can read what the page keeps in the browser: the settings and the narrated cues. Open only a zip that you trust. That is why a link waits for a click.
+The code of a zip runs in the page, as the code of a folder does. It can read what the page keeps in the browser: the narrated cues. Open only a zip that you trust. That is why a link waits for a click.
 
 ## The Pages build
 
 The Pages build is published on each push to `main`.
 
-The page lists every real video of this repository: each project of `projects/`. The build makes a project zip of each with `aula bundle` (`packages/aula-web-pages/bundle-videos.ts`), and ships the zips and their list, `videos/index.json`, in `videos/`. A new real video in `projects/` is on the page after the next build, with no other change. The examples of `examples/` are not on the page. A click on a video opens its zip, as any zip. The page narrates it in the browser, as it narrates any project, and keeps each narrated cue.
+The page lists every real video of this repository: each project of `projects/`. The build makes a project zip of each with `aula bundle` (`packages/aula-web-pages/bundle-videos.ts`), and ships the zips and their list, `videos/index.json`, in `videos/`. A new real video in `projects/` is on the page after the next build, with no other change. The examples of `examples/` are not on the page. A click on a video opens its zip, as any zip. The video stays in its place in the list, highlighted. The page narrates it in the browser, as it narrates any project, and keeps each narrated cue.
 
-The large **Open your own folder** button opens a workspace folder or a project folder (an unzipped project zip). Then the page lists the projects of that folder. After a reload, open the folder again.
+**Open a folder** opens a folder of projects or a project folder (an unzipped project zip). Then the page lists the projects of that folder after the real videos. A project that is also a real video shows one time. After a reload, open the folder again.
 
-To open a folder, the browser must have the File System Access API. The WebGPU narrator needs WebGPU. Use Chrome or Edge. With a local `aula web`, choose Server in the settings and give its address: the narration API allows any origin.
+To open a folder, the browser must have the File System Access API. The WebGPU narrator needs WebGPU. Use Chrome or Edge.
 
 ## The narration API
 
-`aula web` answers `POST /speak`: it speaks one text with Kokoro v1.0 and the `bf_emma` voice, one text at a time, under the heavy lock. It allows any origin (CORS), so the Pages build can use a local `aula web`.
+`aula web` answers `POST /speak`: it speaks one text with Kokoro v1.0 and the `bf_emma` voice, one text at a time, under the heavy lock. Only the page that `aula web` serves uses it.
 
 The request body:
 

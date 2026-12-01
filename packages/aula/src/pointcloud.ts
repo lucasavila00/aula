@@ -131,11 +131,11 @@ export class PMobjectMobject extends Mobject {
   }
 
   /** Removes the own points (Manim `reset_points`). */
-  resetPoints(): this {
+  override resetPoints(): this {
     return this.#draw([], []);
   }
   /** The names of the arrays of a point cloud (Manim `get_array_attrs`). */
-  getArrayAttrs(): string[] {
+  override getArrayAttrs(): string[] {
     return ["points", "rgbas"];
   }
   /** Adds points, in `color` with opacity `alpha`, or one `[r, g, b, a]` each (Manim `add_points`). */
@@ -155,8 +155,9 @@ export class PMobjectMobject extends Mobject {
     return this.#draw([...this.#points(), ...points], [...this.#rgbas(), ...added]);
   }
   /** Gives every point `color` (Manim `set_color`); with `family` (true) also the sub-clouds. */
-  override setColor(color: ParsableManimColor = PURE_YELLOW, family = true): this {
-    const rgba = colorToRgba(color);
+  override setColor(color: ParsableManimColor = PURE_YELLOW, opts: { alpha?: number; family?: boolean } = {}): this {
+    const { alpha = 1, family = true } = opts;
+    const rgba = colorToRgba(color, alpha);
     for (const cloud of family ? clouds(this) : [this]) {
       cloud.#draw(
         cloud.#points(),
@@ -180,7 +181,7 @@ export class PMobjectMobject extends Mobject {
     return this;
   }
   /** Spreads `colors` over the points in order (Manim `set_color_by_gradient`). */
-  setColorByGradient(...colors: ParsableManimColor[]): this {
+  override setColorByGradient(...colors: ParsableManimColor[]): this {
     const points = this.#points();
     return this.#draw(
       points,
@@ -189,7 +190,7 @@ export class PMobjectMobject extends Mobject {
   }
   /** Colours the points from `innerColor` at `center` to `outerColor` at `radius` (Manim
    * `set_colors_by_radial_gradient`). */
-  setColorsByRadialGradient(
+  override setColorsByRadialGradient(
     opts: { center?: Point; radius?: number; innerColor?: ParsableManimColor; outerColor?: ParsableManimColor } = {},
   ): this {
     const { center = this.getCenter(), radius = 1, innerColor = WHITE, outerColor = BLACK } = opts;
@@ -248,13 +249,13 @@ export class PMobjectMobject extends Mobject {
     return this;
   }
   /** Moves the colours `alpha` of the way to `color` (Manim `fade_to`). */
-  fadeTo(color: ParsableManimColor, alpha: number, family = true): this {
+  override fadeTo(color: ParsableManimColor, alpha: number, opts: { family?: boolean } = {}): this {
     const target = colorToRgba(color);
     this.#draw(
       this.#points(),
       this.#rgbas().map((c) => lerpRgba(c, target, alpha)),
     );
-    for (const child of this.submobjects) if (child instanceof PMobjectMobject) child.fadeTo(color, alpha, family);
+    for (const child of this.submobjects) if (child instanceof PMobjectMobject) child.fadeTo(color, alpha, opts);
     return this;
   }
   /** The colours of the points of the cloud and its sub-clouds (Manim `get_all_rgbas`). */
@@ -271,7 +272,7 @@ export class PMobjectMobject extends Mobject {
     return this.#draw(points, rgbas);
   }
   /** The colour of the first point (Manim `get_color`). */
-  getColor(): Color {
+  override getColor(): Color {
     const first = this.getAllRgbas()[0];
     return first === undefined ? this.color : rgbaToColor(first);
   }
@@ -281,12 +282,12 @@ export class PMobjectMobject extends Mobject {
     return points[Math.floor(alpha * (points.length - 1))] ?? this.getCenter();
   }
   /** `m.PMobject` (Manim `get_mobject_type_class`). */
-  getMobjectTypeClass(): typeof PMobject {
+  override getMobjectTypeClass(): typeof PMobject {
     return PMobject;
   }
   /** Repeats points until the cloud has as many as `largerMobject` (Manim
    * `align_points_with_larger`). */
-  alignPointsWithLarger(largerMobject: Mobject): this {
+  override alignPointsWithLarger(largerMobject: Mobject): this {
     const n = largerMobject instanceof PMobjectMobject ? largerMobject.#points().length : 0;
     const [points, rgbas] = [this.#points(), this.#rgbas()];
     if (points.length === 0 || n <= points.length) return this;
@@ -297,12 +298,12 @@ export class PMobjectMobject extends Mobject {
     );
   }
   /** A one-point cloud at `center` (Manim `get_point_mobject`). */
-  getPointMobject(center?: Point): PointMobject {
+  override getPointMobject(center?: Point): PointMobject {
     return Point(center ?? this.getCenter());
   }
   /** Takes colours and point size `alpha` of the way from `mobject1` to `mobject2` (Manim
    * `interpolate_color`). */
-  interpolateColor(mobject1: Mobject, mobject2: Mobject, alpha: number): this {
+  override interpolateColor(mobject1: Mobject, mobject2: Mobject, alpha: number): this {
     const a = mobject1 instanceof PMobjectMobject ? mobject1.#rgbas() : [];
     const b = mobject2 instanceof PMobjectMobject ? mobject2.#rgbas() : [];
     const points = this.#points();
@@ -315,7 +316,7 @@ export class PMobjectMobject extends Mobject {
   }
   /** Becomes the points of `mobject` from proportion `a` to `b` (Manim
    * `pointwise_become_partial`). */
-  pointwiseBecomePartial(mobject: Mobject, a: number, b: number): this {
+  override pointwiseBecomePartial(mobject: Mobject, a: number, b: number): this {
     if (!(mobject instanceof PMobjectMobject)) return this;
     const [points, rgbas] = [mobject.#points(), mobject.#rgbas()];
     const [lo, hi] = [Math.floor(a * points.length), Math.floor(b * points.length)];

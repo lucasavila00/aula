@@ -185,7 +185,13 @@ pub struct Chapter {
     /// The last `say` when it started late: its place and lateness, reported if code
     /// plays before the next `say`.
     late: Option<(Place, f64)>,
+    /// The scene's own updaters (Manim `Scene.add_updater`), each with its key: they run on
+    /// every frame after the updaters of the objects.
+    updaters: Vec<(u32, SceneUpdater)>,
 }
+
+/// A function of the seconds since the last frame (Manim's scene updater).
+pub type SceneUpdater = std::rc::Rc<dyn Fn(f64)>;
 
 /// Smooth progress over the first half of an animation, then held.
 fn first_half(t: f64) -> f64 {
@@ -225,6 +231,7 @@ impl Chapter {
     fn blank(chapter: usize, chapter_count: usize, theme: Theme) -> Chapter {
         Chapter {
             stage: Stage::default(),
+            updaters: vec![],
             cues: vec![],
             rate: 1.0,
             fps: 1.0,
@@ -510,6 +517,7 @@ impl Chapter {
 
     fn advance(&mut self, draw: bool) {
         self.stage.update(1.0 / self.fps);
+        self.update_self(1.0 / self.fps);
         if draw
             && !self.lint
             && let Some(sink) = self.sink.as_mut()
@@ -550,6 +558,53 @@ impl Chapter {
     /// Moves objects to the back of the stage now, in their order (Manim `bring_to_back`).
     pub fn bring_to_back(&mut self, ms: &[Mob]) {
         self.stage.bring_to_back(ms);
+    }
+
+    /// The objects on the stage, without the docked heading (Manim `Scene.mobjects`).
+    pub fn mobjects(&self) -> Vec<Mob> {
+        let header: Vec<Mob> = self.header.iter().flat_map(Mob::family).collect();
+        self.stage.mobjects.iter().filter(|m| !header.contains(m)).cloned().collect()
+    }
+
+    /// Removes every object except the docked heading now, with no animation (Manim
+    /// `Scene.clear`).
+    pub fn clear_stage(&mut self) {
+        let header: Vec<Mob> = self.header.iter().flat_map(Mob::family).collect();
+        self.stage.mobjects.retain(|m| header.contains(m));
+        self.stage.foreground.clear();
+    }
+
+    /// Manim `Scene.add_foreground_mobjects`.
+    pub fn add_foreground(&mut self, ms: &[Mob]) {
+        self.stage.add_foreground(ms);
+    }
+
+    /// Manim `Scene.remove_foreground_mobjects`.
+    pub fn remove_foreground(&mut self, ms: &[Mob]) {
+        self.stage.remove_foreground(ms);
+    }
+
+    /// Manim `Scene.replace(old, new)`; false when `old` is not on the stage.
+    pub fn replace(&mut self, old: &Mob, new: &Mob) -> bool {
+        self.stage.replace(old, new)
+    }
+
+    /// Adds a scene updater with `key` (Manim `Scene.add_updater`).
+    pub fn add_updater(&mut self, key: u32, f: SceneUpdater) {
+        self.updaters.push((key, f));
+    }
+
+    /// Removes the scene updaters with `key` (Manim `Scene.remove_updater`).
+    pub fn remove_updater(&mut self, key: u32) {
+        self.updaters.retain(|(k, _)| *k != key);
+    }
+
+    /// Runs the scene updaters (Manim `Scene.update_self`).
+    pub fn update_self(&self, dt: f64) {
+        let updaters: Vec<SceneUpdater> = self.updaters.iter().map(|(_, f)| f.clone()).collect();
+        for f in updaters {
+            f(dt);
+        }
     }
 
     /// Plays animations together, each for its run time (whole frames, at least one), until

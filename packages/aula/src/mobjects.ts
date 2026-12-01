@@ -6,10 +6,10 @@ import {
   type Color,
   type DecimalNumberMobject,
   type Mobjects,
+  type MobjectAttributes,
   type Point,
   type StyleOptions,
   Animation,
-  AnimationGroup,
   BLACK,
   DecimalNumber,
   FRAME_HEIGHT,
@@ -26,6 +26,7 @@ import {
   raw,
   wrong,
 } from "./engine.ts";
+import { AnimationGroup } from "./animations.ts";
 import { Rectangle } from "./geometry.ts";
 import { engine } from "./generated/aula.js";
 import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";
@@ -52,7 +53,7 @@ function isMobjects(v: Mobjects | VDictEntries): v is Mobjects {
 /** A VGroup whose submobjects have keys: Manim's `VDict`. `get(key)` is Manim's `vdict[key]`. */
 export class VDictMobject extends Mobject {
   /** The submobject of each key (Manim `submob_dict`). */
-  readonly submobDict = new Map<VDictKey, Mobject>();
+  readonly submobDict: Map<VDictKey, Mobject> = new Map();
   showKeys = false;
 
   /** Adds each entry (Manim `add`); a Mobject is added as a plain submobject. */
@@ -81,10 +82,13 @@ export class VDictMobject extends Mobject {
   get(key: VDictKey): Mobject | undefined {
     return this.submobDict.get(key);
   }
-  /** Replaces the submobject of `key` (Manim `vdict[key] = value`). */
-  set(key: VDictKey, value: Mobject): this {
-    if (this.submobDict.has(key)) this.remove(key);
-    return this.addKeyValuePair(key, value);
+  /** `set(key, value)` replaces the submobject of `key` (Manim `vdict[key] = value`).
+   * `set(attributes)` is `Mobject.set`. */
+  override set(keyOrAttributes: VDictKey | MobjectAttributes, value?: Mobject): this {
+    if (typeof keyOrAttributes === "object") return super.set(keyOrAttributes);
+    if (value === undefined) return wrong("VDict.set", "give the value of the key");
+    if (this.submobDict.has(keyOrAttributes)) this.remove(keyOrAttributes);
+    return this.addKeyValuePair(keyOrAttributes, value);
   }
   has(key: VDictKey): boolean {
     return this.submobDict.has(key);

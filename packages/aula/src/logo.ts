@@ -9,12 +9,8 @@ import {
   RIGHT,
   TAU,
   UP,
-  AnimationGroup,
-  FadeIn,
   Mobject,
   Polyline,
-  Succession,
-  UpdateFromAlphaFunc,
   VGroup,
   add,
   easeInOutCubic,
@@ -24,6 +20,7 @@ import {
   sub,
   wrong,
 } from "./engine.ts";
+import { AnimationGroup, FadeIn, Succession, UpdateFromAlphaFunc } from "./animations.ts";
 import { svgPathPoints } from "./curves.ts";
 import { engine } from "./generated/aula.js";
 import { Circle, Square, Triangle } from "./geometry.ts";

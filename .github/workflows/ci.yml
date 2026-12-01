@@ -49,9 +49,7 @@ jobs:
       # cargo test, Vitest, then the narration's reproducibility test: the command agents run.
       - run: pnpm test
       # Every chapter of every project and example runs, with every check and no frames.
-      - run: pnpm aula check
-      - run: pnpm aula check
-        working-directory: examples
+      - run: for folder in projects/*/ examples/*/; do [ ! -f "$folder/index.ts" ] || pnpm aula check "$folder"; done
       - name: Pack the npm packages
         run: |
           pnpm --filter @beff/aula build

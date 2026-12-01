@@ -46,7 +46,6 @@ import { BLUE, BLUE_D, BLUE_E, GREEN, GREEN_E, MAROON_B, DARK_GREY, LIGHT_GREY }
 import { Brace, type LabelConstructor } from "./braces.ts";
 import { Arrow, Circle, DashedLine, Dot, Line, Polygon, Rectangle, Triangle, type TipShape } from "./geometry.ts";
 import { type ParsableManimColor, invertColor, interpolateColor } from "./colors.ts";
-import { getSmoothCubicBezierHandlePoints } from "./utils.ts";
 import { insertCurves } from "./curves.ts";
 import { engine } from "./generated/aula.js";
 import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";
@@ -1359,14 +1358,6 @@ export class NumberPlaneMobject extends AxesMobject {
   get fadedLines(): Mobject {
     return this.submobjects[0] ?? VGroup();
   }
-  /** True (the default): `applyFunction` makes the lines smooth curves after it maps them
-   * (Manim `make_smooth_after_applying_functions`). */
-  makeSmoothAfterApplyingFunctions = true;
-  override applyFunction(...args: Parameters<Mobject["applyFunction"]>): this {
-    super.applyFunction(...args);
-    if (this.makeSmoothAfterApplyingFunctions) makeSmooth(this);
-    return this;
-  }
   override copy(): NumberPlaneMobject {
     const handle = raw(this).copy();
     const c = new NumberPlaneMobject(handle, copiedAxes(this, handle), this);
@@ -1385,27 +1376,6 @@ export class NumberPlaneMobject extends AxesMobject {
    * the lines smoothly (Manim `prepare_for_nonlinear_transform`). */
   prepareForNonlinearTransform(numInsertedCurves = 50): this {
     return prepareForNonlinear(this, numInsertedCurves);
-  }
-}
-
-/** Makes each path of `mob`'s family a smooth curve through its anchors, subpath by subpath
- * (Manim `make_smooth`). */
-function makeSmooth(mob: Mobject): void {
-  for (const part of mob.getFamily()) {
-    const points = part.getPoints();
-    const paths: Point[][] = [];
-    for (let i = 0; i + 3 < points.length; i += 4) {
-      const [a, , , b] = [points[i] ?? ORIGIN, 0, 0, points[i + 3] ?? ORIGIN];
-      const last = paths.at(-1);
-      const end = last?.at(-1);
-      if (last !== undefined && end !== undefined && Math.hypot(end[0] - a[0], end[1] - a[1]) < 1e-9) last.push(b);
-      else paths.push([a, b]);
-    }
-    const smooth = paths.flatMap((anchors) => {
-      const [h1, h2] = getSmoothCubicBezierHandlePoints(anchors);
-      return h1.flatMap((h, i): Point[] => [anchors[i] ?? ORIGIN, h, h2[i] ?? h, anchors[i + 1] ?? ORIGIN]);
-    });
-    if (smooth.length > 0) part.setPoints(smooth);
   }
 }
 
@@ -1636,14 +1606,6 @@ export class PolarPlaneMobject extends AxesMobject {
   ) {
     super(handle, axes, opts);
     this.#p = polar;
-  }
-  /** True (the default): `applyFunction` makes the lines smooth curves after it maps them
-   * (Manim `make_smooth_after_applying_functions`). */
-  makeSmoothAfterApplyingFunctions = true;
-  override applyFunction(...args: Parameters<Mobject["applyFunction"]>): this {
-    super.applyFunction(...args);
-    if (this.makeSmoothAfterApplyingFunctions) makeSmooth(this);
-    return this;
   }
   override copy(): PolarPlaneMobject {
     const handle = raw(this).copy();
