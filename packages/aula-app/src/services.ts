@@ -10,6 +10,7 @@ import { runApp, type Services } from "./app.ts";
 import { SOURCE_PREFIX } from "@beff/aula-bundle";
 import { loadProjects, type ModulesLike, workspaceHost } from "@beff/aula-project";
 import { frames, registerSourceMap } from "./build/frames.ts";
+import { crashOf, ForeignError, placeStack } from "./crash.ts";
 import { opfsStore } from "./build/store.ts";
 import type { FilesModule } from "./capabilities.ts";
 import { narratorChoice } from "./narrator/choice.ts";
@@ -27,6 +28,7 @@ export interface Platform {
   localStorage: Storage;
   crypto: Crypto;
   addEventListener: Window["addEventListener"];
+  location: { reload(): void };
   setTimeout(run: () => void, ms: number): number;
   clearTimeout(id: number): void;
 }
@@ -108,14 +110,21 @@ export function startApp(platform: Platform, build: AppBuild, files: FilesModule
     projects: async (workspace) =>
       loadProjects(workspace, workspaceHost(frames), modules, await esbuildReady(), PLAYER),
     store: opfsStore(() => (cues ??= cueFolder(platform.navigator.storage)), digest),
-    onError: (show) => {
+    onError: (crash) => {
       platform.addEventListener("error", (event) => {
-        show(event.error instanceof Error ? event.error.message : event.message);
+        // An error event with no Error: a script of another origin, or one that did not load.
+        const error: unknown =
+          event.error instanceof Error
+            ? event.error
+            : new ForeignError(event.message, placeStack(event.filename, event.lineno, event.colno));
+        crash(crashOf(error, frames));
       });
       platform.addEventListener("unhandledrejection", (event) => {
-        const reason: unknown = event.reason;
-        show(reason instanceof Error ? reason.message : String(reason));
+        crash(crashOf(event.reason, frames));
       });
+    },
+    reload: () => {
+      platform.location.reload();
     },
   };
   runApp(services, files);

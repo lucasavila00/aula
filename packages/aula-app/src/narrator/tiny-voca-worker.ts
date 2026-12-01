@@ -14,7 +14,7 @@ import tables from "dizione/phonemizer.gguf?url";
 import type { DownloadProgress, TinyVocaParts, TinyVocaVoice } from "@beff/aula-narration";
 import { PHONEMIZER_BYTES, phonemizerOf } from "dizione";
 
-import type { SpeakRequest, WorkerMessage } from "./protocol.ts";
+import { errorMessage, type SpeakRequest, type WorkerMessage } from "./protocol.ts";
 import { wasmInfer } from "./tiny-voca-wasm.ts";
 
 // @beff/aula-narration loads the engine's WebAssembly with a top-level await. A static import
@@ -27,6 +27,12 @@ const post = (message: WorkerMessage): void => {
   // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
   self.postMessage(message);
 };
+
+// The one handler of the worker: a rejection that no code handles goes to the page, which stops
+// with it. An error that the worker throws reaches the page as the worker's `error` event.
+self.addEventListener("unhandledrejection", (event) => {
+  post(errorMessage(event.reason));
+});
 
 const status = (text: string): void => {
   post({ kind: "status", text });
@@ -74,15 +80,10 @@ let queue: Promise<void> = Promise.resolve();
 self.addEventListener("message", (event: MessageEvent<SpeakRequest>) => {
   const { id, text, speed } = event.data;
   queue = queue.then(async () => {
-    try {
-      const { speakTinyVoca } = await narration;
-      const speech = await speakTinyVoca(await ready, await voice, text, speed);
-      self.postMessage({ kind: "speech", id, ...speech } satisfies WorkerMessage, {
-        transfer: [speech.samples.buffer],
-      });
-    } catch (error) {
-      status("");
-      post({ kind: "failed", id, error: error instanceof Error ? error.message : String(error) });
-    }
+    const { speakTinyVoca } = await narration;
+    const speech = await speakTinyVoca(await ready, await voice, text, speed);
+    self.postMessage({ kind: "speech", id, ...speech } satisfies WorkerMessage, {
+      transfer: [speech.samples.buffer],
+    });
   });
 });

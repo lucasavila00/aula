@@ -234,6 +234,43 @@
     color: #b3261e;
     margin-top: 1rem;
   }
+  /* The error screen (crash.ts): in place of the whole page. */
+  .crash {
+    margin: auto;
+    max-width: 48rem;
+    padding: 2rem;
+    overflow-y: auto;
+  }
+  .crash h1 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+  }
+  .crash .message {
+    color: #b3261e;
+    white-space: pre-wrap;
+  }
+  .crash .place {
+    font-family: ui-monospace, monospace;
+    font-size: 0.9rem;
+    margin-top: 0.5rem;
+  }
+  .crash .stack {
+    white-space: pre-wrap;
+    font-size: 0.8rem;
+    background: #fdf1f0;
+    padding: 0.75rem;
+    border-radius: 8px;
+    color: #5c1410;
+    margin-top: 1rem;
+  }
+  .crash .reload {
+    margin-top: 1.5rem;
+    padding: 0.5rem 1.25rem;
+    border-radius: 8px;
+    background: #0b57d0;
+    color: #fff;
+  }
   .warnings {
     color: #7a5900;
     margin-top: 1rem;
