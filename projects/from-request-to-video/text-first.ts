@@ -6,7 +6,7 @@ import { kit } from "example-kit";
 
 const { CODE, ENGINE, ERROR, GREY, INK, engineBox, label, rowColumn, tag, timeLine } = kit.aula;
 
-/** Lines 7 to 15 of projects/first-video-draft/double-the-side.ts: the rows of the draft. */
+/** Lines 7 to 15 of examples/first-video-draft/double-the-side.ts: the rows of the draft. */
 const EXCERPT = [
   "    paragraph(),",
   "    say`A square with sides of one unit has an area of one.`,",
@@ -178,7 +178,7 @@ export default defineChapter({
         {
           sources: [
             "packages/aula-method/SKILL.md",
-            "projects/first-video-draft/double-the-side.ts",
+            "examples/first-video-draft/double-the-side.ts",
             "docs/agents/chapters.md",
           ],
         },
@@ -217,7 +217,7 @@ export default defineChapter({
       }),
 
       paragraph`the framework's paragraph carries a mechanism and its sources, and its check flags what is missing.`({
-        sources: ["packages/aula-method/src/index.ts", "packages/aula-method/RULES.md", "projects/check-sources.ts"],
+        sources: ["packages/aula-method/src/index.ts", "packages/aula-method/RULES.md", "scripts/check-sources.ts"],
       }),
       say`The writer uses the paragraph of the framework, not the one of the core. It names the one mechanism that the viewer must understand, and its sources.`,
       show`the writer pushes two small tags, mechanism and sources, from its figure onto the grey paragraph bar`(
