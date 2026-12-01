@@ -103,9 +103,9 @@ export default defineChapter({
     const path = m.Line([-3.85, ROW], [3.85, ROW]).setStroke(GREY, { width: 4 });
 
     // Paragraph 2: the skill document and the ten steps on the path.
-    const skill = m.VGroup(kit.document(GREY, 0.5, 0.62), label("skill", INK, 18));
+    const skill = m.VGroup(kit.document(GREY, 0.4, 0.5), label("skill", INK, 18));
     skill.submobjects[1]?.nextTo(skill.submobjects[0] ?? skill, m.DOWN, { buff: 0.07 });
-    skill.moveTo([-7.6, 1.75]);
+    skill.moveTo([-7.7, ROW]);
     const steps = m.VGroup(
       ...Array.from({ length: 10 }, (_, i) =>
         m
@@ -190,9 +190,11 @@ export default defineChapter({
       }),
       say`The person tells the agent to install the aula skill. The skill tells the agent how to make a video.`,
       show`a small grey document marked skill slides in from the left edge into the agent figure`((s) => {
-        s.play(skill.animate.moveTo([-5.3, 1.75]), { runTime: 1.2 });
-        s.wait(1.8);
-        s.play(m.FadeOut(skill, { targetPosition: [-4.4, ROW + 0.1], scale: 0.3 }), { runTime: 0.8 });
+        // In from the left edge, past the person, onto the request arrow; then into the agent.
+        s.add(skill);
+        s.play(skill.animate.moveTo([-5.3, ROW]), { runTime: 1.6 });
+        s.wait(1.4);
+        s.play(m.FadeOut(skill, { targetPosition: [-4.4, ROW + 0.05], scale: 0.2 }), { runTime: 1.0 });
       }),
       say`The skill gives it ten steps, from the start to the watch, with the rules and the reviews.`,
       show`ten small grey step boxes, with no numbers, line up along the path from the agent to the browser`((s) => {
