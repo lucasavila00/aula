@@ -3,27 +3,20 @@
 // export is made by `defineProject` (in @beff/aula): its title, its theme and its chapters in
 // order. The folder also has the chapter modules and the project's other files.
 
-import type { existsSync } from "node:fs";
-import type * as fsPromises from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import type { Capabilities, Capability } from "@beff/diy";
+import type { Capabilities } from "@beff/diy";
 
 import { isProjectDefinition, type ProjectDefinition } from "@beff/aula";
 import { definedAt, type Host, loadEngine, v8Frames } from "@beff/aula/run";
 import type { Diagnostic } from "@beff/aula/text";
+import type { FsCapability } from "@beff/aula-narration/node";
 import { Problems, error, wrongArgument } from "./diagnostics.ts";
 
-/** The file operations of the tools: a subset of `node:fs/promises`, and `existsSync`, which
- * never throws. The CLI takes the same capability. */
-type FsLike = Pick<
-  typeof fsPromises,
-  "readFile" | "writeFile" | "rename" | "rm" | "mkdir" | "mkdtemp" | "readdir" | "stat"
-> & {
-  existsSync: typeof existsSync;
-};
-export type FsCapability = Capability<"fs", FsLike>;
+/** The file operations of the tools (@beff/aula-narration defines them, so the core packages and
+ * the CLI take the same capability). */
+export type { FsCapability };
 
 /** Imports a module by its URL (`import()` of the caller). */
 export type LoadModule = (url: string) => Promise<unknown>;

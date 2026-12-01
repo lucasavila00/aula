@@ -32,6 +32,7 @@ for (const [worker, voice] of [
             if (event.data.kind !== "status") resolve(event.data);
           });
           made.addEventListener("error", (event) => resolve({ kind: "error", error: event.message }));
+          // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
           made.postMessage({ id: 7, text: "Hello.", speed: 1 });
           setTimeout(() => resolve({ kind: "no answer" }), 60_000);
         }),

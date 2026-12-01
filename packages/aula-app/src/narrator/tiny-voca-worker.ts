@@ -5,14 +5,18 @@
 //
 // It starts when the page asks for the first speech. It downloads the pinned model from Hugging
 // Face (21 MB) and dizione's phonemizer tables from the site (2.5 MB), checks their SHA-256,
-// and posts each step as a status.
+// and posts each step (@beff/aula-narration's steps.ts) as a status: the bytes of the
+// download, then each part of the start.
 
 import * as ort from "onnxruntime-web/wasm";
 import wasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import tables from "dizione/phonemizer.gguf?url";
 
 import {
+  type DownloadProgress,
+  downloadProgress,
   speakTinyVoca,
+  startStep,
   TINY_VOCA_FILES,
   TINY_VOCA_VOICES,
   type TinyVocaInfer,
@@ -20,7 +24,7 @@ import {
   type TinyVocaVoice,
   tinyVocaUrl,
 } from "@beff/aula-narration";
-import { PHONEMIZER_SHA256, phonemizerOf } from "dizione";
+import { PHONEMIZER_BYTES, PHONEMIZER_SHA256, phonemizerOf } from "dizione";
 
 import type { SpeakRequest, WorkerMessage } from "./protocol.ts";
 
@@ -36,11 +40,12 @@ const status = (text: string): void => {
 const hex = (bytes: ArrayBuffer): string =>
   [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
 
-/** The bytes at `url`, checked against `sha256`. */
-async function download(url: string, sha256: string): Promise<ArrayBuffer> {
+/** The bytes at `url` (`size` bytes), with their progress in `progress`, checked against
+ * `sha256`. */
+async function download(url: string, size: number, sha256: string, progress: DownloadProgress): Promise<ArrayBuffer> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
-  const bytes = await response.arrayBuffer();
+  const bytes = await progress.read(response, size);
   const got = hex(await crypto.subtle.digest("SHA-256", bytes));
   if (got !== sha256) throw new Error(`${url}: SHA-256 ${got}, expected ${sha256}`);
   return bytes;
@@ -65,16 +70,19 @@ const ints = (values: readonly number[]): ort.Tensor =>
 const float = (value: number): ort.Tensor => new ort.Tensor("float32", new Float32Array([value]), [1]);
 
 async function load(): Promise<TinyVocaParts> {
-  status("Loading the narrator…");
+  const progress = downloadProgress(status);
+  const { model: file } = TINY_VOCA_FILES;
   const [model, phonemizer] = await Promise.all([
-    download(tinyVocaUrl(TINY_VOCA_FILES.model), TINY_VOCA_FILES.model.sha256),
-    download(tables, PHONEMIZER_SHA256),
+    download(tinyVocaUrl(file), file.bytes, file.sha256, progress),
+    download(tables, PHONEMIZER_BYTES, PHONEMIZER_SHA256, progress),
   ]);
-  status("Starting the narrator…");
+  // ONNX Runtime downloads and compiles its WebAssembly module with the first session.
+  status(startStep(1, 2, "ONNX Runtime and the model"));
   ort.env.wasm.wasmPaths = { wasm };
   // More threads need a cross-origin isolated page (SharedArrayBuffer).
   ort.env.wasm.numThreads = self.crossOriginIsolated ? 4 : 1;
   const session = await ort.InferenceSession.create(new Uint8Array(model), { executionProviders: ["wasm"] });
+  status(startStep(2, 2, "the phonemizer"));
   const phonemize = await phonemizerOf(phonemizer);
   const infer: TinyVocaInfer = async (ids, stress, voice, speed) => {
     const outputs = await session.run({
