@@ -234,9 +234,16 @@ export default defineChapter({
     const moves = MOVES.map(([t, w]) => moveBlock(TICKS[t] ?? 0, w));
 
     return [
-      paragraph`the page of aula web narrates and builds a chapter only when the play bar needs it.`({
-        sources: ["docs/agents/web.md", "packages/aula-app/src/build/videos.ts", "docs/agents/narration.md"],
-      }),
+      paragraph`the page of aula web narrates one paragraph at a time and draws the chapter up to the narrated end, so playback starts after a few seconds.`(
+        {
+          sources: [
+            "docs/agents/web.md",
+            "packages/aula-app/src/build/videos.ts",
+            "packages/aula-app/src/player.ts",
+            "docs/agents/narration.md",
+          ],
+        },
+      ),
       say`Last, the agent runs aula web and gives the person its address.`,
       show`a blue browser window opens, with a play bar of five grey chapter blocks`((s) => {
         s.play(m.FadeIn(win.frame), m.FadeIn(win.chrome), { runTime: 0.8 });
@@ -248,8 +255,8 @@ export default defineChapter({
           },
         );
       }),
-      say`The page builds the video itself. It narrates a chapter only when it is needed, and builds its picture on the same engine.`,
-      show`a playhead starts on the bar; the first block turns green, then the second, just ahead of the playhead`(
+      say`The page builds the video itself. It narrates one heading or paragraph at a time, and draws the chapter up to the narrated end, on the same engine.`,
+      show`a playhead starts on the bar; green fills the first block in short steps, one paragraph at a time, just ahead of the playhead`(
         (s) => {
           s.play(m.FadeIn(head), { runTime: 0.4 });
           s.play(...turn(0, true));
@@ -259,14 +266,16 @@ export default defineChapter({
           });
         },
       ),
+      say`Playback starts after a few seconds. Where the narration stops, it waits, like a video that buffers.`,
+      show`the playhead catches up with the green edge in the second block and waits there until the next green step fills`,
       say`Jump ahead, and that chapter is the next one to narrate.`,
-      show`the playhead jumps to the fourth block, which turns green before the third`((s) => {
+      show`the playhead jumps to the fourth block, which fills green before the third`((s) => {
         s.play(head.animate.moveTo([blockLeft(3), win.barY]), { runTime: 0.5 });
         s.play(...turn(3, true));
         s.play(...turn(2, true));
       }),
 
-      paragraph`the browser keeps each narrated chapter under its spoken text, so going back narrates nothing and an edit narrates only the changed chapter.`(
+      paragraph`the browser keeps the speech of each narrated paragraph under its spoken text, so going back narrates nothing and an edit narrates only the changed paragraph.`(
         {
           sources: [
             "packages/aula-app/src/build/store.ts",
@@ -276,8 +285,8 @@ export default defineChapter({
           ],
         },
       ),
-      say`The page keeps each narrated chapter in the browser, under its spoken text. aula keeps no narration on disk.`,
-      show`each green block drops a copy into a grey store box under the window`((s) => {
+      say`The page keeps the speech of each paragraph in the browser, under its spoken text. aula keeps no narration on disk.`,
+      show`each green step of the blocks drops a copy into a grey store box under the window`((s) => {
         s.play(m.FadeIn(store), m.FadeIn(storeName), { runTime: 0.6 });
         s.play(
           m.LaggedStart(
@@ -291,7 +300,7 @@ export default defineChapter({
         );
       }),
       say`So scroll back, and the narration is already there.`,
-      show`the playhead jumps back to the first block, and its copy comes up from the store box with no new narration`(
+      show`the playhead jumps back to the first block, and its copies come up from the store box with no new narration`(
         (s) => {
           const first = win.blocks[0];
           const kept = copies[0];
@@ -306,8 +315,8 @@ export default defineChapter({
           s.play(head.animate({ rateFunc: m.linear }).shift([0.4, 0]), { runTime: 0.5 });
         },
       ),
-      say`Save an edit, and the page builds again and keeps your place. Only a chapter whose words changed is narrated again.`,
-      show`the third block turns grey and its copy leaves the store; the block turns green again and a new copy drops into the store, while the playhead stays where it is and the other blocks and copies stay`(
+      say`Save an edit, and the page builds again and keeps your place. Only a paragraph whose words changed is narrated again.`,
+      show`one step of the third block turns grey and its copy leaves the store; the step turns green again and a new copy drops into the store, while the playhead stays where it is and the other steps and copies stay`(
         (s) => {
           const third = win.blocks[2];
           const stale = copies[2];

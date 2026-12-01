@@ -184,7 +184,7 @@ export default defineChapter({
           );
         },
       ),
-      say`A separate video, about aula's Rust side, shows the engine inside.`,
+      say`The video Inside the Rust Engine shows how the engine works.`,
 
       paragraph`preview draws a still for each move, and a new reviewer judges the stills with no sound before one polish round.`(
         {
