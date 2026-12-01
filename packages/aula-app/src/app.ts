@@ -10,7 +10,7 @@ import type { Diagnostic } from "@beff/aula/text";
 
 import type { SpeechStore, SpeechStoreCapability } from "./build/narration.ts";
 import { localVideos, type WorkspaceCapability } from "./build/videos.ts";
-import type { LocalProject } from "./build/workspace.ts";
+import type { LocalProject } from "@beff/aula-project";
 import type {
   AudioCapability,
   BuildCapability,

@@ -8,3 +8,4 @@ export * from "./diagnostics.ts";
 export * from "./preview.ts";
 export * from "./stills.ts";
 export * from "./timeline.ts";
+export * from "./workspace.ts";

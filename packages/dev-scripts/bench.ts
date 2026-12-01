@@ -24,7 +24,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { slugOf } from "../aula/src/run.ts";
 import { type Diagnostic, type Narration, renderDiagnostic } from "../aula/src/text.ts";
-import { loadProjects } from "../aula-app/src/build/workspace.ts";
+import { frames } from "../aula-app/src/build/frames.ts";
+import { loadProjects, workspaceHost } from "../aula-project/src/workspace.ts";
 import { narrateCue, type SpeechStore } from "../aula-app/src/build/narration.ts";
 import { createKokoro } from "../aula-cli-src/src/kokoro.ts";
 import { createLocks } from "../aula-cli-src/src/locks.ts";
@@ -195,7 +196,7 @@ async function lottieBuild(
   };
   log.out("\n== Lottie build of the watch path");
   let start = performance.now();
-  const loaded = await loadProjects(files, loader, esbuild, player);
+  const loaded = await loadProjects(files, workspaceHost(frames), loader, esbuild, player);
   if (loaded._tag === "Left") throw failure(loaded.left);
   const load = since(start);
   const [project] = loaded.right;

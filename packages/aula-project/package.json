@@ -1,7 +1,7 @@
 {
   "name": "@beff/aula-project",
   "private": true,
-  "description": "The project operations of aula, shared by the aula command and the web app: check, the timeline, the script, the plan of preview, chapter names and diagnostics. Each takes its effects as arguments and returns data. `./node` has the parts that need Node: the host, the project load and the source lines.",
+  "description": "The project operations of aula, shared by the aula command and the web app: check, the timeline, the script, the plan of preview, chapter names, diagnostics, and the projects of a workspace as the web app runs them. Each takes its effects as arguments and returns data. `./node` has the parts that need Node: the host, the project load and the source lines.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@beff/aula": "workspace:*",
+    "@beff/aula-bundle": "workspace:*",
     "@beff/diy": "^0.0.36"
   }
 }

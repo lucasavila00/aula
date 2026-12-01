@@ -8,7 +8,7 @@ import type { BuildState } from "../types.ts";
 
 import type { SpeechStoreCapability } from "./narration.ts";
 import { localVideos, type WorkspaceCapability } from "./videos.ts";
-import type { LocalProject } from "./workspace.ts";
+import type { LocalProject } from "@beff/aula-project";
 
 const cue = (text: string, kind: ScriptCue["kind"]): ScriptCue => ({ text, kind, leadIn: 0, pause: 0, speed: 1 });
 
