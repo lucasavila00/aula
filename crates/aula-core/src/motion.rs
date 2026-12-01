@@ -96,20 +96,21 @@ pub fn rotate(mob: &Mob, angle: f64, about: P) -> Anim {
 // --- fades ---------------------------------------------------------------------------
 
 /// Manim `FadeTransform(a, b)`: `a` stretches onto `b` while fading out, and `b`
-/// grows from `a`'s box while fading in; then `b` replaces `a`, which is restored.
-pub fn fade_transform(a: &Mob, b: &Mob) -> Anim {
+/// grows from `a`'s box while fading in; then `b` replaces `a`, which is restored. With
+/// `stretch` false, each fits the other's size along `dim` (0 x, 1 y) and keeps its shape.
+pub fn fade_transform(a: &Mob, b: &Mob, stretch: bool, dim: usize) -> Anim {
     let ghost = b.copy();
     let group = Mob::group([a.clone(), ghost]);
-    let start = Box::new(|g: &Mob| {
+    let start = Box::new(move |g: &Mob| {
         let s = g.copy();
         let (from, to) = (s.child(0), s.child(1));
-        to.replace_stretched(&from).set_opacity(0.0);
+        ghost_to(&to, &from, stretch, dim);
         s
     });
-    let end = Box::new(|g: &Mob| {
+    let end = Box::new(move |g: &Mob| {
         let e = g.copy();
         let (from, to) = (e.child(0), e.child(1));
-        from.replace_stretched(&to).set_opacity(0.0);
+        ghost_to(&from, &to, stretch, dim);
         e
     });
     let mut m = Morph::new(&group, start, end);
@@ -118,6 +119,24 @@ pub fn fade_transform(a: &Mob, b: &Mob) -> Anim {
     m.restore_after_remove = true;
     m.replace_with = Some(b.clone());
     Anim::new(Box::new(m))
+}
+
+/// Manim's `FadeTransform.ghost_to`: `source` takes the box of `target` (when it has points
+/// or members), then becomes invisible.
+fn ghost_to(source: &Mob, target: &Mob, stretch: bool, dim: usize) {
+    if target.has_points() || !target.children().is_empty() {
+        if stretch {
+            source.replace_stretched(target);
+        } else {
+            if dim == 0 {
+                source.scale_to_fit_width(target.width());
+            } else {
+                source.scale_to_fit_height(target.height());
+            }
+            source.move_to_mob(target);
+        }
+    }
+    source.set_opacity(0.0);
 }
 
 /// Manim `FadeOut(m, target_position=point)`: fades out while moving to `point`.
@@ -233,7 +252,10 @@ mod tests {
         let (a, b) = (rectangle(1.0, 1.0), rectangle(2.0, 2.0).shift([3.0, 0.0]));
         stage.add(&a);
         play(
-            crate::anim::succession(vec![fade_transform(&a, &b), crate::anim::fade_out(&b)]),
+            crate::anim::succession(vec![
+                fade_transform(&a, &b, true, 1),
+                crate::anim::fade_out(&b),
+            ]),
             &mut stage,
             6,
         );

@@ -6,8 +6,9 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import type { FsCapability, LogCapability, SpawnCapability } from "./capabilities.ts";
-import type { Narration } from "./narration.ts";
-import { expectedFrames, speechStart } from "./narration.ts";
+import type { Narration } from "@beff/aula/text";
+
+import { expectedFrames } from "./narration.ts";
 import { run } from "./process.ts";
 import { roundEven, two } from "./progress.ts";
 
@@ -42,7 +43,7 @@ export function subtitles(narration: Narration): string {
   return narration.cues
     .map(
       (cue, i) =>
-        `${String(i + 1)}\n${srtTime(speechStart(cue) / rate)} --> ${srtTime(cue.end_frame / rate)}\n${cue.text}\n`,
+        `${String(i + 1)}\n${srtTime(cue.speechStartFrame / rate)} --> ${srtTime(cue.endFrame / rate)}\n${cue.text}\n`,
     )
     .join("\n");
 }

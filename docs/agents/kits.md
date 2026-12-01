@@ -1,6 +1,6 @@
 # Kits
 
-A kit is a userspace package of components, a palette and a `theme`. aula ships no kit: each workspace writes its own. [`kit`](../../kit) is the reference. It has only what the example projects need.
+A kit is a userspace package of components, a palette and a `theme`. aula ships no kit: each repository writes its own. [`kit`](../../kit) is the reference. It has only what the example projects need.
 
 A kit imports `m` from `@beff/aula`, as a chapter does. It exports one namespace object, as `example-kit` exports `kit`:
 
@@ -201,7 +201,7 @@ The framework package `@beff/aula-method` has one set of editorial rules, with t
 /** The notes of one paragraph. */
 export interface ParagraphNotes {
   /** The sources that support it, in the form that the project gives them (for example, paths
-   * from the workspace root), or `["recap"]` for a paragraph that only repeats earlier ones. */
+   * from the repository root), or `["recap"]` for a paragraph that only repeats earlier ones. */
   sources: readonly string[];
   /** What the viewer must understand, in one sentence. */
   mechanism: string;
@@ -226,7 +226,7 @@ A chapter writes ``paragraph`mechanism`({ sources })`` in place of the core `par
 
 ### Add domain checks to the paragraph
 
-A kit or a project adds its own rules in code. It exports its own `paragraph` tag, which passes the tag's `strings` to the method's `paragraph` and gives it a check: ``paragraph`…`(notes, check)``. The check calls `findings` and adds findings, or removes them. The method has no settings. The bank example project adds its accounting rule, in [paragraph.ts](../../projects/bank-funding-and-solvency/paragraph.ts):
+A kit or a project adds its own rules in code. It exports its own `paragraph` tag, which passes the tag's `strings` to the method's `paragraph` and gives it a check: ``paragraph`…`(notes, check)``. The check calls `findings` and adds findings, or removes them. The method has no settings. The bank example project adds its accounting rule, in [paragraph.ts](../../examples/bank-funding-and-solvency/paragraph.ts):
 
 ```ts
 /** ``paragraph`mechanism`({ sources })``: a paragraph with its notes, the method's
@@ -242,13 +242,13 @@ A chapter of the bank project writes ``paragraph`mechanism`({ sources })`` with 
 
 ### Check the sources
 
-A chapter check cannot read files. `missingSources` of `@beff/aula-method` checks that each path in a paragraph's `sources` is a file of the workspace. It reads each chapter of each project with `readChapter`, so no move runs, and reads the `sources` note of each paragraph. A source is a path when it has no space and no `://`, and it has a `/` or a `.`. So `recap`, URLs and free text are not checked. A path is relative to the workspace root. The function returns one message for each missing path, at the line of the paragraph:
+A chapter check cannot read files. `missingSources` of `@beff/aula-method` checks that each path in a paragraph's `sources` is a file under a root folder, such as the repository root. It reads each chapter of each project with `readChapter`, so no move runs, and reads the `sources` note of each paragraph. A source is a path when it has no space and no `://`, and it has a `/` or a `.`. So `recap`, URLs and free text are not checked. A path is relative to the root folder. The function returns one message for each missing path, at the line of the paragraph:
 
 ```text
-projects/bank/the-court.ts:56: "notes/court.md": this path is not a file of the workspace: correct the path or add the file
+projects/bank/the-court.ts:56: "notes/court.md": this path is not a file: correct the path or add the file
 ```
 
-The workspace runs it from its `check` script with a short script. It imports each project module and gives the projects to `missingSources`. This repository runs [check-sources.ts](../../scripts/check-sources.ts) from `pnpm test`:
+A repository runs it from its `check` script with a short script. It imports each project module and gives the projects to `missingSources`. This repository runs [check-sources.ts](../../scripts/check-sources.ts) from `pnpm test`:
 
 ```ts
 const root = path.dirname(import.meta.dirname);
@@ -326,13 +326,13 @@ test("a sheet follows its recap panel", () => {
 });
 ```
 
-To test a full chapter, call `readChapter(project, number)` from `@beff/aula`, as the CLI does. It needs no narration and no files, and it calls no move. It gives `{ ok, diagnostics, value }`: `value` is the chapter's text. To draw the chapter, call `renderChapter(project, number, { metaJson })` with a narration meta, for example `estimateNarration` of `@beff/aula/text`:
+To test a full chapter, call `readChapter(project, number)` from `@beff/aula`, as the CLI does. It needs no narration and no files, and it calls no move. It gives `{ ok, diagnostics, value }`: `value` is the chapter's text. To draw the chapter, call `renderChapter(project, number, { narration })` with a narration, for example `estimateNarration` of `@beff/aula/text`:
 
 ```ts
 import { expect, test } from "vitest";
 import { readChapter } from "@beff/aula";
 
-import project from "../../examples/projects/two-columns/index.ts";
+import project from "../../examples/two-columns/index.ts";
 
 test("the chapter reads with its heading and its moves", () => {
   const { value: text, diagnostics } = readChapter(project, 1);

@@ -143,9 +143,8 @@ test("points, setPointsSmoothly, CubicBezier and addTip", () => {
       1,
     ]
   `);
-  expect(() => m.Line().setPoints([[0, 0]])).toThrow(
-    engineError("Mobject.setPoints: points must have four points for each curve (a multiple of 4); got 1"),
-  );
+  const started = m.Line().setPoints([[0, 0]]);
+  expect([started.getNumCurves(), started.hasNewPathStarted(), started.getPoints()]).toEqual([0, true, [[0, 0]]]);
 });
 
 test("Brace buff, getText, getTex and putAtTip", () => {

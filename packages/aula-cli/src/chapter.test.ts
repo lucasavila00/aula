@@ -7,10 +7,9 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type { ChapterText } from "@beff/aula/text";
+import type { ChapterText, Narration } from "@beff/aula/text";
 import type { FsCapability } from "./capabilities.ts";
-import { findWorkspace, pickProject, projectModules } from "./project.ts";
-import { buildChapter, loadProjects, chapterText } from "./runner.ts";
+import { buildChapter, loadProject, chapterText } from "./runner.ts";
 import { chapterMeta } from "@beff/aula/run";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -18,48 +17,51 @@ const RATE = 24_000;
 const WORD = RATE / 4;
 
 /** A fake narrator: the chapter's heading, then one cue per paragraph, a quarter second a word. */
-function narrate(text: ChapterText) {
+function narrate(text: ChapterText): Narration {
   let frame = 0;
   const cue = (said: string) => {
     let char = 0;
     const words = said.split(" ").map((word) => {
-      const w = { text: word, char, start_frame: frame };
+      const w = { text: word, char, startFrame: frame };
       char += word.length + 1;
       frame += WORD;
       return w;
     });
-    return { text: said, start_frame: words[0]?.start_frame ?? frame, end_frame: frame, words };
+    const start = words[0]?.startFrame ?? frame;
+    return { text: said, startFrame: start, speechStartFrame: start, endFrame: frame, words };
   };
   const cues = [text.heading, ...text.paragraphs.map((p) => p.says.map((s) => s.text).join(" "))].map(cue);
-  return { sample_rate: RATE, cues, chapters: [{ first_cue: 0, start_frame: 0, end_frame: frame }] };
+  return {
+    sampleRate: RATE,
+    durationSeconds: frame / RATE,
+    cues,
+    chapters: [{ firstCue: 0, startFrame: 0, endFrame: frame }],
+  };
 }
 
 // The two-columns example chapter runs in Node on the WebAssembly engine, as `aula web` builds it.
 test("the two-columns chapter compiles to Lottie against a fake narration", async () => {
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
-  // The examples are a workspace of their own.
-  const runner = findWorkspace(capabilities, path.join(ROOT, "examples"));
-  const modules = await projectModules(capabilities, runner);
-  const project = pickProject(await loadProjects(runner, modules), "two-columns");
+  const project = await loadProject(ROOT, path.join(ROOT, "examples/two-columns/index.ts"));
 
-  const text = await chapterText(capabilities, runner, project, 1);
+  const text = await chapterText(capabilities, ROOT, project, 1);
   expect(text.diagnostics).toEqual([]);
   if (text.text === undefined) throw new Error("no text");
   expect(text.text.heading).toBe("A bank in two columns");
   expect(text.text.paragraphs.map((p) => p.says.length)).toEqual([2, 2]);
 
-  const meta = JSON.stringify(chapterMeta(narrate(text.text), 1, project.names.length));
+  const meta = chapterMeta(narrate(text.text), 1, project.names.length);
   // The fake narrator starts the first paragraph right after the heading, before the heading
   // animation ends, so lint finds the first play late. (Vitest transforms the chapter module:
   // runner.test.ts checks the lines under plain Node.)
-  const linted = await buildChapter(capabilities, runner, project, 1, meta, { fps: 15, lint: true, lottiePath: null });
+  const linted = await buildChapter(capabilities, ROOT, project, 1, meta, { fps: 15, lint: true, lottiePath: null });
   expect(linted.diagnostics).toMatchInlineSnapshot(`
     [
       {
         "hint": "shorten the plays before this say, or split the say at the word where its move starts",
         "location": {
           "col": 29,
-          "file": "projects/two-columns/a-bank-in-two-columns.ts",
+          "file": "examples/two-columns/a-bank-in-two-columns.ts",
           "line": 21,
         },
         "message": "the move of this say starts 1.0s after its first word",
@@ -68,7 +70,7 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
             "label": "late play",
             "location": {
               "col": 7,
-              "file": "projects/two-columns/a-bank-in-two-columns.ts",
+              "file": "examples/two-columns/a-bank-in-two-columns.ts",
               "line": 24,
             },
           },
@@ -81,7 +83,7 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
   `);
 
   const lottiePath = path.join(await fs.mkdtemp(path.join(os.tmpdir(), "aula-chapter-")), "chapter.json");
-  const built = await buildChapter(capabilities, runner, project, 1, meta, { fps: 15, lint: false, lottiePath });
+  const built = await buildChapter(capabilities, ROOT, project, 1, meta, { fps: 15, lint: false, lottiePath });
   expect(built.ok).toBe(true);
   // The video covers the fake narration: 22 words at a quarter second.
   expect(built.frames).toBeGreaterThanOrEqual(Math.ceil(5.5 * 15));

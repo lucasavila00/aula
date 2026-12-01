@@ -105,14 +105,12 @@ describe("resolvePackage", () => {
 });
 
 describe("projectModules", () => {
-  test("a project folder is its index.ts; a workspace is each projects/<folder>/index.ts", async () => {
-    const zip = tree({ "index.ts": "", "projects/a/index.ts": "" }, { projects: ["a"] });
-    expect(await projectModules(zip)).toEqual(["index.ts"]);
-    const workspace = tree(
-      { "projects/b/index.ts": "", "projects/a/index.ts": "", "projects/notes/notes.md": "" },
-      { projects: ["notes", "b", "a"] },
+  test("the index.ts of the folder, then the index.ts of each subfolder", async () => {
+    const folder = tree(
+      { "index.ts": "", "b/index.ts": "", "a/index.ts": "", "notes/notes.md": "", "a/c/index.ts": "" },
+      { "": ["notes", "b", "a"], a: ["c"] },
     );
-    expect(await projectModules(workspace)).toEqual(["projects/a/index.ts", "projects/b/index.ts"]);
+    expect(await projectModules(folder)).toEqual(["index.ts", "a/index.ts", "b/index.ts"]);
     expect(await projectModules(tree({}))).toEqual([]);
   });
 });

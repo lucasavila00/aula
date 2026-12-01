@@ -9,12 +9,9 @@ import {
   type StyleOptions,
   type TexOptions,
   type TextOptions,
-  AnimationGroup,
   BLACK,
-  Create,
   DR,
   DecimalNumber,
-  FadeIn,
   Integer,
   LEFT,
   MED_SMALL_BUFF,
@@ -24,10 +21,10 @@ import {
   RIGHT,
   Tex,
   VGroup,
-  Write,
   raw,
   wrong,
 } from "./engine.ts";
+import { AnimationGroup, Create, FadeIn, Write } from "./animations.ts";
 import { BackgroundRectangle, Line, Polygon } from "./geometry.ts";
 import { engine } from "./generated/aula.js";
 import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";

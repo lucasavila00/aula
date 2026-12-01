@@ -42,7 +42,7 @@ function diskTree(capabilities: Capabilities<FsCapability>, root: string): Tree 
   };
 }
 
-/** The folder and the name of the workspace package that holds `file`. A file in no package
+/** The folder and the name of the package (not installed: a workspace package) that holds `file`. A file in no package
  * throws: a project uses only its own folder and packages. */
 async function workspacePackage(tree: Tree, file: string, project: string): Promise<{ folder: string; name: string }> {
   for (let folder = path.posix.dirname(file); folder !== "."; folder = path.posix.dirname(folder)) {
@@ -59,7 +59,7 @@ async function workspacePackage(tree: Tree, file: string, project: string): Prom
 const installedPackage = (file: string): string | null =>
   /^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(file)?.[1] ?? null;
 
-/** The files of the zip of the project in `folder` (a path from `root`, the workspace root): each
+/** The files of the zip of the project in `folder` (a path from `root`): each
  * path in the zip, and the path from `root` that it is read from. */
 export async function projectFiles(
   capabilities: Capabilities<FsCapability>,

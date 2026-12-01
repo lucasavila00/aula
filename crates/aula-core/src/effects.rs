@@ -35,6 +35,12 @@ pub(crate) struct BorderThenFill {
     rate: Rate,
     lag_ratio: f64,
     stroke_width: f64,
+    /// Manim's `stroke_width` when it was given: the width of every outline.
+    outline_width: Option<f64>,
+    /// Manim's `stroke_color`: the colour of every outline.
+    stroke_color: Option<Color>,
+    /// Removes the object at the end (Manim `remover=True`).
+    remover: bool,
     /// The run time when none is set.
     run_time: f64,
     /// Manim `Unwrite`: the rate function runs backwards and the object is removed.
@@ -72,13 +78,18 @@ impl Animation for BorderThenFill {
         let rate: &dyn Fn(f64) -> f64 = if self.erase { &backwards } else { rate };
         for (i, (m, path, style)) in self.members.iter().enumerate() {
             let t = sub_alpha(alpha, i, count, self.lag_ratio, rate);
-            let border =
-                if style.stroke_width > 0.0 { style.stroke_width } else { self.stroke_width };
-            let outline = if style.stroke_width > 0.0 && style.stroke_opacity > 0.0 {
-                style.stroke
+            let border = self.outline_width.unwrap_or(if style.stroke_width > 0.0 {
+                style.stroke_width
             } else {
-                style.fill
-            };
+                self.stroke_width
+            });
+            let outline = self.stroke_color.unwrap_or(
+                if style.stroke_width > 0.0 && style.stroke_opacity > 0.0 {
+                    style.stroke
+                } else {
+                    style.fill
+                },
+            );
             let mut n = m.node_mut();
             if t < 0.5 {
                 n.path = path.partial(0.0, 2.0 * t);
@@ -104,7 +115,7 @@ impl Animation for BorderThenFill {
         }
     }
     fn finish(&mut self, stage: &mut Stage) {
-        if self.erase {
+        if self.erase || self.remover {
             stage.remove(&self.mob);
         }
         for (m, path, style) in &self.members {
@@ -125,20 +136,31 @@ impl Animation for BorderThenFill {
     fn set_lag_ratio(&mut self, lag_ratio: f64) {
         self.lag_ratio = lag_ratio;
     }
+    fn set_remover(&mut self) {
+        self.remover = true;
+    }
     fn default_run_time(&self) -> f64 {
         self.run_time
     }
 }
 
 /// Manim `DrawBorderThenFill(m)`: adds `mob`, draws its outlines, then fills them, in 2
-/// seconds by default.
-pub fn draw_border_then_fill(mob: &Mob) -> Anim {
+/// seconds by default. `stroke_width` and `stroke_color`, when given, are the width and the
+/// colour of every outline.
+pub fn draw_border_then_fill(
+    mob: &Mob,
+    stroke_width: Option<f64>,
+    stroke_color: Option<Color>,
+) -> Anim {
     Anim::new(Box::new(BorderThenFill {
         mob: mob.clone(),
         members: vec![],
         rate: Rc::new(double_smooth),
         lag_ratio: 0.0,
         stroke_width: 2.0,
+        outline_width: stroke_width,
+        stroke_color,
+        remover: false,
         run_time: 2.0,
         erase: false,
         reverse: false,
@@ -147,9 +169,12 @@ pub fn draw_border_then_fill(mob: &Mob) -> Anim {
 
 /// Manim `Write(m)`: text (or any object) drawn glyph by glyph, outline then fill, with
 /// Manim's lag `min(4 / max(1, members), 0.2)`, linear rate, and a run time of 1 second, or 2
-/// seconds from 15 members.
-pub fn write(mob: &Mob) -> Anim {
-    Anim::new(Box::new(writing(mob, false, false)))
+/// seconds from 15 members. With `reverse` (Manim `Write(m, reverse=True)`) the last member
+/// goes first and the object is removed at the end.
+pub fn write(mob: &Mob, reverse: bool) -> Anim {
+    let mut w = writing(mob, false, reverse);
+    w.remover = reverse;
+    Anim::new(Box::new(w))
 }
 
 /// Manim `Unwrite(m, reverse)`: [`write`] backwards (the rate function runs from 1 to 0),
@@ -166,6 +191,9 @@ fn writing(mob: &Mob, erase: bool, reverse: bool) -> BorderThenFill {
         rate: Rc::new(linear),
         lag_ratio: (4.0 / (count as f64).max(1.0)).min(0.2),
         stroke_width: 1.0,
+        outline_width: None,
+        stroke_color: None,
+        remover: false,
         run_time: if count < 15 { 1.0 } else { 2.0 },
         erase,
         reverse,
@@ -339,10 +367,10 @@ mod tests {
     #[test]
     fn write_takes_manims_lag_and_run_time() {
         let one = rectangle(1.0, 1.0);
-        assert_eq!(write(&one).length(), 1.0);
+        assert_eq!(write(&one, false).length(), 1.0);
         let many = Mob::group((0..15).map(|_| rectangle(1.0, 1.0)));
-        assert_eq!(write(&many).length(), 2.0);
-        assert_eq!(draw_border_then_fill(&one).length(), 2.0);
+        assert_eq!(write(&many, false).length(), 2.0);
+        assert_eq!(draw_border_then_fill(&one, None, None).length(), 2.0);
         assert_eq!(wiggle(&one).length(), 2.0);
     }
 

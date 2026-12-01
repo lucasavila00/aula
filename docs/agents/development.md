@@ -25,8 +25,8 @@ pnpm install
 | `packages/aula-web-pages` | The web app's GitHub Pages build (private): its entry file, its files module (every real video of `projects/` as a project zip, a zip from a link, and a folder that you open). `pnpm --filter aula-web-pages build` builds it into `dist/`. |
 | `packages/aula-method` | `@beff/aula-method` (published): the framework over the core. SKILL.md, RULES.md, REVIEW.md and the checks of `paragraph`. No core package imports it: a lint rule in `.oxlintrc.json` fails on such an import. |
 | `packages/web-tests` | The Playwright tests of the web player (private). |
-| `projects` | The real videos (private): each folder with `index.ts` is one project. The repository root is their workspace. The Pages build ships each of them. |
-| `examples` | The examples and test fixtures (private), a workspace of its own: each folder of `examples/projects/` with `index.ts` is one project. `skills/example-video/SKILL.md` is the example of a project skill. Refer to [Examples](./examples.md). |
+| `projects` | The real videos (private): each folder with `index.ts` is one project. The Pages build ships each of them. |
+| `examples` | The examples and test fixtures (private): each folder with `index.ts` is one project. `skills/example-video/SKILL.md` is the example of a project skill. Refer to [Examples](./examples.md). |
 | `kit` | An example userspace kit (private), with only the generic parts of the videos and examples. |
 | `crates/` | The Rust engine (`aula-core`, `aula-engine`, `aula-diagnostic`, `aula-highlight`, `aula-lottie`, `aula-project`), the engine component (`aula-wasm`, with its WIT package `aula:engine`), and the renderer component (`aula-render`, with its WIT package `aula:render`). `.cargo/config.toml` turns on WebAssembly SIMD for both components. `aula-highlight` highlights the code of `m.Code` with syntect and its pure-Rust regex engine, and the syntaxes and themes of bat from the `two-face` crate. |
 
@@ -65,40 +65,23 @@ The model call of the CLI (`packages/aula-cli/src/kokoro.ts`):
 
 On the example video (6.1 minutes of audio, Apple A18 Pro), MLX takes 65 seconds and the CPU takes 394 seconds. Refer to [#71](https://github.com/lucasavila00/aula/issues/71). The web app's WebGPU narrator runs the same ONNX file in the browser. `aula render` prints the backend.
 
-A narration keeps the cues, the chapters and the word times, in audio samples. The commands give it to the engine as JSON. The estimate from the text has `"estimated": true`:
+A narration keeps the cues, the chapters and the word times, in audio samples. It is one WIT record, `narration` (`crates/aula-wasm/wit/engine.wit`). In Rust it is `aula_engine::Narration`, and in TypeScript it is the generated type `Narration` of `@beff/aula/text`. The estimate from the text has no word times:
 
-```ts
-/** One spoken word of a cue. */
-interface NarrationWord {
-  text: string;
-  /** Character index of the word in the cue text. */
-  char: number;
-  start_frame: number;
+```wit
+record narration-word { text: string, %char: u32, start-frame: u32 }
+record narration-cue {
+  text: string,
+  start-frame: u32,
+  speech-start-frame: u32,
+  end-frame: u32,
+  words: list<narration-word>,
 }
-
-/** One narration cue: the title, a chapter heading or a paragraph. */
-export interface NarrationCue {
-  text: string;
-  start_frame: number;
-  speech_start_frame?: number | null;
-  end_frame: number;
-  words?: NarrationWord[] | null;
-}
-
-/** One chapter: its heading (the title for chapter 0) and its cues. */
-export interface NarrationChapter {
-  first_cue: number;
-  start_frame?: number | null;
-  end_frame?: number | null;
-}
-
-/** A narration, or its estimate from the chapters' text. */
-export interface NarrationMeta {
-  sample_rate: number;
-  duration_seconds: number;
-  cues: NarrationCue[];
-  chapters: NarrationChapter[];
-  estimated?: boolean;
+record narration-chapter { first-cue: u32, start-frame: u32, end-frame: u32 }
+record narration {
+  sample-rate: f64,
+  duration-seconds: f64,
+  cues: list<narration-cue>,
+  chapters: list<narration-chapter>,
 }
 ```
 
@@ -125,11 +108,11 @@ A build in the page:
 aula does not define which TypeScript syntax a chapter can use. The CLI runs chapter modules with the user's Node, and the page bundles them with esbuild. Each accepts what its tool accepts, and that is intended. A user who needs other syntax, for example `enum`, runs Node with a loader of their choice. Do not report the difference as a defect.
 
 
-1. The page finds the project modules by folder (`index.ts` of a project folder, or each `projects/<name>/index.ts` of a workspace) and bundles them, with their kits, with esbuild-wasm (`packages/aula-cli/src/bundle.ts`, which `aula bundle` also runs to find the packages of a project zip). It runs the bundle on the engine's WebAssembly component. The page provides `@beff/aula` and `@beff/aula-method` as entry chunks of its build (`assets/aula.js` and `assets/aula-method.js`): the bundle imports them by URL, so it shares the page's engine. A folder, a zip and an example are each a tree of files (`FilesLike`): the folder, or a zip in memory (`packages/aula-app/src/zip.ts`).
+1. The page finds the project modules of the folder (its `index.ts`, and the `index.ts` of each subfolder) and bundles them, with their kits, with esbuild-wasm (`packages/aula-cli/src/bundle.ts`, which `aula bundle` also runs to find the packages of a project zip). It runs the bundle on the engine's WebAssembly component. The page provides `@beff/aula` and `@beff/aula-method` as entry chunks of its build (`assets/aula.js` and `assets/aula-method.js`): the bundle imports them by URL, so it shares the page's engine. A folder, a zip and an example are each a tree of files (`FilesLike`): the folder, or a zip in memory (`packages/aula-app/src/zip.ts`).
 2. The narrator speaks the video one cue at a time, from the engine's narration script. The page keeps the speech of each narrated cue in OPFS (the folder `narrated-cues`), keyed by its text, its speed, the voice and the model revision.
 3. After a cue, the page joins the narrated cues of the chapter (`joinCues` of `@beff/aula-narration`) and draws the chapter against them with `renderChapter(…, { partial: true })`: the runner stops before the first paragraph that is not narrated. The player plays the whole video as one timeline, with the narration audio as the clock, and waits at the narrated end.
 
-Edits: `aula web` watches the folders of the files that the page read, also linked packages such as the kit. When files change, it waits for 0.1 seconds without changes, then sends a `changed` event over server-sent events (`GET /changes`). The Pages build checks the files that it read once a second. The page bundles the workspace again and goes over every chapter again, from the playback position. A chapter is replaced only when its narration or its picture differs.
+Edits: `aula web` watches the folders of the files that the page read, also linked packages such as the kit. When files change, it waits for 0.1 seconds without changes, then sends a `changed` event over server-sent events (`GET /changes`). The Pages build checks the files that it read once a second. The page bundles the projects again and goes over every chapter again, from the playback position. A chapter is replaced only when its narration or its picture differs.
 
 The WebGPU narrator runs Kokoro (ONNX, full precision) in a Web Worker through Transformers.js, with the pipeline of `@beff/aula-narration`.
 
@@ -139,8 +122,8 @@ The routes of `aula web` (each `GET` route also answers `HEAD`):
 | --- | --- |
 | `GET /` | The page: the web app. |
 | `GET /assets/<file>` | The files of the page. |
-| `GET /files/<path>` | A file of the workspace, by its path from the workspace root. A path with a part that starts with `.` is refused. |
-| `GET /folders/<path>` | The subfolders of a workspace folder, as JSON. |
+| `GET /files/<path>` | A file of the folder of `aula web`, by its path from that folder. A path with a part that starts with `.` is refused. |
+| `GET /folders/<path>` | The subfolders of a folder, as JSON. |
 | `GET /changes` | Server-sent events: one `changed` event each time files that the page read change. |
 | `POST /speak` | The narration API. Refer to [Web app](./web.md#the-narration-api). |
 
@@ -151,7 +134,7 @@ The Playwright tests in `packages/web-tests` play an example in Chromium in both
 An error is one of two kinds:
 
 - **A failure that goes up to the top.** The code where it happens throws it, with its message and its fix (`fault(message, fix)` of `@beff/aula/errors` throws an `AulaError`), or lets the library's own error go (a file that is not there, JSON that does not parse, a program that is not on the PATH). Nothing between that place and the one top-level handler of the process touches it: no catch, no `Either`, no new message.
-- **A failure that a caller handles.** The function that finds it returns an `Either` (the type of `@beff/aula/errors`: `{ _tag: "Left"; left: E } | { _tag: "Right"; right: A }`, fp-ts's layout, with no library), or `null` when the failure needs no message, and the caller branches. For example, `check` reports the chapter errors as its findings, `render` reports a chapter that failed and draws the others, a lock that another process holds makes the heavy lock wait, and the app's build shows an error of the workspace's code until the next edit.
+- **A failure that a caller handles.** The function that finds it returns an `Either` (the type of `@beff/aula/errors`: `{ _tag: "Left"; left: E } | { _tag: "Right"; right: A }`, fp-ts's layout, with no library), or `null` when the failure needs no message, and the caller branches. For example, `check` reports the chapter errors as its findings, `render` reports a chapter that failed and draws the others, a lock that another process holds makes the heavy lock wait, and the app's build shows an error of the user's code until the next edit.
 
 Each process has one top-level handler: the CLI entry, the render child, the `aula web` request handler and the narrator worker. The app has none: its `error` and `unhandledrejection` listeners show the error on the page. Chapter, kit and theme code is not aula code: `packages/aula/src/user-code.ts` runs it, and changes its throw into a `Left` that becomes a diagnostic at its line. A platform API that reports a failure that a caller handles only by a throw has one adapter that catches at the call: `tryLock` (SQLite's `SQLITE_BUSY`), `bundle` (esbuild's messages), the folder picker of the Pages build (a closed picker), and Web Audio's `resume()`. The rule `aula/no-catch` (`scripts/lint-plugin.ts`) rejects a `catch`, a `.catch(`, a `.then(onDone, onFail)` and `Promise.allSettled` in every other file. Its `files` option in `.oxlintrc.json` lists the files that may catch: a new catch needs a change to that list.
 
@@ -163,7 +146,7 @@ pnpm check                 # format, typecheck, lint, DIY, knip, then pnpm test
 pnpm check:sources         # each path in a paragraph's sources is a file (scripts/check-sources.ts)
 pnpm knip                  # unused files, exports, types and dependencies of the TypeScript packages
 cargo shear                # unused dependencies of the Rust crates
-pnpm aula check
+pnpm aula check projects/<name>   # one project folder; CI checks each of projects/ and examples/
 pnpm test:web              # Playwright, against the videos and examples
 ```
 
@@ -179,7 +162,7 @@ CI runs all of these on each pull request and each push to `main`, with the Play
 
 ## Benchmarks
 
-`pnpm bench [<project>]` (`scripts/bench.ts`) measures one time each, on one project (by default the largest example in `examples/projects/`): `aula check`; the Lottie build of the watch path of `aula web` (the app's workspace load with esbuild, the script, and `renderChapter` for every chapter, in Node, with a CPU profile; it narrates the chapters first, as the app does, outside the timing); `aula preview` of chapter 1 and of one of its lines; and the narration of chapter 1 on the CPU, and also with MLX on Apple Silicon. For `aula preview`, the table gives the wall time of each step and the CPU and WebAssembly time of the CLI (the Lottie build), of the render children that rasterize frames and of those that write contact sheets (Node `--cpu-prof`). ffmpeg is not in the profiles. The command writes the table to `$GITHUB_STEP_SUMMARY` (or to stdout), the numbers to `.cache/bench/bench.json` and the profiles to `.cache/bench/profiles/`. The aula commands hold the heavy lock, and the narrations hold it too. The workflow `.github/workflows/bench.yml` runs `pnpm bench` on one CI machine, only by hand: `gh workflow run bench.yml [-f project=<slug>]`. It uploads the JSON file and the profiles as the `bench` artifact. It keeps no history: compare the artifacts of two runs.
+`pnpm bench [<folder>]` (`scripts/bench.ts`) measures one time each, on one project folder (by default the largest example in `examples/`): `aula check`; the Lottie build of the watch path of `aula web` (the app's project load with esbuild, the script, and `renderChapter` for every chapter, in Node, with a CPU profile; it narrates the chapters first, as the app does, outside the timing); `aula preview` of chapter 1 and of one of its lines; and the narration of chapter 1 on the CPU, and also with MLX on Apple Silicon. For `aula preview`, the table gives the wall time of each step and the CPU and WebAssembly time of the CLI (the Lottie build), of the render children that rasterize frames and of those that write contact sheets (Node `--cpu-prof`). ffmpeg is not in the profiles. The command writes the table to `$GITHUB_STEP_SUMMARY` (or to stdout), the numbers to `.cache/bench/bench.json` and the profiles to `.cache/bench/profiles/`. The aula commands hold the heavy lock, and the narrations hold it too. The workflow `.github/workflows/bench.yml` runs `pnpm bench` on one CI machine, only by hand: `gh workflow run bench.yml [-f project=<folder>]`. It uploads the JSON file and the profiles as the `bench` artifact. It keeps no history: compare the artifacts of two runs.
 
 ## The documentation
 

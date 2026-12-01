@@ -1,12 +1,15 @@
 //! Conversions between the engine's Rust types and the WIT records.
 
 use aula_diagnostic as d;
+use aula_engine::narration as n;
 use aula_engine::text as t;
 
 use crate::bindings::aula::engine::types::{
     ChapterText, Diagnostic, Frame, Location, Move, Note, ParagraphText, Related, Say, Severity,
 };
-use crate::bindings::exports::aula::engine::engine::{Instant, Screen, Shown};
+use crate::bindings::exports::aula::engine::engine::{
+    Instant, Narration, NarrationChapter, NarrationCue, NarrationWord, Screen, Shown,
+};
 
 /// An error with `message` and `hint`.
 pub(crate) fn err(message: String, hint: Option<&str>) -> Diagnostic {
@@ -144,6 +147,79 @@ pub(crate) fn chapter_text(x: ChapterText) -> t::ChapterText {
                         say: m.say as usize,
                     })
                     .collect(),
+            })
+            .collect(),
+    }
+}
+
+/// The engine's form of a narration.
+pub(crate) fn narration(x: Narration) -> n::Narration {
+    n::Narration {
+        sample_rate: x.sample_rate,
+        duration_seconds: x.duration_seconds,
+        cues: x
+            .cues
+            .into_iter()
+            .map(|c| n::Cue {
+                text: c.text,
+                start_frame: c.start_frame.into(),
+                speech_start_frame: c.speech_start_frame.into(),
+                end_frame: c.end_frame.into(),
+                words: c
+                    .words
+                    .into_iter()
+                    .map(|w| n::Word {
+                        text: w.text,
+                        char: w.char as usize,
+                        start_frame: w.start_frame.into(),
+                    })
+                    .collect(),
+            })
+            .collect(),
+        chapters: x
+            .chapters
+            .into_iter()
+            .map(|s| n::Chapter {
+                first_cue: s.first_cue as usize,
+                start_frame: s.start_frame.into(),
+                end_frame: s.end_frame.into(),
+            })
+            .collect(),
+    }
+}
+
+/// The WIT form of a narration (an estimate: its frames are positive and small).
+pub(crate) fn narration_record(x: n::Narration) -> Narration {
+    let frame = |f: i64| f as u32;
+    Narration {
+        sample_rate: x.sample_rate,
+        duration_seconds: x.duration_seconds,
+        cues: x
+            .cues
+            .into_iter()
+            .map(|c| NarrationCue {
+                text: c.text,
+                start_frame: frame(c.start_frame),
+                speech_start_frame: frame(c.speech_start_frame),
+                end_frame: frame(c.end_frame),
+                words: c
+                    .words
+                    .into_iter()
+                    .map(|w| NarrationWord {
+                        text: w.text,
+                        char: w.char as u32,
+                        start_frame: frame(w.start_frame),
+                    })
+                    .collect(),
+            })
+            .collect(),
+        chapters: x
+            .chapters
+            .into_iter()
+            .map(|s| NarrationChapter {
+                first_cue: s.first_cue as u32,
+                start_frame: frame(s.start_frame),
+                end_frame: frame(s.end_frame),
             })
             .collect(),
     }

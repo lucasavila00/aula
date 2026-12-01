@@ -4,7 +4,7 @@
 
 ## Code
 
-- A project is a folder `projects/<name>/` with `index.ts` (`defineProject`), its chapter modules and its other files. The folder that has `projects/` is the workspace. No file lists the projects, and `package.json` has no aula configuration. A project imports only its own files and packages, so `aula bundle` zips the folder with its packages. Do not add a second shape.
+- A project is a folder with `index.ts` (`defineProject`), its chapter modules and its other files. Each command takes the path of the project folder. No file lists the projects, and `package.json` has no aula configuration. A project imports only its own files and packages, so `aula bundle` zips the folder with its packages. Do not add a second shape.
 - Keep the engine domain-agnostic. Domain components, palettes and checks belong in userspace kits. `kit` is only an example of one: add to it only what the videos and examples need.
 - Fix defects in the engine first. When a review finds a defect, ask if the engine could prevent it with a better API, a safer default or an automatic check.
 - Every effect (files, time, child processes, the environment) is a DIY capability that the entry point passes in. Only entry files touch `process`, `Date`, `performance` or `globalThis` (`.oxlintrc.json`).
@@ -17,14 +17,14 @@
 ## Videos and examples
 
 - `projects/` has only the real videos: full videos made with the skill, that a person watches. The Pages site ships every project of `projects/` (`aula bundle`), with no list to edit.
-- `examples/` has the small examples and the test fixtures that the tests, the docs and the bench use, in `examples/projects/`. The Pages site does not ship them.
-- A new real video is a new folder in `projects/`. A new test case or docs example is a new folder in `examples/projects/`. No file lists them.
+- `examples/` has the small examples and the test fixtures that the tests, the docs and the bench use, in `examples/<name>/`. The Pages site does not ship them.
+- A new real video is a new folder in `projects/`. A new test case or docs example is a new folder in `examples/`. No file lists them.
 - Do not add a draft or a fixture to `projects/`.
-- They are two workspaces that share the kit (`kit/`, `example-kit`). Run a command for a real video from the repository root, and for an example from `examples/`: `pnpm aula check <slug>`, `pnpm aula web`.
+- Both use the kit (`kit/`, `example-kit`). Run the commands from the repository root with the project folder: `pnpm aula check projects/<name>`, `pnpm aula check examples/<name>`, `pnpm aula web examples`.
 
 ## Work
 
-- Check a change to one chapter with `aula check <project> <chapter>` and `aula preview` stills. Build a whole video only when someone will watch it, or when an engine change affects every chapter.
+- Check a change to one chapter with `aula check <folder> <chapter>` and `aula preview` stills. Build a whole video only when someone will watch it, or when an engine change affects every chapter.
 - Do not write wait or poll loops. Run a command in the foreground, or in the background and wait for its completion notice. The heavy lock makes heavy jobs wait.
 - Push and let CI run the test suites. Run tests locally to debug a failure.
 - Add a changeset (`pnpm changeset`) to each PR that changes a published package.
