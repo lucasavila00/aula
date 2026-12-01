@@ -51,7 +51,7 @@ export default defineChapter({
     "a morph: a faint start copy and a solid target copy of the teal box, with an amber progress bar under them that fills from zero to one.",
   rows: () => {
     // Paragraph 1: the trait and the bar that fills in frame steps.
-    const panel = code(TRAIT, { language: "rust", size: 18 });
+    const panel = code(TRAIT, { size: 18 });
     panel.moveTo([-3.2, 0.4]);
     const STEPS = 10;
     const bar = progressBar(1.6, 4.4, 0.4);

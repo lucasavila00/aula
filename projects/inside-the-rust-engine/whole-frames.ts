@@ -2,7 +2,7 @@ import { defineChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { AUDIO, FAINT, GREY, VALUE, frameGrid, label, wordTick } from "./parts.ts";
+import { AUDIO, GREY, PIC, VALUE, frameGrid, label, wordTick } from "./parts.ts";
 
 const CHAPTER = "crates/aula-engine/src/chapter.rs";
 const NARRATION = "crates/aula-engine/src/narration.rs";
@@ -96,13 +96,16 @@ export default defineChapter({
       .setStroke(VALUE, { width: 0 })
       .setFill(VALUE, { opacity: 1 })
       .moveTo([x(LONG_END), Y + 0.5]);
-    const stills = Array.from({ length: NEXT_WORD - LONG_END }, (_, k) =>
-      m
-        .Rectangle({ width: 0.42, height: 0.3 })
-        .setStroke(GREY, { width: 2 })
-        .setFill(FAINT, { opacity: 1 })
-        .moveTo([x(LONG_END + k) + STEP / 2, Y - 0.45]),
-    );
+    const stills = Array.from({ length: NEXT_WORD - LONG_END }, (_, k) => {
+      const center: m.Point = [x(LONG_END + k) + STEP / 2, Y - 0.45];
+      const edge = m.Rectangle({ width: 0.42, height: 0.3 }).setStroke(GREY, { width: 2 }).moveTo(center);
+      const box = m
+        .Rectangle({ width: 0.22, height: 0.13 })
+        .setStroke(PIC, { width: 1.5 })
+        .setFill(PIC, { opacity: 0.35 })
+        .moveTo(center);
+      return m.VGroup(edge, box);
+    });
 
     return [
       paragraph`the clock counts whole frames, and each word time from the narration snaps to the nearest frame.`({

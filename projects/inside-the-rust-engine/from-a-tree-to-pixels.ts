@@ -2,10 +2,12 @@ import { defineChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { AUDIO, GREY, PIC, VALUE, edge, frameGrid, picture, pixelGrid, treeNode, wordTick } from "./parts.ts";
+import { AUDIO, GREY, INK, PIC, VALUE, edge, frameGrid, picture, pixelGrid, treeNode, wordTick } from "./parts.ts";
 
 /** The pixels of the teal box in the pixel grid. */
 const inside = (c: number, r: number): boolean => c >= 3 && c <= 10 && r >= 2 && r <= 6;
+/** The white pixels of the label inside the teal box. */
+const labelPixel = (c: number, r: number): boolean => r === 4 && c >= 5 && c <= 8;
 
 export default defineChapter({
   heading: "From a tree to pixels",
@@ -35,7 +37,9 @@ export default defineChapter({
         .setFill(VALUE, { opacity: 1 })
         .setStroke(VALUE, { width: 0 }),
     );
-    const pixels = pixelGrid([4.6, -1.0], 14, 9, 0.28, (c, r) => (inside(c, r) ? PIC : "#1B222B"));
+    const pixels = pixelGrid([4.6, -1.0], 14, 9, 0.28, (c, r) =>
+      labelPixel(c, r) ? INK : inside(c, r) ? PIC : "#1B222B",
+    );
 
     return [
       paragraph`recap: a tree of nodes morphs on a clock of whole frames, and the frames become pixels.`({

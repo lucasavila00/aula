@@ -47,7 +47,7 @@ export default defineChapter({
   metaphor:
     "a frame under inspection: each text on it gets a grey measuring box, and a box that breaks a rule turns red and points a red line at its chapter line.",
   rows: () => {
-    const frame = m.Rectangle({ width: 7, height: 3.8 }).setStroke(INK, { width: 3 }).moveTo([0.8, -0.4]);
+    const frame = m.Rectangle({ width: 7, height: 3.8 }).setStroke(GREY, { width: 3 }).moveTo([0.8, -0.4]);
     const total = measured("total", [-0.9, 0.6]);
     const loan = measured("loan", [2.5, 0.6]);
     const cash = measured("cash", [0.8, -1.3]);

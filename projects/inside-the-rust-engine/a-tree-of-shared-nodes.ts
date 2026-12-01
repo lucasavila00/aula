@@ -66,7 +66,7 @@ export default defineChapter({
     });
 
     // Paragraph 3: the struct, two handles, and the copy.
-    const panel = code(MOB, { language: "rust", size: 20 });
+    const panel = code(MOB, { size: 20 });
     panel.moveTo([3.4, 2.9]);
     const a = handleTag("a", [-6.2, 2.2]);
     const b = handleTag("b", [-6.2, 1.2]);
