@@ -108,8 +108,7 @@ fn run_finish(
     sink: Option<Box<dyn FrameSink>>,
     between: &dyn Fn(&mut Chapter),
 ) -> (Chapter, Result<(), Diagnostic>) {
-    let options =
-        Options { lint: sink.is_none(), text: Some(text_with(between)), partial: false };
+    let options = Options { lint: sink.is_none(), text: Some(text_with(between)), partial: false };
     let mut s = Chapter::new(&meta(), 1, theme(), options, sink).unwrap();
     let finished = written(&mut s, between);
     (s, finished)
