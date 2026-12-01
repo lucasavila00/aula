@@ -22,6 +22,11 @@ The command prints the address (`http://127.0.0.1:<port>/`). It listens only on 
 
 The page lists the projects that it finds by folder. In a project folder (it has `index.ts`, as a project zip has), it finds that one project. In a workspace, it finds each `projects/<name>/index.ts`. An open move (a `show` with no move function) holds the picture.
 
+The sidebar has two parts, in the same layout in both builds:
+
+1. **Videos**, at the top: each video one time. The selected video is highlighted. Its chapters show under the player.
+2. **Your own video**, at the bottom: **Open a folder** (the Pages build only) and **Open a .zip file**, with one short line about them.
+
 One click builds and plays the video in the page:
 
 - The page narrates the video one cue (a heading or a paragraph) at a time, with the same script as `aula render`. It keeps the speech of each narrated cue in the browser, keyed by its text, its speed, the voice and the model revision. A cue that did not change is not narrated again.
@@ -38,14 +43,12 @@ The page accepts some TypeScript that Node does not run. `aula check` and CI are
 
 When you save a file, the page builds the workspace again, without a reload, and keeps the playback position. A cue whose spoken text did not change keeps its narration. A chapter is replaced only when its narration or its picture differs. More cues of a chapter are not a change: the player adds them to the chapter that it has. When the workspace does not load, the page shows the error until the next change.
 
-## Settings
+## The narrator
 
-The Settings button chooses the narrator:
+Each build has one narrator, Kokoro v1.0 with the `bf_emma` voice:
 
-- **WebGPU**: Kokoro v1.0 with the `bf_emma` voice, in the browser. The first use downloads the model (approximately 330 MB) into the browser's cache.
-- **Server**: a narration server at a URL, such as `aula web` (see [the narration API](#the-narration-api)).
-
-Each build has a default: `aula web` uses its own narration API, and the Pages build uses WebGPU. Save keeps your choice in the browser. Reset goes back to the default.
+- `aula web` uses its own [narration API](#the-narration-api).
+- The Pages build runs Kokoro on WebGPU in the browser. The first use downloads the model (approximately 330 MB) into the browser's cache.
 
 ## Project zips
 
@@ -56,21 +59,21 @@ A project zip is the file that [`aula bundle`](./cli.md#bundle) makes: the proje
 
 The page keeps the zip in memory and writes no file. A path in the zip that goes out of its root (`..`) is an error.
 
-The code of a zip runs in the page, as the code of a folder does. It can read what the page keeps in the browser: the settings and the narrated cues. Open only a zip that you trust. That is why a link waits for a click.
+The code of a zip runs in the page, as the code of a folder does. It can read what the page keeps in the browser: the narrated cues. Open only a zip that you trust. That is why a link waits for a click.
 
 ## The Pages build
 
 The Pages build is published on each push to `main`.
 
-The page lists every real video of this repository: each project of `projects/`. The build makes a project zip of each with `aula bundle` (`packages/aula-web-pages/bundle-videos.ts`), and ships the zips and their list, `videos/index.json`, in `videos/`. A new real video in `projects/` is on the page after the next build, with no other change. The examples of `examples/` are not on the page. A click on a video opens its zip, as any zip. The page narrates it in the browser, as it narrates any project, and keeps each narrated cue.
+The page lists every real video of this repository: each project of `projects/`. The build makes a project zip of each with `aula bundle` (`packages/aula-web-pages/bundle-videos.ts`), and ships the zips and their list, `videos/index.json`, in `videos/`. A new real video in `projects/` is on the page after the next build, with no other change. The examples of `examples/` are not on the page. A click on a video opens its zip, as any zip. The video stays in its place in the list, highlighted. The page narrates it in the browser, as it narrates any project, and keeps each narrated cue.
 
-The large **Open your own folder** button opens a workspace folder or a project folder (an unzipped project zip). Then the page lists the projects of that folder. After a reload, open the folder again.
+**Open a folder** opens a workspace folder or a project folder (an unzipped project zip). Then the page lists the projects of that folder after the real videos. A project that is also a real video shows one time. After a reload, open the folder again.
 
-To open a folder, the browser must have the File System Access API. The WebGPU narrator needs WebGPU. Use Chrome or Edge. With a local `aula web`, choose Server in the settings and give its address: the narration API allows any origin.
+To open a folder, the browser must have the File System Access API. The WebGPU narrator needs WebGPU. Use Chrome or Edge.
 
 ## The narration API
 
-`aula web` answers `POST /speak`: it speaks one text with Kokoro v1.0 and the `bf_emma` voice, one text at a time, under the heavy lock. It allows any origin (CORS), so the Pages build can use a local `aula web`.
+`aula web` answers `POST /speak`: it speaks one text with Kokoro v1.0 and the `bf_emma` voice, one text at a time, under the heavy lock. Only the page that `aula web` serves uses it.
 
 The request body:
 
