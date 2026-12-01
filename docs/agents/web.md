@@ -59,7 +59,7 @@ A project zip is the file that [`aula bundle`](./cli.md#bundle) makes: the proje
 
 The page keeps the zip in memory and writes no file. A path in the zip that goes out of its root (`..`) is an error.
 
-The code of a zip runs in the page, as the code of a folder does. It can read what the page keeps in the browser: the narrated cues and the folder that you opened last. Open only a zip that you trust. That is why a link waits for a click.
+The code of a zip runs in the page, as the code of a folder does. It can read what the page keeps in the browser: the narrated cues. Open only a zip that you trust. That is why a link waits for a click.
 
 ## The Pages build
 
@@ -67,7 +67,7 @@ The Pages build is published on each push to `main`.
 
 The page lists every real video of this repository: each project of `projects/`. The build makes a project zip of each with `aula bundle` (`packages/aula-web-pages/bundle-videos.ts`), and ships the zips and their list, `videos/index.json`, in `videos/`. A new real video in `projects/` is on the page after the next build, with no other change. The examples of `examples/` are not on the page. A click on a video opens its zip, as any zip. The video stays in its place in the list, highlighted. The page narrates it in the browser, as it narrates any project, and keeps each narrated cue.
 
-**Open a folder** opens a workspace folder or a project folder (an unzipped project zip). Then the page lists the projects of that folder after the real videos. A project that is also a real video shows one time. The page remembers the folder.
+**Open a folder** opens a workspace folder or a project folder (an unzipped project zip). Then the page lists the projects of that folder after the real videos. A project that is also a real video shows one time. After a reload, open the folder again.
 
 To open a folder, the browser must have the File System Access API. The WebGPU narrator needs WebGPU. Use Chrome or Edge.
 

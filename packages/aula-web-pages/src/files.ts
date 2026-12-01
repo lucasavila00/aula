@@ -5,8 +5,7 @@
 // - A zip at a link, `?src=<url>`: the page shows the host and opens the zip after one click,
 //   because the zip's code runs in this page.
 // - A workspace folder on the viewer's computer, opened with the File System Access API. Its
-//   control is "Open a folder", in "Your own video"; the page remembers the folder, so a reload
-//   asks only for permission.
+//   control is "Open a folder", in "Your own video".
 // A zip that the viewer drops or opens is the app's own control (aula-app).
 
 import type { FilesLike, FilesModule } from "aula-app";
@@ -18,11 +17,6 @@ export interface PageAccess {
   /** Asks the viewer for a folder: the folder, or null when the viewer closed the picker; null
    * (no promise) when the browser has no File System Access API. */
   pick(): Promise<FileSystemDirectoryHandle | null> | null;
-  /** The folder opened last, or null. */
-  recall(): Promise<FileSystemDirectoryHandle | null>;
-  remember(folder: FileSystemDirectoryHandle): Promise<void>;
-  /** True when the page may read `folder`; `ask` asks the viewer (inside a click). */
-  permitted(folder: FileSystemDirectoryHandle, ask: boolean): Promise<boolean>;
   /** Calls `callback` every `ms` milliseconds (`setInterval`). */
   every(callback: () => void, ms: number): void;
   /** The bytes at `url` (relative to the page); an HTTP error throws. */
@@ -84,15 +78,9 @@ export function pageFiles(access: PageAccess): FilesModule {
           access.every(callback, ms);
         });
         button.textContent = `Open another folder (now ${folder.name})`;
-        await access.remember(folder);
         controls.changed();
       };
       const choose = async (): Promise<void> => {
-        const last = files ? null : await access.recall();
-        if (last && (await access.permitted(last, true))) {
-          await open(last);
-          return;
-        }
         const picking = access.pick();
         if (!picking) {
           controls.fail("This browser cannot open folders (the File System Access API): use Chrome or Edge.");
@@ -101,17 +89,9 @@ export function pageFiles(access: PageAccess): FilesModule {
         const folder = await picking;
         if (folder) await open(folder);
       };
-      const reopen = async (): Promise<void> => {
-        const last = await access.recall();
-        if (!last) return;
-        if (await access.permitted(last, false)) await open(last);
-        else button.textContent = `Open ${last.name} again`;
-      };
       button.addEventListener("click", () => {
         void choose();
       });
-      // A link's zip waits for its click: the remembered folder does not open in its place.
-      if (!src) void reopen();
     },
   };
 }
