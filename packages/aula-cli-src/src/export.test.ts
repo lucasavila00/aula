@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn, type SpawnOptions } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync, type SpawnOptions } from "node:child_process";
 import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -67,7 +67,10 @@ test("a missing ffmpeg is one clear error", async () => {
   await expect(ffmpeg(empty, ["-version"])).rejects.toThrow("ffmpeg is not on the PATH");
 });
 
-test(
+/** True when ffmpeg and ffprobe are on the PATH. */
+const media = ["ffmpeg", "ffprobe"].every((tool) => spawnSync(tool, ["-version"]).error === undefined);
+
+test.skipIf(!media)(
   "export writes an H.264 and AAC MP4 at 1280x720 and 30 fps, as long as the narration",
   { timeout: 120_000 },
   async () => {
