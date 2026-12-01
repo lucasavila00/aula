@@ -296,12 +296,14 @@ export default defineChapter({
           const first = win.blocks[0];
           const kept = copies[0];
           if (first === undefined || kept === undefined) return;
-          s.play(head.animate.moveTo([blockLeft(0), win.barY]), { runTime: 0.5 });
+          s.play(head.animate.moveTo([blockLeft(0), win.barY]), { runTime: 0.4 });
           const riser = kept.copy();
           s.add(riser);
-          s.play(m.Transform(riser, restyled(first, true)), { runTime: 1.1 });
-          s.play(head.animate({ rateFunc: m.linear }).shift([0.4, 0]), { runTime: 0.6 });
+          s.play(riser.animate.shift([0, 0.3]), { runTime: 0.4 });
+          s.play(m.Transform(riser, restyled(first, true)), { runTime: 1.0 });
           s.remove(riser);
+          s.play(m.Indicate(first, { color: AUDIO, scaleFactor: 1.15 }), { runTime: 0.5 });
+          s.play(head.animate({ rateFunc: m.linear }).shift([0.4, 0]), { runTime: 0.5 });
         },
       ),
       say`Save an edit, and the page builds again and keeps your place. Only a chapter whose words changed is narrated again.`,
@@ -398,9 +400,13 @@ export default defineChapter({
           s.play(m.LaggedStart(...ticks.map((t) => m.FadeIn(t, { shift: m.mul(m.DOWN, 0.3) })), { lagRatio: 0.15 }), {
             runTime: 0.8,
           });
-          s.play(m.LaggedStart(...moves.map((mv) => m.FadeIn(mv, { shift: m.mul(m.DOWN, 0.5) })), { lagRatio: 0.4 }), {
-            runTime: 1.1,
-          });
+          const last = win.blocks[3];
+          const end = last === undefined ? head.getCenter()[0] : last.getCenter()[0] + last.width / 2 - 0.04;
+          s.play(
+            m.LaggedStart(...moves.map((mv) => m.FadeIn(mv, { shift: m.mul(m.DOWN, 0.5) })), { lagRatio: 0.4 }),
+            head.animate({ rateFunc: m.linear }).shift([end - head.getCenter()[0], 0]),
+            { runTime: 1.8 },
+          );
         },
       ),
     ];
