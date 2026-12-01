@@ -5,7 +5,7 @@ aula is the tool that a coding agent uses to make narrated explainer videos. You
 ## Why aula?
 
 - **Made for agents**: aula has a project format, a production skill and checks. The agent writes, checks and fixes the video without your help.
-- **The script is the clock**: each animation starts on the words that go with it. Nobody sets times.
+- **The script is the clock**: each animation starts on the words that go with it, and lasts as long as they do. Nobody sets times.
 - **A voice included**: aula speaks the script with Kokoro, on your machine.
 - **Watch in the browser**: `aula web` plays the video. When you like it, you are done.
 
@@ -31,17 +31,17 @@ export default defineChapter({
       paragraph(),
       say`A square with sides of one unit has an area of one.`,
       show`a yellow unit square fades in, with its area under it`((s) => {
-        s.play(m.FadeIn(first), m.FadeIn(area), { runTime: 0.8 });
+        s.play(m.FadeIn(first), m.FadeIn(area));
       }),
 
       paragraph(),
       say`Now double the length of each side.`,
       show`three more unit squares grow beside it, into a square of side two`((s) => {
-        s.play(...more.map((t) => m.GrowFromCenter(t)), { runTime: 0.8 });
+        s.play(...more.map((t) => m.GrowFromCenter(t)));
       }),
       say`The new square holds four unit squares, so its area is four.`,
       show`the area under the square changes from one to four`((s) => {
-        s.play(m.Transform(area, m.Text("area 4", { fontSize: 36 }).moveTo([0, -1.6])), { runTime: 0.8 });
+        s.play(m.Transform(area, m.Text("area 4", { fontSize: 36 }).moveTo([0, -1.6])));
       }),
     ];
   },
@@ -74,7 +74,7 @@ npm has three packages: `@beff/aula` (the engine), `@beff/aula-cli` (the `aula` 
 
 | Layer | Packages | What it has |
 | --- | --- | --- |
-| Core | `@beff/aula`, `@beff/aula-cli` | The engine and `m`. The rows (`paragraph`, `say`, `show`), the `metaphor` and `storyboard` fields. The seven commands. The structure and timing checks. |
+| Core | `@beff/aula`, `@beff/aula-cli` | The engine and `m`. The rows (`paragraph`, `say`, `show`), the `metaphor` and `storyboard` fields. The seven commands. The structure and picture checks. |
 | Framework | `@beff/aula-method` | One way to make a video: the production skill, the rules for scripts, storyboards and pictures, the review rubric, and the ``paragraph`mechanism`({ sources })`` checks. |
 | Project | yours | Your kit and theme, your domain checks, your sources, your guide, and a short skill with your review items and gates. The [example videos](./examples) and the [example kit](./packages/example-kit) are a complete example. |
 

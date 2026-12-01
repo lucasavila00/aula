@@ -15,7 +15,7 @@ export default defineChapter({
         { callUpdater: true },
       );
       s.add(circle);
-      s.wait(1);
+      s.wait();
     }),
   ],
 });

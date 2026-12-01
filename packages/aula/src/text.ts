@@ -11,6 +11,7 @@ export type {
   CueKind,
   Narration,
   NarrationCue,
+  NarrationWait,
   NarrationWord,
   ParagraphFrames,
   ScriptCue,
@@ -42,12 +43,13 @@ export function chapterNarration(
   return engine.chapterNarration([...cues], [...spoken], sampleRate);
 }
 
-/** The engine's rules on the text of a chapter against its narration. */
-export function check(text: ChapterText, narration: Narration): Diagnostic[] {
-  return engine.check(text, narration);
+/** The engine's rules on the text of a chapter. */
+export function check(text: ChapterText): Diagnostic[] {
+  return engine.check(text);
 }
 
-/** Each say and move of a chapter with its line and second. */
+/** Each say and move of a chapter with its line and second, on `narration`: the narration on
+ * the clock of the picture (`ChapterRun.narration`), so the waits are in it. */
 export function timeline(narration: Narration, text: ChapterText): string[] {
   return engine.timeline(narration, text);
 }

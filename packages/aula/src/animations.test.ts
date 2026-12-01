@@ -2,7 +2,7 @@
 // Circumscribe, CE's default run times, and the rateFunc and lagRatio of s.play.
 import { expect, test } from "vitest";
 
-import { defineChapter, defineProject, m, readChapter, renderChapter, say, show, paragraph } from "./index.ts";
+import { defineProject, m, renderChapter } from "./index.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
 const theme: m.Theme = {
@@ -16,25 +16,16 @@ const theme: m.Theme = {
   numberSize: 16,
 };
 
-/** Runs `move` in a chapter at 15 frames a second and returns the lines that it logs. */
+/** Runs `move` in a scene outside a chapter (the card), where Manim's run times hold, at 15
+ * frames a second, and returns the lines that it logs. */
 function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] {
   const lines: string[] = [];
-  const chapter = defineChapter({
-    heading: "Marks",
-    metaphor: "a mark",
-    rows: () => [
-      paragraph(),
-      say`A mark flashes, and a frame goes around it, and then the mark wiggles and fades away from the frame of the picture. Then the words are written again, one letter at a time, and the box is drawn and filled, and the box rocks from side to side, and the box grows and goes back, and lines flash around it, and a frame goes around it two more times before the end of the picture.`,
-      show`the marks play`((s) => {
-        move(s, (line) => lines.push(line));
-      }),
-    ],
-  });
-  const project = defineProject({ title: "Marks", theme, chapters: [chapter] });
-  const read = readChapter(project, 1);
-  if (read.value === undefined) throw new Error("the chapter did not read");
-  const narration = estimateNarration(narrationScript(project.title, [read.value])[1] ?? []);
-  const drawn = renderChapter(project, 1, { narration });
+  const card = (s: m.Scene): void => {
+    move(s, (line) => lines.push(line));
+  };
+  const project = defineProject({ title: "Marks", theme, chapters: [], card });
+  const narration = estimateNarration(narrationScript(project.title, [])[0] ?? []);
+  const drawn = renderChapter(project, 0, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   return lines;
 }
