@@ -25,10 +25,10 @@ test("the estimated narration pauses after each cue as the narration does", () =
     rows: () => [
       paragraph(),
       say`A bank owns loans.`,
-      show`the sheet appears`(() => {}),
+      show`the sheet appears``25%`(() => {}),
       paragraph(),
       say`It owes deposits.`,
-      show`a deposits block slides in`(() => {}),
+      show`a deposits block slides in``25%`(() => {}),
     ],
   });
   const project = defineProject({ title: "Banks", theme, chapters: [chapter] });

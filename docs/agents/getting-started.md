@@ -71,7 +71,7 @@ The `theme` styles the title card, the chapter cards and the docked heading. A p
 
 A project imports only the files of its own folder and packages (aula, its kit, other npm packages). Then the folder is complete: `aula bundle` zips it with its packages, and the web app plays the zip. Put the parts that two projects use in a kit.
 
-Write the script and the storyboard notes first, with no animation code. Each ``show`note` `` with no function is an open move: it has no animation yet:
+Write the script and the storyboard notes first, with no animation code. Each ``` show`note``25%` ``` with no function is an open move: it has no animation yet. The `` `25%` `` after the note is the timing of the move: a quarter of its `say`. Each `show` has a timing:
 
 ```ts
 import { defineChapter, paragraph, say, show } from "@beff/aula";
@@ -82,13 +82,13 @@ export default defineChapter({
   rows: () => [
     paragraph(),
     say`A square with sides of one unit has an area of one.`,
-    show`a yellow unit square fades in, with its area under it`,
+    show`a yellow unit square fades in, with its area under it``25%`,
 
     paragraph(),
     say`Now double the length of each side.`,
-    show`three more unit squares grow beside it, into a square of side two`,
+    show`three more unit squares grow beside it, into a square of side two``25%`,
     say`The new square holds four unit squares, so its area is four.`,
-    show`the area under the square changes from one to four`,
+    show`the area under the square changes from one to four``25%`,
   ],
 });
 ```
@@ -120,7 +120,7 @@ pnpm aula web
 
 ## Animate the moves
 
-Give each `show` its move: ``show`note`((s) => { … })``. A move lasts as long as its `say`, and its plays share that time: give a play no `runTime` (refer to [Chapters](./chapters.md#how-a-move-fills-its-say)). Do not change the texts. Objects for the whole chapter go before `return [` in `rows`. The finished chapter of this example is in the [README](../../README.md#a-chapter). Check the types and one chapter, then look at its pictures. `tsc` finds a name that `m` does not have; `check` gives only `… is not a function`.
+Give each `show` its move: ``` show`note``25%`((s) => { … }) ```. A move takes the share of its `say` that its timing gives, and its plays share that time: give a play no `runTime` (refer to [Chapters](./chapters.md#how-long-a-move-takes)). Do not change the texts. Objects for the whole chapter go before `return [` in `rows`. The finished chapter of this example is in the [README](../../README.md#a-chapter). Check the types and one chapter, then look at its pictures. `tsc` finds a name that `m` does not have; `check` gives only `… is not a function`.
 
 ```bash
 pnpm exec tsc --noEmit

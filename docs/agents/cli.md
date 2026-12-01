@@ -34,8 +34,8 @@ Each command reads the project's modules. A result goes to the path that the com
 - With chapters, it runs the code of only those chapters. The text rules always run on the whole project. It prints only the findings of those chapters, and only their errors change the result. When the other chapters have findings, one line gives their count: `other chapters: N errors, M warnings`.
 - **Sources**: a paragraph check can ask if a path, from the working directory, is a file. The paragraph of `@beff/aula-method` reports each path in its `sources` that is not a file. Run `check` from the folder that the paths start from. Refer to [Kits](./kits.md#check-the-sources).
 - A chapter that does not load is an error finding, with its load error. `check` still checks the other chapters.
-- **Narration waits**: `check` does not time the moves, so it does not find the narration waits. `preview` prints them. Refer to [Chapters](./chapters.md#how-a-move-fills-its-say).
-- **Open moves**: a ``show`note` `` with no move function runs as a hold. It is not a finding. `check` counts the open moves. With chapters, it counts only the open moves of those chapters.
+- **Narration waits**: `check` does not time the moves, so it does not find the narration waits. `preview` prints them. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
+- **Open moves**: a ``` show`note``25%` ``` with no move function runs as a hold. It is not a finding. `check` counts the open moves. With chapters, it counts only the open moves of those chapters.
 
 The text rules:
 
@@ -48,7 +48,7 @@ Style rules belong to the kit. A kit reports them from a paragraph check or with
 
 ## preview
 
-`preview` runs `check` on its chapters and prints the findings. When there is no error, it draws the chapters on the predicted clock, with the narration waits. It does not narrate. An open move is drawn as a hold. Then it prints the narration-wait warnings: one for each move that the narration waits for 1 second or more. Refer to [Chapters](./chapters.md#how-a-move-fills-its-say).
+`preview` runs `check` on its chapters and prints the findings. When there is no error, it draws the chapters on the predicted clock, with the narration waits. It does not narrate. An open move is drawn as a hold. Then it prints the narration-wait warnings: one for each move that the narration waits for 1 second or more, and the slow-play warnings: one for each play that runs 3 times the run time of its animations, or more. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
 
 The pictures are PNG files of the frames of the Lottie file, at the frames that the engine gives. aula needs no video tool.
 

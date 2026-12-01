@@ -74,7 +74,7 @@ export default defineChapter({
     const regrid = frameGrid(-6, STEP, 21, Y);
 
     // Paragraph 3: the frames of one say, its two shares, two amber bars, and the clock marker.
-    /** The first word of the say, the end of the first share, the next say (a hold), and the say after it. */
+    /** The first word of the say, the end of the first share, the end of the move (then a hold), and the next say. */
     const START = 3;
     const MID = 8;
     const END = 13;
@@ -98,9 +98,15 @@ export default defineChapter({
     const shares = [share(START, MID), share(MID, END)];
     const startTick = m.Line([x(START), Y], [x(START), 1.05]).setStroke(VALUE, { width: 2.5 });
     const finish = m.Line([x(MID), Y], [x(MID), 1.05]).setStroke(VALUE, { width: 4 });
-    /** The first word of the next say: the end of the move. */
-    const endWord = wordTick(x(END), Y + 0.35, 0.5);
+    /** The end of the move: its share of the say ends here, and the picture holds. */
+    const endWord = m.Line([x(END), Y], [x(END), 1.05]).setStroke(VALUE, { width: 2.5 });
     const nextWord = wordTick(x(NEXT_WORD), Y + 0.35, 0.5);
+    /** The say of the move, from its first word to the first word of the next say: the move takes a share of it. */
+    const sayBar = m
+      .Rectangle({ width: x(NEXT_WORD) - x(START), height: 0.18 })
+      .setStroke(AUDIO, { width: 2 })
+      .setFill(AUDIO, { opacity: 0.35 })
+      .moveTo([(x(START) + x(NEXT_WORD)) / 2, 1.3]);
     /** A short piece of narration above the next word: its tick marks a word start. */
     const nextSpeech = m
       .Rectangle({ width: 3 * STEP, height: 0.5 })
@@ -131,7 +137,7 @@ export default defineChapter({
         sources: [CHAPTER, NARRATION, LOTTIE],
       }),
       say`The engine's clock does not count seconds. It counts whole frames, fifteen each second.`,
-      show`a frame grid of grey ticks grows from left to right across the frame`((s) => {
+      show`a frame grid of grey ticks grows from left to right across the frame``25%`((s) => {
         s.play(m.Create(grid.base));
         s.play(
           m.LaggedStart(...grid.ticks.map((t) => m.GrowFromEdge(t, m.DOWN)), { lagRatio: 0.15 }),
@@ -139,7 +145,7 @@ export default defineChapter({
         );
       }),
       say`The narration gives each word its start as an audio sample.`,
-      show`a green narration strip appears above the grid, with white word ticks that fall between the frame ticks`(
+      show`a green narration strip appears above the grid, with white word ticks that fall between the frame ticks``25%`(
         (s) => {
           s.play(m.FadeIn(strip), m.FadeIn(stripName));
           s.play(
@@ -148,7 +154,7 @@ export default defineChapter({
         },
       ),
       say`The engine divides by the sample rate, multiplies by the frames per second, and rounds to the nearest frame.`,
-      show`each white word tick slides down onto its nearest grey frame tick`((s) => {
+      show`each white word tick slides down onto its nearest grey frame tick``50%`((s) => {
         s.play(m.LaggedStart(...words.map((w) => w.mob.animate.moveTo([x(w.tick), Y + 0.2])), { lagRatio: 0.25 }));
       }),
 
@@ -158,7 +164,7 @@ export default defineChapter({
         },
       ),
       say`Each chapter has its own narration, from sample zero. So its clock starts at frame zero.`,
-      show`the strip and the grid part at a grey boundary line into two chapters, each with its own narration strip and frame grid; the second drops below the first, and each starts at a tick marked 0`(
+      show`the strip and the grid part at a grey boundary line into two chapters, each with its own narration strip and frame grid; the second drops below the first, and each starts at a tick marked 0``25%`(
         (s) => {
           s.remove(grid.base);
           s.remove(strip);
@@ -171,17 +177,17 @@ export default defineChapter({
         },
       ),
       say`A chapter lasts as long as its narration, rounded to the nearest frame, and its words still sit on frame ticks.`,
-      show`the end of each chapter's green strip sits on a grey frame tick, and each end lights up green`((s) => {
+      show`the end of each chapter's green strip sits on a grey frame tick, and each end lights up green``25%`((s) => {
         s.play(...ends.map((e) => m.Create(e)));
       }),
 
-      paragraph`a move gets the whole frames of its say, an equal share for each play; in a play the longest animation fills the share, and a hold draws still frames.`(
+      paragraph`a move gets the whole frames of its share of the say, an equal part for each play; in a play the longest animation fills the part, and a hold draws still frames until the next say.`(
         {
           sources: [CHAPTER],
         },
       ),
-      say`A move gets the frames from the first word of its say to the next say. Each play in it gets an equal share, in whole frames.`,
-      show`the narration strips and the second chapter leave, and the first chapter's grid grows back to full width; an amber tick marks the first word of a say, a white tick the next say, and the frames between them split into two equal amber outlines, one for each play`(
+      say`A move gets the frames of its share of the say, from the first word of the say. Each play in it gets an equal part, in whole frames.`,
+      show`the narration strips and the second chapter leave, and the first chapter's grid grows back to full width; a thin green bar marks a say from its first word to the word tick of the next say; an amber tick marks the first word of the say, a second amber tick the end of the move's share, and the frames between them split into two equal amber outlines, one for each play``25%`(
         (s) => {
           s.play(
             ...[
@@ -199,12 +205,12 @@ export default defineChapter({
           s.remove(...grid.ticks.slice(0, SPLIT));
           s.add(...regrid.ticks.slice(0, SPLIT));
           s.play(m.Create(regrid.base), ...regrid.ticks.slice(SPLIT).map((t) => m.FadeIn(t)));
-          s.play(m.Create(startTick), m.FadeIn(endWord));
+          s.play(m.Create(startTick), m.FadeIn(endWord), m.FadeIn(sayBar), m.FadeIn(nextWord));
           s.play(...shares.map((o) => m.GrowFromEdge(o, m.LEFT)));
         },
       ),
-      say`In a play, the longest animation fills the share. A shorter one keeps its length in proportion and holds its end state, and finish runs for all of them on the last frame.`,
-      show`in the first outline, a short and a long amber bar grow at one speed; the short bar stops and stays full, the long bar fills the share, and a finish tick marks its last frame; then the second play fills the second outline`(
+      say`In a play, the longest animation fills the part. A shorter one keeps its length in proportion and holds its end state, and finish runs for all of them on the last frame.`,
+      show`in the first outline, a short and a long amber bar grow at one speed; the short bar stops and stays full, the long bar fills the part, and a finish tick marks its last frame; then the second play fills the second outline``25%`(
         (s) => {
           // The fills run at one speed: the short bar is full after 2 frames, the long one after 5.
           s.play(
@@ -217,13 +223,12 @@ export default defineChapter({
           s.play(m.GrowFromEdge(secondBar, m.LEFT, { rateFunc: m.linear }));
         },
       ),
-      say`A move with no animation is a hold. The engine draws still frames until the next say.`,
-      show`an amber clock marker on the grid steps from the white tick to the next word tick, under a short green narration piece, one still frame at a time`(
+      say`After the move, the engine draws still frames until the next say. A move with no animation is such a hold.`,
+      show`an amber clock marker on the grid steps from the end tick of the move to the word tick of the next say, under a short green narration piece, one still frame at a time``25%`(
         (s) => {
           s.play(
             ...[shortBar, longBar, secondBar, ...shares, startTick, finish].map((o) => m.FadeOut(o)),
             m.FadeIn(marker),
-            m.FadeIn(nextWord),
             m.FadeIn(nextSpeech),
             m.FadeIn(nextSpeechTick),
           );

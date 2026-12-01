@@ -124,12 +124,12 @@ export default defineChapter({
         sources: [DEVELOPMENT, ENGINE_WIT, RENDER_WIT],
       }),
       say`The crates build into two WebAssembly components: the engine and the renderer.`,
-      show`a violet engine box and a blue renderer box appear side by side`((s) => {
+      show`a violet engine box and a blue renderer box appear side by side``25%`((s) => {
         s.play(m.FadeIn(engine), m.FadeIn(engineName));
         s.play(m.FadeIn(renderer), m.FadeIn(rendererName));
       }),
       say`Each has a WIT file, a typed list of everything that crosses its edge. Nothing else gets in or out.`,
-      show`a WIT tag attaches to the edge of each box, as its only door`((s) => {
+      show`a WIT tag attaches to the edge of each box, as its only door``25%`((s) => {
         s.play(
           m.FadeIn(engineDoor, { shift: m.mul(m.RIGHT, 0.4) }),
           m.FadeIn(rendererDoor, { shift: m.mul(m.UP, 0.4) }),
@@ -140,7 +140,7 @@ export default defineChapter({
         sources: [ENGINE_WIT, RENDER_WIT],
       }),
       say`The engine's world imports one interface, the host, and exports one, the engine.`,
-      show`a code panel with the four lines of the engine world appears above the boxes; a grey host box at the left sends a call arrow into the engine's door, and a return arrow comes back to the host`(
+      show`a code panel with the four lines of the engine world appears above the boxes; a grey host box at the left sends a call arrow into the engine's door, and a return arrow comes back to the host``25%`(
         (s) => {
           s.play(m.FadeIn(enginePanel));
           s.play(m.FadeIn(host), m.FadeIn(hostName));
@@ -149,11 +149,11 @@ export default defineChapter({
         },
       ),
       say`The host interface lists the only calls out: the JavaScript callbacks, and the panic report.`,
-      show`a third arrow, a call that starts at the engine, runs from the engine to the host box`((s) => {
+      show`a third arrow, a call that starts at the engine, runs from the engine to the host box``25%`((s) => {
         s.play(m.Create(callback), m.FadeIn(callbackName));
       }),
       say`The renderer's world only exports. It cannot call anything outside itself.`,
-      show`the code panel changes to the three lines of the renderer world; the host sends a call arrow into the renderer's door and a return arrow comes back, but no call starts from the renderer`(
+      show`the code panel changes to the three lines of the renderer world; the host sends a call arrow into the renderer's door and a return arrow comes back, but no call starts from the renderer``50%`(
         (s) => {
           s.play(m.FadeOut(enginePanel), m.FadeIn(renderPanel));
           s.play(m.Create(toRenderer));
@@ -165,7 +165,7 @@ export default defineChapter({
         sources: [ENGINE_WIT, WASM],
       }),
       say`In the engine, every call that can fail returns a result: a value,`,
-      show`the code panel leaves; a call goes in through the engine's door, and a grey value travels back along the return arrow to the host`(
+      show`the code panel leaves; a call goes in through the engine's door, and a grey value travels back along the return arrow to the host``25%`(
         (s) => {
           s.play(...[renderPanel, toRenderer, fromRenderer, callback, callbackName].map((x) => m.FadeOut(x)));
           call(s);
@@ -173,14 +173,14 @@ export default defineChapter({
         },
       ),
       say`or a diagnostic with its place and its fix.`,
-      show`the value leaves; a second call goes in, and a red diagnostic tag travels back to the host`((s) => {
+      show`the value leaves; a second call goes in, and a red diagnostic tag travels back to the host``25%`((s) => {
         s.play(m.FadeOut(value, { shift: m.mul(m.LEFT, 0.3) }));
         call(s);
         diag.scale(0.8);
         back(s, diag);
       }),
       say`A Rust panic is an engine bug. A hook reports it to the host first, and then the instance stops.`,
-      show`the engine box turns red and a red arrow carries a report to the host box, then the engine box goes dark`(
+      show`the engine box turns red and a red arrow carries a report to the host box, then the engine box goes dark``25%`(
         (s) => {
           s.play(
             m.FadeOut(returnOut),

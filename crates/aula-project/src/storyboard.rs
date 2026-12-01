@@ -59,10 +59,11 @@ pub fn timeline(narration: &Narration, text: &ChapterText) -> Vec<String> {
             for m in p.moves.iter().filter(|m| m.say == k) {
                 let state = if m.done { "show" } else { "open" };
                 out.push(format!(
-                    "{:>5} {:6.1}s   {state} {}",
+                    "{:>5} {:6.1}s   {state} {} ({})",
                     m.place.line,
                     at(p.say_start(k)),
-                    m.note
+                    m.note,
+                    m.timing
                 ));
             }
         }
@@ -113,7 +114,13 @@ mod tests {
             says: says.iter().map(|t| Say { place: at(), text: t.to_string() }).collect(),
             moves: moves
                 .iter()
-                .map(|(k, note)| Move { place: at(), note: note.to_string(), done: false, say: *k })
+                .map(|(k, note)| Move {
+                    place: at(),
+                    note: note.to_string(),
+                    timing: "25%".into(),
+                    done: false,
+                    say: *k,
+                })
                 .collect(),
         }
     }

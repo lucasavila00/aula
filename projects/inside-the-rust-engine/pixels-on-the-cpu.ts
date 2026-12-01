@@ -89,12 +89,14 @@ export default defineChapter({
         sources: [PLAYER, RENDER_WIT],
       }),
       say`The renderer reads the Lottie file`,
-      show`a blue renderer box appears at the left, and a stack of grey layer bars, Lottie layers, beside it`((s) => {
-        s.play(m.FadeIn(box), m.FadeIn(boxName));
-        s.play(m.FadeIn(layers), m.FadeIn(layersName));
-      }),
+      show`a blue renderer box appears at the left, and a stack of grey layer bars, Lottie layers, beside it``25%`(
+        (s) => {
+          s.play(m.FadeIn(box), m.FadeIn(boxName));
+          s.play(m.FadeIn(layers), m.FadeIn(layersName));
+        },
+      ),
       say`with a library called velato.`,
-      show`the stack of layer bars and its name slide into the renderer box, and velato appears in it`((s) => {
+      show`the stack of layer bars and its name slide into the renderer box, and velato appears in it``25%`((s) => {
         s.play(
           m.FadeOut(layersName, { targetPosition: [BOX[0], BOX[1] + 0.35], scale: 0.3 }),
           layers.animate
@@ -105,7 +107,7 @@ export default defineChapter({
         );
       }),
       say`Ask for a frame number, and vello C P U draws that frame as a grid of pixels, on the processor.`,
-      show`a frame number tag goes into the box, and a pixel grid builds at the right, row by row, into the teal box and its label`(
+      show`a frame number tag goes into the box, and a pixel grid builds at the right, row by row, into the teal box and its label``50%`(
         (s) => {
           s.play(m.FadeIn(tag), m.FadeIn(vello));
           s.play(tag.animate.moveTo(tagAt));
@@ -117,7 +119,7 @@ export default defineChapter({
 
       paragraph`any frame can be drawn directly, without playing the frames before it.`({ sources: [PLAYER] }),
       say`It can draw any frame directly. It does not play the frames before it.`,
-      show`the frame number tag jumps to a later number, and the pixel grid redraws at once into the later picture, with the box moved right`(
+      show`the frame number tag jumps to a later number, and the pixel grid redraws at once into the later picture, with the box moved right``25%`(
         (s) => {
           const next = frameTag(40).moveTo(tagAt);
           s.play(m.ReplacementTransform(tag, next));
@@ -132,12 +134,12 @@ export default defineChapter({
         },
       ),
       say`Drawing on the processor is the reference. The same file gives the same pixels on every run.`,
-      show`a second pixel grid draws below the first from the same tag`((s) => {
+      show`a second pixel grid draws below the first from the same tag``25%`((s) => {
         s.play(m.GrowArrow(out2));
         s.play(m.LaggedStart(...second.rows.map((r) => m.FadeIn(r)), { lagRatio: 0.35 }));
       }),
       say`A test draws one frame of an example video two times, and compares every pixel.`,
-      show`the two grids slide together and overlap exactly; no pixel differs`((s) => {
+      show`the two grids slide together and overlap exactly; no pixel differs``45%`((s) => {
         s.play(m.Uncreate(out2));
         s.play(second.group.animate.shift(m.sub(TOP, LOW)));
         s.play(m.FadeIn(differ, { shift: m.mul(m.UP, 0.15) }));
@@ -147,7 +149,7 @@ export default defineChapter({
         sources: [SHEET, RENDER_WIT],
       }),
       say`For review, the renderer also tiles stills into a contact sheet, each with its name.`,
-      show`the grids and the library names leave; six small stills fly into a three by two grid, with a short name under each`(
+      show`the grids and the library names leave; six small stills fly into a three by two grid, with a short name under each``25%`(
         (s) => {
           // The library names leave with the grids, so the six still names are the labels on screen.
           s.play(...[first.group, second.group, out, differ, feed, tag, velato, vello].map((x) => m.FadeOut(x)));

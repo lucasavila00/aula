@@ -81,7 +81,7 @@ fn write(c: &mut Chapter, narrated: usize, moves: bool) -> Result<(), Diagnostic
         c.paragraph(&here(), vec![])?;
         c.say(&here(), say)?;
         // The second move takes 2 s, past the end of its narration.
-        c.show(&here(), "a shape appears", (n == 1).then_some(2.0))?;
+        c.show(&here(), "a shape appears", Some(if n == 1 { "2s" } else { "100%" }))?;
         if moves {
             play(c)?;
         }

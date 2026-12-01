@@ -26,20 +26,20 @@ const chapter = defineChapter({
   rows: () => [
     paragraph(),
     say`First a square appears.`,
-    show`a square appears`((s) => {
+    show`a square appears``25%`((s) => {
       moves.push("appears");
       s.play(m.FadeIn(m.Square()));
     }),
     paragraph(),
     say`Then it grows.`,
     // Cue 2 is 0.25 s of speech and a 0.25 s pause: this 2 s move ends 1.5 s after it.
-    show`the square grows for 2 s`({ seconds: 2 }, (s) => {
+    show`the square grows for 2 s``2s`((s) => {
       moves.push("grows");
       s.play(m.FadeIn(m.Circle()));
     }),
     paragraph(),
     say`And a circle comes.`,
-    show`a circle comes`((s) => {
+    show`a circle comes``25%`((s) => {
       moves.push("comes");
       s.play(m.FadeIn(m.Circle({ radius: 0.5 })));
     }),
