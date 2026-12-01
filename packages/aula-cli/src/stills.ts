@@ -5,10 +5,11 @@ import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
+import { FPS } from "@beff/aula/run";
 import type { Location, ChapterText, Narration, NarrationCue } from "@beff/aula/text";
 import type { FsCapability, RenderCapability, SpawnCapability } from "./capabilities.ts";
 import { ffmpeg } from "./media.ts";
-import { expectedFrames, LOTTIE_FPS } from "./narration.ts";
+import { expectedFrames } from "./narration.ts";
 import { roundEven } from "./progress.ts";
 import { exists } from "./project.ts";
 
@@ -54,13 +55,13 @@ export interface Still {
   /** The move's `show` line. */
   place: Location | null;
   note: string;
-  /** The chapter's Lottie frame (at `LOTTIE_FPS`, 0 the chapter's first) of the still. */
+  /** The chapter's Lottie frame (at `FPS`, 0 the chapter's first) of the still. */
   frame: number;
 }
 
 /** The Lottie frame of audio sample `sample` of narration `n`, on the engine's grid. */
 function grid(n: Narration, sample: number): number {
-  return roundEven((sample / n.sampleRate) * LOTTIE_FPS);
+  return roundEven((sample / n.sampleRate) * FPS);
 }
 
 /** One still per move of every chapter (`texts`, chapter 1 first; `narrations`, one for each
@@ -91,7 +92,7 @@ export function stillTimes(narrations: readonly Narration[], texts: readonly Cha
       if (!cue) return [];
       return p.moves.map((m) => ({ m, cue: k + 1, start: grid(narration, sampleAt(cue, moveStart(p, m))) }));
     });
-    const end = expectedFrames(narration, LOTTIE_FPS);
+    const end = expectedFrames(narration, FPS);
     for (const [i, { m, cue, start }] of moves.entries()) {
       const next = moves[i + 1]?.start ?? end;
       stills.push({
@@ -110,7 +111,7 @@ export function stillTimes(narrations: readonly Narration[], texts: readonly Cha
 /** The time in a video of the Lottie frames `[from, to)` at `fps` (as `aula-render` samples them)
  * of the last video frame that shows Lottie frame `frame` or one before it: never a later one. */
 export function videoSeconds(frame: number, [from, to]: readonly [number, number], fps: number): number {
-  const step = LOTTIE_FPS / fps;
+  const step = FPS / fps;
   const last = Math.max(Math.round((to - from) / step) - 1, 0);
   return Math.min(Math.max(Math.floor((frame - from) / step), 0), last) / fps;
 }

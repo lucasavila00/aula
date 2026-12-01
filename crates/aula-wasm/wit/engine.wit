@@ -505,7 +505,7 @@ interface engine {
     /// narration of this chapter; `text` is the chapter's text pass (none for the title card).
     /// A narration with fewer cues than the text is a prefix: the runner stops before the
     /// first paragraph that is not narrated (`narrated-paragraphs`).
-    render: static func(narration: narration, theme: theme, chapter: u32, count: u32, name: string, fps: f64, lint: bool, text: option<chapter-text>) -> result<chapter, diagnostic>;
+    render: static func(narration: narration, theme: theme, chapter: u32, count: u32, name: string, lint: bool, text: option<chapter-text>) -> result<chapter, diagnostic>;
     /// The paragraphs that the narration covers (render pass).
     narrated-paragraphs: func() -> u32;
     /// Chapter 0: the title card of the project title, while the title is spoken.
@@ -584,6 +584,8 @@ interface engine {
   estimate-narration: func(cues: list<script-cue>) -> narration;
   paragraph-at: func(text: chapter-text, line: u32) -> option<u32>;
   render-diagnostic: func(d: diagnostic) -> string;
+  /// Frames per second of a chapter run and of its Lottie file.
+  fps: func() -> f64;
 }
 
 world aula {

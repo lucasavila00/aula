@@ -11,7 +11,7 @@
 import type { ChapterDefinition, ChapterRun, ChapterSlot, ProjectDefinition, StackFrame } from "./engine.ts";
 import { drawRows, drawTitle, readRows } from "./engine.ts";
 import { AulaError } from "./errors.ts";
-import { _util } from "./generated/aula.js";
+import { _util, engine } from "./generated/aula.js";
 import { hasPending, takePending } from "./host.ts";
 import type { Diagnostic, Frame, Location, ChapterText, Narration } from "./text.ts";
 import { runUserCode } from "./user-code.ts";
@@ -34,8 +34,8 @@ export interface Host {
   exists(path: string): boolean;
 }
 
-/** Frames per second of the Lottie files. */
-export const FPS = 15;
+/** Frames per second of the Lottie files: the engine's rate. */
+export const FPS = engine.fps();
 /** The name of chapter 0, the title card. */
 export const TITLE = "title";
 
@@ -271,8 +271,6 @@ export interface RenderOptions extends ReadOptions {
    * web app narrates a chapter while it plays), the chapter is drawn up to the narrated end,
    * with no overrun check and no paragraph checks. */
   narration: Narration;
-  /** Frames per second (default 15, the Lottie rate). */
-  fps?: number | undefined;
   /** Run every check and draw no frames. */
   lint?: boolean | undefined;
 }
@@ -288,7 +286,6 @@ export function renderChapter(
   const drawing = {
     narration: options.narration,
     name: chapterNames(project)[index] ?? "",
-    fps: options.fps ?? FPS,
     lint: options.lint ?? false,
     count: project.chapters.length + 1,
   };

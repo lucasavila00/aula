@@ -16,7 +16,7 @@ const theme: m.Theme = {
   numberSize: 16,
 };
 
-/** Runs `move` in a chapter at 4 frames a second and returns the lines that it logs. */
+/** Runs `move` in a chapter at 15 frames a second and returns the lines that it logs. */
 function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] {
   const lines: string[] = [];
   const chapter = defineChapter({
@@ -34,7 +34,7 @@ function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] 
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
   const narration = estimateNarration(narrationScript(project.title, [read.value])[1] ?? []);
-  const drawn = renderChapter(project, 1, { narration, fps: 4 });
+  const drawn = renderChapter(project, 1, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   return lines;
 }
@@ -69,8 +69,8 @@ test("each animation has Manim CE's default run time", () => {
     [
       "Write, 5 glyphs: 1.00",
       "Write, 22 glyphs: 2.00",
-      "Write, runTime 0.5: 0.50",
-      "Write, s.play runTime 0.5: 0.50",
+      "Write, runTime 0.5: 0.53",
+      "Write, s.play runTime 0.5: 0.53",
       "DrawBorderThenFill: 2.00",
       "Wiggle: 2.00",
       "Indicate: 1.00",
@@ -123,25 +123,69 @@ test("s.play's rateFunc and lagRatio replace the values of each animation", () =
   expect(lines).toMatchInlineSnapshot(`
     [
       "smooth 0.00",
-      "smooth 0.07",
-      "smooth 0.50",
-      "smooth 0.93",
+      "smooth 0.01",
+      "smooth 0.02",
+      "smooth 0.04",
+      "smooth 0.08",
+      "smooth 0.15",
+      "smooth 0.27",
+      "smooth 0.42",
+      "smooth 0.58",
+      "smooth 0.73",
+      "smooth 0.85",
+      "smooth 0.92",
+      "smooth 0.96",
+      "smooth 0.98",
+      "smooth 0.99",
       "smooth 1.00",
       "smooth 1.00",
       "linear 0.00",
-      "linear 0.25",
-      "linear 0.50",
-      "linear 0.75",
+      "linear 0.07",
+      "linear 0.13",
+      "linear 0.20",
+      "linear 0.27",
+      "linear 0.33",
+      "linear 0.40",
+      "linear 0.47",
+      "linear 0.53",
+      "linear 0.60",
+      "linear 0.67",
+      "linear 0.73",
+      "linear 0.80",
+      "linear 0.87",
+      "linear 0.93",
       "linear 1.00",
       "linear 1.00",
       "first 0.00",
       "second 0.00",
-      "first 0.50",
+      "first 0.02",
+      "second 0.00",
+      "first 0.08",
+      "second 0.00",
+      "first 0.27",
+      "second 0.00",
+      "first 0.58",
+      "second 0.00",
+      "first 0.85",
+      "second 0.00",
+      "first 0.96",
+      "second 0.00",
+      "first 0.99",
       "second 0.00",
       "first 1.00",
-      "second 0.00",
+      "second 0.01",
       "first 1.00",
-      "second 0.50",
+      "second 0.04",
+      "first 1.00",
+      "second 0.15",
+      "first 1.00",
+      "second 0.42",
+      "first 1.00",
+      "second 0.73",
+      "first 1.00",
+      "second 0.92",
+      "first 1.00",
+      "second 0.98",
       "first 1.00",
       "second 1.00",
       "first 1.00",

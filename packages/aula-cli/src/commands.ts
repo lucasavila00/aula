@@ -14,7 +14,7 @@ import type { Capabilities } from "@beff/diy";
 import { zipSync } from "fflate";
 
 import { readChapter, renderChapter, type ProjectDefinition } from "@beff/aula";
-import { chapterNames, slugOf } from "@beff/aula/run";
+import { chapterNames, FPS, slugOf } from "@beff/aula/run";
 import { check as rules, estimateNarration, narrationScript, timeline as timelineOf } from "@beff/aula/text";
 import type { ChapterText, Narration } from "@beff/aula/text";
 import type {
@@ -28,7 +28,7 @@ import type {
 } from "./capabilities.ts";
 import { assemble } from "./media.ts";
 import { narrate } from "./narrate.ts";
-import { LOTTIE_FPS, cueWindow } from "./narration.ts";
+import { cueWindow } from "./narration.ts";
 import type { Diagnostic } from "./problems.ts";
 import { error, isError, printDiagnostics, wrongArgument } from "./problems.ts";
 import { projectFiles } from "./project-zip.ts";
@@ -88,7 +88,7 @@ async function drawChapter(
   options: { fps: number; video: string; lottie: string; cue: number | null },
 ): Promise<Drawn> {
   // The Lottie file is always at the Lottie rate; `options.fps` is the video's.
-  const built = renderChapter(project, index, { host: host(capabilities, root), narration, fps: LOTTIE_FPS });
+  const built = renderChapter(project, index, { host: host(capabilities, root), narration });
   const drawn: Drawn = { ok: built.ok, findings: built.diagnostics, window: null };
   if (!built.ok || built.value === undefined) return { ...drawn, ok: false };
   await capabilities.fs.writeFile(options.lottie, built.value.lottie, "utf8");
@@ -324,7 +324,7 @@ export async function preview(
       // A paragraph starts at the first animation at or after its cue. The next move can be after
       // the video (a paragraph window): then the still is its last frame.
       const window = windows.get(job.out) ?? [0, 0];
-      const offset = window[0] / LOTTIE_FPS;
+      const offset = window[0] / FPS;
       const mine = stills
         .filter((still) => still.chapter === job.index && (job.cue === null || still.cue === job.cue))
         .map((still) => ({ ...still, seconds: videoSeconds(still.frame, window, PREVIEW_FPS) }));
