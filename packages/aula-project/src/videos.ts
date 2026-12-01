@@ -88,7 +88,7 @@ class Build {
   estimates: number[] = [];
   /** Each chapter's published files. */
   files: (BuiltChapter | undefined)[] = [];
-  /** The warnings of each chapter's published drawing: the narration waits and the slow plays. */
+  /** The warnings of each chapter's published drawing: the narration waits and the slow moves. */
   warnings: Diagnostic[][] = [];
   published: (Published | undefined)[] = [];
   /** What each chapter's files were made from for each cue count: the narration meta and the

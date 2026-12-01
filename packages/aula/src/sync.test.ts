@@ -71,12 +71,12 @@ function partEnds(lottie: string): number[] {
 
 /** The ends of the parts of a move with two plays on its say (20 words, 6 s on the fake
  * narration), the second of its start, and the draw. `row` makes the show of the move. */
-function twoPlays(row: (move: (s: m.Scene) => void) => Row) {
+function twoPlays(row: (move: (s: m.Scene) => void) => Row, runTime?: number) {
   let start = 0;
   const move = (s: m.Scene) => {
     start = s.time;
     s.play(m.FadeIn(m.Square()));
-    s.play(m.GrowFromCenter(m.Circle().shift([2, 0])));
+    s.play(m.GrowFromCenter(m.Circle().shift([2, 0])), runTime === undefined ? {} : { runTime });
   };
   const drawn = draw(() => [
     paragraph(),
@@ -104,6 +104,17 @@ test("a share of its say scales with the say, and seconds do not", () => {
   const timed = twoPlays((move) => show`a square, then a circle``1.5s`(move));
   expect(Math.abs((timed.ends[1] ?? 0) - timed.start - 1.5)).toBeLessThan(0.1);
   expect(Math.abs((timed.ends[0] ?? 0) - timed.start - 0.75)).toBeLessThan(0.1);
+});
+
+test("the parts of a move split it by their Manim lengths (#398)", () => {
+  // A play of 1 s and a play of 2 s in 1.5 s: 0.5 s and 1 s.
+  const { ends, start } = twoPlays((move) => show`a square, then a circle``1.5s`(move), 2);
+  expect(Math.abs((ends[0] ?? 0) - start - 0.5)).toBeLessThan(0.1);
+  expect(Math.abs((ends[1] ?? 0) - start - 1.5)).toBeLessThan(0.1);
+  // When the Manim lengths add up to the seconds of the move, each run time is in seconds.
+  const exact = twoPlays((move) => show`a square, then a circle``3s`(move), 2);
+  expect(Math.abs((exact.ends[0] ?? 0) - exact.start - 1)).toBeLessThan(0.1);
+  expect(Math.abs((exact.ends[1] ?? 0) - exact.start - 3)).toBeLessThan(0.1);
 });
 
 /** The diagnostics of reading a chapter with `rows`. */
@@ -167,10 +178,10 @@ const fade = (row: (move: (s: m.Scene) => void) => Row) =>
     say`It stays.`,
   ]).run.diagnostics.map((d) => d.message);
 
-test("a play much slower than its animations is a warning", () => {
+test("a move much slower than its Manim length is a warning", () => {
   // A quarter of 6 s is 1.5 s, for a fade of 0.3 s.
   expect(fade((move) => show`a square``25%`(move))).toEqual([
-    expect.stringMatching(/^this play runs 1\.5 s, \d\.\d times the 0\.3 s of its animations: it moves slowly$/),
+    expect.stringMatching(/^this move runs 1\.5 s, \d\.\d times its 0\.3 s in Manim: it moves slowly$/),
   ]);
   // 10% is 0.6 s: no warning.
   expect(fade((move) => show`a square``10%`(move))).toEqual([]);
@@ -255,10 +266,33 @@ test("a move does not read an object on the real clock after its first part", ()
   ).toBe("s.play: this changes an object on the real clock in a move");
 });
 
-test("a play in a move has no runTime, and a wait in a move has no seconds", () => {
-  expect(first((s) => s.play(m.FadeIn(m.Square()), { runTime: 2 }))).toBe(
-    "s.play: a play in a move has no runTime: it is one part of the move",
-  );
-  expect(first((s) => s.wait(1))).toBe("s.wait: a wait in a move has no seconds: it is one part of the move");
+test("a runTime of a play and the seconds of a wait in a move are numbers above 0", () => {
+  expect(first((s) => s.play(m.FadeIn(m.Square()), { runTime: 2 }))).toBeUndefined();
+  expect(first((s) => s.wait(0.5))).toBeUndefined();
   expect(first((s) => s.wait())).toBeUndefined();
+  expect(first((s) => s.play(m.FadeIn(m.Square()), { runTime: Number.NaN }))).toBe(
+    "s.play: runTime must be a number above 0",
+  );
+  expect(first((s) => s.wait(0))).toBe("s.wait: duration must be a number above 0");
+  // The error is at the line of the call.
+  const project = defineProject({
+    title: "Sync",
+    theme,
+    chapters: [
+      defineChapter({
+        heading: "Sync",
+        metaphor: "a clock",
+        rows: () => [
+          paragraph(),
+          say`A square.`,
+          show`a square``25%`((s) => {
+            s.play(m.FadeIn(m.Square()), { runTime: -1 });
+          }),
+        ],
+      }),
+    ],
+  });
+  const line = Number(new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1]) - 6;
+  const found = checkChapter(project, 1).diagnostics[0];
+  expect([found?.message, found?.location?.line]).toEqual(["s.play: runTime must be a number above 0", line]);
 });

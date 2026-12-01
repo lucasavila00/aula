@@ -29,24 +29,28 @@
 //!
 //! **A move takes a share of its say.** A move starts on the first word of its `say`. Each
 //! move states its timing ([`Length::parse`]): a share of its `say` (`"25%"`), which scales
-//! with the speed of the narration, or a number of seconds (`"3s"`). There is no default. Its
-//! parts (each `play`, each `fadeAll` and each `wait` with no seconds) split that length
-//! equally, in order, each at least [`MIN_PART`] seconds. The
-//! longer one wins: when the move is shorter than its `say`, the picture holds until the
-//! `say` ends; when it is longer, the narration waits, and the next `say` starts when the
-//! move ends. [`Chapter::waits`] gives these waits, and a wait of [`LONG_WAIT`] seconds or
-//! more is a warning at its move. A play that runs [`SLOW_PLAY`] times the natural run time of
-//! its animations or more is a warning at the play.
+//! with the speed of the narration, or a number of seconds (`"3s"`). There is no default.
+//!
+//! **The function of a move is Manim code, on one scale** (#398). Each part (each `play`, each
+//! `wait` and each `fadeAll`) has its Manim length: the run time of a play (its `runTime`, or
+//! its longest animation), the seconds of a wait (1 with none), and 1 for a fade. The parts
+//! split the length of the move in proportion to their Manim lengths ([`split`]), so the engine
+//! multiplies all the times of the move by one factor. Each part is at least [`MIN_PART`]
+//! seconds: a part below it takes [`MIN_PART`], and the others share the rest in proportion.
+//! The longer one wins: when the move is shorter than its `say`, the picture holds until the
+//! `say` ends; when it is longer (more parts than its length holds at [`MIN_PART`] each), the
+//! narration waits, and the next `say` starts when the move ends. [`Chapter::waits`] gives
+//! these waits, and a wait of [`LONG_WAIT`] seconds or more is a warning at its move. A move
+//! with plays that runs [`SLOW_MOVE`] times its Manim length or more is a warning at the move.
 //!
 //! **A move runs once, on a tape.** The number of parts of a move is known only when the move
 //! ends. So the render pass records each part on a tape that is never shorter than its final
-//! length: part `i` gets `max(ceil(L × w_i / (w_1 + … + w_i)), MIN_PART)` frames, where `L` is
-//! the length of the move and `w` the weight of each part in the split (1 for each part: they
-//! split the move equally). The parts after it can only make the share of part `i` smaller.
-//! When the move ends, [`Chapter`] splits the move, and the sink compresses each part to its
-//! final frames ([`FrameSink::retime`]): the factor is never above 1, and a part that would
-//! stretch is an engine bug at the move. Each part records its Manim length (the run time of a
-//! play, 1 second for a wait or a fade), for a split by Manim lengths.
+//! length: part `i` gets `max(ceil(L × m_i / (m_1 + … + m_i)), MIN_PART)` frames ([`tape`]),
+//! where `L` is the length of the move and `m` the Manim length of each part. The parts after
+//! it, and a floor on another part, can only make the share of part `i` smaller. When the
+//! move ends, [`Chapter`] splits the move, and the sink compresses each part to its final
+//! frames ([`FrameSink::retime`]): the factor is never above 1, and a part that would stretch
+//! is an engine bug at the move.
 //!
 //! **Two clocks.** An updater with no `dt`, and an updater on the move clock
 //! ([`aula_core::Clock::Move`]), runs on the tape: it gets the Manim seconds of its part
@@ -82,10 +86,10 @@ use crate::text::{ChapterText, Move, ParagraphText, Place, Say};
 pub const MIN_PART: f64 = 0.5;
 /// A narration wait of this many seconds or more is a warning at its move.
 pub const LONG_WAIT: f64 = 1.0;
-/// A play in a move that runs this many times the natural run time of its animations, or more,
-/// is a warning at the play (above [`MIN_PART`]).
-pub const SLOW_PLAY: f64 = 3.0;
-/// The Manim length of a wait and of a fade of the canvas in a move, in seconds.
+/// A move with plays that runs this many times its Manim length, or more, is a warning at the
+/// move (when a play is above [`MIN_PART`]).
+pub const SLOW_MOVE: f64 = 3.0;
+/// The Manim length of a fade of the canvas in a move, and of a wait with no seconds.
 const PART_SECONDS: f64 = 1.0;
 /// The fix of a change of an object on the real clock in a move.
 const CLOSED_HINT: &str = "an object with a dt updater runs on the real clock, and a move does not change it: stop its updater before the first play of the move (clearUpdaters), or give the updater { clock: \"move\" }";
@@ -180,8 +184,7 @@ pub struct Play {
     /// The animations.
     pub anims: Vec<Anim>,
     /// Seconds, the run time of every animation (Manim's `run_time=` of `play`). With `None`,
-    /// each animation has its own run time. A play in a move has none: the move gives its
-    /// length.
+    /// each animation has its own run time. In a move, it is the Manim length of the play.
     pub run_time: Option<f64>,
 }
 
@@ -201,7 +204,7 @@ impl From<()> for Play {
     }
 }
 
-/// `.run_time(seconds)` on animations, for a play outside a move (the card).
+/// `.run_time(seconds)` on animations (Manim's `run_time=` of `play`).
 pub trait Timed {
     /// The animations with run time `seconds`.
     fn run_time(self, seconds: f64) -> Play;
@@ -255,8 +258,8 @@ struct Moving {
     start: i64,
     /// Each part so far.
     parts: Vec<TapePart>,
-    /// The sum of the weights of the parts so far.
-    weights: f64,
+    /// The sum of the Manim lengths of the parts so far.
+    manim: f64,
     /// The Manim seconds played so far: the move clock.
     seconds: f64,
     /// The tape frames recorded so far.
@@ -269,12 +272,11 @@ struct Moving {
 struct TapePart {
     /// Its frames on the tape.
     tape: i64,
-    /// Its Manim length in seconds: the run time of a play, 1 for a wait or a fade. The tape
-    /// gives it to the updaters on the move clock.
+    /// Its Manim length in seconds: the run time of a play, the seconds of a wait, 1 for a
+    /// fade. The split of the move and the updaters on the move clock use it.
     manim: f64,
-    /// For a play: the natural run time of its animations, and its place (the slow-play
-    /// warning, when the part has its final length).
-    play: Option<(f64, Place)>,
+    /// True for a play (the slow-move warning).
+    play: bool,
 }
 
 /// One part of a move, or a call outside a move (the card).
@@ -285,12 +287,68 @@ enum Part {
     Of(i64),
 }
 
-/// The frames of each of `count` parts of a move of `frames` frames: equal parts of whole
-/// frames that add up to it, each at least `least` frames (then the move is longer).
-fn split(frames: i64, count: usize, least: i64) -> Vec<i64> {
-    let n = count as i64;
-    let total = frames.max(least * n);
-    (0..n).map(|k| total * (k + 1) / n - total * k / n).collect()
+/// The frames on the tape of a part of `manim` Manim seconds in a move of `frames` frames,
+/// when the parts so far (this one too) have `sum` Manim seconds: the most that [`split`] can
+/// give it, `ceil(frames × manim / sum)`, and at least `least`.
+fn tape(frames: i64, manim: f64, sum: f64, least: i64) -> i64 {
+    ((frames as f64 * manim / sum).ceil() as i64).max(least)
+}
+
+/// The frames of the parts of a move of `frames` frames, whose Manim lengths are `manims` and
+/// whose tapes are `tapes` ([`tape`]): whole frames that add up to it, in proportion to the
+/// Manim lengths, each at least `least` frames.
+///
+/// A part below `least` takes `least`, and the others share the rest in proportion; again
+/// until no part is below. When the parts at `least` each are more than `frames`, each part
+/// takes `least` (then the move is longer). Each floor makes the factor of the other parts
+/// smaller, so a part never gets more than `frames × m_i / (m_1 + … + m_n)`, and so never more
+/// than its tape. The ends of the parts are whole frames, rounded down (a part gets the floor
+/// or the ceiling of its share); a frame above the tape of a part, from the rounding of
+/// floats, goes to the next part with room.
+fn split(frames: i64, manims: &[f64], tapes: &[i64], least: i64) -> Vec<i64> {
+    let n = manims.len();
+    let total = frames.max(least * n as i64);
+    let mut floored = vec![false; n];
+    let shares: Vec<f64> = loop {
+        let at_least = floored.iter().filter(|&&f| f).count() as f64 * least as f64;
+        let rest = total as f64 - at_least;
+        let sum: f64 = manims.iter().zip(&floored).filter(|(_, f)| !**f).map(|(m, _)| m).sum();
+        let share = |m: f64| if sum > 0.0 { rest * m / sum } else { 0.0 };
+        let below: Vec<usize> =
+            (0..n).filter(|&i| !floored[i] && share(manims[i]) < least as f64).collect();
+        if below.is_empty() {
+            break (0..n)
+                .map(|i| if floored[i] { least as f64 } else { share(manims[i]) })
+                .collect();
+        }
+        for i in below {
+            floored[i] = true;
+        }
+    };
+    // The end of each part: its sum of shares, rounded down to whole frames. A small margin
+    // keeps an end that is a whole frame in exact numbers there.
+    let mut ends: Vec<i64> = shares
+        .iter()
+        .scan(0.0, |at, s| {
+            *at += s;
+            Some((*at + 1e-9).floor() as i64)
+        })
+        .collect();
+    if let Some(last) = ends.last_mut() {
+        *last = total;
+    }
+    let mut finals: Vec<i64> =
+        ends.iter().scan(0, |at, &end| Some(end - std::mem::replace(at, end))).collect();
+    for i in 0..n {
+        let over = finals[i] - tapes[i];
+        if over > 0
+            && let Some(j) = (1..n).map(|k| (i + k) % n).find(|&j| finals[j] + over <= tapes[j])
+        {
+            finals[i] -= over;
+            finals[j] += over;
+        }
+    }
+    finals
 }
 
 /// The output times of the tape frames of a move that starts at output frame `start`, with
@@ -754,7 +812,7 @@ impl Chapter {
             frames,
             start: self.frame,
             parts: vec![],
-            weights: 0.0,
+            manim: 0.0,
             seconds: 0.0,
             tape: 0,
             real: vec![],
@@ -762,22 +820,15 @@ impl Chapter {
         Ok(())
     }
 
-    /// The next part of the move that runs, of `manim` Manim seconds (`play`: the natural run
-    /// time of its animations, with its place), or [`Part::Free`] outside a move. In the render
-    /// pass, the part gets its frames on the tape: the most that the split can give it.
-    fn next_part(&mut self, manim: f64, play: Option<(f64, Place)>) -> Part {
+    /// The next part of the move that runs, of `manim` Manim seconds (`play`: true for a
+    /// play), or [`Part::Free`] outside a move. In the render pass, the part gets its frames on
+    /// the tape: the most that the split can give it ([`tape`]).
+    fn next_part(&mut self, manim: f64, play: bool) -> Part {
         let least = round(MIN_PART * self.fps);
         let render = self.pass == Pass::Render;
         let Some(moving) = self.moving.as_mut() else { return Part::Free };
-        // The parts split the move equally: each has weight 1. A split by Manim lengths gives
-        // each part the weight `manim`; the bound holds for any weights.
-        let weight = 1.0;
-        moving.weights += weight;
-        let tape = if render {
-            ((moving.frames as f64 * weight / moving.weights).ceil() as i64).max(least)
-        } else {
-            0
-        };
+        moving.manim += manim;
+        let tape = if render { tape(moving.frames, manim, moving.manim, least) } else { 0 };
         moving.parts.push(TapePart { tape, manim, play });
         Part::Of(tape)
     }
@@ -790,18 +841,18 @@ impl Chapter {
         if self.pass != Pass::Render {
             return Ok(());
         }
-        let finals = split(moving.frames, moving.parts.len(), round(MIN_PART * self.fps));
+        let least = round(MIN_PART * self.fps);
+        let manims: Vec<f64> = moving.parts.iter().map(|p| p.manim).collect();
         let tapes: Vec<i64> = moving.parts.iter().map(|p| p.tape).collect();
+        let finals = split(moving.frames, &manims, &tapes, least);
         let times = compress(moving.start, &tapes, &finals).map_err(|(tape, frames)| {
             Diagnostic::error(format!(
                 "a part of this move takes {frames} frames, more than its {tape} frames on the tape: an engine bug"
             ))
             .at(moving.place.clone())
         })?;
-        for (part, &frames) in moving.parts.iter().zip(&finals) {
-            if let Some((natural, place)) = &part.play {
-                self.slow_play(frames, *natural, place);
-            }
+        if moving.parts.iter().zip(&finals).any(|(p, &f)| p.play && f > least) {
+            self.slow_move(finals.iter().sum(), moving.manim, &moving.place);
         }
         let at = moving.start + finals.iter().sum::<i64>();
         let drawing = !self.lint && self.sink.is_some();
@@ -918,19 +969,23 @@ impl Chapter {
         }
     }
 
-    /// Holds the picture (Manim `wait`). In a move it is one part of the move and has no
-    /// seconds; outside a move (the card) it holds for `seconds`, 1 by default (rounded to
-    /// whole frames).
+    /// Holds the picture (Manim `wait`) for `seconds`, 1 by default. In a move it is one part
+    /// of the move, of `seconds` Manim seconds (above 0). Outside a move (the card), it holds
+    /// for `seconds` (0 or more, rounded to whole frames).
     pub fn hold(&mut self, place: &Place, seconds: Option<f64>) -> Result<(), Diagnostic> {
         let place = self.here(place);
-        if self.moving.is_some() && seconds.is_some() {
-            return Err(Diagnostic::error(
-                "s.wait: a wait in a move has no seconds: it is one part of the move",
-            )
-            .at(place)
-            .hint("write s.wait(): the parts of a move split its length, a share of its say"));
+        let moving = self.moving.is_some();
+        if seconds.is_some_and(|x| !x.is_finite() || x < 0.0 || (moving && x == 0.0)) {
+            let message = if moving {
+                "s.wait: duration must be a number above 0"
+            } else {
+                "s.wait: duration must be a number of 0 or more"
+            };
+            return Err(Diagnostic::error(message).at(place).hint(
+                "write the seconds of the wait in Manim, as s.wait(0.5), or s.wait() for 1 second",
+            ));
         }
-        match self.next_part(PART_SECONDS, None) {
+        match self.next_part(seconds.unwrap_or(PART_SECONDS), false) {
             Part::Of(tape) => {
                 self.tape_frames(tape);
                 Ok(())
@@ -1032,25 +1087,23 @@ impl Chapter {
     }
 
     /// Plays animations together until the longest ends. In a move, the play is one part
-    /// of the move: the longest animation lasts the part, and the others keep their length
-    /// in proportion. Outside a move (the card), each animation has its run time (whole
-    /// frames, at least one). The order pass then audits the picture.
+    /// of the move, of its Manim length: the longest animation lasts the part, and the others
+    /// keep their length in proportion. Outside a move (the card), each animation has its run
+    /// time (whole frames, at least one). The order pass then audits the picture.
     pub fn play(&mut self, place: &Place, play: impl Into<Play>) -> Result<(), Diagnostic> {
         let place = self.here(place);
         let play = play.into();
-        if self.moving.is_some() && play.run_time.is_some() {
-            return Err(Diagnostic::error(
-                "s.play: a play in a move has no runTime: it is one part of the move",
-            )
-            .at(place)
-            .hint("remove runTime: the parts of a move split its length, a share of its say; to change it, write the timing after the note, as show`note``40%` or show`note``3s`"));
+        if play.run_time.is_some_and(|x| !x.is_finite() || x <= 0.0) {
+            return Err(Diagnostic::error("s.play: runTime must be a number above 0")
+                .at(place)
+                .hint("write the seconds of the play in Manim, as { runTime: 2 }, or no runTime"));
         }
         let targets: Vec<Mob> = play.anims.iter().filter_map(|a| a.0.mobject()).collect();
         self.closed_check("s.play", &place, &targets)?;
         // The Manim length of the play: its run time, or the longest run time of its animations.
         let natural = play.anims.iter().map(|a| a.length()).fold(0.0, f64::max);
-        let manim = if natural > 0.0 { natural } else { aula_core::anim::RUN_TIME };
-        let part = self.next_part(manim, Some((natural, place.clone())));
+        let longest = if natural > 0.0 { natural } else { aula_core::anim::RUN_TIME };
+        let part = self.next_part(play.run_time.unwrap_or(longest), true);
         if self.pass == Pass::Order
             && let Some((first, second)) = shared_object(&play.anims)
         {
@@ -1160,22 +1213,22 @@ impl Chapter {
         }
     }
 
-    /// The render pass: a warning at the play at `place` when its part of `frames` runs
-    /// [`SLOW_PLAY`] times the natural run time of its animations (`natural` seconds, the
-    /// longest), or more. A part at the floor ([`MIN_PART`]) is not the choice of the move: it
-    /// has none.
-    fn slow_play(&mut self, frames: i64, natural: f64, place: &Place) {
+    /// The render pass: a warning at the move at `place` when its `frames` run [`SLOW_MOVE`]
+    /// times its Manim length (`manim` seconds), or more: the factor of the move. The caller
+    /// checks that the move has a play above the floor ([`MIN_PART`]): a part at the floor is
+    /// not the choice of the move.
+    fn slow_move(&mut self, frames: i64, manim: f64, place: &Place) {
         let seconds = frames as f64 / self.fps;
-        if natural <= 0.0 || frames <= round(MIN_PART * self.fps) || seconds < SLOW_PLAY * natural {
+        if manim <= 0.0 || seconds < SLOW_MOVE * manim {
             return;
         }
         self.report.push(
             Diagnostic::warning(format!(
-                "this play runs {seconds:.1} s, {:.1} times the {natural:.1} s of its animations: it moves slowly",
-                seconds / natural
+                "this move runs {seconds:.1} s, {:.1} times its {manim:.1} s in Manim: it moves slowly",
+                seconds / manim
             ))
             .at(place.clone())
-            .hint("give the move a smaller share of its say, as show`note``10%`; for a slow motion on purpose, give its animation that runTime"),
+            .hint("give the move a smaller share of its say, as show`note``10%`; for a slow motion on purpose, write its run times in Manim, as { runTime: 3 }"),
         );
     }
 
@@ -1215,7 +1268,7 @@ impl Chapter {
         let leaving: Vec<Mob> =
             self.stage.mobjects.iter().filter(|m| !kept.contains(&m.id())).cloned().collect();
         self.closed_check("s.fadeAll", &place, &leaving)?;
-        let part = self.next_part(PART_SECONDS, None);
+        let part = self.next_part(PART_SECONDS, false);
         self.fade_canvas(keep, part);
         Ok(())
     }
@@ -1354,26 +1407,56 @@ fn latex_in(text: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{compress, latex_in, split, step};
+    use super::{compress, latex_in, split, step, tape};
 
-    /// The frames on the tape of part `i` (from 0) of a move of `frames` frames, as
-    /// `Chapter::next_part` gives them with equal weights.
-    fn tape(frames: i64, i: i64) -> i64 {
-        ((frames as f64 / (i + 1) as f64).ceil() as i64).max(8)
+    /// The tapes and the final frames of a move of `frames` frames with these Manim lengths, at
+    /// 8 frames a part at least.
+    fn parts(frames: i64, manims: &[f64]) -> (Vec<i64>, Vec<i64>) {
+        let mut sum = 0.0;
+        let tapes: Vec<i64> = manims
+            .iter()
+            .map(|&m| {
+                sum += m;
+                tape(frames, m, sum, 8)
+            })
+            .collect();
+        (split(frames, manims, &tapes, 8), tapes)
     }
 
     #[test]
     fn the_split_never_gives_a_part_more_than_its_tape() {
+        // Equal parts, and Manim lengths from a small generator (with sums such as 0.1 + 0.2).
+        let mut seed: u64 = 7;
+        let mut next = move || {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            [0.1, 0.2, 0.3, 0.25, 0.5, 1.0, 1.5, 2.0, 3.0, 0.05][(seed >> 33) as usize % 10]
+        };
         for frames in 0..400 {
             for count in 1..16 {
-                let finals = split(frames, count, 8);
-                let tapes: Vec<i64> = (0..count as i64).map(|i| tape(frames, i)).collect();
-                for (i, (f, t)) in finals.iter().zip(&tapes).enumerate() {
-                    assert!(f <= t, "{frames} frames, {count} parts: part {i} has {f} > {t}");
+                let lists = [vec![1.0; count], (0..count).map(|_| next()).collect::<Vec<f64>>()];
+                for manims in lists {
+                    let (finals, tapes) = parts(frames, &manims);
+                    let total = frames.max(8 * count as i64);
+                    assert_eq!(finals.iter().sum::<i64>(), total, "{frames} frames, {manims:?}");
+                    for (i, (f, t)) in finals.iter().zip(&tapes).enumerate() {
+                        assert!(f <= t, "{frames} frames, {manims:?}: part {i} has {f} > {t}");
+                        assert!(*f >= 8, "{frames} frames, {manims:?}: part {i} has {f} < 8");
+                    }
+                    assert!(compress(0, &tapes, &finals).is_ok());
                 }
-                assert!(compress(0, &tapes, &finals).is_ok());
             }
         }
+    }
+
+    #[test]
+    fn the_parts_split_the_move_by_their_manim_lengths() {
+        // 60 frames for Manim lengths 1, 2 and 1: 15 frames a Manim second.
+        assert_eq!(parts(60, &[1.0, 2.0, 1.0]).0, [15, 30, 15]);
+        // #398: 2 s (30 frames) for 0.2, 1 and 1. The first part takes 0.5 s (8 frames), and the
+        // two others share the rest.
+        assert_eq!(parts(30, &[0.2, 1.0, 1.0]).0, [8, 11, 11]);
+        // More parts than the move holds at 8 frames each: each part takes 8.
+        assert_eq!(parts(20, &[1.0, 3.0, 1.0]).0, [8, 8, 8]);
     }
 
     #[test]

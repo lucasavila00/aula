@@ -207,8 +207,8 @@ fn tape_of(timing: &str, plays: usize) -> (Vec<f64>, Chapter) {
     (tape, s)
 }
 
-/// The tape frames of part `i` (from 1) of a move of `frames` frames, whose parts split it
-/// equally: the most that the split can give it, `ceil(frames / i)`, at least 8 (0.5 s).
+/// The tape frames of part `i` (from 1) of a move of `frames` frames, whose parts have equal
+/// Manim lengths: the most that the split can give it, `ceil(frames / i)`, at least 8 (0.5 s).
 fn tape_part(frames: i64, i: i64) -> usize {
     ((frames + i - 1) / i).max(8) as usize
 }
@@ -347,8 +347,8 @@ fn each_part_is_at_least_half_a_second() {
 }
 
 #[test]
-fn a_play_much_slower_than_its_animations_is_a_warning() {
-    let line = line!() + 7;
+fn a_move_much_slower_than_its_manim_length_is_a_warning() {
+    let line = line!() + 6;
     let run = |timing: &str, run_time: f64| {
         two_passes(&|s| {
             s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
@@ -363,10 +363,7 @@ fn a_play_much_slower_than_its_animations_is_a_warning() {
     // A quarter of the say is 14 frames (0.93 s), for a fade of 0.3 s: 3.1 times.
     let s = run("25%", 0.3);
     let messages: Vec<&str> = s.report().iter().map(|d| d.message.as_str()).collect();
-    assert_eq!(
-        messages,
-        ["this play runs 0.9 s, 3.1 times the 0.3 s of its animations: it moves slowly"]
-    );
+    assert_eq!(messages, ["this move runs 0.9 s, 3.1 times its 0.3 s in Manim: it moves slowly"]);
     assert_eq!(s.report()[0].location.as_ref().map(|l| l.line), Some(line));
     // A fade of 1 s: no warning.
     assert!(run("25%", 1.0).report().is_empty());
@@ -411,17 +408,71 @@ fn a_long_move_makes_the_narration_wait() {
     assert!(s.report().is_empty());
 }
 
+/// The move of `timing` on the first say (57 frames), with `body` as its function, and parts
+/// of `sizes` frames on the tape: the end of each part (the output frame after its last tape
+/// frame).
+fn ends_of(timing: &str, sizes: &[usize], body: &dyn Fn(&mut Chapter)) -> Vec<i64> {
+    let tapes = Rc::new(RefCell::new(vec![]));
+    drawn(
+        &|s| {
+            s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+            s.paragraph(&here!(), vec![]).unwrap();
+            s.say(&here!(), "A line ends there.").unwrap();
+            s.show(&here!(), "labels appear", Some(timing)).unwrap();
+            body(s);
+            s.say(&here!(), "It then restarts.").unwrap();
+            s.finish().unwrap();
+        },
+        Some(Box::new(Tape(tapes.clone()))),
+    );
+    let tape = tapes.borrow().first().cloned().unwrap_or_default();
+    assert_eq!(tape.len(), sizes.iter().sum::<usize>());
+    let mut at = 0;
+    sizes
+        .iter()
+        .map(|size| {
+            at += size;
+            tape[at - 1] as i64 + 1
+        })
+        .collect()
+}
+
 #[test]
-fn a_move_has_no_seconds_but_its_own_length() {
+fn the_parts_of_a_move_split_it_by_their_manim_lengths() {
+    // All of the say (57 frames) for a play of 1 s, a wait of 0.5 s and a play of 1.5 s: 3
+    // Manim seconds, 19 frames each.
+    // The tapes: 57 frames, ceil(57 × 0.5 / 1.5) = 19 and ceil(57 × 1.5 / 3) = 29.
+    let ends = ends_of("100%", &[57, 19, 29], &|s| {
+        s.play(&here!(), fade_in(&label("one", 21.0))).unwrap();
+        s.hold(&here!(), Some(0.5)).unwrap();
+        s.play(&here!(), fade_in(&label("two", 21.0)).run_time(1.5)).unwrap();
+    });
+    // The wait has 9.5 frames: its end rounds down.
+    assert_eq!(ends, [32 + 19, 32 + 19 + 9, 89]);
+}
+
+#[test]
+fn a_run_time_or_seconds_that_are_not_above_0_are_errors_at_the_call() {
     let s = &mut Chapter::order_pass(1, 2);
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
     s.paragraph(&here!(), vec![]).unwrap();
     s.say(&here!(), "A line ends there.").unwrap();
     s.show(&here!(), "a label", Some("25%")).unwrap();
-    let played = s.play(&here!(), fade_in(&label("label", 21.0)).run_time(2.0));
-    assert!(played.unwrap_err().message.contains("has no runTime"));
-    let held = s.hold(&here!(), Some(1.0));
-    assert!(held.unwrap_err().message.contains("has no seconds"));
+    // In a move, a run time and the seconds of a wait are Manim lengths.
+    s.play(&here!(), fade_in(&label("label", 21.0)).run_time(2.0)).unwrap();
+    s.hold(&here!(), Some(0.5)).unwrap();
+    let line = line!() + 1;
+    let played = s.play(&here!(), fade_in(&label("label", 21.0)).run_time(0.0)).unwrap_err();
+    assert_eq!(played.message, "s.play: runTime must be a number above 0");
+    assert_eq!(played.location.map(|l| l.line), Some(line));
+    let played = s.play(&here!(), fade_in(&label("label", 21.0)).run_time(f64::NAN));
+    assert_eq!(played.unwrap_err().message, "s.play: runTime must be a number above 0");
+    let line = line!() + 1;
+    let held = s.hold(&here!(), Some(0.0)).unwrap_err();
+    assert_eq!(held.message, "s.wait: duration must be a number above 0");
+    assert_eq!(held.location.map(|l| l.line), Some(line));
+    let held = s.hold(&here!(), Some(f64::INFINITY));
+    assert_eq!(held.unwrap_err().message, "s.wait: duration must be a number above 0");
     // A second show under the same say.
     let second = s.show(&here!(), "another label", Some("25%"));
     assert_eq!(second.unwrap_err().message, "show: the say above already has a move");

@@ -309,18 +309,16 @@ export default defineChapter({
       say`The page builds the video itself. It narrates one heading or paragraph at a time, and draws the chapter up to the narrated end, on the same engine.`,
       show`a playhead starts on the bar; green fills the first block in short steps, one paragraph at a time, just ahead of the playhead``80%`(
         (s) => {
-          // One play: the playhead appears while the first step fills, then it runs behind the next steps.
-          s.play(
-            m.Succession(fill(0, 0), fill(0, 1), m.Wait(1.2), fill(0, 2), m.Wait(1.2), fill(1, 0)),
-            m.Succession(m.FadeIn(head, { runTime: 0.5 }), runTo(stepX(0, 2), 0.16)),
-          );
+          // The playhead appears while the first step fills, then it runs behind the next steps.
+          s.play(fill(0, 0), m.FadeIn(head), { runTime: 0.5 });
+          s.play(m.Succession(fill(0, 1), m.Wait(1.2), fill(0, 2), m.Wait(1.2), fill(1, 0)), runTo(stepX(0, 2), 0.16));
         },
       ),
       say`Playback starts after a few seconds. Where the narration stops, it waits, like a video that buffers.`,
       show`the playhead catches up with the green edge in the second block and waits there until the next green step fills``70%`(
         (s) => {
           s.play(runTo(stepLeft(1, 1) - STEP_GAP / 2));
-          s.play(m.Wait(1.4));
+          s.wait(1.4);
           s.play(fill(1, 1, 0.6));
           s.play(m.Succession(m.Wait(0.3), fill(1, 2)), runTo(stepX(1, 1)));
         },

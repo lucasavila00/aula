@@ -3629,8 +3629,8 @@ export function say(strings: TemplateStringsArray): Row {
  * `say` above it (0 < N <= 100) and scales with the narration, and ``3s`` is seconds (N > 0).
  * ``25%`` is the usual timing. ``show`note``25%` `` is an open move, ``show`note``25%`((s) =>
  * { … })`` a move, and ``show`note``25%`(() => {})`` a hold. The move starts on the first word
- * of its `say`, and its parts (each `s.play`, `s.fadeAll` and `s.wait()`) split its length
- * equally, each at least 0.5 seconds. The longer one wins: the picture holds until the `say`
+ * of its `say`, and its parts (each `s.play`, `s.fadeAll` and `s.wait`) split its length in
+ * proportion to their Manim lengths, each at least 0.5 seconds. The longer one wins: the picture holds until the `say`
  * ends, or the narration waits until the move ends. */
 export function show(strings: TemplateStringsArray): Untimed {
   const note = tagText("show", strings);
@@ -3712,8 +3712,9 @@ export class Scene {
 
   /** Plays animations together (Manim `self.play`) until the longest ends. `rateFunc` and
    * `lagRatio` replace the values of every animation, as in Manim. In a move, the play is one
-   * part of the move: the parts share the length of the move, and a play has no `runTime`.
-   * Outside a move (the card), `runTime` replaces the run time of every animation. */
+   * part of the move, and `runTime` (or its longest animation) is its Manim length: the parts
+   * split the length of the move in proportion to their Manim lengths. `runTime` replaces the
+   * run time of every animation; outside a move (the card), it is seconds. */
   play(...args: (Animations | { runTime?: number; rateFunc?: RateFunc; lagRatio?: number })[]): void {
     const at = this.#place();
     const [items, o = {}] = split<Animations, { runTime?: number; rateFunc?: RateFunc; lagRatio?: number }>(args);
@@ -3745,9 +3746,9 @@ export class Scene {
   bringToBack(...items: Mobjects[]): void {
     this.#raw.bringToBack(mobjects(items));
   }
-  /** Holds the picture (Manim `self.wait`). In a move, `s.wait()` is one part of the move and
-   * takes no seconds. Outside a move (the card), it holds for `duration` seconds, 1 by
-   * default. `frozenFrame` has no effect: the updaters run on every frame. */
+  /** Holds the picture (Manim `self.wait`) for `duration` seconds, 1 by default. In a move, it is
+   * one part of the move, and `duration` is its Manim length. `frozenFrame` has no effect: the
+   * updaters run on every frame. */
   wait(duration?: number, _opts: { frozenFrame?: boolean } = {}): void {
     const at = this.#place();
     this.#part();

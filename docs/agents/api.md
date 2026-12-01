@@ -315,14 +315,14 @@ const typing = m.TypeWithCursor(m.Text("hello"), m.Rectangle({ width: 0.05, heig
 
 ## Run times
 
-In a chapter move, the timing after the note gives the length of the move: a share of its `say` (`` `25%` ``) or seconds (`` `3s` ``). Each play is one part of the move, and the parts share the length of the move. Refer to [How long a move takes](./chapters.md#how-long-a-move-takes). In a play of a move, the run times below are relative lengths: the play keeps their proportions, and stretches or shrinks them so that the longest fills the part. `s.play(…, { runTime })` and `s.wait(seconds)` in a move are errors. As Manim's `construct()`, the function of a move runs one time for each drawing. An updater with `dt` runs on the real clock in a move, unless it has `{ clock: "move" }`: refer to [Updaters in a move](./chapters.md#updaters-in-a-move). `preview` warns at a play that runs 3 times the run time of its animations, or more: give the move a smaller share, or, for a slow motion on purpose, give its animation that `runTime`.
+In a chapter move, the timing after the note gives the length of the move: a share of its `say` (`` `25%` ``) or seconds (`` `3s` ``). Write the function of the move as Manim code: the run times below are Manim seconds, and the engine multiplies all of them by one factor, so that the move has the length of its timing. Each `s.play`, `s.wait` and `s.fadeAll` is one part of the move, and the parts split its length in proportion to their Manim lengths (the run time of a play, the seconds of a wait, 1 for a fade), each at least 0.5 seconds. A `runTime` or the seconds of a wait make a part longer or shorter than the other parts, and do not change the length of the move. Refer to [How long a move takes](./chapters.md#how-long-a-move-takes). As Manim's `construct()`, the function of a move runs one time. An updater with `dt` runs on the real clock in a move, unless it has `{ clock: "move" }`: refer to [Updaters in a move](./chapters.md#updaters-in-a-move). `preview` warns at a move that runs 3 times its Manim length, or more: give the move a smaller share, or, for a slow motion on purpose, write its run times as in Manim.
 
-Outside a move (the card of a kit), run times are in seconds, as in Manim CE. The Manim parity tests run there.
+Outside a move (the card of a kit), run times are seconds, as in Manim CE. The Manim parity tests run there.
 
 - `runTime` is an option of each animation. An animation with no `runTime` has Manim's default: 1 second, except `Write` (1 second, or 2 seconds when the mobject has 15 or more parts with points), `DrawBorderThenFill` (2 seconds) and `Wiggle` (2 seconds).
-- `s.play(...animations, { runTime })` sets the run time of every animation of the play, also of the animations that have their own. Without it, the play ends when its longest animation ends. Only outside a move.
+- `s.play(...animations, { runTime })` sets the run time of every animation of the play, also of the animations that have their own. Without it, the play ends when its longest animation ends. It is a number above 0.
 - `s.play(...animations, { rateFunc, lagRatio })` sets the rate function and the lag ratio of every animation of the play, as in Manim. Also in a move.
-- `s.wait(seconds)` holds the picture (default 1 second). Only outside a move.
+- `s.wait(seconds)` holds the picture (default 1 second). In a move, the seconds are a number above 0.
 - `AnimationGroup` plays each animation for its own run time. The group is as long as its longest animation.
 - `LaggedStart(...animations, { lagRatio })` starts each animation when the one before it is `lagRatio` done (default 0.05). The group ends when its last animation ends.
 - `Succession` plays the animations one after another, each for its own run time. `m.Wait(runTime)` (default 1) is an animation that changes nothing: a pause in a `Succession`.
@@ -330,9 +330,11 @@ Outside a move (the card of a kit), run times are in seconds, as in Manim CE. Th
 
 ```ts
 const bars = [m.GrowFromEdge(a, m.DOWN, { runTime: 2 }), m.GrowFromEdge(b, m.DOWN, { runTime: 0.5 })];
-// The bar of `a` fills the part, the bar of `b` takes a quarter of it, and the label half of it.
+// 2 Manim seconds: the bar of `a` fills the part, the bar of `b` takes a quarter of it, and the label half of it.
 s.play(m.AnimationGroup(...bars), m.FadeIn(label));
-// The fade and the flash each take a quarter of the part, and the pause half of it.
+// 1 Manim second: half as long as the play before it.
+s.wait();
+// 2 Manim seconds: the fade and the flash each take a quarter of the part, and the pause half of it.
 s.play(m.Succession(m.FadeIn(c, { runTime: 0.5 }), m.Wait(1), m.Indicate(c, { runTime: 0.5 })));
 ```
 
@@ -450,8 +452,8 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 
 ## Differences from Manim CE
 
-- **Narration:** `defineChapter`, `paragraph`, `say` and `show` are new. `say` and `show` are tagged templates: ``say`text` ``, ``` show`note``25%`((s) => { … }) ```. There is no `construct` method: each move is a function of `s`, the scene (`m.Scene`), as `self` in Manim. The timing after the note gives the length of a move, a share of its `say` or seconds, and its plays share that time: a play in a move has no `runTime`. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
-- **`s.fadeAll({ keep })`** fades out everything except the docked heading and `keep`, in 0.5 seconds. It has no other option. Manim's `clear` removes it with no animation.
+- **Narration:** `defineChapter`, `paragraph`, `say` and `show` are new. `say` and `show` are tagged templates: ``say`text` ``, ``` show`note``25%`((s) => { … }) ```. There is no `construct` method: each move is a function of `s`, the scene (`m.Scene`), as `self` in Manim. The timing after the note gives the length of a move, a share of its `say` or seconds, and its parts split it in proportion to their Manim run times. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
+- **`s.fadeAll({ keep })`** fades out everything except the docked heading and `keep`, in 0.5 seconds outside a move. In a move, its Manim length is 1, as Manim's `self.play(*[FadeOut(mob) for mob in self.mobjects])`. It has no other option. Manim's `clear` removes it with no animation.
 - **Points** have two dimensions.
 - **Colours** are `"#RRGGBB"` strings: `m.BLUE` is `"#58C4DD"`, not a `ManimColor`. Every shape takes such a string. `m.ManimColor(value, alpha)` and `m.HSV` have Manim's methods (`darker`, `lighter`, `interpolate`, `toRgb`, …); `toHex()` gives the string for a shape. The colour functions (`interpolateColor`, `averageColor`, `colorGradient`, `invertColor`, `rgbToColor`, `rgbaToColor`, `randomColor`, `randomBrightColor`) give the string, not a `ManimColor`. A list `[r, g, b]` is from 0 to 1 when no number is above 1, else from 0 to 255: JavaScript has no separate integers, so `[1, 1, 1]` is white. `ManimColor.equals(other)` is Manim's `==`.
 - **Random colours** come from a seeded generator, not from Python's `random`. With no seed, the seed is 0, so each build of a video has the same colours.

@@ -144,9 +144,7 @@ impl GuestChapter for ChapterRes {
         anims: Vec<AnimationBorrow<'_>>,
         run_time: Option<f64>,
     ) -> Result<(), Diagnostic> {
-        let run_time = run_time
-            .map(|x| seconds("s.play", "runTime", x, f64::MIN_POSITIVE, "a number of seconds > 0"))
-            .transpose()?;
+        // The engine checks `run_time`, at the line of the call.
         let anims = take_all("s.play", &anims)?;
         self.row("play", |s| s.play(&place(&at), Play { anims, run_time }))
     }
@@ -180,9 +178,7 @@ impl GuestChapter for ChapterRes {
     }
 
     fn wait(&self, at: Location, duration: Option<f64>) -> Result<(), Diagnostic> {
-        let duration = duration
-            .map(|x| seconds("s.wait", "duration", x, 0.0, "a number of seconds >= 0"))
-            .transpose()?;
+        // The engine checks `duration`, at the line of the call.
         self.row("wait", |s| s.hold(&place(&at), duration))
     }
 
