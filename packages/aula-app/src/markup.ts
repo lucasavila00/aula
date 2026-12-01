@@ -1,7 +1,6 @@
-// The page's markup, the same in both builds. The sidebar has three parts: the videos (each one
+// The page's markup, the same in both builds. The sidebar has two parts: the videos (each one
 // time; a files module's question about a link goes above them), "Your own video" (the files
-// module's folder picker, the button that opens a project zip, and one short line), and the
-// settings. Then the player, the chapters, the status line and the settings dialog.
+// module's folder picker, the button that opens a project zip, and one short line). Then the player, the chapters, the status line and the settings dialog.
 
 export const MARKUP = `
     <nav>
@@ -18,9 +17,6 @@ export const MARKUP = `
         </div>
         <p class="note mx-5 mt-1 mb-3 text-sm text-[#6e6e73]">Make a .zip with <code>aula bundle</code>, or drop it on this page.</p>
       </section>
-      <div class="settings-bar px-2 py-2">
-        <button class="open-settings">Settings</button>
-      </div>
     </nav>
     <main data-build="idle" data-playback="idle">
       <div class="player">

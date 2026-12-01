@@ -200,22 +200,6 @@ test("a chapter with m.MathTex builds and plays in the page", async () => {
   await expect(page.locator(".stage svg path").first()).toBeAttached();
 });
 
-test("settings: the saved narrator, and reset to the build's default (WebGPU)", async () => {
-  await page.getByRole("button", { name: "Settings" }).click();
-  await expect(page.getByRole("radio", { name: "Server" })).toBeChecked();
-  await expect(page.getByRole("textbox", { name: "Server URL" })).toHaveValue(NARRATOR);
-  await page.getByRole("button", { name: "Reset to default" }).click();
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("aula.settings"))).toBeNull();
-  await page.getByRole("button", { name: "Settings" }).click();
-  await expect(page.getByRole("radio", { name: /WebGPU/ })).toBeChecked();
-  await page.getByRole("radio", { name: "Server" }).check();
-  await page.getByRole("textbox", { name: "Server URL" }).fill(NARRATOR);
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect
-    .poll(async () => JSON.parse((await page.evaluate(() => localStorage.getItem("aula.settings"))) ?? "null"))
-    .toEqual({ narrator: { kind: "server", url: NARRATOR } });
-});
-
 test("an edit in the folder: the page builds the changed chapter again", async () => {
   await page.locator("nav ul button", { hasText: first.title }).first().click();
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });

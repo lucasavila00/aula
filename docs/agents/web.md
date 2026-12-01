@@ -22,11 +22,10 @@ The command prints the address (`http://127.0.0.1:<port>/`). It listens only on 
 
 The page lists the projects that it finds by folder. In a project folder (it has `index.ts`, as a project zip has), it finds that one project. In a workspace, it finds each `projects/<name>/index.ts`. An open move (a `show` with no move function) holds the picture.
 
-The sidebar has three parts, in the same layout in both builds:
+The sidebar has two parts, in the same layout in both builds:
 
 1. **Videos**, at the top: each video one time. The selected video is highlighted. Its chapters show under the player.
 2. **Your own video**, at the bottom: **Open a folder** (the Pages build only) and **Open a .zip file**, with one short line about them.
-3. **Settings**, under them.
 
 One click builds and plays the video in the page:
 

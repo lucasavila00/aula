@@ -63,7 +63,7 @@ const holdHeavy = (): { locked: Promise<void>; release: () => Promise<void> } =>
   };
 };
 
-test("lists the workspace's projects, then the open action and the settings", async () => {
+test("lists the workspace's projects, then the open action", async () => {
   for (const example of EXAMPLES) {
     await expect(page.getByRole("list", { name: "Videos" }).getByRole("button", { name: example.title, exact: true })).toHaveCount(
       1,
@@ -130,13 +130,6 @@ test("a clean finish: the video plays to the end, with no build internals shown"
   await expect(page.locator("main")).not.toContainText(/Built|Narrating|\d+ chapters?\b|\d+ of \d+/i);
   await expect(page.locator(".statusbar")).toBeHidden();
   await expect(page.locator(".chapters button.pending")).toHaveCount(0);
-});
-
-test("settings: the default narrator is this server", async () => {
-  await page.getByRole("button", { name: "Settings" }).click();
-  await expect(page.getByRole("radio", { name: "Server" })).toBeChecked();
-  await expect(page.getByRole("textbox", { name: "Server URL" })).toHaveValue(new URL(page.url()).origin);
-  await page.getByRole("button", { name: "Cancel" }).click();
 });
 
 // The chapter of the first example's chapter 1, and the kit's palette (a linked workspace package).

@@ -35,7 +35,8 @@ export function wireSettings(
     sync();
   };
   for (const radio of radios) radio.addEventListener("change", sync);
-  find(document, "button.open-settings", HTMLButtonElement).addEventListener("click", () => {
+  // The sidebar has no button that opens the dialog (#225 removes the dialog).
+  document.querySelector("button.open-settings")?.addEventListener("click", () => {
     show(current().narrator);
     dialog.showModal();
   });
