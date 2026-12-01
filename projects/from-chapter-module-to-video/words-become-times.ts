@@ -259,7 +259,7 @@ export default defineChapter({
         (s) => {
           highlight = m.SurroundingRectangle(inferLines, { buff: 0.08 }).setStroke(CODE, { width: 3 });
           const b = box("web app", HOST, { width: 2.2, height: highlight.height });
-          b.group.moveTo([panel.right() + 0.3 + 1.1, 0]);
+          b.group.moveTo([panel.right() + 0.2 + 1.1, 0]);
           b.group.shift([0, highlight.getCenter()[1] - b.frame.getCenter()[1]]);
           const own = m
             .RoundedRectangle({ width: 1.6, height: highlight.height - 0.3, cornerRadius: 0.06 })
@@ -391,7 +391,7 @@ export default defineChapter({
         },
       ),
       say`Change one word, and the hash of that paragraph changes. Only that paragraph is narrated again.`,
-      show`the text block of the spoken paragraph comes back to its slot on the time line, and its words line gets longer; a new hash grows from it into a new browser folder beside the old one, and new audio fills the new folder; the old folder and the other cues do not change`(
+      show`the text block of the spoken paragraph comes back to its slot on the time line, and its words line gets longer; a new hash grows from it into a new browser folder beside the old one, then new, longer audio grows from it into the new folder; the old folder and the other cues do not change`(
         (s) => {
           const x0 = SPREAD[SPOKEN] ?? 0;
           const edited = cueBlock(x0, x0 + (CUES[SPOKEN] ?? 0));
@@ -409,8 +409,12 @@ export default defineChapter({
           const newName = hashName.copy().nextTo(newHash, m.LEFT, { buff: 0.2 });
           s.play(m.FadeIn(fresh.group), { runTime: 0.5 });
           s.play(m.ReplacementTransform(edited.copy(), newHash), m.FadeIn(newName), { runTime: 1.0 });
-          const audio = stored.copy();
-          s.play(audio.animate.moveTo(m.add(fresh.frame.getCenter(), [0, 0.2])), { runTime: 1.0 });
+          // The new narration of the changed paragraph: longer, like its text.
+          const audio = stored
+            .copy()
+            .stretch(1.06, 0)
+            .moveTo(m.add(fresh.frame.getCenter(), [0, 0.2]));
+          s.play(m.ReplacementTransform(edited.copy(), audio), { runTime: 1.0 });
         },
       ),
     ];
