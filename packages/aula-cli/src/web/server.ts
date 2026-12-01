@@ -7,7 +7,7 @@
 // - `GET /files/<path>`: a file of the workspace, by its path from the workspace root. Paths
 //   with a part that starts with `.` are refused.
 // - `GET /folders/<path>`: the names of a workspace folder's subfolders (`Folders`, JSON).
-// - `GET /changes`: server-sent events, one `ChangeEvent` (JSON) each time files that the page
+// - `GET /changes`: server-sent events, one `changed` event each time files that the page
 //   read change. The server watches the folders of the files it served, and waits until no file
 //   changed for 0.1 seconds (reload.ts).
 // - `POST /speak`: the narration API. The body is a `SpeakRequest` (JSON: `text`, `speed`); the
@@ -19,7 +19,7 @@
 
 import { once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { dirname, join, relative } from "node:path";
+import { dirname, join } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 import { AulaError } from "@beff/aula/errors";
@@ -36,7 +36,7 @@ import { Parsers } from "../parsers.ts";
 import { exists, type Workspace } from "../project.ts";
 import { asset } from "./page.ts";
 import { watcher } from "./reload.ts";
-import type { ChangeEvent, Folders, SpeakAnswer } from "./types.ts";
+import type { Folders, SpeakAnswer } from "./types.ts";
 
 type WebCapabilities = Capabilities<
   ClockCapability | FsCapability | KokoroCapability | LocksCapability | LogCapability | WatchCapability
@@ -51,16 +51,11 @@ interface Changes {
   close(): void;
 }
 
-function changes(capabilities: Capabilities<ClockCapability | WatchCapability>, root: string): Changes {
+function changes(capabilities: Capabilities<ClockCapability | WatchCapability>): Changes {
   const streams = new Set<ServerResponse>();
   const folders = new Set<string>();
-  const files = watcher(capabilities, (changed) => {
-    const event: ChangeEvent = {
-      type: "changed",
-      paths: changed === null ? null : changed.map((file) => relative(root, file)),
-    };
-    for (const response of streams) response.write(`data: ${JSON.stringify(event)}\n\n`);
-    return Promise.resolve();
+  const files = watcher(capabilities, () => {
+    for (const response of streams) response.write("data: changed\n\n");
   });
   return {
     served: (file) => {
@@ -101,7 +96,7 @@ export async function serve(
   options: { workspace: Workspace; port: number; stop: AbortSignal },
 ): Promise<void> {
   const narration = narrator(capabilities);
-  const watching = changes(capabilities, options.workspace.root);
+  const watching = changes(capabilities);
   const server = createServer((request, response) => {
     answer(capabilities, options.workspace, narration, watching, request, response).catch((error: unknown) => {
       const fix = error instanceof AulaError && error.hint !== undefined ? `: ${error.hint}` : "";
@@ -127,17 +122,13 @@ export async function serve(
 
 /** The narration: Kokoro in this process, loaded on the first request; one text at a time,
  * each under the heavy lock, so other heavy jobs can run between two texts. */
-function narrator(capabilities: Capabilities<KokoroCapability | LocksCapability | LogCapability>): {
+function narrator(capabilities: Capabilities<KokoroCapability | LocksCapability>): {
   speak(text: string, speed: number): Promise<SpeakAnswer>;
 } {
   // The turn of the text that speaks last: it resolves when that text is done, said or failed.
   let turn: Promise<void> = Promise.resolve();
   const speak = async (text: string, speed: number): Promise<SpeakAnswer> => {
-    const release = await capabilities.locks.heavy({
-      onWait: () => {
-        capabilities.log.out("aula web: waiting for lock 'heavy'");
-      },
-    });
+    const release = await capabilities.locks.heavy();
     try {
       const spoken = await capabilities.kokoro.speak(text, speed);
       const bytes = new Uint8Array(spoken.samples.buffer, spoken.samples.byteOffset, spoken.samples.byteLength);

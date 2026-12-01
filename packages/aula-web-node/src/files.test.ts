@@ -21,7 +21,7 @@ const server = (files: Record<string, string>, folders: Record<string, string[]>
 describe("the Node build's files", () => {
   test("reads files and lists folders over the server's routes", async () => {
     const { asked, fetch } = server({ "a b/c.ts": "x" }, { packages: ["kit"] });
-    const sent: ((data: string) => void)[] = [];
+    const sent: (() => void)[] = [];
     const files = httpFiles(fetch, (url, message) => {
       expect(url).toBe("/changes");
       sent.push(message);
@@ -31,12 +31,14 @@ describe("the Node build's files", () => {
     expect(await files?.list("packages")).toEqual(["kit"]);
     expect(await files?.list("nothing")).toEqual([]);
     expect(asked[0]).toBe("/files/a%20b/c.ts");
-    const changes: (readonly string[] | null)[] = [];
-    files?.watch((paths) => changes.push(paths));
+    let changes = 0;
+    files?.watch(() => {
+      changes++;
+    });
     for (const send of sent) {
-      send(JSON.stringify({ type: "changed", paths: ["a b/c.ts"] }));
-      send(JSON.stringify({ type: "changed", paths: null }));
+      send();
+      send();
     }
-    expect(changes).toEqual([["a b/c.ts"], null]);
+    expect(changes).toBe(2);
   });
 });

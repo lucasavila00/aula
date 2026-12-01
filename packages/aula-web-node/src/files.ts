@@ -2,13 +2,13 @@
 // (`GET /files/<path>`, `GET /folders/<path>`) and its change events (`GET /changes`, server-sent
 // events). It has no controls: the server's workspace is the one.
 
-import type { ChangeEvent, FilesLike, FilesModule, Folders } from "aula-app";
+import type { FilesLike, FilesModule, Folders } from "aula-app";
 
 /** The part of `fetch` this module uses. */
 export type Get = (url: string) => Promise<Response>;
 
-/** Opens a server-sent event stream: calls `message` with each event's data. */
-export type Events = (url: string, message: (data: string) => void) => void;
+/** Opens a server-sent event stream: calls `message` at each event. */
+export type Events = (url: string, message: () => void) => void;
 
 const encode = (path: string): string => path.split("/").map(encodeURIComponent).join("/");
 
@@ -29,10 +29,7 @@ export function httpFiles(fetch: Get, events: Events): FilesModule {
       return listing.folders;
     },
     watch: (changed) => {
-      events("/changes", (data) => {
-        const event: ChangeEvent = JSON.parse(data);
-        changed(event.paths);
-      });
+      events("/changes", changed);
     },
   };
   return { files: () => files };
