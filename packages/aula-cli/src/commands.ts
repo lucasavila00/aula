@@ -125,7 +125,8 @@ async function drawChapter(
   // The Lottie file is always at the Lottie rate; `options.fps` is the video's.
   const built = await capabilities.runner.buildChapter(project, index, narration.json, {
     fps: LOTTIE_FPS,
-    lint: false,
+    // `check` writes no video: the engine skips the frames and gives the same findings.
+    lint: options === null,
     lottiePath: options === null ? null : options.lottie,
   });
   const findings = await withSources(capabilities, workspace.root, built.diagnostics);
