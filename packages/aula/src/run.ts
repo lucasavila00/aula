@@ -243,12 +243,18 @@ export function readChapter(
 
 /** How aula draws a chapter against a narration. */
 export interface RenderOptions extends ReadOptions {
-  /** The narration meta (JSON text). Only this chapter must be narrated. */
+  /** The narration meta (JSON text). Only this chapter must be narrated; with `partial`, only
+   * its first cues. */
   metaJson: string;
   /** Frames per second (default 15, the Lottie rate). */
   fps?: number | undefined;
   /** Run every check and draw no frames. */
   lint?: boolean | undefined;
+  /** Accept a narration of the first cues of the chapter only, from its heading to all its
+   * paragraphs: the chapter is drawn up to the narrated end, with no overrun check and no
+   * paragraph checks. Only the web app sets it, to play a chapter while it is narrated.
+   * Without it, a narration with fewer cues than the chapter's text is an error. */
+  partial?: boolean | undefined;
 }
 
 /** Draws chapter `index` (0 is the title card) of `project`: its Lottie, its length in frames
@@ -264,6 +270,7 @@ export function renderChapter(
     name: chapterNames(project)[index] ?? "",
     fps: options.fps ?? FPS,
     lint: options.lint ?? false,
+    partial: options.partial ?? false,
   };
   if (index === 0) return attempt("", host, () => drawTitle(options.theme, drawing));
   const chapter = chapterOf(project, index);
@@ -273,8 +280,8 @@ export function renderChapter(
   return attempt(file, host, () => drawRows(chapter, options.theme, slot, drawing));
 }
 
-/** The narration meta of chapter `index` narrated alone (its cues, audio samples counted from
- * its start, and its one entry in `chapters`), placed among `total` chapters for the render
+/** The narration meta of chapter `index` narrated alone (its cues, or its first cues for a
+ * partial render, audio samples counted from its start, and its one entry in `chapters`), placed among `total` chapters for the render
  * pass, so the chapter knows its "n / total": the chapters before it start at cue 0, the ones
  * after it at its last cue. */
 export function chapterMeta<M extends { cues: readonly unknown[]; chapters: readonly object[] }>(

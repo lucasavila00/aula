@@ -7,8 +7,8 @@
   ],
   "workspaces": {
     ".": {
-      // The "aula.theme" field of package.json names it; the CLI resolves it at run time.
-      "ignoreDependencies": ["example-kit"]
+      // The "aula.entry" field of package.json names videos.ts; scripts/test.ts runs the sources check by its path.
+      "entry": ["videos.ts", "scripts/check-sources.ts"]
     },
     "packages/aula": {
       // The generated engine component imports it for the WIT interface `aula:engine/host`.
@@ -17,6 +17,10 @@
     "packages/aula-app": {
       // Vite aliases `node:util` to it in the browser: @beff/aula imports `getCallSites`.
       "entry": ["src/build/callsites.ts"],
+      // The generated Beff validators (generated/, ignored by Git) import it.
+      "ignoreDependencies": ["@beff/client"]
+    },
+    "packages/aula-web-pages": {
       // The generated Beff validators (generated/, ignored by Git) import it.
       "ignoreDependencies": ["@beff/client"]
     },

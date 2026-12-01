@@ -82,6 +82,9 @@ name = "aula-render"
 version = "0.1.0"
 dependencies = [
  "aula-core",
+ "aula-engine",
+ "aula-lottie",
+ "serde_json",
  "velato",
  "vello_cpu",
  "wit-bindgen",

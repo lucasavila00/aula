@@ -1,7 +1,7 @@
 {
   "name": "web-tests",
   "private": true,
-  "description": "Playwright tests of the aula web player, against the examples.",
+  "description": "Playwright tests of the aula web player, against this repository's videos and examples.",
   "type": "module",
   "scripts": {
     "test": "pnpm --filter aula-web-node --filter aula-web-pages build && playwright test",
