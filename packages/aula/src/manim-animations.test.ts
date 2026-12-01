@@ -30,11 +30,11 @@ function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] 
       }),
     ],
   });
-  const project = defineProject({ title: "Moves", chapters: [chapter] });
-  const read = readChapter(project, 1, { theme });
+  const project = defineProject({ title: "Moves", theme, chapters: [chapter] });
+  const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
   const metaJson = estimateNarration(project.title, [read.value]);
-  const drawn = renderChapter(project, 1, { theme, metaJson, fps: 4 });
+  const drawn = renderChapter(project, 1, { metaJson, fps: 4 });
   expect(drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message)).toEqual([]);
   return lines;
 }
