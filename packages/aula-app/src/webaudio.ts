@@ -15,6 +15,13 @@ import type { AudioLike } from "./capabilities.ts";
 /** The time constant of a change of the output level, in seconds. */
 const SMOOTH = 0.01;
 
+/** Seconds after the clock that the audio thread can still take an event: `currentTime` is the
+ * start of the block that it renders, and a block is 128 samples (3 ms at 44.1 kHz). */
+const MARGIN = 0.01;
+
+/** The first audio time at which an event of the page still takes effect on time. */
+const soon = (context: BaseAudioContext): number => context.currentTime + MARGIN;
+
 /** The next `statechange` of `context`. */
 const changed = (context: AudioContext): Promise<"changed"> =>
   new Promise((resolve) => {
@@ -88,7 +95,11 @@ export function webAudio(create: () => AudioContext): AudioLike {
       buffer.copyToChannel(samples, 0);
       return {
         duration: buffer.duration,
-        start: (when, offset, fade) => {
+        start: (asked, offset, fade) => {
+          // A time that the audio thread passed already (the page's thread was late): an event
+          // in the past takes effect at once, so the level would jump. The voice starts a little
+          // later, at the same place of the sound, and still rises.
+          const when = Math.max(asked, soon(context));
           const source = context.createBufferSource();
           source.buffer = buffer;
           // Each voice has its own level: it rises at the start and falls before the stop.
@@ -96,7 +107,7 @@ export function webAudio(create: () => AudioContext): AudioLike {
           voice.gain.setValueAtTime(0, when);
           voice.gain.linearRampToValueAtTime(1, when + fade);
           source.connect(voice).connect(gain);
-          source.start(when, offset);
+          source.start(when, offset + (when - asked));
           let stopped = false;
           return {
             stop: (at, out) => {
@@ -108,8 +119,9 @@ export function webAudio(create: () => AudioContext): AudioLike {
                 return;
               }
               // After the rise: the fall starts from the full level, with no other event after
-              // it, so no event needs to be cancelled.
-              const from = Math.max(at, when + fade);
+              // it, so no event needs to be cancelled. Not in the past: the level would drop at
+              // once.
+              const from = Math.max(at, when + fade, soon(context));
               voice.gain.setValueAtTime(1, from);
               voice.gain.linearRampToValueAtTime(0, from + out);
               source.stop(from + out);

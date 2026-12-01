@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 // The sound of the page has no clicks (#393). A click is a step in the waveform: a sound that
 // starts or stops at full level in the middle of its wave. The fake narrator speaks each cue as a
 // smooth tone (a sine wave that rises and falls at its ends), so the samples of the narration
-// have no step. The test records what the page plays (a tap before the output of the page's
+// have no step. The test records what the page plays (an audio worklet before the output of the page's
 // audio context) while the page plays a video, its cues arrive, it pauses, plays again and jumps
 // to other chapters. Then it looks for the largest step between two samples: it must be no larger
 // than the steps of the tone itself.
@@ -11,6 +11,8 @@ declare global {
   interface Window {
     /** The samples that the page played, in blocks, each with its audio time. */
     played: { time: number; samples: Float32Array }[];
+    /** The clock of the page's audio context, in seconds. */
+    audioClock(): number;
     /** The sample rate of the page's audio context. */
     playedRate: number;
   }
@@ -72,22 +74,45 @@ test("the sound has no step when it starts, stops, grows and jumps to another ch
             : Reflect.construct(real, args),
       }),
     });
+    // An audio worklet on the audio thread: it gets each block of 128 samples that the graph
+    // renders, with its frame, and posts them in batches. (A script processor runs on the page's
+    // thread, and a slow machine skips some of its blocks.)
+    const TAP = `registerProcessor("tap", class extends AudioWorkletProcessor {
+      constructor() { super(); this.batch = []; this.start = 0; }
+      process(inputs) {
+        if (this.batch.length === 0) this.start = currentFrame;
+        const channel = inputs[0]?.[0];
+        this.batch.push(channel ? channel.slice() : new Float32Array(128));
+        if (this.batch.length === 64) {
+          const samples = new Float32Array(this.batch.length * 128);
+          this.batch.forEach((block, i) => samples.set(block, i * 128));
+          this.port.postMessage({ frame: this.start, samples }, [samples.buffer]);
+          this.batch = [];
+        }
+        return true;
+      }
+    });`;
+    const module = URL.createObjectURL(new Blob([TAP], { type: "text/javascript" }));
     // The page's audio context, with a tap before its output: the page connects to `destination`,
-    // and the tap records each block of samples.
+    // and the tap records what it plays.
     class Recorded extends AudioContext {
       tap: GainNode;
       constructor(options?: AudioContextOptions) {
         super(options);
         window.playedRate = this.sampleRate;
+        window.audioClock = () => this.currentTime;
         this.tap = this.createGain();
         this.tap.connect(super.destination);
-        // oxlint-disable-next-line typescript/no-deprecated -- the simplest tap: Chromium runs it
-        const recorder = this.createScriptProcessor(4096, 1, 1);
-        recorder.addEventListener("audioprocess", (event) => {
-          window.played.push({ time: event.playbackTime, samples: event.inputBuffer.getChannelData(0).slice() });
+        const rate = this.sampleRate;
+        void this.audioWorklet.addModule(module).then(() => {
+          const recorder = new AudioWorkletNode(this, "tap");
+          recorder.port.addEventListener("message", (event: MessageEvent<{ frame: number; samples: Float32Array }>) => {
+            window.played.push({ time: event.data.frame / rate, samples: event.data.samples });
+          });
+          recorder.port.start();
+          this.tap.connect(recorder);
+          recorder.connect(super.destination);
         });
-        this.tap.connect(recorder);
-        recorder.connect(super.destination);
       }
       override get destination(): AudioDestinationNode {
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page only connects to it
@@ -97,26 +122,37 @@ test("the sound has no step when it starts, stops, grows and jumps to another ch
     Object.defineProperty(window, "AudioContext", { value: Recorded });
   }, TONE);
   await page.goto("/");
+  /** Each case of the test, from the audio time of its start. */
+  const cases: { name: string; at: number }[] = [];
+  const mark = async (name: string): Promise<void> => {
+    cases.push({ name, at: await page.evaluate(() => window.audioClock()) });
+  };
   await page.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO }).click();
   const main = page.locator("main");
   const play = main.locator("button.play");
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   // Into chapter 1 while its cues arrive: the sound grows.
+  await mark("start and growth");
   await page.waitForTimeout(10_000);
   // A pause in the middle of a word, and play again.
+  await mark("pause");
   await play.click();
   await expect(main).toHaveAttribute("data-playback", "paused");
   await page.waitForTimeout(500);
+  await mark("play again");
   await play.click();
   await expect(main).toHaveAttribute("data-playback", "playing");
   await page.waitForTimeout(3_000);
   // Jumps to other chapters while words play.
   for (const index of [3, 2]) {
+    await mark(`jump to chapter ${String(index)}`);
     await main.locator(".chapters button").nth(index).click();
     await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
     await page.waitForTimeout(6_000);
   }
+  await mark("final pause");
   await play.click();
+  await page.waitForTimeout(500);
   const { steps, gaps, loud } = await page.evaluate(() => {
     const rate = window.playedRate;
     let previous: number | null = null;
@@ -126,7 +162,7 @@ test("the sound has no step when it starts, stops, grows and jumps to another ch
     let loudest = 0;
     const found: { at: number; step: number }[] = [];
     for (const { time, samples } of window.played) {
-      // A slow machine can skip a block of the tap: the test does not compare the samples on
+      // A block that the tap did not get: the test does not compare the samples on
       // both sides of the hole. That is a hole in the recording, not in the page's sound.
       if (next !== null && Math.abs(time - next) > 0.5 / rate) {
         missing++;
@@ -142,7 +178,10 @@ test("the sound has no step when it starts, stops, grows and jumps to another ch
     }
     return { steps: found, gaps: missing, loud: loudest };
   });
-  const summary = `${String(steps.length)} steps larger than 0.05 in the sound (largest ${Math.max(0, ...steps.map((s) => s.step)).toFixed(3)}) at seconds ${steps.map((s) => s.at.toFixed(2)).join(", ")}; ${String(gaps)} holes in the recording`;
+  /** The case at audio time `at`: the last one that started before it. */
+  const caseAt = (at: number): string => cases.findLast((c) => c.at <= at)?.name ?? "before the first case";
+  const where = steps.map((s) => `${s.at.toFixed(3)} s (${caseAt(s.at)}, ${s.step.toFixed(3)})`).join(", ");
+  const summary = `${String(steps.length)} steps larger than 0.05 in the sound: ${where}; cases at ${cases.map((c) => `${c.name} ${c.at.toFixed(2)} s`).join(", ")}; ${String(gaps)} holes in the recording`;
   console.log(summary);
   test.info().annotations.push({ type: "clicks", description: summary });
   // The tone played: the test heard the sound.
