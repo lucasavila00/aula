@@ -1,6 +1,6 @@
 // The Pages build's files module. The page opens three kinds of input, and the app builds each
 // in the same way, from a tree of files:
-// - An example: a project zip that ships with the build (examples.ts).
+// - A video of this repository: a project zip that ships with the build (videos.ts).
 // - A zip at a link, `?src=<url>`: the page shows the host and opens the zip after one click,
 //   because the zip's code runs in this page.
 // - A workspace folder on the viewer's computer, opened with the File System Access API. Its
@@ -9,7 +9,7 @@
 // A zip that the viewer drops or opens is the app's own control (aula-app).
 
 import type { FilesLike, FilesModule } from "aula-app";
-import { EXAMPLES, exampleZip } from "./examples.ts";
+import { type VideoList, VIDEO_LIST, videoZip } from "./videos.ts";
 import { folderTree } from "./folder-tree.ts";
 
 /** The browser's folder access and downloads, from the entry file. */
@@ -33,7 +33,7 @@ export interface PageAccess {
 const BIG_BUTTON = "w-full rounded-xl bg-[#0b57d0] px-4 py-3 text-base font-semibold text-white hover:bg-[#0842a0]";
 const NOTE = "mx-1 my-2 text-sm text-[#6e6e73]";
 
-/** The files of the folder the viewer opens; the examples and the zip of `?src=` open through
+/** The files of the folder the viewer opens; the videos and the zip of `?src=` open through
  * the app's `open`. */
 export function pageFiles(access: PageAccess): FilesModule {
   let files: FilesLike | null = null;
@@ -72,17 +72,22 @@ export function pageFiles(access: PageAccess): FilesModule {
         box.append(question, confirm);
       }
 
-      const examples = element("div", "examples mb-3", "");
-      examples.setAttribute("role", "group");
-      examples.setAttribute("aria-label", "Examples");
-      examples.append(element("p", NOTE, "Examples. Each plays in this browser."));
-      for (const { slug, title } of EXAMPLES) {
-        const example = element("button", "", title);
-        example.addEventListener("click", () => {
-          void openZip(exampleZip(slug));
-        });
-        examples.append(example);
-      }
+      const videos = element("div", "videos mb-3", "");
+      videos.setAttribute("role", "group");
+      videos.setAttribute("aria-label", "Videos");
+      videos.append(element("p", NOTE, "Videos. Each plays in this browser."));
+      const listVideos = async (): Promise<void> => {
+        const text = new TextDecoder().decode(await access.download(VIDEO_LIST));
+        const list: VideoList = JSON.parse(text);
+        for (const { slug, title } of list.videos) {
+          const video = element("button", "", title);
+          video.addEventListener("click", () => {
+            void openZip(videoZip(slug));
+          });
+          videos.append(video);
+        }
+      };
+      void listVideos();
 
       const button = element("button", `open ${BIG_BUTTON}`, "Open your own folder");
       const about = element(
@@ -90,7 +95,7 @@ export function pageFiles(access: PageAccess): FilesModule {
         NOTE,
         "Open your own aula workspace to build and play its videos here. Opening a folder needs Chrome or Edge.",
       );
-      box.append(examples, button, about);
+      box.append(videos, button, about);
       const open = async (folder: FileSystemDirectoryHandle): Promise<void> => {
         files = folderTree(folder, (callback, ms) => {
           access.every(callback, ms);
