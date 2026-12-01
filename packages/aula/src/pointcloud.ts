@@ -71,9 +71,9 @@ function sameRgba(a: Rgba, b: Rgba): boolean {
 }
 
 function lerpRgba(a: Rgba, b: Rgba, t: number): Rgba {
-  return [0, 1, 2, 3].map((i) => (a[i] ?? 0) + ((b[i] ?? 0) - (a[i] ?? 0)) * t) as Rgba;
+  const at = (i: 0 | 1 | 2 | 3): number => a[i] + (b[i] - a[i]) * t;
+  return [at(0), at(1), at(2), at(3)];
 }
-
 
 /** NumPy's `arange(start, stop, step)`. */
 function arange(start: number, stop: number, step: number): number[] {
@@ -89,12 +89,13 @@ export class PMobjectMobject extends Mobject {
   color: Color = WHITE;
 
   override copy(): PMobjectMobject {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- every subclass takes one handle
-    const make = this.constructor as new (h: RawMobject) => PMobjectMobject;
-    const c = new make(raw(this).copy());
-    c.#strokeWidth = this.#strokeWidth;
-    c.color = this.color;
-    return c;
+    return this.copyCloud(new PMobjectMobject(raw(this).copy()));
+  }
+  /** Gives `to`, a copy of the node, the settings of this cloud. */
+  protected copyCloud<T extends PMobjectMobject>(to: T): T {
+    to.#strokeWidth = this.#strokeWidth;
+    to.color = this.color;
+    return to;
   }
 
   /** The own points, in order. */
@@ -147,14 +148,20 @@ export class PMobjectMobject extends Mobject {
       wrong("addPoints", "points and rgbas must have the same length");
     }
     const rgba = colorToRgba(color ?? this.color, alpha);
-    const added = rgbas === undefined ? points.map(() => rgba) : rgbas.map((c) => [c[0] ?? 0, c[1] ?? 0, c[2] ?? 0, c[3] ?? 1] as Rgba);
+    const added =
+      rgbas === undefined
+        ? points.map(() => rgba)
+        : rgbas.map((c) => [c[0] ?? 0, c[1] ?? 0, c[2] ?? 0, c[3] ?? 1] as Rgba);
     return this.#draw([...this.#points(), ...points], [...this.#rgbas(), ...added]);
   }
   /** Gives every point `color` (Manim `set_color`); with `family` (true) also the sub-clouds. */
   override setColor(color: ParsableManimColor = PURE_YELLOW, family = true): this {
     const rgba = colorToRgba(color);
     for (const cloud of family ? clouds(this) : [this]) {
-      cloud.#draw(cloud.#points(), cloud.#points().map(() => rgba));
+      cloud.#draw(
+        cloud.#points(),
+        cloud.#points().map(() => rgba),
+      );
       cloud.color = rgbaToColor(rgba);
     }
     return this;
@@ -247,7 +254,7 @@ export class PMobjectMobject extends Mobject {
       this.#points(),
       this.#rgbas().map((c) => lerpRgba(c, target, alpha)),
     );
-    for (const sub of this.submobjects) if (sub instanceof PMobjectMobject) sub.fadeTo(color, alpha, family);
+    for (const child of this.submobjects) if (child instanceof PMobjectMobject) child.fadeTo(color, alpha, family);
     return this;
   }
   /** The colours of the points of the cloud and its sub-clouds (Manim `get_all_rgbas`). */
@@ -314,7 +321,6 @@ export class PMobjectMobject extends Mobject {
     const [lo, hi] = [Math.floor(a * points.length), Math.floor(b * points.length)];
     return this.#draw(points.slice(lo, hi), rgbas.slice(lo, hi));
   }
-
 }
 
 /** The cloud and every cloud inside it. */
@@ -330,16 +336,15 @@ export interface PMobjectOptions {
   color?: ParsableManimColor;
 }
 
-function cloud<T extends PMobjectMobject>(make: (h: RawMobject) => T, opts: PMobjectOptions, width: number): T {
+function makeCloud<T extends PMobjectMobject>(make: (h: RawMobject) => T, opts: PMobjectOptions, width: number): T {
   const c = make(engine.vGroup([]));
   c.color = opts.color === undefined ? WHITE : rgbaToColor(colorToRgba(opts.color));
   return c.setStrokeWidth(opts.strokeWidth ?? width, false);
 }
 
-
 /** An empty point cloud (Manim `PMobject`): add points with `addPoints`. */
 export function PMobject(opts: PMobjectOptions = {}): PMobjectMobject {
-  return cloud((h) => new PMobjectMobject(h), opts, 4);
+  return makeCloud((h) => new PMobjectMobject(h), opts, 4);
 }
 
 /** A point cloud of lines (Manim `Mobject1D`): `addLine` puts `density` points on each unit. */
@@ -349,9 +354,7 @@ export class Mobject1DMobject extends PMobjectMobject {
     return 1 / this.density;
   }
   override copy(): Mobject1DMobject {
-    const c = super.copy();
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- super.copy makes the same class
-    const d = c as Mobject1DMobject;
+    const d = this.copyCloud(new Mobject1DMobject(raw(this).copy()));
     d.density = this.density;
     return d;
   }
@@ -369,7 +372,7 @@ export class Mobject1DMobject extends PMobjectMobject {
 /** `Mobject1D({ density })` (Manim; default density 10). */
 export function Mobject1D(opts: PMobjectOptions & { density?: number } = {}): Mobject1DMobject {
   const { density = 10, ...rest } = opts;
-  const c = cloud((h) => new Mobject1DMobject(h), rest, 4);
+  const c = makeCloud((h) => new Mobject1DMobject(h), rest, 4);
   c.density = density;
   return c;
 }
@@ -377,6 +380,11 @@ export function Mobject1D(opts: PMobjectOptions & { density?: number } = {}): Mo
 /** A point cloud of areas (Manim `Mobject2D`). */
 export class Mobject2DMobject extends PMobjectMobject {
   density = 25;
+  override copy(): Mobject2DMobject {
+    const d = this.copyCloud(new Mobject2DMobject(raw(this).copy()));
+    d.density = this.density;
+    return d;
+  }
   get epsilon(): number {
     return 1 / this.density;
   }
@@ -385,7 +393,7 @@ export class Mobject2DMobject extends PMobjectMobject {
 /** `Mobject2D({ density })` (Manim; default density 25). */
 export function Mobject2D(opts: PMobjectOptions & { density?: number } = {}): Mobject2DMobject {
   const { density = 25, ...rest } = opts;
-  const c = cloud((h) => new Mobject2DMobject(h), rest, 4);
+  const c = makeCloud((h) => new Mobject2DMobject(h), rest, 4);
   c.density = density;
   return c;
 }
@@ -397,7 +405,7 @@ export function PGroup(...args: (PMobjectMobject | PMobjectOptions)[]): PMobject
   for (const p of pmobs) {
     if (!(p instanceof PMobjectMobject)) wrong("PGroup", "all submobjects must be point clouds (PMobject)");
   }
-  return cloud((h) => new PMobjectMobject(h), opts, 4).add(...pmobs);
+  return makeCloud((h) => new PMobjectMobject(h), opts, 4).add(...pmobs);
 }
 
 /** A disc of points (Manim `PointCloudDot`): rings every `1 / density` up to `radius`. */
@@ -405,9 +413,8 @@ export class PointCloudDotMobject extends Mobject1DMobject {
   radius = 2;
   #center: Point = ORIGIN;
   override copy(): PointCloudDotMobject {
-    const c = super.copy();
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- super.copy makes the same class
-    const d = c as PointCloudDotMobject;
+    const d = this.copyCloud(new PointCloudDotMobject(raw(this).copy()));
+    d.density = this.density;
     d.radius = this.radius;
     d.#center = this.#center;
     return d;
@@ -442,7 +449,7 @@ export function PointCloudDot(
   opts: PMobjectOptions & { center?: Point; radius?: number; density?: number } = {},
 ): PointCloudDotMobject {
   const { center = ORIGIN, radius = 2, density = 10, color = PURE_YELLOW, strokeWidth = 2 } = opts;
-  const c = cloud((h) => new PointCloudDotMobject(h), { color, strokeWidth }, 2);
+  const c = makeCloud((h) => new PointCloudDotMobject(h), { color, strokeWidth }, 2);
   c.density = density;
   c.radius = radius;
   return c.initPoints().shift(center);
@@ -452,9 +459,7 @@ export function PointCloudDot(
 export class PointMobject extends PMobjectMobject {
   location: Point = ORIGIN;
   override copy(): PointMobject {
-    const c = super.copy();
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- super.copy makes the same class
-    const d = c as PointMobject;
+    const d = this.copyCloud(new PointMobject(raw(this).copy()));
     d.location = this.location;
     return d;
   }
@@ -472,7 +477,7 @@ export class PointMobject extends PMobjectMobject {
 /** `Point(location, { color })` (Manim; defaults `ORIGIN` and `BLACK`). */
 export function Point(location: Point = ORIGIN, opts: PMobjectOptions = {}): PointMobject {
   const { color = BLACK, ...rest } = opts;
-  const p = cloud((h) => new PointMobject(h), { color, ...rest }, 4);
+  const p = makeCloud((h) => new PointMobject(h), { color, ...rest }, 4);
   p.location = location;
   return p.initPoints();
 }

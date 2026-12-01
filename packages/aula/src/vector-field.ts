@@ -28,7 +28,6 @@ import { BLUE_E, GREEN, RED } from "./colors-palette.ts";
 import { type ParsableManimColor, colorToRgb, colorToRgba, interpolateColor, rgbToColor } from "./colors.ts";
 import { partialPoints } from "./curves.ts";
 import { engine } from "./generated/aula.js";
-import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";
 import { type ArrowSettings, Vector } from "./geometry.ts";
 import { YELLOW } from "./engine.ts";
 import { sigmoid } from "./utils.ts";
@@ -95,15 +94,22 @@ export class VectorFieldMobject extends Mobject {
     return this.#c.single !== undefined;
   }
   override copy(): VectorFieldMobject {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- every subclass takes one handle
-    const make = this.constructor as new (h: RawMobject) => VectorFieldMobject;
-    const c = new make(raw(this).copy());
-    c.#c = this.#c;
-    return c;
+    return this.copyField(new VectorFieldMobject(raw(this).copy()));
+  }
+  /** Gives `to`, a copy of the node, the field and the colours of this one. */
+  protected copyField<T extends VectorFieldMobject>(to: T): T {
+    to.#c = this.#c;
+    return to;
   }
   /** Sets the field and its colours (the constructors call it). */
   setUp(func: VectorFunction, opts: VectorFieldOptions): this {
-    const { color, colorScheme = norm, minColorSchemeValue = 0, maxColorSchemeValue = 2, colors = DEFAULT_COLORS } = opts;
+    const {
+      color,
+      colorScheme = norm,
+      minColorSchemeValue = 0,
+      maxColorSchemeValue = 2,
+      colors = DEFAULT_COLORS,
+    } = opts;
     this.#c = {
       func,
       single: color === undefined ? undefined : rgbToColor(colorToRgb(color)),
@@ -142,13 +148,13 @@ export class VectorFieldMobject extends Mobject {
    * `nudge`). With `pointwise`, each point of `mob` moves; else its centre. */
   nudge(mob: Mobject, dt = 1, substeps = 1, pointwise = false): this {
     const f = this.#c.func;
-    const step = dt / substeps;
+    const h = dt / substeps;
     const rk = (p: Point): Point => {
       const k1 = f(p);
-      const k2 = f(add(p, mul(k1, step / 2)));
-      const k3 = f(add(p, mul(k2, step / 2)));
-      const k4 = f(add(p, mul(k3, step)));
-      return mul(add(add(k1, mul(k2, 2)), add(mul(k3, 2), k4)), step / 6);
+      const k2 = f(add(p, mul(k1, h / 2)));
+      const k3 = f(add(p, mul(k2, h / 2)));
+      const k4 = f(add(p, mul(k3, h)));
+      return mul(add(add(k1, mul(k2, 2)), add(mul(k3, 2), k4)), h / 6);
     };
     for (let i = 0; i < substeps; i++) {
       if (pointwise) mob.applyFunction((p) => add(p, rk(p)));
@@ -216,9 +222,9 @@ export type FieldRange = readonly [number, number] | readonly [number, number, n
 /** Manim's field ranges: the frame by default, the step 0.5, and the end included. */
 function fieldRanges(xRange: FieldRange | undefined, yRange: FieldRange | undefined): [number[], number[]] {
   const full = (r: FieldRange | undefined, half: number): number[] => {
-    const [lo, hi, step = 0.5] = r ?? [Math.floor(-half), Math.ceil(half)];
-    const n = Math.max(0, Math.ceil((hi + step - lo) / step));
-    return Array.from({ length: n }, (_, i) => lo + i * step);
+    const [lo, hi, d = 0.5] = r ?? [Math.floor(-half), Math.ceil(half)];
+    const n = Math.max(0, Math.ceil((hi + d - lo) / d));
+    return Array.from({ length: n }, (_, i) => lo + i * d);
   };
   return [full(xRange, FRAME_WIDTH / 2), full(yRange, FRAME_HEIGHT / 2)];
 }
@@ -240,8 +246,7 @@ export class ArrowVectorFieldMobject extends VectorFieldMobject {
   vectorConfig: ArrowSettings = {};
 
   override copy(): ArrowVectorFieldMobject {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- super.copy makes the same class
-    const c = super.copy() as ArrowVectorFieldMobject;
+    const c = this.copyField(new ArrowVectorFieldMobject(raw(this).copy()));
     c.lengthFunc = this.lengthFunc;
     c.vectorConfig = this.vectorConfig;
     return c;
@@ -272,6 +277,11 @@ export function ArrowVectorField(func: VectorFunction, opts: ArrowVectorFieldOpt
   const [xs, ys] = fieldRanges(xRange, yRange);
   for (const x of xs) for (const y of ys) f.add(f.getVector([x, y]));
   return f.setOpacity(opacity);
+}
+
+/** The step of a field range (default 0.5). */
+function step(r: FieldRange | undefined): number {
+  return r?.[2] ?? 0.5;
 }
 
 /** The options of StreamLines (Manim's keyword arguments). */
@@ -332,8 +342,7 @@ export class StreamLinesMobject extends VectorFieldMobject {
     return this.#flow?.flowSpeed;
   }
   override copy(): StreamLinesMobject {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- super.copy makes the same class
-    const c = super.copy() as StreamLinesMobject;
+    const c = this.copyField(new StreamLinesMobject(raw(this).copy()));
     c.virtualTime = this.virtualTime;
     c.#lines = c.submobjects.map((mob, i) => {
       const own = this.#lines[i];
@@ -348,21 +357,25 @@ export class StreamLinesMobject extends VectorFieldMobject {
   }
   /** Each line is drawn, in random order (Manim `create`). `runTime` is the time of each line
    * (default `virtualTime`, or a function of it); `lagRatio` makes the whole 1.5 times as long. */
-  create(lagRatio?: number, runTime?: number | ((virtualTime: number) => number), opts: AnimationOptions = {}): Animation {
-    const time = runTime === undefined ? this.virtualTime : typeof runTime === "function" ? runTime(this.virtualTime) : runTime;
+  create(
+    lagRatio?: number,
+    runTime?: number | ((virtualTime: number) => number),
+    opts: AnimationOptions = {},
+  ): Animation {
+    const time =
+      runTime === undefined ? this.virtualTime : typeof runTime === "function" ? runTime(this.virtualTime) : runTime;
     const lag = lagRatio ?? time / 2 / Math.max(1, this.submobjects.length);
-    const animations = this.#lines.map((l) => Create(l.mob, { ...opts, runTime: time }));
-    for (let i = animations.length - 1; i > 0; i--) {
+    const order = this.#lines.map((_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) {
       const j = Math.floor(this.#random() * (i + 1));
-      [animations[i], animations[j]] = [animations[j] as Animation, animations[i] as Animation];
+      [order[i], order[j]] = [order[j] ?? j, order[i] ?? i];
     }
+    const animations = order.map((i) => Create(this.#lines[i]?.mob ?? this, { ...opts, runTime: time }));
     return AnimationGroup(...animations, { lagRatio: lag });
   }
   /** Makes the lines flow on every frame, with a passing flash of `timeWidth` along each line
    * (Manim `start_animation`). With `warmUp` the lines start one by one. */
-  startAnimation(
-    opts: { warmUp?: boolean; flowSpeed?: number; timeWidth?: number; rateFunc?: RateFunc } = {},
-  ): this {
+  startAnimation(opts: { warmUp?: boolean; flowSpeed?: number; timeWidth?: number; rateFunc?: RateFunc } = {}): this {
     const { warmUp = true, flowSpeed = 1, timeWidth = 0.3, rateFunc = linear } = opts;
     if (this.#flow !== undefined) this.removeUpdater(this.#flow.updater);
     for (const line of this.#lines) {
@@ -449,7 +462,6 @@ export function StreamLines(func: VectorFunction, opts: StreamLinesOptions = {})
   const s = new StreamLinesMobject(engine.vGroup([])).setUp(func, field);
   s.virtualTime = virtualTime;
   const [xs, ys] = fieldRanges(xRange, yRange);
-  const step = (r: FieldRange | undefined): number => r?.[2] ?? 0.5;
   const noise = noiseFactor ?? step(yRange) / 2;
   const random = seeded(0);
   const [xMin, xMax] = [xs[0] ?? 0, (xs.at(-1) ?? 0) + step(xRange)];

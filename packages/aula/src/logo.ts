@@ -80,7 +80,10 @@ export class ManimBannerMobject extends Mobject {
     return c;
   }
   /** Scales the banner, also the letters that are not shown yet (Manim `scale`). */
-  override scale(scaleFactor: number, opts: { scaleStroke?: boolean; aboutPoint?: Point; aboutEdge?: Point } = {}): this {
+  override scale(
+    scaleFactor: number,
+    opts: { scaleStroke?: boolean; aboutPoint?: Point; aboutEdge?: Point } = {},
+  ): this {
     const { scaleStroke = false, ...about } = opts;
     this.scaleFactor *= scaleFactor;
     if (!this.submobjects.includes(this.anim)) this.anim.scale(scaleFactor, about);
@@ -176,7 +179,9 @@ function spiralIn(shapes: Mobject, runTime: number): Animation {
         shape.rotate(TAU * alpha, { aboutPoint: centre });
         shape.rotate(-TAU * alpha, { aboutPoint: shape.getCenter() });
         shape.setFill({ opacity: Math.min(original.getFillOpacity(), (alpha * original.getFillOpacity()) / 0.3) });
-        shape.setStroke({ opacity: Math.min(original.getStrokeOpacity(), (alpha * original.getStrokeOpacity()) / 0.3) });
+        shape.setStroke({
+          opacity: Math.min(original.getStrokeOpacity(), (alpha * original.getStrokeOpacity()) / 0.3),
+        });
       });
     },
     { runTime },

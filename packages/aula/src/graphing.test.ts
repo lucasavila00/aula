@@ -148,7 +148,15 @@ test("BarChart and SampleSpace", () => {
 });
 
 test("Graph and DiGraph: layouts and edges", () => {
-  const g = m.Graph([1, 2, 3, 4], [[1, 2], [2, 3], [3, 4]], { layout: "circular" });
+  const g = m.Graph(
+    [1, 2, 3, 4],
+    [
+      [1, 2],
+      [2, 3],
+      [3, 4],
+    ],
+    { layout: "circular" },
+  );
   const d = m.DiGraph(["a", "b"], [["a", "b"]], { layout: "tree", rootVertex: "a" });
   expect({
     vertices: g.vertices.size,
@@ -268,7 +276,9 @@ test("StreamLines: lines, flow and its end", () => {
       ],
     }
   `);
-  expect(() => lines.endAnimation()).toThrowErrorMatchingInlineSnapshot(`[AulaError: endAnimation: the stream lines do not flow]`);
+  expect(() => lines.endAnimation()).toThrowErrorMatchingInlineSnapshot(
+    `[AulaError: endAnimation: the stream lines do not flow]`,
+  );
 });
 
 test("point clouds: points, colours and Point", () => {
@@ -347,5 +357,9 @@ test("ManimBanner: the logo, create and expand", () => {
       "width": 5.699,
     }
   `);
-  expect(() => banner.expand(1, "up" as "left")).toThrowErrorMatchingInlineSnapshot(`[AulaError: expand: direction must be "left", "right" or "center"; got "up"]`);
+  const direction: string = "up";
+  // @ts-expect-error -- a direction that is not left, right or center
+  expect(() => banner.expand(1, direction)).toThrowErrorMatchingInlineSnapshot(
+    `[AulaError: expand: direction must be "left", "right" or "center"; got "up"]`,
+  );
 });

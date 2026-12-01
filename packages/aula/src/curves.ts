@@ -81,24 +81,25 @@ function lerp(a: Point, b: Point, t: number): Point {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 }
 
+function splitCubic(q: readonly Point[], t: number): [Point[], Point[]] {
+  const z: Point = [0, 0];
+  const [p0, p1, p2, p3] = [q[0] ?? z, q[1] ?? z, q[2] ?? z, q[3] ?? z];
+  const a = lerp(p0, p1, t);
+  const b = lerp(p1, p2, t);
+  const d = lerp(p2, p3, t);
+  const e = lerp(a, b, t);
+  const f = lerp(b, d, t);
+  const g = lerp(e, f, t);
+  return [
+    [p0, a, e, g],
+    [g, f, d, p3],
+  ];
+}
+
 /** The part of the cubic `[a, h1, h2, b]` from `t0` to `t1` (de Casteljau). */
 export function cubicPart(c: readonly Point[], t0: number, t1: number): Point[] {
-  const split = (q: readonly Point[], t: number): [Point[], Point[]] => {
-    const z: Point = [0, 0];
-    const [p0, p1, p2, p3] = [q[0] ?? z, q[1] ?? z, q[2] ?? z, q[3] ?? z];
-    const a = lerp(p0, p1, t);
-    const b = lerp(p1, p2, t);
-    const d = lerp(p2, p3, t);
-    const e = lerp(a, b, t);
-    const f = lerp(b, d, t);
-    const g = lerp(e, f, t);
-    return [
-      [p0, a, e, g],
-      [g, f, d, p3],
-    ];
-  };
-  const right = split(c, t0)[1];
-  return t0 >= 1 ? [...right] : split(right, (t1 - t0) / (1 - t0))[0];
+  const right = splitCubic(c, t0)[1];
+  return t0 >= 1 ? [...right] : splitCubic(right, (t1 - t0) / (1 - t0))[0];
 }
 
 /** The part of a path from proportion `a` to `b` of its curves (Manim's
