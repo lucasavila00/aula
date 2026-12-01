@@ -2,7 +2,7 @@
   "name": "@beff/aula-cli",
   "version": "0.0.0",
   "type": "module",
-  "description": "The aula command: runs chapter modules on the @beff/aula engine, checks and lints them, narrates, renders, assembles the video, and serves the web player.",
+  "description": "The aula command: runs chapter modules on the @beff/aula engine, checks and lints them, writes PNG pictures for review, makes project zips, and serves the web player with narration.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -35,6 +35,7 @@
     "@beff/client": "^1.0.1",
     "@beff/diy": "^0.0.36",
     "@beff/aula": "workspace:*",
+    "@beff/aula-bundle": "workspace:*",
     "@beff/aula-narration": "workspace:*",
     "onnxruntime-node": "^1.31.1",
     "phonemizer": "^1.2.1",

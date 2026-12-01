@@ -1,7 +1,7 @@
 //! Lottie files to frames on the CPU, with velato (parsing and
 //! animation) drawing through a [`RenderSink`] into vello_cpu.
 //!
-//! [`Player::frame`] renders any single frame directly. CPU rendering is the reference:
+//! [`Player::png`] renders any single frame directly, as a PNG file. CPU rendering is the reference:
 //! the same file renders the same pixels on every run.
 
 use velato::model::fixed;
@@ -90,11 +90,6 @@ impl Player {
         })
     }
 
-    /// Frame size in pixels.
-    pub(crate) fn size(&self) -> (u32, u32) {
-        (self.composition.width as u32, self.composition.height as u32)
-    }
-
     /// Frames per second.
     pub(crate) fn fps(&self) -> f64 {
         self.composition.frame_rate
@@ -112,17 +107,17 @@ impl Player {
         self.pixmap.data_as_u8_slice()
     }
 
-    /// The PNG of frame `frame`.
-    pub(crate) fn png(&mut self, frame: f64) -> Result<Vec<u8>, String> {
-        self.draw(frame);
-        self.pixmap.clone().into_png().map_err(|e| e.to_string())
-    }
-
     fn draw(&mut self, frame: f64) {
         self.context.reset();
         let mut sink = Sink(&mut self.context);
         self.renderer.append(&self.composition, frame, Affine::IDENTITY, 1.0, &mut sink);
         self.context.flush();
         self.context.render(&mut self.pixmap, &mut self.resources);
+    }
+
+    /// Renders frame `frame` as a PNG file.
+    pub(crate) fn png(&mut self, frame: f64) -> Vec<u8> {
+        self.frame(frame);
+        self.pixmap.clone().into_png().expect("a PNG file encodes into memory")
     }
 }

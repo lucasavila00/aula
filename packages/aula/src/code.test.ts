@@ -1,8 +1,11 @@
-// m.Code on the engine component: its parts, its colours and the fallback to plain text.
+// m.Code on the engine component: its parts, its colours, plain text and a language with no
+// grammar.
+import path from "node:path";
+
 import { expect, test } from "vitest";
 
-import { readRows } from "./engine.ts";
-import { defineChapter, m, paragraph, say, show } from "./index.ts";
+import { defineChapter, defineProject, m, paragraph, readChapter, say, show } from "./index.ts";
+import { v8Frames } from "./run.ts";
 
 const SOURCE = `const x = 1;\n\nfunction f() {\n  return x;\n}`;
 
@@ -52,31 +55,39 @@ test("the light style, the window and the options of the panel and the text", ()
   expect(code.codeLines.submobjects[0]?.submobjects[0]?.getFillColor()).toMatchInlineSnapshot(`"#A626A4"`);
 });
 
-test("an unknown language is plain text, and check reports it at the chapter line", () => {
-  let listing: m.Code | undefined;
+test("a language with no grammar is an error at the Code call", () => {
+  let call: Error | undefined;
   const chapter = defineChapter({
     heading: "Code",
     metaphor: "a listing",
     rows: () => {
-      listing = m.Code({ codeString: "PRINT 1", language: "klingon" });
-      const shown = listing;
-      return [paragraph(), say`A listing.`, show`the listing`((s) => s.add(shown))];
+      call = new Error("the line before the Code call");
+      const listing = m.Code({ codeString: "PRINT 1", language: "klingon" });
+      return [paragraph(), say`A listing.`, show`the listing`((s) => s.add(listing))];
     },
   });
   const theme = { background: "#000000", heading: m.WHITE, accent: m.YELLOW, docked: m.WHITE };
   const sizes = { headingSize: 52, kickerSize: 20, dockedSize: 24, numberSize: 16 };
-  const { diagnostics } = readRows(chapter, { ...theme, ...sizes }, { number: 1, count: 1, file: "code.ts" });
-  expect(diagnostics.map((d) => [d.severity, d.message, d.location?.file, d.location?.line])).toMatchInlineSnapshot(`
+  const project = defineProject({ title: "Code", theme: { ...theme, ...sizes }, chapters: [chapter] });
+  const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
+  const { ok, diagnostics } = readChapter(project, 1, { host });
+  expect(ok).toBe(false);
+  expect(diagnostics.map((d) => [d.severity, d.message, d.location?.file])).toMatchInlineSnapshot(`
     [
       [
-        "warning",
-        "Code: aula has no grammar for the language "klingon", so the code is plain text; give a language name or file extension that bat knows, such as typescript, rust, python, json or bash",
-        "code.ts",
-        67,
+        "error",
+        "Code: aula has no grammar for the language "klingon"",
+        "code.test.ts",
       ],
     ]
   `);
-  const line = listing?.codeLines.submobjects[0];
+  const before = call === undefined ? undefined : v8Frames(call)[0]?.line;
+  expect(diagnostics[0]?.location?.line).toBe((before ?? 0) + 1);
+  expect(diagnostics[0]?.hint).toContain("TypeScript");
+});
+
+test("with no language, the code is plain text", () => {
+  const line = m.Code({ codeString: "PRINT 1" }).codeLines.submobjects[0];
   const colors = new Set(line?.submobjects.map((c) => c.getFillColor()));
   expect([...colors]).toEqual(["#DCDFE4"]);
 });

@@ -28,4 +28,4 @@ export type {
   Screen,
   Shown,
 } from "./engine.ts";
-export type { ChapterResult, Host, ReadOptions, RenderOptions } from "./run.ts";
+export type { ChapterResult, Host, ReadOptions, RenderOptions, StackFrame } from "./run.ts";

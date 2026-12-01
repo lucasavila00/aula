@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Speech } from "./kokoro.ts";
-import { joinChapter, narrateChapter, type ScriptCue } from "./script.ts";
+import { joinChapter, type ScriptCue } from "./script.ts";
 
 const CUES: ScriptCue[] = [
   { text: "One heading.", kind: "heading", leadIn: 1.4, pause: 1.1, speed: 0.9 },
@@ -19,11 +19,12 @@ const speak = (text: string, speed: number): Promise<Speech> => {
   });
 };
 
+/** The speech of each cue, at its speed. */
+const speeches = (): Promise<Speech[]> => Promise.all(CUES.map((c) => speak(c.text, c.speed)));
+
 test("each cue has its lead-in, speech, word times and pause, from sample 0", async () => {
-  const spoken: number[] = [];
-  const narrated = await narrateChapter(speak, CUES, (index) => spoken.push(index));
+  const narrated = joinChapter(CUES, await speeches());
   expect({
-    spoken,
     sampleRate: narrated.narration.sampleRate,
     samples: narrated.samples.length,
     endFrame: narrated.narration.endFrame,
@@ -32,7 +33,6 @@ test("each cue has its lead-in, speech, word times and pause, from sample 0", as
       words: cue.words.map((w) => `${w.text} ${String(w.startFrame)}`),
     })),
   }).toEqual({
-    spoken: [0, 1, 2],
     sampleRate: 10,
     samples: 33,
     endFrame: 33,
@@ -48,10 +48,10 @@ test("each cue has its lead-in, speech, word times and pause, from sample 0", as
 });
 
 test("the first cues give the start of the narration of all cues", async () => {
-  const speeches = await Promise.all(CUES.map((c) => speak(c.text, c.speed)));
-  const all = joinChapter(CUES, speeches);
+  const spoken = await speeches();
+  const all = joinChapter(CUES, spoken);
   for (const k of [1, 2]) {
-    const part = joinChapter(CUES, speeches.slice(0, k));
+    const part = joinChapter(CUES, spoken.slice(0, k));
     expect(part.narration.cues).toEqual(all.narration.cues.slice(0, k));
     expect(part.samples).toEqual(all.samples.slice(0, part.samples.length));
     // The part ends where the next cue starts: after the pause of its last cue.
@@ -59,11 +59,11 @@ test("the first cues give the start of the narration of all cues", async () => {
   }
 });
 
-/** A narrator that returns no audio. */
-const silent = (): Promise<Speech> => Promise.resolve({ samples: new Float32Array(0), sampleRate: 10, words: [] });
+/** A speech with no audio. */
+const silent: Speech = { samples: new Float32Array(0), sampleRate: 10, words: [] };
 
-test("empty audio is an error", async () => {
-  await expect(narrateChapter(silent, CUES)).rejects.toThrowErrorMatchingInlineSnapshot(
+test("empty audio is an error", () => {
+  expect(() => joinChapter(CUES, [silent])).toThrowErrorMatchingInlineSnapshot(
     `[Error: the narrator returned empty or invalid audio for "One heading."]`,
   );
 });

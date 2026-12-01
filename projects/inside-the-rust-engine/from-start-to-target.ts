@@ -11,7 +11,7 @@ const RATE = "crates/aula-core/src/rate.rs";
 const TRAIT = [
   "pub trait Animation {",
   "    fn begin(&mut self, stage: &mut Stage);",
-  "    fn interpolate(&mut self, alpha: f64);",
+  "    fn interpolate(&mut self, alpha: f64, stage: &mut Stage);",
   "    fn finish(&mut self, stage: &mut Stage);",
   "}",
 ].join("\n");
@@ -51,15 +51,19 @@ export default defineChapter({
     "a morph: a faint start copy and a solid target copy of the teal box, with an amber progress bar under them that fills from zero to one.",
   rows: () => {
     // Paragraph 1: the trait and the bar that fills in frame steps.
-    const panel = code(TRAIT, { size: 18 });
-    panel.moveTo([-3.2, 0.4]);
+    const panel = code(TRAIT, { size: 15 });
+    panel.moveTo([-3.2, 0.4]).alignTo([-6.85, 0.4], m.LEFT);
     const STEPS = 10;
     const bar = progressBar(1.6, 4.4, 0.4);
     const steps = Array.from({ length: STEPS }, (_, i) => fill(bar.outline, i / STEPS, (i + 1) / STEPS));
     const finishTick = m
       .Line([bar.outline.right(), bar.outline.bottom()], [bar.outline.right(), 0.95])
       .setStroke(INK, { width: 4 });
-    const finishName = label("finish", INK, 20).nextTo(finishTick, m.UP, { buff: 0.1 });
+    const finishName = label("finish", GREY, 18).nextTo(finishTick, m.UP, { buff: 0.1 });
+    const beginTick = m
+      .Line([bar.outline.left(), bar.outline.bottom()], [bar.outline.left(), 0.95])
+      .setStroke(INK, { width: 4 });
+    const beginName = label("begin", GREY, 18).nextTo(beginTick, m.UP, { buff: 0.1 }).alignTo(beginTick, m.LEFT);
     const frameName = label("frames", GREY, 18).nextTo(bar.outline, m.UP, { buff: 0.2 });
 
     // Paragraph 2: the start and target copies and their points.
@@ -104,10 +108,11 @@ export default defineChapter({
         },
       ),
       say`Begin prepares it. Interpolate runs once for each frame, with the progress from zero to one. Finish sets the end state.`,
-      show`at the right, an amber progress bar fills from zero to one in steps, one step for each frame, and a final tick marks finish`(
+      show`at the right, an amber progress bar appears with a first tick that marks begin, fills from zero to one in steps, one step for each frame, and a final tick marks finish`(
         (s) => {
           s.play(m.FadeIn(bar.group), m.FadeIn(frameName), { runTime: 0.6 });
-          s.wait(0.8);
+          s.play(m.Create(beginTick), m.FadeIn(beginName), { runTime: 0.6 });
+          s.wait(0.2);
           // One play for each step: a FadeIn inside a Succession shows its object before its turn.
           for (const x of steps) s.play(m.FadeIn(x), { runTime: 0.3, rateFunc: m.linear });
           s.play(m.Create(finishTick), m.FadeIn(finishName), { runTime: 0.6 });
@@ -121,7 +126,7 @@ export default defineChapter({
       show`the code panel leaves; a faint copy of the teal box appears at the left as the start, and a solid copy at the right as the target`(
         (s) => {
           s.play(
-            ...[panel, finishTick, finishName, frameName].map((x) => m.FadeOut(x)),
+            ...[panel, beginTick, beginName, finishTick, finishName, frameName].map((x) => m.FadeOut(x)),
             m.VGroup(bar.group, ...steps).animate.shift([-3.8, -2.5]),
             { runTime: 0.8 },
           );
@@ -168,7 +173,7 @@ export default defineChapter({
               },
             ),
             m.FadeIn(target.group),
-            { runTime: 2.0 },
+            { runTime: 2.0, rateFunc: m.linear },
           );
         },
       ),
@@ -177,14 +182,19 @@ export default defineChapter({
         sources: [RATE, ANIM],
       }),
       say`The progress is linear. A rate function bends it.`,
-      show`a small graph appears: a straight grey diagonal, and the amber S curve of smooth over it`((s) => {
-        s.play(...[targetName, bar.group, full].map((x) => m.FadeOut(x)), target.group.animate.moveTo([-4.6, -2.3]), {
-          runTime: 0.7,
-        });
-        s.play(m.Create(xAxis), m.Create(yAxis), m.FadeIn(xName), { runTime: 0.5 });
-        s.play(m.Create(diagonal), { runTime: 0.6 });
-        s.play(m.Create(curve), m.FadeIn(label("smooth", VALUE, 20).moveTo(at(1.25, 0.95))), { runTime: 0.9 });
-      }),
+      show`the progress bar slides up and thins into the x axis of a small graph, linear progress; a straight grey diagonal, and the amber S curve of smooth over it, grow from it`(
+        (s) => {
+          s.play(
+            ...[targetName, ...bar.group.submobjects.slice(1)].map((x) => m.FadeOut(x)),
+            m.ReplacementTransform(m.VGroup(bar.outline, full), xAxis),
+            { runTime: 0.6 },
+          );
+          s.play(target.group.animate.moveTo([-4.6, -2.3]), { runTime: 0.3 });
+          s.play(m.Create(yAxis), m.FadeIn(xName), { runTime: 0.5 });
+          s.play(m.Create(diagonal), { runTime: 0.6 });
+          s.play(m.Create(curve), m.FadeIn(label("smooth", VALUE, 20).moveTo(at(1.25, 0.95))), { runTime: 0.9 });
+        },
+      ),
       say`The default, smooth, starts slow and ends slow, so the box eases in and out.`,
       show`a dot runs along the S curve while the box moves from left to right, slow at both ends`((s) => {
         s.play(m.FadeIn(runner), { runTime: 0.4 });

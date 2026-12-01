@@ -7,7 +7,7 @@ aula is the tool that a coding agent uses to make narrated explainer videos. You
 - **Made for agents**: aula has a project format, a production skill and checks. The agent writes, checks and fixes the video without your help.
 - **The script is the clock**: each animation starts on the words that go with it. Nobody sets times.
 - **A voice included**: aula speaks the script with Kokoro, on your machine.
-- **Watch in the browser**: `aula web` plays the video. When you like it, you are done. An MP4 file is optional.
+- **Watch in the browser**: `aula web` plays the video. When you like it, you are done.
 
 ## A chapter
 
@@ -62,7 +62,7 @@ Tell your coding agent: "Install the aula skill from https://github.com/lucasavi
 - The animation API is Manim CE in camelCase on `m` (`m.<ManimName>`). Refer to [API](./docs/agents/api.md).
 - Diagnostics are messages with the fix. Refer to [CLI](./docs/agents/cli.md#diagnostics).
 - A project is one folder: `index.ts` (`defineProject`), the chapter modules and the project's other files. Each command takes the path of the project folder. `aula bundle` zips the folder with its packages, and the web app plays the zip.
-- Commands: `check`, `preview`, `render`, `web`, `bundle`, `script`, `timeline`.
+- Commands: `check`, `preview`, `web`, `bundle`, `script`, `timeline`.
 - Kits are plain TypeScript functions. A kit adds its own checks. aula has no domain components.
 - The production steps are in [SKILL.md](./packages/aula-method/SKILL.md) of `@beff/aula-method`, with [RULES.md](./packages/aula-method/RULES.md) and [REVIEW.md](./packages/aula-method/REVIEW.md).
 

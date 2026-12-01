@@ -4,7 +4,9 @@ use aula_project::narration;
 use aula_project::storyboard;
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic};
-use crate::bindings::exports::aula::engine::engine::{CueKind, Narration, ScriptCue, SpokenCue};
+use crate::bindings::exports::aula::engine::engine::{
+    CueKind, Narration, ParagraphFrames, ScriptCue, SpokenCue,
+};
 use crate::convert::{chapter_text, diagnostic, narration_record};
 use crate::err;
 
@@ -94,6 +96,18 @@ pub(crate) fn check(t: ChapterText, n: Narration) -> Vec<Diagnostic> {
 
 pub(crate) fn timeline(n: Narration, t: ChapterText) -> Vec<String> {
     storyboard::timeline(&crate::convert::narration(n), &chapter_text(t))
+}
+
+pub(crate) fn move_frames(n: Narration, t: ChapterText) -> Vec<ParagraphFrames> {
+    let n = crate::convert::narration(n);
+    let frame = |f: i64| f.max(0) as u32;
+    storyboard::move_frames(&n, &chapter_text(t))
+        .into_iter()
+        .map(|p| ParagraphFrames {
+            start: frame(p.start),
+            moves: p.moves.into_iter().map(frame).collect(),
+        })
+        .collect()
 }
 
 pub(crate) fn estimate_narration(cues: Vec<ScriptCue>) -> Narration {

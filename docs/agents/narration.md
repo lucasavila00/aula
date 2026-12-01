@@ -1,6 +1,6 @@
 # Narration
 
-`aula render` and `aula web` speak the script with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) v1.0 and the British English voice `bf_emma`. The narration is the clock of the chapters.
+`aula web` speaks the script with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) v1.0 and the British English voice `bf_emma`. The narration is the clock of the chapters.
 
 ## The script
 
@@ -8,7 +8,6 @@ The narration speaks the title, then for each chapter its heading and its paragr
 
 aula keeps no narration on disk:
 
-- `aula render` narrates in its own run, and deletes the audio when it ends.
 - `aula web` narrates a cue when it is needed. The browser keeps each narrated cue (in its origin private file system, keyed by the spoken text), so that you can go back and forth without a new narration. Refer to [Web](./web.md).
 
 ## Requirements

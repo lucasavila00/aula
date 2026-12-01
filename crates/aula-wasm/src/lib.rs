@@ -31,8 +31,8 @@ mod bindings {
 
 use bindings::aula::engine::types::Diagnostic;
 use bindings::exports::aula::engine::engine::{
-    AnimationBorrow, CircumscribeFrame, CircumscribeSettings, CodeBlock, CodeSettings,
-    FlashSettings, Glyph, Guest, GuestAnimation, Mismatches, Rate, RateName, TextSettings,
+    AnimationBorrow, CircumscribeFrame, CircumscribeSettings, CodeSettings, FlashSettings, Glyph,
+    Guest, GuestAnimation, Mismatches, Rate, RateName, TextSettings,
 };
 
 pub(crate) use convert::err;
@@ -374,7 +374,7 @@ impl Guest for Component {
     fn text(content: String, settings: TextSettings) -> Result<mobject::Handle, Diagnostic> {
         mobject::text(content, settings)
     }
-    fn code(code: String, settings: CodeSettings) -> Result<CodeBlock, Diagnostic> {
+    fn code(code: String, settings: CodeSettings) -> Result<mobject::Handle, Diagnostic> {
         mobject::code(code, settings)
     }
     fn tex(name: String, parts: Vec<Vec<Glyph>>, c: String) -> Result<mobject::Handle, Diagnostic> {
@@ -902,6 +902,12 @@ impl Guest for Component {
     ) -> Vec<String> {
         text::timeline(narration, t)
     }
+    fn move_frames(
+        narration: bindings::exports::aula::engine::engine::Narration,
+        t: bindings::aula::engine::types::ChapterText,
+    ) -> Vec<bindings::exports::aula::engine::engine::ParagraphFrames> {
+        text::move_frames(narration, t)
+    }
     fn estimate_narration(
         cues: Vec<bindings::exports::aula::engine::engine::ScriptCue>,
     ) -> bindings::exports::aula::engine::engine::Narration {
@@ -912,6 +918,9 @@ impl Guest for Component {
     }
     fn render_diagnostic(d: Diagnostic) -> String {
         convert::from_wit(d).render()
+    }
+    fn fps() -> f64 {
+        aula_engine::chapter::FPS
     }
 }
 

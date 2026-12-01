@@ -3,7 +3,7 @@
 // folder that carries its packages: the web app bundles its `index.ts` as it bundles a folder.
 //
 // The package files come from a bundle run, not from a list: the bundle step of the web app
-// (bundle.ts) bundles the project from the disk, and esbuild names the files it read. A file of
+// (@beff/aula-bundle) bundles the project from the disk, and esbuild names the files it read. A file of
 // an installed package is read through the links of pnpm, at its path in `node_modules`. A
 // package of the workspace (a kit) goes to `node_modules/<name>/` of the zip, as a package from
 // npm. The packages that the player provides (`@beff/aula`, `@beff/aula-method`) stay out. Each
@@ -13,9 +13,10 @@ import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
-import { bundle, type Esbuild, type ImportMap, type Tree } from "./bundle.ts";
+import { bundle, type Esbuild, type ImportMap, type Tree } from "@beff/aula-bundle";
 import type { FsCapability } from "./capabilities.ts";
 import { Parsers } from "./parsers.ts";
+import { Problems } from "./problems.ts";
 
 /** The packages that the player provides: external in the bundle run, so not in the zip. */
 const PLAYER = ["@beff/aula", "@beff/aula-method"];
@@ -70,8 +71,8 @@ export async function projectFiles(
   const tree = diskTree(capabilities, root);
   const imports: ImportMap = Object.fromEntries(PLAYER.map((name) => [name, name]));
   const bundled = await bundle(esbuild, tree, `${folder}/index.ts`, imports);
-  // A bundle error has esbuild's messages.
-  if (bundled._tag === "Left") throw new Error(bundled.left);
+  // A bundle error has esbuild's messages: the CLI prints them.
+  if (bundled._tag === "Left") throw new Problems(bundled.left);
   const files = new Map<string, string>();
   for (const file of bundled.right.inputs) {
     if (file.startsWith(`${folder}/`)) continue;

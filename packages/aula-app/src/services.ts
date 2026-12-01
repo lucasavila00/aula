@@ -7,8 +7,8 @@ import * as esbuild from "esbuild-wasm";
 import esbuildWasm from "esbuild-wasm/esbuild.wasm?url";
 
 import { runApp, type Services } from "./app.ts";
-import { SOURCE_PREFIX } from "@beff/aula-cli/src/bundle.ts";
-import { registerSourceMap } from "./build/callsites.ts";
+import { SOURCE_PREFIX } from "@beff/aula-bundle";
+import { registerSourceMap } from "./build/frames.ts";
 import { opfsStore } from "./build/store.ts";
 import { loadProjects, type ModulesLike } from "./build/workspace.ts";
 import type { FilesModule } from "./capabilities.ts";
@@ -20,7 +20,6 @@ import { webAudio } from "./webaudio.ts";
 export interface Platform {
   document: Document;
   requestAnimationFrame(callback: () => void): number;
-  setTimeout(callback: () => void, ms: number): number;
   fetch(url: string, init?: RequestInit): Promise<Response>;
   AudioContext: new () => AudioContext;
   Worker: new (url: URL, options: WorkerOptions) => Worker;
@@ -74,7 +73,6 @@ export function startApp(platform: Platform, narrator: Narrator, files: FilesMod
   const services: Services = {
     document: platform.document,
     frame: (callback) => platform.requestAnimationFrame(callback),
-    clock: { sleep: (ms) => new Promise((resolve) => platform.setTimeout(resolve, ms)) },
     audio: webAudio(() => new AudioContext()),
     narrator:
       narrator === "server"

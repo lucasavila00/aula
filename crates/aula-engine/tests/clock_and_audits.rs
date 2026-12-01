@@ -112,7 +112,7 @@ fn run_finish(
     sink: Option<Box<dyn FrameSink>>,
     between: &dyn Fn(&mut Chapter),
 ) -> (Chapter, Result<(), Diagnostic>) {
-    let options = Options { fps: 15.0, lint: sink.is_none(), text: Some(text_with(between)) };
+    let options = Options { lint: sink.is_none(), text: Some(text_with(between)) };
     let mut s = Chapter::new(&meta(), 1, 2, theme(), options, sink);
     let finished = written(&mut s, between);
     (s, finished)
@@ -128,24 +128,20 @@ fn layout(s: &Chapter) -> Vec<String> {
 
 #[test]
 fn chapter_has_exactly_its_frames() {
-    for fps in [15.0, 5.0] {
-        let count = Rc::new(RefCell::new(0));
-        let options = Options { fps, lint: false, text: Some(text_of()) };
-        let mut s =
-            Chapter::new(&meta(), 1, 2, theme(), options, Some(Box::new(Count(count.clone()))));
-        written(&mut s, &|s| s.play(&here!(), fade_in(&label("label", 21.0)))).unwrap();
-        // round(240000/24000*fps)
-        let expected = (10.0 * fps).round() as usize;
-        assert_eq!(*count.borrow(), expected);
-        assert_eq!(s.frames_drawn(), expected);
-    }
+    let count = Rc::new(RefCell::new(0));
+    let options = Options { lint: false, text: Some(text_of()) };
+    let mut s = Chapter::new(&meta(), 1, 2, theme(), options, Some(Box::new(Count(count.clone()))));
+    written(&mut s, &|s| s.play(&here!(), fade_in(&label("label", 21.0)))).unwrap();
+    // round(240000/24000*15)
+    assert_eq!(*count.borrow(), 150);
+    assert_eq!(s.frames_drawn(), 150);
 }
 
 /// Runs `body` twice, as the build does: the text pass, then the render pass.
 fn two_passes(body: &dyn Fn(&mut Chapter)) -> Chapter {
     let mut t = Chapter::text_pass(1, 2, theme());
     body(&mut t);
-    let options = Options { fps: 15.0, lint: true, text: Some(t.text().clone()) };
+    let options = Options { lint: true, text: Some(t.text().clone()) };
     let mut s = Chapter::new(&meta(), 1, 2, theme(), options, None);
     body(&mut s);
     s

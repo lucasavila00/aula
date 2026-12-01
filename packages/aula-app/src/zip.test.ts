@@ -11,6 +11,7 @@ test("a zip's files: their text, the subfolders of a folder, and null for a miss
       "node_modules/kit/package.json": strToU8("{}"),
       "node_modules/@scope/b/index.js": strToU8(""),
     }),
+    "demo",
   );
   expect({
     entry: await files.read("index.ts"),
@@ -36,7 +37,7 @@ test("a zip's files: their text, the subfolders of a folder, and null for a miss
 });
 
 test("a path that leaves the root throws", () => {
-  expect(() => zipFiles(zipSync({ "../evil.ts": strToU8("") }))).toThrowErrorMatchingInlineSnapshot(
+  expect(() => zipFiles(zipSync({ "../evil.ts": strToU8("") }), "evil")).toThrowErrorMatchingInlineSnapshot(
     `[Error: the zip has the path ../evil.ts, which is outside its root]`,
   );
 });

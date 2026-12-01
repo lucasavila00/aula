@@ -22,7 +22,6 @@ pub(crate) struct ChapterRes {
     recording: Rc<RefCell<Recording>>,
     trace: Rc<RefCell<Trace>>,
     name: String,
-    fps: f64,
 }
 
 /// Writes the Lottie recording and the scene trace from the same frames.
@@ -130,7 +129,6 @@ impl GuestChapter for ChapterRes {
             recording: Rc::default(),
             trace: Rc::default(),
             name: String::new(),
-            fps: aula_lottie::FPS,
         }))
     }
 
@@ -140,14 +138,12 @@ impl GuestChapter for ChapterRes {
         chapter: u32,
         count: u32,
         name: String,
-        fps: f64,
         lint: bool,
         text: Option<ChapterText>,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         let narration = crate::convert::narration(narration);
-        let fps = num("render", "fps", fps)?;
         let recording = Rc::new(RefCell::new(Recording::default()));
-        let options = Options { fps, lint, text: text.map(chapter_text) };
+        let options = Options { lint, text: text.map(chapter_text) };
         let sink = Box::new(Recorder(recording.clone()));
         let chapter = Chapter::new(
             &narration,
@@ -162,7 +158,6 @@ impl GuestChapter for ChapterRes {
             recording,
             trace: Rc::default(),
             name,
-            fps,
         }))
     }
 
@@ -175,7 +170,6 @@ impl GuestChapter for ChapterRes {
             recording,
             trace,
             name: "scene".into(),
-            fps: 15.0,
         }))
     }
 
@@ -345,7 +339,7 @@ impl GuestChapter for ChapterRes {
 
     fn lottie(&self) -> String {
         let bg = self.inner.borrow().background();
-        let json = self.recording.borrow().lottie(&self.name, self.fps, [bg.r, bg.g, bg.b]);
+        let json = self.recording.borrow().lottie(&self.name, [bg.r, bg.g, bg.b]);
         serde_json::to_string(&json).expect("Lottie JSON")
     }
 

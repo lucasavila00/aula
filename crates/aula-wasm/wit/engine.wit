@@ -306,12 +306,10 @@ interface engine {
     font-size: f64,
     line-spacing: f64,
   }
-  /// A code block, and a warning when the engine has no grammar for its language (the code
-  /// is then plain text).
-  record code-block { block: mobject, warning: option<string> }
   /// Highlighted source code: the children are the background, the line numbers (when
-  /// asked) and the code lines; each line's children are its glyphs.
-  code: func(code: string, settings: code-settings) -> result<code-block, diagnostic>;
+  /// asked) and the code lines; each line's children are its glyphs. A language with no
+  /// grammar is an error.
+  code: func(code: string, settings: code-settings) -> result<mobject, diagnostic>;
   v-group: func(children: list<borrow<mobject>>) -> mobject;
   polygon: func(points: list<point>) -> result<mobject, diagnostic>;
   polyline: func(points: list<point>) -> result<mobject, diagnostic>;
@@ -507,7 +505,7 @@ interface engine {
     /// narration of this chapter; `text` is the chapter's text pass (none for the title card).
     /// A narration with fewer cues than the text is a prefix: the runner stops before the
     /// first paragraph that is not narrated (`narrated-paragraphs`).
-    render: static func(narration: narration, theme: theme, chapter: u32, count: u32, name: string, fps: f64, lint: bool, text: option<chapter-text>) -> result<chapter, diagnostic>;
+    render: static func(narration: narration, theme: theme, chapter: u32, count: u32, name: string, lint: bool, text: option<chapter-text>) -> result<chapter, diagnostic>;
     /// A Manim construct: no narration, no heading, no docked label. The background is
     /// black. `play` and `wait` run from t = 0 at 15 frames a second. `trace` is the
     /// leaves of each frame.
@@ -590,10 +588,17 @@ interface engine {
   check: func(text: chapter-text, narration: narration) -> list<diagnostic>;
   /// Each say and move of a chapter with its line and its second.
   timeline: func(narration: narration, text: chapter-text) -> list<string>;
+  /// Where a paragraph starts (its cue start, the lead-in included) and where each of its moves
+  /// starts: Lottie frames from the chapter start, on the engine's frame grid.
+  record paragraph-frames { start: u32, moves: list<u32> }
+  /// The frames of each paragraph of a chapter, in order, up to the last narrated one.
+  move-frames: func(narration: narration, text: chapter-text) -> list<paragraph-frames>;
   /// The narration of a chapter estimated from its script cues.
   estimate-narration: func(cues: list<script-cue>) -> narration;
   paragraph-at: func(text: chapter-text, line: u32) -> option<u32>;
   render-diagnostic: func(d: diagnostic) -> string;
+  /// Frames per second of a chapter run and of its Lottie file.
+  fps: func() -> f64;
 }
 
 world aula {

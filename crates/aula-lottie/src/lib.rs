@@ -7,6 +7,3 @@
 pub mod lottie;
 
 pub use lottie::{Recorder, Recording};
-
-/// Frames per second of the Lottie files (and of the rendered video).
-pub const FPS: f64 = 15.0;

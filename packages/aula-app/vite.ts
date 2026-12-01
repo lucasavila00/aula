@@ -10,15 +10,13 @@ const here = (path: string): string => fileURLToPath(new URL(path, import.meta.u
 /** A build of the app from the package in `root` (its index.html and entry file) into
  * `outDir`. The engine and the framework package are entry chunks of their own,
  * `assets/aula.js` and `assets/aula-method.js`, so the workspace's bundles import the very
- * modules the page runs (@beff/aula-cli's src/bundle.ts). Its `node:util` import resolves
- * to the browser's getCallSites (src/build/callsites.ts). One Tailwind CSS build, from
+ * modules the page runs (@beff/aula-bundle). One Tailwind CSS build, from
  * src/app.css. */
 export function appBuild(options: { root: string; outDir: string; base: string }): UserConfig {
   return {
     root: options.root,
     base: options.base,
     plugins: [tailwindcss()],
-    resolve: { alias: { "node:util": here("src/build/callsites.ts") } },
     worker: { format: "es" },
     build: {
       outDir: options.outDir,

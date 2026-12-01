@@ -1,7 +1,7 @@
 // The narrator of `aula web`: the `POST /speak` API of the server that serves the page (a
-// `SpeakRequest` in, a `SpeakAnswer` out: see @beff/aula-cli's src/web/types.ts).
+// `SpeakRequest` in, a `SpeakAnswer` out: see @beff/aula-narration's src/speak.ts).
 
-import type { SpeakRequest } from "@beff/aula-cli/src/web/types.ts";
+import type { SpeakRequest } from "@beff/aula-narration";
 import type { NarratorLike } from "../capabilities.ts";
 import { Parsers } from "../parsers.ts";
 
@@ -21,7 +21,8 @@ function floats(base64: string): Float32Array {
 /** The narrator of the page's server. */
 export function httpNarrator(fetch: PostJson): NarratorLike {
   return {
-    status: () => "",
+    // The server's narrator is ready.
+    onStatus: () => undefined,
     speak: async (text, speed) => {
       const response = await fetch("/speak", {
         method: "POST",

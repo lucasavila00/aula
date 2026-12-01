@@ -23,6 +23,6 @@ Recurring objects:
 
 Colours: teal is text (say words and notes), amber is code that runs (move functions, checks), violet is the engine, green is narration audio and narrated, built parts of the play bar, blue is a process or a host (the command line tool, the browser), red is an error or a finding, white is a person or an agent. Grey is structure.
 
-Sizes are schematic, except the spoken numbers (ten steps, three rounds, seventeen characters a second, one point two seconds, five frames a second).`,
+Sizes are schematic, except the spoken numbers (ten steps, three rounds, seventeen characters a second, one point two seconds).`,
   chapters: [oneRequestThreeLayers, textFirst, wordsSetTheClock, movesBecomePictures, watchInTheBrowser],
 });

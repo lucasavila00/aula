@@ -1,6 +1,7 @@
 {
   "include": [
     "packages/aula/**/*.ts",
+    "packages/aula-bundle/**/*.ts",
     "packages/aula-cli/**/*.ts",
     "packages/aula-narration/**/*.ts",
     "packages/aula-app/**/*.ts",

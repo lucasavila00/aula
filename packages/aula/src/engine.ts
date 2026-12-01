@@ -5,7 +5,6 @@
 // defineChapter and the run functions, the `.animate` builder and the
 // callback table (host.ts). index.ts exports it: the Manim names on the namespace `m`
 // (manim.ts), defineProject and defineChapter.
-import { getCallSites } from "node:util";
 
 import { engine } from "./generated/aula.js";
 import type {
@@ -3027,29 +3026,9 @@ export class CodeMobject extends Mobject {
 /** A code block as a type: what Code returns. */
 export type Code = CodeMobject;
 
-/** Warnings of Code calls (a language with no grammar), with their call sites. readRows and
- * drawRows report them at the chapter line. */
-const codeWarnings: { message: string; sites: Site[] }[] = [];
-
-/** The Code warnings made from chapter file `file` (named `name`) so far, as diagnostics.
- * The others wait for their chapter. */
-function takeCodeWarnings(file: string, name: string): Diagnostic[] {
-  const all = codeWarnings.splice(0);
-  codeWarnings.push(...all.filter((w) => !w.sites.some((s) => s.file === file)));
-  return all
-    .filter((w) => w.sites.some((s) => s.file === file))
-    .map((w) => ({
-      severity: "warning",
-      message: w.message,
-      location: placeIn(w.sites, file, name),
-      stack: [],
-      related: [],
-    }));
-}
-
 /** Source code with syntax highlighting (Manim `Code`): `Code({ codeString, language })`. The
- * engine has grammars for TypeScript, JavaScript, JSON, Rust, Python and Bash. Another
- * language is plain text, and `aula check` reports a warning. */
+ * engine has the grammars of bat. A language with no grammar is an error at the call; no
+ * language is plain text. */
 export function Code(opts: CodeOptions): CodeMobject {
   const style = opts.formatterStyle ?? "dark";
   const bg = opts.backgroundConfig ?? {};
@@ -3072,8 +3051,7 @@ export function Code(opts: CodeOptions): CodeMobject {
     fontSize: text.fontSize ?? 24,
     lineSpacing: text.lineSpacing ?? 0.5,
   });
-  if (block.warning !== undefined) codeWarnings.push({ message: block.warning, sites: sites() });
-  return new CodeMobject(block.block);
+  return new CodeMobject(block);
 }
 
 /** The options of MathTex and Tex (Manim's keyword arguments). */
@@ -3431,8 +3409,7 @@ export interface CheckedParagraph extends Omit<RawParagraphText, "notes"> {
   notes: Notes;
   /** What was on screen while the paragraph played: one instant for each animation that changes it, with the
    * texts (`m.Text`, not `m.Code` or `m.MathTex`) and the dashed shapes on screen at its end,
-   * each with the line of the call that first showed it and its bounds at that instant. The
-   * moves run only when the chapter is drawn: when it is only read, there are no instants. */
+   * each with the line of the call that first showed it and its bounds at that instant. */
   screen: Screen;
 }
 
@@ -3441,6 +3418,9 @@ export interface CheckedParagraph extends Omit<RawParagraphText, "notes"> {
 export interface CheckedChapter extends RawChapterText {
   number: number;
   count: number;
+  /** True when `path`, from the working directory (as the paths in diagnostics are), is a
+   * file (`Host.exists`). */
+  exists(path: string): boolean;
 }
 
 /** One kit finding: a warning that `aula check` prints. */
@@ -3450,23 +3430,33 @@ export interface Finding {
   at?: Location;
 }
 
-/** A kit's rules on one paragraph: aula calls it one time, when the rows are complete. */
+/** A kit's rules on one paragraph: aula calls it one time, after the chapter is drawn. */
 export type Check = (p: CheckedParagraph, chapter: CheckedChapter) => Finding[];
 
-/** A call site: the file (a path), line and column. */
-type Site = Location;
+/** One frame of a call stack: its function, and its file as the host names it, line and
+ * column. */
+export interface StackFrame {
+  function: string;
+  file: string;
+  line: number;
+  col: number;
+}
+
+/** A call that needs a place (a row, `defineChapter`, `defineProject`): an Error made at the
+ * call. The host reads its frames when the chapter runs (`ChapterSlot.frames`). */
+type Call = Error;
 
 type RowData =
   | {
       readonly kind: "paragraph";
-      readonly sites: readonly Site[];
+      readonly call: Call;
       readonly notes: Notes;
       readonly check: Check | undefined;
     }
-  | { readonly kind: "say"; readonly sites: readonly Site[]; readonly text: string }
+  | { readonly kind: "say"; readonly call: Call; readonly text: string }
   | {
       readonly kind: "show";
-      readonly sites: readonly Site[];
+      readonly call: Call;
       readonly note: string;
       readonly move: ((s: Scene) => void) | undefined;
     };
@@ -3495,41 +3485,22 @@ export interface ChapterFields {
 
 /** What `defineChapter` returns. */
 export interface ChapterDefinition extends Readonly<ChapterFields> {
-  /** The defineChapter call (an absolute file path, line and column). */
-  readonly place: Location;
-}
-
-/** The file of a call site: a path (the URL's query and fragment dropped). */
-function sitePath(scriptName: string): string {
-  if (!scriptName.startsWith("file:")) return scriptName;
-  const url = new URL(scriptName);
-  return decodeURIComponent(url.pathname);
-}
-
-/** The call stack of the caller: its function first. */
-function sites(): Site[] {
-  return getCallSites()
-    .slice(1)
-    .map((site) => ({ file: sitePath(site.scriptName), line: site.lineNumber, col: site.columnNumber }));
-}
-
-/** The place of the `define*` call that called this function. */
-function definePlace(): Location {
-  return sites()[2] ?? { file: "", line: 0, col: 0 };
+  /** The defineChapter call: its second frame is the chapter file (`definedAt` in
+   * `@beff/aula/run`). */
+  readonly call: Error;
 }
 
 /** `export default defineChapter({ heading, metaphor, rows: () => [ … ] })`: one chapter.
  * Makes no engine call. */
 export function defineChapter(fields: ChapterFields): ChapterDefinition {
-  const place = definePlace();
-  return { ...fields, place };
+  return { ...fields, call: new Error("defineChapter") };
 }
 
 const PROJECT = Symbol("aula.project");
 
 /** The fields of `defineProject`: one project. */
 export interface ProjectFields {
-  /** The project title: the title card (chapter 0) and, as a slug, the project's name. */
+  /** The project title: the title card (chapter 0). The name of the project is its folder name. */
   title: string;
   /** The storyboard header: recurring objects, symbols and colour rules. */
   storyboard?: string;
@@ -3542,8 +3513,9 @@ export interface ProjectFields {
 /** What `defineProject` returns. */
 export interface ProjectDefinition extends Required<ProjectFields> {
   readonly [PROJECT]: true;
-  /** The defineProject call (an absolute file path, line and column). */
-  readonly place: Location;
+  /** The defineProject call: its second frame is the project module (`definedAt` in
+   * `@beff/aula/run`). */
+  readonly call: Error;
 }
 
 /** `export default defineProject({ title, storyboard, theme, chapters })`: one project, in the
@@ -3557,8 +3529,7 @@ export function defineProject(fields: ProjectFields): ProjectDefinition {
       'give it the theme of its kit: `import { theme } from "<kit>"`, then defineProject({ title, theme, chapters })',
     );
   }
-  const place = definePlace();
-  return { [PROJECT]: true, storyboard: "", ...fields, place };
+  return { [PROJECT]: true, storyboard: "", ...fields, call: new Error("defineProject") };
 }
 
 /** True for a value that defineProject made. */
@@ -3569,21 +3540,21 @@ export function isProjectDefinition(v: unknown): v is ProjectDefinition {
 /** True while a move runs: a row made then is an error. */
 let moving = false;
 
-function row(name: string, data: (sites: Site[]) => RowData): Row {
+function row(name: string, data: (call: Call) => RowData): Row {
   if (moving) {
     fault(
       `${name}: called while a move runs`,
       "rows are the items of the list that rows returns; a move only changes the picture",
     );
   }
-  return { [ROW]: data(sites()) };
+  return { [ROW]: data(new Error(name)) };
 }
 
 /** Starts a paragraph: one narration cue. `notes` is plain data that `aula timeline` prints
- * under the paragraph. `check` is for kits: aula calls it one time, when the rows are complete,
+ * under the paragraph. `check` is for kits: aula calls it one time, after the chapter is drawn,
  * and reports its findings. */
 export function paragraph(notes: Notes = {}, check?: Check): Row {
-  return row("paragraph", (s) => ({ kind: "paragraph", sites: s, notes, check }));
+  return row("paragraph", (call) => ({ kind: "paragraph", call, notes, check }));
 }
 
 /** The text of a row tag (`name` is the tag): one template with no `${…}`, no invalid escape
@@ -3605,7 +3576,7 @@ export function tagText(name: string, strings: TemplateStringsArray): string {
 /** ``say`text` ``: the next words of the narration. */
 export function say(strings: TemplateStringsArray): Row {
   const text = tagText("say", strings);
-  return row("say", (s) => ({ kind: "say", sites: s, text }));
+  return row("say", (call) => ({ kind: "say", call, text }));
 }
 
 /** ``show`note` ``: an open move. ``show`note`((s) => { … })``: a move. The note says what
@@ -3613,29 +3584,27 @@ export function say(strings: TemplateStringsArray): Row {
  * ``show`note`(() => {})`` is a hold. */
 export function show(strings: TemplateStringsArray): OpenMove {
   const note = tagText("show", strings);
-  const { sites: at } = row("show", (s) => ({ kind: "show", sites: s, note, move: undefined }))[ROW];
-  const close = (move: (s: Scene) => void): Row => ({ [ROW]: { kind: "show", sites: at, note, move } });
-  return Object.assign(close, { [ROW]: { kind: "show", sites: at, note, move: undefined } as const });
+  const { call } = row("show", (c) => ({ kind: "show", call: c, note, move: undefined }))[ROW];
+  const close = (move: (s: Scene) => void): Row => ({ [ROW]: { kind: "show", call, note, move } });
+  return Object.assign(close, { [ROW]: { kind: "show", call, note, move: undefined } as const });
 }
 
 /** The scene of a move, as `self` in a Manim `construct`: the picture calls. */
 export class Scene {
   readonly #raw: RawChapter;
-  readonly #file: string;
-  readonly #name: string;
+  readonly #slot: ChapterSlot;
   readonly #warnings: Diagnostic[] = [];
   /** The scene updaters and their callback ids (Manim `Scene.updaters`). */
   readonly #updaters: { func: (dt: number) => void; id: number }[] = [];
 
-  constructor(handle: RawChapter, file: string, name: string) {
+  constructor(handle: RawChapter, slot: ChapterSlot) {
     this.#raw = handle;
-    this.#file = file;
-    this.#name = name;
+    this.#slot = slot;
   }
 
-  /** The place of the calling line: the first call site in the chapter file. */
+  /** The place of the calling line: the first frame in the chapter file. */
   #place(): Location {
-    return placeIn(sites(), this.#file, this.#name);
+    return placeIn(new Error("place"), this.#slot);
   }
 
   /** Plays animations together (Manim `self.play`) until the longest ends. `runTime`,
@@ -3775,18 +3744,23 @@ export class Scene {
   }
 }
 
-/** The place in chapter file `file` of a row or a call: the first of `sites` in it. */
-function placeIn(all: readonly Site[], file: string, name: string): Location {
-  const site = all.find((s) => s.file === file);
-  return site === undefined ? { file: name, line: 0, col: 0 } : { ...site, file: name };
+/** The place of `call` in the chapter file: its first frame in that file. */
+function placeIn(call: Call, slot: ChapterSlot): Location {
+  const frame = slot.frames(call).find((f) => f.file === slot.source);
+  return { file: slot.file, line: frame?.line ?? 0, col: frame?.col ?? 0 };
 }
 
-/** Where a chapter runs: its number (from 1), the number of chapters of the project, and its
- * file as diagnostics name it. */
+/** Where a chapter runs: its number (from 1), the number of chapters of the project, its file,
+ * and how the host reads the frames of a call. */
 export interface ChapterSlot {
   number: number;
   count: number;
+  /** The chapter file as the frames name it. */
+  source: string;
+  /** The chapter file as diagnostics name it. */
   file: string;
+  /** The frames of an error (`Host.frames`). */
+  frames(error: Error): readonly StackFrame[];
 }
 
 /** The rows of a chapter: a new call of its `rows`. */
@@ -3806,15 +3780,14 @@ function write(
   handle: RawChapter,
   chapter: ChapterDefinition,
   rows: readonly RowData[],
-  name: string,
+  slot: ChapterSlot,
   scene?: Scene,
 ): void {
-  const file = chapter.place.file;
   const narrated = scene === undefined ? Infinity : handle.narratedParagraphs();
   let paragraphs = 0;
-  handle.header({ ...chapter.place, file: name }, chapter.heading, chapter.metaphor);
+  handle.header(placeIn(chapter.call, slot), chapter.heading, chapter.metaphor);
   for (const r of rows) {
-    const at = placeIn(r.sites, file, name);
+    const at = placeIn(r.call, slot);
     if (r.kind === "paragraph") {
       paragraphs += 1;
       if (paragraphs > narrated) return;
@@ -3838,16 +3811,16 @@ function write(
 }
 
 /** The findings of the paragraph checks on the complete text and on what was on screen
- * (`screens`, one for each paragraph; none when the chapter is only read). A finding that
- * repeats one before it (the same message at the same place) is dropped. */
+ * (`screens`, one for each paragraph). A finding that repeats one before it (the same message
+ * at the same place) is dropped. */
 function findings(
   rows: readonly RowData[],
   text: RawChapterText,
-  number: number,
-  count: number,
-  screens: readonly Screen[] = [],
+  slot: ChapterSlot,
+  screens: readonly Screen[],
+  exists: (path: string) => boolean,
 ): Diagnostic[] {
-  const chapter: CheckedChapter = { ...text, number, count };
+  const chapter: CheckedChapter = { ...text, number: slot.number, count: slot.count, exists };
   const out: Diagnostic[] = [];
   const seen = new Set<string>();
   let index = -1;
@@ -3882,12 +3855,13 @@ function textOf(
   slot: ChapterSlot,
 ): { text: RawChapterText; problems: Diagnostic[] } {
   const handle = engine.Chapter.textPass(slot.number, slot.count + 1, theme);
-  write(handle, chapter, rows, slot.file);
+  write(handle, chapter, rows, slot);
   handle.finish();
   return { text: handle.text(), problems: handle.problems() };
 }
 
-/** Reads a chapter: calls `rows` and no move. A chapter error is thrown (a AulaError, a WIT
+/** Reads a chapter: calls `rows` and no move. It gives the text and the text problems; the
+ * paragraph checks run only in `drawRows`. A chapter error is thrown (a AulaError, a WIT
  * `result` error or the JS error). */
 export function readRows(
   chapter: ChapterDefinition,
@@ -3896,14 +3870,7 @@ export function readRows(
 ): { text: RawChapterText; diagnostics: Diagnostic[] } {
   const rows = rowsOf(chapter);
   const { text, problems } = textOf(chapter, rows, theme, slot);
-  return {
-    text,
-    diagnostics: [
-      ...problems,
-      ...takeCodeWarnings(chapter.place.file, slot.file),
-      ...findings(rows, text, slot.number, slot.count),
-    ],
-  };
+  return { text, diagnostics: problems };
 }
 
 /** How a chapter is drawn against a narration. */
@@ -3912,7 +3879,6 @@ export interface Drawing {
   narration: Narration;
   /** The name of the Lottie animation. */
   name: string;
-  fps: number;
   /** Run every check and draw no frames. */
   lint: boolean;
   /** The number of chapters with the title card. */
@@ -3939,9 +3905,16 @@ function finished(handle: RawChapter): ChapterRun {
 }
 
 /** Draws a chapter on the narration clock: calls `rows`, then each move in list order, on the
- * first word of its `say`. An open move holds the picture. A chapter error is thrown (a
- * AulaError, a WIT `result` error or the JS error). */
-export function drawRows(chapter: ChapterDefinition, theme: Theme, slot: ChapterSlot, drawing: Drawing): ChapterRun {
+ * first word of its `say`. An open move holds the picture. Then the paragraph checks run, with
+ * what was on screen and `exists` (`Host.exists`). A chapter error is thrown (a AulaError, a
+ * WIT `result` error or the JS error). */
+export function drawRows(
+  chapter: ChapterDefinition,
+  theme: Theme,
+  slot: ChapterSlot,
+  drawing: Drawing,
+  exists: (path: string) => boolean,
+): ChapterRun {
   const rows = rowsOf(chapter);
   const { text } = textOf(chapter, rows, theme, slot);
   const handle = engine.Chapter.render(
@@ -3950,20 +3923,15 @@ export function drawRows(chapter: ChapterDefinition, theme: Theme, slot: Chapter
     slot.number,
     drawing.count,
     drawing.name,
-    drawing.fps,
     drawing.lint,
     text,
   );
-  const scene = new Scene(handle, chapter.place.file, slot.file);
-  write(handle, chapter, rows, slot.file, scene);
+  const scene = new Scene(handle, slot);
+  write(handle, chapter, rows, slot, scene);
   // A prefix draws only the narrated paragraphs: the others have empty screens.
   const prefix = handle.narratedParagraphs() < text.paragraphs.length;
   const run = finished(handle);
-  run.diagnostics.push(
-    ...takeCodeWarnings(chapter.place.file, slot.file),
-    ...scene.warnings,
-    ...(prefix ? [] : findings(rows, text, slot.number, slot.count, handle.screens())),
-  );
+  run.diagnostics.push(...scene.warnings, ...(prefix ? [] : findings(rows, text, slot, handle.screens(), exists)));
   return run;
 }
 
@@ -3975,7 +3943,6 @@ export function drawTitle(title: string, theme: Theme, drawing: Drawing): Chapte
     0,
     drawing.count,
     drawing.name,
-    drawing.fps,
     drawing.lint,
     undefined,
   );

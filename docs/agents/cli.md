@@ -11,27 +11,27 @@ A project is a folder with `index.ts`. Each command takes the path of the projec
 
 A wrong chapter name gives a message that lists the names that you can use. Messages name files by their paths from the working directory.
 
-Each command reads the project's modules. A result goes to the path that the command takes. A command exits with code 1 when it finds an error or cannot run. Warnings are printed, but they do not change the exit code. An error stops `render`; a warning is advice.
+Each command reads the project's modules. A result goes to the path that the command takes. A command exits with code 1 when it finds an error or cannot run. Warnings are printed, but they do not change the exit code. An error stops `preview`; a warning is advice.
 
 ## Commands
 
 | Command | Description |
 | --- | --- |
 | [`check <folder> [<chapter> ...]`](#check) | Every check that draws no frames. CI runs it. |
-| [`preview <folder> <out> [<chapter>[:<line>] ...]`](#preview) | Pictures for review at 5 fps: videos, stills and contact sheets. |
-| [`render <folder> <file.mp4>`](#render) | The final video at 15 fps, narrated in the same run. |
+| [`preview <folder> <out> [<chapter>[:<line>] ...]`](#preview) | PNG pictures for review: stills, motion stills and contact sheets. |
 | [`web [<folder>] [--port N]`](./web.md) | The web app: watch the videos of each subfolder with `index.ts`, and of the folder itself, in a browser, built while they play. Also the narration API. |
 | [`bundle <folder> <file.zip>`](#bundle) | The project zip: the project folder, and the packages that it imports. Share or host it. |
 | [`script <folder>`](#script-and-timeline) | Prints the narration text, with lines. |
 | [`timeline <folder> [<chapter> ...]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note. |
 
-`render` narrates in its own run. `check`, `preview` and `timeline` do not narrate. They use the estimated clock, which has the word times that aula estimates from the text. aula keeps no narration on disk. `aula web` narrates on demand, and the browser keeps its narrations. Refer to [Narration](./narration.md).
+`check`, `preview` and `timeline` do not narrate. They use the estimated clock, which has the word times that aula estimates from the text. aula keeps no narration on disk. `aula web` narrates on demand, and the browser keeps its narrations. Refer to [Narration](./narration.md).
 
 ## check
 
-`check` runs the text rules on the chapters, then the code of each chapter with all the engine checks and the kit checks. It draws no frames and writes no files.
+`check` runs the text rules on each chapter that loads. When there is no error, it runs the code of each chapter with all the engine checks, then the paragraph checks of the kit, one time, with what was on screen. It draws no frames and writes no files.
 
 - With chapters, it runs the code of only those chapters. The text rules always run on the whole project.
+- **Sources**: a paragraph check can ask if a path, from the working directory, is a file. The paragraph of `@beff/aula-method` reports each path in its `sources` that is not a file. Run `check` from the folder that the paths start from. Refer to [Kits](./kits.md#check-the-sources).
 - A chapter that does not load is an error finding, with its load error. `check` still checks the other chapters, and the narration estimate counts that chapter as empty.
 - **The clock**: `check` estimates the word times from the text. The pacing rules are approximate, so a finding near a limit can change on the narration. A person sees real pacing problems when they watch.
 - **Open moves**: a ``show`note` `` with no move function runs as a hold. It is not a finding. `check` counts the open moves. With chapters, it counts only the open moves of those chapters.
@@ -44,15 +44,17 @@ The text rules:
 
 Style rules belong to the kit. A kit reports them from a paragraph check or with `s.warn`, and `check` prints them. Refer to [Kits](./kits.md#editorial-rules).
 
-`check` prints the findings, then one line for the project: `<slug>: N errors, M warnings, T open moves, narration <minutes> min`. The narration length of 4 to 6 minutes is a target, not a rule.
+`check` prints the findings, then one line for the project: `<folder name>: N errors, M warnings, T open moves, narration <minutes> min`. The narration length of 4 to 6 minutes is a target, not a rule.
 
 ## preview
 
-`preview` runs `check` on its chapters and prints the findings. When there is no error, it draws the chapters at 5 fps on the estimated clock. It does not narrate. An open move is drawn as a hold.
+`preview` runs `check` on its chapters and prints the findings. When there is no error, it draws the chapters on the estimated clock. It does not narrate. An open move is drawn as a hold.
+
+The pictures are PNG files of the frames of the Lottie file, at the frames that the engine gives. aula needs no video tool.
 
 - A chapter that does not load stops only a preview that draws it.
-- With no chapter, it draws all the chapters of the project, and it also writes `<out>/preview.mp4`: the whole video at 5 fps, with the subtitles and no sound.
-- `<chapter>:<line>` draws only the paragraph that holds line `<line>` of the chapter module. This is the cheapest picture of one move.
+- With no chapter, it draws all the chapters of the project.
+- `<chapter>:<line>` draws only the paragraph that holds line `<line>` of the chapter module: the frames from the start of that paragraph to the start of the next one. This is the cheapest picture of one move.
 - It deletes the old contents of each chapter folder that it writes.
 - It prints the paths that it wrote, one on each line.
 
@@ -60,27 +62,13 @@ For each chapter, it writes the folder `<out>/<chapter>/`, or `<out>/<chapter>-L
 
 | File | Contents |
 | --- | --- |
-| `<chapter>.mp4` | The chapter at 5 fps, with no sound. |
 | `moves.md` | Each move: its line, its second, its note and its still. |
 | `stills/L0131.png` | One still for each move, at its end state: the last frame before the next move starts, or before the end of the chapter. The name is the line of the move in the chapter module. |
-| `stills/sheet-00.jpg` | Contact sheets (3 × 3) of the stills. |
-| `motion/t012.5s.png` | One frame every 0.5 seconds. The name is the second of the chapter. Open one at full size when a sheet is too small to read. |
-| `motion/sheet-00.jpg` | Contact sheets (4 × 4) of these frames. |
+| `stills/sheet-00.png` | Contact sheets (3 × 3) of the stills. |
+| `motion/t012.5s.png` | One frame every 0.5 seconds (frame `floor(k × 15 / 2)`). The name is the second of the chapter. Open one at full size when a sheet is too small to read. |
+| `motion/sheet-00.png` | Contact sheets (4 × 4) of these frames. |
 
 Give the chapter folders to a reviewer, with the output of `script` and `timeline`. Refer to the picture review of [REVIEW.md](../../packages/aula-method/REVIEW.md#the-picture-review).
-
-## render
-
-`render` makes the final video:
-
-1. It runs `check`. It stops on an error or on an open move.
-2. It narrates the script with Kokoro. Refer to [Narration](./narration.md).
-3. It draws all the chapters at 15 fps, in parallel, on the narration clock.
-4. It assembles the video with the narration, and checks the sync. It writes `<file.mp4>`, and the subtitles next to it as `<file>.srt`.
-
-It keeps no narration: each `render` narrates again.
-
-It prints the name of each step, the progress counts and the two paths.
 
 ## bundle
 
@@ -112,9 +100,9 @@ To edit a zip that you get, unzip it and open the folder: `aula web <folder>`, o
 
 ## Files
 
-- Work files (the narration audio of `render`, the Lottie files and the chapter videos) go to a new folder in the system's temporary folder. The command deletes it when it ends.
+- Work files (the Lottie files) go to a new folder in the system's temporary folder. The command deletes it when it ends.
 - The Kokoro model files go to `~/.cache/aula/models/`.
-- Results go to the paths that the commands take: `preview` writes to `<out>`, `render` writes `<file.mp4>` and `<file>.srt`, and `bundle` writes `<file.zip>`.
+- Results go to the paths that the commands take: `preview` writes to `<out>`, and `bundle` writes `<file.zip>`.
 
 ## Locks
 

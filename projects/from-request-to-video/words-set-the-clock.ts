@@ -136,10 +136,12 @@ export default defineChapter({
           "docs/agents/narration.md",
           "packages/aula-narration/src/kokoro.ts",
           "packages/aula-narration/src/align.ts",
+          "docs/agents/chapters.md",
+          "docs/agents/web.md",
           "projects/from-chapter-module-to-video/index.ts",
         ],
       }),
-      say`When the text passes, the words become sound. The Kokoro voice speaks the script on the person's computer, one paragraph at a time.`,
+      say`The words become sound when the video plays. The Kokoro voice speaks the script on the person's computer, one paragraph at a time.`,
       show`a teal paragraph tile goes into a grey Kokoro box and comes out as a green audio segment on a time line`(
         (s) => {
           s.play(m.FadeIn(tile, { shift: m.DOWN }), { runTime: 0.7 });
@@ -220,7 +222,7 @@ export default defineChapter({
           sources: ["packages/aula-method/SKILL.md", "docs/agents/narration.md"],
         },
       ),
-      say`Check, timeline and preview use the estimated word times. The browser and render use the real ones.`,
+      say`Check, timeline and preview use the estimated word times. The browser uses the real ones.`,
       show`a row of grey estimated ticks drops in just above the white ticks, each one near its white tick; a blue check box is joined to the grey row and a blue browser window to the white row`(
         (s) => {
           s.play(

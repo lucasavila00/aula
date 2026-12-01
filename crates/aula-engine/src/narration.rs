@@ -68,6 +68,12 @@ fn text_weights(text: &str) -> Vec<f64> {
     totals
 }
 
+/// The frame at `fps` nearest to audio sample `sample` at `rate` (ties to even): the frame
+/// grid of a chapter.
+pub fn frame_at(sample: i64, rate: f64, fps: f64) -> i64 {
+    (sample as f64 / rate * fps).round_ties_even() as i64
+}
+
 /// Audio sample of character `index` of `cue`: the start of the word that holds it or
 /// follows it, from the word timings, or a character estimate weighted by punctuation.
 /// Past the last word it is the cue's speech end.

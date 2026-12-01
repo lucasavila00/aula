@@ -6,8 +6,7 @@
 //   process, with a CPU profile. The chapters are narrated first, as the app narrates them,
 //   outside the timing;
 // - `aula preview` of one chapter and of one line (`<chapter>:<line>`): the steps of the command
-//   and a CPU profile of the CLI (the Lottie build) and of each render child (rasterizing, or
-//   sheet writing);
+//   and a CPU profile of the CLI (the Lottie build) and of each render child (the PNG files);
 // - the narration of one chapter on the CPU, and with MLX on Apple Silicon, under the host's
 //   heavy lock.
 // It writes a Markdown table to $GITHUB_STEP_SUMMARY (stdout when it is not set), the numbers to
@@ -24,12 +23,16 @@ import readline from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { slugOf } from "../aula/src/run.ts";
-import type { Narration } from "../aula/src/text.ts";
+import { type Diagnostic, type Narration, renderDiagnostic } from "../aula/src/text.ts";
 import { loadProjects } from "../aula-app/src/build/workspace.ts";
 import { narrateCue, type SpeechStore } from "../aula-app/src/build/narration.ts";
 import { createKokoro } from "../aula-cli/src/kokoro.ts";
 import { createLocks } from "../aula-cli/src/locks.ts";
-import { joinChapter, narrateChapter, type ScriptCue } from "../aula-narration/src/index.ts";
+import { joinChapter, type ScriptCue } from "../aula-narration/src/index.ts";
+
+/** The error of diagnostics of the project's code: their text. */
+const failure = (diagnostics: readonly Diagnostic[]): Error =>
+  new Error(diagnostics.map((d) => renderDiagnostic(d)).join("\n"));
 
 const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
 const CLI = path.join(root, "packages/aula-cli/src/cli.ts");
@@ -131,25 +134,16 @@ function cpuOf(profile: Profiler.Profile): Cpu {
 
 type Roles = Record<string, Cpu & { processes: number }>;
 
-/** The CPU of the profiles in `folder`, by role: the CLI (the Lottie build on the engine), the
- * render children that rasterize frames, and those that write contact sheets. ffmpeg is a
- * separate program and is not in the profiles. */
+/** The CPU of the profiles in `folder`, by role: the CLI (the Lottie build on the engine) and the
+ * render children (the PNG files of the stills, the motion stills and the contact sheets). */
 async function rolesOf(folder: string, pid: number): Promise<Roles> {
   const roles: Roles = {};
   for (const name of await fs.readdir(folder)) {
     if (!name.endsWith(".cpuprofile")) continue;
     const profile: unknown = JSON.parse(await fs.readFile(path.join(folder, name), "utf8"));
     if (!isProfile(profile)) throw new Error(`${name} is not a CPU profile`);
-    const sheets = profile.nodes.some(
-      (n) => n.callFrame.functionName === "sheets" && n.callFrame.url.includes("render-child"),
-    );
     // Node names a profile CPU.<date>.<time>.<pid>.<thread>.<sequence>.cpuprofile.
-    const role =
-      name.split(".")[3] === String(pid)
-        ? "CLI: Lottie build"
-        : sheets
-          ? "children: sheet writing"
-          : "children: rasterizing";
+    const role = name.split(".")[3] === String(pid) ? "CLI: Lottie build" : "children: PNG files";
     const cpu = cpuOf(profile);
     const sum = (roles[role] ??= { busy: 0, wasm: 0, processes: 0 });
     sum.busy += cpu.busy;
@@ -160,19 +154,10 @@ async function rolesOf(folder: string, pid: number): Promise<Roles> {
 }
 
 /** The wall time of the steps of `aula preview`, from the lines it prints: the check (it runs
- * the chapter code), the draw (the Lottie build and the rasterized frames), the stills (ffmpeg)
- * and the motion frames (ffmpeg) with the contact sheets. */
+ * the chapter code), then the draw (the Lottie build and the PNG files). */
 function previewSteps(run: { seconds: number; lines: [string, number][] }): Record<string, number> {
-  const at = (test: (line: string) => boolean): number => run.lines.find(([line]) => test(line))?.[1] ?? run.seconds;
-  const checked = at((line) => / errors, \d+ warnings/.test(line));
-  const drawn = at((line) => line.endsWith(".mp4"));
-  const stills = at((line) => line.endsWith("moves.md"));
-  return {
-    "start and check": checked,
-    "Lottie build and rasterizing": drawn - checked,
-    "stills (ffmpeg)": stills - drawn,
-    "motion frames and contact sheets": run.seconds - stills,
-  };
+  const checked = run.lines.find(([line]) => / errors, \d+ warnings/.test(line))?.[1] ?? run.seconds;
+  return { "start and check": checked, "Lottie build and PNG files": run.seconds - checked };
 }
 
 /** The Lottie build of the watch path, in this process as the page of `aula web <parent folder>`
@@ -188,6 +173,7 @@ async function lottieBuild(
   const parent = path.dirname(path.resolve(root, folder));
   const at = (file: string): string => path.join(parent, file);
   const files = {
+    name: () => Promise.resolve(path.basename(parent)),
     read: async (file: string) => (existsSync(at(file)) ? fs.readFile(at(file), "utf8") : null),
     list: async (sub: string) => (sub === "" ? [path.basename(folder)] : existsSync(at(sub)) ? folders(at(sub)) : []),
     watch: () => undefined,
@@ -210,13 +196,13 @@ async function lottieBuild(
   log.out("\n== Lottie build of the watch path");
   let start = performance.now();
   const loaded = await loadProjects(files, loader, esbuild, player);
-  if (loaded._tag === "Left") throw new Error(loaded.left);
+  if (loaded._tag === "Left") throw failure(loaded.left);
   const load = since(start);
   const [project] = loaded.right;
   if (project === undefined) throw new Error(`${folder} has no index.ts`);
   start = performance.now();
   const script = project.script();
-  if (script._tag === "Left") throw new Error(script.left);
+  if (script._tag === "Left") throw failure(script.left);
   const read = since(start);
   log.out("\n== Narration of every chapter, as the app narrates it (not timed)");
   const kokoro = createKokoro(effects, fetch, models, appleSilicon);
@@ -240,7 +226,7 @@ async function lottieBuild(
     const meta = metas[index];
     if (meta === undefined) throw new Error(`chapter ${String(index)} has no narration`);
     const drawn = project.render(index, meta);
-    if (drawn._tag === "Left") throw new Error(drawn.left);
+    if (drawn._tag === "Left") throw failure(drawn.left);
     log.out(`[${String(index + 1)}/${String(project.chapters)}] built: ${since(start).toFixed(1)} s`);
   }
   const render = since(start);
@@ -271,11 +257,13 @@ function firstChapter(script: readonly ScriptCue[][]): { name: string; line: num
  * and of its audio. The model loads first, outside the timing. */
 async function narrate(cues: ScriptCue[], mlx: boolean): Promise<{ seconds: number; audioSeconds: number }> {
   const kokoro = createKokoro(effects, fetch, models, mlx);
-  log.out(`\n== Narration of "${cues[0]?.text ?? ""}" (${kokoro.backend})`);
+  log.out(`\n== Narration of "${cues[0]?.text ?? ""}" (${mlx ? "MLX" : "CPU"})`);
   return heavy(async () => {
     await kokoro.speak("Warm up.", 1);
     const start = performance.now();
-    const narrated = await narrateChapter((text, speed) => kokoro.speak(text, speed), cues);
+    const speeches = [];
+    for (const cue of cues) speeches.push(await kokoro.speak(cue.text, cue.speed));
+    const narrated = joinChapter(cues, speeches);
     return { seconds: since(start), audioSeconds: narrated.samples.length / narrated.narration.sampleRate };
   });
 }

@@ -200,8 +200,9 @@ The framework package `@beff/aula-method` has one set of editorial rules, with t
 ```ts
 /** The notes of one paragraph. */
 export interface ParagraphNotes {
-  /** The sources that support it, in the form that the project gives them (for example, paths
-   * from the repository root), or `["recap"]` for a paragraph that only repeats earlier ones. */
+  /** The sources that support it, or `["recap"]` for a paragraph that only repeats earlier
+   * ones. A source with no space and no `://`, and with a `/` or a `.`, is a path from the
+   * working directory, and it must be a file. */
   sources: readonly string[];
   /** What the viewer must understand, in one sentence. */
   mechanism: string;
@@ -219,6 +220,7 @@ A chapter writes ``paragraph`mechanism`({ sources })`` in place of the core `par
 
 - The paragraph has no mechanism.
 - The paragraph has no sources. Give its sources, or `["recap"]`.
+- A path in `sources` is not a file (refer to [Check the sources](#check-the-sources)).
 - A note uses slide words, for example "bullet", "caption" or "text appears".
 - A text on screen has more than three words, or repeats three words of the narration.
 - A dashed shape has no attribution text near it, for example "Smith's view".
@@ -238,33 +240,18 @@ export function paragraph(strings: TemplateStringsArray): (notes: Omit<Paragraph
 }
 ```
 
-A chapter of the bank project writes ``paragraph`mechanism`({ sources })`` with this `paragraph`. The check is a pure function of data, so a test reads a chapter with `readChapter` and no narration.
+A chapter of the bank project writes ``paragraph`mechanism`({ sources })`` with this `paragraph`. The check is a pure function of data. aula calls it one time, after the chapter is drawn, so a test draws a chapter with `renderChapter` on the estimated narration (`estimateNarration` of `@beff/aula/text`) and `lint: true`.
 
 ### Check the sources
 
-A chapter check cannot read files. `missingSources` of `@beff/aula-method` checks that each path in a paragraph's `sources` is a file under a root folder, such as the repository root. It reads each chapter of each project with `readChapter`, so no move runs, and reads the `sources` note of each paragraph. A source is a path when it has no space and no `://`, and it has a `/` or a `.`. So `recap`, URLs and free text are not checked. A path is relative to the root folder. The function returns one message for each missing path, at the line of the paragraph:
+A paragraph check gets `chapter.exists(path)`: true when `path`, from the working directory, is a file. The CLI reads the file system (`Host.exists`). The web app has no files, so it gives true. The `findings` of the method use it: each path in a paragraph's `sources` must be a file. A source is a path when it has no space and no `://`, and it has a `/` or a `.`. So `recap`, URLs and free text are not checked. `aula check` reports a missing path at the line of the paragraph:
 
 ```text
-projects/bank/the-court.ts:56: "notes/court.md": this path is not a file: correct the path or add the file
+warning: "notes/court.md": this path is not a file: correct the path or add the file
+  --> projects/bank/the-court.ts:56:7
 ```
 
-A repository runs it from its `check` script with a short script. It imports each project module and gives the projects to `missingSources`. This repository runs [check-sources.ts](../../packages/dev-scripts/check-sources.ts) from `pnpm test`:
-
-```ts
-const root = path.dirname(import.meta.dirname);
-const projects: ProjectDefinition[] = [];
-for (const name of readdirSync(path.join(root, "projects")).toSorted()) {
-  const file = path.join(root, "projects", name, "index.ts");
-  if (!existsSync(file)) continue;
-  const module: unknown = await import(pathToFileURL(file).href);
-  const project: unknown = typeof module === "object" && module !== null ? Reflect.get(module, "default") : undefined;
-  if (!isProjectDefinition(project)) throw new Error(`the default export of ${file} is not made by defineProject`);
-  projects.push(project);
-}
-const missing = missingSources(projects, { root, exists: (file) => existsSync(path.join(root, file)) });
-for (const message of missing) console.error(message);
-process.exitCode = missing.length > 0 ? 1 : 0;
-```
+Run `aula check` from the folder that the paths start from, such as the repository root.
 
 ## Themes
 
@@ -326,7 +313,7 @@ test("a sheet follows its recap panel", () => {
 });
 ```
 
-To test a full chapter, call `readChapter(project, number)` from `@beff/aula`, as the CLI does. It needs no narration and no files, and it calls no move. It gives `{ ok, diagnostics, value }`: `value` is the chapter's text. To draw the chapter, call `renderChapter(project, number, { narration })` with the narration of that chapter, for example its estimate: `estimateNarration(narrationScript(project.title, texts)[number])` of `@beff/aula/text`:
+To test a full chapter, call `readChapter(project, number)` from `@beff/aula`, as the CLI does. It needs no narration and no files, and it calls no move. It gives `{ ok, diagnostics, value }`: `value` is the chapter's text, and `diagnostics` are its text problems. To draw the chapter and run its paragraph checks, call `renderChapter(project, number, { narration, lint: true })` with the narration of that chapter, for example its estimate: `estimateNarration(narrationScript(project.title, texts)[number])` of `@beff/aula/text`:
 
 ```ts
 import { expect, test } from "vitest";

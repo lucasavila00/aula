@@ -11,7 +11,7 @@ export type { ScriptCue };
 
 /** The narration of a chapter, or of its first cues, and its audio samples. */
 export interface NarratedChapter {
-  samples: Float32Array;
+  samples: Float32Array<ArrayBuffer>;
   narration: Narration;
 }
 
@@ -36,20 +36,4 @@ export function joinChapter(cues: readonly ScriptCue[], speeches: readonly Speec
   const samples = new Float32Array(narration.endFrame);
   for (const [i, speech] of speeches.entries()) samples.set(speech.samples, narration.cues[i]?.speechStartFrame ?? 0);
   return { samples, narration };
-}
-
-/** Speaks `cues` (the cues of one chapter) one after the other with `speak`, then joins them
- * (`joinChapter`). `onCue(index)` is called before each cue is spoken. */
-export async function narrateChapter(
-  speak: (text: string, speed: number) => Promise<Speech>,
-  cues: readonly ScriptCue[],
-  onCue: (index: number) => void = () => undefined,
-): Promise<NarratedChapter> {
-  const speeches: Speech[] = [];
-  for (const [i, cue] of cues.entries()) {
-    if (!cue.text.trim()) throw new Error(`cue ${String(i)} (${cue.kind}) has no text`);
-    onCue(i);
-    speeches.push(await speak(cue.text, cue.speed));
-  }
-  return joinChapter(cues, speeches);
 }

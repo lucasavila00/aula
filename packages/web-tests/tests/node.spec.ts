@@ -87,8 +87,8 @@ test("the folder's files: only inside it, no hidden files", async ({ request }) 
   expect((await request.get("/files/package.json")).status()).toBe(200);
   expect((await request.get("/files/.git/config")).status()).toBe(404);
   expect((await request.get("/files/..%2Fsecret")).status()).toBe(404);
-  const listing: { folders: string[] } = await (await request.get("/folders")).json();
-  expect(listing.folders).toContain("two-columns");
+  const listing: string[] = await (await request.get("/folders")).json();
+  expect(listing).toContain("two-columns");
 });
 
 test("one click plays; a seek into an unbuilt chapter builds and plays it", async () => {
@@ -178,5 +178,19 @@ test("an edit of the kit: the chapter keeps its narration and gets the new pictu
   } finally {
     await writeFile(PALETTE, source);
   }
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
+});
+
+test("an error in a chapter shows its place, and hides once the chapter is fixed", async () => {
+  const source = await edit(CHAPTER, 'heading: "A bank in two columns"', 'heading: "A bank in two columns",,');
+  try {
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("could not be built", { timeout: 60_000 });
+    await expect(alert).toContainText(/error: [\s\S]*--> \S*a-bank-in-two-columns\.ts:\d+:\d+/);
+    await expect(page.locator("main")).toHaveAttribute("data-build", "failed");
+  } finally {
+    await writeFile(CHAPTER, source);
+  }
+  await expect(page.getByRole("alert")).toBeHidden({ timeout: 60_000 });
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
 });

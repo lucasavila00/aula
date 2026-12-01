@@ -382,9 +382,9 @@ export default defineChapter({
       ),
 
       paragraph`aula bundle packs the files of the project into a zip that the page on GitHub Pages can play.`({
-        sources: ["docs/agents/web.md", "packages/aula-cli/src/project-zip.ts", "packages/aula-method/SKILL.md"],
+        sources: ["docs/agents/web.md", "docs/agents/cli.md", "packages/aula-cli/src/project-zip.ts"],
       }),
-      say`To share the video, aula bundle packs the files that the project uses, with its kit, into one zip file.`,
+      say`To share the video, aula bundle packs the project folder, with its kit, into one zip file.`,
       show`the store box leaves; a stack of source pages and a small kit box come from a grey project folder into a small zip box`(
         (s) => {
           s.play(m.FadeOut(store, storeName, ...allCopies), { runTime: 0.6 });
@@ -403,7 +403,7 @@ export default defineChapter({
           });
         },
       ),
-      say`Drop the zip on the aula page on GitHub Pages, and that page narrates and plays it. An MP4 file is optional.`,
+      say`Drop the zip on the aula page on GitHub Pages, and that page narrates and plays it.`,
       show`the zip box moves into a second browser window, and its play bar fills green from left to right`((s) => {
         s.play(
           m.FadeOut(projectFolder, folderName, zipName),

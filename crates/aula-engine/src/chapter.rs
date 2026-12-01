@@ -39,7 +39,7 @@ use aula_core::anim::fade_out;
 use aula_core::{Anim, Color, Mob, Stage, UP};
 
 use crate::audit::Layout;
-use crate::narration::{Cue, Narration, sample_at};
+use crate::narration::{Cue, Narration, frame_at, sample_at};
 use crate::screen::Screen;
 use crate::text::{ChapterText, Move, ParagraphText, Place, Say};
 
@@ -64,10 +64,11 @@ pub trait FrameSink {
 
 pub use crate::theme::Theme;
 
+/// Frames per second of a chapter run and of its Lottie file.
+pub const FPS: f64 = 15.0;
+
 /// How a chapter runs.
 pub struct Options {
-    /// Frames per second (15 final, 5 draft).
-    pub fps: f64,
     /// Lint: run every check, draw no frames (animations jump to their end).
     pub lint: bool,
     /// The chapter's text from its text pass (`None` only for the title card). A narration
@@ -291,7 +292,7 @@ impl Chapter {
         sink: Option<Box<dyn FrameSink>>,
     ) -> Chapter {
         let rate = narration.sample_rate;
-        let fps = options.fps;
+        let fps = FPS;
         let prefix =
             options.text.as_ref().is_some_and(|t| narration.cues.len() < t.paragraphs.len() + 1);
         Chapter {
@@ -299,7 +300,7 @@ impl Chapter {
             cues: narration.cues.clone(),
             rate,
             fps,
-            chapter_frames: round(narration.end_frame as f64 / rate * fps),
+            chapter_frames: frame_at(narration.end_frame, rate, fps),
             lint: options.lint,
             sink,
             ..Chapter::blank(chapter, chapter_count, theme)
@@ -472,7 +473,7 @@ impl Chapter {
     }
 
     /// An open move (a `show` with no move function): its text is the storyboard note.
-    /// It runs as a hold; `aula render` stops while one is open.
+    /// It runs as a hold; `aula check` counts it.
     pub fn open(&mut self, place: &Place, note: &str) -> Result<(), Diagnostic> {
         let place = self.here(place);
         self.note(place, note, false)
@@ -488,7 +489,7 @@ impl Chapter {
     // --- frames ---------------------------------------------------------------
 
     fn frame_of(&self, sample: i64) -> i64 {
-        round(sample as f64 / self.rate * self.fps)
+        frame_at(sample, self.rate, self.fps)
     }
 
     /// Chapter-relative seconds of an audio sample, on the frame grid.

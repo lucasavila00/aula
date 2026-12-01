@@ -4,34 +4,51 @@
 //! its chapter line. Style rules belong to the kit (paragraph checks); the reviewer decides
 //! whether a storyboard is *good*.
 
-use aula_engine::narration::sample_at;
-use aula_engine::{ChapterText, Diagnostic, Narration, ParagraphText, Place};
+use aula_engine::chapter::FPS;
+use aula_engine::narration::{frame_at, sample_at};
+use aula_engine::{ChapterText, Diagnostic, Narration, Place};
 
 /// The least seconds between consecutive moves in one cue.
 pub const MIN_MOVE_GAP: f64 = aula_engine::chapter::MIN_GAP;
 
-/// Seconds after the chapter start of each move of paragraph `p` (cue `cue` of the
-/// chapter's narration), from the narration word times or the estimate.
-fn move_times(narration: &Narration, cue: usize, p: &ParagraphText) -> Vec<f64> {
-    let Some(item) = narration.cues.get(cue) else { return vec![] };
-    p.moves
+/// Where a paragraph starts and where each of its moves starts: frames from the
+/// chapter start, on the engine's frame grid.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParagraphFrames {
+    /// The frame of the paragraph's cue start (its lead-in included).
+    pub start: i64,
+    /// The frame where each move starts, in order: the frame nearest to the word that holds
+    /// the move's first character or follows it.
+    pub moves: Vec<i64>,
+}
+
+/// The frames of each paragraph of a chapter (`text`, against its `narration`), in order, up
+/// to the last narrated one.
+pub fn move_frames(narration: &Narration, text: &ChapterText) -> Vec<ParagraphFrames> {
+    let at = |sample: i64| frame_at(sample, narration.sample_rate, FPS);
+    text.paragraphs
         .iter()
-        .map(|m| sample_at(item, p.move_start(m)) as f64 / narration.sample_rate)
+        .enumerate()
+        .map_while(|(n, p)| {
+            let cue = narration.cues.get(n + 1)?;
+            let moves = p.moves.iter().map(|m| at(sample_at(cue, p.move_start(m))));
+            Some(ParagraphFrames { start: at(cue.start_frame), moves: moves.collect() })
+        })
         .collect()
 }
 
 /// The timeline of a chapter (`text`, against its `narration`): its heading and file, then
 /// each paragraph with its notes, and each `say` and move with its chapter line and its second
-/// after the chapter start.
+/// after the chapter start, on the frame grid.
 pub fn timeline(narration: &Narration, text: &ChapterText) -> Vec<String> {
-    let rate = narration.sample_rate;
+    let seconds = |sample: i64| frame_at(sample, narration.sample_rate, FPS) as f64 / FPS;
     let file = text.place.as_ref().map_or("", |p| p.file.as_str());
     let mut out = vec![format!("{} ({:.1} s)  {file}", text.heading, narration.seconds())];
     for (n, p) in text.paragraphs.iter().enumerate() {
         let Some(cue) = narration.cues.get(n + 1) else { break };
-        let at = |char: usize| sample_at(cue, char) as f64 / rate;
+        let at = |char: usize| seconds(sample_at(cue, char));
         let line = p.place.as_ref().map_or(0, |p| p.line);
-        out.push(format!("{line:>5} {:6.1}s paragraph", cue.speech_start_frame as f64 / rate));
+        out.push(format!("{line:>5} {:6.1}s paragraph", seconds(cue.speech_start_frame)));
         for (key, values) in &p.notes {
             out.push(format!("        {key}: {}", values.join(", ")));
         }
@@ -57,7 +74,7 @@ pub fn timeline(narration: &Narration, text: &ChapterText) -> Vec<String> {
 }
 
 /// The findings of the engine's rules on the text of a chapter against its `narration` (the
-/// real one or the estimate), each at its chapter line.
+/// real one or the estimate), each at its chapter line. The moves are on the frame grid.
 pub fn check(text: &ChapterText, narration: &Narration) -> Vec<Diagnostic> {
     let mut problems = Vec::new();
     let mut push = |at: &Option<Place>, message: String, hint: &str| {
@@ -71,6 +88,7 @@ pub fn check(text: &ChapterText, narration: &Narration) -> Vec<Diagnostic> {
             "name the one recurring picture of the chapter",
         );
     }
+    let frames = move_frames(narration, text);
     for (k, p) in text.paragraphs.iter().enumerate() {
         let at = &p.place;
         if p.moves.is_empty() {
@@ -80,7 +98,9 @@ pub fn check(text: &ChapterText, narration: &Narration) -> Vec<Diagnostic> {
                 "add a show`…` with what changes on screen",
             );
         }
-        let times = move_times(narration, k + 1, p);
+        let times: Vec<f64> = frames
+            .get(k)
+            .map_or(vec![], |f| f.moves.iter().map(|&frame| frame as f64 / FPS).collect());
         for (pair, m) in times.windows(2).zip(p.moves.iter().skip(1)) {
             let gap = pair[1] - pair[0];
             if gap < MIN_MOVE_GAP {
@@ -98,7 +118,7 @@ pub fn check(text: &ChapterText, narration: &Narration) -> Vec<Diagnostic> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aula_engine::{Move, Say};
+    use aula_engine::{Move, ParagraphText, Say};
 
     fn at() -> Place {
         Place::new("chapter.js", 7, 3)
