@@ -2,7 +2,9 @@ import { m, defineChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { AUDIO, CODE, GREY, HOST, INK, TEXT, arrow, box, code, label, tick, timeLine } from "./parts.ts";
+import { kit } from "example-kit";
+
+const { AUDIO, CODE, GREY, HOST, INK, TEXT, arrow, box, code, label, tick, timeLine } = kit.aula;
 
 const SCRIPT = "packages/aula-narration/src/script.ts";
 const KOKORO = "packages/aula-narration/src/kokoro.ts";

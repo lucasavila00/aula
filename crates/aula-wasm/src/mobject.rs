@@ -10,6 +10,7 @@ use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{
     Animation, ArrowOptions, CodeBackground, CodeBlock, CodeSettings, CodeStyle, EngineConstants,
     Glyph, GuestMobject, GuestTracker, Mobject, MobjectBorrow, NumberLineSettings, NumberSettings,
+    TextSettings,
 };
 use crate::{AnimationRes, Callback, color, err, hex, num, pt, pts, run, threw};
 
@@ -38,20 +39,24 @@ fn point(p: P) -> (f64, f64) {
 }
 
 /// House-font text.
-pub(crate) fn text(
-    content: String,
-    size: f64,
-    c: String,
-    bold: bool,
-    t2c: Vec<(String, String)>,
-) -> Result<Handle, Diagnostic> {
-    let size = num("Text", "fontSize", size)?;
-    let c = color("Text", "color", &c)?;
-    let t2c = t2c
+pub(crate) fn text(content: String, o: TextSettings) -> Result<Handle, Diagnostic> {
+    let size = num("Text", "fontSize", o.size)?;
+    let c = color("Text", "color", &o.color)?;
+    let t2c = o
+        .t2c
         .into_iter()
         .map(|(key, value)| Ok((key.clone(), color("Text", &format!("t2c[{key:?}]"), &value)?)))
         .collect::<Result<Vec<_>, Diagnostic>>()?;
-    Ok(wrap(aula_core::text::text_colored(&content, size, c, bold, &t2c)))
+    let line_spacing = o.line_spacing.map(|x| num("Text", "lineSpacing", x)).transpose()?;
+    let style = aula_core::text::TextStyle {
+        bold: o.bold,
+        italic: o.italic,
+        line_spacing,
+        t2c,
+        t2w: o.t2w,
+        t2s: o.t2s,
+    };
+    Ok(wrap(aula_core::text::text_styled(&content, size, c, &style)))
 }
 
 /// Highlighted source code (`m.Code`). An unknown language is plain text and a warning.

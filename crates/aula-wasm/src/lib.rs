@@ -31,7 +31,7 @@ mod bindings {
 use bindings::aula::engine::types::Diagnostic;
 use bindings::exports::aula::engine::engine::{
     AnimationBorrow, CircumscribeFrame, CircumscribeSettings, CodeBlock, CodeSettings,
-    FlashSettings, Glyph, Guest, GuestAnimation, Rate, RateName,
+    FlashSettings, Glyph, Guest, GuestAnimation, Rate, RateName, TextSettings,
 };
 
 pub(crate) use convert::err;
@@ -305,14 +305,8 @@ impl Guest for Component {
     type Chapter = chapter::ChapterRes;
 
     // shapes, animations and constants: see mobject.rs; text rules: text.rs
-    fn text(
-        content: String,
-        size: f64,
-        c: String,
-        bold: bool,
-        t2c: Vec<(String, String)>,
-    ) -> Result<mobject::Handle, Diagnostic> {
-        mobject::text(content, size, c, bold, t2c)
+    fn text(content: String, settings: TextSettings) -> Result<mobject::Handle, Diagnostic> {
+        mobject::text(content, settings)
     }
     fn code(code: String, settings: CodeSettings) -> Result<CodeBlock, Diagnostic> {
         mobject::code(code, settings)
@@ -426,8 +420,21 @@ impl Guest for Component {
             pt(l, "endAnchor", e)?,
         )))
     }
-    fn dashed(m: mobject::Borrow<'_>, n: u32) -> mobject::Handle {
-        mobject::wrap(aula_core::shapes::dashed(&mobject::of(&m), n as usize))
+    fn dashed(
+        m: mobject::Borrow<'_>,
+        n: u32,
+        ratio: f64,
+        offset: f64,
+        equal_lengths: bool,
+    ) -> Result<mobject::Handle, Diagnostic> {
+        let l = "DashedVMobject";
+        Ok(mobject::wrap(aula_core::shapes::dashed_pattern(
+            &mobject::of(&m),
+            n as usize,
+            num(l, "dashedRatio", ratio)?,
+            num(l, "dashOffset", offset)?,
+            equal_lengths,
+        )))
     }
     fn dashed_line(s: (f64, f64), e: (f64, f64), n: u32) -> Result<mobject::Handle, Diagnostic> {
         let l = "DashedLine";
@@ -495,17 +502,6 @@ impl Guest for Component {
             &mobject::of(&m),
             color(l, "color", &c)?,
             num(l, "buff", buff)?,
-        )))
-    }
-    fn brace(
-        m: mobject::Borrow<'_>,
-        d: (f64, f64),
-        buff: f64,
-    ) -> Result<mobject::Handle, Diagnostic> {
-        Ok(mobject::wrap(aula_core::shapes::brace(
-            &mobject::of(&m),
-            pt("Brace", "direction", d)?,
-            num("Brace", "buff", buff)?,
         )))
     }
     fn decimal_number(

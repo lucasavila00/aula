@@ -9,8 +9,9 @@ import type { Location, ChapterText } from "@beff/aula/text";
 import type { FsCapability, RenderCapability, SpawnCapability } from "./capabilities.ts";
 import { ffmpeg } from "./media.ts";
 import type { Narration } from "./narration.ts";
-import { chapterCues, speechStart } from "./narration.ts";
+import { chapterCues, expectedFrames, LOTTIE_FPS, speechStart } from "./narration.ts";
 import type { NarrationCue } from "./parsers.ts";
+import { roundEven } from "./progress.ts";
 import { exists } from "./project.ts";
 
 const PAUSE: Readonly<Record<string, number>> = { ",": 3, ";": 5, ":": 5, ".": 7, "?": 7, "!": 7 };
@@ -55,41 +56,40 @@ export interface Still {
   /** The move's `show` line. */
   place: Location | null;
   note: string;
-  /** Seconds from the start of the video. */
-  seconds: number;
+  /** The chapter's Lottie frame (at `LOTTIE_FPS`, 0 the chapter's first) of the still. */
+  frame: number;
 }
 
-/** How long before the next move a move's still is: less than one frame at 5 fps. */
-const BEFORE = 0.15;
-
-/** One still per move of every chapter (`texts`, chapter 1 first), at the move's end state: just
- * before the next move of the chapter starts, or before the end of the chapter. The title card
+/** One still per move of every chapter (`texts`, chapter 1 first), at the move's end state: the
+ * last frame before the next move of the chapter starts, or the last frame of the chapter. The
+ * frames are on the engine's grid: a move starts at the frame nearest to its word. The title card
  * gets one at 60 % of its speech. */
 export function stillTimes(narration: Narration, texts: readonly ChapterText[]): Still[] {
   const rate = narration.sampleRate;
+  const grid = (sample: number): number => roundEven((sample / rate) * LOTTIE_FPS);
   const stills: Still[] = [];
   const title = chapterCues(narration, 0)[0];
   if (title) {
-    const start = speechStart(title) / rate;
-    const end = title.end_frame / rate;
+    const start = speechStart(title);
     stills.push({
       name: "title",
       chapter: 0,
       cue: 0,
       place: null,
       note: "title card",
-      seconds: start + 0.6 * (end - start),
+      frame: grid(start + 0.6 * (title.end_frame - start)) - grid(narration.chapters[0]?.startFrame ?? 0),
     });
   }
   for (const [n, text] of texts.entries()) {
     const chapter = n + 1;
     const cues = chapterCues(narration, chapter);
+    const f0 = grid(narration.chapters[chapter]?.startFrame ?? 0);
     const moves = text.paragraphs.flatMap((p, k) => {
       const cue = cues[k + 1];
       if (!cue) return [];
-      return p.moves.map((m) => ({ m, cue: k + 1, start: sampleAt(cue, moveStart(p, m)) / rate }));
+      return p.moves.map((m) => ({ m, cue: k + 1, start: grid(sampleAt(cue, moveStart(p, m))) - f0 }));
     });
-    const end = (narration.chapters[chapter]?.endFrame ?? 0) / rate;
+    const end = expectedFrames(narration, chapter, LOTTIE_FPS);
     for (const [i, { m, cue, start }] of moves.entries()) {
       const next = moves[i + 1]?.start ?? end;
       stills.push({
@@ -98,11 +98,19 @@ export function stillTimes(narration: Narration, texts: readonly ChapterText[]):
         cue,
         place: m.place,
         note: m.note,
-        seconds: Math.max(start, next - BEFORE),
+        frame: Math.max(start, next - 1),
       });
     }
   }
   return stills;
+}
+
+/** The time in a video of the Lottie frames `[from, to)` at `fps` (as `aula-render` samples them)
+ * of the last video frame that shows Lottie frame `frame` or one before it: never a later one. */
+export function videoSeconds(frame: number, [from, to]: readonly [number, number], fps: number): number {
+  const step = LOTTIE_FPS / fps;
+  const last = Math.max(Math.round((to - from) / step) - 1, 0);
+  return Math.min(Math.max(Math.floor((frame - from) / step), 0), last) / fps;
 }
 
 // Empties `folder` (creating it) of the files that `keep` does not keep.
@@ -151,17 +159,14 @@ export async function grab(
   limit: number,
 ): Promise<string[]> {
   await clear(capabilities, folder);
-  await parallel(times, limit, ({ name, seconds }) =>
-    ffmpeg(capabilities, [
-      "-ss",
-      Math.max(seconds, 0).toFixed(3),
-      "-i",
-      video,
-      "-frames:v",
-      "1",
-      path.join(folder, `${name}.png`),
-    ]),
-  );
+  await parallel(times, limit, async ({ name, seconds }) => {
+    const png = path.join(folder, `${name}.png`);
+    await ffmpeg(capabilities, ["-ss", Math.max(seconds, 0).toFixed(3), "-i", video, "-frames:v", "1", png]);
+    // ffmpeg writes nothing, with no error, when the video has no frame at or after the time.
+    if (!exists(capabilities, png)) {
+      throw new Error(`ffmpeg wrote no still ${name}: ${video} has no frame at ${seconds.toFixed(3)} s`);
+    }
+  });
   return pngs(capabilities, folder);
 }
 
