@@ -6,7 +6,7 @@ import { AUDIO, GREY, PIC, VALUE, frameGrid, label, wordTick } from "./parts.ts"
 
 const CHAPTER = "crates/aula-engine/src/chapter.rs";
 const NARRATION = "crates/aula-engine/src/narration.rs";
-const LOTTIE = "crates/aula-lottie/src/lib.rs";
+const LOTTIE = "crates/aula-lottie/src/lottie.rs";
 
 /** The run time of a bar: its outline, before it fills. */
 const outline = (b: m.Mobject): m.Mobject =>
@@ -23,9 +23,6 @@ export default defineChapter({
     const grid = frameGrid(-6, STEP, 21, Y);
     const x = grid.x;
     const framesName = label("frames", GREY, 20).nextTo(grid.base, m.DOWN, { buff: 0.2 }).alignTo(grid.base, m.LEFT);
-    // The shared grid of the whole video: faint ticks under the chapter grids.
-    const shared = frameGrid(-6, STEP, 21, Y);
-    shared.group.setStroke(GREY, { width: 2.5, opacity: 0.45 });
 
     // The narration strip and its word ticks, which fall between frame ticks.
     const STRIP_Y = 0.35;
@@ -53,7 +50,7 @@ export default defineChapter({
       [18, -0.4],
     ];
     const words = WORDS.map(([i, off]) => ({ tick: i, mob: wordTick(x(i) + off * STEP, STRIP_Y + 0.05, 0.4) }));
-    /** How far the second chapter drops below the shared grid, to show its own start. */
+    /** How far the second chapter drops below the first, to show its own start. */
     const DROP = 1.7;
     const rightBase = m.Line([x(SPLIT), Y], [x(20), Y]).setStroke(GREY, { width: 2 });
     const boundary = m.Line([x(SPLIT), Y], [x(SPLIT), STRIP_Y + 0.5 + DROP]).setStroke(GREY, { width: 3 });
@@ -149,14 +146,12 @@ export default defineChapter({
       say`Each chapter has its own narration, from sample zero. So its clock starts at frame zero.`,
       show`the grid splits into two chapters at a grey boundary line; the second chapter drops down, and its first tick is its own frame zero`(
         (s) => {
-          s.add(shared.group);
-          s.bringToBack(shared.group);
           s.remove(grid.base);
           s.remove(strip);
           s.add(stripLeft, stripRight);
           const leftBase = m.Line([x(0), Y], [x(SPLIT), Y]).setStroke(GREY, { width: 2 });
           s.add(leftBase, rightBase);
-          // The second chapter drops below the shared grid; its boundary line still points up at a shared tick.
+          // The second chapter drops below the first, with its own frame zero at the boundary line.
           s.play(right.animate.shift([0, -DROP]), { runTime: 1.2 });
           boundary.shift([0, -DROP]);
           s.play(m.Create(boundary), { runTime: 0.7 });
@@ -176,11 +171,9 @@ export default defineChapter({
       }),
       say`When a move plays animations together, each gets its run time in whole frames, at least one.`,
       show`the narration strip leaves; two amber bars start on the same tick, a short one and a long one`((s) => {
-        s.play(
-          ...[stripLeft, stripRight, stripName, boundary, ...words.map((w) => w.mob)].map((o) => m.FadeOut(o)),
-          m.FadeOut(shared.group),
-          { runTime: 0.7 },
-        );
+        s.play(...[stripLeft, stripRight, stripName, boundary, ...words.map((w) => w.mob)].map((o) => m.FadeOut(o)), {
+          runTime: 0.7,
+        });
         s.play(m.Create(startTick), { runTime: 0.5 });
         s.play(m.GrowFromEdge(shortOutline, m.LEFT), m.GrowFromEdge(longOutline, m.LEFT), { runTime: 1.2 });
       }),

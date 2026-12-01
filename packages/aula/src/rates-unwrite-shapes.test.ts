@@ -16,7 +16,7 @@ const theme: m.Theme = {
   numberSize: 16,
 };
 
-/** Plays `move` at 4 frames a second. `look` runs once at each frame, after the animations; the
+/** Plays `move` at 15 frames a second. `look` runs once at each frame, after the animations; the
  * result is its value at each frame, and the error diagnostics of the render. */
 function frames(move: (s: m.Scene) => void, look: () => string) {
   const seen: string[] = [];
@@ -40,7 +40,7 @@ function frames(move: (s: m.Scene) => void, look: () => string) {
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
   const narration = estimateNarration(narrationScript(project.title, [read.value])[1] ?? []);
-  const drawn = renderChapter(project, 1, { narration, fps: 4 });
+  const drawn = renderChapter(project, 1, { narration });
   const errors = drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message);
   return { seen, errors };
 }
@@ -144,7 +144,9 @@ test("rateFunc takes any function: a built-in one, or (t) => number", () => {
     () => dot.getX().toFixed(2),
   );
   expect(errors).toEqual([]);
-  expect(seen.join(" ")).toMatchInlineSnapshot(`"0.25 1.00 2.25 4.00 3.41 2.00 0.59 0.00 0.00 0.00 0.00 0.00"`);
+  expect(seen.join(" ")).toMatchInlineSnapshot(
+    `"0.02 0.07 0.16 0.28 0.44 0.64 0.87 1.14 1.44 1.78 2.15 2.56 3.00 3.48 4.00 3.96 3.83 3.62 3.34 3.00 2.62 2.21 1.79 1.38 1.00 0.66 0.38 0.17 0.04 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00"`,
+  );
 });
 
 test("a rate function that throws or returns no number fails the render with its own error", () => {
@@ -173,7 +175,7 @@ test("a rate function that throws or returns no number fails the render with its
   );
   expect(nan.errors).toMatchInlineSnapshot(`
     [
-      "rateFunc: returned NaN for t = 0.25",
+      "rateFunc: returned NaN for t = 0.06666666666666667",
     ]
   `);
 });
@@ -199,8 +201,8 @@ test("Unwrite: Write backwards, the last part first; reverse: false starts at th
   });
   expect(runs).toMatchInlineSnapshot(`
     [
-      "reverse true: 99999 99952 85100, then 99999; errors 0",
-      "reverse false: 99999 25999 00158, then 99999; errors 0",
+      "reverse true: 99999 99999 99999 99999 99997 99995 99973 99851 99620 97400 95200 73000 41000 20000, then 99999; errors 0",
+      "reverse false: 99999 99999 99999 99999 79999 59999 37999 15899 02699 00479 00259 00037 00015 00003, then 99999; errors 0",
     ]
   `);
 });

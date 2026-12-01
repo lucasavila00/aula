@@ -64,10 +64,11 @@ pub trait FrameSink {
 
 pub use crate::theme::Theme;
 
+/// Frames per second of a chapter run and of its Lottie file.
+pub const FPS: f64 = 15.0;
+
 /// How a chapter runs.
 pub struct Options {
-    /// Frames per second (15 final, 5 draft).
-    pub fps: f64,
     /// Lint: run every check, draw no frames (animations jump to their end).
     pub lint: bool,
     /// The chapter's text from its text pass (`None` only for the title card). A narration
@@ -270,7 +271,7 @@ impl Chapter {
         sink: Option<Box<dyn FrameSink>>,
     ) -> Chapter {
         let rate = narration.sample_rate;
-        let fps = options.fps;
+        let fps = FPS;
         let prefix =
             options.text.as_ref().is_some_and(|t| narration.cues.len() < t.paragraphs.len() + 1);
         Chapter {

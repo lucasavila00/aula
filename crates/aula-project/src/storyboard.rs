@@ -4,13 +4,14 @@
 //! its chapter line. Style rules belong to the kit (paragraph checks); the reviewer decides
 //! whether a storyboard is *good*.
 
+use aula_engine::chapter::FPS;
 use aula_engine::narration::{frame_at, sample_at};
 use aula_engine::{ChapterText, Diagnostic, Narration, Place};
 
 /// The least seconds between consecutive moves in one cue.
 pub const MIN_MOVE_GAP: f64 = aula_engine::chapter::MIN_GAP;
 
-/// Where a paragraph starts and where each of its moves starts: frames at `fps` from the
+/// Where a paragraph starts and where each of its moves starts: frames from the
 /// chapter start, on the engine's frame grid.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParagraphFrames {
@@ -23,8 +24,8 @@ pub struct ParagraphFrames {
 
 /// The frames of each paragraph of a chapter (`text`, against its `narration`), in order, up
 /// to the last narrated one.
-pub fn move_frames(narration: &Narration, text: &ChapterText, fps: f64) -> Vec<ParagraphFrames> {
-    let at = |sample: i64| frame_at(sample, narration.sample_rate, fps);
+pub fn move_frames(narration: &Narration, text: &ChapterText) -> Vec<ParagraphFrames> {
+    let at = |sample: i64| frame_at(sample, narration.sample_rate, FPS);
     text.paragraphs
         .iter()
         .enumerate()
@@ -38,9 +39,9 @@ pub fn move_frames(narration: &Narration, text: &ChapterText, fps: f64) -> Vec<P
 
 /// The timeline of a chapter (`text`, against its `narration`): its heading and file, then
 /// each paragraph with its notes, and each `say` and move with its chapter line and its second
-/// after the chapter start, on the frame grid at `fps`.
-pub fn timeline(narration: &Narration, text: &ChapterText, fps: f64) -> Vec<String> {
-    let seconds = |sample: i64| frame_at(sample, narration.sample_rate, fps) as f64 / fps;
+/// after the chapter start, on the frame grid.
+pub fn timeline(narration: &Narration, text: &ChapterText) -> Vec<String> {
+    let seconds = |sample: i64| frame_at(sample, narration.sample_rate, FPS) as f64 / FPS;
     let file = text.place.as_ref().map_or("", |p| p.file.as_str());
     let mut out = vec![format!("{} ({:.1} s)  {file}", text.heading, narration.seconds())];
     for (n, p) in text.paragraphs.iter().enumerate() {
@@ -73,8 +74,8 @@ pub fn timeline(narration: &Narration, text: &ChapterText, fps: f64) -> Vec<Stri
 }
 
 /// The findings of the engine's rules on the text of a chapter against its `narration` (the
-/// real one or the estimate), each at its chapter line. The moves are on the frame grid at `fps`.
-pub fn check(text: &ChapterText, narration: &Narration, fps: f64) -> Vec<Diagnostic> {
+/// real one or the estimate), each at its chapter line. The moves are on the frame grid.
+pub fn check(text: &ChapterText, narration: &Narration) -> Vec<Diagnostic> {
     let mut problems = Vec::new();
     let mut push = |at: &Option<Place>, message: String, hint: &str| {
         let d = Diagnostic::warning(message).at_opt(at.clone());
@@ -87,7 +88,7 @@ pub fn check(text: &ChapterText, narration: &Narration, fps: f64) -> Vec<Diagnos
             "name the one recurring picture of the chapter",
         );
     }
-    let frames = move_frames(narration, text, fps);
+    let frames = move_frames(narration, text);
     for (k, p) in text.paragraphs.iter().enumerate() {
         let at = &p.place;
         if p.moves.is_empty() {
@@ -99,7 +100,7 @@ pub fn check(text: &ChapterText, narration: &Narration, fps: f64) -> Vec<Diagnos
         }
         let times: Vec<f64> = frames
             .get(k)
-            .map_or(vec![], |f| f.moves.iter().map(|&frame| frame as f64 / fps).collect());
+            .map_or(vec![], |f| f.moves.iter().map(|&frame| frame as f64 / FPS).collect());
         for (pair, m) in times.windows(2).zip(p.moves.iter().skip(1)) {
             let gap = pair[1] - pair[0];
             if gap < MIN_MOVE_GAP {
@@ -162,7 +163,7 @@ mod tests {
             ),
             paragraph(&["So the height stays."], &[(0, "the top line holds")]),
         ]);
-        assert_eq!(check(&text, &estimate(&text), 15.0), Vec::<Diagnostic>::new());
+        assert_eq!(check(&text, &estimate(&text)), Vec::<Diagnostic>::new());
     }
 
     #[test]
@@ -174,7 +175,7 @@ mod tests {
             ),
             paragraph(&["So."], &[]),
         ]);
-        let problems = check(&text, &estimate(&text), 15.0);
+        let problems = check(&text, &estimate(&text));
         let messages: Vec<&str> = problems.iter().map(|p| p.message.as_str()).collect();
         assert!(messages[0].contains("after the move before"), "{messages:?}");
         assert_eq!(messages[1], "the paragraph has no move");
@@ -189,7 +190,7 @@ mod tests {
             ("labels".into(), vec!["row".into(), "$250,000".into()]),
         ];
         let text = chapter(vec![p]);
-        let lines = timeline(&estimate(&text), &text, 15.0);
+        let lines = timeline(&estimate(&text), &text);
         assert!(lines[0].starts_with("Funding ("), "{lines:?}");
         assert!(lines[0].ends_with(")  chapter.js"), "{lines:?}");
         assert!(lines[1].ends_with("s paragraph"), "{lines:?}");

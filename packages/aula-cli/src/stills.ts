@@ -3,9 +3,6 @@
 
 import { moveFrames, type ChapterText, type Location, type Narration } from "@beff/aula/text";
 
-/** Frames per second of the Lottie files. */
-export const LOTTIE_FPS = 15;
-
 /** One review still. */
 export interface Still {
   /** `L<line>`, the line of the move in its chapter module (`title` for the title card). */

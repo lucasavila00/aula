@@ -48,10 +48,10 @@ test("each cue has its lead-in, speech, word times and pause, from sample 0", as
 });
 
 test("the first cues give the start of the narration of all cues", async () => {
-  const speeches = await Promise.all(CUES.map((c) => speak(c.text, c.speed)));
-  const all = joinChapter(CUES, speeches);
+  const spoken = await speeches();
+  const all = joinChapter(CUES, spoken);
   for (const k of [1, 2]) {
-    const part = joinChapter(CUES, speeches.slice(0, k));
+    const part = joinChapter(CUES, spoken.slice(0, k));
     expect(part.narration.cues).toEqual(all.narration.cues.slice(0, k));
     expect(part.samples).toEqual(all.samples.slice(0, part.samples.length));
     // The part ends where the next cue starts: after the pause of its last cue.

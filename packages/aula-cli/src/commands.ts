@@ -13,7 +13,7 @@ import type { Capabilities } from "@beff/diy";
 import { zipSync } from "fflate";
 
 import { readChapter, renderChapter, type ProjectDefinition } from "@beff/aula";
-import { chapterNames, slugOf } from "@beff/aula/run";
+import { chapterNames, FPS, slugOf } from "@beff/aula/run";
 import { check as rules, estimateNarration, narrationScript, timeline as timelineOf } from "@beff/aula/text";
 import type { ChapterText, Narration } from "@beff/aula/text";
 import type { EnvCapability, FsCapability, LocksCapability, LogCapability, RenderCapability } from "./capabilities.ts";
@@ -21,7 +21,7 @@ import type { Diagnostic } from "./problems.ts";
 import { isError, printDiagnostics, wrongArgument } from "./problems.ts";
 import { projectFiles } from "./project-zip.ts";
 import { chapterIndex, folderOf, header, host } from "./project.ts";
-import { LOTTIE_FPS, paragraphWindow, parallel, stillsOf } from "./stills.ts";
+import { paragraphWindow, parallel, stillsOf } from "./stills.ts";
 import { chapterText, openCount, paragraphCue, placeText, scriptView, texts } from "./texts.ts";
 
 /** The capabilities of the commands that draw frames. */
@@ -69,7 +69,7 @@ async function drawChapter(
   narration: Narration,
   lottie: string,
 ): Promise<Drawn> {
-  const built = renderChapter(project, index, { host: host(capabilities, root), narration, fps: LOTTIE_FPS });
+  const built = renderChapter(project, index, { host: host(capabilities, root), narration });
   if (!built.ok || built.value === undefined) return { ok: false, findings: built.diagnostics, frames: 0 };
   await capabilities.fs.writeFile(lottie, built.value.lottie, "utf8");
   return { ok: true, findings: built.diagnostics, frames: built.value.frames };
@@ -291,7 +291,7 @@ export async function preview(
         const sheets = await capabilities.render.pictures({ lottie, out, window, stills });
         const moves = stills.map((still) => {
           const at = still.place ? placeText(still.place) : "title card";
-          return `- ${at}, ${(still.frame / LOTTIE_FPS).toFixed(1)} s: ${still.note} (stills/${still.name}.png)\n`;
+          return `- ${at}, ${(still.frame / FPS).toFixed(1)} s: ${still.note} (stills/${still.name}.png)\n`;
         });
         await capabilities.fs.mkdir(out, { recursive: true });
         await capabilities.fs.writeFile(path.join(out, "moves.md"), moves.join(""));

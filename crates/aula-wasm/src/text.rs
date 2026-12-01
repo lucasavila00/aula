@@ -91,17 +91,17 @@ pub(crate) fn chapter_narration(
 
 pub(crate) fn check(t: ChapterText, n: Narration) -> Vec<Diagnostic> {
     let n = crate::convert::narration(n);
-    storyboard::check(&chapter_text(t), &n, aula_lottie::FPS).iter().map(diagnostic).collect()
+    storyboard::check(&chapter_text(t), &n).iter().map(diagnostic).collect()
 }
 
 pub(crate) fn timeline(n: Narration, t: ChapterText) -> Vec<String> {
-    storyboard::timeline(&crate::convert::narration(n), &chapter_text(t), aula_lottie::FPS)
+    storyboard::timeline(&crate::convert::narration(n), &chapter_text(t))
 }
 
 pub(crate) fn move_frames(n: Narration, t: ChapterText) -> Vec<ParagraphFrames> {
     let n = crate::convert::narration(n);
     let frame = |f: i64| f.max(0) as u32;
-    storyboard::move_frames(&n, &chapter_text(t), aula_lottie::FPS)
+    storyboard::move_frames(&n, &chapter_text(t))
         .into_iter()
         .map(|p| ParagraphFrames {
             start: frame(p.start),
