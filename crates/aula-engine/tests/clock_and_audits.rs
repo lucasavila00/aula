@@ -108,7 +108,8 @@ fn run_finish(
     sink: Option<Box<dyn FrameSink>>,
     between: &dyn Fn(&mut Chapter),
 ) -> (Chapter, Result<(), Diagnostic>) {
-    let options = Options { fps: 15.0, lint: sink.is_none(), text: Some(text_with(between)) };
+    let options =
+        Options { fps: 15.0, lint: sink.is_none(), text: Some(text_with(between)), partial: false };
     let mut s = Chapter::new(&meta(), 1, theme(), options, sink).unwrap();
     let finished = written(&mut s, between);
     (s, finished)
@@ -126,7 +127,7 @@ fn layout(s: &Chapter) -> Vec<String> {
 fn chapter_has_exactly_its_frames() {
     for fps in [15.0, 5.0] {
         let count = Rc::new(RefCell::new(0));
-        let options = Options { fps, lint: false, text: Some(text_of()) };
+        let options = Options { fps, lint: false, text: Some(text_of()), partial: false };
         let mut s =
             Chapter::new(&meta(), 1, theme(), options, Some(Box::new(Count(count.clone()))))
                 .unwrap();
@@ -142,7 +143,7 @@ fn chapter_has_exactly_its_frames() {
 fn two_passes(body: &dyn Fn(&mut Chapter)) -> Chapter {
     let mut t = Chapter::text_pass(1, 2, theme());
     body(&mut t);
-    let options = Options { fps: 15.0, lint: true, text: Some(t.text().clone()) };
+    let options = Options { fps: 15.0, lint: true, text: Some(t.text().clone()), partial: false };
     let mut s = Chapter::new(&meta(), 1, theme(), options, None).unwrap();
     body(&mut s);
     s
@@ -205,7 +206,7 @@ fn overrun_fails() {
 fn stale_narration_fails() {
     let mut text = text_of();
     text.paragraphs[0].says[1].text.push_str(" More.");
-    let options = Options { fps: 15.0, lint: true, text: Some(text) };
+    let options = Options { fps: 15.0, lint: true, text: Some(text), partial: false };
     let Err(error) = Chapter::new(&meta(), 1, theme(), options, None) else {
         panic!("a stale narration must fail");
     };
