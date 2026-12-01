@@ -185,9 +185,6 @@ importers:
 
   packages/aula-web-pages:
     dependencies:
-      '@beff/client':
-        specifier: ^1.0.1
-        version: 1.0.1
       aula-app:
         specifier: workspace:*
         version: link:../aula-app
