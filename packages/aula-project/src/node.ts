@@ -19,7 +19,11 @@ interface FsLike {
   existsSync(file: string | URL): boolean;
   readFile(file: string, encoding: "utf8"): Promise<string>;
 }
-export type FsCapability = Capability<"fs", FsLike>;
+type FsCapability = Capability<"fs", FsLike>;
+
+/** The capabilities with `fs`. A plain object type, so a caller's capabilities with a larger file
+ * service also fit: DIY's `Capabilities` compares its type arguments, not the services. */
+type Fs = Pick<Capabilities<FsCapability>, "fs">;
 
 /** Imports a module by its URL (`import()` of the caller). */
 export type LoadModule = (url: string) => Promise<unknown>;
@@ -36,7 +40,7 @@ const GLUE = [
 /** The host of Node, with `root` (the working directory): it names the absolute paths of the
  * user's own files from `root` (installed packages are not the user's), and reads the file
  * system for `exists`. The files `glue` (absolute paths) are also glue: the caller's own files. */
-export function host(capabilities: Capabilities<FsCapability>, root: string, glue: readonly string[] = []): Host {
+export function host(capabilities: Fs, root: string, glue: readonly string[] = []): Host {
   const all = [...GLUE, ...glue];
   return {
     frames: v8Frames,
@@ -57,7 +61,7 @@ function propertyOf(e: unknown, key: string): unknown {
  * export throws Problems; an import error goes up as it is, and the caller reports it at its
  * line. */
 export async function loadProject(
-  capabilities: Capabilities<FsCapability>,
+  capabilities: Fs,
   load: LoadModule,
   root: string,
   folder: string,
@@ -92,7 +96,7 @@ export const nameOf = (project: ProjectDefinition): string => path.basename(fold
 /** `d` with its source line from the file under `root` (the workspace root), when it has a
  * location, no source yet, and the file has that line. */
 export async function withSource(
-  capabilities: Capabilities<FsCapability>,
+  capabilities: Fs,
   root: string,
   d: Diagnostic,
 ): Promise<Diagnostic> {
