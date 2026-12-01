@@ -198,7 +198,7 @@ test("the narrator setting: tiny-voca (male) by default, ready after its first s
   const male = setting.getByRole("radio", { name: /^tiny-voca \(male\) in this browser/ });
   await expect(male).toBeChecked();
   await expect(setting.locator("label", { hasText: "tiny-voca (male) in this browser" })).toContainText("Ready.");
-  await expect(page.locator("nav .narrator .note")).toHaveText("The pacing can differ a little from aula check.");
+  await expect(page.locator("nav .narrator .note")).toBeHidden();
 });
 
 test("a zip made by aula bundle opens with the file button, and plays to its end", async () => {
