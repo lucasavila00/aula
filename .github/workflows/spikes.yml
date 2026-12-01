@@ -4,7 +4,6 @@ name: Spikes
 # It is too slow for each push: one project of projects/ takes about 30 minutes. The engine test of
 # #338 in crates/aula-lottie guards the known cause on each push.
 on:
-  pull_request:
   workflow_dispatch:
     inputs:
       project:
@@ -37,7 +36,7 @@ jobs:
           done
           exit "$status"
         env:
-          PROJECT: ${{ inputs.project || 'examples/one-frame-streak/ examples/two-columns/' }}
+          PROJECT: ${{ inputs.project }}
       # The before, spike and after pictures of each spike.
       - if: failure()
         uses: actions/upload-artifact@v4
