@@ -64,7 +64,11 @@ function hasOption(t: ts.Type, name: string): boolean {
   return signatures(t).some((sig) =>
     sig.parameters.some((p) => {
       if (p.name === name) return true;
-      const pt = checker.getNonNullableType(checker.getTypeOfSymbol(p));
+      const declared = checker.getNonNullableType(checker.getTypeOfSymbol(p));
+      // A rest parameter (`...args: (string | Options)[]`): the type of its items.
+      const pt = checker.isArrayType(declared)
+        ? (checker.getIndexTypeOfType(declared, ts.IndexKind.Number) ?? declared)
+        : declared;
       const parts = pt.isUnion() ? pt.types : [pt];
       return parts.some((x) => x.getProperty(name) !== undefined);
     }),

@@ -94,7 +94,8 @@ const copy = m.Line().setPoints(curve.getPoints());
 
 ## Braces, numbers and graphs
 
-- `m.Brace(mob, direction, { buff })` (`buff` 0.2) has `getTip()`, `getDirection()`, `putAtTip(mob, { useNextTo, buff })`, `getText(...strings)` (a `Tex`) and `getTex(...strings)` (a `MathTex`), as in Manim.
+- `m.Brace(mob, direction, { buff, sharpness, ...style })` (`buff` 0.2, `sharpness` 2) has Manim's outline, in any direction. It has `getTip()`, `getDirection()`, `putAtTip(mob, { useNextTo, buff, alignedEdge })`, `getText(...strings)` (a `Tex`) and `getTex(...strings)` (a `MathTex`), as in Manim.
+- `m.BraceBetweenPoints(point1, point2, direction)`, `m.ArcBrace(arc, direction)` (`m.RIGHT` outside, `m.LEFT` inside), `m.BraceLabel(obj, text, { braceDirection, labelConstructor, fontSize, buff, braceConfig })` and `m.BraceText(obj, text, opts)` work as in Manim. A BraceLabel has `brace`, `label`, `creationAnim(labelAnim, braceAnim)`, `shiftBrace(obj)`, `changeLabel(...text)` and `changeBraceLabel(obj, ...text)`.
 - `m.DecimalNumber(number, opts)` and `m.Integer(number, opts)` take `numDecimalPlaces`, `includeSign`, `groupWithCommas`, `unit`, `edgeToFix`, `fontSize` and `color`. `setValue`, `getValue` and `incrementValue` work as in Manim, also in an updater and in `.animate`. The submobjects are the glyphs.
 - `m.NumberLine(opts)` takes `xRange`, `length`, `unitSize`, `includeTicks`, `tickSize`, `numbersWithElongatedTicks`, `longerTickMultiple`, `excludeOriginTick`, `rotation`, `strokeWidth`, `color`, `includeTip`, `tipWidth`, `tipHeight`, `includeNumbers`, `fontSize`, `labelDirection`, `lineToNumberBuff`, `decimalNumberConfig` (`numDecimalPlaces` only), `numbersToExclude` and `numbersToInclude`. It has `n2p`, `p2n`, `numberToPoint`, `pointToNumber`, `getUnitSize`, `ticks`, `numbers` and `tip`.
 - `m.Axes(opts)` takes `xRange`, `yRange`, `xLength`, `yLength`, `axisConfig`, `xAxisConfig`, `yAxisConfig` and `tips`. It has `xAxis`, `yAxis`, `c2p`, `p2c`, `coordsToPoint`, `pointToCoords`, `getOrigin`, `plot(f, { xRange, color, strokeWidth })`, `getXAxisLabel`, `getYAxisLabel` and `getAxisLabels`.
@@ -195,6 +196,51 @@ s.play(m.AnimationGroup(...bars), m.FadeIn(label)); // 2 seconds: the label fade
 s.play(m.Succession(m.FadeIn(c, { runTime: 0.5 }), m.Wait(1), m.Indicate(c, { runTime: 0.5 }))); // 2 seconds
 ```
 
+## Text layouts
+
+- `m.Text(text, opts)` takes Manim's options: `fontSize`, `color`, `fillOpacity`, `strokeWidth`, `lineSpacing`, `slant` (`"ITALIC"` or `"OBLIQUE"` slants the glyphs), `weight` (`m.BOLD`), `t2c`, `t2s`, `t2w`, `t2g` (a list of colours for each key), `gradient`, `tabWidth`, `height` and `width`. Each `t2*` key is a substring or a slice `"[start:end]"`.
+- `m.MarkupText(text, opts)` takes Pango markup: `<b>`, `<i>`, `<span foreground="#…" weight="…" style="…">` and Manim's `<gradient from="#…" to="#…">`, with `&lt;`, `&gt;`, `&amp;`, `&quot;` and `&apos;`. Its options are those of `Text`.
+- `m.Paragraph(...lines, { alignment, ...textOptions })`: line `i` is `paragraph[i]`, a VGroup of its glyphs. `alignment` is `"left"`, `"center"` or `"right"`.
+- `m.BulletedList(...items, { buff, dotScaleFactor, dotBuff })` is a `Tex` with a dot before each item. `fadeAllBut(indexOrString, opacity)` fades the other items.
+- `m.Title(...parts, { includeUnderline, matchUnderlineWidthToText, underlineBuff })` is a `Tex` at the top edge, with `underline`.
+- `m.SingleStringMathTex(tex, { fontSize, color, height, organizeLeftToRight })` is one `MathTex` part.
+- `m.Variable(value, label, { varType, numDecimalPlaces })` has `label`, `value` and `tracker`. Animate `variable.tracker` to change the number.
+- `MathTex` and `Tex` also have `setOpacityByTex(tex, opacity, remainingOpacity)`, `sortAlphabetically()` and `getTexString()`.
+
+```ts
+const steps = m.Paragraph("Borrow", "Lend at a margin", { alignment: "center", fontSize: 32 });
+const note = m.MarkupText('A <b>bank</b> <span foreground="#FFFF00">lends</span>');
+const list = m.BulletedList("Deposits", "Loans", "Reserves");
+const rate = m.Variable(0.05, "r", { numDecimalPlaces: 2 });
+const shift = rate.tracker.animate.setValue(0.07);
+```
+
+## Tables and matrices
+
+- `m.Table(rows, opts)` takes Manim's options: `rowLabels`, `colLabels`, `topLeftEntry`, `vBuff`, `hBuff`, `includeOuterLines`, `includeInnerLines`, `addBackgroundRectanglesToEntries`, `entriesBackgroundColor`, `includeBackgroundRectangle`, `backgroundRectangleColor`, `elementToMobject` (a `Paragraph` by default), `elementToMobjectConfig`, `arrangeInGridConfig` (`cellAlignment`, `rowAlignments`, `colAlignments`, `rowHeights`, `colWidths`) and `lineConfig`. `m.MathTable`, `m.MobjectTable`, `m.IntegerTable` and `m.DecimalTable` change `elementToMobject`.
+- A table has `getRows()`, `getColumns()`, `getEntries(pos)`, `getEntriesWithoutLabels(pos)`, `getRowLabels()`, `getColLabels()`, `getLabels()`, `getHorizontalLines()`, `getVerticalLines()`, `setRowColors(...)`, `setColumnColors(...)`, `getCell(pos, style)`, `getHighlightedCell(pos, color)`, `addHighlightedCell(pos, color)`, `addBackgroundToEntries(color)` and `create(opts)` (an animation). A position is `[row, column]`, from 1, labels included.
+- `m.Matrix(rows, opts)` takes `vBuff`, `hBuff`, `bracketHBuff`, `bracketVBuff`, `addBackgroundRectanglesToEntries`, `includeBackgroundRectangle`, `elementToMobject` (a `MathTex`), `elementToMobjectConfig`, `elementAlignmentCorner`, `leftBracket`, `rightBracket`, `stretchBrackets` and `bracketConfig`. `m.DecimalMatrix`, `m.IntegerMatrix` and `m.MobjectMatrix` change `elementToMobject`. A matrix has `getRows()`, `getColumns()`, `setRowColors(...)`, `setColumnColors(...)`, `getEntries()`, `getMobMatrix()`, `getBrackets()` and `addBackgroundToEntries()`.
+- `m.matrixToTexString(rows)`, `m.matrixToMobject(rows)` and `m.getDetText(matrix, { determinant, backgroundRect, initialScaleFactor })` work as in Manim.
+
+```ts
+const table = m.Table([["1", "2"], ["3", "4"]], { colLabels: [m.Text("a"), m.Text("b")], includeOuterLines: true });
+table.addHighlightedCell([2, 1], m.YELLOW);
+const draw = table.create();
+const matrix = m.IntegerMatrix([[1, 0], [0, 1]]).setColumnColors(m.YELLOW);
+const det = m.getDetText(matrix, { determinant: 1 });
+```
+
+## Groups, points and helpers
+
+- `m.Group(...mobs)` is a `VGroup`: aula draws every mobject as vectors.
+- `m.VDict(entries, { showKeys })` takes an object or `[key, mobject]` pairs. `get(key)` and `set(key, mob)` are Manim's `vdict[key]`. It has `add(entries)`, `remove(key)`, `has(key)`, `getAllSubmobjects()`, `addKeyValuePair(key, mob)` and `submobDict`.
+- `m.VectorizedPoint(location, opts)` is one invisible point with `getLocation()` and `setLocation(point)`. Its `width` and `height` are `artificialWidth` and `artificialHeight` (0.01).
+- `m.CurvesAsSubmobjects(mob)` has one submobject for each cubic curve of `mob`.
+- `m.DashedVMobject(mob, { numDashes, dashedRatio, dashOffset, equalLengths })` works as in Manim.
+- `m.ScreenRectangle({ aspectRatio, height })` (16:9, 4 high) has `aspectRatio`. `m.FullScreenRectangle()` is as high as the frame.
+- `m.ComplexValueTracker(value)` holds a complex number as `[re, im]`. It has `getValue`, `setValue`, `incrementValue` and `animate`. `ValueTracker` also has `interpolate(a, b, alpha)`.
+- `m.indexLabels(mob, { labelHeight, backgroundStrokeWidth, backgroundStrokeColor })` puts the index of each submobject on it. `m.printFamily(mob)` returns the tree of `mob` as text.
+
 ## Formulas
 
 `m.MathTex` (math mode) and `m.Tex` (text mode, math between `$` signs) take Manim's arguments and options: the LaTeX strings, `fontSize`, `color`, `argSeparator`, `substringsToIsolate` and `texToColorMap`. Each argument, each `{{ … }}` group and each isolated substring is a part: `formula.submobjects` are the parts, and the submobjects of a part are its glyphs. `texStrings` has the LaTeX of each part.
@@ -239,15 +285,17 @@ const dim = listing.codeLines.submobjects.filter((line) => line !== body).map((l
 
 | Kind | Names |
 | --- | --- |
-| Shapes | `AnnularSector`, `Arc`, `Arrow`, `Axes`, `BackgroundRectangle`, `Brace`, `Circle`, `CubicBezier`, `DashedLine`, `DashedVMobject`, `Dot`, `DoubleArrow`, `Ellipse`, `Line`, `NumberLine`, `Polygon`, `Rectangle`, `RegularPolygon`, `RoundedRectangle`, `Square`, `Star`, `SurroundingRectangle`, `Triangle`, `Vector` |
-| Text and groups | `Code`, `DecimalNumber`, `Integer`, `MathTex`, `Tex`, `Text`, `VGroup`, `alwaysRedraw` |
+| Shapes | `AnnularSector`, `Arc`, `ArcBrace`, `Arrow`, `Axes`, `BackgroundRectangle`, `Brace`, `BraceBetweenPoints`, `BraceLabel`, `BraceText`, `Circle`, `CubicBezier`, `DashedLine`, `DashedVMobject`, `Dot`, `DoubleArrow`, `Ellipse`, `Line`, `NumberLine`, `Polygon`, `Rectangle`, `RegularPolygon`, `RoundedRectangle`, `ScreenRectangle`, `FullScreenRectangle`, `Square`, `Star`, `SurroundingRectangle`, `Triangle`, `Vector`, `VectorizedPoint` |
+| Text and groups | `BulletedList`, `Code`, `CurvesAsSubmobjects`, `DecimalNumber`, `Group`, `Integer`, `MarkupText`, `MathTex`, `Paragraph`, `SingleStringMathTex`, `Tex`, `Text`, `Title`, `Variable`, `VDict`, `VGroup`, `alwaysRedraw` |
+| Tables and matrices | `Table`, `MathTable`, `MobjectTable`, `IntegerTable`, `DecimalTable`, `Matrix`, `DecimalMatrix`, `IntegerMatrix`, `MobjectMatrix`, `matrixToTexString`, `matrixToMobject`, `getDetText` |
 | Animations | `AnimationGroup`, `Circumscribe`, `Create`, `DrawBorderThenFill`, `FadeIn`, `FadeOut`, `FadeTransform`, `Flash`, `GrowArrow`, `GrowFromCenter`, `GrowFromEdge`, `GrowFromPoint`, `Indicate`, `LaggedStart`, `MoveAlongPath`, `MoveToTarget`, `ReplacementTransform`, `Restore`, `Rotate`, `Succession`, `Transform`, `TransformFromCopy`, `TransformMatchingShapes`, `TransformMatchingTex`, `Uncreate`, `Unwrite`, `UpdateFromAlphaFunc`, `Wait`, `Wiggle`, `Write` |
-| Classes | `Mobject`, `Animation`, `ValueTracker` |
+| Classes | `Mobject`, `Animation`, `ValueTracker`, `ComplexValueTracker` |
 | Directions | `ORIGIN`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `UL`, `UR`, `DL`, `DR` |
 | Constants | `FRAME_WIDTH`, `FRAME_HEIGHT`, `PI`, `TAU`, `DEGREES`, `SMALL_BUFF`, `MED_SMALL_BUFF`, `MED_LARGE_BUFF`, `LARGE_BUFF`, `BOLD`, `NORMAL` |
 | Colours | `WHITE`, `BLACK`, `YELLOW` |
 | Rate functions | `linear`, `smooth`, `rushInto`, `rushFrom`, `slowInto`, `doubleSmooth`, `thereAndBack`, `thereAndBackWithPause`, and `easeInSine` … `easeInOutBounce` (30 functions). Any `(t: number) => number` is a rate function too. |
 | Vector helpers | `add`, `sub`, `mul`, `norm`, `lerp` |
+| Debug helpers | `indexLabels`, `printFamily` |
 | Not in Manim | `Polyline`, `settle` |
 
 Each name has a doc comment, which your editor shows. A name that `m` does not have is an error: `tsc` and `oxlint` find it.
@@ -260,6 +308,11 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **Colours** are `"#RRGGBB"` strings. The engine has only `m.WHITE`, `m.BLACK` and `m.YELLOW`. `m.YELLOW` is Manim's `PURE_YELLOW` (`#FFFF00`), not Manim's `YELLOW`. The palette of your kit gives the other colours.
 - **Numbers:** `DecimalNumber`, `Integer` and the numbers of `NumberLine` use the house font, not `MathTex`. The `unit` is plain text right after the number (`" kg"`, `"%"`), not LaTeX. There is no `mob_class`, `show_ellipsis`, `digit_buff_per_font_unit`, `unit_buff_per_font_unit` or `include_background_rectangle`.
 - **Graphs:** `NumberLine` and `Axes` have only linear scales. `plot` has no `discontinuities`, `use_vectorized` or `colorscale`. `NumberLine` has no `label_constructor` and no `add_numbers` or `add_labels` after it is made. `Axes` has no `NumberPlane` grid.
+- **Text:** `slant: "ITALIC"` slants the glyphs of the house font: it has no italic face. A weight from `m.BOLD` up uses the semibold face; a lighter weight uses the regular face. `lineSpacing` (not -1) puts the baselines `(1 + lineSpacing) / 1.3` times the font's spacing apart. `MarkupText` takes only `<b>`, `<i>`, `<span>` (`foreground`, `fgcolor`, `color`, `weight`, `style`) and `<gradient>`, and its colours are `#RRGGBB`. Another tag is an error.
+- **`printFamily`** returns the text. Print it with `console.log`. Each `indexLabels` label is a VGroup of an outline and the `Integer`, because aula has no background stroke.
+- **`ComplexValueTracker`** holds `[re, im]`: JavaScript has no complex numbers.
+- **`BraceLabel.shiftBrace`** replaces the brace in the group. In Manim, the old brace stays in the group.
+- **`Group`** is a `VGroup`, and `VDict` gives `vdict[key]` as `get(key)` and `set(key, value)`.
 - **The default shape style** is a white stroke of width 4 and no fill, for every shape. In Manim, `Circle` is red. Give `color` for another colour.
 - **`Rectangle`'s colour** is the `color` option. In Manim, `color` is also its first positional argument.
 - **Text** uses the house font, Nunito Sans. `Code` uses JetBrains Mono. It has no `code_file` (read the file in the chapter), and `formatterStyle` has two of bat's themes, not the Pygments styles. `MathTex` and `Tex` use MathJax and its TeX font. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
@@ -291,3 +344,15 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 | `manim._config`, `manim.utils.commands`, `manim.plugins`, `SCENE_NOT_FOUND_MESSAGE`, `CHOOSE_NUMBER_MESSAGE`, `INVALID_NUMBER_MESSAGE`, `NO_SCENE_MESSAGE`, `QUALITIES`, `DEFAULT_QUALITY`, `EPILOG`, `CONTEXT_SETTINGS`, `SHIFT_VALUE`, `CTRL_VALUE` | The Manim command, its settings and its plugins. aula has its own command, and one frame size and frame rate: use `m.FRAME_WIDTH` and `m.FRAME_HEIGHT`. |
 | `manim.utils.file_ops`, `manim.utils.config_ops`, `manim.utils.iterables` | Python helpers for files, dictionaries and lists. Use the JavaScript ones. |
 | `manim.utils.tex`, `manim.utils.tex_templates`, `manim.mobject.text.typst_mobject` | TeX templates and Typst. MathJax draws `MathTex` and `Tex`, with the packages that [Formulas](#formulas) lists. |
+| `Text(font)`, `Text(t2f)`, `Text(warnMissingFont)`, `Text.fontList`, `MarkupText(font)`, `MarkupText(warnMissingFont)`, `MarkupText.fontList`, `registerFont` | Fonts. Text uses one house font, Nunito Sans. |
+| `Text(disableLigatures)`, `MarkupText(disableLigatures)` | aula shapes text with no ligatures. |
+| `Text(shouldCenter)`, `MarkupText(shouldCenter)`, `SingleStringMathTex(shouldCenter)`, `Text(useSvgCache)` | The SVG file that Pango or LaTeX makes. aula has no SVG step: the text is centred. |
+| `Text.initColors`, `SingleStringMathTex.initColors` | A step of Manim's constructor. The colours are set when the mobject is made. |
+| `MarkupText(justify)` | aula does not stretch the spaces of a line. Use `Paragraph` with an `alignment`. |
+| `MathTex(texEnvironment)`, `Tex(texEnvironment)`, `SingleStringMathTex(texEnvironment)`, `SingleStringMathTex(texTemplate)`, `BulletedList(texEnvironment)` | MathJax typesets each part alone, with no LaTeX environment or template. For lines, put `\begin{aligned}` in one part. |
+| `Code(codeFile)` | Files. Read the file in the chapter, and give `codeString`. |
+| `Code.getPygmentsStyle`, `Code.getStylesList` | Pygments styles. `formatterStyle` is one of bat's two themes, `"dark"` or `"light"`. |
+| `DecimalNumber(mobClass)`, `DecimalNumber(digitBuffPerFontUnit)`, `DecimalNumber(unitBuffPerFontUnit)` | Numbers are house-font text, not `MathTex`, and the font sets the spaces. |
+| `DecimalNumber(showEllipsis)`, `DecimalNumber(includeBackgroundRectangle)` | `setValue` draws the glyphs again. Put a `Text("…")` or a `BackgroundRectangle` next to the number. |
+| `Brace(backgroundStrokeWidth)`, `Brace(backgroundStrokeColor)` | aula has no background stroke. |
+| `Variable(var)` | `var` is a keyword of JavaScript. The first argument is the value, as in Manim. |
