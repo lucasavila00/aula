@@ -1,7 +1,8 @@
 // Builds the two WebAssembly components of a checkout: a Rust crate (wasm32-unknown-unknown)
 // -> a component (`jco new`) -> JS + core wasm in a `generated` folder (`jco transpile`).
-// - the engine: crates/aula-wasm -> packages/aula/src/generated, with the host imports
-//   mapped to src/host.ts;
+// - the engine: crates/aula-wasm -> packages/aula/src/generated, as an `instantiate` function
+//   that does nothing at import time: src/load.ts compiles its core wasm files and passes the
+//   host (src/host.ts) on the first `loadEngine()`;
 // - the renderer: crates/aula-render -> packages/aula-cli-src/src/generated.
 // `pnpm build:engine` and the package's `prepare` run it. A published package ships the built
 // components.
@@ -18,7 +19,8 @@ interface Component {
   /** The folder of the jco output, and the module name. */
   out: string;
   name: string;
-  map?: Record<string, string>;
+  /** True for a component that loads only when it is called, with no top-level await. */
+  lazy?: boolean;
 }
 
 const COMPONENTS: Component[] = [
@@ -26,7 +28,7 @@ const COMPONENTS: Component[] = [
     crate: "aula-wasm",
     out: join(ROOT, "packages/aula/src/generated"),
     name: "aula",
-    map: { "aula:engine/host": "../host.ts" },
+    lazy: true,
   },
   {
     crate: "aula-render",
@@ -61,7 +63,7 @@ async function build(component: Component): Promise<void> {
   const wasm = join(ROOT, "target/wasm32-unknown-unknown/release", `${component.crate.replace("-", "_")}.wasm`);
   const { files } = await transpile(await componentNew(readFileSync(wasm)), {
     name: component.name,
-    ...(component.map === undefined ? {} : { map: component.map }),
+    ...(component.lazy === true ? { instantiation: "async" as const } : {}),
     quiet: true,
   });
   rmSync(component.out, { recursive: true, force: true });

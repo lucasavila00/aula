@@ -26,7 +26,7 @@ import {
 } from "./engine.ts";
 import { AnimationGroup, Create, FadeIn, Write } from "./animations.ts";
 import { BackgroundRectangle, Line, Polygon } from "./geometry.ts";
-import { engine } from "./generated/aula.js";
+import { engine } from "./load.ts";
 import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";
 import { Paragraph } from "./text-layouts.ts";
 

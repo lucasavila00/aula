@@ -11,7 +11,7 @@ import { pathToFileURL } from "node:url";
 import type { Capabilities, Capability } from "@beff/diy";
 
 import { isProjectDefinition, type ProjectDefinition } from "@beff/aula";
-import { definedAt, type Host, v8Frames } from "@beff/aula/run";
+import { definedAt, type Host, loadEngine, v8Frames } from "@beff/aula/run";
 import type { Diagnostic } from "@beff/aula/text";
 import { Problems, error, wrongArgument } from "./diagnostics.ts";
 
@@ -59,7 +59,7 @@ function propertyOf(e: unknown, key: string): unknown {
 /** Imports the project module of `folder` (an absolute path) with `load`, and with it every
  * chapter module. Its default export is the project. A folder with no project module or a wrong
  * export throws Problems; an import error goes up as it is, and the caller reports it at its
- * line. */
+ * line. It loads the engine first: the project's code calls it. */
 export async function loadProject(
   capabilities: Capabilities<FsCapability>,
   load: LoadModule,
@@ -73,6 +73,7 @@ export async function loadProject(
       `give the project folder: the folder with ${PROJECT_MODULE}`,
     );
   }
+  await loadEngine();
   const module: unknown = await load(pathToFileURL(file).href);
   const exported: unknown = propertyOf(module, "default");
   if (!isProjectDefinition(exported)) {

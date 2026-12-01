@@ -13,7 +13,7 @@ import { drawRows, drawTitle, readRows } from "./engine.ts";
 import { card as defaultCard } from "./card.ts";
 import { theme as defaultTheme } from "./theme.ts";
 import { AulaError } from "./errors.ts";
-import { _util, engine } from "./generated/aula.js";
+import { isComponentError } from "./load.ts";
 import { hasPending, takePending } from "./host.ts";
 import type { Diagnostic, Frame, Location, ChapterText, Narration } from "./text.ts";
 import { runUserCode } from "./user-code.ts";
@@ -36,8 +36,11 @@ export interface Host {
   exists(path: string): boolean;
 }
 
-/** Frames per second of the Lottie files: the engine's rate. */
-export const FPS = engine.fps();
+/** Frames per second of the Lottie files: the engine's rate (`engine.fps()`, which
+ * `constants.test.ts` checks), as a value here: an import does not load the engine. */
+export const FPS = 15;
+
+export { loadEngine } from "./load.ts";
 /** The name of chapter 0, the title card. */
 export const TITLE = "title";
 
@@ -125,7 +128,7 @@ function isDiagnostic(v: unknown): v is Diagnostic {
  * (jco throws it as a ComponentError). */
 function engineDiagnostic(thrown: unknown): Diagnostic | undefined {
   if (thrown instanceof AulaError) return thrown.diagnostic;
-  if (_util.isComponentError(thrown) && isDiagnostic(thrown.payload)) return thrown.payload;
+  if (isComponentError(thrown) && isDiagnostic(thrown.payload)) return thrown.payload;
   return undefined;
 }
 
