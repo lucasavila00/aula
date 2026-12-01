@@ -9,6 +9,7 @@ const { CODE, ENGINE, ERROR, GREY, HOST, INK, arrow, box, code, label, rowColumn
 const BUILD = "packages/aula/scripts/engine-build.ts";
 const WIT = "crates/aula-wasm/wit/engine.wit";
 const ENGINE_TS = "packages/aula/src/engine.ts";
+const GEOMETRY_TS = "packages/aula/src/geometry.ts";
 const HOST_TS = "packages/aula/src/host.ts";
 const RUN = "packages/aula/src/run.ts";
 const DEVELOPMENT = "docs/agents/development.md";
@@ -20,13 +21,14 @@ const MID_Y = -0.6;
 /** The height of the wall and of the two boxes. */
 const SIDE_H = 5.2;
 
-/** The Circle function of packages/aula/src/engine.ts, wrapped to fit one side. */
+/** The Circle function of packages/aula/src/geometry.ts, without its style type, wrapped to fit one side. */
 const CIRCLE = [
   "export function Circle(",
   "  opts: { radius?: number } = {},",
-  "): Mobject {",
-  "  return shape(() =>",
-  "    engine.circle(opts.radius ?? 1));",
+  "): CircleMobject {",
+  "  const { radius = 1, ...style } = opts;",
+  "  return styled(new CircleMobject(",
+  "    engine.circle(radius)), style);",
   "}",
 ].join("\n");
 
@@ -107,11 +109,11 @@ export default defineChapter({
         },
       ),
 
-      paragraph`each m call is a thin wrapper that fills in Manim's defaults and makes one engine call, which returns a handle.`(
-        { sources: [ENGINE_TS, "docs/agents/api.md"] },
+      paragraph`each m call is a thin wrapper that fills in Manim's defaults and calls the engine, which returns a handle.`(
+        { sources: [GEOMETRY_TS, "docs/agents/api.md"] },
       ),
       say`The TypeScript layer gives the engine Manim's names and defaults.`,
-      show`a two-line code panel appears in the TypeScript box: the m.Circle function and the one engine call inside it`(
+      show`a short code panel appears in the TypeScript box: the m.Circle function and the engine.circle call inside it`(
         (s) => {
           panel = code(CIRCLE, 18);
           if (panel.width > tsRight - tsLeft - 0.4) panel.scaleToFitWidth(tsRight - tsLeft - 0.4);
@@ -119,16 +121,16 @@ export default defineChapter({
           s.play(m.FadeOut(link), m.FadeIn(panel), { runTime: 1 });
         },
       ),
-      say`So m dot Circle fills in the radius, and makes one engine call.`,
-      show`an arrow crosses the wall from the engine call line into the engine box, and a circle appears inside the engine box`(
+      say`So m dot Circle fills in the radius, and calls the engine to make the circle.`,
+      show`an arrow crosses the wall from the engine.circle line into the engine box, and a circle appears inside the engine box`(
         (s) => {
-          const line = panel.codeLines.submobjects[4] ?? panel;
+          const line = panel.codeLines.submobjects[5] ?? panel;
           const y = line.getCenter()[1];
           circle = m
             .Circle({ radius: 0.6 })
             .setStroke(INK, { width: 4 })
             .moveTo([engineLeft + 2.2, y]);
-          call = arrow([line.right() + 0.1, y], [circle.left() - 0.1, y], INK);
+          call = arrow([panel.right() + 0.1, y], [circle.left() - 0.1, y], INK);
           s.play(m.GrowArrow(call), { runTime: 1 });
           s.play(m.Create(circle), { runTime: 0.8 });
         },
@@ -139,9 +141,9 @@ export default defineChapter({
           handle = handleTag("handle");
           const start: m.Point = [circle.getCenter()[0], circle.bottom()];
           const end: m.Point = [(tsLeft + tsRight) / 2 + handle.width / 2, panel.bottom() - 0.55];
-          handle.moveTo([start[0] - handle.width / 2, start[1]]);
+          handle.moveTo([end[0] - handle.width / 2, end[1]]);
           thread = m.Line(start, end).setStroke(ENGINE, { width: 2.5 });
-          s.play(m.FadeIn(handle), m.Create(thread), handle.animate.moveTo([end[0] - handle.width / 2, end[1]]), {
+          s.play(m.FadeIn(handle, { shift: [end[0] - start[0], end[1] - start[1]] }), m.Create(thread), {
             runTime: 1.4,
           });
         },

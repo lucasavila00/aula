@@ -1,9 +1,10 @@
 import { expect, test } from "vitest";
 
 import { defineChapter, defineProject, m, paragraph, readChapter, say, show } from "@beff/aula";
+import { FPS } from "@beff/aula/run";
 import { estimateNarration, type Narration, narrationScript, type Theme } from "@beff/aula/text";
 
-import { cueWindow, LOTTIE_FPS } from "./narration.ts";
+import { cueWindow } from "./narration.ts";
 import { stillTimes, videoSeconds } from "./stills.ts";
 
 const theme: Theme = {
@@ -45,9 +46,9 @@ test("the still of a move is just before the next move", () => {
   expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
       "title frame 16: title card",
-      "L0031 frame 125: the tiles arrive one by one",
-      "L0036 frame 151: the floor flashes",
-      "L0039 frame 159: the floor dims",
+      "L0033 frame 125: the tiles arrive one by one",
+      "L0038 frame 151: the floor flashes",
+      "L0041 frame 159: the floor dims",
     ]
   `);
 });
@@ -90,7 +91,7 @@ test("the still of a move is on the frame grid, before a next move that rounds d
   const shown = (window: [number, number]): string[] =>
     stills.map((s) => {
       const seconds = videoSeconds(s.frame, window, 5);
-      const frame = window[0] + Math.round(seconds * LOTTIE_FPS);
+      const frame = window[0] + Math.round(seconds * FPS);
       return `${s.note}: frame ${String(s.frame)}, video ${seconds.toFixed(1)} s shows frame ${String(frame)}`;
     });
   expect({ chapter: shown([0, 75]), paragraph: shown(cueWindow(narration, 1, 75)) }).toMatchInlineSnapshot(`

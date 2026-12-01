@@ -3908,7 +3908,6 @@ export interface Drawing {
   narration: Narration;
   /** The name of the Lottie animation. */
   name: string;
-  fps: number;
   /** Run every check and draw no frames. */
   lint: boolean;
   /** The number of chapters with the title card. */
@@ -3953,7 +3952,6 @@ export function drawRows(
     slot.number,
     drawing.count,
     drawing.name,
-    drawing.fps,
     drawing.lint,
     text,
   );
@@ -3978,7 +3976,6 @@ export function drawTitle(title: string, theme: Theme, drawing: Drawing): Chapte
     0,
     drawing.count,
     drawing.name,
-    drawing.fps,
     drawing.lint,
     undefined,
   );
