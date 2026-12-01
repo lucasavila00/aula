@@ -56,6 +56,34 @@ jobs:
           pnpm lint
           pnpm diy:check
           pnpm knip
+      # The export test runs ffmpeg and ffprobe, as `aula export` does. They are the static Linux
+      # x86-64 builds of ffmpeg 7.0.2 (johnvansickle.com) from the release b6.1.1 of
+      # github.com/eugeneware/ffmpeg-static, pinned by SHA-256
+      # and kept in the Actions cache. No apt-get: it took about 15 minutes.
+      - uses: actions/cache@v4
+        id: ffmpeg-cache
+        with:
+          path: ~/.cache/ffmpeg
+          key: ffmpeg-b6.1.1-linux-x64-bfe8a8fc511530457b528c48d77b5737527b504a3797a9bc4866aeca69c2dffa-25d9b6ccb05e3d9de9e04e31e2506d8dd7f9f0418981965ac6df12e8d3afd067
+      - name: Install ffmpeg
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.cache/ffmpeg
+          cd ~/.cache/ffmpeg
+          base=https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1
+          curl -fsSL --retry 3 -o ffmpeg.gz "$base/ffmpeg-linux-x64.gz"
+          curl -fsSL --retry 3 -o ffprobe.gz "$base/ffprobe-linux-x64.gz"
+          sha256sum -c - <<'EOF'
+          bfe8a8fc511530457b528c48d77b5737527b504a3797a9bc4866aeca69c2dffa  ffmpeg.gz
+          25d9b6ccb05e3d9de9e04e31e2506d8dd7f9f0418981965ac6df12e8d3afd067  ffprobe.gz
+          EOF
+          gunzip ffmpeg.gz ffprobe.gz
+          chmod +x ffmpeg ffprobe
+      - name: Put ffmpeg on the PATH
+        run: |
+          echo "$HOME/.cache/ffmpeg" >> "$GITHUB_PATH"
+          "$HOME/.cache/ffmpeg/ffmpeg" -hide_banner -version | head -1
+          "$HOME/.cache/ffmpeg/ffprobe" -hide_banner -version | head -1
       # cargo test, Vitest, then the narration's reproducibility test: the command agents run.
       - run: pnpm test
       # Every chapter of every project and example runs, with every check and no frames.
