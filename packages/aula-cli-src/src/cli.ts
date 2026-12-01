@@ -17,13 +17,13 @@ import type {
   FsCapability,
   LocksCapability,
   LogCapability,
-  NarratorCapability,
+  NarratorsCapability,
   RenderCapability,
   SpawnCapability,
   WatchCapability,
 } from "./capabilities.ts";
-import { createKokoro } from "./kokoro.ts";
 import { createLocks } from "./locks.ts";
+import { createNarrators } from "./narrators.ts";
 import { createRender } from "./render.ts";
 
 // A closed output pipe (`aula preview … | head -1`) does not stop the work: the command
@@ -50,8 +50,8 @@ const { USAGE, folderArgs, isHelp, optionsOf, parse, run, webOptions } = await i
 
 const locks = createLocks(base, path.join(os.homedir(), ".cache/aula/heavy.lock"));
 const render = createRender(base, process.execPath);
-// Kokoro's model files are in ~/.cache/aula/models. MLX on Apple Silicon.
-const narrator = createKokoro(
+// The narrators' model files are in ~/.cache/aula/models. Kokoro speaks with MLX on Apple Silicon.
+const narrators = createNarrators(
   base,
   fetch,
   path.join(os.homedir(), ".cache/aula/models"),
@@ -59,9 +59,9 @@ const narrator = createKokoro(
 );
 const capabilities = Capabilities.extend(
   base,
-  Capabilities.create<LocksCapability | NarratorCapability | RenderCapability>({
+  Capabilities.create<LocksCapability | NarratorsCapability | RenderCapability>({
     locks,
-    narrator,
+    narrators,
     render,
   }),
 );

@@ -172,6 +172,9 @@ importers:
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36
+      dizione:
+        specifier: workspace:*
+        version: link:../dizione
       phonemizer:
         specifier: ^1.2.1
         version: 1.2.1
@@ -229,6 +232,9 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
+      '@beff/diy':
+        specifier: ^0.0.36
+        version: 0.0.36
       esbuild-wasm:
         specifier: ^0.28.2
         version: 0.28.2

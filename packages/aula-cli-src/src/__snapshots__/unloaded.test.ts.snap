@@ -11,7 +11,7 @@ exports[`check of a chapter by name: it prints the findings of that chapter, and
    |         ^
 ",
     "other chapters: 1 errors, 0 warnings",
-    "unloaded: 0 errors, 1 warnings, 0 open moves, narration 0.1 min",
+    "unloaded: 0 errors, 1 warnings, 0 open moves, narration 0.1 min (tiny-voca M2)",
   ],
 }
 `;
@@ -33,7 +33,7 @@ exports[`check of the whole project: it reports the chapter that does not load, 
 11 |       s.warn("the good chapter ran");
    |         ^
 ",
-    "unloaded: 1 errors, 1 warnings, 0 open moves, narration 0.1 min",
+    "unloaded: 1 errors, 1 warnings, 0 open moves, narration 0.1 min (tiny-voca M2)",
   ],
 }
 `;

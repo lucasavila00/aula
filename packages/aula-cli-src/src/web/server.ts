@@ -26,14 +26,14 @@ import { basename, dirname, join } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 import { AulaError } from "@beff/aula/errors";
-import type { SpeakAnswer, TimeAnswer } from "@beff/aula-narration";
+import { KOKORO, type SpeakAnswer, type TimeAnswer } from "@beff/aula-narration";
 
 import type {
   ClockCapability,
   FsCapability,
   LocksCapability,
   LogCapability,
-  NarratorCapability,
+  NarratorsCapability,
   WatchCapability,
 } from "../capabilities.ts";
 import { Parsers } from "../parsers.ts";
@@ -42,7 +42,7 @@ import { asset } from "./page.ts";
 import { watcher } from "./reload.ts";
 
 type WebCapabilities = Capabilities<
-  ClockCapability | FsCapability | LocksCapability | LogCapability | NarratorCapability | WatchCapability
+  ClockCapability | FsCapability | LocksCapability | LogCapability | NarratorsCapability | WatchCapability
 >;
 
 /** The change events: the open `GET /changes` streams, and the folders of the files served. */
@@ -115,18 +115,19 @@ export async function serve(
   await once(server, "close");
 }
 
-/** The narration: Kokoro in this process, loaded on the first request; one text at a time,
+/** The narration API: Kokoro in this process (the browser runs tiny-voca itself), loaded on the first request; one text at a time,
  * each under the heavy lock, so other heavy jobs can run between two texts. */
-function narrator(capabilities: Capabilities<LocksCapability | NarratorCapability>): {
+function narrator(capabilities: Capabilities<LocksCapability | NarratorsCapability>): {
   speak(text: string, speed: number): Promise<SpeakAnswer>;
   time(text: string, speed: number): Promise<TimeAnswer>;
 } {
+  const kokoro = capabilities.narrators(KOKORO);
   // The turn of the text that speaks last: it resolves when that text is done, said or failed.
   let turn: Promise<void> = Promise.resolve();
   const speak = async (text: string, speed: number): Promise<SpeakAnswer> => {
     const release = await capabilities.locks.heavy();
     try {
-      const spoken = await capabilities.narrator.speak(text, speed);
+      const spoken = await kokoro.speak(text, speed);
       const bytes = new Uint8Array(spoken.samples.buffer, spoken.samples.byteOffset, spoken.samples.byteLength);
       return { sample_rate: spoken.sampleRate, samples: Buffer.from(bytes).toString("base64"), words: spoken.words };
     } finally {
@@ -135,7 +136,7 @@ function narrator(capabilities: Capabilities<LocksCapability | NarratorCapabilit
   };
   return {
     time: async (text, speed) => {
-      const timing = await capabilities.narrator.time(text, speed);
+      const timing = await kokoro.time(text, speed);
       return { sample_rate: timing.sampleRate, samples: timing.samples, words: timing.words };
     },
     speak: async (text, speed) => {

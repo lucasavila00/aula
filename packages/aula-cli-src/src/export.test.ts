@@ -13,7 +13,7 @@ import { expect, test } from "vitest";
 import type {
   EnvCapability,
   FsCapability,
-  NarratorCapability,
+  NarratorsCapability,
   LocksCapability,
   LogCapability,
   RenderCapability,
@@ -95,8 +95,8 @@ test.skipIf(!media)(
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<NarratorCapability | LocksCapability | RenderCapability>({
-        narrator,
+      Capabilities.create<NarratorsCapability | LocksCapability | RenderCapability>({
+        narrators: () => narrator,
         locks: { heavy: () => Promise.resolve(() => Promise.resolve()) },
         render: createRender(base, "node"),
       }),
@@ -130,7 +130,7 @@ test("export stops at check on an open move", async () => {
   const capabilities = Capabilities.create<
     | EnvCapability
     | FsCapability
-    | NarratorCapability
+    | NarratorsCapability
     | LocksCapability
     | LogCapability
     | RenderCapability
@@ -144,7 +144,7 @@ test("export stops at check on an open move", async () => {
       err: (line) => void out.push(line),
     },
     spawn,
-    narrator,
+    narrators: () => narrator,
     locks: { heavy: () => Promise.resolve(() => Promise.resolve()) },
     render: createRender(Capabilities.create<SpawnCapability>({ spawn }), "node"),
   });

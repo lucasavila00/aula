@@ -3,20 +3,18 @@
 //   `narration/kokoro_mlx.py` (run with `uv run`, kept open for the life of the process): phonemes
 //   and a style in, audio and durations out. MLX is approximately 5.7 times faster than the CPU.
 // - Elsewhere, the model runs in this process on ONNX Runtime's CPU provider (four threads, full
-//   precision): the reproducible reference.
+//   precision). It gives the same audio and word times on each run on one machine.
 // - The clock (`time`) is Kokoro's duration predictor on ONNX Runtime's CPU provider, on every
 //   machine: the clock of `check`, `preview` and `timeline`.
 // The first use downloads the pinned model files into the models folder. The model loads on
 // the first text; its imports (onnxruntime-node, the eSpeak NG phonemizer) load only then.
 
-import { createHash } from "node:crypto";
 import { Socket } from "node:net";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
-import { fault } from "@beff/aula/errors";
 import {
   britishPhonemizer,
   FILES,
@@ -27,61 +25,30 @@ import {
   type Phonemize,
   type Predict,
   PREDICTOR,
+  type PredictorParts,
   REVISION,
   type Voice,
   voiceOf,
 } from "@beff/aula-narration";
 
 import type { FsCapability, LogCapability, SpawnCapability } from "./capabilities.ts";
+import { download, type Fetch } from "./models.ts";
 import { PACKAGE } from "./package.ts";
 import { Parsers } from "./parsers.ts";
-import { exists } from "./project.ts";
 import { status } from "./process.ts";
 
 /** One answer of the MLX runner (narration/kokoro_mlx.py): the audio (base64 of 32-bit little-endian
  * floats) and each token's duration in frames, or a failure. */
 type MlxAnswer = { audio: string; durations: number[] } | { error: string };
 
-/** The part of `fetch` that the download uses. */
-export type Fetch = (url: string, init: { headers: Record<string, string> }) => Promise<Response>;
+/** The name of the model in the download line. */
+const MODEL_NAME = "Kokoro v1.0";
 
 /** Kokoro's threads on the CPU. */
 const THREADS = 4;
 
 /** The MLX runner's folder: a uv project (pyproject.toml, uv.lock) with kokoro_mlx.py. */
 const NARRATION = fileURLToPath(new URL("narration", PACKAGE));
-
-/** The SHA-256 of `bytes`, in hexadecimal. */
-const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
-
-/** The bytes of the file at `url`, kept at `destination`: downloaded on first use. With `hash`,
- * a kept file with another SHA-256 is downloaded again, and a download with another SHA-256 is
- * an error. */
-async function download(
-  capabilities: Capabilities<FsCapability | LogCapability>,
-  fetch: Fetch,
-  destination: string,
-  url: string,
-  hash: string | null,
-): Promise<Uint8Array> {
-  if (exists(capabilities, destination)) {
-    const kept = new Uint8Array(await capabilities.fs.readFile(destination));
-    if (hash === null || sha256(kept) === hash) return kept;
-  }
-  capabilities.log.err(`Downloading ${path.basename(destination)} of Kokoro v1.0`);
-  const response = await fetch(url, { headers: { "User-Agent": "aula" } });
-  if (!response.ok) throw new Error(`Cannot download ${url}: HTTP ${String(response.status)}`);
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  const expected = Number(response.headers.get("Content-Length") ?? 0);
-  if (expected && bytes.byteLength !== expected) throw new Error(`Incomplete download of ${url}; run again to retry`);
-  if (hash !== null && sha256(bytes) !== hash) {
-    fault(`the download of ${url} has the wrong SHA-256`, "run the command again; if it fails again, report it");
-  }
-  await capabilities.fs.mkdir(path.dirname(destination), { recursive: true });
-  await capabilities.fs.writeFile(`${destination}.part`, bytes);
-  await capabilities.fs.rename(`${destination}.part`, destination);
-  return bytes;
-}
 
 /** A session of ONNX Runtime's CPU provider (four threads), and the tensors of a run: the token
  * ids, the style and the speed. */
@@ -197,6 +164,60 @@ async function phonemizer(vocab: ReadonlyMap<string, number>): Promise<Phonemize
 /** The backends of Kokoro in the CLI: MLX on Apple Silicon, else ONNX Runtime on the CPU. */
 export type Backend = "mlx" | "cpu";
 
+/** The files of Kokoro in `models/`, each read on first use. */
+function kokoroFiles(
+  capabilities: Capabilities<FsCapability | LogCapability>,
+  fetch: Fetch,
+  models: string,
+): { voice(): Promise<Voice>; model(): Promise<Uint8Array>; predictor(): Promise<Uint8Array> } {
+  const folder = path.join(models, "kokoro-v1.0-timestamped", REVISION);
+  const read = (file: string): Promise<Uint8Array> =>
+    download(capabilities, fetch, {
+      destination: path.join(folder, file),
+      url: fileUrl(file),
+      hash: null,
+      model: MODEL_NAME,
+    });
+  return {
+    voice: async () => {
+      const tokenizer = Parsers.KokoroTokenizer.parse(
+        JSON.parse(new TextDecoder().decode(await read(FILES.tokenizer))),
+      );
+      return voiceOf(tokenizer, await read(FILES.voice));
+    },
+    model: () => read(FILES.model),
+    predictor: () =>
+      download(capabilities, fetch, {
+        destination: path.join(models, "kokoro-v1.0-durations", PREDICTOR.sha256, PREDICTOR.file),
+        url: PREDICTOR.url,
+        hash: PREDICTOR.sha256,
+        model: MODEL_NAME,
+      }),
+  };
+}
+
+/** The two clocks of Kokoro on the CPU, with its model files in `models/`: the duration
+ * predictor (the clock of every backend), and the durations of the full model. The test of the
+ * same word times (`packages/dev-scripts/same-times.test.ts`) compares them. */
+export function kokoroClocks(
+  capabilities: Capabilities<FsCapability | LogCapability>,
+  fetch: Fetch,
+  models: string,
+): { predictor: () => Promise<PredictorParts>; model: () => Promise<PredictorParts> } {
+  const files = kokoroFiles(capabilities, fetch, models);
+  const parts = async (predict: Predict): Promise<PredictorParts> => {
+    const voice = await files.voice();
+    return { voice, predict, phonemize: await phonemizer(voice.vocab) };
+  };
+  return {
+    predictor: async () => parts(await cpuPredict(await files.predictor())),
+    model: async () => {
+      const infer = await cpuInfer(await files.model());
+      return parts(async (ids, style, speed) => (await infer(ids, style, speed)).durations);
+    },
+  };
+}
+
 /** Kokoro on `backend`, with its model files in `models/`. Its clock is the duration predictor
  * on the CPU, on every backend. */
 export function createKokoro(
@@ -205,28 +226,17 @@ export function createKokoro(
   models: string,
   backend: Backend,
 ): Narrator {
-  const folder = path.join(models, "kokoro-v1.0-timestamped", REVISION);
-  const read = (file: string): Promise<Uint8Array> =>
-    download(capabilities, fetch, path.join(folder, file), fileUrl(file), null);
-  const voice = async (): Promise<Voice> => {
-    const tokenizer = Parsers.KokoroTokenizer.parse(JSON.parse(new TextDecoder().decode(await read(FILES.tokenizer))));
-    return voiceOf(tokenizer, await read(FILES.voice));
-  };
+  const files = kokoroFiles(capabilities, fetch, models);
   return kokoroNarrator(
     backend,
     async () => {
-      const v = await voice();
+      const voice = await files.voice();
       const infer =
         backend === "mlx"
-          ? await mlxInfer(capabilities, v.vocab, path.join(models, "kokoro-v1.0", "mlx"))
-          : await cpuInfer(await read(FILES.model));
-      return { voice: v, infer, phonemize: await phonemizer(v.vocab) };
+          ? await mlxInfer(capabilities, voice.vocab, path.join(models, "kokoro-v1.0", "mlx"))
+          : await cpuInfer(await files.model());
+      return { voice, infer, phonemize: await phonemizer(voice.vocab) };
     },
-    async () => {
-      const v = await voice();
-      const file = path.join(models, "kokoro-v1.0-durations", PREDICTOR.sha256, PREDICTOR.file);
-      const predict = await cpuPredict(await download(capabilities, fetch, file, PREDICTOR.url, PREDICTOR.sha256));
-      return { voice: v, predict, phonemize: await phonemizer(v.vocab) };
-    },
+    kokoroClocks(capabilities, fetch, models).predictor,
   );
 }

@@ -13,7 +13,7 @@
 //    aligned to these phones (`alignWords` of `align.ts`), so each word gets a start and an end.
 //
 // The model makes its own noise signal, so two runs give a little different audio, but the
-// same token lengths and word times. `check` does not use this narrator: its clock is Kokoro.
+// same token lengths and word times. A project that names tiny-voca is checked with it.
 //
 // This module is pure: the narrator passes in the model call and the phonemizer.
 
@@ -22,7 +22,7 @@ import { type Speech, tokenEdges } from "./kokoro.ts";
 
 /** The Hugging Face repository of the model, and its pinned revision. */
 const TINY_VOCA_MODEL = "n4ze3m/tiny-voca";
-const TINY_VOCA_REVISION = "5fe06641d0afecb3c04bc9faca2cf64d9b2b1600";
+export const TINY_VOCA_REVISION = "5fe06641d0afecb3c04bc9faca2cf64d9b2b1600";
 
 /** A file of the pinned model: its path in the repository, its size and its SHA-256. */
 export interface ModelFile {

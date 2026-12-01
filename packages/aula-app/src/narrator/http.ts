@@ -2,7 +2,7 @@
 // the page (a `SpeakRequest` in, a `SpeakAnswer` or a `TimeAnswer` out: see
 // @beff/aula-narration's src/speak.ts).
 
-import { kokoroId, type Narrator, type SpeakRequest, type Speech } from "@beff/aula-narration";
+import { KOKORO, type Narrator, narratorId, type SpeakRequest, type Speech } from "@beff/aula-narration";
 
 import { Parsers } from "../parsers.ts";
 
@@ -31,7 +31,7 @@ export function httpNarrator(fetch: PostJson): Narrator {
     return response.json();
   };
   return {
-    id: kokoroId("server"),
+    id: narratorId(KOKORO, "server"),
     speak: async (text, speed): Promise<Speech> => {
       const answer = Parsers.SpeakAnswer.parse(await post("/speak", text, speed));
       return { samples: floats(answer.samples), sampleRate: answer.sample_rate, words: answer.words };

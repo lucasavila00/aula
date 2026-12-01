@@ -2,14 +2,22 @@
 // app. A narrator owns its whole pipeline (text, phonemes, model, pauses, word times), so a
 // narrator of another model can share nothing with Kokoro.
 //
-// Kokoro v1.0 is one narrator with backends: ONNX Runtime on the CPU (the reference), MLX,
-// WebGPU, and the narration API of `aula web`. Only the backend's model call changes: the
-// phonemizer, the batching, the pauses and the word times are this package's.
+// A project names its narrator: a model and a voice (`NarratorName` of `@beff/aula`). A backend
+// is how that narrator runs, and each environment picks one. Only the backend's model call
+// changes: the phonemizer, the batching, the pauses and the word times are this package's, so
+// every backend of one narrator gives the same word times.
+// - Kokoro v1.0 (`bf_emma`): ONNX Runtime on the CPU, MLX, WebGPU, and the narration API of
+//   `aula web`. Its `time` is the duration predictor.
+// - tiny-voca (M2, F2): ONNX Runtime on the CPU in the CLI, WebAssembly in the browser. Its
+//   `time` is `speak` without the samples.
+
+import type { NarratorName } from "@beff/aula";
 
 import type { WordTime } from "./align.ts";
 import { type Infer, type Phonemize, type Speech, speak, type Voice } from "./kokoro.ts";
 import { MODEL, REVISION, VOICE } from "./model.ts";
 import { type Predict, time } from "./predict.ts";
+import { speakTinyVoca, tinyVocaId, type TinyVocaParts, type TinyVocaVoice } from "./tiny-voca.ts";
 
 /** The clock of one text with no audio: the length of its speech, in samples at `sampleRate`,
  * and each word's time. */
@@ -34,7 +42,17 @@ export interface Narrator {
 }
 
 /** The id of Kokoro v1.0 (the pinned revision, the voice) on `backend`. */
-export const kokoroId = (backend: string): string => `${MODEL}@${REVISION}/${VOICE}/${backend}`;
+const kokoroId = (backend: string): string => `${MODEL}@${REVISION}/${VOICE}/${backend}`;
+
+/** Kokoro v1.0 with the voice `bf_emma`. */
+export const KOKORO: NarratorName = { model: "kokoro-v1.0", voice: "bf_emma" };
+
+/** The id of narrator `name` (its pinned revision and its voice) on `backend`. */
+export const narratorId = (name: NarratorName, backend: string): string =>
+  name.model === "kokoro-v1.0" ? kokoroId(backend) : tinyVocaId(name.voice, backend);
+
+/** The name of narrator `name` that a person reads: "kokoro-v1.0 bf_emma". */
+export const narratorLabel = (name: NarratorName): string => `${name.model} ${name.voice}`;
 
 /** What the shared Kokoro pipeline needs from a backend: the voice, the model call and the
  * phonemizer. */
@@ -88,6 +106,24 @@ export function kokoroNarrator(
     time: async (text, speed) => {
       const { voice, predict, phonemize } = await clock();
       return time(voice, predict, phonemize, text, speed);
+    },
+    onStatus: () => undefined,
+  };
+}
+
+/** tiny-voca with `voice` on `backend`: its pipeline around the model call of `load`, which
+ * loads on the first text. The model gives the length of each token only with the audio, so
+ * `time` is `speak` without the samples. */
+export function tinyVocaNarrator(voice: TinyVocaVoice, backend: string, load: () => Promise<TinyVocaParts>): Narrator {
+  const model = once(load);
+  const speakIt = async (text: string, speed: number): Promise<Speech> =>
+    speakTinyVoca(await model(), voice, text, speed);
+  return {
+    id: tinyVocaId(voice, backend),
+    speak: speakIt,
+    time: async (text, speed) => {
+      const { samples, sampleRate, words } = await speakIt(text, speed);
+      return { samples: samples.length, sampleRate, words };
     },
     onStatus: () => undefined,
   };

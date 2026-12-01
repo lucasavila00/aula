@@ -8,7 +8,7 @@ import type { ProjectDefinition } from "@beff/aula";
 import type {
   EnvCapability,
   FsCapability,
-  NarratorCapability,
+  NarratorsCapability,
   LocksCapability,
   LogCapability,
   RenderCapability,
@@ -114,7 +114,7 @@ export async function run(
   capabilities: Capabilities<
     | EnvCapability
     | FsCapability
-    | NarratorCapability
+    | NarratorsCapability
     | LocksCapability
     | LogCapability
     | RenderCapability

@@ -7,6 +7,7 @@ import type { spawn } from "node:child_process";
 import type { existsSync } from "node:fs";
 import type * as fsPromises from "node:fs/promises";
 
+import type { NarratorName } from "@beff/aula";
 import type { Narrator } from "@beff/aula-narration";
 
 /** The file operations the tools use: a subset of `node:fs/promises`, and `existsSync`, which
@@ -73,9 +74,9 @@ export interface RenderLike {
 }
 export type RenderCapability = Capability<"render", RenderLike>;
 
-/** The narrator (src/kokoro.ts): Kokoro v1.0 with the `bf_emma` voice, on the backend that the
- * entry picks. */
-export type NarratorCapability = Capability<"narrator", Narrator>;
+/** The narrator of each name (src/narrators.ts), on the backend that the entry picks. A command
+ * uses the narrator that its project names. */
+export type NarratorsCapability = Capability<"narrators", (name: NarratorName) => Narrator>;
 
 /** Output lines: `out` and `write` to stdout, `err` to stderr. */
 interface LogLike {

@@ -20,6 +20,7 @@ export type {
   Check,
   Finding,
   Heading,
+  NarratorName,
   Notes,
   OpenMove,
   ProjectDefinition,

@@ -3,9 +3,10 @@
 // error) and goes up to the CLI entry, which prints it. Warnings do not change the result.
 //
 // The commands take the project that the CLI entry loaded, and run its chapters with readChapter
-// and renderChapter of @beff/aula. `check`, `timeline` and `preview` run on the clock of the
-// narrator (`time`: Kokoro's duration predictor), with no audio. Work files (the Lottie files) go to a temporary folder that
-// the command removes. A result goes to the path that the command takes.
+// and renderChapter of @beff/aula. Each command uses the narrator that the project names:
+// `check`, `timeline` and `preview` run on its clock (`time`), with no audio, and `export` speaks
+// with it (`speak`). Work files (the Lottie files) go to a temporary folder that the command
+// removes. A result goes to the path that the command takes.
 
 import path from "node:path";
 
@@ -16,13 +17,13 @@ import { zipBytes } from "@beff/aula-bundle/zip";
 import { chapterNames, FPS } from "@beff/aula/run";
 import { check as rules, narrationScript, timeline as timelineOf } from "@beff/aula/text";
 import type { ChapterText, Narration, ScriptCue } from "@beff/aula/text";
-import { SAMPLE_RATE, type Timing, timeChapter } from "@beff/aula-narration";
+import { narratorLabel, SAMPLE_RATE, type Timing, timeChapter } from "@beff/aula-narration";
 import type {
   EnvCapability,
   FsCapability,
   LocksCapability,
   LogCapability,
-  NarratorCapability,
+  NarratorsCapability,
   RenderCapability,
   SpawnCapability,
 } from "./capabilities.ts";
@@ -36,23 +37,24 @@ import { paragraphWindow, parallel, stillsOf } from "./stills.ts";
 import { chapterText, openCount, openMoves, paragraphCue, placeText, scriptView, texts } from "./texts.ts";
 
 /** The capabilities of the commands that draw frames. */
-type Draw = EnvCapability | FsCapability | LocksCapability | LogCapability | NarratorCapability | RenderCapability;
+type Draw = EnvCapability | FsCapability | LocksCapability | LogCapability | NarratorsCapability | RenderCapability;
 
-/** The narration of each chapter of `chapters` (the narration script) on the clock of the narrator, with no audio. The
- * cues of the chapters in `skip` (that did not load) take no time. */
+/** The narration of each chapter of `chapters` (the narration script) on the clock of the
+ * narrator of `project`, with no audio. The cues of the chapters in `skip` (that did not load)
+ * take no time. */
 async function clock(
-  capabilities: Capabilities<NarratorCapability>,
+  capabilities: Capabilities<NarratorsCapability>,
+  project: ProjectDefinition,
   chapters: readonly ScriptCue[][],
   skip: ReadonlySet<number> = new Set(),
 ): Promise<Narration[]> {
+  const narrator = capabilities.narrators(project.narrator);
   const narrations: Narration[] = [];
   for (const [index, cues] of chapters.entries()) {
     const timings: Timing[] = [];
     for (const cue of cues) {
       timings.push(
-        skip.has(index)
-          ? { samples: 0, sampleRate: SAMPLE_RATE, words: [] }
-          : await capabilities.narrator.time(cue.text, cue.speed),
+        skip.has(index) ? { samples: 0, sampleRate: SAMPLE_RATE, words: [] } : await narrator.time(cue.text, cue.speed),
       );
     }
     narrations.push(timeChapter(cues, timings));
@@ -124,6 +126,8 @@ interface CheckProject {
   open: number;
   /** The length of the narration on the narrator's clock, in seconds. */
   narrationSeconds: number;
+  /** The narrator of the project: "kokoro-v1.0 bf_emma". */
+  narrator: string;
 }
 
 /** The findings of `check` on one project, its row, the text of each chapter and the narration
@@ -151,7 +155,7 @@ const EMPTY: ChapterText = { heading: "", metaphor: "", paragraphs: [] };
  * chapters `only`: the other chapters give only their counts, so the check of one chapter does
  * not report the half-written code of another. */
 async function checkProject(
-  capabilities: Capabilities<FsCapability | NarratorCapability>,
+  capabilities: Capabilities<FsCapability | NarratorsCapability>,
   root: string,
   project: ProjectDefinition,
   only: readonly number[] | null,
@@ -163,7 +167,7 @@ async function checkProject(
     if (r.value === undefined) unloaded.set(i + 1, r.diagnostics);
   });
   const all = reads.map((r) => r.value ?? EMPTY);
-  const n = await clock(capabilities, narrationScript(project.title, all), new Set(unloaded.keys()));
+  const n = await clock(capabilities, project, narrationScript(project.title, all), new Set(unloaded.keys()));
   // The diagnostics of each chapter that loaded: its read, then the text rules.
   const own = new Map<number, Diagnostic[]>();
   reads.forEach((r, i) => {
@@ -194,6 +198,7 @@ async function checkProject(
       warnings: reported.length - errors,
       open: openCount(all, targets),
       narrationSeconds: n.reduce((sum, c) => sum + c.endFrame / c.sampleRate, 0),
+      narrator: narratorLabel(project.narrator),
     },
     texts: all,
     narrations: n,
@@ -202,7 +207,7 @@ async function checkProject(
 
 /** The line of one project in `check`. */
 const rowLine = (r: CheckProject): string =>
-  `${r.project}: ${String(r.errors)} errors, ${String(r.warnings)} warnings, ${String(r.open)} open moves, narration ${(r.narrationSeconds / 60).toFixed(1)} min`;
+  `${r.project}: ${String(r.errors)} errors, ${String(r.warnings)} warnings, ${String(r.open)} open moves, narration ${(r.narrationSeconds / 60).toFixed(1)} min (${r.narrator})`;
 
 /** Prints the findings and the line of a checked project, with one line for the findings of the
  * other chapters when there are some. */
@@ -221,7 +226,7 @@ async function printChecked(
 /** `aula check`: every check that draws no frames, on `project` (on its chapters `only`, when
  * given). */
 export async function check(
-  capabilities: Capabilities<FsCapability | LogCapability | NarratorCapability>,
+  capabilities: Capabilities<FsCapability | LogCapability | NarratorsCapability>,
   root: string,
   project: ProjectDefinition,
   only: readonly string[],
@@ -246,7 +251,7 @@ export async function script(
 /** `aula timeline`: the storyboard header, then each say and move of the chapters
  * (all when none is given) with its line, its second and its note. */
 export async function timeline(
-  capabilities: Capabilities<FsCapability | LogCapability | NarratorCapability>,
+  capabilities: Capabilities<FsCapability | LogCapability | NarratorsCapability>,
   root: string,
   project: ProjectDefinition,
   only: readonly string[],
@@ -256,7 +261,7 @@ export async function timeline(
     only.length === 0 ? project.chapters.map((_, i) => i + 1) : only.map((name) => chapterIndex(names, name));
   if (indexes.includes(0)) throw wrongArgument("the title card has no timeline: give a chapter name");
   const all = texts(capabilities, root, project);
-  const n = await clock(capabilities, narrationScript(project.title, all));
+  const n = await clock(capabilities, project, narrationScript(project.title, all));
   capabilities.log.write(header(project));
   for (const index of indexes) {
     const text = chapterText(capabilities, root, project, index);
@@ -348,11 +353,11 @@ export async function preview(
   });
 }
 
-/** `aula export`: checks on the predicted clock (it stops on an error or an open move),
- * narrates the script with Kokoro, draws every chapter on the narration, in parallel, at 1280×720
+/** `aula export`: checks on the narrator's clock (it stops on an error or an open move),
+ * narrates the script with the project's narrator, draws every chapter on the narration, in parallel, at 1280×720
  * and 30 fps, and writes `file`: one H.264 and AAC MP4 file. It keeps no narration. */
 export async function exportVideo(
-  capabilities: Capabilities<Draw | NarratorCapability | SpawnCapability>,
+  capabilities: Capabilities<Draw | NarratorsCapability | SpawnCapability>,
   root: string,
   project: ProjectDefinition,
   file: string,
@@ -381,7 +386,9 @@ export async function exportVideo(
   return withWork(capabilities, async (work) => {
     const audio = path.join(work, "narration.wav");
     const cues = narrationScript(project.title, checked.texts);
-    const n = await withHeavy(capabilities, () => narrate(capabilities, cues, audio));
+    const n = await withHeavy(capabilities, () =>
+      narrate(capabilities, capabilities.narrators(project.narrator), cues, audio),
+    );
     // Chapter `i` has the video frames from the frame of its start in the whole video to the
     // frame of the next chapter's start, so the frames stay on the narration.
     const starts = [0];
