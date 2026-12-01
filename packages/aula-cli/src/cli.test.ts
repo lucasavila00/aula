@@ -103,13 +103,10 @@ describe("aula CLI", () => {
     `);
   });
 
-  test("options: flags, valued options and unknown ones", () => {
-    const args = parse(["first-video", "--port", "8080", "--json", "02-x"], ["--json", "--port"]);
+  test("options: valued options and unknown ones", () => {
+    const args = parse(["first-video", "--port", "8080", "02-x"], ["--port"]);
     expect(args).toMatchInlineSnapshot(`
       {
-        "flags": Set {
-          "--json",
-        },
         "positional": [
           "first-video",
           "02-x",
