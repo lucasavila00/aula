@@ -198,6 +198,10 @@ importers:
       esbuild-wasm:
         specifier: ^0.28.2
         version: 0.28.2
+    devDependencies:
+      '@types/wicg-file-system-access':
+        specifier: ^2023.10.7
+        version: 2023.10.7
 
   packages/example-kit:
     dependencies:

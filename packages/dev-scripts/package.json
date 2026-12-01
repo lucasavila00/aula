@@ -10,5 +10,8 @@
     "@beff/aula": "workspace:*",
     "@beff/aula-method": "workspace:*",
     "esbuild-wasm": "^0.28.2"
+  },
+  "devDependencies": {
+    "@types/wicg-file-system-access": "^2023.10.7"
   }
 }
