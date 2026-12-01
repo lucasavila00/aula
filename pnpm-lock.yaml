@@ -186,6 +186,12 @@ importers:
         specifier: ^1.2.1
         version: 1.2.1
 
+  packages/aula-std:
+    dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../aula
+
   packages/aula-web-node:
     dependencies:
       aula-app:

@@ -36,7 +36,7 @@ use std::collections::HashMap;
 use aula_diagnostic::Diagnostic;
 
 use aula_core::anim::fade_out;
-use aula_core::{Anim, Color, Mob, Stage, UP};
+use aula_core::{Anim, Color, Mob, Stage};
 
 use crate::audit::Layout;
 use crate::narration::{Cue, Narration, frame_at, sample_at};
@@ -158,7 +158,8 @@ pub struct Chapter {
     chapter_count: usize,
     frame: i64,
     pub(crate) lint: bool,
-    pub(crate) header: Vec<Mob>,
+    /// The chrome: the card and the docked heading ([`Chapter::set_chrome`]).
+    pub(crate) chrome: Vec<Mob>,
     lags: Vec<(Place, f64, Place)>,
     pub(crate) layout: Layout,
     pub(crate) shown_at: HashMap<usize, (f64, Mob)>,
@@ -191,16 +192,6 @@ pub struct Chapter {
 
 /// A function of the seconds since the last frame (Manim's scene updater).
 pub type SceneUpdater = std::rc::Rc<dyn Fn(f64)>;
-
-/// Smooth progress over the first half of an animation, then held.
-fn first_half(t: f64) -> f64 {
-    aula_core::rate::smooth((2.0 * t).min(1.0))
-}
-
-/// Held, then smooth progress over the second half of an animation.
-fn second_half(t: f64) -> f64 {
-    aula_core::rate::smooth((2.0 * t - 1.0).max(0.0))
-}
 
 fn round(x: f64) -> i64 {
     x.round_ties_even() as i64
@@ -239,7 +230,7 @@ impl Chapter {
             chapter_count,
             frame: 0,
             lint: true,
-            header: vec![],
+            chrome: vec![],
             lags: vec![],
             layout: Layout::default(),
             shown_at: HashMap::new(),
@@ -335,8 +326,9 @@ impl Chapter {
 
     // --- the rows ------------------------------------------------------------
 
-    /// The chapter header: its heading (spoken first, shown big, then docked as the
-    /// chapter label) and its metaphor. The runner calls it once, before the chapter body.
+    /// The chapter header: its heading (spoken first) and its metaphor. The runner calls it
+    /// once, before the chapter body. The engine draws no card: in the render pass, the runner
+    /// draws it after this row, with [`Chapter::heading_cue`] and [`Chapter::set_chrome`].
     pub fn header(&mut self, place: &Place, header: Header) {
         let place = self.here(place);
         if header.heading.trim().is_empty() {
@@ -349,9 +341,6 @@ impl Chapter {
         self.written.place = Some(place);
         self.written.heading = header.heading.to_string();
         self.written.metaphor = header.metaphor.to_string();
-        if !self.text_pass {
-            self.chapter_card(header.heading);
-        }
     }
 
     /// Starts a paragraph (one narration cue) with its notes.
@@ -543,14 +532,14 @@ impl Chapter {
 
     /// The objects on the stage, without the docked heading (Manim `Scene.mobjects`).
     pub fn mobjects(&self) -> Vec<Mob> {
-        let header: Vec<Mob> = self.header.iter().flat_map(Mob::family).collect();
+        let header: Vec<Mob> = self.chrome.iter().flat_map(Mob::family).collect();
         self.stage.mobjects.iter().filter(|m| !header.contains(m)).cloned().collect()
     }
 
     /// Removes every object except the docked heading now, with no animation (Manim
     /// `Scene.clear`).
     pub fn clear_stage(&mut self) {
-        let header: Vec<Mob> = self.header.iter().flat_map(Mob::family).collect();
+        let header: Vec<Mob> = self.chrome.iter().flat_map(Mob::family).collect();
         self.stage.mobjects.retain(|m| header.contains(m));
         self.stage.foreground.clear();
     }
@@ -699,7 +688,7 @@ impl Chapter {
             let kept: Vec<usize> = keep
                 .iter()
                 .copied()
-                .chain(self.header.iter())
+                .chain(self.chrome.iter())
                 .flat_map(|m| m.family())
                 .map(|m| m.id())
                 .collect();
@@ -707,7 +696,7 @@ impl Chapter {
             return;
         }
         let mut kept: Vec<usize> = Vec::new();
-        for m in keep.iter().copied().chain(self.header.clone().iter()) {
+        for m in keep.iter().copied().chain(self.chrome.clone().iter()) {
             kept.extend(m.family().iter().map(Mob::id));
         }
         let leaving: Vec<Mob> =
@@ -730,57 +719,23 @@ impl Chapter {
     /// Everything on screen except the docked header, as one group.
     pub fn canvas(&self) -> Mob {
         let kept: Vec<usize> =
-            self.header.iter().flat_map(|m| m.family()).map(|m| m.id()).collect();
+            self.chrome.iter().flat_map(|m| m.family()).map(|m| m.id()).collect();
         Mob::group(self.stage.mobjects.iter().filter(|m| !kept.contains(&m.id())).cloned())
     }
 
-    /// The title card of chapter 0: the project title, shown while cue 0 speaks it.
-    pub fn title_card(&mut self, title: &str) {
-        self.chapter_card(title);
+    /// The hook of the chapter card: the seconds from the chapter start where the speech of
+    /// cue 0 starts and ends, on the frame grid. Cue 0 is the heading of a chapter, or the
+    /// project title on the title card. `None` in the text pass, which has no narration.
+    pub fn heading_cue(&self) -> Option<(f64, f64)> {
+        let cue = self.cues.first()?;
+        Some((self.seconds(cue.speech_start_frame), self.seconds(cue.end_frame)))
     }
 
-    /// The heading in cue 0, big while it is spoken, then docked top-left as the chapter
-    /// label (with "NN / MM" after chapter 0).
-    fn chapter_card(&mut self, title: &str) {
-        let cue = 0;
-        let number = if self.chapter > 0 {
-            format!("{:02} / {:02}", self.chapter, self.chapter_count - 1)
-        } else {
-            String::new()
-        };
-        let big = self.theme.chapter_card(title, &number);
-        let item = &self.cues[cue];
-        let start = self.seconds(item.speech_start_frame);
-        self.wait(start - self.time());
-        // The heading is chrome from its first frame: `clear` keeps it.
-        self.header = vec![big.clone()];
-        self.play_now(aula_core::anim::fade_in(&big).shift(UP.map(|v| v * 0.15)).run_time(0.8));
-        let end = self.seconds(self.cues[cue].end_frame) + 0.3;
-        self.wait(end - self.time());
-        let small = self.theme.docked_label(title, &number);
-        // The title docks; the kicker and the rule fade out in place during the first
-        // half and the number fades in beside the docked title during the second, so
-        // the number never slides across the shrinking title.
-        let hide = |m: Mob| {
-            aula_core::anim::animate(&m, |t| {
-                t.set_opacity(0.0);
-            })
-            .rate(first_half)
-        };
-        // Members: title, kicker or number, rule (a theme may leave some out).
-        let member =
-            |m: &Mob, i: usize| m.children().get(i).cloned().unwrap_or_else(|| Mob::group([]));
-        let number_tag = member(&small, 1);
-        self.header = vec![big.clone(), number_tag.clone()];
-        self.play_now(
-            vec![
-                aula_core::anim::transform(&member(&big, 0), &member(&small, 0)),
-                hide(member(&big, 1)),
-                hide(member(&big, 2)),
-                aula_core::anim::fade_in(&number_tag).rate(second_half),
-            ]
-            .run_time(0.7),
-        );
+    /// The hook of the docked heading: `mobs` become the chrome of the chapter (the card and
+    /// the docked heading). `clear`, `canvas` and `mobjects` leave the chrome, and the reading
+    /// checks skip it. The overlap checks see it as ordinary text. Each call replaces the list.
+    pub fn set_chrome(&mut self, mobs: Vec<Mob>) {
+        self.chrome = mobs;
     }
 
     /// Pads to the chapter end and runs the final checks. An error when the chapter

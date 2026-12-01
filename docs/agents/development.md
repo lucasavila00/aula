@@ -25,6 +25,7 @@ pnpm install
 | `packages/aula-app` | The web app, in TypeScript (private): the player, the in-browser build, the narrators and the stylesheet (Tailwind CSS). It has no entry file. See [Web app](./web.md). |
 | `packages/aula-web-node` | The web app's build for `aula web` (private): its entry file and its files module. Vite builds it into `packages/aula-cli-src/web/app/`; `pnpm install` and the CLI's `pnpm build` do this. |
 | `packages/aula-web-pages` | The web app's GitHub Pages build (private): its entry file, its files module (every real video of `projects/` as a project zip, a zip from a link, and a folder that you open). `pnpm --filter aula-web-pages build` builds it into `dist/`. |
+| `packages/aula-std` | `@beff/aula-std` (private, in the `@beff/aula` build): the standard library. Refer to [The layers](#the-layers-engine-std-and-kits). |
 | `packages/aula-method` | `@beff/aula-method` (published): the framework over the core. SKILL.md, RULES.md, REVIEW.md and the checks of `paragraph`. No core package imports it: a lint rule in `.oxlintrc.json` fails on such an import. |
 | `packages/web-tests` | The Playwright tests of the web player (private). |
 | `packages/example-kit` | `example-kit`: an example userspace kit (private), with only the generic parts of the videos and examples. |
@@ -32,6 +33,29 @@ pnpm install
 | `projects` | The real videos (private): each folder with `index.ts` is one project. The Pages build ships each of them. |
 | `examples` | The examples and test fixtures (private): each folder with `index.ts` is one project. `skills/example-video/SKILL.md` is the example of a project skill. Refer to [Examples](./examples.md). |
 | `crates/` | The Rust engine (`aula-core`, `aula-engine`, `aula-diagnostic`, `aula-highlight`, `aula-lottie`, `aula-project`), the engine component (`aula-wasm`, with its WIT package `aula:engine`), and the renderer component (`aula-render`, with its WIT package `aula:render`). `.cargo/config.toml` turns on WebAssembly SIMD for both components. `aula-highlight` highlights the code of `m.Code` with syntect and its pure-Rust regex engine, and the syntaxes and themes of bat from the `two-face` crate. |
+
+## The layers: engine, std and kits
+
+The picture of a video has three layers:
+
+| Layer | Holds | Opinions |
+| --- | --- | --- |
+| Engine (Rust, `crates/`) | Drawing, the clock, the narration placement, the checks and the Lottie output. No card. | None |
+| Standard library (TypeScript, `packages/aula-std`) | The generic parts of every video: the chapter card and the docked heading. Each one is a default that a project can replace. | Good defaults only |
+| Kits (userspace, such as `example-kit`) | The parts of a domain: palettes, recurring objects, extra checks. | Yes |
+
+The standard library is guest code: it draws with the public API (`m`), as a chapter or a kit does. It imports `@beff/aula`. `@beff/aula` imports it by its path (`src/std.ts`), so the package graph has no cycle. `@beff/aula` exports it as the namespace `std`, and its build compiles it into `dist/std/` (`scripts/dist.ts`). The runner (`run.ts`) gives `std.card` to a project with no `card`. Keep `std` free of top-level code that uses `m`: the module graph of `@beff/aula` and `std` is a cycle, and a module of the cycle can run before `m` is ready.
+
+The standard library needs a few hooks from the engine. Keep them few and small: the hook gives a time or keeps a list, and the logic stays in TypeScript.
+
+| Hook | WIT (`chapter`) | Rust (`Chapter`) | What it does |
+| --- | --- | --- | --- |
+| The heading cue | `heading-cue` | `heading_cue` | The seconds where the speech of cue 0 (the heading, or the title on the title card) starts and ends, on the frame grid. |
+| The chrome | `chrome` | `set_chrome` | The objects of the card and the docked heading. `fadeAll`, `clear`, `canvas` and `mobjects` leave them, and the reading checks skip them. The overlap checks see them. |
+
+The engine does not draw the card: after the `header` row, the runner (`engine.ts`, `playCard`) calls the card of the project on its own scene, with the place of the `defineChapter` call. The title card is the card alone.
+
+The overlap check runs only on the last frame of each play, and `aula check` draws no frame inside a play. So a test of the card checks its frames: `packages/aula-std/src/card.test.ts` measures the gap between the number and a long heading on each frame of the dock.
 
 ## The pipeline
 
@@ -181,7 +205,7 @@ Write the documentation in short, plain [Simplified Technical English](https://w
 
 npm has three packages: `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method`. They are one fixed version group in [changesets](../../.changeset/README.md). Add a changeset (`pnpm changeset`) to each PR that changes a published package. A change to `aula-cli-src`, `@beff/aula-narration` or `@beff/aula-bundle` is a change to `@beff/aula-cli`.
 
-`@beff/aula` and `@beff/aula-method` are TypeScript compiled by `tsc` (`pnpm --filter <package> build`). `@beff/aula-cli` is one bundle, with the layout of the CLI of [beff](https://github.com/lucasavila00/beff) (`beff-wasm` and `@beff/cli`): the private package `aula-cli-src` (`packages/aula-cli-src`) has the sources and the development dependencies, and the published package `@beff/aula-cli` (`packages/aula-cli`) has only the bundle, the files that it reads at run time and its run-time dependencies. The published manifest has no development dependencies and names no private package. `pnpm --filter aula-cli-src build` builds the web app, then runs `scripts/bundle.ts`, which writes `packages/aula-cli/dist/`:
+`@beff/aula` and `@beff/aula-method` are TypeScript compiled by `tsc` (`pnpm --filter <package> build`). The build of `@beff/aula` also compiles the standard library (`packages/aula-std/src`) into `dist/std/`. A change to `@beff/aula-std` is a change to `@beff/aula`. `@beff/aula-cli` is one bundle, with the layout of the CLI of [beff](https://github.com/lucasavila00/beff) (`beff-wasm` and `@beff/cli`): the private package `aula-cli-src` (`packages/aula-cli-src`) has the sources and the development dependencies, and the published package `@beff/aula-cli` (`packages/aula-cli`) has only the bundle, the files that it reads at run time and its run-time dependencies. The published manifest has no development dependencies and names no private package. `pnpm --filter aula-cli-src build` builds the web app, then runs `scripts/bundle.ts`, which writes `packages/aula-cli/dist/`:
 
 - esbuild bundles `src/cli.ts` and `src/render-child.ts` into `dist/src/`, with the private packages (`@beff/aula-narration`, `@beff/aula-bundle`) and the npm packages that bundle well. The lazy imports stay in their own files.
 - It copies the files that the CLI reads at run time into `dist/`: the renderer's core wasm files, the web app (`web/app/`) and the MLX runner (`narration/`). `dist/` mirrors the package, so `src/package.ts` finds them in a checkout and in the npm package.
