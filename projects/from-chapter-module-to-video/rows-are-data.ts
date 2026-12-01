@@ -26,6 +26,9 @@ const EXCERPT = [
   "});",
 ].join("\n");
 
+/** The excerpt once its first move has a function, as in examples/first-video/double-the-side.ts. */
+const EXCERPT_DONE = EXCERPT.replace("show`three more unit squares…`,", "show`three more unit squares…`((s) => …),");
+
 /** The rows of the excerpt, in order. */
 const EXCERPT_ROWS = ["paragraph", "say", "show", "say", "show"] as const;
 
@@ -75,6 +78,13 @@ export default defineChapter({
       paragraphConfig: { fontSize: 20 },
     });
     panel.moveTo([-3.4, -0.4]);
+    const panelDone = m.Code({
+      codeString: EXCERPT_DONE,
+      language: "typescript",
+      background: "rectangle",
+      addLineNumbers: false,
+      paragraphConfig: { fontSize: 20 },
+    });
     const panelName = label("chapter module").nextTo(panel, m.UP, { buff: 0.15 });
     const video = videoFrame([4.3, -0.4]);
     const videoName = label("video").nextTo(video, m.UP, { buff: 0.15 });
@@ -83,15 +93,12 @@ export default defineChapter({
     rust.group.shift(m.sub([4.3, -2.75], rust.frame.getCenter()));
     const toVideo = arrow([panel.right() + 0.05, -0.4], [video.left() - 0.05, -0.4]);
 
-    // Paragraph 2: the project box inside the projects box, and the Node box that imports it.
+    // Paragraph 2: the project box, its index.ts, and the Node box that imports it.
     const project = box("project", GREY, { width: 3.4, height: 2.9, fill: 0 });
     project.frame.moveTo([1.4, -1.0]);
     project.name.nextTo(project.frame, m.UP, { buff: 0.12 });
     const chapters = [0, 1, 2].map((i) => chapterTile([1.4, -0.2 - i * 0.8]));
     const chapterFrames = chapters.map((c) => c.submobjects[0] ?? c);
-    const entry = box("projects", GREY, { width: 4.4, height: 4.2, fill: 0 });
-    entry.frame.moveTo([1.4, -0.75]);
-    entry.name.nextTo(entry.frame, m.UP, { buff: 0.12 });
     const pkgFrame = m
       .RoundedRectangle({ width: 2.0, height: 0.6, cornerRadius: 0.08 })
       .setStroke(GREY, { width: 2.5 })
@@ -102,7 +109,7 @@ export default defineChapter({
     const node = box("Node", HOST, { width: 1.8, height: 1.3, fill: 0.35 });
     node.frame.moveTo([-3.6, -0.75]);
     node.name.nextTo(node.frame, m.UP, { buff: 0.12 });
-    const nodeArrow = arrow([node.frame.right() + 0.05, -0.75], [entry.frame.left() - 0.05, -0.75], HOST);
+    const nodeArrow = arrow([node.frame.right() + 0.05, -0.75], [project.frame.left() - 0.05, -0.75], HOST);
 
     // Paragraph 3: the file-and-line tag on the first line.
     const firstLine = panel.codeLines.submobjects[0] ?? panel;
@@ -141,9 +148,11 @@ export default defineChapter({
         s.play(m.FadeIn(rust.group, { shift: m.mul(m.UP, 0.2) }), { runTime: 0.8 });
       }),
 
-      paragraph`the command line tool finds every chapter by importing the index module of each project folder.`({
-        sources: [PROJECT, "docs/agents/getting-started.md"],
-      }),
+      paragraph`the command line tool takes one project folder and imports its index module, and with it every chapter module.`(
+        {
+          sources: [PROJECT, "docs/agents/getting-started.md"],
+        },
+      ),
       say`A project module lists its chapters in order.`,
       show`the code panel, the video frame and the engine box leave; three small chapter tiles stack inside a grey project box`(
         (s) => {
@@ -158,16 +167,13 @@ export default defineChapter({
           );
         },
       ),
-      say`A project is one folder of the projects folder, and the file index dot t s of that folder is the project module.`,
-      show`the project box sits inside a larger projects box, and a small index.ts tile points an arrow at the project box`(
-        (s) => {
-          s.play(m.Create(entry.frame), m.FadeIn(entry.name), { runTime: 0.9 });
-          s.play(m.FadeIn(pkg, { shift: m.mul(m.DOWN, 0.2) }), { runTime: 0.6 });
-          s.play(m.GrowArrow(pkgArrow), { runTime: 0.6 });
-        },
-      ),
-      say`To find the chapters, the command line tool imports each project module, and with it every module that it imports.`,
-      show`a blue Node box at the left sends an arrow into the projects box; the project box, then each chapter tile, turns from outline to solid in import order`(
+      say`A project is one folder, and the file index dot t s of that folder is the project module.`,
+      show`a small index.ts tile appears at the upper right and points an arrow at the project box`((s) => {
+        s.play(m.FadeIn(pkg, { shift: m.mul(m.DOWN, 0.2) }), { runTime: 0.6 });
+        s.play(m.GrowArrow(pkgArrow), { runTime: 0.6 });
+      }),
+      say`Each command takes the path of that folder. It imports the project module, and with it every module that it imports.`,
+      show`a blue Node box at the left sends an arrow into the project box; the project box, then each chapter tile, turns from outline to solid in import order`(
         (s) => {
           s.play(m.FadeIn(node.group), { runTime: 0.6 });
           s.play(m.GrowArrow(nodeArrow), { runTime: 0.8 });
@@ -182,12 +188,9 @@ export default defineChapter({
       say`Define chapter makes no engine call.`,
       show`the boxes leave; the defineChapter code panel comes back at the center`((s) => {
         panel.moveTo([0, -0.5]);
-        s.play(
-          ...[node.group, nodeArrow, entry.group, project.group, ...chapters, pkg, pkgArrow].map((x) => m.FadeOut(x)),
-          {
-            runTime: 0.6,
-          },
-        );
+        s.play(...[node.group, nodeArrow, project.group, ...chapters, pkg, pkgArrow].map((x) => m.FadeOut(x)), {
+          runTime: 0.6,
+        });
         s.play(m.FadeIn(panel), { runTime: 0.7 });
       }),
       say`It keeps the fields, and the file and line of its own call, which it reads from the call stack.`,
@@ -198,7 +201,7 @@ export default defineChapter({
       }),
 
       paragraph`rows returns an ordered list of rows, and each show may carry a move function.`({
-        sources: [CHAPTERS, ENGINE],
+        sources: [CHAPTERS, ENGINE, "examples/first-video/double-the-side.ts"],
       }),
       say`The rows function returns the rows, in time order.`,
       show`the code panel moves to the left; at the right, the row column builds from the top: a grey paragraph bar, then teal say tiles and amber show tiles in the order of the code lines`(
@@ -223,14 +226,22 @@ export default defineChapter({
         s.play(m.LaggedStart(...words.map((w) => m.Create(w)), { lagRatio: 0.3 }), { runTime: 1.2 });
       }),
       say`A show row holds a note, and can hold a function that changes the picture.`,
-      show`each amber show tile gets an empty socket at its right; an amber plug slides into the first socket`((s) => {
-        const sockets = column.tiles.flatMap((t) => (t.socket === undefined ? [] : [t.socket]));
-        const plugs = column.tiles.flatMap((t) => (t.plug === undefined ? [] : [t.plug]));
-        s.play(...sockets.map((x) => m.FadeIn(x)), { runTime: 0.6 });
-        s.play(...plugs.map((x) => m.FadeIn(x, { shift: m.mul(m.LEFT, 0.5) })), { runTime: 0.8 });
-        s.wait(2.8);
-        s.play(m.FadeIn(openName), { runTime: 0.6 });
-      }),
+      show`each amber show tile gets an empty socket at its right; an amber plug slides into the first socket, and the first show line of the code panel gets a function`(
+        (s) => {
+          const sockets = column.tiles.flatMap((t) => (t.socket === undefined ? [] : [t.socket]));
+          const plugs = column.tiles.flatMap((t) => (t.plug === undefined ? [] : [t.plug]));
+          s.play(...sockets.map((x) => m.FadeIn(x)), { runTime: 0.6 });
+          panelDone.alignTo(panel, m.LEFT).alignTo(panel, m.UP);
+          s.play(
+            ...plugs.map((x) => m.FadeIn(x, { shift: m.mul(m.LEFT, 0.5) })),
+            m.FadeOut(panel),
+            m.FadeIn(panelDone),
+            { runTime: 0.8 },
+          );
+          s.wait(2.8);
+          s.play(m.FadeIn(openName), { runTime: 0.6 });
+        },
+      ),
       say`A show with no function is an open move. Until someone writes it, the picture holds still.`,
     ];
   },
