@@ -129,11 +129,7 @@ test("arrangeInGrid takes rows, cols and buff as options, and computes a missing
     }
   `);
   expect(() => cells(7).arrangeInGrid({ rows: 2, cols: 3 })).toThrow(
-    expect.objectContaining({
-      payload: expect.objectContaining({
-        message: "Mobject.arrangeInGrid: 2 rows and 3 cols have room for 6 of the 7 submobjects",
-      }),
-    }),
+    "arrangeInGrid: 2 rows and 3 columns have too few cells for 7 submobjects",
   );
 });
 

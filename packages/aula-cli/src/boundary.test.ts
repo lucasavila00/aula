@@ -2,7 +2,8 @@
 // - nothing in packages/aula, packages/aula-narration or packages/aula-cli imports a userspace package (`example-*`) or
 //   a path outside its own package;
 // - no hand-written TypeScript type or interface mirrors a WIT type: the engine-facing types
-//   come only from the jco output of crates/aula-wasm/wit/engine.wit.
+//   come only from the jco output of crates/aula-wasm/wit/engine.wit. A type that names a class
+//   of its file is a wrapper, not a mirror.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -51,10 +52,14 @@ test("no hand-written type mirrors a WIT type", () => {
   const bad: string[] = [];
   for (const file of sources(PACKAGES)) {
     const text = readFileSync(file, "utf8");
+    // A type that names a hand-written class of the same file (`type Mobject = MobjectClass;`) wraps
+    // the engine handle; it does not mirror the WIT type.
+    const classes = new Set([...text.matchAll(/^\s*(?:export\s+)?class\s+([A-Z][A-Za-z0-9]*)/gm)].map((c) => c[1]));
     for (const m of text.matchAll(
-      /^\s*(?:export\s+)?(?:declare\s+)?(?:type\s+([A-Z][A-Za-z0-9]*)\s*(?:<[^>]*>)?\s*=|interface\s+([A-Z][A-Za-z0-9]*)\b)/gm,
+      /^\s*(?:export\s+)?(?:declare\s+)?(?:type\s+([A-Z][A-Za-z0-9]*)\s*(?:<[^>]*>)?\s*=\s*([A-Za-z0-9]+;)?|interface\s+([A-Z][A-Za-z0-9]*)\b)/gm,
     )) {
-      const name = m[1] ?? m[2] ?? "";
+      const name = m[1] ?? m[3] ?? "";
+      if (classes.has(m[2]?.slice(0, -1))) continue;
       if (names.has(name)) bad.push(`${path.relative(PACKAGES, file)}: ${name}`);
     }
   }

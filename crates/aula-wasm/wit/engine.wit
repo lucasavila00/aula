@@ -64,6 +64,9 @@ interface host {
   call-point: func(id: u32, p: point) -> option<point>;
   /// A rate function `f(t)`: none when it threw or did not return a finite number.
   call-rate: func(id: u32, t: f64) -> option<f64>;
+  /// A path function `f(starts, ends, t)` (Manim `path_func`): the points at progress `t`;
+  /// none when it threw or did not return the points.
+  call-path: func(id: u32, starts: list<point>, ends: list<point>, t: f64) -> option<list<point>>;
   /// The engine no longer holds callback `id`.
   drop-callback: func(id: u32);
   /// A Rust panic (an engine bug): the message, before the trap.
@@ -100,6 +103,11 @@ interface engine {
   }
   /// A rate function: a built-in one, or JS function `custom` (called through `call-rate`).
   variant rate { named(rate-name), custom(u32) }
+
+  /// Manim's `CapStyleType`: the ends of a stroke.
+  enum cap-style { auto, round, butt, square }
+  /// Manim's `LineJointType`: the corners of a stroke.
+  enum joint-type { auto, round, bevel, miter }
 
   /// One node of the picture tree, shared: handles of one node point at the same node.
   resource mobject {
@@ -145,10 +153,6 @@ interface engine {
     rotate: func(angle: f64) -> result<_, diagnostic>;
     rotate-about: func(angle: f64, about: point) -> result<_, diagnostic>;
     move-to: func(p: point) -> result<_, diagnostic>;
-    move-to-mobject: func(other: borrow<mobject>) -> result<_, diagnostic>;
-    move-to-aligned: func(p: point, edge: point) -> result<_, diagnostic>;
-    next-to: func(other: borrow<mobject>, direction: point, buff: f64, aligned-edge: point) -> result<_, diagnostic>;
-    next-to-point: func(p: point, direction: point, buff: f64, aligned-edge: point) -> result<_, diagnostic>;
     to-corner: func(direction: point, buff: f64) -> result<_, diagnostic>;
     to-edge: func(direction: point, buff: f64) -> result<_, diagnostic>;
     align-to: func(other: borrow<mobject>, direction: point) -> result<_, diagnostic>;
@@ -156,13 +160,24 @@ interface engine {
     replace: func(other: borrow<mobject>, dim: u32, stretch: bool) -> result<_, diagnostic>;
     put-start-and-end-on: func(start: point, end: point) -> result<_, diagnostic>;
     arrange: func(direction: point, buff: f64, center: bool, aligned-edge: point) -> result<_, diagnostic>;
-    /// A missing count fits all the children (Manim's `arrange_in_grid`).
-    arrange-in-grid: func(rows: option<u32>, cols: option<u32>, buff: f64) -> result<_, diagnostic>;
-    set-fill: func(color: option<color>, opacity: option<f64>) -> result<_, diagnostic>;
-    set-stroke: func(color: option<color>, width: option<f64>, opacity: option<f64>) -> result<_, diagnostic>;
-    set-color: func(color: color) -> result<_, diagnostic>;
-    set-opacity: func(opacity: f64) -> result<_, diagnostic>;
-    fade: func(darkness: f64) -> result<_, diagnostic>;
+    /// The style setters change the family, or the node only (Manim's `family`).
+    set-fill: func(color: option<color>, opacity: option<f64>, family: bool) -> result<_, diagnostic>;
+    set-stroke: func(color: option<color>, width: option<f64>, opacity: option<f64>, family: bool) -> result<_, diagnostic>;
+    set-color: func(color: color, family: bool) -> result<_, diagnostic>;
+    set-opacity: func(opacity: f64, family: bool) -> result<_, diagnostic>;
+    fade: func(darkness: f64, family: bool) -> result<_, diagnostic>;
+    /// Manim `set_cap_style` (of the family, or of the node only).
+    set-cap-style: func(cap: cap-style, family: bool);
+    cap-style: func() -> cap-style;
+    /// Manim's `joint_type` (of the family, or of the node only).
+    set-joint-type: func(joint: joint-type, family: bool);
+    joint-type: func() -> joint-type;
+    /// Manim `set_z_index(z, family)`: the frame draws the members sorted by it.
+    set-z-index: func(z: f64, family: bool) -> result<_, diagnostic>;
+    z-index: func() -> f64;
+    /// Manim `pointwise_become_partial`: the own path becomes the part of `other`'s own path
+    /// from proportion `a` to `b`.
+    pointwise-become-partial: func(other: borrow<mobject>, a: f64, b: f64) -> result<_, diagnostic>;
     fill-opacity: func() -> f64;
     stroke-opacity: func() -> f64;
     stroke-width: func() -> f64;
@@ -176,11 +191,12 @@ interface engine {
     add-updater: func(f: u32, call-now: bool) -> result<_, diagnostic>;
     /// Removes the node's own updaters that `add-updater` added with JS function `f`.
     remove-updater: func(f: u32);
-    clear-updaters: func();
+    /// The updaters of the family, or of the node only (Manim's `recursive`).
+    clear-updaters: func(recursive: bool);
     has-updaters: func() -> bool;
-    update: func(dt: f64) -> result<_, diagnostic>;
-    suspend-updating: func();
-    resume-updating: func();
+    update: func(dt: f64, recursive: bool) -> result<_, diagnostic>;
+    suspend-updating: func(recursive: bool);
+    resume-updating: func(recursive: bool) -> result<_, diagnostic>;
     /// A copy kept as the node's target (Manim `generate_target`).
     generate-target: func() -> mobject;
     target: func() -> option<mobject>;
@@ -212,8 +228,20 @@ interface engine {
     set-scale: func(k: f64) -> result<_, diagnostic>;
     set-remover: func() -> result<_, diagnostic>;
     set-path-arc: func(angle: f64) -> result<_, diagnostic>;
+    /// Manim's `path_func`: JS function `f` (called through `call-path`) places the points of
+    /// a morph.
+    set-path-func: func(f: u32) -> result<_, diagnostic>;
+    /// Manim's `suspend_mobject_updating`: false keeps the updaters of a morph running.
+    set-suspend-updating: func(suspend: bool) -> result<_, diagnostic>;
     /// Manim's `run_time`, in seconds.
     set-run-time: func(seconds: f64) -> result<_, diagnostic>;
+    /// Manim's `begin`, `interpolate(alpha)` (linear progress) and `finish`, on a stage of
+    /// its own: JS drives the animation (in an updater, or inside a driven animation).
+    begin: func() -> result<_, diagnostic>;
+    interpolate: func(alpha: f64) -> result<_, diagnostic>;
+    finish: func() -> result<_, diagnostic>;
+    /// The run time in seconds: the one that was set, or the default of the animation.
+    run-time: func() -> result<f64, diagnostic>;
   }
 
   resource tracker {
@@ -363,17 +391,21 @@ interface engine {
   fade-in: func(m: borrow<mobject>) -> animation;
   fade-out: func(m: borrow<mobject>) -> animation;
   fade-out-to: func(m: borrow<mobject>, p: point) -> result<animation, diagnostic>;
-  fade-transform: func(a: borrow<mobject>, b: borrow<mobject>) -> animation;
+  /// `stretch` false fits `dim-to-match` (0 x, 1 y) and keeps the shape.
+  fade-transform: func(a: borrow<mobject>, b: borrow<mobject>, stretch: bool, dim-to-match: u32) -> result<animation, diagnostic>;
   create: func(m: borrow<mobject>) -> animation;
   uncreate: func(m: borrow<mobject>) -> animation;
-  write: func(m: borrow<mobject>) -> animation;
+  /// `reverse`: the last part first, and `m` is removed at the end.
+  write: func(m: borrow<mobject>, reverse: bool) -> animation;
   /// Manim `Unwrite(m, reverse)`: `write` with the rate function backwards, then removed.
   unwrite: func(m: borrow<mobject>, reverse: bool) -> animation;
-  draw-border-then-fill: func(m: borrow<mobject>) -> animation;
-  grow-from-point: func(m: borrow<mobject>, p: point) -> result<animation, diagnostic>;
-  grow-from-edge: func(m: borrow<mobject>, edge: point) -> result<animation, diagnostic>;
-  grow-from-center: func(m: borrow<mobject>) -> animation;
-  grow-arrow: func(arrow: borrow<mobject>) -> animation;
+  /// `stroke-width` and `stroke-color`, when given, are the width and colour of every outline.
+  draw-border-then-fill: func(m: borrow<mobject>, stroke-width: option<f64>, stroke-color: option<color>) -> result<animation, diagnostic>;
+  /// `point-color`: the colour at the start of the growth.
+  grow-from-point: func(m: borrow<mobject>, p: point, point-color: option<color>) -> result<animation, diagnostic>;
+  grow-from-edge: func(m: borrow<mobject>, edge: point, point-color: option<color>) -> result<animation, diagnostic>;
+  grow-from-center: func(m: borrow<mobject>, point-color: option<color>) -> result<animation, diagnostic>;
+  grow-arrow: func(arrow: borrow<mobject>, point-color: option<color>) -> result<animation, diagnostic>;
   indicate: func(m: borrow<mobject>, scale-factor: f64, color: color) -> result<animation, diagnostic>;
   /// The shape of `circumscribe`.
   enum circumscribe-frame { rectangle, circle }
@@ -398,19 +430,23 @@ interface engine {
     time-width: f64,
   }
   flash: func(p: point, options: flash-settings) -> result<animation, diagnostic>;
-  wiggle: func(m: borrow<mobject>) -> animation;
-  move-along-path: func(m: borrow<mobject>, path: borrow<mobject>) -> animation;
   rotate: func(m: borrow<mobject>, angle: f64, about: point) -> result<animation, diagnostic>;
   /// Parts of `source` and `target` with the same key morph, in order; the others fade.
   /// At the end `target` takes the place of `source`. One key for each child.
-  transform-matching: func(source: borrow<mobject>, target: borrow<mobject>, source-keys: list<string>, target-keys: list<string>) -> result<animation, diagnostic>;
+  /// What a matching transform does with the parts that have no match.
+  enum mismatches { fade, transform, fade-transform }
+  transform-matching: func(source: borrow<mobject>, target: borrow<mobject>, source-keys: list<string>, target-keys: list<string>, mismatches: mismatches) -> result<animation, diagnostic>;
   /// Manim `TransformMatchingShapes`: members with points match by their shape.
-  transform-matching-shapes: func(source: borrow<mobject>, target: borrow<mobject>) -> animation;
+  /// `key-map`: a source key and the target key it matches.
+  transform-matching-shapes: func(source: borrow<mobject>, target: borrow<mobject>, key-map: list<tuple<string, string>>, mismatches: mismatches) -> animation;
   /// The value of built-in rate function `name` at `t` (Manim clamps `t` to 0..1; `there-and-back`
   /// and `there-and-back-with-pause` are 0 outside it).
   rate-at: func(name: rate-name, t: f64) -> f64;
-  /// Calls JS function `f` (alpha) on every frame, rate smooth.
-  update-from-alpha: func(m: borrow<mobject>, f: u32) -> animation;
+  /// An animation that JS drives: callbacks `begin`, `step` (the linear progress, every
+  /// frame) and `finish` (call-alpha; begin gets 0, finish 1). `m`, when given, is added to
+  /// the stage at the start, and removed at the end by `set-remover`. `run-time` is the
+  /// default run time.
+  driven: func(m: option<borrow<mobject>>, begin: u32, step: u32, finish: u32, run-time: f64) -> result<animation, diagnostic>;
   animation-group: func(anims: list<borrow<animation>>) -> result<animation, diagnostic>;
   lagged-start: func(anims: list<borrow<animation>>, lag-ratio: f64) -> result<animation, diagnostic>;
   succession: func(anims: list<borrow<animation>>) -> result<animation, diagnostic>;
@@ -468,6 +504,17 @@ interface engine {
     wait: func(place: location, seconds: f64) -> result<_, diagnostic>;
     fade-all: func(place: location, keep: list<borrow<mobject>>) -> result<_, diagnostic>;
     canvas: func() -> result<mobject, diagnostic>;
+    /// The objects on the stage, without the docked heading (Manim `Scene.mobjects`).
+    mobjects: func() -> result<list<mobject>, diagnostic>;
+    /// Removes every object except the docked heading, with no animation (Manim `clear`).
+    clear: func() -> result<_, diagnostic>;
+    add-foreground: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
+    remove-foreground: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
+    /// Manim `Scene.replace(old, new)`: an error when `old` is not on the stage.
+    replace: func(old: borrow<mobject>, new: borrow<mobject>) -> result<_, diagnostic>;
+    /// A scene updater: JS function `f` (dt), called through `call-updater` on every frame.
+    add-updater: func(f: u32) -> result<_, diagnostic>;
+    remove-updater: func(f: u32) -> result<_, diagnostic>;
     time: func() -> result<f64, diagnostic>;
     /// Pads to the chapter end and runs the final checks.
     finish: func() -> result<_, diagnostic>;

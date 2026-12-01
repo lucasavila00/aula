@@ -8,9 +8,9 @@ use aula_core::{Color, Mob, P, motion};
 use crate::bindings::aula::engine::host;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{
-    Animation, ArrowOptions, CodeBackground, CodeBlock, CodeSettings, CodeStyle, EngineConstants,
-    Glyph, GuestMobject, GuestTracker, Mobject, MobjectBorrow, NumberLineSettings, NumberSettings,
-    TextSettings,
+    Animation, ArrowOptions, CapStyle, CodeBackground, CodeBlock, CodeSettings, CodeStyle,
+    EngineConstants, Glyph, GuestMobject, GuestTracker, JointType, Mobject, MobjectBorrow,
+    NumberLineSettings, NumberSettings, TextSettings,
 };
 use crate::{AnimationRes, Callback, color, err, hex, num, pt, pts, run, threw};
 
@@ -369,47 +369,6 @@ impl GuestMobject for MobjectRes {
         self.m().move_to(pt(label!("moveTo"), "pointOrMobject", p)?);
         Ok(())
     }
-    fn move_to_mobject(&self, other: Borrow<'_>) -> Result<(), Diagnostic> {
-        self.m().move_to_mob(&of(&other));
-        Ok(())
-    }
-    fn move_to_aligned(&self, p: (f64, f64), edge: (f64, f64)) -> Result<(), Diagnostic> {
-        let l = label!("moveTo");
-        self.m().move_to_aligned(pt(l, "pointOrMobject", p)?, pt(l, "alignedEdge", edge)?);
-        Ok(())
-    }
-    fn next_to(
-        &self,
-        other: Borrow<'_>,
-        d: (f64, f64),
-        buff: f64,
-        edge: (f64, f64),
-    ) -> Result<(), Diagnostic> {
-        let l = label!("nextTo");
-        self.m().next_to_aligned(
-            &of(&other),
-            pt(l, "direction", d)?,
-            num(l, "buff", buff)?,
-            pt(l, "alignedEdge", edge)?,
-        );
-        Ok(())
-    }
-    fn next_to_point(
-        &self,
-        p: (f64, f64),
-        d: (f64, f64),
-        buff: f64,
-        edge: (f64, f64),
-    ) -> Result<(), Diagnostic> {
-        let l = label!("nextTo");
-        self.m().next_to_point_aligned(
-            pt(l, "mobjectOrPoint", p)?,
-            pt(l, "direction", d)?,
-            num(l, "buff", buff)?,
-            pt(l, "alignedEdge", edge)?,
-        );
-        Ok(())
-    }
     fn to_corner(&self, d: (f64, f64), buff: f64) -> Result<(), Diagnostic> {
         let l = label!("toCorner");
         self.m().to_corner(pt(l, "corner", d)?, num(l, "buff", buff)?);
@@ -472,26 +431,23 @@ impl GuestMobject for MobjectRes {
         );
         Ok(())
     }
-    fn arrange_in_grid(
+    fn set_fill(
         &self,
-        rows: Option<u32>,
-        cols: Option<u32>,
-        buff: f64,
+        c: Option<String>,
+        opacity: Option<f64>,
+        family: bool,
     ) -> Result<(), Diagnostic> {
-        let l = label!("arrangeInGrid");
-        let buff = num(l, "buff", buff)?;
-        let n = self.m().children().len();
-        let (rows, cols) =
-            aula_core::mobject::grid_size(n, rows.map(|r| r as usize), cols.map(|c| c as usize))
-                .map_err(|e| err(format!("{l}: {e}"), None))?;
-        self.m().arrange_in_grid(rows, cols, buff);
-        Ok(())
-    }
-    fn set_fill(&self, c: Option<String>, opacity: Option<f64>) -> Result<(), Diagnostic> {
         let l = label!("setFill");
         let c = c.map(|c| color(l, "color", &c)).transpose()?;
         let opacity = opacity.map(|o| num(l, "opacity", o)).transpose()?;
-        self.m().set_fill_parts(c, opacity);
+        self.m().restyle(family, |s| {
+            if let Some(c) = c {
+                s.fill = c;
+            }
+            if let Some(o) = opacity {
+                s.fill_opacity = o;
+            }
+        });
         Ok(())
     }
     fn set_stroke(
@@ -499,24 +455,99 @@ impl GuestMobject for MobjectRes {
         c: Option<String>,
         width: Option<f64>,
         opacity: Option<f64>,
+        family: bool,
     ) -> Result<(), Diagnostic> {
         let l = label!("setStroke");
         let c = c.map(|c| color(l, "color", &c)).transpose()?;
         let width = width.map(|w| num(l, "width", w)).transpose()?;
         let opacity = opacity.map(|o| num(l, "opacity", o)).transpose()?;
-        self.m().set_stroke_parts(c, width, opacity);
+        self.m().restyle(family, |s| {
+            if let Some(c) = c {
+                s.stroke = c;
+            }
+            if let Some(w) = width {
+                s.stroke_width = w;
+            }
+            if let Some(o) = opacity {
+                s.stroke_opacity = o;
+            }
+        });
         Ok(())
     }
-    fn set_color(&self, c: String) -> Result<(), Diagnostic> {
-        self.m().set_color(color(label!("setColor"), "color", &c)?);
+    fn set_color(&self, c: String, family: bool) -> Result<(), Diagnostic> {
+        let c = color(label!("setColor"), "color", &c)?;
+        self.m().restyle(family, |s| {
+            s.fill = c;
+            s.stroke = c;
+        });
         Ok(())
     }
-    fn set_opacity(&self, o: f64) -> Result<(), Diagnostic> {
-        self.m().set_opacity(num(label!("setOpacity"), "opacity", o)?);
+    fn set_opacity(&self, o: f64, family: bool) -> Result<(), Diagnostic> {
+        let o = num(label!("setOpacity"), "opacity", o)?;
+        self.m().restyle(family, |s| {
+            s.fill_opacity = o;
+            s.stroke_opacity = o;
+        });
         Ok(())
     }
-    fn fade(&self, d: f64) -> Result<(), Diagnostic> {
-        self.m().fade(num(label!("fade"), "darkness", d)?);
+    fn fade(&self, d: f64, family: bool) -> Result<(), Diagnostic> {
+        let d = num(label!("fade"), "darkness", d)?;
+        self.m().restyle(family, |s| {
+            s.fill_opacity *= 1.0 - d;
+            s.stroke_opacity *= 1.0 - d;
+        });
+        Ok(())
+    }
+    fn set_cap_style(&self, cap: CapStyle, family: bool) {
+        let cap = match cap {
+            CapStyle::Auto => aula_core::CapStyle::Auto,
+            CapStyle::Round => aula_core::CapStyle::Round,
+            CapStyle::Butt => aula_core::CapStyle::Butt,
+            CapStyle::Square => aula_core::CapStyle::Square,
+        };
+        self.m().restyle(family, |s| s.cap = cap);
+    }
+    fn cap_style(&self) -> CapStyle {
+        match self.m().style().cap {
+            aula_core::CapStyle::Auto => CapStyle::Auto,
+            aula_core::CapStyle::Round => CapStyle::Round,
+            aula_core::CapStyle::Butt => CapStyle::Butt,
+            aula_core::CapStyle::Square => CapStyle::Square,
+        }
+    }
+    fn set_joint_type(&self, joint: JointType, family: bool) {
+        let joint = match joint {
+            JointType::Auto => aula_core::JointType::Auto,
+            JointType::Round => aula_core::JointType::Round,
+            JointType::Bevel => aula_core::JointType::Bevel,
+            JointType::Miter => aula_core::JointType::Miter,
+        };
+        self.m().restyle(family, |s| s.joint = joint);
+    }
+    fn joint_type(&self) -> JointType {
+        match self.m().style().joint {
+            aula_core::JointType::Auto => JointType::Auto,
+            aula_core::JointType::Round => JointType::Round,
+            aula_core::JointType::Bevel => JointType::Bevel,
+            aula_core::JointType::Miter => JointType::Miter,
+        }
+    }
+    fn set_z_index(&self, z: f64, family: bool) -> Result<(), Diagnostic> {
+        self.m().set_z_index(num(label!("setZIndex"), "zIndexValue", z)?, family);
+        Ok(())
+    }
+    fn z_index(&self) -> f64 {
+        self.m().z_index()
+    }
+    fn pointwise_become_partial(
+        &self,
+        other: Borrow<'_>,
+        a: f64,
+        b: f64,
+    ) -> Result<(), Diagnostic> {
+        let l = label!("pointwiseBecomePartial");
+        let (a, b) = (num(l, "a", a)?, num(l, "b", b)?);
+        self.m().pointwise_become_partial(&of(&other), a, b);
         Ok(())
     }
     fn fill_opacity(&self) -> f64 {
@@ -563,24 +594,27 @@ impl GuestMobject for MobjectRes {
     fn remove_updater(&self, f: u32) {
         self.m().remove_updater(f);
     }
-    fn clear_updaters(&self) {
-        self.m().clear_updaters();
+    fn clear_updaters(&self, recursive: bool) {
+        self.m().clear_updaters_of(recursive);
     }
     fn has_updaters(&self) -> bool {
         self.m().has_updaters()
     }
-    fn update(&self, dt: f64) -> Result<(), Diagnostic> {
+    fn update(&self, dt: f64, recursive: bool) -> Result<(), Diagnostic> {
         let dt = num(label!("update"), "dt", dt)?;
         run(|| {
-            self.m().update(dt);
+            self.m().update_of(dt, recursive);
             Ok(())
         })
     }
-    fn suspend_updating(&self) {
-        self.m().suspend_updating();
+    fn suspend_updating(&self, recursive: bool) {
+        self.m().suspend_updating_of(recursive);
     }
-    fn resume_updating(&self) {
-        self.m().resume_updating();
+    fn resume_updating(&self, recursive: bool) -> Result<(), Diagnostic> {
+        run(|| {
+            self.m().resume_updating_of(recursive);
+            Ok(())
+        })
     }
     fn generate_target(&self) -> Handle {
         wrap(self.m().generate_target())

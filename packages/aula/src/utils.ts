@@ -1,7 +1,7 @@
 // Manim CE's helper functions and constants, for points with two numbers: `bezier`, `paths`,
 // `simple_functions`, the 2D part of `space_ops`, and the constants of `constants.py` that
 // engine.ts does not have.
-import { MED_LARGE_BUFF, MED_SMALL_BUFF, PI, RIGHT, TAU, type Point } from "./engine.ts";
+import { PI, RIGHT, TAU, type Point } from "./engine.ts";
 import { fault } from "./errors.ts";
 
 // --- constants -------------------------------------------------------------------------
@@ -29,8 +29,10 @@ export const DEFAULT_DOT_RADIUS = 0.08;
 export const DEFAULT_SMALL_DOT_RADIUS = 0.04;
 export const DEFAULT_DASH_LENGTH = 0.05;
 export const DEFAULT_ARROW_TIP_LENGTH = 0.35;
-export const DEFAULT_MOBJECT_TO_EDGE_BUFFER = MED_LARGE_BUFF;
-export const DEFAULT_MOBJECT_TO_MOBJECT_BUFFER = MED_SMALL_BUFF;
+// Numbers, not MED_LARGE_BUFF and MED_SMALL_BUFF: engine.ts imports this module, so its top
+// level reads nothing of engine.ts.
+export const DEFAULT_MOBJECT_TO_EDGE_BUFFER = 0.5;
+export const DEFAULT_MOBJECT_TO_MOBJECT_BUFFER = 0.25;
 export const DEFAULT_POINTWISE_FUNCTION_RUN_TIME = 3.0;
 export const DEFAULT_WAIT_TIME = 1.0;
 export const DEFAULT_POINT_DENSITY_2D = 25;
