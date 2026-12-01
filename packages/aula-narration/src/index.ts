@@ -9,6 +9,7 @@ export * from "./narrator.ts";
 export * from "./phonemize.ts";
 export * from "./predict.ts";
 export * from "./script.ts";
+export * from "./steps.ts";
 export * from "./tiny-voca.ts";
 export * from "./wav.ts";
 export type * from "./speak.ts";

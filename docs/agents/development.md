@@ -112,7 +112,7 @@ Every narrator has one interface, `Narrator` (`narrator.ts`):
 - `id`: the identity of the voice: the model, its revision, the voice and the backend. The web app keys the stored speech on it.
 - `speak(text, speed)`: the audio and the word times of one text.
 - `time(text, speed)`: the word times and the length of one text, with no audio.
-- `onStatus(changed)`: the step that a person sees (loading, starting a model, a slow speech), or "" when there is none.
+- `onStatus(changed)`: the step that a person sees, with numbers: the download of the model (the bytes received and the total), each part of its start, or "" when there is none. `steps.ts` has the texts of the steps, the download progress of a response body, and `watchSteps`, which adds "(longer than usual)" to a step that does not change for 30 seconds and gives a step to a speech that takes that long.
 
 A narrator owns its whole pipeline. Kokoro v1.0 is one narrator with four backends: ONNX Runtime on the CPU, MLX, WebGPU and the narration API of `aula web`. `kokoroNarrator(backend, load)` puts the shared pipeline below around the model call of one backend: token ids, a style and a speed in, audio and the duration of each token out. A narrator of another model can share nothing with it.
 

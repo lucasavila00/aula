@@ -1,6 +1,7 @@
 // A narrator in a Web Worker, so the page keeps playing while it speaks: Kokoro v1.0 on WebGPU
 // (worker.ts) or tiny-voca on WebAssembly (tiny-voca-worker.ts). The entry file makes the
-// worker; the model loads on the first request. The worker posts each of its steps as a status.
+// worker; the model loads on the first request. The worker posts each of its steps
+// (@beff/aula-narration's steps.ts) as a status.
 
 import { estimateNarration } from "@beff/aula/text";
 import type { Narrator } from "@beff/aula-narration";
@@ -19,7 +20,7 @@ export function workerNarrator(id: string, make: () => Worker): Narrator {
   const waiting = new Map<number, { resolve: (speech: Speech) => void; reject: (error: Error) => void }>();
   const get = (): Worker => {
     if (worker) return worker;
-    changed("Loading the narrator…");
+    changed("loading the narrator");
     const made = make();
     made.addEventListener("message", (event: MessageEvent<WorkerMessage>) => {
       const message = event.data;

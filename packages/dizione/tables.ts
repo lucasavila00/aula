@@ -29,6 +29,9 @@ export const SOURCE = {
 /** The SHA-256 of `phonemizer.gguf`, the extraction of `SOURCE`. */
 export const PHONEMIZER_SHA256 = "9cb3356661df0ae80f043843c8cdf28c68a56fd8cf9c092ca497bb837f943935";
 
+/** The size of `phonemizer.gguf` in bytes: the web app shows the progress of its download. */
+export const PHONEMIZER_BYTES = 2_514_880;
+
 /** The metadata entries that the reader needs for the embedded files. */
 const KEYS = ["audiocpp.embedded_files.names", "audiocpp.embedded_files.offsets", "audiocpp.embedded_files.data"];
 /** The tensors of the letter-to-sound model. */
