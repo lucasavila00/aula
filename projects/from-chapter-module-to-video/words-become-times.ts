@@ -373,16 +373,18 @@ export default defineChapter({
         },
       ),
       say`The web app keeps the audio and the word times of each paragraph in the browser, under a hash of its text.`,
-      show`the audio and the ticks of the spoken paragraph fold into a grey browser folder block with a short hash on it; the other cues stay on the time line`((s) => {
-        stored = m.VGroup(...wave.words, ...ticks);
-        s.play(m.FadeIn(old.group), { runTime: 0.8 });
-        s.play(stored.animate.scale(4.9 / stored.width).moveTo(m.add(old.frame.getCenter(), [0, 0.2])), {
-          runTime: 1.2,
-        });
-        oldHash.moveTo(m.add(old.frame.getCenter(), [0.35, -0.7]));
-        hashName.nextTo(oldHash, m.LEFT, { buff: 0.2 });
-        s.play(m.FadeIn(hashName), m.FadeIn(oldHash), { runTime: 0.6 });
-      }),
+      show`the audio and the ticks of the spoken paragraph fold into a grey browser folder block with a short hash on it; the other cues stay on the time line`(
+        (s) => {
+          stored = m.VGroup(...wave.words, ...ticks);
+          s.play(m.FadeIn(old.group), { runTime: 0.8 });
+          s.play(stored.animate.scale(4.9 / stored.width).moveTo(m.add(old.frame.getCenter(), [0, 0.2])), {
+            runTime: 1.2,
+          });
+          oldHash.moveTo(m.add(old.frame.getCenter(), [0.35, -0.7]));
+          hashName.nextTo(oldHash, m.LEFT, { buff: 0.2 });
+          s.play(m.FadeIn(hashName), m.FadeIn(oldHash), { runTime: 0.6 });
+        },
+      ),
       say`Change one word, and the hash of that paragraph changes. Only that paragraph is narrated again.`,
       show`a large copy of the stored paragraph rises and gets longer, and a new empty folder block with a new hash grows from it, beside the old folder; the old folder and the other cues do not change`(
         (s) => {

@@ -212,9 +212,11 @@ export default defineChapter({
         },
       ),
 
-      paragraph`the page narrates one paragraph at a time, draws its chapter up to the narrated end, and plays the built part with its audio.`({
-        sources: [VIDEOS, NARRATION, PLAYER, WEB, "packages/aula-app/src/view.ts"],
-      }),
+      paragraph`the page narrates one paragraph at a time, draws its chapter up to the narrated end, and plays the built part with its audio.`(
+        {
+          sources: [VIDEOS, NARRATION, PLAYER, WEB, "packages/aula-app/src/view.ts"],
+        },
+      ),
       say`It narrates one paragraph at a time, with the server's voice or with WebGPU, and draws the chapter up to the narrated end.`,
       show`a time line of six chapter segments appears in the browser; the segments fill green from the left, a little at a time`(
         (s) => {

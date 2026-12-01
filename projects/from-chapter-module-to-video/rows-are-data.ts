@@ -139,9 +139,11 @@ export default defineChapter({
         s.play(m.FadeIn(rust.group, { shift: m.mul(m.UP, 0.2) }), { runTime: 0.8 });
       }),
 
-      paragraph`the command line tool takes one project folder and imports its index module, and with it every chapter module.`({
-        sources: [RUNNER, PROJECT, "docs/agents/getting-started.md"],
-      }),
+      paragraph`the command line tool takes one project folder and imports its index module, and with it every chapter module.`(
+        {
+          sources: [RUNNER, PROJECT, "docs/agents/getting-started.md"],
+        },
+      ),
       say`A project module lists its chapters in order.`,
       show`the code panel, the video frame and the engine box leave; three small chapter tiles stack inside a grey project box`(
         (s) => {
@@ -157,12 +159,10 @@ export default defineChapter({
         },
       ),
       say`A project is one folder, and the file index dot t s of that folder is the project module.`,
-      show`a small index.ts tile appears at the upper right and points an arrow at the project box`(
-        (s) => {
-          s.play(m.FadeIn(pkg, { shift: m.mul(m.DOWN, 0.2) }), { runTime: 0.6 });
-          s.play(m.GrowArrow(pkgArrow), { runTime: 0.6 });
-        },
-      ),
+      show`a small index.ts tile appears at the upper right and points an arrow at the project box`((s) => {
+        s.play(m.FadeIn(pkg, { shift: m.mul(m.DOWN, 0.2) }), { runTime: 0.6 });
+        s.play(m.GrowArrow(pkgArrow), { runTime: 0.6 });
+      }),
       say`Each command takes the path of that folder. It imports the project module, and with it every module that it imports.`,
       show`a blue Node box at the left sends an arrow into the project box; the project box, then each chapter tile, turns from outline to solid in import order`(
         (s) => {
@@ -179,12 +179,9 @@ export default defineChapter({
       say`Define chapter makes no engine call.`,
       show`the boxes leave; the defineChapter code panel comes back at the center`((s) => {
         panel.moveTo([0, -0.5]);
-        s.play(
-          ...[node.group, nodeArrow, project.group, ...chapters, pkg, pkgArrow].map((x) => m.FadeOut(x)),
-          {
-            runTime: 0.6,
-          },
-        );
+        s.play(...[node.group, nodeArrow, project.group, ...chapters, pkg, pkgArrow].map((x) => m.FadeOut(x)), {
+          runTime: 0.6,
+        });
         s.play(m.FadeIn(panel), { runTime: 0.7 });
       }),
       say`It keeps the fields, and the file and line of its own call, which it reads from the call stack.`,
