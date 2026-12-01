@@ -751,7 +751,7 @@ impl Guest for Component {
             let mut stage = aula_core::Stage::default();
             for mut x in take_all("settle", &anims)? {
                 x.0.begin(&mut stage);
-                x.0.interpolate(1.0);
+                x.0.interpolate(1.0, &mut stage);
                 x.0.finish(&mut stage);
             }
             Ok(())

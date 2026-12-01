@@ -627,7 +627,7 @@ impl Chapter {
             if !skip {
                 for (a, &length) in anims.iter_mut().zip(&lengths) {
                     if k < length {
-                        a.0.interpolate((k + 1) as f64 / length as f64);
+                        a.0.interpolate((k + 1) as f64 / length as f64, &mut self.stage);
                     }
                 }
             }
