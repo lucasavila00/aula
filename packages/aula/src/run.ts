@@ -2,10 +2,10 @@
 // in-browser build alike: reading one chapter and drawing it, with every failure
 // turned into a diagnostic at its chapter line (an engine rule, a kit error, a JS error).
 //
-// A host only says how a stack frame's file is named in diagnostics (`name`): the CLI names
+// A host says how a stack frame's file is named in diagnostics (`name`): the CLI names
 // absolute paths from the workspace root; the browser maps the bundle's frames back to the
 // checkout's files first (`stack`). Frames that `name` drops (the engine, the runner) are glue,
-// never a chapter place.
+// never a chapter place. It also says if a file exists (`exists`), for the paragraph checks.
 import type { ChapterDefinition, ChapterRun, ProjectDefinition } from "./engine.ts";
 import { drawRows, drawTitle, readRows } from "./engine.ts";
 import { AulaError } from "./errors.ts";
@@ -23,6 +23,10 @@ export interface Host {
   name(file: string): string | undefined;
   /** The stack text of a thrown error (default: its `stack`). */
   stack?(error: Error): string;
+  /** True when `path`, from the working directory (as the paths in diagnostics are), is a
+   * file. The paragraph checks get it (`CheckedChapter.exists`). The CLI reads the file
+   * system; the web app has no files, and gives true. */
+  exists(path: string): boolean;
 }
 
 /** Frames per second of the Lottie files. */
@@ -214,8 +218,8 @@ function chapterOf(
   );
 }
 
-/** A host that names each file by its path. */
-const PATHS: Host = { name: (file) => file };
+/** A host that names each file by its path, and takes each path as a file. */
+const PATHS: Host = { name: (file) => file, exists: () => true };
 
 /** How aula reads a chapter. */
 export interface ReadOptions {
@@ -223,7 +227,8 @@ export interface ReadOptions {
   host?: Host | undefined;
 }
 
-/** Reads chapter `index` (from 1) of `project`: its text, with no move run. */
+/** Reads chapter `index` (from 1) of `project`: its text and its text problems, with no move
+ * run. The paragraph checks run only when the chapter is drawn (`renderChapter`). */
 export function readChapter(
   project: Pick<ProjectDefinition, "title" | "chapters" | "theme">,
   index: number,
@@ -270,5 +275,5 @@ export function renderChapter(
   if (!("place" in chapter)) return { ok: false, diagnostics: [chapter] };
   const file = chapter.place.file;
   const slot = { number: index, count: project.chapters.length, file: host.name(file) ?? file };
-  return attempt(file, host, () => drawRows(chapter, project.theme, slot, drawing));
+  return attempt(file, host, () => drawRows(chapter, project.theme, slot, drawing, (p) => host.exists(p)));
 }

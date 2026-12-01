@@ -29,9 +29,10 @@ Each command reads the project's modules. A result goes to the path that the com
 
 ## check
 
-`check` runs the text rules on the chapters, then the code of each chapter with all the engine checks and the kit checks. It draws no frames and writes no files.
+`check` runs the text rules on each chapter that loads. When there is no error, it runs the code of each chapter with all the engine checks, then the paragraph checks of the kit, one time, with what was on screen. It draws no frames and writes no files.
 
 - With chapters, it runs the code of only those chapters. The text rules always run on the whole project.
+- **Sources**: a paragraph check can ask if a path, from the working directory, is a file. The paragraph of `@beff/aula-method` reports each path in its `sources` that is not a file. Run `check` from the folder that the paths start from. Refer to [Kits](./kits.md#check-the-sources).
 - A chapter that does not load is an error finding, with its load error. `check` still checks the other chapters, and the narration estimate counts that chapter as empty.
 - **The clock**: `check` estimates the word times from the text. The pacing rules are approximate, so a finding near a limit can change on the narration. A person sees real pacing problems when they watch.
 - **Open moves**: a ``show`note` `` with no move function runs as a hold. It is not a finding. `check` counts the open moves. With chapters, it counts only the open moves of those chapters.

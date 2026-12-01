@@ -27,7 +27,7 @@ pnpm install
 | `packages/aula-method` | `@beff/aula-method` (published): the framework over the core. SKILL.md, RULES.md, REVIEW.md and the checks of `paragraph`. No core package imports it: a lint rule in `.oxlintrc.json` fails on such an import. |
 | `packages/web-tests` | The Playwright tests of the web player (private). |
 | `packages/example-kit` | `example-kit`: an example userspace kit (private), with only the generic parts of the videos and examples. |
-| `packages/dev-scripts` | The scripts of this repository (private): the test runner (`test.ts`), the benchmark (`bench.ts`), the sources check (`check-sources.ts`) and the oxlint plugin (`lint-plugin.ts`). |
+| `packages/dev-scripts` | The scripts of this repository (private): the test runner (`test.ts`), the benchmark (`bench.ts`) and the oxlint plugin (`lint-plugin.ts`). |
 | `projects` | The real videos (private): each folder with `index.ts` is one project. The Pages build ships each of them. |
 | `examples` | The examples and test fixtures (private): each folder with `index.ts` is one project. `skills/example-video/SKILL.md` is the example of a project skill. Refer to [Examples](./examples.md). |
 | `crates/` | The Rust engine (`aula-core`, `aula-engine`, `aula-diagnostic`, `aula-highlight`, `aula-lottie`, `aula-project`), the engine component (`aula-wasm`, with its WIT package `aula:engine`), and the renderer component (`aula-render`, with its WIT package `aula:render`). `.cargo/config.toml` turns on WebAssembly SIMD for both components. `aula-highlight` highlights the code of `m.Code` with syntect and its pure-Rust regex engine, and the syntaxes and themes of bat from the `two-face` crate. |
@@ -143,12 +143,11 @@ Each process has one top-level handler: the CLI entry, the render child, the `au
 ## Checks
 
 ```bash
-pnpm test                  # cargo test, Vitest, the sources check, then the narration's reproducibility test, with one summary
+pnpm test                  # cargo test, Vitest, then the narration's reproducibility test, with one summary
 pnpm check                 # format, typecheck, lint, DIY, knip, then pnpm test
-pnpm check:sources         # each path in a paragraph's sources is a file (packages/dev-scripts/check-sources.ts)
 pnpm knip                  # unused files, exports, types and dependencies of the TypeScript packages
 cargo shear                # unused dependencies of the Rust crates
-pnpm aula check projects/<name>   # one project folder; CI checks each of projects/ and examples/
+pnpm aula check projects/<name>   # one project folder, with its sources; CI checks each of projects/ and examples/
 pnpm test:web              # Playwright, against the videos and examples
 ```
 

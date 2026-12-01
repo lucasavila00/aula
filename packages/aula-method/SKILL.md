@@ -69,7 +69,7 @@ If the repository has no `package.json` with the aula packages, set it up first.
 2. Choose the chapters: one idea for each chapter, a first move that shows the central object, a recap last (Scripts 9).
 3. Write the project module: the `title`, the `storyboard` header (the recurring objects, symbols and colours, and what the sizes mean) and the `chapters` in order.
 4. For each chapter, write the `heading`, the `metaphor` and the rows: ``paragraph`mechanism`({ sources })``, ``say`text` `` and ``show`note` ``. Write the `say` rows and the notes together (Scripts 6).
-5. Run `aula check <project>` and the sources check of the repository (`check-sources.ts`). Fix each finding.
+5. Run `aula check <project>`. It also checks that each path in `sources` is a file. Fix each finding.
 
 **Exit**: no findings, on the estimated clock. Then step 2.
 
@@ -196,7 +196,7 @@ A rewrite uses the same steps. The size of the change selects the first step.
 A project writes its own short skill. It says "follow the aula skill", and adds only what is about the project:
 
 - **Where things are**: the project folder, the kit, the project guide.
-- **Sources**: what a source is and how a paragraph names it. A path is checked by the sources check, not by the reviewer.
+- **Sources**: what a source is and how a paragraph names it. `aula check` checks that a path is a file, not the reviewer.
 - **Rules**: the project guide adds rules. A rule that replaces a rule of RULES.md names it.
 - **Rubric**: extra review items. Each item is blocking or polish.
 - **Pipeline**: extra inputs, commands or gates for a step, by the number of the step. The order of the steps does not change.
@@ -218,6 +218,5 @@ A repository has these files:
 | `<slug>/index.ts` | The project module of the project folder `<slug>/` (the folder name is the project's name: in `check`, in the web app and in zip names; the folders can also be in one parent folder): `export default defineProject({ title, theme, storyboard, chapters })`, with `theme` from the kit. A new folder with `index.ts` is a new project: do not list it in another file. |
 | `<slug>/<chapter>.ts` | One chapter module for each chapter: `export default defineChapter({ heading, metaphor, rows })`. |
 | `notes/` | The sources, if the project skill gives no other place. |
-| `check-sources.ts` | The sources check: each path in a paragraph's `sources` is a file of the repository. The `check` script of the repository runs it. Refer to [Kits](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md#check-the-sources). |
 
 For the setup, read [Getting started](https://github.com/lucasavila00/aula/blob/main/docs/agents/getting-started.md). [Chapters](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md), [API](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md) and [CLI](https://github.com/lucasavila00/aula/blob/main/docs/agents/cli.md) have the chapter format, the `m` API and the commands.
