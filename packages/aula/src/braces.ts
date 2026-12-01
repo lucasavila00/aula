@@ -8,8 +8,6 @@ import {
   DL,
   DOWN,
   DR,
-  FadeIn,
-  GrowFromCenter,
   MED_SMALL_BUFF,
   MathTex,
   Mobject,
@@ -21,7 +19,6 @@ import {
   UL,
   VGroup,
   WHITE,
-  AnimationGroup,
   add,
   mul,
   norm,
@@ -29,6 +26,7 @@ import {
   split,
   sub,
 } from "./engine.ts";
+import { FadeIn, GrowFromCenter, AnimationGroup } from "./animations.ts";
 import { Arc, Line } from "./geometry.ts";
 import { engine } from "./generated/aula.js";
 import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";

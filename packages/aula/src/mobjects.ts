@@ -10,7 +10,6 @@ import {
   type Point,
   type StyleOptions,
   Animation,
-  AnimationGroup,
   BLACK,
   DecimalNumber,
   FRAME_HEIGHT,
@@ -27,6 +26,7 @@ import {
   raw,
   wrong,
 } from "./engine.ts";
+import { AnimationGroup } from "./animations.ts";
 import { Rectangle } from "./geometry.ts";
 import { engine } from "./generated/aula.js";
 import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";
