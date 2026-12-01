@@ -35,7 +35,7 @@ import { Progress } from "./progress.ts";
 import { projectFiles } from "./project-zip.ts";
 import type { Workspace, Project } from "./project.ts";
 import { chapterIndex, header } from "./project.ts";
-import { grab, motion, parallel, stillTimes, tile } from "./stills.ts";
+import { grab, motion, parallel, stillTimes, tile, videoStills } from "./stills.ts";
 import {
   chapterText,
   estimate,
@@ -371,12 +371,13 @@ export async function preview(
       capabilities.log.out(job.video);
       // A paragraph starts at the first animation at or after its cue.
       const [offset, stop] = windows.get(job.out) ?? [0, 0];
-      const start = chapterStart(n, job.index) + offset;
       // The next move can be after the video (a paragraph window): then the still is its last frame.
-      const last = stop - offset - 1 / PREVIEW_FPS;
-      const mine = stills
-        .filter((still) => still.chapter === job.index && (job.cue === null || still.cue === job.cue))
-        .map((still) => ({ ...still, seconds: Math.min(still.seconds - start, last) }));
+      const mine = videoStills(
+        stills.filter((still) => still.chapter === job.index && (job.cue === null || still.cue === job.cue)),
+        chapterStart(n, job.index) + offset,
+        stop - offset,
+        PREVIEW_FPS,
+      );
       const inside = (name: string): string => path.join(job.out, name);
       const frames = await grab(capabilities, job.video, mine, inside("stills"), capabilities.env.parallelism);
       const moves = mine.map((still) => {

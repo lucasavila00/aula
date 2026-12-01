@@ -4,7 +4,7 @@ import { defineChapter, defineProject, m, paragraph, readChapter, say, show } fr
 import { estimateNarration, type Theme } from "@beff/aula/text";
 
 import { parseNarration } from "./narration.ts";
-import { stillTimes } from "./stills.ts";
+import { stillTimes, videoStills } from "./stills.ts";
 
 const theme: Theme = {
   background: "#000000",
@@ -48,6 +48,22 @@ test("the still of a move is just before the next move", () => {
       "L0031 11.17 s: the tiles arrive one by one",
       "L0036 12.94 s: the floor flashes",
       "L0039 13.46 s: the floor dims",
+    ]
+  `);
+});
+
+// A chapter of 1174 Lottie frames (15 fps) is 78.27 seconds, but its 5 fps preview video has
+// round(1174 / 3) = 391 frames: the last one is at 78.0 s. A still after it is at that frame.
+test("the still of a last move is at most the last frame of the video", () => {
+  const stills = [
+    { name: "L0290", seconds: 70.05 },
+    { name: "L0294", seconds: 78.1 },
+  ];
+  const shown = videoStills(stills, 0, 1174 / 15, 5).map((s) => `${s.name} ${s.seconds.toFixed(3)} s`);
+  expect(shown).toMatchInlineSnapshot(`
+    [
+      "L0290 70.050 s",
+      "L0294 78.000 s",
     ]
   `);
 });
