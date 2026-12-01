@@ -75,11 +75,11 @@ function setup() {
   const capabilities = Capabilities.create<AudioCapability | BuildCapability>({
     build: {
       list: () => Promise.resolve({ _tag: "Right", right: [] }),
-      watch: (_slug, watching) => {
+      watch: (_name, watching) => {
         watcher = watching;
         watcher.changed({ ...timeline([], []), building: true });
       },
-      seek: (_slug, seconds) => {
+      seek: (_name, seconds) => {
         seeks.push(seconds);
       },
     },

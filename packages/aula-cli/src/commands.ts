@@ -14,7 +14,7 @@ import type { Capabilities } from "@beff/diy";
 import { zipSync } from "fflate";
 
 import { readChapter, renderChapter, type ProjectDefinition } from "@beff/aula";
-import { chapterNames, FPS, slugOf } from "@beff/aula/run";
+import { chapterNames, FPS } from "@beff/aula/run";
 import { check as rules, estimateNarration, narrationScript, timeline as timelineOf } from "@beff/aula/text";
 import type { ChapterText, Narration } from "@beff/aula/text";
 import type {
@@ -32,7 +32,7 @@ import { cueWindow } from "./narration.ts";
 import type { Diagnostic } from "./problems.ts";
 import { error, isError, printDiagnostics, wrongArgument } from "./problems.ts";
 import { projectFiles } from "./project-zip.ts";
-import { chapterIndex, folderOf, header, host } from "./project.ts";
+import { chapterIndex, folderOf, header, host, nameOf } from "./project.ts";
 import { grab, motion, parallel, stillTimes, tile, videoSeconds } from "./stills.ts";
 import { chapterText, openCount, openMoves, paragraphCue, placeText, scriptView, texts } from "./texts.ts";
 
@@ -173,7 +173,7 @@ function checkProject(
   return {
     findings: reported,
     row: {
-      project: slugOf(project.title),
+      project: nameOf(project),
       errors,
       warnings: reported.length - errors,
       open: openCount(all, targets),
@@ -367,7 +367,6 @@ export async function render(
 ): Promise<boolean> {
   if (!file.endsWith(".mp4")) throw wrongArgument(`the video path must end in .mp4: ${file}`);
   const srt = `${file.slice(0, -".mp4".length)}.srt`;
-  const slug = slugOf(project.title);
   const names = chapterNames(project);
   capabilities.log.out("== check");
   const checked = checkProject(capabilities, root, project, null);
@@ -384,7 +383,7 @@ export async function render(
   checked.row.errors += open.length;
   await printChecked(capabilities, root, checked);
   if (checked.row.errors > 0) {
-    capabilities.log.out(`render ${slug}: stopped at check: fix the errors above`);
+    capabilities.log.out(`render ${nameOf(project)}: stopped at check: fix the errors above`);
     return false;
   }
 
@@ -422,7 +421,7 @@ export async function render(
     );
     if (failed) {
       await printDiagnostics(capabilities, root, problems);
-      throw new Error(`render ${slug}: a chapter failed (see above)`);
+      throw new Error(`render ${nameOf(project)}: a chapter failed (see above)`);
     }
 
     capabilities.log.out("== assemble");

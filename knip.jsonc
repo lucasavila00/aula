@@ -27,6 +27,10 @@
       // The generated Beff validators (generated/, ignored by Git) import it.
       "ignoreDependencies": ["@beff/client"]
     },
+    "packages/aula-bundle": {
+      // The generated Beff validators (generated/, ignored by Git) import it.
+      "ignoreDependencies": ["@beff/client"]
+    },
     "packages/aula-cli": {
       // The renderer's child process: render.ts starts it by its path.
       "entry": ["src/render-child.ts"],

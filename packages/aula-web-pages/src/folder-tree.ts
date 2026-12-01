@@ -29,6 +29,7 @@ export function folderTree(
     return handle ? handle.getFile() : null;
   };
   return {
+    name: () => Promise.resolve(root.name),
     read: async (path) => {
       const found = await file(path);
       if (!found) return null;

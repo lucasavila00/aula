@@ -61,15 +61,15 @@ function setup(options: { fail?: number; store?: Map<string, Speech> } = {}) {
   /** Each chapter's picture: a test edits it. */
   const pictures: string[] = [];
   const script: ScriptCue[][] = SCRIPT.map((c) => [...c]);
-  const project = (slug: string, cues: () => ScriptCue[][], estimates: Narration[]): LocalProject => ({
-    slug,
-    title: slug,
+  const project = (name: string, cues: () => ScriptCue[][], estimates: Narration[]): LocalProject => ({
+    name,
+    title: name,
     chapters: estimates.length,
     titles: cues().map((c) => (c[0]?.text ?? "").slice(0, -1)),
     script: () => ({ _tag: "Right", right: { script: cues().map((c) => [...c]), estimates } }),
     render: (index, narration) => {
       if (index === options.fail) return { _tag: "Left", left: [broke(index)] };
-      if (slug === "demo") rendered.push([index, narration.cues.length]);
+      if (name === "demo") rendered.push([index, narration.cues.length]);
       return { _tag: "Right", right: JSON.stringify({ fr: 15, layers: [], nm: pictures[index] ?? "" }) };
     },
   });
@@ -114,23 +114,23 @@ function setup(options: { fail?: number; store?: Map<string, Speech> } = {}) {
     script,
     kept,
     built,
-    /** Watches `slug` at video second `at`; its states go to `state(slug)`. */
-    watch: (slug: string, at = 0): void => {
+    /** Watches `name` at video second `at`; its states go to `state(name)`. */
+    watch: (name: string, at = 0): void => {
       position = at;
-      built.build.watch(slug, {
-        changed: (state) => states.set(slug, state),
+      built.build.watch(name, {
+        changed: (state) => states.set(name, state),
         position: () => position,
       });
     },
-    /** The viewer seeks `slug` to video second `at`. */
-    seek: (slug: string, at: number): void => {
+    /** The viewer seeks `name` to video second `at`. */
+    seek: (name: string, at: number): void => {
       position = at;
-      built.build.seek(slug, at);
+      built.build.seek(name, at);
     },
-    /** The last state of `slug`. */
-    state: (slug: string): BuildState => {
-      const state = states.get(slug);
-      if (!state) throw new Error(`${slug} is not watched`);
+    /** The last state of `name`. */
+    state: (name: string): BuildState => {
+      const state = states.get(name);
+      if (!state) throw new Error(`${name} is not watched`);
       return state;
     },
     hold: (text: string): void => {
@@ -154,8 +154,8 @@ describe("the app's build", () => {
     expect(await built.build.list()).toEqual({
       _tag: "Right",
       right: [
-        { slug: "demo", title: "demo" },
-        { slug: "other", title: "other" },
+        { name: "demo", title: "demo" },
+        { name: "other", title: "other" },
       ],
     });
     watch("demo");

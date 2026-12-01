@@ -28,6 +28,8 @@ export interface LottieAnimation {
 
 /** The files of the workspace, by paths from its root (`/`-separated, no leading `/`). */
 export interface FilesLike {
+  /** The name of the folder or the zip: a project at its root has this name. */
+  name(): Promise<string>;
   /** The text of `path`, or null when there is no such file. */
   read(path: string): Promise<string | null>;
   /** The names of the subfolders of `folder` ("" is the root). */
@@ -42,17 +44,18 @@ interface FilesControls {
   changed(): void;
   /** Shows the message as an error. */
   fail(message: string): void;
-  /** Opens the project zip `bytes` as a dropped zip: in place of the module's files until the
-   * next `changed`. When it has one video, it plays it. */
-  open(bytes: Uint8Array): Promise<void>;
+  /** Opens the project zip `bytes`, named `name` (its file name without `.zip`), as a dropped
+   * zip: in place of the module's files until the next `changed`. When it has one video, it
+   * plays it. */
+  open(bytes: Uint8Array, name: string): Promise<void>;
 }
 
 /** Videos that the module ships as project zips (the Pages build's real videos). The app lists
  * them with the projects of its files, each video one time. */
 interface Shelf {
   videos(): Promise<Video[]>;
-  /** The project zip of video `slug`. */
-  zip(slug: string): Promise<Uint8Array>;
+  /** The project zip of video `name`. */
+  zip(name: string): Promise<Uint8Array>;
 }
 
 /** The parts of the sidebar where a files module puts its controls. */
@@ -86,13 +89,13 @@ export interface BuildWatcher {
 export interface BuildLike {
   /** The videos to list; a Left has the diagnostics of the workspace's code. */
   list(): Promise<Either<Diagnostic[], Video[]>>;
-  /** Builds `slug`, unless its build runs, and gives its state to `watcher` until the next
+  /** Builds `name`, unless its build runs, and gives its state to `watcher` until the next
    * watch, also after the build ends: after an edit, the build makes the changed chapters
    * again. The builds of other videos stop after their current cue: the narrator speaks for the
    * video being watched. */
-  watch(slug: string, watcher: BuildWatcher): void;
+  watch(name: string, watcher: BuildWatcher): void;
   /** The viewer sought to video second `seconds`: the build makes that chapter next. */
-  seek(slug: string, seconds: number): void;
+  seek(name: string, seconds: number): void;
 }
 export type BuildCapability = Capability<"build", BuildLike>;
 
