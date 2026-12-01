@@ -163,6 +163,21 @@ impl Recording {
             }
             keep
         });
+        // Leaves that stay but changed their drawing order (`bring_to_back`) get new spans
+        // in the new order: all but the longest run that kept its order.
+        let rank: HashMap<usize, usize> =
+            self.order.iter().enumerate().map(|(i, &span)| (span, i)).collect();
+        let staying: Vec<usize> =
+            drawn.iter().map(|d| d.0).filter(|id| self.open.contains_key(id)).collect();
+        let ranks: Vec<usize> = staying.iter().map(|id| rank[&self.open[id]]).collect();
+        let kept = longest_increasing(&ranks);
+        for (k, id) in staying.iter().enumerate() {
+            if !kept[k]
+                && let Some(span) = self.open.remove(id)
+            {
+                self.spans[span].end = f;
+            }
+        }
         let mut previous: Option<usize> = None;
         for (id, l, z) in drawn {
             let span = match self.open.get(&id) {
@@ -225,6 +240,30 @@ impl Recording {
             "w": PIXEL_WIDTH, "h": PIXEL_HEIGHT, "ddd": 0, "assets": [], "layers": layers,
         })
     }
+}
+
+/// Marks the members of one longest strictly increasing subsequence of `xs`.
+fn longest_increasing(xs: &[usize]) -> Vec<bool> {
+    // `tails[k]`: the index of the smallest last element of an increasing run of length
+    // k + 1; `before[i]`: the element before `i` in its run.
+    let mut tails: Vec<usize> = Vec::new();
+    let mut before: Vec<Option<usize>> = vec![None; xs.len()];
+    for (i, &x) in xs.iter().enumerate() {
+        let k = tails.partition_point(|&t| xs[t] < x);
+        before[i] = k.checked_sub(1).map(|j| tails[j]);
+        if k == tails.len() {
+            tails.push(i);
+        } else {
+            tails[k] = i;
+        }
+    }
+    let mut kept = vec![false; xs.len()];
+    let mut at = tails.last().copied();
+    while let Some(i) = at {
+        kept[i] = true;
+        at = before[i];
+    }
+    kept
 }
 
 /// The engine's frame sink, sharing its recording.
@@ -524,6 +563,41 @@ mod tests {
         assert_eq!(keys[2]["s"], json!([60.0, 0.0]));
     }
 
+    #[test]
+    fn bring_to_back_changes_the_layer_on_top() {
+        use aula_core::anim::Stage;
+        let red = rectangle(1.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
+        let blue = rectangle(1.0, 1.0).set_fill(Color::hex("#0000FF"), 1.0);
+        let mut stage = Stage { mobjects: vec![red.clone(), blue.clone()] };
+        let mut r = Recording::default();
+        r.frame(&stage.mobjects);
+        r.frame(&stage.mobjects);
+        stage.bring_to_back(std::slice::from_ref(&blue));
+        r.frame(&stage.mobjects);
+        r.frame(&stage.mobjects);
+        let doc = r.lottie("t", 15.0, [0.0, 0.0, 0.0]);
+        // The fill colour of the first layer (the top one) drawn at frame `f`.
+        let top = |f: u64| {
+            let layer = doc["layers"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|l| l["ip"].as_u64().unwrap() <= f && f < l["op"].as_u64().unwrap())
+                .unwrap();
+            let items = layer["shapes"][0]["it"].as_array().unwrap();
+            items.iter().find(|i| i["ty"] == "fl").unwrap()["c"]["k"].clone()
+        };
+        assert_eq!(top(1), json!([0.0, 0.0, 1.0, 1.0]), "blue is on top before");
+        assert_eq!(top(2), json!([1.0, 0.0, 0.0, 1.0]), "red is on top after");
+    }
+
+    #[test]
+    fn longest_increasing_keeps_the_most_in_order() {
+        assert_eq!(longest_increasing(&[1, 0, 2, 3]), vec![false, true, true, true]);
+        assert_eq!(longest_increasing(&[3, 0, 1, 2]), vec![false, true, true, true]);
+        assert_eq!(longest_increasing(&[]), Vec::<bool>::new());
+    }
+
     /// lottie-web keeps the vertex count and closed flag of a path's first keyframe, so
     /// every keyframe of a path must share them (a text `transform` changes the glyph
     /// contours: "other" into "not compressed" drew broken letters).
@@ -540,7 +614,7 @@ mod tests {
         let mut anim = transform(&from, &to);
         anim.0.begin(&mut stage);
         for k in 1..=8 {
-            anim.0.interpolate(k as f64 / 8.0);
+            anim.0.interpolate(k as f64 / 8.0, &mut stage);
             r.frame(&stage.mobjects);
         }
         anim.0.finish(&mut stage);

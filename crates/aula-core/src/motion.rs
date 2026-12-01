@@ -22,11 +22,11 @@ struct AlongPath {
 
 impl Animation for AlongPath {
     fn begin(&mut self, _stage: &mut Stage) {}
-    fn interpolate(&mut self, alpha: f64) {
+    fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
         self.mob.move_to(self.path.point_from_proportion((self.rate)(alpha)));
     }
-    fn finish(&mut self, _stage: &mut Stage) {
-        self.interpolate(1.0);
+    fn finish(&mut self, stage: &mut Stage) {
+        self.interpolate(1.0, stage);
     }
     fn mobject(&self) -> Option<Mob> {
         Some(self.mob.clone())
@@ -58,7 +58,7 @@ impl Animation for Rotation {
         self.start =
             self.mob.family().into_iter().map(|m| (m.clone(), m.node().path.clone())).collect();
     }
-    fn interpolate(&mut self, alpha: f64) {
+    fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
         let (s, c) = (self.angle * (self.rate)(alpha)).sin_cos();
         let o = self.about;
         for (m, p) in &self.start {
@@ -70,8 +70,8 @@ impl Animation for Rotation {
             m.node_mut().path = p;
         }
     }
-    fn finish(&mut self, _stage: &mut Stage) {
-        self.interpolate(1.0);
+    fn finish(&mut self, stage: &mut Stage) {
+        self.interpolate(1.0, stage);
     }
     fn mobject(&self) -> Option<Mob> {
         Some(self.mob.clone())
@@ -175,7 +175,7 @@ impl Animation for Track {
     fn begin(&mut self, _stage: &mut Stage) {
         self.from = self.cell.get();
     }
-    fn interpolate(&mut self, alpha: f64) {
+    fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
         self.cell.set(self.from + (self.to - self.from) * (self.rate)(alpha));
     }
     fn finish(&mut self, _stage: &mut Stage) {
@@ -209,7 +209,7 @@ mod tests {
     fn play(mut a: Anim, stage: &mut Stage, frames: usize) {
         a.0.begin(stage);
         for k in 0..frames {
-            a.0.interpolate((k + 1) as f64 / frames as f64);
+            a.0.interpolate((k + 1) as f64 / frames as f64, stage);
         }
         a.0.finish(stage);
     }

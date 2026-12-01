@@ -207,6 +207,26 @@ fn round(x: f64) -> i64 {
     x.round_ties_even() as i64
 }
 
+/// The first two animations (counted from 1) whose objects share a member, as a group and
+/// one of its members do. Each frame sets them in order, so the later one wins for the
+/// shared members (as in Manim).
+fn shared_object(anims: &[Anim]) -> Option<(usize, usize)> {
+    let families: Vec<Vec<usize>> = anims
+        .iter()
+        .map(|a| {
+            a.0.mobject().map(|m| m.family().iter().map(Mob::id).collect()).unwrap_or_default()
+        })
+        .collect();
+    for (j, later) in families.iter().enumerate() {
+        for (i, earlier) in families[..j].iter().enumerate() {
+            if later.iter().any(|id| earlier.contains(id)) {
+                return Some((i + 1, j + 1));
+            }
+        }
+    }
+    None
+}
+
 impl Chapter {
     fn blank(chapter: usize, chapter_count: usize, theme: Theme) -> Chapter {
         Chapter {
@@ -591,6 +611,18 @@ impl Chapter {
     /// the longest ends, then audits the frame.
     pub fn play(&mut self, place: &Place, play: impl Into<Play>) {
         let place = self.here(place);
+        let play = play.into();
+        if !self.text_pass
+            && let Some((first, second)) = shared_object(&play.anims)
+        {
+            self.report.push(
+                Diagnostic::warning(format!(
+                    "animations {first} and {second} of this play change the same object: animation {second} wins for it, and the change of animation {first} is lost there"
+                ))
+                .at(place.clone())
+                .hint("play them in two plays, or animate the parts separately"),
+            );
+        }
         if let Some((say, late)) = self.late.take() {
             self.lags.push((say, late, place));
         }
@@ -650,7 +682,7 @@ impl Chapter {
             if !skip {
                 for (a, &length) in anims.iter_mut().zip(&lengths) {
                     if k < length {
-                        a.0.interpolate((k + 1) as f64 / length as f64);
+                        a.0.interpolate((k + 1) as f64 / length as f64, &mut self.stage);
                     }
                 }
             }

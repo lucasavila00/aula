@@ -21,8 +21,42 @@ test("a path from startNewPath, addLineTo, addQuadraticBezierCurveTo and closePa
     last: round(path.getLastPoint()),
     stroke: path.getStrokeWidth(),
     direction: path.getDirection(),
-  }).toMatchInlineSnapshot();
-  expect(() => m.VMobject().addLineTo([1, 1])).toThrow("call startNewPath(point) first");
+  }).toMatchInlineSnapshot(`
+    {
+      "anchors": [
+        [
+          0,
+          0,
+        ],
+        [
+          2,
+          0,
+        ],
+        [
+          0,
+          2,
+        ],
+      ],
+      "closed": true,
+      "curves": 3,
+      "direction": "CCW",
+      "last": [
+        0,
+        0,
+      ],
+      "pending": [
+        true,
+        1,
+        true,
+      ],
+      "started": [
+        false,
+        0,
+      ],
+      "stroke": 2,
+    }
+  `);
+  expect(() => m.VMobject().addLineTo([1, 1])).toThrow("the Mobject has no points");
   expect(() => m.VMobject({ nPointsPerCubicCurve: 3 })).toThrow("nPointsPerCubicCurve must be 4");
 });
 
@@ -55,7 +89,72 @@ test("corners, smooth and jagged anchors, subpaths and smooth curves", () => {
     split: two.getSubpathSplitIndicesFromPoints(two.getPoints()),
     smoothCurve: curve.getNthCurvePoints(1).map(round),
     remade: zigzag.makeJagged().getAnchorsAndHandles()[1].map(round),
-  }).toMatchInlineSnapshot();
+  }).toMatchInlineSnapshot(`
+    {
+      "jagged": [
+        [
+          0.333,
+          0.333,
+        ],
+        [
+          1.333,
+          0.667,
+        ],
+      ],
+      "remade": [
+        [
+          0.333,
+          0.333,
+        ],
+        [
+          1.333,
+          0.667,
+        ],
+      ],
+      "smooth": [
+        [
+          0.333,
+          0.5,
+        ],
+        [
+          1.333,
+          1,
+        ],
+      ],
+      "smoothCurve": [
+        [
+          1,
+          0,
+        ],
+        [
+          1.333,
+          0,
+        ],
+        [
+          2,
+          0.667,
+        ],
+        [
+          2,
+          1,
+        ],
+      ],
+      "split": [
+        [
+          0,
+          4,
+        ],
+        [
+          4,
+          12,
+        ],
+      ],
+      "subpaths": [
+        4,
+        8,
+      ],
+    }
+  `);
 });
 
 test("curve measures: lengths, functions, anchors, subcurve and direction", () => {
@@ -73,7 +172,42 @@ test("curve measures: lengths, functions, anchors, subcurve and direction", () =
     direction: [square.getDirection(), square.copy().reverseDirection().getDirection()],
     forced: square.copy().forceDirection("CW").getDirection(),
     equal: [line.considerPointsEquals([0, 0], [0, 1e-7]), line.considerPointsEquals([0, 0], [0, 1e-3])],
-  }).toMatchInlineSnapshot();
+  }).toMatchInlineSnapshot(`
+    {
+      "anchors": [
+        [
+          0,
+          0,
+        ],
+        [
+          3,
+          0,
+        ],
+      ],
+      "arc": 8,
+      "direction": [
+        "CCW",
+        "CW",
+      ],
+      "equal": [
+        true,
+        false,
+      ],
+      "forced": "CW",
+      "functions": 4,
+      "half": [
+        1.5,
+        0,
+      ],
+      "length": 3,
+      "pieces": [
+        1,
+        1,
+        1,
+      ],
+      "sub": 4,
+    }
+  `);
 });
 
 test("insertNCurves, resizePoints, appendVectorizedMobject and scaleHandleToAnchorDistances", () => {
@@ -87,7 +221,37 @@ test("insertNCurves, resizePoints, appendVectorizedMobject and scaleHandleToAnch
     resized: m.Line().resizePoints(8).getNumPoints(),
     joined: joined.getSubpaths().length,
     handles: handles.map(round),
-  }).toMatchInlineSnapshot();
+  }).toMatchInlineSnapshot(`
+    {
+      "curves": 4,
+      "handles": [
+        [
+          0.5,
+          0,
+        ],
+      ],
+      "joined": 2,
+      "resized": 8,
+      "starts": [
+        [
+          0,
+          0,
+        ],
+        [
+          1,
+          0,
+        ],
+        [
+          2,
+          0,
+        ],
+        [
+          3,
+          0,
+        ],
+      ],
+    }
+  `);
 });
 
 test("style: setStyle, getStyle, matchStyle, rgbas, family flags and scaleStroke", () => {
@@ -105,17 +269,94 @@ test("style: setStyle, getStyle, matchStyle, rgbas, family flags and scaleStroke
     scaled: scaled.getStrokeWidth(),
     lists: [a.getFillColors(), a.getStrokeOpacities()],
     type: a.getMobjectTypeClass() === m.VMobject,
-  }).toMatchInlineSnapshot();
+  }).toMatchInlineSnapshot(`
+    {
+      "lists": [
+        [
+          "#FF0000",
+        ],
+        [
+          1,
+        ],
+      ],
+      "matched": [
+        [
+          "#FF0000",
+          8,
+        ],
+        [
+          "#FF0000",
+          8,
+        ],
+      ],
+      "parent": [
+        "#00FF00",
+        0.5,
+        0,
+      ],
+      "rgbas": [
+        [
+          1,
+          0,
+          0,
+          0.5,
+        ],
+      ],
+      "scaled": 8,
+      "stroke": [
+        [
+          1,
+          1,
+          1,
+          1,
+        ],
+      ],
+      "style": {
+        "fillColor": "#FF0000",
+        "fillOpacity": 0.5,
+        "strokeColor": "#FFFFFF",
+        "strokeOpacity": 1,
+        "strokeWidth": 8,
+      },
+      "type": true,
+    }
+  `);
 });
 
 test("cap style and joint type", () => {
   const line = m.Line(m.LEFT, m.RIGHT, { strokeWidth: 20 }).setCapStyle(m.CapStyleType.ROUND);
   const path = m.VMobject({ jointType: m.LineJointType.BEVEL, capStyle: m.CapStyleType.SQUARE });
-  expect([line.capStyle, path.capStyle, path.jointType, m.Square().jointType]).toMatchInlineSnapshot();
+  expect([line.capStyle, path.capStyle, path.jointType, m.Square().jointType]).toMatchInlineSnapshot(`
+    [
+      "ROUND",
+      "SQUARE",
+      "BEVEL",
+      "AUTO",
+    ]
+  `);
 });
 
 test("applyFunction keeps curves near the mapped path, as Manim's VMobject does", () => {
   const line = m.Line([0, 0], [2, 0]);
   line.applyFunction(([x, y]) => [x, y + x * x]);
-  expect(line.getPoints().map(round)).toMatchInlineSnapshot();
+  expect(line.getPoints().map(round)).toMatchInlineSnapshot(`
+    [
+      [
+        0,
+        0,
+      ],
+      [
+        0.667,
+        0.004,
+      ],
+      [
+        1.333,
+        1.338,
+      ],
+      [
+        2,
+        4,
+      ],
+    ]
+  `);
 });

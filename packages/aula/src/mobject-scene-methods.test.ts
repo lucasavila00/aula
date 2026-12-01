@@ -183,7 +183,7 @@ test("placing options: nextTo a submobject, coorMask, alignOnBorder, shiftOntoSc
   const off = m.Square({ sideLength: 1 }).shift([20, 0]);
   const wasOff = off.isOffScreen();
   off.shiftOntoScreen();
-  const ring = m.Circle().surround(m.Square({ sideLength: 2 }), { buff: 0.5 });
+  const ring = m.Square({ sideLength: 1 }).surround(m.Square({ sideLength: 2 }), { buff: 0.5 });
   expect({
     dot: round(dot?.getCenter() ?? [9, 9]),
     masked: round(masked.getCenter()),

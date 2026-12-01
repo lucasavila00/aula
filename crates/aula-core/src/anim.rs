@@ -142,11 +142,18 @@ pub trait Animation {
     /// Prepares the start and target states; adds introduced objects to the stage.
     fn begin(&mut self, stage: &mut Stage);
     /// Sets the state at linear progress `alpha` (the rate function is applied inside).
-    fn interpolate(&mut self, alpha: f64);
+    /// Only a succession changes the stage here: each of its animations begins and
+    /// finishes at its turn.
+    fn interpolate(&mut self, alpha: f64, stage: &mut Stage);
     /// Sets the final state and removes removed objects from the stage.
     fn finish(&mut self, stage: &mut Stage);
     /// The animated object, which the engine adds to the stage if it is not there.
     fn mobject(&self) -> Option<Mob>;
+    /// True when `begin` adds the object to the stage (Manim `is_introducer`): a fade in,
+    /// a create, a write. A succession adds such an object only at its turn.
+    fn introduces(&self) -> bool {
+        false
+    }
     /// Sets the rate function.
     fn set_rate(&mut self, rate: Rate);
     /// Sets the stagger between family members (0: all together).
@@ -385,7 +392,7 @@ impl Animation for Morph {
         assert_eq!(self.target.len(), self.members.len(), "morph target does not match the object");
     }
 
-    fn interpolate(&mut self, alpha: f64) {
+    fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
         let moving: Vec<usize> = (0..self.members.len())
             .filter(|&i| !self.start[i].0.is_empty() || !self.target[i].0.is_empty())
             .collect();
@@ -418,12 +425,12 @@ impl Animation for Morph {
     }
 
     fn finish(&mut self, stage: &mut Stage) {
-        self.interpolate(1.0);
+        self.interpolate(1.0, stage);
         self.mob.resume_updating();
         if self.remover {
             stage.remove(&self.mob);
             if self.restore_after_remove {
-                self.interpolate(0.0);
+                self.interpolate(0.0, stage);
             }
         }
         if let Some(replacement) = &self.replace_with {
@@ -434,6 +441,9 @@ impl Animation for Morph {
 
     fn mobject(&self) -> Option<Mob> {
         Some(self.mob.clone())
+    }
+    fn introduces(&self) -> bool {
+        self.introducer
     }
     fn set_rate(&mut self, rate: Rate) {
         self.rate = rate;
@@ -606,7 +616,7 @@ impl Animation for Partial {
             })
             .collect();
     }
-    fn interpolate(&mut self, alpha: f64) {
+    fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
         let count = self.members.len();
         for (i, (m, full)) in self.members.iter().enumerate() {
             let mut t = sub_alpha(alpha, i, count, self.lag_ratio, &*self.rate);
@@ -617,7 +627,7 @@ impl Animation for Partial {
         }
     }
     fn finish(&mut self, stage: &mut Stage) {
-        self.interpolate(1.0);
+        self.interpolate(1.0, stage);
         if self.reverse {
             stage.remove(&self.mob);
             for (m, full) in &self.members {
@@ -627,6 +637,9 @@ impl Animation for Partial {
     }
     fn mobject(&self) -> Option<Mob> {
         Some(self.mob.clone())
+    }
+    fn introduces(&self) -> bool {
+        !self.reverse
     }
     fn set_rate(&mut self, rate: Rate) {
         self.rate = rate;
@@ -711,11 +724,11 @@ impl Animation for Group {
             a.0.begin(stage);
         }
     }
-    fn interpolate(&mut self, alpha: f64) {
+    fn interpolate(&mut self, alpha: f64, stage: &mut Stage) {
         let timings = timings(&self.anims, self.lag_ratio);
         let time = (self.rate)(alpha) * group_end(&timings);
         for (a, timing) in self.anims.iter_mut().zip(timings) {
-            a.0.interpolate(progress(time, timing));
+            a.0.interpolate(progress(time, timing), stage);
         }
     }
     fn finish(&mut self, stage: &mut Stage) {
@@ -750,8 +763,10 @@ pub fn group(anims: Vec<Anim>) -> Anim {
 // --- succession, waits and alpha updates ---------------------------------------------
 
 /// Manim `Succession`: animations one after another, each for its own run time. Each
-/// begins only when its turn comes, so it starts from the state the previous ones left.
-/// A run time set on the succession stretches it to that time.
+/// begins only when its turn comes, so it starts from the state the previous ones left,
+/// and finishes at the end of its turn. An animation that introduces its object (a fade in,
+/// a create) adds it at its turn, as in Manim. A run time set on the succession stretches
+/// it to that time.
 pub(crate) struct Succession {
     anims: Vec<Anim>,
     rate: Rate,
@@ -759,24 +774,20 @@ pub(crate) struct Succession {
     begun: usize,
     /// Index of the next animation to finish.
     done: usize,
-    /// The stage as the sub-animations see it; its changes go to the real stage at the
-    /// end.
-    scratch: Stage,
-    initial: Vec<Mob>,
 }
 
 impl Succession {
-    fn advance_to(&mut self, index: usize) {
+    fn advance_to(&mut self, index: usize, stage: &mut Stage) {
         while self.done < index.min(self.anims.len()) {
             if self.begun == self.done {
-                self.anims[self.begun].0.begin(&mut self.scratch);
+                self.anims[self.begun].0.begin(stage);
                 self.begun += 1;
             }
-            self.anims[self.done].0.finish(&mut self.scratch);
+            self.anims[self.done].0.finish(stage);
             self.done += 1;
         }
         if index < self.anims.len() && self.begun == index {
-            self.anims[index].0.begin(&mut self.scratch);
+            self.anims[index].0.begin(stage);
             self.begun += 1;
         }
     }
@@ -784,19 +795,18 @@ impl Succession {
 
 impl Animation for Succession {
     fn begin(&mut self, stage: &mut Stage) {
+        // Manim's group holds the objects of the animations that do not introduce theirs.
         for a in &self.anims {
             if let Some(m) = a.0.mobject()
+                && !a.0.introduces()
                 && !stage.contains(&m)
             {
                 stage.add(&m);
             }
         }
-        self.initial = stage.mobjects.clone();
-        self.scratch =
-            Stage { mobjects: stage.mobjects.clone(), foreground: stage.foreground.clone() };
-        self.advance_to(0);
+        self.advance_to(0, stage);
     }
-    fn interpolate(&mut self, alpha: f64) {
+    fn interpolate(&mut self, alpha: f64, stage: &mut Stage) {
         let n = self.anims.len();
         if n == 0 {
             return;
@@ -806,26 +816,16 @@ impl Animation for Succession {
         // The animation that runs at `time`: the first that has not ended, or the last.
         let index =
             timings.iter().position(|(start, run_time)| time < start + run_time).unwrap_or(n - 1);
-        self.advance_to(index);
-        self.anims[index].0.interpolate(progress(time, timings[index]));
+        self.advance_to(index, stage);
+        self.anims[index].0.interpolate(progress(time, timings[index]), stage);
     }
     fn finish(&mut self, stage: &mut Stage) {
         let n = self.anims.len();
         if n > 0 {
-            self.advance_to(n - 1);
-            self.anims[n - 1].0.interpolate(1.0);
+            self.advance_to(n - 1, stage);
+            self.anims[n - 1].0.interpolate(1.0, stage);
         }
-        self.advance_to(n);
-        for m in &self.initial {
-            if !self.scratch.mobjects.contains(m) {
-                stage.remove(m);
-            }
-        }
-        for m in &self.scratch.mobjects {
-            if !self.initial.contains(m) {
-                stage.add(m);
-            }
-        }
+        self.advance_to(n, stage);
     }
     fn mobject(&self) -> Option<Mob> {
         None
@@ -841,14 +841,7 @@ impl Animation for Succession {
 
 /// Manim `Succession(*anims)`.
 pub fn succession(anims: Vec<Anim>) -> Anim {
-    Anim::new(Box::new(Succession {
-        anims,
-        rate: Rc::new(linear),
-        begun: 0,
-        done: 0,
-        scratch: Stage::default(),
-        initial: vec![],
-    }))
+    Anim::new(Box::new(Succession { anims, rate: Rc::new(linear), begun: 0, done: 0 }))
 }
 
 /// Manim `Wait`: an animation that changes nothing, for its run time.
@@ -856,7 +849,7 @@ pub(crate) struct Pause;
 
 impl Animation for Pause {
     fn begin(&mut self, _stage: &mut Stage) {}
-    fn interpolate(&mut self, _alpha: f64) {}
+    fn interpolate(&mut self, _alpha: f64, _stage: &mut Stage) {}
     fn finish(&mut self, _stage: &mut Stage) {}
     fn mobject(&self) -> Option<Mob> {
         None
@@ -883,11 +876,11 @@ impl Animation for UpdateFromAlpha {
     fn begin(&mut self, _stage: &mut Stage) {
         (self.update)(&self.mob, (self.rate)(0.0));
     }
-    fn interpolate(&mut self, alpha: f64) {
+    fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
         (self.update)(&self.mob, (self.rate)(alpha));
     }
-    fn finish(&mut self, _stage: &mut Stage) {
-        self.interpolate(1.0);
+    fn finish(&mut self, stage: &mut Stage) {
+        self.interpolate(1.0, stage);
     }
     fn mobject(&self) -> Option<Mob> {
         Some(self.mob.clone())
@@ -931,9 +924,9 @@ impl Animation for TransformMatching {
             m.begin(stage);
         }
     }
-    fn interpolate(&mut self, alpha: f64) {
+    fn interpolate(&mut self, alpha: f64, stage: &mut Stage) {
         for m in &mut self.morphs {
-            m.interpolate(alpha);
+            m.interpolate(alpha, stage);
         }
     }
     fn finish(&mut self, stage: &mut Stage) {
@@ -1049,7 +1042,7 @@ mod tests {
         }
         a.0.begin(stage);
         for k in 0..frames {
-            a.0.interpolate((k + 1) as f64 / frames as f64);
+            a.0.interpolate((k + 1) as f64 / frames as f64, stage);
         }
         a.0.finish(stage);
     }
@@ -1073,7 +1066,7 @@ mod tests {
         stage.add(&a);
         let mut anim = transform_from_copy(&a, &b).rate(linear);
         anim.0.begin(&mut stage);
-        anim.0.interpolate(0.0);
+        anim.0.interpolate(0.0, &mut stage);
         assert!((b.width() - 1.0).abs() < 1e-9, "starts as the source: {}", b.width());
         anim.0.finish(&mut stage);
         assert!((b.width() - 4.5).abs() < 1e-9);
@@ -1123,6 +1116,21 @@ mod tests {
     }
 
     #[test]
+    fn succession_adds_a_fade_in_at_its_turn() {
+        let mut stage = Stage::default();
+        let (a, b) = (rectangle(1.0, 1.0), rectangle(1.0, 1.0).shift([2.0, 0.0]));
+        let mut s = succession(vec![fade_in(&a), fade_in(&b)]);
+        s.0.begin(&mut stage);
+        s.0.interpolate(0.1, &mut stage);
+        assert_eq!(stage.mobjects, vec![a.clone()], "the second fade in has not begun");
+        s.0.interpolate(0.6, &mut stage);
+        assert_eq!(stage.mobjects, vec![a.clone(), b.clone()]);
+        assert!(b.style().stroke_opacity < 0.5, "it fades in from transparent");
+        s.0.finish(&mut stage);
+        assert_eq!(stage.mobjects, vec![a, b]);
+    }
+
+    #[test]
     fn succession_begins_each_in_turn() {
         let mut stage = Stage::default();
         let a = rectangle(1.0, 1.0);
@@ -1132,9 +1140,9 @@ mod tests {
         let second = transform(&a, &rectangle(1.0, 1.0).move_to([1.0, 1.0]));
         let mut s = succession(vec![first, second]);
         s.0.begin(&mut stage);
-        s.0.interpolate(0.5);
+        s.0.interpolate(0.5, &mut stage);
         assert!((a.x() - 1.0).abs() < 1e-9 && a.y().abs() < 1e-9, "{:?}", a.get_center());
-        s.0.interpolate(0.75);
+        s.0.interpolate(0.75, &mut stage);
         assert!((a.x() - 1.0).abs() < 1e-9 && a.y() > 0.1, "{:?}", a.get_center());
         s.0.finish(&mut stage);
         assert_eq!(a.get_center(), [1.0, 1.0]);
@@ -1177,7 +1185,7 @@ mod tests {
         let b = rectangle(1.0, 1.0).move_to([2.0, 0.0]);
         let mut anim = transform(&a, &b).path_arc(std::f64::consts::PI).rate(linear);
         anim.0.begin(&mut stage);
-        anim.0.interpolate(0.5);
+        anim.0.interpolate(0.5, &mut stage);
         // Half a turn: the midpoint of the move is one radius off the straight line.
         assert!((a.y().abs() - 1.0).abs() < 1e-6, "y {}", a.y());
         anim.0.finish(&mut stage);
@@ -1257,7 +1265,7 @@ mod remove_tests {
         let a = rectangle(1.0, 1.0);
         let mut x = indicate(&a, 2.0, Color::hex("#FF0000"));
         x.0.begin(&mut stage);
-        x.0.interpolate(0.5);
+        x.0.interpolate(0.5, &mut stage);
         assert!((a.width() - 2.0).abs() < 1e-9);
         x.0.finish(&mut stage);
         assert!((a.width() - 1.0).abs() < 1e-9);
