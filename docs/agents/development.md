@@ -150,7 +150,7 @@ The app is `packages/aula-app`, in TypeScript: the player, the in-browser build,
 | `packages/aula-web-node` | `aula web`'s routes (`src/files.ts`) | true | `packages/aula-cli-src/web/app/`, which the CLI package ships |
 | `packages/aula-web-pages` | the zips of the real videos of `projects/` (`src/videos.ts`, made by `bundle-videos.ts`), a zip from `?src=`, and a folder that you open, with its button (`src/files.ts`) | false | `packages/aula-web-pages/dist/` |
 
-The narrator setting (`src/narrator/choice.ts`) lists the narrators of `NARRATORS` (`src/narrator/options.ts`) that run in the page, and keeps the person's choice in `localStorage`. The build reads the chosen narrator at the start of each pass, and a new choice refreshes the build, as an edit does. Refer to [Web app](./web.md#the-narrator).
+The narrator setting (`src/narrator/choice.ts`) lists the narrators of the build (`narratorsOf` in `src/narrator/options.ts`, in the order of the build) that run in the page, and keeps the person's choice in `localStorage`. The build reads the chosen narrator at the start of each pass, and a new choice refreshes the build, as an edit does. Refer to [Web app](./web.md#the-narrator).
 
 To build the Pages build: `pnpm --filter aula-web-pages build`.
 
@@ -167,7 +167,7 @@ Edits: `aula web` watches the folders of the files that the page read, also link
 
 The WebGPU narrator runs Kokoro (ONNX, full precision) in a Web Worker through Transformers.js, with the pipeline of `@beff/aula-narration`.
 
-The tiny-voca narrators (the last two entries of `NARRATORS`) have their own pipeline:
+The tiny-voca narrators (the default of the Pages build) have their own pipeline:
 
 - `packages/aula-narration/src/tiny-voca.ts`: the pinned files (`n4ze3m/tiny-voca`, a revision and a SHA-256 for each file), the sentences, one model call for each sentence, and the word times. Each source word is phonemized alone and aligned to the phones of the speech with the fewest edits, because dizione joins short words and changes sounds at word edges in context.
 - `packages/dizione`: the text front end, dizione in plain JavaScript, copied from tiny-voca (Apache-2.0, `NOTICE`). Its data is in the GGUF file `gguf/tiny-voca-js.gguf` of the model repository.
