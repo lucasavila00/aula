@@ -374,7 +374,7 @@ export interface StyleSettings {
 
 /** `#RRGGBB` to channels 0..1. */
 function rgbUnit(c: Color): [number, number, number] {
-  const [r, g, b] = rgb(c);
+  const [r, g, b] = rgbOf(c);
   return [r / 255, g / 255, b / 255];
 }
 
