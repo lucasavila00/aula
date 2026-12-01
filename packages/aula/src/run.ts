@@ -58,9 +58,9 @@ function framePath(at: string): string {
 }
 
 /** The frames of an error from the V8 text of its stack (Node), with `file:` URLs as paths. */
-export function v8Frames(error: Error): StackFrame[] {
+export function v8Frames(made: Error): StackFrame[] {
   const out: StackFrame[] = [];
-  for (const raw of (error.stack ?? "").split("\n")) {
+  for (const raw of (made.stack ?? "").split("\n")) {
     const line = raw.trim();
     if (!line.startsWith("at ")) continue;
     const body = line.slice(3);
