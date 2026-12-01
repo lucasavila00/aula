@@ -157,9 +157,9 @@ function folder(name: string, center: m.Point): { group: m.Mobject; frame: m.Mob
   return { group: m.VGroup(tab, b.group), frame: b.frame };
 }
 
-/** The panel of the narrateCues call of the CLI. */
+/** The panel of the narrateChapter call of the CLI. */
 const NARRATE_CALL = [
-  "const narrated = await narrateCues(",
+  "const narrated = await narrateChapter(",
   "  (text, speed) => capabilities.kokoro.speak(text, speed),",
   "  cues,",
   "  …",
@@ -251,7 +251,7 @@ export default defineChapter({
         sources: [NARRATE, SCRIPT, DEVELOPMENT],
       }),
       say`The package aula narration speaks the cues.`,
-      show`a code panel slides in above the time line: the narrateCues call of the CLI, three lines`((s) => {
+      show`a code panel slides in above the time line: the narrateChapter call of the CLI, three lines`((s) => {
         panel.moveTo([-6.3 + panel.width / 2, 0.6]);
         s.play(m.FadeIn(panel, { shift: m.DOWN }), { runTime: 1.0 });
       }),

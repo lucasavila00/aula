@@ -10,7 +10,7 @@ import {
   type OpenMove,
   type Row,
 } from "@beff/aula";
-import { estimateNarration } from "@beff/aula/text";
+import { estimateNarration, narrationScript } from "@beff/aula/text";
 
 import { findings, paragraph, type ParagraphNotes } from "./index.ts";
 
@@ -31,7 +31,7 @@ function diagnostics(chapter: ReturnType<typeof defineChapter>): { check: string
   const project = defineProject({ title: "A project", theme, chapters: [chapter] });
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
-  const narration = estimateNarration(project.title, [read.value]);
+  const narration = estimateNarration(narrationScript(project.title, [read.value])[1] ?? []);
   const render = renderChapter(project, 1, { narration, lint: true });
   const lines = (run: { diagnostics: typeof read.diagnostics }): string[] =>
     run.diagnostics.map((d) => `${d.severity} line ${String(d.location?.line)}: ${d.message}`);

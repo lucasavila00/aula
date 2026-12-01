@@ -37,14 +37,17 @@ function srtTime(seconds: number): string {
   return `${two(Math.trunc(ms / 3_600_000))}:${two(Math.trunc(rest / 60_000))}:${two(Math.trunc((rest % 60_000) / 1000))},${String(rest % 1000).padStart(3, "0")}`;
 }
 
-/** SubRip text with one entry per narration cue, timed to its speech. */
-export function subtitles(narration: Narration): string {
-  const rate = narration.sampleRate;
-  return narration.cues
-    .map(
-      (cue, i) =>
-        `${String(i + 1)}\n${srtTime(cue.speechStartFrame / rate)} --> ${srtTime(cue.endFrame / rate)}\n${cue.text}\n`,
-    )
+/** SubRip text with one entry per narration cue of the chapters, timed to its speech. */
+export function subtitles(narrations: readonly Narration[]): string {
+  let at = 0;
+  const cues = narrations.flatMap((n) => {
+    const start = at;
+    at += n.endFrame / n.sampleRate;
+    const seconds = (sample: number): number => start + sample / n.sampleRate;
+    return n.cues.map((cue) => [seconds(cue.speechStartFrame), seconds(cue.endFrame), cue.text] as const);
+  });
+  return cues
+    .map(([from, to, text], i) => `${String(i + 1)}\n${srtTime(from)} --> ${srtTime(to)}\n${text}\n`)
     .join("\n");
 }
 
@@ -58,7 +61,7 @@ export async function assemble(
   capabilities: Capabilities<FsCapability | LogCapability | SpawnCapability>,
   options: {
     work: string;
-    narration: Narration;
+    narrations: readonly Narration[];
     audio: string | null;
     videos: readonly string[];
     fps: number;
@@ -66,10 +69,11 @@ export async function assemble(
     subtitles: string;
   },
 ): Promise<void> {
-  const { work, narration, videos, fps } = options;
+  const { work, narrations, videos, fps } = options;
   const lengths = await Promise.all(videos.map((v) => duration(capabilities, v)));
   for (const [index, video] of videos.entries()) {
-    const expected = expectedFrames(narration, index, fps) / fps;
+    const narration = narrations[index];
+    const expected = narration ? expectedFrames(narration, fps) / fps : 0;
     const actual = lengths[index] ?? 0;
     if (Math.abs(actual - expected) > 1.5 / fps) {
       const name = path.basename(video, path.extname(video));
@@ -81,7 +85,7 @@ export async function assemble(
   const srt = options.subtitles;
   await capabilities.fs.mkdir(path.dirname(srt), { recursive: true });
   await capabilities.fs.mkdir(path.dirname(options.video), { recursive: true });
-  await capabilities.fs.writeFile(srt, subtitles(narration));
+  await capabilities.fs.writeFile(srt, subtitles(narrations));
   const silent = path.join(work, "video-silent.mp4");
   await ffmpeg(capabilities, ["-f", "concat", "-safe", "0", "-i", concat, "-c", "copy", silent]);
   const final = options.video;
@@ -105,10 +109,9 @@ export async function assemble(
     final,
   ]);
   const video = await duration(capabilities, silent);
-  const diff = video - narration.durationSeconds;
-  capabilities.log.out(
-    `video ${video.toFixed(2)}s  narration ${narration.durationSeconds.toFixed(2)}s  diff ${signed(diff)}s`,
-  );
+  const seconds = narrations.reduce((sum, n) => sum + n.endFrame / n.sampleRate, 0);
+  const diff = video - seconds;
+  capabilities.log.out(`video ${video.toFixed(2)}s  narration ${seconds.toFixed(2)}s  diff ${signed(diff)}s`);
   if (Math.abs(diff) > 1 / fps) {
     throw new Error(`Out of sync: video and narration differ by more than one frame (${final})`);
   }

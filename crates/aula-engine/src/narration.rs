@@ -1,5 +1,5 @@
-//! A narration (from `aula render` or the web app, or its estimate) and the word clock: the audio
-//! sample of a character position in a cue. The WIT record `narration` has the same fields.
+//! The narration of one chapter (or its estimate) and the word clock: the audio sample of a
+//! character position in a cue. The WIT record `narration` has the same fields.
 
 /// One spoken word of a cue.
 #[derive(Clone, Debug)]
@@ -27,42 +27,23 @@ pub struct Cue {
     pub words: Vec<Word>,
 }
 
-/// One chapter: the title or a `##` heading, and its paragraphs.
-#[derive(Clone, Debug)]
-pub struct Chapter {
-    /// Index of the chapter's first cue.
-    pub first_cue: usize,
-    /// First audio sample.
-    pub start_frame: i64,
-    /// Last audio sample (exclusive).
-    pub end_frame: i64,
-}
-
-/// A narration, or its estimate from the script.
+/// The narration of one chapter (the title card or a chapter), or its estimate from the script:
+/// its cues, in audio samples from the chapter start.
 #[derive(Clone, Debug)]
 pub struct Narration {
     /// Audio samples per second.
     pub sample_rate: f64,
-    /// The length of the audio.
-    pub duration_seconds: f64,
-    /// All cues of the project.
+    /// The length of the audio in samples: it ends after the pause of the last cue.
+    pub end_frame: i64,
+    /// The cues of the chapter: its heading (or the title), then its paragraphs. A prefix has
+    /// only the first cues.
     pub cues: Vec<Cue>,
-    /// All chapters of the project.
-    pub chapters: Vec<Chapter>,
 }
 
 impl Narration {
-    /// The cues of chapter `index`.
-    pub fn chapter_cues(&self, index: usize) -> &[Cue] {
-        let first = self.chapters[index].first_cue;
-        let stop = self.chapters.get(index + 1).map_or(self.cues.len(), |s| s.first_cue);
-        &self.cues[first..stop]
-    }
-
-    /// The audio seconds of chapter `index`.
-    pub fn chapter_seconds(&self, index: usize) -> f64 {
-        let s = &self.chapters[index];
-        (s.end_frame - s.start_frame) as f64 / self.sample_rate
+    /// The length of the audio in seconds.
+    pub fn seconds(&self) -> f64 {
+        self.end_frame as f64 / self.sample_rate
     }
 }
 
