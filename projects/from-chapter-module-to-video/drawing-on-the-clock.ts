@@ -59,7 +59,8 @@ const frame = (x: number, y: number): m.Mobject =>
 const lane = (y: number): { renderer: ReturnType<typeof box>; png: ReturnType<typeof box>; frames: m.Mobject[] } => ({
   renderer: placed("renderer", [-3.3, y], 2.0),
   png: placed("PNG files", [3.5, y], 1.6),
-  frames: Array.from({ length: 15 }, (_, i) => frame(-1.99 + i * 0.3, y)),
+  // One faint outline for each frame of one second of the Lottie file: none is drawn yet.
+  frames: Array.from({ length: 15 }, (_, i) => frame(-1.99 + i * 0.3, y).setFill(INK, { opacity: 0 })),
 });
 
 /** The height of the frames of the middle lane, and the distance between the lanes. */
@@ -102,9 +103,12 @@ export default defineChapter({
         .setFill(HOST, { opacity: 0 })
         .moveTo([0, LANE_Y + 0.25 + k * LANE_GAP]),
     );
-    // The frames that a review needs: one at each move and one each half second.
-    const kept = lanes.flatMap((l) => l.frames.filter((_, i) => i % 3 === 0));
-    const dropped = lanes.flatMap((l) => l.frames.filter((_, i) => i % 3 !== 0));
+    // The frames that a review needs, of the 15 of one second: frames 0 and 7 are the half
+    // seconds (floor(k × 15 / 2)), and frame 4 is a move.
+    const KEPT = new Set([0, 4, 7]);
+    const kept = lanes.flatMap((l) => l.frames.filter((_, i) => KEPT.has(i)));
+    const dropped = lanes.flatMap((l) => l.frames.filter((_, i) => !KEPT.has(i)));
+    const midKept = mid.frames.filter((_, i) => KEPT.has(i));
     const keptName = label("each move, each 0.5 s").nextTo(outlines[0] ?? line, m.UP, { buff: 0.15 });
     /** A contact sheet: a grid of `cols` × `rows` frames in a file block, centered at `x`. */
     const sheetAt = (x: number, cols: number, rows: number): m.Mobject =>
@@ -195,11 +199,11 @@ export default defineChapter({
         s.play(m.FadeIn(over), { runTime: 0.6 });
       }),
 
-      paragraph`a second WebAssembly component draws the Lottie frames as PNG files, one Node child process per chapter.`(
-        { sources: [RENDER, CHILD, "packages/aula-cli/src/stills.ts"] },
+      paragraph`a second WebAssembly component draws the Lottie frames as PNG files, one Node child process for each chapter that preview draws.`(
+        { sources: [RENDER, CHILD, COMMANDS, "packages/aula-cli/src/stills.ts"] },
       ),
       say`Preview draws the frames with a second WebAssembly component, the renderer.`,
-      show`the red marks leave; the Lottie file block enters a grey renderer box, and a row of frames comes out of it toward a grey PNG files box`(
+      show`the red marks leave; the Lottie file block enters a grey renderer box, and a row of faint frame outlines, one for each frame of the Lottie file, appears beside it toward a grey PNG files box`(
         (s) => {
           s.play(m.FadeOut(m.VGroup(bracket, gapName, over)), { runTime: 0.4 });
           s.play(m.FadeOut(m.VGroup(...tileGroups, line, ...audio, ...ticks, ...plugs, ...bars, checkName)), {
@@ -214,14 +218,14 @@ export default defineChapter({
             { runTime: 0.7 },
           );
           s.play(
-            m.LaggedStart(...mid.frames.map((f) => m.GrowFromPoint(f, mid.renderer.frame.getCenter())), {
+            m.LaggedStart(...mid.frames.map((f) => m.FadeIn(f)), {
               lagRatio: 0.12,
             }),
             { runTime: 1.3 },
           );
         },
       ),
-      say`Each chapter draws in its own Node child process, and the renderer writes each frame as a PNG file.`,
+      say`Each chapter draws in its own Node child process, and the renderer writes each frame that it draws as a PNG file.`,
       show`the renderer and PNG files pair copies into three parallel lanes, one for each chapter, inside three blue process outlines`(
         (s) => {
           const up = laneGroup(top).shift([0, -LANE_GAP]);
@@ -232,9 +236,14 @@ export default defineChapter({
         },
       ),
       say`It draws only the frames that a review needs: one at each move, and one each half second.`,
-      show`most frames in the lanes fade out; one frame in three stays, under a label of the moves and the half seconds`(
+      show`in each lane only the frame at a move and the frames each half second fill white; the other outlines fade, never drawn`(
         (s) => {
-          s.play(m.FadeOut(m.VGroup(...dropped)), m.FadeIn(keptName), { runTime: 0.8 });
+          s.play(
+            ...kept.map((f) => f.animate.setFill(INK, { opacity: 0.35 })),
+            m.FadeOut(m.VGroup(...dropped)),
+            m.FadeIn(keptName),
+            { runTime: 0.8 },
+          );
         },
       ),
 
@@ -242,12 +251,16 @@ export default defineChapter({
         sources: [CHILD, CLI, "packages/aula-method/REVIEW.md"],
       }),
       say`Last, the renderer tiles these pictures into contact sheets, and the reviewer reads them.`,
-      show`the kept frames of the three lanes gather into two grid sheets, stills and motion, under a blue review label`(
+      show`the other lanes leave; the kept frames of the middle chapter gather into that chapter's own two grid sheets, stills and motion, under a blue review label`(
         (s) => {
-          s.play(m.FadeOut(m.VGroup(...lanes.flatMap((l) => [l.renderer.group, l.png.group]), ...outlines, keptName)), {
-            runTime: 0.6,
-          });
-          s.play(m.FadeTransform(m.VGroup(...kept), m.VGroup(...sheets)), { runTime: 1.2 });
+          const others = kept.filter((f) => !midKept.includes(f));
+          s.play(
+            m.FadeOut(
+              m.VGroup(...lanes.flatMap((l) => [l.renderer.group, l.png.group]), ...outlines, keptName, ...others),
+            ),
+            { runTime: 0.6 },
+          );
+          s.play(m.FadeTransform(m.VGroup(...midKept), m.VGroup(...sheets)), { runTime: 1.2 });
           s.play(m.FadeIn(m.VGroup(...sheetNames)), m.FadeIn(reviewName), { runTime: 0.8 });
         },
       ),

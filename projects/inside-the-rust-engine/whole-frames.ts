@@ -60,6 +60,20 @@ export default defineChapter({
       ...words.filter((w) => w.tick >= SPLIT).map((w) => w.mob),
       stripRight,
     );
+    const leftBase = m.Line([x(0), Y], [x(SPLIT), Y]).setStroke(GREY, { width: 2 });
+    /** The "0" under the first tick of each chapter (the second one after it drops). */
+    const zeros = [x(0), x(SPLIT)].map((at, k) =>
+      label("0", GREY, 20).moveTo([at + 0.15, Y + 0.5 - (k === 1 ? DROP : 0)]),
+    );
+    /** The end of each chapter's narration, on a frame tick (the second one after it drops). */
+    const ends = [x(SPLIT), x(20)].map((at, k) =>
+      m
+        .Line([at, Y], [at, STRIP_Y + 0.5])
+        .setStroke(AUDIO, { width: 5 })
+        .shift([0, k === 1 ? -DROP : 0]),
+    );
+    /** The first chapter's grid at full width again, for the plays of paragraph 3. */
+    const regrid = frameGrid(-6, STEP, 21, Y);
 
     // Paragraph 3: two amber bars from the same tick, and the clock marker.
     const START = 2;
@@ -144,39 +158,42 @@ export default defineChapter({
         },
       ),
       say`Each chapter has its own narration, from sample zero. So its clock starts at frame zero.`,
-      show`the grid splits into two chapters at a grey boundary line; the second chapter drops down, and its first tick is its own frame zero`(
+      show`the strip and the grid part at a grey boundary line into two chapters, each with its own narration strip and frame grid; the second drops below the first, and each starts at a tick marked 0`(
         (s) => {
           s.remove(grid.base);
           s.remove(strip);
           s.add(stripLeft, stripRight);
-          const leftBase = m.Line([x(0), Y], [x(SPLIT), Y]).setStroke(GREY, { width: 2 });
           s.add(leftBase, rightBase);
           // The second chapter drops below the first, with its own frame zero at the boundary line.
           s.play(right.animate.shift([0, -DROP]), { runTime: 1.2 });
           boundary.shift([0, -DROP]);
-          s.play(m.Create(boundary), { runTime: 0.7 });
+          s.play(m.Create(boundary), ...zeros.map((z) => m.FadeIn(z)), { runTime: 0.7 });
         },
       ),
       say`A chapter lasts as long as its narration, rounded to the nearest frame, and its words still sit on frame ticks.`,
-      show`the second chapter moves back up beside the first; its word ticks still sit on frame ticks`((s) => {
-        s.play(
-          right.animate.shift([0, DROP]),
-          m.Transform(boundary, m.Line([x(SPLIT), Y], [x(SPLIT), STRIP_Y + 0.75]).setStroke(GREY, { width: 3 })),
-          { runTime: 1.4 },
-        );
+      show`the end of each chapter's green strip sits on a grey frame tick, and each end lights up green`((s) => {
+        s.play(...ends.map((e) => m.Create(e)), { runTime: 1.4 });
       }),
 
       paragraph`a play gives each animation a whole number of frames, and lasts as long as the longest.`({
         sources: [CHAPTER],
       }),
       say`When a move plays animations together, each gets its run time in whole frames, at least one.`,
-      show`the narration strip leaves; two amber bars start on the same tick, a short one and a long one`((s) => {
-        s.play(...[stripLeft, stripRight, stripName, boundary, ...words.map((w) => w.mob)].map((o) => m.FadeOut(o)), {
-          runTime: 0.7,
-        });
-        s.play(m.Create(startTick), { runTime: 0.5 });
-        s.play(m.GrowFromEdge(shortOutline, m.LEFT), m.GrowFromEdge(longOutline, m.LEFT), { runTime: 1.2 });
-      }),
+      show`the narration strips and the second chapter leave, and the first chapter's grid grows back to full width; two amber bars start on the same tick, a short one and a long one`(
+        (s) => {
+          s.play(
+            ...[right, stripLeft, stripName, boundary, leftBase, ...zeros, ...ends, ...words.map((w) => w.mob)].map(
+              (o) => m.FadeOut(o),
+            ),
+            { runTime: 0.7 },
+          );
+          s.remove(...grid.ticks.slice(0, SPLIT));
+          s.add(...regrid.ticks.slice(0, SPLIT));
+          s.play(m.Create(regrid.base), ...regrid.ticks.slice(SPLIT).map((t) => m.FadeIn(t)), { runTime: 0.6 });
+          s.play(m.Create(startTick), { runTime: 0.5 });
+          s.play(m.GrowFromEdge(shortOutline, m.LEFT), m.GrowFromEdge(longOutline, m.LEFT), { runTime: 1.2 });
+        },
+      ),
       say`The play lasts as long as the longest. The short one holds its end state, and finish runs for all of them on the last frame.`,
       show`the short bar ends and stays full while the long bar keeps growing, then both get a finish tick on the last frame`(
         (s) => {
