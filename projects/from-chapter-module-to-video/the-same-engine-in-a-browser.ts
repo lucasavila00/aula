@@ -163,14 +163,14 @@ export default defineChapter({
     const browserBox = browserWindow(2.4, 2.0, [4.9, -1.6]);
 
     return [
-      paragraph`aula web serves the workspace files, change events and speech; the page does the build.`({
+      paragraph`aula web serves the files of a folder, change events and speech; the page does the build.`({
         sources: [SERVER, WEB, "packages/aula-web-node/src/files.ts"],
       }),
       say`aula web starts a small server on your computer. The page does the build.`,
       show`a blue server box appears at the left, and a large blue browser window at the right`((s) => {
         s.play(m.FadeIn(server.group), m.FadeIn(browser.group), { runTime: 0.8 });
       }),
-      say`The server gives the page the workspace files, tells it when a file changes, and speaks text when the page asks.`,
+      say`The server gives the page the files of the folder, tells it when a file changes, and speaks text when the page asks.`,
       show`three arrows run from the server to the browser, one after the other: files, changes and speak`((s) => {
         feeds.forEach((a, i) => {
           const name = feedNames[i];
@@ -180,7 +180,7 @@ export default defineChapter({
         });
       }),
 
-      paragraph`esbuild bundles the workspace in the page, and the page runs the same read and render functions on the same engine.`(
+      paragraph`esbuild bundles the projects in the page, and the page runs the same read and render functions on the same engine.`(
         { sources: [BUNDLE, WORKSPACE] },
       ),
       say`In the page, esbuild, built as WebAssembly, bundles the chapter modules from those files.`,
@@ -212,15 +212,15 @@ export default defineChapter({
         },
       ),
 
-      paragraph`the page narrates and builds one chapter at a time, and plays each built chapter with its audio.`({
-        sources: [VIDEOS, NARRATION, PLAYER, "packages/aula-app/src/view.ts"],
+      paragraph`the page narrates one paragraph at a time, draws its chapter up to the narrated end, and plays the built part with its audio.`({
+        sources: [VIDEOS, NARRATION, PLAYER, WEB, "packages/aula-app/src/view.ts"],
       }),
-      say`It narrates and builds one chapter at a time, with the server's voice or with WebGPU in the browser.`,
-      show`a time line of six chapter segments appears in the browser; the segments fill green one by one from the left`(
+      say`It narrates one paragraph at a time, with the server's voice or with WebGPU, and draws the chapter up to the narrated end.`,
+      show`a time line of six chapter segments appears in the browser; the segments fill green from the left, a little at a time`(
         (s) => {
           s.play(m.Create(line), ...outlines.map((o) => m.FadeIn(o)), m.FadeOut(engine.name), { runTime: 0.8 });
           segs.slice(0, 4).forEach((g, i) => {
-            s.play(m.FadeIn(g), { runTime: 0.5 });
+            s.play(m.GrowFromEdge(g, m.LEFT), { runTime: 0.5 });
             if (i < 3) s.wait(0.6);
           });
         },
@@ -233,7 +233,7 @@ export default defineChapter({
         },
       ),
 
-      paragraph`after a save the page builds again and keeps the position; a chapter whose words did not change keeps its narration.`(
+      paragraph`after a save the page builds again and keeps the position; a paragraph whose words did not change keeps its narration.`(
         { sources: [VIDEOS, WEB] },
       ),
       say`When you save a file, the page builds again and keeps your place.`,
@@ -247,12 +247,12 @@ export default defineChapter({
           s.play(m.FadeIn(seg), { runTime: 0.8 });
         },
       ),
-      say`A chapter whose words did not change keeps its narration.`,
+      say`A paragraph whose words did not change keeps its narration.`,
 
       paragraph`the GitHub Pages build is the same app with no server: it opens a folder and narrates with WebGPU.`({
         sources: [PAGES, WEB, "packages/aula-web-pages/src/files.ts"],
       }),
-      say`The GitHub Pages build is the same app with no server. You open a workspace folder, and WebGPU speaks.`,
+      say`The GitHub Pages build is the same app with no server. You open a folder, and WebGPU speaks.`,
       show`the server box and its arrows leave; a grey folder block connects to the browser with one arrow`((s) => {
         s.play(m.FadeOut(server.frame), ...feeds.map((a) => m.FadeOut(a)), m.FadeOut(saveName), {
           runTime: 0.8,

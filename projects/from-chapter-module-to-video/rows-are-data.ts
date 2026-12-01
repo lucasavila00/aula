@@ -84,15 +84,12 @@ export default defineChapter({
     rust.group.shift(m.sub([4.3, -2.75], rust.frame.getCenter()));
     const toVideo = arrow([panel.right() + 0.05, -0.4], [video.left() - 0.05, -0.4]);
 
-    // Paragraph 2: the project box inside the projects box, and the Node box that imports it.
+    // Paragraph 2: the project box, its index.ts, and the Node box that imports it.
     const project = box("project", GREY, { width: 3.4, height: 2.9, fill: 0 });
     project.frame.moveTo([1.4, -1.0]);
     project.name.nextTo(project.frame, m.UP, { buff: 0.12 });
     const chapters = [0, 1, 2].map((i) => chapterTile([1.4, -0.2 - i * 0.8]));
     const chapterFrames = chapters.map((c) => c.submobjects[0] ?? c);
-    const entry = box("projects", GREY, { width: 4.4, height: 4.2, fill: 0 });
-    entry.frame.moveTo([1.4, -0.75]);
-    entry.name.nextTo(entry.frame, m.UP, { buff: 0.12 });
     const pkgFrame = m
       .RoundedRectangle({ width: 2.0, height: 0.6, cornerRadius: 0.08 })
       .setStroke(GREY, { width: 2.5 })
@@ -103,7 +100,7 @@ export default defineChapter({
     const node = box("Node", HOST, { width: 1.8, height: 1.3, fill: 0.35 });
     node.frame.moveTo([-3.6, -0.75]);
     node.name.nextTo(node.frame, m.UP, { buff: 0.12 });
-    const nodeArrow = arrow([node.frame.right() + 0.05, -0.75], [entry.frame.left() - 0.05, -0.75], HOST);
+    const nodeArrow = arrow([node.frame.right() + 0.05, -0.75], [project.frame.left() - 0.05, -0.75], HOST);
 
     // Paragraph 3: the file-and-line tag on the first line.
     const firstLine = panel.codeLines.submobjects[0] ?? panel;
@@ -142,7 +139,7 @@ export default defineChapter({
         s.play(m.FadeIn(rust.group, { shift: m.mul(m.UP, 0.2) }), { runTime: 0.8 });
       }),
 
-      paragraph`the command line tool finds every chapter by importing the index module of each project folder.`({
+      paragraph`the command line tool takes one project folder and imports its index module, and with it every chapter module.`({
         sources: [RUNNER, PROJECT, "docs/agents/getting-started.md"],
       }),
       say`A project module lists its chapters in order.`,
@@ -159,16 +156,15 @@ export default defineChapter({
           );
         },
       ),
-      say`A project is one folder of the projects folder, and the file index dot t s of that folder is the project module.`,
-      show`the project box sits inside a larger projects box, and a small index.ts tile points an arrow at the project box`(
+      say`A project is one folder, and the file index dot t s of that folder is the project module.`,
+      show`a small index.ts tile appears at the upper right and points an arrow at the project box`(
         (s) => {
-          s.play(m.Create(entry.frame), m.FadeIn(entry.name), { runTime: 0.9 });
           s.play(m.FadeIn(pkg, { shift: m.mul(m.DOWN, 0.2) }), { runTime: 0.6 });
           s.play(m.GrowArrow(pkgArrow), { runTime: 0.6 });
         },
       ),
-      say`To find the chapters, the command line tool imports each project module, and with it every module that it imports.`,
-      show`a blue Node box at the left sends an arrow into the projects box; the project box, then each chapter tile, turns from outline to solid in import order`(
+      say`Each command takes the path of that folder. It imports the project module, and with it every module that it imports.`,
+      show`a blue Node box at the left sends an arrow into the project box; the project box, then each chapter tile, turns from outline to solid in import order`(
         (s) => {
           s.play(m.FadeIn(node.group), { runTime: 0.6 });
           s.play(m.GrowArrow(nodeArrow), { runTime: 0.8 });
@@ -184,7 +180,7 @@ export default defineChapter({
       show`the boxes leave; the defineChapter code panel comes back at the center`((s) => {
         panel.moveTo([0, -0.5]);
         s.play(
-          ...[node.group, nodeArrow, entry.group, project.group, ...chapters, pkg, pkgArrow].map((x) => m.FadeOut(x)),
+          ...[node.group, nodeArrow, project.group, ...chapters, pkg, pkgArrow].map((x) => m.FadeOut(x)),
           {
             runTime: 0.6,
           },

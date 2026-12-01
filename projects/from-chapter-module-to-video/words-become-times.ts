@@ -11,8 +11,8 @@ const KOKORO = "packages/aula-narration/src/kokoro.ts";
 const PHONEMIZE = "packages/aula-narration/src/phonemize.ts";
 const ALIGN = "packages/aula-narration/src/align.ts";
 const CLI_KOKORO = "packages/aula-cli/src/kokoro.ts";
-const NARRATE = "packages/aula-cli/src/narrate.ts";
-const TEXTS = "packages/aula-cli/src/texts.ts";
+const WORKER = "packages/aula-app/src/narrator/worker.ts";
+const TEXT_TS = "packages/aula/src/text.ts";
 const DEVELOPMENT = "docs/agents/development.md";
 
 /** The time line: its height, and its ends. */
@@ -157,13 +157,12 @@ function folder(name: string, center: m.Point): { group: m.Mobject; frame: m.Mob
   return { group: m.VGroup(tab, b.group), frame: b.frame };
 }
 
-/** The panel of the narrateCues call of the CLI. */
-const NARRATE_CALL = [
-  "const narrated = await narrateCues(",
-  "  (text, speed) => capabilities.kokoro.speak(text, speed),",
-  "  cues,",
-  "  …",
-  ");",
+/** The model call and the speak call of the CLI (packages/aula-cli/src/kokoro.ts), shortened. */
+const SPEAK_CALL = [
+  "const infer = mlx",
+  "  ? await mlxInfer(…)",
+  "  : await cpuInfer(…);",
+  "return (text, speed) => speak(voice, infer, phonemize, text, speed);",
 ].join("\n");
 
 // A hash as a short row of bars (no invented digits on screen): two texts, two patterns.
@@ -187,8 +186,8 @@ export default defineChapter({
     const names = ["title", "heading", "paragraph"].map((n, i) =>
       label(n, INK, 20).moveTo([(PACKED[i] ?? 0) + (CUES[i] ?? 0) / 2, LINE_Y - 0.32]),
     );
-    const panel = code(NARRATE_CALL, 20);
-    const speakLine = panel.codeLines.submobjects[1] ?? panel;
+    const panel = code(SPEAK_CALL, 16);
+    const inferLines = m.VGroup(...panel.codeLines.submobjects.slice(0, 3));
     const wave = waveform();
     const parts = [m.VGroup(...wave.words.slice(0, CUT)), m.VGroup(...wave.words.slice(CUT))];
     const ticks = wave.starts.map((x) => tick(x - WAVE_GAP / 2, LINE_Y, 0.4));
@@ -218,7 +217,7 @@ export default defineChapter({
 
     return [
       paragraph`the narration script is a list of cues, each with silence before and after it.`({
-        sources: [TEXTS, SCRIPT, DEVELOPMENT],
+        sources: [TEXT_TS, SCRIPT, DEVELOPMENT],
       }),
       say`From the text, the engine makes the narration script: the title, then each heading and each paragraph, one cue each.`,
       show`the teal paragraph blocks lay themselves end to end along a horizontal time line: a short title cue, a heading cue, then paragraph cues`(
@@ -248,20 +247,19 @@ export default defineChapter({
       }),
 
       paragraph`the CLI passes only the model call into a narration pipeline that the web app shares.`({
-        sources: [NARRATE, SCRIPT, DEVELOPMENT],
+        sources: [CLI_KOKORO, KOKORO, WORKER, DEVELOPMENT],
       }),
-      say`The package aula narration speaks the cues.`,
-      show`a code panel slides in above the time line: the narrateCues call of the CLI, three lines`((s) => {
+      say`The package aula narration speaks each cue.`,
+      show`a code panel slides in above the time line: the speak call of the CLI, with its model call`((s) => {
         panel.moveTo([-6.3 + panel.width / 2, 0.6]);
         s.play(m.FadeIn(panel, { shift: m.DOWN }), { runTime: 1.0 });
       }),
       say`The command line tool passes in only the call to the model. The web app uses the same pipeline with its own model call.`,
-      show`the speak line of the code panel is boxed in amber, and a second amber box labelled web app slides in beside it`(
+      show`the model call lines of the code panel are boxed in amber, and a blue box labelled web app slides in below the panel`(
         (s) => {
-          highlight = m.SurroundingRectangle(speakLine, { buff: 0.08 }).setStroke(CODE, { width: 3 });
-          const b = box("web app", HOST, { width: 2.2, height: highlight.height });
-          b.group.moveTo([panel.right() + 0.3 + 1.1, 0]);
-          b.group.shift([0, highlight.getCenter()[1] - b.frame.getCenter()[1]]);
+          highlight = m.SurroundingRectangle(inferLines, { buff: 0.08 }).setStroke(CODE, { width: 3 });
+          const b = box("web app", HOST, { width: 2.2, height: 0.7 });
+          b.group.moveTo([panel.left() + 1.1, panel.bottom() - 0.6]);
           webApp = b.group;
           s.play(m.Create(highlight), { runTime: 0.8 });
           s.play(m.FadeIn(webApp, { shift: m.LEFT }), { runTime: 1.0 });
@@ -369,14 +367,14 @@ export default defineChapter({
         },
       ),
 
-      paragraph`the browser stores each narrated chapter under a hash of its spoken text, so a changed word makes a new narration.`(
+      paragraph`the browser keeps the speech of each cue under a hash of its text, so a changed word narrates only that cue again.`(
         {
           sources: ["packages/aula-app/src/build/narration.ts", "packages/aula-app/src/build/store.ts"],
         },
       ),
-      say`The web app keeps the audio and the word times in the browser, in a file named by a hash of the spoken text.`,
-      show`the time line with its ticks folds into a grey folder block with a short hash on it`((s) => {
-        stored = m.VGroup(line, ...cues.slice(0, SPOKEN), ...wave.words, ...ticks);
+      say`The web app keeps the audio and the word times of each paragraph in the browser, under a hash of its text.`,
+      show`the audio and the ticks of the spoken paragraph fold into a grey browser folder block with a short hash on it; the other cues stay on the time line`((s) => {
+        stored = m.VGroup(...wave.words, ...ticks);
         s.play(m.FadeIn(old.group), { runTime: 0.8 });
         s.play(stored.animate.scale(4.9 / stored.width).moveTo(m.add(old.frame.getCenter(), [0, 0.2])), {
           runTime: 1.2,
@@ -385,14 +383,13 @@ export default defineChapter({
         hashName.nextTo(oldHash, m.LEFT, { buff: 0.2 });
         s.play(m.FadeIn(hashName), m.FadeIn(oldHash), { runTime: 0.6 });
       }),
-      say`Change one word, and the hash changes. The old narration is never used for the new text.`,
-      show`a large copy of the stored line rises; one teal cue block in it changes length, and a new empty folder block with a new hash grows from it, beside the old folder, which does not change`(
+      say`Change one word, and the hash of that paragraph changes. Only that paragraph is narrated again.`,
+      show`a large copy of the stored paragraph rises and gets longer, and a new empty folder block with a new hash grows from it, beside the old folder; the old folder and the other cues do not change`(
         (s) => {
           const big = stored.copy();
           s.play(big.animate.scale(10 / big.width).moveTo([0, 2.0]), { runTime: 1.0 });
-          // The text changes, not the timing: one teal cue block of the stored text gets longer.
-          const changed = big.submobjects[SPOKEN] ?? big;
-          s.play(changed.animate.stretch(1.35, 0).setStroke(TEXT, { width: 6 }), { runTime: 0.8 });
+          // One word of its text changes: the paragraph gets longer.
+          s.play(big.animate.stretch(1.35, 0), { runTime: 0.8 });
           s.wait(0.6);
           newHash.moveTo(m.add(fresh.frame.getCenter(), [0.35, -0.7]));
           const newName = hashName.copy().nextTo(newHash, m.LEFT, { buff: 0.2 });
