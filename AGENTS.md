@@ -31,4 +31,5 @@
 - Push and let CI run the test suites. Run tests locally to debug a failure.
 - Add a changeset (`pnpm changeset`) to each PR that changes a published package.
 - Write issues and PR descriptions for a reader who does not know the conversation.
+- Before you open an issue, read [Known issues](docs/agents/known-issues.md). Do not report a limit that it lists.
 - Do not force push to `main` or rewrite its history.

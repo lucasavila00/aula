@@ -104,6 +104,7 @@ Dependencies go in one direction: project, then framework, then core. The core n
 | [Web app](./docs/agents/web.md)                     | `aula web`, the GitHub Pages build, the narrator and the narration API.          |
 | [Examples](./docs/agents/examples.md)               | The example videos and what each one shows.                                      |
 | [Development](./docs/agents/development.md)         | The repository layout, the checks and the releases.                              |
+| [Known issues](./docs/agents/known-issues.md)       | Limits that we keep for now. Do not report them again.                           |
 | [SKILL.md](./packages/aula-method/SKILL.md)         | The production steps that the agent follows.                                     |
 | [RULES.md](./packages/aula-method/RULES.md)         | The rules for scripts, storyboards and pictures.                                 |
 | [REVIEW.md](./packages/aula-method/REVIEW.md)       | The review rubric: what blocks and what is polish.                               |
