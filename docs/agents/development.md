@@ -68,7 +68,7 @@ On the example video (6.1 minutes of audio, Apple A18 Pro), MLX takes 65 seconds
 A narration keeps the cues, the chapters and the word times, in audio samples. It is one WIT record, `narration` (`crates/aula-wasm/wit/engine.wit`). In Rust it is `aula_engine::Narration`, and in TypeScript it is the generated type `Narration` of `@beff/aula/text`. The estimate from the text has no word times:
 
 ```wit
-record narration-word { text: string, char: u32, start-frame: u32 }
+record narration-word { text: string, %char: u32, start-frame: u32 }
 record narration-cue {
   text: string,
   start-frame: u32,

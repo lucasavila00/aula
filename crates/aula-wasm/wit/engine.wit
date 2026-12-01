@@ -443,7 +443,7 @@ interface engine {
 
   /// One spoken word of a cue: its character index in the cue text and the audio sample where
   /// it starts.
-  record narration-word { text: string, char: u32, start-frame: u32 }
+  record narration-word { text: string, %char: u32, start-frame: u32 }
   /// One cue of a narration (the title, a chapter heading or a paragraph), in audio samples:
   /// where its lead-in starts, where its speech starts and ends, and its words (none in an
   /// estimate).
