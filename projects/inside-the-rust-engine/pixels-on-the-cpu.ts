@@ -133,7 +133,8 @@ export default defineChapter({
       }),
       say`A test draws one frame of an example video two times, and compares every pixel.`,
       show`the two grids slide together and overlap exactly; no pixel differs`((s) => {
-        s.play(m.FadeOut(out2), second.group.animate.moveTo(TOP), { runTime: 1.2 });
+        s.play(m.Uncreate(out2), { runTime: 0.4 });
+        s.play(second.group.animate.shift(m.sub(TOP, LOW)), { runTime: 0.8 });
         s.play(m.FadeIn(differ, { shift: m.mul(m.UP, 0.15) }), { runTime: 0.6 });
       }),
 

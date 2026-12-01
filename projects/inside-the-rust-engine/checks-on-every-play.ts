@@ -21,7 +21,7 @@ export default defineChapter({
       say`It measures each text that you can see, and puts a box around it.`,
       show`a thin grey measuring box appears around each of the three labels`,
 
-      paragraph`a text that is too small, outside the frame, too near another text, or under an arrow is a finding.`({
+      paragraph`a text that is too small, outside the frame, too near another text, under an arrow, or on screen for less than one and a half seconds is a finding.`({
         sources: [AUDIT],
       }),
       say`A text smaller than size fourteen is a finding.`,
