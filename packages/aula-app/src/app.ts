@@ -69,11 +69,13 @@ export function runApp(services: Services, files: FilesModule): void {
   );
   const all = Capabilities.extend(capabilities, Capabilities.create<BuildCapability>({ build: built.build }));
   const page = new Page(document);
-  // The one handler of the page: an error that went up shows here.
+  const player = createPlayer(all, page);
+  // The one handler of the page: an error that went up shows here, and playback stops: it does
+  // not wait for a build that stopped.
   services.onError((message) => {
     page.fail(message);
+    player.pause();
   });
-  const player = createPlayer(all, page);
   page.wire(player, (level) => {
     all.audio.volume(level);
   });

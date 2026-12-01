@@ -136,8 +136,9 @@ export type Speech = NarrationSpeech;
 export interface NarratorLike {
   /** Speaks `text` at `speed` (1 is normal). */
   speak(text: string, speed: number): Promise<Speech>;
-  /** Calls `changed` with what the narrator does while it gets ready (loading a model), and
-   * with "" once it is ready. */
+  /** Calls `changed` with each step that the page shows in place of the build's step: while
+   * the narrator gets ready (loading and starting a model), or while a speech is slow; and with
+   * "" when there is none. */
   onStatus(changed: (status: string) => void): void;
 }
 export type NarratorCapability = Capability<"narrator", NarratorLike>;
