@@ -1,88 +1,67 @@
 import { describe, expect, test } from "vitest";
 
-import { spokenWords, type PhonemeTime, wordTimes } from "./align.ts";
+import { alignWords, type PhonemeTime } from "./align.ts";
 
-/** One timing per character, `step` seconds each. */
-const timed = (phonemes: string, step = 0.1): PhonemeTime[] =>
-  Array.from(phonemes).map((phoneme, i) => ({ phoneme, start: i * step, end: (i + 1) * step }));
+/** One timing per character, 0.1 seconds each. */
+const timed = (phones: string): PhonemeTime[] =>
+  Array.from(phones).map((phoneme, i) => ({ phoneme, start: i / 10, end: (i + 1) / 10 }));
 
-/** The spoken counts of each source word under `phonemize`. */
-const counts = (text: string, phonemize: (word: string) => string): number[] =>
-  text
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((word) => phonemize(word).split(/\s+/).filter(Boolean).length);
+/** Each word with the spoken phones of its time. */
+const covered = (text: string, phones: string, read: string[]): string[] =>
+  alignWords(
+    text,
+    timed(phones),
+    read.map((word) => Array.from(word)),
+  ).map((word) => `${word.text} ${phones.slice(Math.round(word.start * 10), Math.round(word.end * 10))}`);
 
 describe("word times", () => {
-  test("spoken words split on spaces", () => {
-    expect(spokenWords(timed("ab cd, ef."))).toMatchInlineSnapshot(`
+  test("words that the speech joins keep their own phones", () => {
+    expect(covered("from the text", "frmdətekst", ["from", "di", "tekst"])).toMatchInlineSnapshot(`
       [
-        [
-          0,
-          0.2,
-        ],
-        [
-          0.30000000000000004,
-          0.6000000000000001,
-        ],
-        [
-          0.7000000000000001,
-          1,
-        ],
+        "from frm",
+        "the də",
+        "text tekst",
       ]
     `);
   });
 
-  test("a source word that spans several spoken words", () => {
-    const phonemes: Record<string, string> = { covered: "kv", $250000: "dl tu fi tz", per: "pr" };
-    const text = "covered $250000 per";
-    const counted = counts(text, (w) => phonemes[w] ?? "");
-    expect(wordTimes(text, timed("kv dl tu fi tz pr"), counted)).toMatchInlineSnapshot(`
+  test("a spoken phone that no word reads belongs to the word before it", () => {
+    expect(covered("one two", "wanxtu", ["wan", "tu"])).toMatchInlineSnapshot(`
       [
-        {
-          "char": 0,
-          "end": 0.2,
-          "start": 0,
-          "text": "covered",
-        },
-        {
-          "char": 8,
-          "end": 1.4,
-          "start": 0.3,
-          "text": "$250000",
-        },
-        {
-          "char": 16,
-          "end": 1.7,
-          "start": 1.5,
-          "text": "per",
-        },
+        "one wanx",
+        "two tu",
       ]
     `);
   });
 
-  test("a count mismatch spreads the words proportionally", () => {
-    expect(wordTimes("one two", timed("a b c"), [1, 1])).toMatchInlineSnapshot(`
+  test("a word with no spoken phone starts where the word before it ends", () => {
+    expect(alignWords("a — b", timed("ab"), [["a"], [], ["b"]])).toMatchInlineSnapshot(`
       [
         {
           "char": 0,
-          "end": 0.3,
+          "end": 0.1,
           "start": 0,
-          "text": "one",
+          "text": "a",
+        },
+        {
+          "char": 2,
+          "end": 0.1,
+          "start": 0.1,
+          "text": "—",
         },
         {
           "char": 4,
-          "end": 0.5,
-          "start": 0.4,
-          "text": "two",
+          "end": 0.2,
+          "start": 0.1,
+          "text": "b",
         },
       ]
     `);
   });
 
-  test("no timings is an error", () => {
-    expect(() => wordTimes("one", [], [1])).toThrowErrorMatchingInlineSnapshot(
-      `[Error: Kokoro returned no phoneme timings]`,
+  test("each word needs its reading", () => {
+    expect(() => alignWords("one two", timed("a"), [["a"]])).toThrowErrorMatchingInlineSnapshot(
+      `[Error: 2 words but 1 readings]`,
     );
   });
 });
