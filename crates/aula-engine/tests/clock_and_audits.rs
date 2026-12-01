@@ -302,7 +302,7 @@ fn overlap_and_crossings() {
     }
 }
 
-/// A code block with a long line 1 and a short line 2 (no line numbers), centred on the origin.
+/// A code block with a long line 1 and a short line 2 (no line numbers).
 fn code_block() -> Mob {
     let line = |s: &str| vec![(s.to_string(), WHITE)];
     let panel = Panel {
@@ -316,6 +316,7 @@ fn code_block() -> Mob {
     let options = CodeOptions {
         font_size: 24.0,
         line_spacing: 0.5,
+        line_numbers_from: 1,
         line_numbers: None,
         background: Background::Rectangle,
         panel,

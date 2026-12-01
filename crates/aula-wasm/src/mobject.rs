@@ -77,7 +77,8 @@ pub(crate) fn code(code: String, o: CodeSettings) -> Result<Handle, Diagnostic> 
     let options = Options {
         font_size: num(l, "paragraphConfig.fontSize", o.font_size)?,
         line_spacing: num(l, "paragraphConfig.lineSpacing", o.line_spacing)?,
-        line_numbers: o.add_line_numbers.then(|| (o.line_numbers_from, rgb(style.gutter()))),
+        line_numbers_from: o.line_numbers_from,
+        line_numbers: o.add_line_numbers.then(|| rgb(style.gutter())),
         background: match o.background {
             CodeBackground::Rectangle => Background::Rectangle,
             CodeBackground::Window => Background::Window,
