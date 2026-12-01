@@ -2,4 +2,3 @@ packages:
   - packages/*
   - projects
   - examples
-  - kit

@@ -1,6 +1,6 @@
 # Kits
 
-A kit is a userspace package of components, a palette and a `theme`. aula ships no kit: each repository writes its own. [`kit`](../../kit) is the reference. It has only what the example projects need.
+A kit is a userspace package of components, a palette and a `theme`. aula ships no kit: each repository writes its own. [`example-kit`](../../packages/example-kit) is the reference. It has only what the example projects need.
 
 A kit imports `m` from `@beff/aula`, as a chapter does. It exports one namespace object, as `example-kit` exports `kit`:
 

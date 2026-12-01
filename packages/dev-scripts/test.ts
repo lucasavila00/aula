@@ -2,19 +2,20 @@
 // summary.
 // Agents and CI run this same command. Every suite runs, also after a failure.
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { createLocks } from "../packages/aula-cli/src/locks.ts";
+import { createLocks } from "../aula-cli/src/locks.ts";
 
-const root = fileURLToPath(new URL("..", import.meta.url));
+const root = fileURLToPath(new URL("../..", import.meta.url));
 // The reproducibility test runs Kokoro: a heavy job, so it holds the host's heavy lock.
 const locks = createLocks(
   {
     clock: { now: () => performance.now(), timeout: (seconds: number) => AbortSignal.timeout(seconds * 1000) },
-    fs,
+    fs: { ...fs, existsSync },
     log: { out: console.log, write: console.log, err: console.error },
   },
   path.join(os.homedir(), ".cache/aula/heavy.lock"),

@@ -1,0 +1,365 @@
+// Manim CE's planes, charts, graphs, vector fields, point clouds and banner in `m`.
+import { expect, test } from "vitest";
+
+import { m } from "./index.ts";
+
+const r = (v: number): number => Math.round(v * 1000) / 1000;
+const rp = (p: readonly number[]): number[] => p.map(r);
+
+test("NumberLine: scales, ticks, numbers, labels and a tip shape", () => {
+  const line = m.NumberLine({ xRange: [0, 4, 1], length: 4, includeTip: true, tipShape: m.StealthTip });
+  const log = m.NumberLine({ xRange: [0, 3, 1], length: 3, scaling: m.LogBase(), includeNumbers: true });
+  line.addNumbers([1, 2]).addLabels({ 3: "x" });
+  expect({
+    ticks: line.getTickRange(),
+    tick: rp(line.getTick(2).getCenter()),
+    tip: line.tip === undefined ? undefined : rp(line.tip.getCenter()),
+    numbers: line.numbers.length,
+    labels: line.labels?.length,
+    n2p: rp(log.n2p(100)),
+    p2n: r(log.p2n([0, 0])),
+    unit: m.UnitInterval().getTickRange().length,
+  }).toMatchInlineSnapshot(`
+    {
+      "labels": 1,
+      "n2p": [
+        0.5,
+        0,
+      ],
+      "numbers": 2,
+      "p2n": 31.623,
+      "tick": [
+        0,
+        0,
+      ],
+      "ticks": [
+        0,
+        1,
+        2,
+        3,
+      ],
+      "tip": [
+        1.825,
+        -0,
+      ],
+      "unit": 11,
+    }
+  `);
+});
+
+test("planes: grid lines, complex numbers, polar labels and smooth maps", () => {
+  const plane = m.NumberPlane({ xRange: [-2, 2, 1], yRange: [-2, 2, 1], xLength: 4, yLength: 4 });
+  const complex = m.ComplexPlane({ xRange: [-2, 2, 1], yRange: [-2, 2, 1], xLength: 4, yLength: 4 });
+  const polar = m.PolarPlane({ radiusMax: 2, size: 4 }).addCoordinates();
+  const vector = plane.getVector([1, 1]);
+  plane.applyFunction(([x, y]) => [x + 0.1 * y * y, y]);
+  expect({
+    background: plane.backgroundLines.length,
+    faded: plane.fadedLines.length,
+    vector: rp(vector.getEnd()),
+    complex: rp(complex.n2p([1, -1])),
+    number: complex.p2n([1, 1]).map(r),
+    polar: rp(polar.pr2pt(1, m.PI / 2)),
+    polarLabels: polar.coordinateLabels?.length,
+    smooth: plane.makeSmoothAfterApplyingFunctions,
+  }).toMatchInlineSnapshot(`
+    {
+      "background": 6,
+      "complex": [
+        1,
+        -1,
+      ],
+      "faded": 0,
+      "number": [
+        1,
+        1,
+      ],
+      "polar": [
+        0,
+        1,
+      ],
+      "polarLabels": 2,
+      "smooth": true,
+      "vector": [
+        1,
+        1,
+      ],
+    }
+  `);
+});
+
+test("Axes: plots, colour scales, areas, Riemann rectangles and line graphs", () => {
+  const axes = m.Axes({ xRange: [0, 4, 1], yRange: [0, 16, 4], xLength: 4, yLength: 4 });
+  const graph = axes.plot((x) => x * x, { colorscale: [m.BLUE, m.RED] });
+  const area = axes.getArea(graph, { xRange: [0, 2] });
+  const rects = axes.getRiemannRectangles(graph, { xRange: [0, 2], dx: 0.5 });
+  const lines = axes.plotLineGraph([0, 1, 2], [0, 4, 8]);
+  expect({
+    end: rp(graph.getEnd()),
+    colours: [graph.submobjects[0]?.getStrokeColor(), graph.submobjects.at(-1)?.getStrokeColor()],
+    slope: r(axes.slopeOfTangent(2, graph)),
+    area: area.hasPoints(),
+    rects: rects.length,
+    lineGraph: lines.get("vertex_dots")?.length,
+    axes: axes.getAxes().length,
+  }).toMatchInlineSnapshot(`
+    {
+      "area": true,
+      "axes": 2,
+      "colours": [
+        "#58C4DD",
+        "#F3665B",
+      ],
+      "end": [
+        2,
+        2,
+      ],
+      "lineGraph": 3,
+      "rects": 4,
+      "slope": 4,
+    }
+  `);
+});
+
+test("BarChart and SampleSpace", () => {
+  const chart = m.BarChart([1, 3, 2], { barNames: ["a", "b", "c"], yRange: [0, 4, 1] });
+  const before = chart.bars.submobjects.map((b) => r(b.height));
+  chart.changeBarValues([2, 2, 2]);
+  const space = m.SampleSpace().divideHorizontally(0.25);
+  expect({
+    before,
+    after: chart.bars.submobjects.map((b) => r(b.height)),
+    parts: space.horizontalParts?.length,
+  }).toMatchInlineSnapshot(`
+    {
+      "after": [
+        2,
+        2,
+        2,
+      ],
+      "before": [
+        1,
+        3,
+        2,
+      ],
+      "parts": 2,
+    }
+  `);
+});
+
+test("Graph and DiGraph: layouts and edges", () => {
+  const g = m.Graph(
+    [1, 2, 3, 4],
+    [
+      [1, 2],
+      [2, 3],
+      [3, 4],
+    ],
+    { layout: "circular" },
+  );
+  const d = m.DiGraph(["a", "b"], [["a", "b"]], { layout: "tree", rootVertex: "a" });
+  expect({
+    vertices: g.vertices.size,
+    edges: g.edges.size,
+    one: rp(g.get(1).getCenter()),
+    tree: [rp(d.get("a").getCenter()), rp(d.get("b").getCenter())],
+  }).toMatchInlineSnapshot(`
+    {
+      "edges": 3,
+      "one": [
+        2,
+        -0,
+      ],
+      "tree": [
+        [
+          0,
+          2,
+        ],
+        [
+          0,
+          -2,
+        ],
+      ],
+      "vertices": 4,
+    }
+  `);
+});
+
+test("ArrowVectorField: arrows and colours of a field", () => {
+  const field = m.ArrowVectorField(([x, y]) => [-y, x], { xRange: [-1, 1, 1], yRange: [-1, 1, 1] });
+  const single = m.ArrowVectorField(([x]) => [x, 0], { xRange: [-1, 1], yRange: [0, 0], color: m.RED });
+  const zero = field.getVector([0, 0]);
+  expect({
+    arrows: field.length,
+    oneOne: rp(field.getVector([1, 0]).getEnd()),
+    colour: field.posToColor([1, 1]),
+    single: single.submobjects[0]?.getStrokeColor(),
+    zero: r(zero.getLength()),
+    shifted: m.VectorField.shiftFunc(([x, y]) => [x, y], [1, 0])([1, 1]),
+  }).toMatchInlineSnapshot(`
+    {
+      "arrows": 9,
+      "colour": "#F7CA6B",
+      "oneOne": [
+        1,
+        0.329,
+      ],
+      "shifted": [
+        0,
+        1,
+      ],
+      "single": "#FC6255",
+      "zero": 0,
+    }
+  `);
+});
+
+test("VectorField: nudge and movement", () => {
+  const field = m.VectorField(() => [1, 0]);
+  const dot = m.Dot();
+  field.nudge(dot, 2, 4);
+  field.add(m.Dot([0, 1])).startSubmobjectMovement(2);
+  field.update(0.5);
+  field.stopSubmobjectMovement();
+  field.update(0.5);
+  expect({ dot: rp(dot.getCenter()), sub: rp(field.submobjects[0]?.getCenter() ?? [0, 0]) }).toMatchInlineSnapshot(`
+    {
+      "dot": [
+        2,
+        0,
+      ],
+      "sub": [
+        1,
+        1,
+      ],
+    }
+  `);
+});
+
+test("StreamLines: lines, flow and its end", () => {
+  const lines = m.StreamLines(([x, y]) => [-y, x], {
+    xRange: [-1, 1, 1],
+    yRange: [-1, 1, 1],
+    virtualTime: 1,
+    color: m.BLUE,
+  });
+  const full = lines.streamLines.map((l) => l.getPoints().length);
+  lines.startAnimation({ warmUp: false, flowSpeed: 1 });
+  lines.update(0.1);
+  const flowing = lines.streamLines.map((l) => l.getPoints().length);
+  const end = lines.endAnimation();
+  expect({ count: lines.streamLines.length, full, flowing, end: end instanceof m.Animation }).toMatchInlineSnapshot(`
+    {
+      "count": 9,
+      "end": true,
+      "flowing": [
+        28,
+        12,
+        28,
+        28,
+        28,
+        28,
+        28,
+        28,
+        28,
+      ],
+      "full": [
+        84,
+        84,
+        84,
+        84,
+        84,
+        84,
+        84,
+        84,
+        84,
+      ],
+    }
+  `);
+  expect(() => lines.endAnimation()).toThrowErrorMatchingInlineSnapshot(
+    `[AulaError: endAnimation: the stream lines do not flow]`,
+  );
+});
+
+test("point clouds: points, colours and Point", () => {
+  const cloud = m.PMobject({ strokeWidth: 4 }).addPoints(
+    [
+      [0, 0],
+      [1, 0],
+      [2, 0],
+    ],
+    { color: m.RED },
+  );
+  cloud.setColorByGradient(m.RED, m.BLUE).thinOut(2);
+  const line = m.Mobject1D({ density: 2 }).addLine([0, 0], [1, 0]);
+  const dot = m.PointCloudDot({ radius: 0.3, density: 10 });
+  const point = m.Point([1, 2]);
+  const group = m.PGroup(cloud, point);
+  expect({
+    rgbas: cloud.getAllRgbas().map(rp),
+    line: line.getAllRgbas().length,
+    dot: dot.getAllRgbas().length,
+    point: rp(point.getCenter()),
+    pointColour: point.getColor(),
+    group: group.getAllRgbas().length,
+    proportion: rp(group.pointFromProportion(1)),
+    width: point.getStrokeWidth(),
+  }).toMatchInlineSnapshot(`
+    {
+      "dot": 30,
+      "group": 3,
+      "line": 2,
+      "point": [
+        1,
+        2,
+      ],
+      "pointColour": "#000000",
+      "proportion": [
+        1,
+        2,
+      ],
+      "rgbas": [
+        [
+          0.988,
+          0.384,
+          0.333,
+          1,
+        ],
+        [
+          0.345,
+          0.769,
+          0.867,
+          1,
+        ],
+      ],
+      "width": 4,
+    }
+  `);
+});
+
+test("ManimBanner: the logo, create and expand", () => {
+  const banner = m.ManimBanner();
+  const width = banner.width;
+  const create = banner.create();
+  const expand = banner.expand();
+  expect({
+    parts: banner.length,
+    width: r(width),
+    letters: banner.anim.length,
+    create: create instanceof m.Animation,
+    expand: expand instanceof m.Animation,
+  }).toMatchInlineSnapshot(`
+    {
+      "create": true,
+      "expand": true,
+      "letters": 4,
+      "parts": 3,
+      "width": 5.699,
+    }
+  `);
+  const direction: string = "up";
+  // @ts-expect-error -- a direction that is not left, right or center
+  expect(() => banner.expand(1, direction)).toThrowErrorMatchingInlineSnapshot(
+    `[AulaError: expand: direction must be "left", "right" or "center"; got "up"]`,
+  );
+});
