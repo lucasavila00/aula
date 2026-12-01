@@ -577,11 +577,12 @@ test("Vector.coordinateLabel and TipableVMobject", () => {
   expect(() => empty.getTip()).toThrowErrorMatchingInlineSnapshot(`[AulaError: getTip: the Mobject has no tip]`);
 });
 
+/** `x` rounded to 6 decimals. */
+const six = (x: number): string => String(Math.round(x * 1e6) / 1e6 + 0);
 /** The point count and the first `n` points, rounded to 6 decimals. */
 function points(mob: m.Mobject, n = 1): string {
   const ps = mob.getPoints();
-  const f = (x: number): string => String(Math.round(x * 1e6) / 1e6 + 0);
-  const shown = ps.slice(0, n).map((p) => `[${p.map(f).join(", ")}]`);
+  const shown = ps.slice(0, n).map((p) => `[${p.map(six).join(", ")}]`);
   return `${String(ps.length)}: ${shown.join(" ")}`;
 }
 
@@ -623,8 +624,10 @@ test("DoubleArrow sets its stroke width from the shaft between its tips, as Mani
   `);
 });
 
+/** The stroke and fill colours. */
+const colors = (mob: m.Mobject): string => `${mob.getStrokeColor()} ${mob.getFillColor()}`;
+
 test("the default colours are Manim CE's", () => {
-  const colors = (mob: m.Mobject): string => `${mob.getStrokeColor()} ${mob.getFillColor()}`;
   expect({
     Circle: colors(m.Circle()),
     Ellipse: colors(m.Ellipse()),
