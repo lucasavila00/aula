@@ -50,14 +50,8 @@ The JS packages have four layers. Imports go down only:
 | `@beff/aula-cli` | shell | The published bundle of `aula-cli-src`, with the private core packages inlined. No sources. | core |
 | `aula-app` | shell | The web app: the player, the page, Web Audio, OPFS, the narrator workers, the narrator setting and the source maps of the loaded bundles. | core |
 | `aula-web-node`, `aula-web-pages` | shell | The two builds of `aula-app`: an entry file and a files module each. | core, `aula-app` |
-<<<<<<< ours
 | `@beff/aula` | core | The authoring API (`.`) with the standard library (`m`: the Manim API, the chapter card and the theme), the engine binding, the text views (`./text`), the run support (`./run`) and the errors (`./errors`). | core |
-| `@beff/aula-narration` | core | The narration pipeline around one model call: phonemes, batches, alignment, the join of a chapter, the model files. | core |
-=======
-| `@beff/aula` | core | The authoring API (`.`), the engine binding, the text views (`./text`), the run support (`./run`) and the errors (`./errors`). | core |
-| `@beff/aula-std` | core | The TypeScript standard library: good defaults that a project can replace, such as the chapter card, taken out of the Rust engine. A private source package that ships inside `@beff/aula` as the namespace `std`. Kits build their opinions on it. Refer to [The layers](#the-layers-engine-std-and-kits). | core |
 | `@beff/aula-narration` | core | The narration pipeline around one model call: phonemes, batches, alignment, the join of a chapter, the model files, the narrator interface and the speech cache of cues (`cues.ts`). | core |
->>>>>>> theirs
 | `@beff/aula-bundle` | core | The bundler of projects (esbuild-wasm over a tree of files), and the project modules of a tree. | core |
 | `@beff/aula-project` | core | The project operations: `check`, the timeline, the script, the plan of `preview` (targets, stills, frame windows, the picture folders and `moves.md`), the plan of `export` (its check gate and the frames of each chapter), chapter names and diagnostics. For the web app: the projects of a workspace (`loadProjects`), the stack frames of bundled code (`bundleFrames`) and the video build that narrates while it plays (`localVideos`, with its state and capability types). `./node` has the Node parts: the host, the project load and the source lines. | core |
 | `dizione` | core | The text front end of the tiny-voca narrator: English text to phoneme ids and stress. Copied from tiny-voca. | none |
