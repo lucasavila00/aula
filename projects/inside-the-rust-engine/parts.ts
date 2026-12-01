@@ -48,14 +48,17 @@ export function picture(center: m.Point, scale = 1): { group: m.Mobject; box: m.
   return { group: m.VGroup(box, text), box, text };
 }
 
-/** A node of the scene tree: a small rounded box with its kind inside. */
-export function treeNode(kind: string, center: m.Point, width = 1.3): m.Mobject {
-  const frame = m
+/** A node of the scene tree with no name: a small rounded box. */
+export const blankNode = (center: m.Point, width = 1.3): m.Mobject =>
+  m
     .RoundedRectangle({ width, height: 0.5, cornerRadius: 0.08 })
     .setStroke(GREY, { width: 2.5 })
     .setFill(FAINT, { opacity: 1 })
     .moveTo(center);
-  return m.VGroup(frame, label(kind, INK, 18).moveTo(center));
+
+/** A node of the scene tree: a small rounded box with its kind inside. */
+export function treeNode(kind: string, center: m.Point, width = 1.3): m.Mobject {
+  return m.VGroup(blankNode(center, width), label(kind, INK, 18).moveTo(center));
 }
 
 /** A grey line of the tree from the bottom of `parent` to the top of `child`. */

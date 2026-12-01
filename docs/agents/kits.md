@@ -191,7 +191,7 @@ export interface Finding {
 export type Check = (p: CheckedParagraph, chapter: CheckedChapter) => Finding[];
 ```
 
-The paragraph is a `CheckedParagraph`: its place, its index, its notes, its says, its moves and its `screen`. `screen.instants` are the instants of the paragraph, one for each animation that changes the screen. An instant has `texts`, the texts on screen at the end of the animation (`m.Text`, not `m.Code` or `m.MathTex`), one for each text object, and `dashed`, the dashed shapes on screen (`m.DashedVMobject`, `m.DashedLine`). Each has `id`, the same for the same object in every instant, `place`, the line of the call that first showed it, and `low` and `high`, the corners of its bounds at that instant. The moves run only when the chapter is checked or drawn, so when it is only read, there are no instants. The chapter is a `CheckedChapter`: its text, its number and the number of chapters. A finding is a message that says the fix.
+The paragraph is a `CheckedParagraph`: its place, its index, its notes, its says, its moves and its `screen`. `screen.instants` are the instants of the paragraph, one for each animation that changes the screen. An instant has `place`, the line of the move (its `show`) whose animation ended there, `texts`, the texts on screen at the end of the animation (`m.Text`, not `m.Code` or `m.MathTex`), one for each text object, and `dashed`, the dashed shapes on screen (`m.DashedVMobject`, `m.DashedLine`). Each has `id`, the same for the same object in every instant, `place`, the line of the call that first showed it, `low` and `high`, the corners of its bounds at that instant, and `opacity`, from 0 to 1: the largest fill opacity of the letters of a text, or the largest stroke opacity of the dashes of a dashed shape. The moves run only when the chapter is checked or drawn, so when it is only read, there are no instants. The chapter is a `CheckedChapter`: its text, its number and the number of chapters. A finding is a message that says the fix.
 
 ### The paragraph of the method
 
@@ -222,6 +222,7 @@ A chapter writes ``paragraph`mechanism`({ sources })`` in place of the core `par
 - The paragraph has no sources. Give its sources, or `["recap"]`.
 - A path in `sources` is not a file (refer to [Check the sources](#check-the-sources)).
 - A text on screen has more than three words, or repeats three words of the narration.
+- More than eight texts are on screen at the end of an animation of a move, for example `12 labels on screen (about 8 at most)`. A text counts while its opacity is more than half. The warning is at the move.
 - A dashed shape has no attribution text near it, for example "Smith's view".
 - The project does not end with a recap paragraph (`sources: ["recap"]`).
 
