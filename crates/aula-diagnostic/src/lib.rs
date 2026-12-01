@@ -63,7 +63,7 @@ impl Location {
     }
 }
 
-/// `file:line`, as the script and storyboard views print it.
+/// `file:line`, as the script prints it.
 impl fmt::Display for Location {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}:{}", self.file, self.line)

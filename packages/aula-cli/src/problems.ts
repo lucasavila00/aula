@@ -64,36 +64,3 @@ export function withSources(
 ): Promise<Diagnostic[]> {
   return Promise.all(diagnostics.map((d) => withSource(capabilities, root, d)));
 }
-
-/** A location in the `--json` form. */
-interface LocationJson {
-  file: string;
-  line: number;
-  column: number;
-}
-
-/** A diagnostic in the `--json` form. */
-export interface DiagnosticJson {
-  severity: "error" | "warning";
-  message: string;
-  location: LocationJson | null;
-  source: string | null;
-  stack: { function: string; location: LocationJson }[];
-  hint: string | null;
-  related: { label: string; location: LocationJson }[];
-}
-
-const locationJson = (p: Location): LocationJson => ({ file: p.file, line: p.line, column: p.col });
-
-/** The `--json` form of a diagnostic: the same fields. */
-export function diagnosticJson(d: Diagnostic): DiagnosticJson {
-  return {
-    severity: d.severity,
-    message: d.message,
-    location: d.location ? locationJson(d.location) : null,
-    source: d.source ?? null,
-    stack: d.stack.map((f) => ({ function: f.function, location: locationJson(f.location) })),
-    hint: d.hint ?? null,
-    related: d.related.map((r) => ({ label: r.label, location: locationJson(r.location) })),
-  };
-}
