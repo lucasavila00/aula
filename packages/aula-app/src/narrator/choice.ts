@@ -4,8 +4,11 @@
 // The page keeps the choice (`KeptChoice`, the browser's storage). With no kept choice, or a
 // kept choice that does not run here, the narrator is the first one that runs here. The build
 // reads the chosen narrator at the start of each pass, so a new choice takes effect after the
-// current cue, when the app refreshes the build. The stored speech is keyed by `Narrator.id`:
-// a cue is narrated again only when the chosen narrator has not spoken it.
+// current cue, when the app refreshes the build. The page makes the chosen narrator when it
+// opens, and a new one at the choice: a narrator starts to load its model when it is made
+// (options.ts), so its download runs while the page loads and builds the project, not after the
+// person presses play. The stored speech is keyed by `Narrator.id`: a cue is narrated again only
+// when the chosen narrator has not spoken it.
 
 import { type Narrator, type Speech, type StepTimer, stepSentence, watchSteps } from "@beff/aula-narration";
 
@@ -124,6 +127,9 @@ export function narratorChoice<Env>(
     return outer;
   };
 
+  // The chosen narrator starts to load now, with the page.
+  void pick().then((option) => option && narrator(option));
+
   return {
     current: async () => {
       const option = await pick();
@@ -149,6 +155,8 @@ export function narratorChoice<Env>(
       if (key === current?.key || !runs.some((option) => option.key === key)) return false;
       chosen = key;
       kept.set(key);
+      const option = runs.find((o) => o.key === key);
+      if (option) narrator(option);
       status(steps.get(key) ?? "");
       changed();
       return true;

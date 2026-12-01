@@ -1,11 +1,9 @@
 // Completes dist/ after `tsc -p tsconfig.build.json` (`pnpm build`, run before packing): the
-// engine component (jco output), which tsc does not emit.
-import { cpSync, readFileSync, writeFileSync } from "node:fs";
+// engine component (jco output: its `instantiate` function and its core wasm files), which tsc
+// does not emit. src/load.ts finds the wasm files next to it, in dist/generated.
+import { cpSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 cpSync(join(PACKAGE, "src/generated"), join(PACKAGE, "dist/generated"), { recursive: true });
-// The jco output imports the host module by its source name.
-const engine = join(PACKAGE, "dist/generated/aula.js");
-writeFileSync(engine, readFileSync(engine, "utf8").replace('from "../host.ts"', 'from "../host.js"'));

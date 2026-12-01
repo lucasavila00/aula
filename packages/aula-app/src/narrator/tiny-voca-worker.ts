@@ -3,28 +3,32 @@
 // pipeline of @beff/aula-narration. The worker's name is the voice (F2 or M2). It needs no
 // WebGPU.
 //
-// It starts when the page asks for the first speech. It downloads the pinned model from Hugging
-// Face (21 MB) and dizione's phonemizer tables from the site (2.5 MB), and at the same time ONNX
-// Runtime's WebAssembly file from the site (15 MB, about 4 MB with gzip). It posts each step
-// (@beff/aula-narration's steps.ts) as a status: the bytes of the
-// download, then each part of the start.
+// It starts when the page makes the narrator (choice.ts): when the page opens, or at the choice.
+// It downloads the pinned model from Hugging Face (21 MB) and dizione's phonemizer tables from
+// the site (2.5 MB), and at the same time ONNX Runtime's WebAssembly file from the site (15 MB,
+// about 4 MB with gzip). It posts each step (@beff/aula-narration's steps.ts) as a status: the
+// bytes of the download, then each part of the start.
 
 import * as ort from "onnxruntime-web/wasm";
 import wasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import tables from "dizione/phonemizer.gguf?url";
 
-import type { DownloadProgress, TinyVocaParts, TinyVocaVoice } from "@beff/aula-narration";
+import {
+  type DownloadProgress,
+  downloadProgress,
+  speakTinyVoca,
+  startStep,
+  TINY_VOCA_FILES,
+  TINY_VOCA_VOICES,
+  type TinyVocaParts,
+  type TinyVocaVoice,
+  tinyVocaUrl,
+} from "@beff/aula-narration";
 import { PHONEMIZER_BYTES, phonemizerOf } from "dizione";
 
 import { ORT_WASM_BYTES } from "./ort-wasm.ts";
 import { errorMessage, type SpeakRequest, type WorkerMessage } from "./protocol.ts";
 import { wasmInfer } from "./tiny-voca-wasm.ts";
-
-// @beff/aula-narration loads the engine's WebAssembly with a top-level await. A static import
-// would hold this module until it is ready, and the worker would lose the messages that come
-// before its listener: the first speech request. So the listener comes first, and the pipeline
-// loads after it.
-const narration = import("@beff/aula-narration");
 
 const post = (message: WorkerMessage): void => {
   // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
@@ -50,15 +54,13 @@ async function download(url: string, size: number, progress: DownloadProgress): 
 }
 
 /** The voice of this worker: its name. */
-async function voiceOf(name: string): Promise<TinyVocaVoice> {
-  const { TINY_VOCA_VOICES } = await narration;
+function voiceOf(name: string): TinyVocaVoice {
   const voice = TINY_VOCA_VOICES.find((v) => v === name);
   if (!voice) throw new Error(`no tiny-voca voice ${JSON.stringify(name)}: use ${TINY_VOCA_VOICES.join(" or ")}`);
   return voice;
 }
 
 async function load(): Promise<TinyVocaParts> {
-  const { downloadProgress, startStep, TINY_VOCA_FILES, tinyVocaUrl } = await narration;
   const progress = downloadProgress(status);
   const { model: file } = TINY_VOCA_FILES;
   // ONNX Runtime's WebAssembly file downloads at the same time as the model and the tables, and
@@ -78,7 +80,6 @@ async function load(): Promise<TinyVocaParts> {
   return { infer, phonemize };
 }
 
-const voice = voiceOf(self.name);
 const ready = load();
 // One request at a time.
 let queue: Promise<void> = Promise.resolve();
@@ -86,8 +87,7 @@ let queue: Promise<void> = Promise.resolve();
 self.addEventListener("message", (event: MessageEvent<SpeakRequest>) => {
   const { id, text, speed } = event.data;
   queue = queue.then(async () => {
-    const { speakTinyVoca } = await narration;
-    const speech = await speakTinyVoca(await ready, await voice, text, speed);
+    const speech = await speakTinyVoca(await ready, voiceOf(self.name), text, speed);
     self.postMessage({ kind: "speech", id, ...speech } satisfies WorkerMessage, {
       transfer: [speech.samples.buffer],
     });

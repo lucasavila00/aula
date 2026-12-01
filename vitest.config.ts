@@ -6,5 +6,7 @@ export default defineConfig({
   test: {
     include: ["packages/*/**/*.test.ts", "projects/**/*.test.ts", "examples/**/*.test.ts"],
     exclude: ["**/node_modules/**", "packages/web-tests/**", "**/dist/**"],
+    // The engine loads on its first use (`loadEngine()`), not at its import.
+    setupFiles: ["packages/dev-scripts/engine-setup.ts"],
   },
 });

@@ -5,7 +5,7 @@
 
 import * as Engine from "@beff/aula";
 import type { Either } from "@beff/aula/errors";
-import { diagnosticOf, type Host, importUserModule } from "@beff/aula/run";
+import { diagnosticOf, type Host, importUserModule, loadEngine } from "@beff/aula/run";
 import {
   type ChapterText,
   type Diagnostic,
@@ -75,7 +75,8 @@ const LIST = "aula-projects.ts";
  * back to the workspace's files): the folder's own project and the project of each
  * subfolder. `player` maps the packages that the page provides (`@beff/aula`
  * and `@beff/aula-method`) to the URLs of their modules. A Left has the diagnostics of the
- * workspace's code (a bundle or a module error), at its line; the build shows them. */
+ * workspace's code (a bundle or a module error), at its line; the build shows them. It loads
+ * the engine first: the projects' code calls it. */
 export async function loadProjects(
   files: WorkspaceFiles,
   host: Host,
@@ -96,7 +97,7 @@ export async function loadProjects(
     read: (path: string) => (path === LIST ? Promise.resolve(list) : files.read(path)),
     list: (folder: string) => files.list(folder),
   };
-  const bundled = await bundle(esbuild, tree, LIST, player);
+  const [bundled] = await Promise.all([bundle(esbuild, tree, LIST, player), loadEngine()]);
   if (bundled._tag === "Left") return bundled;
   const loaded = await importUserModule(() => modules.load(bundled.right));
   if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(loaded.left, LIST, host)] };

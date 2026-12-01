@@ -28,7 +28,7 @@ import {
 } from "./engine.ts";
 import { AnimationGroup } from "./animations.ts";
 import { Rectangle } from "./geometry.ts";
-import { engine } from "./generated/aula.js";
+import { engine } from "./load.ts";
 import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";
 
 /** Manim's `Group`: any mobjects as one. aula draws every mobject as vectors, so it is a VGroup. */

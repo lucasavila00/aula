@@ -25,7 +25,7 @@ export default defineConfig({
     },
     {
       name: "pages",
-      testMatch: "pages.spec.ts",
+      testMatch: ["pages.spec.ts", "workers.spec.ts"],
       use: { ...devices["Desktop Chrome"], baseURL: `http://127.0.0.1:${String(pages)}` },
     },
   ],

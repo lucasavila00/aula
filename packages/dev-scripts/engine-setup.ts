@@ -1,0 +1,5 @@
+// Vitest runs this before each test file (vitest.config.ts): the tests call the engine's
+// synchronous functions directly, as an entry file does after its load.
+import { loadEngine } from "@beff/aula/run";
+
+await loadEngine();
