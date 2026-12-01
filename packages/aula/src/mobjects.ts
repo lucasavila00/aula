@@ -53,7 +53,7 @@ function isMobjects(v: Mobjects | VDictEntries): v is Mobjects {
 /** A VGroup whose submobjects have keys: Manim's `VDict`. `get(key)` is Manim's `vdict[key]`. */
 export class VDictMobject extends Mobject {
   /** The submobject of each key (Manim `submob_dict`). */
-  readonly submobDict = new Map<VDictKey, Mobject>();
+  readonly submobDict: Map<VDictKey, Mobject> = new Map();
   showKeys = false;
 
   /** Adds each entry (Manim `add`); a Mobject is added as a plain submobject. */
