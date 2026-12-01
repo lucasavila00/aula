@@ -135,7 +135,7 @@ test("a still has the pixels of the Lottie frame of its move", { timeout: 60_000
   const lottie = path.join(out, "chapter.json");
   await fs.writeFile(lottie, drawn.value.lottie);
   const stills = stillsOf(capabilities, narration, 1, text, drawn.value.frames);
-  await createRender(capabilities, process.execPath).pictures({
+  await createRender(capabilities, "node").pictures({
     lottie,
     out,
     window: [0, drawn.value.frames],

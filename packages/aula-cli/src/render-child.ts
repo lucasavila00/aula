@@ -64,7 +64,9 @@ async function pictures(job: Pictures): Promise<string[]> {
 try {
   const [job, ...rest] = process.argv.slice(2);
   if (job === undefined || rest.length > 0) throw new Error("usage: render-child.ts <job JSON>");
-  for (const out of await pictures(JSON.parse(job) as Pictures)) process.stdout.write(`${out}\n`);
+  // The parent wrote the job: it is not validated again.
+  const parsed: Pictures = JSON.parse(job);
+  for (const out of await pictures(parsed)) process.stdout.write(`${out}\n`);
 } catch (e) {
   process.stderr.write(`${payload(e)}\n`);
   process.exitCode = 1;
