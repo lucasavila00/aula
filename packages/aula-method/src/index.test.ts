@@ -133,9 +133,9 @@ const dashed = (label: string, at: m.Point) =>
 
 test("a dashed shape needs an attribution text near it", () => {
   expect({
-    near: diagnostics(dashed("Smith's view", [0, 1.4]),
-    far: diagnostics(dashed("Smith's view", [5, 3]),
-    other: diagnostics(dashed("side 2", [0, 1.4]),
+    near: diagnostics(dashed("Smith's view", [0, 1.4])),
+    far: diagnostics(dashed("Smith's view", [5, 3])),
+    other: diagnostics(dashed("side 2", [0, 1.4])),
   }).toMatchInlineSnapshot(`
     {
       "far": [
@@ -161,20 +161,20 @@ test("a dashed shape is compared with each attribution text where it is at that 
         s.play(m.FadeIn(label([-4, 2])), { runTime: 0.5 });
         s.play(m.Create(square()), m.FadeIn(label([3, 1.4])), { runTime: 0.5 });
       }),
-    ,
+    ),
     textMovedNear: diagnostics(
       onScreen((s) => {
         const text = label([-4, 2]);
         s.play(m.FadeIn(text), m.Create(square()), { runTime: 0.5 });
         s.play(text.animate.moveTo([3, 1.4]), { runTime: 0.5 });
       }),
-    ,
+    ),
     bothTextsFar: diagnostics(
       onScreen((s) => {
         s.play(m.FadeIn(label([-4, 2])), { runTime: 0.5 });
         s.play(m.Create(square()), m.FadeIn(label([-4, -2])), { runTime: 0.5 });
       }),
-    ,
+    ),
   }).toMatchInlineSnapshot(`
     {
       "bothTextsFar": [

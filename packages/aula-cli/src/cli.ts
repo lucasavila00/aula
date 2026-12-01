@@ -96,9 +96,9 @@ async function main(argv: readonly string[]): Promise<number> {
     return 0;
   }
   // The project, loaded one time: its chapters run in this process, on the one engine instance.
-  const { folder, rest } = folderArgs(cwd, command, args);
+  const { folder, rest: after } = folderArgs(cwd, command, args);
   const project = await loadProject(capabilities, cwd, folder);
-  return (await run(capabilities, cwd, command, project, rest)) ? 0 : 1;
+  return (await run(capabilities, cwd, command, project, after)) ? 0 : 1;
 }
 
 try {

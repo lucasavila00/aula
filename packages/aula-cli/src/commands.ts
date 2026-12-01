@@ -42,13 +42,7 @@ const RENDER_FPS = 15;
 const PREVIEW_FPS = 5;
 
 /** The capabilities of the commands that draw frames. */
-type Draw =
-  | EnvCapability
-  | FsCapability
-  | LocksCapability
-  | LogCapability
-  | RenderCapability
-  | SpawnCapability;
+type Draw = EnvCapability | FsCapability | LocksCapability | LogCapability | RenderCapability | SpawnCapability;
 
 /** Runs `f` holding the host's heavy lock. */
 async function withHeavy<T>(capabilities: Capabilities<LocksCapability>, f: () => Promise<T>): Promise<T> {
@@ -99,8 +93,7 @@ async function drawChapter(
   if (!built.ok || built.value === undefined) return { ...drawn, ok: false };
   await capabilities.fs.writeFile(options.lottie, built.value.lottie, "utf8");
   const frames = built.value.frames;
-  const range: [number, number] =
-    options.cue === null ? [0, frames] : cueWindow(narration, index, options.cue, frames);
+  const range: [number, number] = options.cue === null ? [0, frames] : cueWindow(narration, index, options.cue, frames);
   drawn.window = range;
   await capabilities.fs.mkdir(path.dirname(options.video), { recursive: true });
   await capabilities.render.video(options.lottie, options.video, options.fps, range);
@@ -165,10 +158,7 @@ function checkProject(
       own.set(index, [...run.diagnostics, ...(index === 0 || text === undefined ? [] : rules(n, index, text))]);
     }
   }
-  const reported = [
-    ...[...unloaded.values()].flat(),
-    ...[...own].toSorted(([a], [b]) => a - b).flatMap(([, d]) => d),
-  ];
+  const reported = [...[...unloaded.values()].flat(), ...[...own].toSorted(([a], [b]) => a - b).flatMap(([, d]) => d)];
   const errors = reported.filter(isError).length;
   return {
     findings: reported,

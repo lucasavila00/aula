@@ -32,7 +32,11 @@ export function paragraphCue(text: ChapterText, name: string, line: number): num
 }
 
 /** The text of every chapter (chapter 1 first); throws the problems of all chapters. */
-export function texts(capabilities: Capabilities<FsCapability>, root: string, project: ProjectDefinition): ChapterText[] {
+export function texts(
+  capabilities: Capabilities<FsCapability>,
+  root: string,
+  project: ProjectDefinition,
+): ChapterText[] {
   const h = host(capabilities, root);
   const reads = project.chapters.map((_, i) => readChapter(project, i + 1, { host: h }));
   const problems = reads.flatMap((r) => (r.ok && r.value ? [] : r.diagnostics));
