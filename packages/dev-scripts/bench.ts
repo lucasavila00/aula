@@ -26,12 +26,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { slugOf } from "../aula/src/run.ts";
 import type { Narration } from "../aula/src/text.ts";
 import { loadProjects } from "../aula-app/src/build/workspace.ts";
-import {
-  chapterCues,
-  joinChapter,
-  narrateCue,
-  type SpeechStore,
-} from "../aula-app/src/build/narration.ts";
+import { chapterCues, joinChapter, narrateCue, type SpeechStore } from "../aula-app/src/build/narration.ts";
 import { createKokoro } from "../aula-cli/src/kokoro.ts";
 import { createLocks } from "../aula-cli/src/locks.ts";
 import { chapterRanges, narrateCues, type ScriptCue } from "../aula-narration/src/index.ts";
@@ -195,8 +190,7 @@ async function lottieBuild(
   const at = (file: string): string => path.join(parent, file);
   const files = {
     read: async (file: string) => (existsSync(at(file)) ? fs.readFile(at(file), "utf8") : null),
-    list: async (sub: string) =>
-      sub === "" ? [path.basename(folder)] : existsSync(at(sub)) ? folders(at(sub)) : [],
+    list: async (sub: string) => (sub === "" ? [path.basename(folder)] : existsSync(at(sub)) ? folders(at(sub)) : []),
     watch: () => undefined,
   };
   const loader = {
