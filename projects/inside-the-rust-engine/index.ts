@@ -1,4 +1,5 @@
 import { defineProject } from "@beff/aula";
+import { theme } from "example-kit";
 import aTreeOfSharedNodes from "./a-tree-of-shared-nodes.ts";
 import fromStartToTarget from "./from-start-to-target.ts";
 import wholeFrames from "./whole-frames.ts";
@@ -10,6 +11,7 @@ import fromATreeToPixels from "./from-a-tree-to-pixels.ts";
 
 export default defineProject({
   title: "Inside the Rust Engine",
+  theme,
   storyboard: `How aula's Rust crates turn a tree of shapes into the frames of a video. The sibling video, From Chapter Module to Video, follows a chapter through Node.js; this one opens the crates under it. Every claim comes from a file of this repository; each paragraph names its files in \`sources\`.
 
 Recurring objects:
