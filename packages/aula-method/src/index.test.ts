@@ -121,8 +121,8 @@ test("a text on screen has at most three words and does not repeat the narration
   });
   expect(diagnostics(texts)).toMatchInlineSnapshot(`
     [
-      "warning line 114: text on screen over 3 words: "one big square of four"; make it shorter",
-      "warning line 114: text on screen repeats the narration: "holds four unit"; use other words",
+      "warning line 113: text on screen over 3 words: "one big square of four"; make it shorter",
+      "warning line 113: text on screen repeats the narration: "holds four unit"; use other words",
     ]
   `);
 });
@@ -142,11 +142,11 @@ test("a dashed shape needs an attribution text near it", () => {
   }).toMatchInlineSnapshot(`
     {
       "far": [
-        "warning line 135: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
+        "warning line 134: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
       ],
       "near": [],
       "other": [
-        "warning line 135: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
+        "warning line 134: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
       ],
     }
   `);
@@ -181,7 +181,7 @@ test("a dashed shape is compared with each attribution text where it is at that 
   }).toMatchInlineSnapshot(`
     {
       "bothTextsFar": [
-        "warning line 179: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
+        "warning line 178: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
       ],
       "sameTextTwice": [],
       "textMovedNear": [],
@@ -200,8 +200,8 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
   );
   expect(diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
     [
-      "warning line 196: "notes/squares.md": this path is not a file: correct the path or add the file",
-      "warning line 196: the video must end with a recap paragraph (sources: ["recap"])",
+      "warning line 195: "notes/squares.md": this path is not a file: correct the path or add the file",
+      "warning line 195: the video must end with a recap paragraph (sources: ["recap"])",
     ]
   `);
 });
