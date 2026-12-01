@@ -72,14 +72,18 @@ impl Mob {
     }
 
     /// Manim's `points`: the node's own curves as `[a0, h0, h1, a1]`, one after another. A
-    /// subpath without curves is its one point (Manim's `VectorizedPoint`).
+    /// closed subpath without curves (from [`Mob::set_points`] of one point) is that point.
     pub fn points(&self) -> Vec<P> {
         let n = self.node();
         n.path
             .subpaths
             .iter()
             .flat_map(|s| {
-                if s.curves.is_empty() { vec![s.start] } else { s.tuples().flatten().collect() }
+                if s.curves.is_empty() && s.closed {
+                    vec![s.start]
+                } else {
+                    s.tuples().flatten().collect()
+                }
             })
             .collect()
     }
@@ -128,7 +132,8 @@ mod points_tests {
         b.set_points(&a.points()).unwrap();
         assert!(b.is_closed() && (b.width() - 2.0).abs() < 1e-9);
         assert_eq!(b.stroke_width(), 4.0);
-        assert!(b.set_points(&[[0.0, 0.0]]).is_none());
+        assert_eq!(b.set_points(&[[1.0, 2.0]]).unwrap().points(), vec![[1.0, 2.0]]);
+        assert!(b.set_points(&[[0.0, 0.0], [1.0, 1.0]]).is_none());
     }
 }
 

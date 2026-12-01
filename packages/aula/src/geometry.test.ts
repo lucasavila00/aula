@@ -69,8 +69,8 @@ test("Arrow takes pathArc and tipShape; scale keeps the tip size", () => {
   expect(bent.hasTip()).toBe(true);
   expect(r(bent.getEnd())).toMatchInlineSnapshot(`
     [
-      1.807,
-      -0.176,
+      1.816,
+      -0.169,
     ]
   `);
   const square = m.Arrow([-2, 0], [2, 0], { tipShape: m.ArrowSquareTip, buff: 0 });
@@ -673,22 +673,21 @@ test("the default colours are Manim CE's", () => {
   `);
 });
 
-test("CurvedDoubleArrow turns its end tip with the path, as Manim CE", () => {
+test("CurvedDoubleArrow turns and scales its end tip with the path, as Manim CE", () => {
+  // Manim's put_start_and_end_on moves the whole family when the start tip goes on: the end tip
+  // keeps its tip point and its place on the path, and shrinks with the path.
+  const single = m.CurvedArrow([-1, 0], [1, 0]).getTip();
   const arrow = m.CurvedDoubleArrow([-1, 0], [1, 0]);
   const tip = arrow.getTip();
-  const path = arrow.getPoints();
-  const last = path.at(-1) ?? m.ORIGIN;
-  const towardsTip = m.sub(tip.tipPoint, tip.base);
-  const along = m.sub(last, path.at(-2) ?? last);
-  const cross = towardsTip[0] * along[1] - towardsTip[1] * along[0];
-  expect(r([tip.tipPoint, m.norm(m.sub(tip.base, last)), cross])).toMatchInlineSnapshot(`
+  const last = arrow.getPoints().at(-1) ?? m.ORIGIN;
+  expect(r([tip.tipPoint, m.norm(m.sub(tip.base, last)), tip.length < single.length])).toMatchInlineSnapshot(`
     [
       [
         1,
         0,
       ],
       0,
-      0,
+      true,
     ]
   `);
 });

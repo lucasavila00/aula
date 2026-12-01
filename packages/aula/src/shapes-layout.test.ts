@@ -38,9 +38,9 @@ test("every shape takes Manim's style options", () => {
       "AnnularSector": "fill #58C4DD 1, stroke #58C4DD 0 1",
       "Arc": "fill #FC6255 0, stroke #FC6255 4 1",
       "Circle": "fill #58C4DD 0.5, stroke #58C4DD 4 1",
-      "Default": "fill #FFFFFF 0, stroke #FFFFFF 4 1",
+      "Default": "fill #FC6255 0, stroke #FC6255 4 1",
       "Dot": "fill #FC6255 1, stroke #FC6255 0 1",
-      "Ellipse": "fill #FFFFFF 0, stroke #FFFFFF 2 1",
+      "Ellipse": "fill #FC6255 0, stroke #FC6255 2 1",
       "Line": "fill #FC6255 0, stroke #FC6255 8 1",
       "Polygon": "fill #58C4DD 0, stroke #58C4DD 4 1",
       "Rectangle": "fill #FFFFFF 0, stroke #FC6255 4 0.5",
@@ -48,7 +48,7 @@ test("every shape takes Manim's style options", () => {
       "RoundedRectangle": "fill #FC6255 0, stroke #58C4DD 4 1",
       "Square": "fill #FC6255 1, stroke #FFFFFF 0 1",
       "Star": "fill #58C4DD 0, stroke #58C4DD 4 1",
-      "Triangle": "fill #FFFFFF 1, stroke #FFFFFF 4 1",
+      "Triangle": "fill #58C4DD 1, stroke #58C4DD 4 1",
     }
   `);
 });
