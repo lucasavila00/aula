@@ -97,7 +97,7 @@ function splitCubic(q: readonly Point[], t: number): [Point[], Point[]] {
 }
 
 /** The part of the cubic `[a, h1, h2, b]` from `t0` to `t1` (de Casteljau). */
-export function cubicPart(c: readonly Point[], t0: number, t1: number): Point[] {
+function cubicPart(c: readonly Point[], t0: number, t1: number): Point[] {
   const right = splitCubic(c, t0)[1];
   return t0 >= 1 ? [...right] : splitCubic(right, (t1 - t0) / (1 - t0))[0];
 }
