@@ -65,12 +65,12 @@ test("a project zip: the project folder at the root, and each package it imports
 
 test("a file outside the project folder that is in no package stops the zip", async () => {
   const root = await folder({
-    "shared/helper.ts": "export const helper = 1;\n",
-    "projects/vault/index.ts": `import { helper } from "../../shared/helper.ts";\nexport default helper;\n`,
+    "projects/shared.ts": "export const helper = 1;\n",
+    "projects/vault/index.ts": `import { helper } from "../shared.ts";\nexport default helper;\n`,
   });
   const failed = projectFiles(capabilities, esbuild, root, "projects/vault");
   await expect(failed).rejects.toThrowErrorMatchingInlineSnapshot(
-    `[Error: projects/vault/ imports shared/helper.ts, which is not in the project folder and not in a package: move the file into projects/vault/, or import it from a package (a kit)]`,
+    `[Error: projects/vault/ imports projects/shared.ts, which is not in the project folder and not in a package: move the file into projects/vault/, or import it from a package (a kit)]`,
   );
   await fs.rm(root, { recursive: true });
 });
