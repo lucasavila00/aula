@@ -1,6 +1,6 @@
-// The app's settings. Each build chooses the defaults (src/main.ts, src/pages.ts); what the
-// viewer saves on the settings page overrides them, kept in the browser (localStorage) and
-// validated when read.
+// The app's settings. Each build chooses the defaults (the `main.ts` of aula-web-node and of
+// aula-web-pages); what the viewer saves on the settings page overrides them, kept in the
+// browser (localStorage) and validated when read.
 
 /** Who speaks the narration: Kokoro on WebGPU in this browser, or a narration server (the
  * `POST /speak` API of `aula web`) at `url`. */

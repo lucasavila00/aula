@@ -1,7 +1,7 @@
 //! The storyboard of a project: the notes its chapters write (the chapter metaphor, the
 //! notes of the open moves and of the moves), and the engine's checks on them and on the narration
 //! timings: the structure of the chapter and the timing of its moves. Every finding names
-//! its `chapter.js` line. Style rules belong to the kit (paragraph checks); the reviewer decides
+//! its chapter line. Style rules belong to the kit (paragraph checks); the reviewer decides
 //! whether a storyboard is *good*.
 
 use aula_engine::narration::sample_at;
@@ -52,7 +52,7 @@ fn move_times(narration: &Narration, index: usize, cue: usize, p: &ParagraphText
 }
 
 /// The timeline of chapter `index`: its heading and file, then each paragraph with its notes,
-/// and each `say` and move with its `chapter.js` line and its second after the chapter start.
+/// and each `say` and move with its chapter line and its second after the chapter start.
 pub fn timeline(narration: &Narration, index: usize, text: &ChapterText) -> Vec<String> {
     let rate = narration.sample_rate;
     let start = narration.chapters[index].start_frame;
