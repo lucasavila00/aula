@@ -109,7 +109,7 @@ export default defineChapter({
     const kept = lanes.flatMap((l) => l.frames.filter((_, i) => KEPT.has(i)));
     const dropped = lanes.flatMap((l) => l.frames.filter((_, i) => !KEPT.has(i)));
     const midKept = mid.frames.filter((_, i) => KEPT.has(i));
-    const keptName = label("each move, each 0.5 s").nextTo(outlines[0] ?? line, m.UP, { buff: 0.15 });
+    const keptName = label("moves, every 0.5s").nextTo(outlines[0] ?? line, m.UP, { buff: 0.15 });
     /** A contact sheet: a grid of `cols` × `rows` frames in a file block, centered at `x`. */
     const sheetAt = (x: number, cols: number, rows: number): m.Mobject =>
       m.VGroup(

@@ -87,12 +87,12 @@ To open a folder, the browser must have the File System Access API. The WebGPU n
 
 ## The narration API
 
-`aula web` answers `POST /speak`: it speaks one text with Kokoro v1.0 and the `bf_emma` voice, one text at a time, under the heavy lock. Only the page that `aula web` serves uses it.
+`aula web` answers `POST /speak`: it speaks one text with Kokoro v1.0 and the `bf_emma` voice, one text at a time, under the heavy lock. It also answers `POST /time`: the clock of one text, from Kokoro's duration predictor, with no audio and no lock. Only the page that `aula web` serves uses them. The page times each cue with `POST /time` until the cue is narrated.
 
 The request body:
 
 ```ts
-/** `POST /speak`: the text to speak, and its speed (1 is normal; headings use 0.9). */
+/** `POST /speak` and `POST /time`: the text, and its speed (1 is normal; headings use 0.9). */
 export interface SpeakRequest {
   text: string;
   speed: number;
@@ -116,6 +116,14 @@ interface SpeechWord {
 export interface SpeakAnswer {
   sample_rate: number;
   samples: string;
+  words: SpeechWord[];
+}
+
+/** The answer of `POST /time`: the clock of the text with no audio (Kokoro's duration
+ * predictor): its length in samples at `sample_rate`, and each word's time. */
+export interface TimeAnswer {
+  sample_rate: number;
+  samples: number;
   words: SpeechWord[];
 }
 ```

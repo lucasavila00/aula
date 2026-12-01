@@ -5,13 +5,13 @@ import type { ProjectDefinition } from "@beff/aula";
 import type { Host } from "@beff/aula/run";
 import type { Narration } from "@beff/aula/text";
 import { openMoves } from "./chapters.ts";
-import { checkProject, type Checked } from "./check.ts";
+import { checkProject, type Checked, type Clock } from "./check.ts";
 import { error } from "./diagnostics.ts";
 
 /** `check` of every chapter for `export`: an open move is an error too, because a video has no
  * hold for a move that is not written. */
-export function exportCheck(project: ProjectDefinition, host: Host): Checked {
-  const checked = checkProject(project, host, null);
+export async function exportCheck(project: ProjectDefinition, host: Host, narrator: Clock): Promise<Checked> {
+  const checked = await checkProject(project, host, narrator, null);
   const open = checked.texts.flatMap((t) =>
     openMoves(t).map((m) =>
       error(`show: the move "${m.note}" has no animation yet`, {

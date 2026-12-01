@@ -97,7 +97,7 @@ The overlap check runs only on the last frame of each play, and `aula check` dra
 
 ## The pipeline
 
-1. Each chapter runs on the engine component, on the narration clock (the estimate in the CLI, the Kokoro narration in the web app). The engine records one Lottie file for each chapter and reports the lint checks. The browser plays the Lottie file with the narration.
+1. Each chapter runs on the engine component, on the narration clock (Kokoro's duration predictor in the CLI, the Kokoro narration in `aula export` and in the web app). The engine records one Lottie file for each chapter and reports the lint checks. The browser plays the Lottie file with the narration.
 2. For `aula preview`, the renderer component draws the Lottie frames that the engine gives with velato on vello_cpu, and encodes them as PNG files, in one Node child process for each chapter (`src/render-child.ts`). For `aula export`, the same child draws each chapter at 1280 × 720 and 30 fps (`rgba`, raw pixels; the player gives the frames between the 15 fps keyframes) into `ffmpeg`, and `src/media.ts` joins the chapter videos with the narration audio. The renderer also makes the contact sheets. The `two-columns` example is the fixture of the tests of the CLI, the renderer and the web player.
 
 The process locks (`src/locks.ts`) are exclusive SQLite transactions on lock files, with Node's `node:sqlite`. Refer to [CLI](./cli.md#locks).
@@ -127,12 +127,21 @@ A narrator owns its whole pipeline. Kokoro v1.0 is one narrator with four backen
   3. Each spoken sound belongs to one source word. A word starts at its first sound and ends at its last sound.
 
   `alignWords` does not know Kokoro: a narrator of another model can use it with its own phones.
-- `script.ts`: each cue of a chapter is spoken alone, at the speed of its script cue. `joinChapter` gives the sample count and the words of each speech to the engine's `chapterNarration`, then copies the samples to the places that it gives.
+- `predict.ts`: `time` is `speak` without the decoder. The duration predictor gives the length of each token. The pad tokens go, and the trim is a fixed part: the audio keeps 0.07 seconds before the first phoneme, and a batch is 0.35 seconds shorter than its phonemes. The model leaves the pause after a mark in the durations, so `time` adds only the pause between two batches. The word times come from the same `timesOfWords` as the narration. `check`, `preview` and `timeline` use it. On the 94 cues of the three real videos, against the CPU narration: the length of a cue is off by median 0.08 seconds, maximum 0.30 seconds, and the start of a word by median 0.04 seconds, 90th percentile 0.13 seconds, maximum 0.35 seconds.
+- `script.ts`: each cue of a chapter is spoken alone, at the speed of its script cue. `joinChapter` gives the sample count and the words of each speech to the engine's `chapterNarration`, then copies the samples to the places that it gives. `timeChapter` does the same with the clock of each cue, with no samples.
 - `model.ts`: the pinned model files (`onnx-community/Kokoro-82M-v1.0-ONNX-timestamped`, full precision, the `bf_emma` voice).
 
 The engine's narration script (`narrationScript`) has one list of cues for each chapter: the title card has one cue for the title, and each chapter has one cue for its heading and one cue for each paragraph. Each cue has its `text`, its `kind` (`title`, `heading` or `paragraph`), the chapter line of its row (`place`), its silences (`leadIn` before it and `pause` after it) and its `speed` (0.9 for the title and the headings, 1.0 for a paragraph). The spoken text of the title and of a heading ends with a period. The title card and the chapter cards show the project title and the headings, not the spoken text.
 
-One engine function, `chapterNarration`, puts the cues of a chapter on its timeline: each cue is its lead-in, its speech and its pause, from sample 0. The narrator gives it the sample count and the words of each speech. The estimate (`estimateNarration`) gives it the sample counts of 17.4 characters a second at the speed of each cue.
+One engine function, `chapterNarration`, puts the cues of a chapter on its timeline: each cue is its lead-in, its speech and its pause, from sample 0. The narrator gives it the sample count and the words of each speech, or of each clock (`time`). The engine's estimate (`estimateNarration`) gives it the sample counts of 17.4 characters a second at the speed of each cue: the engine tests and the Pages build (until a chapter is narrated) use it, and the CLI does not.
+
+The duration predictor is a file of its own: `onnx.utils.extract_model(model, out, ["input_ids", "style", "speed"], ["durations"])` (onnx 1.19.1) of the pinned `onnx/model.onnx`. It is 56 MB; the full model is 310 MB. It is the asset of the GitHub release `kokoro-v1.0-durations`, and `PREDICTOR` of `model.ts` has its URL and its SHA-256. The CLI downloads it on first use into `~/.cache/aula/models/kokoro-v1.0-durations/<sha256>/`, and CI caches that folder. onnxruntime-node has an exact version, so the clock is the same on each machine. ONNX Runtime gives floats that differ in their last bits between CPU types: on the 94 cues of the three real videos, the durations on macOS (arm64) and on the CI runner (Linux, x86-64) differ by less than 0.0001 frame. `time` rounds each duration to 0.1 frame (2.5 ms), so the clock of these cues is the same on both.
+
+To make the file again:
+
+```bash
+uv run --no-project --with onnx==1.19.1 python -c 'import onnx.utils, sys; onnx.utils.extract_model(sys.argv[1], sys.argv[2], ["input_ids", "style", "speed"], ["durations"])' model.onnx kokoro-v1.0-durations.onnx
+```
 
 The model call of the CLI (`packages/aula-cli-src/src/kokoro.ts`). The entry file picks the backend:
 
@@ -210,6 +219,7 @@ The routes of `aula web` (each `GET` route also answers `HEAD`):
 | `GET /folders/<path>` | The subfolders of a folder, as JSON. |
 | `GET /changes` | Server-sent events: one `changed` event each time files that the page read change. |
 | `POST /speak` | The narration API. Refer to [Web app](./web.md#the-narration-api). |
+| `POST /time` | The clock of one text, from the duration predictor. Refer to [Web app](./web.md#the-narration-api). |
 
 The Playwright tests in `packages/web-tests` play an example in Chromium in both builds. CI has no WebGPU: the tests of the Pages build give the page a fake WebGPU adapter and put a fake narrator in place of the narrator's worker.
 

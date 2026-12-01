@@ -2,10 +2,10 @@
 // printed them). A failure that stops a command is thrown where it happens (Problems or an
 // error) and goes up to the CLI entry, which prints it. Warnings do not change the result.
 //
-// The commands take the project that the CLI entry loaded, and run its chapters with readChapter
-// and renderChapter of @beff/aula. `check`, `timeline` and `preview` run on the
-// narration estimated from the text. Work files (the Lottie files) go to a temporary folder that
-// the command removes. A result goes to the path that the command takes.
+// The commands take the project that the CLI entry loaded, call the project operations of
+// @beff/aula-project and print their results. `check`, `timeline` and `preview` run on the clock
+// of the narrator (`time`: Kokoro's duration predictor), with no audio. Work files (the Lottie
+// files) go to a temporary folder that the command removes. A result goes to the path that the command takes.
 
 import path from "node:path";
 
@@ -36,9 +36,9 @@ import { folderOf, nameOf } from "@beff/aula-project/node";
 import type {
   EnvCapability,
   FsCapability,
-  NarratorCapability,
   LocksCapability,
   LogCapability,
+  NarratorCapability,
   RenderCapability,
   SpawnCapability,
 } from "./capabilities.ts";
@@ -49,7 +49,7 @@ import { projectFiles } from "./project-zip.ts";
 import { host } from "./project.ts";
 
 /** The capabilities of the commands that draw frames. */
-type Draw = EnvCapability | FsCapability | LocksCapability | LogCapability | RenderCapability;
+type Draw = EnvCapability | FsCapability | LocksCapability | LogCapability | NarratorCapability | RenderCapability;
 
 /** Runs `f` holding the host's heavy lock. */
 async function withHeavy<T>(capabilities: Capabilities<LocksCapability>, f: () => Promise<T>): Promise<T> {
@@ -131,12 +131,17 @@ async function printChecked(
 /** `aula check`: every check that draws no frames, on `project` (on its chapters `only`, when
  * given). */
 export async function check(
-  capabilities: Capabilities<FsCapability | LogCapability>,
+  capabilities: Capabilities<FsCapability | LogCapability | NarratorCapability>,
   root: string,
   project: ProjectDefinition,
   only: readonly string[],
 ): Promise<boolean> {
-  const checked = checkProject(project, host(capabilities, root), chapterIndexes(project, only));
+  const checked = await checkProject(
+    project,
+    host(capabilities, root),
+    capabilities.narrator,
+    chapterIndexes(project, only),
+  );
   await printChecked(capabilities, root, project, checked);
   return checked.errors === 0;
 }
@@ -154,17 +159,17 @@ export async function script(
 /** `aula timeline`: the storyboard header, then each say and move of the chapters
  * (all when none is given) with its line, its second and its note. */
 export async function timeline(
-  capabilities: Capabilities<FsCapability | LogCapability>,
+  capabilities: Capabilities<FsCapability | LogCapability | NarratorCapability>,
   root: string,
   project: ProjectDefinition,
   only: readonly string[],
 ): Promise<boolean> {
-  capabilities.log.write(timelineView(project, host(capabilities, root), only));
+  capabilities.log.write(await timelineView(project, host(capabilities, root), capabilities.narrator, only));
   return true;
 }
 
 /** `aula preview`: checks the chapters (all, or the given ones), then draws them on the
- * estimated narration into `<folder>/<chapter>/` (or `<chapter>-L<line>/`, the frames of that
+ * narrator's clock into `<folder>/<chapter>/` (or `<chapter>-L<line>/`, the frames of that
  * paragraph): one still for each move with `moves.md`, motion stills every 0.5 seconds, and
  * contact sheets. The pictures are the Lottie frames that the engine gives. It prints the paths
  * it wrote. */
@@ -176,7 +181,12 @@ export async function preview(
   given: readonly string[],
 ): Promise<boolean> {
   const targets = previewTargets(project, given);
-  const checked = checkProject(project, host(capabilities, root), targetChapters(targets, given));
+  const checked = await checkProject(
+    project,
+    host(capabilities, root),
+    capabilities.narrator,
+    targetChapters(targets, given),
+  );
   await printChecked(capabilities, root, project, checked);
   // Only an error of the chapters that it draws stops the preview.
   if (checked.errors > 0) return false;
@@ -216,7 +226,7 @@ export async function preview(
   });
 }
 
-/** `aula export`: checks on the estimated narration (it stops on an error or an open move),
+/** `aula export`: checks on the predicted clock (it stops on an error or an open move),
  * narrates the script with Kokoro, draws every chapter on the narration, in parallel, at 1280×720
  * and 30 fps, and writes `file`: one H.264 and AAC MP4 file. It keeps no narration. */
 export async function exportVideo(
@@ -227,7 +237,7 @@ export async function exportVideo(
 ): Promise<boolean> {
   if (!file.endsWith(".mp4")) throw wrongArgument(`the video path must end in .mp4: ${file}`);
   const names = chapterNames(project);
-  const checked = exportCheck(project, host(capabilities, root));
+  const checked = await exportCheck(project, host(capabilities, root), capabilities.narrator);
   await printChecked(capabilities, root, project, checked);
   if (checked.errors > 0) {
     capabilities.log.out(`export ${nameOf(project)}: stopped at check: fix the errors above`);

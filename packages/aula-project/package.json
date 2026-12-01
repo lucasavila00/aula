@@ -13,6 +13,7 @@
   "dependencies": {
     "@beff/aula": "workspace:*",
     "@beff/aula-bundle": "workspace:*",
+    "@beff/aula-narration": "workspace:*",
     "@beff/diy": "^0.0.36"
   }
 }
