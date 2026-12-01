@@ -52,7 +52,8 @@ jobs:
           pnpm diy:check
           pnpm knip
       # The export test runs ffmpeg and ffprobe, as `aula export` does. They are the static Linux
-      # x86-64 builds of ffmpeg 6.1.1 from github.com/eugeneware/ffmpeg-static, pinned by SHA-256
+      # x86-64 builds of ffmpeg 7.0.2 (johnvansickle.com) from the release b6.1.1 of
+      # github.com/eugeneware/ffmpeg-static, pinned by SHA-256
       # and kept in the Actions cache. No apt-get: it took about 15 minutes.
       - uses: actions/cache@v4
         id: ffmpeg-cache
