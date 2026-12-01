@@ -4,23 +4,26 @@
 import type { NarratorLike, Speech } from "../capabilities.ts";
 import type { SpeakRequest, WorkerMessage } from "./protocol.ts";
 
+/** A status listener that ignores the status. */
+const quiet = (): void => undefined;
+
 /** The narrator over the worker that `make` starts. */
 export function workerNarrator(make: () => Worker): NarratorLike {
   let worker: Worker | null = null;
-  let status = "";
+  let changed: (status: string) => void = quiet;
   let next = 0;
   const waiting = new Map<number, { resolve: (speech: Speech) => void; reject: (error: Error) => void }>();
   const get = (): Worker => {
     if (worker) return worker;
-    status = "Loading the narrator…";
+    changed("Loading the narrator…");
     const made = make();
     made.addEventListener("message", (event: MessageEvent<WorkerMessage>) => {
       const message = event.data;
       if (message.kind === "loading") {
-        status = message.text;
+        changed(message.text);
         return;
       }
-      status = "";
+      changed("");
       const request = waiting.get(message.id);
       waiting.delete(message.id);
       if (message.kind === "speech") {
@@ -30,14 +33,16 @@ export function workerNarrator(make: () => Worker): NarratorLike {
     made.addEventListener("error", (event) => {
       for (const request of waiting.values()) request.reject(new Error(`the narrator stopped: ${event.message}`));
       waiting.clear();
-      status = "";
+      changed("");
       worker = null;
     });
     worker = made;
     return made;
   };
   return {
-    status: () => status,
+    onStatus: (listener) => {
+      changed = listener;
+    },
     speak: (text, speed) =>
       new Promise((resolve, reject) => {
         const id = next++;
