@@ -4,6 +4,13 @@
 // `m.Point`, …).
 export type { Color, Location, Point, Theme } from "./engine.ts";
 export type {
+  AboutOptions,
+  BackgroundRectangleOptions,
+  GridOptions,
+  MobjectAttributes,
+  MobjectOptions,
+  RadialGradientOptions,
+  UpdaterBuilder,
   AnimationBuilder,
   AnimationOptions,
   Animations,
