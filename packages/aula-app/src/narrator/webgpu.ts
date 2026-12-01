@@ -1,12 +1,14 @@
 // A narrator in a Web Worker, so the page keeps playing while it speaks: Kokoro v1.0 on WebGPU
 // (worker.ts) or tiny-voca on WebAssembly (tiny-voca-worker.ts). The entry file makes the
 // worker; the model loads on the first request. The worker posts each of its steps
-// (@beff/aula-narration's steps.ts) as a status.
+// (@beff/aula-narration's steps.ts) as a status. An error of the worker stops the app: the
+// worker's listener throws it to the page's error handler (crash.ts).
 
 import { estimateNarration } from "@beff/aula/text";
 import type { Narrator } from "@beff/aula-narration";
 
 import type { Speech } from "../capabilities.ts";
+import { ForeignError, placeStack } from "../crash.ts";
 import type { SpeakRequest, WorkerMessage } from "./protocol.ts";
 
 /** A status listener that ignores the status. */
@@ -17,7 +19,8 @@ export function workerNarrator(id: string, make: () => Worker): Narrator {
   let worker: Worker | null = null;
   let changed: (status: string) => void = quiet;
   let next = 0;
-  const waiting = new Map<number, { resolve: (speech: Speech) => void; reject: (error: Error) => void }>();
+  /** The requests that wait for their speech: each one resolves its promise. */
+  const waiting = new Map<number, (speech: Speech) => void>();
   const get = (): Worker => {
     if (worker) return worker;
     changed("loading the narrator");
@@ -28,28 +31,32 @@ export function workerNarrator(id: string, make: () => Worker): Narrator {
         changed(message.text);
         return;
       }
+      // An error that no code of the worker handled: it goes up to the page's error handler,
+      // which stops the app.
+      if (message.kind === "error") {
+        made.terminate();
+        throw new ForeignError(`the narrator stopped: ${message.message}`, message.stack);
+      }
       const request = waiting.get(message.id);
       waiting.delete(message.id);
-      if (message.kind === "speech") {
-        request?.resolve({ samples: message.samples, sampleRate: message.sampleRate, words: message.words });
-      } else request?.reject(new Error(`narration failed: ${message.error}`));
+      request?.({ samples: message.samples, sampleRate: message.sampleRate, words: message.words });
     });
-    // An error that the worker did not catch, or a worker that did not load: it stops.
+    // An error that the worker threw, or a worker that did not load: the same.
     made.addEventListener("error", (event) => {
+      event.preventDefault();
       made.terminate();
-      for (const request of waiting.values())
-        request.reject(new Error(`the narrator stopped: ${event.message || "its worker did not load"}`));
-      waiting.clear();
-      changed("");
-      worker = null;
+      throw new ForeignError(
+        `the narrator stopped: ${event.message || "its worker did not load"}`,
+        placeStack(event.filename, event.lineno, event.colno),
+      );
     });
     worker = made;
     return made;
   };
   const speak = (text: string, speed: number): Promise<Speech> =>
-    new Promise((resolve, reject) => {
+    new Promise((resolve) => {
       const request = next++;
-      waiting.set(request, { resolve, reject });
+      waiting.set(request, resolve);
       // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
       get().postMessage({ id: request, text, speed } satisfies SpeakRequest);
     });

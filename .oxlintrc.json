@@ -112,14 +112,16 @@
         "message": "Take it as a DIY capability (fs, clock, spawn, env...) from the entry point; only the entry files touch it."
       }
     ],
+    "no-empty": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
     "no-underscore-dangle": ["error", { "allow": ["_tag"] }],
+    "aula/no-swallow": "error",
     "aula/no-catch": [
       "error",
       {
         "files": [
           "packages/aula-bundle/src/index.ts",
-          "packages/aula-app/src/narrator/tiny-voca-worker.ts",
-          "packages/aula-app/src/narrator/worker.ts",
           "packages/aula-app/src/webaudio.ts",
           "packages/aula-cli-src/src/cli.ts",
           "packages/aula-cli-src/src/locks.ts",
