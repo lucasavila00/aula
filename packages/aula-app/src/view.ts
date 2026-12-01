@@ -2,6 +2,7 @@
 // build), the chapters, the status line and errors. index.html holds the markup.
 
 import lottie, { type AnimationItem } from "lottie-web/build/player/lottie_light";
+import { type Diagnostic, renderDiagnostic } from "@beff/aula/text";
 
 import type { TimelineChapter, Video } from "./types.ts";
 import type { LottieAnimation } from "./capabilities.ts";
@@ -128,13 +129,14 @@ export class Page implements View {
     this.statusbar.hidden = text === "";
   }
 
-  fail(message: string, detail?: string): void {
+  /** Shows `message`, and the text of each diagnostic under it. */
+  fail(message: string, diagnostics: readonly Diagnostic[] = []): void {
     const text = this.document.createElement("p");
     text.textContent = message;
     this.alert.replaceChildren(text);
-    if (detail) {
+    if (diagnostics.length > 0) {
       const log = this.document.createElement("pre");
-      log.textContent = detail;
+      log.textContent = diagnostics.map((d) => renderDiagnostic(d)).join("\n");
       this.alert.append(log);
     }
     this.alert.hidden = false;
