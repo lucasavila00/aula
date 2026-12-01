@@ -17,5 +17,3 @@ The agent changes the files. The page builds the video again and keeps your plac
 The work is done. You can watch it again in `aula web` at any time.
 
 To send the video to other people, ask the agent for its zip. The zip is the folder of the video: its script, its pictures' code and the kit that it uses. They drop the zip on https://lucasavila00.github.io/aula/, and the page plays it. To share a link, ask the agent to put the zip on the web: the link opens the video after one click. Send a zip or a link only to people who trust you: the video's code runs in their browser.
-
-If you need a file, ask the agent for an MP4. It makes one with `aula render`.

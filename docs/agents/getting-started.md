@@ -7,7 +7,7 @@ This page is for the agent that makes a video. The person asks for the video and
 aula has three packages:
 
 - `@beff/aula` is the engine. Chapters and kits import it.
-- `@beff/aula-cli` is the `aula` command. It checks, renders (and narrates), serves the web player and makes project zips.
+- `@beff/aula-cli` is the `aula` command. It checks, writes review pictures, serves the web player (and narrates) and makes project zips.
 - `@beff/aula-method` is the production method: the skill (`SKILL.md`), the rules, the review rubric and the ``paragraph`mechanism`({ sources })`` checks.
 
 ```bash
@@ -30,7 +30,6 @@ The CLI runs on each platform that has Node. You do not need Rust.
 aula runs these tools. It does not install them:
 
 - Node 24 or later.
-- ffmpeg on the `PATH` (`brew install ffmpeg`, `apt-get install ffmpeg`).
 - On Apple Silicon, [uv](https://docs.astral.sh/uv/) and Python 3.11 or later, for the narration on the GPU. Refer to [Narration](./narration.md#requirements).
 
 ## Make the project
@@ -128,7 +127,7 @@ pnpm aula check first-video 01-double-the-side
 pnpm aula preview first-video /tmp/preview 01-double-the-side
 ```
 
-`check` and `preview` use the word times that aula estimates from the text: they do not narrate. `preview` draws the chapter at 5 fps into `/tmp/preview/01-double-the-side/`: the video, one still for each move and contact sheets. `01-double-the-side:22` draws only the paragraph that holds line 22. Refer to [CLI](./cli.md#preview).
+`check` and `preview` use the word times that aula estimates from the text: they do not narrate. `preview` writes PNG pictures of the chapter into `/tmp/preview/01-double-the-side/`: one still for each move, one frame each 0.5 seconds, and contact sheets. `01-double-the-side:22` draws only the paragraph that holds line 22. Refer to [CLI](./cli.md#preview).
 
 ## Give the video to the person
 
@@ -141,16 +140,6 @@ pnpm aula bundle first-video out/first-video.zip
 ```
 
 The person drops the zip on the page of `aula web` or of the [Pages site](https://lucasavila00.github.io/aula/), and the page plays it. To share a link, put the zip on a host that allows CORS, such as GitHub Pages or a raw GitHub URL, and give `https://lucasavila00.github.io/aula/?src=<URL of the zip>`. Refer to [Web app](./web.md#project-zips).
-
-## Export an MP4
-
-An MP4 is optional. Make one only when the person asks for it:
-
-```bash
-pnpm aula render first-video out/first-video.mp4
-```
-
-`render` checks, narrates, draws every chapter at 15 fps, and writes `out/first-video.mp4` and the subtitles `out/first-video.srt`. It stops on an error or an open move, and gives the fix. Refer to [CLI](./cli.md#render).
 
 ## A project skill
 

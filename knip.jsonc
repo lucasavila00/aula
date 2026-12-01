@@ -1,10 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   // Only entry points that knip cannot see. Each has its reason.
-  "ignoreBinaries": [
-    // A system program that the CLI starts; it is not an npm package.
-    "ffmpeg"
-  ],
   "workspaces": {
     // A command takes the project folder: no module imports a project module.
     "projects": {

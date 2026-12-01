@@ -29,7 +29,7 @@ The sidebar has two parts, in the same layout in both builds:
 
 One click builds and plays the video in the page:
 
-- The page narrates the video one cue (a heading or a paragraph) at a time, with the same script as `aula render`. It keeps the speech of each narrated cue in the browser, keyed by its text, its speed, the voice and the model revision. A cue that did not change is not narrated again.
+- The page narrates the video one cue (a heading or a paragraph) at a time, with the engine's narration script. It keeps the speech of each narrated cue in the browser, keyed by its text, its speed, the voice and the model revision. A cue that did not change is not narrated again.
 - After a cue, the page draws the chapter again up to the narrated end. The frames are the same as the frames of the whole chapter. Playback starts after a few seconds of narration, not after a whole chapter.
 - It plays the whole video as one timeline. Where the narration stops, playback waits, like a video that buffers. It starts, and continues after a wait, when 3 seconds are ready after the position, when the rest of the video is ready, or when the build stops.
 - A seek into a chapter that is not built makes the page build that chapter next, from its first cue. The page can change the chapter between two cues.

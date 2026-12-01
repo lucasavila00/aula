@@ -39,7 +39,7 @@ use aula_core::anim::fade_out;
 use aula_core::{Anim, Color, Mob, Stage, UP};
 
 use crate::audit::Layout;
-use crate::narration::{Cue, Narration, sample_at};
+use crate::narration::{Cue, Narration, frame_at, sample_at};
 use crate::screen::Screen;
 use crate::text::{ChapterText, Move, ParagraphText, Place, Say};
 
@@ -279,7 +279,7 @@ impl Chapter {
             cues: narration.cues.clone(),
             rate,
             fps,
-            chapter_frames: round(narration.end_frame as f64 / rate * fps),
+            chapter_frames: frame_at(narration.end_frame, rate, fps),
             lint: options.lint,
             sink,
             ..Chapter::blank(chapter, chapter_count, theme)
@@ -452,7 +452,7 @@ impl Chapter {
     }
 
     /// An open move (a `show` with no move function): its text is the storyboard note.
-    /// It runs as a hold; `aula render` stops while one is open.
+    /// It runs as a hold; `aula check` counts it.
     pub fn open(&mut self, place: &Place, note: &str) -> Result<(), Diagnostic> {
         let place = self.here(place);
         self.note(place, note, false)
@@ -468,7 +468,7 @@ impl Chapter {
     // --- frames ---------------------------------------------------------------
 
     fn frame_of(&self, sample: i64) -> i64 {
-        round(sample as f64 / self.rate * self.fps)
+        frame_at(sample, self.rate, self.fps)
     }
 
     /// Chapter-relative seconds of an audio sample, on the frame grid.

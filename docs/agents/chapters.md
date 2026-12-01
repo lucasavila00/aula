@@ -72,7 +72,7 @@ The `theme` of the project gives their colours and text sizes. aula gives their 
 | `paragraph(notes?, check?)` | Starts a paragraph: one narration cue and one visual idea. `notes` and `check` are for kits. Refer to [Paragraphs](#paragraphs). |
 | ``say`text` `` | The next words of the narration. The says of a paragraph are joined with one space. |
 | ``show`note`((s) => { … })`` | A move. The note says what changes on screen. The function changes it. The move belongs to the `say` above it. |
-| ``show`note` `` | An open move: no animation yet. It runs as a hold. `aula check` counts the open moves, and `aula render` stops while a move is open. |
+| ``show`note` `` | An open move: no animation yet. It runs as a hold. `aula check` counts the open moves. |
 | ``show`note`(() => {})`` | A hold: the picture does not change. |
 
 `s` is the scene of a move, as `self` in a Manim `construct`. Its type is `m.Scene`. A helper that plays takes it as a parameter: `const tidy = (s: m.Scene, leaving: m.Mobject[]) => …`.
@@ -114,11 +114,11 @@ The narration is the clock. You do not write times.
 - Each paragraph changes the picture: it has a minimum of one `show`.
 - The moves of one paragraph start a minimum of 1.2 seconds apart, so that each change is seen. To get more time between two moves, put more words between them.
 - The start of a chapter is not empty. The screen holds for a 1.4-second lead-in, then the heading card fades in while the heading is spoken. The card is docked 1.0 second after the heading ends. The first word of the first paragraph comes 1.1 seconds after the heading ends. So the first move starts 0.1 second after the card is docked. If the first word comes before the card is docked, the first move starts when the card is docked.
-- `aula check`, `aula preview` and `aula timeline` estimate the word times from the text, at approximately 17 characters a second. The estimate adds the same pauses as the narration: 1.7 seconds after the title, 1.1 seconds after a heading and 0.25 second after a paragraph. `aula render` checks on the estimate, then narrates and draws on the real word times. Refer to [Narration](./narration.md#word-timings).
+- `aula check`, `aula preview` and `aula timeline` estimate the word times from the text, at approximately 17 characters a second. The estimate adds the same pauses as the narration: 1.7 seconds after the title, 1.1 seconds after a heading and 0.25 second after a paragraph. `aula web` narrates and draws on the real word times. Refer to [Narration](./narration.md#word-timings).
 
 ## Rules
 
 - The text of a row is a tagged template on one line: ``say`…` ``, ``show`…` ``, ``show`…`((s) => { … })``. Write no `${…}` and no line break in it. Escape only a backtick, a backslash and `${`. A formatter does not move or change a template, so ``grep -n 'say`'`` prints the script, ``grep -n 'show`'`` prints the storyboard, and ``grep -n 'show`.*`,$'`` prints the open moves.
 - The texts (`say` texts and notes) come first, and the functions after. The [production skill](../../packages/aula-method/SKILL.md) gives the steps and who edits what.
 
-The types give the shapes: `rows` returns `Row[]`, `s` exists only in a move, and a row tag takes only a template: `say("…")` and ``say`…${x}…` `` do not compile. A `${…}` or a line break in the text is also an error when aula reads the chapter. The order rules are `check` findings: a `say` or `show` before the first `paragraph`, a `show` between a `paragraph` and its first `say`, and a paragraph with no `say`. A `say`, `show` or `paragraph` call while a move runs is an error. `aula check` and `aula render` stop on these problems, with a diagnostic that gives the fix. Refer to [CLI](./cli.md#diagnostics).
+The types give the shapes: `rows` returns `Row[]`, `s` exists only in a move, and a row tag takes only a template: `say("…")` and ``say`…${x}…` `` do not compile. A `${…}` or a line break in the text is also an error when aula reads the chapter. The order rules are `check` findings: a `say` or `show` before the first `paragraph`, a `show` between a `paragraph` and its first `say`, and a paragraph with no `say`. A `say`, `show` or `paragraph` call while a move runs is an error. `aula check` and `aula preview` stop on these problems, with a diagnostic that gives the fix. Refer to [CLI](./cli.md#diagnostics).

@@ -37,12 +37,8 @@ fn load(name: &str, png: &[u8]) -> Result<Pixmap, String> {
 }
 
 /// One sheet that tiles `tiles` (name, PNG bytes) `cols`×`rows` with their names, the
-/// size of the first tile each. Returns the width, the height and the RGBA pixels.
-pub(crate) fn tile(
-    tiles: &[(&str, &[u8])],
-    cols: u32,
-    rows: u32,
-) -> Result<(u32, u32, Vec<u8>), String> {
+/// size of the first tile each, as a PNG file.
+pub(crate) fn tile(tiles: &[(&str, &[u8])], cols: u32, rows: u32) -> Result<Vec<u8>, String> {
     let Some(&(name, png)) = tiles.first() else { return Err("no stills".into()) };
     if tiles.len() > (cols * rows) as usize {
         return Err(format!("{} stills do not fit in {cols}×{rows}", tiles.len()));
@@ -85,5 +81,5 @@ pub(crate) fn tile(
             d[k] = (o[k] as u32 + d[k] as u32 * keep / 255) as u8;
         }
     }
-    Ok((sw as u32, sh as u32, sheet.data_as_u8_slice().to_vec()))
+    Ok(sheet.into_png().expect("a PNG file encodes into memory"))
 }

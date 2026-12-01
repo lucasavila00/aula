@@ -6,7 +6,7 @@ import { AUDIO, GREY, PIC, VALUE, frameGrid, label, wordTick } from "./parts.ts"
 
 const CHAPTER = "crates/aula-engine/src/chapter.rs";
 const NARRATION = "crates/aula-engine/src/narration.rs";
-const LOTTIE = "crates/aula-lottie/src/lib.rs";
+const LOTTIE = "crates/aula-lottie/src/lottie.rs";
 
 /** The run time of a bar: its outline, before it fills. */
 const outline = (b: m.Mobject): m.Mobject =>
@@ -23,9 +23,6 @@ export default defineChapter({
     const grid = frameGrid(-6, STEP, 21, Y);
     const x = grid.x;
     const framesName = label("frames", GREY, 20).nextTo(grid.base, m.DOWN, { buff: 0.2 }).alignTo(grid.base, m.LEFT);
-    // The shared grid of the whole video: faint ticks under the chapter grids.
-    const shared = frameGrid(-6, STEP, 21, Y);
-    shared.group.setStroke(GREY, { width: 2.5, opacity: 0.45 });
 
     // The narration strip and its word ticks, which fall between frame ticks.
     const STRIP_Y = 0.35;
@@ -53,7 +50,7 @@ export default defineChapter({
       [18, -0.4],
     ];
     const words = WORDS.map(([i, off]) => ({ tick: i, mob: wordTick(x(i) + off * STEP, STRIP_Y + 0.05, 0.4) }));
-    /** How far the second chapter drops below the shared grid, to show its own start. */
+    /** How far the second chapter drops below the first, to show its own start. */
     const DROP = 1.7;
     const rightBase = m.Line([x(SPLIT), Y], [x(20), Y]).setStroke(GREY, { width: 2 });
     const boundary = m.Line([x(SPLIT), Y], [x(SPLIT), STRIP_Y + 0.5 + DROP]).setStroke(GREY, { width: 3 });
@@ -63,6 +60,22 @@ export default defineChapter({
       ...words.filter((w) => w.tick >= SPLIT).map((w) => w.mob),
       stripRight,
     );
+    const leftBase = m.Line([x(0), Y], [x(SPLIT), Y]).setStroke(GREY, { width: 2 });
+    /** The first chapter's last tick: its end, after its tick at SPLIT goes with the second chapter. */
+    const leftEnd = m.Line([x(SPLIT), Y], [x(SPLIT), Y + 0.3]).setStroke(GREY, { width: 2.5 });
+    /** The "0" beside the first tick of each chapter (the second one after it drops). */
+    const zeros = [x(0), x(SPLIT)].map((at, k) =>
+      label("0", GREY, 20).moveTo([at + 0.15, Y + 0.5 - (k === 1 ? DROP : 0)]),
+    );
+    /** The end of each chapter's narration, on a frame tick (the second one after it drops). */
+    const ends = [x(SPLIT), x(20)].map((at, k) =>
+      m
+        .Line([at, Y], [at, STRIP_Y + 0.5])
+        .setStroke(AUDIO, { width: 5 })
+        .shift([0, k === 1 ? -DROP : 0]),
+    );
+    /** The first chapter's grid at full width again, for the plays of paragraph 3. */
+    const regrid = frameGrid(-6, STEP, 21, Y);
 
     // Paragraph 3: two amber bars from the same tick, and the clock marker.
     const START = 2;
@@ -111,7 +124,7 @@ export default defineChapter({
       paragraph`the clock counts whole frames, and each word time from the narration snaps to the nearest frame.`({
         sources: [CHAPTER, NARRATION, LOTTIE],
       }),
-      say`The engine's clock does not count seconds. It counts whole frames, fifteen each second in the video.`,
+      say`The engine's clock does not count seconds. It counts whole frames, fifteen each second.`,
       show`a frame grid of grey ticks grows from left to right across the frame`((s) => {
         s.play(m.Create(grid.base), { runTime: 0.8 });
         s.play(
@@ -141,47 +154,56 @@ export default defineChapter({
         });
       }),
 
-      paragraph`each chapter starts on the global frame grid, so the joined video never drifts from the audio.`({
-        sources: [CHAPTER],
-      }),
-      say`Each chapter starts on its narration boundary, snapped to the same grid.`,
-      show`the grid splits into two chapters at a grey boundary line; the second chapter's first tick sits on a tick of the shared grid`(
+      paragraph`each chapter has its own narration from sample zero, so its clock starts at frame zero and it ends on a whole frame.`(
+        {
+          sources: [CHAPTER, NARRATION],
+        },
+      ),
+      say`Each chapter has its own narration, from sample zero. So its clock starts at frame zero.`,
+      show`the strip and the grid part at a grey boundary line into two chapters, each with its own narration strip and frame grid; the second drops below the first, and each starts at a tick marked 0`(
         (s) => {
-          s.add(shared.group);
-          s.bringToBack(shared.group);
           s.remove(grid.base);
           s.remove(strip);
           s.add(stripLeft, stripRight);
-          const leftBase = m.Line([x(0), Y], [x(SPLIT), Y]).setStroke(GREY, { width: 2 });
-          s.add(leftBase, rightBase);
-          // The second chapter drops below the shared grid; its boundary line still points up at a shared tick.
+          s.add(leftBase, rightBase, leftEnd);
+          // The second chapter drops below the first, with its own frame zero at the boundary line.
           s.play(right.animate.shift([0, -DROP]), { runTime: 1.2 });
           boundary.shift([0, -DROP]);
-          s.play(m.Create(boundary), { runTime: 0.7 });
+          s.play(m.Create(boundary), ...zeros.map((z) => m.FadeIn(z)), { runTime: 0.7 });
         },
       ),
-      say`So when the chapters are joined, the picture never drifts from the audio.`,
-      show`the two chapters join end to end; the word ticks of the second chapter still sit on frame ticks`((s) => {
-        s.play(
-          right.animate.shift([0, DROP]),
-          m.Transform(boundary, m.Line([x(SPLIT), Y], [x(SPLIT), STRIP_Y + 0.75]).setStroke(GREY, { width: 3 })),
-          { runTime: 1.4 },
-        );
+      say`A chapter lasts as long as its narration, rounded to the nearest frame, and its words still sit on frame ticks.`,
+      show`the end of each chapter's green strip sits on a grey frame tick, and each end lights up green`((s) => {
+        s.play(...ends.map((e) => m.Create(e)), { runTime: 1.4 });
       }),
 
       paragraph`a play gives each animation a whole number of frames, and lasts as long as the longest.`({
         sources: [CHAPTER],
       }),
       say`When a move plays animations together, each gets its run time in whole frames, at least one.`,
-      show`the narration strip leaves; two amber bars start on the same tick, a short one and a long one`((s) => {
-        s.play(
-          ...[stripLeft, stripRight, stripName, boundary, ...words.map((w) => w.mob)].map((o) => m.FadeOut(o)),
-          m.FadeOut(shared.group),
-          { runTime: 0.7 },
-        );
-        s.play(m.Create(startTick), { runTime: 0.5 });
-        s.play(m.GrowFromEdge(shortOutline, m.LEFT), m.GrowFromEdge(longOutline, m.LEFT), { runTime: 1.2 });
-      }),
+      show`the narration strips and the second chapter leave, and the first chapter's grid grows back to full width; two amber bars start on the same tick, a short one and a long one`(
+        (s) => {
+          s.play(
+            ...[
+              right,
+              stripLeft,
+              stripName,
+              boundary,
+              leftBase,
+              leftEnd,
+              ...zeros,
+              ...ends,
+              ...words.filter((w) => w.tick < SPLIT).map((w) => w.mob),
+            ].map((o) => m.FadeOut(o)),
+            { runTime: 0.7 },
+          );
+          s.remove(...grid.ticks.slice(0, SPLIT));
+          s.add(...regrid.ticks.slice(0, SPLIT));
+          s.play(m.Create(regrid.base), ...regrid.ticks.slice(SPLIT).map((t) => m.FadeIn(t)), { runTime: 0.6 });
+          s.play(m.Create(startTick), { runTime: 0.5 });
+          s.play(m.GrowFromEdge(shortOutline, m.LEFT), m.GrowFromEdge(longOutline, m.LEFT), { runTime: 1.2 });
+        },
+      ),
       say`The play lasts as long as the longest. The short one holds its end state, and finish runs for all of them on the last frame.`,
       show`the short bar ends and stays full while the long bar keeps growing, then both get a finish tick on the last frame`(
         (s) => {

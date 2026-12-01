@@ -1,193 +1,61 @@
-// Review stills: one at each move (named by its chapter line), one every half second, and contact
-// sheets (the renderer) that tile them with their names.
+// Review stills: one at each move (named by its chapter line), at the frames that the engine
+// gives.
 
-import path from "node:path";
-
-import type { Capabilities } from "@beff/diy";
-
-import { FPS } from "@beff/aula/run";
-import type { Location, ChapterText, Narration, NarrationCue } from "@beff/aula/text";
-import type { FsCapability, RenderCapability, SpawnCapability } from "./capabilities.ts";
-import { ffmpeg } from "./media.ts";
-import { expectedFrames } from "./narration.ts";
-import { roundEven } from "./progress.ts";
-import { exists } from "./project.ts";
-
-const PAUSE: Readonly<Record<string, number>> = { ",": 3, ";": 5, ":": 5, ".": 7, "?": 7, "!": 7 };
-
-/** The audio sample of character `index` of `cue` (as the engine's clock reads it): the start
- * of the word that holds it or follows it, from the word timings, or a character estimate
- * weighted by punctuation. */
-function sampleAt(cue: NarrationCue, index: number): number {
-  if (cue.words.length) {
-    for (const w of cue.words) {
-      const length = Array.from(w.text).length;
-      if ((w.char <= index && index < w.char + length) || w.char >= index) return w.startFrame;
-    }
-    return cue.endFrame;
-  }
-  const start = cue.speechStartFrame;
-  const weights = [0];
-  let running = 0;
-  for (const c of cue.text) {
-    running += 1 + (PAUSE[c] ?? 0);
-    weights.push(running);
-  }
-  const at = weights[Math.min(index, weights.length - 1)] ?? 0;
-  return Math.trunc(start + (at / running) * (cue.endFrame - start));
-}
-
-type Paragraph = ChapterText["paragraphs"][number];
-
-// The character index where move `m` of paragraph `p` starts: after the says before it.
-function moveStart(p: Paragraph, m: Paragraph["moves"][number]): number {
-  return p.says.slice(0, m.say).reduce((sum, s) => sum + Array.from(s.text).length + 1, 0);
-}
+import { moveFrames, type ChapterText, type Location, type Narration } from "@beff/aula/text";
 
 /** One review still. */
 export interface Still {
   /** `L<line>`, the line of the move in its chapter module (`title` for the title card). */
   name: string;
-  /** The chapter (0 is the title card). */
-  chapter: number;
   /** The local cue: 0 the heading, n paragraph n. */
   cue: number;
   /** The move's `show` line. */
   place: Location | null;
   note: string;
-  /** The chapter's Lottie frame (at `FPS`, 0 the chapter's first) of the still. */
+  /** The chapter's Lottie frame (0 the chapter's first) of the still. */
   frame: number;
 }
 
-/** The Lottie frame of audio sample `sample` of narration `n`, on the engine's grid. */
-function grid(n: Narration, sample: number): number {
-  return roundEven((sample / n.sampleRate) * FPS);
-}
-
-/** One still per move of every chapter (`texts`, chapter 1 first; `narrations`, one for each
- * chapter, 0 the title card), at the move's end state: the last frame before the next move of
- * the chapter starts, or the last frame of the chapter. The frames are on the engine's grid: a
- * move starts at the frame nearest to its word. The title card gets one at 60 % of its speech. */
-export function stillTimes(narrations: readonly Narration[], texts: readonly ChapterText[]): Still[] {
-  const stills: Still[] = [];
-  const first = narrations[0];
-  const title = first?.cues[0];
-  if (first && title) {
-    const start = title.speechStartFrame;
-    stills.push({
-      name: "title",
-      chapter: 0,
-      cue: 0,
-      place: null,
-      note: "title card",
-      frame: grid(first, start + 0.6 * (title.endFrame - start)),
-    });
+/** The stills of a chapter with narration `narration`, text `text` (null for the title card)
+ * and `frames` Lottie frames. A move's still is its end state: the last frame before the next move of
+ * the chapter starts, or the last frame of the chapter. The title card gets one at 60 % of its
+ * frames, while the title is big. */
+export function stillsOf(narration: Narration, text: ChapterText | null, frames: number): Still[] {
+  if (text === null) {
+    return [{ name: "title", cue: 0, place: null, note: "title card", frame: Math.floor(0.6 * frames) }];
   }
-  for (const [n, text] of texts.entries()) {
-    const chapter = n + 1;
-    const narration = narrations[chapter];
-    if (!narration) continue;
-    const moves = text.paragraphs.flatMap((p, k) => {
-      const cue = narration.cues[k + 1];
-      if (!cue) return [];
-      return p.moves.map((m) => ({ m, cue: k + 1, start: grid(narration, sampleAt(cue, moveStart(p, m))) }));
-    });
-    const end = expectedFrames(narration, FPS);
-    for (const [i, { m, cue, start }] of moves.entries()) {
-      const next = moves[i + 1]?.start ?? end;
-      stills.push({
-        name: `L${String(m.place.line).padStart(4, "0")}`,
-        chapter,
-        cue,
-        place: m.place,
-        note: m.note,
-        frame: Math.max(start, next - 1),
-      });
-    }
-  }
-  return stills;
+  const paragraphs = moveFrames(narration, text);
+  const moves = paragraphs.flatMap((p, k) =>
+    Array.from(p.moves, (start, i) => ({ start, cue: k + 1, move: text.paragraphs[k]?.moves[i] })),
+  );
+  return moves.flatMap(({ start, cue, move }, i) => {
+    if (move === undefined) return [];
+    const next = moves[i + 1]?.start ?? frames;
+    const name = `L${String(move.place.line).padStart(4, "0")}`;
+    return [{ name, cue, place: move.place, note: move.note, frame: Math.max(start, next - 1) }];
+  });
 }
 
-/** The time in a video of the Lottie frames `[from, to)` at `fps` (as `aula-render` samples them)
- * of the last video frame that shows Lottie frame `frame` or one before it: never a later one. */
-export function videoSeconds(frame: number, [from, to]: readonly [number, number], fps: number): number {
-  const step = FPS / fps;
-  const last = Math.max(Math.round((to - from) / step) - 1, 0);
-  return Math.min(Math.max(Math.floor((frame - from) / step), 0), last) / fps;
+/** The Lottie frames `[from, to)` of paragraph `cue` (1 is the first) of a chapter: from its
+ * start to the start of the next paragraph, or to the end of the chapter (`frames`). */
+export function paragraphWindow(
+  narration: Narration,
+  text: ChapterText,
+  cue: number,
+  frames: number,
+): [number, number] {
+  const paragraphs = moveFrames(narration, text);
+  const start = paragraphs[cue - 1]?.start;
+  if (start === undefined) throw new Error(`paragraph ${String(cue)} is not narrated`);
+  return [start, paragraphs[cue]?.start ?? frames];
 }
 
-/** The PNG files of `folder`, sorted. */
-async function pngs(capabilities: Capabilities<FsCapability>, folder: string): Promise<string[]> {
-  if (!exists(capabilities, folder)) return [];
-  return (await capabilities.fs.readdir(folder))
-    .filter((n) => n.endsWith(".png"))
-    .map((n) => path.join(folder, n))
-    .toSorted();
-}
-
-/** Runs `task` on each item with at most `limit` at a time; `done(item, result)` runs as each
- * one finishes. Resolves when all ended; a task's error goes up as it is. */
-export async function parallel<T, R>(
-  items: readonly T[],
-  limit: number,
-  task: (item: T) => Promise<R>,
-  done: (item: T, result: R) => void = () => undefined,
-): Promise<void> {
+/** Runs `task` on each item with at most `limit` at a time. Resolves when all ended; a task's
+ * error goes up as it is. */
+export async function parallel<T>(items: readonly T[], limit: number, task: (item: T) => Promise<void>): Promise<void> {
   let next = 0;
   const worker = async (): Promise<void> => {
-    for (let item = items[next++]; item !== undefined; item = items[next++]) done(item, await task(item));
+    for (let item = items[next++]; item !== undefined; item = items[next++]) await task(item);
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-}
-
-/** Saves one still per `{name, seconds}` of `video` into `folder`, `limit` at a time. Returns the still paths. */
-export async function grab(
-  capabilities: Capabilities<FsCapability | SpawnCapability>,
-  video: string,
-  times: readonly { name: string; seconds: number }[],
-  folder: string,
-  limit: number,
-): Promise<string[]> {
-  await capabilities.fs.mkdir(folder, { recursive: true });
-  await parallel(times, limit, async ({ name, seconds }) => {
-    const png = path.join(folder, `${name}.png`);
-    await ffmpeg(capabilities, ["-ss", Math.max(seconds, 0).toFixed(3), "-i", video, "-frames:v", "1", png]);
-    // ffmpeg writes nothing, with no error, when the video has no frame at or after the time.
-    if (!exists(capabilities, png)) {
-      throw new Error(`ffmpeg wrote no still ${name}: ${video} has no frame at ${seconds.toFixed(3)} s`);
-    }
-  });
-  return pngs(capabilities, folder);
-}
-
-/** Writes `sheet-NN.jpg` files that tile `frames` `cols`×`rows` with their names into `folder`;
- * returns their paths. */
-export async function tile(
-  capabilities: Capabilities<RenderCapability>,
-  frames: readonly string[],
-  folder: string,
-  cols: number,
-  rows: number,
-): Promise<string[]> {
-  if (frames.length === 0) return [];
-  return capabilities.render.sheets(frames, folder, cols, rows);
-}
-
-/** Stills every half second into `folder`, named by chapter time `t<s>s.png` from `offset`, with
- * 4×4 sheets. Move stills miss defects mid-motion and the final state, so reviews also look at
- * these. Returns the sheet paths. */
-export async function motion(
-  capabilities: Capabilities<FsCapability | RenderCapability | SpawnCapability>,
-  video: string,
-  folder: string,
-  offset: number,
-): Promise<string[]> {
-  await capabilities.fs.mkdir(folder, { recursive: true });
-  await ffmpeg(capabilities, ["-i", video, "-vf", "fps=2", path.join(folder, "%04d.png")]);
-  for (const file of await pngs(capabilities, folder)) {
-    const number = Number(path.basename(file, ".png")) || 1;
-    const seconds = offset + (number - 1) / 2;
-    await capabilities.fs.rename(file, path.join(folder, `t${seconds.toFixed(1).padStart(5, "0")}s.png`));
-  }
-  return tile(capabilities, await pngs(capabilities, folder), folder, 4, 4);
 }

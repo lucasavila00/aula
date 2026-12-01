@@ -17,7 +17,7 @@ A project uses this skill through its own short skill. The project skill gives i
 - **Imports**: a chapter module imports `m`, `defineChapter`, `say` and `show` from `@beff/aula`, and `paragraph` from `@beff/aula-method` (or `kit.paragraph` from the project's kit). A project module imports `defineProject` from `@beff/aula`, and `theme` from the project's kit.
 - **The paragraph of the method**: ``paragraph`mechanism`({ sources })`` of `@beff/aula-method`, or the `paragraph` of the project's kit, which wraps it. Do not use the core `paragraph()` of `@beff/aula`: it has no checks of the method.
 - **Address**: `<chapter file>:<line>`. Each command prints it, and each finding cites it. Lines move when an animator adds functions. When a later step uses an earlier finding, find the row by its quoted text, not by its old line.
-- **Clock**: the word times. `check`, `timeline` and `preview` estimate them from the text. `aula web` and `aula render` narrate, and use the real word times. The pacing rules are approximate: a finding near a limit can change on the narration, and the person sees real pacing problems when they watch.
+- **Clock**: the word times. `check`, `timeline` and `preview` estimate them from the text. `aula web` narrates, and uses the real word times. The pacing rules are approximate: a finding near a limit can change on the narration, and the person sees real pacing problems when they watch.
 
 ## Roles
 
@@ -37,9 +37,8 @@ The roles are a default. The coordinator can also take the writer and animator r
 | `aula check <project> [<chapter> ...]` | Every check that draws no frames. It prints the findings, then `<folder name>: N errors, M warnings, T open moves, narration <minutes> min`. With chapters, T counts only the open moves of those chapters. |
 | `aula script <project>` | The narration text, with the line of each paragraph. |
 | `aula timeline <project> [<chapter> ...]` | The storyboard header, then each chapter file and metaphor, each paragraph with its notes, and each `say` and move, with its line, its second and its note. |
-| `aula preview <project> <folder> [<chapter>[:<line>] ...]` | It runs `check` first and prints its findings. Then pictures at 5 fps: for each chapter a folder with `moves.md`, one still for each move (its end state, just before the next move) and contact sheets. `<chapter>:<line>` draws only the paragraph that holds that line. |
+| `aula preview <project> <folder> [<chapter>[:<line>] ...]` | It runs `check` first and prints its findings. Then PNG pictures from the Lottie file: for each chapter a folder with `moves.md`, one still for each move (its end state, just before the next move), one frame each 0.5 seconds and contact sheets. `<chapter>:<line>` draws only the paragraph that holds that line. |
 | `aula web [<parent>]` | A local page that plays the video of each project folder in `<parent>` (default: the current folder) in a browser, with its narration. It builds a chapter again when its files change. A move with no animation holds its picture. The person watches the video here. |
-| `aula render <project> <file.mp4>` | An MP4 file of the video and its subtitles, only when a file is necessary. It narrates in its own run. It stops on an error or an open move. |
 | `aula bundle <project> <file.zip>` | The project zip: the source files that the video uses, its kit and its assets. The page of `aula web` or of the Pages site plays it when the person drops it. Use it to send or host the video. |
 
 Run the commands as `pnpm aula <command>` (or with the package runner of the repository), in the folder of `package.json`. Do not write wait loops around them: they wait for their locks.
@@ -125,8 +124,6 @@ The animator fixes only the polish findings that it gets: small, local defects, 
 
 **Role**: coordinator. Run `aula web <parent>` and give its address to the person. The person watches the video in `aula web`, and approves it or asks for changes. A change starts a rewrite (refer to [Rewrites](#rewrites)). The project skill can give a different watch gate. With no person and no gate, the video is done when step 8 is done.
 
-**Render, only when a file is necessary**: run `aula render <project> <file.mp4>`. It writes the MP4 file and its subtitles. The video is done without it.
-
 **Share, only when the person asks**: run `aula bundle <project> <file.zip>` and give the zip to the person. Other people drop it on https://lucasavila00.github.io/aula/. For a link, host the zip where CORS is allowed (GitHub Pages or a raw GitHub URL) and give `https://lucasavila00.github.io/aula/?src=<URL of the zip>`.
 
 ## Briefs
@@ -206,7 +203,7 @@ The project's kit can add checks in code: its `paragraph` calls ``paragraph`…`
 
 ## Set up a repository
 
-aula needs Node 24 or later and ffmpeg on the `PATH`. On Apple Silicon, the narration also needs [uv](https://docs.astral.sh/uv/) and Python 3.11 or later. aula does not install these tools. Install the packages with the package manager of the repository, for example `pnpm add @beff/aula @beff/aula-cli @beff/aula-method` and `pnpm add -D typescript @types/node`.
+aula needs Node 24 or later. On Apple Silicon, the narration also needs [uv](https://docs.astral.sh/uv/) and Python 3.11 or later. aula does not install these tools. Install the packages with the package manager of the repository, for example `pnpm add @beff/aula @beff/aula-cli @beff/aula-method` and `pnpm add -D typescript @types/node`.
 
 A repository has these files:
 

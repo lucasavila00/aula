@@ -2,7 +2,7 @@
 // timeline, narration estimate, and the one diagnostic text format.
 import { engine } from "./generated/aula.js";
 import type { Diagnostic, Location, ChapterText } from "./generated/interfaces/aula-engine-types.js";
-import type { Narration, ScriptCue, SpokenCue } from "./generated/interfaces/aula-engine-engine.js";
+import type { Narration, ParagraphFrames, ScriptCue, SpokenCue } from "./generated/interfaces/aula-engine-engine.js";
 
 export type { Diagnostic, Location, ChapterText };
 export type { Frame, Move, ParagraphText, Related, Say, Severity } from "./generated/interfaces/aula-engine-types.js";
@@ -12,6 +12,7 @@ export type {
   Narration,
   NarrationCue,
   NarrationWord,
+  ParagraphFrames,
   ScriptCue,
   SpokenCue,
   SpokenWord,
@@ -49,6 +50,13 @@ export function check(text: ChapterText, narration: Narration): Diagnostic[] {
 /** Each say and move of a chapter with its line and second. */
 export function timeline(narration: Narration, text: ChapterText): string[] {
   return engine.timeline(narration, text);
+}
+
+/** The frames of each paragraph of a chapter, in order, up to the last narrated one: where it
+ * starts (its cue start, the lead-in included) and where each of its moves starts, on the
+ * engine's frame grid. */
+export function moveFrames(narration: Narration, text: ChapterText): ParagraphFrames[] {
+  return engine.moveFrames(narration, text);
 }
 
 /** The narration of a chapter estimated from its script cues. */

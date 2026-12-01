@@ -580,6 +580,11 @@ interface engine {
   check: func(text: chapter-text, narration: narration) -> list<diagnostic>;
   /// Each say and move of a chapter with its line and its second.
   timeline: func(narration: narration, text: chapter-text) -> list<string>;
+  /// Where a paragraph starts (its cue start, the lead-in included) and where each of its moves
+  /// starts: Lottie frames from the chapter start, on the engine's frame grid.
+  record paragraph-frames { start: u32, moves: list<u32> }
+  /// The frames of each paragraph of a chapter, in order, up to the last narrated one.
+  move-frames: func(narration: narration, text: chapter-text) -> list<paragraph-frames>;
   /// The narration of a chapter estimated from its script cues.
   estimate-narration: func(cues: list<script-cue>) -> narration;
   paragraph-at: func(text: chapter-text, line: u32) -> option<u32>;

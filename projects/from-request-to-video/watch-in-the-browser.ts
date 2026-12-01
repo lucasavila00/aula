@@ -403,7 +403,7 @@ export default defineChapter({
           });
         },
       ),
-      say`Drop the zip on the aula page on GitHub Pages, and that page narrates and plays it. An MP4 file is optional.`,
+      say`Drop the zip on the aula page on GitHub Pages, and that page narrates and plays it.`,
       show`the zip box moves into a second browser window, and its play bar fills green from left to right`((s) => {
         s.play(
           m.FadeOut(projectFolder, folderName, zipName),

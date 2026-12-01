@@ -222,7 +222,7 @@ export default defineChapter({
           sources: ["packages/aula-method/SKILL.md", "docs/agents/narration.md"],
         },
       ),
-      say`Check, timeline and preview use the estimated word times. The browser and render use the real ones.`,
+      say`Check, timeline and preview use the estimated word times. The browser uses the real ones.`,
       show`a row of grey estimated ticks drops in just above the white ticks, each one near its white tick; a blue check box is joined to the grey row and a blue browser window to the white row`(
         (s) => {
           s.play(

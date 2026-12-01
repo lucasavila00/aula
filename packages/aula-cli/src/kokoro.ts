@@ -172,7 +172,6 @@ export function createKokoro(
     return (text, speed) => speak(voice, infer, phonemize, text, speed);
   };
   return {
-    backend: mlx ? "mlx (narration/kokoro_mlx.py)" : `onnxruntime-node, CPU, ${String(THREADS)} threads`,
     speak: async (text, speed) => {
       ready ??= await load();
       return ready(text, speed);

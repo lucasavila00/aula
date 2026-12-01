@@ -34,10 +34,8 @@ pnpm install
 
 ## The pipeline
 
-1. `aula render` speaks the script with Kokoro (`@beff/aula-narration`) and maps the phoneme durations to word times. Refer to [Narration](./narration.md).
-2. Each chapter runs in Node on the engine component, on the narration clock. The engine records one Lottie file for each chapter and reports the lint checks.
-3. The renderer component draws the Lottie frames with velato on vello_cpu, in one Node child process for each chapter (`src/render-child.ts`). Node writes the frames to `ffmpeg`. The renderer also makes the contact sheets. The `two-columns` example is the fixture of the tests of the CLI, the renderer and the web player.
-4. The CLI assembles `video.mp4` from the chapters with the narration and the subtitles, and checks the sync.
+1. Each chapter runs on the engine component, on the narration clock (the estimate in the CLI, the Kokoro narration in the web app). The engine records one Lottie file for each chapter and reports the lint checks. The browser plays the Lottie file with the narration.
+2. For `aula preview`, the renderer component draws the Lottie frames that the engine gives with velato on vello_cpu, and encodes them as PNG files, in one Node child process for each chapter (`src/render-child.ts`). The renderer also makes the contact sheets. The `two-columns` example is the fixture of the tests of the CLI, the renderer and the web player.
 
 The process locks (`src/locks.ts`) are exclusive SQLite transactions on lock files, with Node's `node:sqlite`. Refer to [CLI](./cli.md#locks).
 
@@ -67,7 +65,7 @@ The model call of the CLI (`packages/aula-cli/src/kokoro.ts`):
 - On Apple Silicon, MLX runs it on the GPU. `narration/kokoro_mlx.py` (a uv project with a lock file, `mlx-audio`, pinned weights revision) takes the phonemes and the style on stdin and gives the audio and the durations on stdout. The CLI starts it with `uv run --locked` on the first text and keeps it open.
 - Elsewhere, onnxruntime-node runs it in the CLI process, on the CPU provider, with four threads. This is the reproducible reference.
 
-On the example video (6.1 minutes of audio, Apple A18 Pro), MLX takes 65 seconds and the CPU takes 394 seconds. Refer to [#71](https://github.com/lucasavila00/aula/issues/71). The web app's WebGPU narrator runs the same ONNX file in the browser. `aula render` prints the backend.
+On the example video (6.1 minutes of audio, Apple A18 Pro), MLX takes 65 seconds and the CPU takes 394 seconds. Refer to [#71](https://github.com/lucasavila00/aula/issues/71). The web app's WebGPU narrator runs the same ONNX file in the browser.
 
 A narration is the narration of one chapter: its cues and their word times, in audio samples from the start of the chapter, and the length of its audio (`end-frame`). A video is a list of chapter narrations. A narration with fewer cues than the text of its chapter is a prefix: the chapter is drawn up to the narrated end. It is one WIT record, `narration` (`crates/aula-wasm/wit/engine.wit`). In Rust it is `aula_engine::Narration`, and in TypeScript it is the generated type `Narration` of `@beff/aula/text`. The estimate from the text has no word times:
 
@@ -163,7 +161,7 @@ CI runs all of these on each pull request and each push to `main`, with the Play
 
 ## Benchmarks
 
-`pnpm bench [<folder>]` (`packages/dev-scripts/bench.ts`) measures one time each, on one project folder (by default the largest example in `examples/`): `aula check`; the Lottie build of the watch path of `aula web` (the app's project load with esbuild, the script, and `renderChapter` for every chapter, in Node, with a CPU profile; it narrates the chapters first, as the app does, outside the timing); `aula preview` of chapter 1 and of one of its lines; and the narration of chapter 1 on the CPU, and also with MLX on Apple Silicon. For `aula preview`, the table gives the wall time of each step and the CPU and WebAssembly time of the CLI (the Lottie build), of the render children that rasterize frames and of those that write contact sheets (Node `--cpu-prof`). ffmpeg is not in the profiles. The command writes the table to `$GITHUB_STEP_SUMMARY` (or to stdout), the numbers to `.cache/bench/bench.json` and the profiles to `.cache/bench/profiles/`. The aula commands hold the heavy lock, and the narrations hold it too. The workflow `.github/workflows/bench.yml` runs `pnpm bench` on one CI machine, only by hand: `gh workflow run bench.yml [-f project=<folder>]`. It uploads the JSON file and the profiles as the `bench` artifact. It keeps no history: compare the artifacts of two runs.
+`pnpm bench [<folder>]` (`packages/dev-scripts/bench.ts`) measures one time each, on one project folder (by default the largest example in `examples/`): `aula check`; the Lottie build of the watch path of `aula web` (the app's project load with esbuild, the script, and `renderChapter` for every chapter, in Node, with a CPU profile; it narrates the chapters first, as the app does, outside the timing); `aula preview` of chapter 1 and of one of its lines; and the narration of chapter 1 on the CPU, and also with MLX on Apple Silicon. For `aula preview`, the table gives the wall time of each step and the CPU and WebAssembly time of the CLI (the Lottie build), and of the render children that write the PNG files (Node `--cpu-prof`). The command writes the table to `$GITHUB_STEP_SUMMARY` (or to stdout), the numbers to `.cache/bench/bench.json` and the profiles to `.cache/bench/profiles/`. The aula commands hold the heavy lock, and the narrations hold it too. The workflow `.github/workflows/bench.yml` runs `pnpm bench` on one CI machine, only by hand: `gh workflow run bench.yml [-f project=<folder>]`. It uploads the JSON file and the profiles as the `bench` artifact. It keeps no history: compare the artifacts of two runs.
 
 ## The documentation
 
