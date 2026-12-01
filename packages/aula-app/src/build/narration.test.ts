@@ -28,17 +28,19 @@ function memoryStore(): SpeechStore & { kept: Map<string, Speech> } {
 }
 
 describe("narration one cue at a time", () => {
-  test("a cue's key has its text, speed, voice and model revision, and not its silences", () => {
+  test("a cue's key has its text, speed and narrator, and not its silences", () => {
     const [heading, paragraph] = cues;
     if (!heading || !paragraph) throw new Error("no cues");
-    expect(JSON.parse(cueKey(heading))).toMatchObject({ text: "One heading.", speed: 0.9, voice: "bf_emma" });
-    expect(cueKey({ ...paragraph, pause: 0 })).toBe(cueKey({ ...paragraph, leadIn: 1, pause: 0.25 }));
+    expect(JSON.parse(cueKey(heading, "a voice"))).toEqual({ text: "One heading.", speed: 0.9, narrator: "a voice" });
+    expect(cueKey({ ...paragraph, pause: 0 }, "a")).toBe(cueKey({ ...paragraph, leadIn: 1, pause: 0.25 }, "a"));
+    expect(cueKey(paragraph, "a")).not.toBe(cueKey(paragraph, "b"));
   });
 
   test("the store gives the leading cues it has; a narrated cue is kept", async () => {
     const store = memoryStore();
     const spoken: string[] = [];
     const narrator = {
+      id: "a voice",
       speak: (text: string, speed: number) => {
         spoken.push(text);
         return speak(text, speed);
@@ -50,9 +52,10 @@ describe("narration one cue at a time", () => {
     await narrateCue(narrator, store, second);
     expect(spoken).toEqual(["One heading.", "Three more words."]);
     // The second cue is missing: the third is not taken.
-    expect(await storedSpeeches(store, cues)).toHaveLength(1);
+    expect(await storedSpeeches(store, "a voice", cues)).toHaveLength(1);
+    expect(await storedSpeeches(store, "another voice", cues)).toHaveLength(0);
     await narrateCue(narrator, store, first);
-    expect(await storedSpeeches(store, cues)).toHaveLength(3);
+    expect(await storedSpeeches(store, "a voice", cues)).toHaveLength(3);
     // A kept cue is not narrated again.
     await narrateCue(narrator, store, second);
     expect(spoken).toEqual(["One heading.", "Three more words.", "Two words."]);
