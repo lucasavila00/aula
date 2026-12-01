@@ -17,7 +17,7 @@ A project uses this skill through its own short skill. The project skill gives i
 - **Imports**: a chapter module imports `m`, `defineChapter`, `say` and `show` from `@beff/aula`, and `paragraph` from `@beff/aula-method` (or `kit.paragraph` from the project's kit). A project module imports `defineProject` from `@beff/aula`, and `theme` from the project's kit.
 - **The paragraph of the method**: ``paragraph`mechanism`({ sources })`` of `@beff/aula-method`, or the `paragraph` of the project's kit, which wraps it. Do not use the core `paragraph()` of `@beff/aula`: it has no checks of the method.
 - **Address**: `<chapter file>:<line>`. Each command prints it, and each finding cites it. Lines move when an animator adds functions. When a later step uses an earlier finding, find the row by its quoted text, not by its old line.
-- **Clock**: the word times. `check`, `timeline` and `preview` use the times that Kokoro's duration predictor gives, with no audio. `aula web` narrates, and uses the real word times. The length of a cue on the two clocks differs by median 0.08 seconds, maximum 0.29 seconds: a move very near a limit can change when the audio plays.
+- **Clock**: the word times. `check`, `timeline` and `preview` use the times that Kokoro's duration predictor gives, with no audio. `aula web` narrates, and uses the real word times. The length of a cue on the two clocks differs by median 0.08 seconds, maximum 0.30 seconds: a move very near a limit can change when the audio plays.
 
 ## Roles
 

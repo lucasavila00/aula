@@ -24,7 +24,7 @@ aula gives each word of a `say` a start time. The engine starts the move of each
 
 `aula check`, `aula preview` and `aula timeline` use the predicted clock. Kokoro's duration predictor (the model without its audio decoder) gives the length of each phoneme, and aula gets the word times from these lengths, with the same lead-ins and pauses as the narration. It runs on ONNX Runtime on the CPU on every machine, so the clock is the same on each machine and in CI. A minute of narration takes approximately 0.6 seconds.
 
-On the 94 cues of the real videos, the length of a cue on the predicted clock differs from the real audio by median 0.08 seconds, maximum 0.29 seconds. The start of a word differs by median 0.04 seconds, maximum 0.35 seconds. The difference comes from the silence that the audio cuts at the edges of a cue. So a move very near a limit of `check` can change when the audio plays.
+On the 94 cues of the real videos, the length of a cue on the predicted clock differs from the real audio by median 0.08 seconds, maximum 0.30 seconds. The start of a word differs by median 0.04 seconds, maximum 0.35 seconds. The difference comes from the silence that the audio cuts at the edges of a cue. So a move very near a limit of `check` can change when the audio plays.
 
 `aula web` uses the predicted clock for a chapter until its audio is ready. The Pages build has no predictor: until a chapter is narrated, it uses an estimate of approximately 17 characters a second, only for the length of the timeline.
 
