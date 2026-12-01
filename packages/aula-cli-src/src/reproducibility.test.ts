@@ -34,8 +34,8 @@ test.skipIf(!present.every(Boolean) && process.env["CI"] === undefined)(
   "CPU narration is deterministic",
   { timeout: 600_000 },
   async () => {
-    const first = await createKokoro(capabilities, fetch, MODELS, false).speak(SENTENCE, 1);
-    const second = await createKokoro(capabilities, fetch, MODELS, false).speak(SENTENCE, 1);
+    const first = await createKokoro(capabilities, fetch, MODELS, "cpu").speak(SENTENCE, 1);
+    const second = await createKokoro(capabilities, fetch, MODELS, "cpu").speak(SENTENCE, 1);
     // The times depend on the machine; the words and the equality do not.
     expect({
       words: first.words.map((w) => `${w.text}@${String(w.char)}`),

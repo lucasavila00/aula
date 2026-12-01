@@ -2,14 +2,16 @@
 // while it speaks. The entry file makes the worker; the model loads on the first request. The
 // worker posts each of its steps as a status.
 
-import type { NarratorLike, Speech } from "../capabilities.ts";
+import { kokoroId, type Narrator, timingOf } from "@beff/aula-narration";
+
+import type { Speech } from "../capabilities.ts";
 import type { SpeakRequest, WorkerMessage } from "./protocol.ts";
 
 /** A status listener that ignores the status. */
 const quiet = (): void => undefined;
 
 /** The narrator over the worker that `make` starts. */
-export function workerNarrator(make: () => Worker): NarratorLike {
+export function workerNarrator(make: () => Worker): Narrator {
   let worker: Worker | null = null;
   let changed: (status: string) => void = quiet;
   let next = 0;
@@ -42,16 +44,19 @@ export function workerNarrator(make: () => Worker): NarratorLike {
     worker = made;
     return made;
   };
+  const speak = (text: string, speed: number): Promise<Speech> =>
+    new Promise((resolve, reject) => {
+      const id = next++;
+      waiting.set(id, { resolve, reject });
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
+      get().postMessage({ id, text, speed } satisfies SpeakRequest);
+    });
   return {
+    id: kokoroId("webgpu"),
+    speak,
+    time: async (text, speed) => timingOf(await speak(text, speed)),
     onStatus: (listener) => {
       changed = listener;
     },
-    speak: (text, speed) =>
-      new Promise((resolve, reject) => {
-        const id = next++;
-        waiting.set(id, { resolve, reject });
-        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
-        get().postMessage({ id, text, speed } satisfies SpeakRequest);
-      }),
   };
 }

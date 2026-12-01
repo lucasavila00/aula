@@ -1,0 +1,68 @@
+// The narrator interface: the one shape of every narrator of aula, in the CLI and in the web
+// app. A narrator owns its whole pipeline (text, phonemes, model, pauses, word times), so a
+// narrator of another model can share nothing with Kokoro.
+//
+// Kokoro v1.0 is one narrator with backends: ONNX Runtime on the CPU (the reference), MLX,
+// WebGPU, and the narration API of `aula web`. Only the backend's model call changes: the
+// phonemizer, the batching, the pauses and the word times are this package's.
+
+import type { WordTime } from "./align.ts";
+import { type Infer, type Phonemize, type Speech, speak, type Voice } from "./kokoro.ts";
+import { MODEL, REVISION, VOICE } from "./model.ts";
+
+/** The clock of one text with no audio: the length of its speech, in samples at `sampleRate`,
+ * and each word's time. */
+export interface Timing {
+  samples: number;
+  sampleRate: number;
+  words: WordTime[];
+}
+
+/** Text to speech with word times. */
+export interface Narrator {
+  /** The identity of the voice: the model, its revision, the voice and the backend. It keys
+   * the stored speech. */
+  readonly id: string;
+  /** The audio and the word times of `text` at `speed` (1 is normal). */
+  speak(text: string, speed: number): Promise<Speech>;
+  /** The word times and the length of `text` at `speed`, with no audio. */
+  time(text: string, speed: number): Promise<Timing>;
+  /** Calls `changed` with each step that a person sees: while the narrator gets ready (loading
+   * and starting a model), or while a speech is slow; and with "" when there is none. */
+  onStatus(changed: (status: string) => void): void;
+}
+
+/** The id of Kokoro v1.0 (the pinned revision, the voice) on `backend`. */
+export const kokoroId = (backend: string): string => `${MODEL}@${REVISION}/${VOICE}/${backend}`;
+
+/** The clock of a speech: its length and its words, with no samples. */
+export const timingOf = (speech: Speech): Timing => ({
+  samples: speech.samples.length,
+  sampleRate: speech.sampleRate,
+  words: speech.words,
+});
+
+/** What the shared Kokoro pipeline needs from a backend: the voice, the model call and the
+ * phonemizer. */
+export interface KokoroParts {
+  voice: Voice;
+  infer: Infer;
+  phonemize: Phonemize;
+}
+
+/** Kokoro on `backend`: the shared pipeline around the model call of `load`, which runs on the
+ * first text. A failed load (a download, a runner) leaves nothing, so the next text tries
+ * again. One load runs at a time: the callers narrate one text at a time. */
+export function kokoroNarrator(backend: string, load: () => Promise<KokoroParts>): Narrator {
+  let ready: KokoroParts | null = null;
+  const say = async (text: string, speed: number): Promise<Speech> => {
+    ready ??= await load();
+    return speak(ready.voice, ready.infer, ready.phonemize, text, speed);
+  };
+  return {
+    id: kokoroId(backend),
+    speak: say,
+    time: async (text, speed) => timingOf(await say(text, speed)),
+    onStatus: () => undefined,
+  };
+}
