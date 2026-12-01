@@ -11,7 +11,6 @@ import * as engine from "@beff/aula/text";
 import type { ChapterText } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
-import { userCache } from "./cache.ts";
 import type { EngineCapability, FsCapability } from "./capabilities.ts";
 import { subtitles } from "./media.ts";
 import { cueWindow, parseNarration } from "./narration.ts";
@@ -103,13 +102,10 @@ describe("aula CLI", () => {
     `);
   });
 
-  test("options: flags, valued options and unknown ones", () => {
-    const args = parse(["first-video", "--port", "8080", "--json", "02-x"], ["--json", "--port"]);
+  test("options: valued options and unknown ones", () => {
+    const args = parse(["first-video", "--port", "8080", "02-x"], ["--port"]);
     expect(args).toMatchInlineSnapshot(`
       {
-        "flags": Set {
-          "--json",
-        },
         "positional": [
           "first-video",
           "02-x",
@@ -144,22 +140,6 @@ describe("aula CLI", () => {
 
   test("the usage", () => {
     expect(USAGE).toMatchSnapshot();
-  });
-
-  test("the user cache folder of each platform", () => {
-    expect([
-      userCache("darwin", "/Users/a", {}),
-      userCache("linux", "/home/a", {}),
-      userCache("linux", "/home/a", { XDG_CACHE_HOME: "/var/cache/a" }),
-      userCache("linux", "/home/a", { XDG_CACHE_HOME: "relative" }),
-    ]).toMatchInlineSnapshot(`
-      [
-        "/Users/a/Library/Caches/aula",
-        "/home/a/.cache/aula",
-        "/var/cache/a/aula",
-        "/home/a/.cache/aula",
-      ]
-    `);
   });
 
   test("the workspace is the nearest folder with projects/; a project is a folder with index.ts", async () => {

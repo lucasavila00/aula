@@ -27,14 +27,13 @@ import type {
 import { assemble } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import type { Narration } from "./narration.ts";
-import { LOTTIE_FPS, cueWindow, chapterStart } from "./narration.ts";
-import type { CheckDocument, CheckProject } from "./parsers.ts";
+import { LOTTIE_FPS, cueWindow } from "./narration.ts";
 import type { Diagnostic } from "./problems.ts";
-import { diagnosticJson, error, isError, withSources, wrongArgument } from "./problems.ts";
+import { error, isError, withSources, wrongArgument } from "./problems.ts";
 import { projectFiles } from "./project-zip.ts";
 import type { Workspace, Project } from "./project.ts";
 import { chapterIndex, header } from "./project.ts";
-import { grab, motion, parallel, stillTimes, tile, videoStills } from "./stills.ts";
+import { grab, motion, parallel, stillTimes, tile, videoSeconds } from "./stills.ts";
 import {
   chapterText,
   estimate,
@@ -79,18 +78,9 @@ function printDiagnostics(
   for (const d of diagnostics) capabilities.log.out(capabilities.engine.renderDiagnostic(d));
 }
 
-/** `value` as JSON on one line, with the keys of each object sorted. */
-function sortedJson(value: unknown): string {
-  return JSON.stringify(value, (_key, v: unknown) =>
-    typeof v === "object" && v !== null && !Array.isArray(v)
-      ? Object.fromEntries(Object.entries(v).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
-      : v,
-  );
-}
-
 /** Runs `f` holding the host's heavy lock. */
 async function withHeavy<T>(capabilities: Capabilities<LocksCapability>, f: () => Promise<T>): Promise<T> {
-  const release = await capabilities.locks.heavy({});
+  const release = await capabilities.locks.heavy();
   try {
     return await f();
   } finally {
@@ -115,7 +105,7 @@ async function withWork<T>(
 interface Drawn {
   ok: boolean;
   findings: Diagnostic[];
-  /** When it drew, the chapter times where the video starts and ends. */
+  /** When it drew, the chapter's Lottie frames `[from, to)` that the video shows. */
   window: [number, number] | null;
 }
 
@@ -143,7 +133,7 @@ async function drawChapter(
   if (options === null) return drawn;
   const range: [number, number] =
     options.cue === null ? [0, built.frames] : cueWindow(narration, index, options.cue, built.frames);
-  drawn.window = [range[0] / LOTTIE_FPS, range[1] / LOTTIE_FPS];
+  drawn.window = range;
   await capabilities.fs.mkdir(path.dirname(options.video), { recursive: true });
   await capabilities.render.video(options.lottie, options.video, options.fps, range);
   return drawn;
@@ -152,6 +142,17 @@ async function drawChapter(
 /** One diagnostic as a text, to drop repeats. */
 const key = (d: Diagnostic): string =>
   JSON.stringify([d.severity, d.message, d.location?.file, d.location?.line, d.location?.col]);
+
+/** The line of `check` for one project. */
+interface CheckProject {
+  project: string;
+  errors: number;
+  warnings: number;
+  /** The number of open moves (``show`note` `` with no move function) of the checked chapters. */
+  open: number;
+  /** The length of the estimated narration, in seconds. */
+  narrationSeconds: number;
+}
 
 /** The findings of `check` on one project, its row, the text of each chapter (empty for a
  * chapter that did not load) and the estimated narration. */
@@ -244,21 +245,13 @@ export async function check(
   workspace: Workspace,
   projects: readonly Project[],
   only: readonly string[],
-  json: boolean,
 ): Promise<boolean> {
   const all: Checked[] = [];
   for (const project of projects) {
     const indexes = only.length === 0 ? null : only.map((name) => chapterIndex(project.names, name));
     const checked = await checkProject(capabilities, workspace, project, indexes);
-    if (!json) printChecked(capabilities, checked);
+    printChecked(capabilities, checked);
     all.push(checked);
-  }
-  if (json) {
-    const doc = {
-      diagnostics: all.flatMap((c) => c.findings.map(diagnosticJson)),
-      projects: all.map((c) => c.row),
-    };
-    capabilities.log.out(sortedJson(doc satisfies CheckDocument));
   }
   return all.every((c) => c.row.errors === 0);
 }
@@ -368,15 +361,13 @@ export async function preview(
     const stills = stillTimes(n, all);
     for (const job of jobs) {
       capabilities.log.out(job.video);
-      // A paragraph starts at the first animation at or after its cue.
-      const [offset, stop] = windows.get(job.out) ?? [0, 0];
-      // The next move can be after the video (a paragraph window): then the still is its last frame.
-      const mine = videoStills(
-        stills.filter((still) => still.chapter === job.index && (job.cue === null || still.cue === job.cue)),
-        chapterStart(n, job.index) + offset,
-        stop - offset,
-        PREVIEW_FPS,
-      );
+      // A paragraph starts at the first animation at or after its cue. The next move can be after
+      // the video (a paragraph window): then the still is its last frame.
+      const window = windows.get(job.out) ?? [0, 0];
+      const offset = window[0] / LOTTIE_FPS;
+      const mine = stills
+        .filter((still) => still.chapter === job.index && (job.cue === null || still.cue === job.cue))
+        .map((still) => ({ ...still, seconds: videoSeconds(still.frame, window, PREVIEW_FPS) }));
       const inside = (name: string): string => path.join(job.out, name);
       const frames = await grab(capabilities, job.video, mine, inside("stills"), capabilities.env.parallelism);
       const moves = mine.map((still) => {

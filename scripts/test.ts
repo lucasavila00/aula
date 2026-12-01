@@ -38,7 +38,7 @@ let failed = false;
 for (const suite of suites) {
   console.log(`\n== ${suite.name}: ${suite.command} ${suite.args.join(" ")}`);
   const start = performance.now();
-  const release = suite.heavy === true ? await locks.heavy({}) : null;
+  const release = suite.heavy === true ? await locks.heavy() : null;
   const run = spawnSync(suite.command, suite.args, { cwd: suite.cwd, stdio: "inherit" });
   await release?.();
   const seconds = ((performance.now() - start) / 1000).toFixed(1);

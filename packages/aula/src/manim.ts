@@ -9,13 +9,11 @@ export type {
   Animations,
   AxesMobject,
   AxesOptions,
-  BraceMobject,
   DecimalNumberMobject,
   DecimalNumberOptions,
   IntegerMobject,
   NumberLineMobject,
   NumberLineOptions,
-  PutAtTipOptions,
   Range,
   CircumscribeOptions,
   CircumscribeShape,
@@ -32,6 +30,10 @@ export type {
   StyleOptions,
   TexMatch,
   TexOptions,
+  TextOptions,
+  DashedVMobjectOptions,
+  Weight,
+  Slant,
   TrackerBuilder,
 } from "./engine.ts";
 export {
@@ -138,7 +140,6 @@ export {
   Write,
   settle,
   Axes,
-  Brace,
   Code,
   CubicBezier,
   DecimalNumber,
@@ -278,3 +279,7 @@ export {
 export type { ParsableManimColor } from "./colors.ts";
 export * from "./rates.ts";
 export * from "./utils.ts";
+export * from "./braces.ts";
+export * from "./mobjects.ts";
+export * from "./tables.ts";
+export * from "./text-layouts.ts";

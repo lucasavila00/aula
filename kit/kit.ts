@@ -1,4 +1,5 @@
 // Every kit file, as the namespace `kit` of index.ts.
+export * as aula from "./aula.ts";
 export * from "./balance_sheet.ts";
 export * from "./flows.ts";
 export * from "./glyphs.ts";

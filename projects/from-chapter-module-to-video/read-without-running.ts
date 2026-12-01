@@ -2,7 +2,9 @@ import { m, defineChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { AUDIO, HOST, TEXT, arrow, box, engineBox, label, rowColumn, tag, type Tile } from "./parts.ts";
+import { kit } from "example-kit";
+
+const { AUDIO, HOST, TEXT, arrow, box, engineBox, label, rowColumn, tag } = kit.aula;
 
 const RUN = "packages/aula/src/run.ts";
 const ENGINE = "packages/aula/src/engine.ts";
@@ -14,7 +16,7 @@ const TEXTS = "packages/aula-cli/src/texts.ts";
 const CORE: m.Point = [-1.2, 1.0];
 
 /** One tile of the row column with its word lines and its socket, without its plug. */
-const tileGroup = (t: Tile): m.Mobject =>
+const tileGroup = (t: kit.aula.Tile): m.Mobject =>
   m.VGroup(...[t.body, t.words, t.socket].filter((x): x is m.Mobject => x !== undefined));
 
 /** A tile slides into the engine box and is gone. */

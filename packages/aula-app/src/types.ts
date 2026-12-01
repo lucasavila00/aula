@@ -23,17 +23,14 @@ export interface TimelineChapter {
  * build runs the chapters again and builds again the chapters whose narration or picture
  * differs. A chapter that only grows (more of its cues are narrated) keeps its revision. */
 export interface Changed {
-  type: "changed";
   /** Each chapter's revision, by index (0 is the title card): it grows when the chapter's
    * files change. The player loads again each chapter whose revision is new. */
   revisions: number[];
 }
 
-/** A build's state. Before a build starts, only `building` and `step`. */
+/** A build's state. Before a build starts, only `building`. */
 export interface Progress {
   building: boolean;
-  step: string;
-  published?: number;
   chapters?: TimelineChapter[];
   duration?: number;
   /** The built spans, in video seconds: `[start, end]`. A partial chapter's span ends at its
