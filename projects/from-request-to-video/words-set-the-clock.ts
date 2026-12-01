@@ -1,42 +1,209 @@
-import { defineChapter, say, show } from "@beff/aula";
+import { m, defineChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
+
+import { kit } from "example-kit";
+
+const { CODE, ENGINE, GREY, INK, TEXT, box, label, segment, tick, timeLine } = kit.aula;
+
+/** The time line: its height and its ends. */
+const LINE_Y = -1.0;
+const LINE_X0 = -5.7;
+const LINE_X1 = 4.3;
+/** The green segment of one spoken paragraph: its ends (schematic). */
+const SEG_X0 = -5.0;
+const SEG_X1 = 1.5;
+const SEG_H = 0.3;
+/** The start of each word: the words of the first say, then the words of the second say (schematic). */
+const SAYS: readonly (readonly number[])[] = [
+  [-5.0, -4.4, -3.9, -3.1, -2.5],
+  [-1.6, -1.0, -0.2, 0.5],
+];
+const WORDS = SAYS.flat();
+/** The first tick of the second say. */
+const SECOND = SAYS[1]?.[0] ?? 0;
+/** The end of the words of each say. */
+const SAY_ENDS = [-2.0, 1.2];
+/** The length of the move of each say (schematic). */
+const MOVES = [1.9, 2.3];
+/** The move blocks hang below the line. */
+const BLOCK_Y = LINE_Y - 0.75;
+const BLOCK_H = 0.36;
+/** The say spans above the segment. */
+const SPAN_Y = LINE_Y + 1.0;
+/** The stretch of the segment when the words change. */
+const STRETCH = 1.35;
+const stretched = (x: number): number => SEG_X0 + (x - SEG_X0) * STRETCH;
+/** How far each estimated tick is from its real tick (schematic). */
+const ESTIMATE = [0.12, -0.1, 0.16, -0.14, 0.08, 0.18, -0.12, 0.1, -0.16];
+const EST_Y = LINE_Y + SEG_H + 0.1;
+
+/** The teal paragraph tile: a tile with lines for its words. */
+function paragraphTile(center: m.Point): m.Mobject {
+  const [x, y] = center;
+  const w = 2.4;
+  const frame = m
+    .RoundedRectangle({ width: w, height: 1.0, cornerRadius: 0.08 })
+    .setStroke(TEXT, { width: 2.5 })
+    .setFill(TEXT, { opacity: 0.22 })
+    .moveTo(center);
+  const lines = [0.75, 0.6, 0.45].map((f, i) =>
+    m
+      .Line([x - w / 2 + 0.2, y + 0.25 - i * 0.25], [x - w / 2 + 0.2 + f * w, y + 0.25 - i * 0.25])
+      .setStroke(TEXT, { width: 3 }),
+  );
+  return m.VGroup(frame, ...lines);
+}
+
+/** A teal span above the words of one say, from `x0` to `x1`, with its name. */
+function saySpan(x0: number, x1: number): m.Mobject {
+  const bar = m
+    .RoundedRectangle({ width: x1 - x0, height: 0.18, cornerRadius: 0.05 })
+    .setStroke(TEXT, { width: 2 })
+    .setFill(TEXT, { opacity: 0.35 })
+    .moveTo([(x0 + x1) / 2, SPAN_Y]);
+  const name = label("say", TEXT, 20).nextTo(bar, m.UP, { buff: 0.1 });
+  return m.VGroup(bar, name);
+}
+
+/** An amber move block that hangs from the tick at `x`: a hanger and a block of width `w`. */
+function moveBlock(x: number, w: number): { hanger: m.Mobject; block: m.Mobject } {
+  const hanger = m.Line([x, LINE_Y - 0.06], [x, BLOCK_Y + BLOCK_H / 2]).setStroke(CODE, { width: 2.5 });
+  const block = m
+    .RoundedRectangle({ width: w, height: BLOCK_H, cornerRadius: 0.05 })
+    .setStroke(CODE, { width: 2.5 })
+    .setFill(CODE, { opacity: 0.45 })
+    .moveTo([x + w / 2, BLOCK_Y]);
+  return { hanger, block };
+}
+
+/** The violet playhead at `x`. */
+const playhead = (x: number): m.Mobject =>
+  m.Line([x, LINE_Y - 0.35], [x, LINE_Y + 1.45]).setStroke(ENGINE, { width: 4 });
 
 export default defineChapter({
   heading: "Words set the clock",
   metaphor:
     "the time line: green narration audio with a white tick at the start of each word, and amber move blocks that hang from the ticks of their words.",
-  rows: () => [
-    paragraph`the narration speaks each paragraph and gives every word a start time.`({
-      sources: [
-        "docs/agents/narration.md",
-        "packages/aula-narration/src/kokoro.ts",
-        "packages/aula-narration/src/align.ts",
-      ],
-    }),
-    say`When the text passes, the words become sound. The Kokoro voice speaks the script on the person's computer, one paragraph at a time.`,
-    show`a teal paragraph tile goes into a grey Kokoro box and comes out as a green audio segment on a time line`,
-    say`The voice also gives the length of each sound it speaks. From these lengths, each word gets a start time.`,
-    show`white ticks drop onto the green segment, one at the start of each word`,
-    say`The video From Chapter Module to Video shows how.`,
+  rows: () => {
+    const line = timeLine(LINE_X0, LINE_X1, LINE_Y);
+    const tile = paragraphTile([-4.4, 1.7]);
+    const tileName = label("paragraph", TEXT, 20).nextTo(tile, m.UP, { buff: 0.12 });
+    const kokoro = box("Kokoro", GREY, { width: 2.0, height: 1.3, fill: 0.16 });
+    kokoro.group.moveTo([-0.6, 1.65]);
+    const seg = segment(SEG_X0, SEG_X1, LINE_Y, SEG_H);
+    const ticks = WORDS.map((x) => tick(x, LINE_Y, SEG_H + 0.08));
+    const spans = SAYS.map((words, i) => saySpan(words[0] ?? 0, SAY_ENDS[i] ?? 0));
+    const moves = SAYS.map((words, i) => moveBlock(words[0] ?? 0, MOVES[i] ?? 1));
+    const head = playhead(SAYS[0]?.[0] ?? 0);
+    const estimated = WORDS.map((x, i) =>
+      m
+        .Line([stretched(x) + (ESTIMATE[i] ?? 0), EST_Y], [stretched(x) + (ESTIMATE[i] ?? 0), EST_Y + 0.26])
+        .setStroke(GREY, { width: 2.5 }),
+    );
+    const estName = label("estimated", GREY, 20);
+    const realName = label("real", INK, 20);
 
-    paragraph`the engine starts each move on the first word of the say above it, so the words are the clock.`({
-      sources: ["crates/aula-engine/src/chapter.rs", "docs/agents/chapters.md", "README.md"],
-    }),
-    say`The engine runs the rows in order. At each say, it waits for the first word of that say.`,
-    show`a playhead runs along the time line and stops at the first tick of the second say`,
-    say`Then the move under that say starts. Nobody types a time.`,
-    show`an amber move block hangs from that tick and grows to the right as the playhead runs on`,
-    say`Change the words, and the ticks move. The moves move with them.`,
-    show`the green segment stretches, its ticks spread out, and the amber move blocks slide right with their ticks`,
+    return [
+      paragraph`the narration speaks each paragraph and gives every word a start time.`({
+        sources: [
+          "docs/agents/narration.md",
+          "packages/aula-narration/src/kokoro.ts",
+          "packages/aula-narration/src/align.ts",
+        ],
+      }),
+      say`When the text passes, the words become sound. The Kokoro voice speaks the script on the person's computer, one paragraph at a time.`,
+      show`a teal paragraph tile goes into a grey Kokoro box and comes out as a green audio segment on a time line`(
+        (s) => {
+          s.play(m.FadeIn(tile, { shift: m.DOWN }), m.FadeIn(tileName), { runTime: 0.7 });
+          s.play(m.FadeIn(kokoro.group), m.Create(line), { runTime: 0.8 });
+          s.play(m.FadeOut(tileName), tile.animate.scale(0.35).moveTo(kokoro.frame.getCenter()), { runTime: 1.1 });
+          s.play(m.ReplacementTransform(tile, seg), { runTime: 1.4 });
+        },
+      ),
+      say`The voice also gives the length of each sound it speaks. From these lengths, each word gets a start time.`,
+      show`white ticks drop onto the green segment, one at the start of each word`((s) => {
+        const from = kokoro.frame.bottom();
+        ticks.forEach((t) => t.shift([0, from - 0.1 - t.top()]));
+        s.play(...ticks.map((t) => m.FadeIn(t)), { runTime: 0.5 });
+        s.play(
+          m.LaggedStart(...ticks.map((t) => t.animate.shift([0, LINE_Y + SEG_H + 0.08 - t.top()])), { lagRatio: 0.15 }),
+          {
+            runTime: 2.0,
+          },
+        );
+      }),
+      say`The video From Chapter Module to Video shows how.`,
 
-    paragraph`check, timeline and preview time the video on the estimated clock and the browser on the real one, so the pacing of check is approximate.`(
-      {
-        sources: ["packages/aula-method/SKILL.md", "docs/agents/narration.md"],
-      },
-    ),
-    say`Check, timeline and preview use the estimated word times. The browser and render use the real ones.`,
-    show`a row of grey estimated ticks drops in just above the white ticks, each one near its white tick`,
-    say`So the pacing rules of check are approximate. The person sees real pacing problems when they watch.`,
-  ],
+      paragraph`the engine starts each move on the first word of the say above it, so the words are the clock.`({
+        sources: ["crates/aula-engine/src/chapter.rs", "docs/agents/chapters.md", "README.md"],
+      }),
+      say`The engine runs the rows in order. At each say, it waits for the first word of that say.`,
+      show`teal spans mark the words of each say above the line; a playhead runs along the line, an amber move block grows from the first tick of the first say, and the playhead stops at the first tick of the second say`(
+        (s) => {
+          const first = moves[0];
+          s.play(m.FadeOut(kokoro.group), ...spans.map((sp) => m.FadeIn(sp)), { runTime: 0.7 });
+          s.play(m.FadeIn(head), { runTime: 0.4 });
+          const run = SECOND - (SAYS[0]?.[0] ?? 0);
+          const speed = 1.4;
+          const anims: m.Animation[] = [head.animate({ rateFunc: m.linear, runTime: run / speed }).shift([run, 0])];
+          if (first !== undefined) {
+            anims.push(
+              m.Create(first.hanger, { runTime: 0.3 }),
+              m.GrowFromEdge(first.block, m.LEFT, { runTime: (MOVES[0] ?? 1) / speed, rateFunc: m.linear }),
+            );
+          }
+          s.play(...anims);
+        },
+      ),
+      say`Then the move under that say starts. Nobody types a time.`,
+      show`an amber move block hangs from that tick and grows to the right as the playhead runs on`((s) => {
+        const second = moves[1];
+        if (second === undefined) return;
+        const w = MOVES[1] ?? 1;
+        const speed = 1.1;
+        s.play(m.Create(second.hanger), { runTime: 0.3 });
+        s.play(
+          head.animate({ rateFunc: m.linear }).shift([w, 0]),
+          m.GrowFromEdge(second.block, m.LEFT, { rateFunc: m.linear }),
+          { runTime: w / speed },
+        );
+      }),
+      say`Change the words, and the ticks move. The moves move with them.`,
+      show`the green segment stretches, its ticks spread out, and the amber move blocks slide right with their ticks`(
+        (s) => {
+          s.play(m.FadeOut(head), { runTime: 0.4 });
+          const newSpans = SAYS.map((words, i) => saySpan(stretched(words[0] ?? 0), stretched(SAY_ENDS[i] ?? 0)));
+          s.play(
+            m.Transform(seg, segment(SEG_X0, stretched(SEG_X1), LINE_Y, SEG_H)),
+            ...ticks.map((t, i) => t.animate.shift([stretched(WORDS[i] ?? 0) - (WORDS[i] ?? 0), 0])),
+            ...spans.map((sp, i) => m.Transform(sp, newSpans[i] ?? sp)),
+            ...moves.map((mv, i) => {
+              const x = SAYS[i]?.[0] ?? 0;
+              return m.VGroup(mv.hanger, mv.block).animate.shift([stretched(x) - x, 0]);
+            }),
+            { runTime: 1.8 },
+          );
+        },
+      ),
+
+      paragraph`check, timeline and preview time the video on the estimated clock and the browser on the real one, so the pacing of check is approximate.`(
+        {
+          sources: ["packages/aula-method/SKILL.md", "docs/agents/narration.md"],
+        },
+      ),
+      say`Check, timeline and preview use the estimated word times. The browser and render use the real ones.`,
+      show`a row of grey estimated ticks drops in just above the white ticks, each one near its white tick`((s) => {
+        const end = LINE_X1;
+        estName.moveTo([end + 0.25 + estName.width / 2, EST_Y + 0.13]);
+        realName.moveTo([end + 0.25 + realName.width / 2, LINE_Y + SEG_H / 2]);
+        s.play(m.FadeIn(realName), { runTime: 0.5 });
+        s.play(m.LaggedStart(...estimated.map((t) => m.FadeIn(t, { shift: m.mul(m.DOWN, 0.4) })), { lagRatio: 0.12 }), {
+          runTime: 1.6,
+        });
+        s.play(m.FadeIn(estName), { runTime: 0.5 });
+      }),
+      say`So the pacing rules of check are approximate. The person sees real pacing problems when they watch.`,
+    ];
+  },
 });
