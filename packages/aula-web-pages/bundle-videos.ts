@@ -1,8 +1,8 @@
-// Makes the project zip of each real video of this repository (the default export of
-// projects/index.ts) with `aula bundle`, into public/videos/, with videos/index.json, the list that
+// Makes the project zip of each real video of this repository (each folder of projects/ with
+// index.ts) with `aula bundle`, into public/videos/, with videos/index.json, the list that
 // the page shows (src/videos.ts). Vite copies public/ into the build. `pnpm build` runs it first.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { slugOf } from "@beff/aula/run";
@@ -13,17 +13,20 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const cli = fileURLToPath(new URL("../aula-cli/src/cli.ts", import.meta.url));
 const out = (path: string): string => fileURLToPath(new URL(`public/${path}`, import.meta.url));
 
-/** The titles of the projects of projects/index.ts, in its order. The module is imported at run
- * time, so this package's types do not cover the chapters. */
+/** The titles of the projects of projects/ (each folder with index.ts), in the order of the folder
+ * names. The modules are imported at run time, so this package's types do not cover the chapters. */
 async function titles(): Promise<string[]> {
-  const module: { default?: unknown } = await import(new URL("../../projects/index.ts", import.meta.url).href);
-  const projects = module.default;
-  if (!Array.isArray(projects)) throw new Error("projects/index.ts: the default export must list the projects");
-  return projects.map((project: unknown) => {
+  const found: string[] = [];
+  for (const name of readdirSync(new URL("../../projects/", import.meta.url)).toSorted()) {
+    const file = new URL(`../../projects/${name}/index.ts`, import.meta.url);
+    if (!existsSync(file)) continue;
+    const module: { default?: unknown } = await import(file.href);
+    const project = module.default;
     if (typeof project !== "object" || project === null || !("title" in project) || typeof project.title !== "string")
-      throw new Error("projects/index.ts: each project needs a title");
-    return project.title;
-  });
+      throw new Error(`projects/${name}/index.ts: the default export must be a project with a title`);
+    found.push(project.title);
+  }
+  return found;
 }
 
 const videos = (await titles()).map((title) => ({ slug: slugOf(title), title }));

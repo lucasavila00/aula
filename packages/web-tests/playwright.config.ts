@@ -4,7 +4,7 @@ const node = 8765;
 const pages = 8766;
 
 // The web app in Chromium, in both of its builds:
-// - "node": packages/aula-web-node, served by `aula web` from the repository root, which
+// - "node": packages/aula-web-node, served by `aula web` from the examples workspace (examples/), which
 //   also narrates (POST /speak, Kokoro on the CPU in CI).
 // - "pages": packages/aula-web-pages, the GitHub Pages build, served as static files. CI has no WebGPU, so its tests
 //   choose a narration server in the settings and answer it with a fake narrator.
@@ -32,7 +32,7 @@ export default defineConfig({
   webServer: [
     {
       command: `pnpm aula web --port ${String(node)}`,
-      cwd: "../..",
+      cwd: "../../examples",
       url: `http://127.0.0.1:${String(node)}/`,
       reuseExistingServer: false,
       stdout: "pipe",

@@ -36,11 +36,11 @@ function frames(move: (s: m.Scene) => void, look: () => string) {
       }),
     ],
   });
-  const project = defineProject({ title: "Frames", chapters: [chapter] });
-  const read = readChapter(project, 1, { theme });
+  const project = defineProject({ title: "Frames", theme, chapters: [chapter] });
+  const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
   const metaJson = estimateNarration(project.title, [read.value]);
-  const drawn = renderChapter(project, 1, { theme, metaJson, fps: 4 });
+  const drawn = renderChapter(project, 1, { metaJson, fps: 4 });
   const errors = drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message);
   return { seen, errors };
 }

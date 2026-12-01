@@ -1,7 +1,7 @@
 {
   "name": "aula-videos",
   "private": true,
-  "description": "The real videos of aula: one folder for each project, listed by index.ts. The Pages build ships each of them. The kit is its own package, in ../kit.",
+  "description": "The real videos of aula: each folder with index.ts is one project. The Pages build ships each of them. The kit is its own package, in ../kit.",
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit -p ."

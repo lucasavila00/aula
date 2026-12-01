@@ -1,16 +1,14 @@
 import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
-import { createRequire } from "node:module";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import type { ChapterText } from "@beff/aula/text";
 import type { FsCapability } from "./capabilities.ts";
-import { Parsers } from "./parsers.ts";
-import { findWorkspace, pickProject } from "./project.ts";
+import { findWorkspace, pickProject, projectModules } from "./project.ts";
 import { buildChapter, loadProjects, chapterText } from "./runner.ts";
 import { chapterMeta } from "@beff/aula/run";
 
@@ -38,12 +36,10 @@ function narrate(text: ChapterText) {
 // The two-columns example chapter runs in Node on the WebAssembly engine, as `aula web` builds it.
 test("the two-columns chapter compiles to Lottie against a fake narration", async () => {
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
-  const workspace = await findWorkspace(capabilities, ROOT);
-  // The workspace's theme module, found as cli.ts finds it: the CLI imports no userspace package.
-  const themeFile = createRequire(path.join(ROOT, "package.json")).resolve(workspace.theme);
-  const { theme } = Parsers.ThemeModule.parse(await import(pathToFileURL(themeFile).href));
-  const runner = { ...workspace, theme };
-  const project = pickProject(await loadProjects(runner), "two-columns");
+  // The examples are a workspace of their own.
+  const runner = findWorkspace(capabilities, path.join(ROOT, "examples"));
+  const modules = await projectModules(capabilities, runner);
+  const project = pickProject(await loadProjects(runner, modules), "two-columns");
 
   const text = await chapterText(capabilities, runner, project, 1);
   expect(text.diagnostics).toEqual([]);
@@ -62,7 +58,7 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
         "hint": "shorten the plays before this say, or split the say at the word where its move starts",
         "location": {
           "col": 29,
-          "file": "examples/two-columns/a-bank-in-two-columns.ts",
+          "file": "projects/two-columns/a-bank-in-two-columns.ts",
           "line": 21,
         },
         "message": "the move of this say starts 1.0s after its first word",
@@ -71,7 +67,7 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
             "label": "late play",
             "location": {
               "col": 7,
-              "file": "examples/two-columns/a-bank-in-two-columns.ts",
+              "file": "projects/two-columns/a-bank-in-two-columns.ts",
               "line": 24,
             },
           },
