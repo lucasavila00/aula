@@ -4,7 +4,9 @@
 // WebGPU.
 //
 // It starts when the page asks for the first speech. It downloads the pinned model from Hugging
-// Face (21 MB) and dizione's phonemizer tables from the site (2.5 MB), and posts each step (@beff/aula-narration's steps.ts) as a status: the bytes of the
+// Face (21 MB) and dizione's phonemizer tables from the site (2.5 MB), and at the same time ONNX
+// Runtime's WebAssembly file from the site (15 MB, about 4 MB with gzip). It posts each step
+// (@beff/aula-narration's steps.ts) as a status: the bytes of the
 // download, then each part of the start.
 
 import * as ort from "onnxruntime-web/wasm";
@@ -14,6 +16,7 @@ import tables from "dizione/phonemizer.gguf?url";
 import type { DownloadProgress, TinyVocaParts, TinyVocaVoice } from "@beff/aula-narration";
 import { PHONEMIZER_BYTES, phonemizerOf } from "dizione";
 
+import { ORT_WASM_BYTES } from "./ort-wasm.ts";
 import { errorMessage, type SpeakRequest, type WorkerMessage } from "./protocol.ts";
 import { wasmInfer } from "./tiny-voca-wasm.ts";
 
@@ -58,13 +61,16 @@ async function load(): Promise<TinyVocaParts> {
   const { downloadProgress, startStep, TINY_VOCA_FILES, tinyVocaUrl } = await narration;
   const progress = downloadProgress(status);
   const { model: file } = TINY_VOCA_FILES;
-  const [model, phonemizer] = await Promise.all([
+  // ONNX Runtime's WebAssembly file downloads at the same time as the model and the tables, and
+  // the session takes its bytes: it does not download it again after them.
+  const [model, phonemizer, binary] = await Promise.all([
     download(tinyVocaUrl(file), file.bytes, progress),
     download(tables, PHONEMIZER_BYTES, progress),
+    download(wasm, ORT_WASM_BYTES, progress),
   ]);
-  // ONNX Runtime downloads and compiles its WebAssembly module with the first session.
+  // ONNX Runtime compiles its WebAssembly module with the first session.
   status(startStep(1, 2, "ONNX Runtime and the model"));
-  ort.env.wasm.wasmPaths = { wasm };
+  ort.env.wasm.wasmBinary = binary;
   // More threads need a cross-origin isolated page (SharedArrayBuffer).
   const infer = await wasmInfer(new Uint8Array(model), self.crossOriginIsolated ? 4 : 1);
   const phonemize = await phonemizerOf(phonemizer);
