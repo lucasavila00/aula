@@ -1,10 +1,10 @@
-//! The text rules: script, check, timeline and the narration estimate.
+//! The text rules: script, check, timeline, the narration of a chapter and its estimate.
 
 use aula_project::narration;
 use aula_project::storyboard;
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic};
-use crate::bindings::exports::aula::engine::engine::{CueKind, Narration, ScriptCue};
+use crate::bindings::exports::aula::engine::engine::{CueKind, Narration, ScriptCue, SpokenCue};
 use crate::convert::{chapter_text, diagnostic, narration_record};
 use crate::err;
 
@@ -19,48 +19,80 @@ pub(crate) fn script_markdown(title: String, t: Vec<ChapterText>) -> String {
     parts.join("\n")
 }
 
-/// The narration script: the title, then each chapter's heading and paragraphs.
-pub(crate) fn narration_script(title: String, t: Vec<ChapterText>) -> Vec<ScriptCue> {
+/// The engine form of a script cue.
+fn line(c: ScriptCue) -> narration::Line {
+    narration::Line {
+        text: c.text,
+        kind: match c.kind {
+            CueKind::Title => narration::Kind::Title,
+            CueKind::Heading => narration::Kind::Heading,
+            CueKind::Paragraph => narration::Kind::Paragraph,
+        },
+        place: c.place,
+        lead_in: c.lead_in,
+        pause: c.pause,
+        speed: c.speed,
+    }
+}
+
+/// The narration script: for each chapter, its cues.
+pub(crate) fn narration_script(title: String, t: Vec<ChapterText>) -> Vec<Vec<ScriptCue>> {
     narration::script(&title, &texts(t))
         .into_iter()
-        .map(|line| ScriptCue {
-            text: line.text,
-            kind: match line.kind {
-                narration::Kind::Title => CueKind::Title,
-                narration::Kind::Heading => CueKind::Heading,
-                narration::Kind::Paragraph => CueKind::Paragraph,
-            },
-            place: line.place,
-            lead_in: line.lead_in,
-            pause: line.pause,
+        .map(|chapter| {
+            chapter
+                .into_iter()
+                .map(|line| ScriptCue {
+                    text: line.text,
+                    kind: match line.kind {
+                        narration::Kind::Title => CueKind::Title,
+                        narration::Kind::Heading => CueKind::Heading,
+                        narration::Kind::Paragraph => CueKind::Paragraph,
+                    },
+                    place: line.place,
+                    lead_in: line.lead_in,
+                    pause: line.pause,
+                    speed: line.speed,
+                })
+                .collect()
         })
         .collect()
 }
 
-pub(crate) fn check(t: Vec<ChapterText>, n: Narration) -> Vec<Diagnostic> {
-    let n = crate::convert::narration(n);
-    storyboard::check(&texts(t), &n).iter().map(diagnostic).collect()
-}
-
-pub(crate) fn timeline(
-    n: Narration,
-    index: u32,
-    t: ChapterText,
-) -> Result<Vec<String>, Diagnostic> {
-    let n = crate::convert::narration(n);
-    let index = index as usize;
-    if index == 0 || index >= n.chapters.len() {
-        return Err(err(
-            format!(
-                "the narration is older than the text: it has chapters 1 to {}, and there is no chapter {index}",
-                n.chapters.len().saturating_sub(1)
-            ),
-            Some("narrate the current text: run the command again"),
-        ));
+/// The narration of a chapter from its script cues and the speech of its first cues.
+pub(crate) fn chapter_narration(
+    cues: Vec<ScriptCue>,
+    spoken: Vec<SpokenCue>,
+    sample_rate: f64,
+) -> Result<Narration, Diagnostic> {
+    if spoken.len() > cues.len() {
+        return Err(err(format!("{} speeches for {} cues", spoken.len(), cues.len()), None));
     }
-    Ok(storyboard::timeline(&n, index, &chapter_text(t)))
+    let lines: Vec<narration::Line> = cues.into_iter().map(line).collect();
+    let spoken: Vec<narration::Spoken> = spoken
+        .into_iter()
+        .map(|s| narration::Spoken {
+            samples: s.samples.into(),
+            words: s
+                .words
+                .into_iter()
+                .map(|w| narration::SpokenWord { text: w.text, char: w.char as usize, start: w.start })
+                .collect(),
+        })
+        .collect();
+    Ok(narration_record(narration::narration(&lines, &spoken, sample_rate)))
 }
 
-pub(crate) fn estimate_narration(title: String, t: Vec<ChapterText>) -> Narration {
-    narration_record(narration::estimate(&narration::script(&title, &texts(t))))
+pub(crate) fn check(t: ChapterText, n: Narration) -> Vec<Diagnostic> {
+    let n = crate::convert::narration(n);
+    storyboard::check(&chapter_text(t), &n).iter().map(diagnostic).collect()
+}
+
+pub(crate) fn timeline(n: Narration, t: ChapterText) -> Vec<String> {
+    storyboard::timeline(&crate::convert::narration(n), &chapter_text(t))
+}
+
+pub(crate) fn estimate_narration(cues: Vec<ScriptCue>) -> Narration {
+    let lines: Vec<narration::Line> = cues.into_iter().map(line).collect();
+    narration_record(narration::estimate(&lines))
 }
