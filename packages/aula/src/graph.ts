@@ -481,9 +481,9 @@ function layoutOf(vs: readonly Vertex[], es: readonly Edge[], o: LayoutOptions):
  * tip on each edge). An updater keeps the edges on their vertices. */
 export class GraphMobject extends Mobject {
   /** The vertices by name (Manim `vertices`). */
-  readonly vertices = new Map<Vertex, Mobject>();
+  readonly vertices: Map<Vertex, Mobject> = new Map();
   /** The edges by `"u,v"` (Manim `edges`). */
-  readonly edges = new Map<string, Mobject>();
+  readonly edges: Map<string, Mobject> = new Map();
   readonly #ends = new Map<string, Edge>();
   readonly #edgeConfig = new Map<string, EdgeConfig>();
   #defaultVertexConfig: VertexConfig = {};
