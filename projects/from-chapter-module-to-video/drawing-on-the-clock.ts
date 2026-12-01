@@ -217,11 +217,11 @@ export default defineChapter({
         (s) => {
           // The move in seconds: its two parts still split its length equally.
           const end = SAYS[1].x0 - BAR_GAP + LONGER;
-          const mid = (SAYS[0].x0 + end - BAR_GAP) / 2;
+          const split = (SAYS[0].x0 + end - BAR_GAP) / 2;
           s.play(
             m.FadeOut(holds[0]),
-            m.Transform(parts[0], playBar(SAYS[0].x0, mid)),
-            m.Transform(parts[1], playBar(mid + BAR_GAP, end)),
+            m.Transform(parts[0], playBar(SAYS[0].x0, split)),
+            m.Transform(parts[1], playBar(split + BAR_GAP, end)),
           );
           const later = [audio[1], ...ticks.slice(SAYS[0].words.length), plug1, last, holds[1], checkName].filter(
             (x): x is m.Mobject => x !== undefined,
