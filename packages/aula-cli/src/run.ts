@@ -30,7 +30,7 @@ projects/. <project> is the slug of a project's title, such as first-video.
 and the slug of its heading), or title (the title card). Each chapter module holds its script, storyboard notes
 and animations; messages name its lines (file:line:col).
 
-aula check [<project> [<chapter> ...]] [--json]
+aula check [<project> [<chapter> ...]]
                                           every check that draws no frames; with no
                                           project, on every project of the workspace
 aula preview <project> <folder> [<chapter>[:<line>] ...]
@@ -52,7 +52,6 @@ Errors make the exit code 1. Warnings do not change it.`;
 /** The parsed command line after the command. */
 export interface Args {
   positional: string[];
-  flags: Set<string>;
   values: Map<string, number>;
 }
 
@@ -63,7 +62,7 @@ const VALUED: Readonly<Record<string, string>> = {
 
 /** Parses the arguments after the command; `allowed` are its options. */
 export function parse(argv: readonly string[], allowed: readonly string[]): Args {
-  const args: Args = { positional: [], flags: new Set(), values: new Map() };
+  const args: Args = { positional: [], values: new Map() };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i] ?? "";
     const what = VALUED[arg];
@@ -74,9 +73,7 @@ export function parse(argv: readonly string[], allowed: readonly string[]): Args
       if (!/^[0-9]+$/.test(value)) throw wrongArgument(`${arg} ${value} is not a number`);
       args.values.set(arg, Number(value));
     } else if (arg.startsWith("--")) {
-      if (!allowed.includes(arg))
-        throw wrongArgument(`unknown option ${arg}`, "run `aula help` for the options of each command");
-      args.flags.add(arg);
+      throw wrongArgument(`unknown option ${arg}`, "run `aula help` for the options of each command");
     } else {
       args.positional.push(arg);
     }
@@ -85,7 +82,6 @@ export function parse(argv: readonly string[], allowed: readonly string[]): Args
 }
 
 const OPTIONS: Readonly<Record<string, readonly string[]>> = {
-  check: ["--json"],
   web: ["--port"],
 };
 
@@ -128,7 +124,7 @@ export async function run(
       const [name, ...only] = args.positional;
       const all = await capabilities.runner.projects();
       const projects = name === undefined ? all : [pickProject(all, name)];
-      return commands.check(capabilities, workspace, projects, only, args.flags.has("--json"));
+      return commands.check(capabilities, workspace, projects, only);
     }
     case "preview": {
       const [r, [folder = "", ...only]] = await projectOf(1, Infinity);

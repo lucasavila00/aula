@@ -29,9 +29,8 @@ import { assemble } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import type { Narration } from "./narration.ts";
 import { cueWindow } from "./narration.ts";
-import type { CheckDocument, CheckProject } from "./parsers.ts";
 import type { Diagnostic } from "./problems.ts";
-import { diagnosticJson, error, isError, withSources, wrongArgument } from "./problems.ts";
+import { error, isError, withSources, wrongArgument } from "./problems.ts";
 import { Progress } from "./progress.ts";
 import { projectFiles } from "./project-zip.ts";
 import type { Workspace, Project } from "./project.ts";
@@ -65,7 +64,7 @@ type Draw =
   | RunnerCapability
   | SpawnCapability;
 
-/** The text of diagnostics: each one rendered, as the Rust tools printed them. */
+/** The text of diagnostics: each one in the engine's one text form. */
 export function problemsText(capabilities: Capabilities<EngineCapability>, diagnostics: readonly Diagnostic[]): string {
   return diagnostics
     .map((d) => capabilities.engine.renderDiagnostic(d))
@@ -81,18 +80,9 @@ function printDiagnostics(
   for (const d of diagnostics) capabilities.log.out(capabilities.engine.renderDiagnostic(d));
 }
 
-/** `value` as JSON on one line, with the keys of each object sorted. */
-function sortedJson(value: unknown): string {
-  return JSON.stringify(value, (_key, v: unknown) =>
-    typeof v === "object" && v !== null && !Array.isArray(v)
-      ? Object.fromEntries(Object.entries(v).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
-      : v,
-  );
-}
-
 /** Runs `f` holding the host's heavy lock. */
 async function withHeavy<T>(capabilities: Capabilities<LocksCapability>, f: () => Promise<T>): Promise<T> {
-  const release = await capabilities.locks.heavy({});
+  const release = await capabilities.locks.heavy();
   try {
     return await f();
   } finally {
@@ -153,6 +143,17 @@ async function drawChapter(
 /** One diagnostic as a text, to drop repeats. */
 const key = (d: Diagnostic): string =>
   JSON.stringify([d.severity, d.message, d.location?.file, d.location?.line, d.location?.col]);
+
+/** The line of `check` for one project. */
+interface CheckProject {
+  project: string;
+  errors: number;
+  warnings: number;
+  /** The number of open moves (``show`note` `` with no move function) of the checked chapters. */
+  open: number;
+  /** The length of the estimated narration, in seconds. */
+  narrationSeconds: number;
+}
 
 /** The findings of `check` on one project, its row, the text of each chapter (empty for a
  * chapter that did not load) and the estimated narration. */
@@ -245,21 +246,13 @@ export async function check(
   workspace: Workspace,
   projects: readonly Project[],
   only: readonly string[],
-  json: boolean,
 ): Promise<boolean> {
   const all: Checked[] = [];
   for (const project of projects) {
     const indexes = only.length === 0 ? null : only.map((name) => chapterIndex(project.names, name));
     const checked = await checkProject(capabilities, workspace, project, indexes);
-    if (!json) printChecked(capabilities, checked);
+    printChecked(capabilities, checked);
     all.push(checked);
-  }
-  if (json) {
-    const doc = {
-      diagnostics: all.flatMap((c) => c.findings.map(diagnosticJson)),
-      projects: all.map((c) => c.row),
-    };
-    capabilities.log.out(sortedJson(doc satisfies CheckDocument));
   }
   return all.every((c) => c.row.errors === 0);
 }

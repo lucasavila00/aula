@@ -29,11 +29,3 @@ export interface SpeakAnswer {
 export interface Folders {
   folders: string[];
 }
-
-/** An event of `GET /changes` (server-sent events, one JSON object per event): files of the
- * workspace that the page read have changed. `paths` are from the workspace root, or null when
- * the system did not name them (any file may have changed). */
-export interface ChangeEvent {
-  type: "changed";
-  paths: string[] | null;
-}

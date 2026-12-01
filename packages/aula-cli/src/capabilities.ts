@@ -1,6 +1,6 @@
 // The DIY capabilities of the aula tools: every effect (files, time, child processes, the
-// renderer, the locks, the engine) is a service that `cli.ts` provides once
-// (src/providers.ts) and tests replace with plain fakes.
+// renderer, the locks, the engine) is a service that `cli.ts` provides once and tests replace
+// with plain fakes.
 
 import type { Capability } from "@beff/diy";
 import type { spawn } from "node:child_process";
@@ -28,9 +28,8 @@ interface ClockLike {
 }
 export type ClockCapability = Capability<"clock", ClockLike>;
 
-/** Watches the files of `folder` (`node:fs` `watch`): calls `changed` with the absolute path of
- * each changed file, or null when the system does not name it. */
-type WatchLike = (folder: string, changed: (file: string | null) => void) => { close(): void };
+/** Watches the files of `folder` (`node:fs` `watch`): calls `changed` each time a file changes. */
+type WatchLike = (folder: string, changed: () => void) => { close(): void };
 export type WatchCapability = Capability<"watch", WatchLike>;
 
 /** Child processes: `node:child_process` `spawn`. */
@@ -41,7 +40,7 @@ export type Release = () => Promise<void>;
 
 /** The process locks: the host-wide heavy lock (waits; shared inside the process). */
 export interface LocksLike {
-  heavy(options: { onWait?: () => void }): Promise<Release>;
+  heavy(): Promise<Release>;
 }
 export type LocksCapability = Capability<"locks", LocksLike>;
 
@@ -55,12 +54,12 @@ export interface RenderLike {
 export type RenderCapability = Capability<"render", RenderLike>;
 
 /** A runner result: `ok` is false when errors stopped the chapter. */
-interface RunResult {
+export interface RunResult {
   ok: boolean;
   diagnostics: Diagnostic[];
 }
 
-/** The chapter runner of the workspace (node-engine's runner, bound to the workspace root in cli.ts):
+/** The chapter runner of the workspace (src/runner.ts, bound to the workspace root in cli.ts):
  * reads a chapter or draws it. */
 export interface RunnerLike {
   /** The workspace's projects: its project modules, imported once. Throws Problems. */
@@ -81,10 +80,8 @@ interface EngineLike {
   scriptMarkdown(title: string, texts: readonly ChapterText[]): string;
   /** The narration script that `aula render` and the web app speak. */
   narrationScript(title: string, texts: readonly ChapterText[]): ScriptCue[];
-  storyboardView(header: string, texts: readonly ChapterText[]): string;
   /** The engine's rules on the texts against a narration (JSON text). */
   check(texts: readonly ChapterText[], narrationJson: string): Diagnostic[];
-  narrationLength(seconds: number): string;
   timeline(narrationJson: string, index: number, text: ChapterText): string[];
   /** The narration estimated from the texts (JSON text, `"estimated": true`). */
   estimateNarration(title: string, texts: readonly ChapterText[]): string;
