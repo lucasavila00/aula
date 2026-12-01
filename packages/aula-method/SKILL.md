@@ -39,7 +39,8 @@ The roles are a default. The coordinator can also take the writer and animator r
 | `aula timeline <project> [<chapter> ...]` | The storyboard header, then each chapter file and metaphor, each paragraph with its notes, and each `say` and move, with its line, its second and its note. |
 | `aula preview <project> <folder> [<chapter>[:<line>] ...]` | It runs `check` first and prints its findings. Then PNG pictures from the Lottie file: for each chapter a folder with `moves.md`, one still for each move (its end state, just before the next move), one frame each 0.5 seconds and contact sheets. `<chapter>:<line>` draws only the paragraph that holds that line. |
 | `aula web [<parent>]` | A local page that plays the video of each project folder in `<parent>` (default: the current folder) in a browser, with its narration. It builds a chapter again when its files change. A move with no animation holds its picture. The person watches the video here. |
-| `aula bundle <project> <file.zip>` | The project zip: the source files that the video uses, its kit and its assets. The page of `aula web` or of the Pages site plays it when the person drops it. Use it to send or host the video. |
+| `aula export <project> <file.mp4>` | The video as one MP4 file (H.264 and AAC, 1280 × 720, 30 fps) that plays everywhere. It runs `check` first and stops on an error or an open move, then narrates the video. It needs `ffmpeg` on the `PATH`. Use it to send the video. |
+| `aula bundle <project> <file.zip>` | The project zip: the source files that the video uses, its kit and its assets. The page of `aula web` or of the Pages site plays it when the person drops it. Use it to send a video that the receiver can edit, or to host it. |
 
 Run the commands as `pnpm aula <command>` (or with the package runner of the repository), in the folder of `package.json`. Do not write wait loops around them: they wait for their locks.
 
@@ -124,7 +125,7 @@ The animator fixes only the polish findings that it gets: small, local defects, 
 
 **Role**: coordinator. Run `aula web <parent>` and give its address to the person. The person watches the video in `aula web`, and approves it or asks for changes. A change starts a rewrite (refer to [Rewrites](#rewrites)). The project skill can give a different watch gate. With no person and no gate, the video is done when step 8 is done.
 
-**Share, only when the person asks**: run `aula bundle <project> <file.zip>` and give the zip to the person. Other people drop it on https://lucasavila00.github.io/aula/. For a link, host the zip where CORS is allowed (GitHub Pages or a raw GitHub URL) and give `https://lucasavila00.github.io/aula/?src=<URL of the zip>`.
+**Share, only when the person asks**: run `aula export <project> <file.mp4>` and give the MP4 file to the person. It plays in browsers, chat apps and video players. When the receiver must edit the video, run `aula bundle <project> <file.zip>` and give the zip to the person. Other people drop it on https://lucasavila00.github.io/aula/. For a link, host the zip where CORS is allowed (GitHub Pages or a raw GitHub URL) and give `https://lucasavila00.github.io/aula/?src=<URL of the zip>`.
 
 ## Briefs
 

@@ -8,10 +8,11 @@ import type { ProjectDefinition } from "@beff/aula";
 import type {
   EnvCapability,
   FsCapability,
+  NarratorCapability,
   LocksCapability,
   LogCapability,
-  NarratorCapability,
   RenderCapability,
+  SpawnCapability,
 } from "./capabilities.ts";
 import * as commands from "./commands.ts";
 import { wrongArgument } from "./problems.ts";
@@ -30,6 +31,8 @@ aula check <folder> [<chapter> ...]
 aula preview <folder> <out> [<chapter>[:<line>] ...]
                                           PNG pictures for review: per chapter, stills,
                                           motion stills, contact sheets and moves.md
+aula export <folder> <file.mp4>      the video to send: narrated in this run, H.264 and
+                                          AAC at 1280x720 and 30 fps; needs ffmpeg
 aula web [<folder>] [--port N]        the web app for each subfolder with index.ts, and the
                                           folder itself if it has one (default: the current
                                           folder); also the narration API (POST /speak)
@@ -86,6 +89,7 @@ export const isHelp = (command: string | undefined): boolean =>
 const ARITY: Readonly<Record<string, readonly [number, number]>> = {
   check: [0, Infinity],
   preview: [1, Infinity],
+  export: [1, 1],
   bundle: [1, 1],
   script: [0, 0],
   timeline: [0, Infinity],
@@ -108,7 +112,13 @@ export function folderArgs(cwd: string, command: string, args: Args): { folder: 
  * working directory of the command line: paths are relative to it. */
 export async function run(
   capabilities: Capabilities<
-    EnvCapability | FsCapability | LocksCapability | LogCapability | NarratorCapability | RenderCapability
+    | EnvCapability
+    | FsCapability
+    | NarratorCapability
+    | LocksCapability
+    | LogCapability
+    | RenderCapability
+    | SpawnCapability
   >,
   cwd: string,
   command: string,
@@ -121,6 +131,8 @@ export async function run(
       return commands.check(capabilities, cwd, project, rest);
     case "preview":
       return commands.preview(capabilities, cwd, project, path.resolve(cwd, first), more);
+    case "export":
+      return commands.exportVideo(capabilities, cwd, project, path.resolve(cwd, first));
     case "bundle":
       return commands.bundle(capabilities, project, path.resolve(cwd, first));
     case "script":

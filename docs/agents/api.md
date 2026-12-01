@@ -464,7 +464,7 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **`Group`** is a `VGroup`, and `VDict` gives `vdict[key]` as `get(key)` and `set(key, value)`.
 - **`Rectangle`'s colour** is the `color` option. In Manim, `color` is also its first positional argument.
 - **Text** uses the house font, Nunito Sans. `Code` uses JetBrains Mono. It has no `code_file` (read the file in the chapter), and `formatterStyle` has two of bat's themes, not the Pygments styles. `MathTex` and `Tex` use MathJax and its TeX font. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
-- **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the engine with the `theme` of the project. Refer to [Kits](./kits.md#themes).
+- **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the card of the standard library, `std.card`, with the `theme` of the project. A project can give its own card. Refer to [Kits](./kits.md#replace-the-card).
 - **`ImplicitFunction`** looks for the curve on a grid of `2 ** minDepth` cells on each side (at most `maxQuads` cells). Manim makes the grid finer near the curve.
 - **`Vector.coordinateLabel`** gives a `MathTex` matrix, not a `Matrix`.
 - **`Arc.getArcCenter`** prints no warning when it gives the origin.

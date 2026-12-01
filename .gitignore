@@ -15,3 +15,4 @@ dist/
 # Playwright results of the web tests.
 packages/web-tests/test-results/
 packages/web-tests/playwright-report/
+/spikes
