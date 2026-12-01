@@ -1,5 +1,5 @@
-// `pnpm test`: the Rust tests, Vitest, then the narration's reproducibility test, with one
-// summary.
+// `pnpm test`: the Rust tests, Vitest, then the narration tests (reproducibility, and the same
+// word times on each backend of a narrator), with one summary.
 // Agents and CI run this same command. Every suite runs, also after a failure.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { createLocks } from "../aula-cli-src/src/locks.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
-// The reproducibility test runs Kokoro: a heavy job, so it holds the host's heavy lock.
+// The narration tests run the models: a heavy job, so they hold the host's heavy lock.
 const locks = createLocks(
   {
     clock: { now: () => performance.now(), timeout: (seconds: number) => AbortSignal.timeout(seconds * 1000) },
@@ -20,14 +20,19 @@ const locks = createLocks(
   },
   path.join(os.homedir(), ".cache/aula/heavy.lock"),
 );
-const REPRODUCIBILITY = "packages/aula-cli-src/src/reproducibility.test.ts";
+const NARRATION = ["packages/aula-cli-src/src/reproducibility.test.ts", "packages/dev-scripts/same-times.test.ts"];
 const suites: { name: string; command: string; args: string[]; cwd: string; heavy?: boolean }[] = [
   { name: "Rust", command: "cargo", args: ["test", "--workspace", "--locked"], cwd: root },
-  { name: "Vitest", command: "pnpm", args: ["exec", "vitest", "run", "--exclude", REPRODUCIBILITY], cwd: root },
   {
-    name: "Vitest (narration reproducibility)",
+    name: "Vitest",
     command: "pnpm",
-    args: ["exec", "vitest", "run", REPRODUCIBILITY],
+    args: ["exec", "vitest", "run", ...NARRATION.flatMap((file) => ["--exclude", file])],
+    cwd: root,
+  },
+  {
+    name: "Vitest (narration)",
+    command: "pnpm",
+    args: ["exec", "vitest", "run", ...NARRATION],
     cwd: root,
     heavy: true,
   },

@@ -1,7 +1,7 @@
 import type { Narrator } from "@beff/aula-narration";
 import { describe, expect, test } from "vitest";
 
-import { NOT_REFERENCE, type NarratorPanel, narratorChoice } from "./choice.ts";
+import { type NarratorPanel, narratorChoice } from "./choice.ts";
 import type { NarratorOption } from "./options.ts";
 
 /** The browser of the tests: the options do not use it. */
@@ -15,7 +15,7 @@ const NO_TIMER = { after: () => quiet };
 
 /** A narrator option that runs when `runs`, with a narrator that speaks silence. `made` counts
  * the narrators that it makes; `status` sends a step. */
-function option(key: string, runs: boolean, reference = false) {
+function option(key: string, runs: boolean) {
   const counts = { made: 0 };
   let status: (step: string) => void = quiet;
   const narrator: Narrator = {
@@ -30,7 +30,6 @@ function option(key: string, runs: boolean, reference = false) {
     key,
     label: `The ${key}`,
     size: `${key} needs 1 MB`,
-    reference,
     available: () => Promise.resolve(runs ? null : "needs a thing"),
     make: () => {
       counts.made++;
@@ -85,7 +84,7 @@ describe("the narrator setting", () => {
         { key: "first", label: "The first", state: "first needs 1 MB", chosen: true },
         { key: "second", label: "The second", state: "second needs 1 MB", chosen: false },
       ],
-      note: NOT_REFERENCE,
+      note: "",
     });
     expect(kept.value).toBeNull();
     // A narrator that the person does not choose is not made.
@@ -94,7 +93,7 @@ describe("the narrator setting", () => {
 
   test("a choice is kept, and a kept choice is the narrator of the next visit", async () => {
     const first = option("first", true);
-    const second = option("second", true, true);
+    const second = option("second", true);
     const { kept, store } = memory();
     const choice = narratorChoice([first.option, second.option], ENV, store, NO_TIMER);
     expect(await choice.choose("second")).toBe(true);
@@ -102,11 +101,7 @@ describe("the narrator setting", () => {
     expect(kept.value).toBe("second");
     expect((await choice.current()).id).toBe("second-voice");
     const next = narratorChoice([first.option, second.option], ENV, store, NO_TIMER);
-    const panel = watch(next);
     expect((await next.current()).id).toBe("second-voice");
-    await settle();
-    // The reference narrator of `aula check`: no note.
-    expect(panel().note).toBe("");
   });
 
   test("a kept choice that does not run here gives the default; a narrator that does not run cannot be chosen", async () => {
