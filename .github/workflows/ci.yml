@@ -46,10 +46,10 @@ jobs:
           pnpm lint
           pnpm diy:check
           pnpm knip
-      # cargo test, Vitest, then the narration's reproducibility test: the command agents run.
       # The export test runs ffmpeg and ffprobe, as `aula export` does.
       - name: Install ffmpeg
         run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg
+      # cargo test, Vitest, then the narration's reproducibility test: the command agents run.
       - run: pnpm test
       # Every chapter of every project and example runs, with every check and no frames.
       - run: for folder in projects/*/ examples/*/; do [ ! -f "$folder/index.ts" ] || pnpm aula check "$folder"; done
