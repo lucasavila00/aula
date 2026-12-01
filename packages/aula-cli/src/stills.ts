@@ -113,18 +113,6 @@ export function videoSeconds(frame: number, [from, to]: readonly [number, number
   return Math.min(Math.max(Math.floor((frame - from) / step), 0), last) / fps;
 }
 
-// Empties `folder` (creating it) of the files that `keep` does not keep.
-async function clear(
-  capabilities: Capabilities<FsCapability>,
-  folder: string,
-  keep: (name: string) => boolean = () => false,
-): Promise<void> {
-  await capabilities.fs.mkdir(folder, { recursive: true });
-  for (const entry of await capabilities.fs.readdir(folder, { withFileTypes: true })) {
-    if (entry.isFile() && !keep(entry.name)) await capabilities.fs.rm(path.join(folder, entry.name));
-  }
-}
-
 /** The PNG files of `folder`, sorted. */
 async function pngs(capabilities: Capabilities<FsCapability>, folder: string): Promise<string[]> {
   if (!exists(capabilities, folder)) return [];
@@ -149,8 +137,7 @@ export async function parallel<T, R>(
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
 }
 
-/** Saves one still per `{name, seconds}` of `video` into `folder` (emptied first), `limit` at a
- * time. Returns the still paths. */
+/** Saves one still per `{name, seconds}` of `video` into `folder`, `limit` at a time. Returns the still paths. */
 export async function grab(
   capabilities: Capabilities<FsCapability | SpawnCapability>,
   video: string,
@@ -158,7 +145,7 @@ export async function grab(
   folder: string,
   limit: number,
 ): Promise<string[]> {
-  await clear(capabilities, folder);
+  await capabilities.fs.mkdir(folder, { recursive: true });
   await parallel(times, limit, async ({ name, seconds }) => {
     const png = path.join(folder, `${name}.png`);
     await ffmpeg(capabilities, ["-ss", Math.max(seconds, 0).toFixed(3), "-i", video, "-frames:v", "1", png]);
@@ -170,8 +157,8 @@ export async function grab(
   return pngs(capabilities, folder);
 }
 
-/** Writes `sheet-NN.jpg` files that tile `frames` `cols`×`rows` with their names into `folder`
- * (old sheets removed); returns their paths. */
+/** Writes `sheet-NN.jpg` files that tile `frames` `cols`×`rows` with their names into `folder`;
+ * returns their paths. */
 export async function tile(
   capabilities: Capabilities<FsCapability | RenderCapability>,
   frames: readonly string[],
@@ -179,25 +166,21 @@ export async function tile(
   cols: number,
   rows: number,
 ): Promise<string[]> {
-  await clear(capabilities, folder, (name) => !(name.startsWith("sheet-") && name.endsWith(".jpg")));
   if (frames.length === 0) return [];
   return capabilities.render.sheets(frames, folder, cols, rows);
 }
 
-/** Stills every half second into `folder` (emptied first), named by chapter time `t<s>s.png`
- * from `offset`, with 4×4 sheets. `window` is `[start, length]` seconds of `video`. Move stills
- * miss defects mid-motion and the final state, so reviews also look at these. Returns the
- * sheet paths. */
+/** Stills every half second into `folder`, named by chapter time `t<s>s.png` from `offset`, with
+ * 4×4 sheets. Move stills miss defects mid-motion and the final state, so reviews also look at
+ * these. Returns the sheet paths. */
 export async function motion(
   capabilities: Capabilities<FsCapability | RenderCapability | SpawnCapability>,
   video: string,
   folder: string,
   offset: number,
-  window: readonly [number, number] | null = null,
 ): Promise<string[]> {
-  await clear(capabilities, folder);
-  const args = window ? ["-ss", window[0].toFixed(3), "-t", window[1].toFixed(3)] : [];
-  await ffmpeg(capabilities, [...args, "-i", video, "-vf", "fps=2", path.join(folder, "%04d.png")]);
+  await capabilities.fs.mkdir(folder, { recursive: true });
+  await ffmpeg(capabilities, ["-i", video, "-vf", "fps=2", path.join(folder, "%04d.png")]);
   for (const file of await pngs(capabilities, folder)) {
     const number = Number(path.basename(file, ".png")) || 1;
     const seconds = offset + (number - 1) / 2;
