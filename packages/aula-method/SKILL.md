@@ -144,7 +144,7 @@ Copy the brief of the role. Put the names in place of `<project>`, `<chapter>`, 
 
 **Animator** (step 5):
 
-> You animate chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 5 of SKILL.md and only what it lists, then do step 5. For names and signatures, `grep -r` the type declarations in `node_modules/@beff/aula/` (step 5 gives the files). Draw the recurring objects with the functions of `<module>`. Edit only the functions of the open moves in `<file>`. Preview into `<folder>`. Report when `aula check <project> <chapter>` has no findings and you looked at the sheets.
+> You animate chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 5 of SKILL.md and only what it lists, then do step 5. For names and signatures, `grep -r` the type declarations in `node_modules/@beff/aula/` (step 5 gives the files). Draw the recurring objects with the functions of `<module>`. Edit only the functions of the open moves in `<file>`. Preview into `<folder>`. Do not hide an object from the checks (Pictures 13). Report when `aula check <project> <chapter>` has no findings and you looked at the sheets.
 
 **Picture reviewer** (step 6):
 
