@@ -107,3 +107,18 @@ test("the still of a move is on the frame grid, before a next move that rounds d
     }
   `);
 });
+
+// A chapter of 1174 Lottie frames (15 fps) has a 5 fps preview video of round(1174 / 3) = 391
+// frames: the last one is at 78.0 s and shows Lottie frame 1170. The still of a last move (the
+// chapter's last frame, 1173) is at that frame, not after the end of the video.
+test("the still of a last move is at most the last frame of the video", () => {
+  const shown = [1050, 1173].map(
+    (frame) => `frame ${String(frame)}: ${videoSeconds(frame, [0, 1174], 5).toFixed(3)} s`,
+  );
+  expect(shown).toMatchInlineSnapshot(`
+    [
+      "frame 1050: 70.000 s",
+      "frame 1173: 78.000 s",
+    ]
+  `);
+});
