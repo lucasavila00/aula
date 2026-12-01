@@ -259,7 +259,7 @@ export default defineChapter({
       say`The command line tool passes in only the call to the model. The web app uses the same pipeline with its own model call.`,
       show`the model call lines of the code panel are boxed in amber, and a blue box labelled web app slides in beside the panel, with its own amber model call, infer, inside`(
         (s) => {
-          highlight = m.SurroundingRectangle(inferLines, { buff: 0.08 }).setStroke(CODE, { width: 3 });
+          highlight = m.SurroundingRectangle(inferLines, { buff: 0.14 }).setStroke(CODE, { width: 3 });
           const b = box("web app", HOST, { width: 2.2, height: highlight.height });
           b.group.moveTo([panel.right() + 0.2 + 1.1, 0]);
           b.group.shift([0, highlight.getCenter()[1] - b.frame.getCenter()[1]]);
@@ -393,7 +393,7 @@ export default defineChapter({
         },
       ),
       say`Change one word, and the hash of that paragraph changes. Only that paragraph is narrated again.`,
-      show`the text block of the spoken paragraph comes back to its slot on the time line, and its words line gets longer; a new hash grows from it into a new browser folder beside the old one, then new, longer audio grows from it into the new folder; the old folder and the other cues do not change`(
+      show`the text block of the spoken paragraph comes back to its slot on the time line, and its words line gets longer; a new hash grows from it into a new browser folder beside the old one, then new, longer audio with its word ticks grows from it into the new folder; the old folder and the other cues do not change`(
         (s) => {
           const x0 = SPREAD[SPOKEN] ?? 0;
           const edited = cueBlock(x0, x0 + (CUES[SPOKEN] ?? 0));
@@ -413,7 +413,10 @@ export default defineChapter({
           s.play(m.ReplacementTransform(edited.copy(), newHash), m.FadeIn(newName), { runTime: 1.0 });
           // The new narration of the changed paragraph: new audio, longer, like its text.
           const again = waveform(NEW_LOUDNESS);
-          const audio = m.VGroup(...again.words);
+          // Its audio and its word ticks, laid out as the stored paragraph is.
+          const againWords = m.VGroup(...again.words).shift([0, LINE_Y + 0.45 - WAVE_Y]);
+          const againTicks = again.starts.map((x) => tick(x - WAVE_GAP / 2, LINE_Y, 0.4));
+          const audio = m.VGroup(againWords, ...againTicks);
           audio
             .scale(4.9 / audio.width)
             .stretch(1.06, 0)
