@@ -316,7 +316,7 @@ interface engine {
   rectangle: func(width: f64, height: f64) -> result<mobject, diagnostic>;
   rounded-rectangle: func(width: f64, height: f64, radius: f64) -> result<mobject, diagnostic>;
   square: func(side: f64) -> result<mobject, diagnostic>;
-  arc: func(radius: f64, start-angle: f64, angle: f64) -> result<mobject, diagnostic>;
+  arc: func(radius: f64, start-angle: f64, angle: f64, num-components: u32) -> result<mobject, diagnostic>;
   circle: func(radius: f64) -> result<mobject, diagnostic>;
   dot: func(p: point, radius: f64, color: color) -> result<mobject, diagnostic>;
   ellipse: func(width: f64, height: f64) -> result<mobject, diagnostic>;
@@ -369,8 +369,8 @@ interface engine {
     numbers-to-exclude: list<f64>,
     numbers-to-include: option<list<f64>>,
   }
-  /// A number line: its own path is the line; its children are the ticks, the numbers and
-  /// the tip (when asked).
+  /// A number line: its own path is the line, to the base of the tip; its children are the
+  /// tip (when asked), the ticks and the numbers.
   number-line: func(settings: number-line-settings) -> result<mobject, diagnostic>;
   /// Rebuilt by JS function `make` on every frame (and once now).
   always-redraw: func(make: u32) -> result<mobject, diagnostic>;

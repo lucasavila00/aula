@@ -53,6 +53,8 @@ export default defineChapter({
 
 Tell your coding agent: "Install the aula skill from https://github.com/lucasavila00/aula/tree/main/packages/aula-method". The agent installs the rest.
 
+npm has three packages: `@beff/aula` (the engine), `@beff/aula-cli` (the `aula` command, one bundle with the narration and the web app) and `@beff/aula-method` (the method).
+
 <details>
 <summary>For agents and tools</summary>
 

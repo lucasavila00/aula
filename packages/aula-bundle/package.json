@@ -1,36 +1,14 @@
 {
   "name": "@beff/aula-bundle",
-  "version": "0.0.0",
+  "private": true,
   "type": "module",
   "description": "The bundler of aula projects, shared by the aula command (`aula bundle`) and the web app: esbuild (WebAssembly) on a tree of files, with the workspace packages and an import map for the player's packages.",
-  "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/lucasavila00/aula.git",
-    "directory": "packages/aula-bundle"
-  },
   "exports": {
     ".": "./src/index.ts"
-  },
-  "files": [
-    "dist"
-  ],
-  "publishConfig": {
-    "access": "public",
-    "exports": {
-      ".": {
-        "types": "./dist/src/index.d.ts",
-        "default": "./dist/src/index.js"
-      }
-    }
-  },
-  "engines": {
-    "node": ">=24"
   },
   "scripts": {
     "prepare": "beff -p beff.json",
     "build:parsers": "beff -p beff.json",
-    "build": "tsc -p tsconfig.build.json && node scripts/dist.ts",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {

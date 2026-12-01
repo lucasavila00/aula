@@ -25,7 +25,7 @@ jobs:
           version: "0.13.6"
           enable-cache: true
           prune-cache: false
-          cache-dependency-glob: packages/aula-cli/narration/uv.lock
+          cache-dependency-glob: packages/aula-cli-src/narration/uv.lock
       # Narration downloads Kokoro v1.0 on first use, into the models folder of aula's user cache.
       - uses: actions/cache@v4
         with:
@@ -40,7 +40,7 @@ jobs:
           cargo fmt --all --check
           cargo clippy --workspace --all-targets --locked -- -D warnings
           cargo shear
-          (cd packages/aula-cli/narration && uv run --locked ruff check . && uv run --locked ruff format --check .)
+          (cd packages/aula-cli-src/narration && uv run --locked ruff check . && uv run --locked ruff format --check .)
           pnpm format:check
           pnpm typecheck
           pnpm lint
@@ -50,12 +50,30 @@ jobs:
       - run: pnpm test
       # Every chapter of every project and example runs, with every check and no frames.
       - run: for folder in projects/*/ examples/*/; do [ ! -f "$folder/index.ts" ] || pnpm aula check "$folder"; done
-      - name: Pack the npm packages
+      # The three npm packages, and the CLI from its tarball in an empty folder: an example with
+      # its kit runs `aula check` there, without the workspace.
+      - name: Pack the npm packages and check an example from the install
         run: |
           pnpm --filter @beff/aula build
-          pnpm --filter @beff/aula-narration build
-          pnpm --filter @beff/aula-cli build
+          pnpm --filter aula-cli-src build
           pnpm --filter @beff/aula-method build
+          for package in aula aula-cli aula-method; do
+            pnpm --dir "packages/$package" pack --out "$RUNNER_TEMP/$package.tgz"
+          done
+          ls -l "$RUNNER_TEMP"/*.tgz
+          # The published CLI manifest has no development dependencies and names no private package.
+          manifest=$(tar -xOzf "$RUNNER_TEMP/aula-cli.tgz" package/package.json)
+          echo "$manifest"
+          ! grep -E 'devDependencies|aula-narration|aula-bundle|aula-cli-src' <<<"$manifest"
+          install="$RUNNER_TEMP/install"
+          mkdir "$install"
+          cp -r examples/first-video packages/example-kit "$install/"
+          cd "$install"
+          echo '{ "private": true, "type": "module" }' > package.json
+          # The kit is a plain folder here: its workspace dependency comes from the install.
+          (cd example-kit && npm pkg delete dependencies)
+          npm install "$RUNNER_TEMP/aula.tgz" "$RUNNER_TEMP/aula-cli.tgz" "$RUNNER_TEMP/aula-method.tgz" ./example-kit
+          npx aula check first-video
 
   # The web player in Chromium, against the Node server: one build of an example.
   web:

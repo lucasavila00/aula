@@ -10,7 +10,7 @@ const SCRIPT = "packages/aula-narration/src/script.ts";
 const KOKORO = "packages/aula-narration/src/kokoro.ts";
 const PHONEMIZE = "packages/aula-narration/src/phonemize.ts";
 const ALIGN = "packages/aula-narration/src/align.ts";
-const CLI_KOKORO = "packages/aula-cli/src/kokoro.ts";
+const CLI_KOKORO = "packages/aula-cli-src/src/kokoro.ts";
 const WORKER = "packages/aula-app/src/narrator/worker.ts";
 const TEXT_TS = "packages/aula/src/text.ts";
 const DEVELOPMENT = "docs/agents/development.md";
@@ -159,7 +159,7 @@ function folder(name: string, center: m.Point): { group: m.Mobject; frame: m.Mob
   return { group: m.VGroup(tab, b.group), frame: b.frame };
 }
 
-/** The model call and the speak call of the CLI (packages/aula-cli/src/kokoro.ts), shortened. */
+/** The model call and the speak call of the CLI (packages/aula-cli-src/src/kokoro.ts), shortened. */
 const SPEAK_CALL = [
   "const infer = mlx",
   "  ? await mlxInfer(…)",

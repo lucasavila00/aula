@@ -1,7 +1,6 @@
 ---
 "@beff/aula": minor
 "@beff/aula-cli": minor
-"@beff/aula-narration": minor
 ---
 
 A narration is the narration of one chapter, and the engine makes it. Its cues start at sample 0, and it has no `chapters` list. A video is a list of chapter narrations. One engine function, `chapterNarration`, puts the cues of a chapter on its timeline (the lead-in, the speech and the pause of each cue). The narration of the CLI, of the web app and the estimate all use it. The title card shows the project title, and the chapter cards show the headings, not the spoken text. The checks for a narration that is older than the text are removed: a narration with fewer cues than the text is a prefix.

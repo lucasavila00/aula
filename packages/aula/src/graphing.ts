@@ -34,6 +34,7 @@ import {
   gradientColors,
   lerp,
   mul,
+  norm,
   raw,
   sub,
   wrap,
@@ -200,7 +201,8 @@ interface LineSettings {
 const defaultLabel: LabelConstructor = (t) => MathTex(t);
 
 /** A number line: Manim's `NumberLine`. Its own path is the line; its submobjects are the
- * ticks, the numbers, the tip (with `includeTip`) and the labels of `addLabels`. */
+ * tip (with `includeTip`), the ticks, the numbers and the labels of `addLabels`. As in Manim,
+ * the line stops at the base of the tip, and `getEnd()` is the tip point. */
 export class NumberLineMobject extends Mobject {
   readonly #s: LineSettings;
   #labels: Mobject | undefined;
@@ -267,15 +269,15 @@ export class NumberLineMobject extends Mobject {
   }
   /** The ticks (Manim `ticks`). */
   get ticks(): Mobject {
-    return this.#child(0);
+    return this.#child(this.#s.includeTip ? 1 : 0);
   }
   /** The numbers (Manim `numbers`); empty without numbers. */
   get numbers(): Mobject {
-    return this.#child(1);
+    return this.#child(this.#s.includeTip ? 2 : 1);
   }
   /** The tip, or undefined without `includeTip`. */
   get tip(): Mobject | undefined {
-    return this.#s.includeTip ? this.submobjects[2] : undefined;
+    return this.#s.includeTip ? this.submobjects[0] : undefined;
   }
   /** The labels of `addLabels`, or undefined. */
   get labels(): Mobject | undefined {
@@ -455,12 +457,17 @@ export function NumberLine(opts: NumberLineOptions = {}): NumberLineMobject {
   });
   const line = new NumberLineMobject(handle, settings);
   if (opts.tipShape !== undefined && settings.includeTip) {
+    const [start, end, angle] = [line.getStart(), line.getEnd(), line.getAngle()];
     const old = line.tip;
     if (old !== undefined) line.remove(old);
     const tip = opts.tipShape({ length: opts.tipHeight ?? 0.35, width: opts.tipWidth ?? 0.35 });
-    tip.setColor(opts.color ?? WHITE);
-    tip.rotate(line.getAngle() - tip.tipAngle);
-    line.add(tip.shift(sub(line.getEnd(), tip.tipPoint)));
+    tip.setColor(opts.color ?? WHITE).setStroke(opts.color ?? WHITE, { width: opts.strokeWidth ?? 2 });
+    tip.rotate(angle - tip.tipAngle).shift(sub(end, tip.tipPoint));
+    // As Manim's add_tip: the line stops at the base of the tip, which is the first child.
+    const ps = line.getPoints();
+    const k = norm(sub(tip.base, start)) / norm(sub(ps.at(-1) ?? end, start));
+    line.setPoints(ps.map((p) => add(start, mul(sub(p, start), k))));
+    line.insert(0, tip);
   }
   if (includeNumbers && !plain) {
     if (scaling.customLabels && scaling.getCustomLabels !== undefined) {

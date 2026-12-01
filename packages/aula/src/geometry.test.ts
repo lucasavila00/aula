@@ -69,8 +69,8 @@ test("Arrow takes pathArc and tipShape; scale keeps the tip size", () => {
   expect(bent.hasTip()).toBe(true);
   expect(r(bent.getEnd())).toMatchInlineSnapshot(`
     [
-      1.807,
-      -0.176,
+      1.816,
+      -0.169,
     ]
   `);
   const square = m.Arrow([-2, 0], [2, 0], { tipShape: m.ArrowSquareTip, buff: 0 });
@@ -525,6 +525,122 @@ test("boolean operations", () => {
   expect(() => m.Union(a)).toThrowErrorMatchingInlineSnapshot(`[AulaError: Union: Union needs at least 2 Mobjects]`);
 });
 
+/** The curves of a path, one line each (`x,y` of the 4 points, to 3 decimals), sorted: Skia
+ * starts each loop at a point of its own choice. */
+function curveLines(mob: m.Mobject): string {
+  const ps = r(mob.getPoints());
+  const lines: string[] = [];
+  for (let i = 0; i + 3 < ps.length; i += 4)
+    lines.push(
+      ps
+        .slice(i, i + 4)
+        .map((p) => p.join(","))
+        .join(" "),
+    );
+  return lines.toSorted().join("\n");
+}
+/** The same lines of Manim's curves, sorted. */
+function manim(curves: string): string {
+  return curves
+    .trim()
+    .split("\n")
+    .map((l) => l.trim())
+    .toSorted()
+    .join("\n");
+}
+/** `m.Arc({ angle: m.TAU })` has the 8 curves of Manim's `Circle()`. `m.Circle()` has 4. */
+function manimCircle(): m.Mobject {
+  return m.Arc({ angle: m.TAU });
+}
+
+/** The squares of #281 to #284: they share part of their top and bottom sides. */
+function leftSquare(): m.Mobject {
+  return m.Square().shift([-0.3, 0]);
+}
+function rightSquare(): m.Mobject {
+  return m.Square().shift([0.3, 0]);
+}
+
+// The curves of Manim CE 0.22.1 (skia-pathops), rounded to 3 decimals. Manim's zero-length
+// curve, from the closing line of a path, is not here.
+test("boolean operations keep the curves, as Manim CE 0.22.1 does", () => {
+  expect(curveLines(m.Union(manimCircle(), manimCircle().shift([1, 0])))).toBe(
+    manim(`
+2,0 2,0.265 1.895,0.52 1.707,0.707
+1.707,0.707 1.52,0.895 1.265,1 1,1
+1,1 0.823,1 0.651,0.953 0.5,0.866
+0.5,0.866 0.349,0.953 0.177,1 0,1
+0,1 -0.265,1 -0.52,0.895 -0.707,0.707
+-0.707,0.707 -0.895,0.52 -1,0.265 -1,0
+-1,0 -1,-0.265 -0.895,-0.52 -0.707,-0.707
+-0.707,-0.707 -0.52,-0.895 -0.265,-1 0,-1
+0,-1 0.177,-1 0.349,-0.953 0.5,-0.866
+0.5,-0.866 0.651,-0.953 0.823,-1 1,-1
+1,-1 1.265,-1 1.52,-0.895 1.707,-0.707
+1.707,-0.707 1.895,-0.52 2,-0.265 2,0
+`),
+  );
+  expect(curveLines(m.Union(m.Square(), m.Square().shift([1, 1])))).toBe(
+    manim(`
+2,2 1.333,2 0.667,2 0,2
+0,2 0,1.667 0,1.333 0,1
+0,1 -0.333,1 -0.667,1 -1,1
+-1,1 -1,0.333 -1,-0.333 -1,-1
+-1,-1 -0.333,-1 0.333,-1 1,-1
+1,-1 1,-0.667 1,-0.333 1,0
+1,0 1.333,0 1.667,0 2,0
+2,0 2,0.667 2,1.333 2,2
+`),
+  );
+  expect(curveLines(m.Intersection(manimCircle(), m.Square().shift([1, 1])))).toBe(
+    manim(`
+1,0 1,0.265 0.895,0.52 0.707,0.707
+0.707,0.707 0.52,0.895 0.265,1 0,1
+0,1 0,0.667 0,0.333 0,0
+0,0 0.333,0 0.667,0 1,0
+`),
+  );
+});
+
+test("boolean operations of squares that share part of two sides, as Manim CE 0.22.1", () => {
+  expect(curveLines(m.Difference(leftSquare(), rightSquare()))).toBe(
+    manim(`
+-0.7,-1 -0.7,-0.333 -0.7,0.333 -0.7,1
+-0.7,1 -0.9,1 -1.1,1 -1.3,1
+-1.3,1 -1.3,0.333 -1.3,-0.333 -1.3,-1
+-1.3,-1 -1.1,-1 -0.9,-1 -0.7,-1
+`),
+  );
+  expect(curveLines(m.Intersection(leftSquare(), rightSquare()))).toBe(
+    manim(`
+0.7,1 0.233,1 -0.233,1 -0.7,1
+-0.7,1 -0.7,0.333 -0.7,-0.333 -0.7,-1
+-0.7,-1 -0.233,-1 0.233,-1 0.7,-1
+0.7,-1 0.7,-0.333 0.7,0.333 0.7,1
+`),
+  );
+  expect(curveLines(m.Exclusion(leftSquare(), rightSquare()))).toBe(
+    manim(`
+1.3,1 1.1,1 0.9,1 0.7,1
+0.7,1 0.7,0.333 0.7,-0.333 0.7,-1
+0.7,-1 0.9,-1 1.1,-1 1.3,-1
+1.3,-1 1.3,-0.333 1.3,0.333 1.3,1
+-1.3,1 -1.3,0.333 -1.3,-0.333 -1.3,-1
+-1.3,-1 -1.1,-1 -0.9,-1 -0.7,-1
+-0.7,-1 -0.7,-0.333 -0.7,0.333 -0.7,1
+-0.7,1 -0.9,1 -1.1,1 -1.3,1
+`),
+  );
+  expect(curveLines(m.Union(leftSquare(), rightSquare()))).toBe(
+    manim(`
+1.3,1 0.433,1 -0.433,1 -1.3,1
+-1.3,1 -1.3,0.333 -1.3,-0.333 -1.3,-1
+-1.3,-1 -0.433,-1 0.433,-1 1.3,-1
+1.3,-1 1.3,-0.333 1.3,0.333 1.3,1
+`),
+  );
+});
+
 test("function graphs", () => {
   const parabola = m.FunctionGraph((x) => x * x, { xRange: [-1, 1, 0.5] });
   expect(r([parabola.getStart(), parabola.getEnd(), parabola.getPointFromFunction(0.5)])).toMatchInlineSnapshot(`
@@ -575,4 +691,119 @@ test("Vector.coordinateLabel and TipableVMobject", () => {
   const empty = m.TipableVMobject({ tipLength: 0.2 });
   expect([empty.hasPoints(), empty.getDefaultTipLength()]).toEqual([false, 0.2]);
   expect(() => empty.getTip()).toThrowErrorMatchingInlineSnapshot(`[AulaError: getTip: the Mobject has no tip]`);
+});
+
+/** `x` rounded to 6 decimals. */
+const six = (x: number): string => String(Math.round(x * 1e6) / 1e6 + 0);
+/** The point count and the first `n` points, rounded to 6 decimals. */
+function points(mob: m.Mobject, n = 1): string {
+  const ps = mob.getPoints();
+  const shown = ps.slice(0, n).map((p) => `[${p.map(six).join(", ")}]`);
+  return `${String(ps.length)}: ${shown.join(" ")}`;
+}
+
+test("the arcs have Manim CE 0.22.1's points (#264)", () => {
+  expect({
+    Circle: points(m.Circle({ radius: 1 }), 4),
+    Ellipse: points(m.Ellipse({ width: 2, height: 1 }), 4),
+    Dot: points(m.Dot(m.ORIGIN, { radius: 0.08 }), 4),
+    AnnotationDot: points(m.AnnotationDot(), 2),
+    AnnularSector: points(m.AnnularSector()),
+    Sector: points(m.Sector()),
+    VectorizedPoint: points(m.VectorizedPoint()),
+    ArrowCircleTip: points(m.ArrowCircleTip(), 4),
+    ArrowCircleFilledTip: points(m.ArrowCircleFilledTip(), 4),
+  }).toMatchInlineSnapshot(`
+    {
+      "AnnotationDot": "32: [0.104, 0] [0.104, 0.027583]",
+      "AnnularSector": "72: [1, 0]",
+      "ArrowCircleFilledTip": "32: [0.175, 0] [0.175, 0.046413] [0.156563, 0.090925] [0.123744, 0.123744]",
+      "ArrowCircleTip": "32: [0.175, 0] [0.175, 0.046413] [0.156563, 0.090925] [0.123744, 0.123744]",
+      "Circle": "32: [1, 0] [1, 0.265216] [0.894643, 0.51957] [0.707107, 0.707107]",
+      "Dot": "32: [0.08, 0] [0.08, 0.021217] [0.071571, 0.041566] [0.056569, 0.056569]",
+      "Ellipse": "32: [1, 0] [1, 0.132608] [0.894643, 0.259785] [0.707107, 0.353553]",
+      "Sector": "72: [0, 0]",
+      "VectorizedPoint": "1: [0, 0]",
+    }
+  `);
+});
+
+test("DoubleArrow sets its stroke width from the shaft between its tips, as Manim CE", () => {
+  const plain = m.DoubleArrow();
+  const bent = m.DoubleArrow(m.LEFT, m.RIGHT, { tipShapeStart: m.StealthTip });
+  expect([points(plain), plain.getStrokeWidth(), bent.getStrokeWidth() < 6]).toMatchInlineSnapshot(`
+    [
+      "4: [-0.4, 0]",
+      4,
+      true,
+    ]
+  `);
+});
+
+/** The stroke and fill colours. */
+const colors = (mob: m.Mobject): string => `${mob.getStrokeColor()} ${mob.getFillColor()}`;
+
+test("the default colours are Manim CE's", () => {
+  expect({
+    Circle: colors(m.Circle()),
+    Ellipse: colors(m.Ellipse()),
+    Polygon: colors(m.Polygon([0, 0], [1, 0], [0, 1])),
+    Polygram: colors(
+      m.Polygram([
+        [0, 0],
+        [1, 0],
+        [0, 1],
+      ]),
+    ),
+    RegularPolygram: colors(m.RegularPolygram(5)),
+    RegularPolygon: colors(m.RegularPolygon(6)),
+    Triangle: colors(m.Triangle()),
+    Star: colors(m.Star()),
+    ConvexHull: colors(m.ConvexHull([0, 0], [1, 0], [0, 1])),
+    ArrowTriangleTip: colors(m.ArrowTriangleTip()),
+    ArrowCircleTip: colors(m.ArrowCircleTip()),
+    Square: colors(m.Square()),
+    Arc: colors(m.Arc()),
+    Line: colors(m.Line()),
+    Dot: colors(m.Dot()),
+    ArrowTip: colors(m.Arrow().getTip()),
+  }).toMatchInlineSnapshot(`
+    {
+      "Arc": "#FFFFFF #FFFFFF",
+      "ArrowCircleTip": "#FC6255 #FC6255",
+      "ArrowTip": "#FFFFFF #FFFFFF",
+      "ArrowTriangleTip": "#58C4DD #58C4DD",
+      "Circle": "#FC6255 #FC6255",
+      "ConvexHull": "#58C4DD #58C4DD",
+      "Dot": "#FFFFFF #FFFFFF",
+      "Ellipse": "#FC6255 #FC6255",
+      "Line": "#FFFFFF #FFFFFF",
+      "Polygon": "#58C4DD #58C4DD",
+      "Polygram": "#58C4DD #58C4DD",
+      "RegularPolygon": "#58C4DD #58C4DD",
+      "RegularPolygram": "#58C4DD #58C4DD",
+      "Square": "#FFFFFF #FFFFFF",
+      "Star": "#58C4DD #58C4DD",
+      "Triangle": "#58C4DD #58C4DD",
+    }
+  `);
+});
+
+test("CurvedDoubleArrow turns and scales its end tip with the path, as Manim CE", () => {
+  // Manim's put_start_and_end_on moves the whole family when the start tip goes on: the end tip
+  // keeps its tip point and its place on the path, and shrinks with the path.
+  const single = m.CurvedArrow([-1, 0], [1, 0]).getTip();
+  const arrow = m.CurvedDoubleArrow([-1, 0], [1, 0]);
+  const tip = arrow.getTip();
+  const last = arrow.getPoints().at(-1) ?? m.ORIGIN;
+  expect(r([tip.tipPoint, m.norm(m.sub(tip.base, last)), tip.length < single.length])).toMatchInlineSnapshot(`
+    [
+      [
+        1,
+        0,
+      ],
+      0,
+      true,
+    ]
+  `);
 });

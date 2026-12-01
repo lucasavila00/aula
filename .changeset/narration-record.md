@@ -1,7 +1,6 @@
 ---
 "@beff/aula": minor
 "@beff/aula-cli": minor
-"@beff/aula-narration": minor
 ---
 
 The narration is one WIT record, `narration`, and not JSON text. TypeScript uses its generated type `Narration` (export of `@beff/aula/text`), with camel-case fields. Rust uses one struct, `aula_engine::Narration`.

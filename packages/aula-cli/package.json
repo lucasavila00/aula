@@ -10,36 +10,21 @@
     "directory": "packages/aula-cli"
   },
   "bin": {
-    "aula": "src/cli.ts"
+    "aula": "dist/src/cli.js"
   },
   "files": [
     "dist",
     "README.md"
   ],
   "publishConfig": {
-    "access": "public",
-    "bin": {
-      "aula": "dist/src/cli.js"
-    }
+    "access": "public"
   },
   "engines": {
     "node": ">=24"
   },
-  "scripts": {
-    "prepare": "beff -p beff.json",
-    "build:parsers": "beff -p beff.json",
-    "build": "pnpm --filter aula-web-node build && tsc -p tsconfig.build.json && node scripts/dist.ts",
-    "typecheck": "tsc --noEmit -p ."
-  },
   "dependencies": {
-    "@beff/client": "^1.0.1",
-    "@beff/diy": "^0.0.36",
     "@beff/aula": "workspace:*",
-    "@beff/aula-bundle": "workspace:*",
-    "@beff/aula-narration": "workspace:*",
-    "onnxruntime-node": "^1.31.1",
-    "phonemizer": "^1.2.1",
     "esbuild-wasm": "^0.28.2",
-    "fflate": "^0.8.3"
+    "onnxruntime-node": "^1.31.1"
   }
 }

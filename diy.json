@@ -2,7 +2,7 @@
   "include": [
     "packages/aula/**/*.ts",
     "packages/aula-bundle/**/*.ts",
-    "packages/aula-cli/**/*.ts",
+    "packages/aula-cli-src/**/*.ts",
     "packages/aula-narration/**/*.ts",
     "packages/aula-app/**/*.ts",
     "packages/web-tests/**/*.ts",

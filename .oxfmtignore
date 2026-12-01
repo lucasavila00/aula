@@ -7,5 +7,5 @@
 **/*.html
 **/*.css
 **/generated/
-packages/aula-cli/web/app/
+packages/aula-cli-src/web/app/
 **/*.toml

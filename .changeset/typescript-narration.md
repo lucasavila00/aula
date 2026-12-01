@@ -1,6 +1,5 @@
 ---
 "@beff/aula-cli": minor
-"@beff/aula-narration": minor
 ---
 
 Narration is one TypeScript pipeline, in the new package `@beff/aula-narration`: text to phonemes, batching, pauses, word times and the narration of the script. `aula narrate`, `aula build`, the `POST /speak` route of `aula web` and the web app use it.

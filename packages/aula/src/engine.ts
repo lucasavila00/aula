@@ -400,7 +400,7 @@ function copySettings(from: Mobject, to: Mobject): void {
 /** An invisible mobject with one point (Manim `VectorizedPoint`). */
 function pointMobject(location: Point): Mobject {
   const p = wrap(engine.vGroup([]));
-  p.setPoints([location, location, location, location]);
+  p.setPoints([location]);
   raw(p).setFill(undefined, 0, true);
   raw(p).setStroke(undefined, 0, 0, true);
   return p;
@@ -1675,10 +1675,11 @@ class MobjectClass {
     return [...raw(this).getPoints(), ...(pendingOf.get(this) ?? [])];
   }
   /** Sets the own path from control points, four for each curve, as `getPoints` gives
-   * them (Manim `set_points`). Points after the last whole curve start a path that is not drawn
+   * them (Manim `set_points`). One point is a path of that point alone (Manim's
+   * `VectorizedPoint`). Points after the last whole curve start a path that is not drawn
    * until a curve ends it. The style stays. */
   setPoints(points: readonly Point[]): this {
-    const whole = points.length - (points.length % 4);
+    const whole = points.length === 1 ? 1 : points.length - (points.length % 4);
     raw(this).setPoints(points.slice(0, whole));
     if (whole === points.length) pendingOf.delete(this);
     else pendingOf.set(this, points.slice(whole));

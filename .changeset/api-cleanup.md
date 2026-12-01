@@ -1,7 +1,6 @@
 ---
 "@beff/aula": minor
 "@beff/aula-cli": minor
-"@beff/aula-narration": minor
 ---
 
 One name and one way for each part of the API. TypeScript checks the types, so aula no longer checks them at run time. There are no aliases for the old names.

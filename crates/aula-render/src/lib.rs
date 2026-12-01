@@ -1,6 +1,6 @@
 //! The renderer of aula as a WebAssembly component: `wit/render.wit` is the interface.
 //!
-//! The CLI (`packages/aula-cli/src/render.ts`) runs the jco output of this crate: it
+//! The CLI (`packages/aula-cli-src/src/render.ts`) runs the jco output of this crate: it
 //! reads the Lottie files and writes the PNG files that it returns.
 
 mod player;

@@ -1,5 +1,5 @@
 error: show: called before the first say of its paragraph
- --> packages/aula-cli/src/fixtures/errors/show-first.ts:6:33
+ --> packages/aula-cli-src/src/fixtures/errors/show-first.ts:6:33
   |
 6 |   rows: () => [paragraph(), show`the sheet appears`(() => {}), say`A bank owns loans.`],
   |                                 ^

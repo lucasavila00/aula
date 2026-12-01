@@ -45,11 +45,6 @@ import type { Color, MathTexMobject, Point, Points, StyleOptions } from "./engin
 function clip01(x: number): number {
   return Math.max(0, Math.min(1, x));
 }
-/** A map key of a point, to 7 decimals. */
-function key(p: Point): string {
-  return `${p[0].toFixed(7)},${p[1].toFixed(7)}`;
-}
-
 type Cubic = readonly [Point, Point, Point, Point];
 
 function dot(a: Point, b: Point): number {
@@ -266,11 +261,12 @@ function polygonTip(vertices: readonly Point[], o: TipOptions, fill: number, str
   const t = new ArrowTipMobject(pathNode(corners(vertices)));
   return styled(t, { fillOpacity: fill, strokeWidth: stroke, ...o });
 }
-/** A triangle tip that points left before it is placed (Manim `ArrowTriangleTip`). */
+/** A triangle tip that points left before it is placed (Manim `ArrowTriangleTip`). Alone, it is
+ * blue, as Manim's `Triangle`; on a path, it takes the colour of the path. */
 export function ArrowTriangleTip(opts: TipOptions = {}): ArrowTipMobject {
   const { fillOpacity = 0, strokeWidth = 3, length = 0.35, width = 0.35, startAngle = PI, ...style } = opts;
   const [vs] = regularVertices(3, 1, startAngle);
-  const t = polygonTip([...vs, vs[0] ?? ORIGIN], style, fillOpacity, strokeWidth);
+  const t = polygonTip([...vs, vs[0] ?? ORIGIN], { color: BLUE, ...style }, fillOpacity, strokeWidth);
   return t.stretchToFitWidth(length).stretchToFitHeight(width);
 }
 export function ArrowTriangleFilledTip(opts: TipOptions = {}): ArrowTipMobject {
@@ -280,7 +276,7 @@ export function ArrowTriangleFilledTip(opts: TipOptions = {}): ArrowTipMobject {
 export function ArrowCircleTip(opts: TipOptions = {}): ArrowTipMobject {
   const { fillOpacity = 0, strokeWidth = 3, length = 0.35, startAngle: _ = PI, ...style } = opts;
   const t = new ArrowTipMobject(engine.circle(1));
-  styled(t, { fillOpacity, strokeWidth, ...style });
+  styled(t, { color: RED, fillOpacity, strokeWidth, ...style });
   return t.stretchToFitWidth(length).stretchToFitHeight(length);
 }
 export function ArrowCircleFilledTip(opts: TipOptions = {}): ArrowTipMobject {
@@ -421,11 +417,22 @@ export class TipableVMobjectMobject extends Mobject {
   /** Moves the end of the path (or its start) to the base of `tip` (Manim
    * `reset_endpoints_based_on_tip`). */
   resetEndpointsBasedOnTip(tip: ArrowTipMobject, atStart: boolean): this {
+    if (!(this instanceof ArrowMobject)) {
+      // Manim's put_start_and_end_on: the whole family scales and turns about the start, so a
+      // tip that is already on keeps its tip point and turns with the path.
+      const [start, end] = [this.getStart(), this.getEnd()];
+      if (same(start, end, 0)) return this;
+      const [s1, e1] = atStart ? [tip.base, end] : [start, tip.base];
+      const [v0, v1] = [sub(end, start), sub(e1, s1)];
+      return this.scale(norm(v1) / norm(v0), { aboutPoint: start })
+        .rotate(angleOf(v1) - angleOf(v0), { aboutPoint: start })
+        .shift(sub(s1, start));
+    }
+    // An arrow's scale keeps its tips (Manim `Arrow.scale`): only the own path moves.
     const ps = this.getPoints();
     const [start, end] = [ps[0], ps.at(-1)];
     if (start === undefined || end === undefined || same(start, end, 0)) return this;
     const [s1, e1] = atStart ? [tip.base, end] : [start, tip.base];
-    // Only the own path moves: rotated and scaled about its start, as Manim's put_start_and_end_on.
     const [v0, v1] = [sub(end, start), sub(e1, s1)];
     const k = norm(v1) / norm(v0);
     const turn = angleOf(v1) - angleOf(v0);
@@ -505,20 +512,6 @@ function tipable<T extends TipableVMobjectMobject>(m: T, opts: TipableOptions): 
 
 // --- arcs ------------------------------------------------------------------------------
 
-/** The points of Manim's arc: `numComponents` anchors on the unit circle, from `startAngle`. */
-function arcPoints(startAngle: number, angle: number, numComponents: number): Point[] {
-  const n = Math.max(2, Math.round(numComponents));
-  const anchors = Array.from({ length: n }, (_, i): Point => {
-    const a = startAngle + (angle * i) / (n - 1);
-    return [Math.cos(a), Math.sin(a)];
-  });
-  const k = (4 / 3) * Math.tan(angle / (n - 1) / 4);
-  return anchors.slice(1).flatMap((b, i) => {
-    const a = anchors[i] ?? b;
-    return [a, add(a, mul([-a[1], a[0]], k)), sub(b, mul([-b[1], b[0]], k)), b];
-  });
-}
-
 /** An arc: Manim's `Arc`, with its centre methods. */
 export class ArcMobject extends TipableVMobjectMobject {
   /** The centre of the circle of the first curve (Manim `get_arc_center`), or the origin when
@@ -555,9 +548,8 @@ export type ArcOptions = TipableOptions & {
 /** An arc of `radius` about `arcCenter`, counter-clockwise from `startAngle` by `angle`. */
 export function Arc(opts: ArcOptions = {}): ArcMobject {
   const { radius = 1, startAngle = 0, angle = TAU / 4, numComponents = 9, arcCenter = ORIGIN, ...rest } = opts;
-  const m = new ArcMobject(engine.arc(1, startAngle, angle));
-  m.setPoints(arcPoints(startAngle, angle, numComponents).map((p) => add(mul(p, radius), arcCenter)));
-  return tipable(m, rest);
+  const m = new ArcMobject(engine.arc(radius, startAngle, angle, Math.max(2, Math.round(numComponents))));
+  return tipable(m.shift(arcCenter), rest);
 }
 
 /** The options of ArcBetweenPoints (Manim's keyword arguments). */
@@ -643,7 +635,7 @@ function circleThrough(p1: Point, p2: Point, p3: Point, opts: StyleOptions): Cir
 /** A circle of `radius` (Manim `Circle`). */
 export function Circle(opts: StyleOptions & { radius?: number } = {}): CircleMobject {
   const { radius = 1, ...style } = opts;
-  return styled(new CircleMobject(engine.circle(radius)), style);
+  return styled(new CircleMobject(engine.circle(radius)), { color: RED, ...style });
 }
 /** The circle through three points (Manim `Circle.from_three_points`). */
 Circle.fromThreePoints = (p1: Point, p2: Point, p3: Point, opts: StyleOptions = {}): CircleMobject =>
@@ -674,7 +666,7 @@ export function LabeledDot(
 }
 export function Ellipse(opts: StyleOptions & { width?: number; height?: number } = {}): CircleMobject {
   const { width = 2, height = 1, ...style } = opts;
-  return styled(new CircleMobject(engine.ellipse(width, height)), style);
+  return styled(new CircleMobject(engine.ellipse(width, height)), { color: RED, ...style });
 }
 /** The options of AnnularSector (Manim's keyword arguments). */
 export type AnnularSectorOptions = StyleOptions & {
@@ -702,12 +694,9 @@ export function Annulus(
   opts: StyleOptions & { innerRadius?: number; outerRadius?: number; arcCenter?: Point } = {},
 ): CircleMobject {
   const { innerRadius = 1, outerRadius = 2, arcCenter = ORIGIN, ...style } = opts;
-  const outer = arcPoints(0, TAU, 9).map((p) => mul(p, outerRadius));
-  const inner = arcPoints(0, TAU, 9)
-    .map((p) => mul(p, innerRadius))
-    .toReversed();
   const m = new CircleMobject(engine.circle(outerRadius));
-  m.setPoints([...outer, ...inner]);
+  const inner = new CircleMobject(engine.circle(innerRadius)).getPoints().toReversed();
+  m.setPoints([...m.getPoints(), ...inner]);
   styled(m, { fillOpacity: 1, strokeWidth: 0, color: WHITE });
   return styled(m, style).shift(arcCenter);
 }
@@ -1025,7 +1014,11 @@ function makeArrow<T extends ArrowMobject>(
   if (!plain) {
     m.addTip(endShape === undefined ? {} : { tipShape: endShape });
     if (double) m.addTip({ atStart: true, ...(tipShapeStart === undefined ? {} : { tipShape: tipShapeStart }) });
-    setOwnStrokeWidth(m, Math.min(strokeWidth, maxStrokeWidthToLengthRatio * m.getLength()));
+    // Manim sets the width from the length with the tips on; a DoubleArrow sets it again in
+    // `Arrow.scale`, from the shaft between its tips.
+    const ps = m.getPoints();
+    const length = double ? norm(sub(ps.at(-1) ?? ORIGIN, ps[0] ?? ORIGIN)) : m.getLength();
+    setOwnStrokeWidth(m, Math.min(strokeWidth, maxStrokeWidthToLengthRatio * length));
   }
   return styled(m, style);
 }
@@ -1252,12 +1245,12 @@ export function Polygram(...args: (readonly Point[] | StyleOptions)[]): Polygram
   const first = groups[0] ?? [];
   const m = new PolygramMobject(engine.polygon([...first]));
   if (groups.length > 1) m.setPoints(groups.flatMap(closedRing));
-  return styled(m, style);
+  return styled(m, { color: BLUE, ...style });
 }
 /** `Polygon(...vertices, opts)`: the vertices are points or arrays of points. */
 export function Polygon(...args: (Points | StyleOptions)[]): PolygramMobject {
   const [vertices, style] = split<Points, StyleOptions>(args);
-  return styled(new PolygramMobject(engine.polygon(flatPoints(vertices))), style);
+  return styled(new PolygramMobject(engine.polygon(flatPoints(vertices))), { color: BLUE, ...style });
 }
 /** The vertex groups of a regular star polygon {numVertices/density} (Manim `RegularPolygram`). */
 function regularGroups(numVertices: number, density: number, radius: number, startAngle?: number): Point[][] {
@@ -1296,7 +1289,7 @@ export function RegularPolygon(
   if (radius !== undefined || startAngle !== undefined) {
     m.setPoints(closedRing(regularVertices(n, radius ?? 1, startAngle)[0]));
   }
-  return styled(m, style);
+  return styled(m, { color: BLUE, ...style });
 }
 export function Triangle(opts: StyleOptions & { radius?: number; startAngle?: number } = {}): PolygramMobject {
   const { radius, startAngle, ...style } = opts;
@@ -1304,7 +1297,7 @@ export function Triangle(opts: StyleOptions & { radius?: number; startAngle?: nu
   if (radius !== undefined || startAngle !== undefined) {
     m.setPoints(closedRing(regularVertices(3, radius ?? 1, startAngle)[0]));
   }
-  return styled(m, style);
+  return styled(m, { color: BLUE, ...style });
 }
 /** The options of Star (Manim's keyword arguments). */
 export type StarOptions = StyleOptions & {
@@ -1329,7 +1322,7 @@ export function Star(n = 5, opts: StarOptions = {}): PolygramMobject {
   const [ins] = regularVertices(n, inner, s + innerAngle);
   const m = new PolygramMobject(engine.star(n, outerRadius));
   m.setPoints(closedRing(outs.flatMap((o, i) => [o, ins[i] ?? o])));
-  return styled(m, style);
+  return styled(m, { color: BLUE, ...style });
 }
 
 /** The options of Rectangle (Manim's keyword arguments). */
@@ -1684,140 +1677,281 @@ export function LabeledPolygram(
 
 // --- boolean operations ----------------------------------------------------------------
 
-type Ring = Point[];
-/** The closed rings of the family of `m`, with each curve cut into straight pieces. */
-function ringsOf(m: Mobject): Ring[] {
-  const out: Ring[] = [];
+/** A closed loop of cubic curves. */
+type Loop = Cubic[];
+function lineCubic(a: Point, b: Point): Cubic {
+  return [a, lerp(a, b, 1 / 3), lerp(a, b, 2 / 3), b];
+}
+function reversed(c: Cubic): Cubic {
+  return [c[3], c[2], c[1], c[0]];
+}
+/** The loops of the family of `m`, each closed with a straight piece as Skia closes a filled path. */
+function loopsOf(m: Mobject): Loop[] {
+  const out: Loop[] = [];
+  const close = (loop: Cubic[]): void => {
+    const [first, last] = [loop[0], loop.at(-1)];
+    if (first === undefined || last === undefined) return;
+    if (!same(last[3], first[0], 1e-6)) loop.push(lineCubic(last[3], first[0]));
+    out.push(loop);
+  };
   for (const member of m.getFamily()) {
-    let ring: Ring = [];
+    let loop: Cubic[] = [];
     for (const c of cubics(member.getPoints())) {
-      if (ring.length > 0 && !same(ring.at(-1) ?? c[0], c[0], 1e-6)) {
-        out.push(ring);
-        ring = [];
+      if (c.every((p) => same(p, c[0], 0))) continue;
+      const last = loop.at(-1);
+      if (last !== undefined && !same(last[3], c[0], 1e-6)) {
+        close(loop);
+        loop = [];
       }
-      if (ring.length === 0) ring.push(c[0]);
-      const pieces = isStraight(c) ? 1 : 16;
-      for (let i = 1; i <= pieces; i++) ring.push(cubicAt(c, i / pieces));
+      loop.push(c);
     }
-    if (ring.length > 2) out.push(ring);
+    close(loop);
   }
   return out;
 }
-/** Even-odd inside test of `p` in the rings. */
-function insideRings(p: Point, rs: readonly Ring[]): boolean {
-  let odd = false;
-  for (const r of rs) {
-    r.forEach((a, i) => {
-      const b = r[(i + 1) % r.length] ?? a;
-      if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) odd = !odd;
-    });
+/** The real roots of `a t² + b t + c`. */
+function quadraticRoots(a: number, b: number, c: number): number[] {
+  if (Math.abs(a) < 1e-12) return Math.abs(b) < 1e-12 ? [] : [-c / b];
+  const d = b * b - 4 * a * c;
+  if (d < 0) return [];
+  const s = Math.sqrt(d);
+  return [(-b - s) / (2 * a), (-b + s) / (2 * a)];
+}
+/** The parameter ranges of `c` where its `y` only rises or only falls. */
+function yMonotonic(c: Cubic): [number, number][] {
+  const [a, b, d] = [c[1][1] - c[0][1], c[2][1] - c[1][1], c[3][1] - c[2][1]];
+  const roots = quadraticRoots(a - 2 * b + d, 2 * (b - a), a).filter((t) => t > 0 && t < 1);
+  const ts = [0, ...roots.toSorted((x, y) => x - y), 1];
+  return ts.slice(1).map((t, i): [number, number] => [ts[i] ?? 0, t]);
+}
+/** Non-zero inside test of `p` in the loops, as Skia and the renderer fill. */
+function insideLoops(p: Point, loops: readonly Loop[]): boolean {
+  let winding = 0;
+  for (const loop of loops)
+    for (const c of loop)
+      for (const [t0, t1] of yMonotonic(c)) {
+        const [y0, y1] = [cubicAt(c, t0)[1], cubicAt(c, t1)[1]];
+        if (y0 > p[1] === y1 > p[1]) continue;
+        let [lo, hi] = [t0, t1];
+        for (let i = 0; i < 60; i++) {
+          const mid = (lo + hi) / 2;
+          if (cubicAt(c, mid)[1] > p[1] === y0 > p[1]) lo = mid;
+          else hi = mid;
+        }
+        if (cubicAt(c, (lo + hi) / 2)[0] > p[0]) winding += y1 > y0 ? 1 : -1;
+      }
+  return winding !== 0;
+}
+function bezierDerivative(c: Cubic, t: number): Point {
+  const u = 1 - t;
+  const [a, b, d] = [sub(c[1], c[0]), sub(c[2], c[1]), sub(c[3], c[2])];
+  return add(add(mul(a, 3 * u * u), mul(b, 6 * u * t)), mul(d, 3 * t * t));
+}
+function flat(c: Cubic): boolean {
+  const v = sub(c[3], c[0]);
+  const n = norm(v);
+  const off = (q: Point): number => (n === 0 ? norm(sub(q, c[0])) : Math.abs(cross(v, sub(q, c[0]))) / n);
+  return Math.max(off(c[1]), off(c[2])) < 1e-9;
+}
+function boxesMeet(a: Cubic, b: Cubic): boolean {
+  for (const k of [0, 1] as const) {
+    const [as, bs] = [a.map((p) => p[k]), b.map((p) => p[k])];
+    if (Math.min(...as) > Math.max(...bs) + 1e-9 || Math.min(...bs) > Math.max(...as) + 1e-9) return false;
   }
-  return odd;
+  return true;
 }
-type Segment = [Point, Point];
-function mid(s: Segment): Point {
-  return lerp(s[0], s[1], 0.5);
-}
-function segments(rs: readonly Ring[]): Segment[] {
-  return rs.flatMap((r) =>
-    r.map((a, i): Segment => [a, r[(i + 1) % r.length] ?? a]).filter(([a, b]) => !same(a, b, 0)),
-  );
-}
-/** Splits each segment at its crossings with the segments of `others`. */
-function splitAt(segs: Segment[], others: Segment[]): [Segment[], Segment[]] {
-  const cutsA = segs.map((): { t: number; p: Point }[] => []);
-  const cutsB = others.map((): { t: number; p: Point }[] => []);
-  segs.forEach(([a, b], i) => {
-    const r = sub(b, a);
-    others.forEach(([c, d], j) => {
-      const s = sub(d, c);
+type Hit = { t: number; u: number; p: Point };
+/** The crossings of two cubics: subdivision down to flat pieces, then Newton steps on the curves. */
+function crossings(a: Cubic, b: Cubic): Hit[] {
+  const rough: { t: number; u: number }[] = [];
+  const go = (pa: Cubic, ta: [number, number], pb: Cubic, tb: [number, number], depth: number): void => {
+    if (!boxesMeet(pa, pb)) return;
+    const [fa, fb] = [flat(pa), flat(pb)];
+    if ((fa && fb) || depth > 48) {
+      const [r, s] = [sub(pa[3], pa[0]), sub(pb[3], pb[0])];
       const den = cross(r, s);
-      if (Math.abs(den) < 1e-14) return;
-      const t = cross(sub(c, a), s) / den;
-      const u = cross(sub(c, a), r) / den;
-      if (t <= 1e-12 || t >= 1 - 1e-12 || u <= 1e-12 || u >= 1 - 1e-12) return;
-      const p = add(a, mul(r, t));
-      cutsA[i]?.push({ t, p });
-      cutsB[j]?.push({ t: u, p });
-    });
-  });
-  const cut = (list: Segment[], cuts: { t: number; p: Point }[][]): Segment[] =>
-    list.flatMap(([a, b], i) => {
-      const ps = [a, ...(cuts[i] ?? []).toSorted((x, y) => x.t - y.t).map((c) => c.p), b];
-      return ps.slice(1).map((p, k): Segment => [ps[k] ?? p, p]);
-    });
-  return [cut(segs, cutsA), cut(others, cutsB)];
+      if (Math.abs(den) <= 1e-12 * norm(r) * norm(s)) {
+        // Two straight curves on one line cut each other at the ends of their common part.
+        if (depth > 0 || Math.abs(cross(r, sub(pb[0], pa[0]))) > 1e-9 * norm(r)) return;
+        const on = (q: Point, from: Point, v: Point): number => dot(sub(q, from), v) / dot(v, v);
+        const commonEnds = [
+          { t: on(pb[0], pa[0], r), u: 0 },
+          { t: on(pb[3], pa[0], r), u: 1 },
+          { t: 0, u: on(pa[0], pb[0], s) },
+          { t: 1, u: on(pa[3], pb[0], s) },
+        ];
+        rough.push(...commonEnds.filter((h) => h.t >= 0 && h.t <= 1 && h.u >= 0 && h.u <= 1));
+        return;
+      }
+      const t = cross(sub(pb[0], pa[0]), s) / den;
+      const u = cross(sub(pb[0], pa[0]), r) / den;
+      if (t < -1e-9 || t > 1 + 1e-9 || u < -1e-9 || u > 1 + 1e-9) return;
+      rough.push({ t: ta[0] + (ta[1] - ta[0]) * clip01(t), u: tb[0] + (tb[1] - tb[0]) * clip01(u) });
+      return;
+    }
+    const halves = (c: Cubic, ts: [number, number], isFlat: boolean): [Cubic, [number, number]][] => {
+      if (isFlat) return [[c, ts]];
+      const half = (ts[0] + ts[1]) / 2;
+      return [
+        [cubicPart(c, 0, 0.5), [ts[0], half]],
+        [cubicPart(c, 0.5, 1), [half, ts[1]]],
+      ];
+    };
+    for (const [ca, ra] of halves(pa, ta, fa)) for (const [cb, rb] of halves(pb, tb, fb)) go(ca, ra, cb, rb, depth + 1);
+  };
+  go(a, [0, 1], b, [0, 1], 0);
+  const hits: Hit[] = [];
+  for (let { t, u } of rough) {
+    for (let i = 0; i < 8; i++) {
+      const f = sub(cubicAt(a, t), cubicAt(b, u));
+      const [da, db] = [bezierDerivative(a, t), bezierDerivative(b, u)];
+      const det = -cross(da, db);
+      if (Math.abs(det) < 1e-14) break;
+      const [nt, nu] = [clip01(t + cross(f, db) / det), clip01(u - cross(da, f) / det)];
+      if (norm(sub(cubicAt(a, nt), cubicAt(b, nu))) > norm(f)) break;
+      [t, u] = [nt, nu];
+    }
+    const p = lerp(cubicAt(a, t), cubicAt(b, u), 0.5);
+    if (!hits.some((h) => same(h.p, p, 1e-7))) hits.push({ t, u, p });
+  }
+  return hits;
 }
-/** The kept segments joined into closed loops, each turned so that the even-odd fill and the
- * non-zero fill agree. */
-function loops(segs: readonly Segment[]): Point[] {
-  const at = new Map<string, number[]>();
-  segs.forEach(([a, b], i) => {
-    for (const p of [a, b]) at.set(key(p), [...(at.get(key(p)) ?? []), i]);
+type Cut = { t: number; p: Point };
+/** The pieces of `c` between its cuts; each cut point ends one piece and starts the next. */
+function cutCubic(c: Cubic, cuts: readonly Cut[]): Cubic[] {
+  const inner = cuts.filter((k) => k.t > 1e-9 && k.t < 1 - 1e-9).toSorted((x, y) => x.t - y.t);
+  const stops: Cut[] = [{ t: 0, p: c[0] }];
+  for (const k of inner) if (k.t - (stops.at(-1)?.t ?? 0) > 1e-9) stops.push(k);
+  stops.push({ t: 1, p: c[3] });
+  return stops.slice(1).map((end, i): Cubic => {
+    const start = stops[i] ?? end;
+    const part = cubicPart(c, start.t, end.t);
+    return [start.p, part[1], part[2], end.p];
   });
+}
+/** The curves of both shapes, cut where they cross. */
+function cutAll(la: readonly Loop[], lb: readonly Loop[]): [Cubic[], Cubic[]] {
+  const [ca, cb] = [la.flat(), lb.flat()];
+  const cutsA = ca.map((): Cut[] => []);
+  const cutsB = cb.map((): Cut[] => []);
+  ca.forEach((a, i) => {
+    cb.forEach((b, j) => {
+      for (const h of crossings(a, b)) {
+        cutsA[i]?.push({ t: h.t, p: h.p });
+        cutsB[j]?.push({ t: h.u, p: h.p });
+      }
+    });
+  });
+  return [ca.flatMap((c, i) => cutCubic(c, cutsA[i] ?? [])), cb.flatMap((c, i) => cutCubic(c, cutsB[i] ?? []))];
+}
+/** Where the curve heads at its start or end: the first handle that is not on the anchor. */
+function heading(c: Cubic, atEnd: boolean): Point {
+  const ds = atEnd
+    ? [sub(c[3], c[2]), sub(c[3], c[1]), sub(c[3], c[0])]
+    : [sub(c[1], c[0]), sub(c[2], c[0]), sub(c[3], c[0])];
+  return ds.find((d) => norm(d) > 1e-12) ?? [1, 0];
+}
+/** The turn from heading `into` to heading `out`, counter-clockwise positive. */
+function turnAngle(into: Point, out: Point): number {
+  return Math.atan2(cross(into, out), dot(into, out));
+}
+/** Two straight pieces in a row on one line become one, as Skia writes them. */
+function mergeLines(loop: Loop): Loop {
+  const inLine = (a: Cubic, b: Cubic): boolean =>
+    isStraight(a) && isStraight(b) && Math.abs(cross(unit(sub(a[3], a[0])), unit(sub(b[3], b[0])))) < 1e-9;
+  const out: Cubic[] = [];
+  for (const c of loop) {
+    const last = out.at(-1);
+    if (last !== undefined && inLine(last, c)) out[out.length - 1] = lineCubic(last[0], c[3]);
+    else out.push(c);
+  }
+  const [first, last] = [out[0], out.at(-1)];
+  if (out.length > 2 && first !== undefined && last !== undefined && inLine(last, first))
+    return [lineCubic(last[0], first[3]), ...out.slice(1, -1)];
+  return out;
+}
+/** The kept pieces, each with the result on its left, joined into closed loops. At a point
+ * where loops touch, each loop takes the piece that turns most to the left, so the loops stay
+ * apart. The outer loops turn counter-clockwise and the holes clockwise, so the even-odd fill
+ * and the non-zero fill agree. */
+function joinLoops(pieces: readonly Cubic[]): Point[] {
   const used = new Set<number>();
-  const found: Ring[] = [];
-  segs.forEach(([a, b], i) => {
+  const found: Loop[] = [];
+  pieces.forEach((first, i) => {
     if (used.has(i)) return;
     used.add(i);
-    const ring: Ring = [a];
-    let end = b;
+    const loop: Cubic[] = [first];
     for (;;) {
-      if (same(end, a, 1e-7)) break;
-      ring.push(end);
-      const next = (at.get(key(end)) ?? []).find((j) => !used.has(j));
+      const last = loop.at(-1) ?? first;
+      const into = heading(last, true);
+      let [best, bestTurn] = [-1, -Infinity];
+      pieces.forEach((c, k) => {
+        if (used.has(k) || !same(c[0], last[3], 1e-6)) return;
+        const t = turnAngle(into, heading(c, false));
+        if (t > bestTurn) [best, bestTurn] = [k, t];
+      });
+      const closing = same(first[0], last[3], 1e-6);
+      if (closing && turnAngle(into, heading(first, false)) >= bestTurn) {
+        loop[loop.length - 1] = [last[0], last[1], last[2], first[0]];
+        break;
+      }
+      const next = pieces[best];
       if (next === undefined) break;
-      used.add(next);
-      const s = segs[next];
-      if (s === undefined) break;
-      end = same(s[0], end, 1e-7) ? s[1] : s[0];
+      used.add(best);
+      loop.push([last[3], next[1], next[2], next[3]]);
     }
-    if (ring.length > 2) found.push(ring);
+    found.push(mergeLines(loop));
   });
-  return found.flatMap((ring) => {
-    const depth = found.filter((o) => o !== ring && insideRings(ring[0] ?? ORIGIN, [o])).length;
-    const area = ring.reduce((s, p, i) => s + cross(p, ring[(i + 1) % ring.length] ?? p) / 2, 0);
-    const ccw = depth % 2 === 0;
-    const r = area > 0 === ccw ? ring : [...ring].toReversed();
-    return closedRing(r);
-  });
+  return found.flat(2);
 }
-type Keep = (fromA: boolean, inOther: boolean) => boolean;
-function boolean(label: string, a: Mobject, b: Mobject, keep: Keep): Point[] {
-  const [ra, rb] = [ringsOf(a), ringsOf(b)];
-  if (ra.length === 0 || rb.length === 0) wrong(label, "each Mobject needs a closed path");
-  const [sa, sb] = splitAt(segments(ra), segments(rb));
-  const kept = [
-    ...sa.filter((s) => keep(true, insideRings(mid(s), rb))),
-    ...sb.filter((s) => keep(false, insideRings(mid(s), ra))),
-  ];
-  return loops(kept);
+/** Whether a point is in the result, from whether it is in each shape. */
+type Op = (inA: boolean, inB: boolean) => boolean;
+/** The boundary of the result, as Skia's path operations make it: the curves of `a` and `b`
+ * cut where they cross. A piece is kept when the result is on one side of it and not on the
+ * other, and it is turned so that the result is on its left. A piece that both shapes have
+ * is kept one time. */
+function boolean(label: string, a: Mobject, b: Mobject, op: Op): Point[] {
+  const [la, lb] = [loopsOf(a), loopsOf(b)];
+  if (la.length === 0 || lb.length === 0) wrong(label, "each Mobject needs a closed path");
+  const [pa, pb] = cutAll(la, lb);
+  const kept: Cubic[] = [];
+  for (const c of [...pa, ...pb]) {
+    const p = cubicAt(c, 0.5);
+    const left = mul(rotated(unit(bezierDerivative(c, 0.5)), PI / 2), 1e-6);
+    const inResult = (q: Point): boolean => op(insideLoops(q, la), insideLoops(q, lb));
+    const [onLeft, onRight] = [inResult(add(p, left)), inResult(sub(p, left))];
+    if (onLeft === onRight) continue;
+    const piece = onLeft ? c : reversed(c);
+    const twin = (k: Cubic): boolean =>
+      same(k[0], piece[0], 1e-7) && same(k[3], piece[3], 1e-7) && same(cubicAt(k, 0.5), p, 1e-7);
+    if (!kept.some(twin)) kept.push(piece);
+  }
+  return joinLoops(kept);
 }
-function fold(label: string, ms: readonly Mobject[], keep: Keep, style: StyleOptions): Mobject {
+function fold(label: string, ms: readonly Mobject[], op: Op, style: StyleOptions): Mobject {
   if (ms.length < 2) wrong(label, `${label} needs at least 2 Mobjects`);
   const [first, ...rest] = ms;
   let acc = first ?? wrong(label, "no Mobject");
-  for (const m of rest) acc = wrap(pathNode(boolean(label, acc, m, keep)));
+  for (const m of rest) acc = wrap(pathNode(boolean(label, acc, m, op)));
   return styled(acc, style);
 }
-/** The area inside any of the mobjects (Manim `Union`): `Union(a, b, opts)`. Curves become
- * short straight pieces. */
+/** The area inside any of the mobjects (Manim `Union`): `Union(a, b, opts)`. */
 export function Union(...args: (Mobject | StyleOptions)[]): Mobject {
   const [ms, style] = split<Mobject, StyleOptions>(args);
-  return fold("Union", ms, (_, inOther) => !inOther, style ?? {});
+  return fold("Union", ms, (inA, inB) => inA || inB, style ?? {});
 }
 /** The area inside all the mobjects (Manim `Intersection`). */
 export function Intersection(...args: (Mobject | StyleOptions)[]): Mobject {
   const [ms, style] = split<Mobject, StyleOptions>(args);
-  return fold("Intersection", ms, (_, inOther) => inOther, style ?? {});
+  return fold("Intersection", ms, (inA, inB) => inA && inB, style ?? {});
 }
 /** The area of `subject` outside `clip` (Manim `Difference`). */
 export function Difference(subject: Mobject, clip: Mobject, opts: StyleOptions = {}): Mobject {
-  return fold("Difference", [subject, clip], (fromA, inOther) => (fromA ? !inOther : inOther), opts);
+  return fold("Difference", [subject, clip], (inA, inB) => inA && !inB, opts);
 }
 /** The area inside one of the two, not both (Manim `Exclusion`). */
 export function Exclusion(subject: Mobject, clip: Mobject, opts: StyleOptions = {}): Mobject {
-  return fold("Exclusion", [subject, clip], () => true, opts);
+  return fold("Exclusion", [subject, clip], (inA, inB) => inA !== inB, opts);
 }
 
 // --- function graphs -------------------------------------------------------------------

@@ -16,7 +16,7 @@ runs:
       with:
         path: |
           packages/aula/src/generated
-          packages/aula-cli/src/generated
+          packages/aula-cli-src/src/generated
         key: components-${{ hashFiles('crates/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'packages/aula/scripts/engine-build.ts', 'pnpm-lock.yaml') }}
     # rustup reads rust-toolchain.toml: the pinned toolchain and the wasm32 target.
     - if: inputs.rust == 'true' || steps.components.outputs.cache-hit != 'true'

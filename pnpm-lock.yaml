@@ -8,9 +8,6 @@ importers:
 
   .:
     devDependencies:
-      '@beff/aula-cli':
-        specifier: workspace:*
-        version: link:packages/aula-cli
       '@beff/cli':
         specifier: ^1.0.1
         version: 1.0.1
@@ -29,6 +26,9 @@ importers:
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
+      aula-cli-src:
+        specifier: workspace:*
+        version: link:packages/aula-cli-src
       knip:
         specifier: ^6.49.0
         version: 6.49.0
@@ -132,6 +132,25 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
+      esbuild-wasm:
+        specifier: ^0.28.2
+        version: 0.28.2
+      onnxruntime-node:
+        specifier: ^1.31.1
+        version: 1.31.1
+
+  packages/aula-cli-src:
+    dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../aula
+      esbuild-wasm:
+        specifier: ^0.28.2
+        version: 0.28.2
+      onnxruntime-node:
+        specifier: ^1.31.1
+        version: 1.31.1
+    devDependencies:
       '@beff/aula-bundle':
         specifier: workspace:*
         version: link:../aula-bundle
@@ -144,15 +163,9 @@ importers:
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36
-      esbuild-wasm:
-        specifier: ^0.28.2
-        version: 0.28.2
       fflate:
         specifier: ^0.8.3
         version: 0.8.3
-      onnxruntime-node:
-        specifier: ^1.31.1
-        version: 1.31.1
       phonemizer:
         specifier: ^1.2.1
         version: 1.2.1

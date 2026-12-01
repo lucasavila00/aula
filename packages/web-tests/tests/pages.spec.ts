@@ -73,7 +73,7 @@ const EXAMPLES_FOLDER = [
 ];
 
 test.beforeAll(async ({ browser }) => {
-  execFileSync("node", [join(ROOT, "packages/aula-cli/src/cli.ts"), "bundle", "examples/equity-formula", ZIP], {
+  execFileSync("node", [join(ROOT, "packages/aula-cli-src/src/cli.ts"), "bundle", "examples/equity-formula", ZIP], {
     cwd: ROOT,
   });
   page = await browser.newPage();

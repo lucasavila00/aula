@@ -10,9 +10,9 @@ const RUN = "packages/aula/src/run.ts";
 const ENGINE = "packages/aula/src/engine.ts";
 const CHAPTERS = "docs/agents/chapters.md";
 const CLI = "docs/agents/cli.md";
-const COMMANDS = "packages/aula-cli/src/commands.ts";
-const RENDER = "packages/aula-cli/src/render.ts";
-const CHILD = "packages/aula-cli/src/render-child.ts";
+const COMMANDS = "packages/aula-cli-src/src/commands.ts";
+const RENDER = "packages/aula-cli-src/src/render.ts";
+const CHILD = "packages/aula-cli-src/src/render-child.ts";
 
 /** The height of the time line. */
 const LINE_Y = -1.8;
@@ -200,7 +200,7 @@ export default defineChapter({
       }),
 
       paragraph`a second WebAssembly component draws the Lottie frames as PNG files, one Node child process for each chapter that preview draws.`(
-        { sources: [RENDER, CHILD, COMMANDS, "packages/aula-cli/src/stills.ts"] },
+        { sources: [RENDER, CHILD, COMMANDS, "packages/aula-cli-src/src/stills.ts"] },
       ),
       say`Preview draws the frames with a second WebAssembly component, the renderer.`,
       show`the red marks, the rows and the time line leave; the Lottie file block enters a grey renderer box, and a row of faint frame outlines, one for each frame of the Lottie file, appears beside it toward a grey PNG files box`(
@@ -225,7 +225,7 @@ export default defineChapter({
           );
         },
       ),
-      say`Each chapter draws in its own Node child process, and the renderer writes each frame that it draws as a PNG file.`,
+      say`Each chapter draws in its own Node child process. The renderer makes each frame a PNG image, and the process saves it as a file.`,
       show`the renderer and PNG files pair copies into three parallel lanes, one for each chapter, inside three blue process outlines`(
         (s) => {
           const up = laneGroup(top).shift([0, -LANE_GAP]);

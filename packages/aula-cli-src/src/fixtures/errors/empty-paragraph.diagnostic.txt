@@ -1,7 +1,7 @@
 error: the paragraph before has no say
- --> packages/aula-cli/src/fixtures/errors/empty-paragraph.ts:6:16
+ --> packages/aula-cli-src/src/fixtures/errors/empty-paragraph.ts:6:16
   |
 6 |   rows: () => [paragraph(), paragraph(), say`Words.`],
   |                ^
-  = next paragraph: packages/aula-cli/src/fixtures/errors/empty-paragraph.ts:6:29
+  = next paragraph: packages/aula-cli-src/src/fixtures/errors/empty-paragraph.ts:6:29
   = hint: each paragraph is one narration cue: give it at least one say

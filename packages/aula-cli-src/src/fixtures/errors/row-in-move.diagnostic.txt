@@ -1,5 +1,5 @@
 error: say: called while a move runs
-  --> packages/aula-cli/src/fixtures/errors/row-in-move.ts:11:10
+  --> packages/aula-cli-src/src/fixtures/errors/row-in-move.ts:11:10
    |
 11 |       say`More words.`;
    |          ^
