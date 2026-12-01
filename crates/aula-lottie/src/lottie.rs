@@ -42,6 +42,8 @@ struct Look {
     fill: [f64; 4],
     /// r, g, b, opacity, width in pixels.
     stroke: [f64; 5],
+    /// Lottie's line cap and line join (`lc`, `lj`).
+    ends: [u8; 2],
 }
 
 fn px(p: Pt) -> Pt {
@@ -107,6 +109,7 @@ fn look(m: &Mob) -> Option<Look> {
             if stroke { s.stroke_opacity.min(1.0) } else { 0.0 },
             s.stroke_width * 0.01 * SCALE,
         ],
+        ends: [cap(s.cap), join(s.joint)],
     })
 }
 
@@ -145,12 +148,16 @@ impl Recording {
                 }
             }
         }
-        // Manim draws the members sorted by `z_index` (a stable sort).
+        // Manim draws the members sorted by `z_index` (a stable sort). A layer has one cap and
+        // one join: a change of them starts a new span, as a change of `z_index` does.
+        let present_ends: HashMap<usize, [u8; 2]> = drawn.iter().map(|d| (d.0, d.1.ends)).collect();
         drawn.sort_by(|a, b| a.2.total_cmp(&b.2));
         // Close the spans of leaves that left or changed their `z_index`.
         let present: HashMap<usize, f64> = drawn.iter().map(|d| (d.0, d.2)).collect();
         self.open.retain(|id, span| {
-            let keep = present.get(id).is_some_and(|z| *z == self.spans[*span].z);
+            let s = &self.spans[*span];
+            let keep = present.get(id).is_some_and(|z| *z == s.z)
+                && present_ends.get(id).is_some_and(|e| *e == s.changes[0].1.ends);
             if !keep {
                 self.spans[*span].end = f;
             }
@@ -226,6 +233,24 @@ pub struct Recorder(pub Rc<std::cell::RefCell<Recording>>);
 impl FrameSink for Recorder {
     fn frame(&mut self, mobjects: &[Mob]) {
         self.0.borrow_mut().frame(mobjects);
+    }
+}
+
+/// Lottie's line cap: 1 butt, 2 round, 3 square.
+fn cap(c: aula_core::CapStyle) -> u8 {
+    match c {
+        aula_core::CapStyle::Auto | aula_core::CapStyle::Butt => 1,
+        aula_core::CapStyle::Round => 2,
+        aula_core::CapStyle::Square => 3,
+    }
+}
+
+/// Lottie's line join: 1 miter, 2 round, 3 bevel.
+fn join(j: aula_core::JointType) -> u8 {
+    match j {
+        aula_core::JointType::Auto | aula_core::JointType::Miter => 1,
+        aula_core::JointType::Round => 2,
+        aula_core::JointType::Bevel => 3,
     }
 }
 
@@ -447,7 +472,7 @@ fn layer(index: usize, span: &Span, stop: usize) -> Json {
             "c": track(&|_, s| json!([r4(s[0]), r4(s[1]), r4(s[2]), 1.0])),
             "o": track(&|_, s| json!(r2(s[3] * 100.0))),
             "w": track(&|_, s| json!(r2(s[4]))),
-            "lc": 1, "lj": 1, "ml": 4,
+            "lc": span.changes[0].1.ends[0], "lj": span.changes[0].1.ends[1], "ml": 4,
         }));
     }
     if any_fill {

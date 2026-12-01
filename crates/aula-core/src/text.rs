@@ -44,7 +44,14 @@ pub(crate) fn mono() -> &'static Face<'static> {
 
 /// The filled style of glyphs in `color`.
 pub(crate) fn glyph_style(color: Color) -> Style {
-    Style { fill: color, fill_opacity: 1.0, stroke: color, stroke_opacity: 1.0, stroke_width: 0.0 }
+    Style {
+        fill: color,
+        fill_opacity: 1.0,
+        stroke: color,
+        stroke_opacity: 1.0,
+        stroke_width: 0.0,
+        ..Style::default()
+    }
 }
 
 /// One line shaped in `face` at `scale` (frame units per font unit), its pen starting at

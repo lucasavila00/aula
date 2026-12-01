@@ -89,6 +89,23 @@ badge.always.nextTo(row, m.UP);
 const mirrored = m.Polygon([0, 0], [2, 0], [0, 1]).flip(m.UP);
 ```
 
+## Paths: `m.VMobject`
+
+`m.VMobject(opts)` is a Mobject with no points. It takes the style options of a shape, and `jointType`, `capStyle`, `preFunctionHandleToAnchorScaleFactor` (0.01), `makeSmoothAfterApplyingFunctions` (false), `toleranceForPointEquality` (1e-6) and `closeNewPoints`. Every Mobject has the methods of Manim's `VMobject`:
+
+- Build a path: `startNewPath(point)`, `addLineTo(point)`, `addCubicBezierCurveTo(handle1, handle2, anchor)`, `addQuadraticBezierCurveTo(handle, anchor)`, `addSmoothCurveTo(anchor)` or `addSmoothCurveTo(handle2, anchor)`, `addPointsAsCorners(points)`, `closePath()`, `addCubicBezierCurve(a1, h1, h2, a2)`, `addCubicBezierCurves(curves)`, `addSubpath(points)`, `appendPoints(points)`, `appendVectorizedMobject(mob)`. A call that needs a last point on a path with no points is an error: call `startNewPath` first.
+- Set a path: `setPointsAsCorners(points)` (straight lines), `setPointsSmoothly(points)`, `setAnchorsAndHandles(a1, h1, h2, a2)`, `clearPoints()`, `resizePoints(n)`, `insertNCurves(n)`, `makeSmooth()`, `makeJagged()`, `changeAnchorMode(mode)`, `scaleHandleToAnchorDistances(k)`, `reverseDirection()`, `forceDirection("CW" | "CCW")`.
+- Read a path: `getAnchors()`, `getStartAnchors()`, `getEndAnchors()`, `getAnchorsAndHandles()`, `getSubpaths()`, `getNumCurves()`, `getNthCurvePoints(n)`, `getNthCurveFunction(n)`, `getNthCurveLength(n)`, `getCurveFunctions()`, `getArcLength()`, `getLastPoint()`, `hasNewPathStarted()`, `getSubcurve(a, b)`, `getDirection()`.
+- Style: `setStyle({ fillColor, fillOpacity, strokeColor, strokeWidth, strokeOpacity, family })`, `getStyle()`, `matchStyle(mob)`, `setFill(color, { opacity, family })`, `setStroke(color, { width, opacity, family })`, `setOpacity(opacity, { family })`, `scale(k, { scaleStroke })`, `setCapStyle(m.CapStyleType.ROUND)`, the `capStyle` and `jointType` properties (`m.LineJointType`), `getFillRgbas()` and `getStrokeRgbas()`.
+- `applyFunction(f)` first moves each handle close to its anchor, maps the points, then moves the handles back, as Manim does: a curve stays near the mapped path. With `makeSmoothAfterApplyingFunctions`, the path is then smooth.
+
+```ts
+const tick = m.VMobject({ strokeWidth: 6, capStyle: m.CapStyleType.ROUND });
+tick.startNewPath([-1, 0]).addLineTo([-0.3, -0.7]).addLineTo([1, 0.8]);
+const wave = m.VMobject().setPointsSmoothly([[-3, 0], [-1, 1], [1, -1], [3, 0]]);
+const length = wave.getArcLength();
+```
+
 ## The scene
 
 `s` is Manim's `self` in `construct`. Besides `play`, `add`, `remove`, `bringToFront`, `bringToBack` and `wait`:
@@ -307,7 +324,9 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `becomePointsOf`, the `numDashes` option of `DashedLine` (the number of dashes, in place of `dashLength`), and the names in the "Not in Manim" row.
 - **Indexing:** `group[i]`, `group.length` and iteration use the submobjects only. In Manim CE, a mobject that has points of its own (an arrow, for example) is also item 0 of itself. Here `arrow[0]` is its tip.
 - **An animation plays one time.** Make a new animation for each `s.play`.
-- **`m.Mobject`** is the class of every node and also a function: `m.Mobject()` is an empty Mobject. Every Mobject is also a Manim `VMobject`.
+- **`m.Mobject`** is the class of every node and also a function: `m.Mobject()` is an empty Mobject. Every Mobject is also a Manim `VMobject`, with its methods. `m.VMobject()` is an empty Mobject with the `VMobject` options.
+- **Points that are not a whole curve** (after `startNewPath`) are not drawn, and a copy does not keep them.
+- **A mobject has one fill colour and one stroke colour.** `getFillColors()` and the other list getters give one item. There are no background strokes and no sheen gradients.
 - **`setColor()`** with no colour gives `m.PURE_YELLOW`, as in Manim. Its `alpha` option has no effect, as in Manim.
 - **`applyComplexFunction`** takes a function of an `m.Complex` (`[re, im]`) to an `m.Complex`, because JavaScript has no complex numbers. **`applyMatrix`** takes a 2 x 2 matrix, or uses the top-left 2 x 2 part of a 3 x 3 one.
 - **`flip(axis)`** mirrors across the line in direction `axis`. In Manim, it is a half turn about `axis` in 3D; the picture is the same.
@@ -344,6 +363,12 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 | `Mobject.poseAtAngle`, `Mobject.rotateAboutOrigin(axis)` | 3D: a point has two numbers. |
 | `Mobject.applyFunction(function)`, `Mobject.applyFunctionToPosition(function)`, `Mobject.applyFunctionToSubmobjectPositions(function)`, `Mobject.applyComplexFunction(function)` | `function` is a reserved word in JavaScript. The parameter is `func`, and a call gives it by its position. |
 | `Scene.updateMeshes` | The meshes of the OpenGL renderer. aula records Lottie. |
+| `VMobject(backgroundStrokeColor)`, `VMobject(backgroundStrokeOpacity)`, `VMobject(backgroundStrokeWidth)`, `VMobject.setBackgroundStroke`, `VMobject.setStroke(background)`, `VMobject.setStyle(backgroundStrokeColor)`, `VMobject.setStyle(backgroundStrokeWidth)`, `VMobject.setStyle(backgroundStrokeOpacity)`, `VMobject.getStrokeRgbas(background)`, `VMobject.getStrokeColor(background)`, `VMobject.getStrokeWidth(background)`, `VMobject.getStrokeOpacity(background)`, `VMobject.getStrokeColors(background)`, `VMobject.getStrokeOpacities(background)` | Background strokes. aula draws one stroke on each path: put a copy with a wider stroke behind it. |
+| `VMobject(sheenFactor)`, `VMobject(sheenDirection)`, `VMobject.setStyle(sheenFactor)`, `VMobject.setStyle(sheenDirection)`, `VMobject.setSheen`, `VMobject.setSheenDirection`, `VMobject.rotateSheenDirection`, `VMobject.getSheenFactor`, `VMobject.getSheenDirection`, `VMobject.getGradientStartAndEndPoints` | Sheen gradients. A path has one fill colour and one stroke colour. |
+| `VMobject.setStyle(backgroundImage)` | Images. aula has no picture object yet. |
+| `VMobject.rotate(axis)` | 3D: a point has two numbers. |
+| `VMobject.initColors`, `VMobject.applyFunction(function)` | As `Mobject.initColors` and `Mobject.applyFunction(function)` above. |
+| `VMobject.alignPoints(vmobject)`, `VMobject.pointwiseBecomePartial(vmobject)` | `Mobject` and `VMobject` are one class in aula: the parameter has the name of Manim's `Mobject` method, `mobject`. |
 | `Scene.addMobjectsFromAnimations`, `Scene.compileAnimations`, `Scene.compileAnimationData`, `Scene.beginAnimations`, `Scene.isCurrentAnimationFrozenFrame`, `Scene.getMovingMobjects`, `Scene.getMovingAndStaticMobjects`, `Scene.updateToTime`, `Scene.validateRunTime`, `Scene.getRunTime`, `Scene.restructureMobjects`, `Scene.getRestructuredMobjectList` | The steps inside `s.play`, `s.add` and `s.remove`. The engine does them on the narration clock: call `s.play`, `s.add` or `s.remove`. |
 | `quaternionMult`, `quaternionFromAngleAxis`, `angleAxisFromQuaternion`, `quaternionConjugate`, `rotationMatrix`, `rotationMatrixTranspose`, `rotationMatrixZxz`, `zToVector`, `getUnitNormal`, `cartesianToSpherical`, `sphericalToCartesian`, `getShadedRgb`, `rotateVector(axis)`, `pathAlongArc(axis)`, `perpendicularBisector(normVector)` | 3D: rotations about an axis, normals, spherical coordinates and 3D shading. For a 2D rotation matrix, use `m.rotationAboutZ`. |
 | `earclipTriangulation` | The triangles of a fill, for the OpenGL renderer. The renderer of aula fills paths. |

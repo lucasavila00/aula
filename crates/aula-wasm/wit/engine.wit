@@ -101,6 +101,11 @@ interface engine {
   /// A rate function: a built-in one, or JS function `custom` (called through `call-rate`).
   variant rate { named(rate-name), custom(u32) }
 
+  /// Manim's `CapStyleType`: the ends of a stroke.
+  enum cap-style { auto, round, butt, square }
+  /// Manim's `LineJointType`: the corners of a stroke.
+  enum joint-type { auto, round, bevel, miter }
+
   /// One node of the picture tree, shared: handles of one node point at the same node.
   resource mobject {
     children: func() -> list<mobject>;
@@ -158,6 +163,12 @@ interface engine {
     set-color: func(color: color, family: bool) -> result<_, diagnostic>;
     set-opacity: func(opacity: f64, family: bool) -> result<_, diagnostic>;
     fade: func(darkness: f64, family: bool) -> result<_, diagnostic>;
+    /// Manim `set_cap_style` (of the family, or of the node only).
+    set-cap-style: func(cap: cap-style, family: bool);
+    cap-style: func() -> cap-style;
+    /// Manim's `joint_type` (of the family, or of the node only).
+    set-joint-type: func(joint: joint-type, family: bool);
+    joint-type: func() -> joint-type;
     /// Manim `set_z_index(z, family)`: the frame draws the members sorted by it.
     set-z-index: func(z: f64, family: bool) -> result<_, diagnostic>;
     z-index: func() -> f64;

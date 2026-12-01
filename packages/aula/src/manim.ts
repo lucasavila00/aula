@@ -5,6 +5,8 @@
 export type { Color, Location, Point, Theme } from "./engine.ts";
 export type {
   AboutOptions,
+  StyleSettings,
+  VMobjectOptions,
   BackgroundRectangleOptions,
   GridOptions,
   MobjectAttributes,
@@ -175,6 +177,7 @@ export {
   Text,
   Triangle,
   VGroup,
+  VMobject,
   Vector,
   alwaysRedraw,
   Scene,

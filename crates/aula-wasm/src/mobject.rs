@@ -8,8 +8,9 @@ use aula_core::{Color, Mob, P, motion};
 use crate::bindings::aula::engine::host;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{
-    Animation, ArrowOptions, CodeBackground, CodeBlock, CodeSettings, CodeStyle, EngineConstants,
-    Glyph, GuestMobject, GuestTracker, Mobject, MobjectBorrow, NumberLineSettings, NumberSettings,
+    Animation, ArrowOptions, CapStyle, CodeBackground, CodeBlock, CodeSettings, CodeStyle,
+    EngineConstants, Glyph, GuestMobject, GuestTracker, JointType, Mobject, MobjectBorrow,
+    NumberLineSettings, NumberSettings,
 };
 use crate::{AnimationRes, Callback, color, err, hex, num, pt, pts, run, threw};
 
@@ -492,6 +493,40 @@ impl GuestMobject for MobjectRes {
             s.stroke_opacity *= 1.0 - d;
         });
         Ok(())
+    }
+    fn set_cap_style(&self, cap: CapStyle, family: bool) {
+        let cap = match cap {
+            CapStyle::Auto => aula_core::CapStyle::Auto,
+            CapStyle::Round => aula_core::CapStyle::Round,
+            CapStyle::Butt => aula_core::CapStyle::Butt,
+            CapStyle::Square => aula_core::CapStyle::Square,
+        };
+        self.m().restyle(family, |s| s.cap = cap);
+    }
+    fn cap_style(&self) -> CapStyle {
+        match self.m().style().cap {
+            aula_core::CapStyle::Auto => CapStyle::Auto,
+            aula_core::CapStyle::Round => CapStyle::Round,
+            aula_core::CapStyle::Butt => CapStyle::Butt,
+            aula_core::CapStyle::Square => CapStyle::Square,
+        }
+    }
+    fn set_joint_type(&self, joint: JointType, family: bool) {
+        let joint = match joint {
+            JointType::Auto => aula_core::JointType::Auto,
+            JointType::Round => aula_core::JointType::Round,
+            JointType::Bevel => aula_core::JointType::Bevel,
+            JointType::Miter => aula_core::JointType::Miter,
+        };
+        self.m().restyle(family, |s| s.joint = joint);
+    }
+    fn joint_type(&self) -> JointType {
+        match self.m().style().joint {
+            aula_core::JointType::Auto => JointType::Auto,
+            aula_core::JointType::Round => JointType::Round,
+            aula_core::JointType::Bevel => JointType::Bevel,
+            aula_core::JointType::Miter => JointType::Miter,
+        }
     }
     fn set_z_index(&self, z: f64, family: bool) -> Result<(), Diagnostic> {
         self.m().set_z_index(num(label!("setZIndex"), "zIndexValue", z)?, family);

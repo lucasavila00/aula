@@ -383,7 +383,6 @@
  "Point(color)",
  "Point.initPoints",
  "Point.generatePoints",
- "VMobject",
  "VDict",
  "VectorizedPoint",
  "CurvesAsSubmobjects",

@@ -32,6 +32,38 @@ pub struct Style {
     pub stroke_opacity: f64,
     /// Stroke width in Manim units (1 = 0.01 frame units).
     pub stroke_width: f64,
+    /// The ends of an open stroke (Manim `cap_style`).
+    pub cap: CapStyle,
+    /// The corners of a stroke (Manim `joint_type`).
+    pub joint: JointType,
+}
+
+/// Manim's `CapStyleType`. `Auto` draws butt ends, as Manim's Cairo renderer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum CapStyle {
+    /// Butt ends.
+    #[default]
+    Auto,
+    /// Round ends.
+    Round,
+    /// Ends cut at the end point.
+    Butt,
+    /// Square ends past the end point.
+    Square,
+}
+
+/// Manim's `LineJointType`. `Auto` draws miter corners, as Manim's Cairo renderer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum JointType {
+    /// Miter corners.
+    #[default]
+    Auto,
+    /// Round corners.
+    Round,
+    /// Cut corners.
+    Bevel,
+    /// Pointed corners.
+    Miter,
 }
 
 impl Default for Style {
@@ -43,6 +75,8 @@ impl Default for Style {
             stroke: WHITE,
             stroke_opacity: 1.0,
             stroke_width: 4.0,
+            cap: CapStyle::Auto,
+            joint: JointType::Auto,
         }
     }
 }
@@ -60,6 +94,8 @@ impl Style {
             stroke: self.stroke.lerp(o.stroke, t),
             stroke_opacity: f(self.stroke_opacity, o.stroke_opacity),
             stroke_width: f(self.stroke_width, o.stroke_width),
+            cap: self.cap,
+            joint: self.joint,
         }
     }
 }

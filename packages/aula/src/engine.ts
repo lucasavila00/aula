@@ -19,6 +19,8 @@ import type {
   Tracker as RawTracker,
   ArrowOptions,
   NumberSettings,
+  CapStyle as RawCapStyle,
+  JointType as RawJointType,
 } from "./generated/interfaces/aula-engine-engine.js";
 import type {
   Color,
@@ -29,7 +31,13 @@ import type {
   ParagraphText as RawParagraphText,
 } from "./generated/interfaces/aula-engine-types.js";
 import { fault } from "./errors.ts";
-import type { Complex } from "./utils.ts";
+import {
+  getSmoothCubicBezierHandlePoints,
+  shoelaceDirection,
+  type CapStyleType,
+  type Complex,
+  type LineJointType,
+} from "./utils.ts";
 
 export type { Instant, Screen, Shown } from "./generated/interfaces/aula-engine-engine.js";
 import { register } from "./host.ts";
@@ -351,6 +359,45 @@ function gridSize(n?: number, alignments?: string, sizes?: readonly unknown[]): 
   return n ?? alignments?.length ?? sizes?.length;
 }
 
+/** The points after the last whole curve of each node: a path that `startNewPath` started
+ * (Manim's points that are not a whole curve). A copy does not keep them. */
+const pendingOf = new WeakMap<object, Point[]>();
+
+/** The fill and stroke of `setStyle` and `getStyle` (Manim's keyword arguments). */
+export interface StyleSettings {
+  fillColor?: Color;
+  fillOpacity?: number;
+  strokeColor?: Color;
+  strokeWidth?: number;
+  strokeOpacity?: number;
+}
+
+/** `#RRGGBB` to channels 0..1. */
+function rgbUnit(c: Color): [number, number, number] {
+  const [r, g, b] = rgb(c);
+  return [r / 255, g / 255, b / 255];
+}
+
+const CAP_OF: Record<RawCapStyle, CapStyleType> = { auto: "AUTO", round: "ROUND", butt: "BUTT", square: "SQUARE" };
+const JOINT_OF: Record<RawJointType, LineJointType> = { auto: "AUTO", round: "ROUND", bevel: "BEVEL", miter: "MITER" };
+
+function capName(c: CapStyleType): RawCapStyle {
+  const names: Record<CapStyleType, RawCapStyle> = { AUTO: "auto", ROUND: "round", BUTT: "butt", SQUARE: "square" };
+  return names[c];
+}
+function jointName(j: LineJointType): RawJointType {
+  const names: Record<LineJointType, RawJointType> = { AUTO: "auto", ROUND: "round", BEVEL: "bevel", MITER: "miter" };
+  return names[j];
+}
+
+/** The VMobject settings that a copy keeps (Manim copies every attribute). */
+function copySettings(from: Mobject, to: Mobject): void {
+  to.preFunctionHandleToAnchorScaleFactor = from.preFunctionHandleToAnchorScaleFactor;
+  to.makeSmoothAfterApplyingFunctions = from.makeSmoothAfterApplyingFunctions;
+  to.toleranceForPointEquality = from.toleranceForPointEquality;
+  to.closeNewPoints = from.closeNewPoints;
+}
+
 /** An invisible mobject with one point (Manim `VectorizedPoint`). */
 function pointMobject(location: Point): Mobject {
   const p = wrap(engine.vGroup([]));
@@ -449,6 +496,15 @@ class MobjectClass {
   readonly [index: number]: Mobject;
   /** Manim's `name`: "Mobject" unless the options give one. */
   name = "Mobject";
+  /** Manim's VMobject settings: `applyFunction` first moves each handle this fraction of the way
+   * to its anchor, and then back. */
+  preFunctionHandleToAnchorScaleFactor = 0.01;
+  /** True: `applyFunction` ends with `makeSmooth`. */
+  makeSmoothAfterApplyingFunctions = false;
+  /** The distance at which `considerPointsEquals` takes two points as equal. */
+  toleranceForPointEquality = 1e-6;
+  /** Manim's `close_new_points`. Only Manim's OpenGL renderer reads it. */
+  closeNewPoints = false;
 
   constructor(handle: RawMobject) {
     this[RAW] = handle;
@@ -519,9 +575,9 @@ class MobjectClass {
   getGroupClass(): typeof VGroup {
     return VGroup;
   }
-  /** The base class of this mobject: `m.Mobject` (Manim `get_mobject_type_class`). */
-  getMobjectTypeClass(): typeof Mobject {
-    return Mobject;
+  /** The base class of this mobject: `m.VMobject` (Manim `get_mobject_type_class`). */
+  getMobjectTypeClass(): typeof VMobject {
+    return VMobject;
   }
   /** True when `m` is this node or inside it. */
   contains(m: Mobject): boolean {
@@ -529,7 +585,7 @@ class MobjectClass {
   }
   /** True when the node has points of its own. */
   hasPoints(): boolean {
-    return raw(this).hasPoints();
+    return raw(this).hasPoints() || (pendingOf.get(this)?.length ?? 0) > 0;
   }
   /** True when the node has no points of its own (Manim `has_no_points`). */
   hasNoPoints(): boolean {
@@ -575,6 +631,7 @@ class MobjectClass {
   copy(): Mobject {
     const c = wrap(raw(this).copy());
     c.name = this.name;
+    copySettings(this, c);
     return c;
   }
 
@@ -831,8 +888,12 @@ class MobjectClass {
       opts.aboutPoint === undefined && opts.aboutEdge === undefined
         ? ORIGIN
         : aboutOf(this, opts.aboutPoint, opts.aboutEdge);
+    const factor = this.preFunctionHandleToAnchorScaleFactor;
+    this.scaleHandleToAnchorDistances(factor);
     const id = register((p: Point) => add(func(sub(p, about)), about));
     raw(this).applyPoints(id);
+    this.scaleHandleToAnchorDistances(1 / factor);
+    if (this.makeSmoothAfterApplyingFunctions) this.makeSmooth();
     return this;
   }
   /** Moves the center to `function(center)` (Manim `apply_functo_position`). */
@@ -897,8 +958,14 @@ class MobjectClass {
     raw(this).shift(vector);
     return this;
   }
-  scale(scaleFactor: number, opts: AboutOptions = {}): this {
+  /** Scales about `aboutPoint` or the critical point `aboutEdge` (the center by default). With
+   * `scaleStroke`, the stroke widths scale too. */
+  scale(scaleFactor: number, opts: AboutOptions & { scaleStroke?: boolean } = {}): this {
     const o = opts;
+    if (o.scaleStroke === true) {
+      for (const m of this.getFamily())
+        m.setStroke({ width: Math.abs(scaleFactor) * m.getStrokeWidth(), family: false });
+    }
     if (o.aboutPoint !== undefined) raw(this).scaleAbout(scaleFactor, o.aboutPoint ?? ORIGIN);
     else if (o.aboutEdge !== undefined) raw(this).scaleAboutEdge(scaleFactor, o.aboutEdge ?? ORIGIN);
     else raw(this).scale(scaleFactor);
@@ -1242,20 +1309,23 @@ class MobjectClass {
 
   // style
   /** `setFill(color, { opacity })`; `setFill({ opacity })` keeps the colour. */
-  setFill(color?: Color | { opacity?: number }, opts: { opacity?: number } = {}): this {
+  setFill(
+    color?: Color | { opacity?: number; family?: boolean },
+    opts: { opacity?: number; family?: boolean } = {},
+  ): this {
     const c = typeof color === "string" ? color : undefined;
     const o = typeof color === "object" ? color : opts;
-    raw(this).setFill(c, o.opacity, true);
+    raw(this).setFill(c, o.opacity, o.family ?? true);
     return this;
   }
   /** `setStroke(color, { width, opacity })`; `setStroke({ width })` keeps the colour. */
   setStroke(
-    color?: Color | { width?: number; opacity?: number },
-    opts: { width?: number; opacity?: number } = {},
+    color?: Color | { width?: number; opacity?: number; family?: boolean },
+    opts: { width?: number; opacity?: number; family?: boolean } = {},
   ): this {
     const c = typeof color === "string" ? color : undefined;
     const o = typeof color === "object" ? color : opts;
-    raw(this).setStroke(c, o.width, o.opacity, true);
+    raw(this).setStroke(c, o.width, o.opacity, o.family ?? true);
     return this;
   }
   /** Sets the fill and stroke colour of the family, or of this node only with `family: false`.
@@ -1264,8 +1334,9 @@ class MobjectClass {
     raw(this).setColor(color, opts.family ?? true);
     return this;
   }
-  setOpacity(opacity: number): this {
-    raw(this).setOpacity(opacity, true);
+  /** Sets both opacities of the family, or of this node only (Manim `set_opacity`). */
+  setOpacity(opacity: number, opts: { family?: boolean } = {}): this {
+    raw(this).setOpacity(opacity, opts.family ?? true);
     return this;
   }
   /** Multiplies both opacities by `1 - darkness`, of the family or of this node only. */
@@ -1558,19 +1629,469 @@ class MobjectClass {
   /** The own control points, four for each curve: `[anchor, handle, handle, anchor]`
    * (Manim `points`). The children are not included. */
   getPoints(): Point[] {
-    return raw(this).getPoints();
+    return [...raw(this).getPoints(), ...(pendingOf.get(this) ?? [])];
   }
   /** Sets the own path from control points, four for each curve, as `getPoints` gives
-   * them (Manim `set_points`). The style stays. */
-  setPoints(controlPoints: readonly Point[]): this {
-    raw(this).setPoints([...controlPoints]);
+   * them (Manim `set_points`). Points after the last whole curve start a path that is not drawn
+   * until a curve ends it. The style stays. */
+  setPoints(points: readonly Point[]): this {
+    const whole = points.length - (points.length % 4);
+    raw(this).setPoints(points.slice(0, whole));
+    if (whole === points.length) pendingOf.delete(this);
+    else pendingOf.set(this, points.slice(whole));
     return this;
   }
   /** Sets the own path to a smooth curve through `points` (Manim `set_points_smoothly`).
    * The style stays. */
-  setPointsSmoothly(anchors: readonly Point[]): this {
-    raw(this).setPointsSmoothly([...anchors]);
+  setPointsSmoothly(points: readonly Point[]): this {
+    return this.setPointsAsCorners(points).makeSmooth();
+  }
+
+  // VMobject: the path
+  /** The number of points of a curve: 4 (Manim `n_points_per_curve`). */
+  get nPointsPerCurve(): number {
+    return 4;
+  }
+  /** Removes the own points (Manim `clear_points`). */
+  clearPoints(): this {
+    return this.setPoints([]);
+  }
+  /** Adds points after the own points (Manim `append_points`). */
+  appendPoints(newPoints: readonly Point[]): this {
+    return this.setPoints([...this.getPoints(), ...newPoints]);
+  }
+  /** Gives the own points `newLength` points: cut, or repeated from the start (Manim
+   * `resize_points`). */
+  resizePoints(
+    newLength: number,
+    resizeFunc: (points: Point[], length: number) => Point[] = (ps, n) =>
+      ps.length === 0 ? [] : Array.from({ length: n }, (_v, i) => ps[i % ps.length] ?? ORIGIN),
+  ): this {
+    const own = this.getPoints();
+    return own.length === newLength ? this : this.setPoints(resizeFunc(own, newLength));
+  }
+  /** Sets the own curves from four lists: start anchors, first handles, second handles and end
+   * anchors (Manim `set_anchors_and_handles`). */
+  setAnchorsAndHandles(
+    anchors1: readonly Point[],
+    handles1: readonly Point[],
+    handles2: readonly Point[],
+    anchors2: readonly Point[],
+  ): this {
+    const n = anchors1.length;
+    if (handles1.length !== n || handles2.length !== n || anchors2.length !== n) {
+      wrong("setAnchorsAndHandles", "the four lists must have the same length");
+    }
+    return this.setPoints(anchors1.flatMap((a, i) => [a, handles1[i] ?? a, handles2[i] ?? a, anchors2[i] ?? a]));
+  }
+  /** Starts a new subpath at `point` (Manim `start_new_path`). */
+  startNewPath(point: Point): this {
+    const own = this.getPoints();
+    const rest = own.length % 4;
+    if (rest === 0) return this.setPoints([...own, point]);
+    // Close the open curve with its start anchor, as Manim does.
+    const last = curvesOf(own).at(-1)?.[0] ?? own[own.length - rest] ?? point;
+    return this.setPoints([...own, ...Array.from({ length: 4 - rest }, () => last), point]);
+  }
+  /** Adds one curve (Manim `add_cubic_bezier_curve`). */
+  addCubicBezierCurve(anchor1: Point, handle1: Point, handle2: Point, anchor2: Point): this {
+    return this.appendPoints([anchor1, handle1, handle2, anchor2]);
+  }
+  /** Adds curves, each `[anchor, handle, handle, anchor]` (Manim `add_cubic_bezier_curves`). */
+  addCubicBezierCurves(curves: readonly (readonly Point[])[]): this {
+    return this.appendPoints(curves.flat());
+  }
+  /** Adds a curve from the last point (Manim `add_cubic_bezier_curve_to`). A path with no
+   * points is an error: call `startNewPath` first. */
+  addCubicBezierCurveTo(handle1: Point, handle2: Point, anchor: Point): this {
+    if (!this.hasPoints()) {
+      return wrong("addCubicBezierCurveTo", "the Mobject has no points", "call startNewPath(point) first");
+    }
+    if (this.hasNewPathStarted()) return this.appendPoints([handle1, handle2, anchor]);
+    return this.appendPoints([this.getLastPoint(), handle1, handle2, anchor]);
+  }
+  /** Adds a quadratic curve from the last point, as a cubic (Manim
+   * `add_quadratic_bezier_curve_to`). */
+  addQuadraticBezierCurveTo(handle: Point, anchor: Point): this {
+    const last = this.getLastPoint();
+    return this.addCubicBezierCurveTo(
+      add(mul(handle, 2 / 3), mul(last, 1 / 3)),
+      add(mul(handle, 2 / 3), mul(anchor, 1 / 3)),
+      anchor,
+    );
+  }
+  /** Adds a straight line from the last point (Manim `add_line_to`). */
+  addLineTo(point: Point): this {
+    const last = this.getLastPoint();
+    return this.addCubicBezierCurveTo(lerp(last, point, 1 / 3), lerp(last, point, 2 / 3), point);
+  }
+  /** Adds a curve that goes on smoothly from the last curve: `addSmoothCurveTo(anchor)` or
+   * `addSmoothCurveTo(handle2, anchor)` (Manim `add_smooth_curve_to`). */
+  addSmoothCurveTo(...points: Point[]): this {
+    if (points.length !== 1 && points.length !== 2) {
+      return wrong("addSmoothCurveTo", `give 1 or 2 points; got ${String(points.length)}`);
+    }
+    const anchor = points.at(-1) ?? ORIGIN;
+    if (this.hasNewPathStarted()) return this.addLineTo(anchor);
+    const own = this.getPoints();
+    const [lastH2, lastA2] = [own.at(-2), own.at(-1)];
+    if (lastH2 === undefined || lastA2 === undefined) {
+      return wrong("addSmoothCurveTo", "the Mobject has no points", "call startNewPath(point) first");
+    }
+    const tangent = sub(lastA2, lastH2);
+    const handle1 = add(lastA2, tangent);
+    let handle2 = points.length === 2 ? points[0] : undefined;
+    if (handle2 === undefined) {
+      // A half turn of the tangent about the line to the anchor: its mirror image.
+      const to = sub(anchor, lastA2);
+      const n = norm(to);
+      const u: Point = n === 0 ? [1, 0] : mul(to, 1 / n);
+      const along = tangent[0] * u[0] + tangent[1] * u[1];
+      const mirrored = sub(mul(u, 2 * along), tangent);
+      handle2 = sub(anchor, mirrored);
+    }
+    return this.appendPoints([lastA2, handle1, handle2, anchor]);
+  }
+  /** True when the last point starts a path that has no curve yet (Manim
+   * `has_new_path_started`). */
+  hasNewPathStarted(): boolean {
+    return this.getPoints().length % 4 === 1;
+  }
+  /** The last own point (Manim `get_last_point`). */
+  getLastPoint(): Point {
+    return this.getPoints().at(-1) ?? wrong("getLastPoint", "the Mobject has no points");
+  }
+  /** Adds a line back to the start of the last subpath, if the path is not closed (Manim
+   * `close_path`). */
+  closePath(): this {
+    const own = this.getPoints();
+    const first = own[0];
+    const last = own.at(-1);
+    if (first !== undefined && last !== undefined && this.considerPointsEquals(first, last)) return this;
+    const start = this.getSubpaths().at(-1)?.[0];
+    return start === undefined ? this : this.addLineTo(start);
+  }
+  /** Adds straight lines from the last point through `points` (Manim
+   * `add_points_as_corners`). */
+  addPointsAsCorners(points: readonly Point[]): this {
+    if (points.length === 0) return this;
+    let own = this.getPoints();
+    const start =
+      own.at(-1) ?? wrong("addPointsAsCorners", "the Mobject has no points", "call startNewPath(point) first");
+    if (own.length % 4 === 1) own = own.slice(0, -1);
+    const corners = [start, ...points];
+    const added = points.flatMap((end, i) => {
+      const from = corners[i] ?? start;
+      return [from, lerp(from, end, 1 / 3), lerp(from, end, 2 / 3), end];
+    });
+    return this.setPoints([...own, ...added]);
+  }
+  /** The own path becomes straight lines through `points` (Manim `set_points_as_corners`). */
+  setPointsAsCorners(points: readonly Point[]): this {
+    const a = points.slice(0, -1);
+    const b = points.slice(1);
+    return this.setAnchorsAndHandles(
+      a,
+      a.map((p, i) => lerp(p, b[i] ?? p, 1 / 3)),
+      a.map((p, i) => lerp(p, b[i] ?? p, 2 / 3)),
+      b,
+    );
+  }
+  /** Moves the handles of each member with points: `"smooth"` makes each subpath a smooth
+   * curve through its anchors, `"jagged"` makes straight lines (Manim `change_anchor_mode`). */
+  changeAnchorMode(mode: "jagged" | "smooth"): this {
+    for (const m of this.familyMembersWithPoints()) {
+      const out: Point[] = [];
+      for (const subpath of m.getSubpaths()) {
+        const curves = curvesOf(subpath);
+        const anchors = [...curves.map((c) => c[0] ?? ORIGIN), subpath.at(-1) ?? ORIGIN];
+        const [h1, h2] =
+          mode === "smooth"
+            ? getSmoothCubicBezierHandlePoints(anchors)
+            : [
+                anchors.slice(0, -1).map((p, i) => lerp(p, anchors[i + 1] ?? p, 1 / 3)),
+                anchors.slice(0, -1).map((p, i) => lerp(p, anchors[i + 1] ?? p, 2 / 3)),
+              ];
+        curves.forEach((c, i) => {
+          out.push(c[0] ?? ORIGIN, h1[i] ?? ORIGIN, h2[i] ?? ORIGIN, c[3] ?? ORIGIN);
+        });
+      }
+      m.setPoints(out);
+    }
     return this;
+  }
+  /** `changeAnchorMode("smooth")` (Manim `make_smooth`). */
+  makeSmooth(): this {
+    return this.changeAnchorMode("smooth");
+  }
+  /** `changeAnchorMode("jagged")` (Manim `make_jagged`). */
+  makeJagged(): this {
+    return this.changeAnchorMode("jagged");
+  }
+  /** Adds a subpath of whole curves (Manim `add_subpath`). */
+  addSubpath(points: readonly Point[]): this {
+    if (points.length % 4 !== 0) {
+      wrong("addSubpath", `points must have four points for each curve; got ${String(points.length)}`);
+    }
+    return this.appendPoints(points);
+  }
+  /** Adds the own points of `vectorizedMobject` (Manim `append_vectorized_mobject`). */
+  appendVectorizedMobject(vectorizedMobject: Mobject): this {
+    if (this.hasNewPathStarted()) this.setPoints(this.getPoints().slice(0, -1));
+    return this.appendPoints(vectorizedMobject.getPoints());
+  }
+  /** Moves each handle `factor` of the way from its anchor (Manim
+   * `scale_handle_to_anchor_distances`). */
+  scaleHandleToAnchorDistances(factor: number): this {
+    for (const m of this.familyMembersWithPoints()) {
+      if (m.getPoints().length < 4) continue;
+      const [a1, h1, h2, a2] = m.getAnchorsAndHandles();
+      m.setAnchorsAndHandles(
+        a1,
+        a1.map((a, i) => add(a, mul(sub(h1[i] ?? a, a), factor))),
+        a2.map((a, i) => add(a, mul(sub(h2[i] ?? a, a), factor))),
+        a2,
+      );
+    }
+    return this;
+  }
+  /** True when the points are equal up to `toleranceForPointEquality` (Manim
+   * `consider_points_equals`). */
+  considerPointsEquals(p0: Point, p1: Point): boolean {
+    const atol = this.toleranceForPointEquality;
+    return [0, 1].every((k) => Math.abs((p0[k] ?? 0) - (p1[k] ?? 0)) <= atol + 1e-5 * Math.abs(p1[k] ?? 0));
+  }
+  /** `considerPointsEquals` (Manim `consider_points_equals_2d`: points have two numbers here). */
+  considerPointsEquals2d(p0: Point, p1: Point): boolean {
+    return this.considerPointsEquals(p0, p1);
+  }
+  /** The curves of `points`, four points each (Manim `get_cubic_bezier_tuples_from_points`). */
+  getCubicBezierTuplesFromPoints(points: readonly Point[]): Point[][] {
+    return curvesOf(points);
+  }
+  /** As `getCubicBezierTuplesFromPoints` (Manim `gen_cubic_bezier_tuples_from_points`). */
+  genCubicBezierTuplesFromPoints(points: readonly Point[]): Point[][] {
+    return curvesOf(points);
+  }
+  /** The subpaths of `points`: a curve that does not start where the last one ended starts a
+   * new subpath (Manim `get_subpaths_from_points`). */
+  getSubpathsFromPoints(points: readonly Point[]): Point[][] {
+    return this.getSubpathSplitIndicesFromPoints(points).map(([a, b]) => points.slice(a, b));
+  }
+  /** As `getSubpathsFromPoints` (Manim `gen_subpaths_from_points_2d`). */
+  genSubpathsFromPoints2d(points: readonly Point[]): Point[][] {
+    return this.getSubpathsFromPoints(points);
+  }
+  /** `[start, end)` point indices of each subpath of `points` (Manim
+   * `get_subpath_split_indices_from_points`). `nDims` has no effect: points have two numbers. */
+  // oxlint-disable-next-line no-unused-vars -- Manim's parameter: points have two numbers
+  getSubpathSplitIndicesFromPoints(points: readonly Point[], nDims = 2): [number, number][] {
+    const out: [number, number][] = [];
+    const curves = Math.floor(points.length / 4);
+    for (let i = 0; i < curves; i++) {
+      const start = points[4 * i] ?? ORIGIN;
+      const previous = out.at(-1);
+      const end = points[4 * i - 1];
+      if (previous !== undefined && end !== undefined && this.considerPointsEquals(end, start)) {
+        previous[1] = 4 * i + 4;
+      } else out.push([4 * i, 4 * i + 4]);
+    }
+    return out;
+  }
+  /** The subpaths of the own points (Manim `get_subpaths`). */
+  getSubpaths(): Point[][] {
+    return this.getSubpathsFromPoints(this.getPoints());
+  }
+  /** The four points of curve `n` (Manim `get_nth_curve_points`). */
+  getNthCurvePoints(n: number): Point[] {
+    const c = curvesOf(this.getPoints())[n];
+    return c ?? wrong("getNthCurvePoints", `the Mobject has no curve ${String(n)}`);
+  }
+  /** Curve `n` as a function of `t` from 0 to 1 (Manim `get_nth_curve_function`). */
+  getNthCurveFunction(n: number): (t: number) => Point {
+    const c = this.getNthCurvePoints(n);
+    return (t) => bezierAt(c, t);
+  }
+  /** The lengths of the `samplePoints - 1` straight pieces of curve `n` (default 10 samples)
+   * (Manim `get_nth_curve_length_pieces`). */
+  getNthCurveLengthPieces(n: number, samplePoints = 10): number[] {
+    const f = this.getNthCurveFunction(n);
+    const ps = Array.from({ length: samplePoints }, (_v, i) => f(samplePoints === 1 ? 0 : i / (samplePoints - 1)));
+    return ps.slice(1).map((p, i) => norm(sub(p, ps[i] ?? p)));
+  }
+  /** The length of curve `n` (Manim `get_nth_curve_length`). */
+  getNthCurveLength(n: number, samplePoints = 10): number {
+    return this.getNthCurveLengthPieces(n, samplePoints).reduce((a, b) => a + b, 0);
+  }
+  /** `[function, length]` of curve `n` (Manim `get_nth_curve_function_with_length`). */
+  getNthCurveFunctionWithLength(n: number, samplePoints = 10): [(t: number) => Point, number] {
+    return [this.getNthCurveFunction(n), this.getNthCurveLength(n, samplePoints)];
+  }
+  /** The number of own curves (Manim `get_num_curves`). */
+  getNumCurves(): number {
+    return Math.floor(this.getPoints().length / 4);
+  }
+  /** Each own curve as a function of `t` (Manim `get_curve_functions`). */
+  getCurveFunctions(): ((t: number) => Point)[] {
+    return Array.from({ length: this.getNumCurves() }, (_v, i) => this.getNthCurveFunction(i));
+  }
+  /** `[function, length]` of each own curve (Manim `get_curve_functions_with_lengths`). */
+  getCurveFunctionsWithLengths(opts: { samplePoints?: number } = {}): [(t: number) => Point, number][] {
+    return Array.from({ length: this.getNumCurves() }, (_v, i) =>
+      this.getNthCurveFunctionWithLength(i, opts.samplePoints),
+    );
+  }
+  /** `[startAnchors, firstHandles, secondHandles, endAnchors]` (Manim
+   * `get_anchors_and_handles`). */
+  getAnchorsAndHandles(): [Point[], Point[], Point[], Point[]] {
+    const curves = curvesOf(this.getPoints());
+    const at = (k: number): Point[] => curves.map((c) => c[k] ?? ORIGIN);
+    return [at(0), at(1), at(2), at(3)];
+  }
+  /** The start anchor of each own curve (Manim `get_start_anchors`). */
+  getStartAnchors(): Point[] {
+    return this.getAnchorsAndHandles()[0];
+  }
+  /** The end anchor of each own curve (Manim `get_end_anchors`). */
+  getEndAnchors(): Point[] {
+    return this.getAnchorsAndHandles()[3];
+  }
+  /** The start and end anchor of each own curve, in turn (Manim `get_anchors`). */
+  getAnchors(): Point[] {
+    const [a1, , , a2] = this.getAnchorsAndHandles();
+    return a1.flatMap((a, i) => [a, a2[i] ?? a]);
+  }
+  /** The length of the own path (Manim `get_arc_length`). */
+  getArcLength(samplePointsPerCurve?: number): number {
+    return Array.from({ length: this.getNumCurves() }, (_v, i) =>
+      this.getNthCurveLength(i, samplePointsPerCurve),
+    ).reduce((a, b) => a + b, 0);
+  }
+  /** Adds `n` curves to the own path: the curves are cut into pieces (Manim
+   * `insert_n_curves`). */
+  insertNCurves(n: number): this {
+    const own = this.getPoints();
+    const started = own.length % 4 === 1 ? own.at(-1) : undefined;
+    this.setPoints(this.insertNCurvesToPointList(n, started === undefined ? own : own.slice(0, -1)));
+    return started === undefined ? this : this.appendPoints([started]);
+  }
+  /** `points` with `n` more curves (Manim `insert_n_curves_to_point_list`). */
+  insertNCurvesToPointList(n: number, points: readonly Point[]): Point[] {
+    return insertCurves(n, points);
+  }
+  /** Each mobject has one fill colour and one stroke colour: nothing to align (Manim
+   * `align_rgbas`). */
+  // oxlint-disable-next-line no-unused-vars -- Manim's parameter: there is nothing to align
+  alignRgbas(vmobject: Mobject): this {
+    return this;
+  }
+  /** A copy whose own path is the part of this path from proportion `a` to `b` (Manim
+   * `get_subcurve`). */
+  getSubcurve(a: number, b: number): Mobject {
+    return this.copy().pointwiseBecomePartial(this, a, b);
+  }
+  /** `"CW"` or `"CCW"`: the direction of the anchors (Manim `get_direction`). A brace gives its
+   * direction as a unit vector, as in Manim. */
+  getDirection(): "CW" | "CCW" | Point {
+    return shoelaceDirection(this.getStartAnchors());
+  }
+  /** Reverses the own points (Manim `reverse_direction`). */
+  reverseDirection(): this {
+    return this.setPoints(this.getPoints().toReversed());
+  }
+  /** Reverses the own points when the direction is not `targetDirection` (Manim
+   * `force_direction`). */
+  forceDirection(targetDirection: "CW" | "CCW"): this {
+    return this.getDirection() === targetDirection ? this : this.reverseDirection();
+  }
+
+  // VMobject: the style
+  /** Sets the fill and the stroke, of the family or of this node only (Manim `set_style`). */
+  setStyle(opts: StyleSettings & { family?: boolean } = {}): this {
+    const { fillColor, fillOpacity, strokeColor, strokeWidth, strokeOpacity, family = true } = opts;
+    raw(this).setFill(fillColor, fillOpacity, family);
+    raw(this).setStroke(strokeColor, strokeWidth, strokeOpacity, family);
+    return this;
+  }
+  /** The fill and the stroke (Manim `get_style`). `simple` has no effect: a mobject has one
+   * colour and one opacity each. */
+  getStyle(_opts: { simple?: boolean } = {}): StyleSettings {
+    return {
+      fillColor: this.getFillColor(),
+      fillOpacity: this.getFillOpacity(),
+      strokeColor: this.getStrokeColor(),
+      strokeWidth: this.getStrokeWidth(),
+      strokeOpacity: this.getStrokeOpacity(),
+    };
+  }
+  /** Takes the style of `vmobject`, and with `family`, the children take the styles of its
+   * children, paired evenly (Manim `match_style`). */
+  matchStyle(vmobject: Mobject, opts: { family?: boolean } = {}): this {
+    this.setStyle({ ...vmobject.getStyle({ simple: true }), family: false });
+    raw(this).setCapStyle(raw(vmobject).capStyle(), false);
+    raw(this).setJointType(raw(vmobject).jointType(), false);
+    if (opts.family === false) return this;
+    const own = this.submobjects;
+    if (own.length === 0) return this;
+    const theirs = vmobject.submobjects.length === 0 ? [vmobject] : vmobject.submobjects;
+    const length = Math.max(own.length, theirs.length);
+    for (let i = 0; i < length; i++) {
+      const a = own[Math.floor((i * own.length) / length)];
+      const b = theirs[Math.floor((i * theirs.length) / length)];
+      if (a !== undefined && b !== undefined) a.matchStyle(b);
+    }
+    return this;
+  }
+  /** The ends of the stroke of the family (Manim `set_cap_style`). */
+  setCapStyle(capStyle: CapStyleType): this {
+    raw(this).setCapStyle(capName(capStyle), true);
+    return this;
+  }
+  /** The ends of the stroke (Manim `cap_style`). */
+  get capStyle(): CapStyleType {
+    return CAP_OF[raw(this).capStyle()];
+  }
+  /** The corners of the stroke (Manim `joint_type`). Setting it changes the family. */
+  get jointType(): LineJointType {
+    return JOINT_OF[raw(this).jointType()];
+  }
+  set jointType(value: LineJointType) {
+    raw(this).setJointType(jointName(value), true);
+  }
+  /** `[[r, g, b, opacity]]`, each from 0 to 1 (Manim `get_fill_rgbas`). */
+  getFillRgbas(): [number, number, number, number][] {
+    return [[...rgbUnit(this.getFillColor()), this.getFillOpacity()]];
+  }
+  /** `[[r, g, b, opacity]]` of the stroke (Manim `get_stroke_rgbas`). */
+  getStrokeRgbas(): [number, number, number, number][] {
+    return [[...rgbUnit(this.getStrokeColor()), this.getStrokeOpacity()]];
+  }
+  /** `[[r, g, b, opacity]]` of `color` (Manim `generate_rgbas_array`). */
+  generateRgbasArray(color: Color, opacity: number): [number, number, number, number][] {
+    return [[...rgbUnit(color), opacity]];
+  }
+  /** Sets the fill (`"fill_rgbas"`) or the stroke (`"stroke_rgbas"`) of the family (Manim
+   * `update_rgbas_array`). */
+  updateRgbasArray(arrayName: "fill_rgbas" | "stroke_rgbas", color?: Color, opacity?: number): this {
+    if (arrayName === "fill_rgbas") raw(this).setFill(color, opacity, true);
+    else raw(this).setStroke(color, undefined, opacity, true);
+    return this;
+  }
+  /** `[fill colour]` (Manim `get_fill_colors`: one colour each here). */
+  getFillColors(): Color[] {
+    return [this.getFillColor()];
+  }
+  /** `[fill opacity]` (Manim `get_fill_opacities`). */
+  getFillOpacities(): number[] {
+    return [this.getFillOpacity()];
+  }
+  /** `[stroke colour]` (Manim `get_stroke_colors`). */
+  getStrokeColors(): Color[] {
+    return [this.getStrokeColor()];
+  }
+  /** `[stroke opacity]` (Manim `get_stroke_opacities`). */
+  getStrokeOpacities(): number[] {
+    return [this.getStrokeOpacity()];
   }
   /** Adds a filled triangle tip in the stroke colour (Manim `add_tip`). The path is
    * shortened to end at the base of the tip. A tip at the end makes the Mobject an arrow
@@ -2461,13 +2982,51 @@ export function Tex(...args: (string | TexOptions)[]): MathTexMobject {
 /** Mobjects of rest arguments: arrays nest to any depth. */
 export type Mobjects = Mobject | readonly Mobjects[];
 
+/** The options of `m.VMobject` (Manim's keyword arguments). */
+export interface VMobjectOptions extends StyleOptions {
+  jointType?: LineJointType;
+  capStyle?: CapStyleType;
+  closeNewPoints?: boolean;
+  preFunctionHandleToAnchorScaleFactor?: number;
+  makeSmoothAfterApplyingFunctions?: boolean;
+  toleranceForPointEquality?: number;
+  /** 4: a curve is a cubic Bézier curve. Another value is an error. */
+  nPointsPerCubicCurve?: number;
+}
+
+/** A Mobject with no points: build its path with `startNewPath`, `addLineTo`,
+ * `setPointsAsCorners` and the other path methods (Manim `VMobject`). */
+export function VMobject(opts: VMobjectOptions = {}): Mobject {
+  const {
+    jointType,
+    capStyle,
+    closeNewPoints = false,
+    preFunctionHandleToAnchorScaleFactor = 0.01,
+    makeSmoothAfterApplyingFunctions = false,
+    toleranceForPointEquality = 1e-6,
+    nPointsPerCubicCurve = 4,
+    ...style
+  } = opts;
+  if (nPointsPerCubicCurve !== 4) {
+    wrong("VMobject", `nPointsPerCubicCurve must be 4; got ${String(nPointsPerCubicCurve)}`, "aula draws cubic curves");
+  }
+  const mob = shape(() => engine.vGroup([]), style);
+  if (jointType !== undefined) mob.jointType = jointType;
+  if (capStyle !== undefined) mob.setCapStyle(capStyle);
+  mob.closeNewPoints = closeNewPoints;
+  mob.preFunctionHandleToAnchorScaleFactor = preFunctionHandleToAnchorScaleFactor;
+  mob.makeSmoothAfterApplyingFunctions = makeSmoothAfterApplyingFunctions;
+  mob.toleranceForPointEquality = toleranceForPointEquality;
+  return mob;
+}
+
 export function VGroup(...items: Mobjects[]): Mobject {
   return wrap(engine.vGroup(mobjects(items)));
 }
 /** Points of rest arguments: points, or arrays of them nested to any depth. */
 export type Points = Point | readonly Points[];
 
-function points(items: readonly Points[]): Point[] {
+function flatPoints(items: readonly Points[]): Point[] {
   const out: Point[] = [];
   const walk = (v: Points): void => {
     if (isPoint(v)) out.push(v);
@@ -2480,12 +3039,12 @@ function points(items: readonly Points[]): Point[] {
 /** `Polygon(...vertices, opts)`: the vertices are points or arrays of points. */
 export function Polygon(...args: (Points | StyleOptions)[]): Mobject {
   const [vertices, style] = split<Points, StyleOptions>(args);
-  return shape(() => engine.polygon(points(vertices)), style);
+  return shape(() => engine.polygon(flatPoints(vertices)), style);
 }
 /** An open polyline through `points` (not in Manim): `Polyline(...points, opts)`. */
 export function Polyline(...args: (Points | StyleOptions)[]): Mobject {
   const [items, style] = split<Points, StyleOptions>(args);
-  return shape(() => engine.polyline(points(items)), style);
+  return shape(() => engine.polyline(flatPoints(items)), style);
 }
 export function Rectangle(opts: StyleOptions & { width?: number; height?: number } = {}): Mobject {
   const { width = 4, height = 2, ...style } = opts;
@@ -2625,7 +3184,7 @@ export class BraceMobject extends Mobject {
     return this.getCriticalPoint(this.#direction);
   }
   /** The unit vector from the centre to the tip (Manim `get_direction`). */
-  getDirection(): Point {
+  override getDirection(): Point {
     const v = sub(this.getTip(), this.getCenter());
     const n = norm(v);
     return n === 0 ? this.#direction : mul(v, 1 / n);
