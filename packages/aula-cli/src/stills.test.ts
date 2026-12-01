@@ -44,10 +44,10 @@ test("the still of a move is just before the next move", () => {
   const stills = stillTimes(narration, [text]);
   expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
-      "title frame 4: title card",
-      "L0031 frame 104: the tiles arrive one by one",
-      "L0036 frame 130: the floor flashes",
-      "L0039 frame 138: the floor dims",
+      "title frame 16: title card",
+      "L0031 frame 125: the tiles arrive one by one",
+      "L0036 frame 151: the floor flashes",
+      "L0039 frame 159: the floor dims",
     ]
   `);
 });
