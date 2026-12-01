@@ -2,7 +2,7 @@ import { m, defineChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { GREY, HOST, INK, arrow, box, label, rowColumn, tag } from "./parts.ts";
+import { GREY, HOST, INK, arrow, box, engineBox, label, rowColumn, tag } from "./parts.ts";
 
 const ENGINE = "packages/aula/src/engine.ts";
 const CHAPTERS = "docs/agents/chapters.md";
@@ -77,6 +77,9 @@ export default defineChapter({
     const panelName = label("chapter module").nextTo(panel, m.UP, { buff: 0.15 });
     const video = videoFrame([4.3, -0.4]);
     const videoName = label("video").nextTo(video, m.UP, { buff: 0.15 });
+    // The engine under the Node.js side: the subject of the sibling video.
+    const rust = engineBox(2.4, 0.8);
+    rust.group.shift(m.sub([4.3, -2.75], rust.frame.getCenter()));
     const toVideo = arrow([panel.right() + 0.05, -0.4], [video.left() - 0.05, -0.4]);
 
     // Paragraph 2: the project box inside the entry box, and the Node box that imports it.
@@ -132,14 +135,17 @@ export default defineChapter({
           s.play(m.GrowArrow(toVideo), { runTime: 0.9 });
         },
       ),
-      say`This video follows the Node.js side. The video Inside the Rust Engine opens the Rust crates under it.`,
+      say`This video follows the Node.js side. The Rust engine under that side has its own video, Inside the Rust Engine.`,
+      show`a small violet engine box appears under the video frame`((s) => {
+        s.play(m.FadeIn(rust.group, { shift: m.mul(m.UP, 0.2) }), { runTime: 0.8 });
+      }),
 
       paragraph`the command line tool finds every chapter by importing one entry module.`({
         sources: [RUNNER, PROJECT, "docs/agents/getting-started.md"],
       }),
       say`A project module lists its chapters in order.`,
       show`the code panel and the video frame leave; three small chapter tiles stack inside a grey project box`((s) => {
-        s.play(...[panel, panelName, video, videoName, toVideo].map((x) => m.FadeOut(x)), { runTime: 0.6 });
+        s.play(...[panel, panelName, video, videoName, toVideo, rust.group].map((x) => m.FadeOut(x)), { runTime: 0.6 });
         s.play(
           m.Create(project.frame),
           m.FadeIn(project.name),
