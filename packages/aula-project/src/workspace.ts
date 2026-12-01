@@ -6,14 +6,7 @@
 import * as Engine from "@beff/aula";
 import type { Either } from "@beff/aula/errors";
 import { diagnosticOf, type Host, importUserModule } from "@beff/aula/run";
-import {
-  type ChapterText,
-  type Diagnostic,
-  estimateNarration,
-  type Narration,
-  narrationScript,
-  type ScriptCue,
-} from "@beff/aula/text";
+import { type ChapterText, type Diagnostic, type Narration, narrationScript, type ScriptCue } from "@beff/aula/text";
 import { bundle, type Bundle, type Esbuild, type ImportMap, projectModules, type Tree } from "@beff/aula-bundle";
 
 /** The files of a workspace: a tree, and its name (the opened folder or zip). */
@@ -37,9 +30,9 @@ export interface LocalProject {
   chapters: number;
   /** The title of each chapter: the project title (the title card), then each heading. */
   titles: string[];
-  /** The narration script and the estimate of each chapter, both from the engine, from the
-   * chapters' texts; a Left has the diagnostics. */
-  script(): Either<Diagnostic[], { script: ScriptCue[][]; estimates: Narration[] }>;
+  /** The narration script of the engine, from the chapters' texts; a Left has the
+   * diagnostics. */
+  script(): Either<Diagnostic[], { script: ScriptCue[][] }>;
   /** The Lottie JSON of chapter `index` against its narration, or the narration of its first
    * cues (a prefix: the chapter is drawn up to the narrated end); a Left has the
    * diagnostics. */
@@ -121,7 +114,7 @@ function localProject(name: string, definition: Engine.ProjectDefinition, host: 
         chapters.push(run.value);
       }
       const script = narrationScript(definition.title, chapters);
-      return { _tag: "Right", right: { script, estimates: script.map((cues) => estimateNarration(cues)) } };
+      return { _tag: "Right", right: { script } };
     },
     render: (index, narration) => {
       const run = Engine.renderChapter(definition, index, { host, narration });

@@ -148,7 +148,7 @@ importers:
         specifier: ^0.28.2
         version: 0.28.2
       onnxruntime-node:
-        specifier: ^1.31.1
+        specifier: 1.31.1
         version: 1.31.1
 
   packages/aula-cli-src:
@@ -160,7 +160,7 @@ importers:
         specifier: ^0.28.2
         version: 0.28.2
       onnxruntime-node:
-        specifier: ^1.31.1
+        specifier: 1.31.1
         version: 1.31.1
     devDependencies:
       '@beff/aula-bundle':

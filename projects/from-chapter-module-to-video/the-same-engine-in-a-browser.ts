@@ -9,7 +9,7 @@ const { ENGINE, TEXT, FAINT, GREY, HOST, INK, arrow, box, engineBox, label, rowC
 
 const SERVER = "packages/aula-cli-src/src/web/server.ts";
 const WEB = "docs/agents/web.md";
-const BUNDLE = "packages/aula-cli-src/src/bundle.ts";
+const BUNDLE = "packages/aula-bundle/src/index.ts";
 const WORKSPACE = "packages/aula-project/src/workspace.ts";
 const VIDEOS = "packages/aula-project/src/videos.ts";
 const NARRATION = "packages/aula-narration/src/cues.ts";
