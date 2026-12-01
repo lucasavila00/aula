@@ -37,7 +37,6 @@ import {
   type Complex,
   type LineJointType,
 } from "./utils.ts";
-import type { Circle, Rectangle } from "./geometry.ts";
 
 export type { Instant, Screen, Shown } from "./generated/interfaces/aula-engine-engine.js";
 import { register } from "./host.ts";
