@@ -209,7 +209,12 @@ export function lerp(a: Point, b: Point, t: number): Point {
 // --- Mobject ---------------------------------------------------------------------------
 
 const RAW = Symbol("aula.mobject");
+const ID = Symbol("aula.mobjectId");
 const ANIMATION = Symbol("aula.animation");
+
+/** In a move, from its first part: the ids of the objects on the real clock and of their
+ * members (`Chapter.closed`). The move code does not read or change them. */
+let closed: ReadonlySet<number> = new Set();
 
 /** The engine handle of a Mobject. */
 export function raw(m: Mobject): RawMobject {
@@ -230,10 +235,12 @@ function mobjects(items: readonly Mobjects[]): RawMobject[] {
   return items.flatMap((v) => (v instanceof Mobject ? [raw(v)] : mobjects(v)));
 }
 
-/** An updater of a node: the function and its callback id. */
+/** An updater of a node: the function, its callback id, and whether it runs on the real
+ * clock. */
 interface UpdaterEntry {
   f: (m: Mobject, dt: number) => void;
   id: number;
+  real: boolean;
 }
 
 /** The updaters that `addUpdater` gave each node, in order (Manim `updaters`). */
@@ -491,6 +498,12 @@ const INDEX = /^-?\d+$/;
 /** `group[i]`: child `i` (negative from the end), or undefined. */
 const indexing: ProxyHandler<Mobject> = {
   get(target, key, receiver) {
+    if (closed.size > 0 && typeof key === "string" && closed.has(target[ID])) {
+      fault(
+        `${key}: this object runs on the real clock, so a move cannot read or change it after its first part`,
+        'read or change it before the first play of the move, or give its dt updater { clock: "move" }',
+      );
+    }
     if (typeof key === "string" && INDEX.test(key)) return target.submobjects.at(Number(key));
     const value: unknown = Reflect.get(target, key, receiver);
     if (typeof value !== "function" || typeof key !== "string" || !isMethod(target, key)) return value;
@@ -546,6 +559,8 @@ function bound(self: Mobject, key: string, f: (...args: never[]) => unknown): Bo
  * that change it return it, so they chain. */
 class MobjectClass {
   readonly [RAW]: RawMobject;
+  /** The id of the node. */
+  readonly [ID]: number;
   /** Child `i` (Manim `group[i]`); negative counts from the end. */
   readonly [index: number]: Mobject;
   /** Manim's `name`: "Mobject" unless the options give one. */
@@ -562,6 +577,7 @@ class MobjectClass {
 
   constructor(handle: RawMobject) {
     this[RAW] = handle;
+    this[ID] = handle.id();
     const self = new Proxy(this, indexing);
     wrappers.set(handle.id(), new WeakRef(self));
     collected.register(self, handle.id());
@@ -2167,10 +2183,16 @@ class MobjectClass {
 
   // updaters
   /** Runs `updateFunction(m, dt)` on every frame while on stage; with `callUpdater`, once now
-   * with dt 0. `index` puts it at that place among the updaters of this node. */
+   * with dt 0. `index` puts it at that place among the updaters of this node.
+   *
+   * An updater that takes `dt` runs on the real clock: in a move, it runs after the move with
+   * real seconds, so its speed is the same in the move and after it. Its object is then closed
+   * in the move: from the first part of the move, the move code does not read or change it.
+   * With `clock: "move"`, it runs on the clock of the move: with the Manim seconds of each
+   * part, together with the animations. An updater with no `dt` runs on the clock of the move. */
   addUpdater(
     updateFunction: (m: this, dt: number) => void,
-    opts: { index?: number; callUpdater?: boolean } = {},
+    opts: { index?: number; callUpdater?: boolean; clock?: "move" } = {},
   ): this {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the updater is called with this node
     const f = updateFunction as (m: Mobject, dt: number) => void;
@@ -2180,9 +2202,10 @@ class MobjectClass {
       id: register((dt: number) => {
         f(this, dt);
       }),
+      real: f.length >= 2 && opts.clock !== "move",
     };
     if (opts.index === undefined || opts.index >= list.length) {
-      raw(this).addUpdater(entry.id, false);
+      raw(this).addUpdater(entry.id, false, entry.real);
       list.push(entry);
     } else {
       // The engine appends: add the updaters again in their new order, with new callback ids
@@ -2196,7 +2219,7 @@ class MobjectClass {
             g(this, dt);
           });
         }
-        raw(this).addUpdater(e.id, false);
+        raw(this).addUpdater(e.id, false, e.real);
       }
     }
     updatersOf.set(this, list);
@@ -3681,6 +3704,12 @@ export class Scene {
     return this.#at ?? placeIn(new Error("place"), this.#slot);
   }
 
+  /** A part of a move starts: from now on, the move code does not read or change the objects
+   * on the real clock. */
+  #part(): void {
+    closed = new Set(this.#raw.closed());
+  }
+
   /** Plays animations together (Manim `self.play`) until the longest ends. `rateFunc` and
    * `lagRatio` replace the values of every animation, as in Manim. In a move, the play is one
    * part of the move: the parts share the length of the move, and a play has no `runTime`.
@@ -3692,7 +3721,9 @@ export class Scene {
       if (o.rateFunc !== undefined) a.setRateFunc(o.rateFunc);
       if (o.lagRatio !== undefined) a.setLagRatio(o.lagRatio);
     }
-    this.#raw.play(at, animations("s.play", items), o.runTime);
+    const list = animations("s.play", items);
+    this.#part();
+    this.#raw.play(at, list, o.runTime);
   }
   add(...items: Mobjects[]): void {
     for (const r of mobjects(items)) {
@@ -3719,11 +3750,13 @@ export class Scene {
    * default. `frozenFrame` has no effect: the updaters run on every frame. */
   wait(duration?: number, _opts: { frozenFrame?: boolean } = {}): void {
     const at = this.#place();
+    this.#part();
     this.#raw.wait(at, duration);
   }
   /** `wait(duration)` (Manim `pause`). */
   pause(duration?: number): void {
     const at = this.#place();
+    this.#part();
     this.#raw.wait(at, duration);
   }
   /** The objects on the stage, without the docked heading, that no other object on the stage
@@ -3800,6 +3833,7 @@ export class Scene {
   fadeAll(opts: { keep?: Mobjects } = {}): void {
     const at = this.#place();
     const keep = mobjects([opts.keep ?? []]);
+    this.#part();
     this.#raw.fadeAll(at, keep);
   }
   /** Everything on screen except the docked heading, as one group. */
@@ -3885,6 +3919,7 @@ function write(
           r.move(scene);
         } finally {
           moving = false;
+          closed = new Set();
         }
       }
     }
@@ -3975,24 +4010,17 @@ export function readRows(
   return { text, diagnostics: problems };
 }
 
-/** A checked chapter: its text problems, its findings and the parts of each move. */
-interface Ordered {
-  /** Text problems that did not stop the chapter, the engine's checks of the picture, the kit
-   * findings and the paragraph checks. */
-  diagnostics: Diagnostic[];
-  /** The parts of each move (`show` and open move), in order. */
-  parts: Uint32Array;
-}
-
-/** Runs a chapter in the order pass: the moves in list order, with no clock. Each animation
- * jumps to its end, and the checks look at the picture after it. */
-function orderOf(
+/** Checks a chapter (`aula check`): calls `rows`, then each move in list order, with no clock
+ * and no narration. Each animation jumps to its end, and the engine's checks, the kit findings
+ * and the paragraph checks (with `exists`, `Host.exists`) look at the pictures in order. A
+ * chapter error is thrown (a AulaError, a WIT `result` error or the JS error). */
+export function checkRows(
   chapter: ChapterDefinition,
   theme: Theme,
   card: Card,
   slot: ChapterSlot,
   exists: (path: string) => boolean,
-): Ordered {
+): { diagnostics: Diagnostic[] } {
   const rows = rowsOf(chapter);
   const { text } = textOf(chapter, rows, slot);
   const handle = engine.Chapter.orderPass(slot.number, slot.count + 1);
@@ -4011,22 +4039,7 @@ function orderOf(
       ...scene.warnings,
       ...findings(rows, text, slot, handle.screens(), exists),
     ],
-    parts: handle.parts(),
   };
-}
-
-/** Checks a chapter (`aula check`): calls `rows`, then each move in list order, with no clock
- * and no narration. Each animation jumps to its end, and the engine's checks, the kit findings
- * and the paragraph checks (with `exists`, `Host.exists`) look at the pictures in order. A
- * chapter error is thrown (a AulaError, a WIT `result` error or the JS error). */
-export function checkRows(
-  chapter: ChapterDefinition,
-  theme: Theme,
-  card: Card,
-  slot: ChapterSlot,
-  exists: (path: string) => boolean,
-): { diagnostics: Diagnostic[] } {
-  return { diagnostics: orderOf(chapter, theme, card, slot, exists).diagnostics };
 }
 
 /** Checks chapter 0: the card of the project `title`, with no clock. */
@@ -4080,11 +4093,11 @@ function finished(handle: RawChapter): ChapterRun {
   };
 }
 
-/** Draws a chapter on the narration clock: calls `rows` for the order pass, which counts the
- * parts of each move, then again for the drawing: each move in list order, from the first
- * word of its `say` to its end (or for its own length), with its parts sharing that time. An
- * open move holds the picture. When a move is longer than its `say`, the narration waits. A
- * chapter error is thrown (a AulaError, a WIT `result` error or the JS error). */
+/** Draws a chapter on the narration clock: calls `rows`, then each move once, in list order,
+ * from the first word of its `say` to its end (or for its own length), with its parts sharing
+ * that time. An open move holds the picture. When a move is longer than its `say`, the
+ * narration waits. A chapter error is thrown (a AulaError, a WIT `result` error or the JS
+ * error). */
 export function drawRows(
   chapter: ChapterDefinition,
   theme: Theme,
@@ -4092,7 +4105,6 @@ export function drawRows(
   slot: ChapterSlot,
   drawing: Drawing,
 ): ChapterRun {
-  const { parts } = orderOf(chapter, theme, card, slot, () => true);
   const rows = rowsOf(chapter);
   const { text } = textOf(chapter, rows, slot);
   const handle = engine.Chapter.render(
@@ -4103,7 +4115,6 @@ export function drawRows(
     drawing.name,
     drawing.lint,
     text,
-    parts,
   );
   const scene = new Scene(handle, slot);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
@@ -4124,7 +4135,6 @@ export function drawTitle(title: string, theme: Theme, card: Card, drawing: Draw
     drawing.name,
     drawing.lint,
     undefined,
-    new Uint32Array(0),
   );
   const count = drawing.count - 1;
   const slot: ChapterSlot = { number: 0, count, source: "", file: "", frames: () => [] };

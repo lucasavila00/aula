@@ -60,8 +60,8 @@ test("shuffle gives the same order in each run of a chapter", () => {
   if (read.value === undefined) throw new Error("the chapter did not read");
   const narration = estimateNarration(narrationScript(project.title, [read.value])[1] ?? []);
   expect(renderChapter(project, 1, { narration }).diagnostics).toEqual([]);
-  // Two checks, and the order pass and the drawing of the render.
-  expect(orders.length).toBe(4);
+  // Two checks, and the drawing of the render: each move runs once in a drawing.
+  expect(orders.length).toBe(3);
   expect(new Set(orders).size).toBe(1);
   expect(orders[0]).not.toBe("01234567");
 });

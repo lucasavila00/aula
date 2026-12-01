@@ -1849,7 +1849,7 @@ export class ChangeSpeedAnimation extends Animation {
   /** Adds an updater to `mobject` (Manim's class method `ChangeSpeed.add_updater`). While a
    * ChangeSpeed with `affectsSpeedUpdaters` plays, its `dt` follows the changed speed. */
   addUpdater(mobject: Mobject, updateFunction: (m: Mobject, dt: number) => void, callUpdater = false): void {
-    mobject.addUpdater((m, dt) => updateFunction(m, speedDt ?? dt), { callUpdater });
+    mobject.addUpdater((m, dt) => updateFunction(m, speedDt ?? dt), { callUpdater, clock: "move" });
   }
   override begin(): void {
     this.anim?.begin();
@@ -2345,9 +2345,13 @@ export function AnimatedBoundary(
   b.backAndForth = opts.backAndForth ?? true;
   b.drawRateFunc = opts.drawRateFunc ?? smooth;
   b.fadeRateFunc = opts.fadeRateFunc ?? smooth;
-  return b.addUpdater((m, dt) => {
-    m.updateBoundaryCopies(dt);
-  });
+  // It follows `vmobject`, which the move changes: the move clock.
+  return b.addUpdater(
+    (m, dt) => {
+      m.updateBoundaryCopies(dt);
+    },
+    { clock: "move" },
+  );
 }
 
 /** Manim `TracedPath`: a path that follows a point. */
@@ -2389,7 +2393,11 @@ export function TracedPath(
   path.tracedPointFunc = tracedPointFunc;
   path.dissipatingTime = dissipatingTime;
   path.time = dissipatingTime === undefined ? undefined : 1;
-  return path.addUpdater((m, dt) => {
-    m.updatePath(m, dt);
-  });
+  // It follows a point that the move changes: the move clock.
+  return path.addUpdater(
+    (m, dt) => {
+      m.updatePath(m, dt);
+    },
+    { clock: "move" },
+  );
 }

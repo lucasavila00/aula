@@ -27,8 +27,7 @@ use std::rc::Rc;
 
 use aula_core::Mob;
 use aula_core::shapes::{cubic_bezier, rectangle, regular_polygon, square};
-use aula_engine::FrameSink;
-use aula_lottie::{Recorder, Recording};
+use aula_lottie::Recording;
 use vello_cpu::Pixmap;
 
 use crate::Player;
@@ -45,7 +44,7 @@ const CURVE_LIMIT: u8 = 14;
 /// Frame 0 of `mob` alone on black, as RGBA.
 fn still(mob: &Mob) -> Vec<u8> {
     let recording = Rc::new(RefCell::new(Recording::default()));
-    Recorder(recording.clone()).frame(std::slice::from_ref(mob));
+    recording.borrow_mut().frame(std::slice::from_ref(mob));
     let json = serde_json::to_vec(&recording.borrow().lottie("still", [0.0, 0.0, 0.0])).unwrap();
     Player::parse(&json).unwrap().frame(0.0).to_vec()
 }

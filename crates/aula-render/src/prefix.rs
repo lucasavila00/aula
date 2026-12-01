@@ -98,7 +98,7 @@ fn text() -> ChapterText {
 /// The Lottie of chapter 1 drawn against its first `k` cues, and the narrated end in frames.
 fn lottie(k: usize) -> Result<(Vec<u8>, usize), Diagnostic> {
     let recording = Rc::new(RefCell::new(Recording::default()));
-    let options = Options { lint: false, text: Some(text()), parts: vec![1, 1, 1] };
+    let options = Options { lint: false, text: Some(text()) };
     let sink = Box::new(Recorder(recording.clone()));
     let mut c = Chapter::new(&meta(k), 1, 2, BLACK, options, Some(sink));
     let narrated = c.narrated_paragraphs();

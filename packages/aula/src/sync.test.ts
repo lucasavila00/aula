@@ -49,19 +49,34 @@ function draw(rows: () => Row[]) {
   return { project, narration, run: renderChapter(project, 1, { narration }) };
 }
 
+interface Key {
+  t: number;
+}
+interface Layer {
+  ip: number;
+  ks: { s: { a: number; k: Key[] } };
+}
+
+/** The ends of the two parts of the move of `twoPlays`, in seconds, from its Lottie: the
+ * circle appears when the first part ends, and its growth (scale keyframes) ends with the
+ * second part. */
+function partEnds(lottie: string): number[] {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- aula wrote this Lottie in this run
+  const { layers } = JSON.parse(lottie) as { layers: Layer[] };
+  const circle = layers.find((l) => l.ks.s.a === 1);
+  if (circle === undefined) throw new Error("no layer grows");
+  const last = circle.ks.s.k.at(-1)?.t ?? 0;
+  return [circle.ip / 15, (last + 1) / 15];
+}
+
 /** The ends of the parts of a move with two plays on its say (20 words, 6 s on the fake
  * narration), the second of its start, and the draw. `row` makes the show of the move. */
 function twoPlays(row: (move: (s: m.Scene) => void) => Row) {
-  const ends: number[] = [];
   let start = 0;
   const move = (s: m.Scene) => {
-    // The order pass runs the move first, with no clock: keep the times of the drawing.
-    ends.length = 0;
     start = s.time;
     s.play(m.FadeIn(m.Square()));
-    ends.push(s.time);
     s.play(m.GrowFromCenter(m.Circle().shift([2, 0])));
-    ends.push(s.time);
   };
   const drawn = draw(() => [
     paragraph(),
@@ -69,6 +84,7 @@ function twoPlays(row: (move: (s: m.Scene) => void) => Row) {
     row(move),
     say`They stay.`,
   ]);
+  const ends = partEnds(drawn.run.value?.lottie ?? "{}");
   return { ...drawn, ends, start, say: 6 };
 }
 
@@ -177,6 +193,67 @@ function first(move: (s: m.Scene) => void): string | undefined {
   });
   return checkChapter(project, 1).diagnostics[0]?.message;
 }
+
+/** A dot that runs on the real clock: its updater takes dt. */
+const runner = () => m.Dot().addUpdater((d, dt) => d.shift([dt, 0]));
+
+test("a move does not read an object on the real clock after its first part", () => {
+  // Before the first part, the move reads it: the move starts now on both clocks.
+  expect(
+    first((s) => {
+      const dot = runner();
+      s.add(dot);
+      dot.getCenter();
+      s.play(m.FadeIn(m.Square()));
+    }),
+  ).toBeUndefined();
+  const project = defineProject({
+    title: "Sync",
+    theme,
+    chapters: [
+      defineChapter({
+        heading: "Sync",
+        metaphor: "a clock",
+        rows: () => {
+          const dot = runner();
+          return [
+            paragraph(),
+            say`A square.`,
+            show`a square, and the dot runs``25%`((s) => {
+              s.add(dot);
+              s.play(m.FadeIn(m.Square()));
+              dot.getCenter();
+            }),
+          ];
+        },
+      }),
+    ],
+  });
+  const line = Number(new Error().stack?.match(/sync\.test\.ts:(\d+)/)?.[1]) - 7;
+  const found = checkChapter(project, 1).diagnostics[0];
+  expect([found?.message, found?.hint, found?.location?.line]).toEqual([
+    "getCenter: this object runs on the real clock, so a move cannot read or change it after its first part",
+    'read or change it before the first play of the move, or give its dt updater { clock: "move" }',
+    line,
+  ]);
+  // On the clock of the move, it is not closed.
+  expect(
+    first((s) => {
+      const dot = m.Dot().addUpdater((d, dt) => d.shift([dt, 0]), { clock: "move" });
+      s.add(dot);
+      s.play(m.FadeIn(m.Square()));
+      dot.getCenter();
+    }),
+  ).toBeUndefined();
+  // An animation of it in a move is an error of the engine.
+  expect(
+    first((s) => {
+      const dot = runner();
+      s.add(dot);
+      s.play(m.FadeOut(dot));
+    }),
+  ).toBe("s.play: this changes an object on the real clock in a move");
+});
 
 test("a play in a move has no runTime, and a wait in a move has no seconds", () => {
   expect(first((s) => s.play(m.FadeIn(m.Square()), { runTime: 2 }))).toBe(

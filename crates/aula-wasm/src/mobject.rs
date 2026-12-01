@@ -586,7 +586,7 @@ impl GuestMobject for MobjectRes {
     fn font_size(&self) -> f64 {
         self.m().font_size()
     }
-    fn add_updater(&self, f: u32, call_now: bool) -> Result<(), Diagnostic> {
+    fn add_updater(&self, f: u32, call_now: bool, real: bool) -> Result<(), Diagnostic> {
         let cb = Callback(f);
         let updater = move |_: &Mob, dt: f64| {
             if !host::call_updater(cb.id(), dt) {
@@ -594,7 +594,8 @@ impl GuestMobject for MobjectRes {
             }
         };
         run(|| {
-            self.m().add_keyed_updater(f, call_now, updater);
+            let clock = if real { aula_core::Clock::Real } else { aula_core::Clock::Move };
+            self.m().add_keyed_updater(f, call_now, clock, updater);
             Ok(())
         })
     }

@@ -182,9 +182,10 @@ export default defineChapter({
       ),
       say`The first is funding pressure: the money flowing in becomes`,
       show`the pipe narrows and the incoming dots thin out``25%`((s) => {
-        s.play(fund.animate.setStroke({ width: 5 }));
+        // The stream runs on the real clock: change it before the first play of the move.
         inflow.setRate(0.35);
-        s.play(inflow.submobjects.map((d) => d.animate.scale(0.6)));
+        for (const d of inflow.submobjects) d.scale(0.6);
+        s.play(fund.animate.setStroke({ width: 5 }));
       }),
       say`harder, or more expensive, to raise and to keep.`,
       show`interest dots leave the cash slice back toward the pipe, bigger and more frequent; each one shaves the cash slice and the cushion by the same small amount``25%`(
