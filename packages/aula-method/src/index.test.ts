@@ -67,7 +67,6 @@ test("each broken rule is a warning", () => {
     [
       "warning line 62: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
       "warning line 62: the paragraph has no sources (give its sources, or ["recap"])",
-      "warning line 64: slide pattern ("caption"): show it, don't write it",
       "warning line 62: the video must end with a recap paragraph (sources: ["recap"])",
     ]
   `);
@@ -92,7 +91,7 @@ test("a kit adds its own findings", () => {
   ]);
   expect(diagnostics(chapter(wrapped, say`The square grows.`, show`the square grows`))).toMatchInlineSnapshot(`
     [
-      "warning line 93: name the unit",
+      "warning line 92: name the unit",
     ]
   `);
 });
