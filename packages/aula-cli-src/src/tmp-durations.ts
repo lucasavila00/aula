@@ -48,10 +48,13 @@ await narrator.time("Warm up.", 1);
 const load = (performance.now() - start) / 1000;
 start = performance.now();
 let audio = 0;
+const clocks: unknown[] = [];
 for (const cue of cues) {
   const t = await narrator.time(cue.text, cue.speed);
   audio += t.samples / t.sampleRate;
+  clocks.push({ text: cue.text, samples: t.samples, starts: t.words.map((w) => w.start) });
 }
+await fs.writeFile(out.replace(/\.json$/, "-clock.json"), JSON.stringify(clocks));
 const seconds = (performance.now() - start) / 1000;
 
 // The raw durations of each batch of each cue.
