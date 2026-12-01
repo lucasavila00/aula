@@ -19,6 +19,13 @@ import type { Diagnostic } from "@beff/aula/text";
 import type { Speech as NarrationSpeech } from "@beff/aula-narration";
 import type { BuildState, Video } from "./types.ts";
 
+/** The part of a chapter's Lottie file that the player reads; lottie-web reads the rest. */
+export interface LottieAnimation {
+  /** Frames per second. */
+  fr: number;
+  layers: unknown[];
+}
+
 /** The files of the workspace, by paths from its root (`/`-separated, no leading `/`). */
 export interface FilesLike {
   /** The text of `path`, or null when there is no such file. */

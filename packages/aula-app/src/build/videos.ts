@@ -31,8 +31,7 @@ import type { Either } from "@beff/aula/errors";
 import type { Diagnostic } from "@beff/aula/text";
 import { chapterRanges, type ScriptCue, type Speech } from "@beff/aula-narration";
 
-import type { BuildLike, BuildWatcher, NarratorCapability } from "../capabilities.ts";
-import { Parsers } from "../parsers.ts";
+import type { BuildLike, BuildWatcher, LottieAnimation, NarratorCapability } from "../capabilities.ts";
 import type { BuildState, BuiltChapter, TimelineChapter } from "../types.ts";
 import {
   chapterCues,
@@ -200,9 +199,7 @@ class Build {
         this.revisions[index] = (this.revisions[index] ?? 0) + 1;
       }
     }
-    // Validated, not parsed: lottie-web reads every field, also those the player does not.
-    const animation: unknown = JSON.parse(lottie);
-    if (!Parsers.LottieAnimation.validate(animation)) throw new Error(`chapter ${String(index)}: not a Lottie file`);
+    const animation: LottieAnimation = JSON.parse(lottie);
     const rate = narrated.meta.sampleRate;
     const revision = this.revisions[index] ?? 0;
     this.files[index] = { samples: narrated.samples, rate, animation, complete, revision };

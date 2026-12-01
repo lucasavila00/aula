@@ -2,7 +2,7 @@
   "name": "example-videos",
   "private": true,
   "type": "module",
-  "description": "The examples and test fixtures of aula: each folder with index.ts is one project. The kit is its own package, in ../kit.",
+  "description": "The examples and test fixtures of aula: each folder with index.ts is one project. The kit is its own package, in ../packages/example-kit.",
   "scripts": {
     "typecheck": "tsc --noEmit -p ."
   },

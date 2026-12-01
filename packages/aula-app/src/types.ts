@@ -2,7 +2,7 @@
 
 import type { Diagnostic } from "@beff/aula/text";
 
-import type { LottieAnimation } from "./parsers.ts";
+import type { LottieAnimation } from "./capabilities.ts";
 
 /** One video the page lists: a project. */
 export interface Video {
