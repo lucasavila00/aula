@@ -287,9 +287,10 @@ describe("the player", () => {
     const { player, publish, timeline, loads, started } = setup();
     player.choose("a");
     publish(timeline([2, 2], [done(2), part(1)]));
+    expect(started).toHaveLength(2);
     publish({ ...timeline([2, 2], [done(2), part(1)]), status: "Narrating chapter 2 of 2…" });
     expect(loads).toEqual([0, 1]);
-    expect(started).toHaveLength(1);
+    expect(started).toHaveLength(2);
   });
 
   test("the error of a failed import hides once the files import again", () => {

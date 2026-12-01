@@ -128,6 +128,11 @@ function setup(options: { fail?: number; store?: Map<string, Speech> } = {}) {
         position: () => position,
       });
     },
+    /** The viewer seeks `slug` to video second `at`. */
+    seek: (slug: string, at: number): void => {
+      position = at;
+      built.build.seek(slug, at);
+    },
     /** The last state of `slug`. */
     state: (slug: string): BuildState => {
       const state = states.get(slug);
@@ -150,7 +155,7 @@ const settle = async (): Promise<void> => {
 
 describe("the app's build", () => {
   test("lists the projects; a seek builds its chapter next, then the rest in order", async () => {
-    const { rendered, built, watch, state, hold, release } = setup();
+    const { rendered, built, watch, seek, state, hold, release } = setup();
     hold("Title.");
     expect(await built.build.list()).toEqual({
       _tag: "Right",
@@ -162,7 +167,7 @@ describe("the app's build", () => {
     watch("demo");
     await settle();
     expect(state("demo").timeline.map((c) => c.start)).toEqual([0, 2, 8, 48]);
-    built.build.seek("demo", 8.5);
+    seek("demo", 8.5);
     release("Title.");
     await settle();
     // The samples of the narration, at its rate: no WAV file.
