@@ -137,6 +137,7 @@ export default defineChapter({
           "docs/agents/narration.md",
           "packages/aula-narration/src/kokoro.ts",
           "packages/aula-narration/src/align.ts",
+          "projects/from-chapter-module-to-video/index.ts",
         ],
       }),
       say`When the text passes, the words become sound. The Kokoro voice speaks the script on the person's computer, one paragraph at a time.`,

@@ -172,7 +172,7 @@ const columnParts = (column: ReturnType<typeof rowColumn>): m.Mobject[] =>
 export default defineChapter({
   heading: "Watch in the browser",
   metaphor:
-    "the browser window: a blue window with a play bar of chapter blocks, grey until a chapter is narrated and built, then green.",
+    "the browser window: a blue window with a play bar of chapter blocks, grey until it is built; green fills it in steps, one paragraph at a time, as it is narrated and built.",
   rows: () => {
     // Paragraph 1: the window of aula web and its play bar.
     const win = browserWindow(WIN_C, WIN_W, WIN_H);
@@ -316,7 +316,7 @@ export default defineChapter({
         },
       ),
       say`Save an edit, and the page builds again and keeps your place. Only a paragraph whose words changed is narrated again.`,
-      show`one step of the third block turns grey and its copy leaves the store; the step turns green again and a new copy drops into the store, while the playhead stays where it is and the other steps and copies stay`(
+      show`one step of the third block turns grey and then green again, and a new copy drops into the store beside the old copy, which stays; the playhead and the other steps stay where they are`(
         (s) => {
           const third = win.blocks[2];
           const stale = copies[2];
