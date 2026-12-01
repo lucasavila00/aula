@@ -279,31 +279,36 @@ export default defineChapter({
       ),
       say`Short of cash, a bank may have to`,
       say`sell loans quickly, below their value.`,
-      show`a loan block is pushed out to the market box; a smaller cash block comes back into the cash slice``25%`((s) => {
-        market = kit.actor("market", kit.DIM, null, 19).moveTo([-6.1, -1.6]);
-        const liab3 = liab(["_r1", "_r2", "_d1", "_f1", "_f2"], []);
-        const atMarket = m.add(market.getTop(), m.mul(m.UP, 0.15 + 5 * UNIT));
-        sold = sheet.detach("_l2");
-        s.add(sold);
-        const selling = LOANS.concat([kit.rowStyled("_sale", 10, kit.ASSET, "outline"), kit.row("cash", 14, kit.CASH)]);
-        s.play(
-          m.FadeIn(market),
-          sold.animate.stretchToFitWidth(1.1, { aboutEdge: m.ORIGIN }).moveTo(atMarket),
-          sheet.to({ assets: selling, liabilities: liab3 }),
-        );
-        const price = kit
-          .chip(4 * UNIT, kit.CASH, { width: 1.1 })
-          .moveTo(sold)
-          .alignTo(sold, m.DOWN);
-        red = kit.chip(6 * UNIT, kit.LOSS, { width: 1.1, opacity: 0.85 }).nextTo(price, m.UP, { buff: 0 });
-        s.add(price);
-        s.add(red);
-        s.remove(sold);
-        const soldAtLoss = LOANS.concat([kit.rowStyled("_sale", 6, kit.LOSS, "hole"), kit.row("cash", 18, kit.CASH)]);
-        const cashPoint = sheet.point("cash", m.ORIGIN);
-        s.play(price.animate.moveTo(cashPoint).setOpacity(0), sheet.to({ assets: soldAtLoss }));
-        s.remove(price);
-      }),
+      show`a loan block is pushed out to the market box; a smaller cash block comes back into the cash slice``25%`(
+        (s) => {
+          market = kit.actor("market", kit.DIM, null, 19).moveTo([-6.1, -1.6]);
+          const liab3 = liab(["_r1", "_r2", "_d1", "_f1", "_f2"], []);
+          const atMarket = m.add(market.getTop(), m.mul(m.UP, 0.15 + 5 * UNIT));
+          sold = sheet.detach("_l2");
+          s.add(sold);
+          const selling = LOANS.concat([
+            kit.rowStyled("_sale", 10, kit.ASSET, "outline"),
+            kit.row("cash", 14, kit.CASH),
+          ]);
+          s.play(
+            m.FadeIn(market),
+            sold.animate.stretchToFitWidth(1.1, { aboutEdge: m.ORIGIN }).moveTo(atMarket),
+            sheet.to({ assets: selling, liabilities: liab3 }),
+          );
+          const price = kit
+            .chip(4 * UNIT, kit.CASH, { width: 1.1 })
+            .moveTo(sold)
+            .alignTo(sold, m.DOWN);
+          red = kit.chip(6 * UNIT, kit.LOSS, { width: 1.1, opacity: 0.85 }).nextTo(price, m.UP, { buff: 0 });
+          s.add(price);
+          s.add(red);
+          s.remove(sold);
+          const soldAtLoss = LOANS.concat([kit.rowStyled("_sale", 6, kit.LOSS, "hole"), kit.row("cash", 18, kit.CASH)]);
+          const cashPoint = sheet.point("cash", m.ORIGIN);
+          s.play(price.animate.moveTo(cashPoint).setOpacity(0), sheet.to({ assets: soldAtLoss }));
+          s.remove(price);
+        },
+      ),
       say`That difference is a real loss, and`,
       show`the missing part of the loan block stays at the market as a red piece``25%`((s) => {
         lossLabel = m.Text("loss", { fontSize: 19, color: kit.LOSS }).nextTo(red, m.UP, { buff: 0.1 });

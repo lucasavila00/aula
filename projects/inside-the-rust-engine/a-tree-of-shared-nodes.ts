@@ -104,11 +104,13 @@ export default defineChapter({
 
       paragraph`a node holds its own points, a style, its children and a kind.`({ sources: [MOBJECT, TEXT] }),
       say`A node holds its own points, a style for its fill and stroke, its children, and a kind: group, shape, text or arrow.`,
-      show`the film strip leaves; the box node opens into four small slots: points, style, children and kind``25%`((s) => {
-        s.play(...strip.map((f) => m.FadeOut(f)));
-        s.play(m.Create(slotLine));
-        s.play(m.LaggedStart(...slots.map((x) => m.FadeIn(x, { shift: m.mul(m.DOWN, 0.15) })), { lagRatio: 0.4 }));
-      }),
+      show`the film strip leaves; the box node opens into four small slots: points, style, children and kind``25%`(
+        (s) => {
+          s.play(...strip.map((f) => m.FadeOut(f)));
+          s.play(m.Create(slotLine));
+          s.play(m.LaggedStart(...slots.map((x) => m.FadeIn(x, { shift: m.mul(m.DOWN, 0.15) })), { lagRatio: 0.4 }));
+        },
+      ),
       say`A text node is no font call. Its children are the outlines of its letters, shaped from the house font.`,
       show`the text node's children fan out under it: one small leaf for each letter outline of the label``25%`((s) => {
         s.play(

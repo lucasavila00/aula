@@ -438,20 +438,22 @@ export default defineChapter({
         );
       }),
       say`unlimited insurance anywhere else.`,
-      show`a new deposit lands in one of the other slots; the part above its line stays red, with no barrier``25%`((s) => {
-        const newDeposit = kit.chip(150 * 0.006, kit.LIAB, { width: 0.8 }).moveTo([4.1, 1.6]);
-        s.play(m.FadeIn(newDeposit));
-        s.play(
-          m.Transform(
-            newDeposit,
-            others[1].contents([
-              [200, "new"],
-              [150, "new"],
-            ]),
-          ),
-          m.FadeOut(held[1]),
-        );
-      }),
+      show`a new deposit lands in one of the other slots; the part above its line stays red, with no barrier``25%`(
+        (s) => {
+          const newDeposit = kit.chip(150 * 0.006, kit.LIAB, { width: 0.8 }).moveTo([4.1, 1.6]);
+          s.play(m.FadeIn(newDeposit));
+          s.play(
+            m.Transform(
+              newDeposit,
+              others[1].contents([
+                [200, "new"],
+                [150, "new"],
+              ]),
+            ),
+            m.FadeOut(held[1]),
+          );
+        },
+      ),
     ];
   },
 });

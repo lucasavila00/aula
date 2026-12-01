@@ -89,10 +89,12 @@ export default defineChapter({
         sources: [PLAYER, RENDER_WIT],
       }),
       say`The renderer reads the Lottie file`,
-      show`a blue renderer box appears at the left, and a stack of grey layer bars, Lottie layers, beside it``25%`((s) => {
-        s.play(m.FadeIn(box), m.FadeIn(boxName));
-        s.play(m.FadeIn(layers), m.FadeIn(layersName));
-      }),
+      show`a blue renderer box appears at the left, and a stack of grey layer bars, Lottie layers, beside it``25%`(
+        (s) => {
+          s.play(m.FadeIn(box), m.FadeIn(boxName));
+          s.play(m.FadeIn(layers), m.FadeIn(layersName));
+        },
+      ),
       say`with a library called velato.`,
       show`the stack of layer bars and its name slide into the renderer box, and velato appears in it``25%`((s) => {
         s.play(

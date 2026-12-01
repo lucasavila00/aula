@@ -217,9 +217,11 @@ export default defineChapter({
         s.play(m.FadeOut(skill, { targetPosition: [-4.4, ROW + 0.05], scale: 0.2 }));
       }),
       say`The skill gives it ten steps, from the start to the watch, with the rules and the reviews.`,
-      show`ten small grey step boxes, with no numbers, line up along the path from the agent to the browser``25%`((s) => {
-        s.play(m.LaggedStart(...steps.submobjects.map((b) => m.GrowFromCenter(b)), { lagRatio: 0.25 }));
-      }),
+      show`ten small grey step boxes, with no numbers, line up along the path from the agent to the browser``25%`(
+        (s) => {
+          s.play(m.LaggedStart(...steps.submobjects.map((b) => m.GrowFromCenter(b)), { lagRatio: 0.25 }));
+        },
+      ),
 
       paragraph`aula has three layers: the core runs a video, the framework says how to make a good one, and the project holds the subject.`(
         {
