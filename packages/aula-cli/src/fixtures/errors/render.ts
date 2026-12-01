@@ -30,7 +30,6 @@ for (const chapter of errors.chapters) {
     read.text === undefined
       ? read
       : await buildChapter(capabilities, workspace, alone, 1, estimateNarration("Errors", [read.text]), {
-          fps: 15,
           lint: true,
           lottiePath: null,
         });
