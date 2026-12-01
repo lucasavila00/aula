@@ -91,7 +91,7 @@ Follow [The text review](REVIEW.md#the-text-review). **Exit**: `PASS`, or findin
 
 ## Step 5: animate
 
-**Role**: one animator for each chapter, in parallel. A chapter starts when the text review gives no finding on it, also when other chapters are still in step 3. Do not animate a paragraph before its text passes: a finding on it deletes the functions. **Reads**: this step, its chapter module, `aula timeline <project> <chapter>`, the storyboard header, RULES.md (Pictures), the project guide and the kit, the timing rules ([Timing on spoken words](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#timing-on-spoken-words) and [Run times](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md#run-times)), and the type declarations of `@beff/aula`. `grep -r` the package folder in the `node_modules` of the repository (`node_modules/@beff/aula/`, also when it is a link) for the names and signatures: `engine.d.ts` has the mobjects, the animations and the scene `s`, and `manim.d.ts` lists the names of `m`. In a link to a source checkout of aula, they are `src/engine.ts` and `src/manim.ts`. Do not read all of the Chapters and API pages. **Edits**: the function of each open move of its chapter.
+**Role**: one animator for each chapter, in parallel. A chapter starts when the text review gives no finding on it, also when other chapters are still in step 3. Do not animate a paragraph before its text passes: a finding on it deletes the functions. **Reads**: this step, its chapter module, `aula timeline <project> <chapter>`, the storyboard header, RULES.md (Pictures), the project guide and the kit, the timing rules ([Timing on spoken words](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#timing-on-spoken-words) and [Run times](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md#run-times)), and the type declarations of `@beff/aula`. `grep -r` the package folder in the `node_modules` of the repository (`node_modules/@beff/aula/`, also when it is a link) for the names and signatures: `engine.d.ts` has the mobjects, the animations and the scene `s`, and `manim.d.ts` lists the names of `m`. In a link to a source checkout of aula, they are `src/engine.ts` and `src/manim.ts`. Do not read all of the Chapters and API pages. **Edits**: the function of each open move of its chapter, and the rows that the writer sends (refer to [Rewrites](#rewrites)). The animator owns its chapter module until it reports.
 
 Before the animators start, the coordinator makes one kit function for each recurring object of the storyboard header. No animator starts before each of these functions exists. Each chapter, and the recap, draws the object with that function, so that it looks the same in each chapter (Storyboards 5). An animator does not draw a recurring object again in its own way.
 
@@ -141,7 +141,7 @@ Copy the brief of the role. Put the names in place of `<project>`, `<chapter>`, 
 
 **Animator** (step 5):
 
-> You animate chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 5 of SKILL.md and only what it lists, then do step 5. For names and signatures, `grep -r` the type declarations in `node_modules/@beff/aula/` (step 5 gives the files). Draw the recurring objects with their kit functions: `<functions>`. Edit only the functions of the open moves in `<file>`. Preview into `<folder>`. Do not hide an object from the checks (Pictures 13). `preview` runs `check`: do not run `aula check` before it. Report when the preview has no findings and you looked at the sheets.
+> You animate chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 5 of SKILL.md and only what it lists, then do step 5. For names and signatures, `grep -r` the type declarations in `node_modules/@beff/aula/` (step 5 gives the files). Draw the recurring objects with their kit functions: `<functions>`. Edit only the functions of the open moves in `<file>`, and insert word for word the rows that the writer sends you. Preview into `<folder>`. Do not hide an object from the checks (Pictures 13). `preview` runs `check`: do not run `aula check` before it. Report when the preview has no findings and you looked at the sheets.
 
 **Picture reviewer** (step 6):
 
@@ -173,7 +173,7 @@ For the review of the whole video, use the same brief with "the whole video" in 
 ## Loop limits
 
 - **Step 2**: the first round reads the full video. A later round reviews only the paragraphs that step 3 changed (refer to [The text review](REVIEW.md#the-text-review)). A round fails when a finding repeats a finding of an earlier round. After three rounds that fail, stop. Report the open findings to the person who asked for the video. Do not animate a text that is not approved.
-- **Step 6**: when the same blocking finding stays after two rounds of step 7, open the move again: delete its function, write a new note, and go to step 2 for that paragraph. Do not try a third time.
+- **Step 6**: when the same blocking finding stays after two rounds of step 7, open the move again: delete its function, write a new note, and go to step 2 for that paragraph. Do not try a third time. After three rounds of step 6 on a chapter, the coordinator stops and gives the open findings to the person who asked for the video. A round that only checks the fixes and finds no new blocking finding is a pass.
 
 ## Rewrites
 
@@ -181,6 +181,7 @@ A rewrite uses the same steps. The size of the change selects the first step.
 
 | Change | Edit | Do again |
 | --- | --- | --- |
+| A text change during step 5 | the writer sends the new rows to the animator of the chapter. The animator inserts them word for word, with no function | step 2 for that paragraph only; then the animator animates it (step 5) |
 | The words of a sentence | the `say` text | step 2 for the paragraph; `preview <chapter>:<line>`, because the timing moved |
 | One animation | the function of one `show` | `preview <chapter>:<line>`; step 6 for the chapter |
 | The picture of one move | delete the function, write a new note | step 2 for the note; steps 5 and 6 for the chapter |

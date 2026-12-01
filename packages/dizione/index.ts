@@ -21,7 +21,7 @@ export type Phonemize = (text: string) => Phonemes | null;
 /** The message of dizione's error for a text with nothing to pronounce. */
 const NOTHING = "the text has nothing to pronounce";
 
-export { PHONEMIZER_BYTES, PHONEMIZER_SHA256 } from "./tables.ts";
+export { PHONEMIZER_BYTES } from "./tables.ts";
 
 /** dizione with the data of `file`: a GGUF file that has the phonemizer tables. That is
  * `phonemizer.gguf` of this package (its SHA-256 is `PHONEMIZER_SHA256`), or the tiny-voca file
