@@ -4,15 +4,19 @@
 //   and a style in, audio and durations out. MLX is approximately 5.7 times faster than the CPU.
 // - Elsewhere, the model runs in this process on ONNX Runtime's CPU provider (four threads, full
 //   precision): the reproducible reference.
+// - The clock (`time`) is Kokoro's duration predictor on ONNX Runtime's CPU provider, on every
+//   machine: the clock of `check`, `preview` and `timeline`.
 // The first use downloads the pinned model files into the models folder. The model loads on
 // the first text; its imports (onnxruntime-node, the eSpeak NG phonemizer) load only then.
 
+import { createHash } from "node:crypto";
 import { Socket } from "node:net";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
+import { fault } from "@beff/aula/errors";
 import {
   britishPhonemizer,
   FILES,
@@ -20,7 +24,11 @@ import {
   type Infer,
   kokoroNarrator,
   type Narrator,
+  type Phonemize,
+  type Predict,
+  PREDICTOR,
   REVISION,
+  type Voice,
   voiceOf,
 } from "@beff/aula-narration";
 
@@ -43,46 +51,68 @@ const THREADS = 4;
 /** The MLX runner's folder: a uv project (pyproject.toml, uv.lock) with kokoro_mlx.py. */
 const NARRATION = fileURLToPath(new URL("narration", PACKAGE));
 
-/** The bytes of model file `file`, downloaded into `folder` on first use. */
-async function modelFile(
+/** The SHA-256 of `bytes`, in hexadecimal. */
+const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
+
+/** The bytes of the file at `url`, kept at `destination`: downloaded on first use. With `hash`,
+ * a kept file with another SHA-256 is downloaded again, and a download with another SHA-256 is
+ * an error. */
+async function download(
   capabilities: Capabilities<FsCapability | LogCapability>,
   fetch: Fetch,
-  folder: string,
-  file: string,
+  destination: string,
+  url: string,
+  hash: string | null,
 ): Promise<Uint8Array> {
-  const destination = path.join(folder, file);
-  if (exists(capabilities, destination)) return capabilities.fs.readFile(destination);
-  capabilities.log.err(`Downloading ${file} of Kokoro v1.0`);
-  const url = fileUrl(file);
+  if (exists(capabilities, destination)) {
+    const kept = new Uint8Array(await capabilities.fs.readFile(destination));
+    if (hash === null || sha256(kept) === hash) return kept;
+  }
+  capabilities.log.err(`Downloading ${path.basename(destination)} of Kokoro v1.0`);
   const response = await fetch(url, { headers: { "User-Agent": "aula" } });
   if (!response.ok) throw new Error(`Cannot download ${url}: HTTP ${String(response.status)}`);
   const bytes = new Uint8Array(await response.arrayBuffer());
   const expected = Number(response.headers.get("Content-Length") ?? 0);
   if (expected && bytes.byteLength !== expected) throw new Error(`Incomplete download of ${url}; run again to retry`);
+  if (hash !== null && sha256(bytes) !== hash) {
+    fault(`the download of ${url} has the wrong SHA-256`, "run the command again; if it fails again, report it");
+  }
   await capabilities.fs.mkdir(path.dirname(destination), { recursive: true });
   await capabilities.fs.writeFile(`${destination}.part`, bytes);
   await capabilities.fs.rename(`${destination}.part`, destination);
   return bytes;
 }
 
-/** The model on ONNX Runtime's CPU provider. */
-async function cpuInfer(model: Uint8Array): Promise<Infer> {
+/** A session of ONNX Runtime's CPU provider (four threads), and the tensors of a run: the token
+ * ids, the style and the speed. */
+async function cpuSession(model: Uint8Array): Promise<{
+  run(ids: readonly number[], style: Float32Array, speed: number): Promise<Record<string, { data: unknown }>>;
+}> {
   const ort = await import("onnxruntime-node");
   const session = await ort.InferenceSession.create(model, {
     executionProviders: ["cpu"],
     intraOpNumThreads: THREADS,
     interOpNumThreads: 1,
   });
+  return {
+    run: (ids, style, speed) =>
+      session.run({
+        input_ids: new ort.Tensor(
+          "int64",
+          BigInt64Array.from(ids, (id) => BigInt(id)),
+          [1, ids.length],
+        ),
+        style: new ort.Tensor("float32", style, [1, style.length]),
+        speed: new ort.Tensor("float32", new Float32Array([speed]), [1]),
+      }),
+  };
+}
+
+/** The model on ONNX Runtime's CPU provider. */
+async function cpuInfer(model: Uint8Array): Promise<Infer> {
+  const session = await cpuSession(model);
   return async (ids, style, speed) => {
-    const outputs = await session.run({
-      input_ids: new ort.Tensor(
-        "int64",
-        BigInt64Array.from(ids, (id) => BigInt(id)),
-        [1, ids.length],
-      ),
-      style: new ort.Tensor("float32", style, [1, style.length]),
-      speed: new ort.Tensor("float32", new Float32Array([speed]), [1]),
-    });
+    const outputs = await session.run(ids, style, speed);
     const waveform = outputs["waveform"]?.data;
     const durations = outputs["durations"]?.data;
     if (!(waveform instanceof Float32Array)) throw new Error("Kokoro gave no float32 waveform");
@@ -148,10 +178,27 @@ async function mlxInfer(
     });
 }
 
+/** The duration predictor on ONNX Runtime's CPU provider. */
+async function cpuPredict(model: Uint8Array): Promise<Predict> {
+  const session = await cpuSession(model);
+  return async (ids, style, speed) => {
+    const durations = (await session.run(ids, style, speed))["durations"]?.data;
+    if (!(durations instanceof Float32Array)) throw new Error("Kokoro's duration predictor gave no durations");
+    return durations;
+  };
+}
+
+/** The British phonemizer (eSpeak NG) of the vocabulary `vocab`. */
+async function phonemizer(vocab: ReadonlyMap<string, number>): Promise<Phonemize> {
+  const { phonemize: espeak } = await import("phonemizer");
+  return britishPhonemizer(espeak, new Set(vocab.keys()));
+}
+
 /** The backends of Kokoro in the CLI: MLX on Apple Silicon, else ONNX Runtime on the CPU. */
 export type Backend = "mlx" | "cpu";
 
-/** Kokoro on `backend`, with its model files in `models/`. */
+/** Kokoro on `backend`, with its model files in `models/`. Its clock is the duration predictor
+ * on the CPU, on every backend. */
 export function createKokoro(
   capabilities: Capabilities<FsCapability | LogCapability | SpawnCapability>,
   fetch: Fetch,
@@ -159,15 +206,27 @@ export function createKokoro(
   backend: Backend,
 ): Narrator {
   const folder = path.join(models, "kokoro-v1.0-timestamped", REVISION);
-  const read = (file: string): Promise<Uint8Array> => modelFile(capabilities, fetch, folder, file);
-  return kokoroNarrator(backend, async () => {
+  const read = (file: string): Promise<Uint8Array> =>
+    download(capabilities, fetch, path.join(folder, file), fileUrl(file), null);
+  const voice = async (): Promise<Voice> => {
     const tokenizer = Parsers.KokoroTokenizer.parse(JSON.parse(new TextDecoder().decode(await read(FILES.tokenizer))));
-    const voice = voiceOf(tokenizer, await read(FILES.voice));
-    const infer =
-      backend === "mlx"
-        ? await mlxInfer(capabilities, voice.vocab, path.join(models, "kokoro-v1.0", "mlx"))
-        : await cpuInfer(await read(FILES.model));
-    const { phonemize: espeak } = await import("phonemizer");
-    return { voice, infer, phonemize: britishPhonemizer(espeak, new Set(voice.vocab.keys())) };
-  });
+    return voiceOf(tokenizer, await read(FILES.voice));
+  };
+  return kokoroNarrator(
+    backend,
+    async () => {
+      const v = await voice();
+      const infer =
+        backend === "mlx"
+          ? await mlxInfer(capabilities, v.vocab, path.join(models, "kokoro-v1.0", "mlx"))
+          : await cpuInfer(await read(FILES.model));
+      return { voice: v, infer, phonemize: await phonemizer(v.vocab) };
+    },
+    async () => {
+      const v = await voice();
+      const file = path.join(models, "kokoro-v1.0-durations", PREDICTOR.sha256, PREDICTOR.file);
+      const predict = await cpuPredict(await download(capabilities, fetch, file, PREDICTOR.url, PREDICTOR.sha256));
+      return { voice: v, predict, phonemize: await phonemizer(v.vocab) };
+    },
+  );
 }

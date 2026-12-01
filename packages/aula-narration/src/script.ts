@@ -6,6 +6,7 @@
 import { chapterNarration, type Narration, type ScriptCue } from "@beff/aula/text";
 
 import type { Speech } from "./kokoro.ts";
+import type { Timing } from "./narrator.ts";
 
 export type { ScriptCue };
 
@@ -36,4 +37,16 @@ export function joinChapter(cues: readonly ScriptCue[], speeches: readonly Speec
   const samples = new Float32Array(narration.endFrame);
   for (const [i, speech] of speeches.entries()) samples.set(speech.samples, narration.cues[i]?.speechStartFrame ?? 0);
   return { samples, narration };
+}
+
+/** The narration of a chapter's `cues` on the clock of `timings` (`timings[i]` times
+ * `cues[i]`), with no audio. */
+export function timeChapter(cues: readonly ScriptCue[], timings: readonly Timing[]): Narration {
+  const rate = timings[0]?.sampleRate ?? 0;
+  if (timings.some((t) => t.sampleRate !== rate)) throw new Error("the narrator changed its sample rate");
+  const spoken = timings.map((t) => ({
+    samples: t.samples,
+    words: t.words.map((w) => ({ text: w.text, char: w.char, start: w.start })),
+  }));
+  return chapterNarration(cues, spoken, rate);
 }

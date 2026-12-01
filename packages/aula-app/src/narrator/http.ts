@@ -1,7 +1,8 @@
-// The narrator of `aula web`: the `POST /speak` API of the server that serves the page (a
-// `SpeakRequest` in, a `SpeakAnswer` out: see @beff/aula-narration's src/speak.ts).
+// The narrator of `aula web`: the `POST /speak` and `POST /time` API of the server that serves
+// the page (a `SpeakRequest` in, a `SpeakAnswer` or a `TimeAnswer` out: see
+// @beff/aula-narration's src/speak.ts).
 
-import { kokoroId, type Narrator, type SpeakRequest, type Speech, timingOf } from "@beff/aula-narration";
+import { kokoroId, type Narrator, type SpeakRequest, type Speech } from "@beff/aula-narration";
 
 import { Parsers } from "../parsers.ts";
 
@@ -20,20 +21,25 @@ function floats(base64: string): Float32Array {
 
 /** The narrator of the page's server. */
 export function httpNarrator(fetch: PostJson): Narrator {
-  const speak = async (text: string, speed: number): Promise<Speech> => {
-    const response = await fetch("/speak", {
+  const post = async (route: string, text: string, speed: number): Promise<unknown> => {
+    const response = await fetch(route, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text, speed } satisfies SpeakRequest),
     });
     if (!response.ok) throw new Error(`the narrator: HTTP ${String(response.status)} ${await response.text()}`);
-    const answer = Parsers.SpeakAnswer.parse(await response.json());
-    return { samples: floats(answer.samples), sampleRate: answer.sample_rate, words: answer.words };
+    return response.json();
   };
   return {
     id: kokoroId("server"),
-    speak,
-    time: async (text, speed) => timingOf(await speak(text, speed)),
+    speak: async (text, speed): Promise<Speech> => {
+      const answer = Parsers.SpeakAnswer.parse(await post("/speak", text, speed));
+      return { samples: floats(answer.samples), sampleRate: answer.sample_rate, words: answer.words };
+    },
+    time: async (text, speed) => {
+      const answer = Parsers.TimeAnswer.parse(await post("/time", text, speed));
+      return { samples: answer.samples, sampleRate: answer.sample_rate, words: answer.words };
+    },
     // The server's narrator is ready.
     onStatus: () => undefined,
   };

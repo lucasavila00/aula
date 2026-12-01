@@ -17,7 +17,7 @@ A project uses this skill through its own short skill. The project skill gives i
 - **Imports**: a chapter module imports `m`, `defineChapter`, `say` and `show` from `@beff/aula`, and `paragraph` from `@beff/aula-method` (or `kit.paragraph` from the project's kit). A project module imports `defineProject` from `@beff/aula`, and `theme` from the project's kit.
 - **The paragraph of the method**: ``paragraph`mechanism`({ sources })`` of `@beff/aula-method`, or the `paragraph` of the project's kit, which wraps it. Do not use the core `paragraph()` of `@beff/aula`: it has no checks of the method.
 - **Address**: `<chapter file>:<line>`. Each command prints it, and each finding cites it. Lines move when an animator adds functions. When a later step uses an earlier finding, find the row by its quoted text, not by its old line.
-- **Clock**: the word times. `check`, `timeline` and `preview` estimate them from the text. `aula web` narrates, and uses the real word times. The pacing rules are approximate: a finding near a limit can change on the narration, and the person sees real pacing problems when they watch.
+- **Clock**: the word times. `check`, `timeline` and `preview` use the times that Kokoro's duration predictor gives, with no audio. `aula web` narrates, and uses the real word times. The length of a cue on the two clocks differs by median 0.08 seconds, maximum 0.30 seconds: a move very near a limit can change when the audio plays.
 
 ## Roles
 
@@ -71,7 +71,7 @@ If the repository has no `package.json` with the aula packages, set it up first.
 4. For each chapter, write the `heading`, the `metaphor` and the rows: ``paragraph`mechanism`({ sources })``, ``say`text` `` and ``show`note` ``. Write the `say` rows and the notes together (Scripts 6).
 5. Run `aula check <project>`. It also checks that each path in `sources` is a file. Fix each finding.
 
-**Exit**: no findings, on the estimated clock. Then step 2.
+**Exit**: no findings, on the predicted clock. Then step 2.
 
 ## Step 2: review the text
 
