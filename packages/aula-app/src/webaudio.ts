@@ -44,7 +44,7 @@ export function webAudio(create: () => AudioContext): AudioLike {
         // The DOM types do not have "interrupted" yet.
         const state: string = context.state;
         if (state === "running") return;
-        if (state === "closed") throw new Error("The sound stopped: the browser closed the audio.");
+        if (state === "closed") throw new Error("The sound stopped: the browser closed the audio. Reload the page.");
         const change = changed(context);
         if (state === "interrupted") {
           await change;
@@ -63,7 +63,10 @@ export function webAudio(create: () => AudioContext): AudioLike {
         if (now === "interrupted") continue;
         if (result.failed) {
           const reason = result.error instanceof Error ? result.error.message : String(result.error);
-          throw new Error(`The sound could not start: ${reason}`, { cause: result.error });
+          throw new Error(
+            `The sound could not start: ${reason}. Check the sound output of the computer, then reload the page.`,
+            { cause: result.error },
+          );
         }
         // Resolved, but the state is not "running" yet: wait for its change.
         await change;
