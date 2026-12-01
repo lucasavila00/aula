@@ -1,8 +1,9 @@
 //! Lottie files to frames on the CPU, with velato (parsing and
 //! animation) drawing through a [`RenderSink`] into vello_cpu.
 //!
-//! [`Player::png`] renders any single frame directly, as a PNG file. CPU rendering is the reference:
-//! the same file renders the same pixels on every run.
+//! [`Player::png`] renders any single frame directly, as a PNG file, and [`Player::rgba`] as raw
+//! pixels at another size, for a video. CPU rendering is the reference: the same file renders the
+//! same pixels on every run.
 
 use i_overlay::core::fill_rule::FillRule;
 use i_overlay::float::simplify::SimplifyShape;
@@ -180,6 +181,8 @@ pub struct Player {
     resources: Resources,
     context: RenderContext,
     pixmap: Pixmap,
+    /// The context and the pixels of [`Player::rgba`], made for its first size.
+    sized: Option<(RenderContext, Pixmap)>,
 }
 
 impl Player {
@@ -193,6 +196,7 @@ impl Player {
             resources: Resources::new(),
             context: RenderContext::new(w, h),
             pixmap: Pixmap::new(w, h),
+            sized: None,
         })
     }
 
@@ -209,12 +213,35 @@ impl Player {
     /// Renders frame `frame` and returns its RGBA pixels (opaque: the files have a
     /// background layer).
     pub(crate) fn frame(&mut self, frame: f64) -> &[u8] {
-        self.context.reset();
-        let mut sink = Sink(&mut self.context);
-        self.renderer.append(&self.composition, frame, Affine::IDENTITY, 1.0, &mut sink);
-        self.context.flush();
-        self.context.render(&mut self.pixmap, &mut self.resources);
-        self.pixmap.data_as_u8_slice()
+        let target = (&mut self.context, &mut self.pixmap);
+        draw(
+            &self.composition,
+            &mut self.renderer,
+            &mut self.resources,
+            frame,
+            Affine::IDENTITY,
+            target,
+        )
+    }
+
+    /// Renders frame `frame` at `width`×`height` pixels and returns its RGBA pixels: the
+    /// picture is scaled to `height`, from the top left corner. A wider picture is cut at the
+    /// right edge (854×480 at 720 pixels is 1281 pixels wide).
+    pub(crate) fn rgba(&mut self, frame: f64, width: u16, height: u16) -> &[u8] {
+        if self.sized.as_ref().is_none_or(|(_, p)| p.width() != width || p.height() != height) {
+            self.sized = Some((RenderContext::new(width, height), Pixmap::new(width, height)));
+        }
+        let Some((context, pixmap)) = &mut self.sized else { unreachable!("made above") };
+        let scale = f64::from(height) / self.composition.height as f64;
+        let target = (context, pixmap);
+        draw(
+            &self.composition,
+            &mut self.renderer,
+            &mut self.resources,
+            frame,
+            Affine::scale(scale),
+            target,
+        )
     }
 
     /// Renders frame `frame` as a PNG file.
@@ -222,4 +249,21 @@ impl Player {
         self.frame(frame);
         self.pixmap.clone().into_png().expect("a PNG file encodes into memory")
     }
+}
+
+/// Draws frame `frame` of `composition` with `transform` into `target`; its RGBA pixels.
+fn draw<'a>(
+    composition: &Composition,
+    renderer: &mut Renderer,
+    resources: &mut Resources,
+    frame: f64,
+    transform: Affine,
+    (context, pixmap): (&mut RenderContext, &'a mut Pixmap),
+) -> &'a [u8] {
+    context.reset();
+    let mut sink = Sink(context);
+    renderer.append(composition, frame, transform, 1.0, &mut sink);
+    context.flush();
+    context.render(&mut *pixmap, resources);
+    pixmap.data_as_u8_slice()
 }

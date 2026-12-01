@@ -10,19 +10,29 @@
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
-import { zipSync } from "fflate";
 
 import { readChapter, renderChapter, type ProjectDefinition } from "@beff/aula";
+import { zipBytes } from "@beff/aula-bundle/zip";
 import { chapterNames, FPS } from "@beff/aula/run";
 import { check as rules, estimateNarration, narrationScript, timeline as timelineOf } from "@beff/aula/text";
 import type { ChapterText, Narration } from "@beff/aula/text";
-import type { EnvCapability, FsCapability, LocksCapability, LogCapability, RenderCapability } from "./capabilities.ts";
+import type {
+  EnvCapability,
+  FsCapability,
+  NarratorCapability,
+  LocksCapability,
+  LogCapability,
+  RenderCapability,
+  SpawnCapability,
+} from "./capabilities.ts";
+import { assemble, ffmpeg, VIDEO } from "./media.ts";
+import { narrate } from "./narrate.ts";
 import type { Diagnostic } from "./problems.ts";
-import { isError, printDiagnostics, wrongArgument } from "./problems.ts";
+import { error, isError, printDiagnostics, wrongArgument } from "./problems.ts";
 import { projectFiles } from "./project-zip.ts";
 import { chapterIndex, folderOf, header, host, nameOf } from "./project.ts";
 import { paragraphWindow, parallel, stillsOf } from "./stills.ts";
-import { chapterText, openCount, paragraphCue, placeText, scriptView, texts } from "./texts.ts";
+import { chapterText, openCount, openMoves, paragraphCue, placeText, scriptView, texts } from "./texts.ts";
 
 /** The capabilities of the commands that draw frames. */
 type Draw = EnvCapability | FsCapability | LocksCapability | LogCapability | RenderCapability;
@@ -315,6 +325,79 @@ export async function preview(
   });
 }
 
+/** `aula export`: checks on the estimated narration (it stops on an error or an open move),
+ * narrates the script with Kokoro, draws every chapter on the narration, in parallel, at 1280×720
+ * and 30 fps, and writes `file`: one H.264 and AAC MP4 file. It keeps no narration. */
+export async function exportVideo(
+  capabilities: Capabilities<Draw | NarratorCapability | SpawnCapability>,
+  root: string,
+  project: ProjectDefinition,
+  file: string,
+): Promise<boolean> {
+  if (!file.endsWith(".mp4")) throw wrongArgument(`the video path must end in .mp4: ${file}`);
+  const names = chapterNames(project);
+  const checked = checkProject(capabilities, root, project, null);
+  const open = checked.texts.flatMap((t) =>
+    openMoves(t).map((m) =>
+      error(`show: the move "${m.note}" has no animation yet`, {
+        location: m.place,
+        hint: "give the show its move, show`note`((s) => { … }), or make it a hold, show`note`(() => {})",
+      }),
+    ),
+  );
+  checked.findings.push(...open);
+  checked.row.errors += open.length;
+  await printChecked(capabilities, root, checked);
+  if (checked.row.errors > 0) {
+    capabilities.log.out(`export ${nameOf(project)}: stopped at check: fix the errors above`);
+    return false;
+  }
+  // Before the narration, which takes minutes.
+  await ffmpeg(capabilities, ["-version"]);
+
+  return withWork(capabilities, async (work) => {
+    const audio = path.join(work, "narration.wav");
+    const cues = narrationScript(project.title, checked.texts);
+    const n = await withHeavy(capabilities, () => narrate(capabilities, cues, audio));
+    // Chapter `i` has the video frames from the frame of its start in the whole video to the
+    // frame of the next chapter's start, so the frames stay on the narration.
+    const starts = [0];
+    for (const narration of n) starts.push((starts.at(-1) ?? 0) + narration.endFrame / narration.sampleRate);
+    const firsts = starts.map((seconds) => Math.round(seconds * VIDEO.fps));
+    const clips = names.map((name) => path.join(work, `${name}.mp4`));
+    const problems: Diagnostic[] = [];
+    let done = 0;
+    await withHeavy(capabilities, () =>
+      parallel(
+        names.map((_, index) => index),
+        capabilities.env.parallelism,
+        async (index) => {
+          const lottie = path.join(work, `${names[index] ?? ""}.json`);
+          const drawn = await drawChapter(capabilities, root, project, index, narrationAt(n, index), lottie);
+          if (drawn.ok) {
+            const first = firsts[index] ?? 0;
+            const frames = (firsts[index + 1] ?? first) - first;
+            const from = first / VIDEO.fps - (starts[index] ?? 0);
+            await capabilities.render.clip({ lottie, out: clips[index] ?? "", from, frames });
+          } else problems.push(...drawn.findings);
+          done += 1;
+          capabilities.log.out(
+            `[${String(done)}/${String(names.length)}] ${names[index] ?? ""}: ${drawn.ok ? "drawn" : "FAILED"}`,
+          );
+        },
+      ),
+    );
+    if (problems.length) {
+      await printDiagnostics(capabilities, root, problems);
+      return false;
+    }
+    await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
+    await assemble(capabilities, { work, clips, audio, seconds: starts.at(-1) ?? 0, out: file });
+    capabilities.log.out(file);
+    return true;
+  });
+}
+
 /** `aula bundle`: writes `file`, the project zip of `project`: its folder as it is, and
  * `node_modules/<name>/` for each package that it imports (project-zip.ts). The bundle run reads
  * from the root of the file system, so it finds packages as Node does. It prints the path, the
@@ -330,12 +413,10 @@ export async function bundle(
   const folder = path.relative(root, home).split(path.sep).join("/");
   const esbuild = await import("esbuild-wasm");
   const files = await projectFiles(capabilities, esbuild, root, folder).finally(() => esbuild.stop());
-  const entries: Record<string, Uint8Array> = {};
-  for (const [at, from] of [...files].toSorted(([a], [b]) => a.localeCompare(b))) {
-    entries[at] = new Uint8Array(await capabilities.fs.readFile(path.join(root, from)));
-  }
-  // A fixed time, so the same files make the same zip.
-  const zip = zipSync(entries, { mtime: "2000-01-01T12:00:00Z" });
+  const entries = new Map<string, Uint8Array>();
+  for (const [at, from] of files)
+    entries.set(at, new Uint8Array(await capabilities.fs.readFile(path.join(root, from))));
+  const zip = zipBytes(entries);
   await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
   await capabilities.fs.writeFile(file, zip);
   capabilities.log.out(`${file}: ${String(files.size)} files, ${String(Math.ceil(zip.length / 1024))} kB`);

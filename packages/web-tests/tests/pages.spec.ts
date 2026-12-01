@@ -12,7 +12,8 @@ import { EXAMPLES } from "../examples.ts";
 // plays it. A zip opens also with the file button and from a link (`?src=`, after one click).
 // Then the viewer opens a folder of projects and the page builds and plays its videos by itself.
 // The folder is this repository's examples, with the kit, copied into the origin private file
-// system (the folder picker returns it). CI has no WebGPU: the test puts a fake in place of the
+// system (the folder picker returns it). CI has no WebGPU: the test gives a fake WebGPU adapter, so
+// the page lists Kokoro on WebGPU, and puts a fake in place of the
 // narrator's worker. Like the real worker, it posts its steps as statuses (the download, the
 // start, then ready), then answers with silence and even word times, or with a failure.
 declare global {
@@ -134,6 +135,8 @@ test.beforeAll(async ({ browser }) => {
           /\/assets\/worker-[^/]*\.js$/.test(String(args[0])) ? new FakeNarrator() : Reflect.construct(real, args),
       }),
     });
+    // A WebGPU adapter, so the page lists Kokoro on WebGPU (the fake worker above).
+    Object.defineProperty(navigator, "gpu", { value: { requestAdapter: () => Promise.resolve({}) } });
     Object.defineProperty(window, "showDirectoryPicker", {
       value: async () => (await navigator.storage.getDirectory()).getDirectoryHandle("examples"),
     });
@@ -182,6 +185,15 @@ test("the page lists the real videos; one click opens a video's zip, narrates it
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
   expect(spoken).not.toEqual([]);
+});
+
+test("the narrator setting lists only Kokoro in this browser, ready after its first speech", async () => {
+  const setting = page.getByRole("radiogroup", { name: "Narrator" });
+  await expect(setting.getByRole("radio")).toHaveCount(1);
+  const webgpu = setting.getByRole("radio", { name: /^Kokoro in this browser/ });
+  await expect(webgpu).toBeChecked();
+  await expect(setting.locator("label", { hasText: "Kokoro in this browser" })).toContainText("Ready.");
+  await expect(page.locator("nav .narrator .note")).toHaveText("The pacing can differ a little from aula check.");
 });
 
 test("a zip made by aula bundle opens with the file button, and plays to its end", async () => {

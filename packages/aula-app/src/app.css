@@ -36,6 +36,24 @@
     margin-top: auto;
     border-top: 1px solid #e5e5ea;
   }
+  /* The narrator setting, under "Your own video": one row for each narrator. */
+  nav .narrator {
+    border-top: 1px solid #e5e5ea;
+  }
+  nav .narrator label {
+    display: flex;
+    gap: 0.6rem;
+    padding: 0.45rem 0.75rem;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    cursor: pointer;
+  }
+  nav .narrator label:hover {
+    background: #f2f2f7;
+  }
+  nav .narrator input {
+    accent-color: #0b57d0;
+  }
   nav h1 {
     font-size: 0.8rem;
     text-transform: uppercase;

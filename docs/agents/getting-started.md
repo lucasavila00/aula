@@ -31,6 +31,7 @@ aula runs these tools. It does not install them:
 
 - Node 24 or later.
 - On Apple Silicon, [uv](https://docs.astral.sh/uv/) and Python 3.11 or later, for the narration on the GPU. Refer to [Narration](./narration.md#requirements).
+- [ffmpeg](https://ffmpeg.org), only for `aula export`.
 
 ## Make the project
 
@@ -133,7 +134,15 @@ pnpm aula preview first-video /tmp/preview 01-double-the-side
 
 Start `pnpm aula web` and give the person its address. The person watches the video there and asks for changes. When the person likes the video, the work is done.
 
-To send or host the video, make its project zip:
+To send the video, export it as one MP4 file. It plays in browsers, chat apps and video players:
+
+```bash
+pnpm aula export first-video out/first-video.mp4
+```
+
+`export` runs `check` first and stops on an error or an open move. It narrates the video in its run. Refer to [CLI](./cli.md#export).
+
+To send a video that the receiver can edit, or to host it, make its project zip:
 
 ```bash
 pnpm aula bundle first-video out/first-video.zip
