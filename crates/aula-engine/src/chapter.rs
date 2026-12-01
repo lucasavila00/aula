@@ -7,10 +7,10 @@
 //! c.header(Header { heading: "A square and a circle", metaphor: "…" });
 //! c.paragraph(vec![]);
 //! c.say("Picture a square. Next to it,");
-//! c.show("a square appears on the left", None);
+//! c.show("a square appears on the left", Some("25%"));
 //! c.play(create(&square));
 //! c.say("a circle of the same width.");
-//! c.open("a circle grows on the right");
+//! c.open("a circle grows on the right", Some("25%"));
 //! c.finish();
 //! ```
 //!
@@ -27,13 +27,16 @@
 //! 3. **Render** ([`Chapter::new`] with the text and the parts in [`Options`]): the rows and
 //!    the calls of the moves, on the narration word times.
 //!
-//! **A move fills its say.** A move starts on the first word of its `say` and lasts as long
-//! as the `say`, or its own length (`show(…, Some(seconds))`). Its parts (each `play`, each
-//! `fadeAll` and each `wait` with no seconds) share that length equally, each at least
-//! [`MIN_PART`] seconds. The longer one wins: when the move is shorter, the picture holds
-//! until the `say` ends; when it is longer, the narration waits, and the next `say` starts
-//! when the move ends. [`Chapter::waits`] gives these waits, and a wait of [`LONG_WAIT`]
-//! seconds or more is a warning at its move.
+//! **A move takes a share of its say.** A move starts on the first word of its `say`. Each
+//! move states its timing ([`Length::parse`]): a share of its `say` (`"25%"`), which scales
+//! with the speed of the narration, or a number of seconds (`"3s"`). There is no default. Its
+//! parts (each `play`, each `fadeAll` and each `wait` with no seconds) split that length
+//! equally, in order, each at least [`MIN_PART`] seconds. The
+//! longer one wins: when the move is shorter than its `say`, the picture holds until the
+//! `say` ends; when it is longer, the narration waits, and the next `say` starts when the
+//! move ends. [`Chapter::waits`] gives these waits, and a wait of [`LONG_WAIT`] seconds or
+//! more is a warning at its move. A play that runs [`SLOW_PLAY`] times the natural run time of
+//! its animations or more is a warning at the play.
 //!
 //! Every row takes its place in the chapter file (the JS binding passes the line and
 //! column of the call), so errors and warnings name it. A rule that the chapter breaks
@@ -58,6 +61,56 @@ use crate::text::{ChapterText, Move, ParagraphText, Place, Say};
 pub const MIN_PART: f64 = 0.5;
 /// A narration wait of this many seconds or more is a warning at its move.
 pub const LONG_WAIT: f64 = 1.0;
+/// A play in a move that runs this many times the natural run time of its animations, or more,
+/// is a warning at the play (above [`MIN_PART`]).
+pub const SLOW_PLAY: f64 = 3.0;
+/// The fix of a move with no timing or a wrong one.
+const TIMING_HINT: &str =
+    "write the share of its say after the note, as show`note``25%`, or seconds, as show`note``3s`";
+
+/// The length of a move, from the timing of its `show` ([`Length::parse`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Length {
+    /// This share of the length of its `say` (0.25 is `25%`): it scales with the narration.
+    Share(f64),
+    /// This many seconds, whatever the length of its `say` (`3s`).
+    Seconds(f64),
+}
+
+impl Length {
+    /// The length of a timing text: a number and its unit, with no space. `N%` is a share of
+    /// the say (0 < N <= 100), and `Ns` is seconds (N > 0). The number is digits, with an
+    /// optional decimal part. None for any other text.
+    pub fn parse(text: &str) -> Option<Length> {
+        let unit = text.chars().last()?;
+        let number = &text[..text.len() - unit.len_utf8()];
+        let (whole, decimals) = number.split_once('.').unwrap_or((number, "0"));
+        let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+        if !digits(whole) || !digits(decimals) {
+            return None;
+        }
+        let value: f64 = number.parse().ok()?;
+        match unit {
+            '%' if value > 0.0 && value <= 100.0 => Some(Length::Share(value / 100.0)),
+            's' if value > 0.0 => Some(Length::Seconds(value)),
+            _ => None,
+        }
+    }
+}
+
+/// The length of the timing of a `show` at `place`, or the error at it.
+fn length(timing: Option<&str>, place: &Place) -> Result<Length, Diagnostic> {
+    let Some(text) = timing else {
+        return Err(Diagnostic::error("show: the move has no timing")
+            .at(place.clone())
+            .hint(TIMING_HINT));
+    };
+    Length::parse(text).ok_or_else(|| {
+        Diagnostic::error(format!("show: `{text}` is not a timing"))
+            .at(place.clone())
+            .hint(TIMING_HINT)
+    })
+}
 
 /// The chapter header: `c.header(Header { heading, metaphor })`.
 pub struct Header<'a> {
@@ -543,13 +596,19 @@ impl Chapter {
                 Diagnostic::warning(format!("the narration waits {seconds:.1} s for this move"))
                     .at(at)
                     .hint(
-                        "give its say more words, or give the move fewer parts or a shorter length",
+                        "give its say more words, or give the move fewer parts or a smaller share",
                     ),
             );
         }
     }
 
-    fn note(&mut self, place: Place, note: &str, done: bool) -> Result<(), Diagnostic> {
+    fn note(
+        &mut self,
+        place: Place,
+        note: &str,
+        timing: &str,
+        done: bool,
+    ) -> Result<(), Diagnostic> {
         if note.trim().is_empty() {
             self.problem(
                 "show: empty note".into(),
@@ -568,38 +627,46 @@ impl Chapter {
             return Err(Diagnostic::error("show: the say above already has a move")
                 .at(place)
                 .related("its move", before)
-                .hint("a move fills its say: split the say at the word where this move starts, or join the two moves"));
+                .hint("a say has one move: split the say at the word where this move starts, or join the two moves"));
         }
-        p.moves.push(Move { place, note: note.to_string(), done, say });
+        p.moves.push(Move { place, note: note.to_string(), timing: timing.to_string(), done, say });
         Ok(())
     }
 
-    /// An open move (a `show` with no move function): its text is the storyboard note.
-    /// It runs as a hold; `aula check` counts it.
-    pub fn open(&mut self, place: &Place, note: &str) -> Result<(), Diagnostic> {
+    /// An open move (a `show` with no move function): its text is the storyboard note, and
+    /// `timing` its timing text ([`Length::parse`]; `None` is an error). It runs as a hold;
+    /// `aula check` counts it.
+    pub fn open(
+        &mut self,
+        place: &Place,
+        note: &str,
+        timing: Option<&str>,
+    ) -> Result<(), Diagnostic> {
         self.moving = None;
         let place = self.here(place);
-        self.note(place.clone(), note, false)?;
-        self.start_move(place, None)
+        let length = length(timing, &place)?;
+        self.note(place.clone(), note, timing.unwrap_or_default(), false)?;
+        self.start_move(place, length)
     }
 
-    /// A move: its storyboard note and its own length in seconds (`None`: the length of its
-    /// say); the calls of its move function follow (none for a hold).
+    /// A move: its storyboard note and its timing text ([`Length::parse`]; `None` is an
+    /// error); the calls of its move function follow (none for a hold).
     pub fn show(
         &mut self,
         place: &Place,
         note: &str,
-        seconds: Option<f64>,
+        timing: Option<&str>,
     ) -> Result<(), Diagnostic> {
         self.moving = None;
         let place = self.here(place);
-        self.note(place.clone(), note, true)?;
-        self.start_move(place, seconds)
+        let length = length(timing, &place)?;
+        self.note(place.clone(), note, timing.unwrap_or_default(), true)?;
+        self.start_move(place, length)
     }
 
     /// Starts the move at `place`: the order pass counts its parts, and the render pass
     /// splits its length into them.
-    fn start_move(&mut self, place: Place, seconds: Option<f64>) -> Result<(), Diagnostic> {
+    fn start_move(&mut self, place: Place, length: Length) -> Result<(), Diagnostic> {
         let index = self.moves;
         self.moves += 1;
         match self.pass {
@@ -614,7 +681,10 @@ impl Chapter {
                 )
                 .at(place));
             };
-            let frames = seconds.map_or(self.say_frames, |s| round(s * self.fps));
+            let frames = match length {
+                Length::Share(share) => round(share * self.say_frames as f64),
+                Length::Seconds(seconds) => round(seconds * self.fps),
+            };
             split(frames, count, round(MIN_PART * self.fps))
         } else {
             vec![]
@@ -707,7 +777,7 @@ impl Chapter {
                 "s.wait: a wait in a move has no seconds: it is one part of the move",
             )
             .at(place)
-            .hint("write s.wait(): the parts of a move share the length of its say")),
+            .hint("write s.wait(): the parts of a move split its length, a share of its say")),
             Part::Of(frames) => {
                 self.wait_frames(frames);
                 Ok(())
@@ -813,7 +883,7 @@ impl Chapter {
                 "s.play: a play in a move has no runTime: it is one part of the move",
             )
             .at(place)
-            .hint("remove runTime: the parts of a move share the length of its say; to give the move its own length, write show`…`({ seconds: 3 }, (s) => { … })"));
+            .hint("remove runTime: the parts of a move split its length, a share of its say; to change it, write the timing after the note, as show`note``40%` or show`note``3s`"));
         }
         if self.pass == Pass::Order
             && let Some((first, second)) = shared_object(&play.anims)
@@ -878,6 +948,7 @@ impl Chapter {
             // A part: the longest animation lasts the part, the others in proportion.
             Some(frames) => {
                 let longest = seconds.iter().copied().fold(0.0, f64::max);
+                self.slow_play(frames, longest);
                 seconds
                     .iter()
                     .map(|&s| {
@@ -920,6 +991,24 @@ impl Chapter {
             }
             self.advance(true, k);
         }
+    }
+
+    /// The render pass: a warning at the play when its part of `frames` runs [`SLOW_PLAY`]
+    /// times the natural run time of its animations (`natural` seconds, the longest), or
+    /// more. A part at the floor ([`MIN_PART`]) is not the choice of the move: it has none.
+    fn slow_play(&mut self, frames: i64, natural: f64) {
+        let seconds = frames as f64 / self.fps;
+        if natural <= 0.0 || frames <= round(MIN_PART * self.fps) || seconds < SLOW_PLAY * natural {
+            return;
+        }
+        self.report.push(
+            Diagnostic::warning(format!(
+                "this play runs {seconds:.1} s, {:.1} times the {natural:.1} s of its animations: it moves slowly",
+                seconds / natural
+            ))
+            .at(self.layout.place.clone())
+            .hint("give the move a smaller share of its say, as show`note``10%`; for a slow motion on purpose, give its animation that runTime"),
+        );
     }
 
     /// The order pass, after a play: what left the stage, and the audit of the picture.

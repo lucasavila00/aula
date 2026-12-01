@@ -20,11 +20,13 @@ function findings(...moves: OpenMove[]): string[] {
 }
 
 test("cash that leaves needs an equal liability or equity change", () => {
-  expect(findings(show`the cash slice drains`)).toMatchInlineSnapshot(`
+  expect(findings(show`the cash slice drains``25%`)).toMatchInlineSnapshot(`
     [
       "cash leaves and no liability or equity changes in this paragraph: show the equal change (the accounting rule of the bank project's GUIDE.md)",
     ]
   `);
-  expect(findings(show`the cash slice drains`, show`the deposits block shrinks by the same amount`)).toEqual([]);
-  expect(findings(show`the cash slice grows`)).toEqual([]);
+  expect(findings(show`the cash slice drains``25%`, show`the deposits block shrinks by the same amount``25%`)).toEqual(
+    [],
+  );
+  expect(findings(show`the cash slice grows``25%`)).toEqual([]);
 });

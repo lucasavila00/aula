@@ -3464,29 +3464,26 @@ type RowData =
       readonly call: Call;
       readonly note: string;
       readonly move: ((s: Scene) => void) | undefined;
-      /** The move's own length in seconds; none: the length of its `say`. */
-      readonly seconds: number | undefined;
+      /** The timing text after the note: a share of its `say` (`25%`) or seconds (`3s`). The
+       * engine reads it, and stops at the row when it is not a timing or when there is none. */
+      readonly timing: string | undefined;
     };
 
-/** One row of a chapter: `paragraph(…)`, ``say`text` `` or ``show`note`(move)``. */
+/** One row of a chapter: `paragraph(…)`, ``say`text` `` or ``show`note``25%`(move)``. */
 export interface Row {
   readonly [ROW]: RowData;
 }
 
-/** The options of a move. */
-export interface MoveOptions {
-  /** The move's own length in seconds, for a picture that needs a fixed time. By default a
-   * move is as long as its `say`. The longer one wins: the picture holds until the `say` ends,
-   * or the narration waits until the move ends. */
-  seconds?: number;
-}
-
-/** ``show`note` ``: an open move (no animation yet). Called with its move function, it returns
- * the move: ``show`note`((s) => { … })``, or ``show`note`({ seconds: 3 }, (s) => { … })``
- * with its own length. */
+/** ``show`note``25%` ``: an open move (no animation yet). Called with its move function, it
+ * returns the move: ``show`note``25%`((s) => { … })``. */
 export interface OpenMove extends Row {
   (move: (s: Scene) => void): Row;
-  (options: MoveOptions, move: (s: Scene) => void): Row;
+}
+
+/** ``show`note` ``: not a row yet. It takes the timing of the move, a second template right
+ * after the note: ``show`note``25%` `` (a share of its `say`) or ``show`note``3s` `` (seconds). */
+export interface Untimed {
+  (timing: TemplateStringsArray): OpenMove;
 }
 
 /** The fields of `defineChapter`: one chapter of a project. */
@@ -3596,23 +3593,37 @@ export function say(strings: TemplateStringsArray): Row {
   return row("say", (call) => ({ kind: "say", call, text }));
 }
 
-/** ``show`note` ``: an open move. ``show`note`((s) => { … })``: a move. The note says what
- * changes on screen, and the move changes it, from the first word of the `say` above it to
- * the end of that `say`. ``show`note`({ seconds: 3 }, (s) => { … })`` gives the move its own
- * length. ``show`note`(() => {})`` is a hold. */
-export function show(strings: TemplateStringsArray): OpenMove {
+/** ``show`note``timing` ``: a move. The note says what changes on screen. The timing, a
+ * second template right after the note, gives the length of the move: ``25%`` is a share of the
+ * `say` above it (0 < N <= 100) and scales with the narration, and ``3s`` is seconds (N > 0).
+ * ``25%`` is the usual timing. ``show`note``25%` `` is an open move, ``show`note``25%`((s) =>
+ * { … })`` a move, and ``show`note``25%`(() => {})`` a hold. The move starts on the first word
+ * of its `say`, and its parts (each `s.play`, `s.fadeAll` and `s.wait()`) split its length
+ * equally, each at least 0.5 seconds. The longer one wins: the picture holds until the `say`
+ * ends, or the narration waits until the move ends. */
+export function show(strings: TemplateStringsArray): Untimed {
   const note = tagText("show", strings);
-  const open = { kind: "show", note, move: undefined, seconds: undefined } as const;
-  const { call } = row("show", (c) => ({ ...open, call: c }))[ROW];
-  function close(move: (s: Scene) => void): Row;
-  function close(options: MoveOptions, move: (s: Scene) => void): Row;
-  function close(first: MoveOptions | ((s: Scene) => void), second?: (s: Scene) => void): Row {
-    const [options, move] = typeof first === "function" ? [{}, first] : [first, second];
-    if (move === undefined)
-      fault("show: give the move function after the options", "show`note`({ seconds: 3 }, (s) => { … })");
-    return { [ROW]: { kind: "show", call, note, move, seconds: options.seconds } };
+  const { call } = row("show", (c) => ({ kind: "show", call: c, note, move: undefined, timing: undefined }))[ROW];
+  /** The row with `timing`: none when the second template is missing (the engine stops there). */
+  const timed = (timing: string | undefined): OpenMove => {
+    const close = (move: (s: Scene) => void): Row => {
+      if (typeof move !== "function")
+        fault("show: give the move function after the timing", "show`note``25%`((s) => { … })");
+      return { [ROW]: { kind: "show", call, note, move, timing } };
+    };
+    return Object.assign(close, { [ROW]: { kind: "show", call, note, move: undefined, timing } as const });
+  };
+  function untimed(timing: TemplateStringsArray): OpenMove;
+  function untimed(timing: TemplateStringsArray | ((s: Scene) => void)): OpenMove | Row {
+    return typeof timing === "function" ? timed(undefined)(timing) : timed(timingText(timing));
   }
-  return Object.assign(close, { [ROW]: { ...open, call } });
+  // `show`note`` in the rows, with no timing: the engine stops at its row.
+  return Object.assign(untimed, { [ROW]: { kind: "show", call, note, move: undefined, timing: undefined } as const });
+}
+
+/** The text of a timing template, as written: a `${…}` stays in it, so the engine names it. */
+function timingText(strings: TemplateStringsArray): string {
+  return strings.raw.join("${…}");
 }
 
 /** The heading cue that a card draws: the input of the hook of the chapter card. */
@@ -3856,9 +3867,9 @@ function write(
     } else if (r.kind === "say") {
       handle.say(at, r.text);
     } else if (r.move === undefined) {
-      handle.open(at, r.note);
+      handle.open(at, r.note, r.timing);
     } else {
-      handle.show(at, r.note, r.seconds);
+      handle.show(at, r.note, r.timing);
       if (scene !== undefined) {
         moving = true;
         try {

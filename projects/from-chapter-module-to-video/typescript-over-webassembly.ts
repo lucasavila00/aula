@@ -94,14 +94,14 @@ export default defineChapter({
         sources: [BUILD, WIT, DEVELOPMENT],
       }),
       say`The engine is written in Rust, and built as a WebAssembly component.`,
-      show`a vertical grey wall stands at the center; the violet engine box sits at its right, and a blue TypeScript box at its left`(
+      show`a vertical grey wall stands at the center; the violet engine box sits at its right, and a blue TypeScript box at its left``25%`(
         (s) => {
           s.play(m.GrowFromEdge(wall, m.DOWN));
           s.play(m.FadeIn(engine.group, { shift: m.LEFT }), m.FadeIn(ts.group, { shift: m.RIGHT }));
         },
       ),
       say`The jco tool turns the component into a JavaScript module, so Node imports it like any other module.`,
-      show`a thin grey layer labelled jco grows along the left face of the wall, and an arrow from the TypeScript box connects to it`(
+      show`a thin grey layer labelled jco grows along the left face of the wall, and an arrow from the TypeScript box connects to it``25%`(
         (s) => {
           s.play(m.GrowFromEdge(jco, m.DOWN), m.FadeIn(jcoName));
           link = arrow([-2.4, MID_Y], [jco.left() - 0.02, MID_Y], HOST);
@@ -113,7 +113,7 @@ export default defineChapter({
         { sources: [GEOMETRY_TS, "docs/agents/api.md"] },
       ),
       say`The TypeScript layer gives the engine Manim's names and defaults.`,
-      show`a short code panel appears in the TypeScript box: the m.Circle function and the engine.circle call inside it`(
+      show`a short code panel appears in the TypeScript box: the m.Circle function and the engine.circle call inside it``25%`(
         (s) => {
           panel = code(CIRCLE, 18);
           if (panel.width > tsRight - tsLeft - 0.4) panel.scaleToFitWidth(tsRight - tsLeft - 0.4);
@@ -122,7 +122,7 @@ export default defineChapter({
         },
       ),
       say`So m dot Circle fills in the radius, and calls the engine to make the circle.`,
-      show`an arrow crosses the wall from the engine.circle line into the engine box, and a circle appears inside the engine box`(
+      show`an arrow crosses the wall from the engine.circle line into the engine box, and a circle appears inside the engine box``25%`(
         (s) => {
           const line = panel.codeLines.submobjects[5] ?? panel;
           const y = line.getCenter()[1];
@@ -136,7 +136,7 @@ export default defineChapter({
         },
       ),
       say`What comes back is a handle to the circle, which stays in the engine.`,
-      show`a small violet handle tag crosses back to the TypeScript box, tied to the circle by a thin line through the wall`(
+      show`a small violet handle tag crosses back to the TypeScript box, tied to the circle by a thin line through the wall``60%`(
         (s) => {
           handle = handleTag("handle");
           const start: m.Point = [circle.getCenter()[0], circle.bottom()];
@@ -151,7 +151,7 @@ export default defineChapter({
         sources: [ENGINE_TS, RUN, WIT],
       }),
       say`Each row crosses the wall the same way, with its file and its line.`,
-      show`the code panel leaves; a teal say tile and an amber show tile cross the wall, each with a small grey file and line tag`(
+      show`the code panel leaves; a teal say tile and an amber show tile cross the wall, each with a small grey file and line tag``50%`(
         (s) => {
           s.play(...[panel, call, circle, handle, thread].map((x) => m.FadeOut(x)));
           const column = rowColumn(["say", "show"], { width: 1.6, top: [-4.4, 0.4] });
@@ -170,7 +170,7 @@ export default defineChapter({
         },
       ),
       say`So when the engine refuses a row, its error points at that line of the chapter.`,
-      show`a red arrow comes back from the engine box and lands on the grey tag of the show tile`((s) => {
+      show`a red arrow comes back from the engine box and lands on the grey tag of the show tile``40%`((s) => {
         s.play(showBody.animate.setStroke(ERROR, { width: 2.5 }).setFill(ERROR, { opacity: 0.22 }));
         const y = showTag.getCenter()[1];
         refusal = arrow([showBody.right() + 0.04, y], [showTag.left() - 0.04, y], ERROR);
@@ -181,7 +181,7 @@ export default defineChapter({
         { sources: [HOST_TS, WIT, ENGINE_TS] },
       ),
       say`Some calls go the other way. An updater is a JavaScript function, so it stays on this side, in a table, under a number.`,
-      show`the tiles leave; an amber function block slides into a small numbered table in the TypeScript box, and only its number crosses the wall into the engine box`(
+      show`the tiles leave; an amber function block slides into a small numbered table in the TypeScript box, and only its number crosses the wall into the engine box``35%`(
         (s) => {
           s.play(m.FadeOut(tiles), m.FadeOut(refusal));
           const cx = -2.2;
@@ -216,7 +216,7 @@ export default defineChapter({
         },
       ),
       say`On each frame, the engine asks the host to run the function with that number.`,
-      show`an arrow with the number crosses back from the engine box to the table, the function block runs, and a short arrow returns to the engine box`(
+      show`an arrow with the number crosses back from the engine box to the table, the function block runs, and a short arrow returns to the engine box``25%`(
         (s) => {
           ask = arrow([parked.left() - 0.1, slotY + 0.14], [slotRight - 0.05, slotY + 0.14], ENGINE);
           askNumber = parked.copy().scale(0.8);
@@ -234,7 +234,7 @@ export default defineChapter({
         },
       ),
       say`If the function throws, the error stays on this side, and aula reports it with its own stack.`,
-      show`the function block turns red, a red arrow leads from it to the line of the chapter that made it, and the return arrow does not cross`(
+      show`the function block turns red, a red arrow leads from it to the line of the chapter that made it, and the return arrow does not cross``25%`(
         (s) => {
           s.play(
             m.FadeOut(back),

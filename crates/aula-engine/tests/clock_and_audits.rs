@@ -1,4 +1,4 @@
-//! The narration clock (a move fills its say; the longer one wins) and the layout audits of
+//! The narration clock (a move takes a share of its say; the longer one wins) and the layout audits of
 //! the order pass: their rules and messages.
 
 use std::cell::RefCell;
@@ -12,7 +12,9 @@ use aula_core::shapes::{ArrowOpts, arrow, line, rectangle};
 use aula_core::text::text;
 use aula_core::{Color, Mob};
 use aula_engine::narration::{Cue, Word};
-use aula_engine::{Chapter, ChapterText, Diagnostic, FrameSink, Header, Narration, Options, Timed};
+use aula_engine::{
+    Chapter, ChapterText, Diagnostic, FrameSink, Header, Length, Narration, Options, Timed,
+};
 
 /// The place of the call: this test file and line.
 macro_rules! here {
@@ -70,10 +72,10 @@ fn written(s: &mut Chapter, between: &dyn Fn(&mut Chapter)) -> Result<(), Diagno
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
     s.paragraph(&here!(), vec![]).unwrap();
     s.say(&here!(), "A line ends there.").unwrap();
-    s.show(&here!(), "something appears", None).unwrap();
+    s.show(&here!(), "something appears", Some("25%")).unwrap();
     between(s);
     s.say(&here!(), "It then restarts.").unwrap();
-    s.open(&here!(), "the second line rises").unwrap();
+    s.open(&here!(), "the second line rises", Some("25%")).unwrap();
     s.finish()
 }
 
@@ -144,7 +146,7 @@ fn code_below_a_say_starts_on_its_first_word() {
         s.say(&here!(), "A line ends there.").unwrap();
         s.say(&here!(), "It then restarts.").unwrap();
         start.set(s.time());
-        s.show(&here!(), "the second line appears", None).unwrap();
+        s.show(&here!(), "the second line appears", Some("25%")).unwrap();
         s.finish().unwrap();
     });
     // "It" at sample 142000 is frame round(88.75) = 89.
@@ -165,44 +167,135 @@ fn the_text_pass_collects_script_and_storyboard() {
     assert!(text.place.unwrap().file.ends_with("clock_and_audits.rs"));
 }
 
-/// The second of each part's end in the move of the first say, in the render pass.
-fn part_ends(between: &dyn Fn(&mut Chapter, &dyn Fn(f64))) -> (Vec<f64>, Chapter) {
+/// The second of each part's end in a move of `timing` on the first say ("A line ends
+/// there.", 57 frames), with `plays` plays, and the render pass.
+fn part_ends(timing: &str, plays: usize) -> (Vec<f64>, Chapter) {
     let ends = RefCell::new(vec![]);
-    let (s, finished) = run_finish(None, &|s| {
+    let s = two_passes(&|s| {
         ends.borrow_mut().clear();
-        between(s, &|t| ends.borrow_mut().push(t));
+        s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+        s.paragraph(&here!(), vec![]).unwrap();
+        s.say(&here!(), "A line ends there.").unwrap();
+        s.show(&here!(), "labels appear", Some(timing)).unwrap();
+        for k in 0..plays {
+            if k == 1 {
+                s.hold(&here!(), None).unwrap();
+            } else {
+                s.play(&here!(), fade_in(&label("one", 21.0))).unwrap();
+            }
+            ends.borrow_mut().push(s.time());
+        }
+        s.say(&here!(), "It then restarts.").unwrap();
+        s.finish().unwrap();
     });
-    finished.unwrap();
     (ends.into_inner(), s)
 }
 
+fn frames(ends: &[f64]) -> Vec<i64> {
+    ends.iter().map(|t| (t * 15.0).round() as i64).collect()
+}
+
 #[test]
-fn a_move_fills_its_say_and_its_parts_share_it() {
-    // "A" starts at sample 52000 (frame 32, ties to even) and "It" at 142000 (frame 89): 57
-    // frames, three parts of 19.
-    let (ends, s) = part_ends(&|s, end| {
-        s.play(&here!(), fade_in(&label("one", 21.0))).unwrap();
-        end(s.time());
-        s.hold(&here!(), None).unwrap();
-        end(s.time());
-        s.play(&here!(), fade_in(&label("two", 21.0))).unwrap();
-        end(s.time());
-    });
-    let frames: Vec<i64> = ends.iter().map(|t| (t * 15.0).round() as i64).collect();
-    assert_eq!(frames, [51, 70, 89]);
+fn a_move_takes_a_share_of_its_say_and_its_parts_split_it() {
+    // "A" starts at sample 52000 (frame 32, ties to even) and "It" at 142000 (frame 89): the
+    // say has 57 frames. A quarter is round(14.25) = 14 frames.
+    let (ends, s) = part_ends("25%", 1);
+    assert_eq!(frames(&ends), [46]);
     assert!(s.waits().is_empty());
     assert!(s.report().is_empty(), "{:?}", s.report());
+    // All of the say: three parts of 19 frames each, in order.
+    let (ends, _) = part_ends("100%", 3);
+    assert_eq!(frames(&ends), [51, 70, 89]);
+    // 60% (34 frames) in two parts.
+    let (ends, _) = part_ends("60%", 2);
+    assert_eq!(frames(&ends), [49, 66]);
+    // Seconds are seconds, whatever the length of the say: 2 s is 30 frames.
+    let (ends, _) = part_ends("2s", 2);
+    assert_eq!(frames(&ends), [47, 62]);
+}
+
+#[test]
+fn a_timing_is_a_share_of_the_say_or_seconds() {
+    assert_eq!(Length::parse("25%"), Some(Length::Share(0.25)));
+    assert_eq!(Length::parse("12.5%"), Some(Length::Share(0.125)));
+    assert_eq!(Length::parse("100%"), Some(Length::Share(1.0)));
+    assert_eq!(Length::parse("3s"), Some(Length::Seconds(3.0)));
+    assert_eq!(Length::parse("0.8s"), Some(Length::Seconds(0.8)));
+    for wrong in [
+        "", "25", "0%", "150%", "0s", "-1s", "+3s", " 3s", "3 s", ".5s", "5.s", "fast", "3m",
+        "25%%", "3é",
+    ] {
+        assert_eq!(Length::parse(wrong), None, "{wrong}");
+    }
+}
+
+#[test]
+fn a_move_with_no_timing_or_a_wrong_one_is_an_error_at_its_line() {
+    let s = &mut Chapter::text_pass(1, 2);
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+    s.paragraph(&here!(), vec![]).unwrap();
+    s.say(&here!(), "A line ends there.").unwrap();
+    let line = line!() + 1;
+    let none = s.show(&here!(), "a label", None).unwrap_err();
+    assert_eq!(none.message, "show: the move has no timing");
+    assert_eq!(none.location.as_ref().map(|l| l.line), Some(line));
+    assert_eq!(
+        none.hint.as_deref(),
+        Some(
+            "write the share of its say after the note, as show`note``25%`, or seconds, as show`note``3s`"
+        )
+    );
+    let wrong = s.open(&here!(), "a label", Some("fast")).unwrap_err();
+    assert_eq!(wrong.message, "show: `fast` is not a timing");
+}
+
+#[test]
+fn each_part_is_at_least_half_a_second() {
+    // A quarter of the say is 14 frames; three parts of at least 8 frames take 24.
+    let (ends, s) = part_ends("25%", 3);
+    assert_eq!(frames(&ends), [40, 48, 56]);
+    assert!(s.waits().is_empty());
+}
+
+#[test]
+fn a_play_much_slower_than_its_animations_is_a_warning() {
+    let line = line!() + 7;
+    let run = |timing: &str, run_time: f64| {
+        two_passes(&|s| {
+            s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+            s.paragraph(&here!(), vec![]).unwrap();
+            s.say(&here!(), "A line ends there.").unwrap();
+            s.show(&here!(), "a label fades in", Some(timing)).unwrap();
+            s.play(&here!(), fade_in(&label("label", 21.0)).with_run_time(run_time)).unwrap();
+            s.say(&here!(), "It then restarts.").unwrap();
+            s.finish().unwrap();
+        })
+    };
+    // A quarter of the say is 14 frames (0.93 s), for a fade of 0.3 s: 3.1 times.
+    let s = run("25%", 0.3);
+    let messages: Vec<&str> = s.report().iter().map(|d| d.message.as_str()).collect();
+    assert_eq!(
+        messages,
+        ["this play runs 0.9 s, 3.1 times the 0.3 s of its animations: it moves slowly"]
+    );
+    assert_eq!(s.report()[0].location.as_ref().map(|l| l.line), Some(line));
+    // A fade of 1 s: no warning.
+    assert!(run("25%", 1.0).report().is_empty());
+    // Seconds have the same check: 3 s for a fade of 0.3 s.
+    assert_eq!(run("3s", 0.3).report().len(), 1);
+    // A part at the floor (0.5 s) has none: 10% is 6 frames, so the part has 8.
+    assert!(run("10%", 0.1).report().is_empty());
 }
 
 #[test]
 fn a_long_move_makes_the_narration_wait() {
     let line = line!() + 6;
-    let run = |seconds: Option<f64>, plays: usize| {
+    let run = |timing: &str, plays: usize| {
         two_passes(&|s| {
             s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
             s.paragraph(&here!(), vec![]).unwrap();
             s.say(&here!(), "A line ends there.").unwrap();
-            s.show(&here!(), "it grows slowly", seconds).unwrap();
+            s.show(&here!(), "it grows slowly", Some(timing)).unwrap();
             for _ in 0..plays {
                 s.play(&here!(), fade_in(&label("label", 21.0))).unwrap();
             }
@@ -210,8 +303,9 @@ fn a_long_move_makes_the_narration_wait() {
             s.finish().unwrap();
         })
     };
-    // Its own length: 6 s, and the say has 57 frames: the narration waits 33 frames at "It".
-    let s = run(Some(6.0), 1);
+    // 6 s in three parts of 2 s, and the say has 57 frames: the narration waits 33 frames at
+    // "It".
+    let s = run("6s", 3);
     assert_eq!(s.waits(), [(142000, 33 * 1600)]);
     assert!((s.chapter_seconds() - (150.0 + 33.0) / 15.0).abs() < 1e-9);
     let warning = &s.report()[0];
@@ -220,10 +314,10 @@ fn a_long_move_makes_the_narration_wait() {
     // The word "It" comes later in the narration on the clock of the picture.
     assert_eq!(s.narration().cues[1].words[4].start_frame, 142000 + 33 * 1600);
     // Ten parts of at least 0.5 s (8 frames) do not fit in 57 frames: the narration waits 23.
-    let s = run(None, 10);
+    let s = run("25%", 10);
     assert_eq!(s.waits(), [(142000, 23 * 1600)]);
     // A short wait is no warning.
-    let s = run(Some(4.0), 1);
+    let s = run("4s", 2);
     assert_eq!(s.waits(), [(142000, 3 * 1600)]);
     assert!(s.report().is_empty());
 }
@@ -234,13 +328,13 @@ fn a_move_has_no_seconds_but_its_own_length() {
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
     s.paragraph(&here!(), vec![]).unwrap();
     s.say(&here!(), "A line ends there.").unwrap();
-    s.show(&here!(), "a label", None).unwrap();
+    s.show(&here!(), "a label", Some("25%")).unwrap();
     let played = s.play(&here!(), fade_in(&label("label", 21.0)).run_time(2.0));
     assert!(played.unwrap_err().message.contains("has no runTime"));
     let held = s.hold(&here!(), Some(1.0));
     assert!(held.unwrap_err().message.contains("has no seconds"));
     // A second show under the same say.
-    let second = s.show(&here!(), "another label", None);
+    let second = s.show(&here!(), "another label", Some("25%"));
     assert_eq!(second.unwrap_err().message, "show: the say above already has a move");
 }
 

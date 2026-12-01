@@ -23,6 +23,8 @@ pub struct Move {
     pub place: Place,
     /// The storyboard note: what changes on screen.
     pub note: String,
+    /// The timing text after the note: a share of its say (`25%`) or seconds (`3s`).
+    pub timing: String,
     /// True for a move with a function, false for an open move.
     pub done: bool,
     /// The index of the `say` it follows in its paragraph: it starts on that say's

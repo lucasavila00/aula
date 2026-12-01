@@ -6,7 +6,7 @@ export default defineChapter({
   rows: () => [
     paragraph(),
     say`Words.`,
-    show`a hold`(() => {
+    show`a hold``25%`(() => {
       // oxlint-disable-next-line no-unused-expressions -- the error of this fixture: a row in a move
       say`More words.`;
     }),

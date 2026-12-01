@@ -24,11 +24,13 @@ const WORDS = SAYS.flat();
 const SECOND = SAYS[1]?.[0] ?? 0;
 /** The end of the words of each say. */
 const SAY_ENDS = [-2.0, 1.2];
-/** Each move fills its say: from the first word of its say to the first word of the next say,
- * or to the end of the paragraph's audio. A small gap keeps two blocks apart. */
+/** Each move takes a quarter of its say: of the time from the first word of its say to the
+ * first word of the next say, or to the end of the paragraph's audio. */
 const BLOCK_GAP = 0.08;
 const MOVE_ENDS = [SECOND, SEG_X1];
-const MOVES = SAYS.map((words, i) => (MOVE_ENDS[i] ?? 0) - (words[0] ?? 0) - BLOCK_GAP);
+/** The width of a move block from `x0`, a quarter of the way to `x1`. */
+const quarter = (x0: number, x1: number): number => (x1 - x0) / 4;
+const MOVES = SAYS.map((words, i) => quarter(words[0] ?? 0, MOVE_ENDS[i] ?? 0));
 /** The move blocks hang below the line. */
 const BLOCK_Y = LINE_Y - 0.75;
 const BLOCK_H = 0.36;
@@ -131,10 +133,10 @@ export default defineChapter({
       [check.frame.left(), check.frame.getCenter()[1]],
     );
     const toBrowser = arrow([LINE_X1 - 0.05, LINE_Y + SEG_H / 2], [browser.frame.left(), browser.frame.getCenter()[1]]);
-    /** The moves on the preview row: each from the grey tick of its say to the next grey tick, or the end of the audio. */
+    /** The moves on the preview row: each a quarter of the way from the grey tick of its say to the next grey tick, or the end of the audio. */
     const checkEnds = [est(SECOND_I), stretched(SEG_X1) + (ESTIMATE.at(-1) ?? 0)];
     const checkMoves = [est(0), est(SECOND_I)].map((x, i) => {
-      const w = (checkEnds[i] ?? 0) - x - BLOCK_GAP;
+      const w = quarter(x, checkEnds[i] ?? 0);
       const hanger = m.Line([x, EST_Y + 0.26], [x, CHECK_BLOCK_Y - BLOCK_H / 2]).setStroke(CODE, { width: 2.5 });
       const block = m
         .RoundedRectangle({ width: w, height: BLOCK_H, cornerRadius: 0.05 })
@@ -156,7 +158,7 @@ export default defineChapter({
         ],
       }),
       say`The words become sound when the video plays. The Kokoro voice speaks the script on the person's computer, one paragraph at a time.`,
-      show`a teal paragraph tile goes into a grey Kokoro box and comes out as a green audio segment on a time line`(
+      show`a teal paragraph tile goes into a grey Kokoro box and comes out as a green audio segment on a time line``45%`(
         (s) => {
           s.play(m.FadeIn(tile, { shift: m.DOWN }));
           s.play(m.FadeIn(kokoro.group), m.Create(line));
@@ -165,7 +167,7 @@ export default defineChapter({
         },
       ),
       say`The voice also gives the length of each sound it speaks. From these lengths, each word gets a start time.`,
-      show`white ticks drop onto the green segment, one at the start of each word`((s) => {
+      show`white ticks drop onto the green segment, one at the start of each word``55%`((s) => {
         const from = kokoro.frame.bottom();
         ticks.forEach((t) => t.shift([0, from - 0.1 - t.top()]));
         s.play(...ticks.map((t) => m.FadeIn(t)));
@@ -176,41 +178,41 @@ export default defineChapter({
       }),
       say`The video From Chapter Module to Video shows how.`,
 
-      paragraph`the engine starts each move on the first word of the say above it and ends it where the next say starts, so the words are the clock.`(
+      paragraph`the engine starts each move on the first word of the say above it, and the move takes a share of that say, usually a quarter, so the words are the clock.`(
         {
           sources: ["crates/aula-engine/src/chapter.rs", "packages/aula/src/engine.ts", "README.md"],
         },
       ),
       say`The engine runs the rows in order. At each say, it waits for the first word of that say.`,
-      show`teal spans mark the words of each say above the line; a playhead runs along the line, and an amber move block grows with it from the first tick of the first say to the first tick of the second say`(
+      show`teal spans mark the words of each say above the line; a playhead runs along the line from the first tick of the first say to the first tick of the second say, and an amber move block grows from the first tick, a quarter of that way``100%`(
         (s) => {
           const first = moves[0];
           s.play(...spans.map((sp) => m.FadeIn(sp)));
           s.play(m.FadeIn(head));
           const run = SECOND - (SAYS[0]?.[0] ?? 0);
-          const anims: m.Animation[] = [head.animate({ rateFunc: m.linear }).shift([run, 0])];
+          // The playhead runs the whole say; the block grows in the first quarter of it.
+          const anims: m.Animation[] = [head.animate({ rateFunc: m.linear, runTime: 4 }).shift([run, 0])];
           if (first !== undefined) {
             s.add(first.hanger);
-            anims.push(m.GrowFromEdge(first.block, m.LEFT, { rateFunc: m.linear }));
+            anims.push(m.GrowFromEdge(first.block, m.LEFT, { rateFunc: m.linear, runTime: 1 }));
           }
           s.play(...anims);
         },
       ),
-      say`Then the move under that say starts, and it lasts until the next say. Nobody types a time.`,
-      show`an amber move block hangs from that tick and grows to the right with the playhead, to the end of the green audio`(
+      say`Then the move under that say starts, and takes a quarter of that say. Nobody types a time.`,
+      show`an amber move block hangs from that tick and grows a quarter of the way to the end of the green audio, while the playhead runs on to the end of the audio``100%`(
         (s) => {
           const second = moves[1];
           if (second === undefined) return;
-          const w = MOVES[1] ?? 1;
           s.play(m.Create(second.hanger));
           s.play(
-            head.animate({ rateFunc: m.linear }).shift([w + BLOCK_GAP, 0]),
-            m.GrowFromEdge(second.block, m.LEFT, { rateFunc: m.linear }),
+            head.animate({ rateFunc: m.linear, runTime: 4 }).shift([SEG_X1 - SECOND, 0]),
+            m.GrowFromEdge(second.block, m.LEFT, { rateFunc: m.linear, runTime: 1 }),
           );
         },
       ),
       say`Change the words, and the ticks move. The moves move and stretch with them.`,
-      show`the green segment stretches, its ticks spread out, and the amber move blocks slide right and stretch with their ticks`(
+      show`the green segment stretches, its ticks spread out, and the amber move blocks slide right and stretch with their ticks``35%`(
         (s) => {
           s.play(m.FadeOut(head));
           const newSpans = SAYS.map((words, i) => saySpan(stretched(words[0] ?? 0), stretched(SAY_ENDS[i] ?? 0)));
@@ -220,14 +222,14 @@ export default defineChapter({
             ...spans.map((sp, i) => m.Transform(sp, newSpans[i] ?? sp)),
             ...moves.flatMap((mv, i) => {
               const x = SAYS[i]?.[0] ?? 0;
-              const to = moveBlock(stretched(x), stretched(MOVE_ENDS[i] ?? 0) - stretched(x) - BLOCK_GAP);
+              const to = moveBlock(stretched(x), quarter(stretched(x), stretched(MOVE_ENDS[i] ?? 0)));
               return [m.Transform(mv.hanger, to.hanger), m.Transform(mv.block, to.block)];
             }),
           );
         },
       ),
 
-      paragraph`timeline and preview time the video on the predicted clock and the browser on the real one; on both clocks, each move fills its say.`(
+      paragraph`timeline and preview time the video on the predicted clock and the browser on the real one; on both clocks, each move starts on its word and takes its share of the say.`(
         {
           sources: [
             "packages/aula-cli-src/src/commands.ts",
@@ -237,7 +239,7 @@ export default defineChapter({
         },
       ),
       say`Timeline and preview use the word times that Kokoro predicts, with no audio. The browser uses the real ones.`,
-      show`a row of grey predicted ticks drops in just above the white ticks, each one near its white tick; a blue preview box is joined to the grey row and a blue browser window to the white row`(
+      show`a row of grey predicted ticks drops in just above the white ticks, each one near its white tick; a blue preview box is joined to the grey row and a blue browser window to the white row``25%`(
         (s) => {
           s.play(
             m.LaggedStart(...estimated.map((t) => m.FadeIn(t, { shift: m.mul(m.DOWN, 0.4) })), { lagRatio: 0.12 }),
@@ -248,8 +250,8 @@ export default defineChapter({
           s.play(m.GrowArrow(toBrowser));
         },
       ),
-      say`The two clocks are usually a few hundredths of a second apart. On both, each move starts on its word and fills its say.`,
-      show`the say spans leave; two amber move blocks hang above from the grey ticks, each from the first grey tick of its say to the first grey tick of the next, nearly as long as the blocks below`(
+      say`The two clocks are usually a few hundredths of a second apart. On both, each move starts on its word and takes its share of the say.`,
+      show`the say spans leave; two amber move blocks hang above from the grey ticks, each a quarter of the way from the first grey tick of its say to the first grey tick of the next, nearly as long as the blocks below``25%`(
         (s) => {
           s.play(...spans.map((sp) => m.FadeOut(sp)));
           s.play(...checkMoves.map((c) => m.Create(c.hanger)));
@@ -263,7 +265,7 @@ export default defineChapter({
         },
       ),
       say`A move can also set its own length, in seconds. Then the longer one wins.`,
-      show`the grey row, its blocks, the preview box, the browser and their arrows leave; the second amber move block drops down out of the way, and the first amber move block grows to the right, past the first tick of the second say`(
+      show`the grey row, its blocks, the preview box, the browser and their arrows leave; the second amber move block drops down out of the way, and the first amber move block grows to the right, past the first tick of the second say``40%`(
         (s) => {
           s.play(
             ...[...estimated, ...checkMoves.flatMap((c) => [c.hanger, c.block]), check.group, browser.group].map((x) =>
@@ -285,7 +287,7 @@ export default defineChapter({
         },
       ),
       say`Here the move is longer than its say. So the narration waits, and the next say starts when the move ends.`,
-      show`the green segment splits at the second say; its second part, with its ticks and its move block, slides right to the end of the longer move, then the move block rises back to its row; a gap with no audio stays between the two parts`(
+      show`the green segment splits at the second say; its second part, with its ticks and its move block, slides right to the end of the longer move, then the move block rises back to its row; a gap with no audio stays between the two parts``25%`(
         (s) => {
           const cut = stretched(SECOND);
           const before = segment(SEG_X0, cut, LINE_Y, SEG_H);
