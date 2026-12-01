@@ -154,11 +154,11 @@ For the review of the whole video, use the same brief with "the whole video" in 
 
 **Animator, findings** (step 7):
 
-> You apply the picture findings of chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 7 of SKILL.md and do it. The blocking findings are: `<findings>`. Do only these. Polish findings wait for step 8. Change the note of each move whose picture changes, in the same edit. Do not change the words of a `say`. Edit only `<file>`. Preview into `<folder>` and look at the sheets. Report when `aula check <project> <chapter>` has no findings.
+> You apply the picture findings of chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 7 of SKILL.md and do it. The blocking findings are: `<findings>`. Do only these. Polish findings wait for step 8. Change the note of each move whose picture changes, in the same edit. Do not change the words of a `say`. Edit only `<file>`. Preview into `<folder>` and look at the sheets. Do not hide an object from the checks (Pictures 13). Report when `aula check <project> <chapter>` has no findings.
 
 **Polish** (step 8):
 
-> You polish chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 8 of SKILL.md and do it. The polish findings are: `<findings>`. Run `aula preview <project> <folder> <chapter>` and look at the stills and the motion sheets. Edit only the functions in `<file>`. Report a problem that needs a larger change, and do not fix it. Report when `aula check <project> <chapter>` has no findings.
+> You polish chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 8 of SKILL.md and do it. The polish findings are: `<findings>`. Run `aula preview <project> <folder> <chapter>` and look at the stills and the motion sheets. Edit only the functions in `<file>`. Report a problem that needs a larger change, and do not fix it. Do not hide an object from the checks (Pictures 13). Report when `aula check <project> <chapter>` has no findings.
 
 ## Where a finding goes
 
