@@ -62,7 +62,7 @@ const NARRATORS: Readonly<Record<string, NarratorOption>> = Object.fromEntries(
     ...TINY_VOCA_VOICES.map((voice): NarratorOption => ({
       key: `tiny-voca-${voice.toLowerCase()}`,
       label: `tiny-voca ${voice === "F2" ? "(female)" : "(male)"} in this browser`,
-      size: "American English, smaller and faster than Kokoro. Downloads 44 MB one time.",
+      size: "American English, smaller and faster than Kokoro. Downloads 39 MB one time.",
       available: () => Promise.resolve(null),
       make: ({ Worker }) =>
         workerNarrator(

@@ -31,18 +31,13 @@ export interface ModelFile {
   sha256: string;
 }
 
-/** The files that the narrator reads: the ONNX export (float32, opset 17), and the GGUF file
- * whose tables and dictionary dizione reads. */
+/** The file of the model that the narrator reads: the ONNX export (float32, opset 17). dizione's
+ * tables come from the GGUF file of the same revision (packages/dizione/tables.ts). */
 export const TINY_VOCA_FILES = {
   model: {
     path: "onnx/model.onnx",
     bytes: 21_386_372,
     sha256: "fe6d918791a15b82e37465981d7f27a070e46b46635e5a3482fc8dff87a1ae46",
-  },
-  phonemizer: {
-    path: "gguf/tiny-voca-js.gguf",
-    bytes: 7_988_384,
-    sha256: "8436ad1c9b57c3533c925588a1b3563f906079a89c081ac0bec9f31ad6e28653",
   },
 } as const satisfies Record<string, ModelFile>;
 

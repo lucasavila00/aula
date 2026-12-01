@@ -52,7 +52,7 @@ The **Narrator** part of the sidebar lists the narrators that this browser and t
 | --- | --- | --- |
 | **Kokoro on this computer** | The [narration API](#the-narration-api) of `aula web`: MLX on Apple Silicon, else the CPU. | Only in `aula web`. |
 | **Kokoro in this browser** | WebGPU, in a worker. The first use downloads the model (approximately 330 MB) into the browser's cache. | When the browser gives a WebGPU adapter (Chrome or Edge). |
-| **tiny-voca (female) in this browser**, **tiny-voca (male) in this browser** | WebAssembly, in a worker. The first use downloads 29 MB of model files and 15 MB of ONNX Runtime Web. It is faster than Kokoro, but its voice is less natural. | Always. |
+| **tiny-voca (female) in this browser**, **tiny-voca (male) in this browser** | WebAssembly, in a worker. The first use downloads the model (21 MB) from Hugging Face, and the phonemizer tables (2.5 MB) and ONNX Runtime Web (15 MB, about 4 MB with the gzip of GitHub Pages) from the site. It is faster than Kokoro, but its voice is less natural. | Always. |
 
 - Each build has its own order, and the default is the first narrator of that order that runs:
   - `aula web`: Kokoro on this computer, Kokoro in this browser, tiny-voca (male), tiny-voca (female). So `aula web` uses its server.

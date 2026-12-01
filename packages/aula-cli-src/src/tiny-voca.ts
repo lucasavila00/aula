@@ -3,7 +3,8 @@
 // `speak`, as every narrator has. The commands use Kokoro (src/kokoro.ts). The browser runs the same
 // ONNX file on ONNX Runtime Web (WebAssembly); both give the same token lengths, so the same
 // word times (`packages/dev-scripts/same-times.test.ts`).
-// The first use downloads the two pinned files into the models folder and checks their SHA-256.
+// The first use downloads the pinned model and dizione's source file (tiny-voca's GGUF file) into
+// the models folder, and checks their SHA-256.
 // The model loads on the first text; its imports (onnxruntime-node, dizione) load only then.
 
 import path from "node:path";
@@ -71,8 +72,18 @@ export function createTinyVoca(
       model: "tiny-voca",
     });
   return tinyVocaNarrator(voice, "cpu", async () => {
-    const [model, gguf] = await Promise.all([read(TINY_VOCA_FILES.model), read(TINY_VOCA_FILES.phonemizer)]);
     const { phonemizerOf } = await import("dizione");
+    // dizione's tables: tiny-voca's GGUF file of the same revision, which dizione reads as it is.
+    const { SOURCE } = await import("dizione/tables");
+    const [model, gguf] = await Promise.all([
+      read(TINY_VOCA_FILES.model),
+      download(capabilities, fetch, {
+        destination: path.join(folder, "gguf", "tiny-voca-js.gguf"),
+        url: SOURCE.url,
+        hash: SOURCE.sha256,
+        model: "tiny-voca",
+      }),
+    ]);
     const bytes = gguf.buffer.slice(gguf.byteOffset, gguf.byteOffset + gguf.byteLength);
     if (!(bytes instanceof ArrayBuffer)) throw new Error("the tiny-voca phonemizer file is not an ArrayBuffer");
     return { infer: await cpuInfer(model), phonemize: await phonemizerOf(bytes) };

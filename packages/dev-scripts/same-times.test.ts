@@ -66,7 +66,8 @@ test.skipIf(!tinyVocaPresent && !ci)(
     const cpu = createTinyVoca(capabilities, fetch, MODELS, "M2");
     // The CPU narrator downloads the files; WebAssembly reads them.
     await cpu.time("Warm up.", 1);
-    const gguf = readFileSync(path.join(tinyVocaFolder, TINY_VOCA_FILES.phonemizer.path));
+    // The browser reads dizione's tables from phonemizer.gguf of the dizione package.
+    const gguf = readFileSync(new URL("../dizione/phonemizer.gguf", import.meta.url));
     const parts = {
       infer: await wasmInfer(new Uint8Array(readFileSync(path.join(tinyVocaFolder, TINY_VOCA_FILES.model.path))), 1),
       phonemize: await phonemizerOf(new Uint8Array(gguf).buffer),
