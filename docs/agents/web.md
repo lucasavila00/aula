@@ -59,11 +59,20 @@ The **Narrator** part of the sidebar lists the narrators that this browser and t
   - The Pages build: tiny-voca (male), tiny-voca (female), Kokoro in this browser. tiny-voca runs in every browser, with a small download. The male voice comes first, because the model card says that the female voice sounds younger than intended.
 - Click a narrator to choose it. The page keeps the choice in the browser (`localStorage`, key `aula-narrator`). A kept choice that does not run in this browser is not used: the page uses the default.
 - Each narrator shows its state: what it needs before its first speech (the download, or where it runs), the current step while it loads, then "Ready.".
+- The status line under the player shows the step of the build. While the page narrates, it also shows the step of the narrator, or the cue that it speaks:
+
+  | Narrator step | Status line |
+  | --- | --- |
+  | The download, with the bytes from the response body and the total | Narrating chapter 1 of 9: downloading the narrator, 12 of 29 MB |
+  | Each part of the start | Narrating chapter 1 of 9: starting the narrator, 1 of 2: ONNX Runtime and the model |
+  | The speech of a cue | Narrating chapter 1 of 9: cue 3 of 14 |
+
+  tiny-voca starts ONNX Runtime and the model, then the phonemizer. Kokoro in this browser starts the model on the GPU, then eSpeak NG. Kokoro on this computer shows "starting the narrator on this computer" until the first answer of the server. A step that does not change for 30 seconds gets "(longer than usual)". A speech that takes 30 seconds shows "the speech takes longer than usual".
 - After a new choice, the page narrates the video on show again with the new narrator, from the playback position, after the current cue. The speech of a cue is kept by narrator: the page does not use the speech of another narrator, and it does not narrate a cue again that the chosen narrator spoke before. The other videos are narrated again only when you watch them.
 
 To add a narrator:
 
-1. Make its `Narrator` in the CLI, with its own `time` and `speak` (as `packages/aula-cli-src/src/tiny-voca.ts` does). A narrator that cannot run `time` and `speak` in the CLI cannot be in the list. Refer to [Narration](./narration.md#narrators-and-backends).
+1. Make its `Narrator` in Node, with its own `time` and `speak` (as `createTinyVoca` of `@beff/aula-narration/node` does). A narrator that cannot run `time` and `speak` in the CLI cannot be in the list. Refer to [Narration](./narration.md#narrators-and-backends).
 2. Add a test of the same word times on each of its backends that CI can run (`packages/dev-scripts/same-times.test.ts`).
 3. Add one entry to `NARRATORS` in `packages/aula-app/src/narrator/options.ts`: its key, its label, what it needs before its first speech, its availability check and the function that makes its `Narrator`. Then put its key in the order of each build (`ORDER` in the same file). The setting shows it with no other change.
 

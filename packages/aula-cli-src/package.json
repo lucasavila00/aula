@@ -14,16 +14,13 @@
   },
   "dependencies": {
     "@beff/aula": "workspace:*",
-    "esbuild-wasm": "^0.28.2",
-    "onnxruntime-node": "1.31.1"
+    "esbuild-wasm": "^0.28.2"
   },
   "devDependencies": {
     "@beff/aula-bundle": "workspace:*",
     "@beff/aula-narration": "workspace:*",
     "@beff/aula-project": "workspace:*",
     "@beff/client": "^1.0.1",
-    "@beff/diy": "^0.0.36",
-    "dizione": "workspace:*",
-    "phonemizer": "^1.2.1"
+    "@beff/diy": "^0.0.36"
   }
 }

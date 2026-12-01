@@ -159,9 +159,6 @@ importers:
       esbuild-wasm:
         specifier: ^0.28.2
         version: 0.28.2
-      onnxruntime-node:
-        specifier: 1.31.1
-        version: 1.31.1
     devDependencies:
       '@beff/aula-bundle':
         specifier: workspace:*
@@ -178,12 +175,6 @@ importers:
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36
-      dizione:
-        specifier: workspace:*
-        version: link:../dizione
-      phonemizer:
-        specifier: ^1.2.1
-        version: 1.2.1
 
   packages/aula-method:
     dependencies:
@@ -199,7 +190,12 @@ importers:
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36
-    devDependencies:
+      dizione:
+        specifier: workspace:*
+        version: link:../dizione
+      onnxruntime-node:
+        specifier: 1.31.1
+        version: 1.31.1
       phonemizer:
         specifier: ^1.2.1
         version: 1.2.1

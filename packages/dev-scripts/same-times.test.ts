@@ -17,9 +17,7 @@ import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
 import { wasmInfer } from "../aula-app/src/narrator/tiny-voca-wasm.ts";
-import type { FsCapability, LogCapability } from "../aula-cli-src/src/capabilities.ts";
-import { kokoroClocks } from "../aula-cli-src/src/kokoro.ts";
-import { createTinyVoca } from "../aula-cli-src/src/tiny-voca.ts";
+import { Parsers } from "../aula-cli-src/src/parsers.ts";
 import {
   FILES,
   REVISION,
@@ -29,6 +27,7 @@ import {
   TINY_VOCA_REVISION,
   tinyVocaNarrator,
 } from "../aula-narration/src/index.ts";
+import { createTinyVoca, type FsCapability, kokoroClocks } from "../aula-narration/src/node.ts";
 import { phonemizerOf } from "../dizione/index.ts";
 
 const MODELS = path.join(os.homedir(), ".cache/aula/models");
@@ -47,10 +46,14 @@ const TEXTS: [string, number][] = [
   ],
 ];
 
-const capabilities = Capabilities.create<FsCapability | LogCapability>({
-  fs: { ...fs, existsSync },
-  log: { out: () => undefined, write: () => undefined, err: () => undefined },
-});
+const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
+/** The download and the files of the models, as the CLI gives them. */
+const options = {
+  fetch,
+  models: MODELS,
+  tokenizer: (json: unknown) => Parsers.KokoroTokenizer.parse(json),
+  downloading: () => undefined,
+};
 
 const ci = process.env["CI"] !== undefined;
 const tinyVocaFolder = path.join(MODELS, "tiny-voca", TINY_VOCA_REVISION);
@@ -63,7 +66,7 @@ test.skipIf(!tinyVocaPresent && !ci)(
   "tiny-voca gives the same word times on the CPU and on WebAssembly",
   { timeout: 600_000 },
   async () => {
-    const cpu = createTinyVoca(capabilities, fetch, MODELS, "M2");
+    const cpu = createTinyVoca(capabilities, { ...options, voice: "M2" });
     // The CPU narrator downloads the files; WebAssembly reads them.
     await cpu.time("Warm up.", 1);
     // The browser reads dizione's tables from phonemizer.gguf of the dizione package.
@@ -91,7 +94,7 @@ test.skipIf(!kokoroPresent && !ci)(
   "Kokoro's duration predictor gives the clock of the full model",
   { timeout: 600_000 },
   async () => {
-    const clocks = kokoroClocks(capabilities, fetch, MODELS);
+    const clocks = kokoroClocks(capabilities, options);
     const predictor = await clocks.predictor();
     const model = await clocks.model();
     for (const [text, speed] of TEXTS) {
