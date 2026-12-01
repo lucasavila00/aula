@@ -91,6 +91,11 @@ pub fn language(name: &str) -> Option<Language> {
     syntaxes().find_syntax_by_token(token).filter(|s| s.name != "Plain Text").map(Language)
 }
 
+/// The names of the grammars, in the order of the syntax set.
+pub fn languages() -> Vec<&'static str> {
+    syntaxes().syntaxes().iter().map(|s| s.name.as_str()).filter(|n| *n != "Plain Text").collect()
+}
+
 /// The lines of `code` as runs of coloured text, in `language` (plain text when `None`).
 /// Lines end at `\n`; the runs have no line ends. After a grammar error the rest is plain.
 pub fn highlight(code: &str, language: Option<Language>, style: Style) -> Vec<Line> {
@@ -160,6 +165,7 @@ mod tests {
     fn unknown_languages_are_none_and_plain_text_keeps_the_lines() {
         assert!(language("klingon").is_none());
         assert!(language("plain text").is_none());
+        assert!(languages().contains(&"TypeScript") && !languages().contains(&"Plain Text"));
         let lines = highlight("a\n\n  b\n", None, Style::Light);
         assert_eq!(lines.len(), 4);
         assert_eq!(lines[2], vec![("  b".to_string(), Style::Light.foreground())]);

@@ -2,7 +2,7 @@ import * as esbuild from "esbuild-wasm";
 import { describe, expect, test } from "vitest";
 
 import { type Bundle, bundle, projectModules, resolvePackage, type Tree } from "@beff/aula-cli/src/bundle.ts";
-import { original, registerSourceMap } from "./callsites.ts";
+import { original, registerSourceMap } from "./frames.ts";
 
 /** A checkout in memory. */
 const tree = (files: Record<string, string>, folders: Record<string, string[]> = {}): Tree => ({

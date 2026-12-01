@@ -18,8 +18,6 @@
       "entry": ["src/host.ts"]
     },
     "packages/aula-app": {
-      // Vite aliases `node:util` to it in the browser: @beff/aula imports `getCallSites`.
-      "entry": ["src/build/callsites.ts"],
       // The generated Beff validators (generated/, ignored by Git) import it.
       "ignoreDependencies": ["@beff/client"]
     },

@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import type { Capabilities } from "@beff/diy";
 
 import * as Engine from "@beff/aula";
-import type { Host } from "@beff/aula/run";
+import { type Host, v8Frames } from "@beff/aula/run";
 import type { ChapterText, Narration } from "@beff/aula/text";
 import type { FsCapability, RunResult, RunnerLike } from "./capabilities.ts";
 import { Problems, error, withSources, wrongArgument } from "./problems.ts";
@@ -34,6 +34,7 @@ const GLUE = [
  * working directory). Installed packages are not the user's. */
 export function host(root: string): Host {
   return {
+    frames: v8Frames,
     name: (file) =>
       file.startsWith("/") && !file.includes("/node_modules/") && !GLUE.some((g) => file.startsWith(g))
         ? path.relative(root, file)

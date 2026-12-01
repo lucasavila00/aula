@@ -8,7 +8,7 @@ use aula_core::{Color, Mob, P, motion};
 use crate::bindings::aula::engine::host;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{
-    Animation, ArrowOptions, CapStyle, CodeBackground, CodeBlock, CodeSettings, CodeStyle,
+    Animation, ArrowOptions, CapStyle, CodeBackground, CodeSettings, CodeStyle,
     EngineConstants, Glyph, GuestMobject, GuestTracker, JointType, Mobject, MobjectBorrow,
     NumberLineSettings, NumberSettings, TextSettings,
 };
@@ -59,8 +59,9 @@ pub(crate) fn text(content: String, o: TextSettings) -> Result<Handle, Diagnosti
     Ok(wrap(aula_core::text::text_styled(&content, size, c, &style)))
 }
 
-/// Highlighted source code (`m.Code`). An unknown language is plain text and a warning.
-pub(crate) fn code(code: String, o: CodeSettings) -> Result<CodeBlock, Diagnostic> {
+/// Highlighted source code (`m.Code`). A language with no grammar is an error; no language is
+/// plain text.
+pub(crate) fn code(code: String, o: CodeSettings) -> Result<Handle, Diagnostic> {
     use aula_core::code::{Background, CodeOptions as Options, Panel};
     use aula_highlight::Style;
     let l = "Code";
@@ -90,20 +91,22 @@ pub(crate) fn code(code: String, o: CodeSettings) -> Result<CodeBlock, Diagnosti
             corner_radius: num(l, "backgroundConfig.cornerRadius", o.corner_radius)?,
         },
     };
-    let language = o.language.as_deref().map(|name| (name, aula_highlight::language(name)));
-    let warning = match language {
-        Some((name, None)) => Some(format!(
-            "Code: aula has no grammar for the language {name:?}, so the code is plain text; give a language name or file extension that bat knows, such as typescript, rust, python, json or bash"
-        )),
-        _ => None,
+    let language = match o.language.as_deref() {
+        None => None,
+        Some(name) => Some(aula_highlight::language(name).ok_or_else(|| {
+            let hint = format!(
+                "give the name or a file extension of one of these grammars, or no language for plain text: {}",
+                aula_highlight::languages().join(", ")
+            );
+            err(format!("{l}: aula has no grammar for the language {name:?}"), Some(hint.as_str()))
+        })?),
     };
     let text = aula_core::code::expand_tabs(&code, o.tab_width as usize);
-    let lines: Vec<Vec<(String, Color)>> =
-        aula_highlight::highlight(&text, language.and_then(|(_, g)| g), style)
-            .into_iter()
-            .map(|runs| runs.into_iter().map(|(t, c)| (t, rgb(c))).collect())
-            .collect();
-    Ok(CodeBlock { block: wrap(aula_core::code::code(&lines, &options)), warning })
+    let lines: Vec<Vec<(String, Color)>> = aula_highlight::highlight(&text, language, style)
+        .into_iter()
+        .map(|runs| runs.into_iter().map(|(t, c)| (t, rgb(c))).collect())
+        .collect();
+    Ok(wrap(aula_core::code::code(&lines, &options)))
 }
 
 /// A formula from glyph paths (`m.MathTex`, `m.Tex`).

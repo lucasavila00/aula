@@ -10,7 +10,7 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import type { ProjectDefinition, ChapterDefinition } from "@beff/aula";
-import { chapterNames, slugOf } from "@beff/aula/run";
+import { chapterNames, definedAt, slugOf } from "@beff/aula/run";
 import type { FsCapability } from "./capabilities.ts";
 import { wrongArgument } from "./problems.ts";
 
@@ -49,14 +49,15 @@ export function exists(capabilities: Capabilities<FsCapability>, file: string | 
 /** The project of `definition`, the default export of a project module (checked by the
  * caller). */
 export function projectOf(definition: ProjectDefinition): LoadedProject {
+  const file = definedAt(definition).file;
   return {
-    file: definition.place.file,
-    folder: path.dirname(definition.place.file),
+    file,
+    folder: path.dirname(file),
     slug: slugOf(definition.title),
     title: definition.title,
     storyboard: definition.storyboard,
     theme: definition.theme,
-    modules: definition.chapters.map((c) => c.place.file),
+    modules: definition.chapters.map((c) => definedAt(c).file),
     chapters: definition.chapters,
     names: chapterNames(definition),
   };

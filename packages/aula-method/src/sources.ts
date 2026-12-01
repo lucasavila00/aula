@@ -2,6 +2,7 @@
  * each chapter with `readChapter`, so no move runs, and reads the `sources` note of each
  * paragraph (the `paragraph` of the method, also the ones that a kit wraps). */
 import { readChapter, type ProjectDefinition } from "@beff/aula";
+import { v8Frames } from "@beff/aula/run";
 
 /** True for a source that is a path: it has no space and no `://`, and it has a `/` or a `.`.
  * So `recap`, URLs and free text are not paths. */
@@ -24,7 +25,10 @@ export interface SourcesRoot {
 export function missingSources(projects: readonly ProjectDefinition[], from: SourcesRoot): string[] {
   const { root, exists } = from;
   const prefix = `${root}/`;
-  const host = { name: (file: string) => (file.startsWith(prefix) ? file.slice(prefix.length) : undefined) };
+  const host = {
+    frames: v8Frames,
+    name: (file: string) => (file.startsWith(prefix) ? file.slice(prefix.length) : undefined),
+  };
   const out: string[] = [];
   for (const project of projects) {
     for (let index = 1; index <= project.chapters.length; index++) {

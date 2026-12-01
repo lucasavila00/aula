@@ -2,11 +2,12 @@
 // in-browser build alike: reading one chapter and drawing it, with every failure
 // turned into a diagnostic at its chapter line (an engine rule, a kit error, a JS error).
 //
-// A host only says how a stack frame's file is named in diagnostics (`name`): the CLI names
-// absolute paths from the workspace root; the browser maps the bundle's frames back to the
-// checkout's files first (`stack`). Frames that `name` drops (the engine, the runner) are glue,
-// never a chapter place.
-import type { ChapterDefinition, ChapterRun, ProjectDefinition } from "./engine.ts";
+// The core keeps an Error at each call that needs a place, and the host reads its frames
+// (`frames`) when the chapter runs: in Node, from the V8 text of its stack (`v8Frames`, the
+// default); in the browser, the app maps the bundle's frames back to the checkout's files. The
+// host also says how a frame's file is named in diagnostics (`name`). Frames that `name` drops
+// (the engine, the runner) are glue, never a chapter place.
+import type { ChapterDefinition, ChapterRun, ChapterSlot, ProjectDefinition, StackFrame } from "./engine.ts";
 import { drawRows, drawTitle, readRows } from "./engine.ts";
 import { AulaError } from "./errors.ts";
 import { _util } from "./generated/aula.js";
@@ -16,13 +17,16 @@ import { runUserCode } from "./user-code.ts";
 
 export { importUserModule } from "./user-code.ts";
 
-/** How a host names the files of stack frames. */
+export type { StackFrame } from "./engine.ts";
+
+/** How a host reads stack frames and names their files. */
 export interface Host {
+  /** The frames of an error: of a call that the core keeps, or of a thrown error. The first
+   * frame is the function that made the error. */
+  frames(error: Error): StackFrame[];
   /** The name of a frame's file in diagnostics (a path from the workspace root), or undefined
    * for a frame that is not a workspace file. */
   name(file: string): string | undefined;
-  /** The stack text of a thrown error (default: its `stack`). */
-  stack?(error: Error): string;
 }
 
 /** Frames per second of the Lottie files. */
@@ -48,23 +52,15 @@ export function chapterNames(project: Pick<ProjectDefinition, "chapters">): stri
 /** The hint of a wrong name: `tsc` names the name and its line. */
 const TSC = "run tsc: it finds wrong names before aula runs";
 
-/** One frame of a stack. */
-interface StackFrame {
-  function: string;
-  file: string;
-  line: number;
-  col: number;
-}
-
 /** A frame's file: a `file:` URL as its path. */
 function framePath(at: string): string {
   return at.startsWith("file:") ? decodeURIComponent(new URL(at).pathname) : at;
 }
 
-/** The frames of a V8 stack. */
-function frames(stack: string): StackFrame[] {
+/** The frames of an error from the V8 text of its stack (Node), with `file:` URLs as paths. */
+export function v8Frames(error: Error): StackFrame[] {
   const out: StackFrame[] = [];
-  for (const raw of stack.split("\n")) {
+  for (const raw of (error.stack ?? "").split("\n")) {
     const line = raw.trim();
     if (!line.startsWith("at ")) continue;
     const body = line.slice(3);
@@ -81,6 +77,15 @@ function frames(stack: string): StackFrame[] {
     });
   }
   return out;
+}
+
+/** The host of Node: V8 frames, each file named by its path. */
+const NODE: Host = { frames: v8Frames, name: (file) => file };
+
+/** The place of a define call (`defineChapter`, `defineProject`): the frame of its caller, as
+ * `host` reads it. */
+export function definedAt(definition: { readonly call: Error }, host: Host = NODE): StackFrame {
+  return host.frames(definition.call)[1] ?? { function: "", file: "", line: 0, col: 0 };
 }
 
 /** The location of a syntax error in an imported module: V8 starts the stack with `file:line`. */
@@ -127,9 +132,9 @@ export function diagnosticOf(value: unknown, chapterFile: string, host: Host): D
       hint: "throw an Error: throw new Error(message)",
     });
   }
-  const stack = host.stack?.(thrown) ?? thrown.stack ?? "";
+  const stack = thrown.stack ?? "";
   const named = (file: string): string => host.name(file) ?? file;
-  const all = frames(stack).filter((f) => host.name(f.file) !== undefined);
+  const all = host.frames(thrown).filter((f) => host.name(f.file) !== undefined);
   const primary = all.findIndex((f) => f.file === chapterFile);
   const own = engineDiagnostic(thrown);
   const at = primary >= 0 ? all[primary] : own !== undefined ? undefined : all[0];
@@ -216,13 +221,28 @@ function chapterOf(
   );
 }
 
-/** A host that names each file by its path. */
-const PATHS: Host = { name: (file) => file };
-
 /** How aula reads a chapter. */
 export interface ReadOptions {
-  /** How diagnostics name files (default: by their paths). */
+  /** How aula reads the stack frames and names their files (default: V8 frames, each file
+   * named by its path). */
   host?: Host | undefined;
+}
+
+/** The slot of chapter `index` (from 1) of `project`. */
+function slotOf(
+  project: Pick<ProjectDefinition, "chapters">,
+  chapter: ChapterDefinition,
+  index: number,
+  host: Host,
+): ChapterSlot {
+  const source = definedAt(chapter, host).file;
+  return {
+    number: index,
+    count: project.chapters.length,
+    source,
+    file: host.name(source) ?? source,
+    frames: (e) => host.frames(e),
+  };
 }
 
 /** Reads chapter `index` (from 1) of `project`: its text, with no move run. */
@@ -231,12 +251,11 @@ export function readChapter(
   index: number,
   options: ReadOptions = {},
 ): ChapterResult<ChapterText> {
-  const host = options.host ?? PATHS;
+  const host = options.host ?? NODE;
   const chapter = chapterOf(project, index);
-  if (!("place" in chapter)) return { ok: false, diagnostics: [chapter] };
-  const file = chapter.place.file;
-  const slot = { number: index, count: project.chapters.length, file: host.name(file) ?? file };
-  const run = attempt(file, host, () => readRows(chapter, project.theme, slot));
+  if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
+  const slot = slotOf(project, chapter, index, host);
+  const run = attempt(slot.source, host, () => readRows(chapter, project.theme, slot));
   return { ok: run.ok, diagnostics: run.diagnostics, value: run.value?.text };
 }
 
@@ -262,7 +281,7 @@ export function renderChapter(
   index: number,
   options: RenderOptions,
 ): ChapterResult<ChapterRun> {
-  const host = options.host ?? PATHS;
+  const host = options.host ?? NODE;
   const drawing = {
     narration: options.narration,
     name: chapterNames(project)[index] ?? "",
@@ -272,10 +291,9 @@ export function renderChapter(
   };
   if (index === 0) return attempt("", host, () => drawTitle(project.theme, drawing));
   const chapter = chapterOf(project, index);
-  if (!("place" in chapter)) return { ok: false, diagnostics: [chapter] };
-  const file = chapter.place.file;
-  const slot = { number: index, count: project.chapters.length, file: host.name(file) ?? file };
-  return attempt(file, host, () => drawRows(chapter, project.theme, slot, drawing));
+  if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
+  const slot = slotOf(project, chapter, index, host);
+  return attempt(slot.source, host, () => drawRows(chapter, project.theme, slot, drawing));
 }
 
 /** A chapter with no narration that starts at cue `firstCue`. */

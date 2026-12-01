@@ -4,6 +4,7 @@ import path from "node:path";
 import { expect, expectTypeOf, test } from "vitest";
 
 import { defineChapter, defineProject, paragraph, readChapter, say, show, type OpenMove, type Row } from "./index.ts";
+import { v8Frames } from "./run.ts";
 import { estimateNarration, timeline, type Theme } from "./text.ts";
 
 const theme: Theme = {
@@ -18,7 +19,7 @@ const theme: Theme = {
 };
 
 /** Diagnostics name this file by its base name. */
-const host = { name: (file: string) => path.basename(file) };
+const host = { frames: v8Frames, name: (file: string) => path.basename(file) };
 
 /** Reads a one-chapter project with these rows. The snapshots below have the line numbers of
  * this file. */

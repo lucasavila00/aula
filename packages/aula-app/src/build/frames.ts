@@ -1,22 +1,12 @@
-// `getCallSites` of `node:util` for the browser. The engine (@beff/aula) records the place of
-// each chapter row from the call stack; in the Pages build Vite resolves its `node:util` import
-// here. The chapter code runs from esbuild bundles (bundle.ts), so every frame is mapped back
-// through the bundle's source map to the original file (a path from the checkout root), line
-// and column: the engine and the diagnostics then name the same places as the CLI does.
+// The stack frames of an error in the browser (`Host.frames` of the app). The engine
+// (@beff/aula) keeps an Error at each call that needs a place, and reads its frames when the
+// chapter runs. The chapter code runs from esbuild bundles (@beff/aula-cli's bundle.ts), so
+// every frame is mapped back through the bundle's source map to the original file (a path from
+// the checkout root), line and column: the engine and the diagnostics then name the same places
+// as the CLI does.
 
+import type { StackFrame } from "@beff/aula/run";
 import { originalPositionFor, TraceMap } from "@jridgewell/trace-mapping";
-
-/** One frame of a call stack, as Node's `util.getCallSites` gives it. */
-interface CallSite {
-  functionName: string;
-  /** The original file (a path from the checkout root), or the script URL when unmapped. */
-  scriptName: string;
-  scriptId: string;
-  /** From 1. */
-  lineNumber: number;
-  /** From 1. */
-  columnNumber: number;
-}
 
 /** The source map of each loaded bundle, by its URL, with the prefix to drop from its
  * source names. */
@@ -64,41 +54,15 @@ function parseFrame(raw: string): { functionName: string; url: string; line: num
   };
 }
 
-/** The frames of a stack text, mapped to their original places. */
-function callSitesOf(stack: string): CallSite[] {
-  const out: CallSite[] = [];
-  for (const line of stack.split("\n")) {
+/** The frames of `error`, of V8 (`at f (url:1:2)`), SpiderMonkey or JavaScriptCore
+ * (`f@url:1:2`), each at its original place. */
+export function frames(error: Error): StackFrame[] {
+  const out: StackFrame[] = [];
+  for (const line of (error.stack ?? "").split("\n")) {
     const frame = parseFrame(line);
     if (!frame) continue;
     const place = original(frame.url, frame.line, frame.column);
-    out.push({
-      functionName: frame.functionName,
-      scriptName: place.file,
-      scriptId: "",
-      lineNumber: place.line,
-      columnNumber: place.column,
-    });
+    out.push({ function: frame.functionName, file: place.file, line: place.line, col: place.column });
   }
   return out;
-}
-
-/** The stack text of `stack` with every frame at its original place, in V8's form: what the
- * CLI's diagnostics read. */
-export function mapStack(stack: string): string {
-  return stack
-    .split("\n")
-    .map((line) => {
-      const frame = parseFrame(line);
-      if (!frame) return line;
-      const place = original(frame.url, frame.line, frame.column);
-      const where = `${place.file}:${String(place.line)}:${String(place.column)}`;
-      return frame.functionName ? `    at ${frame.functionName} (${where})` : `    at ${where}`;
-    })
-    .join("\n");
-}
-
-/** The call stack of the caller of the function that calls this, like `util.getCallSites()`. */
-export function getCallSites(): CallSite[] {
-  // Drop this function's own frame.
-  return callSitesOf(new Error().stack ?? "").slice(1);
 }

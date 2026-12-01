@@ -18,10 +18,10 @@ import {
 } from "@beff/aula/text";
 import type { FilesLike } from "../capabilities.ts";
 import { bundle, type Bundle, type Esbuild, type ImportMap, projectModules } from "@beff/aula-cli/src/bundle.ts";
-import { mapStack } from "./callsites.ts";
+import { frames } from "./frames.ts";
 
 /** Loads a bundle as a module: its exports, and the URL its stack frames carry (whose source
- * map callsites.ts then knows). */
+ * map frames.ts then knows). */
 export interface ModulesLike {
   load(bundle: Bundle): Promise<{ url: string; exports: unknown }>;
 }
@@ -41,11 +41,11 @@ export interface LocalProject {
   render(index: number, meta: Narration): Either<string, string>;
 }
 
-/** How the browser names stack frames: the bundles' frames map back to the workspace's files
+/** How the browser reads stack frames: the bundles' frames map back to the workspace's files
  * (paths from its root); a frame in any other script (a URL) is glue. */
 const HOST: Host = {
+  frames,
   name: (file) => (/^[a-z][a-z0-9+.-]*:/.test(file) ? undefined : file),
-  stack: (error) => mapStack(error.stack ?? ""),
 };
 
 const texts = (diagnostics: readonly Diagnostic[]): string => diagnostics.map((d) => renderDiagnostic(d)).join("\n");

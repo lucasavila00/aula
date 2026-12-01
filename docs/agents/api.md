@@ -385,7 +385,7 @@ You do not install TeX. The glyphs are ordinary shapes, so every animation works
 - `code.lineNumbers` has one submobject for each line, or is undefined without line numbers. `code.background` is the panel.
 - `language` is a language name or a file extension that [bat](https://github.com/sharkdp/bat) knows, for example `typescript` (`ts`), `rust` (`rs`), `python` (`py`), `json` or `bash` (`sh`, `shell`). With no `language`, the code is plain text.
 - `formatterStyle` is `"dark"` (the default: bat's One Half Dark) or `"light"` (One Half Light). The panel colours come from the style.
-- Code that does not parse is not an error: aula colours what it parses. For a language with no grammar, the code is plain text, and `aula check` gives a warning at the line of the `Code` call.
+- Code that does not parse is not an error: aula colours what it parses. A `language` with no grammar is an error at the line of the `Code` call. The message lists the grammars.
 
 ```ts
 const listing = m.Code({
