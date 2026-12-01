@@ -11,18 +11,16 @@ import * as ort from "onnxruntime-web/wasm";
 import wasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import tables from "dizione/phonemizer.gguf?url";
 
-import {
-  speakTinyVoca,
-  TINY_VOCA_FILES,
-  TINY_VOCA_VOICES,
-  type TinyVocaInfer,
-  type TinyVocaParts,
-  type TinyVocaVoice,
-  tinyVocaUrl,
-} from "@beff/aula-narration";
+import type { TinyVocaInfer, TinyVocaParts, TinyVocaVoice } from "@beff/aula-narration";
 import { PHONEMIZER_SHA256, phonemizerOf } from "dizione";
 
 import type { SpeakRequest, WorkerMessage } from "./protocol.ts";
+
+// @beff/aula-narration loads the engine's WebAssembly with a top-level await. A static import
+// would hold this module until it is ready, and the worker would lose the messages that come
+// before its listener: the first speech request. So the listener comes first, and the pipeline
+// loads after it.
+const narration = import("@beff/aula-narration");
 
 const post = (message: WorkerMessage): void => {
   // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
@@ -47,7 +45,8 @@ async function download(url: string, sha256: string): Promise<ArrayBuffer> {
 }
 
 /** The voice of this worker: its name. */
-function voiceOf(name: string): TinyVocaVoice {
+async function voiceOf(name: string): Promise<TinyVocaVoice> {
+  const { TINY_VOCA_VOICES } = await narration;
   const voice = TINY_VOCA_VOICES.find((v) => v === name);
   if (!voice) throw new Error(`no tiny-voca voice ${JSON.stringify(name)}: use ${TINY_VOCA_VOICES.join(" or ")}`);
   return voice;
@@ -66,6 +65,7 @@ const float = (value: number): ort.Tensor => new ort.Tensor("float32", new Float
 
 async function load(): Promise<TinyVocaParts> {
   status("Loading the narrator…");
+  const { TINY_VOCA_FILES, tinyVocaUrl } = await narration;
   const [model, phonemizer] = await Promise.all([
     download(tinyVocaUrl(TINY_VOCA_FILES.model), TINY_VOCA_FILES.model.sha256),
     download(tables, PHONEMIZER_SHA256),
@@ -104,7 +104,8 @@ self.addEventListener("message", (event: MessageEvent<SpeakRequest>) => {
   const { id, text, speed } = event.data;
   queue = queue.then(async () => {
     try {
-      const speech = await speakTinyVoca(await ready, voice, text, speed);
+      const { speakTinyVoca } = await narration;
+      const speech = await speakTinyVoca(await ready, await voice, text, speed);
       self.postMessage({ kind: "speech", id, ...speech } satisfies WorkerMessage, {
         transfer: [speech.samples.buffer],
       });
