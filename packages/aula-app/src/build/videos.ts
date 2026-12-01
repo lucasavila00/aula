@@ -80,12 +80,14 @@ class Build {
   /** True when the viewer watches another video: the build stops after the current cue. */
   halted = false;
   from = 0;
-  doing: { what: "Narrating" | "Drawing"; index: number } | null = null;
+  /** The step of the build: what it does to which chapter, and the cue (from 0, of `of`) that the
+   * narrator speaks. */
+  doing: { what: "Narrating" | "Drawing"; index: number; cue?: { at: number; of: number } } | null = null;
   running = true;
   errors: Diagnostic[] = [];
   /** The player that watches this build, if any. */
   watcher: BuildWatcher | null = null;
-  /** What the narrator does now, when the page must show it: its start, or a slow speech. */
+  /** The narrator's step now (its download, its start, or a slow speech), or "". */
   private readonly narrator: () => string;
 
   constructor(narrator: () => string) {
@@ -152,14 +154,7 @@ class Build {
       if (last && timeline[i - 1]?.complete === true) last[1] = end;
       else ready.push([chapter.start, end]);
     });
-    const narrator = this.narrator();
-    const status = !this.running
-      ? ""
-      : narrator !== ""
-        ? narrator
-        : this.doing
-          ? `${this.doing.what} chapter ${String(this.doing.index + 1)} of ${String(this.files.length)}…`
-          : "Loading the video…";
+    const status = this.running ? this.status() : "";
     return {
       building: this.running,
       timeline,
@@ -169,6 +164,19 @@ class Build {
       errors: this.errors,
       chapters: [...this.files],
     };
+  }
+
+  /** The status line: the build's step, with the narrator's step or the cue inside it
+   * ("Narrating chapter 1 of 9: downloading the narrator, 12 of 29 MB", "Narrating chapter 1 of 9:
+   * cue 3 of 14"). */
+  status(): string {
+    const doing = this.doing;
+    if (!doing) return "Loading the video…";
+    const step = `${doing.what} chapter ${String(doing.index + 1)} of ${String(this.files.length)}`;
+    if (doing.what !== "Narrating") return `${step}…`;
+    const narrator = this.narrator();
+    if (narrator !== "") return `${step}: ${narrator}`;
+    return doing.cue ? `${step}: cue ${String(doing.cue.at + 1)} of ${String(doing.cue.of)}` : `${step}…`;
   }
 
   /** Publishes the files of chapter `index` drawn against `narrated`, spoken by narrator
@@ -284,7 +292,7 @@ export function localVideos(capabilities: BuildCapabilities): {
         if (build.stale || build.halted || build.next() !== index) break;
         const cue = cues[speeches.length];
         if (cue === undefined) break;
-        build.doing = { what: "Narrating", index };
+        build.doing = { what: "Narrating", index, cue: { at: speeches.length, of: cues.length } };
         build.changed();
         speeches.push(await narrateCue(voice, capabilities.store, cue));
         const next = drawn(index, cues, speeches);

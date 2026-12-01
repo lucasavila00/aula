@@ -27,8 +27,9 @@ export interface Narrator {
   speak(text: string, speed: number): Promise<Speech>;
   /** The word times and the length of `text` at `speed`, with no audio. */
   time(text: string, speed: number): Promise<Timing>;
-  /** Calls `changed` with each step that a person sees: while the narrator gets ready (loading
-   * and starting a model), or while a speech is slow; and with "" when there is none. */
+  /** Calls `changed` with each step that a person sees while the narrator gets ready (the
+   * download of a model, with its bytes, and each part of its start), and with "" when there is
+   * none. A step is a short phrase with numbers (steps.ts). */
   onStatus(changed: (status: string) => void): void;
 }
 

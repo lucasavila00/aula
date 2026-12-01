@@ -14,15 +14,27 @@ import { EXAMPLES } from "../examples.ts";
 // The folder is this repository's examples, with the kit, copied into the origin private file
 // system (the folder picker returns it). The page narrates with tiny-voca by default. The test
 // puts one fake in place of both narrator workers (tiny-voca's, and Kokoro's on WebGPU, which it
-// lists because the test gives a fake WebGPU adapter): CI downloads no model. Like the real worker, it posts its steps as statuses (the download, the
-// start, then ready), then answers with silence and even word times, or with a failure.
+// lists because the test gives a fake WebGPU adapter): CI downloads no model. Like the real
+// tiny-voca worker, it posts its steps as statuses (the download, the start, then ready), then
+// answers with silence and even word times, or with a failure.
 declare global {
   interface Window {
     /** The fake narrator of the tests: the word times and the number of silent samples, or the
      * error of a failed speech. */
     fakeNarrator(text: string): Promise<{ words: unknown[]; samples: number } | { error: string }>;
+    /** Called after each step of the fake narrator's start: it waits while the test holds it. */
+    fakeStep(): Promise<void>;
   }
 }
+
+/** The steps of the fake narrator's start, as the tiny-voca worker posts them. */
+const STEPS = [
+  "downloading the narrator, 0 of 29 MB",
+  "downloading the narrator, 12 of 29 MB",
+  "downloading the narrator, 29 of 29 MB",
+  "starting the narrator, 1 of 2: ONNX Runtime and the model",
+  "starting the narrator, 2 of 2: the phonemizer",
+];
 
 test.describe.configure({ mode: "serial" });
 
@@ -43,6 +55,9 @@ const hold = (text: string): void => {
 
 /** While set, the fake narrator holds every text until the test releases it. */
 let gate: { released: Promise<void>; release: () => void } | null = null;
+
+/** While set, the fake narrator waits after the step of its start that it posted last. */
+let step: { released: Promise<void>; release: () => void } | null = null;
 
 /** While set, the fake narrator fails each speech with this error. */
 let failure: string | null = null;
@@ -99,24 +114,30 @@ test.beforeAll(async ({ browser }) => {
     }));
     return { words, samples: Math.round(24_000 * 0.3 * Math.max(1, words.length)) };
   });
-  await page.addInitScript(() => {
+  await page.exposeFunction("fakeStep", async () => {
+    await step?.released;
+  });
+  await page.addInitScript((steps: string[]) => {
     // The narrators' workers (Vite's assets/worker-<hash>.js and
     // assets/tiny-voca-worker-<hash>.js) are a fake that calls `fakeNarrator`; other workers
     // (esbuild's) are real.
     class FakeNarrator extends EventTarget {
-      started = false;
+      started: Promise<void> | null = null;
       post(data: unknown): void {
         this.dispatchEvent(new MessageEvent("message", { data }));
       }
       postMessage({ id, text }: { id: number; text: string }): void {
-        // The steps of the real worker before its first answer.
-        if (!this.started) {
-          this.started = true;
-          for (const step of ["Loading the narrator (100%)…", "Starting the narrator…", ""]) {
+        // The steps of the real worker before its first answer, each one until the test
+        // releases it.
+        this.started ??= (async () => {
+          for (const step of steps) {
             this.post({ kind: "status", text: step });
+            await window.fakeStep();
           }
-        }
-        void window.fakeNarrator(text).then((answer) => {
+          this.post({ kind: "status", text: "" });
+        })();
+        void this.started.then(async () => {
+          const answer = await window.fakeNarrator(text);
           if ("error" in answer) {
             this.post({ kind: "status", text: "" });
             this.post({ kind: "failed", id, error: answer.error });
@@ -127,7 +148,7 @@ test.beforeAll(async ({ browser }) => {
         });
       }
       terminate(): void {
-        this.started = false;
+        this.started = null;
       }
     }
     Object.defineProperty(window, "Worker", {
@@ -143,7 +164,7 @@ test.beforeAll(async ({ browser }) => {
     Object.defineProperty(window, "showDirectoryPicker", {
       value: async () => (await navigator.storage.getDirectory()).getDirectoryHandle("examples"),
     });
-  });
+  }, STEPS);
   await page.goto("/");
   await page.evaluate(async (folderFiles) => {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("examples", { create: true });
@@ -171,12 +192,27 @@ test("the page lists the real videos; one click opens a video's zip, narrates it
   const own = page.getByRole("region", { name: "Your own video" });
   await expect(own.getByRole("button", { name: "Open a folder" })).toBeVisible();
   await expect(own.getByRole("button", { name: "Open a .zip file" })).toBeVisible();
-  // The narrator holds the first speech: the status names the step after the narrator's start.
-  const { promise, resolve } = Promise.withResolvers<void>();
-  gate = { released: promise, release: resolve };
+  // A slow narrator: it waits after each step of its start, and before its first speech. The
+  // status line names each step inside the build's step, then the cue.
+  const held = (): { released: Promise<void>; release: () => void } => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    return { released: promise, release: resolve };
+  };
+  step = held();
+  gate = held();
   await videos().filter({ hasText: VIDEO.title }).click();
   const status = page.locator(".statusbar");
-  await expect(status).toHaveText(/^Narrating chapter 1 of \d+…$/, { timeout: 60_000 });
+  for (const text of STEPS) {
+    const literal = text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    await expect(status).toHaveText(new RegExp(`^Narrating chapter 1 of \\d+: ${literal}$`), { timeout: 60_000 });
+    // The next step: a new hold, then the release of this one.
+    const before = step;
+    step = held();
+    before.release();
+  }
+  step.release();
+  step = null;
+  await expect(status).toHaveText(/^Narrating chapter 1 of \d+: cue 1 of 1$/);
   gate.release();
   gate = null;
   // The opened zip's video is the same entry of the list, highlighted: it shows one time.

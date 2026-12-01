@@ -27,6 +27,8 @@ export interface Platform {
   localStorage: Storage;
   crypto: Crypto;
   addEventListener: Window["addEventListener"];
+  setTimeout(run: () => void, ms: number): number;
+  clearTimeout(id: number): void;
 }
 
 /** The packages that the page provides: the engine and the framework package, the entry chunks
@@ -92,6 +94,14 @@ export function startApp(platform: Platform, build: AppBuild, files: FilesModule
         get: () => platform.localStorage.getItem(CHOICE),
         set: (key) => {
           platform.localStorage.setItem(CHOICE, key);
+        },
+      },
+      {
+        after: (ms, run) => {
+          const id = platform.setTimeout(run, ms);
+          return () => {
+            platform.clearTimeout(id);
+          };
         },
       },
     ),

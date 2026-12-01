@@ -4,13 +4,17 @@
 // WebGPU.
 //
 // It starts when the page asks for the first speech. It downloads the two pinned files from
-// Hugging Face (29 MB), checks their SHA-256, and posts each step as a status.
+// Hugging Face (29 MB), checks their SHA-256, and posts each step (@beff/aula-narration's
+// steps.ts) as a status: the bytes of the download, then each part of the start.
 
 import * as ort from "onnxruntime-web/wasm";
 import wasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 
 import {
+  type DownloadProgress,
+  downloadProgress,
   type ModelFile,
+  startStep,
   speakTinyVoca,
   TINY_VOCA_FILES,
   TINY_VOCA_VOICES,
@@ -36,11 +40,11 @@ const hex = (bytes: ArrayBuffer): string =>
   [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 /** The bytes of `file`, checked against its pinned SHA-256. */
-async function download(file: ModelFile): Promise<ArrayBuffer> {
+async function download(file: ModelFile, progress: DownloadProgress): Promise<ArrayBuffer> {
   const url = tinyVocaUrl(file);
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
-  const bytes = await response.arrayBuffer();
+  const bytes = await progress.read(response, file.bytes);
   const sha256 = hex(await crypto.subtle.digest("SHA-256", bytes));
   if (sha256 !== file.sha256) throw new Error(`${url}: SHA-256 ${sha256}, expected ${file.sha256}`);
   return bytes;
@@ -65,16 +69,18 @@ const ints = (values: readonly number[]): ort.Tensor =>
 const float = (value: number): ort.Tensor => new ort.Tensor("float32", new Float32Array([value]), [1]);
 
 async function load(): Promise<TinyVocaParts> {
-  status("Loading the narrator…");
+  const progress = downloadProgress(status);
   const [model, phonemizer] = await Promise.all([
-    download(TINY_VOCA_FILES.model),
-    download(TINY_VOCA_FILES.phonemizer),
+    download(TINY_VOCA_FILES.model, progress),
+    download(TINY_VOCA_FILES.phonemizer, progress),
   ]);
-  status("Starting the narrator…");
+  // ONNX Runtime downloads and compiles its WebAssembly module with the first session.
+  status(startStep(1, 2, "ONNX Runtime and the model"));
   ort.env.wasm.wasmPaths = { wasm };
   // More threads need a cross-origin isolated page (SharedArrayBuffer).
   ort.env.wasm.numThreads = self.crossOriginIsolated ? 4 : 1;
   const session = await ort.InferenceSession.create(new Uint8Array(model), { executionProviders: ["wasm"] });
+  status(startStep(2, 2, "the phonemizer"));
   const phonemize = await phonemizerOf(phonemizer);
   const infer: TinyVocaInfer = async (ids, stress, voice, speed) => {
     const outputs = await session.run({

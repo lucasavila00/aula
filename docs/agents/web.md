@@ -59,6 +59,15 @@ The **Narrator** part of the sidebar lists the narrators that this browser and t
   - The Pages build: tiny-voca (male), tiny-voca (female), Kokoro in this browser. tiny-voca runs in every browser, with a small download. The male voice comes first, because the model card says that the female voice sounds younger than intended.
 - Click a narrator to choose it. The page keeps the choice in the browser (`localStorage`, key `aula-narrator`). A kept choice that does not run in this browser is not used: the page uses the default.
 - Each narrator shows its state: what it needs before its first speech (the download, or where it runs), the current step while it loads, then "Ready.".
+- The status line under the player shows the step of the build. While the page narrates, it also shows the step of the narrator, or the cue that it speaks:
+
+  | Narrator step | Status line |
+  | --- | --- |
+  | The download, with the bytes from the response body and the total | Narrating chapter 1 of 9: downloading the narrator, 12 of 29 MB |
+  | Each part of the start | Narrating chapter 1 of 9: starting the narrator, 1 of 2: ONNX Runtime and the model |
+  | The speech of a cue | Narrating chapter 1 of 9: cue 3 of 14 |
+
+  tiny-voca starts ONNX Runtime and the model, then the phonemizer. Kokoro in this browser starts the model on the GPU, then eSpeak NG. Kokoro on this computer shows "starting the narrator on this computer" until the first answer of the server. A step that does not change for 30 seconds gets "(longer than usual)". A speech that takes 30 seconds shows "the speech takes longer than usual".
 - When the chosen narrator is not the reference narrator of `aula check` (Kokoro, ONNX Runtime on the CPU, pinned), the page shows one line: "The pacing can differ a little from aula check." The page cannot see the backend of the server, so it shows the line for both narrators.
 - After a new choice, the page narrates the video on show again with the new narrator, from the playback position, after the current cue. The speech of a cue is kept by narrator: the page does not use the speech of another narrator, and it does not narrate a cue again that the chosen narrator spoke before. The other videos are narrated again only when you watch them.
 

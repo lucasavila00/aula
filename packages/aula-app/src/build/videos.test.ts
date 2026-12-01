@@ -82,6 +82,8 @@ function setup(options: { fail?: number; store?: Map<string, Speech> } = {}) {
   const kept = options.store ?? new Map<string, Speech>();
   /** The id of the chosen narrator: a test chooses another. */
   let voice = "fake";
+  /** The listener of the chosen narrator's steps. */
+  let step: (status: string) => void = () => undefined;
   const capabilities = Capabilities.create<NarratorCapability | SpeechStoreCapability | WorkspaceCapability>({
     workspace: { projects: () => Promise.resolve({ _tag: "Right", right: projects }) },
     narrator: {
@@ -101,7 +103,9 @@ function setup(options: { fail?: number; store?: Map<string, Speech> } = {}) {
             };
           },
         }),
-      onStatus: () => undefined,
+      onStatus: (changed) => {
+        step = changed;
+      },
     },
     store: {
       get: (key) => Promise.resolve(kept.get(key) ?? null),
@@ -122,6 +126,10 @@ function setup(options: { fail?: number; store?: Map<string, Speech> } = {}) {
     script,
     kept,
     built,
+    /** The chosen narrator posts its step `status`. */
+    step: (status: string): void => {
+      step(status);
+    },
     /** The person chooses the narrator `id`. */
     choose: (id: string): void => {
       voice = id;
@@ -189,6 +197,27 @@ describe("the app's build", () => {
     const done = state("demo");
     expect(done.building).toBe(false);
     expect(done.ready).toEqual([[0, done.duration]]);
+  });
+
+  test("the status line: the build's step, with the narrator's step or the cue inside it", async () => {
+    const { watch, state, hold, release, step } = setup();
+    hold("Title.");
+    hold("A one.");
+    watch("demo");
+    await settle();
+    expect(state("demo").status).toBe("Narrating chapter 1 of 4: cue 1 of 1");
+    step("downloading the narrator, 12 of 29 MB");
+    expect(state("demo").status).toBe("Narrating chapter 1 of 4: downloading the narrator, 12 of 29 MB");
+    step("starting the narrator, 1 of 2: the model");
+    expect(state("demo").status).toBe("Narrating chapter 1 of 4: starting the narrator, 1 of 2: the model");
+    step("");
+    expect(state("demo").status).toBe("Narrating chapter 1 of 4: cue 1 of 1");
+    release("Title.");
+    await settle();
+    expect(state("demo").status).toBe("Narrating chapter 2 of 4: cue 2 of 3");
+    release("A one.");
+    await settle();
+    expect(state("demo").status).toBe("");
   });
 
   test("a failing chapter ends the build with its diagnostics", async () => {
