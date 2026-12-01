@@ -146,17 +146,18 @@ describe("aula CLI", () => {
     expect(header(project)).toBe("# Démo: Two Columns\n");
   });
 
-  test("subtitles follow the cue speech", () => {
-    const n: Narration = {
+  test("subtitles follow the cue speech of each chapter, one after the other", () => {
+    const title: Narration = {
       sampleRate: 1000,
-      durationSeconds: 3725.25,
-      chapters: [{ firstCue: 0, startFrame: 0, endFrame: 3725250 }],
-      cues: [
-        { text: "Title.", startFrame: 0, speechStartFrame: 0, endFrame: 1500, words: [] },
-        { text: "Lines end.", startFrame: 1500, speechStartFrame: 2000, endFrame: 3725250, words: [] },
-      ],
+      endFrame: 2000,
+      cues: [{ text: "Title.", startFrame: 0, speechStartFrame: 0, endFrame: 1500, words: [] }],
     };
-    expect(subtitles(n)).toBe(
+    const chapter: Narration = {
+      sampleRate: 1000,
+      endFrame: 3723250,
+      cues: [{ text: "Lines end.", startFrame: 0, speechStartFrame: 0, endFrame: 3723250, words: [] }],
+    };
+    expect(subtitles([title, chapter])).toBe(
       "1\n00:00:00,000 --> 00:00:01,500\nTitle.\n\n2\n00:00:02,000 --> 01:02:05,250\nLines end.\n",
     );
   });
@@ -164,12 +165,8 @@ describe("aula CLI", () => {
   test("cues select a frame window of the chapter", () => {
     const n: Narration = {
       sampleRate: 1000,
-      durationSeconds: 6,
-      chapters: [
-        { firstCue: 0, startFrame: 0, endFrame: 1000 },
-        { firstCue: 1, startFrame: 1000, endFrame: 6000 },
-      ],
-      cues: [0, 1000, 2000, 4000].map((s) => ({
+      endFrame: 5000,
+      cues: [0, 1000, 3000].map((s) => ({
         text: "x",
         startFrame: s,
         speechStartFrame: s,
@@ -177,7 +174,7 @@ describe("aula CLI", () => {
         words: [],
       })),
     };
-    expect([cueWindow(n, 1, 1, 75), cueWindow(n, 1, 2, 75)]).toMatchInlineSnapshot(`
+    expect([cueWindow(n, 1, 75), cueWindow(n, 2, 75)]).toMatchInlineSnapshot(`
       [
         [
           15,
@@ -189,7 +186,7 @@ describe("aula CLI", () => {
         ],
       ]
     `);
-    expect(() => cueWindow(n, 1, 3, 75)).toThrowErrorMatchingInlineSnapshot(`[AulaError: Cue 3 is not in 0-2]`);
+    expect(() => cueWindow(n, 3, 75)).toThrowErrorMatchingInlineSnapshot(`[AulaError: Cue 3 is not in 0-2]`);
   });
 
   test(

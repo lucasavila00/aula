@@ -1,18 +1,14 @@
 import { describe, expect, test } from "vitest";
 
-import { joinCues, narrateCues, type NarrationScript, type Speech } from "@beff/aula-narration";
+import type { ScriptCue, Speech } from "@beff/aula-narration";
 
-import { chapterCues, cueKey, joinChapter, narrateCue, type SpeechStore, storedSpeeches } from "./narration.ts";
+import { cueKey, narrateCue, type SpeechStore, storedSpeeches } from "./narration.ts";
 
-const script: NarrationScript = {
-  cues: [
-    { text: "Title.", kind: "title", leadIn: 0.8, pause: 1.7 },
-    { text: "One heading.", kind: "heading", leadIn: 1.4, pause: 1.1 },
-    { text: "Two words.", kind: "paragraph", leadIn: 0, pause: 0.25 },
-    { text: "Three more words.", kind: "paragraph", leadIn: 0, pause: 0 },
-  ],
-};
-
+const cues: ScriptCue[] = [
+  { text: "One heading.", kind: "heading", leadIn: 1.4, pause: 1.1, speed: 0.9 },
+  { text: "Two words.", kind: "paragraph", leadIn: 0, pause: 0.25, speed: 1 },
+  { text: "Three more words.", kind: "paragraph", leadIn: 0, pause: 0, speed: 1 },
+];
 /** Speech of each word as 10 samples at 10 per second. */
 const speak = (text: string, speed: number): Promise<Speech> => {
   const words = [...text.matchAll(/\S+/g)].map((m, i) => ({ text: m[0], char: m.index, start: i, end: i + 0.5 }));
@@ -32,31 +28,6 @@ function memoryStore(): SpeechStore & { kept: Map<string, Speech> } {
 }
 
 describe("narration one cue at a time", () => {
-  const cues = chapterCues(script, 1);
-
-  test("the cues of a chapter", () => {
-    expect(chapterCues(script, 0)).toEqual([script.cues[0]]);
-    expect(cues.map((c) => c.text)).toEqual(["One heading.", "Two words.", "Three more words."]);
-  });
-
-  test("the join of the speech of each cue is the narration of the cues", async () => {
-    const speeches = await Promise.all(cues.map((c) => speak(c.text, c.kind === "paragraph" ? 1 : 0.9)));
-    expect(joinCues(cues, speeches)).toEqual(await narrateCues(speak, cues));
-  });
-
-  test("the join of the first cues is the start of the join of all cues", async () => {
-    const speeches = await Promise.all(cues.map((c) => speak(c.text, 1)));
-    const all = joinChapter(cues, speeches);
-    for (const k of [1, 2]) {
-      const part = joinChapter(cues, speeches.slice(0, k));
-      expect(part.meta.cues).toEqual(all.meta.cues.slice(0, k));
-      expect(part.samples).toEqual(all.samples.slice(0, part.samples.length));
-      // The part ends where the next cue starts: after the pause of its last cue.
-      expect(part.samples.length).toBe(all.meta.cues[k]?.startFrame);
-      expect(part.meta.chapters).toEqual([{ firstCue: 0, startFrame: 0, endFrame: part.samples.length }]);
-    }
-  });
-
   test("a cue's key has its text, speed, voice and model revision, and not its silences", () => {
     const [heading, paragraph] = cues;
     if (!heading || !paragraph) throw new Error("no cues");

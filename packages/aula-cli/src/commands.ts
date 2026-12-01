@@ -108,7 +108,7 @@ interface Drawn {
   window: [number, number] | null;
 }
 
-/** Runs the code of chapter `index` with every check and, with `options`, draws it at
+/** Runs the code of chapter `index` against its `narration` with every check and, with `options`, draws it at
  * `options.fps` into `options.video` (its Lottie file at `options.lottie`). An open move runs as
  * a hold. With `options.cue`, it draws only that paragraph (1 is the first). The callers report
  * the problems that stopped it, and go on. The caller holds the heavy lock around draws. */
@@ -132,11 +132,18 @@ async function drawChapter(
   if (!built.ok) return drawn;
   if (options === null) return drawn;
   const range: [number, number] =
-    options.cue === null ? [0, built.frames] : cueWindow(narration, index, options.cue, built.frames);
+    options.cue === null ? [0, built.frames] : cueWindow(narration, options.cue, built.frames);
   drawn.window = range;
   await capabilities.fs.mkdir(path.dirname(options.video), { recursive: true });
   await capabilities.render.video(options.lottie, options.video, options.fps, range);
   return drawn;
+}
+
+/** The narration of chapter `index`. */
+function narrationAt(narrations: readonly Narration[], index: number): Narration {
+  const narration = narrations[index];
+  if (narration === undefined) throw new Error(`no narration of chapter ${String(index)}`);
+  return narration;
 }
 
 /** One diagnostic as a text, to drop repeats. */
@@ -160,7 +167,8 @@ interface Checked {
   findings: Diagnostic[];
   row: CheckProject;
   texts: ChapterText[];
-  narration: Narration;
+  /** The estimated narration of each chapter (0 is the title card). */
+  narrations: Narration[];
   /** The problems of each chapter that did not load, by chapter index. */
   unloaded: Map<number, Diagnostic[]>;
 }
@@ -191,11 +199,11 @@ async function checkProject(
     return emptyText(project.modules[i] ?? project.file);
   });
   const n = estimate(capabilities, project, all);
-  // The text rules do not apply to the empty text of a chapter that did not load.
-  const empty = new Set([...unloaded.keys()].map((i) => all[i - 1]?.place?.file));
-  const rules = capabilities.engine
-    .check(all, n)
-    .filter((d) => !(d.location?.line === 1 && d.location.col === 0 && empty.has(d.location.file)));
+  // The text rules run on each chapter that loaded.
+  const rules = all.flatMap((text, i) => {
+    const narration = n[i + 1];
+    return unloaded.has(i + 1) || narration === undefined ? [] : capabilities.engine.check(text, narration);
+  });
   const findings = [...warnings, ...(await withSources(capabilities, root, rules))];
   const targets = (only ?? project.names.map((_, i) => i)).filter((i) => !unloaded.has(i));
   const open = openCount(all, targets);
@@ -209,16 +217,18 @@ async function checkProject(
         errors,
         warnings: reported.length - errors,
         open,
-        narrationSeconds: n.durationSeconds,
+        narrationSeconds: n.reduce((sum, c) => sum + c.endFrame / c.sampleRate, 0),
       },
       texts: all,
-      narration: n,
+      narrations: n,
       unloaded,
     };
   };
   if (findings.some(isError)) return result();
   // Each chapter reports its own errors.
-  const drawn = await Promise.all(targets.map((index) => drawChapter(capabilities, root, project, index, n)));
+  const drawn = await Promise.all(
+    targets.map((index) => drawChapter(capabilities, root, project, index, narrationAt(n, index))),
+  );
   // Kit warnings come from both passes: keep one of each.
   const seen = new Set(findings.map(key));
   for (const d of drawn.flatMap((r) => r.findings)) {
@@ -279,7 +289,7 @@ export async function timeline(
   for (const index of indexes) {
     const text = await chapterText(capabilities, root, project, index);
     capabilities.log.out(`\n## ${project.names[index] ?? ""}\nMetaphor: ${text.metaphor}`);
-    for (const line of capabilities.engine.timeline(n, index, text)) capabilities.log.out(line);
+    for (const line of capabilities.engine.timeline(narrationAt(n, index), text)) capabilities.log.out(line);
   }
   return true;
 }
@@ -324,7 +334,7 @@ export async function preview(
     [...checked.unloaded].flatMap(([index, problems]) => (only === null || only.includes(index) ? [] : problems)),
   );
   if (checked.findings.some((d) => isError(d) && !elsewhere.has(d))) return false;
-  const { texts: all, narration: n } = checked;
+  const { texts: all, narrations: n } = checked;
 
   const jobs = targets.map((t) => {
     const base = t.line === null ? t.name : `${t.name}-L${String(t.line)}`;
@@ -345,7 +355,7 @@ export async function preview(
       parallel(jobs, capabilities.env.parallelism, async (job) => {
         const lottie = path.join(work, `${job.base}.json`);
         const options = { fps: PREVIEW_FPS, video: job.video, lottie, cue: job.cue };
-        const drawn = await drawChapter(capabilities, root, project, job.index, n, options);
+        const drawn = await drawChapter(capabilities, root, project, job.index, narrationAt(n, job.index), options);
         if (!drawn.ok) stopped.push(...drawn.findings);
         if (drawn.window) windows.set(job.out, drawn.window);
       }),
@@ -379,7 +389,7 @@ export async function preview(
       const video = path.join(folder, "preview.mp4");
       await assemble(capabilities, {
         work,
-        narration: n,
+        narrations: n,
         audio: null,
         videos: jobs.map((job) => job.video),
         fps: PREVIEW_FPS,
@@ -441,7 +451,7 @@ export async function render(
           const video = videos[index] ?? "";
           const lottie = path.join(work, `${project.names[index] ?? ""}.json`);
           const output = { fps: RENDER_FPS, video, lottie, cue: null };
-          return drawChapter(capabilities, root, project, index, n, output);
+          return drawChapter(capabilities, root, project, index, narrationAt(n, index), output);
         },
         (index, drawn) => {
           done += 1;
@@ -459,7 +469,7 @@ export async function render(
     if (failed) throw new Error(`render ${name}: a chapter failed (see above)`);
 
     capabilities.log.out("== assemble");
-    await assemble(capabilities, { work, narration: n, audio, videos, fps: RENDER_FPS, video: file, subtitles: srt });
+    await assemble(capabilities, { work, narrations: n, audio, videos, fps: RENDER_FPS, video: file, subtitles: srt });
   });
   capabilities.log.out(file);
   capabilities.log.out(srt);

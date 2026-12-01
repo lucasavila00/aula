@@ -55,10 +55,12 @@ One TypeScript pipeline, `@beff/aula-narration` (`packages/aula-narration`), doe
   1. Spaces in Kokoro's phoneme stream separate the spoken words.
   2. Each source word is phonemized alone, to count its spoken words. For example, "2023," gives five spoken words.
   3. The two sequences are walked in order, to give each source word a start and an end.
-- `script.ts`: each cue is spoken alone. Headings use speed 0.9. The body uses speed 1.0. Each cue of the engine's script gives its silences: its lead-in (`lead_in`) and the pause after it (`pause`). The engine's estimate uses the same silences.
+- `script.ts`: each cue of a chapter is spoken alone, at the speed of its script cue. `joinChapter` gives the sample count and the words of each speech to the engine's `chapterNarration`, then copies the samples to the places that it gives.
 - `model.ts`: the pinned model files (`onnx-community/Kokoro-82M-v1.0-ONNX-timestamped`, full precision, the `bf_emma` voice).
 
-The engine's narration script (`narrationScript`) has one cue for the title, then for each chapter one cue for its heading and one cue for each paragraph. Each cue has its `text`, its `kind` (`title`, `heading` or `paragraph`) and the chapter line of its row (`place`).
+The engine's narration script (`narrationScript`) has one list of cues for each chapter: the title card has one cue for the title, and each chapter has one cue for its heading and one cue for each paragraph. Each cue has its `text`, its `kind` (`title`, `heading` or `paragraph`), the chapter line of its row (`place`), its silences (`leadIn` before it and `pause` after it) and its `speed` (0.9 for the title and the headings, 1.0 for a paragraph). The spoken text of the title and of a heading ends with a period. The title card and the chapter cards show the project title and the headings, not the spoken text.
+
+One engine function, `chapterNarration`, puts the cues of a chapter on its timeline: each cue is its lead-in, its speech and its pause, from sample 0. The narrator gives it the sample count and the words of each speech. The estimate (`estimateNarration`) gives it the sample counts of 17.4 characters a second at the speed of each cue.
 
 The model call of the CLI (`packages/aula-cli/src/kokoro.ts`):
 
@@ -67,7 +69,7 @@ The model call of the CLI (`packages/aula-cli/src/kokoro.ts`):
 
 On the example video (6.1 minutes of audio, Apple A18 Pro), MLX takes 65 seconds and the CPU takes 394 seconds. Refer to [#71](https://github.com/lucasavila00/aula/issues/71). The web app's WebGPU narrator runs the same ONNX file in the browser. `aula render` prints the backend.
 
-A narration keeps the cues, the chapters and the word times, in audio samples. It is one WIT record, `narration` (`crates/aula-wasm/wit/engine.wit`). In Rust it is `aula_engine::Narration`, and in TypeScript it is the generated type `Narration` of `@beff/aula/text`. The estimate from the text has no word times:
+A narration is the narration of one chapter: its cues and their word times, in audio samples from the start of the chapter, and the length of its audio (`end-frame`). A video is a list of chapter narrations. A narration with fewer cues than the text of its chapter is a prefix: the chapter is drawn up to the narrated end. It is one WIT record, `narration` (`crates/aula-wasm/wit/engine.wit`). In Rust it is `aula_engine::Narration`, and in TypeScript it is the generated type `Narration` of `@beff/aula/text`. The estimate from the text has no word times:
 
 ```wit
 record narration-word { text: string, %char: u32, start-frame: u32 }
@@ -78,12 +80,10 @@ record narration-cue {
   end-frame: u32,
   words: list<narration-word>,
 }
-record narration-chapter { first-cue: u32, start-frame: u32, end-frame: u32 }
 record narration {
   sample-rate: f64,
-  duration-seconds: f64,
+  end-frame: u32,
   cues: list<narration-cue>,
-  chapters: list<narration-chapter>,
 }
 ```
 
@@ -112,7 +112,7 @@ aula does not define which TypeScript syntax a chapter can use. The CLI runs cha
 
 1. The page finds the project modules of the folder (its `index.ts`, and the `index.ts` of each subfolder) and bundles them, with their kits, with esbuild-wasm (`@beff/aula-bundle`, which `aula bundle` also runs to find the packages of a project zip). It runs the bundle on the engine's WebAssembly component. The page provides `@beff/aula` and `@beff/aula-method` as entry chunks of its build (`assets/aula.js` and `assets/aula-method.js`): the bundle imports them by URL, so it shares the page's engine. A folder, a zip and an example are each a tree of files (`FilesLike`): the folder, or a zip in memory (`packages/aula-app/src/zip.ts`).
 2. The narrator speaks the video one cue at a time, from the engine's narration script. The page keeps the speech of each narrated cue in OPFS (the folder `narrated-cues`), keyed by its text, its speed, the voice and the model revision.
-3. After a cue, the page joins the narrated cues of the chapter (`joinCues` of `@beff/aula-narration`) and draws the chapter against them with `renderChapter(…, { partial: true })`: the runner stops before the first paragraph that is not narrated. The player plays the whole video as one timeline, with the narration audio as the clock, and waits at the narrated end.
+3. After a cue, the page joins the narrated cues of the chapter (`joinChapter` of `@beff/aula-narration`) and draws the chapter against them with `renderChapter`: the runner stops before the first paragraph that is not narrated. The player plays the whole video as one timeline, with the narration audio as the clock, and waits at the narrated end.
 
 Edits: `aula web` watches the folders of the files that the page read, also linked packages such as the kit. When files change, it waits for 0.1 seconds without changes, then sends a `changed` event over server-sent events (`GET /changes`). The Pages build checks the files that it read once a second. The page bundles the projects again and goes over every chapter again, from the playback position. A chapter is replaced only when its narration or its picture differs.
 

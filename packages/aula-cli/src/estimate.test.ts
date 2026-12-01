@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { defineChapter, defineProject, paragraph, readChapter, say, show } from "@beff/aula";
-import { estimateNarration, type Theme } from "@beff/aula/text";
+import { estimateNarration, narrationScript, type Theme } from "@beff/aula/text";
 
 const theme: Theme = {
   background: "#000000",
@@ -35,13 +35,18 @@ test("the estimated narration pauses after each cue as the narration does", () =
   // The estimate is from the text only.
   const { value: text } = readChapter(project, 1);
   if (text === undefined) throw new Error("the chapter did not read");
-  const { cues } = estimateNarration("Banks", [text]);
-  expect(cues.map((c) => `${String(c.startFrame)}-${String(c.endFrame)} ${c.text}`)).toMatchInlineSnapshot(`
+  const chapters = narrationScript("Banks", [text]).map((cues) => estimateNarration(cues).cues);
+  expect(chapters.map((cues) => cues.map((c) => `${String(c.startFrame)}-${String(c.endFrame)} ${c.text}`)))
+    .toMatchInlineSnapshot(`
     [
-      "0-118 Banks.",
-      "288-473 A bank.",
-      "583-686 A bank owns loans.",
-      "711-809 It owes deposits.",
+      [
+        "0-118 Banks.",
+      ],
+      [
+        "0-185 A bank.",
+        "295-398 A bank owns loans.",
+        "423-521 It owes deposits.",
+      ],
     ]
   `);
 });

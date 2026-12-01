@@ -26,10 +26,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { slugOf } from "../aula/src/run.ts";
 import type { Narration } from "../aula/src/text.ts";
 import { loadProjects } from "../aula-app/src/build/workspace.ts";
-import { chapterCues, joinChapter, narrateCue, type SpeechStore } from "../aula-app/src/build/narration.ts";
+import { narrateCue, type SpeechStore } from "../aula-app/src/build/narration.ts";
 import { createKokoro } from "../aula-cli/src/kokoro.ts";
 import { createLocks } from "../aula-cli/src/locks.ts";
-import { chapterRanges, narrateCues, type ScriptCue } from "../aula-narration/src/index.ts";
+import { joinChapter, narrateChapter, type ScriptCue } from "../aula-narration/src/index.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
 const CLI = path.join(root, "packages/aula-cli/src/cli.ts");
@@ -180,7 +180,7 @@ function previewSteps(run: { seconds: number; lines: [string, number][] }): Reco
  * first, outside the timing), with a CPU profile of the renders. Also the script's cues. */
 async function lottieBuild(
   folder: string,
-): Promise<{ chapters: number; steps: Record<string, number>; cpu: Cpu; cues: ScriptCue[] }> {
+): Promise<{ chapters: number; steps: Record<string, number>; cpu: Cpu; script: ScriptCue[][] }> {
   const esbuild = await import("esbuild-wasm");
   const modules = path.join(out, "modules");
   await fs.mkdir(modules, { recursive: true });
@@ -226,10 +226,10 @@ async function lottieBuild(
   const metas: Narration[] = [];
   await heavy(async () => {
     for (let index = 0; index < project.chapters; index++) {
-      const cues = chapterCues(script.right.script, index);
+      const cues = script.right.script[index] ?? [];
       const speeches = [];
       for (const cue of cues) speeches.push(await narrateCue(kokoro, store, cue));
-      metas.push(joinChapter(cues, speeches).meta);
+      metas.push(joinChapter(cues, speeches).narration);
     }
   });
   const session = new Session();
@@ -257,14 +257,13 @@ async function lottieBuild(
       "renderChapter, every chapter": render,
     },
     cpu: cpuOf(profile),
-    cues: script.right.script.cues,
+    script: script.right.script,
   };
 }
 
 /** Chapter 1 of the script: its name, the line of its first paragraph, and its cues. */
-function firstChapter(cues: readonly ScriptCue[]): { name: string; line: number; cues: ScriptCue[] } {
-  const [first, stop] = chapterRanges(cues)[1] ?? [0, cues.length];
-  const chapter = cues.slice(first, stop);
+function firstChapter(script: readonly ScriptCue[][]): { name: string; line: number; cues: ScriptCue[] } {
+  const chapter = script[1] ?? [];
   const place = chapter.find((cue) => cue.kind === "paragraph")?.place ?? "";
   return { name: `01-${slugOf(chapter[0]?.text ?? "")}`, line: Number(place.split(":").at(-1)), cues: chapter };
 }
@@ -277,8 +276,8 @@ async function narrate(cues: ScriptCue[], mlx: boolean): Promise<{ seconds: numb
   return heavy(async () => {
     await kokoro.speak("Warm up.", 1);
     const start = performance.now();
-    const narrated = await narrateCues((text, speed) => kokoro.speak(text, speed), cues);
-    return { seconds: since(start), audioSeconds: narrated.samples.length / narrated.sampleRate };
+    const narrated = await narrateChapter((text, speed) => kokoro.speak(text, speed), cues);
+    return { seconds: since(start), audioSeconds: narrated.samples.length / narrated.narration.sampleRate };
   });
 }
 
@@ -288,7 +287,7 @@ await fs.mkdir(profiles, { recursive: true });
 
 const check = await aula(["check", project]);
 const lottie = await lottieBuild(project);
-const chapter = firstChapter(lottie.cues);
+const chapter = firstChapter(lottie.script);
 const previews: { target: string; seconds: number; steps: Record<string, number>; cpu: Roles }[] = [];
 for (const [what, target] of [
   ["chapter", chapter.name],
