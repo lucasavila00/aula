@@ -255,11 +255,12 @@ export default defineChapter({
         s.play(m.FadeIn(panel, { shift: m.DOWN }), { runTime: 1.0 });
       }),
       say`The command line tool passes in only the call to the model. The web app uses the same pipeline with its own model call.`,
-      show`the model call lines of the code panel are boxed in amber, and a blue box labelled web app slides in below the panel`(
+      show`the model call lines of the code panel are boxed in amber, and a blue box labelled web app slides in beside the panel`(
         (s) => {
           highlight = m.SurroundingRectangle(inferLines, { buff: 0.08 }).setStroke(CODE, { width: 3 });
-          const b = box("web app", HOST, { width: 2.2, height: 0.7 });
-          b.group.moveTo([panel.left() + 1.1, panel.bottom() - 0.6]);
+          const b = box("web app", HOST, { width: 2.2, height: highlight.height });
+          b.group.moveTo([panel.right() + 0.3 + 1.1, 0]);
+          b.group.shift([0, highlight.getCenter()[1] - b.frame.getCenter()[1]]);
           webApp = b.group;
           s.play(m.Create(highlight), { runTime: 0.8 });
           s.play(m.FadeIn(webApp, { shift: m.LEFT }), { runTime: 1.0 });
