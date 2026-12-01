@@ -26,7 +26,7 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
   return { ok, out };
 }
 
-test("check of a chapter by name: the chapter that does not load is an error finding, and the named chapter is checked", async () => {
+test("check of a chapter by name: it prints the findings of that chapter, and only the counts of the chapter that does not load", async () => {
   expect(await checkUnloaded(["01-good"])).toMatchSnapshot();
 });
 

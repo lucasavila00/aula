@@ -30,7 +30,7 @@ Each command reads the project's modules. A result goes to the path that the com
 
 `check` runs the text rules on each chapter that loads. When there is no error, it runs the code of each chapter with all the engine checks, then the paragraph checks of the kit, one time, with what was on screen. It draws no frames and writes no files.
 
-- With chapters, it runs the code of only those chapters. The text rules always run on the whole project.
+- With chapters, it runs the code of only those chapters. The text rules always run on the whole project. It prints only the findings of those chapters, and only their errors change the result. When the other chapters have findings, one line gives their count: `other chapters: N errors, M warnings`.
 - **Sources**: a paragraph check can ask if a path, from the working directory, is a file. The paragraph of `@beff/aula-method` reports each path in its `sources` that is not a file. Run `check` from the folder that the paths start from. Refer to [Kits](./kits.md#check-the-sources).
 - A chapter that does not load is an error finding, with its load error. `check` still checks the other chapters, and the narration estimate counts that chapter as empty.
 - **The clock**: `check` estimates the word times from the text. The pacing rules are approximate, so a finding near a limit can change on the narration. A person sees real pacing problems when they watch.
@@ -44,7 +44,7 @@ The text rules:
 
 Style rules belong to the kit. A kit reports them from a paragraph check or with `s.warn`, and `check` prints them. Refer to [Kits](./kits.md#editorial-rules).
 
-`check` prints the findings, then one line for the project: `<folder name>: N errors, M warnings, T open moves, narration <minutes> min`. The narration length of 4 to 6 minutes is a target, not a rule.
+`check` prints the findings, then one line for the project: `<folder name>: N errors, M warnings, T open moves, narration <minutes> min`. With chapters, N and M count only the findings of those chapters. The narration length of 4 to 6 minutes is a target, not a rule.
 
 ## preview
 
@@ -52,7 +52,7 @@ Style rules belong to the kit. A kit reports them from a paragraph check or with
 
 The pictures are PNG files of the frames of the Lottie file, at the frames that the engine gives. aula needs no video tool.
 
-- A chapter that does not load stops only a preview that draws it.
+- With chapters, it prints only the findings of those chapters, as `check` does. An error in another chapter, also a chapter that does not load, does not stop it.
 - With no chapter, it draws all the chapters of the project.
 - `<chapter>:<line>` draws only the paragraph that holds line `<line>` of the chapter module: the frames from the start of that paragraph to the start of the next one. This is the cheapest picture of one move.
 - It deletes the old contents of each chapter folder that it writes.

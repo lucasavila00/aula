@@ -96,13 +96,14 @@ interface CheckProject {
 /** The findings of `check` on one project, its row, the text of each chapter and the estimated
  * narration. */
 interface Checked {
+  /** The findings of the checked chapters. */
   findings: Diagnostic[];
+  /** The number of errors and warnings of the other chapters, when chapters are named. */
+  others: { errors: number; warnings: number };
   row: CheckProject;
   texts: ChapterText[];
   /** The estimated narration of each chapter (0 is the title card). */
   narrations: Narration[];
-  /** The problems of each chapter that did not load, by chapter index. */
-  unloaded: Map<number, Diagnostic[]>;
 }
 
 /** The narration script takes a text for each chapter: a chapter that did not load counts as
@@ -110,10 +111,12 @@ interface Checked {
 const EMPTY: ChapterText = { heading: "", metaphor: "", paragraphs: [] };
 
 /** `check` on one project: reads every chapter (its text and text problems) and runs the text
- * rules on each chapter that loaded. With no error, it draws chapters `only` (all when null)
- * with no frames, with every engine and kit check, on the estimated narration: the paragraph
- * checks run then, one time. It counts the open moves of chapters `only`. A chapter that does not
- * load is an error finding and is not run. */
+ * rules on each chapter that loaded. With no error in chapters `only` (all when null), it draws
+ * them with no frames, with every engine and kit check, on the estimated narration: the
+ * paragraph checks run then, one time. It counts the open moves of chapters `only`. A chapter
+ * that does not load is an error finding and is not run. The findings and the row are those of
+ * chapters `only`: the other chapters give only their counts, so the check of one chapter does
+ * not report the half-written code of another. */
 function checkProject(
   capabilities: Capabilities<FsCapability>,
   root: string,
@@ -134,7 +137,8 @@ function checkProject(
     if (r.value !== undefined) own.set(i + 1, [...r.diagnostics, ...rules(r.value, narrationAt(n, i + 1))]);
   });
   const targets = (only ?? chapterNames(project).map((_, i) => i)).filter((i) => !unloaded.has(i));
-  if (![...own.values()].flat().some(isError)) {
+  const inScope = (index: number): boolean => only === null || only.includes(index);
+  if (![...own].some(([index, d]) => inScope(index) && d.some(isError))) {
     for (const index of targets) {
       // The draw runs the rows again: its diagnostics take the place of the read's.
       const narration = narrationAt(n, index);
@@ -143,10 +147,14 @@ function checkProject(
       own.set(index, [...run.diagnostics, ...(index === 0 || text === undefined ? [] : rules(text, narration))]);
     }
   }
-  const reported = [...[...unloaded.values()].flat(), ...[...own].toSorted(([a], [b]) => a - b).flatMap(([, d]) => d)];
+  const byChapter = [...unloaded, ...[...own].toSorted(([a], [b]) => a - b)];
+  const reported = byChapter.flatMap(([index, d]) => (inScope(index) ? d : []));
+  const elsewhere = byChapter.flatMap(([index, d]) => (inScope(index) ? [] : d));
   const errors = reported.filter(isError).length;
+  const otherErrors = elsewhere.filter(isError).length;
   return {
     findings: reported,
+    others: { errors: otherErrors, warnings: elsewhere.length - otherErrors },
     row: {
       project: nameOf(project),
       errors,
@@ -156,7 +164,6 @@ function checkProject(
     },
     texts: all,
     narrations: n,
-    unloaded,
   };
 }
 
@@ -164,13 +171,17 @@ function checkProject(
 const rowLine = (r: CheckProject): string =>
   `${r.project}: ${String(r.errors)} errors, ${String(r.warnings)} warnings, ${String(r.open)} open moves, narration ${(r.narrationSeconds / 60).toFixed(1)} min`;
 
-/** Prints the findings and the line of a checked project. */
+/** Prints the findings and the line of a checked project, with one line for the findings of the
+ * other chapters when there are some. */
 async function printChecked(
   capabilities: Capabilities<FsCapability | LogCapability>,
   root: string,
   checked: Checked,
 ): Promise<void> {
   await printDiagnostics(capabilities, root, checked.findings);
+  const { errors, warnings } = checked.others;
+  if (errors + warnings > 0)
+    capabilities.log.out(`other chapters: ${String(errors)} errors, ${String(warnings)} warnings`);
   capabilities.log.out(rowLine(checked.row));
 }
 
@@ -258,11 +269,8 @@ export async function preview(
   const only = given.length === 0 ? null : [...new Set(targets.map((t) => t.index))];
   const checked = checkProject(capabilities, root, project, only);
   await printChecked(capabilities, root, checked);
-  // A chapter that did not load stops only the preview that draws it.
-  const elsewhere = new Set(
-    [...checked.unloaded].flatMap(([index, problems]) => (only === null || only.includes(index) ? [] : problems)),
-  );
-  if (checked.findings.some((d) => isError(d) && !elsewhere.has(d))) return false;
+  // Only an error of the chapters that it draws stops the preview.
+  if (checked.row.errors > 0) return false;
   const { texts: all, narrations: n } = checked;
 
   const jobs = targets.map((t) => {
