@@ -21,6 +21,7 @@ pnpm install
 | `packages/aula-cli-src` | `aula-cli-src` (private): the sources of the `aula` command and their development dependencies. The CLI and its commands, media, the renderer, the locks and the web server (`src/`), the built web app (`web/app/`), the MLX model runner of the narration (`narration/`, a uv project), and the bundle script (`scripts/bundle.ts`). |
 | `packages/aula-cli` | `@beff/aula-cli` (published): only the built bundle of `aula-cli-src` and its files (`dist/`, ignored by Git), the README and the dependencies of the bundle. |
 | `packages/aula-narration` | `@beff/aula-narration` (private, in the CLI bundle): the narration pipeline that the CLI and the web app share, and the types of `POST /speak`. |
+| `packages/dizione` | `dizione` (private): the text front end of the tiny-voca narrator, copied from tiny-voca (Apache-2.0, `NOTICE`), and its typed entry `index.ts`. Lint, format and knip skip its `src/`. |
 | `packages/aula-bundle` | `@beff/aula-bundle` (private, in the CLI bundle): the bundler of projects that `aula bundle` and the web app share. |
 | `packages/aula-app` | The web app, in TypeScript (private): the player, the in-browser build, the narrators and the stylesheet (Tailwind CSS). It has no entry file. See [Web app](./web.md). |
 | `packages/aula-web-node` | The web app's build for `aula web` (private): its entry file and its files module. Vite builds it into `packages/aula-cli-src/web/app/`; `pnpm install` and the CLI's `pnpm build` do this. |
@@ -125,6 +126,14 @@ aula does not define which TypeScript syntax a chapter can use. The CLI runs cha
 Edits: `aula web` watches the folders of the files that the page read, also linked packages such as the kit. When files change, it waits for 0.1 seconds without changes, then sends a `changed` event over server-sent events (`GET /changes`). The Pages build checks the files that it read once a second. The page bundles the projects again and goes over every chapter again, from the playback position. A chapter is replaced only when its narration or its picture differs.
 
 The WebGPU narrator runs Kokoro (ONNX, full precision) in a Web Worker through Transformers.js, with the pipeline of `@beff/aula-narration`.
+
+The tiny-voca narrator (`?narrator=tiny-voca-f2` or `tiny-voca-m2` in the Pages build) is a second narrator with its own pipeline:
+
+- `packages/aula-narration/src/tiny-voca.ts`: the pinned files (`n4ze3m/tiny-voca`, a revision and a SHA-256 for each file), the sentences, one model call for each sentence, and the word times. Each source word is phonemized alone and aligned to the phones of the speech with the fewest edits, because dizione joins short words and changes sounds at word edges in context.
+- `packages/dizione`: the text front end, dizione in plain JavaScript, copied from tiny-voca (Apache-2.0, `NOTICE`). Its data is in the GGUF file `gguf/tiny-voca-js.gguf` of the model repository.
+- `packages/aula-app/src/narrator/tiny-voca-worker.ts`: the worker. ONNX Runtime Web runs the ONNX export on WebAssembly, with one thread, or four in a cross-origin isolated page. The worker checks the SHA-256 of each file.
+
+The model gives the length of each token only with the audio, so its `time` is `speak` without the samples. It makes its own noise, so two runs give a little different audio, but the same word times. `check` does not use it.
 
 The routes of `aula web` (each `GET` route also answers `HEAD`):
 

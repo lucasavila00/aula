@@ -1,0 +1,13 @@
+{
+  "name": "dizione",
+  "private": true,
+  "type": "module",
+  "description": "dizione, the text front end of tiny-voca, in plain JavaScript (copied from n4ze3m/tiny-voca, Apache-2.0; see NOTICE), with a typed door for the tiny-voca narrator of the web app.",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  }
+}

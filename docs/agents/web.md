@@ -50,6 +50,8 @@ Each build has one narrator, Kokoro v1.0 with the `bf_emma` voice:
 - `aula web` uses its own [narration API](#the-narration-api).
 - The Pages build runs Kokoro on WebGPU in the browser. The first use downloads the model (approximately 330 MB) into the browser's cache.
 
+The Pages build has a second narrator, [tiny-voca](https://huggingface.co/n4ze3m/tiny-voca), with the American English voices F2 and M2. Add `?narrator=tiny-voca-f2` or `?narrator=tiny-voca-m2` to the address of the page. It runs on WebAssembly in the browser and needs no WebGPU. The first use downloads 29 MB of model files and 15 MB of ONNX Runtime Web. It is faster than Kokoro, but its voice is less natural. Its audio and its word times differ from the Kokoro clock that `aula check` uses.
+
 ## Project zips
 
 A project zip is the file that [`aula bundle`](./cli.md#bundle) makes: the project folder, with `node_modules/<name>/` for each package that it imports, such as its kit. The page bundles the `index.ts` of a zip in the same way as that of a folder. A zip does not change, so the page does not build it again.

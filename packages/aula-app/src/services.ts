@@ -1,7 +1,7 @@
 // The app's browser services, made from the globals that the entry file passes in (`window`):
-// time, Web Audio, the narrators (a worker for Kokoro on WebGPU, `fetch` for a narration
-// server), esbuild-wasm and Blob-URL modules for the workspace's code, OPFS for narrated
-// cues. `startApp` is the whole app.
+// time, Web Audio, the narrators (a worker for Kokoro on WebGPU, a worker for tiny-voca on
+// WebAssembly, `fetch` for a narration server), esbuild-wasm and Blob-URL modules for the
+// workspace's code, OPFS for narrated cues. `startApp` is the whole app.
 
 import * as esbuild from "esbuild-wasm";
 import esbuildWasm from "esbuild-wasm/esbuild.wasm?url";
@@ -14,6 +14,7 @@ import { loadProjects, type ModulesLike } from "./build/workspace.ts";
 import type { FilesModule } from "./capabilities.ts";
 import { httpNarrator } from "./narrator/http.ts";
 import { workerNarrator } from "./narrator/webgpu.ts";
+import { kokoroId, tinyVocaId, type Narrator as NarratorLike } from "@beff/aula-narration";
 import { webAudio } from "./webaudio.ts";
 
 /** The browser globals the app uses: the entry file passes `window`. */
@@ -59,12 +60,35 @@ async function cueFolder(storage: StorageManager): Promise<FileSystemDirectoryHa
 }
 
 /** The build's one narrator: `aula web`'s own narration API (`POST /speak` on the page's
- * server), or Kokoro on WebGPU in this browser. */
-export type Narrator = "server" | "webgpu";
+ * server), Kokoro on WebGPU in this browser, or tiny-voca (voice F2 or M2) on WebAssembly in
+ * this browser. */
+export type Narrator = "server" | "webgpu" | "tiny-voca-f2" | "tiny-voca-m2";
+
+/** The narrator `narrator` of `platform`. */
+function narratorOf(platform: Platform, narrator: Narrator): NarratorLike {
+  const { Worker } = platform;
+  switch (narrator) {
+    case "server":
+      return httpNarrator((url, init) => platform.fetch(url, init));
+    case "webgpu":
+      return workerNarrator(
+        kokoroId("webgpu"),
+        () => new Worker(new URL("./narrator/worker.ts", import.meta.url), { type: "module" }),
+      );
+    case "tiny-voca-f2":
+    case "tiny-voca-m2": {
+      const voice = narrator === "tiny-voca-f2" ? "F2" : "M2";
+      return workerNarrator(
+        tinyVocaId(voice, "wasm"),
+        () => new Worker(new URL("./narrator/tiny-voca-worker.ts", import.meta.url), { type: "module", name: voice }),
+      );
+    }
+  }
+}
 
 /** Starts the app on `platform`, with the build's narrator and the entry's files module. */
 export function startApp(platform: Platform, narrator: Narrator, files: FilesModule): void {
-  const { Worker, AudioContext } = platform;
+  const { AudioContext } = platform;
   let cues: Promise<FileSystemDirectoryHandle> | null = null;
   const digest = async (text: string): Promise<string> => {
     const hash = await platform.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -74,10 +98,7 @@ export function startApp(platform: Platform, narrator: Narrator, files: FilesMod
     document: platform.document,
     frame: (callback) => platform.requestAnimationFrame(callback),
     audio: webAudio(() => new AudioContext()),
-    narrator:
-      narrator === "server"
-        ? httpNarrator((url, init) => platform.fetch(url, init))
-        : workerNarrator(() => new Worker(new URL("./narrator/worker.ts", import.meta.url), { type: "module" })),
+    narrator: narratorOf(platform, narrator),
     projects: async (workspace) => loadProjects(workspace, modules, await esbuildReady(), PLAYER),
     store: opfsStore(() => (cues ??= cueFolder(platform.navigator.storage)), digest),
     onError: (show) => {
