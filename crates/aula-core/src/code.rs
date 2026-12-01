@@ -204,7 +204,10 @@ pub fn code(lines: &[Vec<(String, Color)>], o: &CodeOptions) -> Mob {
         let glyphs = row.children();
         if i == 0 || i == last {
             let at = glyphs.len() - suffix_glyphs;
-            let space = before.unwrap_or_else(|| glyphs[at].get_center());
+            let space = match at {
+                0 => before.unwrap_or_else(|| glyphs[at].get_center()),
+                _ => glyphs[at - 1].get_center(),
+            };
             row.node_mut().children.truncate(at);
             alignment.push(dot(space, 0.0, WHITE));
             alignment.extend(glyphs[at..].iter().cloned());
