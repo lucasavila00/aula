@@ -408,7 +408,7 @@ test("an edit in the folder: the page builds the changed chapter again", async (
 /** Plays the first example, pauses it, hides the page (the system interrupts the audio), shows
  * it, and clicks play while the audio is still interrupted. When the interruption ends, the
  * clock must run again and the position must move on (#394). */
-async function playAfterTheBackground(mode: FakeAudio["mode"]): Promise<void> {
+const playAfterTheBackground = async (mode: FakeAudio["mode"]): Promise<void> => {
   await page.evaluate((chosen) => {
     window.fakeAudio.mode = chosen;
   }, mode);
@@ -438,7 +438,7 @@ async function playAfterTheBackground(mode: FakeAudio["mode"]): Promise<void> {
   await expect(page.getByRole("alert")).toBeHidden();
   await play.click();
   await expect(main).toHaveAttribute("data-playback", "paused");
-}
+};
 
 test("after a pause and the background, play starts the sound again (resume() pending while interrupted)", async () => {
   await playAfterTheBackground("pending");
