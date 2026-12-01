@@ -11,7 +11,7 @@
 - Every effect (files, time, child processes, the environment) is a DIY capability that the entry point passes in. Only entry files touch `process`, `Date`, `performance` or `globalThis` (`.oxlintrc.json`).
 - Tests use plain fake capabilities. Mocks are forbidden in TypeScript (`.oxlintrc.json`).
 - Beff validates data that aula did not write (JSON files, OPFS, HTTP from other servers). Data that aula writes in the same run is read as its type.
-- Keep inference imports lazy (`packages/aula-cli-src/src/kokoro.ts`, `narration/kokoro_mlx.py`).
+- Keep inference imports lazy (`packages/aula-narration/src/node.ts`, `packages/aula-cli-src/narration/kokoro_mlx.py`).
 - Get process locks only through `packages/aula-cli-src/src/locks.ts`.
 - Hard-wire good defaults. Do not add settings, flags or version fields unless something must vary.
 
