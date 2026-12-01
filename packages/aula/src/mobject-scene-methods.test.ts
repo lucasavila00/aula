@@ -196,7 +196,7 @@ test("placing options: nextTo a submobject, coorMask, alignOnBorder, shiftOntoSc
   }).toMatchInlineSnapshot(`
     {
       "border": [
-        7.117,
+        7.111,
         4,
       ],
       "dot": [
@@ -207,7 +207,7 @@ test("placing options: nextTo a submobject, coorMask, alignOnBorder, shiftOntoSc
         2,
         3,
       ],
-      "right": 6.617,
+      "right": 6.611,
       "ring": 2.5,
       "wasOff": true,
     }

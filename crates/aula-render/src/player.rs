@@ -6,18 +6,38 @@
 
 use velato::model::fixed;
 use velato::{Composition, RenderSink, Renderer};
-use vello_cpu::kurbo::{Affine, BezPath, Shape};
+use vello_cpu::kurbo::{self, Affine, BezPath, Shape, StrokeOpts};
 use vello_cpu::peniko::{BlendMode, Brush, Fill};
 use vello_cpu::{Pixmap, RenderContext, Resources};
 
-/// Curve flattening tolerance, in pixels.
-const TOLERANCE: f64 = 0.1;
+/// How far the straight lines that replace a curve may leave it, in pixels. vello_cpu
+/// flattens at 0.25 px, which moves curved edges by up to a quarter pixel (64 levels of
+/// grey at an edge); Cairo, which draws Manim's frames, flattens at 0.1 px or closer.
+const TOLERANCE: f64 = 0.025;
 
 /// Draws velato's output into a vello_cpu context.
 struct Sink<'a>(&'a mut RenderContext);
 
-fn path(shape: &impl Shape) -> BezPath {
-    shape.to_path(TOLERANCE)
+/// [`TOLERANCE`] in the units that `transform` maps to pixels.
+fn local(transform: Affine) -> f64 {
+    TOLERANCE / transform.determinant().abs().sqrt().max(1e-9)
+}
+
+/// `shape` as straight lines, within [`TOLERANCE`] pixels once `transform` maps it.
+/// vello_cpu then draws the lines as they are.
+fn lines(shape: &impl Shape, transform: Affine) -> BezPath {
+    let tolerance = local(transform);
+    let mut out = BezPath::new();
+    kurbo::flatten(shape.path_elements(tolerance), tolerance, |el| out.push(el));
+    out
+}
+
+/// The outline of `shape` stroked with `stroke`, as straight lines. vello_cpu expands
+/// strokes at its 0.25 px tolerance, so the renderer expands them itself.
+fn outline(shape: &impl Shape, stroke: &fixed::Stroke, transform: Affine) -> BezPath {
+    let tolerance = local(transform);
+    let path = shape.path_elements(tolerance);
+    lines(&kurbo::stroke(path, stroke, &StrokeOpts::default(), tolerance), transform)
 }
 
 impl RenderSink for Sink<'_> {
@@ -29,12 +49,13 @@ impl RenderSink for Sink<'_> {
         shape: &impl Shape,
     ) {
         self.0.set_transform(transform);
-        self.0.push_layer(Some(&path(shape)), Some(blend.into()), Some(alpha), None, None);
+        let clip = lines(shape, transform);
+        self.0.push_layer(Some(&clip), Some(blend.into()), Some(alpha), None, None);
     }
 
     fn push_clip_layer(&mut self, transform: Affine, shape: &impl Shape) {
         self.0.set_transform(transform);
-        self.0.push_clip_layer(&path(shape));
+        self.0.push_clip_layer(&lines(shape, transform));
     }
 
     fn pop_layer(&mut self) {
@@ -52,16 +73,12 @@ impl RenderSink for Sink<'_> {
         let Brush::Solid(color) = brush else { return };
         self.0.set_transform(transform);
         self.0.set_paint(*color);
-        match stroke {
-            Some(stroke) => {
-                self.0.set_stroke(stroke.clone());
-                self.0.stroke_path(&path(shape));
-            }
-            None => {
-                self.0.set_fill_rule(Fill::NonZero);
-                self.0.fill_path(&path(shape));
-            }
-        }
+        self.0.set_fill_rule(Fill::NonZero);
+        let path = match stroke {
+            Some(stroke) => outline(shape, stroke, transform),
+            None => lines(shape, transform),
+        };
+        self.0.fill_path(&path);
     }
 
     fn draw_image(&mut self, _: &velato::model::ImageAsset, _: Affine, _: f64) {}

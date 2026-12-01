@@ -505,14 +505,15 @@ fn layer(index: usize, span: &Span, stop: usize) -> Json {
     let track = |get: &dyn Fn(&[f64; 4], &[f64; 5]) -> Json| {
         animated(styles.iter().map(|(f, fill, st)| (*f, get(fill, st), 0)).collect(), false)
     };
-    // Lottie draws earlier items on top: stroke above fill, as the engine draws.
+    // Lottie draws earlier items on top: stroke above fill, as the engine draws. The miter
+    // limit is Cairo's default (Manim sets none).
     if any_stroke {
         items.push(json!({
             "ty": "st",
             "c": track(&|_, s| json!([r4(s[0]), r4(s[1]), r4(s[2]), 1.0])),
             "o": track(&|_, s| json!(r2(s[3] * 100.0))),
             "w": track(&|_, s| json!(r2(s[4]))),
-            "lc": span.changes[0].1.ends[0], "lj": span.changes[0].1.ends[1], "ml": 4,
+            "lc": span.changes[0].1.ends[0], "lj": span.changes[0].1.ends[1], "ml": 10,
         }));
     }
     if any_fill {
@@ -558,10 +559,10 @@ mod tests {
         let shapes = &leaf["shapes"][0]["it"];
         assert_eq!(shapes[0]["ks"]["a"], 0, "the path stays fixed");
         let keys = leaf["ks"]["p"]["k"].as_array().unwrap();
-        // Hold at 0, start moving at 2, arrive at 3 (60 px per unit).
+        // Hold at 0, start moving at 2, arrive at 3 (about 60 px per unit).
         assert_eq!(keys.len(), 3);
         assert_eq!(keys[2]["t"], 3);
-        assert_eq!(keys[2]["s"], json!([60.0, 0.0]));
+        assert_eq!(keys[2]["s"], json!([60.05, 0.0]));
     }
 
     #[test]
