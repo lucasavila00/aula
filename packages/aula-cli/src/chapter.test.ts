@@ -10,7 +10,6 @@ import { readChapter, renderChapter } from "@beff/aula";
 import type { ChapterText, Narration } from "@beff/aula/text";
 import type { FsCapability } from "./capabilities.ts";
 import { host, loadProject } from "./project.ts";
-import { chapterMeta, chapterNames } from "@beff/aula/run";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = 24_000;
@@ -31,12 +30,7 @@ function narrate(text: ChapterText): Narration {
     return { text: said, startFrame: start, speechStartFrame: start, endFrame: frame, words };
   };
   const cues = [text.heading, ...text.paragraphs.map((p) => p.says.map((s) => s.text).join(" "))].map(cue);
-  return {
-    sampleRate: RATE,
-    durationSeconds: frame / RATE,
-    cues,
-    chapters: [{ firstCue: 0, startFrame: 0, endFrame: frame }],
-  };
+  return { sampleRate: RATE, endFrame: frame, cues };
 }
 
 // The two-columns example chapter runs in Node on the WebAssembly engine, as `aula web` builds it.
@@ -51,7 +45,7 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
   expect(text.value.heading).toBe("A bank in two columns");
   expect(text.value.paragraphs.map((p) => p.says.length)).toEqual([2, 2]);
 
-  const meta = chapterMeta(narrate(text.value), 1, chapterNames(project).length);
+  const meta = narrate(text.value);
   // The fake narrator starts the first paragraph right after the heading, before the heading
   // animation ends, so lint finds the first play late. (Vitest transforms the chapter module:
   // runner.test.ts checks the lines under plain Node.)

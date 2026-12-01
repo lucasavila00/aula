@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 
 import { defineProject, readChapter, renderChapter } from "@beff/aula";
-import { estimateNarration, renderDiagnostic, type Diagnostic } from "@beff/aula/text";
+import { estimateNarration, narrationScript, renderDiagnostic, type Diagnostic } from "@beff/aula/text";
 import type { FsCapability, LogCapability } from "../../capabilities.ts";
 import { host, loadProject } from "../../project.ts";
 import { diagnosticsOf, printDiagnostics } from "../../problems.ts";
@@ -37,7 +37,11 @@ for (const chapter of errors.chapters) {
   const result =
     read.value === undefined
       ? read
-      : renderChapter(alone, 1, { host: h, narration: estimateNarration("Errors", [read.value]), lint: true });
+      : renderChapter(alone, 1, {
+          host: h,
+          narration: estimateNarration(narrationScript("Errors", [read.value])[1] ?? []),
+          lint: true,
+        });
   out.push(await text(result.diagnostics));
 }
 // A project module with a wrong default export names the module.

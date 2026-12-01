@@ -3911,8 +3911,8 @@ export interface Drawing {
   fps: number;
   /** Run every check and draw no frames. */
   lint: boolean;
-  /** Accept a narration of the first cues of the chapter only (`RenderOptions.partial`). */
-  partial: boolean;
+  /** The number of chapters with the title card. */
+  count: number;
 }
 
 /** A drawn chapter: its text, its problems and lint findings, and its Lottie. */
@@ -3951,10 +3951,10 @@ export function drawRows(
     drawing.narration,
     theme,
     slot.number,
+    drawing.count,
     drawing.name,
     drawing.fps,
     drawing.lint,
-    drawing.partial,
     text,
   );
   const scene = new Scene(handle, chapter.place.file, slot.file);
@@ -3970,18 +3970,18 @@ export function drawRows(
   return run;
 }
 
-/** Draws chapter 0: the title card while the title is spoken. */
-export function drawTitle(theme: Theme, drawing: Drawing): ChapterRun {
+/** Draws chapter 0: the card of the project `title` while the title is spoken. */
+export function drawTitle(title: string, theme: Theme, drawing: Drawing): ChapterRun {
   const handle = engine.Chapter.render(
     drawing.narration,
     theme,
     0,
+    drawing.count,
     drawing.name,
     drawing.fps,
     drawing.lint,
-    drawing.partial,
     undefined,
   );
-  handle.titleCard();
+  handle.titleCard(title);
   return finished(handle);
 }

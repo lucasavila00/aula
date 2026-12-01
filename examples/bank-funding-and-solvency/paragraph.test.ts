@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { defineChapter, defineProject, readChapter, renderChapter, say, show, type OpenMove } from "@beff/aula";
-import { estimateNarration } from "@beff/aula/text";
+import { estimateNarration, narrationScript } from "@beff/aula/text";
 
 import { theme } from "example-kit";
 import { paragraph } from "./paragraph.ts";
@@ -20,7 +20,7 @@ function findings(...moves: OpenMove[]): string[] {
   const project = defineProject({ title: "A run", theme, chapters: [chapter] });
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
-  const narration = estimateNarration(project.title, [read.value]);
+  const narration = estimateNarration(narrationScript(project.title, [read.value])[1] ?? []);
   return renderChapter(project, 1, { narration, lint: true }).diagnostics.map((d) => d.message);
 }
 

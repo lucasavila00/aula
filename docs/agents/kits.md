@@ -313,7 +313,7 @@ test("a sheet follows its recap panel", () => {
 });
 ```
 
-To test a full chapter, call `readChapter(project, number)` from `@beff/aula`, as the CLI does. It needs no narration and no files, and it calls no move. It gives `{ ok, diagnostics, value }`: `value` is the chapter's text, and `diagnostics` are its text problems. To draw the chapter and run its paragraph checks, call `renderChapter(project, number, { narration, lint: true })` with a narration, for example `estimateNarration` of `@beff/aula/text`:
+To test a full chapter, call `readChapter(project, number)` from `@beff/aula`, as the CLI does. It needs no narration and no files, and it calls no move. It gives `{ ok, diagnostics, value }`: `value` is the chapter's text, and `diagnostics` are its text problems. To draw the chapter and run its paragraph checks, call `renderChapter(project, number, { narration, lint: true })` with the narration of that chapter, for example its estimate: `estimateNarration(narrationScript(project.title, texts)[number])` of `@beff/aula/text`:
 
 ```ts
 import { expect, test } from "vitest";
