@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 
 import {
-  alignWords,
   finished,
   sentences,
   speakTinyVoca,
@@ -49,17 +48,6 @@ describe("tiny-voca", () => {
     const clause = "a".repeat(300);
     const cut = utterances(phonemize, `${clause}, ${clause}. Then ${"b ".repeat(300)}end.`);
     expect(cut.map((u: TinyVocaPhonemes) => u.ids.length)).toEqual([303, 303, 306, 306]);
-  });
-
-  test("each word gets the phones it aligns to, also when context joins or changes them", () => {
-    // In context, "the" is read "thi" before a vowel, with no space after "from".
-    const spoken = "fromthiedge".split("").map((phoneme, k) => ({ phoneme, start: k / 10, end: (k + 1) / 10 }));
-    expect(alignWords("from the — edge", spoken, phonemize)).toEqual([
-      { text: "from", char: 0, start: 0, end: 0.4 },
-      { text: "the", char: 5, start: 0.4, end: 0.7 },
-      { text: "—", char: 9, start: 0.7, end: 0.7 },
-      { text: "edge", char: 11, start: 0.7, end: 1.1 },
-    ]);
   });
 
   test("speech has no silence before its first word, and each word has its time", async () => {

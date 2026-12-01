@@ -10,14 +10,14 @@
 //    tokens is the pause between two sentences. The silence before the first sentence and after
 //    the last one is cut.
 // 4. The token lengths give each phone a start and an end. Each source word, read alone, is
-//    aligned to these phones (`alignWords`), so each word gets a start and an end.
+//    aligned to these phones (`alignWords` of `align.ts`), so each word gets a start and an end.
 //
 // The model makes its own noise signal, so two runs give a little different audio, but the
 // same token lengths and word times. `check` does not use this narrator: its clock is Kokoro.
 //
 // This module is pure: the narrator passes in the model call and the phonemizer.
 
-import { type PhonemeTime, tokens, type WordTime } from "./align.ts";
+import { alignWords, type PhonemeTime, tokens } from "./align.ts";
 import { type Speech, tokenEdges } from "./kokoro.ts";
 
 /** The Hugging Face repository of the model, and its pinned revision. */
@@ -137,79 +137,6 @@ export function utterances(phonemize: TinyVocaPhonemize, text: string): TinyVoca
 /** True for a symbol that is not speech: a start, end, pad or word-space token, or a mark. */
 const silent = (symbol: string): boolean => /^<(?:pad|bos|eos|sp)>$/.test(symbol) || !/\p{L}|<unk>/u.test(symbol);
 
-/** Each source word of `text` with its start and end, from the time of each phone of the
- * speech (`spoken`, in order). dizione reads a word differently in context: it joins short words
- * ("from the"), and it changes sounds at word edges ("the" before a vowel). So each source word
- * is read alone, and its phones are aligned to the spoken phones with the fewest edits. Each
- * spoken phone then belongs to one source word. A word with no spoken phone (a dash) starts and
- * ends where the word before it ends. */
-export function alignWords(text: string, spoken: readonly PhonemeTime[], phonemize: TinyVocaPhonemize): WordTime[] {
-  const source = tokens(text);
-  const read: string[] = [];
-  const owner: number[] = [];
-  source.forEach((word, index) => {
-    for (const symbol of phonemize(word.text)?.symbols ?? []) {
-      if (silent(symbol)) continue;
-      read.push(symbol);
-      owner.push(index);
-    }
-  });
-  const n = read.length;
-  const m = spoken.length;
-  // cost[i * (m + 1) + j]: the fewest edits from the first i read phones to the first j spoken.
-  const width = m + 1;
-  const cost = new Uint32Array((n + 1) * width);
-  for (let i = 0; i <= n; i++) cost[i * width] = i;
-  for (let j = 0; j <= m; j++) cost[j] = j;
-  for (let i = 1; i <= n; i++) {
-    for (let j = 1; j <= m; j++) {
-      const same = read[i - 1] === spoken[j - 1]?.phoneme ? 0 : 1;
-      cost[i * width + j] = Math.min(
-        (cost[(i - 1) * width + j - 1] ?? 0) + same,
-        (cost[(i - 1) * width + j] ?? 0) + 1,
-        (cost[i * width + j - 1] ?? 0) + 1,
-      );
-    }
-  }
-  // Walk back: each spoken phone gets the word of the read phone it matches, or of the read
-  // phone before the gap that it fills.
-  const word = new Int32Array(m).fill(-1);
-  let i = n;
-  let j = m;
-  while (j > 0) {
-    const here = cost[i * width + j] ?? 0;
-    if (i > 0 && here === (cost[(i - 1) * width + j - 1] ?? 0) + (read[i - 1] === spoken[j - 1]?.phoneme ? 0 : 1)) {
-      word[j - 1] = owner[i - 1] ?? 0;
-      i--;
-      j--;
-    } else if (i > 0 && here === (cost[(i - 1) * width + j] ?? 0) + 1) i--;
-    else {
-      word[j - 1] = owner[Math.max(i - 1, 0)] ?? 0;
-      j--;
-    }
-  }
-  const starts = new Float64Array(source.length).fill(Number.NaN);
-  const ends = new Float64Array(source.length).fill(Number.NaN);
-  spoken.forEach((phone, k) => {
-    const w = word[k] ?? -1;
-    if (w < 0) return;
-    if (Number.isNaN(starts[w] ?? Number.NaN)) starts[w] = phone.start;
-    ends[w] = phone.end;
-  });
-  let last = 0;
-  return source.map((token, w) => {
-    const start = starts[w] ?? Number.NaN;
-    const end = ends[w] ?? Number.NaN;
-    const found = !Number.isNaN(start) && start >= last;
-    const time = { text: token.text, char: token.char, start: ms(found ? start : last), end: ms(found ? end : last) };
-    if (found) last = end;
-    return time;
-  });
-}
-
-/** Rounds to milliseconds. */
-const ms = (seconds: number): number => Math.round(seconds * 1000) / 1000;
-
 /** `audio` scaled down so that no sample is louder than `PEAK`. */
 function limited(audio: Float32Array): Float32Array {
   let loudest = 0;
@@ -259,7 +186,11 @@ export async function speakTinyVoca(
   return {
     samples: limited(samples.slice(0, length)),
     sampleRate: SAMPLE_RATE,
-    words: alignWords(text, timings, parts.phonemize),
+    words: alignWords(
+      text,
+      timings,
+      tokens(text).map((word) => (parts.phonemize(word.text)?.symbols ?? []).filter((symbol) => !silent(symbol))),
+    ),
   };
 }
 
