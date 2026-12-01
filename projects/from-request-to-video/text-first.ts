@@ -4,7 +4,7 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { CODE, ENGINE, ERROR, GREY, INK, engineBox, label, rowColumn, tag, timeLine } = kit.aula;
+const { CODE, ERROR, GREY, INK, engineBox, label, rowColumn, tag, timeLine } = kit.aula;
 
 /** Lines 7 to 15 of examples/first-video-draft/double-the-side.ts: the rows of the draft. */
 const EXCERPT = [
@@ -52,12 +52,47 @@ const LINE_X0 = -5.6;
 const LINE_X1 = 2.8;
 const TICK_X0 = -5.3;
 const TICK_STEP = 0.4;
-/** The ticks of each say tile, in order: twenty words, and the third say is one word long. */
-const WORDS = [4, 5, 1, 5, 5];
+/** The ticks of each say tile, in order: twenty words, and the fourth say is one word long. */
+const WORDS = [4, 5, 5, 1, 5];
+/** The say that is one word long: its tile has one short word line. */
+const SHORT_SAY = 3;
 const TICKS = 20;
 
 /** Where the writer stands while it writes the column. */
 const DESK: m.Point = [-6.2, 0.2];
+
+/** The tags travel above the column, at this height, so that they cross no tile. */
+const TAG_LANE_Y = 2.85;
+
+/** The column passes the engine in single file: the speed of a tile, and the space between two. */
+const SPEED = 6;
+const SPACING = 2.3;
+/** The lanes of the single file: one before the engine box, one after it. */
+const IN_X = COL_TOP[0] + 2.2;
+const OUT_X = COL_TOP[0] + THROUGH - 2.0;
+
+/** The animations that move `t` from `start` along the corners `points` at the speed of the single file. */
+function along(t: m.Mobject, start: m.Point, points: readonly m.Point[]): m.Animation[] {
+  const legs: m.Animation[] = [];
+  let from = start;
+  for (const p of points) {
+    const d = Math.hypot(p[0] - from[0], p[1] - from[1]);
+    if (d > 0.01) legs.push(t.animate({ runTime: d / SPEED, rateFunc: m.linear }).moveTo(p));
+    from = p;
+  }
+  return legs;
+}
+
+/** The length of the path through the corners `points` from `start`. */
+function pathLength(start: m.Point, points: readonly m.Point[]): number {
+  let from = start;
+  let d = 0;
+  for (const p of points) {
+    d += Math.hypot(p[0] - from[0], p[1] - from[1]);
+    from = p;
+  }
+  return d;
+}
 
 /** One tile of the row column with its word lines and its socket. */
 const tileGroup = (t: kit.aula.Tile): m.Mobject =>
@@ -71,6 +106,10 @@ const moveMark = (x: number): m.Mobject =>
     .setStroke(CODE, { width: 0 })
     .setFill(CODE, { opacity: 1 })
     .moveTo([x, LINE_Y - 0.17]);
+
+/** Puts the tag `t` with its left edge at `x`, at the height of the paragraph bar `bar`. */
+const clip = (t: m.Mobject, x: number, bar: m.Mobject | undefined): m.Mobject =>
+  t.moveTo([x + t.width / 2, bar?.getCenter()[1] ?? 0]);
 
 /** A small red finding mark. */
 const findingMark = (): m.Mobject =>
@@ -101,13 +140,16 @@ export default defineChapter({
     const tiles = column.tiles.map(tileGroup);
     m.VGroup(...tiles).scale(COL_SCALE, { aboutPoint: COL_TOP });
     const codeLines = panel.codeLines.submobjects.filter((_, i) => i !== 3);
+    // The say of one word: one short word line.
+    const shortWords = column.tiles.filter((t) => t.kind === "say")[SHORT_SAY]?.words;
+    const [word, rest] = shortWords?.submobjects ?? [];
+    word?.stretch(0.3, 0, { aboutEdge: m.LEFT });
+    if (rest !== undefined) shortWords?.remove(rest);
 
     // Paragraph 2: the tags of the two paragraph bars.
     const bars = column.tiles.filter((t) => t.kind === "paragraph").map((t) => t.body);
     const [bar1, bar2] = bars;
     const tagX = COL_TOP[0] + 1.35;
-    const clip = (t: m.Mobject, x: number, bar: m.Mobject | undefined): m.Mobject =>
-      t.moveTo([x + t.width / 2, bar?.getCenter()[1] ?? 0]);
     const mech1 = clip(tag("mechanism"), tagX, bar1);
     const src1 = clip(tag("sources"), mech1.right() + 0.1, bar1);
     const mech2 = clip(tag("mechanism"), tagX, bar2);
@@ -115,8 +157,14 @@ export default defineChapter({
     /** The writer pushes a tag from its figure to the place where it was built. */
     const pushTag = (t: m.Mobject): m.Animation => {
       const slot = t.getCenter();
-      t.moveTo(m.add(DESK, [0.5, 0]));
-      return m.Succession(m.FadeIn(t, { runTime: 0.2 }), t.animate.moveTo(slot));
+      const start = m.add(DESK, [0.3, 0]);
+      t.moveTo(start);
+      return m.Succession(
+        m.FadeIn(t, { runTime: 0.2 }),
+        t.animate({ runTime: 0.35 }).moveTo([start[0], TAG_LANE_Y]),
+        t.animate({ runTime: 0.45 }).moveTo([slot[0], TAG_LANE_Y]),
+        t.animate({ runTime: 0.3 }).moveTo(slot),
+      );
     };
     /** The second bar in red: a thicker bar over it, so that the colour reads. */
     const redBar = m
@@ -139,8 +187,11 @@ export default defineChapter({
     const tickGroups = sayStarts.map((start, i) => m.VGroup(...ticks.slice(start, start + (WORDS[i] ?? 0))));
     const markAt = sayStarts.map((i) => tickXs[i] ?? 0);
     const marks = markAt.map(moveMark);
-    const close = [marks[2], marks[3]].filter((x): x is m.Mobject => x !== undefined);
-    const gap = label("< 1.2 s", ERROR, 18).moveTo([((markAt[2] ?? 0) + (markAt[3] ?? 0)) / 2, LINE_Y - 0.55]);
+    const close = [marks[SHORT_SAY], marks[SHORT_SAY + 1]].filter((x): x is m.Mobject => x !== undefined);
+    const gap = label("< 1.2 s", ERROR, 18).moveTo([
+      ((markAt[SHORT_SAY] ?? 0) + (markAt[SHORT_SAY + 1] ?? 0)) / 2,
+      LINE_Y - 0.55,
+    ]);
     const rowY = -2.7;
     const emptySocket = m
       .RoundedRectangle({ width: 0.28, height: 0.26, cornerRadius: 0.04 })
@@ -222,6 +273,8 @@ export default defineChapter({
       say`The writer uses the paragraph of the framework, not the one of the core. It names the one mechanism that the viewer must understand, and its sources.`,
       show`the writer pushes two small tags, mechanism and sources, from its figure onto the grey paragraph bar`(
         (s) => {
+          // The tags come on the words "It names the one mechanism".
+          s.wait(4.0);
           s.play(writer.animate.shift([0.3, 0]), m.LaggedStart(pushTag(mech1), pushTag(src1), { lagRatio: 0.5 }), {
             runTime: 1.6,
           });
@@ -253,22 +306,44 @@ export default defineChapter({
       say`Now the agent runs aula check. It runs each chapter on the engine with every check, and draws no frames. An open move only holds the picture.`,
       show`the row column slides into the violet engine box tile by tile, and the empty sockets pass through as they are`(
         (s) => {
-          s.play(...[mech1, src1, mech2, src2].map((t) => m.FadeOut(t)), m.FadeIn(engine.group), { runTime: 0.7 });
+          s.play(...[mech1, src1, mech2, src2].map((t) => m.FadeOut(t, { shift: m.mul(m.UP, 0.4) })), {
+            runTime: 0.6,
+          });
+          s.play(m.FadeIn(engine.group), { runTime: 0.6 });
+          // Single file: each tile goes right to the lane before the box, along it to the line of
+          // the box, through the box, then along the lane after it back to its height.
+          const paths = tiles.map((t) => {
+            const c = t.getCenter();
+            const into: m.Point[] = [
+              [IN_X, c[1]],
+              [IN_X, CORE[1]],
+            ];
+            const out: m.Point[] = [
+              [OUT_X, CORE[1]],
+              [OUT_X, c[1]],
+              [c[0] + THROUGH, c[1]],
+            ];
+            return { t, c, into, out };
+          });
+          const lead = Math.max(...paths.map((p) => pathLength(p.c, p.into))) / SPEED;
           s.play(
-            m.LaggedStart(
-              ...tiles.map((t) => {
-                const out = m.add(t.getCenter(), [THROUGH, 0]);
-                return m.Succession(t.animate.moveTo(CORE), t.animate.moveTo(out));
+            m.AnimationGroup(
+              ...paths.map(({ t, c, into, out }, i) => {
+                const delay = lead + (i * SPACING - pathLength(c, into)) / SPEED;
+                return m.Succession(
+                  ...(delay > 0.01 ? [m.Wait(delay)] : []),
+                  ...along(t, c, into),
+                  ...along(t, [IN_X, CORE[1]], out),
+                );
               }),
-              { lagRatio: 0.18 },
             ),
-            { runTime: 4.2 },
           );
         },
       ),
       say`There is no narration. Check estimates the word times from the text: about seventeen characters a second, with the pauses of the narration.`,
       show`a time line draws under the engine box; the word lines of each teal say tile travel back through the engine and land on the line as grey word ticks, at an even pace`(
         (s) => {
+          s.wait(0.3);
           s.play(m.Create(line), m.FadeIn(pace), { runTime: 0.8 });
           const trips = says.map((t, i) => {
             const words = (t.words ?? t.body).copy();
