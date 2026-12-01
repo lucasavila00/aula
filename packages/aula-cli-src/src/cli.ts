@@ -15,9 +15,9 @@ import type {
   ClockCapability,
   EnvCapability,
   FsCapability,
-  KokoroCapability,
   LocksCapability,
   LogCapability,
+  NarratorCapability,
   RenderCapability,
   SpawnCapability,
   WatchCapability,
@@ -51,17 +51,17 @@ const { USAGE, folderArgs, isHelp, optionsOf, parse, run, webOptions } = await i
 const locks = createLocks(base, path.join(os.homedir(), ".cache/aula/heavy.lock"));
 const render = createRender(base, process.execPath);
 // Kokoro's model files are in ~/.cache/aula/models. MLX on Apple Silicon.
-const kokoro = createKokoro(
+const narrator = createKokoro(
   base,
   fetch,
   path.join(os.homedir(), ".cache/aula/models"),
-  process.platform === "darwin" && process.arch === "arm64",
+  process.platform === "darwin" && process.arch === "arm64" ? "mlx" : "cpu",
 );
 const capabilities = Capabilities.extend(
   base,
-  Capabilities.create<KokoroCapability | LocksCapability | RenderCapability>({
-    kokoro,
+  Capabilities.create<LocksCapability | NarratorCapability | RenderCapability>({
     locks,
+    narrator,
     render,
   }),
 );
