@@ -29,6 +29,10 @@ import { Parsers } from "./parsers.ts";
 import { exists } from "./project.ts";
 import { status } from "./process.ts";
 
+/** One answer of the MLX runner (narration/kokoro_mlx.py): the audio (base64 of 32-bit little-endian
+ * floats) and each token's duration in frames, or a failure. */
+type MlxAnswer = { audio: string; durations: number[] } | { error: string };
+
 /** The part of `fetch` that the download uses. */
 export type Fetch = (url: string, init: { headers: Record<string, string> }) => Promise<Response>;
 
@@ -134,7 +138,7 @@ async function mlxInfer(
         .map((id) => phonemes.get(id) ?? "")
         .join("");
       child.stdin.write(`${JSON.stringify({ phonemes: text, style: Array.from(style), speed })}\n`);
-      const answer = Parsers.MlxAnswer.parse(JSON.parse(await line()));
+      const answer: MlxAnswer = JSON.parse(await line());
       if ("error" in answer) throw new Error(`narration/kokoro_mlx.py: ${answer.error}`);
       const bytes = Buffer.from(answer.audio, "base64");
       const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

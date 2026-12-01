@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // bench.ts imports the web app's build modules, which use browser types.
+  "compilerOptions": {
+    "lib": ["es2024", "dom", "dom.iterable", "dom.asynciterable"],
+    "types": ["node", "wicg-file-system-access"]
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["node_modules"]
+}
