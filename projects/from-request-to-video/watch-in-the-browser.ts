@@ -44,10 +44,11 @@ const TICKS = [-6.33, -5.61, -4.97, -3.98, -3.26, -2.45];
 /** The end of the green audio of the recap time line. */
 const SEG_X1 = -1.54;
 /** The move blocks of the recap time line: the tick each hangs from and its width. Each move
- * fills its say: to the first tick of the next move, or to the end of the audio. */
+ * takes a quarter of its say: of the way to the first tick of the next move, or to the end of
+ * the audio. */
 const MOVES: readonly [number, number][] = [
-  [0, (TICKS[3] ?? 0) - (TICKS[0] ?? 0) - 0.08],
-  [3, SEG_X1 - (TICKS[3] ?? 0)],
+  [0, ((TICKS[3] ?? 0) - (TICKS[0] ?? 0)) / 4],
+  [3, (SEG_X1 - (TICKS[3] ?? 0)) / 4],
 ];
 
 /** A blue browser window: a frame, a title bar with three dots, and a play bar of chapter blocks. */
@@ -298,7 +299,7 @@ export default defineChapter({
         },
       ),
       say`Last, the agent runs aula web and gives the person its address.`,
-      show`a blue browser window opens, with a play bar of five grey chapter blocks``25%`((s) => {
+      show`a blue browser window opens, with a play bar of five grey chapter blocks``100%`((s) => {
         s.play(m.FadeIn(win.frame), m.FadeIn(win.chrome));
         s.play(
           m.FadeIn(webName),
@@ -306,7 +307,7 @@ export default defineChapter({
         );
       }),
       say`The page builds the video itself. It narrates one heading or paragraph at a time, and draws the chapter up to the narrated end, on the same engine.`,
-      show`a playhead starts on the bar; green fills the first block in short steps, one paragraph at a time, just ahead of the playhead``25%`(
+      show`a playhead starts on the bar; green fills the first block in short steps, one paragraph at a time, just ahead of the playhead``55%`(
         (s) => {
           s.play(m.FadeIn(head));
           s.play(fill(0, 0));
@@ -314,7 +315,7 @@ export default defineChapter({
         },
       ),
       say`Playback starts after a few seconds. Where the narration stops, it waits, like a video that buffers.`,
-      show`the playhead catches up with the green edge in the second block and waits there until the next green step fills``25%`(
+      show`the playhead catches up with the green edge in the second block and waits there until the next green step fills``40%`(
         (s) => {
           s.play(runTo(stepLeft(1, 1) - STEP_GAP / 2));
           s.play(m.Wait(1.4));
@@ -323,7 +324,7 @@ export default defineChapter({
         },
       ),
       say`Jump ahead, and that chapter is the next one to narrate.`,
-      show`the playhead jumps to the fourth block, which fills green before the third``25%`((s) => {
+      show`the playhead jumps to the fourth block, which fills green before the third``85%`((s) => {
         s.play(head.animate.moveTo([blockLeft(3), win.barY]));
         s.play(m.Succession(fill(3, 0, 0.35), fill(3, 1, 0.35), fill(3, 2, 0.35)));
         s.play(m.Succession(fill(2, 0, 0.35), fill(2, 1, 0.35), fill(2, 2, 0.35)));
@@ -365,7 +366,7 @@ export default defineChapter({
         },
       ),
       say`Save an edit, and the page builds again and keeps your place. Only a paragraph whose words changed is narrated again.`,
-      show`one step of the third block turns grey and then green again, and a new copy drops into the store beside the old copy, which stays; the playhead and the other steps stay where they are``25%`(
+      show`one step of the third block turns grey and then green again, and a new copy drops into the store beside the old copy, which stays; the playhead and the other steps stay where they are``65%`(
         (s) => {
           const edited = step(2, 1);
           const fresh = stepRect([stepX(2, 1) + stepW * 0.8 + COPY_GAP, STORE_Y], stepW * 0.8, true, COPY_H);
@@ -388,7 +389,7 @@ export default defineChapter({
         ],
       }),
       say`To share the video, aula bundle packs the project folder, with its kit, into one zip file.`,
-      show`the store box leaves; a stack of source pages and a small kit box come from a grey project folder into a small zip box``25%`(
+      show`the store box leaves; a stack of source pages and a small kit box come from a grey project folder into a small zip box``65%`(
         (s) => {
           s.play(m.FadeOut(store, storeName, ...allCopies));
           s.play(m.FadeIn(projectFolder), m.FadeIn(folderName), m.FadeIn(zip), m.FadeIn(zipName));
@@ -403,7 +404,7 @@ export default defineChapter({
         },
       ),
       say`Drop the zip on the aula page on GitHub Pages, and that page narrates and plays it.`,
-      show`the zip box closes and moves into a second browser window, and its play bar fills green from left to right``25%`(
+      show`the zip box closes and moves into a second browser window, and its play bar fills green from left to right``85%`(
         (s) => {
           s.play(...[...pages, kitBox].map((x) => m.FadeOut(x)), m.Transform(zip, zipBox(ZIP_C, true)));
           s.play(
@@ -439,7 +440,7 @@ export default defineChapter({
         },
       ),
       say`The text comes first, and a new reviewer checks it before any code.`,
-      show`a small row column comes in on the right, and a red finding mark travels to it from a reviewer figure and leaves``25%`(
+      show`a small row column comes in on the right, and a red finding mark travels to it from a reviewer figure and leaves``100%`(
         (s) => {
           s.play(m.LaggedStart(...columnParts(column).map((x) => m.FadeIn(x)), { lagRatio: 0.1 }), m.FadeIn(reviewer));
           s.play(m.FadeIn(mark));

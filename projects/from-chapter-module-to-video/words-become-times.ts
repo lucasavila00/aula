@@ -252,7 +252,7 @@ export default defineChapter({
         s.play(m.FadeIn(panel, { shift: m.DOWN }));
       }),
       say`The command line tool passes in only the call to the model. The web app uses the same pipeline with its own model call.`,
-      show`the model call lines of the code panel are boxed in amber, and a blue box labelled web app slides in beside the panel, with its own amber model call, infer, inside``25%`(
+      show`the model call lines of the code panel are boxed in amber, and a blue box labelled web app slides in beside the panel, with its own amber model call, infer, inside``35%`(
         (s) => {
           highlight = m.SurroundingRectangle(inferLines, { buff: 0.1 }).setStroke(CODE, { width: 3 });
           const b = box("web app", HOST, { width: 2.2, height: highlight.height });
@@ -284,7 +284,7 @@ export default defineChapter({
         },
       ),
       say`A long strip is cut into batches of at most five hundred and ten phonemes, at a sentence, a clause or a word.`,
-      show`a cut line splits the strip at a gap between words into two batches of about equal length, both below a cap line marked 510``25%`(
+      show`a cut line splits the strip at a gap between words into two batches of about equal length, both below a cap line marked 510``35%`(
         (s) => {
           cap = m.VGroup(
             m.Line([CAP_X, ROW1 + 0.5], [CAP_X, ROW2 - 0.45]).setStroke(INK, { width: 3 }),
@@ -305,7 +305,7 @@ export default defineChapter({
         sources: [KOKORO, CLI_KOKORO],
       }),
       say`Each batch is one call to the Kokoro model. It gives back the audio, and how long it speaks each phoneme.`,
-      show`each batch passes through a grey model box and comes out as a waveform, each phoneme square stretched to its own width``25%`(
+      show`each batch passes through a grey model box and comes out as a waveform, each phoneme square stretched to its own width``45%`(
         (s) => {
           s.play(
             m.FadeOut(cap),
@@ -321,7 +321,7 @@ export default defineChapter({
         },
       ),
       say`In the command line tool, on Apple Silicon, the call runs on the GPU with MLX. Elsewhere, ONNX Runtime runs it on the CPU.`,
-      show`the model box splits into two lanes, MLX on top and ONNX Runtime below, that both end in the same waveform``25%`(
+      show`the model box splits into two lanes, MLX on top and ONNX Runtime below, that both end in the same waveform``35%`(
         (s) => {
           lower = kokoro.frame.copy();
           s.add(lower);
@@ -343,7 +343,7 @@ export default defineChapter({
         { sources: [ALIGN, DEVELOPMENT] },
       ),
       say`Spaces in the phonemes mark the spoken words. So each word gets a start and an end, with no second speech model.`,
-      show`white ticks drop from the gaps between phoneme groups onto the time line, one tick at the start of each word``25%`(
+      show`white ticks drop from the gaps between phoneme groups onto the time line, one tick at the start of each word``40%`(
         (s) => {
           const lift = 1.15;
           ticks.forEach((t) => t.shift([0, lift]));
@@ -366,7 +366,7 @@ export default defineChapter({
         },
       ),
       say`The web app keeps the audio and the word times of each paragraph in the browser, under a hash of its text.`,
-      show`the audio and the ticks of the spoken paragraph fold into a grey browser folder block with a short hash on it; the other cues stay on the time line``25%`(
+      show`the audio and the ticks of the spoken paragraph fold into a grey browser folder block with a short hash on it; the other cues stay on the time line``35%`(
         (s) => {
           stored = m.VGroup(...wave.words, ...ticks);
           s.play(m.FadeIn(old.group));

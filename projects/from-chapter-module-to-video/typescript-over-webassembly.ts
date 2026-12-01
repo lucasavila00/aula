@@ -136,7 +136,7 @@ export default defineChapter({
         },
       ),
       say`What comes back is a handle to the circle, which stays in the engine.`,
-      show`a small violet handle tag crosses back to the TypeScript box, tied to the circle by a thin line through the wall``25%`(
+      show`a small violet handle tag crosses back to the TypeScript box, tied to the circle by a thin line through the wall``60%`(
         (s) => {
           handle = handleTag("handle");
           const start: m.Point = [circle.getCenter()[0], circle.bottom()];
@@ -170,7 +170,7 @@ export default defineChapter({
         },
       ),
       say`So when the engine refuses a row, its error points at that line of the chapter.`,
-      show`a red arrow comes back from the engine box and lands on the grey tag of the show tile``25%`((s) => {
+      show`a red arrow comes back from the engine box and lands on the grey tag of the show tile``40%`((s) => {
         s.play(showBody.animate.setStroke(ERROR, { width: 2.5 }).setFill(ERROR, { opacity: 0.22 }));
         const y = showTag.getCenter()[1];
         refusal = arrow([showBody.right() + 0.04, y], [showTag.left() - 0.04, y], ERROR);
@@ -181,7 +181,7 @@ export default defineChapter({
         { sources: [HOST_TS, WIT, ENGINE_TS] },
       ),
       say`Some calls go the other way. An updater is a JavaScript function, so it stays on this side, in a table, under a number.`,
-      show`the tiles leave; an amber function block slides into a small numbered table in the TypeScript box, and only its number crosses the wall into the engine box``25%`(
+      show`the tiles leave; an amber function block slides into a small numbered table in the TypeScript box, and only its number crosses the wall into the engine box``35%`(
         (s) => {
           s.play(m.FadeOut(tiles), m.FadeOut(refusal));
           const cx = -2.2;

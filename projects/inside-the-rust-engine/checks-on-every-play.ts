@@ -157,7 +157,7 @@ export default defineChapter({
         s.play(...labels.map((l) => m.FadeIn(l.word)), m.GrowArrow(pointer));
       }),
       say`It measures each text that you can see, and puts a box around it.`,
-      show`a thin grey measuring box appears around each of the three labels``25%`((s) => {
+      show`a thin grey measuring box appears around each of the three labels``50%`((s) => {
         s.play(m.LaggedStart(...labels.map((l) => m.Create(l.box)), { lagRatio: 0.4 }));
       }),
 
@@ -246,7 +246,7 @@ export default defineChapter({
 
       paragraph`each finding points at the chapter line of the call that caused it.`({ sources: [AUDIT, DIAGNOSTIC] }),
       say`Each finding carries the file and line of the call that played it, so it points at your chapter.`,
-      show`a grey file and line tag appears at the left, and a red line runs from the red bar to the tag``25%`((s) => {
+      show`a grey file and line tag appears at the left, and a red line runs from the red bar to the tag``100%`((s) => {
         s.play(m.FadeIn(tag, { shift: m.mul(m.RIGHT, 0.3) }));
         blame = m
           .Polyline([

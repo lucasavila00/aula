@@ -105,7 +105,7 @@ export default defineChapter({
         sources: [RUN, ENGINE, CHAPTERS],
       }),
       say`To read a chapter, aula calls its rows function, and gives each row to the engine, in order.`,
-      show`the row column stands at the left with its plugs; a violet engine box appears at the right; the tiles slide into the engine box one by one, from the top``25%`(
+      show`the row column stands at the left with its plugs; a violet engine box appears at the right; the tiles slide into the engine box one by one, from the top``55%`(
         (s) => {
           s.play(m.FadeIn(m.VGroup(...tiles, ...plugs)));
           s.play(m.FadeIn(engine.group));
@@ -115,7 +115,7 @@ export default defineChapter({
         },
       ),
       say`It never calls a move function.`,
-      show`as each show tile enters the engine box, its amber plug comes off and stays outside, in a small pile at the left of the box``25%`(
+      show`as each show tile enters the engine box, its amber plug comes off and stays outside, in a small pile at the left of the box``45%`(
         (s) => {
           const [show1, para2, say2, show2] = tiles.slice(2);
           const [plug1, plug2] = plugs;

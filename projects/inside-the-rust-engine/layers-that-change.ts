@@ -157,7 +157,7 @@ export default defineChapter({
         },
       ),
       say`Each stretch of frames that a leaf is on screen becomes one shape layer of a Lottie file.`,
-      show`each lane becomes a solid bar from the frame where the leaf appears to the frame where it leaves``25%`(
+      show`each lane becomes a solid bar from the frame where the leaf appears to the frame where it leaves``40%`(
         (s) => {
           s.play(
             ...lines.map((l) => m.FadeOut(l)),
@@ -182,7 +182,7 @@ export default defineChapter({
         },
       ),
       say`Any other change keyframes the path itself.`,
-      show`the box bends into a new outline over several frames; in its lane, an amber path keyframe appears on each frame of the bend``25%`(
+      show`the box bends into a new outline over several frames; in its lane, an amber path keyframe appears on each frame of the bend``35%`(
         (s) => {
           const bent = [6, 7].map((i) => {
             const f = frames[i];

@@ -74,7 +74,7 @@ export default defineChapter({
     const regrid = frameGrid(-6, STEP, 21, Y);
 
     // Paragraph 3: the frames of one say, its two shares, two amber bars, and the clock marker.
-    /** The first word of the say, the end of the first share, the next say (a hold), and the say after it. */
+    /** The first word of the say, the end of the first share, the end of the move (then a hold), and the next say. */
     const START = 3;
     const MID = 8;
     const END = 13;
@@ -98,8 +98,8 @@ export default defineChapter({
     const shares = [share(START, MID), share(MID, END)];
     const startTick = m.Line([x(START), Y], [x(START), 1.05]).setStroke(VALUE, { width: 2.5 });
     const finish = m.Line([x(MID), Y], [x(MID), 1.05]).setStroke(VALUE, { width: 4 });
-    /** The first word of the next say: the end of the move. */
-    const endWord = wordTick(x(END), Y + 0.35, 0.5);
+    /** The end of the move: its share of the say ends here, and the picture holds. */
+    const endWord = m.Line([x(END), Y], [x(END), 1.05]).setStroke(VALUE, { width: 2.5 });
     const nextWord = wordTick(x(NEXT_WORD), Y + 0.35, 0.5);
     /** A short piece of narration above the next word: its tick marks a word start. */
     const nextSpeech = m
@@ -148,7 +148,7 @@ export default defineChapter({
         },
       ),
       say`The engine divides by the sample rate, multiplies by the frames per second, and rounds to the nearest frame.`,
-      show`each white word tick slides down onto its nearest grey frame tick``25%`((s) => {
+      show`each white word tick slides down onto its nearest grey frame tick``50%`((s) => {
         s.play(m.LaggedStart(...words.map((w) => w.mob.animate.moveTo([x(w.tick), Y + 0.2])), { lagRatio: 0.25 }));
       }),
 
@@ -175,13 +175,13 @@ export default defineChapter({
         s.play(...ends.map((e) => m.Create(e)));
       }),
 
-      paragraph`a move gets the whole frames of its say, an equal share for each play; in a play the longest animation fills the share, and a hold draws still frames.`(
+      paragraph`a move gets the whole frames of its share of the say, an equal part for each play; in a play the longest animation fills the part, and a hold draws still frames until the next say.`(
         {
           sources: [CHAPTER],
         },
       ),
-      say`A move gets the frames from the first word of its say to the next say. Each play in it gets an equal share, in whole frames.`,
-      show`the narration strips and the second chapter leave, and the first chapter's grid grows back to full width; an amber tick marks the first word of a say, a white tick the next say, and the frames between them split into two equal amber outlines, one for each play``25%`(
+      say`A move gets the frames of its share of the say, from the first word of the say. Each play in it gets an equal part, in whole frames.`,
+      show`the narration strips and the second chapter leave, and the first chapter's grid grows back to full width; an amber tick marks the first word of a say, a second amber tick the end of the move's share, and the frames between them split into two equal amber outlines, one for each play``25%`(
         (s) => {
           s.play(
             ...[
@@ -203,8 +203,8 @@ export default defineChapter({
           s.play(...shares.map((o) => m.GrowFromEdge(o, m.LEFT)));
         },
       ),
-      say`In a play, the longest animation fills the share. A shorter one keeps its length in proportion and holds its end state, and finish runs for all of them on the last frame.`,
-      show`in the first outline, a short and a long amber bar grow at one speed; the short bar stops and stays full, the long bar fills the share, and a finish tick marks its last frame; then the second play fills the second outline``25%`(
+      say`In a play, the longest animation fills the part. A shorter one keeps its length in proportion and holds its end state, and finish runs for all of them on the last frame.`,
+      show`in the first outline, a short and a long amber bar grow at one speed; the short bar stops and stays full, the long bar fills the part, and a finish tick marks its last frame; then the second play fills the second outline``25%`(
         (s) => {
           // The fills run at one speed: the short bar is full after 2 frames, the long one after 5.
           s.play(
@@ -217,8 +217,8 @@ export default defineChapter({
           s.play(m.GrowFromEdge(secondBar, m.LEFT, { rateFunc: m.linear }));
         },
       ),
-      say`A move with no animation is a hold. The engine draws still frames until the next say.`,
-      show`an amber clock marker on the grid steps from the white tick to the next word tick, under a short green narration piece, one still frame at a time``25%`(
+      say`After the move, the engine draws still frames until the next say. A move with no animation is such a hold.`,
+      show`an amber clock marker on the grid steps from the end tick of the move to the word tick of the next say, under a short green narration piece, one still frame at a time``25%`(
         (s) => {
           s.play(
             ...[shortBar, longBar, secondBar, ...shares, startTick, finish].map((o) => m.FadeOut(o)),

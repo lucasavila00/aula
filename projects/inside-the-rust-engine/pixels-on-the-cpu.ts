@@ -139,7 +139,7 @@ export default defineChapter({
         s.play(m.LaggedStart(...second.rows.map((r) => m.FadeIn(r)), { lagRatio: 0.35 }));
       }),
       say`A test draws one frame of an example video two times, and compares every pixel.`,
-      show`the two grids slide together and overlap exactly; no pixel differs``25%`((s) => {
+      show`the two grids slide together and overlap exactly; no pixel differs``45%`((s) => {
         s.play(m.Uncreate(out2));
         s.play(second.group.animate.shift(m.sub(TOP, LOW)));
         s.play(m.FadeIn(differ, { shift: m.mul(m.UP, 0.15) }));

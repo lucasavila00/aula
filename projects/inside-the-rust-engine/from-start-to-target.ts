@@ -108,7 +108,7 @@ export default defineChapter({
         },
       ),
       say`Begin prepares it. Interpolate runs once for each frame, with the progress from zero to one. Finish sets the end state.`,
-      show`at the right, an amber progress bar appears with a first tick that marks begin, fills from zero to one in steps, one step for each frame, and a final tick marks finish``25%`(
+      show`at the right, an amber progress bar appears with a first tick that marks begin, fills from zero to one in steps, one step for each frame, and a final tick marks finish``45%`(
         (s) => {
           s.play(m.FadeIn(bar.group), m.FadeIn(frameName));
           s.play(m.Create(beginTick), m.FadeIn(beginName));
@@ -137,7 +137,7 @@ export default defineChapter({
         },
       ),
       say`On begin, the morph builds a start state and a target state for every node of the tree, and gives both the same number of points.`,
-      show`each copy gets the same row of small point dots along its outline, and grey lines pair each start dot with its target dot``25%`(
+      show`each copy gets the same row of small point dots along its outline, and grey lines pair each start dot with its target dot``85%`(
         (s) => {
           s.wait();
           s.play(
@@ -176,7 +176,7 @@ export default defineChapter({
         sources: [RATE, ANIM],
       }),
       say`The progress is linear. A rate function bends it.`,
-      show`the progress bar slides up and thins into the x axis of a small graph, linear progress; a straight grey diagonal, and the amber S curve of smooth over it, grow from it``25%`(
+      show`the progress bar slides up and thins into the x axis of a small graph, linear progress; a straight grey diagonal, and the amber S curve of smooth over it, grow from it``100%`(
         (s) => {
           s.play(
             ...[targetName, ...bar.group.submobjects.slice(1)].map((x) => m.FadeOut(x)),

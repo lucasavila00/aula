@@ -185,7 +185,7 @@ export default defineChapter({
         },
       ),
       say`This video follows one video through every step between the request and the browser.`,
-      show`a grey path draws from the agent to the browser window``25%`((s) => {
+      show`a grey path draws from the agent to the browser window``60%`((s) => {
         s.play(m.Create(path));
       }),
 
@@ -193,7 +193,7 @@ export default defineChapter({
         sources: ["docs/humans/set-up.md", "packages/aula-method/SKILL.md"],
       }),
       say`The person tells the agent to install the aula skill.`,
-      show`a small grey document marked skill slides in from the left edge, over the person``25%`((s) => {
+      show`a small grey document marked skill slides in from the left edge, over the person``90%`((s) => {
         // In from the left edge, over the person, to a hold between the request arrow and the arrow back.
         s.add(skill);
         s.play(skill.animate.moveTo([-5.3, ROW + 0.58]));
@@ -234,7 +234,7 @@ export default defineChapter({
         },
       ),
       say`The project, on top, belongs to the person: the sources, a kit of pictures, and its own rules.`,
-      show`the top slab gets the name project, and a stack of source pages and a small kit box appear in it``25%`(
+      show`the top slab gets the name project, and a stack of source pages and a small kit box appear in it``40%`(
         (s) => {
           s.play(m.FadeIn(projectName));
           s.play(m.FadeIn(sources, { shift: m.mul(m.DOWN, 0.3) }), m.FadeIn(kitBox));

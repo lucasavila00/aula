@@ -222,7 +222,7 @@ export default defineChapter({
         },
       ),
       say`The work starts with the writer. It writes each chapter as a list of rows.`,
-      show`a white writer figure comes in at the left, and a code panel slides in with the rows of the first example's draft chapter: two paragraphs, three says and three shows``25%`(
+      show`a white writer figure comes in at the left, and a code panel slides in with the rows of the first example's draft chapter: two paragraphs, three says and three shows``45%`(
         (s) => {
           s.play(m.FadeIn(writer, { shift: m.mul(m.RIGHT, 0.4) }));
           s.play(m.FadeIn(panel, { shift: m.mul(m.LEFT, 0.6) }), m.FadeIn(panelName));
@@ -242,7 +242,7 @@ export default defineChapter({
         },
       ),
       say`A show with no function is an open move. The writer writes no functions yet.`,
-      show`the writer pushes two more say and show tiles in under the column, and each new socket stays empty``25%`(
+      show`the writer pushes two more say and show tiles in under the column, and each new socket stays empty``100%`(
         (s) => {
           s.play(
             writer.animate.shift([0.3, 0]),
@@ -271,7 +271,7 @@ export default defineChapter({
         },
       ),
       say`A paragraph with no mechanism or no sources gets a warning. The check also makes sure that each source is a file.`,
-      show`the writer pushes only a mechanism tag onto the second paragraph bar, and the bar turns red; the writer pushes a sources tag onto it, and once the tag lands the bar turns grey again``25%`(
+      show`the writer pushes only a mechanism tag onto the second paragraph bar, and the bar turns red; the writer pushes a sources tag onto it, and once the tag lands the bar turns grey again``75%`(
         (s) => {
           s.play(writer.animate.shift([0.3, 0]), pushTag(mech2));
           s.play(writer.animate.moveTo(DESK), m.FadeIn(redBar));
@@ -287,13 +287,14 @@ export default defineChapter({
         },
       ),
       say`Now the agent runs aula check. It runs each chapter on the engine with every check, and draws no frames. An open move only holds the picture.`,
-      show`the row column slides into the violet engine box tile by tile, and the empty sockets pass through as they are``25%`(
+      show`the row column slides into the violet engine box tile by tile, and the empty sockets pass through as they are``100%`(
         (s) => {
-          // The tags leave while the engine comes in.
-          s.play(
-            ...[mech1, src1, mech2, src2].map((t) => m.FadeOut(t, { shift: m.mul(m.UP, 0.4) })),
-            m.FadeIn(engine.group),
-          );
+          // One play: the tags leave while the engine comes in (0.6 of its time), then the tiles go.
+          const ENTER = 0.6;
+          const enter = [
+            ...[mech1, src1, mech2, src2].map((t) => m.FadeOut(t, { shift: m.mul(m.UP, 0.4), runTime: ENTER })),
+            m.FadeIn(engine.group, { runTime: ENTER }),
+          ];
           // Single file: each tile goes right to the lane before the box, along it to the line of
           // the box, through the box, then along the lane after it back to its height.
           const paths = tiles.map((t) => {
@@ -311,9 +312,10 @@ export default defineChapter({
           });
           const lead = Math.max(...paths.map((p) => pathLength(p.c, p.into))) / SPEED;
           s.play(
+            ...enter,
             m.AnimationGroup(
               ...paths.map(({ t, c, into, out }, i) => {
-                const delay = lead + (i * SPACING - pathLength(c, into)) / SPEED;
+                const delay = ENTER + lead + (i * SPACING - pathLength(c, into)) / SPEED;
                 return m.Succession(
                   ...(delay > 0.01 ? [m.Wait(delay)] : []),
                   ...along(t, c, into),
@@ -360,7 +362,7 @@ export default defineChapter({
         },
       ),
       say`It edits nothing. It gives its findings to the writer.`,
-      show`a red finding mark travels from the reviewer to one say tile, then on to the writer; the writer pushes a rewritten teal tile into that slot, and the mark leaves``25%`(
+      show`a red finding mark travels from the reviewer to one say tile, then on to the writer; the writer pushes a rewritten teal tile into that slot, and the mark leaves``100%`(
         (s) => {
           if (target === undefined || targetTile === undefined) return;
           const slot = target.body.getCenter();

@@ -167,7 +167,7 @@ export default defineChapter({
         sources: [SERVER, WEB, "packages/aula-web-node/src/files.ts"],
       }),
       say`aula web starts a small server on your computer. The page does the build.`,
-      show`a blue server box appears at the left, and a large blue browser window at the right``25%`((s) => {
+      show`a blue server box appears at the left, and a large blue browser window at the right``40%`((s) => {
         s.play(m.FadeIn(server.group), m.FadeIn(browser.group));
       }),
       say`The server gives the page the files of the folder, tells it when a file changes, and speaks text when the page asks.`,
@@ -184,7 +184,7 @@ export default defineChapter({
         { sources: [BUNDLE, WORKSPACE] },
       ),
       say`In the page, esbuild, built as WebAssembly, bundles the chapter modules from those files.`,
-      show`chapter tiles ride the files arrow into the browser, pass through a small grey esbuild box and merge into one grey bundle block``25%`(
+      show`chapter tiles ride the files arrow into the browser, pass through a small grey esbuild box and merge into one grey bundle block``45%`(
         (s) => {
           // The names of the first paragraph leave; the arrows stay.
           s.play(m.FadeOut(server.name), ...feedNames.map((n) => m.FadeOut(n)));
@@ -213,7 +213,7 @@ export default defineChapter({
         },
       ),
       say`It narrates one paragraph at a time, with the server's voice or with WebGPU, and draws the chapter up to the narrated end.`,
-      show`a time line of six chapter segments appears in the browser; the segments fill green from the left, a little at a time``25%`(
+      show`a time line of six chapter segments appears in the browser; the segments fill green from the left, a little at a time``100%`(
         (s) => {
           s.play(m.Create(line), ...outlines.map((o) => m.FadeIn(o)), m.FadeOut(engine.name));
           segs.slice(0, 4).forEach((g, i) => {
@@ -234,7 +234,7 @@ export default defineChapter({
         { sources: [VIDEOS, WEB] },
       ),
       say`When you save a file, the page builds again and keeps your place.`,
-      show`one chapter tile in the row column changes; its segment on the time line empties and fills again, and the play head stays where it was``25%`(
+      show`one chapter tile in the row column changes; its segment on the time line empties and fills again, and the play head stays where it was``45%`(
         (s) => {
           const seg = segs[1];
           if (changed?.words === undefined || seg === undefined) return;

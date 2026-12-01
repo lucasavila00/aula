@@ -192,7 +192,7 @@ export default defineChapter({
         s.play(m.FadeIn(panel));
       }),
       say`It keeps the fields, and the file and line of its own call, which it reads from the call stack.`,
-      show`a small grey tag with a file name and a line number clips onto the first line of the code panel``25%`(
+      show`a small grey tag with a file name and a line number clips onto the first line of the code panel``45%`(
         (s) => {
           fileLine = tag(`double-the-side.ts:${CALL_LINE}`, 18);
           fileLine.moveTo([firstLine.left() + fileLine.width / 2, panel.top() + fileLine.height / 2 - 0.06]);
@@ -220,7 +220,7 @@ export default defineChapter({
         },
       ),
       say`A say row holds the next words of the narration.`,
-      show`short teal lines fill each say tile, one line for each phrase``25%`((s) => {
+      show`short teal lines fill each say tile, one line for each phrase``50%`((s) => {
         const words = column.tiles.flatMap((t) => (t.words === undefined ? [] : [t.words]));
         s.play(m.LaggedStart(...words.map((w) => m.Create(w)), { lagRatio: 0.3 }));
       }),
