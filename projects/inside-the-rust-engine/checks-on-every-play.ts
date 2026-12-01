@@ -114,7 +114,7 @@ export default defineChapter({
         .RoundedRectangle({ width: 2.6, height: 2.2, cornerRadius: 0.1 })
         .setStroke(GREY, { width: 3 })
         .setFill(GREY, { opacity: 0.15 })
-        .moveTo([4.2, -0.4]),
+        .moveTo([4.2, 0.4]),
     );
     const checkName = label("paragraph check", GREY, 18).nextTo(check, m.UP, { buff: 0.12 });
 
