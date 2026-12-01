@@ -39,7 +39,12 @@ test("shuffle gives the same order in each run of a chapter", () => {
           paragraph(),
           say`Eight squares change their order.`,
           show`the squares shuffle``1s`((s) => {
-            const squares = Array.from({ length: 8 }, (_, i) => m.Square().scale(0.5).shift([i * 1.5 - 5.25, 0]));
+            const squares = Array.from({ length: 8 }, (_, i) =>
+              m
+                .Square()
+                .scale(0.5)
+                .shift([i * 1.5 - 5.25, 0]),
+            );
             const g = m.VGroup(...squares);
             g.shuffle();
             orders.push(g.submobjects.map((x) => squares.indexOf(x)).join(""));
