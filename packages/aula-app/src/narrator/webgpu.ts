@@ -1,8 +1,9 @@
 // A narrator in a Web Worker, so the page keeps playing while it speaks: Kokoro v1.0 on WebGPU
 // (worker.ts) or tiny-voca on WebAssembly (tiny-voca-worker.ts). The entry file makes the
-// worker; the model loads on the first request. The worker posts each of its steps
-// (@beff/aula-narration's steps.ts) as a status. An error of the worker stops the app: the
-// worker's listener throws it to the page's error handler (crash.ts).
+// worker. The narrator starts it when it is made, and the worker loads its model at its start:
+// the download runs while the page loads, not after the first request. The worker posts each of
+// its steps (@beff/aula-narration's steps.ts) as a status. An error of the worker stops the app:
+// the worker's listener throws it to the page's error handler (crash.ts).
 
 import { loadEngine } from "@beff/aula/run";
 import { estimateNarration } from "@beff/aula/text";
@@ -15,21 +16,27 @@ import type { SpeakRequest, WorkerMessage } from "./protocol.ts";
 /** A status listener that ignores the status. */
 const quiet = (): void => undefined;
 
-/** The narrator `id` over the worker that `make` starts. */
+/** The narrator `id` over the worker that `make` starts. It starts the worker now. */
 export function workerNarrator(id: string, make: () => Worker): Narrator {
   let worker: Worker | null = null;
   let changed: (status: string) => void = quiet;
+  /** The current step, for a listener that comes after it. */
+  let step = "";
+  const show = (status: string): void => {
+    step = status;
+    changed(status);
+  };
   let next = 0;
   /** The requests that wait for their speech: each one resolves its promise. */
   const waiting = new Map<number, (speech: Speech) => void>();
   const get = (): Worker => {
     if (worker) return worker;
-    changed("loading the narrator");
+    show("loading the narrator");
     const made = make();
     made.addEventListener("message", (event: MessageEvent<WorkerMessage>) => {
       const message = event.data;
       if (message.kind === "status") {
-        changed(message.text);
+        show(message.text);
         return;
       }
       // An error that no code of the worker handled: it goes up to the page's error handler,
@@ -54,6 +61,7 @@ export function workerNarrator(id: string, make: () => Worker): Narrator {
     worker = made;
     return made;
   };
+  get();
   const speak = (text: string, speed: number): Promise<Speech> =>
     new Promise((resolve) => {
       const request = next++;
@@ -73,6 +81,7 @@ export function workerNarrator(id: string, make: () => Worker): Narrator {
     },
     onStatus: (listener) => {
       changed = listener;
+      listener(step);
     },
   };
 }

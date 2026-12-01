@@ -3,11 +3,11 @@
 // pipeline of @beff/aula-narration. The worker's name is the voice (F2 or M2). It needs no
 // WebGPU.
 //
-// It starts when the page asks for the first speech. It downloads the pinned model from Hugging
-// Face (21 MB) and dizione's phonemizer tables from the site (2.5 MB), and at the same time ONNX
-// Runtime's WebAssembly file from the site (15 MB, about 4 MB with gzip). It posts each step
-// (@beff/aula-narration's steps.ts) as a status: the bytes of the
-// download, then each part of the start.
+// It starts when the page makes the narrator (choice.ts): when the page opens, or at the choice.
+// It downloads the pinned model from Hugging Face (21 MB) and dizione's phonemizer tables from
+// the site (2.5 MB), and at the same time ONNX Runtime's WebAssembly file from the site (15 MB,
+// about 4 MB with gzip). It posts each step (@beff/aula-narration's steps.ts) as a status: the
+// bytes of the download, then each part of the start.
 
 import * as ort from "onnxruntime-web/wasm";
 import wasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";

@@ -15,8 +15,9 @@ import { EXAMPLES } from "../examples.ts";
 // system (the folder picker returns it). The page narrates with tiny-voca by default. The test
 // puts one fake in place of both narrator workers (tiny-voca's, and Kokoro's on WebGPU, which it
 // lists because the test gives a fake WebGPU adapter): CI downloads no model. Like the real
-// tiny-voca worker, it posts its steps as statuses (the download, the start, then ready), then
-// answers with silence and even word times, or with an error that stops the app.
+// tiny-voca worker, it posts its steps as statuses (the download, the start, then ready) from
+// when the page makes it, then answers with silence and even word times, or with an error that
+// stops the app.
 declare global {
   interface Window {
     /** The fake narrator of the tests: the word times and the number of silent samples, or the
@@ -128,20 +129,20 @@ test.beforeAll(async ({ browser }) => {
     // assets/tiny-voca-worker-<hash>.js) are a fake that calls `fakeNarrator`; other workers
     // (esbuild's) are real.
     class FakeNarrator extends EventTarget {
-      started: Promise<void> | null = null;
+      // The steps of the real worker's start, from when the page makes it, each one until the
+      // test releases it.
+      started = (async () => {
+        await Promise.resolve();
+        for (const shown of steps) {
+          this.post({ kind: "status", text: shown });
+          await window.fakeStep();
+        }
+        this.post({ kind: "status", text: "" });
+      })();
       post(data: unknown): void {
         this.dispatchEvent(new MessageEvent("message", { data }));
       }
       postMessage({ id, text }: { id: number; text: string }): void {
-        // The steps of the real worker before its first answer, each one until the test
-        // releases it.
-        this.started ??= (async () => {
-          for (const shown of steps) {
-            this.post({ kind: "status", text: shown });
-            await window.fakeStep();
-          }
-          this.post({ kind: "status", text: "" });
-        })();
         void this.started.then(async () => {
           const answer = await window.fakeNarrator(text);
           if ("error" in answer) {
@@ -153,7 +154,7 @@ test.beforeAll(async ({ browser }) => {
         });
       }
       terminate(): void {
-        this.started = null;
+        // The real worker stops: nothing to stop in the fake.
       }
     }
     Object.defineProperty(window, "Worker", {
@@ -170,6 +171,9 @@ test.beforeAll(async ({ browser }) => {
       value: async () => (await navigator.storage.getDirectory()).getDirectoryHandle("examples"),
     });
   }, STEPS);
+  // The narrator starts to load when the page opens: it waits at its first step until the first
+  // test releases it.
+  step = holding();
   await page.goto("/");
   await page.evaluate(async (folderFiles) => {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("examples", { create: true });
@@ -197,9 +201,14 @@ test("the page lists the real videos; one click opens a video's zip, narrates it
   const own = page.getByRole("region", { name: "Your own video" });
   await expect(own.getByRole("button", { name: "Open a folder" })).toBeVisible();
   await expect(own.getByRole("button", { name: "Open a .zip file" })).toBeVisible();
+  // The default narrator started to load when the page opened, before the click: the setting
+  // shows its first step.
+  const setting = page.getByRole("radiogroup", { name: "Narrator" });
+  await expect(setting.locator("label", { hasText: "tiny-voca (male) in this browser" })).toContainText(
+    "Downloading the narrator, 0 of 29 MB",
+  );
   // A slow narrator: it waits after each step of its start, and before its first speech. The
   // status line names each step inside the build's step, then the cue.
-  step = holding();
   gate = holding();
   await videos().filter({ hasText: VIDEO.title }).click();
   const status = page.locator(".statusbar");
@@ -209,9 +218,9 @@ test("the page lists the real videos; one click opens a video's zip, narrates it
     // The next step: a new hold, then the release of this one.
     const before = step;
     step = holding();
-    before.release();
+    before?.release();
   }
-  step.release();
+  step?.release();
   step = null;
   await expect(status).toHaveText(/^Narrating chapter 1 of \d+: cue 1 of 1$/);
   gate.release();
@@ -344,9 +353,26 @@ test("an error in the narrator worker stops the app with the error screen", asyn
 
 test("an error thrown in a build step stops the app with the error screen and its place", async ({ browser }) => {
   // A page of its own, where the store of narrated cues fails: the build reads the store before
-  // it narrates a cue. So no narrator starts.
+  // it narrates a cue. So the narrator speaks no cue. The narrator starts when the page opens:
+  // here its worker is a fake that does nothing, so that CI downloads no model.
   const other = await browser.newPage();
   await other.addInitScript(() => {
+    class IdleNarrator extends EventTarget {
+      postMessage(): void {
+        // The test asks for no speech.
+      }
+      terminate(): void {
+        // Nothing to stop.
+      }
+    }
+    Object.defineProperty(window, "Worker", {
+      value: new Proxy(Worker, {
+        construct: (real, args: [URL | string, WorkerOptions?]) =>
+          /\/assets\/(?:tiny-voca-)?worker-[^/]*\.js$/.test(String(args[0]))
+            ? new IdleNarrator()
+            : Reflect.construct(real, args),
+      }),
+    });
     Object.defineProperty(crypto.subtle, "digest", {
       value: () => {
         throw new Error("the store failed in a test");
