@@ -104,3 +104,21 @@ jobs:
           key: playwright-chromium-headless-shell-${{ steps.playwright.outputs.version }}
       - run: pnpm exec playwright install --only-shell chromium
       - run: pnpm test:web
+
+  # TEMPORARY (evidence for #327): the predictor's durations of every cue of projects/, and the
+  # cost of the clock. Removed before the merge.
+  evidence:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/aula/models/kokoro-v1.0-timestamped
+          key: kokoro-v1.0-timestamped-dd4401a9add81ac692d20e240d22ec9dda82cc29
+      - run: node packages/aula-cli-src/src/tmp-durations.ts "$RUNNER_TEMP/durations-linux.json"
+      - run: for folder in projects/*/; do /usr/bin/time -f "%e s wall, $folder" pnpm -s aula check "$folder"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: durations-linux
+          path: ${{ runner.temp }}/durations-linux.json
