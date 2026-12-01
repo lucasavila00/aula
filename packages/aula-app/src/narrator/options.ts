@@ -1,10 +1,11 @@
-// The narrators that the page can offer, in the order of preference. The narrator setting
-// (choice.ts) lists the ones that this browser and this build can run, and the first of them is
-// the default.
+// The narrators that the page can offer, in the order of preference of each build. The narrator
+// setting (choice.ts) lists the ones that this browser and this build can run, and the first of
+// them is the default.
 //
-// To add a narrator, add one entry to `NARRATORS`: the setting shows it with no other change.
+// To add a narrator, add one entry to `NARRATORS` and put its key in the order of each build
+// (`ORDER`): the setting shows it with no other change.
 
-import type { Narrator } from "@beff/aula-narration";
+import { kokoroId, type Narrator, TINY_VOCA_VOICES, tinyVocaId } from "@beff/aula-narration";
 
 import { hasWebGPU } from "./gpu.ts";
 import { httpNarrator, type PostJson } from "./http.ts";
@@ -38,23 +39,57 @@ export interface NarratorOption<Env = NarratorEnv> {
   make(env: Env): Narrator;
 }
 
-/** The narrators, best first. */
-export const NARRATORS: readonly NarratorOption[] = [
-  {
-    key: "kokoro-server",
-    label: "Kokoro on this computer",
-    size: "aula web speaks with MLX or the CPU. No download in the browser.",
-    // The page cannot see the server's backend: MLX on Apple Silicon is not the reference.
-    reference: false,
-    available: (env) => Promise.resolve(env.server ? null : "needs aula web"),
-    make: (env) => httpNarrator(env.fetch),
-  },
-  {
-    key: "kokoro-webgpu",
-    label: "Kokoro in this browser",
-    size: "WebGPU. Downloads 330 MB one time.",
-    reference: false,
-    available: async (env) => ((await hasWebGPU(env.navigator)) ? null : "needs WebGPU (Chrome or Edge)"),
-    make: ({ Worker }) => workerNarrator(() => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })),
-  },
-];
+/** The narrators, by key. */
+const NARRATORS: Readonly<Record<string, NarratorOption>> = Object.fromEntries(
+  [
+    {
+      key: "kokoro-server",
+      label: "Kokoro on this computer",
+      size: "aula web speaks with MLX or the CPU. No download in the browser.",
+      // The page cannot see the server's backend: MLX on Apple Silicon is not the reference.
+      reference: false,
+      available: (env: NarratorEnv) => Promise.resolve(env.server ? null : "needs aula web"),
+      make: (env: NarratorEnv) => httpNarrator(env.fetch),
+    },
+    {
+      key: "kokoro-webgpu",
+      label: "Kokoro in this browser",
+      size: "WebGPU. Downloads 330 MB one time.",
+      reference: false,
+      available: async (env: NarratorEnv) =>
+        (await hasWebGPU(env.navigator)) ? null : "needs WebGPU (Chrome or Edge)",
+      make: ({ Worker }: NarratorEnv) =>
+        workerNarrator(
+          kokoroId("webgpu"),
+          () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
+        ),
+    },
+    // tiny-voca runs on WebAssembly, in every browser.
+    ...TINY_VOCA_VOICES.map((voice): NarratorOption => ({
+      key: `tiny-voca-${voice.toLowerCase()}`,
+      label: `tiny-voca ${voice === "F2" ? "(female)" : "(male)"} in this browser`,
+      size: "American English, smaller and faster than Kokoro. Downloads 44 MB one time.",
+      reference: false,
+      available: () => Promise.resolve(null),
+      make: ({ Worker }) =>
+        workerNarrator(
+          tinyVocaId(voice, "wasm"),
+          () => new Worker(new URL("./tiny-voca-worker.ts", import.meta.url), { type: "module", name: voice }),
+        ),
+    })),
+  ].map((option) => [option.key, option]),
+);
+
+/** The keys of the narrators of each build, best first. `aula web` speaks with Kokoro on its
+ * server (MLX or the CPU) by default. The Pages build speaks with tiny-voca by default: it runs in
+ * every browser, with a small download. Its male voice comes first: its model card says that the
+ * female voice sounds younger than intended. */
+const ORDER = {
+  server: ["kokoro-server", "kokoro-webgpu", "tiny-voca-m2", "tiny-voca-f2"],
+  pages: ["tiny-voca-m2", "tiny-voca-f2", "kokoro-webgpu"],
+} as const;
+
+/** The narrators of the build, best first: `server` is true in the build of `aula web`. */
+export function narratorsOf(server: boolean): readonly NarratorOption[] {
+  return ORDER[server ? "server" : "pages"].flatMap((key) => NARRATORS[key] ?? []);
+}

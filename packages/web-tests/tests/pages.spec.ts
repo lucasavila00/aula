@@ -12,9 +12,9 @@ import { EXAMPLES } from "../examples.ts";
 // plays it. A zip opens also with the file button and from a link (`?src=`, after one click).
 // Then the viewer opens a folder of projects and the page builds and plays its videos by itself.
 // The folder is this repository's examples, with the kit, copied into the origin private file
-// system (the folder picker returns it). CI has no WebGPU: the test gives a fake WebGPU adapter, so
-// the page lists Kokoro on WebGPU, and puts a fake in place of the
-// narrator's worker. Like the real worker, it posts its steps as statuses (the download, the
+// system (the folder picker returns it). The page narrates with tiny-voca by default. The test
+// puts one fake in place of both narrator workers (tiny-voca's, and Kokoro's on WebGPU, which it
+// lists because the test gives a fake WebGPU adapter): CI downloads no model. Like the real worker, it posts its steps as statuses (the download, the
 // start, then ready), then answers with silence and even word times, or with a failure.
 declare global {
   interface Window {
@@ -100,8 +100,9 @@ test.beforeAll(async ({ browser }) => {
     return { words, samples: Math.round(24_000 * 0.3 * Math.max(1, words.length)) };
   });
   await page.addInitScript(() => {
-    // The narrator's worker (Vite's assets/worker-<hash>.js) is a fake that calls
-    // `fakeNarrator`; other workers (esbuild's) are real.
+    // The narrators' workers (Vite's assets/worker-<hash>.js and
+    // assets/tiny-voca-worker-<hash>.js) are a fake that calls `fakeNarrator`; other workers
+    // (esbuild's) are real.
     class FakeNarrator extends EventTarget {
       started = false;
       post(data: unknown): void {
@@ -132,7 +133,9 @@ test.beforeAll(async ({ browser }) => {
     Object.defineProperty(window, "Worker", {
       value: new Proxy(Worker, {
         construct: (real, args: [URL | string, WorkerOptions?]) =>
-          /\/assets\/worker-[^/]*\.js$/.test(String(args[0])) ? new FakeNarrator() : Reflect.construct(real, args),
+          /\/assets\/(?:tiny-voca-)?worker-[^/]*\.js$/.test(String(args[0]))
+            ? new FakeNarrator()
+            : Reflect.construct(real, args),
       }),
     });
     // A WebGPU adapter, so the page lists Kokoro on WebGPU (the fake worker above).
@@ -187,12 +190,14 @@ test("the page lists the real videos; one click opens a video's zip, narrates it
   expect(spoken).not.toEqual([]);
 });
 
-test("the narrator setting lists only Kokoro in this browser, ready after its first speech", async () => {
+test("the narrator setting: tiny-voca (male) by default, ready after its first speech, then the others", async () => {
   const setting = page.getByRole("radiogroup", { name: "Narrator" });
-  await expect(setting.getByRole("radio")).toHaveCount(1);
-  const webgpu = setting.getByRole("radio", { name: /^Kokoro in this browser/ });
-  await expect(webgpu).toBeChecked();
-  await expect(setting.locator("label", { hasText: "Kokoro in this browser" })).toContainText("Ready.");
+  await expect(setting.getByRole("radio")).toHaveCount(3);
+  await expect(setting.getByRole("radio", { name: /^tiny-voca \(female\) in this browser/ })).toBeVisible();
+  await expect(setting.getByRole("radio", { name: /^Kokoro in this browser/ })).toBeVisible();
+  const male = setting.getByRole("radio", { name: /^tiny-voca \(male\) in this browser/ });
+  await expect(male).toBeChecked();
+  await expect(setting.locator("label", { hasText: "tiny-voca (male) in this browser" })).toContainText("Ready.");
   await expect(page.locator("nav .narrator .note")).toHaveText("The pacing can differ a little from aula check.");
 });
 
