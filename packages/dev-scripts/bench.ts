@@ -24,12 +24,16 @@ import readline from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { slugOf } from "../aula/src/run.ts";
-import type { Narration } from "../aula/src/text.ts";
+import { type Diagnostic, type Narration, renderDiagnostic } from "../aula/src/text.ts";
 import { loadProjects } from "../aula-app/src/build/workspace.ts";
 import { chapterCues, joinChapter, narrateCue, type SpeechStore } from "../aula-app/src/build/narration.ts";
 import { createKokoro } from "../aula-cli/src/kokoro.ts";
 import { createLocks } from "../aula-cli/src/locks.ts";
 import { chapterRanges, narrateCues, type ScriptCue } from "../aula-narration/src/index.ts";
+
+/** The error of diagnostics of the project's code: their text. */
+const failure = (diagnostics: readonly Diagnostic[]): Error =>
+  new Error(diagnostics.map((d) => renderDiagnostic(d)).join("\n"));
 
 const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
 const CLI = path.join(root, "packages/aula-cli/src/cli.ts");
@@ -210,13 +214,13 @@ async function lottieBuild(
   log.out("\n== Lottie build of the watch path");
   let start = performance.now();
   const loaded = await loadProjects(files, loader, esbuild, player);
-  if (loaded._tag === "Left") throw new Error(loaded.left);
+  if (loaded._tag === "Left") throw failure(loaded.left);
   const load = since(start);
   const [project] = loaded.right;
   if (project === undefined) throw new Error(`${folder} has no index.ts`);
   start = performance.now();
   const script = project.script();
-  if (script._tag === "Left") throw new Error(script.left);
+  if (script._tag === "Left") throw failure(script.left);
   const read = since(start);
   log.out("\n== Narration of every chapter, as the app narrates it (not timed)");
   const kokoro = createKokoro(effects, fetch, models, appleSilicon);
@@ -240,7 +244,7 @@ async function lottieBuild(
     const meta = metas[index];
     if (meta === undefined) throw new Error(`chapter ${String(index)} has no narration`);
     const drawn = project.render(index, meta);
-    if (drawn._tag === "Left") throw new Error(drawn.left);
+    if (drawn._tag === "Left") throw failure(drawn.left);
     log.out(`[${String(index + 1)}/${String(project.chapters)}] built: ${since(start).toFixed(1)} s`);
   }
   const render = since(start);
