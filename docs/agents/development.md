@@ -105,12 +105,14 @@ The fonts are in `crates/aula-core/fonts/`: Nunito Sans for `Text` and JetBrains
 
 ## The web app
 
-The app is `packages/aula-app`, in TypeScript: the player, the in-browser build, the narrators, the capability interfaces and one Tailwind CSS stylesheet. It has no entry file and does not touch the browser's globals: `startApp(window, narrator, files)` takes them from the entry file. Each build is a package with only its entry file and its platform modules. The two differ only in their files module and their narrator:
+The app is `packages/aula-app`, in TypeScript: the player, the in-browser build, the narrators, the capability interfaces and one Tailwind CSS stylesheet. It has no entry file and does not touch the browser's globals: `startApp(window, { server }, files)` takes them from the entry file. Each build is a package with only its entry file and its platform modules. The two differ only in their files module and in `server`, which is true when the page's server has the narration API:
 
-| Package | Files module | Narrator | Output |
+| Package | Files module | `server` | Output |
 | --- | --- | --- | --- |
-| `packages/aula-web-node` | `aula web`'s routes (`src/files.ts`) | the server's narration API | `packages/aula-cli-src/web/app/`, which the CLI package ships |
-| `packages/aula-web-pages` | the zips of the real videos of `projects/` (`src/videos.ts`, made by `bundle-videos.ts`), a zip from `?src=`, and a folder that you open, with its button (`src/files.ts`) | WebGPU | `packages/aula-web-pages/dist/` |
+| `packages/aula-web-node` | `aula web`'s routes (`src/files.ts`) | true | `packages/aula-cli-src/web/app/`, which the CLI package ships |
+| `packages/aula-web-pages` | the zips of the real videos of `projects/` (`src/videos.ts`, made by `bundle-videos.ts`), a zip from `?src=`, and a folder that you open, with its button (`src/files.ts`) | false | `packages/aula-web-pages/dist/` |
+
+The narrator setting (`src/narrator/choice.ts`) lists the narrators of `NARRATORS` (`src/narrator/options.ts`) that run in the page, and keeps the person's choice in `localStorage`. The build reads the chosen narrator at the start of each pass, and a new choice refreshes the build, as an edit does. Refer to [Web app](./web.md#the-narrator).
 
 To build the Pages build: `pnpm --filter aula-web-pages build`.
 
@@ -127,7 +129,7 @@ Edits: `aula web` watches the folders of the files that the page read, also link
 
 The WebGPU narrator runs Kokoro (ONNX, full precision) in a Web Worker through Transformers.js, with the pipeline of `@beff/aula-narration`.
 
-The tiny-voca narrator (`?narrator=tiny-voca-f2` or `tiny-voca-m2` in the Pages build) is a second narrator with its own pipeline:
+The tiny-voca narrators (the last two entries of `NARRATORS`) have their own pipeline:
 
 - `packages/aula-narration/src/tiny-voca.ts`: the pinned files (`n4ze3m/tiny-voca`, a revision and a SHA-256 for each file), the sentences, one model call for each sentence, and the word times. Each source word is phonemized alone and aligned to the phones of the speech with the fewest edits, because dizione joins short words and changes sounds at word edges in context.
 - `packages/dizione`: the text front end, dizione in plain JavaScript, copied from tiny-voca (Apache-2.0, `NOTICE`). Its data is in the GGUF file `gguf/tiny-voca-js.gguf` of the model repository.
@@ -146,7 +148,7 @@ The routes of `aula web` (each `GET` route also answers `HEAD`):
 | `GET /changes` | Server-sent events: one `changed` event each time files that the page read change. |
 | `POST /speak` | The narration API. Refer to [Web app](./web.md#the-narration-api). |
 
-The Playwright tests in `packages/web-tests` play an example in Chromium in both builds. CI has no WebGPU: the tests of the Pages build choose a narration server and answer it with a fake narrator.
+The Playwright tests in `packages/web-tests` play an example in Chromium in both builds. CI has no WebGPU: the tests of the Pages build give the page a fake WebGPU adapter and put a fake narrator in place of the narrator's worker.
 
 ## Errors
 
