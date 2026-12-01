@@ -28,7 +28,7 @@ import {
 } from "./engine.ts";
 import { FadeIn, GrowFromCenter, AnimationGroup } from "./animations.ts";
 import { Arc, Line } from "./geometry.ts";
-import { engine } from "./generated/aula.js";
+import { engine } from "./load.ts";
 import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";
 
 /** Manim's brace outline, an SVG path; `{0}` and `{1}` are the lengths of the straight parts. */

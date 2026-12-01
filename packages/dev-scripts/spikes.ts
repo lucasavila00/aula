@@ -16,6 +16,7 @@ import { pathToFileURL } from "node:url";
 
 import { chromium } from "@playwright/test";
 import { readChapter, renderChapter, type ProjectDefinition } from "@beff/aula";
+import { loadEngine } from "@beff/aula/run";
 import { estimateNarration, narrationScript } from "@beff/aula/text";
 
 interface Lottie {
@@ -45,6 +46,7 @@ const folder = path.resolve(projectArg);
 const out = path.resolve(outArg ?? path.join("spikes", path.basename(folder)));
 const lottieWeb = createRequire(import.meta.url).resolve("lottie-web/build/player/lottie_light.js");
 
+await loadEngine();
 const project: ProjectDefinition = (await import(pathToFileURL(path.join(folder, "index.ts")).href)).default;
 const texts = project.chapters.map((_, i) => {
   const read = readChapter(project, i + 1);

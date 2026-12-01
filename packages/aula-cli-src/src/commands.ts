@@ -328,7 +328,12 @@ export async function bundle(
   const root = path.parse(home).root;
   const folder = path.relative(root, home).split(path.sep).join("/");
   const esbuild = await import("esbuild-wasm");
-  const files = await projectFiles(capabilities, esbuild, root, folder).finally(() => esbuild.stop());
+  let files: Awaited<ReturnType<typeof projectFiles>>;
+  try {
+    files = await projectFiles(capabilities, esbuild, root, folder);
+  } finally {
+    await esbuild.stop();
+  }
   const entries = new Map<string, Uint8Array>();
   for (const [at, from] of files)
     entries.set(at, new Uint8Array(await capabilities.fs.readFile(path.join(root, from))));

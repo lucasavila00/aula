@@ -91,6 +91,21 @@ describe("the narrator setting", () => {
     expect(second.counts.made).toBe(0);
   });
 
+  test("the chosen narrator is made when the page opens, and a new one at the choice, so that each starts to load", async () => {
+    const first = option("first", true);
+    const second = option("second", true);
+    const choice = narratorChoice([first.option, second.option], ENV, memory().store, NO_TIMER);
+    await settle();
+    // Before the page asks for a speech.
+    expect(first.counts.made).toBe(1);
+    expect(second.counts.made).toBe(0);
+    expect(await choice.choose("second")).toBe(true);
+    expect(second.counts.made).toBe(1);
+    // The page asks for the narrator: it is the one made at the choice.
+    expect((await choice.current()).id).toBe("second-voice");
+    expect(second.counts.made).toBe(1);
+  });
+
   test("a choice is kept, and a kept choice is the narrator of the next visit", async () => {
     const first = option("first", true);
     const second = option("second", true);

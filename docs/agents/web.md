@@ -37,7 +37,9 @@ One click builds and plays the video in the page:
 - A seek into a chapter that is not built makes the page build that chapter next, from its first cue. The page can change the chapter between two cues.
 - The page draws a chapter after each cue only when playback is near it (less than 30 seconds ahead). Else it draws the chapter once, when all its cues are narrated.
 - When you choose another video, the build of the video before it stops after its current cue.
+- The browser or the system can stop the sound: a page in the background, a call, another app. Then the audio clock stops, and playback waits. A click on play, on the picture, on a chapter or on the seek bar starts the clock again, and playback continues when the clock runs. During an interruption, the page waits for its end. A sound that the browser does not start is an error: the page shows it.
 - When the build fails, the page shows the diagnostic with the `file:line:col` of the file, as the CLI does.
+- Any other error stops the app: an error of the page, of a build step or of a narrator worker. The page stops playback and the builds, and shows an error screen in place of the whole page: the message, the `file:line:col` where it is known, the stack and a **Reload** button. Refer to [Errors](./development.md#errors).
 
 The page accepts some TypeScript that Node does not run. `aula check` and CI are the authority on what a chapter can contain.
 
@@ -58,8 +60,9 @@ The **Narrator** part of the sidebar lists the narrators that this browser and t
 - Each build has its own order, and the default is the first narrator of that order that runs:
   - `aula web`: Kokoro on this computer, Kokoro in this browser, tiny-voca (male), tiny-voca (female). So `aula web` uses its server.
   - The Pages build: tiny-voca (male), tiny-voca (female), Kokoro in this browser. tiny-voca runs in every browser, with a small download. The male voice comes first, because the model card says that the female voice sounds younger than intended.
+- The chosen narrator starts to load when the page opens: its worker starts, and its download runs while the page loads and builds the project, not after the click on a video. When you choose another narrator, it starts to load at the choice.
 - Click a narrator to choose it. The page keeps the choice in the browser (`localStorage`, key `aula-narrator`). A kept choice that does not run in this browser is not used: the page uses the default.
-- Each narrator shows its state: what it needs before its first speech (the download, or where it runs), the current step while it loads, then "Ready.".
+- Each narrator shows its state: what it needs before its first speech (the download, or where it runs), the current step while it loads, then "Ready." after its first speech.
 - The status line under the player shows the step of the build. While the page narrates, it also shows the step of the narrator, or the cue that it speaks:
 
   | Narrator step | Status line |

@@ -89,12 +89,10 @@ export default defineChapter({
         sources: [PLAYER, RENDER_WIT],
       }),
       say`The renderer reads the Lottie file`,
-      show`a blue renderer box appears at the left, and a stack of grey layer bars, Lottie layers, beside it``25%`(
-        (s) => {
-          s.play(m.FadeIn(box), m.FadeIn(boxName));
-          s.play(m.FadeIn(layers), m.FadeIn(layersName));
-        },
-      ),
+      show`a blue renderer box appears at the left, and a stack of grey layer bars, Lottie layers, beside it``25%`((s) => {
+        s.play(m.FadeIn(box), m.FadeIn(boxName));
+        s.play(m.FadeIn(layers), m.FadeIn(layersName));
+      }),
       say`with a library called velato.`,
       show`the stack of layer bars and its name slide into the renderer box, and velato appears in it``25%`((s) => {
         s.play(
@@ -149,19 +147,22 @@ export default defineChapter({
         sources: [SHEET, RENDER_WIT],
       }),
       say`For review, the renderer also tiles stills into a contact sheet, each with its name.`,
-      show`the grids leave; six small stills fly into a three by two grid, with a short name under each``25%`((s) => {
-        s.play(...[first.group, second.group, out, differ, feed, tag].map((x) => m.FadeOut(x)));
-        s.play(m.Create(sheet));
-        s.play(
-          m.LaggedStart(
-            ...tiles.map((t) => {
-              const target = m.VGroup(t.still, t.caption);
-              return m.FadeIn(target, { shift: m.sub(target.getCenter(), BOX), scale: 0.4 });
-            }),
-            { lagRatio: 0.25 },
-          ),
-        );
-      }),
+      show`the grids and the library names leave; six small stills fly into a three by two grid, with a short name under each``25%`(
+        (s) => {
+          // The library names leave with the grids, so the six still names are the labels on screen.
+          s.play(...[first.group, second.group, out, differ, feed, tag, velato, vello].map((x) => m.FadeOut(x)));
+          s.play(m.Create(sheet));
+          s.play(
+            m.LaggedStart(
+              ...tiles.map((t) => {
+                const target = m.VGroup(t.still, t.caption);
+                return m.FadeIn(target, { shift: m.sub(target.getCenter(), BOX), scale: 0.4 });
+              }),
+              { lagRatio: 0.25 },
+            ),
+          );
+        },
+      ),
     ];
   },
 });

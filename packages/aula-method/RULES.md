@@ -53,7 +53,7 @@ The storyboard is the `metaphor` of each chapter, the `storyboard` header of the
 8. **Actors act.** An actor (a person, an institution, a force) pushes, cuts, routes, moves or pays an object of the picture. It is not a stamp on the picture.
 9. **Show a contrast as two pictures** that behave differently, side by side. Do not write "A ≠ B".
 10. **No leftovers.** An object that has done its job leaves fully. Half-faded ghosts, stray bars and old labels confuse the next picture.
-11. **Readable.** A maximum of approximately eight labels on screen at 480p. No miniatures: a recap or an overview keeps each object at a size that you can read.
+11. **Readable.** A maximum of approximately eight labels on screen at 480p. No miniatures: a recap or an overview keeps each object at a size that you can read. [check: more than eight texts on screen at the end of an animation of a move]
 12. **Banned:**
     - narration words, or a paraphrase of them, on screen;
     - a box, card or pill that contains only a claim, a key point or a question;

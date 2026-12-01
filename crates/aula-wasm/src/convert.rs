@@ -76,8 +76,10 @@ pub(crate) fn wit_screen(x: &aula_engine::Screen) -> Screen {
         text: s.text.clone(),
         low: (s.low[0], s.low[1]),
         high: (s.high[0], s.high[1]),
+        opacity: s.opacity,
     };
     let instant = |m: &aula_engine::Instant| Instant {
+        place: location(&m.place),
         texts: m.texts.iter().map(shown).collect(),
         dashed: m.dashed.iter().map(shown).collect(),
     };

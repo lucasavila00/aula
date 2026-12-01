@@ -1,6 +1,6 @@
 // The engine's pure text rules (crates/aula-project): script, narration script, check,
 // timeline, narration estimate, and the one diagnostic text format.
-import { engine } from "./generated/aula.js";
+import { engine } from "./load.ts";
 import type { Diagnostic, Location, ChapterText } from "./generated/interfaces/aula-engine-types.js";
 import type { Narration, ParagraphFrames, ScriptCue, SpokenCue } from "./generated/interfaces/aula-engine-engine.js";
 

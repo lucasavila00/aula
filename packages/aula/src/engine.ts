@@ -6,7 +6,7 @@
 // callback table (host.ts). index.ts exports it: the Manim names on the namespace `m`
 // (manim.ts), defineProject and defineChapter.
 
-import { engine } from "./generated/aula.js";
+import { engine } from "./load.ts";
 import type {
   Animation as RawAnimation,
   Mobject as RawMobject,
@@ -47,27 +47,29 @@ export type { Color, Diagnostic, Location, Point };
 
 // --- constants -------------------------------------------------------------------------
 
-const C = engine.constants();
-export const ORIGIN: Point = C.origin;
-export const UP: Point = C.up;
-export const DOWN: Point = C.down;
-export const LEFT: Point = C.left;
-export const RIGHT: Point = C.right;
-export const UL: Point = C.ul;
-export const UR: Point = C.ur;
-export const DL: Point = C.dl;
-export const DR: Point = C.dr;
-export const FRAME_WIDTH: number = C.frameWidth;
-export const FRAME_HEIGHT: number = C.frameHeight;
+// The engine's constants (`engine.constants()`), as values here: an import of @beff/aula does
+// not load the engine. `constants.test.ts` checks that they are the engine's.
+export const ORIGIN: Point = [0, 0];
+export const UP: Point = [0, 1];
+export const DOWN: Point = [0, -1];
+export const LEFT: Point = [-1, 0];
+export const RIGHT: Point = [1, 0];
+export const UL: Point = [-1, 1];
+export const UR: Point = [1, 1];
+export const DL: Point = [-1, -1];
+export const DR: Point = [1, -1];
+export const FRAME_HEIGHT = 8;
+/** The frame is 16:9. */
+export const FRAME_WIDTH: number = (FRAME_HEIGHT * 16) / 9;
 /** The width of a frame in pixels (854). */
-export const PIXEL_WIDTH: number = C.pixelWidth;
-export const WHITE: Color = C.white;
-export const BLACK: Color = C.black;
+export const PIXEL_WIDTH = 854;
+export const WHITE: Color = "#FFFFFF";
+export const BLACK: Color = "#000000";
 /** Manim's `YELLOW` (`YELLOW_C`). */
 export const YELLOW: Color = "#F7D96F";
 /** Manim's `PURE_YELLOW`: the default colour of `Indicate`, `Flash`, `Circumscribe` and
  * `SurroundingRectangle`. */
-export const PURE_YELLOW: Color = C.yellow;
+export const PURE_YELLOW: Color = "#FFFF00";
 export const PI = Math.PI;
 export const TAU = 2 * Math.PI;
 export const DEGREES = Math.PI / 180;
@@ -3410,8 +3412,9 @@ export interface CheckedParagraph extends Omit<RawParagraphText, "notes"> {
   index: number;
   notes: Notes;
   /** What was on screen while the paragraph played: one instant for each animation that changes it, with the
-   * texts (`m.Text`, not `m.Code` or `m.MathTex`) and the dashed shapes on screen at its end,
-   * each with the line of the call that first showed it and its bounds at that instant. */
+   * line of its move, and the texts (`m.Text`, not `m.Code` or `m.MathTex`) and the dashed shapes on
+   * screen at its end, each with the line of the call that first showed it, and its bounds and its
+   * opacity at that instant. */
   screen: Screen;
 }
 

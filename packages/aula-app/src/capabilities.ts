@@ -83,8 +83,12 @@ export interface Sound {
 /** Sound on one audio clock (Web Audio). */
 export interface AudioLike {
   /** Starts the clock and plays one silent sample. Call it inside a click: Safari starts sound
-   * only in a context that a click started. */
-  unlock(): void;
+   * only in a context that a click started. It resolves when the clock runs. While the system
+   * interrupts the sound, it waits for the end of the interruption. It rejects when the browser
+   * does not start the sound. */
+  resume(): Promise<void>;
+  /** Calls `listener` after each change of the clock's state: it stops or it runs. */
+  changed(listener: () => void): void;
   /** The clock, in seconds. */
   now(): number;
   /** True while the clock runs. */
