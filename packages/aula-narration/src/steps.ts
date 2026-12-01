@@ -66,7 +66,7 @@ export function downloadProgress(changed: (step: string) => void): DownloadProgr
   const show = (): void => {
     const received = files.reduce((sum, file) => sum + file.received, 0);
     const total = files.every((file) => file.total > 0) ? files.reduce((sum, file) => sum + file.total, 0) : 0;
-    const step = downloading(received, total);
+    const step = downloadStep(received, total);
     if (step === shown) return;
     shown = step;
     changed(step);

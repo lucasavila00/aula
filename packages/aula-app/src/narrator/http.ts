@@ -16,7 +16,7 @@ export type PostJson = (
 ) => Promise<Response>;
 
 /** The step until the server's first speech. */
-export const SERVER_START = "starting the narrator on this computer";
+const SERVER_START = "starting the narrator on this computer";
 
 /** A status listener that ignores the status. */
 const quiet = (): void => undefined;
