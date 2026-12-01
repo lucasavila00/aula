@@ -1776,13 +1776,13 @@ function crossings(a: Cubic, b: Cubic): Hit[] {
         // Two straight curves on one line cut each other at the ends of their common part.
         if (depth > 0 || Math.abs(cross(r, sub(pb[0], pa[0]))) > 1e-9 * norm(r)) return;
         const on = (q: Point, from: Point, v: Point): number => dot(sub(q, from), v) / dot(v, v);
-        const ends = [
+        const commonEnds = [
           { t: on(pb[0], pa[0], r), u: 0 },
           { t: on(pb[3], pa[0], r), u: 1 },
           { t: 0, u: on(pa[0], pb[0], s) },
           { t: 1, u: on(pa[3], pb[0], s) },
         ];
-        rough.push(...ends.filter((h) => h.t >= 0 && h.t <= 1 && h.u >= 0 && h.u <= 1));
+        rough.push(...commonEnds.filter((h) => h.t >= 0 && h.t <= 1 && h.u >= 0 && h.u <= 1));
         return;
       }
       const t = cross(sub(pb[0], pa[0]), s) / den;
@@ -1854,7 +1854,7 @@ function heading(c: Cubic, atEnd: boolean): Point {
   return ds.find((d) => norm(d) > 1e-12) ?? [1, 0];
 }
 /** The turn from heading `into` to heading `out`, counter-clockwise positive. */
-function turn(into: Point, out: Point): number {
+function turnAngle(into: Point, out: Point): number {
   return Math.atan2(cross(into, out), dot(into, out));
 }
 /** Two straight pieces in a row on one line become one, as Skia writes them. */
@@ -1889,11 +1889,11 @@ function joinLoops(pieces: readonly Cubic[]): Point[] {
       let [best, bestTurn] = [-1, -Infinity];
       pieces.forEach((c, k) => {
         if (used.has(k) || !same(c[0], last[3], 1e-6)) return;
-        const t = turn(into, heading(c, false));
+        const t = turnAngle(into, heading(c, false));
         if (t > bestTurn) [best, bestTurn] = [k, t];
       });
       const closing = same(first[0], last[3], 1e-6);
-      if (closing && turn(into, heading(first, false)) >= bestTurn) {
+      if (closing && turnAngle(into, heading(first, false)) >= bestTurn) {
         loop[loop.length - 1] = [last[0], last[1], last[2], first[0]];
         break;
       }

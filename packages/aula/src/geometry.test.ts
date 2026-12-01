@@ -553,6 +553,14 @@ function manimCircle(): m.Mobject {
   return m.Arc({ angle: m.TAU });
 }
 
+/** The squares of #281 to #284: they share part of their top and bottom sides. */
+function leftSquare(): m.Mobject {
+  return m.Square().shift([-0.3, 0]);
+}
+function rightSquare(): m.Mobject {
+  return m.Square().shift([0.3, 0]);
+}
+
 // The curves of Manim CE 0.22.1 (skia-pathops), rounded to 3 decimals. Manim's zero-length
 // curve, from the closing line of a path, is not here.
 test("boolean operations keep the curves, as Manim CE 0.22.1 does", () => {
@@ -595,9 +603,7 @@ test("boolean operations keep the curves, as Manim CE 0.22.1 does", () => {
 });
 
 test("boolean operations of squares that share part of two sides, as Manim CE 0.22.1", () => {
-  const a = (): m.Mobject => m.Square().shift([-0.3, 0]);
-  const b = (): m.Mobject => m.Square().shift([0.3, 0]);
-  expect(curveLines(m.Difference(a(), b()))).toBe(
+  expect(curveLines(m.Difference(leftSquare(), rightSquare()))).toBe(
     manim(`
 -0.7,-1 -0.7,-0.333 -0.7,0.333 -0.7,1
 -0.7,1 -0.9,1 -1.1,1 -1.3,1
@@ -605,7 +611,7 @@ test("boolean operations of squares that share part of two sides, as Manim CE 0.
 -1.3,-1 -1.1,-1 -0.9,-1 -0.7,-1
 `),
   );
-  expect(curveLines(m.Intersection(a(), b()))).toBe(
+  expect(curveLines(m.Intersection(leftSquare(), rightSquare()))).toBe(
     manim(`
 0.7,1 0.233,1 -0.233,1 -0.7,1
 -0.7,1 -0.7,0.333 -0.7,-0.333 -0.7,-1
@@ -613,7 +619,7 @@ test("boolean operations of squares that share part of two sides, as Manim CE 0.
 0.7,-1 0.7,-0.333 0.7,0.333 0.7,1
 `),
   );
-  expect(curveLines(m.Exclusion(a(), b()))).toBe(
+  expect(curveLines(m.Exclusion(leftSquare(), rightSquare()))).toBe(
     manim(`
 1.3,1 1.1,1 0.9,1 0.7,1
 0.7,1 0.7,0.333 0.7,-0.333 0.7,-1
@@ -625,7 +631,7 @@ test("boolean operations of squares that share part of two sides, as Manim CE 0.
 -0.7,1 -0.9,1 -1.1,1 -1.3,1
 `),
   );
-  expect(curveLines(m.Union(a(), b()))).toBe(
+  expect(curveLines(m.Union(leftSquare(), rightSquare()))).toBe(
     manim(`
 1.3,1 0.433,1 -0.433,1 -1.3,1
 -1.3,1 -1.3,0.333 -1.3,-0.333 -1.3,-1
