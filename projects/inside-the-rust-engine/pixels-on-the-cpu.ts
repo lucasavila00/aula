@@ -147,19 +147,22 @@ export default defineChapter({
         sources: [SHEET, RENDER_WIT],
       }),
       say`For review, the renderer also tiles stills into a contact sheet, each with its name.`,
-      show`the grids leave; six small stills fly into a three by two grid, with a short name under each`((s) => {
-        s.play(...[first.group, second.group, out, differ, feed, tag].map((x) => m.FadeOut(x)));
-        s.play(m.Create(sheet));
-        s.play(
-          m.LaggedStart(
-            ...tiles.map((t) => {
-              const target = m.VGroup(t.still, t.caption);
-              return m.FadeIn(target, { shift: m.sub(target.getCenter(), BOX), scale: 0.4 });
-            }),
-            { lagRatio: 0.25 },
-          ),
-        );
-      }),
+      show`the grids and the library names leave; six small stills fly into a three by two grid, with a short name under each`(
+        (s) => {
+          // The library names leave with the grids, so the six still names are the labels on screen.
+          s.play(...[first.group, second.group, out, differ, feed, tag, velato, vello].map((x) => m.FadeOut(x)));
+          s.play(m.Create(sheet));
+          s.play(
+            m.LaggedStart(
+              ...tiles.map((t) => {
+                const target = m.VGroup(t.still, t.caption);
+                return m.FadeIn(target, { shift: m.sub(target.getCenter(), BOX), scale: 0.4 });
+              }),
+              { lagRatio: 0.25 },
+            ),
+          );
+        },
+      ),
     ];
   },
 });

@@ -3410,8 +3410,9 @@ export interface CheckedParagraph extends Omit<RawParagraphText, "notes"> {
   index: number;
   notes: Notes;
   /** What was on screen while the paragraph played: one instant for each animation that changes it, with the
-   * texts (`m.Text`, not `m.Code` or `m.MathTex`) and the dashed shapes on screen at its end,
-   * each with the line of the call that first showed it and its bounds at that instant. */
+   * line of its move, and the texts (`m.Text`, not `m.Code` or `m.MathTex`) and the dashed shapes on
+   * screen at its end, each with the line of the call that first showed it, and its bounds and its
+   * opacity at that instant. */
   screen: Screen;
 }
 

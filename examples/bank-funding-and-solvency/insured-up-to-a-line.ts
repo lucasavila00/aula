@@ -364,11 +364,12 @@ export default defineChapter({
         s.play(rate.animate.setValue(1.4));
       }),
       say`failures by management and supervisors.`,
-      show`a violet management box inside the bank and a supervisors box outside it appear; nothing passes from either to the bank`(
+      show`the rate line retires; a violet management box inside the bank and a supervisors box outside it appear; nothing passes from either to the bank`(
         (s) => {
           mgmt = kit.actor("management", kit.VIOLET, null, 17).moveTo([left, frame.top() - 1]);
           sups = kit.actor("supervisors", kit.VIOLET, null, 17).moveTo([4.6, 1.3]);
-          s.play(m.FadeIn(mgmt), m.FadeIn(sups));
+          // The rate line has done its job: it leaves, so the two new boxes keep the labels on screen few.
+          s.play(m.FadeOut(axes), m.FadeOut(rates), m.FadeOut(rateLine), m.FadeIn(mgmt), m.FadeIn(sups));
         },
       ),
 
@@ -376,17 +377,9 @@ export default defineChapter({
         sources: [NOTES],
       }),
       say`On the twelfth of March, the authorities announced that`,
-      show`the management and supervisors boxes and the rate line retire; a March 12 tag replaces April 2023`((s) => {
+      show`the management and supervisors boxes retire; a March 12 tag replaces April 2023`((s) => {
         const twelfth = kit.dateTag("March 12");
-        s.play(
-          m.FadeOut(mgmt),
-          m.FadeOut(sups),
-          m.FadeOut(axes),
-          m.FadeOut(rates),
-          m.FadeOut(rateLine),
-          m.FadeOut(lid),
-          m.Transform(closed, twelfth),
-        );
+        s.play(m.FadeOut(mgmt), m.FadeOut(sups), m.FadeOut(lid), m.Transform(closed, twelfth));
       }),
       say`all of its depositors would be protected, above the line as well.`,
       show`a green barrier rises over the deposit slabs still on the sheet, past the cap line; their red tops turn teal`(
