@@ -38,7 +38,7 @@ export function stillsOf(
   }
   const paragraphs = capabilities.engine.moveFrames(narration, index, text);
   const moves = paragraphs.flatMap((p, k) =>
-    p.moves.map((start, i) => ({ start, cue: k + 1, move: text.paragraphs[k]?.moves[i] })),
+    Array.from(p.moves, (start, i) => ({ start, cue: k + 1, move: text.paragraphs[k]?.moves[i] })),
   );
   return moves.flatMap(({ start, cue, move }, i) => {
     if (move === undefined) return [];
