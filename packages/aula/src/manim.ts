@@ -7,14 +7,9 @@ export type {
   AnimationBuilder,
   AnimationOptions,
   Animations,
-  AxesMobject,
-  AxesOptions,
   DecimalNumberMobject,
   DecimalNumberOptions,
   IntegerMobject,
-  NumberLineMobject,
-  NumberLineOptions,
-  Range,
   CircumscribeOptions,
   CircumscribeShape,
   CodeBackgroundConfig,
@@ -139,13 +134,11 @@ export {
   Wiggle,
   Write,
   settle,
-  Axes,
   Code,
   CubicBezier,
   DecimalNumber,
   DashedVMobject,
   Integer,
-  NumberLine,
   Polyline,
   Tex,
   Text,
@@ -283,3 +276,5 @@ export * from "./braces.ts";
 export * from "./mobjects.ts";
 export * from "./tables.ts";
 export * from "./text-layouts.ts";
+export * from "./graphing.ts";
+export * from "./graph.ts";
