@@ -1,5 +1,5 @@
 // `check` of a project: its findings, its counts and the text of each chapter. `check` needs no
-// narration: a move fills its say, so its checks look at the pictures in the order of the moves.
+// narration: each move belongs to its say, so its checks look at the pictures in the order of the moves.
 // The clock of the narrator (`time`: for Kokoro, its duration predictor) is for `timeline` and
 // `preview`, which draw with no audio.
 
@@ -41,7 +41,7 @@ export interface Checked {
   others: { errors: number; warnings: number };
   errors: number;
   warnings: number;
-  /** The number of open moves (``show`note` `` with no move function) of the checked chapters. */
+  /** The number of open moves (``show`note``25%` `` with no move function) of the checked chapters. */
   open: number;
   texts: ChapterText[];
 }

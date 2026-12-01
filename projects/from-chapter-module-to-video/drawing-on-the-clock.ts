@@ -140,7 +140,7 @@ export default defineChapter({
         sources: [RUN, ENGINE, CHAPTERS, CLOCK],
       }),
       say`To make the picture, aula reads the rows again, with the word times.`,
-      show`the row column stands above the time line of one chapter, with its word ticks`((s) => {
+      show`the row column stands above the time line of one chapter, with its word ticks``25%`((s) => {
         s.play(
           m.LaggedStart(...tileGroups.map((g) => m.FadeIn(g)), { lagRatio: 0.15 }),
           m.LaggedStart(m.Create(line), ...audio.map((a) => m.FadeIn(a)), ...ticks.map((t) => m.FadeIn(t)), {
@@ -149,7 +149,7 @@ export default defineChapter({
         );
       }),
       say`This time each move runs, from the first word of the say above it.`,
-      show`each amber plug drops from its show tile onto the tick of the first word of the say above it`((s) => {
+      show`each amber plug drops from its show tile onto the tick of the first word of the say above it``25%`((s) => {
         s.play(
           m.LaggedStart(...[plug0, plug1].map((p, i) => p.animate.moveTo([(SAYS[i]?.x0 ?? 0) + 0.22, LINE_Y + 0.45])), {
             lagRatio: 0.35,
@@ -163,14 +163,14 @@ export default defineChapter({
         },
       ),
       say`A move lasts until the next say starts. Each call to play in it is one part, and the parts share that time equally.`,
-      show`from the first dropped plug, an amber bar grows along the time line in two equal parts, one for each play, up to the tick of the next say`(
+      show`from the first dropped plug, an amber bar grows along the time line in two equal parts, one for each play, up to the tick of the next say``25%`(
         (s) => {
           s.play(m.GrowFromEdge(parts[0], m.LEFT, { rateFunc: m.linear }));
           s.play(m.GrowFromEdge(parts[1], m.LEFT, { rateFunc: m.linear }));
         },
       ),
       say`The engine records the whole chapter as one Lottie file.`,
-      show`one file block labelled Lottie grows out of the time line, from left to right, as the line is played, while the second move's bar fills its say`(
+      show`one file block labelled Lottie grows out of the time line, from left to right, as the line is played, while the second move's bar fills its say``25%`(
         (s) => {
           s.add(lottie);
           s.play(m.Transform(lottie, fileBlock(-6.0, SAYS[1].x0, -3.0, 0.6), { rateFunc: m.linear }));
@@ -186,7 +186,7 @@ export default defineChapter({
         { sources: [COMMANDS, RUN, ENGINE, CLOCK] },
       ),
       say`aula check runs the moves in order with every rule, and draws no frames. It needs no word times.`,
-      show`the Lottie block shrinks to a thin outline; no frames come out of it`((s) => {
+      show`the Lottie block shrinks to a thin outline; no frames come out of it``25%`((s) => {
         const outline = m
           .Rectangle({ width: AUDIO_END + 6.0, height: 0.4 })
           .setStroke(GREY, { width: 1.5 })
@@ -196,7 +196,7 @@ export default defineChapter({
         s.play(m.Transform(lottie, outline), m.FadeIn(checkName));
       }),
       say`A move can also set its own length. If it is longer than its say, the narration waits for it.`,
-      show`the first move's amber bar grows past the tick of the second say; the second say, with its green audio, its ticks, its plug and its bar, slides right to the end of the bar, and a gap with no audio opens`(
+      show`the first move's amber bar grows past the tick of the second say; the second say, with its green audio, its ticks, its plug and its bar, slides right to the end of the bar, and a gap with no audio opens``25%`(
         (s) => {
           s.play(m.Transform(parts[1], playBar(PART_END + BAR_GAP, SAYS[1].x0 - BAR_GAP + LONGER)));
           const later = [audio[1], ...ticks.slice(SAYS[0].words.length), plug1, last].filter(
@@ -206,7 +206,7 @@ export default defineChapter({
         },
       ),
       say`Preview warns when the narration waits for one second or more.`,
-      show`a red bracket marks the gap with no audio, with the name wait`((s) => {
+      show`a red bracket marks the gap with no audio, with the name wait``25%`((s) => {
         s.play(m.GrowFromEdge(bracket, m.LEFT), m.FadeIn(waitName));
       }),
 
@@ -214,7 +214,7 @@ export default defineChapter({
         { sources: [RENDER, CHILD, COMMANDS, "packages/aula-project/src/stills.ts"] },
       ),
       say`Preview draws the frames with a second WebAssembly component, the renderer.`,
-      show`the red marks, the rows and the time line leave; the Lottie file block enters a grey renderer box, and a row of faint frame outlines, one for each frame of the Lottie file, appears beside it toward a grey PNG files box`(
+      show`the red marks, the rows and the time line leave; the Lottie file block enters a grey renderer box, and a row of faint frame outlines, one for each frame of the Lottie file, appears beside it toward a grey PNG files box``25%`(
         (s) => {
           s.play(m.FadeOut(m.VGroup(bracket, waitName)));
           s.play(m.FadeOut(m.VGroup(...tileGroups, line, ...audio, ...ticks, ...plugs, ...parts, last, checkName)));
@@ -231,7 +231,7 @@ export default defineChapter({
         },
       ),
       say`Each chapter draws in its own Node child process. The renderer makes each frame a PNG image, and the process saves it as a file.`,
-      show`the renderer and PNG files pair copies into three parallel lanes, one for each chapter, inside three blue process outlines`(
+      show`the renderer and PNG files pair copies into three parallel lanes, one for each chapter, inside three blue process outlines``25%`(
         (s) => {
           const up = laneGroup(top).shift([0, -LANE_GAP]);
           const down = laneGroup(bottom).shift([0, LANE_GAP]);
@@ -241,7 +241,7 @@ export default defineChapter({
         },
       ),
       say`It draws only the frames that a review needs: one at each move, and one each half second.`,
-      show`in each lane only the frame at a move and the frames each half second fill white; the other outlines fade, never drawn`(
+      show`in each lane only the frame at a move and the frames each half second fill white; the other outlines fade, never drawn``25%`(
         (s) => {
           s.play(
             ...kept.map((f) => f.animate.setFill(INK, { opacity: 0.35 })),
@@ -255,7 +255,7 @@ export default defineChapter({
         sources: [CHILD, CLI, "packages/aula-method/REVIEW.md"],
       }),
       say`Last, the renderer tiles these pictures into contact sheets, and the reviewer reads them.`,
-      show`the other lanes leave; the kept frames of the middle chapter gather into that chapter's own two grid sheets, stills and motion, under a blue review label`(
+      show`the other lanes leave; the kept frames of the middle chapter gather into that chapter's own two grid sheets, stills and motion, under a blue review label``25%`(
         (s) => {
           const others = kept.filter((f) => !midKept.includes(f));
           s.play(

@@ -47,7 +47,7 @@ test("each broken rule is a warning", () => {
   const broken = chapter(
     paragraph``({ sources: [] }),
     say`A square with sides of one unit has an area of one.`,
-    show`a caption under a dashed square`,
+    show`a caption under a dashed square``25%`,
   );
   expect(diagnostics(broken)).toMatchInlineSnapshot(`
     [
@@ -62,7 +62,7 @@ test("a recap with sources and a mechanism passes", () => {
   const clean = chapter(
     paragraph`the area grows four times.`({ sources: ["recap"] }),
     say`So the square with sides of two holds four unit squares.`,
-    show`the four unit squares hold`,
+    show`the four unit squares hold``25%`,
   );
   expect(diagnostics(clean)).toMatchInlineSnapshot(`[]`);
 });
@@ -75,7 +75,7 @@ test("a kit adds its own findings", () => {
       .filter((move) => !move.note.includes("unit"))
       .map((move) => ({ message: "name the unit", at: move.place })),
   ]);
-  expect(diagnostics(chapter(wrapped, say`The square grows.`, show`the square grows`))).toMatchInlineSnapshot(`
+  expect(diagnostics(chapter(wrapped, say`The square grows.`, show`the square grows``25%`))).toMatchInlineSnapshot(`
     [
       "warning line 78: name the unit",
     ]
@@ -90,7 +90,7 @@ const onScreen = (move: (s: m.Scene) => void) =>
     rows: () => [
       paragraph`the area grows four times.`({ sources: ["recap"] }),
       say`So the square with sides of two holds four unit squares.`,
-      show`the square appears with its names`(move),
+      show`the square appears with its names``25%`(move),
     ],
   });
 
@@ -181,7 +181,7 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
       sources: ["notes/squares.md", "notes/square.md", "recap", "https://example.com/squares"],
     }),
     say`So the square with sides of two holds four unit squares.`,
-    show`the four unit squares hold`,
+    show`the four unit squares hold``25%`,
   );
   expect(diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
     [

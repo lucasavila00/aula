@@ -3,7 +3,7 @@
 // error) and goes up to the CLI entry, which prints it. Warnings do not change the result.
 //
 // The commands take the project that the CLI entry loaded, call the project operations of
-// @beff/aula-project and print their results. `check` needs no narration: a move fills its say,
+// @beff/aula-project and print their results. `check` needs no narration: each move belongs to its say,
 // so its checks look at the pictures in the order of the moves. `timeline` and `preview` draw on
 // the clock of the narrator (`time`: Kokoro's duration predictor), with no audio; `export` draws
 // on the narration. Work files (the Lottie files) go to a temporary folder that the command

@@ -52,7 +52,7 @@ describe("aula CLI", () => {
           place: at,
           notes: [],
           says: [{ place: at, text: "a" }],
-          moves: done.map((d) => ({ place: at, note: "n", done: d, say: 0 })),
+          moves: done.map((d) => ({ place: at, note: "n", timing: "25%", done: d, say: 0 })),
         },
       ],
     });

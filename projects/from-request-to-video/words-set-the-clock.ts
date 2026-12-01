@@ -156,7 +156,7 @@ export default defineChapter({
         ],
       }),
       say`The words become sound when the video plays. The Kokoro voice speaks the script on the person's computer, one paragraph at a time.`,
-      show`a teal paragraph tile goes into a grey Kokoro box and comes out as a green audio segment on a time line`(
+      show`a teal paragraph tile goes into a grey Kokoro box and comes out as a green audio segment on a time line``25%`(
         (s) => {
           s.play(m.FadeIn(tile, { shift: m.DOWN }));
           s.play(m.FadeIn(kokoro.group), m.Create(line));
@@ -165,7 +165,7 @@ export default defineChapter({
         },
       ),
       say`The voice also gives the length of each sound it speaks. From these lengths, each word gets a start time.`,
-      show`white ticks drop onto the green segment, one at the start of each word`((s) => {
+      show`white ticks drop onto the green segment, one at the start of each word``25%`((s) => {
         const from = kokoro.frame.bottom();
         ticks.forEach((t) => t.shift([0, from - 0.1 - t.top()]));
         s.play(...ticks.map((t) => m.FadeIn(t)));
@@ -182,7 +182,7 @@ export default defineChapter({
         },
       ),
       say`The engine runs the rows in order. At each say, it waits for the first word of that say.`,
-      show`teal spans mark the words of each say above the line; a playhead runs along the line, and an amber move block grows with it from the first tick of the first say to the first tick of the second say`(
+      show`teal spans mark the words of each say above the line; a playhead runs along the line, and an amber move block grows with it from the first tick of the first say to the first tick of the second say``25%`(
         (s) => {
           const first = moves[0];
           s.play(...spans.map((sp) => m.FadeIn(sp)));
@@ -197,7 +197,7 @@ export default defineChapter({
         },
       ),
       say`Then the move under that say starts, and it lasts until the next say. Nobody types a time.`,
-      show`an amber move block hangs from that tick and grows to the right with the playhead, to the end of the green audio`(
+      show`an amber move block hangs from that tick and grows to the right with the playhead, to the end of the green audio``25%`(
         (s) => {
           const second = moves[1];
           if (second === undefined) return;
@@ -210,7 +210,7 @@ export default defineChapter({
         },
       ),
       say`Change the words, and the ticks move. The moves move and stretch with them.`,
-      show`the green segment stretches, its ticks spread out, and the amber move blocks slide right and stretch with their ticks`(
+      show`the green segment stretches, its ticks spread out, and the amber move blocks slide right and stretch with their ticks``25%`(
         (s) => {
           s.play(m.FadeOut(head));
           const newSpans = SAYS.map((words, i) => saySpan(stretched(words[0] ?? 0), stretched(SAY_ENDS[i] ?? 0)));
@@ -237,7 +237,7 @@ export default defineChapter({
         },
       ),
       say`Timeline and preview use the word times that Kokoro predicts, with no audio. The browser uses the real ones.`,
-      show`a row of grey predicted ticks drops in just above the white ticks, each one near its white tick; a blue preview box is joined to the grey row and a blue browser window to the white row`(
+      show`a row of grey predicted ticks drops in just above the white ticks, each one near its white tick; a blue preview box is joined to the grey row and a blue browser window to the white row``25%`(
         (s) => {
           s.play(
             m.LaggedStart(...estimated.map((t) => m.FadeIn(t, { shift: m.mul(m.DOWN, 0.4) })), { lagRatio: 0.12 }),
@@ -249,7 +249,7 @@ export default defineChapter({
         },
       ),
       say`The two clocks are usually a few hundredths of a second apart. On both, each move starts on its word and fills its say.`,
-      show`the say spans leave; two amber move blocks hang above from the grey ticks, each from the first grey tick of its say to the first grey tick of the next, nearly as long as the blocks below`(
+      show`the say spans leave; two amber move blocks hang above from the grey ticks, each from the first grey tick of its say to the first grey tick of the next, nearly as long as the blocks below``25%`(
         (s) => {
           s.play(...spans.map((sp) => m.FadeOut(sp)));
           s.play(...checkMoves.map((c) => m.Create(c.hanger)));
@@ -263,7 +263,7 @@ export default defineChapter({
         },
       ),
       say`A move can also set its own length, in seconds. Then the longer one wins.`,
-      show`the grey row, its blocks, the preview box, the browser and their arrows leave; the second amber move block drops down out of the way, and the first amber move block grows to the right, past the first tick of the second say`(
+      show`the grey row, its blocks, the preview box, the browser and their arrows leave; the second amber move block drops down out of the way, and the first amber move block grows to the right, past the first tick of the second say``25%`(
         (s) => {
           s.play(
             ...[...estimated, ...checkMoves.flatMap((c) => [c.hanger, c.block]), check.group, browser.group].map((x) =>
@@ -285,7 +285,7 @@ export default defineChapter({
         },
       ),
       say`Here the move is longer than its say. So the narration waits, and the next say starts when the move ends.`,
-      show`the green segment splits at the second say; its second part, with its ticks and its move block, slides right to the end of the longer move, then the move block rises back to its row; a gap with no audio stays between the two parts`(
+      show`the green segment splits at the second say; its second part, with its ticks and its move block, slides right to the end of the longer move, then the move block rises back to its row; a gap with no audio stays between the two parts``25%`(
         (s) => {
           const cut = stretched(SECOND);
           const before = segment(SEG_X0, cut, LINE_Y, SEG_H);

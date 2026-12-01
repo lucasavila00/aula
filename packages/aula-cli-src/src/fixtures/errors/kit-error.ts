@@ -8,7 +8,7 @@ export default defineChapter({
   rows: () => [
     paragraph(),
     say`Words.`,
-    show`a thing`((s) => {
+    show`a thing``25%`((s) => {
       s.add(thing("colr"));
     }),
   ],

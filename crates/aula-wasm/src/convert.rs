@@ -111,6 +111,7 @@ pub(crate) fn wit_text(x: &t::ChapterText) -> ChapterText {
                     .map(|m| Move {
                         place: location(&m.place),
                         note: m.note.clone(),
+                        timing: m.timing.clone(),
                         done: m.done,
                         say: m.say as u32,
                     })
@@ -143,6 +144,7 @@ pub(crate) fn chapter_text(x: ChapterText) -> t::ChapterText {
                     .map(|m| t::Move {
                         place: place(&m.place),
                         note: m.note,
+                        timing: m.timing,
                         done: m.done,
                         say: m.say as usize,
                     })

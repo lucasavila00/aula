@@ -20,7 +20,7 @@ const ASIDE_FIGURE_Y = -0.8;
 
 /** One finished show row of examples/first-video/double-the-side.ts, as it stands there. */
 const EXCERPT = [
-  "show`three more unit squares grow beside it, into a square of side two`((s) => {",
+  "show`three more unit squares grow beside it, into a square of side two``25%`((s) => {",
   "  s.play(...more.map((t) => m.GrowFromCenter(t)));",
   "}),",
 ].join("\n");
@@ -128,14 +128,14 @@ export default defineChapter({
         sources: ["packages/aula-method/SKILL.md", "README.md", "examples/first-video/double-the-side.ts"],
       }),
       say`Now the animators start. Each chapter gets its own animator, and they work at the same time.`,
-      show`three row columns with empty sockets stand side by side, each with an animator figure under it`((s) => {
+      show`three row columns with empty sockets stand side by side, each with an animator figure under it``25%`((s) => {
         s.play(
           ...parts.map((p) => m.FadeIn(p.whole, { shift: m.mul(m.DOWN, 0.2) })),
           ...animators.map((a) => m.FadeIn(a, { shift: m.mul(m.UP, 0.2) })),
         );
       }),
       say`An animator gives each show a function. It draws with m, which has the names of the Manim library.`,
-      show`amber plugs slide into the empty sockets of all three columns`((s) => {
+      show`amber plugs slide into the empty sockets of all three columns``25%`((s) => {
         s.play(
           m.LaggedStart(
             ...plugs.map((ps) => m.AnimationGroup(...ps.map((p) => m.FadeIn(p, { shift: m.mul(m.LEFT, 0.5) })))),
@@ -144,7 +144,7 @@ export default defineChapter({
         );
       }),
       say`For example, this function makes three squares grow. It draws only what its note says, and it changes no words.`,
-      show`the columns move aside, and a code panel opens with one finished show row of the first example: its note and its function`(
+      show`the columns move aside, and a code panel opens with one finished show row of the first example: its note and its function``25%`(
         (s) => {
           s.play(
             ...columns.map((c, i) => {
@@ -169,13 +169,13 @@ export default defineChapter({
         },
       ),
       say`The engine is written in Rust and built as WebAssembly. So the same engine runs in Node and in the browser.`,
-      show`the code panel leaves; a violet engine box sits on two blue boxes, Node and browser`((s) => {
+      show`the code panel leaves; a violet engine box sits on two blue boxes, Node and browser``25%`((s) => {
         s.play(m.FadeOut(panel), m.FadeOut(panelName));
         s.play(...hosts.map((h) => m.FadeIn(h, { shift: m.mul(m.UP, 0.2) })));
         s.play(m.FadeIn(engine.group, { shift: m.mul(m.DOWN, 0.3) }));
       }),
       say`It runs each move on its word, and records the chapter as one Lottie file, an animation that a player draws.`,
-      show`a plugged row column slides into the engine box, and a strip of three frames, one for each show tile, comes out of its right side; in the second frame one square sits out of place`(
+      show`a plugged row column slides into the engine box, and a strip of three frames, one for each show tile, comes out of its right side; in the second frame one square sits out of place``25%`(
         (s) => {
           const last = m.VGroup(parts[2]?.whole ?? m.VGroup(), ...(plugs[2] ?? []));
           // The engine draws over the column, so the column goes in behind its frame.
@@ -200,7 +200,7 @@ export default defineChapter({
         },
       ),
       say`aula preview draws one still for each move, and contact sheets.`,
-      show`the engine and the blue boxes leave, and the three frames grow into a row of three stills, a contact sheet`(
+      show`the engine and the blue boxes leave, and the three frames grow into a row of three stills, a contact sheet``25%`(
         (s) => {
           s.play(m.FadeOut(engine.group), ...hosts.map((h) => m.FadeOut(h)));
           s.play(
@@ -210,7 +210,7 @@ export default defineChapter({
         },
       ),
       say`A new reviewer looks at the sheets first, with no sound, and says what each chapter shows.`,
-      show`a reviewer figure comes in beside the sheet, and a red finding mark lands on the still with the square out of place`(
+      show`a reviewer figure comes in beside the sheet, and a red finding mark lands on the still with the square out of place``25%`(
         (s) => {
           s.play(m.FadeIn(reviewer, { shift: m.mul(m.LEFT, 0.5) }));
           s.play(m.FadeIn(finding));
@@ -223,7 +223,7 @@ export default defineChapter({
         },
       ),
       say`A blocking finding goes back to the animator. Then one polish round fixes small defects, and it does not block.`,
-      show`the red mark travels back to the animator figure, and the marked still is drawn again with its squares in place`(
+      show`the red mark travels back to the animator figure, and the marked still is drawn again with its squares in place``25%`(
         (s) => {
           const animator = animators[2] ?? reviewer;
           s.play(finding.animate({ pathArc: m.PI / 4 }).moveTo(m.add(animator.getCorner(m.UR), [0.05, 0.05])));

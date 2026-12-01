@@ -102,13 +102,13 @@ export default defineChapter({
     return [
       paragraph`an animation is three calls: begin, then interpolate on each frame, then finish.`({ sources: [ANIM] }),
       say`An animation in the engine answers three calls.`,
-      show`a code panel with the three calls of the Animation trait appears at the left: begin, interpolate and finish`(
+      show`a code panel with the three calls of the Animation trait appears at the left: begin, interpolate and finish``25%`(
         (s) => {
           s.play(m.FadeIn(panel, { shift: m.mul(m.RIGHT, 0.3) }));
         },
       ),
       say`Begin prepares it. Interpolate runs once for each frame, with the progress from zero to one. Finish sets the end state.`,
-      show`at the right, an amber progress bar appears with a first tick that marks begin, fills from zero to one in steps, one step for each frame, and a final tick marks finish`(
+      show`at the right, an amber progress bar appears with a first tick that marks begin, fills from zero to one in steps, one step for each frame, and a final tick marks finish``25%`(
         (s) => {
           s.play(m.FadeIn(bar.group), m.FadeIn(frameName));
           s.play(m.Create(beginTick), m.FadeIn(beginName));
@@ -123,7 +123,7 @@ export default defineChapter({
         sources: [ANIM],
       }),
       say`Most animations are one kind, a morph.`,
-      show`the code panel leaves; a faint copy of the teal box appears at the left as the start, and a solid copy at the right as the target`(
+      show`the code panel leaves; a faint copy of the teal box appears at the left as the start, and a solid copy at the right as the target``25%`(
         (s) => {
           s.play(
             ...[panel, beginTick, beginName, finishTick, finishName, frameName].map((x) => m.FadeOut(x)),
@@ -137,7 +137,7 @@ export default defineChapter({
         },
       ),
       say`On begin, the morph builds a start state and a target state for every node of the tree, and gives both the same number of points.`,
-      show`each copy gets the same row of small point dots along its outline, and grey lines pair each start dot with its target dot`(
+      show`each copy gets the same row of small point dots along its outline, and grey lines pair each start dot with its target dot``25%`(
         (s) => {
           s.wait();
           s.play(
@@ -148,7 +148,7 @@ export default defineChapter({
         },
       ),
       say`A fade in starts from a transparent copy and ends on the node as it is.`,
-      show`the pairing lines, the dots and the faint start copy leave; the target box empties to transparent, then the progress bar fills, and the box turns from transparent to solid at the target's place as the bar fills`(
+      show`the pairing lines, the dots and the faint start copy leave; the target box empties to transparent, then the progress bar fills, and the box turns from transparent to solid at the target's place as the bar fills``25%`(
         (s) => {
           s.play(...[...pairs, ...startDots, ...targetDots, start.group, startName].map((x) => m.FadeOut(x)));
           // The target empties to its transparent start state, then fades in as the bar fills.
@@ -176,7 +176,7 @@ export default defineChapter({
         sources: [RATE, ANIM],
       }),
       say`The progress is linear. A rate function bends it.`,
-      show`the progress bar slides up and thins into the x axis of a small graph, linear progress; a straight grey diagonal, and the amber S curve of smooth over it, grow from it`(
+      show`the progress bar slides up and thins into the x axis of a small graph, linear progress; a straight grey diagonal, and the amber S curve of smooth over it, grow from it``25%`(
         (s) => {
           s.play(
             ...[targetName, ...bar.group.submobjects.slice(1)].map((x) => m.FadeOut(x)),
@@ -189,7 +189,7 @@ export default defineChapter({
         },
       ),
       say`The default, smooth, starts slow and ends slow, so the box eases in and out.`,
-      show`a dot runs along the S curve while the box moves from left to right, slow at both ends`((s) => {
+      show`a dot runs along the S curve while the box moves from left to right, slow at both ends``25%`((s) => {
         s.play(m.FadeIn(runner));
         s.play(
           m.UpdateFromAlphaFunc(runner, (d, a) => d.moveTo(at(a, smooth(a))), { rateFunc: m.linear }),

@@ -105,7 +105,7 @@ export default defineChapter({
         sources: [RUN, ENGINE, CHAPTERS],
       }),
       say`To read a chapter, aula calls its rows function, and gives each row to the engine, in order.`,
-      show`the row column stands at the left with its plugs; a violet engine box appears at the right; the tiles slide into the engine box one by one, from the top`(
+      show`the row column stands at the left with its plugs; a violet engine box appears at the right; the tiles slide into the engine box one by one, from the top``25%`(
         (s) => {
           s.play(m.FadeIn(m.VGroup(...tiles, ...plugs)));
           s.play(m.FadeIn(engine.group));
@@ -115,7 +115,7 @@ export default defineChapter({
         },
       ),
       say`It never calls a move function.`,
-      show`as each show tile enters the engine box, its amber plug comes off and stays outside, in a small pile at the left of the box`(
+      show`as each show tile enters the engine box, its amber plug comes off and stays outside, in a small pile at the left of the box``25%`(
         (s) => {
           const [show1, para2, say2, show2] = tiles.slice(2);
           const [plug1, plug2] = plugs;
@@ -137,12 +137,12 @@ export default defineChapter({
         sources: [ENGINE, "packages/aula/src/text.ts", "crates/aula-wasm/wit/engine.wit"],
       }),
       say`Out comes the chapter text: each paragraph, with its words and its notes.`,
-      show`a stack of teal paragraph blocks slides out of the bottom of the engine box`((s) => {
+      show`a stack of teal paragraph blocks slides out of the bottom of the engine box``25%`((s) => {
         s.play(m.LaggedStart(...blocks.map((b) => m.FadeIn(b, { shift: m.mul(m.DOWN, 0.9) })), { lagRatio: 0.5 }));
         s.play(m.FadeIn(textName));
       }),
       say`Each of them still knows its file and its line.`,
-      show`a small grey file and line tag clips onto each teal block`((s) => {
+      show`a small grey file and line tag clips onto each teal block``25%`((s) => {
         s.play(m.LaggedStart(...tags.map((t) => m.FadeIn(t, { shift: m.mul(m.RIGHT, 0.4) })), { lagRatio: 0.5 }));
       }),
 
@@ -150,17 +150,17 @@ export default defineChapter({
         sources: [COMMANDS, TEXTS, "docs/agents/cli.md"],
       }),
       say`The script and timeline commands print this text.`,
-      show`two arrows lead from the teal stack to two blue terminal boxes, script and timeline`((s) => {
+      show`two arrows lead from the teal stack to two blue terminal boxes, script and timeline``25%`((s) => {
         s.play(m.FadeIn(script), m.FadeIn(timeline));
         s.play(m.GrowArrow(arrow(from, left(script))), m.GrowArrow(arrow(from, left(timeline))));
       }),
       say`The text rules of aula check run on it.`,
-      show`a third arrow leads to a blue check box`((s) => {
+      show`a third arrow leads to a blue check box``25%`((s) => {
         s.play(m.FadeIn(check));
         s.play(m.GrowArrow(arrow(from, left(check))));
       }),
       say`And the narration starts from it.`,
-      show`a green arrow leads from the teal stack to a green speaker shape`((s) => {
+      show`a green arrow leads from the teal stack to a green speaker shape``25%`((s) => {
         s.play(m.FadeIn(voice), m.FadeIn(narrate));
         s.play(m.GrowArrow(arrow(from, [voice.left() - 0.05, voice.getCenter()[1]], AUDIO)));
       }),

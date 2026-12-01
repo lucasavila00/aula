@@ -46,17 +46,19 @@ export default defineChapter({
         sources: ["recap"],
       }),
       say`So a picture is a tree of shared nodes, and each animation morphs its nodes from a start to a target.`,
-      show`at the left, the scene tree comes back, and its teal box fades in from transparent to solid`((s) => {
+      show`at the left, the scene tree comes back, and its teal box fades in from transparent to solid``25%`((s) => {
         s.play(m.FadeIn(tree));
         s.play(m.FadeIn(pic.group, { shift: m.mul(m.UP, 0.3) }));
       }),
       say`The clock counts whole frames, and every word snaps to one.`,
-      show`at the center, the frame grid comes back, and a white word tick slides down onto its frame tick`((s) => {
-        s.play(m.FadeIn(grid.group), m.FadeIn(strip), m.FadeIn(word));
-        s.play(word.animate.moveTo([grid.x(4), -0.92]));
-      }),
+      show`at the center, the frame grid comes back, and a white word tick slides down onto its frame tick``25%`(
+        (s) => {
+          s.play(m.FadeIn(grid.group), m.FadeIn(strip), m.FadeIn(word));
+          s.play(word.animate.moveTo([grid.x(4), -0.92]));
+        },
+      ),
       say`The engine records the frames as Lottie layers and checks them, and the renderer draws them as the same pixels every time.`,
-      show`at the right, a lane with keyframe dots comes back, and a pixel grid builds beside it`((s) => {
+      show`at the right, a lane with keyframe dots comes back, and a pixel grid builds beside it``25%`((s) => {
         s.play(m.Create(lane));
         s.play(m.LaggedStart(...dots.map((d) => m.FadeIn(d)), { lagRatio: 0.4 }));
         s.play(m.LaggedStart(...pixels.rows.map((r) => m.FadeIn(r)), { lagRatio: 0.3 }));

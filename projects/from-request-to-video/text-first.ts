@@ -10,13 +10,13 @@ const { CODE, ERROR, INK, engineBox, label, rowColumn, tag, timeLine } = kit.aul
 const EXCERPT = [
   "    paragraph(),",
   "    say`A square with sides of one unit has an area of one.`,",
-  "    show`a yellow unit square fades in, with its area under it`,",
+  "    show`a yellow unit square fades in, with its area under it``25%`,",
   "",
   "    paragraph(),",
   "    say`Now double the length of each side.`,",
-  "    show`three more unit squares grow beside it, into a square of side two`,",
+  "    show`three more unit squares grow beside it, into a square of side two``25%`,",
   "    say`The new square holds four unit squares, so its area is four.`,",
-  "    show`the area under the square changes from one to four`,",
+  "    show`the area under the square changes from one to four``25%`,",
 ].join("\n");
 
 /** The rows of the column: the eight rows of the excerpt, then two more says and shows. */
@@ -222,14 +222,14 @@ export default defineChapter({
         },
       ),
       say`The work starts with the writer. It writes each chapter as a list of rows.`,
-      show`a white writer figure comes in at the left, and a code panel slides in with the rows of the first example's draft chapter: two paragraphs, three says and three shows`(
+      show`a white writer figure comes in at the left, and a code panel slides in with the rows of the first example's draft chapter: two paragraphs, three says and three shows``25%`(
         (s) => {
           s.play(m.FadeIn(writer, { shift: m.mul(m.RIGHT, 0.4) }));
           s.play(m.FadeIn(panel, { shift: m.mul(m.LEFT, 0.6) }), m.FadeIn(panelName));
         },
       ),
       say`A say row holds the next words of the narration. A show row holds a note: what changes on the screen.`,
-      show`the writer steps toward the column as the code panel turns into the row column: a grey paragraph bar, then teal say tiles and amber show tiles, each show with an empty socket`(
+      show`the writer steps toward the column as the code panel turns into the row column: a grey paragraph bar, then teal say tiles and amber show tiles, each show with an empty socket``25%`(
         (s) => {
           s.play(
             writer.animate.shift([0.3, 0]),
@@ -242,15 +242,17 @@ export default defineChapter({
         },
       ),
       say`A show with no function is an open move. The writer writes no functions yet.`,
-      show`the writer pushes two more say and show tiles in under the column, and each new socket stays empty`((s) => {
-        s.play(
-          writer.animate.shift([0.3, 0]),
-          m.LaggedStart(...tiles.slice(DRAFT_ROWS).map((t) => m.FadeIn(t, { shift: m.mul(m.RIGHT, 1.2) })), {
-            lagRatio: 0.4,
-          }),
-        );
-        s.play(writer.animate.moveTo(DESK));
-      }),
+      show`the writer pushes two more say and show tiles in under the column, and each new socket stays empty``25%`(
+        (s) => {
+          s.play(
+            writer.animate.shift([0.3, 0]),
+            m.LaggedStart(...tiles.slice(DRAFT_ROWS).map((t) => m.FadeIn(t, { shift: m.mul(m.RIGHT, 1.2) })), {
+              lagRatio: 0.4,
+            }),
+          );
+          s.play(writer.animate.moveTo(DESK));
+        },
+      ),
 
       paragraph`the framework's paragraph carries a mechanism and its sources, and its check flags what is missing.`({
         sources: [
@@ -262,14 +264,14 @@ export default defineChapter({
       }),
       say`The writer uses the paragraph of the framework, not the one of the core.`,
       say`It names the one mechanism that the viewer must understand, and its sources.`,
-      show`the writer pushes two small tags, mechanism and sources, from its figure onto the grey paragraph bar`(
+      show`the writer pushes two small tags, mechanism and sources, from its figure onto the grey paragraph bar``25%`(
         (s) => {
           s.play(writer.animate.shift([0.3, 0]), m.LaggedStart(pushTag(mech1), pushTag(src1), { lagRatio: 0.5 }));
           s.play(writer.animate.moveTo(DESK));
         },
       ),
       say`A paragraph with no mechanism or no sources gets a warning. The check also makes sure that each source is a file.`,
-      show`the writer pushes only a mechanism tag onto the second paragraph bar, and the bar turns red; the writer pushes a sources tag onto it, and once the tag lands the bar turns grey again`(
+      show`the writer pushes only a mechanism tag onto the second paragraph bar, and the bar turns red; the writer pushes a sources tag onto it, and once the tag lands the bar turns grey again``25%`(
         (s) => {
           s.play(writer.animate.shift([0.3, 0]), pushTag(mech2));
           s.play(writer.animate.moveTo(DESK), m.FadeIn(redBar));
@@ -285,7 +287,7 @@ export default defineChapter({
         },
       ),
       say`Now the agent runs aula check. It runs each chapter on the engine with every check, and draws no frames. An open move only holds the picture.`,
-      show`the row column slides into the violet engine box tile by tile, and the empty sockets pass through as they are`(
+      show`the row column slides into the violet engine box tile by tile, and the empty sockets pass through as they are``25%`(
         (s) => {
           // The tags leave while the engine comes in.
           s.play(
@@ -323,7 +325,7 @@ export default defineChapter({
         },
       ),
       say`Check needs no audio and no clock. It runs the moves one after the other, and looks at the picture after each one.`,
-      show`a plain line draws under the engine box; each amber show tile drops an amber move mark onto it, in order, at equal steps`(
+      show`a plain line draws under the engine box; each amber show tile drops an amber move mark onto it, in order, at equal steps``25%`(
         (s) => {
           marks.forEach((x, i) => x.moveTo(sockets[i]?.getCenter() ?? CORE));
           s.play(m.Create(line));
@@ -338,7 +340,7 @@ export default defineChapter({
         },
       ),
       say`It gives a warning at each move with a problem, and it counts the open moves.`,
-      show`one move mark turns red; a count of the empty sockets appears under the line`((s) => {
+      show`one move mark turns red; a count of the empty sockets appears under the line``25%`((s) => {
         const flagged = marks[FLAGGED];
         if (flagged !== undefined) s.play(flagged.animate.setFill(ERROR, { opacity: 1 }));
         s.play(m.FadeIn(emptySocket), m.FadeIn(openCount));
@@ -350,7 +352,7 @@ export default defineChapter({
         },
       ),
       say`Then a new agent reviews the text. It reads only what the script and timeline commands print, and the sources.`,
-      show`the engine box and the line of moves leave; the row column moves to the center, a reviewer figure comes in on the right, and the writer figure moves to the left of the row column`(
+      show`the engine box and the line of moves leave; the row column moves to the center, a reviewer figure comes in on the right, and the writer figure moves to the left of the row column``25%`(
         (s) => {
           s.play(...[engine.group, line, emptySocket, openCount, ...marks].map((x) => m.FadeOut(x)));
           s.play(m.VGroup(...tiles).animate.shift([-THROUGH - COL_TOP[0], 0]));
@@ -358,7 +360,7 @@ export default defineChapter({
         },
       ),
       say`It edits nothing. It gives its findings to the writer.`,
-      show`a red finding mark travels from the reviewer to one say tile, then on to the writer; the writer pushes a rewritten teal tile into that slot, and the mark leaves`(
+      show`a red finding mark travels from the reviewer to one say tile, then on to the writer; the writer pushes a rewritten teal tile into that slot, and the mark leaves``25%`(
         (s) => {
           if (target === undefined || targetTile === undefined) return;
           const slot = target.body.getCenter();
@@ -377,7 +379,7 @@ export default defineChapter({
         },
       ),
       say`Each round has a new reviewer, with no memory of the last one.`,
-      show`a round count appears under the reviewer; the reviewer leaves and a new one comes in its place, the count goes to two, and the new reviewer sends a red finding mark to a tile`(
+      show`a round count appears under the reviewer; the reviewer leaves and a new one comes in its place, the count goes to two, and the new reviewer sends a red finding mark to a tile``25%`(
         (s) => {
           const [mark2] = failed;
           if (mark2 === undefined) return;
@@ -388,7 +390,7 @@ export default defineChapter({
         },
       ),
       say`After three rounds that fail, the agent stops and reports the open findings to the person.`,
-      show`the second reviewer leaves and a third comes in, the count goes to three, and it sends a red finding mark to a tile; a white person figure appears at the bottom left, and the open red marks travel to it`(
+      show`the second reviewer leaves and a third comes in, the count goes to three, and it sends a red finding mark to a tile; a white person figure appears at the bottom left, and the open red marks travel to it``25%`(
         (s) => {
           const [mark2, mark3] = failed;
           if (mark2 === undefined || mark3 === undefined) return;
