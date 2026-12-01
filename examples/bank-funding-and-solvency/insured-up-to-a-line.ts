@@ -54,6 +54,7 @@ export default defineChapter({
     let uninsured: m.Mobject;
     let ties: [string, m.Mobject][];
     let lid: m.Mobject;
+    let regulators: m.Mobject;
     let closed: m.Mobject;
     let axes: m.Mobject;
     let rates: m.Mobject;
@@ -69,7 +70,7 @@ export default defineChapter({
       paragraph`the $250,000 cap applies per depositor, per bank, per ownership category.`({ sources: [NOTES] }),
       say`In March twenty twenty-three, standard American`,
       show`the date tag sets in the corner`((s) => {
-        s.play(m.FadeIn(date), m.FadeIn(schematic), { runTime: 0.8 });
+        s.play(m.FadeIn(date), m.FadeIn(schematic));
       }),
       say`deposit insurance from the FDIC covered`,
       show`an empty Bank A slot appears with its $250,000 cap line`((s) => {
@@ -78,20 +79,20 @@ export default defineChapter({
         const capLabel = m
           .Text("$250,000", { fontSize: 19, color: kit.EQUITY })
           .nextTo(slotA.capLine(), m.LEFT, { buff: 0.15 });
-        s.play(m.Create(slotA), m.FadeIn(aLabel), m.FadeIn(capLabel), { runTime: 0.9 });
+        s.play(m.Create(slotA), m.FadeIn(aLabel), m.FadeIn(capLabel));
       }),
       say`two hundred and fifty thousand dollars per depositor,`,
       show`a tall balance bar pours into a Bank A slot: below the cap line teal, above it red`((s) => {
         balance = kit.chip(450 * U, kit.LIAB, { width: 1 }).moveTo([-5.6, FLOOR + 225 * U]);
-        s.play(m.FadeIn(balance), { runTime: 0.5 });
+        s.play(m.FadeIn(balance));
         const filled = slotA.contents([[450, "new"]]);
-        s.play(m.Transform(balance, filled), { runTime: 1.1 });
+        s.play(m.Transform(balance, filled));
       }),
       say`per insured bank, per`,
       show`a Bank B slot appears beside it with its own cap line at the same height`((s) => {
         slotB = slot(0.9, 1.6);
         bLabel = m.Text("Bank B", { fontSize: 19, color: kit.INK }).nextTo(slotB, m.DOWN, { buff: 0.12 });
-        s.play(m.Create(slotB), m.FadeIn(bLabel), { runTime: 0.8 });
+        s.play(m.Create(slotB), m.FadeIn(bLabel));
       }),
       say`ownership category.`,
       show`in one quick motion, Bank A's slot divides into two side-by-side slots, each with its own full cap line`(
@@ -105,7 +106,6 @@ export default defineChapter({
             m.Transform(balance, cat1.contents([[450, "new"]])),
             m.FadeIn(c1Label),
             m.FadeIn(c2Label),
-            { runTime: 0.6 },
           );
         },
       ),
@@ -114,10 +114,8 @@ export default defineChapter({
         (s) => {
           const whole = slot(-2.6, 1.6);
           const refill = whole.contents([[450, "new"]]);
-          s.play(m.Transform(slotA, whole), m.Transform(balance, refill), m.FadeOut(c1Label), m.FadeOut(c2Label), {
-            runTime: 0.7,
-          });
-          s.play(balance.submobjects[1].animate.setFill(kit.LOSS, { opacity: 1 }), { runTime: 0.5 });
+          s.play(m.Transform(slotA, whole), m.Transform(balance, refill), m.FadeOut(c1Label), m.FadeOut(c2Label));
+          s.play(balance.submobjects[1].animate.setFill(kit.LOSS, { opacity: 1 }));
         },
       ),
 
@@ -134,13 +132,12 @@ export default defineChapter({
           m.Create(slotC),
           fills.map((f) => m.FadeIn(f, { shift: m.mul(m.DOWN, 0.3) })),
           m.FadeIn(deps),
-          { runTime: 1 },
         );
       }),
       say`leave first and wait for answers later.`,
       show`the red parts lift out of the slots and leave right, while the teal parts below the line stay`((s) => {
         const reds = m.VGroup(balance.submobjects[1], fills[0].submobjects[1], fills[1].submobjects[1]);
-        s.play(faded(reds, m.add(m.mul(m.RIGHT, 1.2), m.mul(m.UP, 0.8))), { runTime: 1.4 });
+        s.play(faded(reds, m.add(m.mul(m.RIGHT, 1.2), m.mul(m.UP, 0.8))));
         s.remove(reds);
       }),
 
@@ -163,7 +160,7 @@ export default defineChapter({
         cover = m.Text("$250,000", { fontSize: 20, color: kit.EQUITY, weight: m.BOLD }).nextTo(slots[0], m.RIGHT, {
           buff: 0.25,
         });
-        s.play(m.FadeIn(bar), m.FadeIn(tag), m.Create(slots[0]), m.FadeIn(cover), { runTime: 0.9 });
+        s.play(m.FadeIn(bar), m.FadeIn(tag), m.Create(slots[0]), m.FadeIn(cover));
       }),
       say`from two hundred and fifty thousand to five million dollars per account, by`,
       show`the balance splits into pieces that fill a grid of twenty small slots, one by one, as the coverage tag climbs from $250,000 to $5 million`(
@@ -187,7 +184,6 @@ export default defineChapter({
               m.Text("$5 million", { fontSize: 20, color: kit.EQUITY, weight: m.BOLD }).moveTo([4.6, 2.35]),
             ),
             tag.animate.moveTo(tagSpot, { alignedEdge: m.LEFT }),
-            { runTime: 1.4 },
           );
         },
       ),
@@ -206,21 +202,20 @@ export default defineChapter({
           .Text("network", { fontSize: 18, color: kit.DIM })
           .nextTo(net, m.UP, { buff: 0.1 })
           .alignTo(net, m.RIGHT);
-        s.play(m.Create(net), m.FadeIn(netLabel), { runTime: 1.2 });
+        s.play(m.Create(net), m.FadeIn(netLabel));
       }),
 
       paragraph`the network spreads the money; each bank's limit stays where it was.`({ sources: [NOTES] }),
       say`The FDIC describes these networks more narrowly. They`,
       say`split one large balance into pieces at many banks,`,
       show`the twenty pieces settle, one in each slot`((s) => {
-        s.play(m.FadeOut(net), m.FadeOut(netLabel), { runTime: 1 });
+        s.play(m.FadeOut(net), m.FadeOut(netLabel));
       }),
       say`each under that bank's own limit. The money is spread;`,
       show`every slot's own cap line shows, each piece sitting just under it, teal`((s) => {
         s.play(
           slots.map((sl) => sl.capLine().animate.setOpacity(1)),
           pieces.animate.setColor(kit.ASSET),
-          { runTime: 1 },
         );
       }),
       say`no bank's limit rises.`,
@@ -233,7 +228,7 @@ export default defineChapter({
             }),
           ),
         );
-        s.play(m.Create(levels), { runTime: 1.2 });
+        s.play(m.Create(levels));
       }),
 
       paragraph`SVB's run in order: uninsured depositors run, cash drains, regulators close it; the Fed review later names the risks and the failures of management and supervisors.`(
@@ -300,13 +295,12 @@ export default defineChapter({
               ),
             ];
           });
-          s.play(m.FadeIn(sheet), m.Create(frame), m.FadeIn(svb), { runTime: 0.8 });
+          s.play(m.FadeIn(sheet), m.Create(frame), m.FadeIn(svb));
           s.play(
             m.Create(capLine),
             m.FadeIn(uninsured),
             people.map(([, f]) => m.FadeIn(f)),
             ties.map(([, t]) => m.Create(t)),
-            { runTime: 0.8 },
           );
         },
       ),
@@ -323,7 +317,7 @@ export default defineChapter({
             m.mul(m.RIGHT, 3.2),
             carriers,
           );
-          s.play(anims, { runTime: 1.3 });
+          s.play(anims);
           s.remove(gone);
           for (const mo of carriers) {
             s.remove(mo);
@@ -342,15 +336,15 @@ export default defineChapter({
             .setStroke(kit.VIOLET, { width: 4, opacity: 1 })
             .setFill(kit.VIOLET, { opacity: 0.7 })
             .moveTo([(left + right) / 2, lidY]);
-          const regulators = kit.actor("regulators", kit.VIOLET, null, 18).nextTo(lid, m.RIGHT, { buff: 0.15 });
+          regulators = kit.actor("regulators", kit.VIOLET, null, 18).nextTo(lid, m.RIGHT, { buff: 0.15 });
           closed = kit.dateTag("March 10");
-          s.play(m.FadeIn(regulators), m.FadeIn(closed), { runTime: 0.6 });
-          s.play(m.GrowFromEdge(lid, m.RIGHT), { runTime: 1.1 });
-          s.play(m.FadeOut(regulators), { runTime: 0.5 });
+          s.play(m.FadeIn(regulators), m.FadeIn(closed));
+          s.play(m.GrowFromEdge(lid, m.RIGHT));
         },
       ),
       say`interest-rate and liquidity risks, and`,
       show`an April 2023 tag; a small rate line climbs beside the bank, next to its emptied cash slice`((s) => {
+        s.play(m.FadeOut(regulators));
         const ax0: m.Point = [-6.3, 0.2];
         axes = m.VGroup(
           m.Line(ax0, m.add(ax0, m.mul(m.RIGHT, 1.4))).setStroke(kit.DIM, { width: 2, opacity: 1 }),
@@ -366,17 +360,15 @@ export default defineChapter({
           }),
         );
         const review = kit.dateTag("April 2023");
-        s.play(m.Transform(closed, review), m.FadeOut(uninsured), m.FadeIn(axes), m.FadeIn(rates), m.FadeIn(rateLine), {
-          runTime: 0.6,
-        });
-        s.play(rate.animate.setValue(1.4), { runTime: 1.2 });
+        s.play(m.Transform(closed, review), m.FadeOut(uninsured), m.FadeIn(axes), m.FadeIn(rates), m.FadeIn(rateLine));
+        s.play(rate.animate.setValue(1.4));
       }),
       say`failures by management and supervisors.`,
       show`a violet management box inside the bank and a supervisors box outside it appear; nothing passes from either to the bank`(
         (s) => {
           mgmt = kit.actor("management", kit.VIOLET, null, 17).moveTo([left, frame.top() - 1]);
           sups = kit.actor("supervisors", kit.VIOLET, null, 17).moveTo([4.6, 1.3]);
-          s.play(m.FadeIn(mgmt), m.FadeIn(sups), { runTime: 0.8 });
+          s.play(m.FadeIn(mgmt), m.FadeIn(sups));
         },
       ),
 
@@ -394,7 +386,6 @@ export default defineChapter({
           m.FadeOut(rateLine),
           m.FadeOut(lid),
           m.Transform(closed, twelfth),
-          { runTime: 0.8 },
         );
       }),
       say`all of its depositors would be protected, above the line as well.`,
@@ -412,16 +403,13 @@ export default defineChapter({
             .stretchToFitHeight(depTop - base + 0.1, { aboutEdge: m.ORIGIN })
             .moveTo([right, (depTop + base) / 2 + 0.05]);
           const teal = sheet.rows("l").map((r) => (r.color === kit.LOSS ? { ...r, color: kit.ASSET } : r));
-          s.play(m.FadeIn(barrier), { runTime: 0.3 });
+          s.play(m.FadeIn(barrier));
           const [u1, u1Tie] = [people[0][1], ties[0][1]];
           s.play(
             m.Transform(barrier, full),
             sheet.to({ liabilities: teal }),
             m.FadeOut(u1),
             u1Tie.animate.setOpacity(0),
-            {
-              runTime: 1.6,
-            },
           );
           s.remove(u1);
           s.remove(u1Tie);
@@ -434,7 +422,7 @@ export default defineChapter({
           owners = m.Text("shareholders", { fontSize: 19, color: kit.EQUITY }).nextTo(sheet.block("equity"), m.UP, {
             buff: 0.15,
           });
-          s.play(m.FadeIn(owners), { runTime: 0.8 });
+          s.play(m.FadeIn(owners));
         },
       ),
 
@@ -448,21 +436,18 @@ export default defineChapter({
         const cap3 = m
           .Text("$250,000", { fontSize: 17, color: kit.EQUITY })
           .nextTo(others[0].capLine(), m.LEFT, { buff: 0.12 });
-        s.play(svbGroup.animate.shift(m.mul(m.LEFT, 2.5)), m.FadeOut(closed), { runTime: 0.9 });
+        s.play(svbGroup.animate.shift(m.mul(m.LEFT, 2.5)), m.FadeOut(closed));
         s.play(
           others.map((o) => m.Create(o)),
           held.map((h) => m.FadeIn(h)),
           m.FadeIn(othersLabel),
           m.FadeIn(cap3),
-          {
-            runTime: 1,
-          },
         );
       }),
       say`unlimited insurance anywhere else.`,
       show`a new deposit lands in one of the other slots; the part above its line stays red, with no barrier`((s) => {
         const newDeposit = kit.chip(150 * 0.006, kit.LIAB, { width: 0.8 }).moveTo([4.1, 1.6]);
-        s.play(m.FadeIn(newDeposit), { runTime: 0.4 });
+        s.play(m.FadeIn(newDeposit));
         s.play(
           m.Transform(
             newDeposit,
@@ -472,7 +457,6 @@ export default defineChapter({
             ]),
           ),
           m.FadeOut(held[1]),
-          { runTime: 1 },
         );
       }),
     ];

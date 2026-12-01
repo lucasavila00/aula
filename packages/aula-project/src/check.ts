@@ -1,12 +1,13 @@
-// `check` of a project: its findings, its counts, the text of each chapter and the narration on
-// the narrator's clock. `check`, `timeline` and `preview` run on the clock of the narrator
-// (`time`: Kokoro's duration predictor), with no audio.
+// `check` of a project: its findings, its counts and the text of each chapter. `check` needs no
+// narration: a move fills its say, so its checks look at the pictures in the order of the moves.
+// The clock of the narrator (`time`: for Kokoro, its duration predictor) is for `timeline` and
+// `preview`, which draw with no audio.
 
-import { readChapter, renderChapter, type ProjectDefinition } from "@beff/aula";
+import { checkChapter, readChapter, type ProjectDefinition } from "@beff/aula";
 import { chapterNames, type Host } from "@beff/aula/run";
-import { check as rules, narrationScript } from "@beff/aula/text";
+import { check as rules } from "@beff/aula/text";
 import type { ChapterText, Narration, ScriptCue } from "@beff/aula/text";
-import { type Narrator, SAMPLE_RATE, type Timing, timeChapter } from "@beff/aula-narration";
+import { type Narrator, type Timing, timeChapter } from "@beff/aula-narration";
 import { chapterIndex, openCount } from "./chapters.ts";
 import { isError, type Diagnostic } from "./diagnostics.ts";
 
@@ -14,20 +15,12 @@ import { isError, type Diagnostic } from "./diagnostics.ts";
 export type Clock = Pick<Narrator, "time">;
 
 /** The narration of each chapter of `chapters` (the narration script) on the clock of the
- * narrator, with no audio. The cues of the chapters in `skip` (that did not load) take no time. */
-export async function clock(
-  narrator: Clock,
-  chapters: readonly ScriptCue[][],
-  skip: ReadonlySet<number> = new Set(),
-): Promise<Narration[]> {
+ * narrator, with no audio. */
+export async function clock(narrator: Clock, chapters: readonly ScriptCue[][]): Promise<Narration[]> {
   const narrations: Narration[] = [];
-  for (const [index, cues] of chapters.entries()) {
+  for (const cues of chapters) {
     const timings: Timing[] = [];
-    for (const cue of cues) {
-      timings.push(
-        skip.has(index) ? { samples: 0, sampleRate: SAMPLE_RATE, words: [] } : await narrator.time(cue.text, cue.speed),
-      );
-    }
+    for (const cue of cues) timings.push(await narrator.time(cue.text, cue.speed));
     narrations.push(timeChapter(cues, timings));
   }
   return narrations;
@@ -40,8 +33,7 @@ export function narrationAt(narrations: readonly Narration[], index: number): Na
   return narration;
 }
 
-/** The findings of `check` on one project, its counts, the text of each chapter and the
- * narration on the narrator's clock. */
+/** The findings of `check` on one project, its counts and the text of each chapter. */
 export interface Checked {
   /** The findings of the checked chapters. */
   findings: Diagnostic[];
@@ -51,11 +43,7 @@ export interface Checked {
   warnings: number;
   /** The number of open moves (``show`note` `` with no move function) of the checked chapters. */
   open: number;
-  /** The length of the narration on the narrator's clock, in seconds. */
-  narrationSeconds: number;
   texts: ChapterText[];
-  /** The narration of each chapter on the narrator's clock (0 is the title card). */
-  narrations: Narration[];
 }
 
 /** The narration script takes a text for each chapter: a chapter that did not load counts as
@@ -63,39 +51,32 @@ export interface Checked {
 const EMPTY: ChapterText = { heading: "", metaphor: "", paragraphs: [] };
 
 /** `check` on one project: reads every chapter (its text and text problems) and runs the text
- * rules on each chapter that loaded. With no error in chapters `only` (all when null), it draws
- * them with no frames, with every engine and kit check, on the narrator's clock: the
- * paragraph checks run then, one time. It counts the open moves of chapters `only`. A chapter
- * that does not load is an error finding and is not run. The findings and the counts are those
- * of chapters `only`: the other chapters give only their counts, so the check of one chapter does
- * not report the half-written code of another. */
-export async function checkProject(
-  project: ProjectDefinition,
-  host: Host,
-  narrator: Clock,
-  only: readonly number[] | null,
-): Promise<Checked> {
+ * rules on each chapter that loaded. With no error in chapters `only` (all when null), it runs
+ * their moves in order with no clock (`checkChapter`), with every engine and kit check: the
+ * paragraph checks run then, one time. It needs no narration. It counts the open moves of
+ * chapters `only`. A chapter that does not load is an error finding and is not run. The findings
+ * and the counts are those of chapters `only`: the other chapters give only their counts, so the
+ * check of one chapter does not report the half-written code of another. */
+export function checkProject(project: ProjectDefinition, host: Host, only: readonly number[] | null): Checked {
   const reads = project.chapters.map((_, i) => readChapter(project, i + 1, { host }));
   const unloaded = new Map<number, Diagnostic[]>();
   reads.forEach((r, i) => {
     if (r.value === undefined) unloaded.set(i + 1, r.diagnostics);
   });
   const all = reads.map((r) => r.value ?? EMPTY);
-  const n = await clock(narrator, narrationScript(project.title, all), new Set(unloaded.keys()));
   // The diagnostics of each chapter that loaded: its read, then the text rules.
   const own = new Map<number, Diagnostic[]>();
   reads.forEach((r, i) => {
-    if (r.value !== undefined) own.set(i + 1, [...r.diagnostics, ...rules(r.value, narrationAt(n, i + 1))]);
+    if (r.value !== undefined) own.set(i + 1, [...r.diagnostics, ...rules(r.value)]);
   });
   const targets = (only ?? chapterNames(project).map((_, i) => i)).filter((i) => !unloaded.has(i));
   const inScope = (index: number): boolean => only === null || only.includes(index);
   if (![...own].some(([index, d]) => inScope(index) && d.some(isError))) {
     for (const index of targets) {
-      // The draw runs the rows again: its diagnostics take the place of the read's.
-      const narration = narrationAt(n, index);
-      const run = renderChapter(project, index, { host, narration, lint: true });
+      // The check runs the rows again: its diagnostics take the place of the read's.
+      const run = checkChapter(project, index, { host });
       const text = all[index - 1];
-      own.set(index, [...run.diagnostics, ...(index === 0 || text === undefined ? [] : rules(text, narration))]);
+      own.set(index, [...run.diagnostics, ...(index === 0 || text === undefined ? [] : rules(text))]);
     }
   }
   const byChapter = [...unloaded, ...[...own].toSorted(([a], [b]) => a - b)];
@@ -109,9 +90,7 @@ export async function checkProject(
     errors,
     warnings: reported.length - errors,
     open: openCount(all, targets),
-    narrationSeconds: n.reduce((sum, c) => sum + c.endFrame / c.sampleRate, 0),
     texts: all,
-    narrations: n,
   };
 }
 

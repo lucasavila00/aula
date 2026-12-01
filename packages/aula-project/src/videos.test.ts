@@ -46,7 +46,7 @@ const quiet = (): void => undefined;
 /** A build over two fake projects ("demo" and "other") and a fake narrator. `rendered` records
  * each draw: the chapter and its cue count. The narrator speaks each cue in 1 s, and "Two." in
  * 40 s; it waits on a held text until the test releases it. */
-function setup(options: { fail?: number; store?: Map<string, Speech> } = {}) {
+function setup(options: { fail?: number; store?: Map<string, Speech>; wait?: number } = {}) {
   const rendered: [number, number][] = [];
   const spoken: string[] = [];
   /** Each chapter's picture: a test edits it. */
@@ -61,7 +61,12 @@ function setup(options: { fail?: number; store?: Map<string, Speech> } = {}) {
     render: (index, narration) => {
       if (index === options.fail) return { _tag: "Left", left: [broke(index)] };
       if (name === "demo") rendered.push([index, narration.cues.length]);
-      return { _tag: "Right", right: JSON.stringify({ fr: 15, layers: [], nm: pictures[index] ?? "" }) };
+      const lottie = JSON.stringify({ fr: 15, layers: [], nm: pictures[index] ?? "" });
+      // With `wait`, the narration of the title waits `wait` samples at its start for a move.
+      if (options.wait === undefined || index !== 0)
+        return { _tag: "Right", right: { lottie, waits: [], warnings: [] } };
+      const warning: Diagnostic = { ...broke(index), severity: "warning", message: "the narration waits" };
+      return { _tag: "Right", right: { lottie, waits: [{ sample: 0, samples: options.wait }], warnings: [warning] } };
     },
   });
   const projects = [project("demo", () => script), project("other", () => [[cue("Other.", "title")]])];
@@ -360,4 +365,20 @@ describe("the app's build", () => {
     expect(state("other").timeline[0]?.complete).toBe(true);
     expect(state("other").building).toBe(false);
   });
+});
+
+/** The samples of the title card of a build state. */
+const titleLength = (s: BuildState): number => s.chapters[0]?.samples.length ?? 0;
+
+test("the narration waits of a drawing are silence in its samples, and warnings in the state", async () => {
+  const { watch, state } = setup({ wait: 30 });
+  watch("demo");
+  await settle();
+  // The title is 1 s of speech at 10 samples a second with its pause; the wait adds 3 s.
+  const plain = setup();
+  plain.watch("demo");
+  await settle();
+  expect(titleLength(state("demo")) - titleLength(plain.state("demo"))).toBe(30);
+  expect(state("demo").warnings.map((d) => d.message)).toEqual(["the narration waits"]);
+  expect(plain.state("demo").warnings).toEqual([]);
 });

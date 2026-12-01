@@ -16,10 +16,10 @@ export default defineChapter({
     say`A cup is drawn on the screen, and it waits, and then it shrinks into a small cup at the upper right of the screen.`,
     show`the cup grows, waits, then shrinks into a wider small cup`((s) => {
       const big = cup(1.3).moveTo([-1, 0]);
-      s.play(m.GrowFromCenter(big), { runTime: 0.5 });
-      s.wait(1);
-      s.play(m.ReplacementTransform(big, cup(2.0).scale(0.25).moveTo([2, 1])), { runTime: 0.8 });
-      s.wait(1);
+      s.play(m.GrowFromCenter(big));
+      s.wait();
+      s.play(m.ReplacementTransform(big, cup(2.0).scale(0.25).moveTo([2, 1])));
+      s.wait();
     }),
   ],
 });

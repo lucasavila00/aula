@@ -45,6 +45,31 @@ impl Narration {
     pub fn seconds(&self) -> f64 {
         self.end_frame as f64 / self.sample_rate
     }
+
+    /// The narration with silence in it: `waits` are `(sample, samples)`, each `samples` of
+    /// silence before audio sample `sample`. Each time at or after a wait comes later by it.
+    pub fn delayed(&self, waits: &[(i64, i64)]) -> Narration {
+        let shift = |at: i64| at + waits.iter().filter(|w| w.0 <= at).map(|w| w.1).sum::<i64>();
+        Narration {
+            sample_rate: self.sample_rate,
+            end_frame: shift(self.end_frame),
+            cues: self
+                .cues
+                .iter()
+                .map(|c| Cue {
+                    text: c.text.clone(),
+                    start_frame: shift(c.start_frame),
+                    speech_start_frame: shift(c.speech_start_frame),
+                    end_frame: shift(c.end_frame),
+                    words: c
+                        .words
+                        .iter()
+                        .map(|w| Word { start_frame: shift(w.start_frame), ..w.clone() })
+                        .collect(),
+                })
+                .collect(),
+        }
+    }
 }
 
 const fn pause_weight(c: char) -> f64 {

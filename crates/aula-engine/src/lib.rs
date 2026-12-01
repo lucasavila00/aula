@@ -3,7 +3,7 @@
 //! - [`chapter`]: [`Chapter`], the narration clock with frame-exact timing, written in rows:
 //!   `chapter`, `paragraph`, `say`, `open`, `show` and `play`.
 //! - [`text`]: [`ChapterText`], the script and storyboard a chapter writes (its text pass).
-//! - [`audit`]: the layout checks that print `LAYOUT` lines.
+//! - [`audit`]: the layout checks of the order pass.
 //! - [`screen`]: the texts and dashed shapes on screen while each paragraph plays.
 //! - [`narration`]: the narration ([`Narration`]) and the word clock.
 //!
@@ -19,7 +19,9 @@ pub mod text;
 
 pub use aula_core::Anim;
 pub use aula_diagnostic::{Diagnostic, Location, Severity};
-pub use chapter::{Chapter, DEFAULT_RUN_TIME, FrameSink, Header, IntoAnims, Options, Play, Timed};
+pub use chapter::{
+    Chapter, FrameSink, Header, IntoAnims, LONG_WAIT, MIN_PART, Options, Play, Timed,
+};
 pub use narration::Narration;
 pub use screen::{Instant, Screen, Shown};
 pub use text::{ChapterText, Move, ParagraphText, Place, Say};

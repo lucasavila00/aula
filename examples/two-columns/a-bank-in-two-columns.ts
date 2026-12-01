@@ -21,18 +21,18 @@ export default defineChapter({
       say`A bank owns loans. On the other side,`,
       show`the loans block rises on the left, matched by gold equity on the right`((s) => {
         s.add(sheet);
-        s.play(sheet.to({ assets: LOANS }), { runTime: 0.8 });
+        s.play(sheet.to({ assets: LOANS }));
       }),
       say`it owes deposits.`,
       show`a deposits block slides under the equity, which shrinks to the gap above it`((s) => {
-        s.play(sheet.to({ assets: LOANS, liabilities: DEPOSITS }), { runTime: 0.8 });
+        s.play(sheet.to({ assets: LOANS, liabilities: DEPOSITS }));
       }),
 
       paragraph(),
       say`So`,
       say`equity is the gap between them.`,
       show`the gold equity block pulses`((s) => {
-        s.play(m.Indicate(sheet.block("equity")), { runTime: 0.8 });
+        s.play(m.Indicate(sheet.block("equity")));
       }),
     ];
   },
