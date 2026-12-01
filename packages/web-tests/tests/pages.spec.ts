@@ -16,7 +16,7 @@ import { EXAMPLES } from "../examples.ts";
 // puts one fake in place of both narrator workers (tiny-voca's, and Kokoro's on WebGPU, which it
 // lists because the test gives a fake WebGPU adapter): CI downloads no model. Like the real
 // tiny-voca worker, it posts its steps as statuses (the download, the start, then ready), then
-// answers with silence and even word times, or with a failure.
+// answers with silence and even word times, or with an error that stops the app.
 declare global {
   interface Window {
     /** The fake narrator of the tests: the word times and the number of silent samples, or the
@@ -164,8 +164,7 @@ test.beforeAll(async ({ browser }) => {
         void this.started.then(async () => {
           const answer = await window.fakeNarrator(text);
           if ("error" in answer) {
-            this.post({ kind: "status", text: "" });
-            this.post({ kind: "failed", id, error: answer.error });
+            this.post({ kind: "error", message: answer.error, stack: "" });
             return;
           }
           const { words, samples } = answer;
@@ -443,7 +442,7 @@ test("after a pause and the background, play starts the sound again (resume() re
   await playAfterTheBackground("reject");
 });
 
-test("a narrator error shows its message, and playback stops", async () => {
+test("an error in the narrator worker stops the app with the error screen", async () => {
   failure = "the GPU device was lost";
   await page.locator("nav ul button", { hasText: first.title }).first().click();
   // A heading that the store does not have: the page asks the narrator for it.
@@ -458,13 +457,45 @@ test("a narrator error shows its message, and playback stops", async () => {
     );
     await writable.close();
   });
-  await expect(page.getByRole("alert")).toContainText("narration failed: the GPU device was lost", { timeout: 30_000 });
-  await expect(page.locator(".statusbar")).toBeHidden();
-  await expect(page.locator("main")).not.toHaveAttribute("data-playback", "waiting");
+  const screen = page.getByRole("alert");
+  await expect(screen).toContainText("The app stopped because of an error.", { timeout: 30_000 });
+  await expect(screen).toContainText("the narrator stopped: the GPU device was lost");
+  await expect(screen.getByRole("button", { name: "Reload" })).toBeVisible();
+  // The error screen is the whole page: no player, no list.
+  await expect(page.locator("main")).toHaveCount(0);
+  await expect(page.locator("nav")).toHaveCount(0);
   failure = null;
 });
 
-test("a sound that does not start shows its error, and playback stops", async () => {
+test("an error thrown in a build step stops the app with the error screen and its place", async ({ browser }) => {
+  // A page of its own, where the store of narrated cues fails: the build reads the store before
+  // it narrates a cue. So no narrator starts.
+  const other = await browser.newPage();
+  await other.addInitScript(() => {
+    Object.defineProperty(crypto.subtle, "digest", {
+      value: () => {
+        throw new Error("the store failed in a test");
+      },
+    });
+  });
+  await other.goto("/");
+  await other.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO.title }).click();
+  const screen = other.getByRole("alert");
+  await expect(screen).toContainText("The app stopped because of an error.", { timeout: 60_000 });
+  await expect(screen).toContainText("the store failed in a test");
+  await expect(screen.locator(".place")).toHaveText(/^at \S+:\d+:\d+$/);
+  await expect(screen.locator(".stack")).toContainText(/assets\/\S+\.js:\d+:\d+/);
+  await expect(other.locator("main")).toHaveCount(0);
+  // The button loads the page again: the app is back.
+  await screen.getByRole("button", { name: "Reload" }).click();
+  await expect(other.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO.title })).toBeVisible();
+  await other.close();
+});
+
+test("a sound that does not start stops the app with the error screen", async () => {
+  // The app stopped in the test before: load the page again and open the folder.
+  await page.reload();
+  await page.getByRole("button", { name: "Open a folder" }).click();
   await page.locator("nav ul button", { hasText: first.title }).first().click();
   const main = page.locator("main");
   const play = page.locator("main button.play");
@@ -476,11 +507,10 @@ test("a sound that does not start shows its error, and playback stops", async ()
     await window.fakeAudio.suspend();
   });
   await play.click();
-  await expect(page.getByRole("alert")).toContainText("The sound could not start: the audio device is gone");
-  await expect(main).toHaveAttribute("data-playback", "paused");
-  await page.evaluate(() => {
-    window.fakeAudio.failure = null;
-  });
+  const screen = page.getByRole("alert");
+  await expect(screen).toContainText("The app stopped because of an error.");
+  await expect(screen).toContainText("The sound could not start: the audio device is gone");
+  await expect(page.locator("main")).toHaveCount(0);
 });
 
 test("a link with ?src= names the host, and opens its zip after one click", async () => {

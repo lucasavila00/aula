@@ -241,8 +241,12 @@ export function localVideos(capabilities: BuildCapabilities): {
   /** Files or the chosen narrator changed: each build that is not halted makes its chapters
    * again, and replaces those that differ. */
   refresh(): void;
+  /** Stops every build after its current step, for good: an error stopped the app. */
+  stop(): void;
 } {
   const builds = new Map<string, Build>();
+  /** True after `stop`: no build runs again. */
+  let stopped = false;
   /** The clock of each cue that the narrator timed, by its narrator, text and speed. */
   const timed = new Map<string, Timing>();
   /** The narration of each chapter of `script` on the clock of `voice`, with no audio. */
@@ -369,10 +373,18 @@ export function localVideos(capabilities: BuildCapabilities): {
 
   return {
     refresh: () => {
+      if (stopped) return;
       for (const [name, build] of builds) {
         if (build.halted) continue;
         if (build.running) build.stale = true;
         else void run(name, build);
+      }
+    },
+    stop: () => {
+      stopped = true;
+      for (const build of builds.values()) {
+        build.halted = true;
+        build.watcher = null;
       }
     },
     build: {
@@ -382,6 +394,7 @@ export function localVideos(capabilities: BuildCapabilities): {
         return { _tag: "Right", right: projects.right.map((p) => ({ name: p.name, title: p.title })) };
       },
       watch: (name, watcher) => {
+        if (stopped) return;
         for (const [other, build] of builds) {
           build.halted = other !== name;
           if (build.halted) build.watcher = null;

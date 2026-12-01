@@ -6,10 +6,18 @@
 // `user-code.ts` (chapter and kit code) and the adapters of platform APIs that report a handled
 // failure only by a throw. A new catch needs a change to that list, not a comment. The rule also
 // reports the catches that are not a `catch`: `.then(onDone, onFail)` and `Promise.allSettled`.
+//
+// `aula/no-swallow`: in every file, also in the files that may catch, a rejection handler that
+// does nothing hides the error: `.catch(() => undefined)`, `.catch(() => {})`,
+// `.catch(() => null)`, and the same handler as the second argument of `.then`. Handle the error,
+// or let it go up to the top-level handler. oxlint's `no-empty` rejects an empty `catch {}`.
 
 interface Node {
   type: string;
   name?: string;
+  operator?: string;
+  argument?: Node | null;
+  body?: Node | readonly Node[];
   arguments?: readonly Node[];
   callee?: { type: string; object?: Node; property?: Node };
 }
@@ -29,6 +37,30 @@ function allowed(context: Context): readonly string[] {
   const [first] = context.options;
   const files: unknown = typeof first === "object" && first !== null ? Reflect.get(first, "files") : undefined;
   return Array.isArray(files) ? files.filter((f): f is string => typeof f === "string") : [];
+}
+
+const SWALLOW =
+  "do not swallow an error: handle it, or let it go up to the top-level handler (docs/agents/development.md#errors)";
+
+/** True when `node` carries nothing: no node, `undefined`, `void x` or a literal (`null` too). */
+function nothing(node: Node | null | undefined): boolean {
+  if (node === null || node === undefined) return true;
+  if (node.type === "Identifier") return node.name === "undefined";
+  if (node.type === "Literal") return true;
+  return node.type === "UnaryExpression" && node.operator === "void";
+}
+
+/** True when `node` is a function that drops the error that it gets: its body is empty, or it
+ * returns only a value that carries nothing. */
+function swallows(node: Node | undefined): boolean {
+  if (node?.type !== "ArrowFunctionExpression" && node?.type !== "FunctionExpression") return false;
+  const body = node.body;
+  if (body === undefined || !("type" in body)) return false;
+  if (body.type !== "BlockStatement") return nothing(body);
+  const statements = body.body === undefined || "type" in body.body ? [] : body.body;
+  const [only] = statements;
+  if (only === undefined) return true;
+  return statements.length === 1 && only.type === "ReturnStatement" && nothing(only.argument);
 }
 
 export default {
@@ -68,6 +100,17 @@ export default {
           },
         };
       },
+    },
+    "no-swallow": {
+      create: (context: Context) => ({
+        CallExpression: (node: Node) => {
+          const callee = node.callee;
+          const property = callee?.type === "MemberExpression" ? callee.property : undefined;
+          const args = node.arguments ?? [];
+          const handler = property?.name === "catch" ? args[0] : property?.name === "then" ? args[1] : undefined;
+          if (property !== undefined && swallows(handler)) context.report({ node: property, message: SWALLOW });
+        },
+      }),
     },
   },
 };
