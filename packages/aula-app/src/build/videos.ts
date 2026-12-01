@@ -17,9 +17,10 @@
 // player's position. Else it draws the chapter once, when it is complete. At the start of a chapter, it joins all the leading cues
 // that the store has, with no call of the narrator, and draws them once.
 //
-// After an edit (`refresh`), the build loads the workspace again and goes over every chapter
-// again, from the viewer's position on. A cue whose spoken text did not change keeps its speech
-// (the store has it). The build keeps what it made of each chapter for each cue count. Files
+// After an edit or a change of the chosen narrator (`refresh`), the build loads the workspace
+// again and goes over every chapter again, from the viewer's position on, with the narrator
+// that is chosen at the start of the pass. A cue whose spoken text did not change keeps its
+// speech when the store has it from that narrator. The build keeps what it made of each chapter for each cue count. Files
 // with more cues than the published ones, whose first cues are the published cues, are growth:
 // they replace the files and keep the revision. Files with as many cues as the published ones,
 // or fewer, replace them only when they differ from what that cue count made before, and then
@@ -32,6 +33,7 @@ import type { Diagnostic } from "@beff/aula/text";
 import {
   joinChapter,
   type NarratedChapter,
+  type Narrator,
   type ScriptCue,
   type Speech,
   timeChapter,
@@ -178,16 +180,17 @@ class Build {
     };
   }
 
-  /** Publishes the files of chapter `index` drawn against `narrated`, by the rules at the top
-   * of this file. */
+  /** Publishes the files of chapter `index` drawn against `narrated`, spoken by narrator
+   * `voice`, by the rules at the top of this file. The narrator's id is part of each cue: the
+   * audio of another narrator differs, also when its word times are the same. */
   publish(
     index: number,
     narrated: NarratedChapter,
     lottie: string,
-    { complete, rest }: Pick<Published, "complete" | "rest">,
+    { complete, rest, voice }: Pick<Published, "complete" | "rest"> & { voice: string },
   ): void {
-    const made = JSON.stringify([narrated.narration, lottie]);
-    const cues = narrated.narration.cues.map((cue) => JSON.stringify(cue));
+    const made = JSON.stringify([voice, narrated.narration, lottie]);
+    const cues = narrated.narration.cues.map((cue) => JSON.stringify([voice, cue]));
     const counts = (this.made[index] ??= new Map());
     const before = counts.get(cues.length);
     counts.set(cues.length, made);
@@ -212,20 +215,21 @@ class Build {
 /** The build over the projects of `capabilities.workspace`. */
 export function localVideos(capabilities: BuildCapabilities): {
   build: BuildLike;
-  /** Files changed: each build makes its chapters again, and replaces those that differ. */
+  /** Files or the chosen narrator changed: each build that is not halted makes its chapters
+   * again, and replaces those that differ. */
   refresh(): void;
 } {
   const builds = new Map<string, Build>();
   /** The clock of each cue that the narrator timed, by its narrator, text and speed. */
   const timed = new Map<string, Timing>();
-  /** The narration of each chapter of `script` on the narrator's clock, with no audio. */
-  const clock = async (script: readonly ScriptCue[][]): Promise<Narration[]> => {
+  /** The narration of each chapter of `script` on the clock of `voice`, with no audio. */
+  const clock = async (voice: Narrator, script: readonly ScriptCue[][]): Promise<Narration[]> => {
     const narrations: Narration[] = [];
     for (const cues of script) {
       const timings: Timing[] = [];
       for (const cue of cues) {
-        const key = JSON.stringify([capabilities.narrator.id, cue.text, cue.speed]);
-        const timing = timed.get(key) ?? (await capabilities.narrator.time(cue.text, cue.speed));
+        const key = JSON.stringify([voice.id, cue.text, cue.speed]);
+        const timing = timed.get(key) ?? (await voice.time(cue.text, cue.speed));
         timed.set(key, timing);
         timings.push(timing);
       }
@@ -245,12 +249,15 @@ export function localVideos(capabilities: BuildCapabilities): {
   const pass = async (name: string, build: Build): Promise<Either<Diagnostic[], void>> => {
     const projects = await capabilities.workspace.projects();
     if (projects._tag === "Left") return projects;
+    // The narrator of this whole pass: another choice refreshes the build, and the next pass
+    // reads it.
+    const voice = await capabilities.narrator.current();
     const project = projects.right.find((p) => p.name === name);
     if (!project) throw new Error(`the workspace has no project ${name}`);
     const read = project.script();
     if (read._tag === "Left") return read;
     const { script } = read.right;
-    const estimates = await clock(script);
+    const estimates = await clock(voice, script);
     build.titles = project.titles;
     build.estimates = estimates.map((e) => e.endFrame / e.sampleRate);
     if (build.files.length !== project.chapters) {
@@ -285,7 +292,7 @@ export function localVideos(capabilities: BuildCapabilities): {
       build.changed();
       const lottie = project.render(index, narrated.narration);
       if (lottie._tag === "Left") return lottie;
-      build.publish(index, narrated, lottie.right, { complete, rest });
+      build.publish(index, narrated, lottie.right, { complete, rest, voice: voice.id });
       return { _tag: "Right", right: undefined };
     };
     for (let index = build.next(); index !== null && !build.stale && !build.halted; index = build.next()) {
@@ -294,7 +301,7 @@ export function localVideos(capabilities: BuildCapabilities): {
       build.doing = { what: "Narrating", index };
       build.changed();
       // The cues that the store has: joined and drawn once.
-      const speeches = await storedSpeeches(capabilities.store, capabilities.narrator.id, cues);
+      const speeches = await storedSpeeches(capabilities.store, voice.id, cues);
       if (speeches.length > 0) {
         const first = drawn(index, cues, speeches);
         if (first._tag === "Left") return first;
@@ -306,7 +313,7 @@ export function localVideos(capabilities: BuildCapabilities): {
         if (cue === undefined) break;
         build.doing = { what: "Narrating", index };
         build.changed();
-        speeches.push(await narrateCue(capabilities.narrator, capabilities.store, cue));
+        speeches.push(await narrateCue(voice, capabilities.store, cue));
         const next = drawn(index, cues, speeches);
         if (next._tag === "Left") return next;
       }

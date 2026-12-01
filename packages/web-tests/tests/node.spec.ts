@@ -9,7 +9,8 @@ import { createLocks } from "../../aula-cli-src/src/locks.ts";
 import { EXAMPLES } from "../examples.ts";
 
 // The Node build, served by `aula web`: one build of the first example project, from
-// scratch, in the page, narrated by the server's own narration API (its default narrator).
+// scratch, in the page, narrated by the server's own narration API (its default narrator: CI
+// has no WebGPU).
 test.describe.configure({ mode: "serial" });
 
 const [first] = EXAMPLES;
@@ -72,6 +73,32 @@ test("lists the projects of the folder, then the open action", async () => {
   const own = page.getByRole("region", { name: "Your own video" });
   await expect(own.getByRole("button", { name: "Open a .zip file" })).toBeVisible();
   await expect(own.getByRole("button", { name: "Open a folder" })).toHaveCount(0);
+});
+
+test("the narrator setting: the server's narrator by default, and the page keeps a choice", async ({ browser }) => {
+  // A page of its own, with a WebGPU adapter, so the setting lists both narrators. It plays no
+  // video, so the WebGPU narrator does not download its model.
+  const other = await browser.newPage();
+  await other.addInitScript(() => {
+    Object.defineProperty(navigator, "gpu", { value: { requestAdapter: () => Promise.resolve({}) } });
+  });
+  await other.goto("/");
+  const setting = other.getByRole("radiogroup", { name: "Narrator" });
+  const server = setting.getByRole("radio", { name: /^Kokoro on this computer/ });
+  const webgpu = setting.getByRole("radio", { name: /^Kokoro in this browser/ });
+  await expect(setting.getByRole("radio")).toHaveCount(2);
+  await expect(server).toBeChecked();
+  await expect(setting.locator("label", { hasText: "Kokoro in this browser" })).toContainText(
+    "Downloads 330 MB one time.",
+  );
+  await expect(other.locator("nav .narrator .note")).toHaveText("The pacing can differ a little from aula check.");
+  await webgpu.check();
+  await other.reload();
+  await expect(webgpu).toBeChecked();
+  await server.check();
+  await other.reload();
+  await expect(server).toBeChecked();
+  await other.close();
 });
 
 test("the narration API speaks a text with word times", async ({ request }) => {

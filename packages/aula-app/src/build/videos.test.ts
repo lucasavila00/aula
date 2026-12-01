@@ -68,22 +68,28 @@ function setup(options: { fail?: number; store?: Map<string, Speech> } = {}) {
   const held = new Map<string, Promise<void>>();
   const releases = new Map<string, () => void>();
   const kept = options.store ?? new Map<string, Speech>();
+  /** The id of the chosen narrator: a test chooses another. */
+  let voice = "fake";
   const capabilities = Capabilities.create<NarratorCapability | SpeechStoreCapability | WorkspaceCapability>({
     workspace: { projects: () => Promise.resolve({ _tag: "Right", right: projects }) },
     narrator: {
-      id: "fake",
+      current: () =>
+        Promise.resolve({
+          id: voice,
+          onStatus: () => undefined,
+          time: (text: string) => Promise.resolve({ samples: CLOCK[text] ?? 10, sampleRate: 10, words: [] }),
+          speak: async (text: string) => {
+            await held.get(text);
+            spoken.push(text);
+            const seconds = text === "Two." ? 40 : 1;
+            return {
+              samples: new Float32Array(10 * seconds).fill(0.1),
+              sampleRate: 10,
+              words: [{ text, char: 0, start: 0, end: 1 }],
+            };
+          },
+        }),
       onStatus: () => undefined,
-      time: (text) => Promise.resolve({ samples: CLOCK[text] ?? 10, sampleRate: 10, words: [] }),
-      speak: async (text) => {
-        await held.get(text);
-        spoken.push(text);
-        const seconds = text === "Two." ? 40 : 1;
-        return {
-          samples: new Float32Array(10 * seconds).fill(0.1),
-          sampleRate: 10,
-          words: [{ text, char: 0, start: 0, end: 1 }],
-        };
-      },
     },
     store: {
       get: (key) => Promise.resolve(kept.get(key) ?? null),
@@ -104,6 +110,10 @@ function setup(options: { fail?: number; store?: Map<string, Speech> } = {}) {
     script,
     kept,
     built,
+    /** The person chooses the narrator `id`. */
+    choose: (id: string): void => {
+      voice = id;
+    },
     /** Watches `name` at video second `at`; its states go to `state(name)`. */
     watch: (name: string, at = 0): void => {
       position = at;
@@ -280,6 +290,32 @@ describe("the app's build", () => {
       [2, 1],
       [3, 3],
     ]);
+  });
+
+  test("another narrator narrates the watched video again; the narrator before it narrates nothing again", async () => {
+    const { built, watch, state, spoken, choose } = setup();
+    watch("other");
+    await settle();
+    watch("demo");
+    await settle();
+    const all = ["Title.", "One.", "A one.", "A two.", "Two.", "Three.", "B one.", "B two."];
+    expect(spoken).toEqual(["Other.", ...all]);
+    spoken.length = 0;
+    choose("another voice");
+    built.refresh();
+    await settle();
+    // Only the watched video: the other one is narrated again when it is watched.
+    expect(spoken).toEqual(all);
+    // Each chapter is replaced, also where the word times are the same: the audio differs.
+    const replaced = state("demo").chapters.map((c) => c?.revision ?? 0);
+    expect(replaced.every((revision) => revision > 0)).toBe(true);
+    spoken.length = 0;
+    choose("fake");
+    built.refresh();
+    await settle();
+    expect(spoken).toEqual([]);
+    expect(state("demo").chapters.every((c, i) => (c?.revision ?? 0) > (replaced[i] ?? 0))).toBe(true);
+    expect(state("demo").building).toBe(false);
   });
 
   test("a watch of another video stops this build after its current cue", async () => {

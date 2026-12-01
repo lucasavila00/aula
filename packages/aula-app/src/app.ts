@@ -1,19 +1,19 @@
 // The app, the same in both builds: the player and its page, the in-browser build of the
-// workspace's videos. `runApp` takes the browser's services (src/services.ts), with the
-// build's one narrator, and the entry's files module. A project zip
+// workspace's videos, the narrator setting. `runApp` takes the browser's services
+// (src/services.ts), with the narrators, and the entry's files module. A project zip
 // that the viewer drops or opens (src/zip.ts) takes the place of the module's files, until the
 // module's files change.
 
 import { Capabilities } from "@beff/diy";
 import type { Either } from "@beff/aula/errors";
 import type { Diagnostic } from "@beff/aula/text";
-import type { Narrator } from "@beff/aula-narration";
 
 import type { SpeechStore, SpeechStoreCapability } from "./build/narration.ts";
 import { localVideos, type WorkspaceCapability } from "./build/videos.ts";
 import type { LocalProject } from "./build/workspace.ts";
 import type { AudioCapability, BuildCapability, FilesLike, FilesModule, NarratorCapability } from "./capabilities.ts";
 import { MARKUP } from "./markup.ts";
+import type { NarratorChoice } from "./narrator/choice.ts";
 import { createPlayer } from "./player.ts";
 import { Page } from "./view.ts";
 import { zipFiles, zipName } from "./zip.ts";
@@ -24,8 +24,8 @@ export interface Services {
   /** `requestAnimationFrame`. */
   frame(callback: () => void): void;
   audio: Capabilities<AudioCapability>["audio"];
-  /** The build's one narrator. */
-  narrator: Narrator;
+  /** The narrator setting: the narrators that run here and the chosen one. */
+  narrator: NarratorChoice;
   /** The projects of a workspace's files, bundled and loaded in this page; a Left has the
    * diagnostics of the workspace's code. */
   projects(files: FilesLike): Promise<Either<Diagnostic[], LocalProject[]>>;
@@ -69,6 +69,14 @@ export function runApp(services: Services, files: FilesModule): void {
   services.onError((message) => {
     page.fail(message);
     player.pause();
+  });
+  // Another narrator: the build of the video on show narrates again with it, from the position.
+  services.narrator.panel((panel) => {
+    page.narrators(panel, (key) => {
+      void services.narrator.choose(key).then((chose) => {
+        if (chose) built.refresh();
+      });
+    });
   });
   page.wire(player, (level) => {
     all.audio.volume(level);

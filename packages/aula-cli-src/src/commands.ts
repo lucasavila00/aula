@@ -10,9 +10,9 @@
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
-import { zipSync } from "fflate";
 
 import { readChapter, renderChapter, type ProjectDefinition } from "@beff/aula";
+import { zipBytes } from "@beff/aula-bundle/zip";
 import { chapterNames, FPS } from "@beff/aula/run";
 import { check as rules, narrationScript, timeline as timelineOf } from "@beff/aula/text";
 import type { ChapterText, Narration, ScriptCue } from "@beff/aula/text";
@@ -360,12 +360,10 @@ export async function bundle(
   const folder = path.relative(root, home).split(path.sep).join("/");
   const esbuild = await import("esbuild-wasm");
   const files = await projectFiles(capabilities, esbuild, root, folder).finally(() => esbuild.stop());
-  const entries: Record<string, Uint8Array> = {};
-  for (const [at, from] of [...files].toSorted(([a], [b]) => a.localeCompare(b))) {
-    entries[at] = new Uint8Array(await capabilities.fs.readFile(path.join(root, from)));
-  }
-  // A fixed time, so the same files make the same zip.
-  const zip = zipSync(entries, { mtime: "2000-01-01T12:00:00Z" });
+  const entries = new Map<string, Uint8Array>();
+  for (const [at, from] of files)
+    entries.set(at, new Uint8Array(await capabilities.fs.readFile(path.join(root, from))));
+  const zip = zipBytes(entries);
   await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
   await capabilities.fs.writeFile(file, zip);
   capabilities.log.out(`${file}: ${String(files.size)} files, ${String(Math.ceil(zip.length / 1024))} kB`);
