@@ -50,15 +50,15 @@ export function folderTree(
         if (checking) return;
         checking = true;
         void (async () => {
-          const paths: string[] = [];
+          let any = false;
           for (const [path, time] of seen) {
             const now = (await file(path))?.lastModified ?? null;
             if (now === time) continue;
-            paths.push(path);
+            any = true;
             if (now === null) seen.delete(path);
             else seen.set(path, now);
           }
-          if (paths.length) changed(paths);
+          if (any) changed();
         })().finally(() => {
           checking = false;
         });

@@ -4,7 +4,7 @@
 
 import parse from "../generated/parser.js";
 
-import type { ChangeEvent, Folders, SpeakAnswer } from "@beff/aula-cli/src/web/types.ts";
+import type { Folders, SpeakAnswer } from "@beff/aula-cli/src/web/types.ts";
 import type { KokoroTokenizer } from "@beff/aula-narration";
 import type { StoredSpeech } from "./build/store.ts";
 import type { Settings } from "./settings.ts";
@@ -22,6 +22,5 @@ export const Parsers = parse.buildParsers<{
   StoredSpeech: StoredSpeech;
   SpeakAnswer: SpeakAnswer;
   Folders: Folders;
-  ChangeEvent: ChangeEvent;
   Settings: Settings;
 }>();

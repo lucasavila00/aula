@@ -73,7 +73,7 @@ pub(crate) const CHARS_PER_SECOND: f64 = 17.4;
 pub(crate) const ESTIMATE_RATE: f64 = 100.0;
 
 /// Timings estimated from the narration script, without running Kokoro. Lead-ins, the pauses
-/// after each cue and heading speed follow the narration. Good enough for `check` and `cues`;
+/// after each cue and heading speed follow the narration. Good enough for `check` and `timeline`;
 /// the real narration replaces it when the video is built.
 pub fn estimate(lines: &[Line]) -> Narration {
     let (mut cues, mut chapters, mut frame) = (Vec::new(), Vec::<Chapter>::new(), 0.0f64);

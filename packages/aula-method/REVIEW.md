@@ -19,7 +19,7 @@ A **blocking** finding stops the video until it is fixed:
 - a text or a dashed shape that is drawn so that the checks cannot see it (Pictures 13);
 - an item that the project skill adds as blocking.
 
-A **polish** finding does not block: a late motion, a bad transition, a small overlap, a leftover, a label that almost does not fit. The reviewer reports it. The polish step fixes it when the fix is cheap.
+A **polish** finding does not block: a late motion, a bad transition, a small overlap, a leftover, a label that almost does not fit. The picture reviewer lists each polish defect that is cheap to fix, as a finding that does not block. No other agent looks for polish. The animator fixes it in the polish step.
 
 A picture finding that adds an object, or changes what a move shows, is never polish, also when it is small. Mark it blocking. The animator changes the note of the move with it.
 
@@ -45,8 +45,9 @@ Read the output of `aula script <project>` and `aula timeline <project>`, and th
    1. Is the mechanism correct and faithful to the narration?
    2. Does the picture of the notes show the mechanism with no text (Storyboards 4)?
    3. Does it use the metaphor of the chapter?
-   4. Is a note a slide (Storyboards 3, Pictures 12)?
-   5. Can the kit or `m` build it, and can a viewer read it at 480p?
+   4. Does each note say what changes, and where each new object comes from (Storyboards 2 and 6)?
+   5. Is a note a slide (Storyboards 3, Pictures 12)?
+   6. Can the kit or `m` build it, and can a viewer read it at 480p?
 3. **The video:** Is the frame correct (Scripts 9)? Does the recap only repeat (Scripts 10)? Does each symbol, word and colour keep one meaning (Storyboards 5)?
 4. **Verdict:** `PASS`, or the list of findings.
 

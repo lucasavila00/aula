@@ -1,5 +1,5 @@
-// The engine's pure text rules (crates/aula-project): script, narration script, storyboard
-// view, check, timeline, narration estimate, and the one diagnostic text format.
+// The engine's pure text rules (crates/aula-project): script, narration script, check,
+// timeline, narration estimate, and the one diagnostic text format.
 import { engine } from "./generated/aula.js";
 import type { Diagnostic, Location, ChapterText } from "./generated/interfaces/aula-engine-types.js";
 import type { Narration, ScriptCue } from "./generated/interfaces/aula-engine-engine.js";
@@ -28,17 +28,9 @@ export function narrationScript(title: string, texts: readonly ChapterText[]): S
   return engine.narrationScript(title, [...texts]);
 }
 
-export function storyboardView(header: string, texts: readonly ChapterText[]): string {
-  return engine.storyboardView(header, [...texts]);
-}
-
 /** The engine's rules on the texts against a narration. */
 export function check(texts: readonly ChapterText[], narration: Narration): Diagnostic[] {
   return engine.check([...texts], narration);
-}
-
-export function narrationLength(seconds: number): string {
-  return engine.narrationLength(seconds);
 }
 
 /** Each say and move of chapter `index` with its line and second. */

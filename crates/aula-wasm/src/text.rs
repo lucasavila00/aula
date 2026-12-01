@@ -1,4 +1,4 @@
-//! The text rules: script, storyboard view, check, timeline and the narration estimate.
+//! The text rules: script, check, timeline and the narration estimate.
 
 use aula_project::narration;
 use aula_project::storyboard;
@@ -35,10 +35,6 @@ pub(crate) fn narration_script(title: String, t: Vec<ChapterText>) -> Vec<Script
             pause: line.pause,
         })
         .collect()
-}
-
-pub(crate) fn storyboard_view(header: String, t: Vec<ChapterText>) -> String {
-    storyboard::view(&header, &texts(t))
 }
 
 pub(crate) fn check(t: Vec<ChapterText>, n: Narration) -> Vec<Diagnostic> {

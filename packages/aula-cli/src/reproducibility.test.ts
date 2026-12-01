@@ -15,10 +15,9 @@ import { FILES, REVISION } from "@beff/aula-narration";
 import { expect, test } from "vitest";
 
 import type { FsCapability, LogCapability, SpawnCapability } from "./capabilities.ts";
-import { userCache } from "./cache.ts";
 import { createKokoro } from "./kokoro.ts";
 
-const MODELS = path.join(userCache(process.platform, os.homedir(), process.env), "models");
+const MODELS = path.join(os.homedir(), ".cache/aula/models");
 const SENTENCE = "A bank lends the deposits of savers to borrowers, plus interest.";
 
 const capabilities = Capabilities.create<FsCapability | LogCapability | SpawnCapability>({

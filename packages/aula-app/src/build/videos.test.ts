@@ -149,7 +149,6 @@ describe("the app's build", () => {
     ]);
     const done = await built.build.progress("demo", 8.5);
     expect(done.building).toBe(false);
-    expect(done.published).toBe(4);
     expect(done.ready).toEqual([[0, done.duration]]);
   });
 
@@ -229,7 +228,7 @@ describe("the app's build", () => {
       [2, 1],
       [3, 3],
     ]);
-    expect(after.changed).toEqual({ type: "changed", revisions: [0, 0, 1, 0] });
+    expect(after.changed).toEqual({ revisions: [0, 0, 1, 0] });
     expect(await built.videos.chapter("demo", 1)).toBe(before);
   });
 

@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -57,7 +58,7 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
   // The fake narrator starts the first paragraph right after the heading, before the heading
   // animation ends, so lint finds the first play late. (Vitest transforms the chapter module:
   // runner.test.ts checks the lines under plain Node.)
-  const linted = await buildChapter(capabilities, runner, project, 1, meta, { lint: true });
+  const linted = await buildChapter(capabilities, runner, project, 1, meta, { fps: 15, lint: true, lottiePath: null });
   expect(linted.diagnostics).toMatchInlineSnapshot(`
     [
       {
@@ -85,12 +86,13 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
     ]
   `);
 
-  const built = await buildChapter(capabilities, runner, project, 1, meta);
+  const lottiePath = path.join(await fs.mkdtemp(path.join(os.tmpdir(), "aula-chapter-")), "chapter.json");
+  const built = await buildChapter(capabilities, runner, project, 1, meta, { fps: 15, lint: false, lottiePath });
   expect(built.ok).toBe(true);
   // The video covers the fake narration: 22 words at a quarter second.
   expect(built.frames).toBeGreaterThanOrEqual(Math.ceil(5.5 * 15));
 
-  const lottie: unknown = JSON.parse(built.lottie ?? "null");
+  const lottie: unknown = JSON.parse(await fs.readFile(lottiePath, "utf8"));
   expect(lottie).toMatchObject({ fr: 15, ip: 0, op: built.frames, w: expect.any(Number), h: expect.any(Number) });
   expect(lottie).toHaveProperty("layers.0");
 });
