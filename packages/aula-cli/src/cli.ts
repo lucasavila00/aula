@@ -97,11 +97,9 @@ async function main(argv: readonly string[]): Promise<number> {
       watch: (folder, changed) => {
         // A folder that is not there is not watched.
         if (!existsSync(folder)) return { close: () => undefined };
-        const watcher = watch(folder, (_event, name) => {
-          changed(name === null ? null : path.join(folder, name));
-        });
+        const watcher = watch(folder, () => changed());
         // The folder went away: any of its modules may have changed.
-        watcher.on("error", () => changed(null));
+        watcher.on("error", () => changed());
         return watcher;
       },
     });
