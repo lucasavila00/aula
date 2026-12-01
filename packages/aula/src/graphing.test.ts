@@ -5,6 +5,7 @@ import { m } from "./index.ts";
 
 const r = (v: number): number => Math.round(v * 1000) / 1000;
 const rp = (p: readonly number[]): number[] => p.map(r);
+const fixed = (v: number): string => (Math.abs(v) < 5e-4 ? 0 : v).toFixed(3);
 
 test("NumberLine: scales, ticks, numbers, labels and a tip shape", () => {
   const line = m.NumberLine({ xRange: [0, 4, 1], length: 4, includeTip: true, tipShape: m.StealthTip });
@@ -123,7 +124,6 @@ test("Axes: plots, colour scales, areas, Riemann rectangles and line graphs", ()
 
 test("Axes: each line stops at the base of its tip, as in Manim (#285)", () => {
   const axes = m.Axes({ xRange: [-2, 2, 1], yRange: [-2, 2, 1], axisConfig: { color: m.WHITE } });
-  const f = (v: number): string => (Math.abs(v) < 5e-4 ? 0 : v).toFixed(3);
   const leaves = axes.familyMembersWithPoints().map((leaf) => {
     const ps = leaf.getPoints();
     const [xs, ys] = [ps.map((p) => p[0]), ps.map((p) => p[1])];
@@ -131,7 +131,7 @@ test("Axes: each line stops at the base of its tip, as in Manim (#285)", () => {
       [Math.min(...xs), Math.min(...ys)],
       [Math.max(...xs), Math.max(...ys)],
     ];
-    return `${ps.length} ${leaf.getStrokeWidth()} [${low.map(f).join(", ")}] [${high.map(f).join(", ")}]`;
+    return `${ps.length} ${leaf.getStrokeWidth()} [${low.map(fixed).join(", ")}] [${high.map(fixed).join(", ")}]`;
   });
   expect(leaves).toMatchInlineSnapshot(`
     [
