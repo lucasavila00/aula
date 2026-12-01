@@ -10,7 +10,8 @@
 //! - a change that only moves or scales the outline becomes keyframes of the layer
 //!   transform (position, scale), so moving text keeps one path per glyph;
 //! - any other change keyframes the path itself. Consecutive frames interpolate
-//!   linearly; a change of path structure (vertex count) holds until the next frame.
+//!   linearly only when both use the same encoding ([`Encoding::joins`]); else the
+//!   earlier one holds until the next frame.
 //!
 //! Layers keep the engine's drawing order. Text is already glyph outlines, so the
 //! file has no text layers, fonts or images.
@@ -373,11 +374,33 @@ fn group_transform() -> Json {
     json!({"ty": "tr", "a": fixed([0.0, 0.0]), "p": fixed([0.0, 0.0]), "s": fixed([100.0, 100.0]), "r": fixed(0.0), "o": fixed(100.0)})
 }
 
-/// An animated property from `(frame, value, shape)` samples: equal neighbours merge,
-/// a sample interpolates linearly to the next one, and a change of `shape` (a path's
-/// vertex count) holds until the frame before the next sample.
-fn animated(samples: Vec<(usize, Json, usize)>, wrap: bool) -> Json {
-    let mut kept: Vec<(usize, Json, usize)> = Vec::new();
+/// How a layer writes one look: the path keyframe that it draws (`base`), whether the layer
+/// transform is the identity, and the vertex count and closed flag of each path.
+struct Encoding {
+    base: usize,
+    identity: bool,
+    structure: Vec<(usize, bool)>,
+}
+
+impl Encoding {
+    /// Whether the frames from `self` to `next` may interpolate. A player interpolates each
+    /// property alone, so this holds only when the picture in between is also an interpolation
+    /// of the two pictures: the paths keep their structure, and only the transform (one base)
+    /// or only the path (identity transforms) changes. Else, for example from a scaled small
+    /// path to a full path at scale 1 (#338), the player draws a picture that neither frame
+    /// has. Every animated property of a layer obeys this one rule: each one holds where it
+    /// does not.
+    fn joins(&self, next: &Encoding) -> bool {
+        self.structure == next.structure
+            && (self.base == next.base || (self.identity && next.identity))
+    }
+}
+
+/// An animated property from `(frame, value)` samples: equal neighbours merge, and a sample
+/// interpolates linearly to the next one when `joins(next frame)`, else it holds until the
+/// frame before the next sample.
+fn animated(samples: Vec<(usize, Json)>, wrap: bool, joins: &dyn Fn(usize) -> bool) -> Json {
+    let mut kept: Vec<(usize, Json)> = Vec::new();
     for s in samples {
         if kept.last().is_none_or(|k| k.1 != s.1) {
             kept.push(s);
@@ -390,16 +413,16 @@ fn animated(samples: Vec<(usize, Json, usize)>, wrap: bool) -> Json {
     let linear = |t: usize, v: &Json| json!({"t": t, "s": value(v), "o": {"x": 0.0, "y": 0.0}, "i": {"x": 1.0, "y": 1.0}});
     let hold = |t: usize, v: &Json| json!({"t": t, "s": value(v), "h": 1});
     let mut keys = Vec::new();
-    for (k, (t, v, shape)) in kept.iter().enumerate() {
+    for (k, (t, v)) in kept.iter().enumerate() {
         match kept.get(k + 1) {
             None => keys.push(hold(*t, v)),
-            Some((next, _, next_shape)) => {
+            Some((next, _)) => {
                 if next - t > 1 {
                     keys.push(hold(*t, v));
-                    if shape == next_shape {
+                    if joins(*next) {
                         keys.push(linear(next - 1, v));
                     }
-                } else if shape == next_shape {
+                } else if joins(*next) {
                     keys.push(linear(*t, v));
                 } else {
                     keys.push(hold(*t, v));
@@ -465,6 +488,9 @@ fn layer(index: usize, span: &Span, stop: usize) -> Json {
     let mut paths: Vec<(usize, Vec<Bez>)> = Vec::new();
     let mut moves: Vec<(usize, [f64; 4])> = Vec::new();
     let mut styles: Vec<(usize, [f64; 4], [f64; 5])> = Vec::new();
+    // Whether each change frame joins the change before it (`Encoding::joins`).
+    let mut joined: HashMap<usize, bool> = HashMap::new();
+    let mut last: Option<Encoding> = None;
     for (f, l) in &span.changes {
         let stroked = l.stroke[3] > 0.0;
         let m = base
@@ -479,11 +505,19 @@ fn layer(index: usize, span: &Span, stop: usize) -> Json {
                 [1.0, 1.0, 0.0, 0.0]
             }
         };
+        let encoding = Encoding {
+            base: paths.len() - 1,
+            identity: m == [1.0, 1.0, 0.0, 0.0],
+            structure: paths[paths.len() - 1].1.iter().map(|p| (p.v.len(), p.closed)).collect(),
+        };
+        joined.insert(*f, last.as_ref().is_some_and(|e| e.joins(&encoding)));
+        last = Some(encoding);
         moves.push((*f, m));
         let mut stroke = l.stroke;
         stroke[4] /= m[0];
         styles.push((*f, l.fill, stroke));
     }
+    let joins = |f: usize| joined.get(&f).copied().unwrap_or(false);
     let count = paths.iter().map(|p| p.1.len()).max().unwrap_or(0);
     let mut items: Vec<Json> = Vec::new();
     for k in 0..count {
@@ -492,18 +526,13 @@ fn layer(index: usize, span: &Span, stop: usize) -> Json {
             .map(|(f, ps)| (*f, ps.get(k).cloned().unwrap_or_else(empty_bez)))
             .collect();
         let uniform = uniform_paths(raw.iter().map(|r| r.1.clone()).collect());
-        // The shape key keeps the recorded structure: a change of it still holds.
-        let samples = raw
-            .iter()
-            .zip(&uniform)
-            .map(|((f, b), u)| (*f, bez(u), b.v.len() * 2 + b.closed as usize))
-            .collect();
-        items.push(json!({"ty": "sh", "ks": animated(samples, true)}));
+        let samples = raw.iter().zip(&uniform).map(|((f, _), u)| (*f, bez(u))).collect();
+        items.push(json!({"ty": "sh", "ks": animated(samples, true, &joins)}));
     }
     let any_stroke = styles.iter().any(|s| s.2[3] > 0.0);
     let any_fill = styles.iter().any(|s| s.1[3] > 0.0);
     let track = |get: &dyn Fn(&[f64; 4], &[f64; 5]) -> Json| {
-        animated(styles.iter().map(|(f, fill, st)| (*f, get(fill, st), 0)).collect(), false)
+        animated(styles.iter().map(|(f, fill, st)| (*f, get(fill, st))).collect(), false, &joins)
     };
     // Lottie draws earlier items on top: stroke above fill, as the engine draws. The miter
     // limit is Cairo's default (Manim sets none).
@@ -525,11 +554,15 @@ fn layer(index: usize, span: &Span, stop: usize) -> Json {
         }));
     }
     items.push(group_transform());
-    let position =
-        animated(moves.iter().map(|(f, m)| (*f, json!([r2(m[2]), r2(m[3])]), 0)).collect(), false);
-    let scale = animated(
-        moves.iter().map(|(f, m)| (*f, json!([r4(m[0] * 100.0), r4(m[1] * 100.0)]), 0)).collect(),
+    let position = animated(
+        moves.iter().map(|(f, m)| (*f, json!([r2(m[2]), r2(m[3])]))).collect(),
         false,
+        &joins,
+    );
+    let scale = animated(
+        moves.iter().map(|(f, m)| (*f, json!([r4(m[0] * 100.0), r4(m[1] * 100.0)]))).collect(),
+        false,
+        &joins,
     );
     json!({
         "ty": 4, "nm": format!("leaf {index}"), "ind": index, "ip": span.start, "op": stop,
