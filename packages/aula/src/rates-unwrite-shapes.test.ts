@@ -144,7 +144,9 @@ test("rateFunc takes any function: a built-in one, or (t) => number", () => {
     () => dot.getX().toFixed(2),
   );
   expect(errors).toEqual([]);
-  expect(seen.join(" ")).toMatchInlineSnapshot(`"0.02 0.07 0.16 0.28 0.44 0.64 0.87 1.14 1.44 1.78 2.15 2.56 3.00 3.48 4.00 3.96 3.83 3.62 3.34 3.00 2.62 2.21 1.79 1.38 1.00 0.66 0.38 0.17 0.04 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00"`);
+  expect(seen.join(" ")).toMatchInlineSnapshot(
+    `"0.02 0.07 0.16 0.28 0.44 0.64 0.87 1.14 1.44 1.78 2.15 2.56 3.00 3.48 4.00 3.96 3.83 3.62 3.34 3.00 2.62 2.21 1.79 1.38 1.00 0.66 0.38 0.17 0.04 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00"`,
+  );
 });
 
 test("a rate function that throws or returns no number fails the render with its own error", () => {

@@ -5,7 +5,6 @@ import { fault } from "@beff/aula/errors";
 import { FPS } from "@beff/aula/run";
 import { roundEven } from "./progress.ts";
 
-
 /** Chapter `index`; throws past the last one. */
 function chapterAt(n: Narration, index: number): NarrationChapter {
   const s = n.chapters[index];
