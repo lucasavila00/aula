@@ -1,13 +1,15 @@
 {
   "name": "dev-scripts",
   "private": true,
-  "description": "The scripts of this repository: the test runner, the benchmark and the oxlint plugin. The root package.json and .oxlintrc.json run them.",
+  "description": "The scripts of this repository: the test runner, the benchmark, the spike detector and the oxlint plugin. The root package.json and .oxlintrc.json run them.",
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "esbuild-wasm": "^0.28.2"
+    "@beff/aula": "workspace:*",
+    "esbuild-wasm": "^0.28.2",
+    "lottie-web": "^5.13.0"
   },
   "devDependencies": {
     "@types/wicg-file-system-access": "^2023.10.7"
