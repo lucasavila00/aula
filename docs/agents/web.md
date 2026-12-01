@@ -5,7 +5,7 @@ This page is the technical reference. For how the person watches the video, refe
 The web app builds and plays the video of any project of a workspace in the browser. It has two builds of the same app:
 
 - **`aula web`** serves it for the workspace on your computer, with the workspace's files and a narration server.
-- **The GitHub Pages build** (https://lucasavila00.github.io/aula/) runs fully in the browser. It lists some example videos of this repository. You can open a workspace folder on your computer, and the page builds and plays its projects without a server.
+- **The GitHub Pages build** (https://lucasavila00.github.io/aula/) runs fully in the browser. It lists the real videos of this repository. You can open a workspace folder on your computer, and the page builds and plays its projects without a server.
 
 Both builds open a [project zip](#project-zips), the file that `aula bundle` makes.
 
@@ -58,7 +58,7 @@ The code of a zip runs in the page, as the code of a folder does. It can read wh
 
 The Pages build is published on each push to `main`.
 
-The page lists some example projects of this repository. The build makes a project zip of each with `aula bundle` (`packages/aula-web-pages/bundle-examples.ts`), and ships the zips in `examples/`. A click on an example opens its zip, as any zip. The page narrates it in the browser, as it narrates any project, and keeps each narrated chapter. The list `EXAMPLES` in `packages/aula-web-pages/src/examples.ts` names the examples, by the slug and the title of each project. To change the examples, change the list.
+The page lists every real video of this repository: each project of `projects/index.ts`. The build makes a project zip of each with `aula bundle` (`packages/aula-web-pages/bundle-videos.ts`), and ships the zips and their list, `videos/index.json`, in `videos/`. A new real video in `projects/` is on the page after the next build, with no other change. The examples of `examples/` are not on the page. A click on a video opens its zip, as any zip. The page narrates it in the browser, as it narrates any project, and keeps each narrated chapter.
 
 The large **Open your own folder** button opens a workspace folder. Then the page lists the projects of that folder. The page remembers the folder.
 

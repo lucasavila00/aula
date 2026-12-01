@@ -223,13 +223,12 @@
       "files": [
         "packages/aula-cli/src/cli.ts",
         "packages/aula-cli/src/render-child.ts",
-        "projects/check-sources.ts",
         "packages/aula-cli/src/reproducibility.test.ts",
         "packages/aula/scripts/engine-build.ts",
         "packages/web-tests/playwright.config.ts",
         "packages/aula-web-node/src/**/*.ts",
         "packages/aula-web-pages/src/**/*.ts",
-        "packages/aula-web-pages/bundle-examples.ts",
+        "packages/aula-web-pages/bundle-videos.ts",
         "packages/aula-app/src/narrator/worker.ts"
       ],
       "rules": {

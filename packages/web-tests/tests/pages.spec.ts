@@ -1,17 +1,19 @@
-import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 
 import { EXAMPLES } from "../examples.ts";
 
-// The GitHub Pages build, served as static files. The page lists the examples, project zips that
-// the build makes with `aula bundle`, and opens one as any zip: it narrates and plays it. A zip
-// opens also with the file button and from a link (`?src=`, after one click). Then the viewer
-// opens a workspace folder and the page builds and plays its videos by itself. The folder is
-// this repository's examples and kit, copied into the origin private file system (the folder
-// picker returns it). CI has no WebGPU: the settings choose a narration server, and a fake one
-// answers with silence and even word times.
+// The GitHub Pages build, served as static files. The page lists the real videos of projects/,
+// project zips that the build makes with `aula bundle`, and opens one as any zip: it narrates and
+// plays it. A zip opens also with the file button and from a link (`?src=`, after one click).
+// Then the viewer opens a workspace folder and the page builds and plays its videos by itself.
+// The folder is this repository's videos, examples and kit, copied into the origin private file
+// system (the folder picker returns it). CI has no WebGPU: the settings choose a narration
+// server, and a fake one answers with silence and even word times.
 test.describe.configure({ mode: "serial" });
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -23,11 +25,11 @@ let page: Page;
 /** The texts the page asked the fake narrator to speak. */
 const spoken: string[] = [];
 
-/** The examples of the build (packages/aula-web-pages/src/examples.ts), by title. */
-const BUILT_IN = ["From Chapter Module to Video", "Two Columns", "Equity Formula"];
+/** A real video of projects/: the Pages build ships its zip. */
+const VIDEO = { slug: "from-chapter-module-to-video", title: "From Chapter Module to Video" };
 
-/** A zip that the Pages build made with `aula bundle`. */
-const ZIP = join(ROOT, "packages/aula-web-pages/dist/examples/equity-formula.zip");
+/** A zip of a short example, made with `aula bundle` before the tests. */
+const ZIP = join(mkdtempSync(join(tmpdir(), "aula-pages-")), "equity-formula.zip");
 
 /** The files of `folder` (followed through links), as paths from the repository root. */
 function files(folder: string, keep: (path: string) => boolean, as = folder): { path: string; text: string }[] {
@@ -41,12 +43,15 @@ function files(folder: string, keep: (path: string) => boolean, as = folder): { 
   });
 }
 
-/** The workspace the page opens: the root package.json and workspace file, the example
- * projects, the kit, and the framework package that the kit imports, in `node_modules`. */
+/** The workspace the page opens: the root package.json, workspace file and entry, the real
+ * videos, the examples, the kit, and the framework package that the kit imports, in `node_modules`. */
 const WORKSPACE = [
   { path: "package.json", text: readFileSync(join(ROOT, "package.json"), "utf8") },
   { path: "pnpm-workspace.yaml", text: readFileSync(join(ROOT, "pnpm-workspace.yaml"), "utf8") },
-  ...files("projects", (p) => !p.endsWith(".test.ts") && /\.(ts|js|json)$/.test(p)),
+  { path: "videos.ts", text: readFileSync(join(ROOT, "videos.ts"), "utf8") },
+  ...["projects", "examples", "kit"].flatMap((folder) =>
+    files(folder, (p) => !p.endsWith(".test.ts") && /\.(ts|js|json)$/.test(p)),
+  ),
   ...files(
     "packages/aula-method",
     (p) => p.endsWith("/package.json") || (/\/src\/[^/]+\.ts$/.test(p) && !p.endsWith(".test.ts")),
@@ -55,6 +60,7 @@ const WORKSPACE = [
 ];
 
 test.beforeAll(async ({ browser }) => {
+  execFileSync("node", [join(ROOT, "packages/aula-cli/src/cli.ts"), "bundle", "equity-formula", ZIP], { cwd: ROOT });
   page = await browser.newPage();
   await page.route(`${NARRATOR}/speak`, async (route) => {
     if (route.request().method() === "OPTIONS") {
@@ -105,16 +111,16 @@ test.afterAll(async () => {
   await page.close();
 });
 
-test("the page lists the examples; one click opens an example's zip, narrates it and plays it", async () => {
-  const examples = page.getByRole("group", { name: "Examples" }).getByRole("button");
-  await expect(examples).toHaveText(BUILT_IN);
+test("the page lists the real videos; one click opens a video's zip, narrates it and plays it", async () => {
+  const videos = page.getByRole("group", { name: "Videos" }).getByRole("button");
+  await expect(videos.filter({ hasText: VIDEO.title })).toBeVisible();
   await expect(page.getByRole("button", { name: "Open your own folder" })).toBeVisible();
-  await examples.filter({ hasText: "Two Columns" }).click();
-  await expect(page.locator("nav ul button")).toHaveText(["Two Columns"]);
+  await videos.filter({ hasText: VIDEO.title }).click();
+  await expect(page.locator("nav ul button")).toHaveText([VIDEO.title]);
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(1);
-  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
   expect(spoken).not.toEqual([]);
 });
@@ -178,7 +184,7 @@ test("an edit in the folder: the page builds the changed chapter again", async (
   const chapters = page.getByRole("list", { name: "Chapters" }).getByRole("button");
   await page.evaluate(async () => {
     let folder = await (await navigator.storage.getDirectory()).getDirectoryHandle("workspace");
-    for (const part of ["projects", "two-columns"]) folder = await folder.getDirectoryHandle(part);
+    for (const part of ["examples", "two-columns"]) folder = await folder.getDirectoryHandle(part);
     const handle = await folder.getFileHandle("a-bank-in-two-columns.ts");
     const text = await (await handle.getFile()).text();
     const writable = await handle.createWritable();
@@ -191,12 +197,12 @@ test("an edit in the folder: the page builds the changed chapter again", async (
 });
 
 test("a link with ?src= names the host, and opens its zip after one click", async () => {
-  await page.goto("/?src=examples/two-columns.zip");
+  await page.goto(`/?src=videos/${VIDEO.slug}.zip`);
   const open = page.getByRole("button", { name: "Open the video from 127.0.0.1:8766" });
   await expect(open).toBeVisible();
   await expect(page.locator("nav ul button")).toHaveCount(0);
   await open.click();
-  await expect(page.locator("nav ul button")).toHaveText(["Two Columns"]);
-  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(page.locator("nav ul button")).toHaveText([VIDEO.title]);
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
 });
