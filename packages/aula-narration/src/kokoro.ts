@@ -2,12 +2,12 @@
 // phonemes are split into batches of at most 510, each batch is one model run, its leading and trailing silence is trimmed, and the
 // pause that its last mark calls for follows it. The model reports each token's duration in
 // frames, which places every phoneme in time; the pauses after marks are then topped up with
-// those timings. `align.ts` turns the timings into word times.
+// those timings. `align.ts` turns the timings into word times (`timesOfWords`).
 //
 // This module is pure: the narrator (the CLI's ONNX Runtime session, the web app's worker)
 // passes in the model run and the phonemizer.
 
-import { type PhonemeTime, tokens, type WordTime, wordTimes } from "./align.ts";
+import { alignWords, type PhonemeTime, tokens, type WordTime } from "./align.ts";
 
 /** Audio samples per second (fixed by Kokoro). */
 export const SAMPLE_RATE = 24_000;
@@ -281,9 +281,25 @@ export async function speak(
   }
   const paused = insertPauses(concat(parts), timings);
   timings = paused.timings;
-  const counts: number[] = [];
-  for (const word of tokens(text)) {
-    counts.push((await phonemize(word.text)).split(/\s+/).filter(Boolean).length);
-  }
-  return { samples: paused.audio, sampleRate: SAMPLE_RATE, words: wordTimes(text, timings, counts) };
+  return { samples: paused.audio, sampleRate: SAMPLE_RATE, words: await timesOfWords(phonemize, text, timings) };
+}
+
+const STRESS = "ˈˌ";
+
+/** True for a phoneme that is a sound: not a space, a mark or a stress mark. In context, eSpeak
+ * NG drops the stress of short words, so stress marks are left out of the alignment. */
+const isSound = (phoneme: string): boolean => /\p{L}/u.test(phoneme) && !STRESS.includes(phoneme);
+
+/** The time of each word of `text`, from the times of its phonemes: each word is phonemized
+ * alone, and its sounds are aligned to the spoken sounds (`alignWords`). */
+export async function timesOfWords(
+  phonemize: Phonemize,
+  text: string,
+  timings: readonly PhonemeTime[],
+): Promise<WordTime[]> {
+  const spoken = timings.filter((timing) => isSound(timing.phoneme));
+  if (!spoken.length) throw new Error("Kokoro returned no phoneme timings");
+  const read: string[][] = [];
+  for (const word of tokens(text)) read.push(Array.from(await phonemize(word.text)).filter(isSound));
+  return alignWords(text, spoken, read);
 }
