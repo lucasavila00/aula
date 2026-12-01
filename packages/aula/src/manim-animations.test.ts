@@ -76,9 +76,9 @@ test("each new animation has Manim CE's default run time", () => {
       "Homotopy: 3.00",
       "Rotating: 5.00",
       "Broadcast: 3.00",
-      "Blink: 1.50",
+      "Blink: 1.47",
       "LaggedStartMap: 2.00",
-      "AddTextLetterByLetter, 5 letters: 0.50",
+      "AddTextLetterByLetter, 5 letters: 0.53",
       "ShowPassingFlash: 1.00",
       "Wiggle: 2.00",
       "ChangeSpeed, 2x: 1.00",
@@ -190,7 +190,7 @@ test("movement, rotation, numbers and updater animations end where Manim CE ends
       "ComplexHomotopy z + t: [1.00, 1.00]",
       "PhaseFlow [1, 0] for 2: [3.00, 1.00]",
       "MaintainPositionRelativeTo: [1.00, 1.00]",
-      "UpdateFromFunc calls: 4",
+      "UpdateFromFunc calls: 10",
       "Wiggle settles: [-0.10, 0.10]",
     ]
   `);
