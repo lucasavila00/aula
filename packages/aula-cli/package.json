@@ -1,29 +1,10 @@
 {
-  "name": "@beff/aula-cli",
-  "version": "0.0.0",
+  "name": "aula-cli",
+  "private": true,
   "type": "module",
-  "description": "The aula command: runs chapter modules on the @beff/aula engine, checks and lints them, writes PNG pictures for review, makes project zips, and serves the web player with narration.",
-  "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/lucasavila00/aula.git",
-    "directory": "packages/aula-cli"
-  },
+  "description": "The sources of the aula command (private). `pnpm build` bundles them into packages/aula-cli-npm, the published @beff/aula-cli.",
   "bin": {
     "aula": "src/cli.ts"
-  },
-  "files": [
-    "dist",
-    "README.md"
-  ],
-  "publishConfig": {
-    "access": "public",
-    "bin": {
-      "aula": "dist/src/cli.js"
-    }
-  },
-  "engines": {
-    "node": ">=24"
   },
   "scripts": {
     "prepare": "beff -p beff.json",

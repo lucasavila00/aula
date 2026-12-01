@@ -55,12 +55,16 @@ jobs:
       - name: Pack the npm packages and check an example from the install
         run: |
           pnpm --filter @beff/aula build
-          pnpm --filter @beff/aula-cli build
+          pnpm --filter aula-cli build
           pnpm --filter @beff/aula-method build
-          for package in aula aula-cli aula-method; do
+          for package in aula aula-cli-npm aula-method; do
             pnpm --dir "packages/$package" pack --out "$RUNNER_TEMP/$package.tgz"
           done
           ls -l "$RUNNER_TEMP"/*.tgz
+          # The published CLI manifest has no development dependencies and names no private package.
+          manifest=$(tar -xOzf "$RUNNER_TEMP/aula-cli-npm.tgz" package/package.json)
+          echo "$manifest"
+          ! grep -E 'devDependencies|aula-narration|aula-bundle|"aula-cli"' <<<"$manifest"
           install="$RUNNER_TEMP/install"
           mkdir "$install"
           cp -r examples/first-video packages/example-kit "$install/"
@@ -68,7 +72,7 @@ jobs:
           echo '{ "private": true, "type": "module" }' > package.json
           # The kit is a plain folder here: its workspace dependency comes from the install.
           (cd example-kit && npm pkg delete dependencies)
-          npm install "$RUNNER_TEMP/aula.tgz" "$RUNNER_TEMP/aula-cli.tgz" "$RUNNER_TEMP/aula-method.tgz" ./example-kit
+          npm install "$RUNNER_TEMP/aula.tgz" "$RUNNER_TEMP/aula-cli-npm.tgz" "$RUNNER_TEMP/aula-method.tgz" ./example-kit
           npx aula check first-video
 
   # The web player in Chromium, against the Node server: one build of an example.

@@ -1,6 +1,5 @@
 {
   "name": "@beff/aula-bundle",
-  "version": "0.0.0",
   "private": true,
   "type": "module",
   "description": "The bundler of aula projects, shared by the aula command (`aula bundle`) and the web app: esbuild (WebAssembly) on a tree of files, with the workspace packages and an import map for the player's packages.",
