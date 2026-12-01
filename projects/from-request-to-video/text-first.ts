@@ -42,9 +42,9 @@ export default defineChapter({
     }),
     say`Now the agent runs aula check. It runs each chapter on the engine with every check, and draws no frames. An open move only holds the picture.`,
     show`the row column slides into the violet engine box tile by tile, and the empty sockets pass through as they are`,
-    say`There is no narration yet. So check estimates the word times from the text: about seventeen characters a second, with the pauses of the narration.`,
+    say`There is no narration. Check estimates the word times from the text: about seventeen characters a second, with the pauses of the narration.`,
     show`a time line draws under the engine box, and grey word ticks spread along it at an even pace`,
-    say`On this clock, it finds moves that start less than one point two seconds apart. It also counts the open moves, and gives the length of the video.`,
+    say`On this clock, it finds moves of one paragraph that start less than one point two seconds apart. It also counts the open moves, and gives the length of the video.`,
     show`two amber move marks that sit too close on the line turn red; a count of the empty sockets and a length bar grow beside the line`,
 
     paragraph`a new reviewer reads only the printed script and timeline, edits nothing, and sends findings back until the text passes.`(
