@@ -9,7 +9,7 @@
 
 import type { Narrator, Speech } from "@beff/aula-narration";
 
-import type { ChosenNarrator } from "../capabilities.ts";
+import type { ChosenNarrator } from "@beff/aula-project";
 import type { NarratorOption } from "./options.ts";
 
 /** The choice that the page keeps between visits: the key of an option. */

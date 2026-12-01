@@ -26,10 +26,9 @@ import { slugOf } from "../aula/src/run.ts";
 import { type Diagnostic, type Narration, renderDiagnostic } from "../aula/src/text.ts";
 import { frames as bundleFrames } from "../aula-app/src/build/frames.ts";
 import { loadProjects, workspaceHost } from "../aula-project/src/workspace.ts";
-import { narrateCue, type SpeechStore } from "../aula-app/src/build/narration.ts";
 import { createKokoro } from "../aula-cli-src/src/kokoro.ts";
 import { createLocks } from "../aula-cli-src/src/locks.ts";
-import { joinChapter, type ScriptCue } from "../aula-narration/src/index.ts";
+import { joinChapter, narrateCue, type ScriptCue, type SpeechStore } from "../aula-narration/src/index.ts";
 
 /** The error of diagnostics of the project's code: their text. */
 const failure = (diagnostics: readonly Diagnostic[]): Error =>

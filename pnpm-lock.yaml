@@ -187,6 +187,9 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
+      '@beff/diy':
+        specifier: ^0.0.36
+        version: 0.0.36
     devDependencies:
       phonemizer:
         specifier: ^1.2.1
@@ -200,6 +203,9 @@ importers:
       '@beff/aula-bundle':
         specifier: workspace:*
         version: link:../aula-bundle
+      '@beff/aula-narration':
+        specifier: workspace:*
+        version: link:../aula-narration
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36

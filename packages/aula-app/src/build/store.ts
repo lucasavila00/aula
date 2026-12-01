@@ -5,7 +5,7 @@
 
 import type { WordTime } from "@beff/aula-narration";
 
-import type { SpeechStore } from "./narration.ts";
+import type { SpeechStore } from "@beff/aula-narration";
 import { fileIn } from "../handles.ts";
 import { Parsers } from "../parsers.ts";
 

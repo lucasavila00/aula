@@ -6,6 +6,7 @@ import type { Capability } from "@beff/diy";
 import type { spawn } from "node:child_process";
 
 import type { Narrator } from "@beff/aula-narration";
+import type { TileGroup } from "@beff/aula-project";
 
 /** The file operations the tools use (@beff/aula-project defines them, so the core and the CLI
  * take the same capability). */
@@ -34,20 +35,19 @@ export interface LocksLike {
 }
 export type LocksCapability = Capability<"locks", LocksLike>;
 
-/** One chapter job of the renderer: its Lottie file, the folder of its pictures, the Lottie
- * frames `[from, to)` of its motion stills, and its move stills by name. */
+/** One chapter job of the renderer: its Lottie file, the folder of its pictures, and the picture
+ * folders in it (`pictureGroups` of @beff/aula-project). */
 export interface Pictures {
   lottie: string;
   out: string;
-  window: readonly [number, number];
-  stills: readonly { name: string; frame: number }[];
+  groups: readonly TileGroup[];
 }
 
 /** The renderer (crates/aula-render, a WebAssembly component): Lottie frames as PNG files. */
 export interface RenderLike {
   /** Writes the review pictures of one chapter from its Lottie file, which it reads one time:
-   * `<out>/stills/<name>.png` at the frame of each still, `<out>/motion/t<s>s.png` each half second
-   * of the window, and the contact sheets `sheet-NN.png` of both folders. Returns the sheet paths. */
+   * `<out>/<folder>/<name>.png` at the frame of each tile of each group, and the contact sheets
+   * `sheet-NN.png` of each folder. Returns the sheet paths. */
   pictures(job: Pictures): Promise<string[]>;
 }
 export type RenderCapability = Capability<"render", RenderLike>;
