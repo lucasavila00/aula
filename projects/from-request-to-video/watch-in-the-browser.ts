@@ -38,7 +38,7 @@ export default defineChapter({
       sources: ["docs/agents/web.md", "packages/aula-cli/src/project-zip.ts", "packages/aula-method/SKILL.md"],
     }),
     say`To share the video, aula bundle packs the files that the project uses, with its kit, into one zip file.`,
-    show`the store box leaves, and the browser window shrinks into a small zip box`,
+    show`the store box leaves; a stack of source pages and a small kit box come out of the browser window and go into a small zip box`,
     say`Drop the zip on the aula page on GitHub Pages, and that page narrates and plays it. An MP4 file is optional.`,
     show`the zip box moves into a second browser window, and its play bar fills green from left to right`,
 

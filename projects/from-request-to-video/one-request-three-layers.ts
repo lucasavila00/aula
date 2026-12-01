@@ -20,10 +20,10 @@ export default defineChapter({
     paragraph`the agent gets the method from the aula skill: ten steps, with their rules and reviews.`({
       sources: ["docs/humans/set-up.md", "packages/aula-method/SKILL.md"],
     }),
-    say`The agent does not need to know aula before. The person tells it to install the aula skill.`,
+    say`The person tells the agent to install the aula skill. The skill tells the agent how to make a video.`,
     show`a small grey document marked skill slides in from the left edge into the agent figure`,
-    say`The skill gives it ten steps, from the first script to the watch, with the rules and the reviews.`,
-    show`ten small grey step boxes, numbered zero to nine, line up along the path from the agent to the browser`,
+    say`The skill gives it ten steps, from the start to the watch, with the rules and the reviews.`,
+    show`ten small grey step boxes, with no numbers, line up along the path from the agent to the browser`,
 
     paragraph`aula has three layers: the core runs a video, the framework says how to make a good one, and the project holds the subject.`(
       {
@@ -47,6 +47,6 @@ export default defineChapter({
     say`Each layer uses only the layers under it. The core never imports the framework, and a lint rule fails on such an import.`,
     show`grey arrows point down from project to framework and from framework to core; a red arrow starts up from core to framework and breaks`,
     say`So the core stays free of any subject. A project adds its own checks in its kit, and aula does not change.`,
-    show`an amber check block leaves the kit box and clips onto the framework slab, and the core slab stays as it is`,
+    show`an amber check block grows in the kit box of the project slab and plugs down into the framework slab, and the framework and core slabs stay as they are`,
   ],
 });

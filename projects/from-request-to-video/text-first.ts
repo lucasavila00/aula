@@ -17,7 +17,7 @@ export default defineChapter({
       },
     ),
     say`The work starts with the writer. It writes each chapter as a list of rows.`,
-    show`a code panel slides in with the rows of the first example's draft chapter: a paragraph, two says and two shows`,
+    show`a code panel slides in with the rows of the first example's draft chapter: two paragraphs, three says and three shows`,
     say`A say row holds the next words of the narration. A show row holds a note: what changes on the screen.`,
     show`the code panel turns into the row column: a grey paragraph bar, then teal say tiles and amber show tiles, each show with an empty socket`,
     say`A show with no function is an open move. The writer writes no functions yet.`,
@@ -26,20 +26,21 @@ export default defineChapter({
     paragraph`the framework's paragraph carries a mechanism and its sources, and its check flags what is missing.`({
       sources: ["packages/aula-method/src/index.ts", "packages/aula-method/RULES.md", "projects/check-sources.ts"],
     }),
-    say`Each paragraph row comes from the framework. It names the one mechanism that the viewer must understand, and its sources.`,
+    say`The writer uses the paragraph of the framework, not the one of the core. It names the one mechanism that the viewer must understand, and its sources.`,
     show`two small tags, mechanism and sources, clip onto the grey paragraph bar`,
     say`A paragraph with no mechanism or no sources gets a warning. A check of the workspace makes sure that each source is a file.`,
     show`a second paragraph bar with no sources tag turns red; a sources tag clips onto it, and it turns grey again`,
 
-    paragraph`aula check reads the text without calling a move, and times it on a clock estimated from the text.`({
+    paragraph`aula check runs the chapters with every check and draws no frames, on a clock estimated from the text.`({
       sources: [
         "packages/aula-cli/src/commands.ts",
         "packages/aula/src/run.ts",
         "docs/agents/narration.md",
         "crates/aula-project/src/narration.rs",
+        "docs/agents/chapters.md",
       ],
     }),
-    say`Now the agent runs aula check. It calls the rows function and gives each row to the engine, but it calls no move.`,
+    say`Now the agent runs aula check. It runs each chapter on the engine with every check, and draws no frames. An open move only holds the picture.`,
     show`the row column slides into the violet engine box tile by tile, and the empty sockets pass through as they are`,
     say`There is no narration yet. So check estimates the word times from the text: about seventeen characters a second, with the pauses of the narration.`,
     show`a time line draws under the engine box, and grey word ticks spread along it at an even pace`,
@@ -55,7 +56,7 @@ export default defineChapter({
     show`the engine box and the time line leave; a reviewer figure comes in on the right, and the writer figure stands on the left of the row column`,
     say`It edits nothing. It gives its findings to the writer.`,
     show`a red finding mark travels from the reviewer to one say tile; the writer changes the tile, and the mark leaves`,
-    say`Each round has a new reviewer, with no memory of the last one. After three rounds that fail, the agent stops and asks the person.`,
+    say`Each round has a new reviewer, with no memory of the last one. After three rounds that fail, the agent stops and reports the open findings to the person.`,
     show`the reviewer figure leaves and a new reviewer figure comes in its place; a round count beside it goes from one to two`,
   ],
 });

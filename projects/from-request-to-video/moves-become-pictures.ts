@@ -26,7 +26,7 @@ export default defineChapter({
     show`the code panel leaves; a violet engine box sits on two blue boxes, Node and browser`,
     say`It runs each move on its word, and records the chapter as one Lottie file, an animation that a player draws.`,
     show`a plugged row column slides into the engine box, and a strip of frames comes out of its right side`,
-    say`The video about aula's Rust side shows the engine inside.`,
+    say`A separate video, about aula's Rust side, shows the engine inside.`,
 
     paragraph`preview draws a still for each move, and a new reviewer judges the stills with no sound before one polish round.`(
       {
