@@ -2,7 +2,7 @@ import { m, defineChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { GREY, HOST, INK, arrow, box, label, rowColumn, tag } from "./parts.ts";
+import { GREY, HOST, INK, arrow, box, engineBox, label, rowColumn, tag } from "./parts.ts";
 
 const ENGINE = "packages/aula/src/engine.ts";
 const CHAPTERS = "docs/agents/chapters.md";
@@ -77,6 +77,9 @@ export default defineChapter({
     const panelName = label("chapter module").nextTo(panel, m.UP, { buff: 0.15 });
     const video = videoFrame([4.3, -0.4]);
     const videoName = label("video").nextTo(video, m.UP, { buff: 0.15 });
+    // The engine under the Node.js side: the subject of the sibling video.
+    const rust = engineBox(2.4, 0.8);
+    rust.group.shift(m.sub([4.3, -2.75], rust.frame.getCenter()));
     const toVideo = arrow([panel.right() + 0.05, -0.4], [video.left() - 0.05, -0.4]);
 
     // Paragraph 2: the project box inside the projects box, and the Node box that imports it.
@@ -116,7 +119,9 @@ export default defineChapter({
     const openName = label("open move", INK, 18).nextTo(lastShow?.body ?? column.group, m.LEFT, { buff: 0.2 });
 
     return [
-      paragraph`a chapter module goes in and a narrated video comes out.`({ sources: [CHAPTERS, ENGINE] }),
+      paragraph`a chapter module goes in and a narrated video comes out.`({
+        sources: [CHAPTERS, ENGINE, "projects/inside-the-rust-engine/index.ts"],
+      }),
       say`A chapter of an aula video is one TypeScript module.`,
       show`a code panel fades in at the left: a short defineChapter excerpt with a heading, a metaphor and a rows function`(
         (s) => {
@@ -130,20 +135,28 @@ export default defineChapter({
           s.play(m.GrowArrow(toVideo), { runTime: 0.9 });
         },
       ),
+      say`This video follows the Node.js side. The Rust engine under that side has its own video, Inside the Rust Engine.`,
+      show`a small violet engine box appears under the video frame`((s) => {
+        s.play(m.FadeIn(rust.group, { shift: m.mul(m.UP, 0.2) }), { runTime: 0.8 });
+      }),
 
       paragraph`the command line tool finds every chapter by importing the index module of each project folder.`({
         sources: [RUNNER, PROJECT, "docs/agents/getting-started.md"],
       }),
       say`A project module lists its chapters in order.`,
-      show`the code panel and the video frame leave; three small chapter tiles stack inside a grey project box`((s) => {
-        s.play(...[panel, panelName, video, videoName, toVideo].map((x) => m.FadeOut(x)), { runTime: 0.6 });
-        s.play(
-          m.Create(project.frame),
-          m.FadeIn(project.name),
-          m.LaggedStart(...chapters.map((c) => m.FadeIn(c, { shift: m.mul(m.DOWN, 0.2) })), { lagRatio: 0.3 }),
-          { runTime: 1.0 },
-        );
-      }),
+      show`the code panel, the video frame and the engine box leave; three small chapter tiles stack inside a grey project box`(
+        (s) => {
+          s.play(...[panel, panelName, video, videoName, toVideo, rust.group].map((x) => m.FadeOut(x)), {
+            runTime: 0.6,
+          });
+          s.play(
+            m.Create(project.frame),
+            m.FadeIn(project.name),
+            m.LaggedStart(...chapters.map((c) => m.FadeIn(c, { shift: m.mul(m.DOWN, 0.2) })), { lagRatio: 0.3 }),
+            { runTime: 1.0 },
+          );
+        },
+      ),
       say`A project is one folder of the projects folder, and the file index dot t s of that folder is the project module.`,
       show`the project box sits inside a larger projects box, and a small index.ts tile points an arrow at the project box`(
         (s) => {
