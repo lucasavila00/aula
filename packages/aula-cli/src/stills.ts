@@ -105,6 +105,19 @@ export function stillTimes(narration: Narration, texts: readonly ChapterText[]):
   return stills;
 }
 
+/** The stills of one preview video: `seconds` from `start` (seconds from the start of the
+ * narration), and at most the time of the video's last frame. `length` is the video's window in
+ * seconds: `aula-render` samples `round(length * fps)` frames from it. */
+export function videoStills<T extends { seconds: number }>(
+  stills: readonly T[],
+  start: number,
+  length: number,
+  fps: number,
+): T[] {
+  const last = Math.max(Math.round(length * fps) - 1, 0) / fps;
+  return stills.map((still) => ({ ...still, seconds: Math.min(still.seconds - start, last) }));
+}
+
 // Empties `folder` (creating it) of the files that `keep` does not keep.
 async function clear(
   capabilities: Capabilities<FsCapability>,
@@ -151,17 +164,14 @@ export async function grab(
   limit: number,
 ): Promise<string[]> {
   await clear(capabilities, folder);
-  await parallel(times, limit, ({ name, seconds }) =>
-    ffmpeg(capabilities, [
-      "-ss",
-      Math.max(seconds, 0).toFixed(3),
-      "-i",
-      video,
-      "-frames:v",
-      "1",
-      path.join(folder, `${name}.png`),
-    ]),
-  );
+  await parallel(times, limit, async ({ name, seconds }) => {
+    const png = path.join(folder, `${name}.png`);
+    await ffmpeg(capabilities, ["-ss", Math.max(seconds, 0).toFixed(3), "-i", video, "-frames:v", "1", png]);
+    // ffmpeg writes nothing, with no error, when the video has no frame at or after the time.
+    if (!exists(capabilities, png)) {
+      throw new Error(`ffmpeg wrote no still ${name}: ${video} has no frame at ${seconds.toFixed(3)} s`);
+    }
+  });
   return pngs(capabilities, folder);
 }
 
