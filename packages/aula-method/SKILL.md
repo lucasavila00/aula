@@ -11,13 +11,13 @@ A project uses this skill through its own short skill. The project skill gives i
 
 ## Words
 
-- **Project**: one video, in one folder. Its `index.ts` is the project module (`defineProject({ title, theme, storyboard, chapters, narrator })`; `narrator` is the model and the voice, tiny-voca M2 by default). The folder also has one chapter module for each chapter, and the notes and pictures of the project. A project imports only the files of its folder and packages. Each command takes the path of the project folder: `<project>` below. No file lists the projects.
+- **Project**: one video, in one folder. Its `index.ts` is the project module (`defineProject({ title, theme, storyboard, chapters })`). The folder also has one chapter module for each chapter, and the notes and pictures of the project. A project imports only the files of its folder and packages. Each command takes the path of the project folder: `<project>` below. No file lists the projects.
 - **Chapter**: one module, `export default defineChapter({ heading, metaphor, rows })`. `rows` returns the rows in time order. Commands name a chapter as `NN-<heading slug>`, for example `01-double-the-side`: `NN` is its place in `chapters`. The file name of the module is free, and it is not the chapter name.
 - **Rows**: ``paragraph`mechanism`({ sources })`` starts a paragraph. ``say`text` `` is the next words of the narration. ``show`note` `` is an **open move**: a storyboard note with no animation. ``show`note`((s) => { … })`` is a move with its animation. The text of a row is on one line, in backticks, with no `${…}`. Each paragraph has a minimum of one `show`. A `say` can have no `show` under it: then the picture stays still while it is spoken. A note always says a change; to keep the picture still, write no `show`.
 - **Imports**: a chapter module imports `m`, `defineChapter`, `say` and `show` from `@beff/aula`, and `paragraph` from `@beff/aula-method` (or `kit.paragraph` from the project's kit). A project module imports `defineProject` from `@beff/aula`, and `theme` from the project's kit.
 - **The paragraph of the method**: ``paragraph`mechanism`({ sources })`` of `@beff/aula-method`, or the `paragraph` of the project's kit, which wraps it. Do not use the core `paragraph()` of `@beff/aula`: it has no checks of the method.
 - **Address**: `<chapter file>:<line>`. Each command prints it, and each finding cites it. Lines move when an animator adds functions. When a later step uses an earlier finding, find the row by its quoted text, not by its old line.
-- **Clock**: the word times. `check`, `timeline` and `preview` use the times of the project's narrator, with no audio. Refer to [Narration](../../docs/agents/narration.md#word-timings).
+- **Clock**: the word times. `check`, `timeline` and `preview` use the times that Kokoro's duration predictor gives, with no audio. `aula web` narrates, and uses the real word times. The length of a cue on the two clocks differs by median 0.08 seconds, maximum 0.30 seconds: a move very near a limit can change when the audio plays.
 
 ## Roles
 
@@ -71,7 +71,7 @@ If the repository has no `package.json` with the aula packages, set it up first.
 4. For each chapter, write the `heading`, the `metaphor` and the rows: ``paragraph`mechanism`({ sources })``, ``say`text` `` and ``show`note` ``. Write the `say` rows and the notes together (Scripts 6).
 5. Run `aula check <project>`. It also checks that each path in `sources` is a file. Fix each finding.
 
-**Exit**: no findings, on the narrator's clock. Then step 2.
+**Exit**: no findings, on the predicted clock. Then step 2.
 
 ## Step 2: review the text
 

@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type { FsCapability, LogCapability, NarratorsCapability } from "./capabilities.ts";
+import type { FsCapability, LogCapability, NarratorCapability } from "./capabilities.ts";
 import { check } from "./commands.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
 
@@ -14,15 +14,15 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 /** `aula check` on the fixture project, whose chapter 2 does not load: its result and output. */
 async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; out: string[] }> {
   const out: string[] = [];
-  const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorsCapability>({
+  const capabilities = Capabilities.create<FsCapability | LogCapability | NarratorCapability>({
     fs: { ...fs, existsSync },
     // A clock of 17 characters a second, with no word times.
-    narrators: () => ({
+    narrator: {
       id: "fake",
       speak: () => Promise.reject(new Error("check does not speak")),
       time: (text) => Promise.resolve({ samples: text.length * 6, sampleRate: 100, words: [] }),
       onStatus: () => undefined,
-    }),
+    },
     log: {
       out: (line) => void out.push(line),
       write: (text) => void out.push(text),

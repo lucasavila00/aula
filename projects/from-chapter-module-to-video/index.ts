@@ -10,7 +10,6 @@ import theSameEngineInABrowser from "./the-same-engine-in-a-browser.ts";
 export default defineProject({
   title: "From Chapter Module to Video",
   theme,
-  narrator: { model: "kokoro-v1.0", voice: "bf_emma" },
   storyboard: `How aula's Node.js side turns a chapter module into a narrated video. Every claim comes from a file of this repository; each paragraph names its files in \`sources\`.
 
 Recurring objects:

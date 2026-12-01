@@ -3499,37 +3499,6 @@ export function defineChapter(fields: ChapterFields): ChapterDefinition {
 
 const PROJECT = Symbol("aula.project");
 
-/** The name of a narrator: its model and one of its voices, never the backend that runs it.
- * The model and the voice fix the word times, so the clock that `aula check` passes is the
- * clock that plays. */
-export type NarratorName =
-  | { readonly model: "tiny-voca"; readonly voice: "M2" | "F2" }
-  | { readonly model: "kokoro-v1.0"; readonly voice: "bf_emma" };
-
-/** Every narrator that a project can name. Each one runs its `time` in the CLI. */
-const NARRATORS: readonly NarratorName[] = [
-  { model: "tiny-voca", voice: "M2" },
-  { model: "tiny-voca", voice: "F2" },
-  { model: "kokoro-v1.0", voice: "bf_emma" },
-];
-
-/** The narrator of a project that names none: tiny-voca, voice M2. It runs in every browser and
- * on every machine, with a small download. */
-const DEFAULT_NARRATOR: NarratorName = { model: "tiny-voca", voice: "M2" };
-
-/** The narrator of `given` (unknown: Node strips the types) from the list, or a fault. */
-function narratorOf(given: unknown): NarratorName {
-  if (given === undefined) return DEFAULT_NARRATOR;
-  const model: unknown = typeof given === "object" && given !== null ? Reflect.get(given, "model") : undefined;
-  const voice: unknown = typeof given === "object" && given !== null ? Reflect.get(given, "voice") : undefined;
-  const found = NARRATORS.find((n) => n.model === model && n.voice === voice);
-  if (found) return found;
-  return fault(
-    `defineProject: no narrator ${JSON.stringify(given)}`,
-    `name one of ${NARRATORS.map((n) => JSON.stringify(n)).join(", ")}, or leave out \`narrator\` for tiny-voca M2`,
-  );
-}
-
 /** The fields of `defineProject`: one project. */
 export interface ProjectFields {
   /** The project title: the title card (chapter 0). The name of the project is its folder name. */
@@ -3544,9 +3513,6 @@ export interface ProjectFields {
   card?: Card;
   /** The chapters, in order: the default exports of their chapter modules. */
   chapters: readonly ChapterDefinition[];
-  /** The narrator that speaks the video: its model and its voice. Every command and the page
-   * use it. The default is tiny-voca, voice M2. */
-  narrator?: NarratorName;
 }
 
 /** What `defineProject` returns. */
@@ -3561,11 +3527,10 @@ export interface ProjectDefinition extends Required<Omit<ProjectFields, "card" |
   readonly call: Error;
 }
 
-/** `export default defineProject({ title, storyboard, theme, chapters, narrator })`: one project, in the
+/** `export default defineProject({ title, storyboard, theme, chapters })`: one project, in the
  * `index.ts` of its folder. Makes no engine call. */
 export function defineProject(fields: ProjectFields): ProjectDefinition {
-  const narrator = narratorOf(fields.narrator);
-  return { [PROJECT]: true, storyboard: "", ...fields, narrator, call: new Error("defineProject") };
+  return { [PROJECT]: true, storyboard: "", ...fields, call: new Error("defineProject") };
 }
 
 /** True for a value that defineProject made. */

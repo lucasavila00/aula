@@ -61,11 +61,9 @@ The **Narrator** part of the sidebar lists the narrators that this browser and t
 - Each narrator shows its state: what it needs before its first speech (the download, or where it runs), the current step while it loads, then "Ready.".
 - After a new choice, the page narrates the video on show again with the new narrator, from the playback position, after the current cue. The speech of a cue is kept by narrator: the page does not use the speech of another narrator, and it does not narrate a cue again that the chosen narrator spoke before. The other videos are narrated again only when you watch them.
 
-The narrator setting of the page is not the narrator of the project (`defineProject({ narrator })`): the CLI commands use the project's narrator. Refer to [Narration](./narration.md#the-narrator-of-a-project).
-
 To add a narrator:
 
-1. Add its model and voice to the list of `NarratorName` (`packages/aula/src/engine.ts`), and make its `Narrator` in the CLI (`packages/aula-cli-src/src/narrators.ts`). A narrator that cannot run `time` in the CLI cannot be in the list: `aula check` needs its clock.
+1. Make its `Narrator` in the CLI, with its own `time` and `speak` (as `packages/aula-cli-src/src/tiny-voca.ts` does). A narrator that cannot run `time` and `speak` in the CLI cannot be in the list. Refer to [Narration](./narration.md#narrators-and-backends).
 2. Add a test of the same word times on each of its backends that CI can run (`packages/dev-scripts/same-times.test.ts`).
 3. Add one entry to `NARRATORS` in `packages/aula-app/src/narrator/options.ts`: its key, its label, what it needs before its first speech, its availability check and the function that makes its `Narrator`. Then put its key in the order of each build (`ORDER` in the same file). The setting shows it with no other change.
 

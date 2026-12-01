@@ -5,7 +5,6 @@
 import type { Capability } from "@beff/diy";
 import type { spawn } from "node:child_process";
 
-import type { NarratorName } from "@beff/aula";
 import type { Narrator } from "@beff/aula-narration";
 import type { TileGroup } from "@beff/aula-project";
 
@@ -66,9 +65,9 @@ export interface RenderLike {
 }
 export type RenderCapability = Capability<"render", RenderLike>;
 
-/** The narrator of each name (src/narrators.ts), on the backend that the entry picks. A command
- * uses the narrator that its project names. */
-export type NarratorsCapability = Capability<"narrators", (name: NarratorName) => Narrator>;
+/** The narrator (src/kokoro.ts): Kokoro v1.0 with the `bf_emma` voice, on the backend that the
+ * entry picks. */
+export type NarratorCapability = Capability<"narrator", Narrator>;
 
 /** Output lines: `out` and `write` to stdout, `err` to stderr. */
 interface LogLike {

@@ -1,6 +1,6 @@
 // `check` of a project: its findings, its counts, the text of each chapter and the narration on
-// the narrator's clock. `check`, `timeline` and `preview` run on the clock of the narrator that
-// the project names (`time`), with no audio.
+// the narrator's clock. `check`, `timeline` and `preview` run on the clock of the narrator
+// (`time`: Kokoro's duration predictor), with no audio.
 
 import { readChapter, renderChapter, type ProjectDefinition } from "@beff/aula";
 import { chapterNames, type Host } from "@beff/aula/run";

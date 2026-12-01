@@ -13,7 +13,7 @@
 //    aligned to these phones (`alignWords` of `align.ts`), so each word gets a start and an end.
 //
 // The model makes its own noise signal, so two runs give a little different audio, but the
-// same token lengths and word times. A project that names tiny-voca is checked with it.
+// same token lengths and word times. Its `time` is `speak` without the samples (`tinyVocaNarrator`).
 //
 // This module is pure: the narrator passes in the model call and the phonemizer.
 

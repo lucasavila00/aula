@@ -6,7 +6,7 @@ aula is the tool that a coding agent uses to make narrated explainer videos. You
 
 - **Made for agents**: aula has a project format, a production skill and checks. The agent writes, checks and fixes the video without your help.
 - **The script is the clock**: each animation starts on the words that go with it. Nobody sets times.
-- **A voice included**: aula speaks the script with tiny-voca or Kokoro, on your machine. The project names the voice.
+- **A voice included**: aula speaks the script with Kokoro, on your machine.
 - **Watch in the browser**: `aula web` plays the video. When you like it, you are done.
 
 ## A chapter
@@ -100,7 +100,7 @@ Dependencies go in one direction: project, then framework, then core. The core n
 | [API](./docs/agents/api.md)                         | The `m` namespace, the differences from Manim CE, and what `m` does not have.    |
 | [Kits](./docs/agents/kits.md)                       | Components, options, themes, domain checks and kit tests.                        |
 | [CLI](./docs/agents/cli.md)                         | Every command, its options and its output.                                       |
-| [Narration](./docs/agents/narration.md)             | The narrator of a project, the requirements, word timings and reproducibility.   |
+| [Narration](./docs/agents/narration.md)             | Kokoro, the requirements, word timings and reproducibility.                      |
 | [Web app](./docs/agents/web.md)                     | `aula web`, the GitHub Pages build, the narrator and the narration API.          |
 | [Examples](./docs/agents/examples.md)               | The example videos and what each one shows.                                      |
 | [Development](./docs/agents/development.md)         | The repository layout, the checks and the releases.                              |

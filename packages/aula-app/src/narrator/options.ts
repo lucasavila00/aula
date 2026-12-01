@@ -5,7 +5,7 @@
 // To add a narrator, add one entry to `NARRATORS` and put its key in the order of each build
 // (`ORDER`): the setting shows it with no other change.
 
-import { KOKORO, type Narrator, narratorId, TINY_VOCA_VOICES } from "@beff/aula-narration";
+import { kokoroId, type Narrator, TINY_VOCA_VOICES, tinyVocaId } from "@beff/aula-narration";
 
 import { hasWebGPU } from "./gpu.ts";
 import { httpNarrator, type PostJson } from "./http.ts";
@@ -54,7 +54,7 @@ const NARRATORS: Readonly<Record<string, NarratorOption>> = Object.fromEntries(
         (await hasWebGPU(env.navigator)) ? null : "needs WebGPU (Chrome or Edge)",
       make: ({ Worker }: NarratorEnv) =>
         workerNarrator(
-          narratorId(KOKORO, "webgpu"),
+          kokoroId("webgpu"),
           () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
         ),
     },
@@ -66,7 +66,7 @@ const NARRATORS: Readonly<Record<string, NarratorOption>> = Object.fromEntries(
       available: () => Promise.resolve(null),
       make: ({ Worker }) =>
         workerNarrator(
-          narratorId({ model: "tiny-voca", voice }, "wasm"),
+          tinyVocaId(voice, "wasm"),
           () => new Worker(new URL("./tiny-voca-worker.ts", import.meta.url), { type: "module", name: voice }),
         ),
     })),

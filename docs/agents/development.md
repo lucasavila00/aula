@@ -94,7 +94,7 @@ The overlap check runs only on the last frame of each play, and `aula check` dra
 
 ## The pipeline
 
-1. Each chapter runs on the engine component, on the narration clock (the clock of the project's narrator in the CLI, its narration in `aula export`, and the narration of the page's narrator in the web app). The engine records one Lottie file for each chapter and reports the lint checks. The browser plays the Lottie file with the narration.
+1. Each chapter runs on the engine component, on the narration clock (Kokoro's duration predictor in the CLI, the Kokoro narration in `aula export` and in the web app). The engine records one Lottie file for each chapter and reports the lint checks. The browser plays the Lottie file with the narration.
 2. For `aula preview`, the renderer component draws the Lottie frames that the engine gives with velato on vello_cpu, and encodes them as PNG files, in one Node child process for each chapter (`src/render-child.ts`). For `aula export`, the same child draws each chapter at 1280 × 720 and 30 fps (`rgba`, raw pixels; the player gives the frames between the 15 fps keyframes) into `ffmpeg`, and `src/media.ts` joins the chapter videos with the narration audio. The renderer also makes the contact sheets. The `two-columns` example is the fixture of the tests of the CLI, the renderer and the web player.
 
 The process locks (`src/locks.ts`) are exclusive SQLite transactions on lock files, with Node's `node:sqlite`. Refer to [CLI](./cli.md#locks).
@@ -114,7 +114,7 @@ Every narrator has one interface, `Narrator` (`narrator.ts`):
 - `time(text, speed)`: the word times and the length of one text, with no audio.
 - `onStatus(changed)`: the step that a person sees (loading, starting a model, a slow speech), or "" when there is none.
 
-A project names its narrator: a model and a voice (`NarratorName` of `@beff/aula`, the list in `engine.ts`). A narrator has backends, and each place picks one: `narratorId(name, backend)` is its `id`. A narrator owns its whole pipeline. Kokoro v1.0 is one narrator with four backends: ONNX Runtime on the CPU, MLX, WebGPU and the narration API of `aula web`. `kokoroNarrator(backend, load)` puts the shared pipeline below around the model call of one backend: token ids, a style and a speed in, audio and the duration of each token out. A narrator of another model can share nothing with it.
+A narrator owns its whole pipeline. Kokoro v1.0 is one narrator with four backends: ONNX Runtime on the CPU, MLX, WebGPU and the narration API of `aula web`. `kokoroNarrator(backend, load)` puts the shared pipeline below around the model call of one backend: token ids, a style and a speed in, audio and the duration of each token out. A narrator of another model can share nothing with it.
 
 - `phonemize.ts`: eSpeak NG (the `phonemizer` package, WebAssembly) gives the British English phonemes. Only the phonemes in the model's vocabulary stay.
 - `kokoro.ts`: the phonemes are split into batches of at most 510, at a sentence, a clause or a word. Each batch is one model call. Its leading and trailing silence is cut, and the pause after a sentence or a clause mark is made longer.
@@ -145,7 +145,7 @@ The model call of the CLI (`packages/aula-cli-src/src/kokoro.ts`). The entry fil
 - On Apple Silicon, MLX runs it on the GPU. `narration/kokoro_mlx.py` (a uv project with a lock file, `mlx-audio`, pinned weights revision) takes the phonemes and the style on stdin and gives the audio and the durations on stdout. The CLI starts it with `uv run --locked` on the first text and keeps it open.
 - Elsewhere, onnxruntime-node runs it in the CLI process, on the CPU provider, with four threads. It gives the same audio on each run on one machine.
 
-The CLI makes the narrator of a name in `src/narrators.ts`: Kokoro (`src/kokoro.ts`) or tiny-voca on onnxruntime-node, one thread (`src/tiny-voca.ts`). `src/models.ts` downloads the pinned files into `~/.cache/aula/models/`.
+tiny-voca also runs in the CLI, on onnxruntime-node with one thread (`src/tiny-voca.ts`), with its own `time` and `speak`. `src/models.ts` downloads the pinned files of both narrators into `~/.cache/aula/models/` and checks the SHA-256 of a file that has one.
 
 `packages/dev-scripts/same-times.test.ts` checks that every backend of one narrator gives the same word times, for the backends that CI can run: tiny-voca on onnxruntime-node and on ONNX Runtime Web (WebAssembly, `packages/aula-app/src/narrator/tiny-voca-wasm.ts`, in Node), and Kokoro's duration predictor against the durations of the full model. `pnpm test` runs it with the reproducibility test, under the heavy lock.
 
@@ -208,7 +208,7 @@ The tiny-voca narrators (the default of the Pages build) have their own pipeline
 - `packages/dizione`: the text front end, dizione in plain JavaScript, copied from tiny-voca (Apache-2.0, `NOTICE`). Its data is in the GGUF file `gguf/tiny-voca-js.gguf` of the model repository.
 - `packages/aula-app/src/narrator/tiny-voca-worker.ts`: the worker. ONNX Runtime Web runs the ONNX export on WebAssembly, with one thread, or four in a cross-origin isolated page. The worker checks the SHA-256 of each file.
 
-The model gives the length of each token only with the audio, so its `time` is `speak` without the samples (`tinyVocaNarrator`). It makes its own noise, so two runs give a little different audio, but the same word times. A project that names tiny-voca is checked with it, on onnxruntime-node.
+The model gives the length of each token only with the audio, so its `time` is `speak` without the samples (`tinyVocaNarrator`). It makes its own noise, so two runs give a little different audio, but the same word times.
 
 The routes of `aula web` (each `GET` route also answers `HEAD`):
 

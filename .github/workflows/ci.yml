@@ -36,7 +36,7 @@ jobs:
         with:
           path: ~/.cache/aula/models/kokoro-v1.0-durations
           key: kokoro-v1.0-durations-3433a1bb34e3f2b075030195a8f2ddd836fe1ab248f71138d8b8d0142597f89f
-      # The narrator of a project that names none: tiny-voca, by its pinned revision.
+      # tiny-voca, by its pinned revision: the test of the same word times on each backend.
       - uses: actions/cache@v4
         with:
           path: ~/.cache/aula/models/tiny-voca

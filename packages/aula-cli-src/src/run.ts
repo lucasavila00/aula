@@ -9,7 +9,7 @@ import { wrongArgument } from "@beff/aula-project";
 import type {
   EnvCapability,
   FsCapability,
-  NarratorsCapability,
+  NarratorCapability,
   LocksCapability,
   LogCapability,
   RenderCapability,
@@ -114,7 +114,7 @@ export async function run(
   capabilities: Capabilities<
     | EnvCapability
     | FsCapability
-    | NarratorsCapability
+    | NarratorCapability
     | LocksCapability
     | LogCapability
     | RenderCapability

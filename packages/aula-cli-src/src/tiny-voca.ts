@@ -1,5 +1,6 @@
 // tiny-voca for the CLI: @beff/aula-narration's pipeline around one model call on ONNX Runtime's
-// CPU provider (onnxruntime-node), with dizione as its text front end. The browser runs the same
+// CPU provider (onnxruntime-node), with dizione as its text front end. It has its own `time` and
+// `speak`, as every narrator has. The commands use Kokoro (src/kokoro.ts). The browser runs the same
 // ONNX file on ONNX Runtime Web (WebAssembly); both give the same token lengths, so the same
 // word times (`packages/dev-scripts/same-times.test.ts`).
 // The first use downloads the two pinned files into the models folder and checks their SHA-256.

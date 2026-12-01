@@ -52,7 +52,7 @@ Run each command in that folder as `pnpm aula <command> <folder>`, such as `pnpm
 
 ## Make a first project
 
-A project is one folder that makes one video. Its `index.ts` has a default export that comes from `defineProject`: a title, a theme (optional), a storyboard header, the chapters in order and, if you want another voice, the narrator. The folder also has the chapter modules (one module for each chapter, with any file name) and the other files of the project, such as its notes and pictures.
+A project is one folder that makes one video. Its `index.ts` has a default export that comes from `defineProject`: a title, a theme (optional), a storyboard header and the chapters in order. The folder also has the chapter modules (one module for each chapter, with any file name) and the other files of the project, such as its notes and pictures.
 
 ```ts
 import { defineProject } from "@beff/aula";
@@ -68,8 +68,6 @@ export default defineProject({
 ```
 
 The `theme` styles the title card, the chapter cards and the docked heading. A project imports it from its kit. With no `theme`, the project has the default theme, `m.theme`. Refer to [Kits](./kits.md#themes).
-
-The `narrator` names the model and the voice that speak the video, for example `narrator: { model: "kokoro-v1.0", voice: "bf_emma" }`. With no `narrator`, tiny-voca speaks with the voice M2. Every command uses it. Refer to [Narration](./narration.md#the-narrator-of-a-project).
 
 A project imports only the files of its own folder and packages (aula, its kit, other npm packages). Then the folder is complete: `aula bundle` zips it with its packages, and the web app plays the zip. Put the parts that two projects use in a kit.
 
@@ -103,7 +101,7 @@ Refer to [Chapters](./chapters.md) for each call, and to [RULES.md](../../packag
 pnpm aula check first-video-draft
 ```
 
-`check` runs every check that draws no frames. It needs no narration: the project's narrator gives the word times, with no audio. The first run downloads the narrator's model files (tiny-voca: 29 MB). An open move runs as a hold, so it is not a problem. `check` prints each problem as a diagnostic, then the number of open moves and the narration length. Refer to [CLI](./cli.md#diagnostics).
+`check` runs every check that draws no frames. It needs no narration: Kokoro's duration predictor gives the word times, with no audio. The first run downloads the predictor (56 MB). An open move runs as a hold, so it is not a problem. `check` prints each problem as a diagnostic, then the number of open moves and the narration length. Refer to [CLI](./cli.md#diagnostics).
 
 ```bash
 pnpm aula script first-video-draft
@@ -130,7 +128,7 @@ pnpm aula check first-video 01-double-the-side
 pnpm aula preview first-video /tmp/preview 01-double-the-side
 ```
 
-`check` and `preview` use the narrator's word times: they do not narrate. `preview` writes PNG pictures of the chapter into `/tmp/preview/01-double-the-side/`: one still for each move, one frame each 0.5 seconds, and contact sheets. `01-double-the-side:22` draws only the paragraph that holds line 22. Refer to [CLI](./cli.md#preview).
+`check` and `preview` use the predicted word times: they do not narrate. `preview` writes PNG pictures of the chapter into `/tmp/preview/01-double-the-side/`: one still for each move, one frame each 0.5 seconds, and contact sheets. `01-double-the-side:22` draws only the paragraph that holds line 22. Refer to [CLI](./cli.md#preview).
 
 ## Give the video to the person
 

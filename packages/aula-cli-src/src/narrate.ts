@@ -1,21 +1,23 @@
 // Narration of a video's script (the engine's `narrationScript`: the cues of each chapter) with
-// @beff/aula-narration and the project's narrator, for one `aula export`: it writes the audio of
+// @beff/aula-narration and Kokoro (src/kokoro.ts), for one `aula export`: it writes the audio of
 // the chapters, one after the other, to a WAV file and gives the narration of each chapter. It is
 // the narration of `aula web`: each cue is spoken alone, and `joinChapter` places it. The caller
 // holds the host's heavy lock.
 
 import type { Capabilities } from "@beff/diy";
-import { joinChapter, type Narrator, type Speech } from "@beff/aula-narration";
+import { joinChapter, type Speech } from "@beff/aula-narration";
 import type { Narration, ScriptCue } from "@beff/aula/text";
 
-import type { FsCapability, LogCapability } from "./capabilities.ts";
+import type { FsCapability, NarratorCapability, LogCapability } from "./capabilities.ts";
 import { wav } from "./media.ts";
 
-/** Narrates the script `chapters` with `narrator` into the WAV file `audio`; returns the
- * narration of each chapter. */
+/** The speech of one cue: the one call of the narrator in `aula export`. */
+const speak = (capabilities: Capabilities<NarratorCapability>, cue: ScriptCue): Promise<Speech> =>
+  capabilities.narrator.speak(cue.text, cue.speed);
+
+/** Narrates the script `chapters` into the WAV file `audio`; returns the narration of each chapter. */
 export async function narrate(
-  capabilities: Capabilities<FsCapability | LogCapability>,
-  narrator: Narrator,
+  capabilities: Capabilities<FsCapability | NarratorCapability | LogCapability>,
   chapters: readonly (readonly ScriptCue[])[],
   audio: string,
 ): Promise<Narration[]> {
@@ -27,7 +29,7 @@ export async function narrate(
     for (const cue of cues) {
       spoken += 1;
       capabilities.log.out(`[${String(spoken)}/${String(count)}] Narrating: ${cue.text.slice(0, 70)}`);
-      speeches.push(await narrator.speak(cue.text, cue.speed));
+      speeches.push(await speak(capabilities, cue));
     }
     narrated.push(joinChapter(cues, speeches));
   }

@@ -3,10 +3,9 @@
 // error) and goes up to the CLI entry, which prints it. Warnings do not change the result.
 //
 // The commands take the project that the CLI entry loaded, call the project operations of
-// @beff/aula-project and print their results. Each command uses the narrator that the project
-// names: `check`, `timeline` and `preview` run on its clock (`time`), with no audio, and `export`
-// speaks with it (`speak`). Work files (the Lottie files) go to a temporary folder that the
-// command removes. A result goes to the path that the command takes.
+// @beff/aula-project and print their results. `check`, `timeline` and `preview` run on the clock
+// of the narrator (`time`: Kokoro's duration predictor), with no audio. Work files (the Lottie
+// files) go to a temporary folder that the command removes. A result goes to the path that the command takes.
 
 import path from "node:path";
 
@@ -16,7 +15,6 @@ import { renderChapter, type ProjectDefinition } from "@beff/aula";
 import { chapterNames } from "@beff/aula/run";
 import { narrationScript, type Narration } from "@beff/aula/text";
 import { zipBytes } from "@beff/aula-bundle/zip";
-import { narratorLabel } from "@beff/aula-narration";
 import {
   chapterIndexes,
   checkProject,
@@ -41,7 +39,7 @@ import type {
   FsCapability,
   LocksCapability,
   LogCapability,
-  NarratorsCapability,
+  NarratorCapability,
   RenderCapability,
   SpawnCapability,
 } from "./capabilities.ts";
@@ -52,7 +50,7 @@ import { projectFiles } from "./project-zip.ts";
 import { host } from "./project.ts";
 
 /** The capabilities of the commands that draw frames. */
-type Draw = EnvCapability | FsCapability | LocksCapability | LogCapability | NarratorsCapability | RenderCapability;
+type Draw = EnvCapability | FsCapability | LocksCapability | LogCapability | NarratorCapability | RenderCapability;
 
 /** Runs `f` holding the host's heavy lock. */
 async function withHeavy<T>(capabilities: Capabilities<LocksCapability>, f: () => Promise<T>): Promise<T> {
@@ -114,7 +112,7 @@ async function drawChapter(
 
 /** The line of one project in `check`. */
 const rowLine = (project: ProjectDefinition, r: Checked): string =>
-  `${nameOf(project)}: ${String(r.errors)} errors, ${String(r.warnings)} warnings, ${String(r.open)} open moves, narration ${(r.narrationSeconds / 60).toFixed(1)} min (${narratorLabel(project.narrator)})`;
+  `${nameOf(project)}: ${String(r.errors)} errors, ${String(r.warnings)} warnings, ${String(r.open)} open moves, narration ${(r.narrationSeconds / 60).toFixed(1)} min`;
 
 /** Prints the findings and the line of a checked project, with one line for the findings of the
  * other chapters when there are some. */
@@ -134,7 +132,7 @@ async function printChecked(
 /** `aula check`: every check that draws no frames, on `project` (on its chapters `only`, when
  * given). */
 export async function check(
-  capabilities: Capabilities<FsCapability | LogCapability | NarratorsCapability>,
+  capabilities: Capabilities<FsCapability | LogCapability | NarratorCapability>,
   root: string,
   project: ProjectDefinition,
   only: readonly string[],
@@ -142,7 +140,7 @@ export async function check(
   const checked = await checkProject(
     project,
     host(capabilities, root),
-    capabilities.narrators(project.narrator),
+    capabilities.narrator,
     chapterIndexes(project, only),
   );
   await printChecked(capabilities, root, project, checked);
@@ -162,14 +160,12 @@ export async function script(
 /** `aula timeline`: the storyboard header, then each say and move of the chapters
  * (all when none is given) with its line, its second and its note. */
 export async function timeline(
-  capabilities: Capabilities<FsCapability | LogCapability | NarratorsCapability>,
+  capabilities: Capabilities<FsCapability | LogCapability | NarratorCapability>,
   root: string,
   project: ProjectDefinition,
   only: readonly string[],
 ): Promise<boolean> {
-  capabilities.log.write(
-    await timelineView(project, host(capabilities, root), capabilities.narrators(project.narrator), only),
-  );
+  capabilities.log.write(await timelineView(project, host(capabilities, root), capabilities.narrator, only));
   return true;
 }
 
@@ -189,7 +185,7 @@ export async function preview(
   const checked = await checkProject(
     project,
     host(capabilities, root),
-    capabilities.narrators(project.narrator),
+    capabilities.narrator,
     targetChapters(targets, given),
   );
   await printChecked(capabilities, root, project, checked);
@@ -231,18 +227,18 @@ export async function preview(
   });
 }
 
-/** `aula export`: checks on the narrator's clock (it stops on an error or an open move),
- * narrates the script with the project's narrator, draws every chapter on the narration, in parallel, at 1280×720
+/** `aula export`: checks on the predicted clock (it stops on an error or an open move),
+ * narrates the script with Kokoro, draws every chapter on the narration, in parallel, at 1280×720
  * and 30 fps, and writes `file`: one H.264 and AAC MP4 file. It keeps no narration. */
 export async function exportVideo(
-  capabilities: Capabilities<Draw | NarratorsCapability | SpawnCapability>,
+  capabilities: Capabilities<Draw | NarratorCapability | SpawnCapability>,
   root: string,
   project: ProjectDefinition,
   file: string,
 ): Promise<boolean> {
   if (!file.endsWith(".mp4")) throw wrongArgument(`the video path must end in .mp4: ${file}`);
   const names = chapterNames(project);
-  const checked = await exportCheck(project, host(capabilities, root), capabilities.narrators(project.narrator));
+  const checked = await exportCheck(project, host(capabilities, root), capabilities.narrator);
   await printChecked(capabilities, root, project, checked);
   if (checked.errors > 0) {
     capabilities.log.out(`export ${nameOf(project)}: stopped at check: fix the errors above`);
@@ -254,9 +250,7 @@ export async function exportVideo(
   return withWork(capabilities, async (work) => {
     const audio = path.join(work, "narration.wav");
     const cues = narrationScript(project.title, checked.texts);
-    const n = await withHeavy(capabilities, () =>
-      narrate(capabilities, capabilities.narrators(project.narrator), cues, audio),
-    );
+    const n = await withHeavy(capabilities, () => narrate(capabilities, cues, audio));
     const plan = clipPlan(n, VIDEO.fps);
     const clips = names.map((name) => path.join(work, `${name}.mp4`));
     const problems: Diagnostic[] = [];
