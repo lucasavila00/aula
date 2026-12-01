@@ -19,6 +19,7 @@ Each command reads the project's modules. A result goes to the path that the com
 | [`preview <project> <folder> [<chapter>[:<line>] ...]`](#preview) | Pictures for review at 5 fps: videos, stills and contact sheets. |
 | [`render <project> <file.mp4>`](#render) | The final video at 15 fps, narrated in the same run. |
 | [`web [--port N]`](./web.md) | The web app: watch any video in a browser, built while it plays. Also the narration API. |
+| [`bundle <project> <file.zip>`](#bundle) | The project zip: the source files that the project uses, its kit and its assets. Share or host it. |
 | [`script <project>`](#script-and-timeline) | Prints the narration text, with lines. |
 | [`timeline <project> [<chapter> ...]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note. |
 
@@ -77,6 +78,27 @@ It keeps no narration: each `render` narrates again.
 
 It prints the name of each step, the progress counts and the two paths.
 
+## bundle
+
+`bundle` writes the project zip, to give a video to a person or to host it. The web app opens the zip and builds the video in the browser, as it builds a workspace folder. Refer to [Web app](./web.md#project-zips).
+
+```bash
+pnpm aula bundle first-video out/first-video.zip
+```
+
+The zip has the files of a small workspace, at their paths from the workspace root:
+
+- Each source file that the project uses: its modules, and the modules of the kit and of the other packages that it imports. The command finds them with a bundle run, so the list is always complete. The files of a package are at `node_modules/<name>/`, also when the kit is a package of the workspace.
+- The `package.json` of each package that has files in the zip.
+- The other files of the project folder: the assets and the notes.
+- A root `package.json`. Its `aula` field names the project module as the entry, and the kit as the theme.
+
+`@beff/aula` and `@beff/aula-method` are not in the zip: the web app provides them. A zip uses the engine of the web app that opens it. When the API of `@beff/aula` changes, an old zip can stop working. Its source is in the zip, so you can fix it.
+
+To edit a zip that you get, unzip it and open the folder: `aula web`, or the folder button of the Pages site.
+
+`bundle` prints the path of the zip, the file count and the size.
+
 ## script and timeline
 
 - `script` prints the narration as Markdown for people to read, with the chapter line of each heading and paragraph. No tool reads this Markdown.
@@ -86,7 +108,7 @@ It prints the name of each step, the progress counts and the two paths.
 
 - Work files (the narration audio of `render`, the Lottie files and the chapter videos) go to a new folder in the system's temporary folder. The command deletes it when it ends.
 - The Kokoro model files go to the `models/` folder of aula's cache folder: `~/Library/Caches/aula/` on macOS, `$XDG_CACHE_HOME/aula/` or `~/.cache/aula/` on Linux, and `%LOCALAPPDATA%\aula\` on Windows.
-- Results go to the paths that the commands take: `preview` writes to `<folder>`, and `render` writes `<file.mp4>` and `<file>.srt`.
+- Results go to the paths that the commands take: `preview` writes to `<folder>`, `render` writes `<file.mp4>` and `<file>.srt`, and `bundle` writes `<file.zip>`.
 
 ## Locks
 

@@ -3,8 +3,9 @@
 //
 // Two kinds come from outside the shared app:
 // - `files`, the workspace's files, is a build-time module that each entry injects: the Node
-//   build reads them over `aula web`'s HTTP routes (src/files/http.ts), the Pages build from a
-//   folder the viewer opens (src/files/folder.ts, with its picker).
+//   build reads them over `aula web`'s HTTP routes, the Pages build from a folder the viewer
+//   opens (with its picker) or from a project zip. In both builds, a zip that the viewer drops
+//   or opens takes the place of the module's files (src/zip.ts).
 // - The browser's services (time, sound, the narrator, esbuild, modules, storage) come from
 //   src/browser.ts, the one shared module that touches the browser's globals.
 //
@@ -29,13 +30,23 @@ export interface FilesLike {
   watch(changed: (paths: readonly string[] | null) => void): void;
 }
 
+/** What a files module's controls can do in the app. */
+interface FilesControls {
+  /** The module's files changed (another folder): the app shows them. */
+  changed(): void;
+  /** Shows the message as an error. */
+  fail(message: string): void;
+  /** Opens the project zip `bytes` as a dropped zip: in place of the module's files until the
+   * next `changed`. When it has one video, it plays it. */
+  open(bytes: Uint8Array): Promise<void>;
+}
+
 /** The module of an entry that provides `files`, with the view it needs, if any. */
 export interface FilesModule {
   /** The workspace's files; null while there is none (no folder opened yet). */
   files(): FilesLike | null;
-  /** Puts the module's controls (a folder picker) into `nav`; calls `changed` when the files
-   * change (another folder), and `fail` with a message. */
-  mount?(nav: HTMLElement, changed: () => void, fail: (message: string) => void): void;
+  /** Puts the module's controls (a folder picker, the videos) into `nav`. */
+  mount?(nav: HTMLElement, controls: FilesControls): void;
 }
 
 /** One built chapter: its narration (a 16-bit mono PCM WAV file) and its Lottie animation. */

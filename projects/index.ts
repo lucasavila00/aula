@@ -1,20 +1,6 @@
-// The projects of this workspace, in order: `aula` loads this module.
-import bankFundingAndSolvency from "./bank-funding-and-solvency/index.ts";
-import twoColumns from "./two-columns/index.ts";
-import twoColumnsDraft from "./two-columns-draft/index.ts";
-import equityFormula from "./equity-formula/index.ts";
-import firstVideo from "./first-video/index.ts";
-import firstVideoDraft from "./first-video-draft/index.ts";
+// The real videos of this repository, in order. The workspace entry (videos.ts) lists them first,
+// and the Pages build ships each of them.
 import fromChapterModuleToVideo from "./from-chapter-module-to-video/index.ts";
 import insideTheRustEngine from "./inside-the-rust-engine/index.ts";
 
-export default [
-  bankFundingAndSolvency,
-  twoColumns,
-  twoColumnsDraft,
-  equityFormula,
-  firstVideo,
-  firstVideoDraft,
-  fromChapterModuleToVideo,
-  insideTheRustEngine,
-];
+export default [fromChapterModuleToVideo, insideTheRustEngine];

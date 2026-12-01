@@ -9,7 +9,7 @@ const CHAPTERS = "docs/agents/chapters.md";
 const RUNNER = "packages/aula-cli/src/runner.ts";
 const PROJECT = "packages/aula-cli/src/project.ts";
 
-/** The defineChapter call of projects/first-video-draft/double-the-side.ts, shortened. Its line
+/** The defineChapter call of examples/first-video-draft/double-the-side.ts, shortened. Its line
  * numbers start at the line of the call. */
 const EXCERPT = [
   "export default defineChapter({",
@@ -116,7 +116,9 @@ export default defineChapter({
     const openName = label("open move", INK, 18).nextTo(lastShow?.body ?? column.group, m.LEFT, { buff: 0.2 });
 
     return [
-      paragraph`a chapter module goes in and a narrated video comes out.`({ sources: [CHAPTERS, ENGINE] }),
+      paragraph`a chapter module goes in and a narrated video comes out.`({
+        sources: [CHAPTERS, ENGINE, "projects/inside-the-rust-engine/index.ts"],
+      }),
       say`A chapter of an aula video is one TypeScript module.`,
       show`a code panel fades in at the left: a short defineChapter excerpt with a heading, a metaphor and a rows function`(
         (s) => {
@@ -130,6 +132,7 @@ export default defineChapter({
           s.play(m.GrowArrow(toVideo), { runTime: 0.9 });
         },
       ),
+      say`This video follows the Node.js side. The video Inside the Rust Engine opens the Rust crates under it.`,
 
       paragraph`the command line tool finds every chapter by importing one entry module.`({
         sources: [RUNNER, PROJECT, "docs/agents/getting-started.md"],

@@ -25,6 +25,8 @@
 //! Change the rate function with [`Anim::rate`], the stagger of family members with
 //! [`Anim::lag_ratio`] and the run time with [`Anim::with_run_time`].
 
+use std::rc::Rc;
+
 use crate::color::Color;
 use crate::geometry::P;
 use crate::mobject::{Mob, Style};
@@ -146,8 +148,8 @@ impl Anim {
         self.1.unwrap_or_else(|| self.0.default_run_time())
     }
     /// The same animation with rate function `rate`.
-    pub fn rate(mut self, rate: Rate) -> Anim {
-        self.0.set_rate(rate);
+    pub fn rate(mut self, rate: impl Fn(f64) -> f64 + 'static) -> Anim {
+        self.0.set_rate(Rc::new(rate));
         self
     }
     /// The same animation with family members staggered by `lag_ratio`.
@@ -181,7 +183,13 @@ impl Anim {
 }
 
 /// Manim's `get_sub_alpha`: the progress of member `index` of `count`.
-fn sub_alpha(alpha: f64, index: usize, count: usize, lag_ratio: f64, rate: Rate) -> f64 {
+fn sub_alpha(
+    alpha: f64,
+    index: usize,
+    count: usize,
+    lag_ratio: f64,
+    rate: &dyn Fn(f64) -> f64,
+) -> f64 {
     let full = (count.saturating_sub(1)) as f64 * lag_ratio + 1.0;
     let raw = (alpha * full - index as f64 * lag_ratio).clamp(0.0, 1.0);
     rate(raw)
@@ -289,7 +297,7 @@ impl Morph {
             members: vec![],
             start: vec![],
             target: vec![],
-            rate: smooth,
+            rate: Rc::new(smooth),
             lag_ratio: 0.0,
             introducer: false,
             remover: false,
@@ -343,7 +351,7 @@ impl Animation for Morph {
             .filter(|&i| !self.start[i].0.is_empty() || !self.target[i].0.is_empty())
             .collect();
         for (k, &i) in moving.iter().enumerate() {
-            let mut t = sub_alpha(alpha, k, moving.len(), self.lag_ratio, self.rate);
+            let mut t = sub_alpha(alpha, k, moving.len(), self.lag_ratio, &*self.rate);
             if (t - 1.0).abs() < 1e-9 {
                 t = 1.0;
             }
@@ -438,7 +446,7 @@ pub fn replacement_transform(mob: &Mob, target: &Mob) -> Anim {
 /// which is added; `source` stays.
 pub fn transform_from_copy(source: &Mob, target: &Mob) -> Anim {
     let source = source.clone();
-    let start = std::rc::Rc::new(std::cell::RefCell::new(None::<Mob>));
+    let start = Rc::new(std::cell::RefCell::new(None::<Mob>));
     let keep = start.clone();
     let mut m = Morph::new(
         target,
@@ -528,7 +536,7 @@ pub fn indicate(mob: &Mob, scale_factor: f64, color: Color) -> Anim {
         Box::new(Mob::copy),
         Box::new(move |m| m.copy().scale(scale_factor).set_color(color)),
     );
-    m.rate = there_and_back;
+    m.rate = Rc::new(there_and_back);
     Anim::new(Box::new(m))
 }
 
@@ -562,7 +570,7 @@ impl Animation for Partial {
     fn interpolate(&mut self, alpha: f64) {
         let count = self.members.len();
         for (i, (m, full)) in self.members.iter().enumerate() {
-            let mut t = sub_alpha(alpha, i, count, self.lag_ratio, self.rate);
+            let mut t = sub_alpha(alpha, i, count, self.lag_ratio, &*self.rate);
             if self.reverse {
                 t = 1.0 - t;
             }
@@ -594,7 +602,7 @@ pub fn create(mob: &Mob) -> Anim {
     Anim::new(Box::new(Partial {
         mob: mob.clone(),
         members: vec![],
-        rate: smooth,
+        rate: Rc::new(smooth),
         lag_ratio: 1.0,
         reverse: false,
     }))
@@ -605,7 +613,7 @@ pub fn uncreate(mob: &Mob) -> Anim {
     Anim::new(Box::new(Partial {
         mob: mob.clone(),
         members: vec![],
-        rate: smooth,
+        rate: Rc::new(smooth),
         lag_ratio: 1.0,
         reverse: true,
     }))
@@ -692,7 +700,7 @@ impl Animation for Group {
 
 /// Manim `LaggedStart(*anims, lag_ratio=lag_ratio)` (Manim's default lag is 0.05).
 pub fn lagged_start(anims: Vec<Anim>, lag_ratio: f64) -> Anim {
-    Anim::new(Box::new(Group { anims, lag_ratio, rate: linear }))
+    Anim::new(Box::new(Group { anims, lag_ratio, rate: Rc::new(linear) }))
 }
 
 /// Manim `AnimationGroup(*anims)`: all together, as one animation.
@@ -795,7 +803,7 @@ impl Animation for Succession {
 pub fn succession(anims: Vec<Anim>) -> Anim {
     Anim::new(Box::new(Succession {
         anims,
-        rate: linear,
+        rate: Rc::new(linear),
         begun: 0,
         done: 0,
         scratch: Stage::default(),
@@ -858,7 +866,7 @@ pub fn update_from_alpha(mob: &Mob, update: impl FnMut(&Mob, f64) + 'static) -> 
     Anim::new(Box::new(UpdateFromAlpha {
         mob: mob.clone(),
         update: Box::new(update),
-        rate: smooth,
+        rate: Rc::new(smooth),
         run_time: RUN_TIME,
     }))
 }
@@ -901,7 +909,7 @@ impl Animation for TransformMatching {
     }
     fn set_rate(&mut self, rate: Rate) {
         for m in &mut self.morphs {
-            m.rate = rate;
+            m.rate = rate.clone();
         }
     }
     fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
@@ -921,8 +929,46 @@ pub fn transform_matching(
     source_keys: &[String],
     target_keys: &[String],
 ) -> Anim {
-    let sources = source.children();
-    let targets = target.children();
+    matching(source, target, &source.children(), &target.children(), source_keys, target_keys)
+}
+
+/// Manim `TransformMatchingShapes(source, target)`: the members with points of `source` and
+/// `target` match when their points are the same after each is centred, scaled to height 1
+/// and rounded to 3 decimals. Matching members morph, in order; the others fade.
+pub fn transform_matching_shapes(source: &Mob, target: &Mob) -> Anim {
+    let (sources, targets) = (source.family_with_points(), target.family_with_points());
+    let keys = |parts: &[Mob]| parts.iter().map(shape_key).collect::<Vec<String>>();
+    matching(source, target, &sources, &targets, &keys(&sources), &keys(&targets))
+}
+
+/// Manim's `get_mobject_key` of `TransformMatchingShapes`: the own points, centred, at
+/// height 1, rounded to 3 decimals.
+fn shape_key(m: &Mob) -> String {
+    let points = m.points();
+    let (lo, hi) =
+        points.iter().fold(([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]), |(lo, hi), p| {
+            ([lo[0].min(p[0]), lo[1].min(p[1])], [hi[0].max(p[0]), hi[1].max(p[1])])
+        });
+    let centre = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0];
+    let height = hi[1] - lo[1];
+    let k = if height > 1e-9 { 1.0 / height } else { 1.0 };
+    // `+ 0.0` turns -0 into 0, as Manim does.
+    let round = |x: f64| (x * k * 1000.0).round() / 1000.0 + 0.0;
+    points
+        .iter()
+        .map(|p| format!("{},{}", round(p[0] - centre[0]), round(p[1] - centre[1])))
+        .collect::<Vec<_>>()
+        .join(";")
+}
+
+fn matching(
+    source: &Mob,
+    target: &Mob,
+    sources: &[Mob],
+    targets: &[Mob],
+    source_keys: &[String],
+    target_keys: &[String],
+) -> Anim {
     let mut used = vec![false; targets.len()];
     let mut morphs = Vec::new();
     for (part, key) in sources.iter().zip(source_keys) {
@@ -1134,6 +1180,18 @@ mod tests {
         // "x" moved onto the target's "x"; "y" faded out.
         assert!((a.child(0).width() - 3.0).abs() < 1e-9);
         assert!(a.child(1).fill_opacity() < 1e-9 && a.child(1).stroke_opacity() < 1e-9);
+    }
+    #[test]
+    fn shapes_match_at_any_place_and_size() {
+        let mut stage = Stage::default();
+        let a = Mob::group([rectangle(1.0, 1.0), rectangle(2.0, 1.0).move_to([2.0, 0.0])]);
+        let b = Mob::group([rectangle(4.0, 2.0).move_to([0.0, 2.0]), rectangle(3.0, 3.0)]);
+        stage.add(&a);
+        play(transform_matching_shapes(&a, &b), &mut stage, 4);
+        assert_eq!(stage.mobjects, vec![b.clone()]);
+        // The square matched the bigger square; the 2:1 rectangle matched the 4:2 one.
+        assert!((a.child(0).width() - 3.0).abs() < 1e-9);
+        assert!((a.child(1).width() - 4.0).abs() < 1e-9);
     }
 }
 

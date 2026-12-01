@@ -139,6 +139,18 @@ Every animation takes `rateFunc`, `lagRatio`, `remover` and `runTime`. `lagRatio
 | `m.LaggedStart(...animations, opts)` | `lagRatio`: each animation starts when the one before it is this fraction done. The default is 0.05, as in Manim. `rateFunc`: the rate of the whole group. The default is `linear`. |
 | `m.AnimationGroup(...animations, opts)` | As `LaggedStart`, with `lagRatio` 0 by default: all together. |
 
+`m.Unwrite(mob, { reverse })` is `m.Write` backwards: the rate function runs from 1 to 0, and at the end the mobject is off the stage. With `reverse: true` (the default) the last part goes first. `reverse: false` starts at the first part.
+
+### Rate functions
+
+A rate function is a function `(t: number) => number`, as in Manim CE: it changes the linear progress `t` (0 to 1) into the eased progress. Give a built-in one, such as `m.smooth` or `m.easeOutBounce`, or your own function, to `rateFunc` or `setRateFunc`. The built-in ones are Manim's `rate_functions`, in camelCase: `linear`, `smooth`, `rushInto`, `rushFrom`, `slowInto`, `doubleSmooth`, `thereAndBack`, `thereAndBackWithPause`, and the `ease*` family (`easeInSine` … `easeInOutBounce`: `In`, `Out` and `InOut` of `Sine`, `Quad`, `Cubic`, `Quart`, `Quint`, `Expo`, `Circ`, `Back`, `Elastic` and `Bounce`). A function that throws, or that returns a value that is not a finite number, is an error at the line of the play.
+
+```ts
+const drop = ball.animate({ rateFunc: m.easeOutBounce }).shift(m.mul(m.DOWN, 3));
+const halfway = m.Indicate(label).setRateFunc((t) => m.thereAndBack(t) / 2);
+const erase = m.Unwrite(title);
+```
+
 ```ts
 const enter = m.FadeIn(label, { shift: m.UP, scale: 0.5 });
 const both = m.FadeIn(circle, square, { shift: m.UP });
@@ -189,6 +201,7 @@ s.play(m.Succession(m.FadeIn(c, { runTime: 0.5 }), m.Wait(1), m.Indicate(c, { ru
 
 - `getPartByTex`, `getPartsByTex`, `indexOfPart`, `indexOfPartByTex`, `setColorByTex` and `setColorByTexToColorMap` work as in Manim. A part matches when its LaTeX contains the text. Give `{ substring: false }` or `{ caseSensitive: false }` to change this.
 - `m.TransformMatchingTex(a, b)` morphs each part of `a` into the part of `b` that has the same LaTeX. The other parts fade out or fade in. At the end, `b` takes the place of `a`.
+- `m.TransformMatchingShapes(a, b)` does the same for any two mobjects, with the shape as the key: two members with points match when their points are the same after each is centred, scaled to height 1 and rounded to 3 decimals. The glyphs of `Text` are such members, so `TransformMatchingShapes(m.Text("listen"), m.Text("silent"))` moves the letters.
 
 ```ts
 const pythagoras = m.MathTex("a^2", "+", "b^2", "=", "c^2", { fontSize: 60 });
@@ -228,12 +241,12 @@ const dim = listing.codeLines.submobjects.filter((line) => line !== body).map((l
 | --- | --- |
 | Shapes | `AnnularSector`, `Arc`, `Arrow`, `Axes`, `BackgroundRectangle`, `Brace`, `Circle`, `CubicBezier`, `DashedLine`, `DashedVMobject`, `Dot`, `DoubleArrow`, `Ellipse`, `Line`, `NumberLine`, `Polygon`, `Rectangle`, `RegularPolygon`, `RoundedRectangle`, `Square`, `Star`, `SurroundingRectangle`, `Triangle`, `Vector` |
 | Text and groups | `Code`, `DecimalNumber`, `Integer`, `MathTex`, `Tex`, `Text`, `VGroup`, `alwaysRedraw` |
-| Animations | `AnimationGroup`, `Circumscribe`, `Create`, `DrawBorderThenFill`, `FadeIn`, `FadeOut`, `FadeTransform`, `Flash`, `GrowArrow`, `GrowFromCenter`, `GrowFromEdge`, `GrowFromPoint`, `Indicate`, `LaggedStart`, `MoveAlongPath`, `MoveToTarget`, `ReplacementTransform`, `Restore`, `Rotate`, `Succession`, `Transform`, `TransformFromCopy`, `TransformMatchingTex`, `Uncreate`, `UpdateFromAlphaFunc`, `Wait`, `Wiggle`, `Write` |
+| Animations | `AnimationGroup`, `Circumscribe`, `Create`, `DrawBorderThenFill`, `FadeIn`, `FadeOut`, `FadeTransform`, `Flash`, `GrowArrow`, `GrowFromCenter`, `GrowFromEdge`, `GrowFromPoint`, `Indicate`, `LaggedStart`, `MoveAlongPath`, `MoveToTarget`, `ReplacementTransform`, `Restore`, `Rotate`, `Succession`, `Transform`, `TransformFromCopy`, `TransformMatchingShapes`, `TransformMatchingTex`, `Uncreate`, `Unwrite`, `UpdateFromAlphaFunc`, `Wait`, `Wiggle`, `Write` |
 | Classes | `Mobject`, `Animation`, `ValueTracker` |
 | Directions | `ORIGIN`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `UL`, `UR`, `DL`, `DR` |
 | Constants | `FRAME_WIDTH`, `FRAME_HEIGHT`, `PI`, `TAU`, `DEGREES`, `SMALL_BUFF`, `MED_SMALL_BUFF`, `MED_LARGE_BUFF`, `LARGE_BUFF`, `BOLD`, `NORMAL` |
 | Colours | `WHITE`, `BLACK`, `YELLOW` |
-| Rate functions | `linear`, `smooth`, `rushInto`, `rushFrom`, `slowInto`, `doubleSmooth`, `thereAndBack` |
+| Rate functions | `linear`, `smooth`, `rushInto`, `rushFrom`, `slowInto`, `doubleSmooth`, `thereAndBack`, `thereAndBackWithPause`, and `easeInSine` … `easeInOutBounce` (30 functions). Any `(t: number) => number` is a rate function too. |
 | Vector helpers | `add`, `sub`, `mul`, `norm`, `lerp` |
 | Not in Manim | `Polyline`, `settle` |
 
@@ -254,7 +267,27 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `becomePointsOf`, the `numDashes` option of `DashedLine` (the number of dashes, in place of `dashLength`), and the names in the "Not in Manim" row.
 - **Indexing:** `group[i]`, `group.length` and iteration use the submobjects only. In Manim CE, a mobject that has points of its own (an arrow, for example) is also item 0 of itself. Here `arrow[0]` is its tip.
 - **An animation plays one time.** Make a new animation for each `s.play`.
+- **Rate functions** take only `t`. Manim's extra arguments have their default values: `inflection` 10 for `smooth`, `rushInto`, `rushFrom` and `thereAndBack`, and `pause_ratio` 1/3 for `thereAndBackWithPause`. For another value, write your own function. The other Manim rate functions (`smoothstep`, `running_start`, `not_quite_there`, `wiggle`, `lingering`, `exponential_decay`, `squish_rate_func`) are not in `m`.
+- **`TransformMatchingShapes` and `TransformMatchingTex`** match parts one to one, in order. In Manim, all the parts with one key make one group that morphs into the group with that key in the target. The other parts fade in place. In Manim, they also move toward the parts that have no match. There is no `transform_mismatches`, `fade_transform_mismatches` or `key_map`.
+- **`Unwrite(mob, { reverse: false })`** removes the mobject at the end, as with `reverse: true`. In Manim, it stays on the scene with no points.
 
-## What `m` does not have
+## Out of scope
 
-`m` has only the Manim classes and options that aula can draw. For example, there are no 3D objects and no images.
+[`packages/aula/manim-ce.json`](../../packages/aula/manim-ce.json) lists every public class, function, constant and option of Manim CE, with its CE signature. `packages/aula/scripts/manim-ce.py` makes it from the CE source. A test (`packages/aula/src/manim-ce.test.ts`) fails when a CE name is not in `m` and not in this table. A key is a CE name in camelCase (`Arc`), a member (`Mobject.getImage`), an option (`Rotate(axis)`, `Mobject.rotate(axis)`) or a whole module (`manim.utils.file_ops`).
+
+| CE names | Reason |
+| --- | --- |
+| `manim.mobject.three_d.three_dimensions`, `manim.mobject.three_d.polyhedra`, `manim.mobject.three_d.three_d_utils`, `ThreeDAxes`, `manim.scene.three_d_scene` | 3D. aula draws in 2D. |
+| `IN`, `OUT`, `Z_AXIS`, `Mobject(dim)`, `Mobject.depth`, `Mobject.getZ`, `Mobject.setZ`, `Mobject.matchZ`, `Mobject.matchDepth`, `Mobject.scaleToFitDepth`, `Mobject.stretchToFitDepth`, `Mobject.getZenith`, `Mobject.getNadir`, `Mobject.become(matchDepth)`, `Mobject.rotate(axis)`, `Mobject.setZIndexByZPoint3D`, `Rotate(axis)`, `VMobject.setShadeIn3d` | 3D: a point has two numbers. |
+| `manim.renderer.cairo`, `manim.scene.moving_camera_scene`, `manim.scene.zoomed_scene`, `Scene(cameraClass)`, `Scene.camera` | Cameras. The frame of a video does not move. |
+| `manim.mobject.types.image_mobject`, `RESAMPLING_ALGORITHMS`, `manim.utils.images`, `Mobject.getImage`, `Mobject.show`, `Mobject.saveImage`, `Scene.getImage`, `Scene.show`, `VMobject.colorUsingBackgroundImage`, `VMobject.getBackgroundImage`, `VMobject.matchBackgroundImage`, `VMobject(backgroundImage)` | Images. aula has no picture object yet. |
+| `manim.mobject.svg.svg_mobject` | SVG files. aula has no picture object yet. |
+| `manim.mobject.opengl.dot_cloud`, `manim.mobject.opengl.opengl_point_cloud_mobject`, `manim.manager`, `RendererType` | The OpenGL renderer. aula records Lottie. |
+| `manim.scene.vector_space_scene` | Scene classes. Each move gets the scene `s` of its row. Use `m.NumberPlane` and the animations in a move. |
+| `Scene(renderer)`, `Scene(alwaysUpdateMobjects)`, `Scene(randomSeed)`, `Scene(skipAnimations)`, `Scene.renderer`, `Scene.render`, `Scene.setup`, `Scene.tearDown`, `Scene.construct`, `Scene.nextSection`, `manim.scene.section`, `manim.scene.scene_file_writer`, `manim.timeline` | The rows and the narration clock. A chapter is a list of rows, and the narration sets the time of each move. Refer to [Chapters](./chapters.md). |
+| `Scene.addSubcaption`, `Scene.play(subcaption)`, `Scene.play(subcaptionDuration)`, `Scene.play(subcaptionOffset)`, `Scene.addSound`, `manim.utils.sounds` | The narration gives the sound and the subtitles. |
+| `Scene.wait(stopCondition)`, `Scene.waitUntil` | The narration clock sets the end of a wait, not a condition. |
+| `Scene.interactiveEmbed`, `Scene.interact`, `Scene.embed`, `Scene.checkInteractiveEmbedIsValid`, `Scene.onMouseMotion`, `Scene.onMouseScroll`, `Scene.onMouseDrag`, `Scene.onMousePress`, `Scene.onKeyPress`, `Scene.onKeyRelease`, `Scene.mouseScrollOrbitControls`, `Scene.mouseDragOrbitControls`, `Scene.setKeyFunction` | Interactive windows. aula records a video. |
+| `manim._config`, `manim.utils.commands`, `manim.plugins`, `SCENE_NOT_FOUND_MESSAGE`, `CHOOSE_NUMBER_MESSAGE`, `INVALID_NUMBER_MESSAGE`, `NO_SCENE_MESSAGE`, `QUALITIES`, `DEFAULT_QUALITY`, `EPILOG`, `CONTEXT_SETTINGS`, `SHIFT_VALUE`, `CTRL_VALUE` | The Manim command, its settings and its plugins. aula has its own command, and one frame size and frame rate: use `m.FRAME_WIDTH` and `m.FRAME_HEIGHT`. |
+| `manim.utils.file_ops`, `manim.utils.config_ops`, `manim.utils.iterables` | Python helpers for files, dictionaries and lists. Use the JavaScript ones. |
+| `manim.utils.tex`, `manim.utils.tex_templates`, `manim.mobject.text.typst_mobject` | TeX templates and Typst. MathJax draws `MathTex` and `Tex`, with the packages that [Formulas](#formulas) lists. |

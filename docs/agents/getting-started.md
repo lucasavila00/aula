@@ -7,7 +7,7 @@ This page is for the agent that makes a video. The person asks for the video and
 aula has three packages:
 
 - `@beff/aula` is the engine. Chapters and kits import it.
-- `@beff/aula-cli` is the `aula` command. It checks, renders (and narrates) and serves the web player.
+- `@beff/aula-cli` is the `aula` command. It checks, renders (and narrates), serves the web player and makes project zips.
 - `@beff/aula-method` is the production method: the skill (`SKILL.md`), the rules, the review rubric and the ``paragraph`mechanism`({ sources })`` checks.
 
 ```bash
@@ -32,7 +32,7 @@ The `aula` field of `package.json` makes its folder a workspace. It names the en
 
 ```json
 "aula": {
-  "entry": "projects/index.ts",
+  "entry": "videos.ts",
   "theme": "example-kit"
 }
 ```
@@ -46,8 +46,8 @@ An entry module that lists the two projects of this page:
 
 ```ts
 // An entry module: its default export lists the projects, in order.
-import firstVideo from "../../projects/first-video/index.ts";
-import firstVideoDraft from "../../projects/first-video-draft/index.ts";
+import firstVideo from "../../examples/first-video/index.ts";
+import firstVideoDraft from "../../examples/first-video-draft/index.ts";
 
 export default [firstVideo, firstVideoDraft];
 ```
@@ -131,6 +131,14 @@ pnpm aula preview first-video /tmp/preview 01-double-the-side
 
 Start `pnpm aula web` and give the person its address. The person watches the video there and asks for changes. When the person likes the video, the work is done.
 
+To send or host the video, make its project zip:
+
+```bash
+pnpm aula bundle first-video out/first-video.zip
+```
+
+The person drops the zip on the page of `aula web` or of the [Pages site](https://lucasavila00.github.io/aula/), and the page plays it. To share a link, put the zip on a host that allows CORS, such as GitHub Pages or a raw GitHub URL, and give `https://lucasavila00.github.io/aula/?src=<URL of the zip>`. Refer to [Web app](./web.md#project-zips).
+
 ## Export an MP4
 
 An MP4 is optional. Make one only when the person asks for it:
@@ -143,7 +151,7 @@ pnpm aula render first-video out/first-video.mp4
 
 ## A project skill
 
-A workspace can have its own short skill. It says "follow the aula skill", and adds the paths, what a source is, the extra review items and the gates of the project. Refer to [How a project adds to this skill](../../packages/aula-method/SKILL.md#how-a-project-adds-to-this-skill). The [example project skill](../../projects/skills/example-video/SKILL.md) and the [bank project's guide](../../projects/bank-funding-and-solvency/GUIDE.md) are models.
+A workspace can have its own short skill. It says "follow the aula skill", and adds the paths, what a source is, the extra review items and the gates of the project. Refer to [How a project adds to this skill](../../packages/aula-method/SKILL.md#how-a-project-adds-to-this-skill). The [example project skill](../../examples/skills/example-video/SKILL.md) and the [bank project's guide](../../examples/bank-funding-and-solvency/GUIDE.md) are models.
 
 ## Next steps
 

@@ -34,6 +34,7 @@ jobs:
           cache: pnpm
       # The install builds the engine component (the prepare script of packages/aula).
       - run: pnpm install --frozen-lockfile
+      # Makes the project zip of each real video (projects/) with `aula bundle`, then builds the page.
       - run: pnpm --filter aula-web-pages build
       - uses: actions/upload-pages-artifact@v3
         with:
