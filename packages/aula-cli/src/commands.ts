@@ -30,7 +30,6 @@ import type { Narration } from "./narration.ts";
 import { LOTTIE_FPS, cueWindow } from "./narration.ts";
 import type { Diagnostic } from "./problems.ts";
 import { error, isError, withSources, wrongArgument } from "./problems.ts";
-import { Progress } from "./progress.ts";
 import { projectFiles } from "./project-zip.ts";
 import type { Workspace, Project } from "./project.ts";
 import { chapterIndex, header } from "./project.ts";
@@ -437,7 +436,7 @@ export async function render(
 
     capabilities.log.out("== draw");
     const videos = project.names.map((name) => path.join(work, `${name}.mp4`));
-    const progress = new Progress(project.names.length);
+    let done = 0;
     let failed = false;
     await withHeavy(capabilities, () =>
       parallel(
@@ -450,8 +449,8 @@ export async function render(
           return drawChapter(capabilities, workspace, project, index, n, output);
         },
         (index, drawn) => {
-          progress.advance();
-          const line = progress.line(project.names[index] ?? "");
+          done += 1;
+          const line = `[${String(done)}/${String(project.names.length)}] ${project.names[index] ?? ""}`;
           if (drawn.ok) {
             capabilities.log.out(`${line}: drawn`);
           } else {
