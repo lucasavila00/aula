@@ -96,6 +96,8 @@ const CAP_X = STRIP_X0 + (stripWidth(WORDS) * 510) / 800;
 
 /** How long the model speaks each phoneme, and how loud (schematic). */
 const DURATIONS = [3, 5, 2, 4, 6, 3, 4, 2, 5, 3, 7, 4, 3, 6, 4, 2, 5, 3, 8, 3, 4, 2, 5, 6];
+/** The loudness of the new narration after one word changed (schematic). */
+const NEW_LOUDNESS = [7, 4, 9, 5, 6, 8, 3, 6, 5, 9, 4, 7, 6, 3, 9, 5, 7, 4, 6, 8, 3, 7, 5, 6];
 const LOUDNESS = [5, 8, 4, 7, 9, 6, 5, 3, 8, 6, 9, 5, 4, 7, 8, 3, 6, 5, 9, 4, 6, 3, 7, 5];
 /** The waveform: under the spoken cue's slot of the time line, at this height. */
 const WAVE_Y = 1.05;
@@ -103,7 +105,7 @@ const WAVE_GAP = 0.1;
 
 /** The waveform of the spoken cue: one green bar for each phoneme, as wide as the time it is
  * spoken, in groups for the words. Also the start of each word. */
-function waveform(): { words: m.Mobject[]; starts: number[] } {
+function waveform(loudness: readonly number[] = LOUDNESS): { words: m.Mobject[]; starts: number[] } {
   const x0 = SPREAD[SPOKEN] ?? 0;
   const width = CUES[SPOKEN] ?? 0;
   const total = DURATIONS.reduce((a, b) => a + b, 0);
@@ -119,7 +121,7 @@ function waveform(): { words: m.Mobject[]; starts: number[] } {
       const w = (DURATIONS[k] ?? 1) * scale;
       bars.push(
         m
-          .Rectangle({ width: w - 0.025, height: 0.09 * (LOUDNESS[k] ?? 5) })
+          .Rectangle({ width: w - 0.025, height: 0.09 * (loudness[k] ?? 5) })
           .setStroke(AUDIO, { width: 1.5 })
           .setFill(AUDIO, { opacity: 0.5 })
           .moveTo([x + w / 2, WAVE_Y]),
@@ -409,12 +411,14 @@ export default defineChapter({
           const newName = hashName.copy().nextTo(newHash, m.LEFT, { buff: 0.2 });
           s.play(m.FadeIn(fresh.group), { runTime: 0.5 });
           s.play(m.ReplacementTransform(edited.copy(), newHash), m.FadeIn(newName), { runTime: 1.0 });
-          // The new narration of the changed paragraph: longer, like its text.
-          const audio = stored
-            .copy()
+          // The new narration of the changed paragraph: new audio, longer, like its text.
+          const again = waveform(NEW_LOUDNESS);
+          const audio = m.VGroup(...again.words);
+          audio
+            .scale(4.9 / audio.width)
             .stretch(1.06, 0)
             .moveTo(m.add(fresh.frame.getCenter(), [0, 0.2]));
-          s.play(m.ReplacementTransform(edited.copy(), audio), { runTime: 1.0 });
+          s.play(m.ReplacementTransform(m.VGroup(...edited.copy().submobjects.slice(0, 1)), audio), { runTime: 1.0 });
         },
       ),
     ];
