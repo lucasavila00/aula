@@ -54,6 +54,7 @@ jobs:
         run: |
           pnpm --filter @beff/aula build
           pnpm --filter @beff/aula-narration build
+          pnpm --filter @beff/aula-bundle build
           pnpm --filter @beff/aula-cli build
           pnpm --filter @beff/aula-method build
 
