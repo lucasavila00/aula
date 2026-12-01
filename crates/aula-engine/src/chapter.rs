@@ -924,7 +924,7 @@ impl Chapter {
         let after: Vec<usize> = self.stage.family().iter().map(Mob::id).collect();
         for m in before {
             if !after.contains(&m.id()) {
-                self.note_removed(&m);
+                self.note_removed(&m, &after);
             }
         }
         for m in self.stage.mobjects.clone() {

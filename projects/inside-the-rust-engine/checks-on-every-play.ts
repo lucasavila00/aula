@@ -2,13 +2,12 @@ import { defineChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { FAINT, GREY, INK, RED, VALUE, label } from "./parts.ts";
+import { AUDIO, FAINT, GREY, INK, RED, VALUE, label } from "./parts.ts";
 
 const AUDIT = "crates/aula-engine/src/audit.rs";
 const CHAPTER = "crates/aula-engine/src/chapter.rs";
 const SCREEN = "crates/aula-engine/src/screen.rs";
-const STORYBOARD = "crates/aula-project/src/storyboard.rs";
-const CLOCK = "packages/aula-narration/src/predict.ts";
+const ENGINE_TS = "packages/aula/src/engine.ts";
 const DIAGNOSTIC = "crates/aula-diagnostic/src/lib.rs";
 
 /** A label on the inspected frame, with its measuring box. */
@@ -75,13 +74,13 @@ export default defineChapter({
     const pointer = m.Arrow(start, [-0.6, -0.9], { buff: 0 }).setColor(INK);
     const across = m.Arrow([-0.2, -1.6], [1.5, -1.0], { buff: 0 }).setColor(INK);
 
-    // Paragraph 2: the brief text and its time bar.
+    // Paragraph 2: the brief text and the bar of its move.
     const minimum = m.Rectangle({ width: 1.5, height: 0.16 }).setStroke(GREY, { width: 2 });
     const shown = m
-      .Rectangle({ width: 0.9, height: 0.16 })
+      .Rectangle({ width: 1.5, height: 0.16 })
       .setStroke(VALUE, { width: 0 })
       .setFill(VALUE, { opacity: 1 });
-    const minName = label("1.5 s", GREY, 18);
+    const minName = label("one move", GREY, 18);
 
     // Paragraph 3: the file and line tag.
     const tagWords = label("chapter.ts:36", INK, 18);
@@ -95,31 +94,38 @@ export default defineChapter({
       )
       .moveTo([-5.0, -1.0]);
 
-    // Paragraph 4: the predicted time line, one unit for each second.
+    // Paragraph 4: the moves in order with no clock, then on the time line of their says.
     const lineY = -0.6;
     const x0 = -5.6;
-    const durations = [4.3, 0.7, 3.4];
-    const starts = [x0, x0 + 4.3, x0 + 5.0];
-    const timeLine = m.Line([x0, lineY], [x0 + 9.4, lineY]).setStroke(GREY, { width: 2.5 });
-    const seconds = label("seconds", GREY, 18).nextTo(timeLine, m.DOWN, { buff: 0.15 }).alignTo(timeLine, m.RIGHT);
-    const sentences = durations.map((d, i) =>
+    /** The length of each say, one unit for each second (schematic). */
+    const durations = [4.3, 1.7, 3.4];
+    const starts = [x0, x0 + 4.3, x0 + 6.0];
+    /** With no clock, the moves stand at equal steps. */
+    const ORDER_STEP = 1.2;
+    const timeLine = m.Line([x0, lineY], [x0 + 11.2, lineY]).setStroke(GREY, { width: 2.5 });
+    const order = label("order", GREY, 18).nextTo(timeLine, m.DOWN, { buff: 0.5 }).alignTo(timeLine, m.RIGHT);
+    const seconds = label("seconds", GREY, 18).nextTo(timeLine, m.DOWN, { buff: 0.5 }).alignTo(timeLine, m.RIGHT);
+    const says = durations.map((d, i) =>
       m
         .RoundedRectangle({ width: d - 0.1, height: 0.22, cornerRadius: 0.06 })
-        .setStroke(INK, { width: 0 })
-        .setFill(GREY, { opacity: 0.6 })
+        .setStroke(AUDIO, { width: 2 })
+        .setFill(AUDIO, { opacity: 0.35 })
         .moveTo([(starts[i] ?? 0) + d / 2, lineY + 0.55]),
     );
-    const ticks = starts.map((x) => m.Line([x, lineY - 0.12], [x, lineY + 0.85]).setStroke(INK, { width: 4 }));
-    const rate = label("predicted durations", GREY, 18).moveTo([-3.4, lineY + 1.3]);
-    const gapX = starts[1] ?? 0;
-    const tooClose = m
-      .Rectangle({ width: 0.7, height: 0.14 })
-      .setStroke(RED, { width: 0 })
-      .setFill(RED, { opacity: 1 })
-      .moveTo([gapX + 0.35, lineY]);
-    const least = m.Line([gapX, lineY - 0.45], [gapX + 1.2, lineY - 0.45]).setStroke(GREY, { width: 3 });
+    const ticks = starts.map((_, i) =>
+      m.Line([x0 + i * ORDER_STEP, lineY - 0.12], [x0 + i * ORDER_STEP, lineY + 0.85]).setStroke(INK, { width: 4 }),
+    );
+    /** Each move fills its say: an amber bar from its tick to the next say. */
+    const moveBar = (from: number, to: number): m.Mobject =>
+      m
+        .Rectangle({ width: to - from - 0.1, height: 0.16 })
+        .setStroke(VALUE, { width: 0 })
+        .setFill(VALUE, { opacity: 0.85 })
+        .moveTo([(from + to - 0.1) / 2, lineY - 0.3]);
+    const moveBars = durations.map((d, i) => moveBar(starts[i] ?? 0, (starts[i] ?? 0) + d));
+    /** The middle move sets its own length: longer than its say, so the narration waits. */
+    const LONGER = 1.4;
     let blame: m.Mobject = m.VGroup();
-    const leastName = label("1.2 s", GREY, 18).nextTo(least, m.DOWN, { buff: 0.12 });
 
     // Paragraph 5: three paragraphs, their stacks, and the check of a framework.
     const paragraphs = [-4.6, -2.6, -0.6].map((x, i) =>
@@ -154,7 +160,7 @@ export default defineChapter({
         s.play(m.LaggedStart(...labels.map((l) => m.Create(l.box)), { lagRatio: 0.4 }));
       }),
 
-      paragraph`a text that is too small, outside the frame, too near another text, under an arrow, or on screen for less than one and a half seconds is a finding.`(
+      paragraph`a text that is too small, outside the frame, too near another text, under an arrow, or that leaves in the move that shows it is a finding.`(
         {
           sources: [AUDIT],
         },
@@ -208,8 +214,8 @@ export default defineChapter({
           s.play(mark(cash, true));
         },
       ),
-      say`A text that leaves the screen in less than one and a half seconds is too brief to read.`,
-      show`the arrow swings back, the third box goes back to grey and its bar turns back into its label; a grey bar marks one and a half seconds; a new short text bar appears and fades out while an amber bar under it fills; the amber bar stops short of the grey mark and turns red`(
+      say`A text that leaves in the same move that shows it is too brief to read.`,
+      show`the arrow swings back, the third box goes back to grey and its bar turns back into its label; a grey outline marks one move; a new short text bar appears and fades out while an amber bar fills the outline; the bar turns red`(
         (s) => {
           s.play(mark(cash, false), m.Transform(pointer, m.Arrow(start, [-0.6, -0.9], { buff: 0 }).setColor(INK)));
           s.play(m.FadeOut(cashBar), m.FadeIn(cash.word));
@@ -252,38 +258,39 @@ export default defineChapter({
         s.play(m.Create(blame));
       }),
 
-      paragraph`the timing checks need no audio: the times come from the durations that Kokoro predicts.`({
-        sources: [STORYBOARD, CLOCK, CHAPTER],
-      }),
-      say`The timing checks need no voice. Kokoro predicts how long each sound lasts, and makes no audio. The word times come from these durations.`,
-      show`the frame leaves; a grey time line appears with three move ticks on it, spaced by the length of their sentences`(
-        (s) => {
-          s.play(
-            ...[frame, total.group, loan.group, cash.group, pointer, minimum, shown, minName, tag, blame].map((x) =>
-              m.FadeOut(x),
-            ),
-          );
-          s.play(m.Create(timeLine), m.FadeIn(seconds));
-          s.play(m.FadeIn(rate));
-          s.play(
-            m.LaggedStart(
-              ...sentences.map((b, i) =>
-                m.AnimationGroup(m.FadeIn(ticks[i] ?? b), m.GrowFromEdge(b, m.LEFT, { runTime: 0.5 })),
-              ),
-              { lagRatio: 0.7 },
-            ),
-          );
+      paragraph`the checks need no clock, because the moves run in order; on the word times each move fills its say, and a longer move makes the narration wait.`(
+        {
+          sources: [CHAPTER, ENGINE_TS],
         },
       ),
-      say`Two moves of one paragraph that start less than one point two seconds apart are a finding.`,
-      show`the second and third move ticks are close together, and the short gap between them turns red`((s) => {
-        s.play(m.Create(least), m.FadeIn(leastName));
+      say`These checks need no voice and no clock. The engine runs the moves in order, and each animation jumps to its end.`,
+      show`the frame leaves; a grey line appears with three move ticks on it at equal steps, in order`((s) => {
         s.play(
-          m.GrowFromEdge(tooClose, m.LEFT),
-          (ticks[1] ?? least).animate.setStroke(RED, { width: 4 }),
-          (ticks[2] ?? least).animate.setStroke(RED, { width: 4 }),
+          ...[frame, total.group, loan.group, cash.group, pointer, minimum, shown, minName, tag, blame].map((x) =>
+            m.FadeOut(x),
+          ),
         );
+        s.play(m.Create(timeLine), m.FadeIn(order));
+        s.play(m.LaggedStart(...ticks.map((t) => m.FadeIn(t, { shift: m.mul(m.DOWN, 0.2) })), { lagRatio: 0.4 }));
       }),
+      say`On the word times, each move starts on the first word of its say, and fills its say.`,
+      show`three green say bars of different lengths appear above the line; the ticks slide to the starts of their says, the line is now in seconds, and an amber bar fills each say from its tick`(
+        (s) => {
+          s.play(...says.map((b) => m.FadeIn(b)), m.FadeOut(order), m.FadeIn(seconds));
+          s.play(...ticks.map((t, i) => t.animate.moveTo([starts[i] ?? 0, t.getCenter()[1]])));
+          s.play(m.LaggedStart(...moveBars.map((b) => m.GrowFromEdge(b, m.LEFT)), { lagRatio: 0.5 }));
+        },
+      ),
+      say`A move can also set its own length. When it is longer than its say, the narration waits, and the next say starts later.`,
+      show`the middle amber bar grows past the end of its say; the third say, its tick and its bar slide right to the end of the longer bar`(
+        (s) => {
+          const from = starts[1] ?? 0;
+          const middle = moveBars[1];
+          if (middle !== undefined) s.play(m.Transform(middle, moveBar(from, from + (durations[1] ?? 0) + LONGER)));
+          const later = [says[2], ticks[2], moveBars[2]].filter((x): x is m.Mobject => x !== undefined);
+          s.play(...later.map((x) => x.animate.shift([LONGER, 0])));
+        },
+      ),
 
       paragraph`the engine records the texts and dashed shapes of each paragraph, and a framework's check gives them a meaning.`(
         {
@@ -293,9 +300,7 @@ export default defineChapter({
       say`The engine also records which texts and dashed shapes were on screen during each paragraph.`,
       show`the time line leaves; under each paragraph of a short row, a small stack of grey text bars collects; the first stack also holds a dashed shape with a short tag under it`(
         (s) => {
-          s.play(
-            ...[timeLine, seconds, rate, ...sentences, ...ticks, tooClose, least, leastName].map((x) => m.FadeOut(x)),
-          );
+          s.play(...[timeLine, seconds, ...says, ...ticks, ...moveBars].map((x) => m.FadeOut(x)));
           s.play(...paragraphs.map((p) => m.FadeIn(p)));
           s.play(
             m.LaggedStart(...stacks.map((k) => m.FadeIn(k.group, { shift: m.mul(m.DOWN, 0.3) })), { lagRatio: 0.4 }),

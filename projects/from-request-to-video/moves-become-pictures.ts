@@ -21,7 +21,7 @@ const ASIDE_FIGURE_Y = -0.8;
 /** One finished show row of examples/first-video/double-the-side.ts, as it stands there. */
 const EXCERPT = [
   "show`three more unit squares grow beside it, into a square of side two`((s) => {",
-  "  s.play(...more.map((t) => m.GrowFromCenter(t)), { runTime: 0.8 });",
+  "  s.play(...more.map((t) => m.GrowFromCenter(t)));",
   "}),",
 ].join("\n");
 

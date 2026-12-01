@@ -13,6 +13,7 @@ const CLI = "docs/agents/cli.md";
 const COMMANDS = "packages/aula-cli-src/src/commands.ts";
 const RENDER = "packages/aula-cli-src/src/render.ts";
 const CHILD = "packages/aula-cli-src/src/render-child.ts";
+const CLOCK = "crates/aula-engine/src/chapter.rs";
 
 /** The height of the time line. */
 const LINE_Y = -1.8;
@@ -23,10 +24,14 @@ const SAYS = [
   { x0: -6.0, x1: -0.6, words: [-6.0, -5.0, -4.0, -3.1, -2.2, -1.3] },
   { x0: -0.2, x1: 5.0, words: [-0.2, 0.8, 1.7, 2.6, 3.5, 4.3] },
 ] as const;
-/** The schematic run time of the play of each move, as a length on the time line. */
-const RUNS = [1.6, 2.6] as const;
 /** The end of the narration audio. */
 const AUDIO_END = 5.0;
+/** A small gap between two play bars, so that each part reads as one bar. */
+const BAR_GAP = 0.06;
+/** The first move fills its say: two plays, two equal parts, to the first word of the second say. */
+const PART_END = (SAYS[0].x0 + SAYS[1].x0 - BAR_GAP) / 2;
+/** How much longer than its say the first move is, when it sets its own length (schematic). */
+const LONGER = 1.0;
 
 /** A grey file block from `x0` to `x1`, centered at height `y`. */
 const fileBlock = (x0: number, x1: number, y: number, height: number): m.Mobject =>
@@ -83,16 +88,18 @@ export default defineChapter({
     const line = timeLine(-6.3, 6.3, LINE_Y);
     const audio = SAYS.map((w) => segment(w.x0, w.x1, LINE_Y));
     const ticks = SAYS.flatMap((w) => w.words.map((x) => tick(x, LINE_Y)));
-    const bars = [playBar(SAYS[0].x0, SAYS[0].x0 + RUNS[0]), playBar(SAYS[1].x0, SAYS[1].x0 + RUNS[1])] as const;
+    /** The two parts of the first move, then the one part of the second move. */
+    const parts = [playBar(SAYS[0].x0, PART_END), playBar(PART_END + BAR_GAP, SAYS[1].x0 - BAR_GAP)] as const;
+    const last = playBar(SAYS[1].x0, AUDIO_END - BAR_GAP);
     const [plug0, plug1] = plugs;
     if (plug0 === undefined || plug1 === undefined) throw new Error("two show tiles");
     const lottie = fileBlock(-6.0, -5.95, -3.0, 0.6);
     const lottieName = label("Lottie").moveTo([-0.5, -3.0]);
     const checkName = label("check");
-    const gap = m.Line([SAYS[0].x0, BAR_Y - 0.1], [SAYS[0].x0 + 0.8, BAR_Y - 0.1]);
-    const bracket = m.Brace(gap, m.DOWN).setColor(ERROR);
-    const gapName = label("0.6 s", ERROR, 20).nextTo(bracket, m.DOWN, { buff: 0.06 });
-    const over = playBar(AUDIO_END, 6.0, ERROR);
+    // Above the gap in the green audio, where no plug and no tick stands.
+    const gap = m.Line([SAYS[1].x0, LINE_Y + 0.4], [SAYS[1].x0 + LONGER - 0.05, LINE_Y + 0.4]);
+    const bracket = m.Brace(gap, m.UP).setColor(ERROR);
+    const waitName = label("wait", ERROR, 20).nextTo(bracket, m.UP, { buff: 0.06 });
     const lanes = [lane(LANE_Y + LANE_GAP), lane(LANE_Y), lane(LANE_Y - LANE_GAP)] as const;
     const [top, mid, bottom] = lanes;
     const laneGroup = (l: (typeof lanes)[number]): m.Mobject => m.VGroup(l.renderer.group, l.png.group, ...l.frames);
@@ -129,8 +136,8 @@ export default defineChapter({
     const reviewName = label("review", HOST).nextTo(m.VGroup(...sheets), m.UP, { buff: 0.3 });
 
     return [
-      paragraph`the render pass runs each move at the first word of the say above it.`({
-        sources: [RUN, ENGINE, CHAPTERS],
+      paragraph`the render pass runs each move from the first word of the say above it.`({
+        sources: [RUN, ENGINE, CHAPTERS, CLOCK],
       }),
       say`To make the picture, aula reads the rows again, with the word times.`,
       show`the row column stands above the time line of one chapter, with its word ticks`((s) => {
@@ -141,7 +148,7 @@ export default defineChapter({
           }),
         );
       }),
-      say`This time each move runs, on the first word of the say above it.`,
+      say`This time each move runs, from the first word of the say above it.`,
       show`each amber plug drops from its show tile onto the tick of the first word of the say above it`((s) => {
         s.play(
           m.LaggedStart(...[plug0, plug1].map((p, i) => p.animate.moveTo([(SAYS[i]?.x0 ?? 0) + 0.22, LINE_Y + 0.45])), {
@@ -150,30 +157,35 @@ export default defineChapter({
         );
       }),
 
-      paragraph`each play advances the clock by its run time, and the engine records the chapter as one Lottie file.`({
-        sources: [ENGINE, CHAPTERS, "docs/agents/development.md"],
-      }),
-      say`Inside a move, each call to play runs for its run time, and moves the clock forward.`,
-      show`from one dropped plug, an amber bar grows along the time line, as long as its run time`((s) => {
-        s.play(m.GrowFromEdge(bars[0], m.LEFT, { rateFunc: m.linear }));
-      }),
+      paragraph`a move fills its say: its plays share the time until the next say in equal parts, and the engine records the chapter as one Lottie file.`(
+        {
+          sources: [ENGINE, CLOCK, "docs/agents/development.md"],
+        },
+      ),
+      say`A move lasts until the next say starts. Each call to play in it is one part, and the parts share that time equally.`,
+      show`from the first dropped plug, an amber bar grows along the time line in two equal parts, one for each play, up to the tick of the next say`(
+        (s) => {
+          s.play(m.GrowFromEdge(parts[0], m.LEFT, { rateFunc: m.linear }));
+          s.play(m.GrowFromEdge(parts[1], m.LEFT, { rateFunc: m.linear }));
+        },
+      ),
       say`The engine records the whole chapter as one Lottie file.`,
-      show`one file block labelled Lottie grows out of the time line, from left to right, as the line is played`(
+      show`one file block labelled Lottie grows out of the time line, from left to right, as the line is played, while the second move's bar fills its say`(
         (s) => {
           s.add(lottie);
           s.play(m.Transform(lottie, fileBlock(-6.0, SAYS[1].x0, -3.0, 0.6), { rateFunc: m.linear }));
           s.play(
             m.Transform(lottie, fileBlock(-6.0, AUDIO_END, -3.0, 0.6), { rateFunc: m.linear }),
-            m.GrowFromEdge(bars[1], m.LEFT, { rateFunc: m.linear }),
+            m.GrowFromEdge(last, m.LEFT, { rateFunc: m.linear }),
             m.FadeIn(lottieName),
           );
         },
       ),
 
-      paragraph`check runs the same pass with every rule, without drawing frames, and flags timing faults.`({
-        sources: [COMMANDS, CHAPTERS, CLI],
-      }),
-      say`aula check runs this same pass with every rule, and draws no frames.`,
+      paragraph`check runs the moves in order with every rule and no clock; a move can set its own length, and when it is longer than its say, the narration waits.`(
+        { sources: [COMMANDS, RUN, ENGINE, CLOCK] },
+      ),
+      say`aula check runs the moves in order with every rule, and draws no frames. It needs no word times.`,
       show`the Lottie block shrinks to a thin outline; no frames come out of it`((s) => {
         const outline = m
           .Rectangle({ width: AUDIO_END + 6.0, height: 0.4 })
@@ -183,17 +195,19 @@ export default defineChapter({
         checkName.nextTo(outline, m.RIGHT, { buff: 0.2 });
         s.play(m.Transform(lottie, outline), m.FadeIn(checkName));
       }),
-      say`It flags a move that starts more than six tenths of a second after its word.`,
-      show`one amber bar slides right, away from its tick; a red bracket marks the gap between the tick and the bar`(
+      say`A move can also set its own length. If it is longer than its say, the narration waits for it.`,
+      show`the first move's amber bar grows past the tick of the second say; the second say, with its green audio, its ticks, its plug and its bar, slides right to the end of the bar, and a gap with no audio opens`(
         (s) => {
-          s.play(bars[0].animate.shift([0.8, 0]), plug0.animate.shift([0.8, 0]));
-          s.play(m.GrowFromEdge(bracket, m.LEFT), m.FadeIn(gapName));
+          s.play(m.Transform(parts[1], playBar(PART_END + BAR_GAP, SAYS[1].x0 - BAR_GAP + LONGER)));
+          const later = [audio[1], ...ticks.slice(SAYS[0].words.length), plug1, last].filter(
+            (x): x is m.Mobject => x !== undefined,
+          );
+          s.play(...later.map((x) => x.animate.shift([LONGER, 0])));
         },
       ),
-      say`And a chapter that plays longer than its narration is an error.`,
-      show`the last amber bar grows past the end of the green audio, and its part beyond the end turns red`((s) => {
-        s.play(m.Transform(bars[1], playBar(SAYS[1].x0, 6.0), { rateFunc: m.linear }));
-        s.play(m.FadeIn(over));
+      say`Preview warns when the narration waits for one second or more.`,
+      show`a red bracket marks the gap with no audio, with the name wait`((s) => {
+        s.play(m.GrowFromEdge(bracket, m.LEFT), m.FadeIn(waitName));
       }),
 
       paragraph`a second WebAssembly component draws the Lottie frames as PNG files, one Node child process for each chapter that preview draws.`(
@@ -202,8 +216,8 @@ export default defineChapter({
       say`Preview draws the frames with a second WebAssembly component, the renderer.`,
       show`the red marks, the rows and the time line leave; the Lottie file block enters a grey renderer box, and a row of faint frame outlines, one for each frame of the Lottie file, appears beside it toward a grey PNG files box`(
         (s) => {
-          s.play(m.FadeOut(m.VGroup(bracket, gapName, over)));
-          s.play(m.FadeOut(m.VGroup(...tileGroups, line, ...audio, ...ticks, ...plugs, ...bars, checkName)));
+          s.play(m.FadeOut(m.VGroup(bracket, waitName)));
+          s.play(m.FadeOut(m.VGroup(...tileGroups, line, ...audio, ...ticks, ...plugs, ...parts, last, checkName)));
           s.play(m.Transform(lottie, fileBlock(-6.3, -5.0, LANE_Y, 0.7)), lottieName.animate.moveTo([-5.65, LANE_Y]));
           s.play(m.FadeIn(mid.renderer.group), m.FadeIn(mid.png.group));
           s.play(

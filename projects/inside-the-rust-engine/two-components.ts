@@ -102,6 +102,23 @@ export default defineChapter({
     const report = arrow([engineDoor.left(), y(-0.25)], [host.right(), y(-0.25)], RED);
     const reportName = label("panic", RED, 18).nextTo(report, m.DOWN, { buff: 0.1 });
 
+    /** A result travels back from the engine's door to the host, and stays there. */
+    const back = (s: m.Scene, x: m.Mobject): void => {
+      x.moveTo([engineDoor.left() - 0.2 - x.width / 2, y(-0.7)]);
+      s.play(m.FadeIn(x));
+      s.play(x.animate.moveTo([host.getCenter()[0], y(-0.7)]));
+    };
+    /** A call: a white dot goes from the host into the engine's door. */
+    const call = (s: m.Scene): void => {
+      const dot = m
+        .Dot([host.right() + 0.1, y(0.25)], { radius: 0.09 })
+        .setFill(INK, { opacity: 1 })
+        .setStroke(INK, { width: 0 });
+      s.play(m.FadeIn(dot));
+      s.play(dot.animate.moveTo([engineDoor.left() - 0.1, y(0.25)]));
+      s.play(m.FadeOut(dot));
+    };
+
     return [
       paragraph`the crates build into two WebAssembly components, and a WIT file is the whole interface of each.`({
         sources: [DEVELOPMENT, ENGINE_WIT, RENDER_WIT],
@@ -147,37 +164,29 @@ export default defineChapter({
       paragraph`every call that can fail returns a result with a diagnostic, and a panic is reported before the trap.`({
         sources: [ENGINE_WIT, WASM],
       }),
-      say`In the engine, every call that can fail returns a result: a value, or a diagnostic with its place and its fix.`,
-      show`the code panel leaves; a first call goes in through the engine's door and a grey value travels back along the return arrow to the host; then a second call goes in and a red diagnostic tag travels back to the host`(
+      say`In the engine, every call that can fail returns a result: a value,`,
+      show`the code panel leaves; a call goes in through the engine's door, and a grey value travels back along the return arrow to the host`(
         (s) => {
           s.play(...[renderPanel, toRenderer, fromRenderer, callback, callbackName].map((x) => m.FadeOut(x)));
-          const back = (x: m.Mobject): void => {
-            x.moveTo([engineDoor.left() - 0.2 - x.width / 2, y(-0.7)]);
-            s.play(m.FadeIn(x));
-            s.play(x.animate.moveTo([host.getCenter()[0], y(-0.7)]));
-            s.wait();
-            s.play(m.FadeOut(x, { shift: m.mul(m.LEFT, 0.3) }));
-          };
-          const call = (): void => {
-            const dot = m
-              .Dot([host.right() + 0.1, y(0.25)], { radius: 0.09 })
-              .setFill(INK, { opacity: 1 })
-              .setStroke(INK, { width: 0 });
-            s.play(m.FadeIn(dot));
-            s.play(dot.animate.moveTo([engineDoor.left() - 0.1, y(0.25)]));
-            s.play(m.FadeOut(dot));
-          };
-          call();
-          back(value);
-          call();
-          diag.scale(0.8);
-          back(diag);
+          call(s);
+          back(s, value);
         },
       ),
+      say`or a diagnostic with its place and its fix.`,
+      show`the value leaves; a second call goes in, and a red diagnostic tag travels back to the host`((s) => {
+        s.play(m.FadeOut(value, { shift: m.mul(m.LEFT, 0.3) }));
+        call(s);
+        diag.scale(0.8);
+        back(s, diag);
+      }),
       say`A Rust panic is an engine bug. A hook reports it to the host first, and then the instance stops.`,
       show`the engine box turns red and a red arrow carries a report to the host box, then the engine box goes dark`(
         (s) => {
-          s.play(m.FadeOut(returnOut), engine.animate.setStroke(RED, { width: 3 }).setFill(RED, { opacity: 0.3 }));
+          s.play(
+            m.FadeOut(returnOut),
+            m.FadeOut(diag),
+            engine.animate.setStroke(RED, { width: 3 }).setFill(RED, { opacity: 0.3 }),
+          );
           s.play(m.GrowArrow(report), m.FadeIn(reportName));
           s.wait();
           s.play(engine.animate.setStroke(GREY, { width: 3, opacity: 0.4 }).setFill("#000000", { opacity: 0.6 }));

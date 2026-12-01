@@ -127,7 +127,8 @@ export default defineChapter({
         (s) => {
           s.play(
             ...[panel, beginTick, beginName, finishTick, finishName, frameName].map((x) => m.FadeOut(x)),
-            m.VGroup(bar.group, ...steps).animate.shift([-3.8, -2.5]),
+            bar.group.animate.shift([-3.8, -2.5]),
+            m.VGroup(...steps).animate.shift([-3.8, -2.5]),
           );
           s.play(m.LaggedStart(...steps.toReversed().map((x) => m.FadeOut(x)), { lagRatio: 0.5 }), {
             rateFunc: m.linear,

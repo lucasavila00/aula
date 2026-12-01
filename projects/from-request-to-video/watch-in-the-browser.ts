@@ -41,10 +41,13 @@ const LINE_Y = -2.0;
 const LINE_X0 = -6.6;
 const LINE_X1 = -1.0;
 const TICKS = [-6.33, -5.61, -4.97, -3.98, -3.26, -2.45];
-/** The move blocks of the recap time line: the tick each hangs from and its width (schematic). */
+/** The end of the green audio of the recap time line. */
+const SEG_X1 = -1.54;
+/** The move blocks of the recap time line: the tick each hangs from and its width. Each move
+ * fills its say: to the first tick of the next move, or to the end of the audio. */
 const MOVES: readonly [number, number][] = [
-  [0, 1.45],
-  [3, 1.35],
+  [0, (TICKS[3] ?? 0) - (TICKS[0] ?? 0) - 0.08],
+  [3, SEG_X1 - (TICKS[3] ?? 0)],
 ];
 
 /** A blue browser window: a frame, a title bar with three dots, and a play bar of chapter blocks. */
@@ -279,7 +282,7 @@ export default defineChapter({
       .setFill(ERROR, { opacity: 1 })
       .moveTo([4.7, -1.2]);
     const line = timeLine(LINE_X0, LINE_X1, LINE_Y);
-    const seg = segment(TICKS[0] ?? LINE_X0, -1.54, LINE_Y);
+    const seg = segment(TICKS[0] ?? LINE_X0, SEG_X1, LINE_Y);
     const ticks = TICKS.map((x) => tick(x, LINE_Y, 0.38));
     const moves = MOVES.map(([t, w]) => moveBlock(TICKS[t] ?? 0, w));
 
@@ -397,23 +400,25 @@ export default defineChapter({
               { lagRatio: 0.2 },
             ),
           );
-          s.play(...[...pages, kitBox].map((x) => m.FadeOut(x)), m.Transform(zip, zipBox(ZIP_C, true)));
         },
       ),
       say`Drop the zip on the aula page on GitHub Pages, and that page narrates and plays it.`,
-      show`the zip box moves into a second browser window, and its play bar fills green from left to right`((s) => {
-        s.play(
-          m.FadeOut(projectFolder, folderName, zipName),
-          m.FadeIn(second.frame),
-          m.FadeIn(second.chrome),
-          m.FadeIn(pagesName),
-          ...second.blocks.map((b) => m.FadeIn(b)),
-        );
-        s.play(zip.animate.moveTo([PAGES_C[0] - 1.4, PAGES_C[1] + 0.85]));
-        s.play(
-          m.Succession(...secondSteps.map((x) => m.GrowFromEdge(x, m.LEFT, { runTime: 0.17, rateFunc: m.linear }))),
-        );
-      }),
+      show`the zip box closes and moves into a second browser window, and its play bar fills green from left to right`(
+        (s) => {
+          s.play(...[...pages, kitBox].map((x) => m.FadeOut(x)), m.Transform(zip, zipBox(ZIP_C, true)));
+          s.play(
+            m.FadeOut(projectFolder, folderName, zipName),
+            m.FadeIn(second.frame),
+            m.FadeIn(second.chrome),
+            m.FadeIn(pagesName),
+            ...second.blocks.map((b) => m.FadeIn(b)),
+          );
+          s.play(zip.animate.moveTo([PAGES_C[0] - 1.4, PAGES_C[1] + 0.85]));
+          s.play(
+            m.Succession(...secondSteps.map((x) => m.GrowFromEdge(x, m.LEFT, { runTime: 0.17, rateFunc: m.linear }))),
+          );
+        },
+      ),
 
       paragraph`recap: three layers, text checked before code, and words that set the clock carry one video from the request to the browser.`(
         {

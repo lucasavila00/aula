@@ -88,11 +88,15 @@ export default defineChapter({
       paragraph`the renderer parses the Lottie file with velato, and vello_cpu draws a frame as pixels.`({
         sources: [PLAYER, RENDER_WIT],
       }),
-      say`The renderer reads the Lottie file with a library called velato.`,
-      show`a stack of grey layer bars slides into the blue renderer box at the left`((s) => {
-        s.play(m.FadeIn(box), m.FadeIn(boxName), m.FadeIn(layers), m.FadeIn(layersName));
+      say`The renderer reads the Lottie file`,
+      show`a blue renderer box appears at the left, and a stack of grey layer bars, Lottie layers, beside it`((s) => {
+        s.play(m.FadeIn(box), m.FadeIn(boxName));
+        s.play(m.FadeIn(layers), m.FadeIn(layersName));
+      }),
+      say`with a library called velato.`,
+      show`the stack of layer bars and its name slide into the renderer box, and velato appears in it`((s) => {
         s.play(
-          m.FadeOut(layersName),
+          m.FadeOut(layersName, { targetPosition: [BOX[0], BOX[1] + 0.35], scale: 0.3 }),
           layers.animate
             .scale(0.55)
             .moveTo([BOX[0], BOX[1] + 0.35])

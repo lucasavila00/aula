@@ -159,9 +159,16 @@ impl Chapter {
     }
 
     /// Flags anything taken off screen before a viewer could read it.
-    pub(crate) fn note_removed(&mut self, m: &Mob) {
+    /// `after` holds the ids of every object on the stage after the play: a text that is still
+    /// there (in another group) did not leave.
+    pub(crate) fn note_removed(&mut self, m: &Mob, after: &[usize]) {
         let Some((since, _)) = self.shown_at.remove(&m.id()) else { return };
-        let words = texts_in(m);
+        let words: Vec<String> = m
+            .family()
+            .iter()
+            .filter(|p| p.is_text() && !after.contains(&p.id()))
+            .map(Mob::text)
+            .collect();
         if let Some(first) = words.first()
             && since == self.moment()
         {

@@ -192,12 +192,14 @@ export default defineChapter({
       paragraph`the agent gets the method from the aula skill: ten steps, with their rules and reviews.`({
         sources: ["docs/humans/set-up.md", "packages/aula-method/SKILL.md"],
       }),
-      say`The person tells the agent to install the aula skill. The skill tells the agent how to make a video.`,
-      show`a small grey document marked skill slides in from the left edge into the agent figure`((s) => {
-        // In from the left edge, over the person, to a hold between the request arrow and the arrow back; then into the agent.
+      say`The person tells the agent to install the aula skill.`,
+      show`a small grey document marked skill slides in from the left edge, over the person`((s) => {
+        // In from the left edge, over the person, to a hold between the request arrow and the arrow back.
         s.add(skill);
         s.play(skill.animate.moveTo([-5.3, ROW + 0.58]));
-        s.wait();
+      }),
+      say`The skill tells the agent how to make a video.`,
+      show`the skill document goes into the agent figure`((s) => {
         s.play(m.FadeOut(skill, { targetPosition: [-4.4, ROW + 0.05], scale: 0.2 }));
       }),
       say`The skill gives it ten steps, from the start to the watch, with the rules and the reviews.`,
