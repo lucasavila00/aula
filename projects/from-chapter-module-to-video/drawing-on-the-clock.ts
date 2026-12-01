@@ -225,7 +225,7 @@ export default defineChapter({
           );
         },
       ),
-      say`Each chapter draws in its own Node child process, and the renderer writes each frame that it draws as a PNG file.`,
+      say`Each chapter draws in its own Node child process. The renderer makes each frame a PNG image, and the process saves it as a file.`,
       show`the renderer and PNG files pair copies into three parallel lanes, one for each chapter, inside three blue process outlines`(
         (s) => {
           const up = laneGroup(top).shift([0, -LANE_GAP]);
