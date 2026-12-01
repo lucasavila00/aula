@@ -62,7 +62,7 @@ test("the still of a move is on the frame grid, before a next move that rounds d
     metaphor: "the floor",
     rows: () => [paragraph(), say`First.`, show`a square`, say`Then.`, show`a circle`],
   });
-  const { value: text } = readChapter(defineProject({ title: "Grid", chapters: [chapter] }), 1, { theme });
+  const { value: text } = readChapter(defineProject({ title: "Grid", theme, chapters: [chapter] }), 1);
   if (text === undefined) throw new Error("the chapter did not read");
   const narration = parseNarration(
     JSON.stringify({
