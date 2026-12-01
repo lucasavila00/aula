@@ -26,8 +26,8 @@ import { slugOf } from "../aula/src/run.ts";
 import { type Diagnostic, type Narration, renderDiagnostic } from "../aula/src/text.ts";
 import { loadProjects } from "../aula-app/src/build/workspace.ts";
 import { narrateCue, type SpeechStore } from "../aula-app/src/build/narration.ts";
-import { createKokoro } from "../aula-cli/src/kokoro.ts";
-import { createLocks } from "../aula-cli/src/locks.ts";
+import { createKokoro } from "../aula-cli-src/src/kokoro.ts";
+import { createLocks } from "../aula-cli-src/src/locks.ts";
 import { joinChapter, type ScriptCue } from "../aula-narration/src/index.ts";
 
 /** The error of diagnostics of the project's code: their text. */
@@ -35,7 +35,7 @@ const failure = (diagnostics: readonly Diagnostic[]): Error =>
   new Error(diagnostics.map((d) => renderDiagnostic(d)).join("\n"));
 
 const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
-const CLI = path.join(root, "packages/aula-cli/src/cli.ts");
+const CLI = path.join(root, "packages/aula-cli-src/src/cli.ts");
 const out = path.join(root, ".cache/bench");
 const profiles = path.join(out, "profiles");
 const log = { out: console.log, write: (text: string) => process.stdout.write(text), err: console.error };

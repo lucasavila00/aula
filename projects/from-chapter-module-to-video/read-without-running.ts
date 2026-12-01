@@ -9,8 +9,8 @@ const { AUDIO, HOST, TEXT, arrow, box, engineBox, label, rowColumn, tag } = kit.
 const RUN = "packages/aula/src/run.ts";
 const ENGINE = "packages/aula/src/engine.ts";
 const CHAPTERS = "docs/agents/chapters.md";
-const COMMANDS = "packages/aula-cli/src/commands.ts";
-const TEXTS = "packages/aula-cli/src/texts.ts";
+const COMMANDS = "packages/aula-cli-src/src/commands.ts";
+const TEXTS = "packages/aula-cli-src/src/texts.ts";
 
 /** Where the engine box stands. */
 const CORE: m.Point = [-1.2, 1.0];

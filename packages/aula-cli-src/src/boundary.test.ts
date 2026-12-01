@@ -1,5 +1,5 @@
 // Two structural rules of the public packages:
-// - nothing in packages/aula, packages/aula-narration or packages/aula-cli imports a userspace package (`example-*`) or
+// - nothing in packages/aula, packages/aula-narration or packages/aula-cli-src imports a userspace package (`example-*`) or
 //   a path outside its own package;
 // - no hand-written TypeScript type or interface mirrors a WIT type: the engine-facing types
 //   come only from the jco output of crates/aula-wasm/wit/engine.wit. A type that names a class
@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
 const PACKAGES = fileURLToPath(new URL("../..", import.meta.url));
-const PUBLIC = ["aula", "aula-narration", "aula-cli"].map((name) => path.join(PACKAGES, name));
+const PUBLIC = ["aula", "aula-narration", "aula-cli-src"].map((name) => path.join(PACKAGES, name));
 const WIT = path.join(PACKAGES, "../crates/aula-wasm/wit/engine.wit");
 
 // Only the TypeScript files in Git: no node_modules, build output or Python environments.

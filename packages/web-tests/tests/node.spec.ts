@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
-import { createLocks } from "../../aula-cli/src/locks.ts";
+import { createLocks } from "../../aula-cli-src/src/locks.ts";
 import { EXAMPLES } from "../examples.ts";
 
 // The Node build, served by `aula web`: one build of the first example project, from

@@ -1,5 +1,5 @@
 error: Circle: radius must be a finite number; got the number NaN
-  --> packages/aula-cli/src/fixtures/errors/not-finite.ts:10:15
+  --> packages/aula-cli-src/src/fixtures/errors/not-finite.ts:10:15
    |
 10 |       s.add(m.Circle({ radius: Number.NaN }));
    |               ^

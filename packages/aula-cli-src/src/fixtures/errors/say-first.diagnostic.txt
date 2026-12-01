@@ -1,5 +1,5 @@
 error: say: called before the first paragraph()
- --> packages/aula-cli/src/fixtures/errors/say-first.ts:6:19
+ --> packages/aula-cli-src/src/fixtures/errors/say-first.ts:6:19
   |
 6 |   rows: () => [say`Words before the paragraph.`],
   |                   ^

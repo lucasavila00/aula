@@ -1,4 +1,4 @@
-// The renderer of aula as a WebAssembly component. The CLI (packages/aula-cli/src/render.ts)
+// The renderer of aula as a WebAssembly component. The CLI (packages/aula-cli-src/src/render.ts)
 // reads the files and writes the PNG files that it returns.
 package aula:render;
 

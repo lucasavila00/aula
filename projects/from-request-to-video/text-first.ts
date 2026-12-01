@@ -300,7 +300,7 @@ export default defineChapter({
       paragraph`aula check runs the chapters with every check and draws no frames, on a clock estimated from the text.`(
         {
           sources: [
-            "packages/aula-cli/src/commands.ts",
+            "packages/aula-cli-src/src/commands.ts",
             "packages/aula/src/run.ts",
             "docs/agents/narration.md",
             "crates/aula-project/src/narration.rs",

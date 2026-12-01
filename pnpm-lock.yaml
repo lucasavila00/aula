@@ -26,9 +26,9 @@ importers:
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
-      aula-cli:
+      aula-cli-src:
         specifier: workspace:*
-        version: link:packages/aula-cli
+        version: link:packages/aula-cli-src
       knip:
         specifier: ^6.49.0
         version: 6.49.0
@@ -138,6 +138,18 @@ importers:
       onnxruntime-node:
         specifier: ^1.31.1
         version: 1.31.1
+
+  packages/aula-cli-src:
+    dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../aula
+      esbuild-wasm:
+        specifier: ^0.28.2
+        version: 0.28.2
+      onnxruntime-node:
+        specifier: ^1.31.1
+        version: 1.31.1
     devDependencies:
       '@beff/aula-bundle':
         specifier: workspace:*
@@ -157,18 +169,6 @@ importers:
       phonemizer:
         specifier: ^1.2.1
         version: 1.2.1
-
-  packages/aula-cli-npm:
-    dependencies:
-      '@beff/aula':
-        specifier: workspace:*
-        version: link:../aula
-      esbuild-wasm:
-        specifier: ^0.28.2
-        version: 0.28.2
-      onnxruntime-node:
-        specifier: ^1.31.1
-        version: 1.31.1
 
   packages/aula-method:
     dependencies:
