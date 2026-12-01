@@ -880,34 +880,38 @@ impl Guest for Component {
     fn narration_script(
         title: String,
         texts: Vec<bindings::aula::engine::types::ChapterText>,
-    ) -> Vec<bindings::exports::aula::engine::engine::ScriptCue> {
+    ) -> Vec<Vec<bindings::exports::aula::engine::engine::ScriptCue>> {
         text::narration_script(title, texts)
     }
+    fn chapter_narration(
+        cues: Vec<bindings::exports::aula::engine::engine::ScriptCue>,
+        spoken: Vec<bindings::exports::aula::engine::engine::SpokenCue>,
+        sample_rate: f64,
+    ) -> Result<bindings::exports::aula::engine::engine::Narration, Diagnostic> {
+        text::chapter_narration(cues, spoken, sample_rate)
+    }
     fn check(
-        texts: Vec<bindings::aula::engine::types::ChapterText>,
+        t: bindings::aula::engine::types::ChapterText,
         narration: bindings::exports::aula::engine::engine::Narration,
     ) -> Vec<Diagnostic> {
-        text::check(texts, narration)
+        text::check(t, narration)
     }
     fn timeline(
         narration: bindings::exports::aula::engine::engine::Narration,
-        index: u32,
         t: bindings::aula::engine::types::ChapterText,
-    ) -> Result<Vec<String>, Diagnostic> {
-        text::timeline(narration, index, t)
+    ) -> Vec<String> {
+        text::timeline(narration, t)
     }
     fn move_frames(
         narration: bindings::exports::aula::engine::engine::Narration,
-        index: u32,
         t: bindings::aula::engine::types::ChapterText,
-    ) -> Result<Vec<bindings::exports::aula::engine::engine::ParagraphFrames>, Diagnostic> {
-        text::move_frames(narration, index, t)
+    ) -> Vec<bindings::exports::aula::engine::engine::ParagraphFrames> {
+        text::move_frames(narration, t)
     }
     fn estimate_narration(
-        title: String,
-        texts: Vec<bindings::aula::engine::types::ChapterText>,
+        cues: Vec<bindings::exports::aula::engine::engine::ScriptCue>,
     ) -> bindings::exports::aula::engine::engine::Narration {
-        text::estimate_narration(title, texts)
+        text::estimate_narration(cues)
     }
     fn paragraph_at(t: bindings::aula::engine::types::ChapterText, line: u32) -> Option<u32> {
         convert::chapter_text(t).paragraph_at(line).map(|i| i as u32)

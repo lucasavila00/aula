@@ -22,21 +22,20 @@ export interface Still {
   frame: number;
 }
 
-/** The stills of chapter `index`, which has the text `text` (null for the title card) and
- * `frames` Lottie frames. A move's still is its end state: the last frame before the next move of
+/** The stills of a chapter with narration `narration`, text `text` (null for the title card)
+ * and `frames` Lottie frames. A move's still is its end state: the last frame before the next move of
  * the chapter starts, or the last frame of the chapter. The title card gets one at 60 % of its
  * frames, while the title is big. */
 export function stillsOf(
   capabilities: Capabilities<EngineCapability>,
   narration: Narration,
-  index: number,
   text: ChapterText | null,
   frames: number,
 ): Still[] {
   if (text === null) {
     return [{ name: "title", cue: 0, place: null, note: "title card", frame: Math.floor(0.6 * frames) }];
   }
-  const paragraphs = capabilities.engine.moveFrames(narration, index, text);
+  const paragraphs = capabilities.engine.moveFrames(narration, text);
   const moves = paragraphs.flatMap((p, k) =>
     Array.from(p.moves, (start, i) => ({ start, cue: k + 1, move: text.paragraphs[k]?.moves[i] })),
   );
@@ -48,19 +47,18 @@ export function stillsOf(
   });
 }
 
-/** The Lottie frames `[from, to)` of paragraph `cue` (1 is the first) of chapter `index`: from
- * its start to the start of the next paragraph, or to the end of the chapter (`frames`). */
+/** The Lottie frames `[from, to)` of paragraph `cue` (1 is the first) of a chapter: from its
+ * start to the start of the next paragraph, or to the end of the chapter (`frames`). */
 export function paragraphWindow(
   capabilities: Capabilities<EngineCapability>,
   narration: Narration,
-  index: number,
   text: ChapterText,
   cue: number,
   frames: number,
 ): [number, number] {
-  const paragraphs = capabilities.engine.moveFrames(narration, index, text);
+  const paragraphs = capabilities.engine.moveFrames(narration, text);
   const start = paragraphs[cue - 1]?.start;
-  if (start === undefined) throw new Error(`paragraph ${String(cue)} of chapter ${String(index)} is not narrated`);
+  if (start === undefined) throw new Error(`paragraph ${String(cue)} is not narrated`);
   return [start, paragraphs[cue]?.start ?? frames];
 }
 

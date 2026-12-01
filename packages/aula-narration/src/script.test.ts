@@ -1,15 +1,12 @@
 import { expect, test } from "vitest";
 
 import type { Speech } from "./kokoro.ts";
-import { chapterRanges, joinCues, speedOf, type ScriptCue } from "./script.ts";
+import { joinChapter, type ScriptCue } from "./script.ts";
 
 const CUES: ScriptCue[] = [
-  { text: "Title.", kind: "title", leadIn: 0.8, pause: 1.7 },
-  { text: "One heading.", kind: "heading", leadIn: 1.4, pause: 1.1 },
-  { text: "First words.", kind: "paragraph", leadIn: 0, pause: 0.25 },
-  { text: "Second words.", kind: "paragraph", leadIn: 0, pause: 0.25 },
-  { text: "Two heading.", kind: "heading", leadIn: 1.4, pause: 1.1 },
-  { text: "Last words.", kind: "paragraph", leadIn: 0, pause: 0 },
+  { text: "One heading.", kind: "heading", leadIn: 1.4, pause: 1.1, speed: 0.9 },
+  { text: "First words.", kind: "paragraph", leadIn: 0, pause: 0.25, speed: 1 },
+  { text: "Second words.", kind: "paragraph", leadIn: 0, pause: 0, speed: 1 },
 ];
 
 /** Speech of 0.1 s per word, at 10 samples a second, each word one sample long. */
@@ -22,142 +19,51 @@ const speak = (text: string, speed: number): Promise<Speech> => {
   });
 };
 
-/** The speech of each cue of `cues`, at its speed. */
-const speeches = (cues: readonly ScriptCue[]): Promise<Speech[]> =>
-  Promise.all(cues.map((cue) => speak(cue.text, speedOf(cue))));
+/** The speech of each cue, at its speed. */
+const speeches = (): Promise<Speech[]> => Promise.all(CUES.map((c) => speak(c.text, c.speed)));
 
-test("each cue has its lead-in, speech, word times and pause; chapters start at headings", async () => {
-  const narrated = joinCues(CUES, await speeches(CUES));
+test("each cue has its lead-in, speech, word times and pause, from sample 0", async () => {
+  const narrated = joinChapter(CUES, await speeches());
   expect({
-    sampleRate: narrated.sampleRate,
+    sampleRate: narrated.narration.sampleRate,
     samples: narrated.samples.length,
-    cues: narrated.cues.map((cue) => ({
-      kind: cue.kind,
+    endFrame: narrated.narration.endFrame,
+    cues: narrated.narration.cues.map((cue) => ({
       frames: [cue.startFrame, cue.speechStartFrame, cue.endFrame],
       words: cue.words.map((w) => `${w.text} ${String(w.startFrame)}`),
     })),
-    chapters: chapterRanges(CUES),
-  }).toMatchInlineSnapshot(`
-    {
-      "chapters": [
-        [
-          0,
-          1,
-        ],
-        [
-          1,
-          4,
-        ],
-        [
-          4,
-          6,
-        ],
-      ],
-      "cues": [
-        {
-          "frames": [
-            0,
-            8,
-            9,
-          ],
-          "kind": "title",
-          "words": [
-            "Title. 8",
-          ],
-        },
-        {
-          "frames": [
-            26,
-            40,
-            42,
-          ],
-          "kind": "heading",
-          "words": [
-            "One 40",
-            "heading. 41",
-          ],
-        },
-        {
-          "frames": [
-            53,
-            53,
-            55,
-          ],
-          "kind": "paragraph",
-          "words": [
-            "First 53",
-            "words. 54",
-          ],
-        },
-        {
-          "frames": [
-            57,
-            57,
-            59,
-          ],
-          "kind": "paragraph",
-          "words": [
-            "Second 57",
-            "words. 58",
-          ],
-        },
-        {
-          "frames": [
-            61,
-            75,
-            77,
-          ],
-          "kind": "heading",
-          "words": [
-            "Two 75",
-            "heading. 76",
-          ],
-        },
-        {
-          "frames": [
-            88,
-            88,
-            90,
-          ],
-          "kind": "paragraph",
-          "words": [
-            "Last 88",
-            "words. 89",
-          ],
-        },
-      ],
-      "sampleRate": 10,
-      "samples": 90,
-    }
-  `);
+  }).toEqual({
+    sampleRate: 10,
+    samples: 33,
+    endFrame: 33,
+    cues: [
+      { frames: [0, 14, 16], words: ["One 14", "heading. 15"] },
+      { frames: [27, 27, 29], words: ["First 27", "words. 28"] },
+      { frames: [31, 31, 33], words: ["Second 31", "words. 32"] },
+    ],
+  });
+  // Each speech is at its place: the heading speaks at speed 0.9.
+  expect(narrated.samples[14]).toBeCloseTo(0.9);
+  expect(narrated.samples[13]).toBe(0);
 });
 
-test("a chapter that does not end the script keeps the pause after its last cue", async () => {
-  const cues = CUES.slice(0, 2);
-  const narrated = joinCues(cues, await speeches(cues));
-  expect(narrated.cues.map((cue) => [cue.startFrame, cue.endFrame])).toMatchInlineSnapshot(`
-    [
-      [
-        0,
-        9,
-      ],
-      [
-        26,
-        42,
-      ],
-    ]
-  `);
-  expect(narrated.samples.length).toMatchInlineSnapshot(`53`);
+test("the first cues give the start of the narration of all cues", async () => {
+  const speeches = await Promise.all(CUES.map((c) => speak(c.text, c.speed)));
+  const all = joinChapter(CUES, speeches);
+  for (const k of [1, 2]) {
+    const part = joinChapter(CUES, speeches.slice(0, k));
+    expect(part.narration.cues).toEqual(all.narration.cues.slice(0, k));
+    expect(part.samples).toEqual(all.samples.slice(0, part.samples.length));
+    // The part ends where the next cue starts: after the pause of its last cue.
+    expect(part.samples.length).toBe(all.narration.cues[k]?.startFrame);
+  }
 });
 
 /** A speech with no audio. */
 const silent: Speech = { samples: new Float32Array(0), sampleRate: 10, words: [] };
 
 test("empty audio is an error", () => {
-  expect(() =>
-    joinCues(
-      CUES,
-      CUES.map(() => silent),
-    ),
-  ).toThrowErrorMatchingInlineSnapshot(`[Error: the narrator returned empty or invalid audio for "Title."]`);
+  expect(() => joinChapter(CUES, [silent])).toThrowErrorMatchingInlineSnapshot(
+    `[Error: the narrator returned empty or invalid audio for "One heading."]`,
+  );
 });

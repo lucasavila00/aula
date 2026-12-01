@@ -2,7 +2,7 @@
 // timeline, narration estimate, and the one diagnostic text format.
 import { engine } from "./generated/aula.js";
 import type { Diagnostic, Location, ChapterText } from "./generated/interfaces/aula-engine-types.js";
-import type { Narration, ParagraphFrames, ScriptCue } from "./generated/interfaces/aula-engine-engine.js";
+import type { Narration, ParagraphFrames, ScriptCue, SpokenCue } from "./generated/interfaces/aula-engine-engine.js";
 
 export type { Diagnostic, Location, ChapterText };
 export type { Frame, Move, ParagraphText, Related, Say, Severity } from "./generated/interfaces/aula-engine-types.js";
@@ -10,11 +10,12 @@ export type { Frame, Move, ParagraphText, Related, Say, Severity } from "./gener
 export type {
   CueKind,
   Narration,
-  NarrationChapter,
   NarrationCue,
   NarrationWord,
   ParagraphFrames,
   ScriptCue,
+  SpokenCue,
+  SpokenWord,
   Theme,
 } from "./generated/interfaces/aula-engine-engine.js";
 
@@ -24,29 +25,43 @@ export function scriptMarkdown(title: string, texts: readonly ChapterText[]): st
   return engine.scriptMarkdown(title, [...texts]);
 }
 
-/** The narration script: the title, then each chapter's heading and paragraphs. */
-export function narrationScript(title: string, texts: readonly ChapterText[]): ScriptCue[] {
+/** The narration script, one list of cues for each chapter: the title card (the title), then
+ * each chapter (its heading and paragraphs). */
+export function narrationScript(title: string, texts: readonly ChapterText[]): ScriptCue[][] {
   return engine.narrationScript(title, [...texts]);
 }
 
-/** The engine's rules on the texts against a narration. */
-export function check(texts: readonly ChapterText[], narration: Narration): Diagnostic[] {
-  return engine.check([...texts], narration);
+/** The narration of a chapter from its script `cues` and the speech of its first cues
+ * (`spoken[i]` speaks `cues[i]`; fewer make a prefix), at `sampleRate`. The caller puts the
+ * samples of each speech at the `speechStartFrame` of its cue. */
+export function chapterNarration(
+  cues: readonly ScriptCue[],
+  spoken: readonly SpokenCue[],
+  sampleRate: number,
+): Narration {
+  return engine.chapterNarration([...cues], [...spoken], sampleRate);
 }
 
-/** Each say and move of chapter `index` with its line and second. */
-export function timeline(narration: Narration, index: number, text: ChapterText): string[] {
-  return engine.timeline(narration, index, text);
+/** The engine's rules on the text of a chapter against its narration. */
+export function check(text: ChapterText, narration: Narration): Diagnostic[] {
+  return engine.check(text, narration);
 }
 
-/** The frames of each paragraph of chapter `index`, in order, up to the last narrated one. */
-export function moveFrames(narration: Narration, index: number, text: ChapterText): ParagraphFrames[] {
-  return engine.moveFrames(narration, index, text);
+/** Each say and move of a chapter with its line and second. */
+export function timeline(narration: Narration, text: ChapterText): string[] {
+  return engine.timeline(narration, text);
 }
 
-/** The narration estimated from the texts. */
-export function estimateNarration(title: string, texts: readonly ChapterText[]): Narration {
-  return engine.estimateNarration(title, [...texts]);
+/** The frames of each paragraph of a chapter, in order, up to the last narrated one: where it
+ * starts (its cue start, the lead-in included) and where each of its moves starts, on the
+ * engine's frame grid. */
+export function moveFrames(narration: Narration, text: ChapterText): ParagraphFrames[] {
+  return engine.moveFrames(narration, text);
+}
+
+/** The narration of a chapter estimated from its script cues. */
+export function estimateNarration(cues: readonly ScriptCue[]): Narration {
+  return engine.estimateNarration([...cues]);
 }
 
 /** The index of the paragraph that holds chapter line `line`. */

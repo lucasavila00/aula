@@ -11,7 +11,7 @@
 // narrated end. Once it is complete, its length is the narrated length.
 //
 // After a cue, the build joins the chapter's narrated cues and draws the chapter again against
-// them (a partial render: the frames up to the narrated end are those of the whole chapter),
+// them (a prefix: the frames up to the narrated end are those of the whole chapter),
 // and publishes its WAV and Lottie. It draws after a cue only when playback needs it: when the
 // published part ends less than `AHEAD` seconds after the player's position. Else it draws the
 // chapter once, when it is complete. At the start of a chapter, it joins all the leading cues
@@ -28,18 +28,11 @@
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { Either } from "@beff/aula/errors";
-import { chapterRanges, type ScriptCue, type Speech, wav } from "@beff/aula-narration";
+import { joinChapter, type NarratedChapter, type ScriptCue, type Speech, wav } from "@beff/aula-narration";
 
 import type { BuildLike, ChapterFiles, LottieAnimation, NarratorCapability, VideosLike } from "../capabilities.ts";
 import type { TimelineChapter, Progress } from "../types.ts";
-import {
-  chapterCues,
-  joinChapter,
-  type NarratedChapter,
-  narrateCue,
-  type SpeechStoreCapability,
-  storedSpeeches,
-} from "./narration.ts";
+import { narrateCue, type SpeechStoreCapability, storedSpeeches } from "./narration.ts";
 import type { LocalProject } from "./workspace.ts";
 
 /** The build draws a chapter after a cue only when its published part ends less than this many
@@ -184,8 +177,8 @@ class Build {
     lottie: string,
     { complete, rest }: Pick<Published, "complete" | "rest">,
   ): void {
-    const made = JSON.stringify([narrated.meta, lottie]);
-    const cues = narrated.meta.cues.map((cue) => JSON.stringify(cue));
+    const made = JSON.stringify([narrated.narration, lottie]);
+    const cues = narrated.narration.cues.map((cue) => JSON.stringify(cue));
     const counts = (this.made[index] ??= new Map());
     const before = counts.get(cues.length);
     counts.set(cues.length, made);
@@ -199,7 +192,7 @@ class Build {
       }
     }
     const animation: LottieAnimation = JSON.parse(lottie);
-    const rate = narrated.meta.sampleRate;
+    const rate = narrated.narration.sampleRate;
     this.files[index] = { wav: wav(narrated.samples, rate).buffer, animation, complete };
     this.published[index] = { cues, seconds: narrated.samples.length / rate, rest, complete };
     this.changed();
@@ -224,9 +217,9 @@ export function localVideos(capabilities: BuildCapabilities): {
     if (!project) throw new Error(`the workspace has no project ${slug}`);
     const read = project.script();
     if (read._tag === "Left") return read;
-    const { script, estimate } = read.right;
-    build.titles = chapterRanges(script.cues).map(([first]) => (script.cues[first]?.text ?? "").replace(/[.!?]+$/, ""));
-    build.estimates = estimate.chapters.map((s) => (s.endFrame - s.startFrame) / estimate.sampleRate);
+    const { script, estimates } = read.right;
+    build.titles = project.titles;
+    build.estimates = estimates.map((e) => e.endFrame / e.sampleRate);
     if (build.files.length !== project.chapters) {
       build.files = Array.from({ length: project.chapters }, () => undefined);
       build.published = [];
@@ -242,23 +235,25 @@ export function localVideos(capabilities: BuildCapabilities): {
       const complete = speeches.length === cues.length;
       // The estimate of the cues that are not narrated: from the start of the next one to the
       // chapter's end, and more than 0, so a partial chapter ends after its narrated end.
-      const span = estimate.chapters[index];
-      const next = estimate.cues[(span?.firstCue ?? 0) + speeches.length];
-      const rest = complete
-        ? 0
-        : Math.max(1 / estimate.sampleRate, span && next ? (span.endFrame - next.startFrame) / estimate.sampleRate : 0);
-      if (!complete && !build.near(index, narrated.samples.length / narrated.meta.sampleRate)) {
+      const estimate = estimates[index];
+      const next = estimate?.cues[speeches.length];
+      const rest =
+        complete || estimate === undefined
+          ? 0
+          : Math.max(1 / estimate.sampleRate, next ? (estimate.endFrame - next.startFrame) / estimate.sampleRate : 0);
+      if (!complete && !build.near(index, narrated.samples.length / narrated.narration.sampleRate)) {
         return { _tag: "Right", right: undefined };
       }
       build.doing = { what: "Building", index };
       build.changed();
-      const lottie = project.render(index, narrated.meta);
+      const lottie = project.render(index, narrated.narration);
       if (lottie._tag === "Left") return lottie;
       build.publish(index, narrated, lottie.right, { complete, rest });
       return { _tag: "Right", right: undefined };
     };
     for (let index = build.next(); index !== null && !build.stale && !build.halted; index = build.next()) {
-      const cues = chapterCues(script, index);
+      const cues = script[index];
+      if (cues === undefined) throw new Error(`the script has no chapter ${String(index)}`);
       build.doing = { what: "Narrating", index };
       build.changed();
       // The cues that the store has: joined and drawn once.

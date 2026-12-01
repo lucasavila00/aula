@@ -107,6 +107,13 @@ async function drawChapter(
   return { ok: built.ok, findings, frames: built.frames };
 }
 
+/** The narration of chapter `index`. */
+function narrationAt(narrations: readonly Narration[], index: number): Narration {
+  const narration = narrations[index];
+  if (narration === undefined) throw new Error(`no narration of chapter ${String(index)}`);
+  return narration;
+}
+
 /** One diagnostic as a text, to drop repeats. */
 const key = (d: Diagnostic): string =>
   JSON.stringify([d.severity, d.message, d.location?.file, d.location?.line, d.location?.col]);
@@ -128,7 +135,8 @@ interface Checked {
   findings: Diagnostic[];
   row: CheckProject;
   texts: ChapterText[];
-  narration: Narration;
+  /** The estimated narration of each chapter (0 is the title card). */
+  narrations: Narration[];
   /** The problems of each chapter that did not load, by chapter index. */
   unloaded: Map<number, Diagnostic[]>;
 }
@@ -159,11 +167,11 @@ async function checkProject(
     return emptyText(project.modules[i] ?? project.file);
   });
   const n = estimate(capabilities, project, all);
-  // The text rules do not apply to the empty text of a chapter that did not load.
-  const empty = new Set([...unloaded.keys()].map((i) => all[i - 1]?.place?.file));
-  const rules = capabilities.engine
-    .check(all, n)
-    .filter((d) => !(d.location?.line === 1 && d.location.col === 0 && empty.has(d.location.file)));
+  // The text rules run on each chapter that loaded.
+  const rules = all.flatMap((text, i) => {
+    const narration = n[i + 1];
+    return unloaded.has(i + 1) || narration === undefined ? [] : capabilities.engine.check(text, narration);
+  });
   const findings = [...warnings, ...(await withSources(capabilities, root, rules))];
   const targets = (only ?? project.names.map((_, i) => i)).filter((i) => !unloaded.has(i));
   const open = openCount(all, targets);
@@ -177,16 +185,18 @@ async function checkProject(
         errors,
         warnings: reported.length - errors,
         open,
-        narrationSeconds: n.durationSeconds,
+        narrationSeconds: n.reduce((sum, c) => sum + c.endFrame / c.sampleRate, 0),
       },
       texts: all,
-      narration: n,
+      narrations: n,
       unloaded,
     };
   };
   if (findings.some(isError)) return result();
   // Each chapter reports its own errors.
-  const drawn = await Promise.all(targets.map((index) => drawChapter(capabilities, root, project, index, n)));
+  const drawn = await Promise.all(
+    targets.map((index) => drawChapter(capabilities, root, project, index, narrationAt(n, index))),
+  );
   // Kit warnings come from both passes: keep one of each.
   const seen = new Set(findings.map(key));
   for (const d of drawn.flatMap((r) => r.findings)) {
@@ -247,7 +257,7 @@ export async function timeline(
   for (const index of indexes) {
     const text = await chapterText(capabilities, root, project, index);
     capabilities.log.out(`\n## ${project.names[index] ?? ""}\nMetaphor: ${text.metaphor}`);
-    for (const line of capabilities.engine.timeline(n, index, text)) capabilities.log.out(line);
+    for (const line of capabilities.engine.timeline(narrationAt(n, index), text)) capabilities.log.out(line);
   }
   return true;
 }
@@ -292,7 +302,7 @@ export async function preview(
     [...checked.unloaded].flatMap(([index, problems]) => (only === null || only.includes(index) ? [] : problems)),
   );
   if (checked.findings.some((d) => isError(d) && !elsewhere.has(d))) return false;
-  const { texts: all, narration: n } = checked;
+  const { texts: all, narrations: n } = checked;
 
   const jobs = targets.map((t) => {
     const base = t.line === null ? t.name : `${t.name}-L${String(t.line)}`;
@@ -307,17 +317,18 @@ export async function preview(
     await withHeavy(capabilities, () =>
       parallel(jobs, capabilities.env.parallelism, async (job) => {
         const lottie = path.join(work, `${job.base}.json`);
-        const drawn = await drawChapter(capabilities, root, project, job.index, n, lottie);
+        const narration = narrationAt(n, job.index);
+        const drawn = await drawChapter(capabilities, root, project, job.index, narration, lottie);
         if (!drawn.ok) {
           stopped.push(...drawn.findings);
           return;
         }
-        const { index, text, cue, out } = job;
+        const { text, cue, out } = job;
         const window: [number, number] =
           text === null || cue === null
             ? [0, drawn.frames]
-            : paragraphWindow(capabilities, n, index, text, cue, drawn.frames);
-        const stills = stillsOf(capabilities, n, index, text, drawn.frames).filter(
+            : paragraphWindow(capabilities, narration, text, cue, drawn.frames);
+        const stills = stillsOf(capabilities, narration, text, drawn.frames).filter(
           (s) => cue === null || s.cue === cue,
         );
         const sheets = await capabilities.render.pictures({ lottie, out, window, stills });

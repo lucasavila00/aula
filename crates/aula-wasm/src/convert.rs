@@ -8,7 +8,7 @@ use crate::bindings::aula::engine::types::{
     ChapterText, Diagnostic, Frame, Location, Move, Note, ParagraphText, Related, Say, Severity,
 };
 use crate::bindings::exports::aula::engine::engine::{
-    Instant, Narration, NarrationChapter, NarrationCue, NarrationWord, Screen, Shown,
+    Instant, Narration, NarrationCue, NarrationWord, Screen, Shown,
 };
 
 /// An error with `message` and `hint`.
@@ -156,7 +156,7 @@ pub(crate) fn chapter_text(x: ChapterText) -> t::ChapterText {
 pub(crate) fn narration(x: Narration) -> n::Narration {
     n::Narration {
         sample_rate: x.sample_rate,
-        duration_seconds: x.duration_seconds,
+        end_frame: x.end_frame.into(),
         cues: x
             .cues
             .into_iter()
@@ -176,24 +176,15 @@ pub(crate) fn narration(x: Narration) -> n::Narration {
                     .collect(),
             })
             .collect(),
-        chapters: x
-            .chapters
-            .into_iter()
-            .map(|s| n::Chapter {
-                first_cue: s.first_cue as usize,
-                start_frame: s.start_frame.into(),
-                end_frame: s.end_frame.into(),
-            })
-            .collect(),
     }
 }
 
-/// The WIT form of a narration (an estimate: its frames are positive and small).
+/// The WIT form of a narration (its frames are positive and fit in 32 bits).
 pub(crate) fn narration_record(x: n::Narration) -> Narration {
     let frame = |f: i64| f as u32;
     Narration {
         sample_rate: x.sample_rate,
-        duration_seconds: x.duration_seconds,
+        end_frame: frame(x.end_frame),
         cues: x
             .cues
             .into_iter()
@@ -211,15 +202,6 @@ pub(crate) fn narration_record(x: n::Narration) -> Narration {
                         start_frame: frame(w.start_frame),
                     })
                     .collect(),
-            })
-            .collect(),
-        chapters: x
-            .chapters
-            .into_iter()
-            .map(|s| NarrationChapter {
-                first_cue: s.first_cue as u32,
-                start_frame: frame(s.start_frame),
-                end_frame: frame(s.end_frame),
             })
             .collect(),
     }

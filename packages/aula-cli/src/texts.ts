@@ -80,13 +80,15 @@ export async function scriptView(
   return capabilities.engine.scriptMarkdown(project.title, await texts(capabilities, root, project));
 }
 
-/** The narration timings estimated from the chapters' text, as the narration would read it. */
+/** The narration of each chapter (0 is the title card) estimated from the chapters' text, as
+ * the narration would read it. */
 export function estimate(
   capabilities: Capabilities<EngineCapability>,
   project: Project,
   chapters: readonly ChapterText[],
-): Narration {
-  return capabilities.engine.estimateNarration(project.title, chapters);
+): Narration[] {
+  const script = capabilities.engine.narrationScript(project.title, chapters);
+  return script.map((cues) => capabilities.engine.estimateNarration(cues));
 }
 
 /** The open moves of a chapter text: each `show` with no move function. */
