@@ -8,7 +8,7 @@ const AUDIT = "crates/aula-engine/src/audit.rs";
 const CHAPTER = "crates/aula-engine/src/chapter.rs";
 const SCREEN = "crates/aula-engine/src/screen.rs";
 const STORYBOARD = "crates/aula-project/src/storyboard.rs";
-const ESTIMATE = "crates/aula-project/src/narration.rs";
+const CLOCK = "packages/aula-narration/src/predict.ts";
 const DIAGNOSTIC = "crates/aula-diagnostic/src/lib.rs";
 
 /** A label on the inspected frame, with its measuring box. */
@@ -95,7 +95,7 @@ export default defineChapter({
       )
       .moveTo([-5.0, -1.0]);
 
-    // Paragraph 4: the estimated time line, one unit for each second.
+    // Paragraph 4: the predicted time line, one unit for each second.
     const lineY = -0.6;
     const x0 = -5.6;
     const durations = [4.3, 0.7, 3.4];
@@ -110,7 +110,7 @@ export default defineChapter({
         .moveTo([(starts[i] ?? 0) + d / 2, lineY + 0.55]),
     );
     const ticks = starts.map((x) => m.Line([x, lineY - 0.12], [x, lineY + 0.85]).setStroke(INK, { width: 4 }));
-    const rate = label("17.4 chars/s", GREY, 18).moveTo([-3.4, lineY + 1.3]);
+    const rate = label("predicted durations", GREY, 18).moveTo([-3.4, lineY + 1.3]);
     const gapX = starts[1] ?? 0;
     const tooClose = m
       .Rectangle({ width: 0.7, height: 0.14 })
@@ -257,10 +257,10 @@ export default defineChapter({
         s.play(m.Create(blame), { runTime: 1.0 });
       }),
 
-      paragraph`the timing checks run on the text alone, with times estimated from its length.`({
-        sources: [STORYBOARD, ESTIMATE, CHAPTER],
+      paragraph`the timing checks need no audio: the times come from the durations that Kokoro predicts.`({
+        sources: [STORYBOARD, CLOCK, CHAPTER],
       }),
-      say`The timing checks need no voice. aula estimates the times from the text alone, at seventeen point four characters each second.`,
+      say`The timing checks need no voice. Kokoro predicts how long each sound lasts, and makes no audio. The word times come from these durations.`,
       show`the frame leaves; a grey time line appears with three move ticks on it, spaced by the length of their sentences`(
         (s) => {
           s.play(
