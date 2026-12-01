@@ -1,6 +1,6 @@
-// The Kokoro v1.0 files that every narrator runs: the ONNX export that also returns each
+// The Kokoro v1.0 files that every backend of Kokoro runs: the ONNX export that also returns each
 // token's duration, at full precision, with the British English voice `bf_emma`. The CLI runs
-// it on ONNX Runtime's CPU provider (the reproducible reference), the web app on WebGPU.
+// it on ONNX Runtime's CPU provider or MLX, the web app on WebGPU.
 
 import type { Voice } from "./kokoro.ts";
 
