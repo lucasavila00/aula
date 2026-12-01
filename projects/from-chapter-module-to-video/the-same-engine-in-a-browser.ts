@@ -2,22 +2,10 @@ import { defineChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import {
-  ENGINE,
-  TEXT,
-  FAINT,
-  GREY,
-  HOST,
-  INK,
-  arrow,
-  box,
-  engineBox,
-  label,
-  rowColumn,
-  segment,
-  tick,
-  timeLine,
-} from "./parts.ts";
+import { kit } from "example-kit";
+
+const { ENGINE, TEXT, FAINT, GREY, HOST, INK, arrow, box, engineBox, label, rowColumn, segment, tick, timeLine } =
+  kit.aula;
 
 const SERVER = "packages/aula-cli/src/web/server.ts";
 const WEB = "docs/agents/web.md";
