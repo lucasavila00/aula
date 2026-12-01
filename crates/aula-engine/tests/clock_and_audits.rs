@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use aula_core::anim::{fade_in, fade_out};
+use aula_core::anim::{animate, fade_in, fade_out};
 use aula_core::code::{Background, CodeOptions, Panel, code};
 use aula_core::color::WHITE;
 use aula_core::shapes::{ArrowOpts, arrow, rectangle};
@@ -192,6 +192,48 @@ fn late_code_is_reported_at_its_say() {
         s.finish().unwrap();
     });
     assert!(s.report().iter().any(|d| d.message.contains("starts 2.")), "{:?}", s.report());
+}
+
+#[test]
+fn a_play_that_changes_a_group_and_its_member_warns_at_its_line() {
+    // The line of `here!()` in the first play.
+    let line = line!() + 6;
+    let s = run(None, &|s| {
+        let label = label("label", 21.0);
+        let group = Mob::group([rectangle(2.0, 1.0), label.clone()]);
+        s.add(&group);
+        s.play(
+            &here!(),
+            vec![
+                animate(&group, |g| {
+                    g.scale(0.5);
+                }),
+                animate(&label, |l| {
+                    l.set_color(WHITE);
+                }),
+            ],
+        );
+        // Two members of one group are not one object.
+        let (a, b) = (rectangle(1.0, 1.0), rectangle(1.0, 1.0));
+        s.add(&Mob::group([a.clone(), b.clone()]));
+        s.play(
+            &here!(),
+            vec![
+                animate(&a, |m| {
+                    m.shift([0.5, 0.0]);
+                }),
+                fade_out(&b),
+            ],
+        );
+    });
+    let warnings: Vec<_> =
+        s.report().iter().filter(|d| d.message.contains("same object")).collect();
+    assert_eq!(warnings.len(), 1, "{:#?}", s.report());
+    assert_eq!(warnings[0].location.as_ref().map(|l| l.line), Some(line));
+    assert_eq!(
+        warnings[0].message,
+        "animations 1 and 2 of this play change the same object: animation 2 wins for it, and the change of animation 1 is lost there"
+    );
 }
 
 #[test]

@@ -59,6 +59,8 @@ const grow = level.animate.setValue(2);
 const steady = level.animate({ rateFunc: m.linear }).incrementValue(1);
 ```
 
+As in Manim, the animations of one `s.play` change their objects in order on each frame. When two of them change the same object, such as `group.animate` and `label.animate` of a member of `group`, the later one wins for it, and `aula check` gives a warning at the line of the play. Chain the methods on one `.animate`, play the animations in two plays, or animate the parts separately.
+
 `m.settle(...animations)` plays animations to their end at once, off stage. Use it to set up a state with the same code as a move. It is not in Manim.
 
 ```ts
