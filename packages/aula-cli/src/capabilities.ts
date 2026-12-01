@@ -55,7 +55,7 @@ export interface RenderLike {
 export type RenderCapability = Capability<"render", RenderLike>;
 
 /** A runner result: `ok` is false when errors stopped the chapter. */
-interface RunResult {
+export interface RunResult {
   ok: boolean;
   diagnostics: Diagnostic[];
 }
