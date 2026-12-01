@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { isProjectDefinition, readChapter } from "@beff/aula";
 import { narrationScript } from "@beff/aula/text";
 import { phonemizerOf } from "dizione";
-import { PHONEMIZER_SHA256, phonemizerTables, SOURCE } from "dizione/tables";
+import { PHONEMIZER_BYTES, PHONEMIZER_SHA256, phonemizerTables, SOURCE } from "dizione/tables";
 import { expect, test } from "vitest";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -56,8 +56,10 @@ async function cues(): Promise<string[]> {
   return texts;
 }
 
-test("the committed phonemizer file has its pinned SHA-256", () => {
-  expect(sha256(new Uint8Array(readFileSync(TABLES)))).toBe(PHONEMIZER_SHA256);
+test("the committed phonemizer file has its pinned size and SHA-256", () => {
+  const file = new Uint8Array(readFileSync(TABLES));
+  expect(file.byteLength).toBe(PHONEMIZER_BYTES);
+  expect(sha256(file)).toBe(PHONEMIZER_SHA256);
 });
 
 test.skipIf(!existsSync(CACHED) && process.env["CI"] === undefined)(

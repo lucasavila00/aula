@@ -7,7 +7,7 @@
 // current cue, when the app refreshes the build. The stored speech is keyed by `Narrator.id`:
 // a cue is narrated again only when the chosen narrator has not spoken it.
 
-import type { Narrator, Speech } from "@beff/aula-narration";
+import { type Narrator, type Speech, type StepTimer, stepSentence, watchSteps } from "@beff/aula-narration";
 
 import type { ChosenNarrator } from "@beff/aula-project";
 import type { NarratorOption } from "./options.ts";
@@ -22,7 +22,8 @@ export interface KeptChoice {
 interface NarratorRow {
   key: string;
   label: string;
-  /** What it needs (`NarratorOption.size`), its current step, or "Ready." after a speech. */
+  /** What it needs (`NarratorOption.size`), its current step as a sentence, or "Ready." after a
+   * speech. */
   state: string;
   chosen: boolean;
 }
@@ -50,11 +51,13 @@ export interface NarratorChoice extends ChosenNarrator {
 /** A status listener that ignores the status. */
 const quiet = (): void => undefined;
 
-/** The setting over `options` (best first). */
+/** The setting over `options` (best first). `timer` tells when a step takes longer than usual
+ * (@beff/aula-narration's steps.ts). */
 export function narratorChoice<Env>(
   options: readonly NarratorOption<Env>[],
   env: Env,
   kept: KeptChoice,
+  timer: StepTimer,
 ): NarratorChoice {
   /** The options that run here, and the reasons of the others. */
   const checked = Promise.all(options.map(async (option) => ({ option, reason: await option.available(env) })));
@@ -78,7 +81,7 @@ export function narratorChoice<Env>(
   /** What the setting says of `option`: its step, "Ready." after a speech, or what it needs. */
   const state = (option: NarratorOption<Env>): string => {
     const step = steps.get(option.key) ?? "";
-    if (step !== "") return step;
+    if (step !== "") return stepSentence(step);
     return ready.has(option.key) ? "Ready." : option.size;
   };
   const panel = async (): Promise<NarratorPanel> => {
@@ -102,13 +105,13 @@ export function narratorChoice<Env>(
     const known = made.get(option.key);
     if (known) return known;
     const inner = option.make(env);
-    inner.onStatus((step) => {
+    const watched = watchSteps(inner, timer, (step) => {
       steps.set(option.key, step);
       if (option.key === chosen) status(step);
       changed();
     });
     const speak = async (text: string, speed: number): Promise<Speech> => {
-      const speech = await inner.speak(text, speed);
+      const speech = await watched(text, speed);
       if (!ready.has(option.key)) {
         ready.add(option.key);
         changed();

@@ -1,11 +1,9 @@
-// The plan of `export`: its check gate, its audio with the waits of the narration, and the video
-// frames of each chapter on the narration. The narration, the drawing and the encoding are the
-// caller's.
+// The plan of `export`: its check gate, and the video frames of each chapter on the narration
+// with its waits. The narration, the drawing and the encoding are the caller's.
 
 import type { ProjectDefinition } from "@beff/aula";
 import type { Host } from "@beff/aula/run";
-import type { Narration, NarrationWait } from "@beff/aula/text";
-import { withWaits } from "@beff/aula-narration";
+import type { Narration } from "@beff/aula/text";
 import { openMoves } from "./chapters.ts";
 import { checkProject, type Checked } from "./check.ts";
 import { error } from "./diagnostics.ts";
@@ -29,21 +27,6 @@ export function exportCheck(project: ProjectDefinition, host: Host): Checked {
 export interface Clip {
   from: number;
   frames: number;
-}
-
-/** The audio of the video: the samples of each chapter with the waits of its drawing
- * (`ChapterRun.waits`), one after the other. */
-export function exportAudio(
-  chapters: readonly { samples: Float32Array<ArrayBuffer>; waits: readonly NarrationWait[] }[],
-): Float32Array<ArrayBuffer> {
-  const sounds = chapters.map((c) => withWaits(c.samples, c.waits));
-  const samples = new Float32Array(sounds.reduce((sum, s) => sum + s.length, 0));
-  let at = 0;
-  for (const sound of sounds) {
-    samples.set(sound, at);
-    at += sound.length;
-  }
-  return samples;
 }
 
 /** The clips of the chapters with the narrations `narrations` (on the clock of the picture: with

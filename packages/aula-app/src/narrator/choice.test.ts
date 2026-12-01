@@ -10,6 +10,9 @@ const ENV = null;
 /** A status listener that ignores the status. */
 const quiet = (): void => undefined;
 
+/** A timer that never runs: no step is slow. */
+const NO_TIMER = { after: () => quiet };
+
 /** A narrator option that runs when `runs`, with a narrator that speaks silence. `made` counts
  * the narrators that it makes; `status` sends a step. */
 function option(key: string, runs: boolean, reference = false) {
@@ -73,7 +76,7 @@ describe("the narrator setting", () => {
     const first = option("first", true);
     const second = option("second", true);
     const { kept, store } = memory();
-    const choice = narratorChoice([off.option, first.option, second.option], ENV, store);
+    const choice = narratorChoice([off.option, first.option, second.option], ENV, store, NO_TIMER);
     const panel = watch(choice);
     expect((await choice.current()).id).toBe("first-voice");
     await settle();
@@ -93,12 +96,12 @@ describe("the narrator setting", () => {
     const first = option("first", true);
     const second = option("second", true, true);
     const { kept, store } = memory();
-    const choice = narratorChoice([first.option, second.option], ENV, store);
+    const choice = narratorChoice([first.option, second.option], ENV, store, NO_TIMER);
     expect(await choice.choose("second")).toBe(true);
     expect(await choice.choose("second")).toBe(false);
     expect(kept.value).toBe("second");
     expect((await choice.current()).id).toBe("second-voice");
-    const next = narratorChoice([first.option, second.option], ENV, store);
+    const next = narratorChoice([first.option, second.option], ENV, store, NO_TIMER);
     const panel = watch(next);
     expect((await next.current()).id).toBe("second-voice");
     await settle();
@@ -109,7 +112,7 @@ describe("the narrator setting", () => {
   test("a kept choice that does not run here gives the default; a narrator that does not run cannot be chosen", async () => {
     const off = option("off", false);
     const on = option("on", true);
-    const choice = narratorChoice([off.option, on.option], ENV, memory("off").store);
+    const choice = narratorChoice([off.option, on.option], ENV, memory("off").store, NO_TIMER);
     expect((await choice.current()).id).toBe("on-voice");
     expect(await choice.choose("off")).toBe(false);
   });
@@ -117,19 +120,19 @@ describe("the narrator setting", () => {
   test("each narrator shows its step, then Ready. after its first speech; the build sees the steps of the chosen one", async () => {
     const first = option("first", true);
     const second = option("second", true);
-    const choice = narratorChoice([first.option, second.option], ENV, memory().store);
+    const choice = narratorChoice([first.option, second.option], ENV, memory().store, NO_TIMER);
     const panel = watch(choice);
     const steps: string[] = [];
     choice.onStatus((step) => steps.push(step));
     const narrator = await choice.current();
-    first.status("Loading (50%)…");
+    first.status("downloading the narrator, 12 of 29 MB");
     await settle();
-    expect(panel().rows[0]?.state).toBe("Loading (50%)…");
+    expect(panel().rows[0]?.state).toBe("Downloading the narrator, 12 of 29 MB…");
     first.status("");
     await narrator.speak("Hello.", 1);
     await settle();
     expect(panel().rows[0]?.state).toBe("Ready.");
-    expect(steps).toEqual(["Loading (50%)…", ""]);
+    expect(steps).toEqual(["downloading the narrator, 12 of 29 MB", ""]);
     // The same narrator again: made one time.
     await choice.current();
     expect(first.counts.made).toBe(1);
@@ -137,7 +140,7 @@ describe("the narrator setting", () => {
 
   test("with no narrator that runs here, the speech fails with what each one needs", async () => {
     const off = option("off", false);
-    const choice = narratorChoice([off.option], ENV, memory().store);
+    const choice = narratorChoice([off.option], ENV, memory().store, NO_TIMER);
     const panel = watch(choice);
     const narrator = await choice.current();
     await expect(narrator.speak("Hello.", 1)).rejects.toThrow("No narrator runs here: The off needs a thing.");

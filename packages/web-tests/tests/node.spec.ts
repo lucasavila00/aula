@@ -103,6 +103,47 @@ test("the narrator setting: the server's narrator by default, and the page keeps
   await other.close();
 });
 
+test("the status line names the narrator's start, then each cue", async ({ browser }) => {
+  // A page of its own, with a slow fake of the narration API: each answer waits until the test
+  // releases it. So the server narrates nothing.
+  const other = await browser.newPage();
+  const held: (() => void)[] = [];
+  const asked: string[] = [];
+  await other.route("**/speak", async (route) => {
+    const { text }: { text: string } = route.request().postDataJSON();
+    asked.push(text);
+    await new Promise<void>((resolve) => held.push(resolve));
+    const words = [...text.matchAll(/\S+/g)].map((m, i) => ({
+      text: m[0],
+      char: m.index,
+      start: i * 0.3,
+      end: i * 0.3 + 0.25,
+    }));
+    const samples = Buffer.from(new Float32Array(Math.round(24_000 * 0.3 * Math.max(1, words.length))).buffer);
+    await route.fulfill({ json: { sample_rate: 24_000, samples: samples.toString("base64"), words } });
+  });
+  await other.goto("/");
+  await other.locator("nav ul button", { hasText: title }).first().click();
+  const status = other.locator(".statusbar");
+  // The page times every cue with POST /time first (the real server). Then, until the first
+  // answer of POST /speak, the narrator starts.
+  await expect(status).toHaveText(/^Narrating chapter 1 of \d+: starting the narrator on this computer$/, {
+    timeout: 3 * 60_000,
+  });
+  await expect.poll(() => held.length).toBe(1);
+  held.shift()?.();
+  // Then the line names the cue: the title card has one cue, chapter 2 has more.
+  await expect(status).toHaveText(/^Narrating chapter 2 of \d+: cue 1 of \d+$/);
+  await expect.poll(() => held.length).toBe(1);
+  held.shift()?.();
+  await expect(status).toHaveText(/^Narrating chapter 2 of \d+: cue 2 of \d+$/);
+  await expect.poll(() => held.length).toBe(1);
+  expect(asked.length).toBe(3);
+  // The third answer never comes: the page closes first.
+  await other.unrouteAll({ behavior: "ignoreErrors" });
+  await other.close();
+});
+
 test("the narration API speaks a text with word times", async ({ request }) => {
   const answer = await request.post("/speak", { data: { text: "A bank in two columns.", speed: 1 } });
   expect(answer.status()).toBe(200);

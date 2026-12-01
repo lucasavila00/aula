@@ -17,6 +17,7 @@ import { renderChapter, type ProjectDefinition } from "@beff/aula";
 import { chapterNames } from "@beff/aula/run";
 import { narrationScript, type Narration, type NarrationWait } from "@beff/aula/text";
 import { zipBytes } from "@beff/aula-bundle/zip";
+import { scriptAudio, wav } from "@beff/aula-narration";
 import {
   chapterIndexes,
   checkProject,
@@ -24,7 +25,6 @@ import {
   clipPlan,
   clock,
   type Diagnostic,
-  exportAudio,
   exportCheck,
   isError,
   movesMarkdown,
@@ -48,7 +48,7 @@ import type {
   RenderCapability,
   SpawnCapability,
 } from "./capabilities.ts";
-import { assemble, ffmpeg, VIDEO, wav } from "./media.ts";
+import { assemble, ffmpeg, VIDEO } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import { printDiagnostics } from "./problems.ts";
 import { projectFiles } from "./project-zip.ts";
@@ -286,10 +286,12 @@ export async function exportVideo(
       return false;
     }
     // The audio, with the waits of the narration of each chapter.
-    const samples = exportAudio(narrated.map((c, index) => ({ samples: c.samples, waits: drawn[index]?.waits ?? [] })));
-    const rate = narrated.find((c) => c.narration.sampleRate > 0)?.narration.sampleRate ?? 0;
-    await capabilities.fs.writeFile(audio, wav(samples, rate));
-    capabilities.log.out(`Narrated ${(samples.length / rate / 60).toFixed(1)} minutes`);
+    const { samples, sampleRate } = scriptAudio(
+      narrated,
+      drawn.map((d) => d.waits),
+    );
+    await capabilities.fs.writeFile(audio, wav(samples, sampleRate));
+    capabilities.log.out(`Narrated ${(samples.length / sampleRate / 60).toFixed(1)} minutes`);
     const plan = clipPlan(
       drawn.map((d) => d.narration),
       VIDEO.fps,
