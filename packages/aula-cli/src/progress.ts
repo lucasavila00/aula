@@ -1,4 +1,4 @@
-// Rounding and the progress counts of a command.
+// Rounding and the numbers that commands print.
 
 /** Rounds half to even, as Rust's `round_ties_even`. */
 export function roundEven(x: number): number {
@@ -8,23 +8,3 @@ export function roundEven(x: number): number {
 
 /** `n` with at least two digits. */
 export const two = (n: number): string => String(n).padStart(2, "0");
-
-/** Progress through `total` items: `[<done>/<total>] <text>`. */
-export class Progress {
-  readonly total: number;
-  done = 0;
-
-  constructor(total: number) {
-    this.total = total;
-  }
-
-  /** Records one more item done. */
-  advance(): void {
-    this.done += 1;
-  }
-
-  /** `[<done>/<total>] <text>`. */
-  line(text: string): string {
-    return `[${String(this.done)}/${String(this.total)}] ${text}`;
-  }
-}
