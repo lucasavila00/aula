@@ -26,7 +26,7 @@ aula gives each word of a `say` a start time. The engine starts the move of each
 
 On the 94 cues of the real videos, the length of a cue on the predicted clock differs from the real audio by median 0.08 seconds, maximum 0.30 seconds. The start of a word differs by median 0.04 seconds, maximum 0.35 seconds. The difference comes from the silence that the audio cuts at the edges of a cue. So a move very near a limit of `check` can change when the audio plays.
 
-`aula web` uses the predicted clock for a chapter until its audio is ready. The Pages build has no predictor: until a chapter is narrated, it uses an estimate of approximately 17 characters a second, only for the length of the timeline.
+With the narrator of the `aula web` server, the page uses the predicted clock for a chapter until its audio is ready. A narrator that runs in the browser (Kokoro on WebGPU, tiny-voca) has no predictor: until a chapter is narrated, the page uses an estimate of approximately 17 characters a second, only for the length of the timeline. Each narrator gives its own clock (`Narrator.time`).
 
 ## Math
 
