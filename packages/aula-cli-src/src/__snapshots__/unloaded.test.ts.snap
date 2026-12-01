@@ -1,23 +1,17 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`check of a chapter by name: the chapter that does not load is an error finding, and the named chapter is checked 1`] = `
+exports[`check of a chapter by name: it prints the findings of that chapter, and only the counts of the chapter that does not load 1`] = `
 {
-  "ok": false,
+  "ok": true,
   "out": [
-    "error: m.Nothing is not a function
- --> packages/aula-cli-src/src/fixtures/unloaded/broken.ts:8:11
-  |
-8 |     throw new TypeError("m.Nothing is not a function");
-  |           ^
-  = hint: run tsc: it finds wrong names before aula runs
-",
     "warning: the good chapter ran
   --> packages/aula-cli-src/src/fixtures/unloaded/good.ts:11:9
    |
 11 |       s.warn("the good chapter ran");
    |         ^
 ",
-    "unloaded: 1 errors, 1 warnings, 0 open moves, narration 0.1 min",
+    "other chapters: 1 errors, 0 warnings",
+    "unloaded: 0 errors, 1 warnings, 0 open moves, narration 0.1 min",
   ],
 }
 `;
