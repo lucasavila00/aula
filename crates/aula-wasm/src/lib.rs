@@ -775,20 +775,11 @@ impl Guest for Component {
     ) -> Vec<bindings::exports::aula::engine::engine::ScriptCue> {
         text::narration_script(title, texts)
     }
-    fn storyboard_view(
-        header: String,
-        texts: Vec<bindings::aula::engine::types::ChapterText>,
-    ) -> String {
-        text::storyboard_view(header, texts)
-    }
     fn check(
         texts: Vec<bindings::aula::engine::types::ChapterText>,
         narration: String,
     ) -> Result<Vec<Diagnostic>, Diagnostic> {
         text::check(texts, narration)
-    }
-    fn narration_length(seconds: f64) -> String {
-        aula_project::storyboard::narration_length(seconds)
     }
     fn timeline(
         narration: String,

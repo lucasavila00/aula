@@ -485,9 +485,7 @@ interface engine {
   record script-cue { text: string, kind: cue-kind, place: option<string>, lead-in: f64, pause: f64 }
   /// The narration script: the title, then each chapter's heading and paragraphs.
   narration-script: func(title: string, texts: list<chapter-text>) -> list<script-cue>;
-  storyboard-view: func(header: string, texts: list<chapter-text>) -> string;
   check: func(texts: list<chapter-text>, narration-json: string) -> result<list<diagnostic>, diagnostic>;
-  narration-length: func(seconds: f64) -> string;
   timeline: func(narration-json: string, index: u32, text: chapter-text) -> result<list<string>, diagnostic>;
   /// The narration estimated from the script (JSON text, `"estimated": true`).
   estimate-narration: func(title: string, texts: list<chapter-text>) -> string;
