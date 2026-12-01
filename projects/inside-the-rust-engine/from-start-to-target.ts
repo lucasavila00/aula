@@ -150,7 +150,17 @@ export default defineChapter({
           // The target empties to its transparent start state, then fades in as the bar fills.
           s.play(m.FadeOut(target.group), { runTime: 0.4 });
           full = fill(bar.outline, 0, 1);
-          s.play(m.GrowFromEdge(full, m.LEFT, { rateFunc: m.linear }), m.FadeIn(target.group), { runTime: 2.0 });
+          // The fill grows in width only, at the full height of the bar, from its left edge.
+          const width = full.width;
+          full.stretchToFitWidth(width * 0.001, { aboutEdge: m.LEFT });
+          s.add(full);
+          s.play(
+            m.UpdateFromAlphaFunc(full, (f, a) => f.stretchToFitWidth(width * Math.max(a, 0.001), { aboutEdge: m.LEFT }), {
+              rateFunc: m.linear,
+            }),
+            m.FadeIn(target.group),
+            { runTime: 2.0 },
+          );
         },
       ),
 
