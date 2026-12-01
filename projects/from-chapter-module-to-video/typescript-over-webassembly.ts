@@ -109,11 +109,11 @@ export default defineChapter({
         },
       ),
 
-      paragraph`each m call is a thin wrapper that fills in Manim's defaults and makes one engine call, which returns a handle.`(
+      paragraph`each m call is a thin wrapper that fills in Manim's defaults and calls the engine, which returns a handle.`(
         { sources: [GEOMETRY_TS, "docs/agents/api.md"] },
       ),
       say`The TypeScript layer gives the engine Manim's names and defaults.`,
-      show`a short code panel appears in the TypeScript box: the m.Circle function and the one engine call inside it`(
+      show`a short code panel appears in the TypeScript box: the m.Circle function and the engine.circle call inside it`(
         (s) => {
           panel = code(CIRCLE, 18);
           if (panel.width > tsRight - tsLeft - 0.4) panel.scaleToFitWidth(tsRight - tsLeft - 0.4);
@@ -121,8 +121,8 @@ export default defineChapter({
           s.play(m.FadeOut(link), m.FadeIn(panel), { runTime: 1 });
         },
       ),
-      say`So m dot Circle fills in the radius, and makes one engine call.`,
-      show`an arrow crosses the wall from the engine call line into the engine box, and a circle appears inside the engine box`(
+      say`So m dot Circle fills in the radius, and calls the engine to make the circle.`,
+      show`an arrow crosses the wall from the engine.circle line into the engine box, and a circle appears inside the engine box`(
         (s) => {
           const line = panel.codeLines.submobjects[5] ?? panel;
           const y = line.getCenter()[1];
