@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 
 import { EXAMPLES } from "../examples.ts";
+import { idleNarrators } from "../idle-narrator.ts";
 
 // The GitHub Pages build, served as static files. The page lists the real videos of projects/,
 // project zips that the build makes with `aula bundle`, and opens one as any zip: it narrates and
@@ -480,23 +481,8 @@ test("an error thrown in a build step stops the app with the error screen and it
   // it narrates a cue. So the narrator speaks no cue. The narrator starts when the page opens:
   // here its worker is a fake that does nothing, so that CI downloads no model.
   const other = await browser.newPage();
+  await other.addInitScript(idleNarrators);
   await other.addInitScript(() => {
-    class IdleNarrator extends EventTarget {
-      postMessage(): void {
-        // The test asks for no speech.
-      }
-      terminate(): void {
-        // Nothing to stop.
-      }
-    }
-    Object.defineProperty(window, "Worker", {
-      value: new Proxy(Worker, {
-        construct: (real, args: [URL | string, WorkerOptions?]) =>
-          /\/assets\/(?:tiny-voca-)?worker-[^/]*\.js$/.test(String(args[0]))
-            ? new IdleNarrator()
-            : Reflect.construct(real, args),
-      }),
-    });
     Object.defineProperty(crypto.subtle, "digest", {
       value: () => {
         throw new Error("the store failed in a test");
