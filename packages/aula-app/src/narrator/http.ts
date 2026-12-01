@@ -1,7 +1,5 @@
-// The narrator as a narration server at a URL: its `POST <url>/speak` API (a `SpeakRequest`
-// in, a `SpeakAnswer` out: see @beff/aula-cli's src/web/types.ts). `aula web` is such a
-// server (Kokoro, on MLX on Apple Silicon); it allows any origin, so the Pages build can use a
-// local one.
+// The narrator of `aula web`: the `POST /speak` API of the server that serves the page (a
+// `SpeakRequest` in, a `SpeakAnswer` out: see @beff/aula-cli's src/web/types.ts).
 
 import type { SpeakRequest } from "@beff/aula-cli/src/web/types.ts";
 import type { NarratorLike } from "../capabilities.ts";
@@ -20,19 +18,17 @@ function floats(base64: string): Float32Array {
   return Float32Array.from({ length: bytes.length >> 2 }, (_, i) => view.getFloat32(i * 4, true));
 }
 
-/** The narrator of the Kokoro server at `url`. */
-export function httpNarrator(fetch: PostJson, url: string): NarratorLike {
-  const base = url.replace(/\/+$/, "");
+/** The narrator of the page's server. */
+export function httpNarrator(fetch: PostJson): NarratorLike {
   return {
     status: () => "",
     speak: async (text, speed) => {
-      const response = await fetch(`${base}/speak`, {
+      const response = await fetch("/speak", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text, speed } satisfies SpeakRequest),
       });
-      if (!response.ok)
-        throw new Error(`the narrator at ${base}: HTTP ${String(response.status)} ${await response.text()}`);
+      if (!response.ok) throw new Error(`the narrator: HTTP ${String(response.status)} ${await response.text()}`);
       const answer = Parsers.SpeakAnswer.parse(await response.json());
       return { samples: floats(answer.samples), sampleRate: answer.sample_rate, words: answer.words };
     },

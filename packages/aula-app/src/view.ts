@@ -1,4 +1,4 @@
-// The page: the list of videos, the player's controls and pictures (lottie-web's light SVG
+// The page: the list of videos (each one time, the chosen one highlighted), the player's controls and pictures (lottie-web's light SVG
 // build), the chapters, the status line and errors. index.html holds the markup.
 
 import lottie, { type AnimationItem } from "lottie-web/build/player/lottie_light";
@@ -31,6 +31,8 @@ export class Page implements View {
   /** Each loaded chapter's picture, by index. */
   private pictures = new Map<number, { element: HTMLElement; animation: AnimationItem }>();
   private shown: number | null = null;
+  /** The slug of the video chosen last: it stays highlighted when the list changes. */
+  private selected: string | null = null;
   /** True while the viewer drags the seek bar. */
   dragging = false;
   /** Called on a chapter click with its start. */
@@ -163,10 +165,12 @@ export class Page implements View {
       const button = this.document.createElement("button");
       button.dataset["slug"] = video.slug;
       button.textContent = video.title;
+      button.classList.toggle("on", video.slug === this.selected);
       return button;
     });
     for (const button of buttons) {
       button.addEventListener("click", () => {
+        this.selected = button.dataset["slug"] ?? null;
         for (const other of buttons) other.classList.toggle("on", other === button);
         this.playButton.disabled = false;
         this.seekBar.disabled = false;

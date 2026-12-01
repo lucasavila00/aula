@@ -7,7 +7,7 @@ const pages = 8766;
 // - "node": packages/aula-web-node, served by `aula web` from the examples workspace (examples/), which
 //   also narrates (POST /speak, Kokoro on the CPU in CI).
 // - "pages": packages/aula-web-pages, the GitHub Pages build, served as static files. CI has no WebGPU, so its tests
-//   choose a narration server in the settings and answer it with a fake narrator.
+//   put a fake narrator in place of the narrator's worker.
 export default defineConfig({
   testDir: "tests",
   // One build from scratch: Kokoro narration takes a while.
