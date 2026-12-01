@@ -194,9 +194,10 @@ function first(move: (s: m.Scene) => void): string | undefined {
   return checkChapter(project, 1).diagnostics[0]?.message;
 }
 
+/** A dot that runs on the real clock: its updater takes dt. */
+const runner = () => m.Dot().addUpdater((d, dt) => d.shift([dt, 0]));
+
 test("a move does not read an object on the real clock after its first part", () => {
-  // A dot that runs on the real clock: its updater takes dt.
-  const runner = () => m.Dot().addUpdater((d, dt) => d.shift([dt, 0]));
   // Before the first part, the move reads it: the move starts now on both clocks.
   expect(
     first((s) => {

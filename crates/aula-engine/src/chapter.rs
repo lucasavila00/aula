@@ -1099,8 +1099,10 @@ impl Chapter {
             Pass::Order => {
                 let before = self.stage.mobjects.clone();
                 self.settle(anims);
-                // The updaters see the end of the play once.
-                self.stage.update(0.0);
+                // The updaters see the end of the play once. In a move, the updaters on the
+                // real clock do not run: they run after the move, as in the render pass.
+                let clock = self.moving.as_ref().map(|_| Clock::Move);
+                self.stage.update_clock(0.0, clock);
                 self.update_self(0.0);
                 self.after_play(before);
                 return;
