@@ -11,6 +11,9 @@ importers:
       '@beff/aula-cli':
         specifier: workspace:*
         version: link:packages/aula-cli
+      '@beff/aula-method':
+        specifier: workspace:*
+        version: link:packages/aula-method
       '@beff/cli':
         specifier: ^1.0.1
         version: 1.0.1
@@ -34,7 +37,7 @@ importers:
         version: 0.28.2
       example-kit:
         specifier: workspace:*
-        version: link:projects/kit
+        version: link:kit
       knip:
         specifier: ^6.49.0
         version: 6.49.0
@@ -53,6 +56,24 @@ importers:
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
+
+  examples:
+    dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../packages/aula
+      '@beff/aula-method':
+        specifier: workspace:*
+        version: link:../packages/aula-method
+      example-kit:
+        specifier: workspace:*
+        version: link:../kit
+
+  kit:
+    dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../packages/aula
 
   packages/aula:
     dependencies:
@@ -164,10 +185,16 @@ importers:
 
   packages/aula-web-pages:
     dependencies:
+      '@beff/client':
+        specifier: ^1.0.1
+        version: 1.0.1
       aula-app:
         specifier: workspace:*
         version: link:../aula-app
     devDependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../aula
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -190,13 +217,7 @@ importers:
         version: link:../packages/aula-method
       example-kit:
         specifier: workspace:*
-        version: link:kit
-
-  projects/kit:
-    dependencies:
-      '@beff/aula':
-        specifier: workspace:*
-        version: link:../../packages/aula
+        version: link:../kit
 
 packages:
 
