@@ -7,7 +7,7 @@ import type { spawn } from "node:child_process";
 import type { existsSync } from "node:fs";
 import type * as fsPromises from "node:fs/promises";
 
-import type { Speech } from "@beff/aula-narration";
+import type { Narrator } from "@beff/aula-narration";
 
 /** The file operations the tools use: a subset of `node:fs/promises`, and `existsSync`, which
  * never throws. */
@@ -60,12 +60,9 @@ export interface RenderLike {
 }
 export type RenderCapability = Capability<"render", RenderLike>;
 
-/** Kokoro v1.0 with the `bf_emma` voice (src/kokoro.ts): speaks `text` at `speed` (1 is
- * normal), loading the model on the first text. */
-export interface KokoroLike {
-  speak(text: string, speed: number): Promise<Speech>;
-}
-export type KokoroCapability = Capability<"kokoro", KokoroLike>;
+/** The narrator (src/kokoro.ts): Kokoro v1.0 with the `bf_emma` voice, on the backend that the
+ * entry picks. */
+export type NarratorCapability = Capability<"narrator", Narrator>;
 
 /** Output lines: `out` and `write` to stdout, `err` to stderr. */
 interface LogLike {

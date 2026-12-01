@@ -24,25 +24,6 @@ export interface ParagraphNotes {
   mechanism: string;
 }
 
-/** Storyboard words that describe a slide or a symbolic prop, not a picture. */
-const SLIDE_WORDS = [
-  "bullet",
-  "caption",
-  "text appears",
-  "text reads",
-  "list of",
-  "pill",
-  "card with",
-  "title card",
-  "quote",
-  "question mark",
-  "stamp",
-  "knob",
-  "gauge",
-  "lever",
-  "glows",
-  "highlight",
-];
 /** The most words of one text on screen. */
 const MAX_TEXT_WORDS = 3;
 /** Consecutive narration words that make a text on screen an echo. */
@@ -141,12 +122,6 @@ export function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: Pa
         'dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith\'s view", next to it',
         dashed.place,
       );
-  }
-  for (const move of p.moves) {
-    const note = move.note.toLowerCase();
-    for (const word of SLIDE_WORDS) {
-      if (note.includes(word)) add(`slide pattern (${quote(word)}): show it, don't write it`, move.place);
-    }
   }
   const last = chapter.number === chapter.count && p.index === chapter.paragraphs.length - 1;
   if (last && !(notes.sources.length === 1 && notes.sources[0] === "recap"))

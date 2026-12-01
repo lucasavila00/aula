@@ -34,7 +34,7 @@ The storyboard is the `metaphor` of each chapter, the `storyboard` header of the
 
 1. **One metaphor for each chapter.** Choose a concrete picture: a reservoir, a stack of blocks, a pipe, a time line, a fence, a grid of tiles. Keep it while the idea develops, so that each sentence changes something that the viewer already understands. Use a new picture only for a new idea. [core: each chapter has a metaphor]
 2. **One move for each change.** A note says what changes on screen: which object, and how. When a note adds an object, it says where the object comes from (Storyboards 6). A move is a change of state. To keep the picture still while a `say` is spoken, write no `show` under it. Write ``show`note` `` with no function until the text review passes.
-3. **A note is a picture, not a slide.** No captions, bullets, cards, quote boxes or text that appears. [check: slide words in a note]
+3. **A note is a picture, not a slide.** No captions, bullets, cards, quote boxes or text that appears.
 4. **The sound-off test.** For each paragraph, ask: "With the sound off, what does a viewer understand from this picture?" If the answer is "they read the words", the paragraph fails. If the answer is "they see the square grow and its four tiles fill it", it passes.
 5. **One symbol, one meaning. One word, one object.** The `storyboard` header defines the recurring objects, symbols and colours one time. A recurring device (a dashed outline, a cap line, a thread) has the same meaning each time, and other things look different. Do not use one narration word for two objects. Each colour keeps one meaning in the full video. [project: its colour meanings]
 6. **New objects grow from objects that are on screen.** When a chapter needs a new view (a time axis, a ladder), derive it visibly from the recurring object. For example, lift one block out of the stack onto the time axis.
@@ -59,7 +59,7 @@ The storyboard is the `metaphor` of each chapter, the `storyboard` header of the
     - a list of reasons as stacked labels with arrows into a title. Show each cause as it acts on the object;
     - motion that shows no change of state: flashes, circles around an object, decorative indications;
     - quote boxes, crossed-out claims, question marks as content;
-    - a prop that has meaning only with the narration: knobs, gauges, levers, stamps, glowing highlights. [check: these words in a note]
+    - a prop that has meaning only with the narration: knobs, gauges, levers, stamps, glowing highlights.
 13. **Nothing hides from the checks.** Draw each text that a viewer can read as a text object (`m.Text`, `m.Tex`, `m.MathTex`, `m.Code`). Draw each dashed outline with the dashed objects of `m` (`m.DashedVMobject`, `m.DashedLine`). Do not draw them as copies of letter shapes, as rows of short lines, or in a different way that the checks cannot see. When `aula check` gives a finding, correct the picture. Do not change how you draw the object to remove the finding. To explain a rule, do not break it on screen: show a correct case, show the limit of the rule as a diagram, or use a plain shape in the place of the text.
 
 ## Priorities

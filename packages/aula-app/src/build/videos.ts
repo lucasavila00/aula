@@ -268,7 +268,7 @@ export function localVideos(capabilities: BuildCapabilities): {
       build.doing = { what: "Narrating", index };
       build.changed();
       // The cues that the store has: joined and drawn once.
-      const speeches = await storedSpeeches(capabilities.store, cues);
+      const speeches = await storedSpeeches(capabilities.store, capabilities.narrator.id, cues);
       if (speeches.length > 0) {
         const first = drawn(index, cues, speeches);
         if (first._tag === "Left") return first;

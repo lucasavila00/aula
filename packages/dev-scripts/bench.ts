@@ -206,7 +206,7 @@ async function lottieBuild(
   if (script._tag === "Left") throw failure(script.left);
   const read = since(start);
   log.out("\n== Narration of every chapter, as the app narrates it (not timed)");
-  const kokoro = createKokoro(effects, fetch, models, appleSilicon);
+  const kokoro = createKokoro(effects, fetch, models, appleSilicon ? "mlx" : "cpu");
   // Each cue is narrated once: the store keeps nothing.
   const store: SpeechStore = { get: async () => null, put: async () => undefined };
   const metas: Narration[] = [];
@@ -257,7 +257,7 @@ function firstChapter(script: readonly ScriptCue[][]): { name: string; line: num
 /** Narrates `cues` on the CPU, or with MLX, holding the heavy lock: the seconds of the narration
  * and of its audio. The model loads first, outside the timing. */
 async function narrate(cues: ScriptCue[], mlx: boolean): Promise<{ seconds: number; audioSeconds: number }> {
-  const kokoro = createKokoro(effects, fetch, models, mlx);
+  const kokoro = createKokoro(effects, fetch, models, mlx ? "mlx" : "cpu");
   log.out(`\n== Narration of "${cues[0]?.text ?? ""}" (${mlx ? "MLX" : "CPU"})`);
   return heavy(async () => {
     await kokoro.speak("Warm up.", 1);
