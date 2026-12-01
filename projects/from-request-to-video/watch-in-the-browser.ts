@@ -86,6 +86,23 @@ const chapterBlock = (center: m.Point, width: number, built: boolean): m.Mobject
 /** The same block, at the place and size of `block`, grey or green. */
 const restyled = (block: m.Mobject, built: boolean): m.Mobject => chapterBlock(block.getCenter(), block.width, built);
 
+/** The paragraphs of each chapter: green fills a block in this many steps (schematic). */
+const STEPS = 3;
+const STEP_GAP = 0.04;
+/** The height of a copy in the store, and the rows of the store: first copies, new copies. */
+const COPY_H = 0.24;
+const COPY_ROW = 0.14;
+const NEW_ROW = -0.16;
+
+/** One step of a block: the part of the play bar of one paragraph, green when it is narrated and
+ * built, grey before. */
+const stepRect = (center: m.Point, width: number, built: boolean, height = BLOCK_H - 0.06): m.Mobject =>
+  m
+    .Rectangle({ width, height })
+    .setStroke(built ? AUDIO : GREY, { width: built ? 1.5 : 1.5 })
+    .setFill(built ? AUDIO : FAINT, { opacity: built ? 0.7 : 1 })
+    .moveTo(center);
+
 /** The white playhead at `x` on a play bar at height `y`. */
 const playhead = (x: number, y: number): m.Mobject => m.Line([x, y - 0.32], [x, y + 0.32]).setStroke(INK, { width: 4 });
 
@@ -180,10 +197,23 @@ export default defineChapter({
     const blockX = (i: number): number => win.blocks[i]?.getCenter()[0] ?? 0;
     const blockLeft = (i: number): number => blockX(i) - win.blockW / 2 + 0.06;
     const head = playhead(blockLeft(0), win.barY);
-    const turn = (i: number, built: boolean, runTime = 0.6): m.Animation[] => {
-      const b = win.blocks[i];
-      return b === undefined ? [] : [m.Transform(b, restyled(b, built), { runTime })];
-    };
+    const stepW = (win.blockW - 0.08 - STEP_GAP * (STEPS - 1)) / STEPS;
+    /** The left edge of step `j` of block `i`, and its centre. */
+    const stepLeft = (i: number, j: number): number => blockX(i) - win.blockW / 2 + 0.04 + j * (stepW + STEP_GAP);
+    const stepX = (i: number, j: number): number => stepLeft(i, j) + stepW / 2;
+    /** The green steps of the first four blocks, built and shown one at a time. */
+    const steps = [0, 1, 2, 3].map((i) =>
+      Array.from({ length: STEPS }, (_, j) => stepRect([stepX(i, j), win.barY], stepW, true)),
+    );
+    const step = (i: number, j: number): m.Mobject => steps[i]?.[j] ?? head;
+    /** Green fills step `j` of block `i`, from the left. */
+    const fill = (i: number, j: number, runTime = 0.5): m.Animation =>
+      m.GrowFromEdge(step(i, j), m.LEFT, { runTime, rateFunc: m.linear });
+    /** The playhead runs to `x` at the playback speed. */
+    const runTo = (x: number, speed = 0.45): m.Animation =>
+      head
+        .animate({ rateFunc: m.linear, runTime: Math.max(0.3, (x - head.getCenter()[0]) / speed) })
+        .shift([x - head.getCenter()[0], 0]);
 
     // Paragraph 2: the store box and one copy for each green block.
     const store = m
@@ -192,7 +222,11 @@ export default defineChapter({
       .setFill(FAINT, { opacity: 1 })
       .moveTo([WIN_C[0], STORE_Y]);
     const storeName = label("store", INK, 20).nextTo(store, m.LEFT, { buff: 0.2 });
-    const copies = [0, 1, 2, 3].map((i) => chapterBlock([blockX(i), STORE_Y], win.blockW * 0.7, true));
+    /** One copy in the store for each green step, under its step. */
+    const copies = steps.map((row, i) =>
+      row.map((_, j) => stepRect([stepX(i, j), STORE_Y + COPY_ROW], stepW * 0.8, true, COPY_H)),
+    );
+    const allCopies: m.Mobject[] = copies.flat();
 
     // Paragraph 3: the project folder, its pages and kit, the zip box, the page on GitHub Pages.
     const projectFolder = folder(FOLDER_C);
@@ -259,20 +293,24 @@ export default defineChapter({
       show`a playhead starts on the bar; green fills the first block in short steps, one paragraph at a time, just ahead of the playhead`(
         (s) => {
           s.play(m.FadeIn(head), { runTime: 0.4 });
-          s.play(...turn(0, true));
-          const run = blockX(1) - blockLeft(0);
-          s.play(head.animate({ rateFunc: m.linear }).shift([run, 0]), m.Succession(m.Wait(0.3), ...turn(1, true)), {
-            runTime: 2.8,
-          });
+          s.play(fill(0, 0));
+          s.play(m.Succession(fill(0, 1), m.Wait(1.2), fill(0, 2), m.Wait(1.2), fill(1, 0)), runTo(stepX(0, 2), 0.16));
         },
       ),
       say`Playback starts after a few seconds. Where the narration stops, it waits, like a video that buffers.`,
-      show`the playhead catches up with the green edge in the second block and waits there until the next green step fills`,
+      show`the playhead catches up with the green edge in the second block and waits there until the next green step fills`(
+        (s) => {
+          s.play(runTo(stepLeft(1, 1) - STEP_GAP / 2));
+          s.play(m.Wait(1.4));
+          s.play(fill(1, 1, 0.6));
+          s.play(m.Succession(m.Wait(0.3), fill(1, 2)), runTo(stepX(1, 1)));
+        },
+      ),
       say`Jump ahead, and that chapter is the next one to narrate.`,
       show`the playhead jumps to the fourth block, which fills green before the third`((s) => {
         s.play(head.animate.moveTo([blockLeft(3), win.barY]), { runTime: 0.5 });
-        s.play(...turn(3, true));
-        s.play(...turn(2, true));
+        s.play(m.Succession(fill(3, 0, 0.35), fill(3, 1, 0.35), fill(3, 2, 0.35)));
+        s.play(m.Succession(fill(2, 0, 0.35), fill(2, 1, 0.35), fill(2, 2, 0.35)));
       }),
 
       paragraph`the browser keeps the speech of each narrated paragraph under its spoken text, so going back narrates nothing and an edit narrates only the changed paragraph.`(
@@ -289,45 +327,39 @@ export default defineChapter({
       show`each green step of the blocks drops a copy into a grey store box under the window`((s) => {
         s.play(m.FadeIn(store), m.FadeIn(storeName), { runTime: 0.6 });
         s.play(
-          m.LaggedStart(
-            ...copies.map((c, i) => {
-              const b = win.blocks[i];
-              return b === undefined ? m.FadeIn(c) : m.TransformFromCopy(b, c);
-            }),
-            { lagRatio: 0.35 },
-          ),
-          { runTime: 2.2 },
+          m.LaggedStart(...copies.flatMap((row, i) => row.map((c, j) => m.TransformFromCopy(step(i, j), c))), {
+            lagRatio: 0.2,
+          }),
+          { runTime: 2.6 },
         );
       }),
       say`So scroll back, and the narration is already there.`,
       show`the playhead jumps back to the first block, and its copies come up from the store box with no new narration`(
         (s) => {
-          const first = win.blocks[0];
-          const kept = copies[0];
-          if (first === undefined || kept === undefined) return;
+          const kept = copies[0] ?? [];
           s.play(head.animate.moveTo([blockLeft(0), win.barY]), { runTime: 0.4 });
-          const riser = kept.copy();
-          s.add(riser);
-          s.play(riser.animate.shift([0, 0.3]), { runTime: 0.4 });
-          s.play(m.Transform(riser, restyled(first, true)), { runTime: 1.0 });
-          s.remove(riser);
-          s.play(m.Indicate(first, { color: AUDIO, scaleFactor: 1.15 }), { runTime: 0.5 });
-          s.play(head.animate({ rateFunc: m.linear }).shift([0.4, 0]), { runTime: 0.5 });
+          const risers = kept.map((c) => c.copy());
+          s.add(...risers);
+          s.play(
+            m.LaggedStart(...risers.map((r, j) => m.Transform(r, stepRect([stepX(0, j), win.barY], stepW, true))), {
+              lagRatio: 0.25,
+            }),
+            { runTime: 1.3 },
+          );
+          s.remove(...risers);
+          s.play(runTo(stepX(0, 0)));
         },
       ),
       say`Save an edit, and the page builds again and keeps your place. Only a paragraph whose words changed is narrated again.`,
       show`one step of the third block turns grey and then green again, and a new copy drops into the store beside the old copy, which stays; the playhead and the other steps stay where they are`(
         (s) => {
-          const third = win.blocks[2];
-          const stale = copies[2];
-          const fresh = chapterBlock([blockX(2), STORE_Y], win.blockW * 0.7, true);
-          s.play(...turn(2, false), ...(stale === undefined ? [] : [m.FadeOut(stale, { shift: m.mul(m.DOWN, 0.3) })]), {
-            runTime: 0.7,
-          });
+          const edited = step(2, 1);
+          const fresh = stepRect([stepX(2, 1), STORE_Y + NEW_ROW], stepW * 0.8, true, COPY_H);
+          s.play(m.Transform(edited, stepRect(edited.getCenter(), stepW, false)), { runTime: 0.6 });
           s.play(m.Wait(0.8));
-          s.play(...turn(2, true, 0.8));
-          s.play(third === undefined ? m.FadeIn(fresh) : m.TransformFromCopy(third, fresh), { runTime: 1.0 });
-          copies[2] = fresh;
+          s.play(m.Transform(edited, stepRect(edited.getCenter(), stepW, true)), { runTime: 0.8 });
+          s.play(m.TransformFromCopy(edited, fresh), { runTime: 1.0 });
+          allCopies.push(fresh);
         },
       ),
 
@@ -337,7 +369,7 @@ export default defineChapter({
       say`To share the video, aula bundle packs the files that the project uses, with its kit, into one zip file.`,
       show`the store box leaves; a stack of source pages and a small kit box come from a grey project folder into a small zip box`(
         (s) => {
-          s.play(m.FadeOut(store, storeName, ...copies), { runTime: 0.6 });
+          s.play(m.FadeOut(store, storeName, ...allCopies), { runTime: 0.6 });
           s.play(m.FadeIn(projectFolder), m.FadeIn(folderName), m.FadeIn(zip), m.FadeIn(zipName), { runTime: 0.6 });
           s.play(...[...pages, kitBox].map((x) => m.FadeIn(x, { shift: m.mul(m.UP, 0.3) })), { runTime: 0.5 });
           s.play(
@@ -380,7 +412,7 @@ export default defineChapter({
           s.play(
             m.FadeOut(second.frame, second.chrome, pagesName, zip, webName, ...second.blocks),
             m
-              .VGroup(win.frame, win.chrome, ...win.blocks, head)
+              .VGroup(win.frame, win.chrome, ...win.blocks, ...steps.flat(), head)
               .animate.scale(RECAP_SCALE)
               .moveTo(RECAP_WIN_C),
             { runTime: 1.2 },
@@ -409,8 +441,8 @@ export default defineChapter({
           s.play(m.LaggedStart(...ticks.map((t) => m.FadeIn(t, { shift: m.mul(m.DOWN, 0.3) })), { lagRatio: 0.15 }), {
             runTime: 0.8,
           });
-          const last = win.blocks[3];
-          const end = last === undefined ? head.getCenter()[0] : last.getCenter()[0] + last.width / 2 - 0.04;
+          const last = steps[3]?.[STEPS - 1];
+          const end = last === undefined ? head.getCenter()[0] : last.getCenter()[0] + last.width / 2;
           s.play(
             m.LaggedStart(...moves.map((mv) => m.FadeIn(mv, { shift: m.mul(m.DOWN, 0.5) })), { lagRatio: 0.4 }),
             head.animate({ rateFunc: m.linear }).shift([end - head.getCenter()[0], 0]),
