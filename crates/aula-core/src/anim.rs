@@ -533,9 +533,19 @@ pub fn grow_from_center(mob: &Mob) -> Anim {
     grow_from_point(mob, mob.get_center())
 }
 
-/// Manim `GrowArrow(arrow)`: grows from the arrow's tail.
+/// Manim `GrowArrow(arrow)`: grows from the arrow's tail. As in Manim
+/// (`Arrow.scale(0, scale_tips=True)`), the tip and the shaft's stroke width start at 0
+/// and grow with the arrow, so a short arrow is not a wide dot.
 pub fn grow_arrow(arrow: &Mob) -> Anim {
-    grow_from_point(arrow, arrow.start())
+    let point = arrow.start();
+    let start = move |m: &Mob| {
+        let start = m.copy().scale_about(0.0, point);
+        start.node_mut().style.stroke_width = 0.0;
+        start
+    };
+    let mut m = Morph::new(arrow, Box::new(start), Box::new(Mob::copy));
+    m.introducer = true;
+    Anim::new(Box::new(m))
 }
 
 /// Manim `Indicate(m, scale_factor, color)`: scales by `scale_factor` and takes `color`,
@@ -993,6 +1003,7 @@ fn matching(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::geometry::Vec2Ext;
     use crate::shapes::rectangle;
 
     fn play(mut a: Anim, stage: &mut Stage, frames: usize) {
@@ -1006,6 +1017,23 @@ mod tests {
             a.0.interpolate((k + 1) as f64 / frames as f64, stage);
         }
         a.0.finish(stage);
+    }
+
+    // Early in the growth the shaft is short: its stroke is thinner than its length, as
+    // in Manim, not a full-width dot.
+    #[test]
+    fn grow_arrow_grows_the_stroke_width_with_the_length() {
+        let mut stage = Stage::default();
+        let a = crate::shapes::arrow([-3.0, 0.0], [3.0, 0.0], crate::shapes::ArrowOpts::default());
+        let mut anim = grow_arrow(&a).rate(linear);
+        stage.add(&a);
+        anim.0.begin(&mut stage);
+        anim.0.interpolate(0.005, &mut stage);
+        let (length, width) = (a.start().sub(a.end()).norm(), a.stroke_width() * 0.01);
+        assert!(width < length, "a stroke {width} wide on a shaft {length} long");
+        assert!((a.stroke_width() - 0.03).abs() < 1e-9, "{}", a.stroke_width());
+        anim.0.finish(&mut stage);
+        assert_eq!(a.stroke_width(), 6.0);
     }
 
     #[test]
