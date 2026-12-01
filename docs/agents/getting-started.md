@@ -28,7 +28,7 @@ aula runs these tools. It does not install them:
 
 ## Make the workspace
 
-A workspace is a folder that has a `projects` folder. A project is one folder in it, `projects/<name>/`, with `index.ts`. No file lists the projects, and `package.json` has no aula configuration. The CLI finds the nearest folder that has `projects`, from the working directory upward. This repository's root is an example:
+A workspace is a folder that has a `projects` folder. A project is one folder in it, `projects/<name>/`, with `index.ts`. No file lists the projects, and `package.json` has no aula configuration. The CLI finds the nearest folder that has `projects`, from the working directory upward. The folder [`examples`](../../examples) of this repository is an example:
 
 ```text
 package.json                    the dependencies: aula and the kit
@@ -39,10 +39,9 @@ projects/
   first-video-draft/
     index.ts
     double-the-side.ts
-kit/                            the kit, a package (example-kit)
 ```
 
-Run each command from the workspace as `pnpm aula <command>`. aula keeps no narration on disk. A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
+Run each command from the workspace as `pnpm aula <command>`. In this repository, run the commands of this page in `examples/`. aula keeps no narration on disk. A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
 
 ## Make a first project
 
@@ -147,7 +146,7 @@ pnpm aula render first-video out/first-video.mp4
 
 ## A project skill
 
-A workspace can have its own short skill. It says "follow the aula skill", and adds the paths, what a source is, the extra review items and the gates of the project. Refer to [How a project adds to this skill](../../packages/aula-method/SKILL.md#how-a-project-adds-to-this-skill). The [example project skill](../../projects/skills/example-video/SKILL.md) and the [bank project's guide](../../projects/bank-funding-and-solvency/GUIDE.md) are models.
+A workspace can have its own short skill. It says "follow the aula skill", and adds the paths, what a source is, the extra review items and the gates of the project. Refer to [How a project adds to this skill](../../packages/aula-method/SKILL.md#how-a-project-adds-to-this-skill). The [example project skill](../../examples/skills/example-video/SKILL.md) and the [bank project's guide](../../examples/bank-funding-and-solvency/GUIDE.md) are models.
 
 ## Next steps
 

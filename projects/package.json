@@ -1,8 +1,8 @@
 {
-  "name": "example-videos",
+  "name": "aula-videos",
   "private": true,
   "type": "module",
-  "description": "Example videos for aula: each folder with index.ts is one project. The kit is its own package, in ../kit.",
+  "description": "The real videos of aula: each folder with index.ts is one project. The Pages build ships each of them. The kit is its own package, in ../kit.",
   "scripts": {
     "typecheck": "tsc --noEmit -p ."
   },

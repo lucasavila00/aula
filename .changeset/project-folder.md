@@ -14,7 +14,7 @@ A project is a folder with `index.ts`. This is the one shape: in a workspace, in
 
 Migration, with no compatibility layer:
 
-1. Put each project in `projects/<name>/` of the workspace root, with its project module as `index.ts`. Run `aula` from that root or below it.
+1. Put each project in `projects/<name>/` of the workspace root, with its project module as `index.ts`. Run `aula` from that root or below it. Two sets of projects are two workspaces, each with its own `projects/` folder.
 2. In each `index.ts`, add `import { theme } from "<kit>"` and give `theme` to `defineProject`.
 3. Delete the entry module that listed the projects, and the `aula` field of `package.json`.
 4. Move each file that two projects import into a kit (a package). Move a kit that is in `projects/` out of it.

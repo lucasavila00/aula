@@ -5,7 +5,7 @@ This page is the technical reference. For how the person watches the video, refe
 The web app builds and plays the video of a project in the browser: any project of a workspace, or the one project of a project folder. It has two builds of the same app:
 
 - **`aula web`** serves it for the workspace on your computer, with the workspace's files and a narration server.
-- **The GitHub Pages build** (https://lucasavila00.github.io/aula/) runs fully in the browser. It lists some example videos of this repository. You can open a workspace folder on your computer, and the page builds and plays its projects without a server.
+- **The GitHub Pages build** (https://lucasavila00.github.io/aula/) runs fully in the browser. It lists the real videos of this repository. You can open a workspace folder on your computer, and the page builds and plays its projects without a server.
 
 Both builds open a [project zip](#project-zips), the file that `aula bundle` makes.
 
@@ -24,15 +24,19 @@ The page lists the projects that it finds by folder. In a project folder (it has
 
 One click builds and plays the video in the page:
 
-- The page narrates the video one chapter at a time, with the same script as `aula render`. It keeps each narrated chapter in the browser, so an unchanged chapter is not narrated again.
-- It plays the whole video as one timeline. A seek into a chapter that is not built makes the page build that chapter next.
+- The page narrates the video one cue (a heading or a paragraph) at a time, with the same script as `aula render`. It keeps the speech of each narrated cue in the browser, keyed by its text, its speed, the voice and the model revision. A cue that did not change is not narrated again.
+- After a cue, the page draws the chapter again up to the narrated end. The frames are the same as the frames of the whole chapter. Playback starts after a few seconds of narration, not after a whole chapter.
+- It plays the whole video as one timeline. Where the narration stops, playback waits, like a video that buffers. It starts, and continues after a wait, when 3 seconds are ready after the position, when the rest of the video is ready, or when the build stops.
+- A seek into a chapter that is not built makes the page build that chapter next, from its first cue. The page can change the chapter between two cues.
+- The page draws a chapter after each cue only when playback is near it (less than 30 seconds ahead). Else it draws the chapter once, when all its cues are narrated.
+- When you choose another video, the build of the video before it stops after its current cue.
 - When the build fails, the page shows the diagnostic with the `file:line:col` of the workspace file, as the CLI does.
 
 The page accepts some TypeScript that Node does not run. `aula check` and CI are the authority on what a chapter can contain.
 
 ## Edits
 
-When you save a file, the page builds the workspace again, without a reload, and keeps the playback position. A chapter whose spoken text did not change keeps its narration. When the workspace does not load, the page shows the error until the next change.
+When you save a file, the page builds the workspace again, without a reload, and keeps the playback position. A cue whose spoken text did not change keeps its narration. A chapter is replaced only when its narration or its picture differs. More cues of a chapter are not a change: the player adds them to the chapter that it has. When the workspace does not load, the page shows the error until the next change.
 
 ## Settings
 
@@ -52,13 +56,13 @@ A project zip is the file that [`aula bundle`](./cli.md#bundle) makes: the proje
 
 The page keeps the zip in memory and writes no file. A path in the zip that goes out of its root (`..`) is an error.
 
-The code of a zip runs in the page, as the code of a folder does. It can read what the page keeps in the browser: the settings, the narrated chapters and the folder that you opened last. Open only a zip that you trust. That is why a link waits for a click.
+The code of a zip runs in the page, as the code of a folder does. It can read what the page keeps in the browser: the settings, the narrated cues and the folder that you opened last. Open only a zip that you trust. That is why a link waits for a click.
 
 ## The Pages build
 
 The Pages build is published on each push to `main`.
 
-The page lists some example projects of this repository. The build makes a project zip of each with `aula bundle` (`packages/aula-web-pages/bundle-examples.ts`), and ships the zips in `examples/`. A click on an example opens its zip, as any zip. The page narrates it in the browser, as it narrates any project, and keeps each narrated chapter. The list `EXAMPLES` in `packages/aula-web-pages/src/examples.ts` names the examples, by the slug and the title of each project. To change the examples, change the list.
+The page lists every real video of this repository: each project of `projects/`. The build makes a project zip of each with `aula bundle` (`packages/aula-web-pages/bundle-videos.ts`), and ships the zips and their list, `videos/index.json`, in `videos/`. A new real video in `projects/` is on the page after the next build, with no other change. The examples of `examples/` are not on the page. A click on a video opens its zip, as any zip. The page narrates it in the browser, as it narrates any project, and keeps each narrated cue.
 
 The large **Open your own folder** button opens a workspace folder or a project folder (an unzipped project zip). Then the page lists the projects of that folder. The page remembers the folder.
 

@@ -135,7 +135,7 @@ test("settings: the default narrator is this server", async () => {
 });
 
 // The chapter of the first example's chapter 1, and the kit's palette (a linked workspace package).
-const CHAPTER = new URL("../../../projects/two-columns/a-bank-in-two-columns.ts", import.meta.url);
+const CHAPTER = new URL("../../../examples/projects/two-columns/a-bank-in-two-columns.ts", import.meta.url);
 const PALETTE = new URL("../../../kit/palette.ts", import.meta.url);
 
 /** Replaces `from` with `to` in `file`; returns the old text. */

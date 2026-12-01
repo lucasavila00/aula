@@ -231,7 +231,7 @@ describe("aula CLI", () => {
     async () => {
       // As `aula timeline first-video | head -0`: the reader closes stdout before the first line.
       const child = spawn("node", [fileURLToPath(new URL("cli.ts", import.meta.url)), "timeline", "first-video"], {
-        cwd: fileURLToPath(new URL("../../..", import.meta.url)),
+        cwd: fileURLToPath(new URL("../../../examples", import.meta.url)),
         stdio: ["ignore", "pipe", "pipe"],
       });
       child.stdout.destroy();

@@ -1,5 +1,5 @@
 // `pnpm bench [<project>]`: one measurement of each, on one project (default: the largest example
-// in projects/):
+// in examples/projects/):
 // - `aula check`;
 // - the Lottie build of the watch path (`aula web`): the app's workspace load (the esbuild bundle of
 //   the project modules), the script, and `renderChapter` for every chapter, in this
@@ -25,13 +25,21 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { slugOf } from "../packages/aula/src/run.ts";
 import { loadProjects } from "../packages/aula-app/src/build/workspace.ts";
-import { type ChapterMeta, type ChapterStore, narrateChapter } from "../packages/aula-app/src/build/narration.ts";
+import {
+  type ChapterMeta,
+  chapterCues,
+  joinChapter,
+  narrateCue,
+  type SpeechStore,
+} from "../packages/aula-app/src/build/narration.ts";
 import { userCache } from "../packages/aula-cli/src/cache.ts";
 import { createKokoro } from "../packages/aula-cli/src/kokoro.ts";
 import { createLocks } from "../packages/aula-cli/src/locks.ts";
 import { chapterRanges, narrateCues, type ScriptCue } from "../packages/aula-narration/src/index.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
+// The examples are a workspace of their own: the aula commands run in it.
+const workspace = path.join(root, "examples");
 const CLI = path.join(root, "packages/aula-cli/src/cli.ts");
 const out = path.join(root, ".cache/bench");
 const profiles = path.join(out, "profiles");
@@ -56,25 +64,25 @@ async function heavy<T>(f: () => Promise<T>): Promise<T> {
   }
 }
 
-/** The names of the folders in `folder`, a path from the root. */
+/** The names of the folders in `folder`, a path from the examples workspace. */
 async function folders(folder: string): Promise<string[]> {
-  const entries = await fs.readdir(path.join(root, folder), { withFileTypes: true });
+  const entries = await fs.readdir(path.join(workspace, folder), { withFileTypes: true });
   return entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
 }
 
-/** The example project with the most chapter code: a folder of projects/ with index.ts. Its
- * folder name is its slug. */
+/** The example project with the most chapter code: a folder of examples/projects/ with index.ts.
+ * Its folder name is its slug. */
 async function largestProject(): Promise<string> {
   const sizes: [string, number][] = [];
   for (const name of await folders("projects")) {
-    const folder = path.join(root, "projects", name);
+    const folder = path.join(workspace, "projects", name);
     if (!existsSync(path.join(folder, "index.ts"))) continue;
     const files = await fs.readdir(folder, { recursive: true });
     const stats = await Promise.all(files.filter((f) => f.endsWith(".ts")).map((f) => fs.stat(path.join(folder, f))));
     sizes.push([name, stats.reduce((sum, s) => sum + s.size, 0)]);
   }
   const [largest] = sizes.toSorted((a, b) => b[1] - a[1]);
-  if (largest === undefined) throw new Error("projects/ has no project");
+  if (largest === undefined) throw new Error("examples/projects/ has no project");
   return largest[0];
 }
 
@@ -94,7 +102,7 @@ async function aula(
     env["NODE_OPTIONS"] = `${env["NODE_OPTIONS"] ?? ""} --cpu-prof --cpu-prof-dir=${profile}`.trim();
   }
   const start = performance.now();
-  const child = spawn(process.execPath, [CLI, ...args], { cwd: root, env, stdio: ["ignore", "pipe", "inherit"] });
+  const child = spawn(process.execPath, [CLI, ...args], { cwd: workspace, env, stdio: ["ignore", "pipe", "inherit"] });
   const lines: [string, number][] = [];
   for await (const line of readline.createInterface({ input: child.stdout })) {
     log.out(line);
@@ -189,8 +197,8 @@ async function lottieBuild(
   let count = 0;
   const files = {
     read: async (file: string) =>
-      existsSync(path.join(root, file)) ? fs.readFile(path.join(root, file), "utf8") : null,
-    list: async (folder: string) => (existsSync(path.join(root, folder)) ? folders(folder) : []),
+      existsSync(path.join(workspace, file)) ? fs.readFile(path.join(workspace, file), "utf8") : null,
+    list: async (folder: string) => (existsSync(path.join(workspace, folder)) ? folders(folder) : []),
     watch: () => undefined,
   };
   const loader = {
@@ -221,12 +229,15 @@ async function lottieBuild(
   const read = since(start);
   log.out("\n== Narration of every chapter, as the app narrates it (not timed)");
   const kokoro = createKokoro(effects, fetch, models, appleSilicon);
-  // Each chapter is narrated once: the store keeps nothing.
-  const store: ChapterStore = { get: async () => null, put: async () => undefined };
+  // Each cue is narrated once: the store keeps nothing.
+  const store: SpeechStore = { get: async () => null, put: async () => undefined };
   const metas: ChapterMeta[] = [];
   await heavy(async () => {
     for (let index = 0; index < project.chapters; index++) {
-      metas.push((await narrateChapter(kokoro, store, script.right.script, index)).meta);
+      const cues = chapterCues(script.right.script, index);
+      const speeches = [];
+      for (const cue of cues) speeches.push(await narrateCue(kokoro, store, cue));
+      metas.push(joinChapter(cues, speeches).meta);
     }
   });
   const session = new Session();

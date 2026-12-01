@@ -74,7 +74,7 @@ Tell your coding agent: "Install the aula skill from https://github.com/lucasavi
 | --- | --- | --- |
 | Core | `@beff/aula`, `@beff/aula-cli` | The engine and `m`. The rows (`paragraph`, `say`, `show`), the `metaphor` and `storyboard` fields. The seven commands. The structure and timing checks. |
 | Framework | `@beff/aula-method` | One way to make a video: the production skill, the rules for scripts, storyboards and pictures, the review rubric, and the ``paragraph`mechanism`({ sources })`` checks. |
-| Project | yours | Your kit and theme, your domain checks, your sources, your guide, and a short skill with your review items and gates. The [example videos](./projects) and the [example kit](./kit) are a complete example. |
+| Project | yours | Your kit and theme, your domain checks, your sources, your guide, and a short skill with your review items and gates. The [example videos](./examples/projects) and the [example kit](./kit) are a complete example. |
 
 Dependencies go in one direction: project, then framework, then core. The core never imports the framework.
 

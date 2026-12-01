@@ -1,4 +1,4 @@
-// `pnpm test`: the Rust tests, Vitest, the sources check of the examples, then the narration's
+// `pnpm test`: the Rust tests, Vitest, the sources check of the projects and examples, then the narration's
 // reproducibility test, with one summary.
 // Agents and CI run this same command. Every suite runs, also after a failure.
 import { spawnSync } from "node:child_process";

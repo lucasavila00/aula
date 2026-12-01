@@ -332,7 +332,7 @@ To test a full chapter, call `readChapter(project, number)` from `@beff/aula`, a
 import { expect, test } from "vitest";
 import { readChapter } from "@beff/aula";
 
-import project from "../../projects/two-columns/index.ts";
+import project from "../../examples/projects/two-columns/index.ts";
 
 test("the chapter reads with its heading and its moves", () => {
   const { value: text, diagnostics } = readChapter(project, 1);
