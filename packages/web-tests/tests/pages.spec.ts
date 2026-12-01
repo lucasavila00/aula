@@ -287,7 +287,7 @@ test("the page lists the real videos; one click opens a video's zip, narrates it
   // The default narrator started to load when the page opened, before the click: the setting
   // shows its first step.
   const setting = page.getByRole("radiogroup", { name: "Narrator" });
-  await expect(setting.locator("label", { hasText: "tiny-voca (male) in this browser" })).toContainText(
+  await expect(setting.locator("label", { hasText: "tiny-voca in this browser" })).toContainText(
     "Downloading the narrator, 0 of 29 MB",
   );
   // A slow narrator: it waits after each step of its start, and before its first speech. The
@@ -319,14 +319,13 @@ test("the page lists the real videos; one click opens a video's zip, narrates it
   expect(spoken).not.toEqual([]);
 });
 
-test("the narrator setting: tiny-voca (male) by default, ready after its first speech, then the others", async () => {
+test("the narrator setting: tiny-voca by default, ready after its first speech, then Kokoro", async () => {
   const setting = page.getByRole("radiogroup", { name: "Narrator" });
-  await expect(setting.getByRole("radio")).toHaveCount(3);
-  await expect(setting.getByRole("radio", { name: /^tiny-voca \(female\) in this browser/ })).toBeVisible();
+  await expect(setting.getByRole("radio")).toHaveCount(2);
   await expect(setting.getByRole("radio", { name: /^Kokoro in this browser/ })).toBeVisible();
-  const male = setting.getByRole("radio", { name: /^tiny-voca \(male\) in this browser/ });
-  await expect(male).toBeChecked();
-  await expect(setting.locator("label", { hasText: "tiny-voca (male) in this browser" })).toContainText("Ready.");
+  const tinyVoca = setting.getByRole("radio", { name: /^tiny-voca in this browser/ });
+  await expect(tinyVoca).toBeChecked();
+  await expect(setting.locator("label", { hasText: "tiny-voca in this browser" })).toContainText("Ready.");
   await expect(page.locator("nav .narrator .note")).toBeHidden();
 });
 

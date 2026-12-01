@@ -6,7 +6,7 @@ export default defineChapter({
   rows: () => [
     paragraph(),
     say`Words.`,
-    show`a circle`((s) => {
+    show`a circle``25%`((s) => {
       const circle = m.Circle();
       circle.addUpdater(
         () => {

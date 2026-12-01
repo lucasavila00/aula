@@ -37,15 +37,15 @@ test("the still of a move is just before the next move", () => {
     rows: () => [
       paragraph(),
       say`The tiles arrive one by one, while we count them from the left wall to the right wall of the room.`,
-      show`the tiles arrive one by one`({ seconds: 8 }, (s) => {
+      show`the tiles arrive one by one``8s`((s) => {
         const tiles = Array.from({ length: 8 }, (_, i) => m.Square({ sideLength: 0.5 }).shift([i - 4, 0]));
         s.play(m.LaggedStart(...tiles.map((t) => m.FadeIn(t)), { lagRatio: 1 }));
       }),
       say`Then the floor is done.`,
-      show`the floor flashes`,
+      show`the floor flashes``25%`,
       paragraph(),
       say`It holds.`,
-      show`the floor dims`,
+      show`the floor dims``25%`,
     ],
   });
   const { value: text } = readChapter(defineProject({ title: "Floors", theme, chapters: [chapter] }), 1);
@@ -68,7 +68,7 @@ test("the still of a move is on the frame grid, before a next move that rounds d
   const chapter = defineChapter({
     heading: "Grid",
     metaphor: "the floor",
-    rows: () => [paragraph(), say`First.`, show`a square`, say`Then.`, show`a circle`],
+    rows: () => [paragraph(), say`First.`, show`a square``25%`, say`Then.`, show`a circle``25%`],
   });
   const { value: text } = readChapter(defineProject({ title: "Grid", theme, chapters: [chapter] }), 1);
   if (text === undefined) throw new Error("the chapter did not read");
@@ -113,9 +113,9 @@ test("a still has the pixels of the Lottie frame of its move", { timeout: 60_000
         rows: () => [
           paragraph(),
           say`A square comes in.`,
-          show`a square fades in`((s) => s.play(m.FadeIn(m.Square({ sideLength: 2 })))),
+          show`a square fades in``25%`((s) => s.play(m.FadeIn(m.Square({ sideLength: 2 })))),
           say`Then a circle comes in.`,
-          show`a circle fades in`((s) => s.play(m.FadeIn(m.Circle({ radius: 1 }).shift([3, 0])))),
+          show`a circle fades in``25%`((s) => s.play(m.FadeIn(m.Circle({ radius: 1 }).shift([3, 0])))),
         ],
       }),
     ],

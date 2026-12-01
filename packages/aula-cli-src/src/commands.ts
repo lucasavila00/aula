@@ -3,7 +3,7 @@
 // error) and goes up to the CLI entry, which prints it. Warnings do not change the result.
 //
 // The commands take the project that the CLI entry loaded, call the project operations of
-// @beff/aula-project and print their results. `check` needs no narration: a move fills its say,
+// @beff/aula-project and print their results. `check` needs no narration: each move belongs to its say,
 // so its checks look at the pictures in the order of the moves. `timeline` and `preview` draw on
 // the clock of the narrator (`time`: Kokoro's duration predictor), with no audio; `export` draws
 // on the narration. Work files (the Lottie files) go to a temporary folder that the command
@@ -93,7 +93,7 @@ async function parallel<T>(items: readonly T[], limit: number, task: (item: T) =
 /** What a chapter draw reports: `ok` is false when errors stopped it. */
 interface Drawn {
   ok: boolean;
-  /** The problems that stopped it, or the warnings at the moves that the narration waits for. */
+  /** The problems that stopped it, or the timing warnings: the narration waits and the slow plays. */
   findings: Diagnostic[];
   /** The number of Lottie frames of the chapter. */
   frames: number;
@@ -182,7 +182,7 @@ export async function timeline(
  * narrator's clock into `<folder>/<chapter>/` (or `<chapter>-L<line>/`, the frames of that
  * paragraph): one still for each move with `moves.md`, motion stills every 0.5 seconds, and
  * contact sheets. The pictures are the Lottie frames that the engine gives. It prints the
- * warnings at the moves that the narration waits for, and the paths it wrote. */
+ * timing warnings (the narration waits and the slow plays), and the paths it wrote. */
 export async function preview(
   capabilities: Capabilities<Draw>,
   root: string,

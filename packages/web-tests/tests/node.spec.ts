@@ -91,9 +91,8 @@ test("the narrator setting: the server's narrator by default, and the page keeps
   const setting = other.getByRole("radiogroup", { name: "Narrator" });
   const server = setting.getByRole("radio", { name: /^Kokoro on this computer/ });
   const webgpu = setting.getByRole("radio", { name: /^Kokoro in this browser/ });
-  await expect(setting.getByRole("radio")).toHaveCount(4);
-  await expect(setting.getByRole("radio", { name: /^tiny-voca \(female\) in this browser/ })).toBeVisible();
-  await expect(setting.getByRole("radio", { name: /^tiny-voca \(male\) in this browser/ })).toBeVisible();
+  await expect(setting.getByRole("radio")).toHaveCount(3);
+  await expect(setting.getByRole("radio", { name: /^tiny-voca in this browser/ })).toBeVisible();
   await expect(server).toBeChecked();
   await expect(setting.locator("label", { hasText: "Kokoro in this browser" })).toContainText(
     "Downloads 330 MB one time.",
@@ -105,6 +104,19 @@ test("the narrator setting: the server's narrator by default, and the page keeps
   await server.check();
   await other.reload();
   await expect(server).toBeChecked();
+  await other.close();
+});
+
+test("a kept choice of a removed narrator gives the build's default", async ({ browser }) => {
+  // A page of its own that kept the key of a narrator that the app no longer has.
+  const other = await browser.newPage();
+  await other.addInitScript(() => {
+    localStorage.setItem("aula-narrator", "a-removed-narrator");
+  });
+  await other.goto("/");
+  const setting = other.getByRole("radiogroup", { name: "Narrator" });
+  await expect(setting.getByRole("radio", { name: /^Kokoro on this computer/ })).toBeChecked();
+  await expect(other.locator("nav .narrator .note")).toBeHidden();
   await other.close();
 });
 

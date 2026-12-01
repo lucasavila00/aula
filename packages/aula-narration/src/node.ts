@@ -28,13 +28,7 @@ import { kokoroNarrator, type Narrator, type PredictorParts, type Timing, tinyVo
 import { britishPhonemizer } from "./phonemize.ts";
 import type { Predict } from "./predict.ts";
 import type { SpeakAnswer, TimeAnswer } from "./speak.ts";
-import {
-  TINY_VOCA_FILES,
-  TINY_VOCA_REVISION,
-  type TinyVocaInfer,
-  type TinyVocaVoice,
-  tinyVocaUrl,
-} from "./tiny-voca.ts";
+import { TINY_VOCA_FILES, TINY_VOCA_REVISION, type TinyVocaInfer, tinyVocaUrl } from "./tiny-voca.ts";
 
 /** The file operations of the tools: a subset of `node:fs/promises`, and `existsSync`, which
  * never throws. @beff/aula-project and the CLI take the same capability. */
@@ -299,16 +293,16 @@ async function tinyVocaCpu(model: Uint8Array): Promise<TinyVocaInfer> {
   };
 }
 
-/** tiny-voca with `voice` on the CPU, with its files in `models/`: the pinned ONNX export, and
+/** tiny-voca on the CPU, with its files in `models/`: the pinned ONNX export, and
  * dizione's source file (tiny-voca's GGUF file of the same revision), which dizione reads as it
  * is. The first use downloads them and checks their SHA-256. */
 export function createTinyVoca(
   capabilities: Capabilities<FsCapability>,
-  options: Pick<KokoroOptions, "fetch" | "models" | "downloading"> & { voice: TinyVocaVoice },
+  options: Pick<KokoroOptions, "fetch" | "models" | "downloading">,
 ): Narrator {
   const { fetch, models, downloading } = options;
   const folder = path.join(models, "tiny-voca", TINY_VOCA_REVISION);
-  return tinyVocaNarrator(options.voice, "cpu", async () => {
+  return tinyVocaNarrator("cpu", async () => {
     const { phonemizerOf } = await import("dizione");
     const { SOURCE } = await import("dizione/tables");
     const { model } = TINY_VOCA_FILES;

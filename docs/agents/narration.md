@@ -9,7 +9,7 @@ A narrator is a model and a voice. A backend is how it runs. Every narrator has 
 | Narrator | CLI | Browser |
 | --- | --- | --- |
 | Kokoro v1.0, `bf_emma` | `time`: the duration predictor, on ONNX Runtime on the CPU. `speak`: MLX on Apple Silicon, else ONNX Runtime on the CPU. The `aula web` server uses the same backends. | WebGPU, or the narration API of `aula web`. |
-| [tiny-voca](https://huggingface.co/n4ze3m/tiny-voca), `M2` and `F2` | ONNX Runtime on the CPU (`createTinyVoca` of `@beff/aula-narration/node`). Its `time` is `speak` without the samples. | WebAssembly. |
+| [tiny-voca](https://huggingface.co/n4ze3m/tiny-voca), `M2` | ONNX Runtime on the CPU (`createTinyVoca` of `@beff/aula-narration/node`). Its `time` is `speak` without the samples. | WebAssembly. |
 
 All backends of one narrator give the same word times. `packages/dev-scripts/same-times.test.ts` proves it for each backend that CI can run: tiny-voca on the CPU and on WebAssembly give equal word times, and Kokoro's duration predictor gives the clock of the full model. MLX and WebGPU do not run in CI.
 
@@ -33,7 +33,7 @@ You need no API key.
 
 ## Word timings
 
-aula gives each word of a `say` a start time. The engine starts the move of each `say` on the first word of that `say`, and the move lasts until the first word of the next `say`. When a move is longer than its `say`, the narration waits: aula puts silence into the audio before the next `say` (`withWaits` of `@beff/aula-narration`). Refer to [Chapters](./chapters.md#how-a-move-fills-its-say).
+aula gives each word of a `say` a start time. The engine starts the move of each `say` on the first word of that `say`. The move takes the share of the `say` that its timing gives (`` `25%` ``), or its seconds (`` `3s` ``), and then the picture holds until the first word of the next `say`. When a move is longer than its `say`, the narration waits: aula puts silence into the audio before the next `say` (`withWaits` of `@beff/aula-narration`). Refer to [Chapters](./chapters.md#how-long-a-move-takes).
 
 `aula check` uses no clock. `aula preview` and `aula timeline` use the predicted clock. Kokoro's duration predictor (the model without its audio decoder) gives the length of each phoneme, and aula gets the word times from these lengths, with the same lead-ins and pauses as the narration. It runs on ONNX Runtime on the CPU on every machine, so the clock is the same on each machine and in CI. A minute of narration takes approximately 0.6 seconds.
 
