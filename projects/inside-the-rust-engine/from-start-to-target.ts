@@ -63,7 +63,7 @@ export default defineChapter({
     const beginTick = m
       .Line([bar.outline.left(), bar.outline.bottom()], [bar.outline.left(), 0.95])
       .setStroke(INK, { width: 4 });
-    const beginName = label("begin", GREY, 18).nextTo(beginTick, m.UP, { buff: 0.1 });
+    const beginName = label("begin", GREY, 18).nextTo(beginTick, m.UP, { buff: 0.1 }).alignTo(beginTick, m.LEFT);
     const frameName = label("frames", GREY, 18).nextTo(bar.outline, m.UP, { buff: 0.2 });
 
     // Paragraph 2: the start and target copies and their points.
@@ -187,9 +187,9 @@ export default defineChapter({
           s.play(
             ...[targetName, ...bar.group.submobjects.slice(1)].map((x) => m.FadeOut(x)),
             m.ReplacementTransform(m.VGroup(bar.outline, full), xAxis),
-            target.group.animate.moveTo([-4.6, -2.3]),
-            { runTime: 0.9 },
+            { runTime: 0.6 },
           );
+          s.play(target.group.animate.moveTo([-4.6, -2.3]), { runTime: 0.3 });
           s.play(m.Create(yAxis), m.FadeIn(xName), { runTime: 0.5 });
           s.play(m.Create(diagonal), { runTime: 0.6 });
           s.play(m.Create(curve), m.FadeIn(label("smooth", VALUE, 20).moveTo(at(1.25, 0.95))), { runTime: 0.9 });

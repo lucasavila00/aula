@@ -27,6 +27,9 @@ const EXCERPT = [
   "});",
 ].join("\n");
 
+/** The excerpt once its first move has a function, as in examples/first-video/double-the-side.ts. */
+const EXCERPT_DONE = EXCERPT.replace("show`three more unit squares…`,", "show`three more unit squares…`((s) => …),");
+
 /** The rows of the excerpt, in order. */
 const EXCERPT_ROWS = ["paragraph", "say", "show", "say", "show"] as const;
 
@@ -76,6 +79,13 @@ export default defineChapter({
       paragraphConfig: { fontSize: 20 },
     });
     panel.moveTo([-3.4, -0.4]);
+    const panelDone = m.Code({
+      codeString: EXCERPT_DONE,
+      language: "typescript",
+      background: "rectangle",
+      addLineNumbers: false,
+      paragraphConfig: { fontSize: 20 },
+    });
     const panelName = label("chapter module").nextTo(panel, m.UP, { buff: 0.15 });
     const video = videoFrame([4.3, -0.4]);
     const videoName = label("video").nextTo(video, m.UP, { buff: 0.15 });
@@ -192,7 +202,7 @@ export default defineChapter({
       }),
 
       paragraph`rows returns an ordered list of rows, and each show may carry a move function.`({
-        sources: [CHAPTERS, ENGINE],
+        sources: [CHAPTERS, ENGINE, "examples/first-video/double-the-side.ts"],
       }),
       say`The rows function returns the rows, in time order.`,
       show`the code panel moves to the left; at the right, the row column builds from the top: a grey paragraph bar, then teal say tiles and amber show tiles in the order of the code lines`(
@@ -217,14 +227,22 @@ export default defineChapter({
         s.play(m.LaggedStart(...words.map((w) => m.Create(w)), { lagRatio: 0.3 }), { runTime: 1.2 });
       }),
       say`A show row holds a note, and can hold a function that changes the picture.`,
-      show`each amber show tile gets an empty socket at its right; an amber plug slides into the first socket`((s) => {
-        const sockets = column.tiles.flatMap((t) => (t.socket === undefined ? [] : [t.socket]));
-        const plugs = column.tiles.flatMap((t) => (t.plug === undefined ? [] : [t.plug]));
-        s.play(...sockets.map((x) => m.FadeIn(x)), { runTime: 0.6 });
-        s.play(...plugs.map((x) => m.FadeIn(x, { shift: m.mul(m.LEFT, 0.5) })), { runTime: 0.8 });
-        s.wait(2.8);
-        s.play(m.FadeIn(openName), { runTime: 0.6 });
-      }),
+      show`each amber show tile gets an empty socket at its right; an amber plug slides into the first socket, and the first show line of the code panel gets a function`(
+        (s) => {
+          const sockets = column.tiles.flatMap((t) => (t.socket === undefined ? [] : [t.socket]));
+          const plugs = column.tiles.flatMap((t) => (t.plug === undefined ? [] : [t.plug]));
+          s.play(...sockets.map((x) => m.FadeIn(x)), { runTime: 0.6 });
+          panelDone.alignTo(panel, m.LEFT).alignTo(panel, m.UP);
+          s.play(
+            ...plugs.map((x) => m.FadeIn(x, { shift: m.mul(m.LEFT, 0.5) })),
+            m.FadeOut(panel),
+            m.FadeIn(panelDone),
+            { runTime: 0.8 },
+          );
+          s.wait(2.8);
+          s.play(m.FadeIn(openName), { runTime: 0.6 });
+        },
+      ),
       say`A show with no function is an open move. Until someone writes it, the picture holds still.`,
     ];
   },

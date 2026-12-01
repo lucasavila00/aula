@@ -199,7 +199,7 @@ export default defineChapter({
     const bottom = lane("ONNX Runtime", 0.35);
     const lanesEnd: m.Point = [(SPREAD[SPOKEN] ?? 0) - 0.05, WAVE_Y];
     const old = folder("browser", [-3.3, -0.7]);
-    const fresh = folder("", [3.3, -0.7]);
+    const fresh = folder("browser", [3.3, -0.7]);
     const hashName = label("hash", GREY, 18);
     const oldHash = hashBars([0.3, 0.12, 0.24, 0.18, 0.3, 0.1]);
     const newHash = hashBars([0.14, 0.3, 0.1, 0.26, 0.16, 0.28]);
@@ -255,13 +255,17 @@ export default defineChapter({
         s.play(m.FadeIn(panel, { shift: m.DOWN }), { runTime: 1.0 });
       }),
       say`The command line tool passes in only the call to the model. The web app uses the same pipeline with its own model call.`,
-      show`the model call lines of the code panel are boxed in amber, and a blue box labelled web app slides in beside the panel`(
+      show`the model call lines of the code panel are boxed in amber, and a blue box labelled web app slides in beside the panel, with its own amber model call, infer, inside`(
         (s) => {
           highlight = m.SurroundingRectangle(inferLines, { buff: 0.08 }).setStroke(CODE, { width: 3 });
           const b = box("web app", HOST, { width: 2.2, height: highlight.height });
           b.group.moveTo([panel.right() + 0.3 + 1.1, 0]);
           b.group.shift([0, highlight.getCenter()[1] - b.frame.getCenter()[1]]);
-          webApp = b.group;
+          const own = m
+            .RoundedRectangle({ width: 1.6, height: highlight.height - 0.3, cornerRadius: 0.06 })
+            .setStroke(CODE, { width: 3 })
+            .moveTo(b.frame.getCenter());
+          webApp = m.VGroup(b.group, own, label("infer", CODE, 18).moveTo(own.getCenter()));
           s.play(m.Create(highlight), { runTime: 0.8 });
           s.play(m.FadeIn(webApp, { shift: m.LEFT }), { runTime: 1.0 });
         },
@@ -387,16 +391,26 @@ export default defineChapter({
         },
       ),
       say`Change one word, and the hash of that paragraph changes. Only that paragraph is narrated again.`,
-      show`a large copy of the stored paragraph rises and gets longer, and a new empty folder block with a new hash grows from it, beside the old folder; the old folder and the other cues do not change`(
+      show`the text block of the spoken paragraph comes back to its slot on the time line, and its words line gets longer; a new hash grows from it into a new browser folder beside the old one, and new audio fills the new folder; the old folder and the other cues do not change`(
         (s) => {
-          const big = stored.copy();
-          s.play(big.animate.scale(10 / big.width).moveTo([0, 2.0]), { runTime: 1.0 });
-          // One word of its text changes: the paragraph gets longer.
-          s.play(big.animate.stretch(1.35, 0), { runTime: 0.8 });
-          s.wait(0.6);
+          const x0 = SPREAD[SPOKEN] ?? 0;
+          const edited = cueBlock(x0, x0 + (CUES[SPOKEN] ?? 0));
+          s.play(m.FadeIn(edited, { shift: m.mul(m.DOWN, 0.3) }), { runTime: 0.6 });
+          // One word of its text changes: its words line gets longer.
+          const words = edited.submobjects[1] ?? edited;
+          const y = words.getCenter()[1];
+          s.play(
+            m.Transform(words, m.Line([words.left(), y], [words.right() + 1.2, y]).setStroke(TEXT, { width: 3 })),
+            {
+              runTime: 0.6,
+            },
+          );
           newHash.moveTo(m.add(fresh.frame.getCenter(), [0.35, -0.7]));
           const newName = hashName.copy().nextTo(newHash, m.LEFT, { buff: 0.2 });
-          s.play(m.FadeIn(fresh.group), m.ReplacementTransform(big, newHash), m.FadeIn(newName), { runTime: 1.4 });
+          s.play(m.FadeIn(fresh.group), { runTime: 0.5 });
+          s.play(m.ReplacementTransform(edited.copy(), newHash), m.FadeIn(newName), { runTime: 1.0 });
+          const audio = stored.copy();
+          s.play(audio.animate.moveTo(m.add(fresh.frame.getCenter(), [0, 0.2])), { runTime: 1.0 });
         },
       ),
     ];
