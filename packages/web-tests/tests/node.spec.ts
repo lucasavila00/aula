@@ -63,7 +63,7 @@ const holdHeavy = (): { locked: Promise<void>; release: () => Promise<void> } =>
   };
 };
 
-test("lists the workspace's projects, then the open action", async () => {
+test("lists the projects of the folder, then the open action", async () => {
   for (const example of EXAMPLES) {
     await expect(
       page.getByRole("list", { name: "Videos" }).getByRole("button", { name: example.title, exact: true }),
@@ -83,11 +83,11 @@ test("the narration API speaks a text with word times", async ({ request }) => {
   expect(body.words.map((w) => w.text)).toEqual(["A", "bank", "in", "two", "columns."]);
 });
 
-test("the workspace's files: only inside it, no hidden files", async ({ request }) => {
+test("the folder's files: only inside it, no hidden files", async ({ request }) => {
   expect((await request.get("/files/package.json")).status()).toBe(200);
   expect((await request.get("/files/.git/config")).status()).toBe(404);
   expect((await request.get("/files/..%2Fsecret")).status()).toBe(404);
-  const listing: { folders: string[] } = await (await request.get("/folders/projects")).json();
+  const listing: { folders: string[] } = await (await request.get("/folders")).json();
   expect(listing.folders).toContain("two-columns");
 });
 
@@ -129,8 +129,8 @@ test("a clean finish: the video plays to the end, with no build internals shown"
   await expect(page.locator(".chapters button.pending")).toHaveCount(0);
 });
 
-// The chapter of the first example's chapter 1, and the kit's palette (a linked workspace package).
-const CHAPTER = new URL("../../../examples/projects/two-columns/a-bank-in-two-columns.ts", import.meta.url);
+// The chapter of the first example's chapter 1, and the kit's palette (a linked package).
+const CHAPTER = new URL("../../../examples/two-columns/a-bank-in-two-columns.ts", import.meta.url);
 const PALETTE = new URL("../../../kit/palette.ts", import.meta.url);
 
 /** Replaces `from` with `to` in `file`; returns the old text. */
