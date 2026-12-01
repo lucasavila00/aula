@@ -122,7 +122,7 @@ test("Axes: plots, colour scales, areas, Riemann rectangles and line graphs", ()
 });
 
 test("Axes: each line stops at the base of its tip, as in Manim (#285)", () => {
-  const axes = m.Axes({ xRange: [-2, 2, 1], yRange: [-2, 2, 1], color: m.WHITE });
+  const axes = m.Axes({ xRange: [-2, 2, 1], yRange: [-2, 2, 1], axisConfig: { color: m.WHITE } });
   const f = (v: number): string => (Math.abs(v) < 5e-4 ? 0 : v).toFixed(3);
   const leaves = axes.familyMembersWithPoints().map((leaf) => {
     const ps = leaf.getPoints();
