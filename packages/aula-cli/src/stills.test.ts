@@ -3,8 +3,8 @@ import { expect, test } from "vitest";
 import { defineChapter, defineProject, m, paragraph, readChapter, say, show } from "@beff/aula";
 import { estimateNarration, type Theme } from "@beff/aula/text";
 
-import { parseNarration } from "./narration.ts";
-import { stillTimes, videoStills } from "./stills.ts";
+import { cueWindow, LOTTIE_FPS, parseNarration } from "./narration.ts";
+import { stillTimes, videoSeconds } from "./stills.ts";
 
 const theme: Theme = {
   background: "#000000",
@@ -42,28 +42,83 @@ test("the still of a move is just before the next move", () => {
   if (text === undefined) throw new Error("the chapter did not read");
   const narration = parseNarration(estimateNarration("Floors", [text]));
   const stills = stillTimes(narration, [text]);
-  expect(stills.map((s) => `${s.name} ${s.seconds.toFixed(2)} s: ${s.note}`)).toMatchInlineSnapshot(`
+  expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
-      "title 1.07 s: title card",
-      "L0031 11.17 s: the tiles arrive one by one",
-      "L0036 12.94 s: the floor flashes",
-      "L0039 13.46 s: the floor dims",
+      "title frame 16: title card",
+      "L0031 frame 125: the tiles arrive one by one",
+      "L0036 frame 151: the floor flashes",
+      "L0039 frame 159: the floor dims",
     ]
   `);
 });
 
-// A chapter of 1174 Lottie frames (15 fps) is 78.27 seconds, but its 5 fps preview video has
-// round(1174 / 3) = 391 frames: the last one is at 78.0 s. A still after it is at that frame.
+// The engine starts a move at the Lottie frame nearest to its word. Here the word of the second
+// move is at 3.026 s: chapter frame 30.39 (the chapter starts at 1 s), which rounds down to 30.
+// The still of the first move is frame 29, and the 5 fps preview video shows frame 27 for it,
+// not frame 30, where the second move starts.
+test("the still of a move is on the frame grid, before a next move that rounds down", () => {
+  const chapter = defineChapter({
+    heading: "Grid",
+    metaphor: "the floor",
+    rows: () => [paragraph(), say`First.`, show`a square`, say`Then.`, show`a circle`],
+  });
+  const { value: text } = readChapter(defineProject({ title: "Grid", theme, chapters: [chapter] }), 1);
+  if (text === undefined) throw new Error("the chapter did not read");
+  const narration = parseNarration(
+    JSON.stringify({
+      sample_rate: 1000,
+      duration_seconds: 6,
+      chapters: [
+        { first_cue: 0, start_frame: 0, end_frame: 1000 },
+        { first_cue: 1, start_frame: 1000, end_frame: 6000 },
+      ],
+      cues: [
+        { text: "Grid.", start_frame: 0, end_frame: 1000 },
+        { text: "Grid.", start_frame: 1000, end_frame: 2000 },
+        {
+          text: "First. Then.",
+          start_frame: 2000,
+          end_frame: 6000,
+          words: [
+            { text: "First.", char: 0, start_frame: 2000 },
+            { text: "Then.", char: 7, start_frame: 3026 },
+          ],
+        },
+      ],
+    }),
+  );
+  const stills = stillTimes(narration, [text]).filter((s) => s.chapter === 1);
+  const shown = (window: [number, number]): string[] =>
+    stills.map((s) => {
+      const seconds = videoSeconds(s.frame, window, 5);
+      const frame = window[0] + Math.round(seconds * LOTTIE_FPS);
+      return `${s.note}: frame ${String(s.frame)}, video ${seconds.toFixed(1)} s shows frame ${String(frame)}`;
+    });
+  expect({ chapter: shown([0, 75]), paragraph: shown(cueWindow(narration, 1, 1, 75)) }).toMatchInlineSnapshot(`
+    {
+      "chapter": [
+        "a square: frame 29, video 1.8 s shows frame 27",
+        "a circle: frame 74, video 4.8 s shows frame 72",
+      ],
+      "paragraph": [
+        "a square: frame 29, video 0.8 s shows frame 27",
+        "a circle: frame 74, video 3.8 s shows frame 72",
+      ],
+    }
+  `);
+});
+
+// A chapter of 1174 Lottie frames (15 fps) has a 5 fps preview video of round(1174 / 3) = 391
+// frames: the last one is at 78.0 s and shows Lottie frame 1170. The still of a last move (the
+// chapter's last frame, 1173) is at that frame, not after the end of the video.
 test("the still of a last move is at most the last frame of the video", () => {
-  const stills = [
-    { name: "L0290", seconds: 70.05 },
-    { name: "L0294", seconds: 78.1 },
-  ];
-  const shown = videoStills(stills, 0, 1174 / 15, 5).map((s) => `${s.name} ${s.seconds.toFixed(3)} s`);
+  const shown = [1050, 1173].map(
+    (frame) => `frame ${String(frame)}: ${videoSeconds(frame, [0, 1174], 5).toFixed(3)} s`,
+  );
   expect(shown).toMatchInlineSnapshot(`
     [
-      "L0290 70.050 s",
-      "L0294 78.000 s",
+      "frame 1050: 70.000 s",
+      "frame 1173: 78.000 s",
     ]
   `);
 });
