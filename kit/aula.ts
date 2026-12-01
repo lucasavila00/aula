@@ -1,26 +1,26 @@
-// The recurring objects of this video (the storyboard header of index.ts): the colours, the row
-// column, the engine box, boxes for hosts, tags, code panels and the time line. Only this
-// project uses them, so they stay here and not in the example kit.
+// The recurring objects of the videos about aula itself (`kit.aula`): the colours, the row
+// column, the engine box, boxes for hosts, tags, code panels and the time line. Each of those
+// videos gives their meaning in its storyboard header.
 import { m } from "@beff/aula";
 
-import { kit } from "example-kit";
+import * as palette from "./palette.ts";
 
 /** Text: say words and notes. */
-export const TEXT = kit.ASSET;
+export const TEXT = palette.ASSET;
 /** Code that runs: move functions and callbacks. */
-export const CODE = kit.EQUITY;
+export const CODE = palette.EQUITY;
 /** The engine. */
-export const ENGINE = kit.VIOLET;
+export const ENGINE = palette.VIOLET;
 /** Narration audio. */
-export const AUDIO = kit.CASH;
+export const AUDIO = palette.CASH;
 /** A process or a host: Node, the server, the browser. */
-export const HOST = kit.LIAB;
+export const HOST = palette.LIAB;
 /** An error. */
-export const ERROR = kit.LOSS;
+export const ERROR = palette.LOSS;
 /** Structure. */
-export const GREY = kit.DIM;
-export const FAINT = kit.FAINT;
-export const INK = kit.INK;
+export const GREY = palette.DIM;
+export const FAINT = palette.FAINT;
+export const INK = palette.INK;
 
 /** The label size of the video. */
 const LABEL = 22;

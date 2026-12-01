@@ -254,8 +254,21 @@ interface engine {
   /// A formula (`name` is "MathTex" or "Tex"): one child per part, one filled glyph per
   /// path, centred on the origin.
   tex: func(name: string, parts: list<list<glyph>>, color: color) -> result<mobject, diagnostic>;
-  /// `t2c`: Manim's keys (a substring or a slice `"[start:end]"`) and their colours, in order.
-  text: func(content: string, size: f64, color: color, bold: bool, t2c: list<tuple<string, color>>) -> result<mobject, diagnostic>;
+  /// The options of `Text`. Each `t2*` key is a substring or a slice `"[start:end]"`.
+  record text-settings {
+    size: f64,
+    color: color,
+    bold: bool,
+    italic: bool,
+    /// The distance between baselines, as a factor of the font's line height.
+    line-spacing: option<f64>,
+    t2c: list<tuple<string, color>>,
+    /// True: bold (the semibold face).
+    t2w: list<tuple<string, bool>>,
+    /// True: italic (a faux italic).
+    t2s: list<tuple<string, bool>>,
+  }
+  text: func(content: string, settings: text-settings) -> result<mobject, diagnostic>;
   /// The colour theme of `code` (Manim's `formatter_style`).
   enum code-style { dark, light }
   /// The background of `code`.
@@ -300,14 +313,13 @@ interface engine {
   star: func(n: u32, outer-radius: f64) -> result<mobject, diagnostic>;
   line: func(start: point, end: point, buff: f64, path-arc: f64) -> result<mobject, diagnostic>;
   cubic-bezier: func(start: point, handle1: point, handle2: point, end: point) -> result<mobject, diagnostic>;
-  dashed: func(m: borrow<mobject>, num-dashes: u32) -> mobject;
+  dashed: func(m: borrow<mobject>, num-dashes: u32, dashed-ratio: f64, dash-offset: f64, equal-lengths: bool) -> result<mobject, diagnostic>;
   dashed-line: func(start: point, end: point, num-dashes: u32) -> result<mobject, diagnostic>;
   arrow: func(start: point, end: point, options: arrow-options) -> result<mobject, diagnostic>;
   double-arrow: func(start: point, end: point, options: arrow-options) -> result<mobject, diagnostic>;
   vector: func(direction: point, options: arrow-options) -> result<mobject, diagnostic>;
   background-rectangle: func(m: borrow<mobject>, color: color, fill-opacity: f64, buff: f64) -> result<mobject, diagnostic>;
   surrounding-rectangle: func(m: borrow<mobject>, color: color, buff: f64) -> result<mobject, diagnostic>;
-  brace: func(m: borrow<mobject>, direction: point, buff: f64) -> result<mobject, diagnostic>;
   /// The format of `decimal-number` (Manim `DecimalNumber`'s keyword arguments).
   record number-settings {
     num-decimal-places: u32,
