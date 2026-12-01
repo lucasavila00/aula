@@ -33,6 +33,10 @@ use crate::mobject::{Mob, Style};
 use crate::path::Path;
 use crate::rate::{Rate, linear, smooth, there_and_back};
 
+/// Manim's `path_func`: the points at progress `t`, from the start points and the end
+/// points of one member, in order.
+pub type PathFunc = Rc<dyn Fn(&[P], &[P], f64) -> Vec<P>>;
+
 /// The stage: the list of top-level objects, in drawing order (Manim's `Scene.mobjects`).
 #[derive(Default, Debug)]
 pub struct Stage {
@@ -171,6 +175,11 @@ pub trait Animation {
     fn set_remover(&mut self) {}
     /// Moves points along an arc of `angle` radians (Manim `path_arc`); others ignore it.
     fn set_path_arc(&mut self, _angle: f64) {}
+    /// Places the points with `f` (Manim `path_func`); others ignore it.
+    fn set_path_func(&mut self, _f: PathFunc) {}
+    /// Keeps the updaters of the object running during the animation (Manim
+    /// `suspend_mobject_updating=False`); others ignore it.
+    fn set_suspend_updating(&mut self, _suspend: bool) {}
 }
 
 /// Manim's default run time of an animation, in seconds.
@@ -224,6 +233,16 @@ impl Anim {
     /// `path_arc`; negative is clockwise).
     pub fn path_arc(mut self, angle: f64) -> Anim {
         self.0.set_path_arc(angle);
+        self
+    }
+    /// The same morph, with points placed by `f` (Manim `path_func`).
+    pub fn path_func(mut self, f: PathFunc) -> Anim {
+        self.0.set_path_func(f);
+        self
+    }
+    /// The same animation, with the updaters of its object paused or not.
+    pub fn suspend_updating(mut self, suspend: bool) -> Anim {
+        self.0.set_suspend_updating(suspend);
         self
     }
 }
@@ -332,6 +351,8 @@ pub(crate) struct Morph {
     pub(crate) shift_start: bool,
     pub(crate) scale: f64,
     pub(crate) path_arc: f64,
+    path_func: Option<PathFunc>,
+    suspend: bool,
 }
 
 impl Morph {
@@ -353,6 +374,8 @@ impl Morph {
             shift_start: false,
             scale: 1.0,
             path_arc: 0.0,
+            path_func: None,
+            suspend: true,
         }
     }
 
@@ -366,7 +389,9 @@ impl Animation for Morph {
         if self.introducer {
             stage.add(&self.mob);
         }
-        self.mob.suspend_updating();
+        if self.suspend {
+            self.mob.suspend_updating();
+        }
         let target = (self.make_target.take().expect("begin twice"))(&self.mob);
         align_data(&self.mob, &target);
         let start = (self.make_start.take().expect("begin twice"))(&self.mob);
@@ -404,7 +429,17 @@ impl Animation for Morph {
             let (sp, ss) = &self.start[i];
             let (tp, ts) = &self.target[i];
             let mut n = self.members[i].node_mut();
-            n.path = if self.path_arc == 0.0 {
+            n.path = if let Some(f) = &self.path_func {
+                if t >= 1.0 {
+                    tp.clone()
+                } else {
+                    {
+                        let (a, b): (Vec<P>, Vec<P>) =
+                            (sp.points().collect(), tp.points().collect());
+                        sp.with_points(&f(&a, &b, t))
+                    }
+                }
+            } else if self.path_arc == 0.0 {
                 Path::lerp(sp, tp, t)
             } else {
                 let angle = self.path_arc;
@@ -426,7 +461,9 @@ impl Animation for Morph {
 
     fn finish(&mut self, stage: &mut Stage) {
         self.interpolate(1.0, stage);
-        self.mob.resume_updating();
+        if self.suspend {
+            self.mob.resume_updating();
+        }
         if self.remover {
             stage.remove(&self.mob);
             if self.restore_after_remove {
@@ -462,6 +499,12 @@ impl Animation for Morph {
     }
     fn set_path_arc(&mut self, angle: f64) {
         self.path_arc = angle;
+    }
+    fn set_path_func(&mut self, f: PathFunc) {
+        self.path_func = Some(f);
+    }
+    fn set_suspend_updating(&mut self, suspend: bool) {
+        self.suspend = suspend;
     }
 }
 
@@ -555,31 +598,41 @@ pub fn fade_out(mob: &Mob) -> Anim {
 }
 
 /// Manim `GrowFromPoint(m, point)`: adds `mob`, grown from nothing at `point`.
-pub fn grow_from_point(mob: &Mob, point: P) -> Anim {
-    let mut m =
-        Morph::new(mob, Box::new(move |m| m.copy().scale(0.0).move_to(point)), Box::new(Mob::copy));
+pub fn grow_from_point(mob: &Mob, point: P, point_color: Option<Color>) -> Anim {
+    let start = move |m: &Mob| {
+        let s = m.copy().scale(0.0).move_to(point);
+        match point_color {
+            Some(c) => s.set_color(c),
+            None => s,
+        }
+    };
+    let mut m = Morph::new(mob, Box::new(start), Box::new(Mob::copy));
     m.introducer = true;
     Anim::new(Box::new(m))
 }
 
 /// Manim `GrowFromEdge(m, edge)`: grows from the critical point in direction `edge`.
-pub fn grow_from_edge(mob: &Mob, edge: P) -> Anim {
-    grow_from_point(mob, mob.critical(edge))
+pub fn grow_from_edge(mob: &Mob, edge: P, point_color: Option<Color>) -> Anim {
+    grow_from_point(mob, mob.critical(edge), point_color)
 }
 
 /// Manim `GrowFromCenter(m)`.
-pub fn grow_from_center(mob: &Mob) -> Anim {
-    grow_from_point(mob, mob.get_center())
+pub fn grow_from_center(mob: &Mob, point_color: Option<Color>) -> Anim {
+    grow_from_point(mob, mob.get_center(), point_color)
 }
 
-/// Manim `GrowArrow(arrow)`: grows from the arrow's tail. As in Manim
+/// Manim `GrowArrow(arrow, point_color)`: grows from the arrow's tail. As in Manim
 /// (`Arrow.scale(0, scale_tips=True)`), the tip and the shaft's stroke width start at 0
-/// and grow with the arrow, so a short arrow is not a wide dot.
-pub fn grow_arrow(arrow: &Mob) -> Anim {
+/// and grow with the arrow, so a short arrow is not a wide dot. With `point_color`, the arrow
+/// starts in that colour.
+pub fn grow_arrow(arrow: &Mob, point_color: Option<Color>) -> Anim {
     let point = arrow.start();
     let start = move |m: &Mob| {
         let start = m.copy().scale_about(0.0, point);
         start.node_mut().style.stroke_width = 0.0;
+        if let Some(c) = point_color {
+            start.set_color(c);
+        }
         start
     };
     let mut m = Morph::new(arrow, Box::new(start), Box::new(Mob::copy));
@@ -609,6 +662,7 @@ pub(crate) struct Partial {
     rate: Rate,
     lag_ratio: f64,
     reverse: bool,
+    remover: bool,
 }
 
 impl Animation for Partial {
@@ -638,7 +692,7 @@ impl Animation for Partial {
     }
     fn finish(&mut self, stage: &mut Stage) {
         self.interpolate(1.0, stage);
-        if self.reverse {
+        if self.reverse || self.remover {
             stage.remove(&self.mob);
             for (m, full) in &self.members {
                 m.node_mut().path = full.clone();
@@ -657,6 +711,9 @@ impl Animation for Partial {
     fn set_lag_ratio(&mut self, lag_ratio: f64) {
         self.lag_ratio = lag_ratio;
     }
+    fn set_remover(&mut self) {
+        self.remover = true;
+    }
 }
 
 /// Manim `Create(m)`: adds `mob` and draws its strokes from the start.
@@ -667,6 +724,7 @@ pub fn create(mob: &Mob) -> Anim {
         rate: Rc::new(smooth),
         lag_ratio: 1.0,
         reverse: false,
+        remover: false,
     }))
 }
 
@@ -678,6 +736,7 @@ pub fn uncreate(mob: &Mob) -> Anim {
         rate: Rc::new(smooth),
         lag_ratio: 1.0,
         reverse: true,
+        remover: true,
     }))
 }
 
@@ -914,6 +973,63 @@ pub fn update_from_alpha(mob: &Mob, update: impl FnMut(&Mob, f64) + 'static) -> 
     }))
 }
 
+/// An animation that the host drives (Manim's `Animation` with its own `begin`,
+/// `interpolate` and `finish`). The engine adds the object to the stage at the start and
+/// gives `step` the linear progress; the host applies the rate function.
+pub(crate) struct Driven {
+    mob: Option<Mob>,
+    begin: Box<dyn FnMut()>,
+    step: Box<dyn FnMut(f64)>,
+    finish: Box<dyn FnMut()>,
+    remover: bool,
+    run_time: f64,
+}
+
+impl Animation for Driven {
+    fn begin(&mut self, _stage: &mut Stage) {
+        (self.begin)();
+    }
+    fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
+        (self.step)(alpha);
+    }
+    fn finish(&mut self, stage: &mut Stage) {
+        (self.finish)();
+        if let (true, Some(m)) = (self.remover, &self.mob) {
+            stage.remove(m);
+        }
+    }
+    fn mobject(&self) -> Option<Mob> {
+        self.mob.clone()
+    }
+    fn set_rate(&mut self, _rate: Rate) {}
+    fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
+    fn set_remover(&mut self) {
+        self.remover = true;
+    }
+    fn default_run_time(&self) -> f64 {
+        self.run_time
+    }
+}
+
+/// An animation that the host drives: `begin`, then `step(alpha)` with the linear progress on
+/// every frame, then `finish`. Its run time is `run_time` when none is set.
+pub fn driven(
+    mob: Option<&Mob>,
+    begin: impl FnMut() + 'static,
+    step: impl FnMut(f64) + 'static,
+    finish: impl FnMut() + 'static,
+    run_time: f64,
+) -> Anim {
+    Anim::new(Box::new(Driven {
+        mob: mob.cloned(),
+        begin: Box::new(begin),
+        step: Box::new(step),
+        finish: Box::new(finish),
+        remover: false,
+        run_time,
+    }))
+}
+
 // --- matching parts ------------------------------------------------------------------
 
 /// Manim `TransformMatchingTex` (and the base of `TransformMatchingShapes`): the parts
@@ -971,17 +1087,41 @@ pub fn transform_matching(
     target: &Mob,
     source_keys: &[String],
     target_keys: &[String],
+    mismatches: Mismatches,
 ) -> Anim {
-    matching(source, target, &source.children(), &target.children(), source_keys, target_keys)
+    let children = (source.children(), target.children());
+    matching(source, target, &children.0, &children.1, source_keys, target_keys, mismatches)
+}
+
+/// What [`transform_matching`] does with the parts that have no match (Manim's
+/// `transform_mismatches` and `fade_transform_mismatches`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Mismatches {
+    /// They fade out and fade in.
+    Fade,
+    /// The source parts, as one group, morph into the target parts.
+    Transform,
+    /// The source parts stretch onto the target parts while they fade out; the target parts
+    /// fade in from the source parts' box.
+    FadeTransform,
 }
 
 /// Manim `TransformMatchingShapes(source, target)`: the members with points of `source` and
 /// `target` match when their points are the same after each is centred, scaled to height 1
 /// and rounded to 3 decimals. Matching members morph, in order; the others fade.
-pub fn transform_matching_shapes(source: &Mob, target: &Mob) -> Anim {
+pub fn transform_matching_shapes(
+    source: &Mob,
+    target: &Mob,
+    key_map: &[(String, String)],
+    mismatches: Mismatches,
+) -> Anim {
     let (sources, targets) = (source.family_with_points(), target.family_with_points());
     let keys = |parts: &[Mob]| parts.iter().map(shape_key).collect::<Vec<String>>();
-    matching(source, target, &sources, &targets, &keys(&sources), &keys(&targets))
+    let mapped: Vec<String> = keys(&sources)
+        .into_iter()
+        .map(|k| key_map.iter().find(|(from, _)| *from == k).map_or(k, |(_, to)| to.clone()))
+        .collect();
+    matching(source, target, &sources, &targets, &mapped, &keys(&targets), mismatches)
 }
 
 /// Manim's `get_mobject_key` of `TransformMatchingShapes`: the own points, centred, at
@@ -1011,25 +1151,60 @@ fn matching(
     targets: &[Mob],
     source_keys: &[String],
     target_keys: &[String],
+    mismatches: Mismatches,
 ) -> Anim {
     let mut used = vec![false; targets.len()];
     let mut morphs = Vec::new();
+    let mut outgoing = Vec::new();
     for (part, key) in sources.iter().zip(source_keys) {
         let found = (0..targets.len()).find(|&j| !used[j] && target_keys.get(j) == Some(key));
-        let morph = match found {
+        match found {
             Some(j) => {
                 used[j] = true;
                 let t = targets[j].clone();
-                Morph::new(part, Box::new(Mob::copy), Box::new(move |_| t.copy()))
+                morphs.push(Morph::new(part, Box::new(Mob::copy), Box::new(move |_| t.copy())));
             }
-            None => Morph::new(part, Box::new(Mob::copy), Box::new(|m| m.copy().fade(1.0))),
-        };
-        morphs.push(morph);
+            None => outgoing.push(part.clone()),
+        }
     }
     let incoming: Vec<Mob> =
         targets.iter().zip(&used).filter(|(_, u)| !**u).map(|(t, _)| t.copy()).collect();
-    for m in &incoming {
-        morphs.push(Morph::new(m, Box::new(|m| m.copy().fade(1.0)), Box::new(Mob::copy)));
+    let both = !outgoing.is_empty() && !incoming.is_empty();
+    match mismatches {
+        Mismatches::Transform if both => {
+            let to = Mob::group(incoming.iter().map(Mob::copy));
+            morphs.push(Morph::new(
+                &Mob::group(outgoing),
+                Box::new(Mob::copy),
+                Box::new(move |_| to.copy()),
+            ));
+        }
+        Mismatches::FadeTransform if both => {
+            let (from, to) = (Mob::group(outgoing), Mob::group(incoming.iter().cloned()));
+            let (box_from, box_to) = (from.copy(), to.copy());
+            morphs.push(Morph::new(
+                &from,
+                Box::new(Mob::copy),
+                Box::new(move |m| m.copy().replace_stretched(&box_to).set_opacity(0.0)),
+            ));
+            morphs.push(Morph::new(
+                &to,
+                Box::new(move |m| m.copy().replace_stretched(&box_from).set_opacity(0.0)),
+                Box::new(Mob::copy),
+            ));
+        }
+        _ => {
+            for part in &outgoing {
+                morphs.push(Morph::new(
+                    part,
+                    Box::new(Mob::copy),
+                    Box::new(|m| m.copy().fade(1.0)),
+                ));
+            }
+            for m in &incoming {
+                morphs.push(Morph::new(m, Box::new(|m| m.copy().fade(1.0)), Box::new(Mob::copy)));
+            }
+        }
     }
     Anim::new(Box::new(TransformMatching {
         source: source.clone(),
@@ -1251,7 +1426,11 @@ mod tests {
         ]);
         stage.add(&a);
         let keys = |k: &[&str]| k.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        play(transform_matching(&a, &b, &keys(&["x", "y"]), &keys(&["z", "x"])), &mut stage, 4);
+        play(
+            transform_matching(&a, &b, &keys(&["x", "y"]), &keys(&["z", "x"]), Mismatches::Fade),
+            &mut stage,
+            4,
+        );
         assert_eq!(stage.mobjects, vec![b.clone()]);
         // "x" moved onto the target's "x"; "y" faded out.
         assert!((a.child(0).width() - 3.0).abs() < 1e-9);
@@ -1263,7 +1442,7 @@ mod tests {
         let a = Mob::group([rectangle(1.0, 1.0), rectangle(2.0, 1.0).move_to([2.0, 0.0])]);
         let b = Mob::group([rectangle(4.0, 2.0).move_to([0.0, 2.0]), rectangle(3.0, 3.0)]);
         stage.add(&a);
-        play(transform_matching_shapes(&a, &b), &mut stage, 4);
+        play(transform_matching_shapes(&a, &b, &[], Mismatches::Fade), &mut stage, 4);
         assert_eq!(stage.mobjects, vec![b.clone()]);
         // The square matched the bigger square; the 2:1 rectangle matched the 4:2 one.
         assert!((a.child(0).width() - 3.0).abs() < 1e-9);

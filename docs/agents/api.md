@@ -209,7 +209,7 @@ const wave = m.FunctionGraph((x) => Math.sin(x), { xRange: [-m.PI, m.PI] });
 
 ## Fades and groups
 
-Every animation takes `rateFunc`, `lagRatio`, `remover` and `runTime`. `lagRatio` staggers the parts of the mobject. In a fade, a transform and `.animate`, the default 0 moves all the parts together. Refer to [Run times](#run-times) for `runTime`.
+Every animation takes Manim's options: `rateFunc`, `lagRatio`, `runTime`, `reverseRateFunction`, `name`, `remover`, `suspendMobjectUpdating` and `introducer`. `lagRatio` staggers the parts of the mobject. In a fade, a transform and `.animate`, the default 0 moves all the parts together. Refer to [Run times](#run-times) for `runTime`.
 
 | Call | Options |
 | --- | --- |
@@ -246,7 +246,11 @@ The options and defaults are Manim CE's. The default colour is `m.PURE_YELLOW` (
 | `m.Indicate(mob, opts)` | `scaleFactor` (1.2) and `color`: the mobject grows by `scaleFactor` and takes `color`, then goes back. The rate function is `thereAndBack`. |
 | `m.Flash(pointOrMob, opts)` | A point, or a mobject (its center). `numLines` (12) lines go out from the center. Each line starts at `flashRadius` (0.1) and is `lineLength` (0.2) long. `lineStrokeWidth` (3), `color`, `timeWidth` (1): the length of the flash that passes along each line, as a fraction of the line. |
 | `m.Circumscribe(mob, shape, opts)` | `shape` is `m.Rectangle` (the default) or `m.Circle`. It can also be the `shape` option. By default, a flash of `timeWidth` (0.3) passes around the shape. `fadeIn: true` fades the shape in, else it is drawn. `fadeOut: true` fades the shape out, else it is undrawn. Each takes half the run time. `buff` (`m.SMALL_BUFF`), `color`, `strokeWidth` (4). |
-| `m.Wiggle(mob, opts)` | The mobject grows a little and rocks, then settles back. |
+| `m.Wiggle(mob, opts)` | The mobject grows by `scaleValue` (1.1) and rocks `nWiggles` (6) times by `rotationAngle` (0.01 turns), then settles back. `scaleAboutPoint` and `rotateAboutPoint` are the center by default. 2 seconds. |
+| `m.FocusOn(pointOrMob, opts)` | A dot that covers the frame shrinks onto the point. `opacity` (0.2), `color` (Manim's `GREY`). 2 seconds. |
+| `m.ShowPassingFlash(mob, opts)` | A part of each path, `timeWidth` (0.1) long, passes along it. Then the mobject is removed. `m.ShowPassingFlashWithThinningStrokeWidth(mob, { nSegments, timeWidth })` adds thinner copies to the tail. |
+| `m.ApplyWave(mob, opts)` | A wave passes from left to right: `direction` (`m.UP`), `amplitude` (0.2), `waveFunc` (`m.smooth`), `timeWidth` (1), `ripples` (1). 2 seconds. |
+| `m.Blink(mob, opts)` | `blinks` (1) times visible for `timeOn` (0.5) seconds and hidden for `timeOff` (0.5). `hideAtEnd` (false). |
 
 ```ts
 const look = m.Indicate(total, { scaleFactor: 1.5 });
@@ -255,6 +259,41 @@ const ring = m.Circumscribe(label, m.Circle, { fadeOut: true });
 ```
 
 `s.fadeAll({ keep })` fades out each object on the stage, except the docked heading and the objects in `keep` (a mobject or an array of mobjects). The fade takes 0.5 seconds and advances the clock by 0.5 seconds. When no object leaves, it takes no time. `keep` is its only option.
+
+## More animations
+
+All of Manim CE's animations are in `m`, with Manim's arguments and defaults:
+
+| Kind | Calls |
+| --- | --- |
+| Transforms | `Transform(mob, target, { pathArc, pathFunc, pathArcCenters, replaceMobjectWithTargetInScene })`, `ClockwiseTransform`, `CounterclockwiseTransform`, `FadeTransform(mob, target, { stretch, dimToMatch })`, `FadeTransformPieces`, `TransformAnimations(startAnim, endAnim)` |
+| Methods and functions | `ApplyMethod(mob.shift, m.UP)`, `ApplyFunction(f, mob)`, `ApplyPointwiseFunction(f, mob)` (3 seconds), `ApplyPointwiseFunctionToCenter`, `ApplyMatrix(matrix, mob, { aboutPoint })`, `ApplyComplexFunction(f, mob)`, `FadeToColor(mob, color)`, `ScaleInPlace(mob, k)`, `ShrinkToCenter(mob)`, `CyclicReplace(...mobs)`, `Swap(a, b)` |
+| Growing | `GrowFromPoint`, `GrowFromCenter`, `GrowFromEdge`, `GrowArrow` with `pointColor`, and `SpinInFromNothing(mob, { angle })` |
+| Creation | `Create`, `Uncreate`, `DrawBorderThenFill(mob, { strokeWidth, strokeColor })`, `Write(mob, { reverse })`, `Unwrite`, `ShowPartial`, `ShowIncreasingSubsets`, `ShowSubmobjectsOneByOne`, `SpiralIn(shapes, { scaleFactor, fadeInFraction })` |
+| Text | `AddTextLetterByLetter(text, { timePerChar })`, `RemoveTextLetterByLetter`, `AddTextWordByWord`, `TypeWithCursor(text, cursor, { buff, keepCursorY, leaveCursorOn })`, `UntypeWithCursor` |
+| Movement | `MoveAlongPath`, `Homotopy(h, mob)`, `SmoothedVectorizedHomotopy`, `ComplexHomotopy`, `PhaseFlow(f, mob, { virtualTime })`, `Rotate(mob, angle, { aboutPoint, aboutEdge })`, `Rotating(mob, { angle })` (5 seconds, `linear`) |
+| Numbers | `ChangingDecimal(number, f)`, `ChangeDecimalToValue(number, value)` |
+| Groups and time | `AnimationGroup(...anims, { group })`, `LaggedStart`, `LaggedStartMap(m.FadeIn, group)`, `Succession`, `Wait(runTime)`, `Add(...mobs)` (0 seconds), `ChangeSpeed(anim, { 0: 1, 0.5: 3 })`, `Broadcast(mob, { focalPoint, nMobs })` |
+| Updaters | `UpdateFromFunc`, `UpdateFromAlphaFunc`, `MaintainPositionRelativeTo(mob, tracked)`, `always(label.nextTo, dot, m.UP)`, `fAlways(n.setValue, () => t.getValue())`, `alwaysShift`, `alwaysRotate`, `alwaysRedraw`, `turnAnimationIntoUpdater(anim, { cycle, delay })`, `cycleAnimation`, `assertIsMobjectMethod` |
+| Mobjects that change | `TracedPath(() => dot.getCenter(), { dissipatingTime })`, `AnimatedBoundary(mob, { colors, cycleRate })` |
+
+`mob.shift` and every other method of a Mobject knows its Mobject, as a Python bound method does, so `ApplyMethod`, `always` and `fAlways` take it as in Manim.
+
+An animation has Manim's members: `begin()`, `interpolate(alpha)`, `finish()`, `getRunTime()`, `setRunTime()`, `getRateFunc()`, `setRateFunc()`, `getSubAlpha()`, `getAllMobjects()`, `isRemover()`, `isIntroducer()` and the others. Call `begin`, `interpolate` and `finish` yourself only to drive an animation outside a play, as `turnAnimationIntoUpdater` does.
+
+Write your own animation as in Manim: extend `m.Animation` and override `interpolateMobject(alpha)` or `interpolateSubmobject(submobject, startingSubmobject, alpha)`, or extend `m.TransformAnimation` and override `createTarget()`. Make it with `new`. It runs in JavaScript on the narration clock.
+
+```ts
+class Spin extends m.Animation {
+  override interpolateMobject(alpha: number) {
+    this.mobject?.becomePointsOf(this.startingMobject!).rotate(this.rateFunc(alpha) * m.PI);
+  }
+}
+const spin = new Spin(square, { runTime: 2 });
+const nudge = m.ApplyMethod(square.shift, m.RIGHT);
+const counting = m.ChangeDecimalToValue(m.DecimalNumber(0), 100);
+const typing = m.TypeWithCursor(m.Text("hello"), m.Rectangle({ width: 0.05, height: 0.5 }));
+```
 
 ## Run times
 
@@ -367,8 +406,9 @@ const dim = listing.codeLines.submobjects.filter((line) => line !== body).map((l
 | Tips | `ArrowCircleFilledTip`, `ArrowCircleTip`, `ArrowSquareFilledTip`, `ArrowSquareTip`, `ArrowTip` (abstract: an error), `ArrowTriangleFilledTip`, `ArrowTriangleTip`, `StealthTip` |
 | Text and groups | `BulletedList`, `Code`, `CurvesAsSubmobjects`, `DecimalNumber`, `Group`, `Integer`, `MarkupText`, `MathTex`, `Paragraph`, `SingleStringMathTex`, `Tex`, `Text`, `Title`, `Variable`, `VDict`, `VGroup`, `alwaysRedraw` |
 | Tables and matrices | `Table`, `MathTable`, `MobjectTable`, `IntegerTable`, `DecimalTable`, `Matrix`, `DecimalMatrix`, `IntegerMatrix`, `MobjectMatrix`, `matrixToTexString`, `matrixToMobject`, `getDetText` |
-| Animations | `AnimationGroup`, `Circumscribe`, `Create`, `DrawBorderThenFill`, `FadeIn`, `FadeOut`, `FadeTransform`, `Flash`, `GrowArrow`, `GrowFromCenter`, `GrowFromEdge`, `GrowFromPoint`, `Indicate`, `LaggedStart`, `MoveAlongPath`, `MoveToTarget`, `ReplacementTransform`, `Restore`, `Rotate`, `Succession`, `Transform`, `TransformFromCopy`, `TransformMatchingShapes`, `TransformMatchingTex`, `Uncreate`, `Unwrite`, `UpdateFromAlphaFunc`, `Wait`, `Wiggle`, `Write` |
-| Classes | `Mobject`, `Animation`, `ValueTracker`, `ComplexValueTracker` |
+| Animations | `Add`, `AddTextLetterByLetter`, `AddTextWordByWord`, `AnimationGroup`, `ApplyComplexFunction`, `ApplyFunction`, `ApplyMatrix`, `ApplyMethod`, `ApplyPointwiseFunction`, `ApplyPointwiseFunctionToCenter`, `ApplyWave`, `Blink`, `Broadcast`, `ChangeDecimalToValue`, `ChangeSpeed`, `ChangingDecimal`, `Circumscribe`, `ClockwiseTransform`, `ComplexHomotopy`, `CounterclockwiseTransform`, `Create`, `CyclicReplace`, `DrawBorderThenFill`, `FadeIn`, `FadeOut`, `FadeToColor`, `FadeTransform`, `FadeTransformPieces`, `Flash`, `FocusOn`, `GrowArrow`, `GrowFromCenter`, `GrowFromEdge`, `GrowFromPoint`, `Homotopy`, `Indicate`, `LaggedStart`, `LaggedStartMap`, `MaintainPositionRelativeTo`, `MoveAlongPath`, `MoveToTarget`, `PhaseFlow`, `RemoveTextLetterByLetter`, `ReplacementTransform`, `Restore`, `Rotate`, `Rotating`, `ScaleInPlace`, `ShowIncreasingSubsets`, `ShowPartial`, `ShowPassingFlash`, `ShowPassingFlashWithThinningStrokeWidth`, `ShowSubmobjectsOneByOne`, `ShrinkToCenter`, `SmoothedVectorizedHomotopy`, `SpinInFromNothing`, `SpiralIn`, `Succession`, `Swap`, `Transform`, `TransformAnimations`, `TransformFromCopy`, `TransformMatchingShapes`, `TransformMatchingTex`, `TypeWithCursor`, `Uncreate`, `UntypeWithCursor`, `Unwrite`, `UpdateFromAlphaFunc`, `UpdateFromFunc`, `Wait`, `Wiggle`, `Write` |
+| Updaters | `always`, `fAlways`, `alwaysRedraw`, `alwaysShift`, `alwaysRotate`, `turnAnimationIntoUpdater`, `cycleAnimation`, `assertIsMobjectMethod`, `AnimatedBoundary`, `TracedPath` |
+| Classes | `Mobject`, `Animation`, `TransformAnimation` (extend them for your own animation), `ValueTracker`, `ComplexValueTracker` |
 | Directions | `ORIGIN`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `UL`, `UR`, `DL`, `DR` |
 | Constants | `FRAME_WIDTH`, `FRAME_HEIGHT`, `PI`, `TAU`, `DEGREES`, `SMALL_BUFF`, `MED_SMALL_BUFF`, `MED_LARGE_BUFF`, `LARGE_BUFF`, `X_AXIS`, `Y_AXIS`, `START_X`, `START_Y`, the `DEFAULT_*` constants of Manim (`DEFAULT_STROKE_WIDTH`, `DEFAULT_FONT_SIZE`, `DEFAULT_DOT_RADIUS`, …), `SCALE_FACTOR_PER_FONT_POINT`, `LineJointType`, `CapStyleType`, and the weights and slants `NORMAL`, `BOLD`, `ITALIC`, `OBLIQUE`, `THIN`, `ULTRALIGHT`, `LIGHT`, `SEMILIGHT`, `BOOK`, `MEDIUM`, `SEMIBOLD`, `ULTRABOLD`, `HEAVY`, `ULTRAHEAVY` |
 | Colours | Manim's palette (`WHITE`, `BLACK`, `YELLOW`, `PURE_YELLOW`, `BLUE`, `BLUE_A` … `BLUE_E`, `GREY`, `LOGO_BLUE`, …), the colour modules `AS2700`, `BS381`, `DVIPSNAMES`, `SVGNAMES`, `X11` and `XKCD` (`m.XKCD.AVOCADO`), `ManimColor`, `HSV`, `RGBA`, `RandomColorGenerator`, `colorToRgb`, `colorToRgba`, `colorToIntRgb`, `colorToIntRgba`, `rgbToColor`, `rgbaToColor`, `rgbToHex`, `hexToRgb`, `invertColor`, `colorGradient`, `interpolateColor`, `averageColor`, `randomColor`, `randomBrightColor` |
@@ -424,7 +464,14 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **Updaters:** `getUpdaters` gives only the updaters that `addUpdater` added. A copy has no updaters.
 - **`s.getTopLevelMobjects()`** does not give the docked heading.
 - **Rate functions:** an animation calls a rate function with `t` only, as in Manim. `notQuiteThere` and `squishRateFunc` give a function of `t` only.
-- **`TransformMatchingShapes` and `TransformMatchingTex`** match parts one to one, in order. In Manim, all the parts with one key make one group that morphs into the group with that key in the target. The other parts fade in place. In Manim, they also move toward the parts that have no match. There is no `transform_mismatches`, `fade_transform_mismatches` or `key_map`.
+- **`TransformMatchingShapes` and `TransformMatchingTex`** match parts one to one, in order. In Manim, all the parts with one key make one group that morphs into the group with that key in the target. The other parts fade in place. In Manim, they also move toward the parts that have no match. `transformMismatches`, `fadeTransformMismatches` and `keyMap` work as in Manim.
+- **Complex numbers** are `[re, im]`, as points are: `ApplyComplexFunction((z) => …, mob)` and `ComplexHomotopy((z, t) => …, mob)` take and give `[re, im]`.
+- **`Homotopy`** takes `(x, y, z, t) => [x, y]`, and `z` is 0. `applyFunctionKwargs` has `aboutPoint` and `aboutEdge`.
+- **`ApplyMethod(mob.method, ...args)`** gives all the arguments to the method. Give the animation options with `setRunTime` and `setRateFunc`, or with `s.play`.
+- **The engine runs most animations.** Their `createTarget`, `createStartingMobject`, `getOutline` and the other members give what Manim's give, but the engine does not call them. A subclass of `m.Animation` or `m.TransformAnimation` runs in JavaScript, and its members do the work, as in Manim.
+- **`DrawBorderThenFill`** without `strokeWidth` draws each outline in the stroke width of its part. In Manim, the outline is 2 wide.
+- **`Add(a, b)`** adds the mobjects as one group. `AddTextWordByWord` shows the parts of the text (the submobjects) one after another.
+- **The parameter `function`** of `ApplyFunction`, `ApplyPointwiseFunction`, `ApplyPointwiseFunctionToCenter`, `ApplyComplexFunction` and `PhaseFlow` is `func`: JavaScript reserves the word. It is the same positional argument.
 - **`Unwrite(mob, { reverse: false })`** removes the mobject at the end, as with `reverse: true`. In Manim, it stays on the scene with no points.
 
 ## Out of scope
@@ -470,6 +517,13 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 | `DecimalNumber(showEllipsis)`, `DecimalNumber(includeBackgroundRectangle)` | `setValue` draws the glyphs again. Put a `Text("…")` or a `BackgroundRectangle` next to the number. |
 | `Brace(backgroundStrokeWidth)`, `Brace(backgroundStrokeColor)` | aula has no background stroke. |
 | `Variable(var)` | `var` is a keyword of JavaScript. The first argument is the value, as in Manim. |
+| `Rotating(axis)`, `Transform(pathArcAxis)` | 3D: a rotation in 2D has no axis. |
+| `Wait(stopCondition)` | The narration clock sets the end of a wait, not a condition. |
+| `Animation.copy` | An animation plays one time: make a new one for each play. |
+| `Animation.setDefault` | Global defaults. One engine runs all the chapters of a project (in the web app, all the projects), so a default that one chapter changes would change the others. Give the options in each call. |
+| `overrideAnimation`, `Animation(useOverride)` | A decorator on a Mobject class. Node runs chapters with type stripping, which has no decorators. Call the animation that you want. |
+| `Succession.updateActiveAnimation`, `Succession.nextAnimation` | Steps of the loop of a Succession, which the engine plays. `buildAnimationsWithTimings` gives the timings. |
+| `ChangeSpeed.addUpdater(index)` | Updaters run in the order that they were added: `addUpdater` has no index. |
 | `TipableVMobject(normalVector)`, `Arrow.getNormalVector`, `Arrow.resetNormalVector` | 3D: the normal of the plane of a tip. aula draws in one plane. |
 | `Arc.generatePoints`, `Arc.initPoints`, `AnnularSector.generatePoints`, `AnnularSector.initPoints`, `Annulus.generatePoints`, `Annulus.initPoints`, `Line.generatePoints`, `Line.initPoints`, `ParametricFunction.generatePoints`, `ParametricFunction.initPoints`, `ImplicitFunction.generatePoints`, `ImplicitFunction.initPoints` | Hooks that Manim calls while it makes a mobject of a subclass. The shape functions of `m` make the points. To change them, use `setPoints`, or `setPointsByEnds` and `setPathArc` of a line. |
 | `Annulus(markPathsClosed)`, `Rectangle(markPathsClosed)`, `Rectangle(closeNewPoints)` | Flags of Manim's renderer. The paths of these shapes are always closed. |
