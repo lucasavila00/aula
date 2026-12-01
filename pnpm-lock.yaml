@@ -86,9 +86,9 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
-      '@beff/aula-cli':
+      '@beff/aula-bundle':
         specifier: workspace:*
-        version: link:../aula-cli
+        version: link:../aula-bundle
       '@beff/aula-narration':
         specifier: workspace:*
         version: link:../aula-narration
@@ -130,11 +130,26 @@ importers:
         specifier: ^2023.10.7
         version: 2023.10.7
 
+  packages/aula-bundle:
+    dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../aula
+      '@beff/client':
+        specifier: ^1.0.1
+        version: 1.0.1
+      esbuild-wasm:
+        specifier: ^0.28.2
+        version: 0.28.2
+
   packages/aula-cli:
     dependencies:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
+      '@beff/aula-bundle':
+        specifier: workspace:*
+        version: link:../aula-bundle
       '@beff/aula-narration':
         specifier: workspace:*
         version: link:../aula-narration

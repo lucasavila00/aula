@@ -21,6 +21,8 @@ import type { Progress, Video } from "./types.ts";
 
 /** The files of the workspace, by paths from its root (`/`-separated, no leading `/`). */
 export interface FilesLike {
+  /** The name of the folder or the zip: a project at its root has this name. */
+  name(): Promise<string>;
   /** The text of `path`, or null when there is no such file. */
   read(path: string): Promise<string | null>;
   /** The names of the subfolders of `folder` ("" is the root). */
@@ -35,17 +37,18 @@ interface FilesControls {
   changed(): void;
   /** Shows the message as an error. */
   fail(message: string): void;
-  /** Opens the project zip `bytes` as a dropped zip: in place of the module's files until the
-   * next `changed`. When it has one video, it plays it. */
-  open(bytes: Uint8Array): Promise<void>;
+  /** Opens the project zip `bytes`, named `name` (its file name without `.zip`), as a dropped
+   * zip: in place of the module's files until the next `changed`. When it has one video, it
+   * plays it. */
+  open(bytes: Uint8Array, name: string): Promise<void>;
 }
 
 /** Videos that the module ships as project zips (the Pages build's real videos). The app lists
  * them with the projects of its files, each video one time. */
 interface Shelf {
   videos(): Promise<Video[]>;
-  /** The project zip of video `slug`. */
-  zip(slug: string): Promise<Uint8Array>;
+  /** The project zip of video `name`. */
+  zip(name: string): Promise<Uint8Array>;
 }
 
 /** The parts of the sidebar where a files module puts its controls. */
@@ -81,24 +84,24 @@ export interface ChapterFiles {
 export interface VideosLike {
   /** The videos to list; a Left has the error of the workspace's code. */
   list(): Promise<Either<string, Video[]>>;
-  /** Chapter `index` of video `slug`, as far as it is built; waits while the build has not made
+  /** Chapter `index` of video `name`, as far as it is built; waits while the build has not made
    * any of it yet. Null when the build stopped before it (its progress has the error). */
-  chapter(slug: string, index: number): Promise<ChapterFiles | null>;
+  chapter(name: string, index: number): Promise<ChapterFiles | null>;
 }
 export type VideosCapability = Capability<"videos", VideosLike>;
 
 /** The build of a video, which runs while the video plays. */
 export interface BuildLike {
-  /** Starts the build of `slug`, unless one runs. The builds of other videos stop after their
+  /** Starts the build of `name`, unless one runs. The builds of other videos stop after their
    * current cue: the narrator speaks for the video being watched. */
-  watch(slug: string): Promise<void>;
+  watch(name: string): Promise<void>;
   /** The viewer sought to video second `seconds`: the build makes that chapter next. */
-  seek(slug: string, seconds: number): Promise<void>;
+  seek(name: string, seconds: number): Promise<void>;
   /** The timeline, the status line, the error and the last change (a "changed" event) of the
-   * build of `slug`. The player asks also after the build ends: after a change, the build
+   * build of `name`. The player asks also after the build ends: after a change, the build
    * makes the changed chapters again. `position` is the player's video second: the build draws
    * a chapter after each cue only near it. */
-  progress(slug: string, position: number): Promise<Progress>;
+  progress(name: string, position: number): Promise<Progress>;
 }
 export type BuildCapability = Capability<"build", BuildLike>;
 

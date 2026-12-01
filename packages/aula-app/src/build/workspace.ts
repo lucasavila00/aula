@@ -1,13 +1,13 @@
 // The projects of a tree of files, run in the browser: its `index.ts` (a project folder or a
 // project zip), and the `index.ts` of each subfolder. Each load
-// bundles the project modules afresh from the files (@beff/aula-cli's bundle.ts), imports the
+// bundles the project modules afresh from the files (@beff/aula-bundle), imports the
 // bundle, and runs the chapters on the engine in this page with the same readChapter and
 // renderChapter as the CLI's runner.
 
 import * as Engine from "@beff/aula";
 import type { NarrationScript } from "@beff/aula-narration";
 import type { Either } from "@beff/aula/errors";
-import { chapterMeta, diagnosticOf, type Host, importUserModule, slugOf } from "@beff/aula/run";
+import { chapterMeta, diagnosticOf, type Host, importUserModule } from "@beff/aula/run";
 import {
   type ChapterText,
   type Diagnostic,
@@ -17,7 +17,7 @@ import {
   renderDiagnostic,
 } from "@beff/aula/text";
 import type { FilesLike } from "../capabilities.ts";
-import { bundle, type Bundle, type Esbuild, type ImportMap, projectModules } from "@beff/aula-cli/src/bundle.ts";
+import { bundle, type Bundle, type Esbuild, type ImportMap, projectModules } from "@beff/aula-bundle";
 import { mapStack } from "./callsites.ts";
 
 /** Loads a bundle as a module: its exports, and the URL its stack frames carry (whose source
@@ -28,7 +28,9 @@ export interface ModulesLike {
 
 /** One project of the workspace, as the engine runs it. */
 export interface LocalProject {
-  slug: string;
+  /** The name of the project folder: the subfolder, or the opened folder or zip for a project
+   * at the root. */
+  name: string;
   title: string;
   /** Chapter count, the title card included. */
   chapters: number;
@@ -85,22 +87,24 @@ export async function loadProjects(
   if (loaded._tag === "Left") return { _tag: "Left", left: renderDiagnostic(diagnosticOf(loaded.left, LIST, HOST)) };
   const exported = propertyOf(loaded.right.exports, "default");
   if (!Array.isArray(exported)) throw new Error(`${LIST} has no list of projects`);
+  const root = await files.name();
   const out = exported.map((definition: unknown, i) => {
     if (!Engine.isProjectDefinition(definition)) {
       throw new Error(
         `the default export of ${found[i] ?? ""} is not made by defineProject: write \`export default defineProject({ title, theme, chapters: [ … ] })\``,
       );
     }
-    return localProject(definition);
+    const module = found[i] ?? "";
+    return localProject(module === "index.ts" ? root : module.slice(0, -"/index.ts".length), definition);
   });
   return { _tag: "Right", right: out };
 }
 
 /** One project, run on the engine. */
-function localProject(definition: Engine.ProjectDefinition): LocalProject {
+function localProject(name: string, definition: Engine.ProjectDefinition): LocalProject {
   const count = definition.chapters.length + 1;
   return {
-    slug: slugOf(definition.title),
+    name,
     title: definition.title,
     chapters: count,
     script: () => {

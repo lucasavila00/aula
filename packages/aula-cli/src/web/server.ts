@@ -7,7 +7,8 @@
 // - `GET /` and `GET /assets/<file>`: the app.
 // - `GET /files/<path>`: a file of the folder, by its path from the folder. Paths with a part
 //   that starts with `.` are refused.
-// - `GET /folders/<path>`: the names of a subfolder's subfolders (`Folders`, JSON).
+// - `GET /folders/<path>`: the names of a subfolder's subfolders (a JSON list of names).
+// - `GET /name`: the name of the folder (text): a project at its root has this name.
 // - `GET /changes`: server-sent events, one `changed` event each time files that the page
 //   read change. The server watches the folders of the files it served, and waits until no file
 //   changed for 0.1 seconds (reload.ts).
@@ -18,10 +19,11 @@
 
 import { once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 import { AulaError } from "@beff/aula/errors";
+import type { SpeakAnswer } from "@beff/aula-narration";
 
 import type {
   ClockCapability,
@@ -35,7 +37,6 @@ import { Parsers } from "../parsers.ts";
 import { exists } from "../project.ts";
 import { asset } from "./page.ts";
 import { watcher } from "./reload.ts";
-import type { Folders, SpeakAnswer } from "./types.ts";
 
 type WebCapabilities = Capabilities<
   ClockCapability | FsCapability | KokoroCapability | LocksCapability | LogCapability | WatchCapability
@@ -211,8 +212,7 @@ async function folderFile(
     const names = entries
       .filter((e) => (e.isDirectory() || e.isSymbolicLink()) && !e.name.startsWith("."))
       .map((e) => e.name);
-    const listing: Folders = { folders: names.toSorted() };
-    send(request, response, JSON.stringify(listing), "application/json", 200);
+    send(request, response, JSON.stringify(names.toSorted()), "application/json", 200);
     return true;
   }
   const data = await capabilities.fs.readFile(target);
@@ -250,6 +250,10 @@ async function answer(
   }
   if (path === "/changes") {
     watching.stream(response);
+    return;
+  }
+  if (path === "/name") {
+    send(request, response, basename(root), "text/plain; charset=utf-8", 200);
     return;
   }
   const file = await asset(capabilities, path);

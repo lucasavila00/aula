@@ -8,7 +8,7 @@
 //   control is "Open a folder", in "Your own video".
 // A zip that the viewer drops or opens is the app's own control (aula-app).
 
-import type { FilesLike, FilesModule } from "aula-app";
+import { type FilesLike, type FilesModule, zipName } from "aula-app";
 import { type VideoList, VIDEO_LIST, videoZip } from "./videos.ts";
 import { folderTree } from "./folder-tree.ts";
 
@@ -38,7 +38,7 @@ export function pageFiles(access: PageAccess): FilesModule {
         const list: VideoList = JSON.parse(new TextDecoder().decode(await access.download(VIDEO_LIST)));
         return list.videos;
       },
-      zip: (slug) => access.download(videoZip(slug)),
+      zip: (name) => access.download(videoZip(name)),
     },
     mount: ({ notice, own, note }, controls) => {
       const document = own.ownerDocument;
@@ -65,7 +65,7 @@ export function pageFiles(access: PageAccess): FilesModule {
           question.remove();
           confirm.remove();
           // An error goes up to the page's error listener, which shows it.
-          void access.download(src.href).then((bytes) => controls.open(bytes));
+          void access.download(src.href).then((bytes) => controls.open(bytes, zipName(src.pathname.split("/").pop() ?? "")));
         });
         notice.append(question, confirm);
       }

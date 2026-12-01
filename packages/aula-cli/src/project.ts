@@ -10,7 +10,7 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import type { ProjectDefinition, ChapterDefinition } from "@beff/aula";
-import { chapterNames, slugOf } from "@beff/aula/run";
+import { chapterNames } from "@beff/aula/run";
 import type { FsCapability } from "./capabilities.ts";
 import { wrongArgument } from "./problems.ts";
 
@@ -23,8 +23,9 @@ export interface Project {
   file: string;
   /** The folder of that module. */
   folder: string;
-  /** The slug of the title: the project's name in messages and in the web app. */
-  slug: string;
+  /** The name of the project folder: the project's name in messages, in the web app and in
+   * zip names. */
+  name: string;
   /** The project title (chapter 0). */
   title: string;
   /** The storyboard header. */
@@ -52,7 +53,7 @@ export function projectOf(definition: ProjectDefinition): LoadedProject {
   return {
     file: definition.place.file,
     folder: path.dirname(definition.place.file),
-    slug: slugOf(definition.title),
+    name: path.basename(path.dirname(definition.place.file)),
     title: definition.title,
     storyboard: definition.storyboard,
     theme: definition.theme,

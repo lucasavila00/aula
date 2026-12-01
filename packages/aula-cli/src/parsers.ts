@@ -3,18 +3,8 @@
 
 import parse from "../generated/parser.js";
 
-import type { KokoroTokenizer } from "@beff/aula-narration";
-import type { SpeakRequest } from "./web/types.ts";
-
-/** The part of a package.json that aula reads: how a package names its module and its
- * workspace packages (the bundler of the web app and of `aula bundle`). */
-export interface PackageJson {
-  name?: string;
-  exports?: unknown;
-  module?: string;
-  main?: string;
-  workspaces?: string[];
-}
+import type { PackageJson } from "@beff/aula-bundle";
+import type { KokoroTokenizer, SpeakRequest } from "@beff/aula-narration";
 
 /** One answer of the MLX runner (narration/kokoro_mlx.py): the audio (base64 of 32-bit little-endian
  * floats) and each token's duration in frames, or a failure. */

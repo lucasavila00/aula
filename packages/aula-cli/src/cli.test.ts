@@ -138,10 +138,10 @@ describe("aula CLI", () => {
     expect(USAGE).toMatchSnapshot();
   });
 
-  test("a project: its slug, its chapter names and its storyboard header", () => {
+  test("a project: its folder name, its chapter names and its storyboard header", () => {
     const chapter = defineChapter({ heading: "Who absorbs the loss?", metaphor: "m", rows: () => [] });
     const project = projectOf(defineProject({ title: "Démo: Two Columns", theme, chapters: [chapter] }));
-    expect(project.slug).toBe("demo-two-columns");
+    expect(project.name).toBe("src");
     expect(project.names).toEqual(["title", "01-who-absorbs-the-loss"]);
     expect(header(project)).toBe("# Démo: Two Columns\n");
   });

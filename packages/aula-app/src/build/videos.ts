@@ -220,11 +220,11 @@ export function localVideos(capabilities: BuildCapabilities): {
 
   /** One pass over the chapters still to make. A Left has the error of the workspace's code that
    * stopped it: the player shows it until an edit. Other errors go up to the app's listener. */
-  const pass = async (slug: string, build: Build): Promise<Either<string, void>> => {
+  const pass = async (name: string, build: Build): Promise<Either<string, void>> => {
     const projects = await capabilities.workspace.projects();
     if (projects._tag === "Left") return projects;
-    const project = projects.right.find((p) => p.slug === slug);
-    if (!project) throw new Error(`the workspace has no project ${slug}`);
+    const project = projects.right.find((p) => p.name === name);
+    if (!project) throw new Error(`the workspace has no project ${name}`);
     const read = project.script();
     if (read._tag === "Left") return read;
     const { script, estimate } = read.right;
@@ -286,12 +286,12 @@ export function localVideos(capabilities: BuildCapabilities): {
     return { _tag: "Right", right: undefined };
   };
 
-  const run = async (slug: string, build: Build): Promise<void> => {
+  const run = async (name: string, build: Build): Promise<void> => {
     build.running = true;
     try {
       for (;;) {
         build.stale = false;
-        const passed = await pass(slug, build);
+        const passed = await pass(name, build);
         build.error = passed._tag === "Left" ? passed.left : null;
         build.doing = null;
         if (!build.stale || build.halted) break;
@@ -309,11 +309,11 @@ export function localVideos(capabilities: BuildCapabilities): {
       list: async () => {
         const projects = await capabilities.workspace.projects();
         if (projects._tag === "Left") return projects;
-        return { _tag: "Right", right: projects.right.map((p) => ({ slug: p.slug, title: p.title })) };
+        return { _tag: "Right", right: projects.right.map((p) => ({ name: p.name, title: p.title })) };
       },
-      chapter: async (slug, index) => {
+      chapter: async (name, index) => {
         for (;;) {
-          const build = builds.get(slug);
+          const build = builds.get(name);
           const files = build?.files[index];
           if (files) return files;
           // The build stopped before this chapter: its progress has the error.
@@ -323,27 +323,27 @@ export function localVideos(capabilities: BuildCapabilities): {
       },
     },
     refresh: () => {
-      for (const [slug, build] of builds) {
+      for (const [name, build] of builds) {
         if (build.halted) continue;
         if (build.running) build.stale = true;
-        else void run(slug, build);
+        else void run(name, build);
       }
     },
     build: {
-      watch: (slug) => {
-        for (const [other, build] of builds) build.halted = other !== slug;
-        if (builds.get(slug)?.running === true) return Promise.resolve();
+      watch: (name) => {
+        for (const [other, build] of builds) build.halted = other !== name;
+        if (builds.get(name)?.running === true) return Promise.resolve();
         const build = new Build();
-        builds.set(slug, build);
-        void run(slug, build);
+        builds.set(name, build);
+        void run(name, build);
         return Promise.resolve();
       },
-      seek: (slug, seconds) => {
-        builds.get(slug)?.seek(seconds);
+      seek: (name, seconds) => {
+        builds.get(name)?.seek(seconds);
         return Promise.resolve();
       },
-      progress: (slug, position) => {
-        const build = builds.get(slug);
+      progress: (name, position) => {
+        const build = builds.get(name);
         if (build) build.position = position;
         return Promise.resolve(build ? build.progress(capabilities.narrator.status()) : { building: false });
       },

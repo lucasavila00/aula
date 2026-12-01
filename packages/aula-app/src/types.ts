@@ -2,7 +2,7 @@
 
 /** One video the page lists: a project. */
 export interface Video {
-  slug: string;
+  name: string;
   title: string;
 }
 

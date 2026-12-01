@@ -78,10 +78,10 @@ interface Loaded {
   complete: boolean;
 }
 
-/** The video being watched: its slug, the build's timeline and, per built chapter loaded so
+/** The video being watched: its name, the build's timeline and, per built chapter loaded so
  * far (by index), its sound and picture. */
 interface Video {
-  slug: string;
+  name: string;
   chapters: TimelineChapter[];
   duration: number;
   ready: [number, number][];
@@ -99,8 +99,8 @@ interface Video {
 
 /** The controls of the player. */
 export interface Player {
-  /** Starts watching `slug`. Call it inside the click: it unlocks the sound. */
-  choose(slug: string): void;
+  /** Starts watching `name`. Call it inside the click: it unlocks the sound. */
+  choose(name: string): void;
   toggle(): void;
   play(): void;
   pause(): void;
@@ -200,7 +200,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     const current = video;
     anchor = Math.min(Math.max(seconds, 0), current.duration);
     ended = false;
-    void capabilities.build.seek(current.slug, anchor);
+    void capabilities.build.seek(current.name, anchor);
     // A seek starts again: it waits for the buffer after the new position.
     silence();
     schedule();
@@ -222,7 +222,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
    * waits for it. A longer part of a chapter that plays adds only its new sound. */
   const load = async (current: Video, index: number): Promise<void> => {
     const revision = current.revisions[index] ?? 0;
-    const files = await capabilities.videos.chapter(current.slug, index);
+    const files = await capabilities.videos.chapter(current.name, index);
     // The build stopped before this chapter: its progress shows why.
     if (files === null) {
       current.requested[index] = undefined;
@@ -279,9 +279,9 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   /** Follows the build until the viewer chooses another video: the timeline, the status line,
    * errors and changes; loads each chapter once it is built. */
   const follow = async (current: Video): Promise<void> => {
-    await capabilities.build.watch(current.slug);
+    await capabilities.build.watch(current.name);
     for (;;) {
-      const progress = await capabilities.build.progress(current.slug, position());
+      const progress = await capabilities.build.progress(current.name, position());
       if (current !== video) return;
       current.building = progress.building;
       let dropped = false;
@@ -322,7 +322,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   };
 
   return {
-    choose: (slug) => {
+    choose: (name) => {
       capabilities.audio.unlock();
       silence();
       view.clear();
@@ -330,7 +330,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       ended = false;
       playing = true;
       const current: Video = {
-        slug,
+        name,
         chapters: [],
         duration: 0,
         ready: [],

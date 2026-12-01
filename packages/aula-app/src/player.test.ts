@@ -68,7 +68,7 @@ function setup() {
   const capabilities = Capabilities.create<AudioCapability | BuildCapability | ClockCapability | VideosCapability>({
     videos: {
       list: () => Promise.resolve({ _tag: "Right", right: [] }),
-      chapter: (_slug, index): Promise<ChapterFiles> => {
+      chapter: (_name, index): Promise<ChapterFiles> => {
         loads.push(index);
         const files = built[index];
         return Promise.resolve({
@@ -80,7 +80,7 @@ function setup() {
     },
     build: {
       watch: () => Promise.resolve(),
-      seek: (_slug, seconds) => {
+      seek: (_name, seconds) => {
         seeks.push(seconds);
         return Promise.resolve();
       },

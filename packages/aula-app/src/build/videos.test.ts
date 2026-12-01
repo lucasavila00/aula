@@ -58,14 +58,14 @@ function setup(options: { fail?: number; store?: Map<string, Speech> } = {}) {
   /** Each chapter's picture: a test edits it. */
   const pictures: string[] = [];
   const script: NarrationScript = { cues: [...SCRIPT] };
-  const project = (slug: string, cues: () => ScriptCue[], estimate: Narration): LocalProject => ({
-    slug,
-    title: slug,
+  const project = (name: string, cues: () => ScriptCue[], estimate: Narration): LocalProject => ({
+    name,
+    title: name,
     chapters: estimate.chapters.length,
     script: () => ({ _tag: "Right", right: { script: { cues: [...cues()] }, estimate } }),
     render: (index, meta) => {
       if (index === options.fail) return { _tag: "Left", left: `demo.ts:3:5: chapter ${String(index)} broke` };
-      if (slug === "demo") rendered.push([index, meta.cues.length]);
+      if (name === "demo") rendered.push([index, meta.cues.length]);
       return { _tag: "Right", right: JSON.stringify({ fr: 15, layers: [], nm: pictures[index] ?? "" }) };
     },
   });
@@ -127,8 +127,8 @@ describe("the app's build", () => {
     expect(await built.videos.list()).toEqual({
       _tag: "Right",
       right: [
-        { slug: "demo", title: "demo" },
-        { slug: "other", title: "other" },
+        { name: "demo", title: "demo" },
+        { name: "other", title: "other" },
       ],
     });
     await built.build.watch("demo");

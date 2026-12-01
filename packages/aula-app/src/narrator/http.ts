@@ -1,7 +1,7 @@
 // The narrator of `aula web`: the `POST /speak` API of the server that serves the page (a
-// `SpeakRequest` in, a `SpeakAnswer` out: see @beff/aula-cli's src/web/types.ts).
+// `SpeakRequest` in, a `SpeakAnswer` out: see @beff/aula-narration's src/speak.ts).
 
-import type { SpeakRequest } from "@beff/aula-cli/src/web/types.ts";
+import type { SpeakRequest } from "@beff/aula-narration";
 import type { NarratorLike } from "../capabilities.ts";
 import { Parsers } from "../parsers.ts";
 

@@ -15,6 +15,11 @@ const encode = (path: string): string => path.split("/").map(encodeURIComponent)
 /** The folder of the `aula web` server that serves the page. */
 export function httpFiles(fetch: Get, events: Events): FilesModule {
   const files: FilesLike = {
+    name: async () => {
+      const response = await fetch("/name");
+      if (!response.ok) throw new Error(`/name: HTTP ${String(response.status)}`);
+      return response.text();
+    },
     read: async (path) => {
       const response = await fetch(`/files/${encode(path)}`);
       if (response.status === 404) return null;
@@ -25,7 +30,7 @@ export function httpFiles(fetch: Get, events: Events): FilesModule {
       const response = await fetch(`/folders/${encode(folder)}`);
       if (response.status === 404) return [];
       if (!response.ok) throw new Error(`/folders/${folder}: HTTP ${String(response.status)}`);
-      return Parsers.Folders.parse(await response.json()).folders;
+      return Parsers.Names.parse(await response.json());
     },
     watch: (changed) => {
       events("/changes", changed);

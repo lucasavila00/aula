@@ -3831,7 +3831,7 @@ const PROJECT = Symbol("aula.project");
 
 /** The fields of `defineProject`: one project. */
 export interface ProjectFields {
-  /** The project title: the title card (chapter 0) and, as a slug, the project's name. */
+  /** The project title: the title card (chapter 0). The name of the project is its folder name. */
   title: string;
   /** The storyboard header: recurring objects, symbols and colour rules. */
   storyboard?: string;

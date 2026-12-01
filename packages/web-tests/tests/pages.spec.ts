@@ -39,7 +39,7 @@ const hold = (text: string): void => {
 };
 
 /** A real video of projects/: the Pages build ships its zip. */
-const VIDEO = { slug: "from-chapter-module-to-video", title: "From Chapter Module to Video" };
+const VIDEO = { name: "from-chapter-module-to-video", title: "From Chapter Module to Video" };
 
 /** A zip of a short example, made with `aula bundle` before the tests. */
 const ZIP = join(mkdtempSync(join(tmpdir(), "aula-pages-")), "equity-formula.zip");
@@ -224,7 +224,7 @@ test("an edit in the folder: the page builds the changed chapter again", async (
 });
 
 test("a link with ?src= names the host, and opens its zip after one click", async () => {
-  await page.goto(`/?src=videos/${VIDEO.slug}.zip`);
+  await page.goto(`/?src=videos/${VIDEO.name}.zip`);
   const open = page.getByRole("button", { name: "Open the video from 127.0.0.1:8766" });
   await expect(open).toBeVisible();
   await expect(page.locator("nav ul button.on")).toHaveCount(0);
