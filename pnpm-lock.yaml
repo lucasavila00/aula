@@ -229,6 +229,9 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
+      dizione:
+        specifier: workspace:*
+        version: link:../dizione
       esbuild-wasm:
         specifier: ^0.28.2
         version: 0.28.2
