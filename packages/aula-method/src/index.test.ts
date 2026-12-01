@@ -188,3 +188,19 @@ test("a dashed shape is compared with each attribution text where it is at that 
     }
   `);
 });
+
+test("a path in sources that is not a file is a warning at the paragraph's line; recap and a URL are not paths", () => {
+  const files = new Set(["notes/square.md"]);
+  const sourced = chapter(
+    paragraph`the area grows four times.`({
+      sources: ["notes/squares.md", "notes/square.md", "recap", "https://example.com/squares"],
+    }),
+    say`So the square with sides of two holds four unit squares.`,
+    show`the four unit squares hold`,
+  );
+  expect(diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
+    [
+      "warning line 1: "notes/squares.md": this path is not a file: correct the path or add the file",
+    ]
+  `);
+});
