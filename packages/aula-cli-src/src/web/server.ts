@@ -28,9 +28,9 @@ import type { SpeakAnswer } from "@beff/aula-narration";
 import type {
   ClockCapability,
   FsCapability,
-  KokoroCapability,
   LocksCapability,
   LogCapability,
+  NarratorCapability,
   WatchCapability,
 } from "../capabilities.ts";
 import { Parsers } from "../parsers.ts";
@@ -39,7 +39,7 @@ import { asset } from "./page.ts";
 import { watcher } from "./reload.ts";
 
 type WebCapabilities = Capabilities<
-  ClockCapability | FsCapability | KokoroCapability | LocksCapability | LogCapability | WatchCapability
+  ClockCapability | FsCapability | LocksCapability | LogCapability | NarratorCapability | WatchCapability
 >;
 
 /** The change events: the open `GET /changes` streams, and the folders of the files served. */
@@ -114,7 +114,7 @@ export async function serve(
 
 /** The narration: Kokoro in this process, loaded on the first request; one text at a time,
  * each under the heavy lock, so other heavy jobs can run between two texts. */
-function narrator(capabilities: Capabilities<KokoroCapability | LocksCapability>): {
+function narrator(capabilities: Capabilities<LocksCapability | NarratorCapability>): {
   speak(text: string, speed: number): Promise<SpeakAnswer>;
 } {
   // The turn of the text that speaks last: it resolves when that text is done, said or failed.
@@ -122,7 +122,7 @@ function narrator(capabilities: Capabilities<KokoroCapability | LocksCapability>
   const speak = async (text: string, speed: number): Promise<SpeakAnswer> => {
     const release = await capabilities.locks.heavy();
     try {
-      const spoken = await capabilities.kokoro.speak(text, speed);
+      const spoken = await capabilities.narrator.speak(text, speed);
       const bytes = new Uint8Array(spoken.samples.buffer, spoken.samples.byteOffset, spoken.samples.byteLength);
       return { sample_rate: spoken.sampleRate, samples: Buffer.from(bytes).toString("base64"), words: spoken.words };
     } finally {

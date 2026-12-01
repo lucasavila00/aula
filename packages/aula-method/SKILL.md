@@ -34,7 +34,7 @@ The roles are a default. The coordinator can also take the writer and animator r
 
 | Command | Use |
 | --- | --- |
-| `aula check <project> [<chapter> ...]` | Every check that draws no frames. It prints the findings, then `<folder name>: N errors, M warnings, T open moves, narration <minutes> min`. With chapters, T counts only the open moves of those chapters. |
+| `aula check <project> [<chapter> ...]` | Every check that draws no frames. It prints the findings, then `<folder name>: N errors, M warnings, T open moves, narration <minutes> min`. With chapters, it prints only the findings of those chapters, and N, M and T count only those chapters. One line `other chapters: N errors, M warnings` gives the count of the findings of the other chapters. |
 | `aula script <project>` | The narration text, with the line of each paragraph. |
 | `aula timeline <project> [<chapter> ...]` | The storyboard header, then each chapter file and metaphor, each paragraph with its notes, and each `say` and move, with its line, its second and its note. |
 | `aula preview <project> <folder> [<chapter>[:<line>] ...]` | It runs `check` first and prints its findings. Then PNG pictures from the Lottie file: for each chapter a folder with `moves.md`, one still for each move (its end state, just before the next move), one frame each 0.5 seconds and contact sheets. `<chapter>:<line>` draws only the paragraph that holds that line. |
@@ -99,7 +99,7 @@ Before the animators start, the coordinator makes one kit function for each recu
 2. The frame is approximately 14.2 units wide and 8 units high, with the origin at the center. The chapter heading docks at the top left: keep the picture below it. Objects for the whole chapter go before the `return [` of `rows`. An object that one move makes and a later move uses is a `let` before `return [`.
 3. To start a move on a later word, split its `say` at that word into two adjacent `say` rows. Do not change the words or the notes. If a note cannot be drawn, stop and report it (refer to [Where a finding goes](#where-a-finding-goes)).
 4. Run `tsc --noEmit` and fix each error. `tsc` finds a name that `m` or a mobject does not have. `aula check` gives only `… is not a function` for it.
-5. Run `aula preview <project> <folder> <chapter>:<line>` for one paragraph, or `<chapter>` for the chapter. `preview` runs `check` first and prints its findings: do not run `aula check` before it. Fix each finding. Its line gives the open moves of your chapter only. Look at the stills and the contact sheets yourself before you report.
+5. Run `aula preview <project> <folder> <chapter>:<line>` for one paragraph, or `<chapter>` for the chapter. `preview` runs `check` first and prints its findings: do not run `aula check` before it. Fix each finding. It prints only the findings of your chapter, and its line gives the open moves of your chapter only. Look at the stills and the contact sheets yourself before you report.
 
 **Exit**: no open move and no findings in the chapter, and the animator looked at its sheets. Then step 6 for that chapter, also when other animators did not finish.
 

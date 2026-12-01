@@ -221,7 +221,6 @@ A chapter writes ``paragraph`mechanism`({ sources })`` in place of the core `par
 - The paragraph has no mechanism.
 - The paragraph has no sources. Give its sources, or `["recap"]`.
 - A path in `sources` is not a file (refer to [Check the sources](#check-the-sources)).
-- A note uses slide words, for example "bullet", "caption" or "text appears".
 - A text on screen has more than three words, or repeats three words of the narration.
 - A dashed shape has no attribution text near it, for example "Smith's view".
 - The project does not end with a recap paragraph (`sources: ["recap"]`).
