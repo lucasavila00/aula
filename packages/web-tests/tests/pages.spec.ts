@@ -12,12 +12,18 @@ import { EXAMPLES } from "../examples.ts";
 // plays it. A zip opens also with the file button and from a link (`?src=`, after one click).
 // Then the viewer opens a workspace folder and the page builds and plays its videos by itself.
 // The folder is this repository's videos, examples and kit, copied into the origin private file
-// system (the folder picker returns it). CI has no WebGPU: the settings choose a narration
-// server, and a fake one answers with silence and even word times.
+// system (the folder picker returns it). CI has no WebGPU: the test puts a fake in place of the
+// narrator's worker, which answers with silence and even word times.
+declare global {
+  interface Window {
+    /** The fake narrator of the tests: the word times and the number of silent samples. */
+    fakeNarrator(text: string): Promise<{ words: unknown[]; samples: number }>;
+  }
+}
+
 test.describe.configure({ mode: "serial" });
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
-const NARRATOR = "http://narrator.test";
 const [first] = EXAMPLES;
 if (!first) throw new Error("no example project");
 let page: Page;
@@ -69,15 +75,7 @@ test.beforeAll(async ({ browser }) => {
     cwd: join(ROOT, "examples"),
   });
   page = await browser.newPage();
-  await page.route(`${NARRATOR}/speak`, async (route) => {
-    if (route.request().method() === "OPTIONS") {
-      await route.fulfill({
-        status: 204,
-        headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
-      });
-      return;
-    }
-    const { text }: { text: string } = route.request().postDataJSON();
+  await page.exposeFunction("fakeNarrator", async (text: string) => {
     if (held?.text === text) await held.released;
     spoken.push(text);
     const words = [...text.matchAll(/\S+/g)].map((m, i) => ({
@@ -86,20 +84,29 @@ test.beforeAll(async ({ browser }) => {
       start: i * 0.3,
       end: i * 0.3 + 0.25,
     }));
-    const samples = new Float32Array(Math.round(24_000 * 0.3 * Math.max(1, words.length)));
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      headers: { "access-control-allow-origin": "*" },
-      body: JSON.stringify({ sample_rate: 24_000, samples: Buffer.from(samples.buffer).toString("base64"), words }),
-    });
+    return { words, samples: Math.round(24_000 * 0.3 * Math.max(1, words.length)) };
   });
-  await page.addInitScript((narrator) => {
-    localStorage.setItem("aula.settings", JSON.stringify({ narrator: { kind: "server", url: narrator } }));
+  await page.addInitScript(() => {
+    // The narrator's worker (Vite's assets/worker-<hash>.js) is a fake that calls
+    // `fakeNarrator`; other workers (esbuild's) are real.
+    class FakeNarrator extends EventTarget {
+      postMessage({ id, text }: { id: number; text: string }): void {
+        void window.fakeNarrator(text).then(({ words, samples }) => {
+          const data = { kind: "speech", id, samples: new Float32Array(samples), sampleRate: 24_000, words };
+          this.dispatchEvent(new MessageEvent("message", { data }));
+        });
+      }
+    }
+    Object.defineProperty(window, "Worker", {
+      value: new Proxy(Worker, {
+        construct: (real, args: [URL | string, WorkerOptions?]) =>
+          /\/assets\/worker-[^/]*\.js$/.test(String(args[0])) ? new FakeNarrator() : Reflect.construct(real, args),
+      }),
+    });
     Object.defineProperty(window, "showDirectoryPicker", {
       value: async () => (await navigator.storage.getDirectory()).getDirectoryHandle("workspace"),
     });
-  }, NARRATOR);
+  });
   await page.goto("/");
   await page.evaluate(async (workspace) => {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("workspace", { create: true });
@@ -119,12 +126,18 @@ test.afterAll(async () => {
   await page.close();
 });
 
+/** The list of videos in the sidebar. */
+const videos = () => page.getByRole("list", { name: "Videos" }).getByRole("button");
+
 test("the page lists the real videos; one click opens a video's zip, narrates it and plays it", async () => {
-  const videos = page.getByRole("group", { name: "Videos" }).getByRole("button");
-  await expect(videos.filter({ hasText: VIDEO.title })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Open your own folder" })).toBeVisible();
-  await videos.filter({ hasText: VIDEO.title }).click();
-  await expect(page.locator("nav ul button")).toHaveText([VIDEO.title]);
+  await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
+  const own = page.getByRole("region", { name: "Your own video" });
+  await expect(own.getByRole("button", { name: "Open a folder" })).toBeVisible();
+  await expect(own.getByRole("button", { name: "Open a .zip file" })).toBeVisible();
+  await videos().filter({ hasText: VIDEO.title }).click();
+  // The opened zip's video is the same entry of the list, highlighted: it shows one time.
+  await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
+  await expect(page.locator("nav ul button.on")).toHaveText(VIDEO.title);
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(1);
@@ -137,20 +150,23 @@ test("a zip made by aula bundle opens with the file button, and plays to its end
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Open a .zip file" }).click();
   await (await chooser).setFiles(ZIP);
-  await expect(page.locator("nav ul button")).toHaveText(["Equity Formula"]);
+  await expect(page.locator("nav ul button.on")).toHaveText("Equity Formula");
+  await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
   await expect(page.locator(".stage svg path").first()).toBeAttached();
 });
 
-test("opening a folder lists its projects in place of the zip", async () => {
-  await page.getByRole("button", { name: "Open your own folder" }).click();
+test("opening a folder lists its projects in place of the zip, each video one time", async () => {
+  await page.getByRole("button", { name: "Open a folder" }).click();
   for (const example of EXAMPLES) {
     await expect(page.locator("nav ul button", { hasText: example.title }).first()).toBeVisible();
   }
   await expect(page.locator("nav ul button", { hasText: "Bank Funding and Solvency" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Open another folder \(now workspace\)/ })).toBeVisible();
+  // The folder has the real videos too: each shows one time.
+  await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
 });
 
 test("one click plays a video in the page while it narrates, waits at the narrated end, and plays to its end", async () => {
@@ -191,22 +207,6 @@ test("a chapter with m.MathTex builds and plays in the page", async () => {
   await expect(page.locator(".stage svg path").first()).toBeAttached();
 });
 
-test("settings: the saved narrator, and reset to the build's default (WebGPU)", async () => {
-  await page.getByRole("button", { name: "Settings" }).click();
-  await expect(page.getByRole("radio", { name: "Server" })).toBeChecked();
-  await expect(page.getByRole("textbox", { name: "Server URL" })).toHaveValue(NARRATOR);
-  await page.getByRole("button", { name: "Reset to default" }).click();
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("aula.settings"))).toBeNull();
-  await page.getByRole("button", { name: "Settings" }).click();
-  await expect(page.getByRole("radio", { name: /WebGPU/ })).toBeChecked();
-  await page.getByRole("radio", { name: "Server" }).check();
-  await page.getByRole("textbox", { name: "Server URL" }).fill(NARRATOR);
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect
-    .poll(async () => JSON.parse((await page.evaluate(() => localStorage.getItem("aula.settings"))) ?? "null"))
-    .toEqual({ narrator: { kind: "server", url: NARRATOR } });
-});
-
 test("an edit in the folder: the page builds the changed chapter again", async () => {
   await page.locator("nav ul button", { hasText: first.title }).first().click();
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
@@ -229,9 +229,10 @@ test("a link with ?src= names the host, and opens its zip after one click", asyn
   await page.goto(`/?src=videos/${VIDEO.slug}.zip`);
   const open = page.getByRole("button", { name: "Open the video from 127.0.0.1:8766" });
   await expect(open).toBeVisible();
-  await expect(page.locator("nav ul button")).toHaveCount(0);
+  await expect(page.locator("nav ul button.on")).toHaveCount(0);
   await open.click();
-  await expect(page.locator("nav ul button")).toHaveText([VIDEO.title]);
+  await expect(page.locator("nav ul button.on")).toHaveText(VIDEO.title);
+  await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
 });
