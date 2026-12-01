@@ -74,16 +74,13 @@ test("lists the workspace's projects, then the open action", async () => {
   await expect(own.getByRole("button", { name: "Open a folder" })).toHaveCount(0);
 });
 
-test("the narration API speaks a text with word times, for any origin", async ({ request }) => {
+test("the narration API speaks a text with word times", async ({ request }) => {
   const answer = await request.post("/speak", { data: { text: "A bank in two columns.", speed: 1 } });
   expect(answer.status()).toBe(200);
-  expect(answer.headers()["access-control-allow-origin"]).toBe("*");
   const body: { sample_rate: number; samples: string; words: { text: string; start: number }[] } = await answer.json();
   expect(body.sample_rate).toBe(24_000);
   expect(Buffer.from(body.samples, "base64").length).toBeGreaterThan(24_000);
   expect(body.words.map((w) => w.text)).toEqual(["A", "bank", "in", "two", "columns."]);
-  const preflight = await request.fetch("/speak", { method: "OPTIONS" });
-  expect(preflight.status()).toBe(204);
 });
 
 test("the workspace's files: only inside it, no hidden files", async ({ request }) => {

@@ -43,14 +43,12 @@ The page accepts some TypeScript that Node does not run. `aula check` and CI are
 
 When you save a file, the page builds the workspace again, without a reload, and keeps the playback position. A cue whose spoken text did not change keeps its narration. A chapter is replaced only when its narration or its picture differs. More cues of a chapter are not a change: the player adds them to the chapter that it has. When the workspace does not load, the page shows the error until the next change.
 
-## Settings
+## The narrator
 
-The Settings button chooses the narrator:
+Each build has one narrator, Kokoro v1.0 with the `bf_emma` voice:
 
-- **WebGPU**: Kokoro v1.0 with the `bf_emma` voice, in the browser. The first use downloads the model (approximately 330 MB) into the browser's cache.
-- **Server**: a narration server at a URL, such as `aula web` (see [the narration API](#the-narration-api)).
-
-Each build has a default: `aula web` uses its own narration API, and the Pages build uses WebGPU. Save keeps your choice in the browser. Reset goes back to the default.
+- `aula web` uses its own [narration API](#the-narration-api).
+- The Pages build runs Kokoro on WebGPU in the browser. The first use downloads the model (approximately 330 MB) into the browser's cache.
 
 ## Project zips
 
@@ -61,7 +59,7 @@ A project zip is the file that [`aula bundle`](./cli.md#bundle) makes: the proje
 
 The page keeps the zip in memory and writes no file. A path in the zip that goes out of its root (`..`) is an error.
 
-The code of a zip runs in the page, as the code of a folder does. It can read what the page keeps in the browser: the settings, the narrated cues and the folder that you opened last. Open only a zip that you trust. That is why a link waits for a click.
+The code of a zip runs in the page, as the code of a folder does. It can read what the page keeps in the browser: the narrated cues and the folder that you opened last. Open only a zip that you trust. That is why a link waits for a click.
 
 ## The Pages build
 
@@ -71,11 +69,11 @@ The page lists every real video of this repository: each project of `projects/`.
 
 **Open a folder** opens a workspace folder or a project folder (an unzipped project zip). Then the page lists the projects of that folder after the real videos. A project that is also a real video shows one time. The page remembers the folder.
 
-To open a folder, the browser must have the File System Access API. The WebGPU narrator needs WebGPU. Use Chrome or Edge. With a local `aula web`, choose Server in the settings and give its address: the narration API allows any origin.
+To open a folder, the browser must have the File System Access API. The WebGPU narrator needs WebGPU. Use Chrome or Edge.
 
 ## The narration API
 
-`aula web` answers `POST /speak`: it speaks one text with Kokoro v1.0 and the `bf_emma` voice, one text at a time, under the heavy lock. It allows any origin (CORS), so the Pages build can use a local `aula web`.
+`aula web` answers `POST /speak`: it speaks one text with Kokoro v1.0 and the `bf_emma` voice, one text at a time, under the heavy lock. Only the page that `aula web` serves uses it.
 
 The request body:
 

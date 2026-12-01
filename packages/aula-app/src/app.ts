@@ -1,6 +1,6 @@
 // The app, the same in both builds: the player and its page, the in-browser build of the
-// workspace's videos, and the settings page. `runApp` takes the browser's services
-// (src/browser.ts), the build's default settings and the entry's files module. A project zip
+// workspace's videos. `runApp` takes the browser's services (src/services.ts), with the
+// build's one narrator, and the entry's files module. A project zip
 // that the viewer drops or opens (src/zip.ts) takes the place of the module's files, until the
 // module's files change.
 
@@ -21,10 +21,7 @@ import type {
   VideosCapability,
 } from "./capabilities.ts";
 import { MARKUP } from "./markup.ts";
-import { Parsers } from "./parsers.ts";
 import { createPlayer } from "./player.ts";
-import { currentSettings, type NarratorSetting, type Settings, type SettingsStorage } from "./settings.ts";
-import { wireSettings } from "./settings-view.ts";
 import { Page } from "./view.ts";
 import { zipFiles } from "./zip.ts";
 
@@ -35,8 +32,8 @@ export interface Services {
   frame(callback: () => void): void;
   clock: Capabilities<ClockCapability>["clock"];
   audio: Capabilities<AudioCapability>["audio"];
-  /** The narrator of a setting. */
-  narrator(setting: NarratorSetting): NarratorLike;
+  /** The build's one narrator. */
+  narrator: NarratorLike;
   /** The projects of a workspace's files, bundled and loaded in this page; a Left has the error
    * of the workspace's code. */
   projects(files: FilesLike): Promise<Either<string, LocalProject[]>>;
@@ -45,35 +42,16 @@ export interface Services {
   onError(show: (message: string) => void): void;
   /** The speech of narrated cues, kept between visits. */
   store: SpeechStore;
-  settings: SettingsStorage;
-}
-
-/** A narrator that forwards to the one of the current setting, so a new setting applies with
- * no reload. */
-function switchable(make: (setting: NarratorSetting) => NarratorLike, first: NarratorSetting) {
-  let current = make(first);
-  const narrator: NarratorLike = {
-    speak: (text, speed) => current.speak(text, speed),
-    status: () => current.status(),
-  };
-  return {
-    narrator,
-    use: (setting: NarratorSetting) => {
-      current = make(setting);
-    },
-  };
 }
 
 /** Starts the app in `services.document`. */
-export function runApp(services: Services, defaults: Settings, files: FilesModule): void {
+export function runApp(services: Services, files: FilesModule): void {
   const document = services.document;
   document.body.innerHTML = MARKUP;
-  let settings = currentSettings(defaults, services.settings, (v): v is Settings => Parsers.Settings.validate(v));
-  const narration = switchable((setting) => services.narrator(setting), settings.narrator);
   const capabilities = Capabilities.create<AudioCapability | ClockCapability | NarratorCapability>({
     clock: services.clock,
     audio: services.audio,
-    narrator: narration.narrator,
+    narrator: services.narrator,
   });
   /** The zip that the viewer opened last, in place of the module's files. */
   let opened: FilesLike | null = null;
@@ -130,16 +108,6 @@ export function runApp(services: Services, defaults: Settings, files: FilesModul
     const [only, ...more] = listed;
     if (play && only !== undefined && more.length === 0) page.pick(only.slug);
   };
-  wireSettings(
-    document,
-    () => settings,
-    (saved) => {
-      if (saved) services.settings.save(JSON.stringify(saved));
-      else services.settings.clear();
-      settings = saved ?? defaults;
-      narration.use(settings.narrator);
-    },
-  );
   // After an edit, the builds make their chapters again.
   const watched = new WeakSet<FilesLike>();
   const watch = (): void => {

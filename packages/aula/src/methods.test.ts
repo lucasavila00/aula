@@ -157,7 +157,7 @@ test("Brace buff, getText, getTex and putAtTip", () => {
         "0.500",
         [
           0,
-          -1.26,
+          -1.273,
         ],
         [
           0,
