@@ -245,8 +245,16 @@ function setSubmobjects(m: Mobject, list: readonly Mobject[]): void {
   for (const c of list) raw(m).add(raw(c));
 }
 
+/** The start value of `seed`. */
+const SEED = 0x6d2b79f5;
+/** The state of `random`. Each chapter run sets it to `SEED` (`freshSeed`). */
+let seed = SEED;
+/** Starts `random` again from `SEED`: a run of a chapter or of the title card calls it before
+ * it runs user code, so `shuffle` gives the same order in each run (#406). */
+function freshSeed(): void {
+  seed = SEED;
+}
 /** A number from 0 to 1 that is the same in each run (a fixed seed), for `shuffle`. */
-let seed = 0x6d2b79f5;
 function random(): number {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = seed;
@@ -3833,8 +3841,9 @@ export interface ChapterSlot {
   frames(error: Error): readonly StackFrame[];
 }
 
-/** The rows of a chapter: a new call of its `rows`. */
+/** The rows of a chapter: a new call of its `rows`, with the seed of `shuffle` at its start. */
 function rowsOf(chapter: ChapterDefinition): RowData[] {
+  freshSeed();
   return chapter.rows().map((r) => r[ROW]);
 }
 
@@ -4022,6 +4031,7 @@ export function checkRows(
 
 /** Checks chapter 0: the card of the project `title`, with no clock. */
 export function checkTitle(title: string, theme: Theme, card: Card, count: number): { diagnostics: Diagnostic[] } {
+  freshSeed();
   const handle = engine.Chapter.orderPass(0, count + 1);
   const slot: ChapterSlot = { number: 0, count, source: "", file: "", frames: () => [] };
   const scene = playCard(handle, slot, { file: "", line: 0, col: 0 }, card, { title, chapter: 0, count, theme });
@@ -4105,6 +4115,7 @@ export function drawRows(
 
 /** Draws chapter 0: the card of the project `title` while the title is spoken. */
 export function drawTitle(title: string, theme: Theme, card: Card, drawing: Drawing): ChapterRun {
+  freshSeed();
   const handle = engine.Chapter.render(
     drawing.narration,
     theme.background,
