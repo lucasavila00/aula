@@ -7,7 +7,7 @@ use crate::geometry::{P, Vec2Ext};
 use crate::mobject::{Mob, Style};
 use crate::numbers::{Number, decimal_number};
 use crate::path::{Path, Subpath};
-use crate::shapes::{line, polygon};
+use crate::shapes::line;
 
 /// NumPy's `arange(start, stop, step)`: `start + i * step` while below `stop`.
 pub fn arange(start: f64, stop: f64, step: f64) -> Vec<f64> {
@@ -189,8 +189,9 @@ fn n2p(start: P, end: P, min: f64, max: f64, x: f64) -> P {
 }
 
 /// Manim `NumberLine(x_range, ...)`: the line (its own path, from `min` to `max`), and its
-/// children: the ticks (a group), the numbers (a group, empty without numbers) and, with
-/// `include_tip`, the tip at the end.
+/// children: with `include_tip`, the tip at the end, then the ticks (a group) and the numbers
+/// (a group, empty without numbers). As in Manim's `add_tip`, the line stops at the base of
+/// the tip, and [`Mob::end`] is the tip point.
 pub fn number_line(o: &NumberLineOpts) -> Mob {
     let [min, max, _] = o.x_range;
     let style =
@@ -203,6 +204,9 @@ pub fn number_line(o: &NumberLineOpts) -> Mob {
     };
     nl.move_to([0.0, 0.0]);
     let (start, end) = (nl.start(), nl.end());
+    if o.include_tip && nl.add_tip(o.tip_height, o.tip_width, false) {
+        nl.child(0).set_stroke_parts(Some(o.color), Some(o.stroke_width), None);
+    }
     let ticks = Mob::group([]);
     if o.include_ticks {
         for x in tick_range(o) {
@@ -216,16 +220,6 @@ pub fn number_line(o: &NumberLineOpts) -> Mob {
     nl.add(&ticks);
     let numbers = Mob::group([]);
     nl.add(&numbers);
-    if o.include_tip {
-        let unit = end.sub(start).mul(1.0 / end.sub(start).norm().max(1e-12));
-        let base = end.sub(unit.mul(o.tip_height));
-        let normal = [-unit[1], unit[0]].mul(o.tip_width / 2.0);
-        let tip = polygon(&[end, base.add(normal), base.sub(normal)])
-            .set_fill(o.color, 1.0)
-            .set_stroke(o.color, 0.0, 1.0)
-            .named("ArrowTriangleFilledTip");
-        nl.add(&tip);
-    }
     let centre = nl.get_center();
     nl.rotate_about(o.rotation, centre);
     if o.include_numbers || o.numbers_to_include.is_some() {
@@ -313,6 +307,34 @@ mod tests {
         assert_eq!(nl.child(0).children().len(), 6);
         assert_eq!(nl.child(1).children().len(), 6);
         assert!(nl.child(1).child(0).top() < 0.0);
+    }
+
+    #[test]
+    fn the_line_stops_at_the_base_of_the_tip() {
+        // aula#285: the x axis of Manim CE's `Axes(x_range=[-2, 2, 1])`.
+        let o = NumberLineOpts {
+            x_range: [-2.0, 2.0, 1.0],
+            length: Some(12.0),
+            exclude_origin_tick: true,
+            include_tip: true,
+            ..opts()
+        };
+        let nl = number_line(&o);
+        let close = |a: P, b: P| (a[0] - b[0]).abs() < 1e-9 && (a[1] - b[1]).abs() < 1e-9;
+        let points = nl.points();
+        assert_eq!(points.len(), 4);
+        assert!(close(points[0], [-6.0, 0.0]) && close(points[3], [5.65, 0.0]));
+        assert!(close(nl.end(), [6.0, 0.0]));
+        let family = nl.family();
+        assert_eq!(family.len(), 7);
+        let tip = &family[1];
+        assert_eq!(tip.class_name(), "ArrowTriangleFilledTip");
+        assert_eq!(tip.stroke_width(), 2.0);
+        assert!((tip.left() - 5.65).abs() < 1e-9 && (tip.right() - 6.0).abs() < 1e-9);
+        assert!((tip.top() - 0.175).abs() < 1e-9 && (tip.bottom() + 0.175).abs() < 1e-9);
+        let ticks: Vec<P> = nl.child(1).children().iter().map(Mob::get_center).collect();
+        assert_eq!(ticks.len(), 3);
+        assert!(ticks.iter().zip([-6.0, -3.0, 3.0]).all(|(t, x)| close(*t, [x, 0.0])));
     }
 
     #[test]
