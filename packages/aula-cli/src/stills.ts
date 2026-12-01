@@ -160,7 +160,7 @@ export async function grab(
 /** Writes `sheet-NN.jpg` files that tile `frames` `cols`×`rows` with their names into `folder`;
  * returns their paths. */
 export async function tile(
-  capabilities: Capabilities<FsCapability | RenderCapability>,
+  capabilities: Capabilities<RenderCapability>,
   frames: readonly string[],
   folder: string,
   cols: number,
