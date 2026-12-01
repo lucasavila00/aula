@@ -1,0 +1,5 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a narration of the first cues is an error unless the render is partial 1`] = `"placeholder"`;
+
+exports[`a prefix draws the narrated paragraphs only, up to the narrated end 1`] = `"placeholder"`;
