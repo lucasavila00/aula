@@ -16,7 +16,7 @@ const theme: m.Theme = {
   numberSize: 16,
 };
 
-/** Runs `move` in a chapter at 4 frames a second and returns the lines that it logs. */
+/** Runs `move` in a chapter at 15 frames a second and returns the lines that it logs. */
 function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] {
   const lines: string[] = [];
   const chapter = defineChapter({
@@ -34,7 +34,7 @@ function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] 
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
   const metaJson = estimateNarration(project.title, [read.value]);
-  const drawn = renderChapter(project, 1, { metaJson, fps: 4 });
+  const drawn = renderChapter(project, 1, { metaJson });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   return lines;
 }

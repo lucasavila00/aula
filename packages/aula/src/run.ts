@@ -9,7 +9,7 @@
 import type { ChapterDefinition, ChapterRun, ProjectDefinition } from "./engine.ts";
 import { drawRows, drawTitle, readRows } from "./engine.ts";
 import { AulaError } from "./errors.ts";
-import { _util } from "./generated/aula.js";
+import { _util, engine } from "./generated/aula.js";
 import { hasPending, takePending } from "./host.ts";
 import type { Diagnostic, Frame, Location, ChapterText } from "./text.ts";
 import { runUserCode } from "./user-code.ts";
@@ -25,8 +25,8 @@ export interface Host {
   stack?(error: Error): string;
 }
 
-/** Frames per second of the Lottie files. */
-export const FPS = 15;
+/** Frames per second of the Lottie files: the engine's rate. */
+export const FPS = engine.fps();
 /** The name of chapter 0, the title card. */
 export const TITLE = "title";
 
@@ -245,8 +245,6 @@ export interface RenderOptions extends ReadOptions {
   /** The narration meta (JSON text). Only this chapter must be narrated; with `partial`, only
    * its first cues. */
   metaJson: string;
-  /** Frames per second (default 15, the Lottie rate). */
-  fps?: number | undefined;
   /** Run every check and draw no frames. */
   lint?: boolean | undefined;
   /** Accept a narration of the first cues of the chapter only, from its heading to all its
@@ -267,7 +265,6 @@ export function renderChapter(
   const drawing = {
     metaJson: options.metaJson,
     name: chapterNames(project)[index] ?? "",
-    fps: options.fps ?? FPS,
     lint: options.lint ?? false,
     partial: options.partial ?? false,
   };

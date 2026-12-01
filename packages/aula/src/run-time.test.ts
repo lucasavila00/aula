@@ -16,7 +16,7 @@ const theme: m.Theme = {
   numberSize: 16,
 };
 
-/** The progress of each probe of `move` at each frame (4 a second), from the start of its play:
+/** The progress of each probe of `move` at each frame (15 a second), from the start of its play:
  * one line for each probe, `-` before it begins. A probe is a linear animation named `name`. */
 function timings(move: (s: m.Scene, probe: (name: string, opts?: m.AnimationOptions) => m.Animation) => void) {
   const now = new Map<string, number>();
@@ -46,7 +46,7 @@ function timings(move: (s: m.Scene, probe: (name: string, opts?: m.AnimationOpti
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
   const metaJson = estimateNarration(project.title, [read.value]);
-  const drawn = renderChapter(project, 1, { metaJson, fps: 4 });
+  const drawn = renderChapter(project, 1, { metaJson });
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   return [...rows].map(([name, row]) => `${name.padEnd(6)} ${row.join(" ")}`);
 }

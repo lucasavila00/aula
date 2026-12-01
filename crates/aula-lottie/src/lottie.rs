@@ -20,6 +20,7 @@ use std::rc::Rc;
 
 use aula_core::{Mob, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
 use aula_engine::FrameSink;
+use aula_engine::chapter::FPS;
 use serde_json::{Value as Json, json};
 
 type Pt = [f64; 2];
@@ -199,8 +200,8 @@ impl Recording {
         self.frames
     }
 
-    /// The Lottie document: `fps` frames per second, `background` behind everything.
-    pub fn lottie(&self, name: &str, fps: f64, background: [f64; 3]) -> Json {
+    /// The Lottie document at the engine's [`FPS`], `background` behind everything.
+    pub fn lottie(&self, name: &str, background: [f64; 3]) -> Json {
         let end = self.frames.max(1);
         let mut layers: Vec<Json> = Vec::new();
         for (index, &s) in self.order.iter().rev().enumerate() {
@@ -225,7 +226,7 @@ impl Recording {
             ]}],
         }));
         json!({
-            "v": "5.7.0", "nm": name, "fr": fps, "ip": 0, "op": end,
+            "v": "5.7.0", "nm": name, "fr": FPS, "ip": 0, "op": end,
             "w": PIXEL_WIDTH, "h": PIXEL_HEIGHT, "ddd": 0, "assets": [], "layers": layers,
         })
     }
@@ -522,7 +523,7 @@ mod tests {
         }
         rect.shift([1.0, 0.0]);
         r.frame(std::slice::from_ref(&rect));
-        let doc = r.lottie("t", 15.0, [0.0, 0.0, 0.0]);
+        let doc = r.lottie("t", [0.0, 0.0, 0.0]);
         let leaf = &doc["layers"][0];
         assert_eq!(leaf["op"], 4);
         let shapes = &leaf["shapes"][0]["it"];
@@ -546,7 +547,7 @@ mod tests {
         stage.bring_to_back(std::slice::from_ref(&blue));
         r.frame(&stage.mobjects);
         r.frame(&stage.mobjects);
-        let doc = r.lottie("t", 15.0, [0.0, 0.0, 0.0]);
+        let doc = r.lottie("t", [0.0, 0.0, 0.0]);
         // The fill colour of the first layer (the top one) drawn at frame `f`.
         let top = |f: u64| {
             let layer = doc["layers"]
@@ -591,7 +592,7 @@ mod tests {
         anim.0.finish(&mut stage);
         r.frame(&stage.mobjects);
         r.frame(&stage.mobjects);
-        let doc = r.lottie("t", 15.0, [0.0, 0.0, 0.0]);
+        let doc = r.lottie("t", [0.0, 0.0, 0.0]);
         let mut animated_paths = 0;
         for layer in doc["layers"].as_array().unwrap() {
             for item in layer["shapes"][0]["it"].as_array().unwrap() {

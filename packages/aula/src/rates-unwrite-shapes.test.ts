@@ -16,7 +16,7 @@ const theme: m.Theme = {
   numberSize: 16,
 };
 
-/** Plays `move` at 4 frames a second. `look` runs once at each frame, after the animations; the
+/** Plays `move` at 15 frames a second. `look` runs once at each frame, after the animations; the
  * result is its value at each frame, and the error diagnostics of the render. */
 function frames(move: (s: m.Scene) => void, look: () => string) {
   const seen: string[] = [];
@@ -40,7 +40,7 @@ function frames(move: (s: m.Scene) => void, look: () => string) {
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
   const metaJson = estimateNarration(project.title, [read.value]);
-  const drawn = renderChapter(project, 1, { metaJson, fps: 4 });
+  const drawn = renderChapter(project, 1, { metaJson });
   const errors = drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message);
   return { seen, errors };
 }

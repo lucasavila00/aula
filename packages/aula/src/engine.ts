@@ -2309,7 +2309,6 @@ export interface Drawing {
   metaJson: string;
   /** The name of the Lottie animation. */
   name: string;
-  fps: number;
   /** Run every check and draw no frames. */
   lint: boolean;
   /** Accept a narration of the first cues of the chapter only (`RenderOptions.partial`). */
@@ -2346,7 +2345,6 @@ export function drawRows(chapter: ChapterDefinition, theme: Theme, slot: Chapter
     theme,
     slot.number,
     drawing.name,
-    drawing.fps,
     drawing.lint,
     drawing.partial,
     text,
@@ -2371,7 +2369,6 @@ export function drawTitle(theme: Theme, drawing: Drawing): ChapterRun {
     theme,
     0,
     drawing.name,
-    drawing.fps,
     drawing.lint,
     drawing.partial,
     undefined,

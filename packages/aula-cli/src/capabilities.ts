@@ -70,7 +70,7 @@ export interface RunnerLike {
     project: Project,
     index: number,
     metaJson: string,
-    options: { fps: number; lint: boolean; lottiePath: string | null },
+    options: { lint: boolean; lottiePath: string | null },
   ): Promise<RunResult & { frames: number }>;
 }
 export type RunnerCapability = Capability<"runner", RunnerLike>;

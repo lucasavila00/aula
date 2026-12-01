@@ -29,8 +29,6 @@ export interface RunResult {
 
 /** Options of a render pass. */
 export interface BuildOptions {
-  /** Frames per second (default 15, the Lottie rate). */
-  fps?: number | undefined;
   /** Run every check and draw no frames. */
   lint?: boolean | undefined;
   /** Where to write the Lottie JSON (atomically); without it the result carries `lottie`. */
@@ -118,7 +116,6 @@ export async function buildChapter(
   const run = Engine.renderChapter(project, index, {
     host: host(root),
     metaJson,
-    fps: options.fps ?? undefined,
     lint: options.lint ?? undefined,
   });
   const diagnostics = await withSources(capabilities, root, run.diagnostics);

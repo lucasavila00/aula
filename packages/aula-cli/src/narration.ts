@@ -4,10 +4,8 @@
 import type { NarrationCue, NarrationChapter } from "./parsers.ts";
 import { Parsers } from "./parsers.ts";
 import { fault } from "@beff/aula/errors";
+import { FPS } from "@beff/aula/run";
 import { roundEven } from "./progress.ts";
-
-/** Frames per second of the Lottie files. */
-export const LOTTIE_FPS = 15;
 
 /** A narration (or its estimate). */
 export interface Narration {
@@ -74,7 +72,7 @@ export function cueWindow(n: Narration, index: number, cue: number, frames: numb
   const list = chapterCues(n, index);
   const start = list[cue];
   if (!start) fault(`Cue ${String(cue)} is not in 0-${String(list.length - 1)}`, "give a line of the chapter file");
-  const frame = (sample: number): number => roundEven((sample / n.sampleRate) * LOTTIE_FPS);
+  const frame = (sample: number): number => roundEven((sample / n.sampleRate) * FPS);
   const f0 = frame(chapterAt(n, index).startFrame);
   const next = list[cue + 1];
   return [Math.max(frame(start.start_frame) - f0, 0), next ? Math.max(frame(next.start_frame) - f0, 0) : frames];

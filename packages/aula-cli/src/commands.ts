@@ -12,6 +12,7 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 import { zipSync } from "fflate";
 
+import { FPS } from "@beff/aula/run";
 import type { ChapterText } from "@beff/aula/text";
 import type {
   EngineCapability,
@@ -27,7 +28,7 @@ import type {
 import { assemble } from "./media.ts";
 import { narrate } from "./narrate.ts";
 import type { Narration } from "./narration.ts";
-import { LOTTIE_FPS, cueWindow, chapterStart } from "./narration.ts";
+import { cueWindow, chapterStart } from "./narration.ts";
 import type { CheckDocument, CheckProject } from "./parsers.ts";
 import type { Diagnostic } from "./problems.ts";
 import { diagnosticJson, error, isError, withSources, wrongArgument } from "./problems.ts";
@@ -132,9 +133,8 @@ async function drawChapter(
   narration: Narration,
   options: { fps: number; video: string; lottie: string; cue: number | null } | null = null,
 ): Promise<Drawn> {
-  // The Lottie file is always at the Lottie rate; `options.fps` is the video's.
+  // The Lottie file is always at the engine's rate; `options.fps` is the video's.
   const built = await capabilities.runner.buildChapter(project, index, narration.json, {
-    fps: LOTTIE_FPS,
     lint: false,
     lottiePath: options === null ? null : options.lottie,
   });
@@ -144,7 +144,7 @@ async function drawChapter(
   if (options === null) return drawn;
   const range: [number, number] =
     options.cue === null ? [0, built.frames] : cueWindow(narration, index, options.cue, built.frames);
-  drawn.window = [range[0] / LOTTIE_FPS, range[1] / LOTTIE_FPS];
+  drawn.window = [range[0] / FPS, range[1] / FPS];
   await capabilities.fs.mkdir(path.dirname(options.video), { recursive: true });
   await capabilities.render.video(options.lottie, options.video, options.fps, range);
   return drawn;
