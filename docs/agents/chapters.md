@@ -144,11 +144,11 @@ A wait of 1 second or more is a warning at the move: `the narration waits 2.1 s 
 To show two changes on two words, split the `say` at the second word and give each part its `show`. A second `show` under one `say` is an error: `show: the say above already has a move`.
 
 ```ts
-say`Now double the length of each side.`,
-show`three more unit squares grow beside it``40%`((s) => {
-  s.play(...more.map((t) => m.GrowFromCenter(t)));         // Manim 1 s
-  s.wait(0.5);                                             // Manim 0.5 s
-  s.play(area.animate.setColor(m.YELLOW), { runTime: 2 }); // Manim 2 s
+say`Now double the length of each side, and look at what happens to the area of the square.`,
+show`three more unit squares grow beside it``40%`((s) => { // a say of 7 s: the move takes 2.8 s
+  s.play(...more.map((t) => m.GrowFromCenter(t)));         // Manim 1 s:   0.77 s
+  s.wait(0.5);                                             // Manim 0.5 s: 0.4 s, so the floor: 0.5 s
+  s.play(area.animate.setColor(m.YELLOW), { runTime: 2 }); // Manim 2 s:   1.53 s
 }),
 say`Turn it.`,
 show`the big square turns once, slowly``3s`((s) => {
@@ -157,7 +157,7 @@ show`the big square turns once, slowly``3s`((s) => {
 }),
 ```
 
-The first move takes 40% of its `say`: 3.5 Manim seconds, so the growth takes 2/7 of the move, the wait 1/7 and the colour change 4/7. The second move lasts 3 seconds, and its Manim lengths add up to 3, so each run time is in seconds. Its `say` is shorter, so the narration waits for the move to end, and `preview` warns at the move.
+When its `say` takes 7 seconds, the first move takes 40% of it, 2.8 seconds, for 3.5 Manim seconds: the factor is 0.8. The wait gets 0.4 seconds, below the floor, so it takes 0.5 seconds. The two plays share the other 2.3 seconds as 1 to 2: 0.77 and 1.53 seconds. In whole frames at 15 frames a second, the three parts take 11, 8 and 23 frames. The second move lasts 3 seconds, and its Manim lengths add up to 3, so each run time is in seconds. Its `say` is shorter, so the narration waits for the move to end, and `preview` warns at the move.
 
 Outside a move (the card of a kit), Manim's run times are seconds. Refer to [Run times](./api.md#run-times).
 

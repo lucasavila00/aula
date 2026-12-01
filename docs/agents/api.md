@@ -332,7 +332,7 @@ Outside a move (the card of a kit), run times are seconds, as in Manim CE. The M
 const bars = [m.GrowFromEdge(a, m.DOWN, { runTime: 2 }), m.GrowFromEdge(b, m.DOWN, { runTime: 0.5 })];
 // 2 Manim seconds: the bar of `a` fills the part, the bar of `b` takes a quarter of it, and the label half of it.
 s.play(m.AnimationGroup(...bars), m.FadeIn(label));
-// 1 Manim second: half as long as the play before it.
+// 1 Manim second: half the Manim length of the play before it.
 s.wait();
 // 2 Manim seconds: the fade and the flash each take a quarter of the part, and the pause half of it.
 s.play(m.Succession(m.FadeIn(c, { runTime: 0.5 }), m.Wait(1), m.Indicate(c, { runTime: 0.5 })));
