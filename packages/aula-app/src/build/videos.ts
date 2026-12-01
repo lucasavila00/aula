@@ -11,7 +11,7 @@
 // narrated end. Once it is complete, its length is the narrated length.
 //
 // After a cue, the build joins the chapter's narrated cues and draws the chapter again against
-// them (a partial render: the frames up to the narrated end are those of the whole chapter),
+// them (a prefix: the frames up to the narrated end are those of the whole chapter),
 // and publishes its WAV and Lottie. It draws after a cue only when playback needs it: when the
 // published part ends less than `AHEAD` seconds after the player's position. Else it draws the
 // chapter once, when it is complete. At the start of a chapter, it joins all the leading cues

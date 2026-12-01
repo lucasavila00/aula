@@ -58,12 +58,16 @@ export interface Still {
   frame: number;
 }
 
+/** The Lottie frame of audio sample `sample` of narration `n`, on the engine's grid. */
+function grid(n: Narration, sample: number): number {
+  return roundEven((sample / n.sampleRate) * LOTTIE_FPS);
+}
+
 /** One still per move of every chapter (`texts`, chapter 1 first; `narrations`, one for each
  * chapter, 0 the title card), at the move's end state: the last frame before the next move of
  * the chapter starts, or the last frame of the chapter. The frames are on the engine's grid: a
  * move starts at the frame nearest to its word. The title card gets one at 60 % of its speech. */
 export function stillTimes(narrations: readonly Narration[], texts: readonly ChapterText[]): Still[] {
-  const grid = (n: Narration, sample: number): number => roundEven((sample / n.sampleRate) * LOTTIE_FPS);
   const stills: Still[] = [];
   const first = narrations[0];
   const title = first?.cues[0];
