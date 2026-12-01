@@ -16,26 +16,21 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
-import { Session } from "node:inspector/promises";
+import { type Profiler, Session } from "node:inspector/promises";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { slugOf } from "../packages/aula/src/run.ts";
-import type { Narration } from "../packages/aula/src/text.ts";
-import { loadProjects } from "../packages/aula-app/src/build/workspace.ts";
-import {
-  chapterCues,
-  joinChapter,
-  narrateCue,
-  type SpeechStore,
-} from "../packages/aula-app/src/build/narration.ts";
-import { createKokoro } from "../packages/aula-cli/src/kokoro.ts";
-import { createLocks } from "../packages/aula-cli/src/locks.ts";
-import { chapterRanges, joinCues, speedOf, type ScriptCue } from "../packages/aula-narration/src/index.ts";
+import { slugOf } from "../aula/src/run.ts";
+import type { Narration } from "../aula/src/text.ts";
+import { loadProjects } from "../aula-app/src/build/workspace.ts";
+import { chapterCues, joinChapter, narrateCue, type SpeechStore } from "../aula-app/src/build/narration.ts";
+import { createKokoro } from "../aula-cli/src/kokoro.ts";
+import { createLocks } from "../aula-cli/src/locks.ts";
+import { chapterRanges, joinCues, speedOf, type ScriptCue } from "../aula-narration/src/index.ts";
 
-const root = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
+const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
 const CLI = path.join(root, "packages/aula-cli/src/cli.ts");
 const out = path.join(root, ".cache/bench");
 const profiles = path.join(out, "profiles");
@@ -108,11 +103,9 @@ async function aula(
   return { seconds: since(start), lines, pid: child.pid ?? 0 };
 }
 
-/** The parts of a `.cpuprofile` that this script reads. */
-interface CpuProfile {
-  nodes: { id: number; callFrame: { functionName: string; url: string } }[];
-  samples: number[];
-  timeDeltas: number[];
+/** A `.cpuprofile` file holds one `Profiler.Profile`. */
+function isProfile(value: unknown): value is Profiler.Profile {
+  return typeof value === "object" && value !== null && "nodes" in value && Array.isArray(value.nodes);
 }
 
 /** CPU seconds: busy (not idle), and in WebAssembly code. */
@@ -121,13 +114,13 @@ interface Cpu {
   wasm: number;
 }
 
-function cpuOf(profile: CpuProfile): Cpu {
+function cpuOf(profile: Profiler.Profile): Cpu {
   const frames = new Map(profile.nodes.map((n) => [n.id, n.callFrame]));
   let busy = 0;
   let wasm = 0;
-  profile.samples.forEach((id, i) => {
+  (profile.samples ?? []).forEach((id, i) => {
     const frame = frames.get(id);
-    const us = profile.timeDeltas[i] ?? 0;
+    const us = profile.timeDeltas?.[i] ?? 0;
     if (frame === undefined || frame.functionName === "(idle)" || frame.functionName === "(program)") return;
     busy += us;
     if (frame.url.startsWith("wasm://")) wasm += us;
@@ -143,7 +136,8 @@ async function rolesOf(folder: string, pid: number): Promise<Roles> {
   const roles: Roles = {};
   for (const name of await fs.readdir(folder)) {
     if (!name.endsWith(".cpuprofile")) continue;
-    const profile = JSON.parse(await fs.readFile(path.join(folder, name), "utf8")) as CpuProfile;
+    const profile: unknown = JSON.parse(await fs.readFile(path.join(folder, name), "utf8"));
+    if (!isProfile(profile)) throw new Error(`${name} is not a CPU profile`);
     // Node names a profile CPU.<date>.<time>.<pid>.<thread>.<sequence>.cpuprofile.
     const role = name.split(".")[3] === String(pid) ? "CLI: Lottie build" : "children: PNG files";
     const cpu = cpuOf(profile);
@@ -176,8 +170,7 @@ async function lottieBuild(
   const at = (file: string): string => path.join(parent, file);
   const files = {
     read: async (file: string) => (existsSync(at(file)) ? fs.readFile(at(file), "utf8") : null),
-    list: async (sub: string) =>
-      sub === "" ? [path.basename(folder)] : existsSync(at(sub)) ? folders(at(sub)) : [],
+    list: async (sub: string) => (sub === "" ? [path.basename(folder)] : existsSync(at(sub)) ? folders(at(sub)) : []),
     watch: () => undefined,
   };
   const loader = {
@@ -235,7 +228,7 @@ async function lottieBuild(
   const { profile } = await session.post("Profiler.stop");
   session.disconnect();
   await fs.writeFile(path.join(profiles, "lottie-build.cpuprofile"), JSON.stringify(profile));
-  esbuild.stop();
+  await esbuild.stop();
   return {
     chapters: project.chapters,
     steps: {
@@ -243,7 +236,7 @@ async function lottieBuild(
       "script (readChapter)": read,
       "renderChapter, every chapter": render,
     },
-    cpu: cpuOf(profile as CpuProfile),
+    cpu: cpuOf(profile),
     cues: script.right.script.cues,
   };
 }

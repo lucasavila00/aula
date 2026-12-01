@@ -9,6 +9,10 @@
     "examples": {
       "entry": ["*/index.ts"]
     },
+    "packages/dev-scripts": {
+      // The root package.json and .oxlintrc.json run these files by their paths.
+      "entry": ["*.ts"]
+    },
     "packages/aula": {
       // The generated engine component imports it for the WIT interface `aula:engine/host`.
       "entry": ["src/host.ts"]
