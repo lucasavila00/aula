@@ -4,6 +4,6 @@
     "lib": ["es2024", "dom"],
     "types": []
   },
-  "include": ["index.ts", "src/*.d.ts"],
+  "include": ["index.ts", "tables.ts","src/*.d.ts"],
   "exclude": ["node_modules"]
 }
