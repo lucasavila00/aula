@@ -1,19 +1,21 @@
-// The projects of a tree of files, run in the browser: its `index.ts` (a project folder or a
-// project zip), and the `index.ts` of each subfolder. Each load
-// bundles the project modules afresh from the files (@beff/aula-bundle), imports the
-// bundle, and runs the chapters on the engine in this page with the same readChapter and
-// renderChapter as the CLI's runner.
+// The projects of a tree of files, as the web app runs them: its `index.ts` (a project folder or a
+// project zip), and the `index.ts` of each subfolder. Each load bundles the project modules
+// afresh from the files (@beff/aula-bundle), imports the bundle with the caller's `ModulesLike`,
+// and runs the chapters on the engine with the same functions as the CLI.
 
 import * as Engine from "@beff/aula";
 import type { Either } from "@beff/aula/errors";
 import { diagnosticOf, type Host, importUserModule } from "@beff/aula/run";
 import { type ChapterText, type Diagnostic, type Narration, narrationScript, type ScriptCue } from "@beff/aula/text";
-import type { FilesLike } from "../capabilities.ts";
-import { bundle, type Bundle, type Esbuild, type ImportMap, projectModules } from "@beff/aula-bundle";
-import { frames } from "./frames.ts";
+import { bundle, type Bundle, type Esbuild, type ImportMap, projectModules, type Tree } from "@beff/aula-bundle";
 
-/** Loads a bundle as a module: its exports, and the URL its stack frames carry (whose source
- * map frames.ts then knows). */
+/** The files of a workspace: a tree, and its name (the opened folder or zip). */
+export interface WorkspaceFiles extends Tree {
+  name(): Promise<string>;
+}
+
+/** Loads a bundle as a module: its exports, and the URL its stack frames carry (the caller maps
+ * them back through the bundle's source map). */
 export interface ModulesLike {
   load(bundle: Bundle): Promise<{ url: string; exports: unknown }>;
 }
@@ -37,14 +39,14 @@ export interface LocalProject {
   render(index: number, narration: Narration): Either<Diagnostic[], string>;
 }
 
-/** How the browser reads stack frames: the bundles' frames map back to the workspace's files
- * (paths from its root); a frame in any other script (a URL) is glue. The page has no files to
- * look at, so each path is taken as a file. */
-const HOST: Host = {
+/** The host of a workspace whose code runs from bundles: `frames` maps the bundles' frames back to
+ * the workspace's files (paths from its root), and a frame in any other script (a URL) is glue.
+ * There are no files to look at, so each path is taken as a file. */
+export const workspaceHost = (frames: Host["frames"]): Host => ({
   frames,
   name: (file) => (/^[a-z][a-z0-9+.-]*:/.test(file) ? undefined : file),
   exists: () => true,
-};
+});
 
 const propertyOf = (value: unknown, key: string): unknown =>
   typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
@@ -52,12 +54,14 @@ const propertyOf = (value: unknown, key: string): unknown =>
 /** The module that the page writes: it imports every project module and lists the projects. */
 const LIST = "aula-projects.ts";
 
-/** The projects in `files`, run with `esbuild`: the folder's own project and the project of each
+/** The projects in `files`, run with `esbuild` and named by `host` (the bundles' frames mapped
+ * back to the workspace's files): the folder's own project and the project of each
  * subfolder. `player` maps the packages that the page provides (`@beff/aula`
  * and `@beff/aula-method`) to the URLs of their modules. A Left has the diagnostics of the
  * workspace's code (a bundle or a module error), at its line; the build shows them. */
 export async function loadProjects(
-  files: FilesLike,
+  files: WorkspaceFiles,
+  host: Host,
   modules: ModulesLike,
   esbuild: Esbuild,
   player: ImportMap,
@@ -78,7 +82,7 @@ export async function loadProjects(
   const bundled = await bundle(esbuild, tree, LIST, player);
   if (bundled._tag === "Left") return bundled;
   const loaded = await importUserModule(() => modules.load(bundled.right));
-  if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(loaded.left, LIST, HOST)] };
+  if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(loaded.left, LIST, host)] };
   const exported = propertyOf(loaded.right.exports, "default");
   if (!Array.isArray(exported)) throw new Error(`${LIST} has no list of projects`);
   const root = await files.name();
@@ -89,13 +93,13 @@ export async function loadProjects(
       );
     }
     const module = found[i] ?? "";
-    return localProject(module === "index.ts" ? root : module.slice(0, -"/index.ts".length), definition);
+    return localProject(module === "index.ts" ? root : module.slice(0, -"/index.ts".length), definition, host);
   });
   return { _tag: "Right", right: out };
 }
 
 /** One project, run on the engine. */
-function localProject(name: string, definition: Engine.ProjectDefinition): LocalProject {
+function localProject(name: string, definition: Engine.ProjectDefinition, host: Host): LocalProject {
   const count = definition.chapters.length + 1;
   return {
     name,
@@ -105,7 +109,7 @@ function localProject(name: string, definition: Engine.ProjectDefinition): Local
     script: () => {
       const chapters: ChapterText[] = [];
       for (const i of definition.chapters.keys()) {
-        const run = Engine.readChapter(definition, i + 1, { host: HOST });
+        const run = Engine.readChapter(definition, i + 1, { host });
         if (run.value === undefined) return { _tag: "Left", left: run.diagnostics };
         chapters.push(run.value);
       }
@@ -113,7 +117,7 @@ function localProject(name: string, definition: Engine.ProjectDefinition): Local
       return { _tag: "Right", right: { script } };
     },
     render: (index, narration) => {
-      const run = Engine.renderChapter(definition, index, { host: HOST, narration });
+      const run = Engine.renderChapter(definition, index, { host, narration });
       if (!run.ok || run.value === undefined) return { _tag: "Left", left: run.diagnostics };
       return { _tag: "Right", right: run.value.lottie };
     },
