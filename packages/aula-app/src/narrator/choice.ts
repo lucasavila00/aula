@@ -7,8 +7,8 @@
 // current cue, when the app refreshes the build. The page makes the chosen narrator when it
 // opens, and a new one at the choice: a narrator starts to load its model when it is made
 // (options.ts), so its download runs while the page loads and builds the project, not after the
-// person presses play. Nothing is kept between visits. The stored speech is keyed by `Narrator.id`:
-// a cue is narrated again only when the chosen narrator has not spoken it.
+// person presses play. The stored speech is keyed by `Narrator.id`: a cue is narrated again only
+// when the chosen narrator has not spoken it.
 
 import { type Narrator, type Speech, type StepTimer, stepSentence, watchSteps } from "@beff/aula-narration";
 
