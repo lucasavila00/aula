@@ -1,57 +1,368 @@
-import { defineChapter, say, show } from "@beff/aula";
+import { m, defineChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
+
+import { kit } from "example-kit";
+
+const { AUDIO, CODE, ENGINE, ERROR, FAINT, GREY, HOST, INK, TEXT, label, rowColumn, segment, tick, timeLine } =
+  kit.aula;
+
+/** The browser window of aula web: its centre and size. */
+const WIN_C: m.Point = [-2.2, 0.5];
+const WIN_W = 7.0;
+const WIN_H = 4.0;
+/** The play bar: five chapter blocks along the bottom of a window. */
+const CHAPTERS = 5;
+const BLOCK_H = 0.34;
+const BLOCK_GAP = 0.12;
+/** The store box under the window. */
+const STORE_Y = -2.65;
+/** The project folder and the zip box of the bundle. */
+const FOLDER_C: m.Point = [-4.6, -2.75];
+const ZIP_C: m.Point = [-0.6, -2.75];
+/** The second browser window, the page on GitHub Pages. */
+const PAGES_C: m.Point = [4.3, 0.5];
+const PAGES_W = 4.8;
+/** The recap: the window at the left, the layer stack beside it, the row column and the reviewer
+ * at the right, the time line under the window. */
+const RECAP_SCALE = 0.6;
+const RECAP_WIN_C: m.Point = [-4.75, 0.9];
+const SLAB_X = -0.6;
+const SLAB_W = 3.0;
+const SLAB_H = 0.72;
+const SLAB_Y = [-0.4, 0.44, 1.28];
+const LINE_Y = -2.3;
+const TICKS = [-6.3, -5.5, -4.8, -3.7, -2.9, -2.0];
+/** The move blocks of the recap time line: the tick each hangs from and its width (schematic). */
+const MOVES: readonly [number, number][] = [
+  [0, 1.6],
+  [3, 1.5],
+];
+
+/** A blue browser window: a frame, a title bar with three dots, and a play bar of chapter blocks. */
+function browserWindow(
+  center: m.Point,
+  width: number,
+  height: number,
+): { frame: m.Mobject; chrome: m.Mobject; blocks: m.Mobject[]; barY: number; titleY: number; blockW: number } {
+  const [cx, cy] = center;
+  const top = cy + height / 2;
+  const left = cx - width / 2;
+  const frame = m
+    .RoundedRectangle({ width, height, cornerRadius: 0.14 })
+    .setStroke(HOST, { width: 3 })
+    .setFill(HOST, { opacity: 0.08 })
+    .moveTo(center);
+  const bar = m.Line([left, top - 0.42], [left + width, top - 0.42]).setStroke(HOST, { width: 2 });
+  const dots = [0, 1, 2].map((i) =>
+    m
+      .Circle({ radius: 0.06 })
+      .setStroke(HOST, { width: 0 })
+      .setFill(HOST, { opacity: 1 })
+      .moveTo([left + 0.26 + i * 0.22, top - 0.21]),
+  );
+  const barY = cy - height / 2 + 0.45;
+  const blockW = (width - 0.8 - BLOCK_GAP * (CHAPTERS - 1)) / CHAPTERS;
+  const x0 = cx - (blockW * CHAPTERS + BLOCK_GAP * (CHAPTERS - 1)) / 2;
+  const blocks = Array.from({ length: CHAPTERS }, (_, i) =>
+    chapterBlock([x0 + blockW / 2 + i * (blockW + BLOCK_GAP), barY], blockW, false),
+  );
+  return { frame, chrome: m.VGroup(bar, ...dots), blocks, barY, titleY: top - 0.21, blockW };
+}
+
+/** One chapter block of a play bar: grey until it is narrated and built, then green. */
+const chapterBlock = (center: m.Point, width: number, built: boolean): m.Mobject =>
+  m
+    .Rectangle({ width, height: BLOCK_H })
+    .setStroke(built ? AUDIO : GREY, { width: 2.5 })
+    .setFill(built ? AUDIO : FAINT, { opacity: built ? 0.55 : 1 })
+    .moveTo(center);
+
+/** The same block, at the place and size of `block`, grey or green. */
+const restyled = (block: m.Mobject, built: boolean): m.Mobject => chapterBlock(block.getCenter(), block.width, built);
+
+/** The violet playhead at `x` on a play bar at height `y`. */
+const playhead = (x: number, y: number): m.Mobject =>
+  m.Line([x, y - 0.32], [x, y + 0.32]).setStroke(ENGINE, { width: 4 });
+
+/** A grey folder: a block with a tab at its top left. */
+function folder(center: m.Point): m.Mobject {
+  const [x, y] = center;
+  return m
+    .Polygon(
+      [x - 0.65, y - 0.5],
+      [x + 0.65, y - 0.5],
+      [x + 0.65, y + 0.38],
+      [x - 0.05, y + 0.38],
+      [x - 0.2, y + 0.55],
+      [x - 0.65, y + 0.55],
+    )
+    .setStroke(GREY, { width: 3 })
+    .setFill(FAINT, { opacity: 1 });
+}
+
+/** A small zip box: a grey box with a zipper down its middle. `full` fills it. */
+function zipBox(center: m.Point, full: boolean): m.Mobject {
+  const [x, y] = center;
+  const frame = m
+    .RoundedRectangle({ width: 1.0, height: 0.8, cornerRadius: 0.08 })
+    .setStroke(GREY, { width: 3 })
+    .setFill(full ? GREY : FAINT, { opacity: full ? 0.45 : 1 })
+    .moveTo(center);
+  const teeth = [0, 1, 2, 3].map((i) =>
+    m.Line([x - 0.06, y + 0.28 - i * 0.16], [x + 0.06, y + 0.28 - i * 0.16]).setStroke(INK, { width: 2 }),
+  );
+  return m.VGroup(frame, ...teeth);
+}
+
+/** A grey slab of the layer stack, with its name. */
+function slab(y: number, name: string): m.Mobject {
+  const frame = m
+    .RoundedRectangle({ width: SLAB_W, height: SLAB_H, cornerRadius: 0.1 })
+    .setStroke(GREY, { width: 3 })
+    .setFill(GREY, { opacity: 0.25 })
+    .moveTo([SLAB_X, y]);
+  return m.VGroup(frame, label(name, INK, 22).moveTo([SLAB_X, y]));
+}
+
+/** An amber move block that hangs from the tick at `x` of the recap time line. */
+function moveBlock(x: number, w: number): m.Mobject {
+  const y = LINE_Y - 0.75;
+  const hanger = m.Line([x, LINE_Y - 0.06], [x, y + 0.18]).setStroke(CODE, { width: 2.5 });
+  const block = m
+    .RoundedRectangle({ width: w, height: 0.36, cornerRadius: 0.05 })
+    .setStroke(CODE, { width: 2.5 })
+    .setFill(CODE, { opacity: 0.45 })
+    .moveTo([x + w / 2, y]);
+  return m.VGroup(hanger, block);
+}
+
+/** Every part of a row column: the tiles, the word lines and the sockets. */
+const columnParts = (column: ReturnType<typeof rowColumn>): m.Mobject[] =>
+  column.tiles.flatMap((t) => [t.body, t.words, t.socket].filter((x): x is m.Mobject => x !== undefined));
 
 export default defineChapter({
   heading: "Watch in the browser",
   metaphor:
     "the browser window: a blue window with a play bar of chapter blocks, grey until a chapter is narrated and built, then green.",
-  rows: () => [
-    paragraph`the page of aula web narrates and builds a chapter only when the play bar needs it.`({
-      sources: ["docs/agents/web.md", "packages/aula-app/src/build/videos.ts", "docs/agents/narration.md"],
-    }),
-    say`Last, the agent runs aula web and gives the person its address.`,
-    show`a blue browser window opens, with a play bar of five grey chapter blocks`,
-    say`The page builds the video itself. It narrates a chapter only when it is needed, and builds its picture on the same engine.`,
-    show`a playhead starts on the bar; the first block turns green, then the second, just ahead of the playhead`,
-    say`Jump ahead, and that chapter is the next one to narrate.`,
-    show`the playhead jumps to the fourth block, which turns green before the third`,
+  rows: () => {
+    // Paragraph 1: the window of aula web and its play bar.
+    const win = browserWindow(WIN_C, WIN_W, WIN_H);
+    const webName = label("aula web", HOST, 18).moveTo([WIN_C[0], win.titleY]);
+    const blockX = (i: number): number => win.blocks[i]?.getCenter()[0] ?? 0;
+    const blockLeft = (i: number): number => blockX(i) - win.blockW / 2 + 0.06;
+    const head = playhead(blockLeft(0), win.barY);
+    const turn = (i: number, built: boolean, runTime = 0.6): m.Animation[] => {
+      const b = win.blocks[i];
+      return b === undefined ? [] : [m.Transform(b, restyled(b, built), { runTime })];
+    };
 
-    paragraph`the browser keeps each narrated chapter under its spoken text, so going back narrates nothing and an edit narrates only the changed chapter.`(
-      {
-        sources: [
-          "packages/aula-app/src/build/store.ts",
-          "packages/aula-app/src/build/narration.ts",
-          "docs/agents/narration.md",
-          "docs/agents/web.md",
-        ],
-      },
-    ),
-    say`The page keeps each narrated chapter in the browser, under its spoken text. aula keeps no narration on disk.`,
-    show`each green block drops a copy into a grey store box under the window`,
-    say`So scroll back, and the narration is already there.`,
-    show`the playhead jumps back to the first block, and its copy comes up from the store box with no new narration`,
-    say`Save an edit, and the page builds again and keeps your place. Only a chapter whose words changed is narrated again.`,
-    show`the third block turns grey and then green again while the playhead stays where it is, and the other blocks stay green`,
+    // Paragraph 2: the store box and one copy for each green block.
+    const store = m
+      .RoundedRectangle({ width: 6.6, height: 0.8, cornerRadius: 0.1 })
+      .setStroke(GREY, { width: 3 })
+      .setFill(FAINT, { opacity: 1 })
+      .moveTo([WIN_C[0], STORE_Y]);
+    const storeName = label("store", INK, 20).nextTo(store, m.LEFT, { buff: 0.2 });
+    const copies = [0, 1, 2, 3].map((i) => chapterBlock([blockX(i), STORE_Y], win.blockW * 0.7, true));
 
-    paragraph`aula bundle packs the files of the project into a zip that the page on GitHub Pages can play.`({
-      sources: ["docs/agents/web.md", "packages/aula-cli/src/project-zip.ts", "packages/aula-method/SKILL.md"],
-    }),
-    say`To share the video, aula bundle packs the files that the project uses, with its kit, into one zip file.`,
-    show`the store box leaves; a stack of source pages and a small kit box come from a grey project folder into a small zip box`,
-    say`Drop the zip on the aula page on GitHub Pages, and that page narrates and plays it. An MP4 file is optional.`,
-    show`the zip box moves into a second browser window, and its play bar fills green from left to right`,
+    // Paragraph 3: the project folder, its pages and kit, the zip box, the page on GitHub Pages.
+    const projectFolder = folder(FOLDER_C);
+    const folderName = label("project", INK, 20).nextTo(projectFolder, m.LEFT, { buff: 0.2 });
+    const pages = [0, 1, 2].map((i) =>
+      kit.document(GREY, 0.42, 0.54).moveTo([FOLDER_C[0] - 0.3 + i * 0.08, FOLDER_C[1] + 0.05 - i * 0.06]),
+    );
+    const kitFrame = m
+      .RoundedRectangle({ width: 0.7, height: 0.46, cornerRadius: 0.06 })
+      .setStroke(GREY, { width: 2.5 })
+      .setFill(FAINT, { opacity: 1 })
+      .moveTo([FOLDER_C[0] + 0.32, FOLDER_C[1] - 0.05]);
+    const kitBox = m.VGroup(kitFrame, label("kit", INK, 20).moveTo(kitFrame.getCenter()));
+    const zip = zipBox(ZIP_C, false);
+    const zipName = label("zip", INK, 20).nextTo(zip, m.RIGHT, { buff: 0.2 });
+    const second = browserWindow(PAGES_C, PAGES_W, WIN_H);
+    const pagesName = label("GitHub Pages", HOST, 18).moveTo([PAGES_C[0], second.titleY]);
 
-    paragraph`recap: three layers, text checked before code, and words that set the clock carry one video from the request to the browser.`(
-      {
-        sources: ["recap"],
-      },
-    ),
-    say`So, three layers: the core runs the video, the framework says how to make it, and the project holds the subject.`,
-    show`the window moves left, and the layer stack comes back beside it at a readable size; its three slabs stack again`,
-    say`The text comes first, and a new reviewer checks it before any code.`,
-    show`a small row column comes in on the right, and a red finding mark travels to it from a reviewer figure and leaves`,
-    say`And the words are the clock: each move starts on its word, in the browser where the person watches.`,
-    show`a short time line with white ticks comes in under the window, and amber move blocks drop onto their ticks`,
-  ],
+    // Paragraph 4: the recap.
+    const slabs = SLAB_Y.map((y, i) => slab(y, ["core", "framework", "project"][i] ?? ""));
+    const column = rowColumn(["paragraph", "say", "show", "say", "show"], {
+      width: 1.8,
+      top: [3.0, 1.9],
+      moves: [false, false],
+    });
+    const reviewer = kit.figure({ color: INK, label: "reviewer", scale: 1.6, size: 20 }).moveTo([5.8, 0.8]);
+    const target = column.tiles[3]?.body;
+    const mark = m
+      .Circle({ radius: 0.12 })
+      .setStroke(ERROR, { width: 0 })
+      .setFill(ERROR, { opacity: 1 })
+      .moveTo([5.3, 0.9]);
+    const line = timeLine(-6.6, -0.4, LINE_Y);
+    const seg = segment(-6.3, -1.0, LINE_Y);
+    const ticks = TICKS.map((x) => tick(x, LINE_Y, 0.38));
+    const moves = MOVES.map(([t, w]) => moveBlock(TICKS[t] ?? 0, w));
+
+    return [
+      paragraph`the page of aula web narrates and builds a chapter only when the play bar needs it.`({
+        sources: ["docs/agents/web.md", "packages/aula-app/src/build/videos.ts", "docs/agents/narration.md"],
+      }),
+      say`Last, the agent runs aula web and gives the person its address.`,
+      show`a blue browser window opens, with a play bar of five grey chapter blocks`((s) => {
+        s.play(m.FadeIn(win.frame), m.FadeIn(win.chrome), { runTime: 0.8 });
+        s.play(
+          m.FadeIn(webName),
+          m.LaggedStart(...win.blocks.map((b) => m.FadeIn(b, { shift: m.mul(m.UP, 0.2) })), { lagRatio: 0.25 }),
+          {
+            runTime: 1.0,
+          },
+        );
+      }),
+      say`The page builds the video itself. It narrates a chapter only when it is needed, and builds its picture on the same engine.`,
+      show`a playhead starts on the bar; the first block turns green, then the second, just ahead of the playhead`(
+        (s) => {
+          s.play(m.FadeIn(head), { runTime: 0.4 });
+          s.play(...turn(0, true));
+          const run = blockX(1) - blockLeft(0);
+          s.play(head.animate({ rateFunc: m.linear }).shift([run, 0]), m.Succession(m.Wait(0.3), ...turn(1, true)), {
+            runTime: 2.8,
+          });
+        },
+      ),
+      say`Jump ahead, and that chapter is the next one to narrate.`,
+      show`the playhead jumps to the fourth block, which turns green before the third`((s) => {
+        s.play(head.animate.moveTo([blockLeft(3), win.barY]), { runTime: 0.5 });
+        s.play(...turn(3, true));
+        s.play(...turn(2, true));
+      }),
+
+      paragraph`the browser keeps each narrated chapter under its spoken text, so going back narrates nothing and an edit narrates only the changed chapter.`(
+        {
+          sources: [
+            "packages/aula-app/src/build/store.ts",
+            "packages/aula-app/src/build/narration.ts",
+            "docs/agents/narration.md",
+            "docs/agents/web.md",
+          ],
+        },
+      ),
+      say`The page keeps each narrated chapter in the browser, under its spoken text. aula keeps no narration on disk.`,
+      show`each green block drops a copy into a grey store box under the window`((s) => {
+        s.play(m.FadeIn(store), m.FadeIn(storeName), { runTime: 0.6 });
+        s.play(
+          m.LaggedStart(
+            ...copies.map((c, i) => {
+              const b = win.blocks[i];
+              return b === undefined ? m.FadeIn(c) : m.TransformFromCopy(b, c);
+            }),
+            { lagRatio: 0.35 },
+          ),
+          { runTime: 2.2 },
+        );
+      }),
+      say`So scroll back, and the narration is already there.`,
+      show`the playhead jumps back to the first block, and its copy comes up from the store box with no new narration`(
+        (s) => {
+          const first = win.blocks[0];
+          const kept = copies[0];
+          if (first === undefined || kept === undefined) return;
+          s.play(head.animate.moveTo([blockLeft(0), win.barY]), { runTime: 0.5 });
+          const riser = kept.copy();
+          s.add(riser);
+          s.play(m.Transform(riser, restyled(first, true)), { runTime: 1.1 });
+          s.play(head.animate({ rateFunc: m.linear }).shift([0.4, 0]), { runTime: 0.6 });
+          s.remove(riser);
+        },
+      ),
+      say`Save an edit, and the page builds again and keeps your place. Only a chapter whose words changed is narrated again.`,
+      show`the third block turns grey and then green again while the playhead stays where it is, and the other blocks stay green`(
+        (s) => {
+          s.play(...turn(2, false));
+          s.play(m.Wait(0.8));
+          s.play(...turn(2, true, 0.8));
+        },
+      ),
+
+      paragraph`aula bundle packs the files of the project into a zip that the page on GitHub Pages can play.`({
+        sources: ["docs/agents/web.md", "packages/aula-cli/src/project-zip.ts", "packages/aula-method/SKILL.md"],
+      }),
+      say`To share the video, aula bundle packs the files that the project uses, with its kit, into one zip file.`,
+      show`the store box leaves; a stack of source pages and a small kit box come from a grey project folder into a small zip box`(
+        (s) => {
+          s.play(m.FadeOut(store, storeName, ...copies), { runTime: 0.6 });
+          s.play(m.FadeIn(projectFolder), m.FadeIn(folderName), m.FadeIn(zip), m.FadeIn(zipName), { runTime: 0.6 });
+          s.play(m.FadeIn(...pages, kitBox, { shift: m.mul(m.UP, 0.3) }), { runTime: 0.5 });
+          s.play(
+            m.LaggedStart(
+              ...pages.map((x) => x.animate.scale(0.6).moveTo(ZIP_C)),
+              kitBox.animate.scale(0.9).moveTo(ZIP_C),
+              { lagRatio: 0.2 },
+            ),
+            { runTime: 1.6 },
+          );
+          s.play(m.FadeOut(...pages, kitBox), m.Transform(zip, zipBox(ZIP_C, true)), { runTime: 0.5 });
+        },
+      ),
+      say`Drop the zip on the aula page on GitHub Pages, and that page narrates and plays it. An MP4 file is optional.`,
+      show`the zip box moves into a second browser window, and its play bar fills green from left to right`((s) => {
+        s.play(
+          m.FadeOut(projectFolder, folderName, zipName),
+          m.FadeIn(second.frame),
+          m.FadeIn(second.chrome),
+          m.FadeIn(pagesName),
+          ...second.blocks.map((b) => m.FadeIn(b)),
+          { runTime: 0.7 },
+        );
+        s.play(zip.animate.moveTo([PAGES_C[0], PAGES_C[1] + 0.4]), { runTime: 1.0 });
+        s.play(m.LaggedStart(...second.blocks.map((b) => m.Transform(b, restyled(b, true))), { lagRatio: 0.45 }), {
+          runTime: 2.0,
+        });
+      }),
+
+      paragraph`recap: three layers, text checked before code, and words that set the clock carry one video from the request to the browser.`(
+        {
+          sources: ["recap"],
+        },
+      ),
+      say`So, three layers: the core runs the video, the framework says how to make it, and the project holds the subject.`,
+      show`the window moves left, and the layer stack comes back beside it at a readable size; its three slabs stack again`(
+        (s) => {
+          s.play(
+            m.FadeOut(second.frame, second.chrome, pagesName, zip, webName, ...second.blocks),
+            m
+              .VGroup(win.frame, win.chrome, ...win.blocks, head)
+              .animate.scale(RECAP_SCALE)
+              .moveTo(RECAP_WIN_C),
+            { runTime: 1.2 },
+          );
+          s.play(m.LaggedStart(...slabs.map((sl) => m.FadeIn(sl, { shift: m.mul(m.DOWN, 0.8) })), { lagRatio: 0.45 }), {
+            runTime: 1.8,
+          });
+        },
+      ),
+      say`The text comes first, and a new reviewer checks it before any code.`,
+      show`a small row column comes in on the right, and a red finding mark travels to it from a reviewer figure and leaves`(
+        (s) => {
+          s.play(m.LaggedStart(...columnParts(column).map((x) => m.FadeIn(x)), { lagRatio: 0.1 }), m.FadeIn(reviewer), {
+            runTime: 0.8,
+          });
+          s.play(m.FadeIn(mark), { runTime: 0.3 });
+          const to = target === undefined ? [3.4, 0.37] : target.getCenter();
+          s.play(mark.animate.moveTo([to[0] + 0.5, to[1]]), { runTime: 0.9 });
+          s.play(m.FadeOut(mark), { runTime: 0.4 });
+        },
+      ),
+      say`And the words are the clock: each move starts on its word, in the browser where the person watches.`,
+      show`a short time line with white ticks comes in under the window, and amber move blocks drop onto their ticks`(
+        (s) => {
+          s.play(m.Create(line), m.FadeIn(seg), { runTime: 0.6 });
+          s.play(m.LaggedStart(...ticks.map((t) => m.FadeIn(t, { shift: m.mul(m.DOWN, 0.3) })), { lagRatio: 0.15 }), {
+            runTime: 0.8,
+          });
+          s.play(m.LaggedStart(...moves.map((mv) => m.FadeIn(mv, { shift: m.mul(m.DOWN, 0.5) })), { lagRatio: 0.4 }), {
+            runTime: 1.1,
+          });
+        },
+      ),
+    ];
+  },
 });
