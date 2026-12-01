@@ -65,7 +65,9 @@ export function pageFiles(access: PageAccess): FilesModule {
           question.remove();
           confirm.remove();
           // An error goes up to the page's error listener, which shows it.
-          void access.download(src.href).then((bytes) => controls.open(bytes, zipName(src.pathname.split("/").pop() ?? "")));
+          void access
+            .download(src.href)
+            .then((bytes) => controls.open(bytes, zipName(src.pathname.split("/").pop() ?? "")));
         });
         notice.append(question, confirm);
       }
