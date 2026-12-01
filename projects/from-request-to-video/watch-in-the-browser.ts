@@ -25,12 +25,16 @@ const PAGES_C: m.Point = [4.3, 0.5];
 const PAGES_W = 4.8;
 /** The recap: the window at the left, the layer stack beside it, the row column and the reviewer
  * at the right, the time line under the window. */
-const RECAP_SCALE = 0.6;
-const RECAP_WIN_C: m.Point = [-4.75, 0.9];
-const SLAB_X = -0.6;
-const SLAB_W = 3.0;
-const SLAB_H = 0.72;
-const SLAB_Y = [-0.4, 0.44, 1.28];
+const RECAP_SCALE = 0.55;
+const RECAP_WIN_C: m.Point = [-4.95, 0.9];
+/** The slabs of the layer stack in the recap, drawn as chapter 1 draws them: name at the left,
+ * contents at the right. */
+const SLAB_X0 = -2.75;
+const SLAB_X1 = 1.25;
+const SLAB_H = 0.8;
+const CORE_Y = -0.55;
+const FRAMEWORK_Y = 0.37;
+const PROJECT_Y = 1.29;
 const LINE_Y = -2.3;
 const TICKS = [-6.3, -5.5, -4.8, -3.7, -2.9, -2.0];
 /** The move blocks of the recap time line: the tick each hangs from and its width (schematic). */
@@ -51,31 +55,32 @@ function browserWindow(
   const frame = m
     .RoundedRectangle({ width, height, cornerRadius: 0.14 })
     .setStroke(HOST, { width: 3 })
-    .setFill(HOST, { opacity: 0.08 })
+    .setFill(HOST, { opacity: 0.1 })
     .moveTo(center);
   const bar = m.Line([left, top - 0.42], [left + width, top - 0.42]).setStroke(HOST, { width: 2 });
-  const dots = [0, 1, 2].map((i) =>
-    m
-      .Circle({ radius: 0.06 })
-      .setStroke(HOST, { width: 0 })
-      .setFill(HOST, { opacity: 1 })
-      .moveTo([left + 0.26 + i * 0.22, top - 0.21]),
-  );
+  const dots = [0, 1, 2].map((i) => m.Dot([left + 0.26 + i * 0.2, top - 0.21], { radius: 0.055 }).setColor(HOST));
+  const play = m
+    .Triangle()
+    .scale(0.3)
+    .rotate(-m.PI / 2)
+    .setStroke(INK, { width: 0 })
+    .setFill(INK, { opacity: 1 })
+    .moveTo([cx, (top - 0.42 + cy - height / 2 + 0.45 + BLOCK_H / 2) / 2]);
   const barY = cy - height / 2 + 0.45;
   const blockW = (width - 0.8 - BLOCK_GAP * (CHAPTERS - 1)) / CHAPTERS;
   const x0 = cx - (blockW * CHAPTERS + BLOCK_GAP * (CHAPTERS - 1)) / 2;
   const blocks = Array.from({ length: CHAPTERS }, (_, i) =>
     chapterBlock([x0 + blockW / 2 + i * (blockW + BLOCK_GAP), barY], blockW, false),
   );
-  return { frame, chrome: m.VGroup(bar, ...dots), blocks, barY, titleY: top - 0.21, blockW };
+  return { frame, chrome: m.VGroup(bar, ...dots, play), blocks, barY, titleY: top - 0.21, blockW };
 }
 
 /** One chapter block of a play bar: grey until it is narrated and built, then green. */
 const chapterBlock = (center: m.Point, width: number, built: boolean): m.Mobject =>
   m
     .Rectangle({ width, height: BLOCK_H })
-    .setStroke(built ? AUDIO : GREY, { width: 2.5 })
-    .setFill(built ? AUDIO : FAINT, { opacity: built ? 0.55 : 1 })
+    .setStroke(built ? AUDIO : GREY, { width: built ? 1.5 : 2 })
+    .setFill(built ? AUDIO : FAINT, { opacity: built ? 0.7 : 1 })
     .moveTo(center);
 
 /** The same block, at the place and size of `block`, grey or green. */
@@ -115,14 +120,38 @@ function zipBox(center: m.Point, full: boolean): m.Mobject {
   return m.VGroup(frame, ...teeth);
 }
 
-/** A grey slab of the layer stack, with its name. */
+/** A grey slab of the layer stack, as in chapter 1: a wide slab with its name at its left. */
 function slab(y: number, name: string): m.Mobject {
   const frame = m
-    .RoundedRectangle({ width: SLAB_W, height: SLAB_H, cornerRadius: 0.1 })
-    .setStroke(GREY, { width: 3 })
-    .setFill(GREY, { opacity: 0.25 })
-    .moveTo([SLAB_X, y]);
-  return m.VGroup(frame, label(name, INK, 22).moveTo([SLAB_X, y]));
+    .RoundedRectangle({ width: SLAB_X1 - SLAB_X0, height: SLAB_H, cornerRadius: 0.1 })
+    .setStroke(GREY, { width: 2.5 })
+    .setFill(GREY, { opacity: 0.18 })
+    .moveTo([(SLAB_X0 + SLAB_X1) / 2, y]);
+  const title = label(name, INK, 22);
+  title.moveTo([SLAB_X0 + 0.2 + title.width / 2, y]);
+  return m.VGroup(frame, title);
+}
+
+/** A small rounded box with a faint fill, for the contents of a slab. */
+const smallBox = (color: m.Color, width: number, center: m.Point, fill = 0.3): m.Mobject =>
+  m
+    .RoundedRectangle({ width, height: 0.42, cornerRadius: 0.06 })
+    .setStroke(color, { width: 2.5 })
+    .setFill(color, { opacity: fill })
+    .moveTo(center);
+
+/** What each slab holds, as in chapter 1: the engine and the command line in the core, the skill,
+ * the rules and the rubric in the framework, the sources and the kit in the project. */
+function slabContents(): m.Mobject[] {
+  const page = (center: m.Point): m.Mobject => kit.document(GREY, 0.3, 0.38).moveTo(center);
+  return [
+    m.VGroup(smallBox(ENGINE, 0.9, [-0.45, CORE_Y]), smallBox(HOST, 1.0, [0.6, CORE_Y])),
+    m.VGroup(...[-0.45, 0.1, 0.65].map((x) => page([x, FRAMEWORK_Y]))),
+    m.VGroup(
+      ...[2, 1, 0].map((k) => page([-0.5 + k * 0.09, PROJECT_Y - 0.06 + k * 0.07])),
+      smallBox(GREY, 0.7, [0.6, PROJECT_Y], 0.1),
+    ),
+  ];
 }
 
 /** An amber move block that hangs from the tick at `x` of the recap time line. */
@@ -184,7 +213,10 @@ export default defineChapter({
     const pagesName = label("GitHub Pages", HOST, 18).moveTo([PAGES_C[0], second.titleY]);
 
     // Paragraph 4: the recap.
-    const slabs = SLAB_Y.map((y, i) => slab(y, ["core", "framework", "project"][i] ?? ""));
+    const contents = slabContents();
+    const slabs = [slab(CORE_Y, "core"), slab(FRAMEWORK_Y, "framework"), slab(PROJECT_Y, "project")].map((sl, i) =>
+      m.VGroup(sl, ...(contents[i] === undefined ? [] : [contents[i]])),
+    );
     const column = rowColumn(["paragraph", "say", "show", "say", "show"], {
       width: 1.8,
       top: [3.0, 1.9],
@@ -193,7 +225,7 @@ export default defineChapter({
     const reviewer = kit.figure({ color: INK, label: "reviewer", scale: 1.6, size: 20 }).moveTo([5.8, 0.8]);
     const target = column.tiles[3]?.body;
     const mark = m
-      .Circle({ radius: 0.12 })
+      .Circle({ radius: 0.11 })
       .setStroke(ERROR, { width: 0 })
       .setFill(ERROR, { opacity: 1 })
       .moveTo([5.3, 0.9]);
@@ -290,7 +322,7 @@ export default defineChapter({
         (s) => {
           s.play(m.FadeOut(store, storeName, ...copies), { runTime: 0.6 });
           s.play(m.FadeIn(projectFolder), m.FadeIn(folderName), m.FadeIn(zip), m.FadeIn(zipName), { runTime: 0.6 });
-          s.play(m.FadeIn(...pages, kitBox, { shift: m.mul(m.UP, 0.3) }), { runTime: 0.5 });
+          s.play(...[...pages, kitBox].map((x) => m.FadeIn(x, { shift: m.mul(m.UP, 0.3) })), { runTime: 0.5 });
           s.play(
             m.LaggedStart(
               ...pages.map((x) => x.animate.scale(0.6).moveTo(ZIP_C)),
@@ -299,7 +331,9 @@ export default defineChapter({
             ),
             { runTime: 1.6 },
           );
-          s.play(m.FadeOut(...pages, kitBox), m.Transform(zip, zipBox(ZIP_C, true)), { runTime: 0.5 });
+          s.play(...[...pages, kitBox].map((x) => m.FadeOut(x)), m.Transform(zip, zipBox(ZIP_C, true)), {
+            runTime: 0.5,
+          });
         },
       ),
       say`Drop the zip on the aula page on GitHub Pages, and that page narrates and plays it. An MP4 file is optional.`,
@@ -312,7 +346,7 @@ export default defineChapter({
           ...second.blocks.map((b) => m.FadeIn(b)),
           { runTime: 0.7 },
         );
-        s.play(zip.animate.moveTo([PAGES_C[0], PAGES_C[1] + 0.4]), { runTime: 1.0 });
+        s.play(zip.animate.moveTo([PAGES_C[0] - 1.4, PAGES_C[1] + 0.85]), { runTime: 1.0 });
         s.play(m.LaggedStart(...second.blocks.map((b) => m.Transform(b, restyled(b, true))), { lagRatio: 0.45 }), {
           runTime: 2.0,
         });
