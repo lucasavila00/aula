@@ -43,6 +43,9 @@ const broke = (index: number): Diagnostic => ({
   related: [],
 });
 
+/** A listener that ignores what it gets. */
+const quiet = (): void => undefined;
+
 /** A build over two fake projects ("demo" and "other") and a fake narrator. `rendered` records
  * each draw: the chapter and its cue count. The narrator speaks each cue in 1 s, and "Two." in
  * 40 s; it waits on a held text until the test releases it. */
@@ -71,7 +74,7 @@ function setup(options: { fail?: number; store?: Map<string, Speech> } = {}) {
   /** The id of the chosen narrator: a test chooses another. */
   let voice = "fake";
   /** The listener of the chosen narrator's steps. */
-  let step: (status: string) => void = () => undefined;
+  let step: (status: string) => void = quiet;
   const capabilities = Capabilities.create<NarratorCapability | SpeechStoreCapability | WorkspaceCapability>({
     workspace: { projects: () => Promise.resolve({ _tag: "Right", right: projects }) },
     narrator: {

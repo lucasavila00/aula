@@ -13,6 +13,20 @@ import {
   watchSteps,
 } from "./steps.ts";
 
+/** A function that does nothing. */
+const quiet = (): void => undefined;
+
+/** A response whose body gives chunks of `chunks` bytes. */
+const body = (chunks: number[]): Response =>
+  new Response(
+    new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        for (const size of chunks) controller.enqueue(new Uint8Array(size));
+        controller.close();
+      },
+    }),
+  );
+
 /** A timer that runs only when the test says that `ms` milliseconds passed. */
 function manualTimer() {
   const waiting = new Set<{ at: number; run: () => void }>();
@@ -30,7 +44,7 @@ function manualTimer() {
     timer,
     pass: (ms: number): void => {
       now += ms;
-      for (const entry of [...waiting]) {
+      for (const entry of waiting) {
         if (entry.at > now) continue;
         waiting.delete(entry);
         entry.run();
@@ -41,8 +55,8 @@ function manualTimer() {
 
 /** A narrator whose speech waits until the test releases it. */
 function slowNarrator() {
-  let status: (step: string) => void = () => undefined;
-  let release: () => void = () => undefined;
+  let status: (step: string) => void = quiet;
+  let release: () => void = quiet;
   const narrator: Narrator = {
     id: "slow",
     speak: () =>
@@ -66,23 +80,12 @@ describe("the steps of a narrator", () => {
     expect(downloadStep(12_400_000, 29_374_756)).toBe("downloading the narrator, 12 of 29 MB");
     expect(downloadStep(12_400_000, 0)).toBe("downloading the narrator, 12 MB");
     expect(startStep(1, 2, "the model")).toBe("starting the narrator, 1 of 2: the model");
-    expect(stepSentence("starting the narrator, 1 of 2: the model")).toBe(
-      "Starting the narrator, 1 of 2: the model…",
-    );
+    expect(stepSentence("starting the narrator, 1 of 2: the model")).toBe("Starting the narrator, 1 of 2: the model…");
   });
 
   test("several downloads are one step: the bytes of all the bodies, of all their totals", async () => {
     const steps: string[] = [];
     const progress = downloadProgress((step) => steps.push(step));
-    const body = (chunks: number[]): Response =>
-      new Response(
-        new ReadableStream<Uint8Array>({
-          start: (controller) => {
-            for (const size of chunks) controller.enqueue(new Uint8Array(size));
-            controller.close();
-          },
-        }),
-      );
     const [a, b] = await Promise.all([
       progress.read(body([1_000_000, 1_000_000]), 2_000_000),
       progress.read(body([1_000_000]), 1_000_000),

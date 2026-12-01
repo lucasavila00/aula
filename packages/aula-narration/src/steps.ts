@@ -25,6 +25,9 @@ export const SLOW_SPEECH = "the speech takes longer than usual";
 
 const MB = 1_000_000;
 
+/** A function that does nothing. */
+const nothing = (): void => undefined;
+
 /** The download step: `received` bytes of `total` (0 when the total is not known). */
 export function downloadStep(received: number, total: number): string {
   const got = String(Math.floor(received / MB));
@@ -121,11 +124,11 @@ export function watchSteps(
     posted = text;
     changed(text);
   };
-  let cancel = (): void => undefined;
+  let cancel = nothing;
   /** Posts `text`, and starts the timer of its slow text again. */
   const show = (text: string): void => {
     cancel();
-    cancel = (): void => undefined;
+    cancel = nothing;
     post(text);
     const slow = text !== "" ? `${text}${SLOW_SUFFIX}` : speaking ? SLOW_SPEECH : "";
     if (slow !== "") {

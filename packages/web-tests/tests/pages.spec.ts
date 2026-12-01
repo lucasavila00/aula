@@ -56,6 +56,12 @@ const hold = (text: string): void => {
 /** While set, the fake narrator holds every text until the test releases it. */
 let gate: { released: Promise<void>; release: () => void } | null = null;
 
+/** A hold that the test releases. */
+const holding = (): { released: Promise<void>; release: () => void } => {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  return { released: promise, release: resolve };
+};
+
 /** While set, the fake narrator waits after the step of its start that it posted last. */
 let step: { released: Promise<void>; release: () => void } | null = null;
 
@@ -130,8 +136,8 @@ test.beforeAll(async ({ browser }) => {
         // The steps of the real worker before its first answer, each one until the test
         // releases it.
         this.started ??= (async () => {
-          for (const step of steps) {
-            this.post({ kind: "status", text: step });
+          for (const shown of steps) {
+            this.post({ kind: "status", text: shown });
             await window.fakeStep();
           }
           this.post({ kind: "status", text: "" });
@@ -194,12 +200,8 @@ test("the page lists the real videos; one click opens a video's zip, narrates it
   await expect(own.getByRole("button", { name: "Open a .zip file" })).toBeVisible();
   // A slow narrator: it waits after each step of its start, and before its first speech. The
   // status line names each step inside the build's step, then the cue.
-  const held = (): { released: Promise<void>; release: () => void } => {
-    const { promise, resolve } = Promise.withResolvers<void>();
-    return { released: promise, release: resolve };
-  };
-  step = held();
-  gate = held();
+  step = holding();
+  gate = holding();
   await videos().filter({ hasText: VIDEO.title }).click();
   const status = page.locator(".statusbar");
   for (const text of STEPS) {
@@ -207,7 +209,7 @@ test("the page lists the real videos; one click opens a video's zip, narrates it
     await expect(status).toHaveText(new RegExp(`^Narrating chapter 1 of \\d+: ${literal}$`), { timeout: 60_000 });
     // The next step: a new hold, then the release of this one.
     const before = step;
-    step = held();
+    step = holding();
     before.release();
   }
   step.release();
