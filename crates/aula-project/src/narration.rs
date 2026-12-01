@@ -173,7 +173,7 @@ mod tests {
         // The heading's lead-in opens its chapter.
         assert_eq!(n.chapters[1].start_frame, n.cues[1].start_frame);
         assert_eq!(n.cues[1].speech_start_frame - n.cues[1].start_frame, 140);
-        let fps = 5.0;
+        let fps = aula_engine::chapter::FPS;
         let frames = |sample: i64| (sample as f64 / n.sample_rate * fps).round_ties_even() as i64;
         let video: i64 =
             n.chapters.iter().map(|c| frames(c.end_frame) - frames(c.start_frame)).sum();
