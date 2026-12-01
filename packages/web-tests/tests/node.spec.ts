@@ -331,3 +331,88 @@ test("an error in a narrator worker stops the app with the error screen and its 
   await expect(screen.locator(".place")).toHaveText("at http://127.0.0.1/assets/tiny-voca-worker-test.js:12:34");
   await other.close();
 });
+
+// TEMPORARY (#410): what the page does after a reload with Kokoro on WebGPU chosen, in CI.
+test("diag410", async ({ browser }) => {
+  const other = await browser.newPage();
+  const t0 = Date.now();
+  const log = (s: string) => {
+    console.log(`[diag410 +${String(Date.now() - t0)}ms] ${s}`);
+  };
+  other.on("console", (m) => {
+    log(`console.${m.type()}: ${m.text().slice(0, 300)}`);
+  });
+  other.on("pageerror", (e) => {
+    log(`pageerror: ${e.message.slice(0, 300)}`);
+  });
+  other.on("worker", (w) => {
+    log(`worker: ${w.url()}`);
+  });
+  other.on("request", (r) => {
+    if (!r.url().startsWith("http://127.0.0.1")) log(`request: ${r.url().slice(0, 200)}`);
+  });
+  other.on("crash", () => {
+    log("page crash");
+  });
+  await other.addInitScript(() => {
+    Object.defineProperty(navigator, "gpu", { value: { requestAdapter: () => Promise.resolve({}) } });
+  });
+  await other.goto("/");
+  const inWorker = await other.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        const w = new Worker(
+          URL.createObjectURL(
+            new Blob([
+              "const g = navigator.gpu; if (!g) postMessage('no navigator.gpu'); else g.requestAdapter().then((a) => postMessage('adapter: ' + String(a)), (e) => postMessage('error: ' + String(e)));",
+            ]),
+          ),
+        );
+        w.addEventListener("message", (e: MessageEvent<string>) => {
+          resolve(e.data);
+        });
+        setTimeout(() => {
+          resolve("no answer in 20 s");
+        }, 20_000);
+      }),
+  );
+  log(`gpu in a worker: ${inWorker}`);
+  const setting = other.getByRole("radiogroup", { name: "Narrator" });
+  const server = setting.getByRole("radio", { name: /^Kokoro on this computer/ });
+  const webgpu = setting.getByRole("radio", { name: /^Kokoro in this browser/ });
+  await webgpu.check();
+  log("checked webgpu");
+  await other.reload();
+  log("reloaded");
+  const pause = (ms: number) =>
+    new Promise<void>((resolve) => {
+      setTimeout(resolve, ms);
+    });
+  const probe = async () => {
+    const start = Date.now();
+    const state: unknown = await Promise.race([
+      other.evaluate(() => ({
+        alert: document.querySelector("[role=alert]")?.textContent ?? null,
+        panel: document.querySelector("nav .narrator")?.textContent ?? null,
+        checked: document.querySelector<HTMLInputElement>("nav .narrator input:checked")?.value ?? null,
+      })),
+      pause(10_000).then(() => "evaluate gave no answer in 10 s"),
+    ]);
+    log(`probe (${String(Date.now() - start)}ms): ${JSON.stringify(state).slice(0, 600)}`);
+  };
+  for (let i = 0; i < 6; i++) {
+    await probe();
+    await pause(2_000);
+  }
+  try {
+    await server.check({ timeout: 30_000 });
+    log("checked server");
+  } catch (error) {
+    log(`server.check failed: ${String(error).slice(0, 1500)}`);
+  }
+  for (let i = 0; i < 6; i++) {
+    await probe();
+    await pause(5_000);
+  }
+  await other.close();
+});
