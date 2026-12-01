@@ -189,9 +189,6 @@ importers:
         specifier: workspace:*
         version: link:../aula-app
     devDependencies:
-      '@beff/aula':
-        specifier: workspace:*
-        version: link:../aula
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
