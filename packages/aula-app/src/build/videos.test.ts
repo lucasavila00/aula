@@ -1,9 +1,10 @@
 import { Capabilities } from "@beff/diy";
 import type { ScriptCue, Speech } from "@beff/aula-narration";
-import type { Narration } from "@beff/aula/text";
+import type { Diagnostic, Narration } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
 import type { NarratorCapability } from "../capabilities.ts";
+import type { BuildState } from "../types.ts";
 
 import type { SpeechStoreCapability } from "./narration.ts";
 import { localVideos, type WorkspaceCapability } from "./videos.ts";
@@ -42,6 +43,15 @@ const ESTIMATES = [
 /** The other project: its title only. */
 const OTHER = [estimateOf([0], 20)];
 
+/** The diagnostic of a chapter that breaks. */
+const broke = (index: number): Diagnostic => ({
+  severity: "error",
+  message: `chapter ${String(index)} broke`,
+  location: { file: "demo.ts", line: 3, col: 5 },
+  stack: [],
+  related: [],
+});
+
 /** A build over two fake projects ("demo" and "other") and a fake narrator. `rendered` records
  * each draw: the chapter and its cue count. The narrator speaks each cue in 1 s, and "Two." in
  * 40 s; it waits on a held text until the test releases it. */
@@ -58,7 +68,7 @@ function setup(options: { fail?: number; store?: Map<string, Speech> } = {}) {
     titles: cues().map((c) => (c[0]?.text ?? "").slice(0, -1)),
     script: () => ({ _tag: "Right", right: { script: cues().map((c) => [...c]), estimates } }),
     render: (index, narration) => {
-      if (index === options.fail) return { _tag: "Left", left: `demo.ts:3:5: chapter ${String(index)} broke` };
+      if (index === options.fail) return { _tag: "Left", left: [broke(index)] };
       if (name === "demo") rendered.push([index, narration.cues.length]);
       return { _tag: "Right", right: JSON.stringify({ fr: 15, layers: [], nm: pictures[index] ?? "" }) };
     },
@@ -73,7 +83,7 @@ function setup(options: { fail?: number; store?: Map<string, Speech> } = {}) {
   const capabilities = Capabilities.create<NarratorCapability | SpeechStoreCapability | WorkspaceCapability>({
     workspace: { projects: () => Promise.resolve({ _tag: "Right", right: projects }) },
     narrator: {
-      status: () => "",
+      onStatus: () => undefined,
       speak: async (text) => {
         await held.get(text);
         spoken.push(text);
@@ -93,13 +103,36 @@ function setup(options: { fail?: number; store?: Map<string, Speech> } = {}) {
       },
     },
   });
+  const built = localVideos(capabilities);
+  /** The last state of each watched video, and the player's position. */
+  const states = new Map<string, BuildState>();
+  let position = 0;
   return {
     rendered,
     spoken,
     pictures,
     script,
     kept,
-    built: localVideos(capabilities),
+    built,
+    /** Watches `name` at video second `at`; its states go to `state(name)`. */
+    watch: (name: string, at = 0): void => {
+      position = at;
+      built.build.watch(name, {
+        changed: (state) => states.set(name, state),
+        position: () => position,
+      });
+    },
+    /** The viewer seeks `name` to video second `at`. */
+    seek: (name: string, at: number): void => {
+      position = at;
+      built.build.seek(name, at);
+    },
+    /** The last state of `name`. */
+    state: (name: string): BuildState => {
+      const state = states.get(name);
+      if (!state) throw new Error(`${name} is not watched`);
+      return state;
+    },
     hold: (text: string): void => {
       held.set(text, new Promise((resolve) => releases.set(text, resolve)));
     },
@@ -116,24 +149,24 @@ const settle = async (): Promise<void> => {
 
 describe("the app's build", () => {
   test("lists the projects; a seek builds its chapter next, then the rest in order", async () => {
-    const { rendered, built, hold, release } = setup();
+    const { rendered, built, watch, seek, state, hold, release } = setup();
     hold("Title.");
-    expect(await built.videos.list()).toEqual({
+    expect(await built.build.list()).toEqual({
       _tag: "Right",
       right: [
         { name: "demo", title: "demo" },
         { name: "other", title: "other" },
       ],
     });
-    await built.build.watch("demo");
+    watch("demo");
     await settle();
-    const first = await built.build.progress("demo", 0);
-    expect(first.chapters?.map((c) => c.start)).toEqual([0, 2, 8, 48]);
-    await built.build.seek("demo", 8.5);
+    expect(state("demo").timeline.map((c) => c.start)).toEqual([0, 2, 8, 48]);
+    seek("demo", 8.5);
     release("Title.");
-    const chapter = await built.videos.chapter("demo", 3);
-    expect(new TextDecoder().decode(chapter?.wav.slice(0, 4))).toBe("RIFF");
     await settle();
+    // The samples of the narration, at its rate: no WAV file.
+    expect(state("demo").chapters[3]).toMatchObject({ rate: 10, complete: true, revision: 0 });
+    expect(state("demo").chapters[3]?.samples).toBeInstanceOf(Float32Array);
     // Far from the position, a chapter is drawn once, when it is complete.
     expect(rendered).toEqual([
       [0, 1],
@@ -141,32 +174,34 @@ describe("the app's build", () => {
       [3, 3],
       [1, 3],
     ]);
-    const done = await built.build.progress("demo", 8.5);
+    const done = state("demo");
     expect(done.building).toBe(false);
     expect(done.ready).toEqual([[0, done.duration]]);
   });
 
-  test("a failing chapter ends the build with its diagnostic", async () => {
-    const { built } = setup({ fail: 1 });
-    await built.build.watch("demo");
+  test("a failing chapter ends the build with its diagnostics", async () => {
+    const { watch, state } = setup({ fail: 1 });
+    watch("demo");
     await settle();
-    expect(await built.videos.chapter("demo", 2)).toBeNull();
-    const done = await built.build.progress("demo", 0);
-    expect(done.error).toBe("demo.ts:3:5: chapter 1 broke");
+    const done = state("demo");
+    expect(done.building).toBe(false);
+    expect(done.chapters[2]).toBeUndefined();
+    expect(done.errors).toEqual([broke(1)]);
   });
 
   test("near the position, a chapter is drawn after each cue and grows with no new revision", async () => {
-    const { rendered, built, hold, release } = setup();
+    const { rendered, watch, state, hold, release } = setup();
     hold("A two.");
-    await built.build.watch("demo");
+    watch("demo");
     await settle();
-    const partial = await built.build.progress("demo", 0);
-    expect(partial.chapters?.[1]).toEqual({ title: "One", start: 1, ready: true, narrated: 2, complete: false });
+    const partial = state("demo");
+    expect(partial.timeline[1]).toEqual({ title: "One", start: 1, complete: false });
+    expect(partial.chapters[1]?.samples.length).toBe(20);
     // The narrated part with the estimate of the last cue (3 s) is shorter than the estimate.
-    expect(partial.chapters?.map((c) => c.start)).toEqual([0, 1, 7, 47]);
+    expect(partial.timeline.map((c) => c.start)).toEqual([0, 1, 7, 47]);
     // The ready span ends at the narrated end of the partial chapter.
     expect(partial.ready).toEqual([[0, 3]]);
-    expect((await built.videos.chapter("demo", 1))?.complete).toBe(false);
+    expect(partial.chapters[1]?.complete).toBe(false);
     release("A two.");
     await settle();
     // Chapter 3 starts more than 30 s after the position: it is drawn once.
@@ -178,42 +213,43 @@ describe("the app's build", () => {
       [2, 1],
       [3, 3],
     ]);
-    const done = await built.build.progress("demo", 0);
+    const done = state("demo");
     expect(done.building).toBe(false);
-    expect(done.changed).toBeUndefined();
-    expect(done.chapters?.map((c) => c.start)).toEqual([0, 1, 4, 44]);
-    expect((await built.videos.chapter("demo", 1))?.complete).toBe(true);
+    expect(done.chapters.map((c) => c?.revision)).toEqual([0, 0, 0, 0]);
+    expect(done.timeline.map((c) => c.start)).toEqual([0, 1, 4, 44]);
+    expect(done.chapters[1]?.complete).toBe(true);
   });
 
   test("an edit of a later cue of a half-narrated chapter is growth: the revision stays", async () => {
-    const { built, script, spoken, hold, release } = setup();
+    const { built, watch, state, script, spoken, hold, release } = setup();
     hold("A one.");
-    await built.build.watch("demo");
+    watch("demo");
     await settle();
-    expect((await built.build.progress("demo", 0)).chapters?.[1]).toMatchObject({ narrated: 1, complete: false });
+    expect(state("demo").chapters[1]).toMatchObject({ complete: false });
+    expect(state("demo").chapters[1]?.samples.length).toBe(10);
     (script[1] ?? [])[2] = cue("A three.", "paragraph");
     built.refresh();
     release("A one.");
     await settle();
-    const done = await built.build.progress("demo", 0);
+    const done = state("demo");
     expect(done.building).toBe(false);
-    expect(done.changed).toBeUndefined();
+    expect(done.chapters.map((c) => c?.revision)).toEqual([0, 0, 0, 0]);
     expect(spoken).toContain("A three.");
     expect(spoken).not.toContain("A two.");
-    expect(done.chapters?.[1]).toMatchObject({ narrated: 3, complete: true });
+    expect(done.chapters[1]?.complete).toBe(true);
+    expect(done.chapters[1]?.samples.length).toBe(30);
   });
 
-  test("an edit of a picture of a complete chapter: only that chapter gets a new revision", async () => {
-    const { rendered, pictures, built } = setup();
-    await built.build.watch("demo");
+  test("an edit of a picture of a complete chapter: only that chapter is replaced, with a new revision", async () => {
+    const { rendered, pictures, built, watch, state } = setup();
+    watch("demo");
     await settle();
-    const before = await built.videos.chapter("demo", 1);
-    expect((await built.build.progress("demo", 0)).changed).toBeUndefined();
+    const before = state("demo").chapters;
     rendered.length = 0;
     pictures[2] = "edited";
     built.refresh();
     await settle();
-    const after = await built.build.progress("demo", 0);
+    const after = state("demo");
     expect(after.building).toBe(false);
     // The store has every cue: each chapter is drawn once.
     expect(rendered).toEqual([
@@ -222,31 +258,30 @@ describe("the app's build", () => {
       [2, 1],
       [3, 3],
     ]);
-    expect(after.changed).toEqual({ revisions: [0, 0, 1, 0] });
-    expect(await built.videos.chapter("demo", 1)).toBe(before);
+    expect(after.chapters.map((c) => c?.revision)).toEqual([0, 0, 1, 0]);
+    expect(after.chapters.map((c, i) => c === before[i])).toEqual([true, true, false, true]);
   });
 
   test("an edit that changes nothing publishes nothing", async () => {
-    const { built, spoken } = setup();
-    await built.build.watch("demo");
+    const { built, watch, state, spoken } = setup();
+    watch("demo");
     await settle();
-    const before = await Promise.all([0, 1, 2, 3].map((i) => built.videos.chapter("demo", i)));
+    const before = state("demo").chapters;
     spoken.length = 0;
     built.refresh();
     await settle();
-    const after = await built.build.progress("demo", 0);
+    const after = state("demo");
     expect(after.building).toBe(false);
-    expect(after.changed).toBeUndefined();
     expect(spoken).toEqual([]);
-    for (const [i, files] of before.entries()) expect(await built.videos.chapter("demo", i)).toBe(files);
+    expect(after.chapters.map((c, i) => c === before[i])).toEqual([true, true, true, true]);
   });
 
   test("a reload with every cue in the store narrates nothing and draws each chapter once", async () => {
     const first = setup();
-    await first.built.build.watch("demo");
+    first.watch("demo");
     await settle();
     const again = setup({ store: first.kept });
-    await again.built.build.watch("demo");
+    again.watch("demo");
     await settle();
     expect(again.spoken).toEqual([]);
     expect(again.rendered).toEqual([
@@ -258,16 +293,16 @@ describe("the app's build", () => {
   });
 
   test("a watch of another video stops this build after its current cue", async () => {
-    const { built, spoken, hold, release } = setup();
+    const { watch, state, spoken, hold, release } = setup();
     hold("A one.");
-    await built.build.watch("demo");
+    watch("demo");
     await settle();
-    await built.build.watch("other");
+    watch("other");
     await settle();
     release("A one.");
     await settle();
-    expect((await built.build.progress("demo", 0)).building).toBe(false);
     expect(spoken).toEqual(["Title.", "One.", "Other.", "A one."]);
-    expect((await built.build.progress("other", 0)).chapters?.[0]?.complete).toBe(true);
+    expect(state("other").timeline[0]?.complete).toBe(true);
+    expect(state("other").building).toBe(false);
   });
 });

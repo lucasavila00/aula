@@ -7,4 +7,3 @@ export * from "./model.ts";
 export * from "./phonemize.ts";
 export * from "./script.ts";
 export type * from "./speak.ts";
-export * from "./wav.ts";

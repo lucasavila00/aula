@@ -13,7 +13,6 @@ import {
   estimateNarration,
   type Narration,
   narrationScript,
-  renderDiagnostic,
   type ScriptCue,
 } from "@beff/aula/text";
 import type { FilesLike } from "../capabilities.ts";
@@ -37,12 +36,12 @@ export interface LocalProject {
   /** The title of each chapter: the project title (the title card), then each heading. */
   titles: string[];
   /** The narration script and the estimate of each chapter, both from the engine, from the
-   * chapters' texts; a Left has the diagnostics' text. */
-  script(): Either<string, { script: ScriptCue[][]; estimates: Narration[] }>;
+   * chapters' texts; a Left has the diagnostics. */
+  script(): Either<Diagnostic[], { script: ScriptCue[][]; estimates: Narration[] }>;
   /** The Lottie JSON of chapter `index` against its narration, or the narration of its first
-   * cues (a prefix: the chapter is drawn up to the narrated end); a Left has the diagnostics'
-   * text. */
-  render(index: number, narration: Narration): Either<string, string>;
+   * cues (a prefix: the chapter is drawn up to the narrated end); a Left has the
+   * diagnostics. */
+  render(index: number, narration: Narration): Either<Diagnostic[], string>;
 }
 
 /** How the browser names stack frames: the bundles' frames map back to the workspace's files
@@ -52,8 +51,6 @@ const HOST: Host = {
   stack: (error) => mapStack(error.stack ?? ""),
 };
 
-const texts = (diagnostics: readonly Diagnostic[]): string => diagnostics.map((d) => renderDiagnostic(d)).join("\n");
-
 const propertyOf = (value: unknown, key: string): unknown =>
   typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
 
@@ -62,14 +59,14 @@ const LIST = "aula-projects.ts";
 
 /** The projects in `files`, run with `esbuild`: the folder's own project and the project of each
  * subfolder. `player` maps the packages that the page provides (`@beff/aula`
- * and `@beff/aula-method`) to the URLs of their modules. A Left has the error of the workspace's
- * code (a bundle or a module error) as text, at its line; the build shows it. */
+ * and `@beff/aula-method`) to the URLs of their modules. A Left has the diagnostics of the
+ * workspace's code (a bundle or a module error), at its line; the build shows them. */
 export async function loadProjects(
   files: FilesLike,
   modules: ModulesLike,
   esbuild: Esbuild,
   player: ImportMap,
-): Promise<Either<string, LocalProject[]>> {
+): Promise<Either<Diagnostic[], LocalProject[]>> {
   const found = await projectModules(files);
   if (found.length === 0) {
     throw new Error("no project here: open a folder that has index.ts, or whose subfolders have index.ts");
@@ -86,7 +83,7 @@ export async function loadProjects(
   const bundled = await bundle(esbuild, tree, LIST, player);
   if (bundled._tag === "Left") return bundled;
   const loaded = await importUserModule(() => modules.load(bundled.right));
-  if (loaded._tag === "Left") return { _tag: "Left", left: renderDiagnostic(diagnosticOf(loaded.left, LIST, HOST)) };
+  if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(loaded.left, LIST, HOST)] };
   const exported = propertyOf(loaded.right.exports, "default");
   if (!Array.isArray(exported)) throw new Error(`${LIST} has no list of projects`);
   const root = await files.name();
@@ -114,7 +111,7 @@ function localProject(name: string, definition: Engine.ProjectDefinition): Local
       const chapters: ChapterText[] = [];
       for (const i of definition.chapters.keys()) {
         const run = Engine.readChapter(definition, i + 1, { host: HOST });
-        if (run.value === undefined) return { _tag: "Left", left: texts(run.diagnostics) };
+        if (run.value === undefined) return { _tag: "Left", left: run.diagnostics };
         chapters.push(run.value);
       }
       const script = narrationScript(definition.title, chapters);
@@ -122,7 +119,7 @@ function localProject(name: string, definition: Engine.ProjectDefinition): Local
     },
     render: (index, narration) => {
       const run = Engine.renderChapter(definition, index, { host: HOST, narration });
-      if (!run.ok || run.value === undefined) return { _tag: "Left", left: texts(run.diagnostics) };
+      if (!run.ok || run.value === undefined) return { _tag: "Left", left: run.diagnostics };
       return { _tag: "Right", right: run.value.lottie };
     },
   };

@@ -6,6 +6,7 @@
 
 import { Capabilities } from "@beff/diy";
 import type { Either } from "@beff/aula/errors";
+import type { Diagnostic } from "@beff/aula/text";
 
 import type { SpeechStore, SpeechStoreCapability } from "./build/narration.ts";
 import { localVideos, type WorkspaceCapability } from "./build/videos.ts";
@@ -13,12 +14,10 @@ import type { LocalProject } from "./build/workspace.ts";
 import type {
   AudioCapability,
   BuildCapability,
-  ClockCapability,
   FilesLike,
   FilesModule,
   NarratorCapability,
   NarratorLike,
-  VideosCapability,
 } from "./capabilities.ts";
 import { MARKUP } from "./markup.ts";
 import { createPlayer } from "./player.ts";
@@ -30,13 +29,12 @@ export interface Services {
   document: Document;
   /** `requestAnimationFrame`. */
   frame(callback: () => void): void;
-  clock: Capabilities<ClockCapability>["clock"];
   audio: Capabilities<AudioCapability>["audio"];
   /** The build's one narrator. */
   narrator: NarratorLike;
-  /** The projects of a workspace's files, bundled and loaded in this page; a Left has the error
-   * of the workspace's code. */
-  projects(files: FilesLike): Promise<Either<string, LocalProject[]>>;
+  /** The projects of a workspace's files, bundled and loaded in this page; a Left has the
+   * diagnostics of the workspace's code. */
+  projects(files: FilesLike): Promise<Either<Diagnostic[], LocalProject[]>>;
   /** Calls `show` with the message of each error that went up to the page (its `error` and
    * `unhandledrejection` events). */
   onError(show: (message: string) => void): void;
@@ -48,8 +46,7 @@ export interface Services {
 export function runApp(services: Services, files: FilesModule): void {
   const document = services.document;
   document.body.innerHTML = MARKUP;
-  const capabilities = Capabilities.create<AudioCapability | ClockCapability | NarratorCapability>({
-    clock: services.clock,
+  const capabilities = Capabilities.create<AudioCapability | NarratorCapability>({
     audio: services.audio,
     narrator: services.narrator,
   });
@@ -70,10 +67,7 @@ export function runApp(services: Services, files: FilesModule): void {
       }),
     ),
   );
-  const all = Capabilities.extend(
-    capabilities,
-    Capabilities.create<BuildCapability | VideosCapability>({ videos: built.videos, build: built.build }),
-  );
+  const all = Capabilities.extend(capabilities, Capabilities.create<BuildCapability>({ build: built.build }));
   const page = new Page(document);
   // The one handler of the page: an error that went up shows here.
   services.onError((message) => {
@@ -95,8 +89,8 @@ export function runApp(services: Services, files: FilesModule): void {
   /** Lists the videos of the shelf, then the other projects of the files, each one time. With
    * `play`, plays the project of the files when there is only one. */
   const list = async (play = false): Promise<void> => {
-    const projects = await all.videos.list();
-    if (projects._tag === "Left") page.fail(`The videos could not load: ${projects.left}`);
+    const projects = await all.build.list();
+    if (projects._tag === "Left") page.fail("The videos could not load.", projects.left);
     const listed = projects._tag === "Right" ? projects.right : [];
     const shown = await shelved;
     const own = listed.filter((project) => !shown.some((video) => video.name === project.name));

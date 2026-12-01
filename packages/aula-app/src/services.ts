@@ -20,7 +20,6 @@ import { webAudio } from "./webaudio.ts";
 export interface Platform {
   document: Document;
   requestAnimationFrame(callback: () => void): number;
-  setTimeout(callback: () => void, ms: number): number;
   fetch(url: string, init?: RequestInit): Promise<Response>;
   AudioContext: new () => AudioContext;
   Worker: new (url: URL, options: WorkerOptions) => Worker;
@@ -74,7 +73,6 @@ export function startApp(platform: Platform, narrator: Narrator, files: FilesMod
   const services: Services = {
     document: platform.document,
     frame: (callback) => platform.requestAnimationFrame(callback),
-    clock: { sleep: (ms) => new Promise((resolve) => platform.setTimeout(resolve, ms)) },
     audio: webAudio(() => new AudioContext()),
     narrator:
       narrator === "server"

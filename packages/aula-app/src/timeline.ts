@@ -1,4 +1,4 @@
-// The pure parts of the player: times, the seek bar and the WAV samples.
+// The pure parts of the player: times and the seek bar.
 
 import type { TimelineChapter } from "./types.ts";
 
@@ -29,12 +29,4 @@ export function bar(now: number, duration: number, ready: readonly (readonly [nu
     `linear-gradient(to right, #fff ${share(now)}, transparent ${share(now)}), ` +
     `linear-gradient(to right, ${[`${rest} 0%`, ...stops, `${rest} 100%`].join(", ")})`
   );
-}
-
-/** The samples of one of the build's WAV files (16-bit mono PCM, 44-byte header). */
-export function samples(bytes: ArrayBuffer): { samples: Float32Array<ArrayBuffer>; rate: number } {
-  const view = new DataView(bytes);
-  const out = new Float32Array(Math.max(1, (bytes.byteLength - 44) >> 1));
-  for (let n = 0; 46 + 2 * n <= bytes.byteLength; n++) out[n] = view.getInt16(44 + 2 * n, true) / 32768;
-  return { samples: out, rate: view.getUint32(24, true) };
 }

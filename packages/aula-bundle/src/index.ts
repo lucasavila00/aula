@@ -16,6 +16,7 @@
 import type { BuildOptions, BuildResult, Plugin } from "esbuild-wasm";
 
 import type { Either } from "@beff/aula/errors";
+import type { Diagnostic } from "@beff/aula/text";
 import { type PackageJson, Parsers } from "./parsers.ts";
 
 export type { PackageJson } from "./parsers.ts";
@@ -117,22 +118,23 @@ function isMessage(value: unknown): value is EsbuildMessage {
   return typeof value === "object" && value !== null && typeof Reflect.get(value, "text") === "string";
 }
 
-const message = (m: EsbuildMessage): string => {
-  if (!m.location) return m.text;
-  const file = m.location.file.startsWith(SOURCE_PREFIX)
-    ? m.location.file.slice(SOURCE_PREFIX.length)
-    : m.location.file;
-  return `${file}:${String(m.location.line)}:${String(m.location.column + 1)}: ${m.text}`;
-};
+/** The diagnostic of an esbuild message, at its place in the tree. */
+const diagnostic = ({ text, location: at }: EsbuildMessage): Diagnostic => ({
+  severity: "error",
+  message: text,
+  ...(at ? { location: { file: at.file.replace(SOURCE_PREFIX, ""), line: at.line, col: at.column + 1 } } : {}),
+  stack: [],
+  related: [],
+});
 
 /** Bundles the module `entry` (a path from the root) of `tree`; a Left has esbuild's messages (an
- * error of the user's code), one `file:line:col: text` a line. */
+ * error of the user's code) as diagnostics. */
 export async function bundle(
   esbuild: Esbuild,
   tree: Tree,
   entry: string,
   imports: ImportMap,
-): Promise<Either<string, Bundle>> {
+): Promise<Either<Diagnostic[], Bundle>> {
   let result: BuildResult<BuildOptions & { write: false }>;
   try {
     result = await esbuild.build({
@@ -151,7 +153,7 @@ export async function bundle(
     });
   } catch (error) {
     const errors: unknown = typeof error === "object" && error !== null ? Reflect.get(error, "errors") : undefined;
-    if (Array.isArray(errors) && errors.every(isMessage)) return { _tag: "Left", left: errors.map(message).join("\n") };
+    if (Array.isArray(errors) && errors.every(isMessage)) return { _tag: "Left", left: errors.map(diagnostic) };
     throw error;
   }
   const code = result.outputFiles.find((f) => f.path.endsWith(".js"))?.text;
