@@ -38,7 +38,7 @@ pnpm install
 The JS packages have four layers. Imports go down only:
 
 - **Shells** do only I/O. The CLI parses the command line, makes the capabilities in its entry file, prints, sets the exit code, takes the locks, starts child processes and runs the server. The app has the DOM, audio, OPFS and workers. A shell does not decide what a project means: it calls a core function and shows its result.
-- **Core** has all the logic. Each operation is a function that takes capabilities and returns data. It does not print and does not read `process`.
+- **Core** has all the logic. Each operation is a function that takes capabilities and returns data. It does not print and does not read `process`. The visual layers go engine (Rust) → std (TypeScript defaults) → kits (userspace opinions).
 - **Userspace** builds on the core: the framework, the kits, the videos and the examples. The core does not know about it.
 - **Tooling** is the scripts and the tests of this repository. It can import all packages. No package imports it.
 
@@ -49,10 +49,11 @@ The JS packages have four layers. Imports go down only:
 | `aula-app` | shell | The web app: the player, the page, Web Audio, OPFS, the narrator workers. | core |
 | `aula-web-node`, `aula-web-pages` | shell | The two builds of `aula-app`: an entry file and a files module each. | core, `aula-app` |
 | `@beff/aula` | core | The authoring API (`.`), the engine binding, the text views (`./text`), the run support (`./run`) and the errors (`./errors`). | core |
+| std (planned, [#350](https://github.com/lucasavila00/aula/issues/350)) | core | The TypeScript standard library: good defaults that a project can replace, such as the chapter card and the theme, taken out of the Rust engine. A private source package that ships inside `@beff/aula` (for example `@beff/aula/std`). Kits build their opinions on it. | core |
 | `@beff/aula-narration` | core | The narration pipeline around one model call: phonemes, batches, alignment, the join of a chapter, the model files. | core |
 | `@beff/aula-bundle` | core | The bundler of projects (esbuild-wasm over a tree of files), and the project modules of a tree. | core |
 | `@beff/aula-method` | userspace | The framework: SKILL.md, RULES.md, REVIEW.md and the checks of `paragraph`. | core |
-| `example-kit`, `projects`, `examples` | userspace | A kit, the real videos and the examples. | core, userspace |
+| `example-kit`, `projects`, `examples` | userspace | A kit, the real videos and the examples. | core (also std), userspace |
 | `dev-scripts`, `web-tests` | tooling | The test runner, the benchmark, the lint plugin, the boundary test and the Playwright tests. | all |
 
 The app's builds ship `@beff/aula` and `@beff/aula-method` as entry chunks for the user's code. They do not import them.
