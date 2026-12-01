@@ -58,6 +58,7 @@ export {
   UR,
   WHITE,
   YELLOW,
+  PURE_YELLOW,
   doubleSmooth,
   linear,
   rushFrom,
@@ -164,7 +165,7 @@ export type {
   ArcPolygonMobject,
   ArcPolygonOptions,
   ArrowMobject,
-  ArrowOptions,
+  ArrowSettings,
   ArrowTipMobject,
   BackgroundRectangleMobject,
   CircleMobject,
@@ -253,3 +254,27 @@ export {
   Union,
   Vector,
 } from "./geometry.ts";
+export * from "./colors-palette.ts";
+export {
+  HSV,
+  ManimColor,
+  RGBA,
+  RandomColorGenerator,
+  averageColor,
+  colorGradient,
+  colorToIntRgb,
+  colorToIntRgba,
+  colorToRgb,
+  colorToRgba,
+  hexToRgb,
+  interpolateColor,
+  invertColor,
+  randomBrightColor,
+  randomColor,
+  rgbToColor,
+  rgbToHex,
+  rgbaToColor,
+} from "./colors.ts";
+export type { ParsableManimColor } from "./colors.ts";
+export * from "./rates.ts";
+export * from "./utils.ts";

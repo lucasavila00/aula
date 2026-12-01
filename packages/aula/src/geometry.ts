@@ -2,6 +2,7 @@
 // `.labeled`, `.shape_matchers` and `.boolean_ops`, and `graphing.functions`. The shapes are
 // engine nodes; the classes add CE's methods. The tips, the arcs from points, the boolean
 // operations and the function graphs make their points here, in TypeScript.
+import { BLUE, RED } from "./colors-palette.ts";
 import { engine } from "./generated/aula.js";
 import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";
 import {
@@ -22,7 +23,7 @@ import {
   UP,
   VGroup,
   WHITE,
-  YELLOW,
+  PURE_YELLOW,
   add,
   circleFrames,
   lerp,
@@ -650,9 +651,9 @@ export function Dot(point: Point = ORIGIN, opts: StyleOptions & { radius?: numbe
   const { radius = 0.08, ...style } = opts;
   return styled(new CircleMobject(engine.dot(point, radius, WHITE)), style);
 }
-/** A dot with a white ring (Manim `AnnotationDot`). Manim's `BLUE` is `#58C4DD`. */
+/** A dot with a white ring (Manim `AnnotationDot`). */
 export function AnnotationDot(opts: StyleOptions & { radius?: number; point?: Point } = {}): CircleMobject {
-  const { radius = 0.08 * 1.3, strokeWidth = 5, strokeColor = WHITE, fillColor = "#58C4DD", point, ...rest } = opts;
+  const { radius = 0.08 * 1.3, strokeWidth = 5, strokeColor = WHITE, fillColor = BLUE, point, ...rest } = opts;
   return Dot(point ?? ORIGIN, { radius, strokeWidth, strokeColor, fillColor, ...rest });
 }
 /** A dot with a label in it (Manim `LabeledDot`). A string becomes a black `MathTex`. */
@@ -917,7 +918,7 @@ export function Elbow(opts: StyleOptions & { width?: number; angle?: number } = 
 }
 
 /** The options of Arrow (Manim's keyword arguments). */
-export type ArrowOptions = LineOptions & {
+export type ArrowSettings = LineOptions & {
   color?: Color;
   strokeWidth?: number;
   maxTipLengthToLengthRatio?: number;
@@ -978,7 +979,7 @@ export class ArrowMobject extends LineMobject {
 function makeArrow<T extends ArrowMobject>(
   start: Point | Mobject,
   end: Point | Mobject,
-  o: ArrowOptions,
+  o: ArrowSettings,
   make: (h: RawMobject) => T,
   double: boolean,
 ): T {
@@ -1029,7 +1030,7 @@ function makeArrow<T extends ArrowMobject>(
 export function Arrow(
   start: Point | Mobject = LEFT,
   end: Point | Mobject = RIGHT,
-  opts: ArrowOptions = {},
+  opts: ArrowSettings = {},
 ): ArrowMobject {
   return makeArrow(start, end, opts, (h) => new ArrowMobject(h), false);
 }
@@ -1037,7 +1038,7 @@ export function Arrow(
 export function DoubleArrow(
   start: Point | Mobject = LEFT,
   end: Point | Mobject = RIGHT,
-  opts: ArrowOptions = {},
+  opts: ArrowSettings = {},
 ): ArrowMobject {
   return makeArrow(start, end, opts, (h) => new ArrowMobject(h), true);
 }
@@ -1062,7 +1063,7 @@ export class VectorMobject extends ArrowMobject {
   }
 }
 /** An arrow from the origin to `direction`, with no gaps (Manim `Vector`). */
-export function Vector(direction: Point = RIGHT, opts: ArrowOptions = {}): VectorMobject {
+export function Vector(direction: Point = RIGHT, opts: ArrowSettings = {}): VectorMobject {
   return makeArrow(ORIGIN, direction, { buff: 0, ...opts }, (h) => new VectorMobject(h), false);
 }
 
@@ -1467,7 +1468,7 @@ export function SurroundingRectangle(
   ...args: (Mobject | (StyleOptions & { buff?: Buff; cornerRadius?: number }))[]
 ): PolygramMobject {
   const [ms, o = {}] = split<Mobject, StyleOptions & { buff?: Buff; cornerRadius?: number }>(args);
-  const { color = YELLOW, buff = SMALL_BUFF, cornerRadius = 0, ...style } = o;
+  const { color = PURE_YELLOW, buff = SMALL_BUFF, cornerRadius = 0, ...style } = o;
   const first = ms[0] ?? wrong("SurroundingRectangle", "give at least one Mobject");
   const m = new PolygramMobject(engine.surroundingRectangle(raw(first), color, 0));
   m.setPoints(boxAround(ms, buff, cornerRadius));
@@ -1514,9 +1515,9 @@ export function BackgroundRectangle(
   return m;
 }
 
-/** Two crossed lines over `mobject` (Manim `Cross`). Manim's `RED` is `#FC6255`. */
+/** Two crossed lines over `mobject` (Manim `Cross`). */
 export function Cross(mobject?: Mobject, opts: StyleOptions & { scaleFactor?: number } = {}): Mobject {
-  const { strokeColor = "#FC6255", strokeWidth = 6, scaleFactor = 1, ...style } = opts;
+  const { strokeColor = RED, strokeWidth = 6, scaleFactor = 1, ...style } = opts;
   const g = VGroup(Line(add(UP, LEFT), add(DOWN, RIGHT)), Line(add(UP, RIGHT), add(DOWN, LEFT)));
   styled(g, style);
   if (mobject !== undefined) g.replace(mobject, { stretch: true });
@@ -1560,7 +1561,7 @@ export function Label(label: string | Mobject, opts: LabelOptions = {}): Mobject
 }
 
 /** The options of LabeledLine and LabeledArrow (Manim's keyword arguments). */
-export type LabeledLineOptions = ArrowOptions &
+export type LabeledLineOptions = ArrowSettings &
   LabelOptions & {
     /** Where the label sits, as a share of the line from its start. */
     labelPosition?: number;
@@ -1916,7 +1917,7 @@ export function FunctionGraph(
 ): FunctionGraphMobject {
   const {
     xRange = [-FRAME_WIDTH / 2, FRAME_WIDTH / 2],
-    color = YELLOW,
+    color = PURE_YELLOW,
     scaling,
     dt,
     discontinuities,
