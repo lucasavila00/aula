@@ -1,10 +1,15 @@
 import { expect, test } from "vitest";
 
 import { defineChapter, defineProject, m, paragraph, readChapter, say, show } from "@beff/aula";
+import * as engine from "@beff/aula/text";
 import { estimateNarration, type Theme } from "@beff/aula/text";
+import { Capabilities } from "@beff/diy";
 
+import type { EngineCapability } from "./capabilities.ts";
 import { cueWindow, LOTTIE_FPS, parseNarration } from "./narration.ts";
 import { stillTimes, videoSeconds } from "./stills.ts";
+
+const capabilities = Capabilities.create<EngineCapability>({ engine });
 
 const theme: Theme = {
   background: "#000000",
@@ -41,7 +46,7 @@ test("the still of a move is just before the next move", () => {
   const { value: text } = readChapter(defineProject({ title: "Floors", theme, chapters: [chapter] }), 1);
   if (text === undefined) throw new Error("the chapter did not read");
   const narration = parseNarration(estimateNarration("Floors", [text]));
-  const stills = stillTimes(narration, [text]);
+  const stills = stillTimes(capabilities, narration, [text]);
   expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
       "title frame 16: title card",
@@ -87,7 +92,7 @@ test("the still of a move is on the frame grid, before a next move that rounds d
       ],
     }),
   );
-  const stills = stillTimes(narration, [text]).filter((s) => s.chapter === 1);
+  const stills = stillTimes(capabilities, narration, [text]).filter((s) => s.chapter === 1);
   const shown = (window: [number, number]): string[] =>
     stills.map((s) => {
       const seconds = videoSeconds(s.frame, window, 5);

@@ -52,15 +52,12 @@ pub(crate) fn storyboard_view(header: String, t: Vec<ChapterText>) -> String {
 
 pub(crate) fn check(t: Vec<ChapterText>, json: String) -> Result<Vec<Diagnostic>, Diagnostic> {
     let n = narration(&json)?;
-    Ok(storyboard::check(&texts(t), &n).iter().map(diagnostic).collect())
+    Ok(storyboard::check(&texts(t), &n, aula_lottie::FPS).iter().map(diagnostic).collect())
 }
 
-pub(crate) fn timeline(
-    json: String,
-    index: u32,
-    t: ChapterText,
-) -> Result<Vec<String>, Diagnostic> {
-    let n = narration(&json)?;
+/// The narration and chapter `index` of it: an error when the narration has no such chapter.
+fn narrated(json: &str, index: u32) -> Result<(Narration, usize), Diagnostic> {
+    let n = narration(json)?;
     let index = index as usize;
     if index == 0 || index >= n.chapters.len() {
         return Err(err(
@@ -71,7 +68,26 @@ pub(crate) fn timeline(
             Some("narrate the current text: run the command again"),
         ));
     }
-    Ok(storyboard::timeline(&n, index, &chapter_text(t)))
+    Ok((n, index))
+}
+
+pub(crate) fn timeline(
+    json: String,
+    index: u32,
+    t: ChapterText,
+) -> Result<Vec<String>, Diagnostic> {
+    let (n, index) = narrated(&json, index)?;
+    Ok(storyboard::timeline(&n, index, &chapter_text(t), aula_lottie::FPS))
+}
+
+pub(crate) fn move_frames(
+    json: String,
+    index: u32,
+    t: ChapterText,
+) -> Result<Vec<u32>, Diagnostic> {
+    let (n, index) = narrated(&json, index)?;
+    let frames = storyboard::move_frames(&n, index, &chapter_text(t), aula_lottie::FPS);
+    Ok(frames.into_iter().map(|f| f.max(0) as u32).collect())
 }
 
 pub(crate) fn estimate_narration(title: String, t: Vec<ChapterText>) -> String {

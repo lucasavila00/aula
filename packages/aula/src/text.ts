@@ -39,6 +39,12 @@ export function timeline(narrationJson: string, index: number, text: ChapterText
   return engine.timeline(narrationJson, index, text);
 }
 
+/** The Lottie frame where each move of chapter `index` starts, from the chapter start, on the
+ * engine's frame grid, paragraph by paragraph. A paragraph that is not narrated has none. */
+export function moveFrames(narrationJson: string, index: number, text: ChapterText): number[] {
+  return engine.moveFrames(narrationJson, index, text);
+}
+
 /** The narration estimated from the texts (JSON text, `"estimated": true`). */
 export function estimateNarration(title: string, texts: readonly ChapterText[]): string {
   return engine.estimateNarration(title, [...texts]);

@@ -86,6 +86,8 @@ interface EngineLike {
   check(texts: readonly ChapterText[], narrationJson: string): Diagnostic[];
   narrationLength(seconds: number): string;
   timeline(narrationJson: string, index: number, text: ChapterText): string[];
+  /** The Lottie frame where each move of chapter `index` starts, on the engine's frame grid. */
+  moveFrames(narrationJson: string, index: number, text: ChapterText): number[];
   /** The narration estimated from the texts (JSON text, `"estimated": true`). */
   estimateNarration(title: string, texts: readonly ChapterText[]): string;
   paragraphAt(text: ChapterText, line: number): number | undefined;

@@ -501,6 +501,9 @@ interface engine {
   check: func(texts: list<chapter-text>, narration-json: string) -> result<list<diagnostic>, diagnostic>;
   narration-length: func(seconds: f64) -> string;
   timeline: func(narration-json: string, index: u32, text: chapter-text) -> result<list<string>, diagnostic>;
+  /// The Lottie frame where each move of chapter `index` starts, from the chapter start, on the
+  /// engine's frame grid, paragraph by paragraph. A paragraph that is not narrated has none.
+  move-frames: func(narration-json: string, index: u32, text: chapter-text) -> result<list<u32>, diagnostic>;
   /// The narration estimated from the script (JSON text, `"estimated": true`).
   estimate-narration: func(title: string, texts: list<chapter-text>) -> string;
   paragraph-at: func(text: chapter-text, line: u32) -> option<u32>;

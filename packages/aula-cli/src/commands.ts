@@ -366,7 +366,7 @@ export async function preview(
       printDiagnostics(capabilities, stopped);
       return false;
     }
-    const stills = stillTimes(n, all);
+    const stills = stillTimes(capabilities, n, all);
     for (const job of jobs) {
       capabilities.log.out(job.video);
       // A paragraph starts at the first animation at or after its cue. The next move can be after

@@ -793,6 +793,13 @@ impl Guest for Component {
     ) -> Result<Vec<String>, Diagnostic> {
         text::timeline(narration, index, t)
     }
+    fn move_frames(
+        narration: String,
+        index: u32,
+        t: bindings::aula::engine::types::ChapterText,
+    ) -> Result<Vec<u32>, Diagnostic> {
+        text::move_frames(narration, index, t)
+    }
     fn estimate_narration(
         title: String,
         texts: Vec<bindings::aula::engine::types::ChapterText>,

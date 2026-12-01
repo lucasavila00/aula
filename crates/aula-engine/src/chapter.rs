@@ -39,7 +39,7 @@ use aula_core::anim::fade_out;
 use aula_core::{Anim, Color, Mob, Stage, UP};
 
 use crate::audit::Layout;
-use crate::narration::{Cue, Meta, sample_at};
+use crate::narration::{Cue, Meta, frame_at, sample_at};
 use crate::screen::Screen;
 use crate::text::{ChapterText, Move, ParagraphText, Place, Say};
 
@@ -276,7 +276,7 @@ impl Chapter {
         let info = meta.chapters.get(chapter).ok_or_else(not_narrated)?;
         let start = info.start_frame.ok_or_else(not_narrated)?;
         let end = info.end_frame.ok_or_else(not_narrated)?;
-        let frame_of = |sample: i64| round(sample as f64 / rate * fps);
+        let frame_of = |sample: i64| frame_at(sample, rate, fps);
         let cues = meta.chapter_cues(chapter);
         let prefix = match &options.text {
             Some(text) => {
@@ -480,7 +480,7 @@ impl Chapter {
     // --- frames ---------------------------------------------------------------
 
     fn frame_of(&self, sample: i64) -> i64 {
-        round(sample as f64 / self.rate * self.fps)
+        frame_at(sample, self.rate, self.fps)
     }
 
     /// Chapter-relative seconds of an audio sample, on the frame grid.

@@ -4,7 +4,7 @@
 //! its `chapter.js` line. Style rules belong to the kit (paragraph checks); the reviewer decides
 //! whether a storyboard is *good*.
 
-use aula_engine::narration::sample_at;
+use aula_engine::narration::{frame_at, sample_at};
 use aula_engine::{ChapterText, Diagnostic, ParagraphText, Place};
 
 use crate::narration::Narration;
@@ -38,22 +38,31 @@ pub fn view(header: &str, texts: &[ChapterText]) -> String {
     out
 }
 
-/// Seconds after the chapter start of each move of paragraph `p` (cue `cue` of the
-/// chapter `index`), from the narration word times or the estimate.
-fn move_times(narration: &Narration, index: usize, cue: usize, p: &ParagraphText) -> Vec<f64> {
-    let cues = narration.chapter_cues(index);
-    let start = narration.chapters[index].start_frame;
-    let Some(item) = cues.get(cue) else { return vec![] };
-    let engine = item.engine();
-    p.moves
+/// The frame at `fps` of character `char` of cue `cue` of chapter `index`, from the chapter
+/// start, on the engine's frame grid: the frame nearest to the word that holds it or follows it.
+/// None when the cue is not narrated.
+fn frame(narration: &Narration, index: usize, cue: usize, char: usize, fps: f64) -> Option<i64> {
+    let item = narration.chapter_cues(index).get(cue)?;
+    let at = |sample: i64| frame_at(sample, narration.sample_rate, fps);
+    Some(at(sample_at(&item.engine(), char)) - at(narration.chapters[index].start_frame))
+}
+
+/// The frame at `fps` where each move of chapter `index` starts, from the chapter start, on the
+/// engine's frame grid, paragraph by paragraph. A paragraph that is not narrated has none.
+pub fn move_frames(narration: &Narration, index: usize, text: &ChapterText, fps: f64) -> Vec<i64> {
+    text.paragraphs
         .iter()
-        .map(|m| (sample_at(&engine, p.move_start(m)) - start) as f64 / narration.sample_rate)
+        .enumerate()
+        .flat_map(|(n, p)| {
+            p.moves.iter().filter_map(move |m| frame(narration, index, n + 1, p.move_start(m), fps))
+        })
         .collect()
 }
 
 /// The timeline of chapter `index`: its heading and file, then each paragraph with its notes,
-/// and each `say` and move with its `chapter.js` line and its second after the chapter start.
-pub fn timeline(narration: &Narration, index: usize, text: &ChapterText) -> Vec<String> {
+/// and each `say` and move with its `chapter.js` line and its second after the chapter start, on
+/// the frame grid at `fps`.
+pub fn timeline(narration: &Narration, index: usize, text: &ChapterText, fps: f64) -> Vec<String> {
     let rate = narration.sample_rate;
     let start = narration.chapters[index].start_frame;
     let cues = narration.chapter_cues(index);
@@ -62,12 +71,11 @@ pub fn timeline(narration: &Narration, index: usize, text: &ChapterText) -> Vec<
         vec![format!("{} ({:.1} s)  {file}", text.heading, narration.chapter_seconds(index))];
     for (n, p) in text.paragraphs.iter().enumerate() {
         let Some(cue) = cues.get(n + 1) else { break };
-        let engine = cue.engine();
-        let at = |char: usize| (sample_at(&engine, char) - start) as f64 / rate;
+        let at = |char: usize| frame(narration, index, n + 1, char, fps).unwrap_or(0) as f64 / fps;
         let line = p.place.as_ref().map_or(0, |p| p.line);
         out.push(format!(
             "{line:>5} {:6.1}s paragraph",
-            (cue.speech_start() - start) as f64 / rate
+            (frame_at(cue.speech_start(), rate, fps) - frame_at(start, rate, fps)) as f64 / fps
         ));
         for (key, values) in &p.notes {
             out.push(format!("        {key}: {}", values.join(", ")));
@@ -94,8 +102,9 @@ pub fn timeline(narration: &Narration, index: usize, text: &ChapterText) -> Vec<
 }
 
 /// The findings of the engine's rules on the chapter texts of a project (chapters 1 on)
-/// against `narration` (the real one or the estimate), each at its chapter line.
-pub fn check(texts: &[ChapterText], narration: &Narration) -> Vec<Diagnostic> {
+/// against `narration` (the real one or the estimate), each at its chapter line. The moves are
+/// on the frame grid at `fps`.
+pub fn check(texts: &[ChapterText], narration: &Narration, fps: f64) -> Vec<Diagnostic> {
     let mut problems = Vec::new();
     let mut push = |at: &Option<Place>, message: String, hint: &str| {
         let d = Diagnostic::warning(message).at_opt(at.clone());
@@ -129,7 +138,12 @@ pub fn check(texts: &[ChapterText], narration: &Narration) -> Vec<Diagnostic> {
                     "add a show`…` with what changes on screen",
                 );
             }
-            let times = move_times(narration, index, k + 1, p);
+            let times: Vec<f64> = p
+                .moves
+                .iter()
+                .filter_map(|m| frame(narration, index, k + 1, p.move_start(m), fps))
+                .map(|f| f as f64 / fps)
+                .collect();
             for (pair, m) in times.windows(2).zip(p.moves.iter().skip(1)) {
                 let gap = pair[1] - pair[0];
                 if gap < MIN_MOVE_GAP {
@@ -195,7 +209,7 @@ mod tests {
             ),
             paragraph(&["So the height stays."], &[(0, "the top line holds")]),
         ])];
-        assert_eq!(check(&texts, &estimate(&texts)), Vec::<Diagnostic>::new());
+        assert_eq!(check(&texts, &estimate(&texts), 15.0), Vec::<Diagnostic>::new());
     }
 
     #[test]
@@ -207,7 +221,7 @@ mod tests {
             ),
             paragraph(&["So."], &[]),
         ])];
-        let problems = check(&texts, &estimate(&texts));
+        let problems = check(&texts, &estimate(&texts), 15.0);
         let messages: Vec<&str> = problems.iter().map(|p| p.message.as_str()).collect();
         assert!(messages[0].contains("after the move before"), "{messages:?}");
         assert_eq!(messages[1], "the paragraph has no move");
@@ -222,7 +236,7 @@ mod tests {
             ("labels".into(), vec!["row".into(), "$250,000".into()]),
         ];
         let texts = [chapter(vec![p])];
-        let lines = timeline(&estimate(&texts), 1, &texts[0]);
+        let lines = timeline(&estimate(&texts), 1, &texts[0], 15.0);
         assert!(lines[0].starts_with("Funding ("), "{lines:?}");
         assert!(lines[0].ends_with(")  chapter.js"), "{lines:?}");
         assert!(lines[1].ends_with("s paragraph"), "{lines:?}");

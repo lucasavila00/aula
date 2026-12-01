@@ -6,44 +6,11 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 
 import type { Location, ChapterText } from "@beff/aula/text";
-import type { FsCapability, RenderCapability, SpawnCapability } from "./capabilities.ts";
+import type { EngineCapability, FsCapability, RenderCapability, SpawnCapability } from "./capabilities.ts";
 import { ffmpeg } from "./media.ts";
 import type { Narration } from "./narration.ts";
 import { chapterCues, expectedFrames, LOTTIE_FPS, speechStart } from "./narration.ts";
-import type { NarrationCue } from "./parsers.ts";
-import { roundEven } from "./progress.ts";
 import { exists } from "./project.ts";
-
-const PAUSE: Readonly<Record<string, number>> = { ",": 3, ";": 5, ":": 5, ".": 7, "?": 7, "!": 7 };
-
-/** The audio sample of character `index` of `cue` (as the engine's clock reads it): the start
- * of the word that holds it or follows it, from the word timings, or a character estimate
- * weighted by punctuation. */
-function sampleAt(cue: NarrationCue, index: number): number {
-  if (cue.words?.length) {
-    for (const w of cue.words) {
-      const length = Array.from(w.text).length;
-      if ((w.char <= index && index < w.char + length) || w.char >= index) return w.start_frame;
-    }
-    return cue.end_frame;
-  }
-  const start = speechStart(cue);
-  const weights = [0];
-  let running = 0;
-  for (const c of cue.text) {
-    running += 1 + (PAUSE[c] ?? 0);
-    weights.push(running);
-  }
-  const at = weights[Math.min(index, weights.length - 1)] ?? 0;
-  return Math.trunc(start + (at / running) * (cue.end_frame - start));
-}
-
-type Paragraph = ChapterText["paragraphs"][number];
-
-// The character index where move `m` of paragraph `p` starts: after the says before it.
-function moveStart(p: Paragraph, m: Paragraph["moves"][number]): number {
-  return p.says.slice(0, m.say).reduce((sum, s) => sum + Array.from(s.text).length + 1, 0);
-}
 
 /** One review still. */
 export interface Still {
@@ -64,9 +31,12 @@ export interface Still {
  * last frame before the next move of the chapter starts, or the last frame of the chapter. The
  * frames are on the engine's grid: a move starts at the frame nearest to its word. The title card
  * gets one at 60 % of its speech. */
-export function stillTimes(narration: Narration, texts: readonly ChapterText[]): Still[] {
+export function stillTimes(
+  capabilities: Capabilities<EngineCapability>,
+  narration: Narration,
+  texts: readonly ChapterText[],
+): Still[] {
   const rate = narration.sampleRate;
-  const grid = (sample: number): number => roundEven((sample / rate) * LOTTIE_FPS);
   const stills: Still[] = [];
   const title = chapterCues(narration, 0)[0];
   if (title) {
@@ -77,18 +47,18 @@ export function stillTimes(narration: Narration, texts: readonly ChapterText[]):
       cue: 0,
       place: null,
       note: "title card",
-      frame: grid(start + 0.6 * (title.end_frame - start)) - grid(narration.chapters[0]?.startFrame ?? 0),
+      frame: Math.round(
+        ((start + 0.6 * (title.end_frame - start) - (narration.chapters[0]?.startFrame ?? 0)) / rate) * LOTTIE_FPS,
+      ),
     });
   }
   for (const [n, text] of texts.entries()) {
     const chapter = n + 1;
-    const cues = chapterCues(narration, chapter);
-    const f0 = grid(narration.chapters[chapter]?.startFrame ?? 0);
-    const moves = text.paragraphs.flatMap((p, k) => {
-      const cue = cues[k + 1];
-      if (!cue) return [];
-      return p.moves.map((m) => ({ m, cue: k + 1, start: grid(sampleAt(cue, moveStart(p, m))) - f0 }));
-    });
+    const frames = capabilities.engine.moveFrames(narration.json, chapter, text);
+    const moves = text.paragraphs
+      .flatMap((p, k) => p.moves.map((m) => ({ m, cue: k + 1 })))
+      .slice(0, frames.length)
+      .map((move, i) => ({ ...move, start: frames[i] ?? 0 }));
     const end = expectedFrames(narration, chapter, LOTTIE_FPS);
     for (const [i, { m, cue, start }] of moves.entries()) {
       const next = moves[i + 1]?.start ?? end;
