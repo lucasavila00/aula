@@ -652,6 +652,66 @@ mod tests {
         assert!(animated_paths > 0, "the transform keyframes glyph paths");
     }
 
+    /// #338: `GrowFromCenter` is a pure scale, which the layer writes as a transform of a small
+    /// path. A later morph into another shape goes back to path keyframes at scale 1. A player
+    /// interpolates the path and the transform alone, so a segment where both change draws a
+    /// picture that neither frame has (a large, shifted cup between two frames). No segment of
+    /// a layer may interpolate the path and the transform together.
+    #[test]
+    fn a_layer_never_interpolates_its_path_and_its_transform_together() {
+        use aula_core::anim::{Stage, grow_from_center, replacement_transform};
+        use aula_core::shapes::polyline;
+        let gold = Color::hex("#EBB24C");
+        let cup = |w: f64| {
+            polyline(&[[-w / 2.0, 1.1], [-w / 2.0, 0.0], [w / 2.0, 0.0], [w / 2.0, 1.1]])
+                .set_stroke(gold, 4.0, 1.0)
+        };
+        let big = cup(1.3).move_to([-1.0, 0.0]);
+        let small = cup(2.0).scale(0.25).move_to([2.0, 1.0]);
+        let mut stage = Stage { mobjects: vec![], foreground: vec![] };
+        let mut r = Recording::default();
+        let play = |mut anim: aula_core::anim::Anim, stage: &mut Stage, r: &mut Recording| {
+            anim.0.begin(stage);
+            for k in 1..=8 {
+                anim.0.interpolate(k as f64 / 8.0, stage);
+                r.frame(&stage.mobjects);
+            }
+            anim.0.finish(stage);
+            for _ in 0..4 {
+                r.frame(&stage.mobjects);
+            }
+        };
+        play(grow_from_center(&big, None), &mut stage, &mut r);
+        play(replacement_transform(&big, &small), &mut stage, &mut r);
+        let doc = r.lottie("t", [0.0, 0.0, 0.0]);
+        // Whether `prop` changes between frame `t` and `t + 1` by interpolation.
+        let moves = |prop: &Json, t: u64| {
+            if prop["a"] != 1 {
+                return false;
+            }
+            let keys = prop["k"].as_array().unwrap();
+            keys.windows(2).any(|w| {
+                w[0]["t"].as_u64().unwrap() <= t
+                    && t < w[1]["t"].as_u64().unwrap()
+                    && w[0]["h"] != 1
+                    && w[0]["s"] != w[1]["s"]
+            })
+        };
+        let layers = doc["layers"].as_array().unwrap();
+        // The layer of `big`, which grows and then morphs (`small` replaces it at the end).
+        let cup_layer = layers.iter().find(|l| l["ks"]["s"]["a"] == 1).unwrap();
+        let path = &cup_layer["shapes"][0]["it"][0]["ks"];
+        let (p, s) = (&cup_layer["ks"]["p"], &cup_layer["ks"]["s"]);
+        assert_eq!(path["a"], 1, "the morph keyframes the path");
+        assert_eq!(s["a"], 1, "the growth keyframes the scale");
+        for t in 0..r.frames() as u64 {
+            assert!(
+                !(moves(path, t) && (moves(p, t) || moves(s, t))),
+                "frame {t}: the path and the transform interpolate together"
+            );
+        }
+    }
+
     #[test]
     fn uniform_paths_pad_without_changing_the_outline() {
         let tri = Bez {

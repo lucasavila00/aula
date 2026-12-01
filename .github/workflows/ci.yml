@@ -9,8 +9,8 @@ on:
 permissions:
   contents: read
 
-# Two jobs in parallel: the checks and unit tests, and the web player in Chromium. Both set up the
-# checkout with .github/actions/setup. Narration runs on the CPU here.
+# Three jobs in parallel: the checks and unit tests, the web player in Chromium, and the spike
+# detector. Each sets up the checkout with .github/actions/setup. Narration runs on the CPU here.
 jobs:
   checks:
     runs-on: ubuntu-24.04
@@ -95,3 +95,32 @@ jobs:
           key: playwright-chromium-headless-shell-${{ steps.playwright.outputs.version }}
       - run: pnpm exec playwright install --only-shell chromium
       - run: pnpm test:web
+
+  # One-frame glitches that only the web player shows (#339): each chapter of every project and
+  # example plays in lottie-web at four samples per Lottie frame. A spike fails the job.
+  spikes:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Read the Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-headless-shell-${{ steps.playwright.outputs.version }}
+      - run: pnpm exec playwright install --only-shell chromium
+      # Every folder runs, then the job fails if one of them has a spike.
+      - run: |
+          status=0
+          for folder in projects/*/ examples/*/; do
+            [ ! -f "$folder/index.ts" ] || pnpm spikes "$folder" || status=1
+          done
+          exit "$status"
+      # The before, spike and after pictures of each spike.
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: spikes
+          path: spikes/

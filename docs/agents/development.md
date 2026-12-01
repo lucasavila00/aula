@@ -148,6 +148,7 @@ pnpm knip                  # unused files, exports, types and dependencies of th
 cargo shear                # unused dependencies of the Rust crates
 pnpm aula check projects/<name>   # one project folder, with its sources; CI checks each of projects/ and examples/
 pnpm test:web              # Playwright, against the videos and examples
+pnpm spikes projects/<name>  # one-frame glitches that only the web player shows; CI runs it on each of projects/ and examples/
 ```
 
 Dead code fails CI:
@@ -158,7 +159,7 @@ Dead code fails CI:
 
 `knip.jsonc` lists only the entry points that knip cannot see, each with its reason. Add no other exceptions.
 
-CI runs all of these on each pull request and each push to `main`, with the Playwright tests in a second job in parallel. Push and let CI run the tests. Run them locally to debug a failure.
+CI runs all of these on each pull request and each push to `main`, with the Playwright tests and the spike detector in two more jobs in parallel. Push and let CI run the tests. Run them locally to debug a failure.
 
 ## Benchmarks
 
