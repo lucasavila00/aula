@@ -3,7 +3,8 @@
 // pipeline of @beff/aula-narration. The worker's name is the voice (F2 or M2). It needs no
 // WebGPU.
 //
-// It starts when the page asks for the first speech. It downloads the pinned model from Hugging
+// It starts when the page makes the narrator (choice.ts): when the page opens, or at the choice.
+// It downloads the pinned model from Hugging
 // Face (21 MB) and dizione's phonemizer tables from the site (2.5 MB), checks their SHA-256,
 // and posts each step (@beff/aula-narration's steps.ts) as a status: the bytes of the
 // download, then each part of the start.

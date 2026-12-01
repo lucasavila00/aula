@@ -57,8 +57,9 @@ The **Narrator** part of the sidebar lists the narrators that this browser and t
 - Each build has its own order, and the default is the first narrator of that order that runs:
   - `aula web`: Kokoro on this computer, Kokoro in this browser, tiny-voca (male), tiny-voca (female). So `aula web` uses its server.
   - The Pages build: tiny-voca (male), tiny-voca (female), Kokoro in this browser. tiny-voca runs in every browser, with a small download. The male voice comes first, because the model card says that the female voice sounds younger than intended.
+- The chosen narrator starts to load when the page opens: its worker starts, and its download runs while the page loads and builds the project, not after the click on a video. When you choose another narrator, it starts to load at the choice.
 - Click a narrator to choose it. The page keeps the choice in the browser (`localStorage`, key `aula-narrator`). A kept choice that does not run in this browser is not used: the page uses the default.
-- Each narrator shows its state: what it needs before its first speech (the download, or where it runs), the current step while it loads, then "Ready.".
+- Each narrator shows its state: what it needs before its first speech (the download, or where it runs), the current step while it loads, then "Ready." after its first speech.
 - The status line under the player shows the step of the build. While the page narrates, it also shows the step of the narrator, or the cue that it speaks:
 
   | Narrator step | Status line |
