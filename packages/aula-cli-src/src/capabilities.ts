@@ -7,7 +7,7 @@ import type { spawn } from "node:child_process";
 import type { existsSync } from "node:fs";
 import type * as fsPromises from "node:fs/promises";
 
-import type { Speech } from "@beff/aula-narration";
+import type { Narrator } from "@beff/aula-narration";
 
 /** The file operations the tools use: a subset of `node:fs/promises`, and `existsSync`, which
  * never throws. */
@@ -51,21 +51,31 @@ export interface Pictures {
   stills: readonly { name: string; frame: number }[];
 }
 
-/** The renderer (crates/aula-render, a WebAssembly component): Lottie frames as PNG files. */
+/** One chapter video of `aula export`: its Lottie file, the MP4 file to write, the second of the
+ * chapter of its first frame, and its number of frames. */
+export interface Clip {
+  lottie: string;
+  out: string;
+  from: number;
+  frames: number;
+}
+
+/** The renderer (crates/aula-render, a WebAssembly component): Lottie frames as PNG files, or as
+ * a video. */
 export interface RenderLike {
   /** Writes the review pictures of one chapter from its Lottie file, which it reads one time:
    * `<out>/stills/<name>.png` at the frame of each still, `<out>/motion/t<s>s.png` each half second
    * of the window, and the contact sheets `sheet-NN.png` of both folders. Returns the sheet paths. */
   pictures(job: Pictures): Promise<string[]>;
+  /** Writes the frames of one chapter as an H.264 MP4 file with no audio, at 1280×720 and 30 fps
+   * (`ffmpeg`). The player draws the Lottie file between its frames. */
+  clip(job: Clip): Promise<void>;
 }
 export type RenderCapability = Capability<"render", RenderLike>;
 
-/** Kokoro v1.0 with the `bf_emma` voice (src/kokoro.ts): speaks `text` at `speed` (1 is
- * normal), loading the model on the first text. */
-export interface KokoroLike {
-  speak(text: string, speed: number): Promise<Speech>;
-}
-export type KokoroCapability = Capability<"kokoro", KokoroLike>;
+/** The narrator (src/kokoro.ts): Kokoro v1.0 with the `bf_emma` voice, on the backend that the
+ * entry picks. */
+export type NarratorCapability = Capability<"narrator", Narrator>;
 
 /** Output lines: `out` and `write` to stdout, `err` to stderr. */
 interface LogLike {

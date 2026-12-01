@@ -531,14 +531,14 @@ export function ApplyMatrix(
   return lazy(mobject, () => mobject.copy().applyFunction(f), { runTime: 3, ...rest }, {}, ApplyMatrixAnimation);
 }
 /** Moves every point `z` (a complex number `[re, im]`) to `function(z)` (Manim
- * `ApplyComplexFunction`). The points move along arcs of the angle of `function([1, 0])`. */
+ * `ApplyComplexFunction`). The points move in straight lines, as in Manim CE 0.22.1: its
+ * `_init_path_func` would set the path arc from `function(1)`, but nothing calls it. */
 export function ApplyComplexFunction(
   func: (z: Point) => Point,
   mobject: Mobject,
   opts: TransformOptions = {},
 ): TransformAnimation {
-  const one = func([1, 0]);
-  return lazy(mobject, () => mobject.copy().applyFunction(func), { pathArc: Math.atan2(one[1], one[0]), ...opts });
+  return lazy(mobject, () => mobject.copy().applyFunction(func), opts);
 }
 /** Each mobject moves to the place of the next one, the last to the first (Manim
  * `CyclicReplace`), along arcs of `pathArc` (90°). */

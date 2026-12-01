@@ -19,18 +19,19 @@ Each command reads the project's modules. A result goes to the path that the com
 | --- | --- |
 | [`check <folder> [<chapter> ...]`](#check) | Every check that draws no frames. CI runs it. |
 | [`preview <folder> <out> [<chapter>[:<line>] ...]`](#preview) | PNG pictures for review: stills, motion stills and contact sheets. |
+| [`export <folder> <file.mp4>`](#export) | The video file to send: narrated in this run, H.264 and AAC at 1280 × 720 and 30 fps. It plays in browsers, chat apps and video players. |
 | [`web [<folder>] [--port N]`](./web.md) | The web app: watch the videos of each subfolder with `index.ts`, and of the folder itself, in a browser, built while they play. Also the narration API. |
-| [`bundle <folder> <file.zip>`](#bundle) | The project zip: the project folder, and the packages that it imports. Share or host it. |
+| [`bundle <folder> <file.zip>`](#bundle) | The project zip: the project folder, and the packages that it imports. Send it when the receiver must edit the video. |
 | [`script <folder>`](#script-and-timeline) | Prints the narration text, with lines. |
 | [`timeline <folder> [<chapter> ...]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note. |
 
-`check`, `preview` and `timeline` do not narrate. They use the estimated clock, which has the word times that aula estimates from the text. aula keeps no narration on disk. `aula web` narrates on demand, and the browser keeps its narrations. Refer to [Narration](./narration.md).
+`check`, `preview` and `timeline` do not narrate. `export` narrates in its run. They use the estimated clock, which has the word times that aula estimates from the text. aula keeps no narration on disk. `aula web` narrates on demand, and the browser keeps its narrations. Refer to [Narration](./narration.md).
 
 ## check
 
 `check` runs the text rules on each chapter that loads. When there is no error, it runs the code of each chapter with all the engine checks, then the paragraph checks of the kit, one time, with what was on screen. It draws no frames and writes no files.
 
-- With chapters, it runs the code of only those chapters. The text rules always run on the whole project.
+- With chapters, it runs the code of only those chapters. The text rules always run on the whole project. It prints only the findings of those chapters, and only their errors change the result. When the other chapters have findings, one line gives their count: `other chapters: N errors, M warnings`.
 - **Sources**: a paragraph check can ask if a path, from the working directory, is a file. The paragraph of `@beff/aula-method` reports each path in its `sources` that is not a file. Run `check` from the folder that the paths start from. Refer to [Kits](./kits.md#check-the-sources).
 - A chapter that does not load is an error finding, with its load error. `check` still checks the other chapters, and the narration estimate counts that chapter as empty.
 - **The clock**: `check` estimates the word times from the text. The pacing rules are approximate, so a finding near a limit can change on the narration. A person sees real pacing problems when they watch.
@@ -44,7 +45,7 @@ The text rules:
 
 Style rules belong to the kit. A kit reports them from a paragraph check or with `s.warn`, and `check` prints them. Refer to [Kits](./kits.md#editorial-rules).
 
-`check` prints the findings, then one line for the project: `<folder name>: N errors, M warnings, T open moves, narration <minutes> min`. The narration length of 4 to 6 minutes is a target, not a rule.
+`check` prints the findings, then one line for the project: `<folder name>: N errors, M warnings, T open moves, narration <minutes> min`. With chapters, N and M count only the findings of those chapters. The narration length of 4 to 6 minutes is a target, not a rule.
 
 ## preview
 
@@ -52,7 +53,7 @@ Style rules belong to the kit. A kit reports them from a paragraph check or with
 
 The pictures are PNG files of the frames of the Lottie file, at the frames that the engine gives. aula needs no video tool.
 
-- A chapter that does not load stops only a preview that draws it.
+- With chapters, it prints only the findings of those chapters, as `check` does. An error in another chapter, also a chapter that does not load, does not stop it.
 - With no chapter, it draws all the chapters of the project.
 - `<chapter>:<line>` draws only the paragraph that holds line `<line>` of the chapter module: the frames from the start of that paragraph to the start of the next one. This is the cheapest picture of one move.
 - It deletes the old contents of each chapter folder that it writes.
@@ -70,9 +71,26 @@ For each chapter, it writes the folder `<out>/<chapter>/`, or `<out>/<chapter>-L
 
 Give the chapter folders to a reviewer, with the output of `script` and `timeline`. Refer to the picture review of [REVIEW.md](../../packages/aula-method/REVIEW.md#the-picture-review).
 
+## export
+
+`export` writes one MP4 file that plays everywhere. Send it to a person who only watches the video. It has one format, with no options: H.264 video at 1280 × 720 and 30 fps (`yuv420p`), AAC audio, and the index at the start of the file (`+faststart`).
+
+```bash
+pnpm aula export first-video out/first-video.mp4
+```
+
+1. It runs `check` on the whole project and prints the findings. An error or an open move stops it, so an unfinished video is never exported.
+2. It narrates the script with Kokoro and the `bf_emma` voice, as `aula web` does. The narration is the clock of the video: each move starts on its spoken word, as in `aula web`. It prints one line for each cue. It keeps no narration on disk.
+3. It draws each chapter on the narration, in parallel, and encodes it with `ffmpeg`. The engine records the Lottie file at 15 fps. The renderer draws it at 30 fps: the Lottie player gives the frames between two keyframes.
+4. It joins the chapters with the narration audio. It prints the length of the video and of the narration, and stops when they differ by more than one frame.
+
+The video has the title card and each chapter in order, with no subtitles.
+
+Requirements: `ffmpeg` on the `PATH` (aula does not install it), and the [narration requirements](./narration.md#requirements). When ffmpeg is not on the `PATH`, `export` stops before the narration, with the error `ffmpeg is not on the PATH`.
+
 ## bundle
 
-`bundle` writes the project zip, to give a video to a person or to host it. The web app opens the zip and builds the video in the browser, as it builds a folder. Refer to [Web app](./web.md#project-zips).
+`bundle` writes the project zip, to give a video to a person who edits it, or to host it. To send a video that a person only watches, use [`export`](#export). The web app opens the zip and builds the video in the browser, as it builds a folder. Refer to [Web app](./web.md#project-zips).
 
 ```bash
 pnpm aula bundle first-video out/first-video.zip
@@ -100,13 +118,13 @@ To edit a zip that you get, unzip it and open the folder: `aula web <folder>`, o
 
 ## Files
 
-- Work files (the Lottie files) go to a new folder in the system's temporary folder. The command deletes it when it ends.
+- Work files (the Lottie files, and for `export` the narration audio and the chapter videos) go to a new folder in the system's temporary folder. The command deletes it when it ends.
 - The Kokoro model files go to `~/.cache/aula/models/`.
-- Results go to the paths that the commands take: `preview` writes to `<out>`, and `bundle` writes `<file.zip>`.
+- Results go to the paths that the commands take: `preview` writes to `<out>`, `export` writes `<file.mp4>`, and `bundle` writes `<file.zip>`.
 
 ## Locks
 
-Narration and frame draws wait for the host-wide heavy lock (`~/.cache/aula/heavy.lock`), so one heavy job runs on the machine at a time. `aula web` holds it for one narrated text at a time. A command that waits prints the lock that it waits for. Do not write wait loops around these commands: the locks do the waiting. The operating system releases a lock when its process stops for any reason.
+Narration and frame draws (`preview` and `export`) wait for the host-wide heavy lock (`~/.cache/aula/heavy.lock`), so one heavy job runs on the machine at a time. `aula web` holds it for one narrated text at a time. A command that waits prints the lock that it waits for. Do not write wait loops around these commands: the locks do the waiting. The operating system releases a lock when its process stops for any reason.
 
 ## Diagnostics
 

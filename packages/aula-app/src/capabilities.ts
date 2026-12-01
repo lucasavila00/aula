@@ -16,7 +16,7 @@ import type { Capability } from "@beff/diy";
 import type { Either } from "@beff/aula/errors";
 import type { Diagnostic } from "@beff/aula/text";
 
-import type { Speech as NarrationSpeech } from "@beff/aula-narration";
+import type { Narrator, Speech as NarrationSpeech } from "@beff/aula-narration";
 import type { BuildState, Video } from "./types.ts";
 
 /** The part of a chapter's Lottie file that the player reads; lottie-web reads the rest. */
@@ -131,14 +131,13 @@ export type AudioCapability = Capability<"audio", AudioLike>;
 /** Speech of one text: mono samples at `sampleRate`, and each word's time. */
 export type Speech = NarrationSpeech;
 
-/** Text to speech with word times. Each build has one implementation (src/narrator/): Kokoro
- * on WebGPU in a worker, or the narration API of `aula web`. */
-export interface NarratorLike {
-  /** Speaks `text` at `speed` (1 is normal). */
-  speak(text: string, speed: number): Promise<Speech>;
-  /** Calls `changed` with each step that the page shows in place of the build's step: while
-   * the narrator gets ready (loading and starting a model), or while a speech is slow; and with
-   * "" when there is none. */
+/** The narrator that the person chose in the narrator setting (src/narrator/choice.ts). The
+ * choice can change while the page runs. */
+export interface ChosenNarrator {
+  /** The chosen narrator now. A build reads it at the start of each pass. */
+  current(): Promise<Narrator>;
+  /** Calls `changed` with each step of the chosen narrator that a person sees, and with "" when
+   * there is none (`Narrator.onStatus`). */
   onStatus(changed: (status: string) => void): void;
 }
-export type NarratorCapability = Capability<"narrator", NarratorLike>;
+export type NarratorCapability = Capability<"narrator", ChosenNarrator>;

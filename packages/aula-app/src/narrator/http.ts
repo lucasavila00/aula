@@ -1,8 +1,8 @@
 // The narrator of `aula web`: the `POST /speak` API of the server that serves the page (a
 // `SpeakRequest` in, a `SpeakAnswer` out: see @beff/aula-narration's src/speak.ts).
 
-import type { SpeakRequest } from "@beff/aula-narration";
-import type { NarratorLike } from "../capabilities.ts";
+import { kokoroId, type Narrator, type SpeakRequest, type Speech, timingOf } from "@beff/aula-narration";
+
 import { Parsers } from "../parsers.ts";
 
 /** The part of `fetch` this module uses. */
@@ -19,19 +19,22 @@ function floats(base64: string): Float32Array {
 }
 
 /** The narrator of the page's server. */
-export function httpNarrator(fetch: PostJson): NarratorLike {
+export function httpNarrator(fetch: PostJson): Narrator {
+  const speak = async (text: string, speed: number): Promise<Speech> => {
+    const response = await fetch("/speak", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, speed } satisfies SpeakRequest),
+    });
+    if (!response.ok) throw new Error(`the narrator: HTTP ${String(response.status)} ${await response.text()}`);
+    const answer = Parsers.SpeakAnswer.parse(await response.json());
+    return { samples: floats(answer.samples), sampleRate: answer.sample_rate, words: answer.words };
+  };
   return {
+    id: kokoroId("server"),
+    speak,
+    time: async (text, speed) => timingOf(await speak(text, speed)),
     // The server's narrator is ready.
     onStatus: () => undefined,
-    speak: async (text, speed) => {
-      const response = await fetch("/speak", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, speed } satisfies SpeakRequest),
-      });
-      if (!response.ok) throw new Error(`the narrator: HTTP ${String(response.status)} ${await response.text()}`);
-      const answer = Parsers.SpeakAnswer.parse(await response.json());
-      return { samples: floats(answer.samples), sampleRate: answer.sample_rate, words: answer.words };
-    },
   };
 }
