@@ -1,5 +1,5 @@
 // `pnpm bench [<project>]`: one measurement of each, on one project (default: the largest example
-// in projects/):
+// in examples/):
 // - `aula check`;
 // - the Lottie build of the watch path (`aula web`): the app's workspace load (esbuild bundles of
 //   the kit and the entry module), the script, and `renderChapter` for every chapter, in this
@@ -62,19 +62,19 @@ async function heavy<T>(f: () => Promise<T>): Promise<T> {
   }
 }
 
-/** The example project with the most chapter code: a folder that projects/index.ts imports. Its
+/** The example project with the most chapter code: a folder that examples/index.ts imports. Its
  * folder name is its slug. */
 async function largestProject(): Promise<string> {
-  const index = await fs.readFile(path.join(root, "projects/index.ts"), "utf8");
+  const index = await fs.readFile(path.join(root, "examples/index.ts"), "utf8");
   const sizes: [string, number][] = [];
   for (const [, name = ""] of index.matchAll(/from "\.\/([^/"]+)\/index\.ts"/g)) {
-    const folder = path.join(root, "projects", name);
+    const folder = path.join(root, "examples", name);
     const files = await fs.readdir(folder, { recursive: true });
     const stats = await Promise.all(files.filter((f) => f.endsWith(".ts")).map((f) => fs.stat(path.join(folder, f))));
     sizes.push([name, stats.reduce((sum, s) => sum + s.size, 0)]);
   }
   const [largest] = sizes.toSorted((a, b) => b[1] - a[1]);
-  if (largest === undefined) throw new Error("projects/index.ts imports no project");
+  if (largest === undefined) throw new Error("examples/index.ts imports no project");
   return largest[0];
 }
 

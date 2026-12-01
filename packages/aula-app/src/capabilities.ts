@@ -45,7 +45,7 @@ interface FilesControls {
 export interface FilesModule {
   /** The workspace's files; null while there is none (no folder opened yet). */
   files(): FilesLike | null;
-  /** Puts the module's controls (a folder picker, the examples) into `nav`. */
+  /** Puts the module's controls (a folder picker, the videos) into `nav`. */
   mount?(nav: HTMLElement, controls: FilesControls): void;
 }
 

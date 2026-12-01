@@ -73,7 +73,7 @@ mod prefix;
 mod tests {
     use super::*;
 
-    /// `projects/two-columns` chapter 1 as Lottie (18 s at 15 fps).
+    /// `examples/two-columns` chapter 1 as Lottie (18 s at 15 fps).
     const TWO_COLUMNS: &[u8] = include_bytes!("../fixtures/two-columns.json");
 
     #[test]

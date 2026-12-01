@@ -4,7 +4,7 @@ import { kit } from "example-kit";
 import { paragraph } from "./paragraph.ts";
 
 /** The sources of the chapter: the notes of the project. */
-const NOTES = "projects/bank-funding-and-solvency/notes.md";
+const NOTES = "examples/bank-funding-and-solvency/notes.md";
 
 // The right-hand column splits into a claims ladder: losses hit the top rung first.
 // General Motors: the business survives, the old shares do not. Credit Suisse: the host's
