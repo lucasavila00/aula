@@ -28,9 +28,8 @@ interface ClockLike {
 }
 export type ClockCapability = Capability<"clock", ClockLike>;
 
-/** Watches the files of `folder` (`node:fs` `watch`): calls `changed` with the absolute path of
- * each changed file, or null when the system does not name it. */
-type WatchLike = (folder: string, changed: (file: string | null) => void) => { close(): void };
+/** Watches the files of `folder` (`node:fs` `watch`): calls `changed` each time a file changes. */
+type WatchLike = (folder: string, changed: () => void) => { close(): void };
 export type WatchCapability = Capability<"watch", WatchLike>;
 
 /** Child processes: `node:child_process` `spawn`. */
