@@ -126,6 +126,10 @@ pub enum Kind {
     Text(TextInfo),
     /// An arrow: its own path is the shaft, its first child the tip.
     Arrow,
+    /// A number line with a tip (an axis): as [`Kind::Arrow`], its own path ends at the base
+    /// of its first child, the tip. It is not an arrow for the audits: its numbers and labels
+    /// sit on it by design.
+    Axis,
 }
 
 /// One node of the scene tree.
@@ -197,6 +201,7 @@ impl Mob {
                 Kind::Shape => "VMobject",
                 Kind::Text(_) => "Text",
                 Kind::Arrow => "Arrow",
+                Kind::Axis => "NumberLine",
             },
             kind,
             updaters: Vec::new(),
@@ -379,7 +384,7 @@ impl Mob {
     /// The last point: an arrow's tip point, else the last point of its own path.
     pub fn end(&self) -> P {
         let n = self.node();
-        if n.kind == Kind::Arrow
+        if matches!(n.kind, Kind::Arrow | Kind::Axis)
             && let Some(p) = n.children.first().and_then(|t| t.node().path.first_point())
         {
             return p;
