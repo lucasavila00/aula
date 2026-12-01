@@ -26,8 +26,12 @@ export default defineChapter({
       }),
       say`A text smaller than size fourteen is a finding.`,
       show`one label shrinks, and its measuring box turns red`,
-      say`So is a text that leaves the frame, two texts nearer than six hundredths of a unit, and an arrow that crosses a text.`,
-      show`a second label slides past the frame edge and turns red; then the arrow swings across the third label, and that box turns red`,
+      say`So is a text that leaves the frame.`,
+      show`a second label slides past the frame edge, and its box turns red`,
+      say`So are two texts nearer than six hundredths of a unit.`,
+      show`the first two labels slide back and together until their boxes almost touch, and both boxes turn red`,
+      say`So is an arrow that crosses a text.`,
+      show`the arrow swings across the third label, and that box turns red`,
       say`A text that leaves the screen in less than one and a half seconds is too brief to read.`,
       show`the labels go back to grey; one label fades out early, and a short red bar under it marks the time it was on screen`,
 
@@ -36,9 +40,9 @@ export default defineChapter({
       show`a grey file and line tag appears at the left, and a red line runs from the red bar to the tag`,
 
       paragraph`the timing checks run on the text alone, with times estimated from its length.`({
-        sources: [STORYBOARD, ESTIMATE],
+        sources: [STORYBOARD, ESTIMATE, CHAPTER],
       }),
-      say`The timing checks need no voice. From the text alone, it estimates the times at seventeen point four characters each second.`,
+      say`The timing checks need no voice. aula estimates the times from the text alone, at seventeen point four characters each second.`,
       show`the frame leaves; a grey time line appears with three move ticks on it, spaced by the length of their sentences`,
       say`Two moves of one paragraph that start less than one point two seconds apart are a finding.`,
       show`the second and third move ticks are close together, and the short gap between them turns red`,

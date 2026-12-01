@@ -26,16 +26,16 @@ export default defineChapter({
       }),
       say`The engine's world imports one interface, the host, and exports one, the engine.`,
       show`a code panel with the four lines of the engine world appears above the boxes; a grey host box at the left connects an arrow into the engine's door, and an arrow comes out`,
-      say`The host interface is how the engine calls back into JavaScript: to run a callback, such as an updater, and to report a panic.`,
+      say`The host interface lists the only calls out: the JavaScript callbacks, and the panic report.`,
       show`a grey arrow runs from the engine's door back to the host box`,
       say`The renderer's world only exports. It cannot call anything outside itself.`,
-      show`the code panel changes to the three lines of the renderer world; the renderer box gets an arrow in through its door, and no arrow goes back out`,
+      show`the code panel changes to the three lines of the renderer world; the host sends a call arrow into the renderer's door and a return arrow comes back, but no call starts from the renderer`,
 
       paragraph`every call that can fail returns a result with a diagnostic, and a panic is reported before the trap.`({
         sources: [ENGINE_WIT, WASM],
       }),
       say`In the engine, every call that can fail returns a result: a value, or a diagnostic with its place and its fix.`,
-      show`the code panel leaves; a call arrow enters the engine box, and two return paths leave it: a violet value, and a red diagnostic tag`,
+      show`the code panel leaves; a call arrow enters the engine box, and two return paths leave it: a grey value, and a red diagnostic tag`,
       say`A Rust panic is an engine bug. A hook reports it to the host first, and then the instance stops.`,
       show`the engine box turns red and a red arrow carries a report to the host box, then the engine box goes dark`,
     ];

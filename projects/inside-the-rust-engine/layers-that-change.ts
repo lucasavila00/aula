@@ -26,7 +26,7 @@ export default defineChapter({
       say`Each stretch of frames that a leaf is on screen becomes one shape layer of a Lottie file.`,
       show`each lane becomes a solid bar from the frame where the leaf appears to the frame where it leaves`,
       say`When a change only moves or scales the outline, the path stays fixed, and the layer gets position and scale keyframes.`,
-      show`the box slides right in the strip; its lane keeps one path icon, and amber position keyframes appear only at the start and end of the slide`,
+      show`the box slides right in the strip; its lane keeps one path icon, and an amber position keyframe dot appears on each frame of the slide`,
       say`Any other change keyframes the path itself.`,
       show`the box bends into a new outline; in its lane, a second path icon appears at that frame`,
 
