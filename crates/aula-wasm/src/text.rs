@@ -37,9 +37,9 @@ pub(crate) fn narration_script(title: String, t: Vec<ChapterText>) -> Vec<Script
         .collect()
 }
 
-pub(crate) fn check(t: Vec<ChapterText>, n: Narration) -> Vec<Diagnostic> {
+pub(crate) fn check(n: Narration, index: u32, t: ChapterText) -> Vec<Diagnostic> {
     let n = crate::convert::narration(n);
-    storyboard::check(&texts(t), &n).iter().map(diagnostic).collect()
+    storyboard::check(&n, index as usize, &chapter_text(t)).iter().map(diagnostic).collect()
 }
 
 pub(crate) fn timeline(

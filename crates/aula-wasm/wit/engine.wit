@@ -568,7 +568,8 @@ interface engine {
   record script-cue { text: string, kind: cue-kind, place: option<string>, lead-in: f64, pause: f64 }
   /// The narration script: the title, then each chapter's heading and paragraphs.
   narration-script: func(title: string, texts: list<chapter-text>) -> list<script-cue>;
-  check: func(texts: list<chapter-text>, narration: narration) -> list<diagnostic>;
+  /// The engine's rules on chapter `index` (from 1), with its text, against a narration.
+  check: func(narration: narration, index: u32, text: chapter-text) -> list<diagnostic>;
   timeline: func(narration: narration, index: u32, text: chapter-text) -> result<list<string>, diagnostic>;
   /// The narration estimated from the script.
   estimate-narration: func(title: string, texts: list<chapter-text>) -> narration;

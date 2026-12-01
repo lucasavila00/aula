@@ -18,7 +18,7 @@ const theme: Theme = {
 };
 
 /** Diagnostics name this file by its base name. */
-const host = { name: (file: string) => path.basename(file) };
+const host = { name: (file: string) => path.basename(file), exists: () => true };
 
 /** Reads a one-chapter project with these rows. The snapshots below have the line numbers of
  * this file. */

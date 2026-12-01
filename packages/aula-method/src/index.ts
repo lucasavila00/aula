@@ -1,6 +1,6 @@
-/** The checks of the aula method: each paragraph names its sources and the one mechanism that
- * the viewer must understand, and the texts on screen name things. RULES.md tags these rules
- * [check]. The core never imports this package: `paragraph` returns a core paragraph row whose
+/** The checks of the aula method: each paragraph names its sources (each path a file) and the
+ * one mechanism that the viewer must understand, and the texts on screen name things. RULES.md
+ * tags these rules [check]. The core never imports this package: `paragraph` returns a core paragraph row whose
  * check returns each broken rule as a finding with a message that says the fix, which
  * `aula check` prints. */
 import {
@@ -14,12 +14,11 @@ import {
   type Shown,
 } from "@beff/aula";
 
-export { missingSources, type SourcesRoot } from "./sources.ts";
-
 /** The notes of one paragraph. */
 export interface ParagraphNotes {
-  /** The sources that support it, in the form that the project gives them (for example, paths
-   * from the workspace root), or `["recap"]` for a paragraph that only repeats earlier ones. */
+  /** The sources that support it, or `["recap"]` for a paragraph that only repeats earlier
+   * ones. A source with no space and no `://`, and with a `/` or a `.`, is a path from the
+   * working directory, and it must be a file. */
   sources: readonly string[];
   /** What the viewer must understand, in one sentence. */
   mechanism: string;
@@ -70,6 +69,12 @@ function words(text: string): string[] {
   return text.toLowerCase().match(/[a-z0-9$%]+/g) ?? [];
 }
 
+/** True for a source that is a path: it has no space and no `://`, and it has a `/` or a `.`.
+ * So `recap`, URLs and free text are not paths. */
+function isPath(source: string): boolean {
+  return !/\s/.test(source) && !source.includes("://") && /[/.]/.test(source);
+}
+
 /** True if `text` repeats three or more consecutive words of the narration. */
 function echoes(text: string, narration: string): boolean {
   const tokens = words(text);
@@ -106,6 +111,10 @@ export function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: Pa
   if (notes.mechanism.trim() === "")
     add("the paragraph has no mechanism: name the one mechanism that the viewer must understand");
   if (notes.sources.length === 0) add('the paragraph has no sources (give its sources, or ["recap"])');
+  for (const source of notes.sources) {
+    if (isPath(source) && !chapter.exists(source))
+      add(`${quote(source)}: this path is not a file: correct the path or add the file`);
+  }
   const spoken = chapter.paragraphs.flatMap((q) => q.says.map((say) => say.text)).join(" ");
   const texts = new Map<string, Shown>();
   for (const instant of p.screen.instants) {

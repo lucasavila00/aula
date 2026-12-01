@@ -63,52 +63,50 @@ pub fn timeline(narration: &Narration, index: usize, text: &ChapterText) -> Vec<
     out
 }
 
-/// The findings of the engine's rules on the chapter texts of a project (chapters 1 on)
-/// against `narration` (the real one or the estimate), each at its chapter line.
-pub fn check(texts: &[ChapterText], narration: &Narration) -> Vec<Diagnostic> {
+/// The findings of the engine's rules on chapter `index` (from 1) of a project, with its text
+/// `text`, against `narration` (the real one or the estimate), each at its chapter line.
+pub fn check(narration: &Narration, index: usize, text: &ChapterText) -> Vec<Diagnostic> {
     let mut problems = Vec::new();
     let mut push = |at: &Option<Place>, message: String, hint: &str| {
         let d = Diagnostic::warning(message).at_opt(at.clone());
         problems.push(if hint.is_empty() { d } else { d.hint(hint) });
     };
-    for (n, t) in texts.iter().enumerate() {
-        let index = n + 1;
-        if t.metaphor.trim().is_empty() {
+    if text.metaphor.trim().is_empty() {
+        push(
+            &text.place,
+            "defineChapter: no metaphor".into(),
+            "name the one recurring picture of the chapter",
+        );
+    }
+    if index == 0
+        || index >= narration.chapters.len()
+        || narration.chapter_cues(index).len() != text.paragraphs.len() + 1
+    {
+        push(
+            &text.place,
+            "the narration is older than the text".into(),
+            "narrate the current text: run the command again",
+        );
+        return problems;
+    }
+    for (k, p) in text.paragraphs.iter().enumerate() {
+        let at = &p.place;
+        if p.moves.is_empty() {
             push(
-                &t.place,
-                "defineChapter: no metaphor".into(),
-                "name the one recurring picture of the chapter",
+                at,
+                "the paragraph has no move".into(),
+                "add a show`…` with what changes on screen",
             );
         }
-        if index >= narration.chapters.len()
-            || narration.chapter_cues(index).len() != t.paragraphs.len() + 1
-        {
-            push(
-                &t.place,
-                "the narration is older than the text".into(),
-                "narrate the current text: run the command again",
-            );
-            continue;
-        }
-        for (k, p) in t.paragraphs.iter().enumerate() {
-            let at = &p.place;
-            if p.moves.is_empty() {
+        let times = move_times(narration, index, k + 1, p);
+        for (pair, m) in times.windows(2).zip(p.moves.iter().skip(1)) {
+            let gap = pair[1] - pair[0];
+            if gap < MIN_MOVE_GAP {
                 push(
-                    at,
-                    "the paragraph has no move".into(),
-                    "add a show`…` with what changes on screen",
+                    &Some(m.place.clone()),
+                    format!("only {gap:.1}s after the move before (min {MIN_MOVE_GAP}s)"),
+                    "merge into one move or start it on a later say",
                 );
-            }
-            let times = move_times(narration, index, k + 1, p);
-            for (pair, m) in times.windows(2).zip(p.moves.iter().skip(1)) {
-                let gap = pair[1] - pair[0];
-                if gap < MIN_MOVE_GAP {
-                    push(
-                        &Some(m.place.clone()),
-                        format!("only {gap:.1}s after the move before (min {MIN_MOVE_GAP}s)"),
-                        "merge into one move or start it on a later say",
-                    );
-                }
             }
         }
     }
@@ -161,7 +159,7 @@ mod tests {
             ),
             paragraph(&["So the height stays."], &[(0, "the top line holds")]),
         ])];
-        assert_eq!(check(&texts, &estimate(&texts)), Vec::<Diagnostic>::new());
+        assert_eq!(check(&estimate(&texts), 1, &texts[0]), Vec::<Diagnostic>::new());
     }
 
     #[test]
@@ -173,7 +171,7 @@ mod tests {
             ),
             paragraph(&["So."], &[]),
         ])];
-        let problems = check(&texts, &estimate(&texts));
+        let problems = check(&estimate(&texts), 1, &texts[0]);
         let messages: Vec<&str> = problems.iter().map(|p| p.message.as_str()).collect();
         assert!(messages[0].contains("after the move before"), "{messages:?}");
         assert_eq!(messages[1], "the paragraph has no move");

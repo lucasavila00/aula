@@ -884,10 +884,11 @@ impl Guest for Component {
         text::narration_script(title, texts)
     }
     fn check(
-        texts: Vec<bindings::aula::engine::types::ChapterText>,
         narration: bindings::exports::aula::engine::engine::Narration,
+        index: u32,
+        t: bindings::aula::engine::types::ChapterText,
     ) -> Vec<Diagnostic> {
-        text::check(texts, narration)
+        text::check(narration, index, t)
     }
     fn timeline(
         narration: bindings::exports::aula::engine::engine::Narration,

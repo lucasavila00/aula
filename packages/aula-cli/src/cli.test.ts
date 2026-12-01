@@ -1,18 +1,16 @@
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { Capabilities } from "@beff/diy";
 import { defineProject, defineChapter } from "@beff/aula";
-import * as engine from "@beff/aula/text";
+import { chapterNames, slugOf } from "@beff/aula/run";
 import type { ChapterText, Narration } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
-import type { EngineCapability } from "./capabilities.ts";
 import { subtitles } from "./media.ts";
 import { cueWindow } from "./narration.ts";
 import { Problems } from "./problems.ts";
 import { theme } from "./fixtures/errors/theme.ts";
-import { header, projectOf, chapterIndex } from "./project.ts";
+import { header, chapterIndex } from "./project.ts";
 import { USAGE, parse } from "./run.ts";
 import { openCount, paragraphCue } from "./texts.ts";
 
@@ -84,9 +82,8 @@ describe("aula CLI", () => {
         moves: [],
       })),
     };
-    const capabilities = Capabilities.create<EngineCapability>({ engine });
-    expect(paragraphCue(capabilities, text, "01-a", 150)).toBe(2);
-    expect(() => paragraphCue(capabilities, text, "01-a", 40)).toThrowErrorMatchingInlineSnapshot(`
+    expect(paragraphCue(text, "01-a", 150)).toBe(2);
+    expect(() => paragraphCue(text, "01-a", 40)).toThrowErrorMatchingInlineSnapshot(`
       [
         {
           "message": "line 40 of 01-a is in no paragraph; the paragraphs start at lines 95, 140 and 210",
@@ -140,9 +137,9 @@ describe("aula CLI", () => {
 
   test("a project: its slug, its chapter names and its storyboard header", () => {
     const chapter = defineChapter({ heading: "Who absorbs the loss?", metaphor: "m", rows: () => [] });
-    const project = projectOf(defineProject({ title: "Démo: Two Columns", theme, chapters: [chapter] }));
-    expect(project.slug).toBe("demo-two-columns");
-    expect(project.names).toEqual(["title", "01-who-absorbs-the-loss"]);
+    const project = defineProject({ title: "Démo: Two Columns", theme, chapters: [chapter] });
+    expect(slugOf(project.title)).toBe("demo-two-columns");
+    expect(chapterNames(project)).toEqual(["title", "01-who-absorbs-the-loss"]);
     expect(header(project)).toBe("# Démo: Two Columns\n");
   });
 

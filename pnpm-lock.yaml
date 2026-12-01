@@ -8,15 +8,9 @@ importers:
 
   .:
     devDependencies:
-      '@beff/aula':
-        specifier: workspace:*
-        version: link:packages/aula
       '@beff/aula-cli':
         specifier: workspace:*
         version: link:packages/aula-cli
-      '@beff/aula-method':
-        specifier: workspace:*
-        version: link:packages/aula-method
       '@beff/cli':
         specifier: ^1.0.1
         version: 1.0.1

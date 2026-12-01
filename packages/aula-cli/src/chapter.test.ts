@@ -1,16 +1,16 @@
 import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
+import { readChapter, renderChapter } from "@beff/aula";
 import type { ChapterText, Narration } from "@beff/aula/text";
 import type { FsCapability } from "./capabilities.ts";
-import { buildChapter, loadProject, chapterText } from "./runner.ts";
-import { chapterMeta } from "@beff/aula/run";
+import { host, loadProject } from "./project.ts";
+import { chapterMeta, chapterNames } from "@beff/aula/run";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const RATE = 24_000;
@@ -42,19 +42,20 @@ function narrate(text: ChapterText): Narration {
 // The two-columns example chapter runs in Node on the WebAssembly engine, as `aula web` builds it.
 test("the two-columns chapter compiles to Lottie against a fake narration", async () => {
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
-  const project = await loadProject(ROOT, path.join(ROOT, "examples/two-columns/index.ts"));
+  const project = await loadProject(capabilities, ROOT, path.join(ROOT, "examples/two-columns"));
+  const h = host(capabilities, ROOT);
 
-  const text = await chapterText(capabilities, ROOT, project, 1);
+  const text = readChapter(project, 1, { host: h });
   expect(text.diagnostics).toEqual([]);
-  if (text.text === undefined) throw new Error("no text");
-  expect(text.text.heading).toBe("A bank in two columns");
-  expect(text.text.paragraphs.map((p) => p.says.length)).toEqual([2, 2]);
+  if (text.value === undefined) throw new Error("no text");
+  expect(text.value.heading).toBe("A bank in two columns");
+  expect(text.value.paragraphs.map((p) => p.says.length)).toEqual([2, 2]);
 
-  const meta = chapterMeta(narrate(text.text), 1, project.names.length);
+  const meta = chapterMeta(narrate(text.value), 1, chapterNames(project).length);
   // The fake narrator starts the first paragraph right after the heading, before the heading
   // animation ends, so lint finds the first play late. (Vitest transforms the chapter module:
   // runner.test.ts checks the lines under plain Node.)
-  const linted = await buildChapter(capabilities, ROOT, project, 1, meta, { fps: 15, lint: true, lottiePath: null });
+  const linted = renderChapter(project, 1, { host: h, narration: meta, lint: true });
   expect(linted.diagnostics).toMatchInlineSnapshot(`
     [
       {
@@ -76,19 +77,18 @@ test("the two-columns chapter compiles to Lottie against a fake narration", asyn
           },
         ],
         "severity": "warning",
-        "source": "      say\`A bank owns loans. On the other side,\`,",
         "stack": [],
       },
     ]
   `);
 
-  const lottiePath = path.join(await fs.mkdtemp(path.join(os.tmpdir(), "aula-chapter-")), "chapter.json");
-  const built = await buildChapter(capabilities, ROOT, project, 1, meta, { fps: 15, lint: false, lottiePath });
+  const built = renderChapter(project, 1, { host: h, narration: meta });
   expect(built.ok).toBe(true);
+  const frames = built.value?.frames ?? 0;
   // The video covers the fake narration: 22 words at a quarter second.
-  expect(built.frames).toBeGreaterThanOrEqual(Math.ceil(5.5 * 15));
+  expect(frames).toBeGreaterThanOrEqual(Math.ceil(5.5 * 15));
 
-  const lottie: unknown = JSON.parse(await fs.readFile(lottiePath, "utf8"));
-  expect(lottie).toMatchObject({ fr: 15, ip: 0, op: built.frames, w: expect.any(Number), h: expect.any(Number) });
+  const lottie: unknown = JSON.parse(built.value?.lottie ?? "null");
+  expect(lottie).toMatchObject({ fr: 15, ip: 0, op: frames, w: expect.any(Number), h: expect.any(Number) });
   expect(lottie).toHaveProperty("layers.0");
 });

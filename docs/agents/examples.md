@@ -1,6 +1,6 @@
 # Examples
 
-The examples are in [`examples`](../../examples): each folder with `index.ts` is one project. Run the commands from the repository root with the folder of the example: `pnpm aula check examples/two-columns`, `pnpm aula web examples`. The `first-video` examples use only `m`. The other examples use the components of the example kit, [`kit`](../../kit). The small examples use the core rows only: `paragraph()`, `say` and `show`. CI checks each of them with `pnpm aula check` and the checks of `pnpm check`: format, typecheck, lint, knip, and the tests, with the sources check. Before you push a new example, run `pnpm format`. knip fails on an export that only its own file uses.
+The examples are in [`examples`](../../examples): each folder with `index.ts` is one project. Run the commands from the repository root with the folder of the example: `pnpm aula check examples/two-columns`, `pnpm aula web examples`. The `first-video` examples use only `m`. The other examples use the components of the example kit, [`kit`](../../kit). The small examples use the core rows only: `paragraph()`, `say` and `show`. CI checks each of them with `pnpm aula check` (also their sources) and the checks of `pnpm check`: format, typecheck, lint, knip, and the tests. Before you push a new example, run `pnpm format`. knip fails on an export that only its own file uses.
 
 | Example | Folder | What it shows |
 | --- | --- | --- |

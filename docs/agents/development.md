@@ -141,12 +141,11 @@ Each process has one top-level handler: the CLI entry, the render child, the `au
 ## Checks
 
 ```bash
-pnpm test                  # cargo test, Vitest, the sources check, then the narration's reproducibility test, with one summary
+pnpm test                  # cargo test, Vitest, then the narration's reproducibility test, with one summary
 pnpm check                 # format, typecheck, lint, DIY, knip, then pnpm test
-pnpm check:sources         # each path in a paragraph's sources is a file (scripts/check-sources.ts)
 pnpm knip                  # unused files, exports, types and dependencies of the TypeScript packages
 cargo shear                # unused dependencies of the Rust crates
-pnpm aula check projects/<name>   # one project folder; CI checks each of projects/ and examples/
+pnpm aula check projects/<name>   # one project folder, with its sources; CI checks each of projects/ and examples/
 pnpm test:web              # Playwright, against the videos and examples
 ```
 

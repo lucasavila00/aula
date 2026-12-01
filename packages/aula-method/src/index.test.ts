@@ -25,17 +25,17 @@ const theme: m.Theme = {
   numberSize: 16,
 };
 
-/** The diagnostics of a one-chapter project: reading it (the text rules of `check`) and running its code
- * on the estimated narration (the chapter checks of `check`), each as `<severity> line <n>: <message>`. */
-function diagnostics(chapter: ReturnType<typeof defineChapter>): { check: string[]; lint: string[] } {
+/** The diagnostics of `check` on a one-chapter project: it reads the chapter, then runs its code
+ * on the estimated narration, where the paragraph checks run. Each is
+ * `<severity> line <n>: <message>`. `exists` says which paths are files. */
+function diagnostics(chapter: ReturnType<typeof defineChapter>, exists = (_: string) => true): string[] {
   const project = defineProject({ title: "A project", theme, chapters: [chapter] });
   const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
   const narration = estimateNarration(project.title, [read.value]);
-  const render = renderChapter(project, 1, { narration, lint: true });
-  const lines = (run: { diagnostics: typeof read.diagnostics }): string[] =>
-    run.diagnostics.map((d) => `${d.severity} line ${String(d.location?.line)}: ${d.message}`);
-  return { check: lines(read), lint: lines(render) };
+  const host = { name: (file: string) => file, exists };
+  const render = renderChapter(project, 1, { narration, lint: true, host });
+  return render.diagnostics.map((d) => `${d.severity} line ${String(d.location?.line)}: ${d.message}`);
 }
 
 /** A one-paragraph chapter: `first` starts it, then one say and the open move `note` with a
@@ -60,20 +60,12 @@ test("each broken rule is a warning", () => {
     show`a caption under a dashed square`,
   );
   expect(diagnostics(broken)).toMatchInlineSnapshot(`
-    {
-      "check": [
-        "warning line 54: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
-        "warning line 54: the paragraph has no sources (give its sources, or ["recap"])",
-        "warning line 54: slide pattern ("caption"): show it, don't write it",
-        "warning line 54: the video must end with a recap paragraph (sources: ["recap"])",
-      ],
-      "lint": [
-        "warning line 54: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
-        "warning line 54: the paragraph has no sources (give its sources, or ["recap"])",
-        "warning line 54: slide pattern ("caption"): show it, don't write it",
-        "warning line 54: the video must end with a recap paragraph (sources: ["recap"])",
-      ],
-    }
+    [
+      "warning line 54: the paragraph has no mechanism: name the one mechanism that the viewer must understand",
+      "warning line 54: the paragraph has no sources (give its sources, or ["recap"])",
+      "warning line 54: slide pattern ("caption"): show it, don't write it",
+      "warning line 54: the video must end with a recap paragraph (sources: ["recap"])",
+    ]
   `);
 });
 
@@ -83,12 +75,7 @@ test("a recap with sources and a mechanism passes", () => {
     say`So the square with sides of two holds four unit squares.`,
     show`the four unit squares hold`,
   );
-  expect(diagnostics(clean)).toMatchInlineSnapshot(`
-    {
-      "check": [],
-      "lint": [],
-    }
-  `);
+  expect(diagnostics(clean)).toMatchInlineSnapshot(`[]`);
 });
 
 test("a kit adds its own findings", () => {
@@ -99,7 +86,7 @@ test("a kit adds its own findings", () => {
       .filter((move) => !move.note.includes("unit"))
       .map((move) => ({ message: "name the unit", at: move.place })),
   ]);
-  expect(diagnostics(chapter(wrapped, say`The square grows.`, show`the square grows`)).check).toMatchInlineSnapshot(`
+  expect(diagnostics(chapter(wrapped, say`The square grows.`, show`the square grows`))).toMatchInlineSnapshot(`
     [
       "warning line 90: name the unit",
     ]
@@ -130,13 +117,10 @@ test("a text on screen has at most three words and does not repeat the narration
     );
   });
   expect(diagnostics(texts)).toMatchInlineSnapshot(`
-    {
-      "check": [],
-      "lint": [
-        "warning line 108: text on screen over 3 words: "one big square of four"; make it shorter",
-        "warning line 108: text on screen repeats the narration: "holds four unit"; use other words",
-      ],
-    }
+    [
+      "warning line 108: text on screen over 3 words: "one big square of four"; make it shorter",
+      "warning line 108: text on screen repeats the narration: "holds four unit"; use other words",
+    ]
   `);
 });
 
@@ -149,9 +133,9 @@ const dashed = (label: string, at: m.Point) =>
 
 test("a dashed shape needs an attribution text near it", () => {
   expect({
-    near: diagnostics(dashed("Smith's view", [0, 1.4])).lint,
-    far: diagnostics(dashed("Smith's view", [5, 3])).lint,
-    other: diagnostics(dashed("side 2", [0, 1.4])).lint,
+    near: diagnostics(dashed("Smith's view", [0, 1.4]),
+    far: diagnostics(dashed("Smith's view", [5, 3]),
+    other: diagnostics(dashed("side 2", [0, 1.4]),
   }).toMatchInlineSnapshot(`
     {
       "far": [
@@ -177,20 +161,20 @@ test("a dashed shape is compared with each attribution text where it is at that 
         s.play(m.FadeIn(label([-4, 2])), { runTime: 0.5 });
         s.play(m.Create(square()), m.FadeIn(label([3, 1.4])), { runTime: 0.5 });
       }),
-    ).lint,
+    ,
     textMovedNear: diagnostics(
       onScreen((s) => {
         const text = label([-4, 2]);
         s.play(m.FadeIn(text), m.Create(square()), { runTime: 0.5 });
         s.play(text.animate.moveTo([3, 1.4]), { runTime: 0.5 });
       }),
-    ).lint,
+    ,
     bothTextsFar: diagnostics(
       onScreen((s) => {
         s.play(m.FadeIn(label([-4, 2])), { runTime: 0.5 });
         s.play(m.Create(square()), m.FadeIn(label([-4, -2])), { runTime: 0.5 });
       }),
-    ).lint,
+    ,
   }).toMatchInlineSnapshot(`
     {
       "bothTextsFar": [

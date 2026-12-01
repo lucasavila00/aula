@@ -42,10 +42,12 @@ export interface LocalProject {
 }
 
 /** How the browser names stack frames: the bundles' frames map back to the workspace's files
- * (paths from its root); a frame in any other script (a URL) is glue. */
+ * (paths from its root); a frame in any other script (a URL) is glue. The page has no files to
+ * look at, so each path is taken as a file. */
 const HOST: Host = {
   name: (file) => (/^[a-z][a-z0-9+.-]*:/.test(file) ? undefined : file),
   stack: (error) => mapStack(error.stack ?? ""),
+  exists: () => true,
 };
 
 const texts = (diagnostics: readonly Diagnostic[]): string => diagnostics.map((d) => renderDiagnostic(d)).join("\n");

@@ -3733,8 +3733,7 @@ export interface CheckedParagraph extends Omit<RawParagraphText, "notes"> {
   notes: Notes;
   /** What was on screen while the paragraph played: one instant for each animation that changes it, with the
    * texts (`m.Text`, not `m.Code` or `m.MathTex`) and the dashed shapes on screen at its end,
-   * each with the line of the call that first showed it and its bounds at that instant. The
-   * moves run only when the chapter is drawn: when it is only read, there are no instants. */
+   * each with the line of the call that first showed it and its bounds at that instant. */
   screen: Screen;
 }
 
@@ -3743,6 +3742,9 @@ export interface CheckedParagraph extends Omit<RawParagraphText, "notes"> {
 export interface CheckedChapter extends RawChapterText {
   number: number;
   count: number;
+  /** True when `path`, from the working directory (as the paths in diagnostics are), is a
+   * file (`Host.exists`). */
+  exists(path: string): boolean;
 }
 
 /** One kit finding: a warning that `aula check` prints. */
@@ -3752,7 +3754,7 @@ export interface Finding {
   at?: Location;
 }
 
-/** A kit's rules on one paragraph: aula calls it one time, when the rows are complete. */
+/** A kit's rules on one paragraph: aula calls it one time, after the chapter is drawn. */
 export type Check = (p: CheckedParagraph, chapter: CheckedChapter) => Finding[];
 
 /** A call site: the file (a path), line and column. */
@@ -3882,7 +3884,7 @@ function row(name: string, data: (sites: Site[]) => RowData): Row {
 }
 
 /** Starts a paragraph: one narration cue. `notes` is plain data that `aula timeline` prints
- * under the paragraph. `check` is for kits: aula calls it one time, when the rows are complete,
+ * under the paragraph. `check` is for kits: aula calls it one time, after the chapter is drawn,
  * and reports its findings. */
 export function paragraph(notes: Notes = {}, check?: Check): Row {
   return row("paragraph", (s) => ({ kind: "paragraph", sites: s, notes, check }));
@@ -4140,16 +4142,16 @@ function write(
 }
 
 /** The findings of the paragraph checks on the complete text and on what was on screen
- * (`screens`, one for each paragraph; none when the chapter is only read). A finding that
- * repeats one before it (the same message at the same place) is dropped. */
+ * (`screens`, one for each paragraph). A finding that repeats one before it (the same message
+ * at the same place) is dropped. */
 function findings(
   rows: readonly RowData[],
   text: RawChapterText,
-  number: number,
-  count: number,
-  screens: readonly Screen[] = [],
+  slot: ChapterSlot,
+  screens: readonly Screen[],
+  exists: (path: string) => boolean,
 ): Diagnostic[] {
-  const chapter: CheckedChapter = { ...text, number, count };
+  const chapter: CheckedChapter = { ...text, number: slot.number, count: slot.count, exists };
   const out: Diagnostic[] = [];
   const seen = new Set<string>();
   let index = -1;
@@ -4189,7 +4191,8 @@ function textOf(
   return { text: handle.text(), problems: handle.problems() };
 }
 
-/** Reads a chapter: calls `rows` and no move. A chapter error is thrown (a AulaError, a WIT
+/** Reads a chapter: calls `rows` and no move. It gives the text and the text problems; the
+ * paragraph checks run only in `drawRows`. A chapter error is thrown (a AulaError, a WIT
  * `result` error or the JS error). */
 export function readRows(
   chapter: ChapterDefinition,
@@ -4198,14 +4201,7 @@ export function readRows(
 ): { text: RawChapterText; diagnostics: Diagnostic[] } {
   const rows = rowsOf(chapter);
   const { text, problems } = textOf(chapter, rows, theme, slot);
-  return {
-    text,
-    diagnostics: [
-      ...problems,
-      ...takeCodeWarnings(chapter.place.file, slot.file),
-      ...findings(rows, text, slot.number, slot.count),
-    ],
-  };
+  return { text, diagnostics: [...problems, ...takeCodeWarnings(chapter.place.file, slot.file)] };
 }
 
 /** How a chapter is drawn against a narration. */
@@ -4241,9 +4237,16 @@ function finished(handle: RawChapter): ChapterRun {
 }
 
 /** Draws a chapter on the narration clock: calls `rows`, then each move in list order, on the
- * first word of its `say`. An open move holds the picture. A chapter error is thrown (a
- * AulaError, a WIT `result` error or the JS error). */
-export function drawRows(chapter: ChapterDefinition, theme: Theme, slot: ChapterSlot, drawing: Drawing): ChapterRun {
+ * first word of its `say`. An open move holds the picture. Then the paragraph checks run, with
+ * what was on screen and `exists` (`Host.exists`). A chapter error is thrown (a AulaError, a
+ * WIT `result` error or the JS error). */
+export function drawRows(
+  chapter: ChapterDefinition,
+  theme: Theme,
+  slot: ChapterSlot,
+  drawing: Drawing,
+  exists: (path: string) => boolean,
+): ChapterRun {
   const rows = rowsOf(chapter);
   const { text } = textOf(chapter, rows, theme, slot);
   const handle = engine.Chapter.render(
@@ -4264,7 +4267,7 @@ export function drawRows(chapter: ChapterDefinition, theme: Theme, slot: Chapter
   run.diagnostics.push(
     ...takeCodeWarnings(chapter.place.file, slot.file),
     ...scene.warnings,
-    ...(prefix ? [] : findings(rows, text, slot.number, slot.count, handle.screens())),
+    ...(prefix ? [] : findings(rows, text, slot, handle.screens(), exists)),
   );
   return run;
 }

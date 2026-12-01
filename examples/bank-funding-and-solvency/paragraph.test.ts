@@ -1,10 +1,12 @@
 import { expect, test } from "vitest";
-import { defineChapter, defineProject, readChapter, say, show, type OpenMove } from "@beff/aula";
+import { defineChapter, defineProject, readChapter, renderChapter, say, show, type OpenMove } from "@beff/aula";
+import { estimateNarration } from "@beff/aula/text";
 
 import { theme } from "example-kit";
 import { paragraph } from "./paragraph.ts";
 
-/** The findings of `check` on a one-paragraph recap chapter with these open moves. */
+/** The findings of `check` on a one-paragraph recap chapter with these open moves: the paragraph
+ * checks run when the chapter is drawn. */
 function findings(...moves: OpenMove[]): string[] {
   const chapter = defineChapter({
     heading: "A run",
@@ -15,8 +17,11 @@ function findings(...moves: OpenMove[]): string[] {
       ...moves,
     ],
   });
-  const read = readChapter(defineProject({ title: "A run", theme, chapters: [chapter] }), 1);
-  return read.diagnostics.map((d) => d.message);
+  const project = defineProject({ title: "A run", theme, chapters: [chapter] });
+  const read = readChapter(project, 1);
+  if (read.value === undefined) throw new Error("the chapter did not read");
+  const narration = estimateNarration(project.title, [read.value]);
+  return renderChapter(project, 1, { narration, lint: true }).diagnostics.map((d) => d.message);
 }
 
 test("cash that leaves needs an equal liability or equity change", () => {

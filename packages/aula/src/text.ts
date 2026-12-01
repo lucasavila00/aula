@@ -28,9 +28,9 @@ export function narrationScript(title: string, texts: readonly ChapterText[]): S
   return engine.narrationScript(title, [...texts]);
 }
 
-/** The engine's rules on the texts against a narration. */
-export function check(texts: readonly ChapterText[], narration: Narration): Diagnostic[] {
-  return engine.check([...texts], narration);
+/** The engine's rules on chapter `index` (from 1), with its text, against a narration. */
+export function check(narration: Narration, index: number, text: ChapterText): Diagnostic[] {
+  return engine.check(narration, index, text);
 }
 
 /** Each say and move of chapter `index` with its line and second. */
