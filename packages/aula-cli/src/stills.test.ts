@@ -92,17 +92,17 @@ test("the still of a move is on the frame grid, before a next move that rounds d
     stills.map((s) => {
       const seconds = videoSeconds(s.frame, window, 5);
       const frame = window[0] + Math.round(seconds * LOTTIE_FPS);
-      return `${s.name} frame ${String(s.frame)}: video ${seconds.toFixed(1)} s shows frame ${String(frame)}`;
+      return `${s.note}: frame ${String(s.frame)}, video ${seconds.toFixed(1)} s shows frame ${String(frame)}`;
     });
   expect({ chapter: shown([0, 75]), paragraph: shown(cueWindow(narration, 1, 1, 75)) }).toMatchInlineSnapshot(`
     {
       "chapter": [
-        "L0062 frame 29: video 1.8 s shows frame 27",
-        "L0064 frame 74: video 4.8 s shows frame 72",
+        "a square: frame 29, video 1.8 s shows frame 27",
+        "a circle: frame 74, video 4.8 s shows frame 72",
       ],
       "paragraph": [
-        "L0062 frame 29: video 0.8 s shows frame 27",
-        "L0064 frame 74: video 3.8 s shows frame 72",
+        "a square: frame 29, video 0.8 s shows frame 27",
+        "a circle: frame 74, video 3.8 s shows frame 72",
       ],
     }
   `);
