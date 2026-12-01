@@ -17,7 +17,7 @@ export type {
   SpokenCue,
   SpokenWord,
 } from "./generated/interfaces/aula-engine-engine.js";
-export type { Theme } from "./std.ts";
+export type { Theme } from "./theme.ts";
 
 /** `# <title>` and each chapter's Markdown, with the chapter line of each heading and paragraph:
  * for people to read. */

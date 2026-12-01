@@ -1,19 +1,19 @@
-// The theme of the standard library: the colours and the text sizes of the card and the docked
+// The default theme (`m.theme`): the colours and the text sizes of the card and the docked
 // heading, and the colour of the frame. The default theme of a project.
-import type { m } from "@beff/aula";
+import type { Color } from "./engine.ts";
 
 /** The colours and the text sizes of the chrome (the title card, the chapter cards and the docked
  * heading), and the colour of the frame. A project gives it to `defineProject({ theme })`; the
- * default is `std.theme`. The card reads it (`Heading.theme`). */
+ * default is `m.theme`. The card reads it (`Heading.theme`). */
 export interface Theme {
   /** The colour of the frame. */
-  background: m.Color;
+  background: Color;
   /** The big heading of the card. */
-  heading: m.Color;
+  heading: Color;
   /** The kicker and the rule of the card, and the docked chapter number. */
-  accent: m.Color;
+  accent: Color;
   /** The docked heading. */
-  docked: m.Color;
+  docked: Color;
   /** The font size of the big heading. */
   headingSize: number;
   /** The font size of the kicker above it. */
@@ -25,7 +25,7 @@ export interface Theme {
 }
 
 /** The default theme: light text on a dark frame, with an amber accent. A kit can spread it and
- * give its own colours: `{ ...std.theme, background: BG }`. */
+ * give its own colours: `{ ...m.theme, background: BG }`. */
 export const theme: Theme = {
   background: "#0F1318",
   heading: "#ECE7DC",

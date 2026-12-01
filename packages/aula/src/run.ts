@@ -10,8 +10,8 @@
 // (`exists`), for the paragraph checks.
 import type { ChapterDefinition, ChapterRun, ChapterSlot, ProjectDefinition, StackFrame } from "./engine.ts";
 import { drawRows, drawTitle, readRows } from "./engine.ts";
-// After engine.ts: the standard library imports `@beff/aula`, which needs engine.ts complete.
-import { card as stdCard, theme as stdTheme } from "./std.ts";
+import { card as defaultCard } from "./card.ts";
+import { theme as defaultTheme } from "./theme.ts";
 import { AulaError } from "./errors.ts";
 import { _util, engine } from "./generated/aula.js";
 import { hasPending, takePending } from "./host.ts";
@@ -289,8 +289,8 @@ export function renderChapter(
     lint: options.lint ?? false,
     count: project.chapters.length + 1,
   };
-  const card = project.card ?? stdCard;
-  const theme = project.theme ?? stdTheme;
+  const card = project.card ?? defaultCard;
+  const theme = project.theme ?? defaultTheme;
   if (index === 0) return attempt("", host, () => drawTitle(project.title, theme, card, drawing));
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };

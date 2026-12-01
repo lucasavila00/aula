@@ -67,7 +67,7 @@ export default defineProject({
 });
 ```
 
-The `theme` styles the title card, the chapter cards and the docked heading. A project imports it from its kit. With no `theme`, the project has the theme of the standard library, `std.theme`. Refer to [Kits](./kits.md#themes).
+The `theme` styles the title card, the chapter cards and the docked heading. A project imports it from its kit. With no `theme`, the project has the default theme, `m.theme`. Refer to [Kits](./kits.md#themes).
 
 A project imports only the files of its own folder and packages (aula, its kit, other npm packages). Then the folder is complete: `aula bundle` zips it with its packages, and the web app plays the zip. Put the parts that two projects use in a kit.
 

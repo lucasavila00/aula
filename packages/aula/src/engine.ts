@@ -29,7 +29,7 @@ import type {
   ParagraphText as RawParagraphText,
 } from "./generated/interfaces/aula-engine-types.js";
 import { fault } from "./errors.ts";
-import type { Theme } from "./std.ts";
+import type { Theme } from "./theme.ts";
 import {
   getSmoothCubicBezierHandlePoints,
   shoelaceDirection,
@@ -76,8 +76,6 @@ export const MED_LARGE_BUFF = 0.5;
 export const LARGE_BUFF = 1;
 export const BOLD = "BOLD";
 export const NORMAL = "NORMAL";
-
-export type { Theme };
 
 /** A rate function (Manim `rate_func`): linear progress 0..1 to eased progress. */
 export type RateFunc = (t: number) => number;
@@ -3508,10 +3506,10 @@ export interface ProjectFields {
   /** The storyboard header: recurring objects, symbols and colour rules. */
   storyboard?: string;
   /** The colours and text sizes of the chrome (title card, chapter cards, docked heading) and
-   * the colour of the frame. The default is the theme of the standard library, `std.theme`. */
+   * the colour of the frame. The default is `m.theme`. */
   theme?: Theme;
   /** The chapter card and the docked heading of each chapter and of the title card. The
-   * default is the card of the standard library, `std.card`. */
+   * default is `m.card`. */
   card?: Card;
   /** The chapters, in order: the default exports of their chapter modules. */
   chapters: readonly ChapterDefinition[];
@@ -3614,7 +3612,7 @@ export interface Heading {
 
 /** The chapter card: it plays while the heading is spoken and leaves the docked heading. aula
  * calls it at the start of each chapter, and on the title card, when the chapter is drawn (not
- * when it is only read). The default is `std.card`; a project gives its own to
+ * when it is only read). The default is `m.card`; a project gives its own to
  * `defineProject({ card })`. */
 export type Card = (s: Scene, heading: Heading) => void;
 

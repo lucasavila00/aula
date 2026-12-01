@@ -254,14 +254,14 @@ Run `aula check` from the folder that the paths start from, such as the reposito
 
 ## Themes
 
-The card of the standard library draws the chrome: the title card, the chapter cards and the docked heading. The `theme` gives their colours and text sizes, and the colour of the frame (`background`). A kit exports it, and each project gives it to `defineProject({ theme })`. With no `theme`, a project has the theme of the standard library, `std.theme`. Refer to [Getting started](./getting-started.md#make-a-first-project).
+The default card, `m.card`, draws the chrome: the title card, the chapter cards and the docked heading. The `theme` gives their colours and text sizes, and the colour of the frame (`background`). A kit exports it, and each project gives it to `defineProject({ theme })`. With no `theme`, a project has the default theme, `m.theme`. Refer to [Getting started](./getting-started.md#make-a-first-project).
 
-A kit spreads `std.theme` and gives the colours of its palette. It keeps the text sizes of the standard library:
+A kit spreads `m.theme` and gives the colours of its palette. It keeps the default text sizes:
 
 ```ts
-/** The theme of the chrome (title card, chapter card, docked heading): the theme of the standard
- * library in the colours of this palette. A project gives it to `defineProject({ theme })`. */
-export const theme: m.Theme = { ...std.theme, background: BG, heading: INK, accent: EQUITY, docked: DIM };
+/** The theme of the chrome (title card, chapter card, docked heading): the default theme,
+ * `m.theme`, in the colours of this palette. A project gives it to `defineProject({ theme })`. */
+export const theme: m.Theme = { ...m.theme, background: BG, heading: INK, accent: EQUITY, docked: DIM };
 ```
 
 | Field | Default | What it sets |
@@ -279,15 +279,15 @@ Keep one meaning for each colour in all projects. Write the meanings in the pale
 
 ## Replace the card
 
-`@beff/aula` exports the standard library as the namespace `std`. Its `card` is the default card of every project: the big heading while the heading is spoken, then the heading docks in the top left with its number. A kit or a project can give another card to `defineProject({ card })`. A card is a function of the scene and the `Heading`, and it draws with `m`, as a move does:
+`m.card` is the default card of every project: the big heading while the heading is spoken, then the heading docks in the top left with its number. A kit or a project can give another card to `defineProject({ card })`. A card is a function of the scene and the `Heading`, and it draws with `m`, as a move does:
 
 ```ts
-import { defineProject, m, std, type Card } from "@beff/aula";
+import { defineProject, m } from "@beff/aula";
 
-/** The card of the standard library, with the number above the heading. */
-const card: Card = (s, heading) => {
+/** The default card, with the number above the heading. */
+const card: m.Card = (s, heading) => {
   const number = `${heading.chapter} of ${heading.count}`;
-  const big = std.chapterCard(heading.title, heading.chapter > 0 ? number : "", heading.theme);
+  const big = m.chapterCard(heading.title, heading.chapter > 0 ? number : "", heading.theme);
   s.wait(Math.max(0, heading.start - s.time));
   heading.chrome(big);
   s.play(m.FadeIn(big), { runTime: 0.8 });
@@ -306,7 +306,7 @@ The `Heading` has:
 - `start` and `end`: the seconds where the speech of the heading starts and ends.
 - `chrome(...mobjects)`: makes the objects the chrome. `s.fadeAll`, `s.clear`, `s.canvas()` and `s.getTopLevelMobjects()` leave them, and the reading checks skip them. The overlap checks see them. Each call replaces the list. Call it before the first play that shows them.
 
-aula calls the card after the header of each chapter, and on the title card, only when it draws the chapter. The card must end before the first word of the first paragraph: a later end makes the first move late. `std.chapterCard(title, kicker, theme)` and `std.dockedHeading(title, number, theme)` are the two pictures of the default card, for a card that keeps one of them.
+aula calls the card after the header of each chapter, and on the title card, only when it draws the chapter. The card must end before the first word of the first paragraph: a later end makes the first move late. `m.chapterCard(title, kicker, theme)` and `m.dockedHeading(title, number, theme)` are the two pictures of the default card, for a card that keeps one of them.
 
 ## Where a component goes
 

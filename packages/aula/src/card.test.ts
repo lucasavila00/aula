@@ -1,4 +1,4 @@
-// The card of the standard library: its layout, and the gap between the chapter number and
+// The default card (`m.card`): its layout, and the gap between the chapter number and
 // the heading on each frame while the heading docks (issue #333). The overlap check of the
 // engine runs only on the last frame of each play, and `aula check` draws no frame inside a
 // play, so only this test sees the frames of the dock.
@@ -15,8 +15,8 @@ import {
   show,
   type Card,
   type Heading,
-} from "@beff/aula";
-import { estimateNarration, narrationScript } from "@beff/aula/text";
+} from "./index.ts";
+import { estimateNarration, narrationScript } from "./text.ts";
 
 import { card, chapterCard, dockedHeading, NUMBER_GAP } from "./card.ts";
 import { theme } from "./theme.ts";
