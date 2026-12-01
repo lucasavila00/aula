@@ -1,24 +1,15 @@
 //! The text rules: script, check, timeline and the narration estimate.
 
-use aula_project::narration::{self, Narration};
+use aula_project::narration;
 use aula_project::storyboard;
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic};
-use crate::bindings::exports::aula::engine::engine::{CueKind, ScriptCue};
-use crate::convert::{chapter_text, diagnostic};
+use crate::bindings::exports::aula::engine::engine::{CueKind, Narration, ScriptCue};
+use crate::convert::{chapter_text, diagnostic, narration_record};
 use crate::err;
 
 fn texts(t: Vec<ChapterText>) -> Vec<aula_engine::ChapterText> {
     t.into_iter().map(chapter_text).collect()
-}
-
-fn narration(json: &str) -> Result<Narration, Diagnostic> {
-    Narration::parse(json).map_err(|e| {
-        err(
-            format!("the narration JSON: {e}"),
-            Some("narrate the current text: run the command again"),
-        )
-    })
 }
 
 /// `# title`, then each chapter's script with its chapter lines.
@@ -46,14 +37,14 @@ pub(crate) fn narration_script(title: String, t: Vec<ChapterText>) -> Vec<Script
         .collect()
 }
 
-pub(crate) fn check(t: Vec<ChapterText>, json: String) -> Result<Vec<Diagnostic>, Diagnostic> {
-    let n = narration(&json)?;
-    Ok(storyboard::check(&texts(t), &n, aula_lottie::FPS).iter().map(diagnostic).collect())
+pub(crate) fn check(t: Vec<ChapterText>, n: Narration) -> Vec<Diagnostic> {
+    let n = crate::convert::narration(n);
+    storyboard::check(&texts(t), &n, aula_lottie::FPS).iter().map(diagnostic).collect()
 }
 
 /// The narration and chapter `index` of it: an error when the narration has no such chapter.
-fn narrated(json: &str, index: u32) -> Result<(Narration, usize), Diagnostic> {
-    let n = narration(json)?;
+fn narrated(n: Narration, index: u32) -> Result<(aula_engine::Narration, usize), Diagnostic> {
+    let n = crate::convert::narration(n);
     let index = index as usize;
     if index == 0 || index >= n.chapters.len() {
         return Err(err(
@@ -68,25 +59,24 @@ fn narrated(json: &str, index: u32) -> Result<(Narration, usize), Diagnostic> {
 }
 
 pub(crate) fn timeline(
-    json: String,
+    n: Narration,
     index: u32,
     t: ChapterText,
 ) -> Result<Vec<String>, Diagnostic> {
-    let (n, index) = narrated(&json, index)?;
+    let (n, index) = narrated(n, index)?;
     Ok(storyboard::timeline(&n, index, &chapter_text(t), aula_lottie::FPS))
 }
 
 pub(crate) fn move_frames(
-    json: String,
+    n: Narration,
     index: u32,
     t: ChapterText,
 ) -> Result<Vec<u32>, Diagnostic> {
-    let (n, index) = narrated(&json, index)?;
+    let (n, index) = narrated(n, index)?;
     let frames = storyboard::move_frames(&n, index, &chapter_text(t), aula_lottie::FPS);
     Ok(frames.into_iter().map(|f| f.max(0) as u32).collect())
 }
 
-pub(crate) fn estimate_narration(title: String, t: Vec<ChapterText>) -> String {
-    let n = Narration::estimate(&narration::script(&title, &texts(t)));
-    serde_json::to_string(&n).expect("narration JSON")
+pub(crate) fn estimate_narration(title: String, t: Vec<ChapterText>) -> Narration {
+    narration_record(narration::estimate(&narration::script(&title, &texts(t))))
 }

@@ -5,9 +5,7 @@
 //! whether a storyboard is *good*.
 
 use aula_engine::narration::{frame_at, sample_at};
-use aula_engine::{ChapterText, Diagnostic, Place};
-
-use crate::narration::Narration;
+use aula_engine::{ChapterText, Diagnostic, Narration, Place};
 
 /// The least seconds between consecutive moves in one cue.
 pub const MIN_MOVE_GAP: f64 = aula_engine::chapter::MIN_GAP;
@@ -18,7 +16,7 @@ pub const MIN_MOVE_GAP: f64 = aula_engine::chapter::MIN_GAP;
 fn frame(narration: &Narration, index: usize, cue: usize, char: usize, fps: f64) -> Option<i64> {
     let item = narration.chapter_cues(index).get(cue)?;
     let at = |sample: i64| frame_at(sample, narration.sample_rate, fps);
-    Some(at(sample_at(&item.engine(), char)) - at(narration.chapters[index].start_frame))
+    Some(at(sample_at(item, char)) - at(narration.chapters[index].start_frame))
 }
 
 /// The frame at `fps` where each move of chapter `index` starts, from the chapter start, on the
@@ -49,7 +47,7 @@ pub fn timeline(narration: &Narration, index: usize, text: &ChapterText, fps: f6
         let line = p.place.as_ref().map_or(0, |p| p.line);
         out.push(format!(
             "{line:>5} {:6.1}s paragraph",
-            (frame_at(cue.speech_start(), rate, fps) - frame_at(start, rate, fps)) as f64 / fps
+            (frame_at(cue.speech_start_frame, rate, fps) - frame_at(start, rate, fps)) as f64 / fps
         ));
         for (key, values) in &p.notes {
             out.push(format!("        {key}: {}", values.join(", ")));
@@ -164,7 +162,7 @@ mod tests {
     }
 
     fn estimate(texts: &[ChapterText]) -> Narration {
-        Narration::estimate(&crate::narration::script("T", texts))
+        crate::narration::estimate(&crate::narration::script("T", texts))
     }
 
     #[test]

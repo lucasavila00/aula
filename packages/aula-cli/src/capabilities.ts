@@ -7,7 +7,7 @@ import type { spawn } from "node:child_process";
 import type { existsSync } from "node:fs";
 import type * as fsPromises from "node:fs/promises";
 
-import type { Diagnostic, ChapterText, ScriptCue } from "@beff/aula/text";
+import type { Diagnostic, ChapterText, Narration, ScriptCue } from "@beff/aula/text";
 import type { Speech } from "@beff/aula-narration";
 import type { Project } from "./project.ts";
 
@@ -59,16 +59,16 @@ export interface RunResult {
   diagnostics: Diagnostic[];
 }
 
-/** The chapter runner of the workspace (src/runner.ts, bound to the workspace root in cli.ts):
- * reads a chapter or draws it. */
+/** The chapter runner (src/runner.ts, bound to the working directory in cli.ts): reads a chapter
+ * or draws it. */
 export interface RunnerLike {
-  /** The workspace's projects: its project modules, imported once. Throws Problems. */
-  projects(): Promise<Project[]>;
+  /** The project of `folder` (an absolute path): its `index.ts`, imported once. Throws Problems. */
+  project(folder: string): Promise<Project>;
   chapterText(project: Project, index: number): Promise<RunResult & { text?: ChapterText | undefined }>;
   buildChapter(
     project: Project,
     index: number,
-    metaJson: string,
+    narration: Narration,
     options: { fps: number; lint: boolean; lottiePath: string | null },
   ): Promise<RunResult & { frames: number }>;
 }
@@ -80,13 +80,13 @@ interface EngineLike {
   scriptMarkdown(title: string, texts: readonly ChapterText[]): string;
   /** The narration script that `aula render` and the web app speak. */
   narrationScript(title: string, texts: readonly ChapterText[]): ScriptCue[];
-  /** The engine's rules on the texts against a narration (JSON text). */
-  check(texts: readonly ChapterText[], narrationJson: string): Diagnostic[];
-  timeline(narrationJson: string, index: number, text: ChapterText): string[];
+  /** The engine's rules on the texts against a narration. */
+  check(texts: readonly ChapterText[], narration: Narration): Diagnostic[];
+  timeline(narration: Narration, index: number, text: ChapterText): string[];
   /** The Lottie frame where each move of chapter `index` starts, on the engine's frame grid. */
-  moveFrames(narrationJson: string, index: number, text: ChapterText): number[];
-  /** The narration estimated from the texts (JSON text, `"estimated": true`). */
-  estimateNarration(title: string, texts: readonly ChapterText[]): string;
+  moveFrames(narration: Narration, index: number, text: ChapterText): number[];
+  /** The narration estimated from the texts. */
+  estimateNarration(title: string, texts: readonly ChapterText[]): Narration;
   paragraphAt(text: ChapterText, line: number): number | undefined;
   /** The one plain-text form of a diagnostic. */
   renderDiagnostic(diagnostic: Diagnostic): string;

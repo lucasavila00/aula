@@ -1,5 +1,5 @@
-// The projects of a tree of files, run in the browser. The tree is one project folder (a project
-// zip: `index.ts` at its root) or a workspace (each `projects/<folder>/index.ts`). Each load
+// The projects of a tree of files, run in the browser: its `index.ts` (a project folder or a
+// project zip), and the `index.ts` of each subfolder. Each load
 // bundles the project modules afresh from the files (@beff/aula-cli's bundle.ts), imports the
 // bundle, and runs the chapters on the engine in this page with the same readChapter and
 // renderChapter as the CLI's runner.
@@ -12,14 +12,13 @@ import {
   type ChapterText,
   type Diagnostic,
   estimateNarration,
+  type Narration,
   narrationScript,
   renderDiagnostic,
 } from "@beff/aula/text";
 import type { FilesLike } from "../capabilities.ts";
-import { Parsers } from "../parsers.ts";
 import { bundle, type Bundle, type Esbuild, type ImportMap, projectModules } from "@beff/aula-cli/src/bundle.ts";
 import { mapStack } from "./callsites.ts";
-import type { ChapterMeta, Estimate } from "./narration.ts";
 
 /** Loads a bundle as a module: its exports, and the URL its stack frames carry (whose source
  * map callsites.ts then knows). */
@@ -35,11 +34,11 @@ export interface LocalProject {
   chapters: number;
   /** The narration script and its estimate, both from the engine, from the chapters' texts; a
    * Left has the diagnostics' text. */
-  script(): Either<string, { script: NarrationScript; estimate: Estimate }>;
+  script(): Either<string, { script: NarrationScript; estimate: Narration }>;
   /** The Lottie JSON of chapter `index` against the narration of the first cues of that chapter
    * alone (a partial render: the chapter is drawn up to the narrated end); a Left has the
    * diagnostics' text. */
-  render(index: number, meta: ChapterMeta): Either<string, string>;
+  render(index: number, meta: Narration): Either<string, string>;
 }
 
 /** How the browser names stack frames: the bundles' frames map back to the workspace's files
@@ -57,8 +56,8 @@ const propertyOf = (value: unknown, key: string): unknown =>
 /** The module that the page writes: it imports every project module and lists the projects. */
 const LIST = "aula-projects.ts";
 
-/** The projects in `files`, run with `esbuild`: the one project of a project folder (a zip), or
- * every project of a workspace. `player` maps the packages that the page provides (`@beff/aula`
+/** The projects in `files`, run with `esbuild`: the folder's own project and the project of each
+ * subfolder. `player` maps the packages that the page provides (`@beff/aula`
  * and `@beff/aula-method`) to the URLs of their modules. A Left has the error of the workspace's
  * code (a bundle or a module error) as text, at its line; the build shows it. */
 export async function loadProjects(
@@ -69,9 +68,7 @@ export async function loadProjects(
 ): Promise<Either<string, LocalProject[]>> {
   const found = await projectModules(files);
   if (found.length === 0) {
-    throw new Error(
-      "no project here: open a project folder (it has index.ts) or a workspace (it has projects/<name>/index.ts)",
-    );
+    throw new Error("no project here: open a folder that has index.ts, or whose subfolders have index.ts");
   }
   // One bundle for all the projects, so they share one copy of each kit.
   const list = [
@@ -113,12 +110,12 @@ function localProject(definition: Engine.ProjectDefinition): LocalProject {
         if (run.value === undefined) return { _tag: "Left", left: texts(run.diagnostics) };
         chapters.push(run.value);
       }
-      const estimate = Parsers.Estimate.parse(JSON.parse(estimateNarration(definition.title, chapters)));
+      const estimate = estimateNarration(definition.title, chapters);
       return { _tag: "Right", right: { script: { cues: narrationScript(definition.title, chapters) }, estimate } };
     },
     render: (index, meta) => {
-      const metaJson = JSON.stringify(chapterMeta(meta, index, count));
-      const run = Engine.renderChapter(definition, index, { host: HOST, metaJson, partial: true });
+      const narration = chapterMeta(meta, index, count);
+      const run = Engine.renderChapter(definition, index, { host: HOST, narration, partial: true });
       if (!run.ok || run.value === undefined) return { _tag: "Left", left: texts(run.diagnostics) };
       return { _tag: "Right", right: run.value.lottie };
     },

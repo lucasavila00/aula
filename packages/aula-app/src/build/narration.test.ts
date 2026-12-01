@@ -52,8 +52,8 @@ describe("narration one cue at a time", () => {
       expect(part.meta.cues).toEqual(all.meta.cues.slice(0, k));
       expect(part.samples).toEqual(all.samples.slice(0, part.samples.length));
       // The part ends where the next cue starts: after the pause of its last cue.
-      expect(part.samples.length).toBe(all.meta.cues[k]?.start_frame);
-      expect(part.meta.chapters).toEqual([{ first_cue: 0, start_frame: 0, end_frame: part.samples.length }]);
+      expect(part.samples.length).toBe(all.meta.cues[k]?.startFrame);
+      expect(part.meta.chapters).toEqual([{ firstCue: 0, startFrame: 0, endFrame: part.samples.length }]);
     }
   });
 

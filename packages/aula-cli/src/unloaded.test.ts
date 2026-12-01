@@ -16,7 +16,7 @@ import type {
   SpawnCapability,
 } from "./capabilities.ts";
 import { check } from "./commands.ts";
-import { projectsOf } from "./project.ts";
+import { projectOf } from "./project.ts";
 import { createRender } from "./render.ts";
 import { buildChapter, chapterText } from "./runner.ts";
 import unloaded from "./fixtures/unloaded/index.ts";
@@ -35,23 +35,20 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
     },
     spawn,
   });
-  const workspace = { root: ROOT };
-  const runner = workspace;
-  const [project] = projectsOf(workspace, [unloaded]);
-  if (project === undefined) throw new Error("no fixture project");
+  const project = projectOf(unloaded);
   const capabilities = Capabilities.extend(
     base,
     Capabilities.create<EngineCapability | RenderCapability | RunnerCapability>({
       engine,
       render: createRender(base, "node"),
       runner: {
-        projects: async () => [project],
-        chapterText: async (_, index) => chapterText(base, runner, project, index),
-        buildChapter: async (_, index, meta, options) => buildChapter(base, runner, project, index, meta, options),
+        project: async () => project,
+        chapterText: async (_, index) => chapterText(base, ROOT, project, index),
+        buildChapter: async (_, index, meta, options) => buildChapter(base, ROOT, project, index, meta, options),
       },
     }),
   );
-  const ok = await check(capabilities, workspace, [project], only);
+  const ok = await check(capabilities, ROOT, project, only);
   return { ok, out };
 }
 

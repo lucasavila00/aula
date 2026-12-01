@@ -61,7 +61,7 @@ Tell your coding agent: "Install the aula skill from https://github.com/lucasavi
 - The text of each `say` and `show` is a tagged template on the line of the call, so `grep` gives the script and each finding is a `file:line:col` address.
 - The animation API is Manim CE in camelCase on `m` (`m.<ManimName>`). Refer to [API](./docs/agents/api.md).
 - Diagnostics are messages with the fix. Refer to [CLI](./docs/agents/cli.md#diagnostics).
-- A project is one folder, `projects/<name>/`: `index.ts` (`defineProject`), the chapter modules and the project's other files. aula finds the projects by folder. `aula bundle` zips the folder with its packages, and the web app plays the zip.
+- A project is one folder: `index.ts` (`defineProject`), the chapter modules and the project's other files. Each command takes the path of the project folder. `aula bundle` zips the folder with its packages, and the web app plays the zip.
 - Commands: `check`, `preview`, `render`, `web`, `bundle`, `script`, `timeline`.
 - Kits are plain TypeScript functions. A kit adds its own checks. aula has no domain components.
 - The production steps are in [SKILL.md](./packages/aula-method/SKILL.md) of `@beff/aula-method`, with [RULES.md](./packages/aula-method/RULES.md) and [REVIEW.md](./packages/aula-method/REVIEW.md).
@@ -74,7 +74,7 @@ Tell your coding agent: "Install the aula skill from https://github.com/lucasavi
 | --- | --- | --- |
 | Core | `@beff/aula`, `@beff/aula-cli` | The engine and `m`. The rows (`paragraph`, `say`, `show`), the `metaphor` and `storyboard` fields. The seven commands. The structure and timing checks. |
 | Framework | `@beff/aula-method` | One way to make a video: the production skill, the rules for scripts, storyboards and pictures, the review rubric, and the ``paragraph`mechanism`({ sources })`` checks. |
-| Project | yours | Your kit and theme, your domain checks, your sources, your guide, and a short skill with your review items and gates. The [example videos](./examples/projects) and the [example kit](./kit) are a complete example. |
+| Project | yours | Your kit and theme, your domain checks, your sources, your guide, and a short skill with your review items and gates. The [example videos](./examples) and the [example kit](./kit) are a complete example. |
 
 Dependencies go in one direction: project, then framework, then core. The core never imports the framework.
 
@@ -93,13 +93,13 @@ Dependencies go in one direction: project, then framework, then core. The core n
 
 | Page                                                | Contents                                                                         |
 | --------------------------------------------------- | -------------------------------------------------------------------------------- |
-| [Getting started](./docs/agents/getting-started.md) | Install the packages and tools, make a workspace, make and check a first project. |
+| [Getting started](./docs/agents/getting-started.md) | Install the packages and tools, make and check a first project.                  |
 | [Chapters](./docs/agents/chapters.md)               | `defineChapter`, `paragraph`, `say`, `show`, `s.play`, and the timing rules.     |
 | [API](./docs/agents/api.md)                         | The `m` namespace, the differences from Manim CE, and what `m` does not have.    |
 | [Kits](./docs/agents/kits.md)                       | Components, options, themes, domain checks and kit tests.                        |
 | [CLI](./docs/agents/cli.md)                         | Every command, its options and its output.                                       |
 | [Narration](./docs/agents/narration.md)             | Kokoro, the requirements, word timings and reproducibility.                      |
-| [Web app](./docs/agents/web.md)                     | `aula web`, the GitHub Pages build, the settings and the narration API.          |
+| [Web app](./docs/agents/web.md)                     | `aula web`, the GitHub Pages build, the narrator and the narration API.          |
 | [Examples](./docs/agents/examples.md)               | The example videos and what each one shows.                                      |
 | [Development](./docs/agents/development.md)         | The repository layout, the checks and the releases.                              |
 | [SKILL.md](./packages/aula-method/SKILL.md)         | The production steps that the agent follows.                                     |

@@ -35,10 +35,8 @@ test("the estimated narration pauses after each cue as the narration does", () =
   // The estimate is from the text only.
   const { value: text } = readChapter(project, 1);
   if (text === undefined) throw new Error("the chapter did not read");
-  const parsed: unknown = JSON.parse(estimateNarration("Banks", [text]));
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the engine's narration JSON
-  const { cues } = parsed as { cues: { text: string; start_frame: number; end_frame: number }[] };
-  expect(cues.map((c) => `${String(c.start_frame)}-${String(c.end_frame)} ${c.text}`)).toMatchInlineSnapshot(`
+  const { cues } = estimateNarration("Banks", [text]);
+  expect(cues.map((c) => `${String(c.startFrame)}-${String(c.endFrame)} ${c.text}`)).toMatchInlineSnapshot(`
     [
       "0-118 Banks.",
       "288-473 A bank.",

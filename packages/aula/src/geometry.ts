@@ -29,7 +29,8 @@ import {
   lerp,
   mul,
   norm,
-  points,
+  flatPoints,
+  type StyleSettings,
   raw,
   split,
   styled,
@@ -609,7 +610,10 @@ export function CurvedDoubleArrow(startPoint: Point, endPoint: Point, opts: Curv
 /** A circle: Manim's `Circle`, with `surround`, `pointAtAngle` and `fromThreePoints`. */
 export class CircleMobject extends ArcMobject {
   /** Fits the circle around `mobject` and grows it by `bufferFactor` (Manim `surround`). */
-  surround(mobject: Mobject, opts: { dimToMatch?: number; stretch?: boolean; bufferFactor?: number } = {}): this {
+  override surround(
+    mobject: Mobject,
+    opts: { dimToMatch?: number; stretch?: boolean; bufferFactor?: number } = {},
+  ): this {
     const { dimToMatch = 0, stretch = false, bufferFactor = 1.2 } = opts;
     this.replace(mobject, { dimToMatch, stretch });
     this.width = Math.hypot(mobject.width, mobject.height);
@@ -735,7 +739,7 @@ export type ArcPolygonOptions = StyleOptions & {
 export function ArcPolygon(...args: (Points | ArcPolygonOptions)[]): ArcPolygonMobject {
   const [items, o = {}] = split<Points, ArcPolygonOptions>(args);
   const { angle = PI / 4, radius, arcConfig, ...style } = o;
-  const vs = points(items);
+  const vs = flatPoints(items);
   const n = vs.length;
   const configs = isList(arcConfig) ? arcConfig : undefined;
   const single = isList(arcConfig) ? undefined : arcConfig;
@@ -1253,7 +1257,7 @@ export function Polygram(...args: (readonly Point[] | StyleOptions)[]): Polygram
 /** `Polygon(...vertices, opts)`: the vertices are points or arrays of points. */
 export function Polygon(...args: (Points | StyleOptions)[]): PolygramMobject {
   const [vertices, style] = split<Points, StyleOptions>(args);
-  return styled(new PolygramMobject(engine.polygon(points(vertices))), style);
+  return styled(new PolygramMobject(engine.polygon(flatPoints(vertices))), style);
 }
 /** The vertex groups of a regular star polygon {numVertices/density} (Manim `RegularPolygram`). */
 function regularGroups(numVertices: number, density: number, radius: number, startAngle?: number): Point[][] {
@@ -1424,7 +1428,7 @@ export function Cutout(mainShape: Mobject, ...args: (Mobject | StyleOptions)[]):
 export function ConvexHull(...args: (Points | (StyleOptions & { tolerance?: number }))[]): PolygramMobject {
   const [items, o = {}] = split<Points, StyleOptions & { tolerance?: number }>(args);
   const { tolerance = 1e-5, ...style } = o;
-  const ps = points(items).toSorted((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const ps = flatPoints(items).toSorted((a, b) => a[0] - b[0] || a[1] - b[1]);
   const half = (list: readonly Point[]): Point[] => {
     const out: Point[] = [];
     for (const p of list) {
@@ -1485,12 +1489,13 @@ export class BackgroundRectangleMobject extends PolygramMobject {
   }
   /** Sets the fill opacity to `b` times the first one (Manim's `pointwise_become_partial`,
    * which `Create` uses). */
-  pointwiseBecomePartial(mobject: Mobject, a: number, b: number): this {
+  override pointwiseBecomePartial(mobject: Mobject, a: number, b: number): this {
     return this.setFill({ opacity: b * this.originalFillOpacity });
   }
   /** A black fill of `fillOpacity` and no stroke (Manim `set_style`); other options are ignored. */
-  setStyle(fillOpacity: number): this {
-    return this.setStroke(BLACK, { width: 0 }).setFill(BLACK, { opacity: fillOpacity });
+  override setStyle(fillOpacity?: number | (StyleSettings & { family?: boolean })): this {
+    const opacity = typeof fillOpacity === "object" ? fillOpacity.fillOpacity : fillOpacity;
+    return this.setStroke(BLACK, { width: 0 }).setFill(BLACK, { opacity: opacity ?? this.getFillOpacity() });
   }
 }
 /** A filled box behind one or more mobjects (Manim `BackgroundRectangle`), black by default. */

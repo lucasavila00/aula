@@ -6,12 +6,12 @@
     "ffmpeg"
   ],
   "workspaces": {
-    // aula finds each project by its folder: no module imports a project module.
+    // A command takes the project folder: no module imports a project module.
     "projects": {
       "entry": ["*/index.ts"]
     },
     "examples": {
-      "entry": ["projects/*/index.ts"]
+      "entry": ["*/index.ts"]
     },
     "packages/aula": {
       // The generated engine component imports it for the WIT interface `aula:engine/host`.
