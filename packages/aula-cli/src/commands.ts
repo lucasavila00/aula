@@ -12,6 +12,7 @@ import path from "node:path";
 import type { Capabilities } from "@beff/diy";
 import { strToU8, zipSync } from "fflate";
 
+import type { ChapterText } from "@beff/aula/text";
 import type {
   EngineCapability,
   EnvCapability,
@@ -35,16 +36,7 @@ import { projectFiles, zipManifest } from "./project-zip.ts";
 import type { Workspace, Project } from "./project.ts";
 import { chapterIndex, header } from "./project.ts";
 import { grab, motion, parallel, stillTimes, tile, videoSeconds } from "./stills.ts";
-import {
-  chapterText,
-  estimate,
-  openCount,
-  openMoves,
-  placeText,
-  scriptView,
-  texts,
-  textsAndWarnings,
-} from "./texts.ts";
+import { chapterText, estimate, openCount, openMoves, placeText, readChapters, scriptView, texts } from "./texts.ts";
 
 /** Frames per second of `render`. */
 const RENDER_FPS = 15;
@@ -152,55 +144,78 @@ async function drawChapter(
 const key = (d: Diagnostic): string =>
   JSON.stringify([d.severity, d.message, d.location?.file, d.location?.line, d.location?.col]);
 
-/** The findings of `check` on one project, and its row. */
+/** The findings of `check` on one project, its row, the text of each chapter (empty for a
+ * chapter that did not load) and the estimated narration. */
 interface Checked {
   findings: Diagnostic[];
   row: CheckProject;
+  texts: ChapterText[];
+  narration: Narration;
+  /** The problems of each chapter that did not load, by chapter index. */
+  unloaded: Map<number, Diagnostic[]>;
 }
+
+/** The text of a chapter that did not load: it counts as empty, at its module. */
+const emptyText = (file: string): ChapterText => ({
+  place: { file, line: 1, col: 0 },
+  heading: "",
+  metaphor: "",
+  paragraphs: [],
+});
 
 /** `check` on one project: the text rules on every chapter, then the code of chapters `only`
  * (all when null) with every engine and kit check, on the estimated narration. It counts the
- * open moves of chapters `only`. It draws no frames. */
+ * open moves of chapters `only`. It draws no frames. A chapter that does not load is an error
+ * finding, counts as empty for the narration, and is not run. */
 async function checkProject(
   capabilities: Capabilities<EngineCapability | FsCapability | RenderCapability | RunnerCapability>,
   workspace: Workspace,
   project: Project,
   only: readonly number[] | null,
 ): Promise<Checked> {
-  const result = (findings: Diagnostic[], open: number, n: Narration | null): Checked => {
-    const errors = findings.filter(isError).length;
+  const { chapters, warnings } = await readChapters(capabilities, workspace, project);
+  const unloaded = new Map<number, Diagnostic[]>();
+  const all = chapters.map((c, i) => {
+    if (c._tag === "Right") return c.right;
+    unloaded.set(i + 1, c.left);
+    return emptyText(project.modules[i] ?? project.file);
+  });
+  const n = estimate(capabilities, project, all);
+  // The text rules do not apply to the empty text of a chapter that did not load.
+  const empty = new Set([...unloaded.keys()].map((i) => all[i - 1]?.place?.file));
+  const rules = capabilities.engine
+    .check(all, n.json)
+    .filter((d) => !(d.location?.line === 1 && d.location.col === 0 && empty.has(d.location.file)));
+  const findings = [...warnings, ...(await withSources(capabilities, workspace.root, rules))];
+  const targets = (only ?? project.names.map((_, i) => i)).filter((i) => !unloaded.has(i));
+  const open = openCount(all, targets);
+  const result = (): Checked => {
+    const reported = [...[...unloaded.values()].flat(), ...findings];
+    const errors = reported.filter(isError).length;
     return {
-      findings,
+      findings: reported,
       row: {
         project: project.slug,
         errors,
-        warnings: findings.length - errors,
+        warnings: reported.length - errors,
         open,
-        narrationSeconds: n === null ? 0 : n.durationSeconds,
+        narrationSeconds: n.durationSeconds,
       },
+      texts: all,
+      narration: n,
+      unloaded,
     };
   };
-  // The chapter errors are findings of check.
-  const { texts: all, warnings, problems } = await textsAndWarnings(capabilities, workspace, project);
-  if (problems.length) return result(problems, 0, null);
-  const n = estimate(capabilities, project, all);
-  const findings = [
-    ...warnings,
-    ...(await withSources(capabilities, workspace.root, capabilities.engine.check(all, n.json))),
-  ];
-  const targets = only ?? project.names.map((_, i) => i);
-  const open = openCount(all, targets);
-  if (findings.some(isError)) return result(findings, open, n);
+  if (findings.some(isError)) return result();
   // Each chapter reports its own errors.
   const drawn = await Promise.all(targets.map((index) => drawChapter(capabilities, workspace, project, index, n)));
-  const results = drawn.map((d) => d.findings);
   // Kit warnings come from both passes: keep one of each.
   const seen = new Set(findings.map(key));
-  for (const d of results.flat()) {
+  for (const d of drawn.flatMap((r) => r.findings)) {
     if (!seen.has(key(d))) findings.push(d);
     seen.add(key(d));
   }
-  return result(findings, open, n);
+  return result();
 }
 
 /** The line of one project in `check`. */
@@ -303,12 +318,15 @@ export async function preview(
   given: readonly string[],
 ): Promise<boolean> {
   const targets = targetsOf(project, given);
-  const all = await texts(capabilities, workspace, project);
-  const n = estimate(capabilities, project, all);
   const only = given.length === 0 ? null : [...new Set(targets.map((t) => t.index))];
   const checked = await checkProject(capabilities, workspace, project, only);
   printChecked(capabilities, checked);
-  if (checked.row.errors > 0) return false;
+  // A chapter that did not load stops only the preview that draws it.
+  const elsewhere = new Set(
+    [...checked.unloaded].flatMap(([index, problems]) => (only === null || only.includes(index) ? [] : problems)),
+  );
+  if (checked.findings.some((d) => isError(d) && !elsewhere.has(d))) return false;
+  const { texts: all, narration: n } = checked;
 
   const jobs = targets.map((t) => {
     const base = t.line === null ? t.name : `${t.name}-L${String(t.line)}`;
@@ -390,8 +408,8 @@ export async function render(
   const srt = `${file.slice(0, -".mp4".length)}.srt`;
   const slug = project.slug;
   capabilities.log.out("== check");
-  const all = await texts(capabilities, workspace, project);
   const checked = await checkProject(capabilities, workspace, project, null);
+  const all = checked.texts;
   const open = all.flatMap((t) =>
     openMoves(t).map((m) =>
       error(`show: the move "${m.note}" has no animation yet`, {

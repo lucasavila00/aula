@@ -1,0 +1,51 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a narration of the first cues is an error unless the render is partial 1`] = `
+[
+  "error: the narration of chapter 1 is older than the text (2 cues for a heading and 3 paragraphs)",
+]
+`;
+
+exports[`a prefix draws the narrated paragraphs only, up to the narrated end 1`] = `
+[
+  {
+    "cues": 1,
+    "diagnostics": [],
+    "frames": 60,
+    "moves": [],
+    "narratedFrames": 60,
+  },
+  {
+    "cues": 2,
+    "diagnostics": [],
+    "frames": 86,
+    "moves": [
+      "appears",
+    ],
+    "narratedFrames": 86,
+  },
+  {
+    "cues": 3,
+    "diagnostics": [],
+    "frames": 116,
+    "moves": [
+      "appears",
+      "grows",
+    ],
+    "narratedFrames": 94,
+  },
+  {
+    "cues": 4,
+    "diagnostics": [
+      "warning: the move of this say starts 1.5s after its first word",
+    ],
+    "frames": 139,
+    "moves": [
+      "appears",
+      "grows",
+      "comes",
+    ],
+    "narratedFrames": 139,
+  },
+]
+`;

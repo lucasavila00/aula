@@ -1,7 +1,7 @@
 // The app's browser services, made from the globals that the entry file passes in (`window`):
 // time, Web Audio, the narrators (a worker for Kokoro on WebGPU, `fetch` for a narration
 // server), esbuild-wasm and Blob-URL modules for the workspace's code, OPFS for narrated
-// chapters, localStorage for the settings. `startApp` is the whole app.
+// cues, localStorage for the settings. `startApp` is the whole app.
 
 import * as esbuild from "esbuild-wasm";
 import esbuildWasm from "esbuild-wasm/esbuild.wasm?url";
@@ -10,6 +10,7 @@ import { runApp, type Services } from "./app.ts";
 import { SOURCE_PREFIX } from "@beff/aula-cli/src/bundle.ts";
 import { registerSourceMap } from "./build/callsites.ts";
 import { opfsStore } from "./build/store.ts";
+import { folderIn } from "./handles.ts";
 import { loadProjects, type ModulesLike } from "./build/workspace.ts";
 import type { FilesModule } from "./capabilities.ts";
 import { httpNarrator } from "./narrator/http.ts";
@@ -57,10 +58,19 @@ const esbuildReady = async (): Promise<typeof esbuild> => {
   return esbuild;
 };
 
+/** The OPFS folder of the narrated cues. The first call removes the folder of the narrated
+ * chapters that older versions kept: no code reads it. */
+async function cueFolder(storage: StorageManager): Promise<FileSystemDirectoryHandle> {
+  const root = await storage.getDirectory();
+  if (await folderIn(root, "narrated-chapters")) await root.removeEntry("narrated-chapters", { recursive: true });
+  return root.getDirectoryHandle("narrated-cues", { create: true });
+}
+
 /** Starts the app on `platform`, with the build's default settings and the entry's files
  * module. */
 export function startApp(platform: Platform, defaults: Settings, files: FilesModule): void {
   const { Worker, AudioContext } = platform;
+  let cues: Promise<FileSystemDirectoryHandle> | null = null;
   const digest = async (text: string): Promise<string> => {
     const hash = await platform.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
     return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -75,13 +85,7 @@ export function startApp(platform: Platform, defaults: Settings, files: FilesMod
         ? httpNarrator((url, init) => platform.fetch(url, init), setting.url)
         : workerNarrator(() => new Worker(new URL("./narrator/worker.ts", import.meta.url), { type: "module" })),
     projects: async (workspace) => loadProjects(workspace, modules, await esbuildReady(), PLAYER),
-    store: opfsStore(
-      () =>
-        platform.navigator.storage
-          .getDirectory()
-          .then((root) => root.getDirectoryHandle("narrated-chapters", { create: true })),
-      digest,
-    ),
+    store: opfsStore(() => (cues ??= cueFolder(platform.navigator.storage)), digest),
     onError: (show) => {
       platform.addEventListener("error", (event) => {
         show(event.error instanceof Error ? event.error.message : event.message);

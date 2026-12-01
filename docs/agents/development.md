@@ -127,8 +127,8 @@ aula does not define which TypeScript syntax a chapter can use. The CLI runs cha
 
 
 1. The page bundles the workspace's entry module and the kit with esbuild-wasm (`packages/aula-cli/src/bundle.ts`, which `aula bundle` also runs to find the files of a project zip), and runs them on the engine's WebAssembly component. The page provides `@beff/aula` and `@beff/aula-method` as entry chunks of its build (`assets/aula.js` and `assets/aula-method.js`): the bundles import them by URL, so they share the page's engine. A folder, a zip and an example are each a tree of files (`FilesLike`): the folder, or a zip in memory (`packages/aula-app/src/zip.ts`).
-2. The narrator speaks the video one chapter at a time, from the engine's narration script. The page keeps each narrated chapter in OPFS, keyed by its text.
-3. When the narration of a chapter exists, the page builds its Lottie file. The player plays the whole video as one timeline, with the narration audio as the clock.
+2. The narrator speaks the video one cue at a time, from the engine's narration script. The page keeps the speech of each narrated cue in OPFS (the folder `narrated-cues`), keyed by its text, its speed, the voice and the model revision.
+3. After a cue, the page joins the narrated cues of the chapter (`joinCues` of `@beff/aula-narration`) and draws the chapter against them with `renderChapter(…, { partial: true })`: the runner stops before the first paragraph that is not narrated. The player plays the whole video as one timeline, with the narration audio as the clock, and waits at the narrated end.
 
 Edits: `aula web` watches the folders of the files that the page read, also linked packages such as the kit. When files change, it waits for 0.1 seconds without changes, then sends a `changed` event with the changed paths over server-sent events (`GET /changes`). The Pages build checks the files that it read once a second. The page bundles the workspace again and goes over every chapter again, from the playback position. A chapter is replaced only when its narration or its picture differs.
 
