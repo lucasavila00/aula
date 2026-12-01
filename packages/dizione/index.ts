@@ -21,8 +21,11 @@ export type Phonemize = (text: string) => Phonemes | null;
 /** The message of dizione's error for a text with nothing to pronounce. */
 const NOTHING = "the text has nothing to pronounce";
 
-/** dizione with the data of `file`: a tiny-voca GGUF file that has the phonemizer tables
- * (`gguf/tiny-voca-js.gguf`). Each call reads the text alone. */
+export { PHONEMIZER_SHA256 } from "./tables.ts";
+
+/** dizione with the data of `file`: a GGUF file that has the phonemizer tables. That is
+ * `phonemizer.gguf` of this package (its SHA-256 is `PHONEMIZER_SHA256`), or the tiny-voca file
+ * that it comes from (tables.ts). Each call reads the text alone. */
 export async function phonemizerOf(file: ArrayBuffer): Promise<Phonemize> {
   const phonemizer = await fromGGUF(readGGUF(file));
   return (text) => {

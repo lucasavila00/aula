@@ -3,25 +3,24 @@
 // pipeline of @beff/aula-narration. The worker's name is the voice (F2 or M2). It needs no
 // WebGPU.
 //
-// It starts when the page asks for the first speech. It downloads the two pinned files from
-// Hugging Face (29 MB), checks their SHA-256, and posts each step as a status.
+// It starts when the page asks for the first speech. It downloads the pinned model from Hugging
+// Face (21 MB) and dizione's phonemizer tables from the site (2.5 MB), checks their SHA-256,
+// and posts each step as a status.
 
 import * as ort from "onnxruntime-web/wasm";
 import wasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
+import tables from "dizione/phonemizer.gguf?url";
 
-import {
-  type ModelFile,
-  speakTinyVoca,
-  TINY_VOCA_FILES,
-  TINY_VOCA_VOICES,
-  type TinyVocaInfer,
-  type TinyVocaParts,
-  type TinyVocaVoice,
-  tinyVocaUrl,
-} from "@beff/aula-narration";
-import { phonemizerOf } from "dizione";
+import type { TinyVocaInfer, TinyVocaParts, TinyVocaVoice } from "@beff/aula-narration";
+import { PHONEMIZER_SHA256, phonemizerOf } from "dizione";
 
 import type { SpeakRequest, WorkerMessage } from "./protocol.ts";
+
+// @beff/aula-narration loads the engine's WebAssembly with a top-level await. A static import
+// would hold this module until it is ready, and the worker would lose the messages that come
+// before its listener: the first speech request. So the listener comes first, and the pipeline
+// loads after it.
+const narration = import("@beff/aula-narration");
 
 const post = (message: WorkerMessage): void => {
   // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
@@ -35,19 +34,19 @@ const status = (text: string): void => {
 const hex = (bytes: ArrayBuffer): string =>
   [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
 
-/** The bytes of `file`, checked against its pinned SHA-256. */
-async function download(file: ModelFile): Promise<ArrayBuffer> {
-  const url = tinyVocaUrl(file);
+/** The bytes at `url`, checked against `sha256`. */
+async function download(url: string, sha256: string): Promise<ArrayBuffer> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
   const bytes = await response.arrayBuffer();
-  const sha256 = hex(await crypto.subtle.digest("SHA-256", bytes));
-  if (sha256 !== file.sha256) throw new Error(`${url}: SHA-256 ${sha256}, expected ${file.sha256}`);
+  const got = hex(await crypto.subtle.digest("SHA-256", bytes));
+  if (got !== sha256) throw new Error(`${url}: SHA-256 ${got}, expected ${sha256}`);
   return bytes;
 }
 
 /** The voice of this worker: its name. */
-function voiceOf(name: string): TinyVocaVoice {
+async function voiceOf(name: string): Promise<TinyVocaVoice> {
+  const { TINY_VOCA_VOICES } = await narration;
   const voice = TINY_VOCA_VOICES.find((v) => v === name);
   if (!voice) throw new Error(`no tiny-voca voice ${JSON.stringify(name)}: use ${TINY_VOCA_VOICES.join(" or ")}`);
   return voice;
@@ -66,9 +65,10 @@ const float = (value: number): ort.Tensor => new ort.Tensor("float32", new Float
 
 async function load(): Promise<TinyVocaParts> {
   status("Loading the narrator…");
+  const { TINY_VOCA_FILES, tinyVocaUrl } = await narration;
   const [model, phonemizer] = await Promise.all([
-    download(TINY_VOCA_FILES.model),
-    download(TINY_VOCA_FILES.phonemizer),
+    download(tinyVocaUrl(TINY_VOCA_FILES.model), TINY_VOCA_FILES.model.sha256),
+    download(tables, PHONEMIZER_SHA256),
   ]);
   status("Starting the narrator…");
   ort.env.wasm.wasmPaths = { wasm };
@@ -104,7 +104,8 @@ self.addEventListener("message", (event: MessageEvent<SpeakRequest>) => {
   const { id, text, speed } = event.data;
   queue = queue.then(async () => {
     try {
-      const speech = await speakTinyVoca(await ready, voice, text, speed);
+      const { speakTinyVoca } = await narration;
+      const speech = await speakTinyVoca(await ready, await voice, text, speed);
       self.postMessage({ kind: "speech", id, ...speech } satisfies WorkerMessage, {
         transfer: [speech.samples.buffer],
       });
