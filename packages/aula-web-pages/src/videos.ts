@@ -4,7 +4,7 @@
 
 /** One video: the slug of its title (its name in `aula bundle`, and the name of its zip) and the
  * title. */
-export interface Video {
+interface Video {
   slug: string;
   title: string;
 }
