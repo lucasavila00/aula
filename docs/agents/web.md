@@ -22,6 +22,12 @@ The command prints the address (`http://127.0.0.1:<port>/`). It listens only on 
 
 The page lists the projects of the workspace's entry module. The default export of the entry module is the list of the projects, or one project. An open move (a `show` with no move function) holds the picture.
 
+The sidebar has three parts, in the same layout in both builds:
+
+1. **Videos**, at the top: each video one time. The selected video is highlighted. Its chapters show under the player.
+2. **Your own video**, at the bottom: **Open a folder** (the Pages build only) and **Open a .zip file**, with one short line about them.
+3. **Settings**, under them.
+
 One click builds and plays the video in the page:
 
 - The page narrates the video one cue (a heading or a paragraph) at a time, with the same script as `aula render`. It keeps the speech of each narrated cue in the browser, keyed by its text, its speed, the voice and the model revision. A cue that did not change is not narrated again.
@@ -62,9 +68,9 @@ The code of a zip runs in the page, as the code of a folder does. It can read wh
 
 The Pages build is published on each push to `main`.
 
-The page lists every real video of this repository: each project of `projects/index.ts`. The build makes a project zip of each with `aula bundle` (`packages/aula-web-pages/bundle-videos.ts`), and ships the zips and their list, `videos/index.json`, in `videos/`. A new real video in `projects/` is on the page after the next build, with no other change. The examples of `examples/` are not on the page. A click on a video opens its zip, as any zip. The page narrates it in the browser, as it narrates any project, and keeps each narrated cue.
+The page lists every real video of this repository: each project of `projects/index.ts`. The build makes a project zip of each with `aula bundle` (`packages/aula-web-pages/bundle-videos.ts`), and ships the zips and their list, `videos/index.json`, in `videos/`. A new real video in `projects/` is on the page after the next build, with no other change. The examples of `examples/` are not on the page. A click on a video opens its zip, as any zip. The video stays in its place in the list, highlighted. The page narrates it in the browser, as it narrates any project, and keeps each narrated cue.
 
-The large **Open your own folder** button opens a workspace folder. Then the page lists the projects of that folder. The page remembers the folder.
+**Open a folder** opens a workspace folder. Then the page lists the projects of that folder after the real videos. A project that is also a real video shows one time. The page remembers the folder.
 
 To open a folder, the browser must have the File System Access API. The WebGPU narrator needs WebGPU. Use Chrome or Edge. With a local `aula web`, choose Server in the settings and give its address: the narration API allows any origin.
 

@@ -119,12 +119,18 @@ test.afterAll(async () => {
   await page.close();
 });
 
+/** The list of videos in the sidebar. */
+const videos = () => page.getByRole("list", { name: "Videos" }).getByRole("button");
+
 test("the page lists the real videos; one click opens a video's zip, narrates it and plays it", async () => {
-  const videos = page.getByRole("group", { name: "Videos" }).getByRole("button");
-  await expect(videos.filter({ hasText: VIDEO.title })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Open your own folder" })).toBeVisible();
-  await videos.filter({ hasText: VIDEO.title }).click();
-  await expect(page.locator("nav ul button")).toHaveText([VIDEO.title]);
+  await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
+  const own = page.getByRole("region", { name: "Your own video" });
+  await expect(own.getByRole("button", { name: "Open a folder" })).toBeVisible();
+  await expect(own.getByRole("button", { name: "Open a .zip file" })).toBeVisible();
+  await videos().filter({ hasText: VIDEO.title }).click();
+  // The opened zip's video is the same entry of the list, highlighted: it shows one time.
+  await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
+  await expect(page.locator("nav ul button.on")).toHaveText(VIDEO.title);
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(1);
@@ -137,20 +143,23 @@ test("a zip made by aula bundle opens with the file button, and plays to its end
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Open a .zip file" }).click();
   await (await chooser).setFiles(ZIP);
-  await expect(page.locator("nav ul button")).toHaveText(["Equity Formula"]);
+  await expect(page.locator("nav ul button.on")).toHaveText("Equity Formula");
+  await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
   await expect(page.locator(".stage svg path").first()).toBeAttached();
 });
 
-test("opening a folder lists its projects in place of the zip", async () => {
-  await page.getByRole("button", { name: "Open your own folder" }).click();
+test("opening a folder lists its projects in place of the zip, each video one time", async () => {
+  await page.getByRole("button", { name: "Open a folder" }).click();
   for (const example of EXAMPLES) {
     await expect(page.locator("nav ul button", { hasText: example.title }).first()).toBeVisible();
   }
   await expect(page.locator("nav ul button", { hasText: "Bank Funding and Solvency" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Open another folder \(now workspace\)/ })).toBeVisible();
+  // The folder has the real videos too: each shows one time.
+  await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
 });
 
 test("one click plays a video in the page while it narrates, waits at the narrated end, and plays to its end", async () => {
@@ -229,9 +238,10 @@ test("a link with ?src= names the host, and opens its zip after one click", asyn
   await page.goto(`/?src=videos/${VIDEO.slug}.zip`);
   const open = page.getByRole("button", { name: "Open the video from 127.0.0.1:8766" });
   await expect(open).toBeVisible();
-  await expect(page.locator("nav ul button")).toHaveCount(0);
+  await expect(page.locator("nav ul button.on")).toHaveCount(0);
   await open.click();
-  await expect(page.locator("nav ul button")).toHaveText([VIDEO.title]);
+  await expect(page.locator("nav ul button.on")).toHaveText(VIDEO.title);
+  await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
 });

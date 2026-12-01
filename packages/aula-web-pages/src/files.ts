@@ -1,11 +1,12 @@
 // The Pages build's files module. The page opens three kinds of input, and the app builds each
 // in the same way, from a tree of files:
-// - A video of this repository: a project zip that ships with the build (videos.ts).
+// - A video of this repository: a project zip that ships with the build (videos.ts). The module's
+//   shelf gives them to the app, which lists them with the folder's projects, each one time.
 // - A zip at a link, `?src=<url>`: the page shows the host and opens the zip after one click,
 //   because the zip's code runs in this page.
 // - A workspace folder on the viewer's computer, opened with the File System Access API. Its
-//   control is the large "Open your own folder" button; the page remembers the folder, so a
-//   reload asks only for permission.
+//   control is "Open a folder", in "Your own video"; the page remembers the folder, so a reload
+//   asks only for permission.
 // A zip that the viewer drops or opens is the app's own control (aula-app).
 
 import type { FilesLike, FilesModule } from "aula-app";
@@ -31,16 +32,22 @@ export interface PageAccess {
 }
 
 const BIG_BUTTON = "w-full rounded-xl bg-[#0b57d0] px-4 py-3 text-base font-semibold text-white hover:bg-[#0842a0]";
-const NOTE = "mx-1 my-2 text-sm text-[#6e6e73]";
 
-/** The files of the folder the viewer opens; the videos and the zip of `?src=` open through
- * the app's `open`. */
+/** The files of the folder the viewer opens, and the videos of this repository; the videos and
+ * the zip of `?src=` open through the app's `open`. */
 export function pageFiles(access: PageAccess): FilesModule {
   let files: FilesLike | null = null;
   return {
     files: () => files,
-    mount: (box, controls) => {
-      const document = box.ownerDocument;
+    shelf: {
+      videos: async () => {
+        const list: VideoList = JSON.parse(new TextDecoder().decode(await access.download(VIDEO_LIST)));
+        return list.videos;
+      },
+      zip: (slug) => access.download(videoZip(slug)),
+    },
+    mount: ({ notice, own, note }, controls) => {
+      const document = own.ownerDocument;
       const element = <K extends keyof HTMLElementTagNameMap>(
         tag: K,
         className: string,
@@ -50,10 +57,6 @@ export function pageFiles(access: PageAccess): FilesModule {
         made.className = className;
         made.textContent = text;
         return made;
-      };
-      // An error goes up to the page's error listener, which shows it.
-      const openZip = async (url: string): Promise<void> => {
-        await controls.open(await access.download(url));
       };
 
       const src = access.src;
@@ -67,41 +70,20 @@ export function pageFiles(access: PageAccess): FilesModule {
         confirm.addEventListener("click", () => {
           question.remove();
           confirm.remove();
-          void openZip(src.href);
+          // An error goes up to the page's error listener, which shows it.
+          void access.download(src.href).then((bytes) => controls.open(bytes));
         });
-        box.append(question, confirm);
+        notice.append(question, confirm);
       }
 
-      const videos = element("div", "videos mb-3", "");
-      videos.setAttribute("role", "group");
-      videos.setAttribute("aria-label", "Videos");
-      videos.append(element("p", NOTE, "Videos. Each plays in this browser."));
-      const listVideos = async (): Promise<void> => {
-        const text = new TextDecoder().decode(await access.download(VIDEO_LIST));
-        const list: VideoList = JSON.parse(text);
-        for (const { slug, title } of list.videos) {
-          const video = element("button", "", title);
-          video.addEventListener("click", () => {
-            void openZip(videoZip(slug));
-          });
-          videos.append(video);
-        }
-      };
-      void listVideos();
-
-      const button = element("button", `open ${BIG_BUTTON}`, "Open your own folder");
-      const about = element(
-        "p",
-        NOTE,
-        "Open your own aula workspace to build and play its videos here. Opening a folder needs Chrome or Edge.",
-      );
-      box.append(videos, button, about);
+      const button = element("button", "open-folder text-[#0b57d0]", "Open a folder");
+      own.append(button);
+      note.prepend("A folder needs Chrome or Edge. ");
       const open = async (folder: FileSystemDirectoryHandle): Promise<void> => {
         files = folderTree(folder, (callback, ms) => {
           access.every(callback, ms);
         });
         button.textContent = `Open another folder (now ${folder.name})`;
-        about.textContent = `The videos of ${folder.name}, built in this browser.`;
         await access.remember(folder);
         controls.changed();
       };

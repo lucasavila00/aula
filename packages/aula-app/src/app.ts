@@ -111,17 +111,23 @@ export function runApp(services: Services, defaults: Settings, files: FilesModul
     if (moment) page.render(moment);
   };
   services.frame(tick);
-  /** Lists the videos; with `play`, plays the video when there is only one. */
+  // The module's shelf, read once: its videos stay in the list whatever files are open.
+  const shelf = files.shelf;
+  const shelved = shelf ? shelf.videos() : Promise.resolve([]);
+  /** Lists the videos of the shelf, then the other projects of the files, each one time. With
+   * `play`, plays the project of the files when there is only one. */
   const list = async (play = false): Promise<void> => {
-    const videos = await all.videos.list();
-    if (videos._tag === "Left") {
-      page.fail(`The videos could not load: ${videos.left}`);
-      return;
-    }
-    page.videos(videos.right, (slug) => {
-      player.choose(slug);
+    const projects = await all.videos.list();
+    if (projects._tag === "Left") page.fail(`The videos could not load: ${projects.left}`);
+    const listed = projects._tag === "Right" ? projects.right : [];
+    const shown = await shelved;
+    const own = listed.filter((project) => !shown.some((video) => video.slug === project.slug));
+    page.videos([...shown, ...own], (slug) => {
+      if (listed.some((project) => project.slug === slug)) player.choose(slug);
+      // A shelf video that the files do not have: its zip opens, then plays.
+      else if (shelf) void shelf.zip(slug).then(open);
     });
-    const [only, ...more] = videos.right;
+    const [only, ...more] = listed;
     if (play && only !== undefined && more.length === 0) page.pick(only.slug);
   };
   wireSettings(
@@ -149,9 +155,14 @@ export function runApp(services: Services, defaults: Settings, files: FilesModul
     page.recover();
     await list(true);
   };
-  const workspace = document.querySelector("nav .workspace");
-  if (workspace instanceof HTMLElement) {
-    files.mount?.(workspace, {
+  const slot = (selector: string): HTMLElement => {
+    const found = document.querySelector(selector);
+    if (!(found instanceof HTMLElement)) throw new Error(`the page has no ${selector}`);
+    return found;
+  };
+  files.mount?.(
+    { notice: slot("nav .notice"), own: slot("nav .workspace"), note: slot("nav .own .note") },
+    {
       changed: () => {
         opened = null;
         watch();
@@ -161,8 +172,8 @@ export function runApp(services: Services, defaults: Settings, files: FilesModul
         page.fail(message);
       },
       open,
-    });
-  }
+    },
+  );
   wireZip(document, open);
   watch();
   void list();

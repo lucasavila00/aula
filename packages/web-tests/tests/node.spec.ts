@@ -63,10 +63,15 @@ const holdHeavy = (): { locked: Promise<void>; release: () => Promise<void> } =>
   };
 };
 
-test("lists the workspace's projects", async () => {
+test("lists the workspace's projects, then the open action and the settings", async () => {
   for (const example of EXAMPLES) {
-    await expect(page.locator("nav ul button", { hasText: example.title }).first()).toBeVisible();
+    await expect(page.getByRole("list", { name: "Videos" }).getByRole("button", { name: example.title })).toHaveCount(
+      1,
+    );
   }
+  const own = page.getByRole("region", { name: "Your own video" });
+  await expect(own.getByRole("button", { name: "Open a .zip file" })).toBeVisible();
+  await expect(own.getByRole("button", { name: "Open a folder" })).toHaveCount(0);
 });
 
 test("the narration API speaks a text with word times, for any origin", async ({ request }) => {

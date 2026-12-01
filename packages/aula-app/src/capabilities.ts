@@ -41,12 +41,31 @@ interface FilesControls {
   open(bytes: Uint8Array): Promise<void>;
 }
 
+/** Videos that the module ships as project zips (the Pages build's real videos). The app lists
+ * them with the projects of its files, each video one time. */
+interface Shelf {
+  videos(): Promise<Video[]>;
+  /** The project zip of video `slug`. */
+  zip(slug: string): Promise<Uint8Array>;
+}
+
+/** The parts of the sidebar where a files module puts its controls. */
+interface FilesSlots {
+  /** Above the list of videos: a question about a link. */
+  notice: HTMLElement;
+  /** In "Your own video", before "Open a .zip file": a folder picker. */
+  own: HTMLElement;
+  /** The short line under the open actions. */
+  note: HTMLElement;
+}
+
 /** The module of an entry that provides `files`, with the view it needs, if any. */
 export interface FilesModule {
   /** The workspace's files; null while there is none (no folder opened yet). */
   files(): FilesLike | null;
-  /** Puts the module's controls (a folder picker, the videos) into `nav`. */
-  mount?(nav: HTMLElement, controls: FilesControls): void;
+  shelf?: Shelf;
+  /** Puts the module's controls into the sidebar. */
+  mount?(slots: FilesSlots, controls: FilesControls): void;
 }
 
 /** One built chapter, or its first cues: its narration (a 16-bit mono PCM WAV file) and its

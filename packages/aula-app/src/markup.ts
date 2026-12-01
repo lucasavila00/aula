@@ -1,19 +1,26 @@
-// The page's markup, the same in both builds: the list of videos (with the files module's
-// controls in `.workspace`, and the button that opens a project zip), the player, the chapters,
-// the status line and the settings.
+// The page's markup, the same in both builds. The sidebar has three parts: the videos (each one
+// time; a files module's question about a link goes above them), "Your own video" (the files
+// module's folder picker, the button that opens a project zip, and one short line), and the
+// settings. Then the player, the chapters, the status line and the settings dialog.
 
 export const MARKUP = `
     <nav>
-      <h1>Aula videos</h1>
-      <button class="open-settings text-[#0b57d0]">Settings</button>
-      <div class="workspace px-2"></div>
-      <div class="zip px-2">
-        <button class="open-zip text-[#0b57d0]">Open a .zip file</button>
-        <input type="file" accept=".zip,application/zip" hidden />
-        <p class="mx-1 my-1 text-sm text-[#6e6e73]">Or drop a .zip file made by <code>aula bundle</code> on this page.</p>
-      </div>
+      <div class="notice px-2"></div>
+      <h1 id="videos-heading">Videos</h1>
       <p class="muted" hidden>No videos yet.</p>
-      <ul></ul>
+      <ul aria-labelledby="videos-heading"></ul>
+      <section class="own" aria-labelledby="own-heading">
+        <h1 id="own-heading">Your own video</h1>
+        <div class="workspace px-2"></div>
+        <div class="zip px-2">
+          <button class="open-zip text-[#0b57d0]">Open a .zip file</button>
+          <input type="file" accept=".zip,application/zip" hidden />
+        </div>
+        <p class="note mx-5 mt-1 mb-3 text-sm text-[#6e6e73]">Make a .zip with <code>aula bundle</code>, or drop it on this page.</p>
+      </section>
+      <div class="settings-bar px-2 py-2">
+        <button class="open-settings">Settings</button>
+      </div>
     </nav>
     <main data-build="idle" data-playback="idle">
       <div class="player">
