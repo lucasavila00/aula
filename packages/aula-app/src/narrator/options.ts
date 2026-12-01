@@ -31,8 +31,9 @@ export interface NarratorOption<Env = NarratorEnv> {
   /** Null when this browser and this build can run it; else what it needs, after its label
    * ("needs WebGPU (Chrome or Edge)"). */
   available(env: Env): Promise<string | null>;
-  /** The narrator. The page makes it when the person chooses it the first time, and keeps it.
-   * It loads its model on its first speech. */
+  /** The narrator. The page makes it when it opens (the chosen narrator) or when the person
+   * chooses it the first time, and keeps it. A narrator in the browser starts to load its model
+   * when it is made. */
   make(env: Env): Narrator;
 }
 

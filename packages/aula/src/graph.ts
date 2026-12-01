@@ -17,7 +17,7 @@ import {
   wrong,
 } from "./engine.ts";
 import { Dot, Line } from "./geometry.ts";
-import { engine } from "./generated/aula.js";
+import { engine } from "./load.ts";
 
 /** A vertex name. */
 export type Vertex = string | number;

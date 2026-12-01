@@ -23,7 +23,7 @@ import {
   wrong,
 } from "./engine.ts";
 import { type ParsableManimColor, colorGradient, colorToRgba, rgbaToColor } from "./colors.ts";
-import { engine } from "./generated/aula.js";
+import { engine } from "./load.ts";
 import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";
 
 /** A point: `[x, y]`. `m.Point(location)` is also Manim's one-point cloud. */

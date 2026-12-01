@@ -4,9 +4,10 @@
 // @beff/aula-narration times every phoneme and word. Without
 // WebGPU it fails with the reason.
 //
-// It starts when the page asks for the first speech, and posts each step (@beff/aula-narration's
-// steps.ts) as a status: the download (the bytes that Transformers.js reports), the start (the
-// model on the GPU, then eSpeak NG), then "" when it is ready.
+// It starts when the page makes the narrator (choice.ts): when the page opens, or at the choice.
+// It posts each step (@beff/aula-narration's steps.ts) as a status: the download (the bytes
+// that Transformers.js reports), the start (the model on the GPU, then eSpeak NG), then "" when
+// it is ready.
 
 import { StyleTextToSpeech2Model, Tensor } from "@huggingface/transformers";
 import { phonemize as espeak } from "phonemizer";

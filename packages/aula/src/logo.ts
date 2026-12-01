@@ -22,7 +22,7 @@ import {
 } from "./engine.ts";
 import { AnimationGroup, FadeIn, Succession, UpdateFromAlphaFunc } from "./animations.ts";
 import { svgPathPoints } from "./curves.ts";
-import { engine } from "./generated/aula.js";
+import { engine } from "./load.ts";
 import { Circle, Square, Triangle } from "./geometry.ts";
 
 /** Manim's `MANIM_SVG_PATHS`: the letters M, a, n, i and m. */
