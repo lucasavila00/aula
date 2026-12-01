@@ -26,9 +26,8 @@ const spoken: string[] = [];
 /** A text that the fake narrator holds until the test releases it: a slow narrator. */
 let held: { text: string; released: Promise<void>; release: () => void } | null = null;
 const hold = (text: string): void => {
-  let release = (): void => undefined;
-  const released = new Promise<void>((resolve) => (release = resolve));
-  held = { text, released, release };
+  const { promise, resolve } = Promise.withResolvers<void>();
+  held = { text, released: promise, release: resolve };
 };
 
 /** The examples of the build (packages/aula-web-pages/src/examples.ts), by title. */
