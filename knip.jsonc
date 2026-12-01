@@ -7,8 +7,8 @@
   ],
   "workspaces": {
     ".": {
-      // The "aula.theme" field of package.json names it; the CLI resolves it at run time.
-      "ignoreDependencies": ["example-kit"]
+      // scripts/test.ts runs the sources check by its path.
+      "entry": ["scripts/check-sources.ts"]
     },
     "packages/aula": {
       // The generated engine component imports it for the WIT interface `aula:engine/host`.

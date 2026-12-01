@@ -23,7 +23,7 @@ const REPRODUCIBILITY = "packages/aula-cli/src/reproducibility.test.ts";
 const suites: { name: string; command: string; args: string[]; cwd: string; heavy?: boolean }[] = [
   { name: "Rust", command: "cargo", args: ["test", "--workspace", "--locked"], cwd: root },
   { name: "Vitest", command: "pnpm", args: ["exec", "vitest", "run", "--exclude", REPRODUCIBILITY], cwd: root },
-  { name: "Sources", command: "node", args: ["projects/check-sources.ts"], cwd: root },
+  { name: "Sources", command: "node", args: ["scripts/check-sources.ts"], cwd: root },
   {
     name: "Vitest (narration reproducibility)",
     command: "pnpm",

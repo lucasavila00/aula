@@ -1,8 +1,8 @@
 // `pnpm bench [<project>]`: one measurement of each, on one project (default: the largest example
 // in projects/):
 // - `aula check`;
-// - the Lottie build of the watch path (`aula web`): the app's workspace load (esbuild bundles of
-//   the kit and the entry module), the script, and `renderChapter` for every chapter, in this
+// - the Lottie build of the watch path (`aula web`): the app's workspace load (the esbuild bundle of
+//   the project modules), the script, and `renderChapter` for every chapter, in this
 //   process, with a CPU profile. The chapters are narrated first, as the app narrates them,
 //   outside the timing;
 // - `aula preview` of one chapter and of one line (`<chapter>:<line>`): the steps of the command
@@ -56,19 +56,25 @@ async function heavy<T>(f: () => Promise<T>): Promise<T> {
   }
 }
 
-/** The example project with the most chapter code: a folder that projects/index.ts imports. Its
+/** The names of the folders in `folder`, a path from the root. */
+async function folders(folder: string): Promise<string[]> {
+  const entries = await fs.readdir(path.join(root, folder), { withFileTypes: true });
+  return entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+}
+
+/** The example project with the most chapter code: a folder of projects/ with index.ts. Its
  * folder name is its slug. */
 async function largestProject(): Promise<string> {
-  const index = await fs.readFile(path.join(root, "projects/index.ts"), "utf8");
   const sizes: [string, number][] = [];
-  for (const [, name = ""] of index.matchAll(/from "\.\/([^/"]+)\/index\.ts"/g)) {
+  for (const name of await folders("projects")) {
     const folder = path.join(root, "projects", name);
+    if (!existsSync(path.join(folder, "index.ts"))) continue;
     const files = await fs.readdir(folder, { recursive: true });
     const stats = await Promise.all(files.filter((f) => f.endsWith(".ts")).map((f) => fs.stat(path.join(folder, f))));
     sizes.push([name, stats.reduce((sum, s) => sum + s.size, 0)]);
   }
   const [largest] = sizes.toSorted((a, b) => b[1] - a[1]);
-  if (largest === undefined) throw new Error("projects/index.ts imports no project");
+  if (largest === undefined) throw new Error("projects/ has no project");
   return largest[0];
 }
 
@@ -184,7 +190,7 @@ async function lottieBuild(
   const files = {
     read: async (file: string) =>
       existsSync(path.join(root, file)) ? fs.readFile(path.join(root, file), "utf8") : null,
-    list: async () => [],
+    list: async (folder: string) => (existsSync(path.join(root, folder)) ? folders(folder) : []),
     watch: () => undefined,
   };
   const loader = {
@@ -196,10 +202,15 @@ async function lottieBuild(
       return { url, exports: (await import(url)) as unknown };
     },
   };
-  const engine = pathToFileURL(path.join(root, "packages/aula/src/index.ts")).href;
+  const source = (file: string): string => pathToFileURL(path.join(root, file)).href;
+  // The packages that the page provides, from their sources.
+  const player = {
+    "@beff/aula": source("packages/aula/src/index.ts"),
+    "@beff/aula-method": source("packages/aula-method/src/index.ts"),
+  };
   log.out("\n== Lottie build of the watch path");
   let start = performance.now();
-  const loaded = await loadProjects(files, loader, esbuild, engine);
+  const loaded = await loadProjects(files, loader, esbuild, player);
   if (loaded._tag === "Left") throw new Error(loaded.left);
   const load = since(start);
   const project = loaded.right.find((p) => p.slug === slug);

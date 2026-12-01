@@ -3,6 +3,5 @@
   // Chapters index their own literal arrays (`const [a, b] = sheet.blocks`): the flag would only add `!`.
   "compilerOptions": { "noUncheckedIndexedAccess": false },
   "include": ["**/*.ts"],
-  // The kit is its own package, with its own tsconfig.
-  "exclude": ["node_modules", "kit"]
+  "exclude": ["node_modules"]
 }

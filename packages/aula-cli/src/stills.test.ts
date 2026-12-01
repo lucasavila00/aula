@@ -38,7 +38,7 @@ test("the still of a move is just before the next move", () => {
       show`the floor dims`,
     ],
   });
-  const { value: text } = readChapter(defineProject({ title: "Floors", chapters: [chapter] }), 1, { theme });
+  const { value: text } = readChapter(defineProject({ title: "Floors", theme, chapters: [chapter] }), 1);
   if (text === undefined) throw new Error("the chapter did not read");
   const narration = parseNarration(estimateNarration("Floors", [text]));
   const stills = stillTimes(narration, [text]);

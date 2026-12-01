@@ -41,12 +41,14 @@ function files(folder: string, keep: (path: string) => boolean, as = folder): { 
   });
 }
 
-/** The workspace the page opens: the root package.json and workspace file, the example
- * projects, the kit, and the framework package that the kit imports, in `node_modules`. */
+/** The workspace the page opens: the root package.json and workspace file (they name the kit's
+ * package), the example projects, the kit, and the framework package that the kit imports, in
+ * `node_modules`. */
 const WORKSPACE = [
   { path: "package.json", text: readFileSync(join(ROOT, "package.json"), "utf8") },
   { path: "pnpm-workspace.yaml", text: readFileSync(join(ROOT, "pnpm-workspace.yaml"), "utf8") },
   ...files("projects", (p) => !p.endsWith(".test.ts") && /\.(ts|js|json)$/.test(p)),
+  ...files("kit", (p) => !p.endsWith(".test.ts") && /\.(ts|js|json)$/.test(p)),
   ...files(
     "packages/aula-method",
     (p) => p.endsWith("/package.json") || (/\/src\/[^/]+\.ts$/.test(p) && !p.endsWith(".test.ts")),

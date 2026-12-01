@@ -1,6 +1,6 @@
 # Getting started
 
-This page is for the agent that makes a video. The person asks for the video and watches it in `aula web`. The agent sets up the workspace, writes the chapters, checks them and gives the person the `aula web` address.
+This page is for the agent that makes a video. The person asks for the video and watches it in `aula web`. The agent makes the workspace, writes the chapters, checks them and gives the person the `aula web` address.
 
 ## Install the packages
 
@@ -26,48 +26,44 @@ aula runs these tools. It does not install them:
 - ffmpeg on the `PATH` (`brew install ffmpeg`, `apt-get install ffmpeg`).
 - On Apple Silicon, [uv](https://docs.astral.sh/uv/) and Python 3.11 or later, for the narration on the GPU. Refer to [Narration](./narration.md#requirements).
 
-## Configure the workspace
+## Make the workspace
 
-The `aula` field of `package.json` makes its folder a workspace. It names the entry module that lists the projects, and the module that exports the `theme`. The CLI finds the nearest `package.json` with this field, from the working directory upward. This repository's root is an example:
+A workspace is a folder that has a `projects` folder. A project is one folder in it, `projects/<name>/`, with `index.ts`. No file lists the projects, and `package.json` has no aula configuration. The CLI finds the nearest folder that has `projects`, from the working directory upward. This repository's root is an example:
 
-```json
-"aula": {
-  "entry": "projects/index.ts",
-  "theme": "example-kit"
-}
-```
-
-| Field    | Description                                                                                         |
-| -------- | --------------------------------------------------------------------------------------------------- |
-| `entry`  | The entry module. Its default export is the list of the projects, in order. `aula` imports only this module, and with it everything that it imports. |
-| `theme`  | A module specifier, resolved from the workspace root. Its `theme` export styles the title card, the chapter cards and the docked heading. Refer to [Kits](./kits.md#themes). |
-
-An entry module that lists the two projects of this page:
-
-```ts
-// An entry module: its default export lists the projects, in order.
-import firstVideo from "../../projects/first-video/index.ts";
-import firstVideoDraft from "../../projects/first-video-draft/index.ts";
-
-export default [firstVideo, firstVideoDraft];
+```text
+package.json                    the dependencies: aula and the kit
+projects/
+  first-video/
+    index.ts                    the project module: defineProject
+    double-the-side.ts          one chapter module
+  first-video-draft/
+    index.ts
+    double-the-side.ts
+kit/                            the kit, a package (example-kit)
 ```
 
 Run each command from the workspace as `pnpm aula <command>`. aula keeps no narration on disk. A command that makes a result, such as a video, takes the path of the result. Refer to [CLI](./cli.md#files).
 
 ## Make a first project
 
-A project is one module whose default export comes from `defineProject`. It makes one video. It has a title, a storyboard header and the chapters in order. Each chapter is one module, with any file name. Commands name a project by the slug of its title (`first-video-draft`).
+A project is one folder that makes one video. Its `index.ts` has a default export that comes from `defineProject`: a title, a theme, a storyboard header and the chapters in order. The folder also has the chapter modules (one module for each chapter, with any file name) and the other files of the project, such as its notes and pictures. Commands name a project by the slug of its title (`first-video-draft`).
 
 ```ts
 import { defineProject } from "@beff/aula";
+import { theme } from "example-kit";
 import doubleTheSide from "./double-the-side.ts";
 
 export default defineProject({
   title: "First Video (draft)",
+  theme,
   storyboard: `The script and the storyboard notes of the first example, with no animation code.`,
   chapters: [doubleTheSide],
 });
 ```
+
+The `theme` styles the title card, the chapter cards and the docked heading. A project imports it from its kit. Refer to [Kits](./kits.md#themes).
+
+A project imports only the files of its own folder and packages (aula, its kit, other npm packages). Then the folder is complete: `aula bundle` zips it with its packages, and the web app plays the zip. Put the parts that two projects use in a kit.
 
 Write the script and the storyboard notes first, with no animation code. Each ``show`note` `` with no function is an open move: it has no animation yet:
 

@@ -25,8 +25,8 @@ pnpm install
 | `packages/aula-web-pages` | The web app's GitHub Pages build (private): its entry file, its files module (the examples as project zips, a zip from a link, and a folder that you open). `pnpm --filter aula-web-pages build` builds it into `dist/`. |
 | `packages/aula-method` | `@beff/aula-method` (published): the framework over the core. SKILL.md, RULES.md, REVIEW.md and the checks of `paragraph`. No core package imports it: a lint rule in `.oxlintrc.json` fails on such an import. |
 | `packages/web-tests` | The Playwright tests of the web player (private). |
-| `projects` | The example videos (private), one folder for each project, and `index.ts`, which lists them. `skills/example-video/SKILL.md` is the example of a project skill. Refer to [Examples](./examples.md). |
-| `projects/kit` | An example userspace kit (private), with only the generic parts of the examples. |
+| `projects` | The example videos (private): each folder with `index.ts` is one project. The repository root is the workspace. `skills/example-video/SKILL.md` is the example of a project skill. Refer to [Examples](./examples.md). |
+| `kit` | An example userspace kit (private), with only the generic parts of the examples. |
 | `crates/` | The Rust engine (`aula-core`, `aula-engine`, `aula-diagnostic`, `aula-highlight`, `aula-lottie`, `aula-project`), the engine component (`aula-wasm`, with its WIT package `aula:engine`), and the renderer component (`aula-render`, with its WIT package `aula:render`). `.cargo/config.toml` turns on WebAssembly SIMD for both components. `aula-highlight` highlights the code of `m.Code` with syntect and its pure-Rust regex engine, and the syntaxes and themes of bat from the `two-face` crate. |
 
 ## The pipeline
@@ -124,7 +124,7 @@ A build in the page:
 aula does not define which TypeScript syntax a chapter can use. The CLI runs chapter modules with the user's Node, and the page bundles them with esbuild. Each accepts what its tool accepts, and that is intended. A user who needs other syntax, for example `enum`, runs Node with a loader of their choice. Do not report the difference as a defect.
 
 
-1. The page bundles the workspace's entry module and the kit with esbuild-wasm (`packages/aula-cli/src/bundle.ts`, which `aula bundle` also runs to find the files of a project zip), and runs them on the engine's WebAssembly component. The page provides `@beff/aula` and `@beff/aula-method` as entry chunks of its build (`assets/aula.js` and `assets/aula-method.js`): the bundles import them by URL, so they share the page's engine. A folder, a zip and an example are each a tree of files (`FilesLike`): the folder, or a zip in memory (`packages/aula-app/src/zip.ts`).
+1. The page finds the project modules by folder (`index.ts` of a project folder, or each `projects/<name>/index.ts` of a workspace) and bundles them, with their kits, with esbuild-wasm (`packages/aula-cli/src/bundle.ts`, which `aula bundle` also runs to find the packages of a project zip). It runs the bundle on the engine's WebAssembly component. The page provides `@beff/aula` and `@beff/aula-method` as entry chunks of its build (`assets/aula.js` and `assets/aula-method.js`): the bundle imports them by URL, so it shares the page's engine. A folder, a zip and an example are each a tree of files (`FilesLike`): the folder, or a zip in memory (`packages/aula-app/src/zip.ts`).
 2. The narrator speaks the video one chapter at a time, from the engine's narration script. The page keeps each narrated chapter in OPFS, keyed by its text.
 3. When the narration of a chapter exists, the page builds its Lottie file. The player plays the whole video as one timeline, with the narration audio as the clock.
 
@@ -159,7 +159,7 @@ Each process has one top-level handler: the CLI entry, the render child, the `au
 ```bash
 pnpm test                  # cargo test, Vitest, the sources check, then the narration's reproducibility test, with one summary
 pnpm check                 # format, typecheck, lint, DIY, knip, then pnpm test
-pnpm check:sources         # each path in a paragraph's sources is a file (projects/check-sources.ts)
+pnpm check:sources         # each path in a paragraph's sources is a file (scripts/check-sources.ts)
 pnpm knip                  # unused files, exports, types and dependencies of the TypeScript packages
 cargo shear                # unused dependencies of the Rust crates
 pnpm aula check

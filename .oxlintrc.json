@@ -223,7 +223,6 @@
       "files": [
         "packages/aula-cli/src/cli.ts",
         "packages/aula-cli/src/render-child.ts",
-        "projects/check-sources.ts",
         "packages/aula-cli/src/reproducibility.test.ts",
         "packages/aula/scripts/engine-build.ts",
         "packages/web-tests/playwright.config.ts",

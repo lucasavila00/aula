@@ -15,7 +15,7 @@ function findings(...moves: OpenMove[]): string[] {
       ...moves,
     ],
   });
-  const read = readChapter(defineProject({ title: "A run", chapters: [chapter] }), 1, { theme });
+  const read = readChapter(defineProject({ title: "A run", theme, chapters: [chapter] }), 1);
   return read.diagnostics.map((d) => d.message);
 }
 

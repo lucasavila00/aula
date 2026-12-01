@@ -20,16 +20,16 @@ const theme: Theme = {
 /** Diagnostics name this file by its base name. */
 const host = { name: (file: string) => path.basename(file) };
 
-/** Reads a one-chapter project with these rows. */
-const read = (rows: () => Row[]) =>
-  readChapter(
-    defineProject({ title: "Rows", chapters: [defineChapter({ heading: "Rows", metaphor: "a sheet", rows })] }),
-    1,
-    {
-      theme,
-      host,
-    },
-  );
+/** Reads a one-chapter project with these rows. The snapshots below have the line numbers of
+ * this file. */
+const read = (rows: () => Row[]) => {
+  const chapter = defineChapter({ heading: "Rows", metaphor: "a sheet", rows });
+  const project = defineProject({ title: "Rows", theme, chapters: [chapter] });
+  const options = { host };
+  // The chapter reads here.
+  const result = readChapter(project, 1, options);
+  return result;
+};
 
 /** The first diagnostic of reading these rows, as `file:line: message`. */
 const failure = (rows: () => Row[]): string => {

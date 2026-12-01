@@ -2,6 +2,8 @@
 
 The `aula` command is in `@beff/aula-cli`. Run it in a workspace as `pnpm aula <command>`. `pnpm aula help` prints the usage.
 
+A workspace is a folder that has a `projects` folder. A project is a folder `projects/<name>/` with `index.ts`. The CLI finds the nearest workspace from the working directory upward. Refer to [Getting started](./getting-started.md#make-the-workspace).
+
 ## Arguments
 
 - `<project>` is the slug of a project's title, such as `first-video`.
@@ -19,7 +21,7 @@ Each command reads the project's modules. A result goes to the path that the com
 | [`preview <project> <folder> [<chapter>[:<line>] ...]`](#preview) | Pictures for review at 5 fps: videos, stills and contact sheets. |
 | [`render <project> <file.mp4>`](#render) | The final video at 15 fps, narrated in the same run. |
 | [`web [--port N]`](./web.md) | The web app: watch any video in a browser, built while it plays. Also the narration API. |
-| [`bundle <project> <file.zip>`](#bundle) | The project zip: the source files that the project uses, its kit and its assets. Share or host it. |
+| [`bundle <project> <file.zip>`](#bundle) | The project zip: the project folder, and the packages that it imports. Share or host it. |
 | [`script <project>`](#script-and-timeline) | Prints the narration text, with lines. |
 | [`timeline <project> [<chapter> ...]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note. |
 
@@ -86,12 +88,14 @@ It prints the name of each step, the progress counts and the two paths.
 pnpm aula bundle first-video out/first-video.zip
 ```
 
-The zip has the files of a small workspace, at their paths from the workspace root:
+The zip is the project folder, with its packages:
 
-- Each source file that the project uses: its modules, and the modules of the kit and of the other packages that it imports. The command finds them with a bundle run, so the list is always complete. The files of a package are at `node_modules/<name>/`, also when the kit is a package of the workspace.
-- The `package.json` of each package that has files in the zip.
-- The other files of the project folder: the assets and the notes.
-- A root `package.json`. Its `aula` field names the project module as the entry, and the kit as the theme.
+- The files of the project folder, at the root of the zip: `index.ts`, the chapter modules, the notes and the pictures. Hidden files stay out.
+- `node_modules/<name>/` for each package that the project imports, such as its kit: the modules that the project uses, and the `package.json` of the package. The command finds them with a bundle run, so the list is always complete. A kit that is a package of the workspace is there too, as a package from npm.
+
+The zip has no root `package.json` and no other configuration.
+
+A project imports only the files of its own folder and packages. When a project imports a file that is outside its folder and in no package, `bundle` stops and names the file.
 
 `@beff/aula` and `@beff/aula-method` are not in the zip: the web app provides them. A zip uses the engine of the web app that opens it. When the API of `@beff/aula` changes, an old zip can stop working. Its source is in the zip, so you can fix it.
 

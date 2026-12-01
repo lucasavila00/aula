@@ -1,6 +1,6 @@
 # Kits
 
-A kit is a userspace package of components, a palette and a `theme`. aula ships no kit: each workspace writes its own. [`projects/kit`](../../projects/kit) is the reference. It has only what the example projects need.
+A kit is a userspace package of components, a palette and a `theme`. aula ships no kit: each workspace writes its own. [`kit`](../../kit) is the reference. It has only what the example projects need.
 
 A kit imports `m` from `@beff/aula`, as a chapter does. It exports one namespace object, as `example-kit` exports `kit`:
 
@@ -8,7 +8,7 @@ A kit imports `m` from `@beff/aula`, as a chapter does. It exports one namespace
 // The example kit: one namespace object, `kit`, like `m` of @beff/aula. A chapter writes
 // `import { kit } from "example-kit"` and `kit.BalanceSheet(...)`.
 export * as kit from "./kit.ts";
-// The theme module of the aula config (package.json "aula".theme) exports `theme`.
+// A project gives `theme` to defineProject({ theme }).
 export { theme } from "./palette.ts";
 ```
 
@@ -248,22 +248,31 @@ A chapter check cannot read files. `missingSources` of `@beff/aula-method` check
 projects/bank/the-court.ts:56: "notes/court.md": this path is not a file of the workspace: correct the path or add the file
 ```
 
-The workspace runs it from its `check` script with a short script. This repository runs [check-sources.ts](../../projects/check-sources.ts) from `pnpm test`:
+The workspace runs it from its `check` script with a short script. It imports each project module and gives the projects to `missingSources`. This repository runs [check-sources.ts](../../scripts/check-sources.ts) from `pnpm test`:
 
 ```ts
 const root = path.dirname(import.meta.dirname);
-const missing = missingSources(projects, { root, theme, exists: (file) => existsSync(path.join(root, file)) });
+const projects: ProjectDefinition[] = [];
+for (const name of readdirSync(path.join(root, "projects")).toSorted()) {
+  const file = path.join(root, "projects", name, "index.ts");
+  if (!existsSync(file)) continue;
+  const module: unknown = await import(pathToFileURL(file).href);
+  const project: unknown = typeof module === "object" && module !== null ? Reflect.get(module, "default") : undefined;
+  if (!isProjectDefinition(project)) throw new Error(`the default export of ${file} is not made by defineProject`);
+  projects.push(project);
+}
+const missing = missingSources(projects, { root, exists: (file) => existsSync(path.join(root, file)) });
 for (const message of missing) console.error(message);
 process.exitCode = missing.length > 0 ? 1 : 0;
 ```
 
 ## Themes
 
-The engine draws the chrome: the title card, the chapter cards and the docked heading. The `theme` gives their colours and text sizes. The `theme` field of the workspace's `aula` config names the module that exports it. Refer to [Getting started](./getting-started.md#configure-the-workspace).
+The engine draws the chrome: the title card, the chapter cards and the docked heading. The `theme` gives their colours and text sizes. A kit exports it, and each project gives it to `defineProject({ theme })`. Refer to [Getting started](./getting-started.md#make-a-first-project).
 
 ```ts
-/** The chrome the engine draws (title card, chapter card, docked heading). The root
- * package.json names this package as the "theme" of the aula config. */
+/** The chrome the engine draws (title card, chapter card, docked heading). A project gives it to
+ * `defineProject({ theme })`. */
 export const theme: m.Theme = {
   background: BG,
   heading: INK,
@@ -317,17 +326,16 @@ test("a sheet follows its recap panel", () => {
 });
 ```
 
-To test a full chapter, call `readChapter(project, number, { theme })` from `@beff/aula`, as the CLI does. It needs no narration and no files, and it calls no move. It gives `{ ok, diagnostics, value }`: `value` is the chapter's text. To draw the chapter, call `renderChapter(project, number, { theme, metaJson })` with a narration meta, for example `estimateNarration` of `@beff/aula/text`:
+To test a full chapter, call `readChapter(project, number)` from `@beff/aula`, as the CLI does. It needs no narration and no files, and it calls no move. It gives `{ ok, diagnostics, value }`: `value` is the chapter's text. To draw the chapter, call `renderChapter(project, number, { metaJson })` with a narration meta, for example `estimateNarration` of `@beff/aula/text`:
 
 ```ts
 import { expect, test } from "vitest";
 import { readChapter } from "@beff/aula";
-import { theme } from "example-kit";
 
 import project from "../../projects/two-columns/index.ts";
 
 test("the chapter reads with its heading and its moves", () => {
-  const { value: text, diagnostics } = readChapter(project, 1, { theme });
+  const { value: text, diagnostics } = readChapter(project, 1);
   const moves = text?.paragraphs.map((p) => p.moves.map((move) => `${move.done ? "show" : "open"}: ${move.note}`));
   expect({ heading: text?.heading, moves, diagnostics }).toMatchInlineSnapshot(`
     {

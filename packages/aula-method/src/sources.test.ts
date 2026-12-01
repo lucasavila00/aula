@@ -30,8 +30,8 @@ function check(sources: string[]): string[] {
       }),
     ],
   });
-  const project = defineProject({ title: "A project", chapters: [chapter] });
-  return missingSources([project], { root: import.meta.dirname, theme, exists: (file) => files.has(file) });
+  const project = defineProject({ title: "A project", theme, chapters: [chapter] });
+  return missingSources([project], { root: import.meta.dirname, exists: (file) => files.has(file) });
 }
 
 test("a path that is not a file is an error at the paragraph's line", () => {

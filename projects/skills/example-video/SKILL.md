@@ -5,8 +5,8 @@ description: Make or change one example video of the aula repository with the au
 
 Read `packages/aula-method/SKILL.md` and do its steps. This file adds only the rules of this repository.
 
-- Projects: `projects/<slug>/`. List each project in `projects/index.ts`.
-- Kit: `projects/kit/`. It keeps only generic parts. Add a component to the kit only when two projects use it. A part that only one project uses stays in that project's folder.
+- Projects: `projects/<slug>/`, with the project module `index.ts`. aula finds each folder: do not list a project in another file.
+- Kit: `kit/` (the package `example-kit`). A project module gives its `theme` to `defineProject`. It keeps only generic parts. Add a component to the kit only when two projects use it. A part that only one project uses stays in that project's folder.
 - Rules: the aula method's RULES.md, and the project's own `GUIDE.md` when the project has one (`projects/bank-funding-and-solvency/GUIDE.md`). A project with no guide gives its colours in its storyboard header.
 - Bank project: its chapters use its own `paragraph` (`projects/bank-funding-and-solvency/paragraph.ts`, the accounting check) in place of the method's `paragraph`.
 - Commands: `pnpm aula <command>`, from the repository root.
