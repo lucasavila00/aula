@@ -200,7 +200,8 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
   );
   expect(diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
     [
-      "warning line 1: "notes/squares.md": this path is not a file: correct the path or add the file",
+      "warning line 159: "notes/squares.md": this path is not a file: correct the path or add the file",
+      "warning line 159: the video must end with a recap paragraph (sources: ["recap"])",
     ]
   `);
 });
