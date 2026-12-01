@@ -12,6 +12,13 @@ aula has three packages:
 
 ```bash
 pnpm add @beff/aula @beff/aula-cli @beff/aula-method
+pnpm add -D typescript @types/node
+```
+
+TypeScript checks the names of `m` in the chapters. Put a `tsconfig.json` in the workspace:
+
+```json
+{ "compilerOptions": { "module": "nodenext", "target": "es2024", "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "types": ["node"] } }
 ```
 
 To make a video, follow the steps of [SKILL.md](../../packages/aula-method/SKILL.md). This page gives the setup and the first commands.
@@ -113,9 +120,10 @@ pnpm aula web
 
 ## Animate the moves
 
-Give each `show` its move: ``show`note`((s) => { … })``. Do not change the texts. Objects for the whole chapter go before `return [` in `rows`. The finished chapter of this example is in the [README](../../README.md#a-chapter). Check one chapter, then look at its pictures:
+Give each `show` its move: ``show`note`((s) => { … })``. Do not change the texts. Objects for the whole chapter go before `return [` in `rows`. The finished chapter of this example is in the [README](../../README.md#a-chapter). Check the types and one chapter, then look at its pictures. `tsc` finds a name that `m` does not have; `check` gives only `… is not a function`.
 
 ```bash
+pnpm exec tsc --noEmit
 pnpm aula check first-video 01-double-the-side
 pnpm aula preview first-video /tmp/preview 01-double-the-side
 ```

@@ -143,7 +143,7 @@ Every animation takes `rateFunc`, `lagRatio`, `remover` and `runTime`. `lagRatio
 
 ### Rate functions
 
-A rate function is a function `(t: number) => number`, as in Manim CE: it changes the linear progress `t` (0 to 1) into the eased progress. Give a built-in one, such as `m.smooth` or `m.easeOutBounce`, or your own function, to `rateFunc` or `setRateFunc`. The built-in ones are Manim's `rate_functions`, in camelCase: `linear`, `smooth`, `rushInto`, `rushFrom`, `slowInto`, `doubleSmooth`, `thereAndBack`, `thereAndBackWithPause`, and the `ease*` family (`easeInSine` … `easeInOutBounce`: `In`, `Out` and `InOut` of `Sine`, `Quad`, `Cubic`, `Quart`, `Quint`, `Expo`, `Circ`, `Back`, `Elastic` and `Bounce`). A function that throws, or that returns a value that is not a finite number, is an error at the line of the play.
+A rate function is a function `(t: number) => number`, as in Manim CE: it changes the linear progress `t` (0 to 1) into the eased progress. Give a built-in one, such as `m.smooth` or `m.easeOutBounce`, or your own function, to `rateFunc` or `setRateFunc`. The built-in ones are Manim's `rate_functions`, in camelCase: `linear`, `smooth`, `rushInto`, `rushFrom`, `slowInto`, `doubleSmooth`, `thereAndBack`, `thereAndBackWithPause`, `smoothstep`, `smootherstep`, `smoothererstep`, `runningStart`, `wiggle`, `lingering`, `exponentialDecay`, and the `ease*` family (`easeInSine` … `easeInOutBounce`: `In`, `Out` and `InOut` of `Sine`, `Quad`, `Cubic`, `Quart`, `Quint`, `Expo`, `Circ`, `Back`, `Elastic` and `Bounce`). Manim's extra arguments come after `t`, with Manim's defaults: `m.smooth(t, inflection)` (10), also for `rushInto`, `rushFrom` and `thereAndBack`, `m.thereAndBackWithPause(t, pauseRatio)` (1/3), `m.runningStart(t, pullFactor)` (-0.5), `m.wiggle(t, wiggles)` (2) and `m.exponentialDecay(t, halfLife)` (0.1). An animation calls a rate function with `t` only: for another value, give a function, such as `(t) => m.smooth(t, 4)`. `m.notQuiteThere(func, proportion)` and `m.squishRateFunc(func, a, b)` make a rate function from another. A function that throws, or that returns a value that is not a finite number, is an error at the line of the play.
 
 ```ts
 const drop = ball.animate({ rateFunc: m.easeOutBounce }).shift(m.mul(m.DOWN, 3));
@@ -160,7 +160,7 @@ const cascade = m.LaggedStart(...bars.map((b) => m.GrowFromEdge(b, m.DOWN)), { l
 
 ## Emphasis
 
-The options and defaults are Manim CE's. The default colour is `m.YELLOW`, which is Manim's `PURE_YELLOW`.
+The options and defaults are Manim CE's. The default colour is `m.PURE_YELLOW` (`#FFFF00`), as in Manim.
 
 | Call | Options |
 | --- | --- |
@@ -244,10 +244,14 @@ const dim = listing.codeLines.submobjects.filter((line) => line !== body).map((l
 | Animations | `AnimationGroup`, `Circumscribe`, `Create`, `DrawBorderThenFill`, `FadeIn`, `FadeOut`, `FadeTransform`, `Flash`, `GrowArrow`, `GrowFromCenter`, `GrowFromEdge`, `GrowFromPoint`, `Indicate`, `LaggedStart`, `MoveAlongPath`, `MoveToTarget`, `ReplacementTransform`, `Restore`, `Rotate`, `Succession`, `Transform`, `TransformFromCopy`, `TransformMatchingShapes`, `TransformMatchingTex`, `Uncreate`, `Unwrite`, `UpdateFromAlphaFunc`, `Wait`, `Wiggle`, `Write` |
 | Classes | `Mobject`, `Animation`, `ValueTracker` |
 | Directions | `ORIGIN`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `UL`, `UR`, `DL`, `DR` |
-| Constants | `FRAME_WIDTH`, `FRAME_HEIGHT`, `PI`, `TAU`, `DEGREES`, `SMALL_BUFF`, `MED_SMALL_BUFF`, `MED_LARGE_BUFF`, `LARGE_BUFF`, `BOLD`, `NORMAL` |
-| Colours | `WHITE`, `BLACK`, `YELLOW` |
-| Rate functions | `linear`, `smooth`, `rushInto`, `rushFrom`, `slowInto`, `doubleSmooth`, `thereAndBack`, `thereAndBackWithPause`, and `easeInSine` … `easeInOutBounce` (30 functions). Any `(t: number) => number` is a rate function too. |
+| Constants | `FRAME_WIDTH`, `FRAME_HEIGHT`, `PI`, `TAU`, `DEGREES`, `SMALL_BUFF`, `MED_SMALL_BUFF`, `MED_LARGE_BUFF`, `LARGE_BUFF`, `X_AXIS`, `Y_AXIS`, `START_X`, `START_Y`, the `DEFAULT_*` constants of Manim (`DEFAULT_STROKE_WIDTH`, `DEFAULT_FONT_SIZE`, `DEFAULT_DOT_RADIUS`, …), `SCALE_FACTOR_PER_FONT_POINT`, `LineJointType`, `CapStyleType`, and the weights and slants `NORMAL`, `BOLD`, `ITALIC`, `OBLIQUE`, `THIN`, `ULTRALIGHT`, `LIGHT`, `SEMILIGHT`, `BOOK`, `MEDIUM`, `SEMIBOLD`, `ULTRABOLD`, `HEAVY`, `ULTRAHEAVY` |
+| Colours | Manim's palette (`WHITE`, `BLACK`, `YELLOW`, `PURE_YELLOW`, `BLUE`, `BLUE_A` … `BLUE_E`, `GREY`, `LOGO_BLUE`, …), the colour modules `AS2700`, `BS381`, `DVIPSNAMES`, `SVGNAMES`, `X11` and `XKCD` (`m.XKCD.AVOCADO`), `ManimColor`, `HSV`, `RGBA`, `RandomColorGenerator`, `colorToRgb`, `colorToRgba`, `colorToIntRgb`, `colorToIntRgba`, `rgbToColor`, `rgbaToColor`, `rgbToHex`, `hexToRgb`, `invertColor`, `colorGradient`, `interpolateColor`, `averageColor`, `randomColor`, `randomBrightColor` |
+| Rate functions | `linear`, `smooth`, `rushInto`, `rushFrom`, `slowInto`, `doubleSmooth`, `thereAndBack`, `thereAndBackWithPause`, `smoothstep`, `smootherstep`, `smoothererstep`, `runningStart`, `notQuiteThere`, `wiggle`, `squishRateFunc`, `lingering`, `exponentialDecay`, and `easeInSine` … `easeInOutBounce` (30 functions). Any `(t: number) => number` is a rate function too. |
 | Vector helpers | `add`, `sub`, `mul`, `norm`, `lerp` |
+| Bézier helpers | `bezier`, `partialBezierPoints`, `splitBezier`, `subdivideBezier`, `bezierRemap`, `interpolate`, `integerInterpolate`, `mid`, `inverseInterpolate`, `matchInterpolate`, `getSmoothCubicBezierHandlePoints`, `isClosed`, `proportionsAlongBezierCurveForPoint`, `pointLiesOnBezier` |
+| Paths | `straightPath`, `pathAlongArc`, `clockwisePath`, `counterclockwisePath`: functions `(startPoints, endPoints, alpha) => points` |
+| Number helpers | `binarySearch`, `choose`, `clip`, `sigmoid` |
+| Space helpers | `rotateVector`, `rotationAboutZ`, `thickDiagonal`, `angleOfVector`, `angleBetweenVectors`, `normalize`, `compassDirections`, `regularVertices`, `complexToR3`, `R3ToComplex`, `complexFuncToR3Func`, `centerOfMass`, `midpoint`, `findIntersection`, `lineIntersection`, `getWindingNumber`, `shoelace`, `shoelaceDirection`, `cross2d`, `perpendicularBisector` |
 | Not in Manim | `Polyline`, `settle` |
 
 Each name has a doc comment, which your editor shows. A name that `m` does not have is an error: `tsc` and `oxlint` find it.
@@ -257,7 +261,9 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **Narration:** `defineChapter`, `paragraph`, `say` and `show` are new. `say` and `show` are tagged templates: ``say`text` ``, ``show`note`((s) => { … })``. There is no `construct` method: each move is a function of `s`, the scene (`m.Scene`), as `self` in Manim. The narration clock sets the time of each `s.play`. Refer to [Chapters](./chapters.md).
 - **`s.fadeAll({ keep })`** fades out everything except the docked heading and `keep`, in 0.5 seconds. It has no other option. Manim's `clear` removes it with no animation.
 - **Points** have two dimensions.
-- **Colours** are `"#RRGGBB"` strings. The engine has only `m.WHITE`, `m.BLACK` and `m.YELLOW`. `m.YELLOW` is Manim's `PURE_YELLOW` (`#FFFF00`), not Manim's `YELLOW`. The palette of your kit gives the other colours.
+- **Colours** are `"#RRGGBB"` strings: `m.BLUE` is `"#58C4DD"`, not a `ManimColor`. Every shape takes such a string. `m.ManimColor(value, alpha)` and `m.HSV` have Manim's methods (`darker`, `lighter`, `interpolate`, `toRgb`, …); `toHex()` gives the string for a shape. The colour functions (`interpolateColor`, `averageColor`, `colorGradient`, `invertColor`, `rgbToColor`, `rgbaToColor`, `randomColor`, `randomBrightColor`) give the string, not a `ManimColor`. A list `[r, g, b]` is from 0 to 1 when no number is above 1, else from 0 to 255: JavaScript has no separate integers, so `[1, 1, 1]` is white. `ManimColor.equals(other)` is Manim's `==`.
+- **Random colours** come from a seeded generator, not from Python's `random`. With no seed, the seed is 0, so each build of a video has the same colours.
+- **Space helpers** use points with two numbers. `m.rotationAboutZ` gives a 2 × 2 matrix. A complex number is `[re, im]` (`m.Complex`). `m.regularVertices(n, { radius, startAngle })` takes Manim's keyword arguments in one object.
 - **Numbers:** `DecimalNumber`, `Integer` and the numbers of `NumberLine` use the house font, not `MathTex`. The `unit` is plain text right after the number (`" kg"`, `"%"`), not LaTeX. There is no `mob_class`, `show_ellipsis`, `digit_buff_per_font_unit`, `unit_buff_per_font_unit` or `include_background_rectangle`.
 - **Graphs:** `NumberLine` and `Axes` have only linear scales. `plot` has no `discontinuities`, `use_vectorized` or `colorscale`. `NumberLine` has no `label_constructor` and no `add_numbers` or `add_labels` after it is made. `Axes` has no `NumberPlane` grid.
 - **The default shape style** is a white stroke of width 4 and no fill, for every shape. In Manim, `Circle` is red. Give `color` for another colour.
@@ -267,7 +273,7 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `becomePointsOf`, the `numDashes` option of `DashedLine` (the number of dashes, in place of `dashLength`), and the names in the "Not in Manim" row.
 - **Indexing:** `group[i]`, `group.length` and iteration use the submobjects only. In Manim CE, a mobject that has points of its own (an arrow, for example) is also item 0 of itself. Here `arrow[0]` is its tip.
 - **An animation plays one time.** Make a new animation for each `s.play`.
-- **Rate functions** take only `t`. Manim's extra arguments have their default values: `inflection` 10 for `smooth`, `rushInto`, `rushFrom` and `thereAndBack`, and `pause_ratio` 1/3 for `thereAndBackWithPause`. For another value, write your own function. The other Manim rate functions (`smoothstep`, `running_start`, `not_quite_there`, `wiggle`, `lingering`, `exponential_decay`, `squish_rate_func`) are not in `m`.
+- **Rate functions:** an animation calls a rate function with `t` only, as in Manim. `notQuiteThere` and `squishRateFunc` give a function of `t` only.
 - **`TransformMatchingShapes` and `TransformMatchingTex`** match parts one to one, in order. In Manim, all the parts with one key make one group that morphs into the group with that key in the target. The other parts fade in place. In Manim, they also move toward the parts that have no match. There is no `transform_mismatches`, `fade_transform_mismatches` or `key_map`.
 - **`Unwrite(mob, { reverse: false })`** removes the mobject at the end, as with `reverse: true`. In Manim, it stays on the scene with no points.
 
@@ -291,3 +297,8 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 | `manim._config`, `manim.utils.commands`, `manim.plugins`, `SCENE_NOT_FOUND_MESSAGE`, `CHOOSE_NUMBER_MESSAGE`, `INVALID_NUMBER_MESSAGE`, `NO_SCENE_MESSAGE`, `QUALITIES`, `DEFAULT_QUALITY`, `EPILOG`, `CONTEXT_SETTINGS`, `SHIFT_VALUE`, `CTRL_VALUE` | The Manim command, its settings and its plugins. aula has its own command, and one frame size and frame rate: use `m.FRAME_WIDTH` and `m.FRAME_HEIGHT`. |
 | `manim.utils.file_ops`, `manim.utils.config_ops`, `manim.utils.iterables` | Python helpers for files, dictionaries and lists. Use the JavaScript ones. |
 | `manim.utils.tex`, `manim.utils.tex_templates`, `manim.mobject.text.typst_mobject` | TeX templates and Typst. MathJax draws `MathTex` and `Tex`, with the packages that [Formulas](#formulas) lists. |
+| `quaternionMult`, `quaternionFromAngleAxis`, `angleAxisFromQuaternion`, `quaternionConjugate`, `rotationMatrix`, `rotationMatrixTranspose`, `rotationMatrixZxz`, `zToVector`, `getUnitNormal`, `cartesianToSpherical`, `sphericalToCartesian`, `getShadedRgb`, `rotateVector(axis)`, `pathAlongArc(axis)`, `perpendicularBisector(normVector)` | 3D: rotations about an axis, normals, spherical coordinates and 3D shading. For a 2D rotation matrix, use `m.rotationAboutZ`. |
+| `earclipTriangulation` | The triangles of a fill, for the OpenGL renderer. The renderer of aula fills paths. |
+| `ManimColorDType` | The NumPy type of a colour. aula has no NumPy. |
+| `ManimColor.gradient` | Manim CE raises `NotImplementedError`. Use `m.colorGradient`. |
+| `binarySearch(function)` | `function` is a JavaScript keyword. The first parameter of `m.binarySearch` is `f`. |

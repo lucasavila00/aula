@@ -59,6 +59,7 @@ export {
   UR,
   WHITE,
   YELLOW,
+  PURE_YELLOW,
   doubleSmooth,
   linear,
   rushFrom,
@@ -171,3 +172,27 @@ export {
   alwaysRedraw,
   Scene,
 } from "./engine.ts";
+export * from "./colors-palette.ts";
+export {
+  HSV,
+  ManimColor,
+  RGBA,
+  RandomColorGenerator,
+  averageColor,
+  colorGradient,
+  colorToIntRgb,
+  colorToIntRgba,
+  colorToRgb,
+  colorToRgba,
+  hexToRgb,
+  interpolateColor,
+  invertColor,
+  randomBrightColor,
+  randomColor,
+  rgbToColor,
+  rgbToHex,
+  rgbaToColor,
+} from "./colors.ts";
+export type { ParsableManimColor } from "./colors.ts";
+export * from "./rates.ts";
+export * from "./utils.ts";

@@ -33,6 +33,7 @@ Each command reads the project's modules. A result goes to the path that the com
 
 - With no project, it checks every project of the workspace.
 - With chapters, it runs the code of only those chapters. The text rules always run on the whole project.
+- A chapter that does not load is an error finding, with its load error. `check` still checks the other chapters, and the narration estimate counts that chapter as empty.
 - **The clock**: `check` estimates the word times from the text. The pacing rules are approximate, so a finding near a limit can change on the narration. A person sees real pacing problems when they watch.
 - **Open moves**: a ``show`note` `` with no move function runs as a hold. It is not a finding. `check` counts the open moves. With chapters, it counts only the open moves of those chapters.
 
@@ -50,6 +51,7 @@ Style rules belong to the kit. A kit reports them from a paragraph check or with
 
 `preview` runs `check` on its chapters and prints the findings. When there is no error, it draws the chapters at 5 fps on the estimated clock. It does not narrate. An open move is drawn as a hold.
 
+- A chapter that does not load stops only a preview that draws it.
 - With no chapter, it draws all the chapters of the project, and it also writes `<folder>/preview.mp4`: the whole video at 5 fps, with the subtitles and no sound.
 - `<chapter>:<line>` draws only the paragraph that holds line `<line>` of the chapter module. This is the cheapest picture of one move.
 - It deletes the old contents of each chapter folder that it writes.
@@ -63,7 +65,8 @@ For each chapter, it writes the folder `<folder>/<chapter>/`, or `<folder>/<chap
 | `moves.md` | Each move: its line, its second, its note and its still. |
 | `stills/L0131.png` | One still for each move, at its end state: the last frame before the next move starts, or before the end of the chapter. The name is the line of the move in the chapter module. |
 | `stills/sheet-00.jpg` | Contact sheets (3 × 3) of the stills. |
-| `motion/sheet-00.jpg` | Contact sheets (4 × 4) of one frame every 0.5 seconds. |
+| `motion/t012.5s.png` | One frame every 0.5 seconds. The name is the second of the chapter. Open one at full size when a sheet is too small to read. |
+| `motion/sheet-00.jpg` | Contact sheets (4 × 4) of these frames. |
 
 Give the chapter folders to a reviewer, with the output of `script` and `timeline`. Refer to the picture review of [REVIEW.md](../../packages/aula-method/REVIEW.md#the-picture-review).
 
@@ -106,7 +109,7 @@ To edit a zip that you get, unzip it and open the folder: `aula web`, or the fol
 ## script and timeline
 
 - `script` prints the narration as Markdown for people to read, with the chapter line of each heading and paragraph. No tool reads this Markdown.
-- `timeline` prints the storyboard header, then for each chapter (all, or the given chapters) its file and its metaphor, and each paragraph with its notes, each `say` and each move, with its line, its second and its note.. The seconds are on the estimated clock, as in `check`.
+- `timeline` prints the storyboard header, then for each chapter (all, or the given chapters) its file and its metaphor, and each paragraph with its notes, each `say` and each move, with its line, its second and its note. The seconds are on the estimated clock, as in `check`.
 
 ## Files
 
