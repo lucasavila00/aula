@@ -23,13 +23,13 @@ export default defineChapter({
       paragraph(),
       say`What a bank owns equals what it owes plus its equity.`,
       show`the formula writes itself, each word in the colour of its block`((s) => {
-        s.play(m.Write(owns), { runTime: 1.5 });
+        s.play(m.Write(owns));
       }),
 
       paragraph(),
       say`Move the debts across, and equity is the gap between them.`,
       show`the words slide to their new places; the plus turns into a minus`((s) => {
-        s.play(m.TransformMatchingTex(owns, gap, { pathArc: m.PI / 2 }), { runTime: 1.5 });
+        s.play(m.TransformMatchingTex(owns, gap, { pathArc: m.PI / 2 }));
       }),
     ];
   },

@@ -3,7 +3,7 @@
 // the scene's foreground, replace, clear and updaters.
 import { expect, test } from "vitest";
 
-import { defineChapter, defineProject, m, paragraph, readChapter, renderChapter, say, show } from "./index.ts";
+import { defineProject, m, renderChapter } from "./index.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
 const theme: m.Theme = {
@@ -19,21 +19,10 @@ const theme: m.Theme = {
 
 /** Draws a chapter with `move` as its one move, and gives its Lottie document. */
 function runMove(move: (s: m.Scene) => void): string {
-  const project = defineProject({
-    title: "Methods",
-    theme,
-    chapters: [
-      defineChapter({
-        heading: "Layers",
-        metaphor: "a stack of cards",
-        rows: () => [paragraph(), say`The cards change places.`, show`the cards change places`(move)],
-      }),
-    ],
-  });
-  const read = readChapter(project, 1);
-  if (read.value === undefined) throw new Error("the chapter did not read");
-  const narration = estimateNarration(narrationScript(project.title, [read.value])[1] ?? []);
-  const render = renderChapter(project, 1, { narration });
+  // The card is a scene outside a chapter: Manim's run times hold there.
+  const project = defineProject({ title: "Methods", theme, chapters: [], card: move });
+  const narration = estimateNarration(narrationScript(project.title, [])[0] ?? []);
+  const render = renderChapter(project, 0, { narration });
   if (!render.ok || render.value === undefined) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));
   return render.value.lottie;
 }

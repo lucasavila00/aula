@@ -2,7 +2,7 @@
 // Animation, and the animations that you write as a subclass of m.Animation.
 import { expect, test } from "vitest";
 
-import { defineChapter, defineProject, m, readChapter, renderChapter, say, show, paragraph } from "./index.ts";
+import { defineProject, m, renderChapter } from "./index.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
 const theme: m.Theme = {
@@ -16,25 +16,16 @@ const theme: m.Theme = {
   numberSize: 16,
 };
 
-/** Runs `move` in a chapter at 4 frames a second and returns the lines that it logs. */
+/** Runs `move` in a scene outside a chapter (the card), where Manim's run times hold, and
+ * returns the lines that it logs. */
 function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] {
   const lines: string[] = [];
-  const chapter = defineChapter({
-    heading: "Moves",
-    metaphor: "a move",
-    rows: () => [
-      paragraph(),
-      say`Many shapes move, turn, grow and fade, and numbers count, and letters appear one at a time, and a wave runs along a line, and dots fly in along a spiral, and a path follows a point, and a frame goes around the box, and then the shapes trade places, and the picture rests for a long while at the end of the chapter, before the next chapter starts with its own heading and its own words, which take some time to say. The shapes keep moving while the words go on, and the moves take their time, one after another, until the last one ends and the picture is still again.`,
-      show`the moves play`((s) => {
-        move(s, (line) => lines.push(line));
-      }),
-    ],
-  });
-  const project = defineProject({ title: "Moves", theme, chapters: [chapter] });
-  const read = readChapter(project, 1);
-  if (read.value === undefined) throw new Error("the chapter did not read");
-  const narration = estimateNarration(narrationScript(project.title, [read.value])[1] ?? []);
-  const drawn = renderChapter(project, 1, { narration });
+  const card = (s: m.Scene): void => {
+    move(s, (line) => lines.push(line));
+  };
+  const project = defineProject({ title: "Moves", theme, chapters: [], card });
+  const narration = estimateNarration(narrationScript(project.title, [])[0] ?? []);
+  const drawn = renderChapter(project, 0, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message)).toEqual([]);
   return lines;
 }

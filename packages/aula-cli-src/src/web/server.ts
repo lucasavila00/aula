@@ -17,7 +17,7 @@
 //   floats, `words` with their start and end in seconds). Kokoro v1.0 with the `bf_emma` voice
 //   speaks it (src/kokoro.ts), one text at a time, each under the host's heavy lock.
 // - `POST /time`: the clock of a text with no audio (Kokoro's duration predictor, as in
-//   `aula check`). The body is a `SpeakRequest`; the answer is a `TimeAnswer` (JSON:
+//   `aula preview` and `aula timeline`). The body is a `SpeakRequest`; the answer is a `TimeAnswer` (JSON:
 //   `sample_rate`, `samples` as a count, `words`). It takes no lock: the predictor is light.
 
 import { once } from "node:events";

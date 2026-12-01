@@ -7,7 +7,7 @@
 //! c.header(Header { heading: "A square and a circle", metaphor: "…" });
 //! c.paragraph(vec![]);
 //! c.say("Picture a square. Next to it,");
-//! c.show("a square appears on the left");
+//! c.show("a square appears on the left", None);
 //! c.play(create(&square));
 //! c.say("a circle of the same width.");
 //! c.open("a circle grows on the right");
@@ -17,12 +17,23 @@
 //! `say` gives the next words of the narration: the move after it starts on its first
 //! word. A paragraph's `say` texts are joined with one space. `open` is an open move (a
 //! `show` with no animation yet); `show` is a move with its calls after it. A chapter is
-//! written twice:
+//! written in passes:
 //!
-//! 1. **Text** ([`Chapter::text_pass`]): the rows only, with no narration and no timing.
-//!    It collects the [`ChapterText`]: the chapter's narration script and storyboard.
-//! 2. **Render** ([`Chapter::new`] with that text in [`Options::text`]): the rows and the
-//!    calls of the moves, with the narration word times. Each `say` waits for its first word.
+//! 1. **Text** ([`Chapter::text_pass`]): the rows only, with no move, no narration and no
+//!    timing. It collects the [`ChapterText`]: the chapter's narration script and storyboard.
+//! 2. **Order** ([`Chapter::order_pass`]): the rows and the calls of the moves, with no clock.
+//!    Each animation jumps to its end, and the checks look at the picture after each one. It
+//!    counts the parts of each move ([`Chapter::parts`]). This is `aula check`.
+//! 3. **Render** ([`Chapter::new`] with the text and the parts in [`Options`]): the rows and
+//!    the calls of the moves, on the narration word times.
+//!
+//! **A move fills its say.** A move starts on the first word of its `say` and lasts as long
+//! as the `say`, or its own length (`show(…, Some(seconds))`). Its parts (each `play`, each
+//! `fadeAll` and each `wait` with no seconds) share that length equally, each at least
+//! [`MIN_PART`] seconds. The longer one wins: when the move is shorter, the picture holds
+//! until the `say` ends; when it is longer, the narration waits, and the next `say` starts
+//! when the move ends. [`Chapter::waits`] gives these waits, and a wait of [`LONG_WAIT`]
+//! seconds or more is a warning at its move.
 //!
 //! Every row takes its place in the chapter file (the JS binding passes the line and
 //! column of the call), so errors and warnings name it. A rule that the chapter breaks
@@ -43,10 +54,10 @@ use crate::narration::{Cue, Narration, frame_at, sample_at};
 use crate::screen::Screen;
 use crate::text::{ChapterText, Move, ParagraphText, Place, Say};
 
-/// Code that starts this many seconds after the first word of its `say` is LATE.
-pub(crate) const LATE: f64 = 0.6;
-/// The least seconds between two moves of one paragraph (`aula check`).
-pub const MIN_GAP: f64 = 1.2;
+/// The least seconds of one part of a move: below it, the narration waits.
+pub const MIN_PART: f64 = 0.5;
+/// A narration wait of this many seconds or more is a warning at its move.
+pub const LONG_WAIT: f64 = 1.0;
 
 /// The chapter header: `c.header(Header { heading, metaphor })`.
 pub struct Header<'a> {
@@ -75,38 +86,38 @@ pub struct Options {
     /// ([`Chapter::narrated_paragraphs`]), and [`Chapter::finish`] holds the picture to the
     /// narrated end.
     pub text: Option<ChapterText>,
+    /// The parts of each move (`show` and `open`), in order: [`Chapter::parts`] of the order
+    /// pass.
+    pub parts: Vec<usize>,
 }
 
 /// Animations played together (Manim `self.play`).
 pub struct Play {
     /// The animations.
     pub anims: Vec<Anim>,
-    /// Seconds, the run time of every animation (Manim's `run_time=` of `play`):
-    /// [`DEFAULT_RUN_TIME`] unless set with [`Timed::run_time`]. With `None`, each animation
-    /// has its own run time.
+    /// Seconds, the run time of every animation (Manim's `run_time=` of `play`). With `None`,
+    /// each animation has its own run time. A play in a move has none: the move gives its
+    /// length.
     pub run_time: Option<f64>,
 }
 
-/// The default run time of a beat.
-pub const DEFAULT_RUN_TIME: f64 = 0.7;
-
 impl From<Vec<Anim>> for Play {
     fn from(anims: Vec<Anim>) -> Play {
-        Play { anims, run_time: Some(DEFAULT_RUN_TIME) }
+        Play { anims, run_time: None }
     }
 }
 impl From<Anim> for Play {
     fn from(a: Anim) -> Play {
-        Play { anims: vec![a], run_time: Some(DEFAULT_RUN_TIME) }
+        Play { anims: vec![a], run_time: None }
     }
 }
 impl From<()> for Play {
     fn from(_: ()) -> Play {
-        Play { anims: vec![], run_time: Some(DEFAULT_RUN_TIME) }
+        Play { anims: vec![], run_time: None }
     }
 }
 
-/// `.run_time(seconds)` on animations, for `beat` and `play`.
+/// `.run_time(seconds)` on animations, for a play outside a move (the card).
 pub trait Timed {
     /// The animations with run time `seconds`.
     fn run_time(self, seconds: f64) -> Play;
@@ -143,6 +154,39 @@ macro_rules! anims {
     }};
 }
 
+/// The pass of a chapter. See the module documentation.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Pass {
+    Text,
+    Order,
+    Render,
+}
+
+/// The move that runs now: its place and the frames of its parts.
+struct Moving {
+    place: Place,
+    /// The frames of each part, in order (empty in the order pass, which only counts).
+    parts: Vec<i64>,
+    /// The parts played so far.
+    played: usize,
+}
+
+/// One part of a move, or a call outside a move (the card).
+enum Part {
+    /// Outside a move: Manim's own run times.
+    Free,
+    /// In a move: this many frames (0 in the order pass).
+    Of(i64),
+}
+
+/// The frames of each of `count` parts of a move of `frames` frames: equal parts of whole
+/// frames that add up to it, each at least `least` frames (then the move is longer).
+fn split(frames: i64, count: usize, least: i64) -> Vec<i64> {
+    let n = count as i64;
+    let total = frames.max(least * n);
+    (0..n).map(|k| total * (k + 1) / n - total * k / n).collect()
+}
+
 /// One narration chapter being built. See the module documentation.
 pub struct Chapter {
     /// The objects on screen.
@@ -158,11 +202,9 @@ pub struct Chapter {
     pub(crate) lint: bool,
     /// The chrome: the card and the docked heading ([`Chapter::set_chrome`]).
     pub(crate) chrome: Vec<Mob>,
-    lags: Vec<(Place, f64, Place)>,
     pub(crate) layout: Layout,
     pub(crate) shown_at: HashMap<usize, (f64, Mob)>,
     pub(crate) text_since: Vec<(usize, f64, String)>,
-    pub(crate) last_play_start: f64,
     /// What was on screen while each paragraph played (the render pass).
     pub(crate) screens: Vec<Screen>,
     /// The chapter line that first showed each text or dashed shape, by mobject id and text.
@@ -177,13 +219,26 @@ pub struct Chapter {
     finished: bool,
     report: Vec<Diagnostic>,
     problems: Vec<Diagnostic>,
-    /// True in the text pass: no clock, no frames, no checks.
-    text_pass: bool,
+    pass: Pass,
     /// The text written so far in this pass.
     pub(crate) written: ChapterText,
-    /// The last `say` when it started late: its place and lateness, reported if code
-    /// plays before the next `say`.
-    late: Option<(Place, f64)>,
+    /// The narration of the chapter on the audio clock (the render pass).
+    narration: Narration,
+    /// The parts of each move: counted in the order pass, given to the render pass.
+    parts: Vec<usize>,
+    /// The moves (`show` and `open`) written so far.
+    moves: usize,
+    /// The move that runs now, until the next row.
+    moving: Option<Moving>,
+    /// The frames of the current `say`, from its first word to the first word of the next
+    /// `say`, or to the end of the speech of its paragraph (the render pass).
+    say_frames: i64,
+    /// The last move: the narration waits for it.
+    last_move: Option<Place>,
+    /// The frames that the narration waited so far: the picture is this far after the audio.
+    delay: i64,
+    /// Each wait of the narration: the audio sample where it waits, and its frames.
+    waits: Vec<(i64, i64)>,
     /// The scene's own updaters (Manim `Scene.add_updater`), each with its key: they run on
     /// every frame after the updaters of the objects.
     updaters: Vec<(u32, SceneUpdater)>,
@@ -240,11 +295,9 @@ impl Chapter {
             frame: 0,
             lint: true,
             chrome: vec![],
-            lags: vec![],
             layout: Layout::default(),
             shown_at: HashMap::new(),
             text_since: vec![],
-            last_play_start: 0.0,
             screens: vec![],
             first_shown: HashMap::new(),
             background,
@@ -254,9 +307,16 @@ impl Chapter {
             finished: false,
             report: vec![],
             problems: vec![],
-            text_pass: false,
+            pass: Pass::Render,
             written: ChapterText::default(),
-            late: None,
+            narration: Narration { sample_rate: 1.0, end_frame: 0, cues: vec![] },
+            parts: vec![],
+            moves: 0,
+            moving: None,
+            say_frames: 0,
+            last_move: None,
+            delay: 0,
+            waits: vec![],
         }
     }
 
@@ -276,6 +336,8 @@ impl Chapter {
             options.text.as_ref().is_some_and(|t| narration.cues.len() < t.paragraphs.len() + 1);
         Chapter {
             prefix,
+            narration: narration.clone(),
+            parts: options.parts,
             cues: narration.cues.clone(),
             rate,
             fps,
@@ -290,15 +352,48 @@ impl Chapter {
     /// narration, no frames and no checks, and [`Chapter::text`] gives what it wrote.
     pub fn text_pass(chapter: usize, chapter_count: usize) -> Chapter {
         Chapter {
-            text_pass: true,
+            pass: Pass::Text,
             ..Chapter::blank(chapter, chapter_count, aula_core::color::BLACK)
         }
     }
 
+    /// The order pass of chapter `chapter` of `chapter_count` (`aula check`): the rows and the
+    /// moves with no narration, no clock and no frames. Each animation jumps to its end, and
+    /// the checks look at the picture after it. [`Chapter::parts`] gives the parts of each
+    /// move.
+    pub fn order_pass(chapter: usize, chapter_count: usize) -> Chapter {
+        Chapter {
+            pass: Pass::Order,
+            ..Chapter::blank(chapter, chapter_count, aula_core::color::BLACK)
+        }
+    }
+
+    /// The parts of each move (`show` and `open`) in order: the plays, the fades and the
+    /// waits with no seconds that it made (the order pass).
+    pub fn parts(&self) -> &[usize] {
+        &self.parts
+    }
+
+    /// Each wait of the narration (the render pass): the audio sample where the narration
+    /// waits for a move, and the samples that it waits.
+    pub fn waits(&self) -> Vec<(i64, i64)> {
+        let samples = |frames: i64| (frames as f64 * self.rate / self.fps).round() as i64;
+        self.waits.iter().map(|&(at, frames)| (at, samples(frames))).collect()
+    }
+
+    /// The narration on the clock of the picture (the render pass): each cue and word after a
+    /// wait comes later by the wait.
+    pub fn narration(&self) -> Narration {
+        self.narration.delayed(&self.waits())
+    }
+
     /// The paragraphs that the narration covers: the runner stops before the next one. All
-    /// of them unless the narration is a prefix.
+    /// of them unless the narration is a prefix, and all in the passes with no narration.
     pub fn narrated_paragraphs(&self) -> usize {
-        self.cues.len().saturating_sub(1)
+        match self.pass {
+            Pass::Render => self.cues.len().saturating_sub(1),
+            _ => u32::MAX as usize,
+        }
     }
 
     /// The chapter number (0 is the title card) and the number of chapters with the title
@@ -361,6 +456,7 @@ impl Chapter {
         place: &Place,
         notes: Vec<(String, Vec<String>)>,
     ) -> Result<(), Diagnostic> {
+        self.moving = None;
         let place = self.here(place);
         if let Some(before) = self.written.paragraphs.last().filter(|p| p.says.is_empty()) {
             let at = before.place.clone().unwrap_or_default();
@@ -375,7 +471,7 @@ impl Chapter {
             says: vec![],
             moves: vec![],
         });
-        if !self.text_pass {
+        if self.pass == Pass::Render {
             let cue = self.written.paragraphs.len();
             let Some(item) = self.cues.get(cue) else {
                 return Err(Diagnostic::error(format!(
@@ -383,11 +479,8 @@ impl Chapter {
                 ))
                 .at(self.layout.place.clone()));
             };
-            let time = self.seconds(item.speech_start_frame);
-            self.late = None;
-            if time > self.time() {
-                self.wait(time - self.time());
-            }
+            let at = self.frame_of(item.speech_start_frame) + self.delay;
+            self.wait_frames(at - self.frame);
         }
         Ok(())
     }
@@ -395,6 +488,7 @@ impl Chapter {
     /// The next words of the narration, on one line. The move after it starts on its
     /// first word.
     pub fn say(&mut self, place: &Place, text: &str) -> Result<(), Diagnostic> {
+        self.moving = None;
         let place = self.here(place);
         if text.trim().is_empty() {
             self.problem(
@@ -417,21 +511,42 @@ impl Chapter {
         }
         let p = self.current("say", &place)?;
         p.says.push(Say { place: place.clone(), text: text.to_string() });
-        if self.text_pass {
+        if self.pass != Pass::Render {
             return Ok(());
         }
         let p = self.written.paragraphs.last().unwrap();
         let start = p.say_start(p.says.len() - 1);
-        let cue = self.written.paragraphs.len();
-        let time = self.seconds(sample_at(&self.cues[cue], start));
-        let delta = time - self.time();
-        self.late = None;
-        if delta > 0.0 {
-            self.wait(delta);
-        } else if delta < -LATE {
-            self.late = Some((place, -delta));
+        // The next say starts one space after this one; past the last word is the end of the
+        // speech.
+        let end = start + text.chars().count() + 1;
+        let cue = &self.cues[self.written.paragraphs.len()];
+        let (first, next) = (sample_at(cue, start), sample_at(cue, end));
+        self.say_frames = self.frame_of(next) - self.frame_of(first);
+        let at = self.frame_of(first) + self.delay;
+        if self.frame > at {
+            self.narration_waits(first, self.frame - at);
         }
+        self.wait_frames(at - self.frame);
         Ok(())
+    }
+
+    /// The narration waits `frames` at audio sample `sample` for the last move: the picture
+    /// runs on, and the audio after it comes later.
+    fn narration_waits(&mut self, sample: i64, frames: i64) {
+        self.delay += frames;
+        self.waits.push((sample, frames));
+        let seconds = frames as f64 / self.fps;
+        if seconds >= LONG_WAIT
+            && let Some(at) = self.last_move.clone()
+        {
+            self.report.push(
+                Diagnostic::warning(format!("the narration waits {seconds:.1} s for this move"))
+                    .at(at)
+                    .hint(
+                        "give its say more words, or give the move fewer parts or a shorter length",
+                    ),
+            );
+        }
     }
 
     fn note(&mut self, place: Place, note: &str, done: bool) -> Result<(), Diagnostic> {
@@ -448,6 +563,13 @@ impl Chapter {
             .at(place)
             .hint("a move starts on the first word of the say above it: put this show below the first say"));
         };
+        if let Some(before) = p.moves.last().filter(|m| m.say == say) {
+            let before = before.place.clone();
+            return Err(Diagnostic::error("show: the say above already has a move")
+                .at(place)
+                .related("its move", before)
+                .hint("a move fills its say: split the say at the word where this move starts, or join the two moves"));
+        }
         p.moves.push(Move { place, note: note.to_string(), done, say });
         Ok(())
     }
@@ -455,15 +577,77 @@ impl Chapter {
     /// An open move (a `show` with no move function): its text is the storyboard note.
     /// It runs as a hold; `aula check` counts it.
     pub fn open(&mut self, place: &Place, note: &str) -> Result<(), Diagnostic> {
+        self.moving = None;
         let place = self.here(place);
-        self.note(place, note, false)
+        self.note(place.clone(), note, false)?;
+        self.start_move(place, None)
     }
 
-    /// A move: its storyboard note; the calls of its move function follow (none for a
-    /// hold).
-    pub fn show(&mut self, place: &Place, note: &str) -> Result<(), Diagnostic> {
+    /// A move: its storyboard note and its own length in seconds (`None`: the length of its
+    /// say); the calls of its move function follow (none for a hold).
+    pub fn show(
+        &mut self,
+        place: &Place,
+        note: &str,
+        seconds: Option<f64>,
+    ) -> Result<(), Diagnostic> {
+        self.moving = None;
         let place = self.here(place);
-        self.note(place, note, true)
+        self.note(place.clone(), note, true)?;
+        self.start_move(place, seconds)
+    }
+
+    /// Starts the move at `place`: the order pass counts its parts, and the render pass
+    /// splits its length into them.
+    fn start_move(&mut self, place: Place, seconds: Option<f64>) -> Result<(), Diagnostic> {
+        let index = self.moves;
+        self.moves += 1;
+        match self.pass {
+            Pass::Text => return Ok(()),
+            Pass::Order => self.parts.push(0),
+            Pass::Render => {}
+        }
+        let parts = if self.pass == Pass::Render {
+            let Some(&count) = self.parts.get(index) else {
+                return Err(Diagnostic::error(
+                    "this move has no parts from the order pass: an engine bug",
+                )
+                .at(place));
+            };
+            let frames = seconds.map_or(self.say_frames, |s| round(s * self.fps));
+            split(frames, count, round(MIN_PART * self.fps))
+        } else {
+            vec![]
+        };
+        self.last_move = Some(place.clone());
+        self.moving = Some(Moving { place, parts, played: 0 });
+        Ok(())
+    }
+
+    /// The next part of the move that runs (`call` makes it), or [`Part::Free`] outside a
+    /// move. The render pass makes no more parts than the order pass counted.
+    fn next_part(&mut self, call: &str, place: &Place) -> Result<Part, Diagnostic> {
+        let pass = self.pass;
+        let Some(moving) = self.moving.as_mut() else { return Ok(Part::Free) };
+        moving.played += 1;
+        match pass {
+            Pass::Order => {
+                if let Some(count) = self.parts.last_mut() {
+                    *count += 1;
+                }
+                Ok(Part::Of(0))
+            }
+            _ => match moving.parts.get(moving.played - 1) {
+                Some(&frames) => Ok(Part::Of(frames)),
+                None => Err(Diagnostic::error(format!(
+                    "{call}: this move made {} parts in the order pass and more now",
+                    moving.parts.len()
+                ))
+                .at(place.clone())
+                .related("the move", moving.place.clone())
+                .hint("a move makes the same calls on each run: do not read the time or a random number to choose them")),
+            },
+        }
     }
 
     // --- frames ---------------------------------------------------------------
@@ -482,9 +666,9 @@ impl Chapter {
         self.frame as f64 / self.fps
     }
 
-    /// The chapter's length in seconds.
+    /// The chapter's length in seconds: the narration and its waits.
     pub fn chapter_seconds(&self) -> f64 {
-        self.chapter_frames as f64 / self.fps
+        (self.chapter_frames + self.delay) as f64 / self.fps
     }
 
     /// Frames handed to the sink so far.
@@ -492,7 +676,8 @@ impl Chapter {
         self.frames_drawn
     }
 
-    /// The lint findings, after [`Chapter::finish`].
+    /// The findings, after [`Chapter::finish`]: the checks of the order pass, or the long
+    /// waits of the narration of the render pass.
     pub fn report(&self) -> &[Diagnostic] {
         &self.report
     }
@@ -512,16 +697,38 @@ impl Chapter {
         self.frame += 1;
     }
 
-    /// Holds the picture for `seconds` (rounded to whole frames).
-    pub fn hold(&mut self, place: &Place, seconds: f64) {
-        self.here(place);
-        self.wait(seconds);
+    /// Holds the picture (Manim `wait`). In a move it is one part of the move and has no
+    /// seconds; outside a move (the card) it holds for `seconds`, 1 by default (rounded to
+    /// whole frames).
+    pub fn hold(&mut self, place: &Place, seconds: Option<f64>) -> Result<(), Diagnostic> {
+        let place = self.here(place);
+        match self.next_part("s.wait", &place)? {
+            Part::Of(_) if seconds.is_some() => Err(Diagnostic::error(
+                "s.wait: a wait in a move has no seconds: it is one part of the move",
+            )
+            .at(place)
+            .hint("write s.wait(): the parts of a move share the length of its say")),
+            Part::Of(frames) => {
+                self.wait_frames(frames);
+                Ok(())
+            }
+            Part::Free => {
+                self.wait(seconds.unwrap_or(1.0));
+                Ok(())
+            }
+        }
     }
 
-    /// [`Chapter::hold`] without moving the chapter line (the engine's own waits).
+    /// [`Chapter::hold`] outside a move, without moving the chapter line (the engine's own
+    /// waits).
     fn wait(&mut self, seconds: f64) {
-        let frames = round(seconds * self.fps);
-        if frames <= 0 || self.text_pass {
+        self.wait_frames(round(seconds * self.fps));
+    }
+
+    /// Holds the picture for `frames` frames (none when 0 or less). Only the render pass has
+    /// a clock.
+    fn wait_frames(&mut self, frames: i64) {
+        if self.pass != Pass::Render {
             return;
         }
         for k in 0..frames {
@@ -591,12 +798,24 @@ impl Chapter {
         }
     }
 
-    /// Plays animations together, each for its run time (whole frames, at least one), until
-    /// the longest ends, then audits the frame.
-    pub fn play(&mut self, place: &Place, play: impl Into<Play>) {
+    /// Plays animations together until the longest ends. In a move, the play is one part
+    /// of the move: the longest animation lasts the part, and the others keep their length
+    /// in proportion. Outside a move (the card), each animation has its run time (whole
+    /// frames, at least one). The order pass then audits the picture.
+    pub fn play(&mut self, place: &Place, play: impl Into<Play>) -> Result<(), Diagnostic> {
         let place = self.here(place);
         let play = play.into();
-        if !self.text_pass
+        let part = self.next_part("s.play", &place)?;
+        if let Part::Of(_) = part
+            && play.run_time.is_some()
+        {
+            return Err(Diagnostic::error(
+                "s.play: a play in a move has no runTime: it is one part of the move",
+            )
+            .at(place)
+            .hint("remove runTime: the parts of a move share the length of its say; to give the move its own length, write show`…`({ seconds: 3 }, (s) => { … })"));
+        }
+        if self.pass == Pass::Order
             && let Some((first, second)) = shared_object(&play.anims)
         {
             self.report.push(
@@ -607,13 +826,15 @@ impl Chapter {
                 .hint("play them in two plays, or animate the parts separately"),
             );
         }
-        if let Some((say, late)) = self.late.take() {
-            self.lags.push((say, late, place));
-        }
-        self.play_now(play);
+        let frames = match part {
+            Part::Free => None,
+            Part::Of(frames) => Some(frames),
+        };
+        self.play_now(play, frames);
+        Ok(())
     }
 
-    /// The text pass: animations jump to their end, with no clock and no checks.
+    /// The text and order passes: animations jump to their end, with no clock.
     fn settle(&mut self, mut anims: Vec<Anim>) {
         for a in &anims {
             if let Some(m) = a.0.mobject()
@@ -630,27 +851,49 @@ impl Chapter {
         }
     }
 
-    /// Plays now, wherever the narration is.
-    fn play_now(&mut self, play: impl Into<Play>) {
+    /// Plays now, wherever the narration is: for `part` frames (a part of a move), or for
+    /// the run times of its animations (`None`).
+    fn play_now(&mut self, play: impl Into<Play>, part: Option<i64>) {
         let Play { mut anims, run_time } = play.into();
-        if self.text_pass {
-            self.settle(anims);
-            return;
+        match self.pass {
+            Pass::Text => {
+                self.settle(anims);
+                return;
+            }
+            Pass::Order => {
+                let before = self.stage.mobjects.clone();
+                self.settle(anims);
+                // The updaters see the end of the play once.
+                self.stage.update(0.0);
+                self.update_self(0.0);
+                self.after_play(before);
+                return;
+            }
+            Pass::Render => {}
         }
         // Each animation's run time: the play's, or its own (Manim).
-        let lengths: Vec<i64> = anims
-            .iter()
-            .map(|a| {
-                let seconds = run_time.unwrap_or_else(|| a.length());
-                round(seconds * self.fps).max(1)
-            })
-            .collect();
-        let frames = lengths.iter().copied().max().unwrap_or_else(|| {
-            round(run_time.unwrap_or(aula_core::anim::RUN_TIME) * self.fps).max(1)
-        });
-        let start = self.time();
-        self.last_play_start = start;
-        let before = self.stage.mobjects.clone();
+        let seconds: Vec<f64> =
+            anims.iter().map(|a| run_time.unwrap_or_else(|| a.length())).collect();
+        let lengths: Vec<i64> = match part {
+            // A part: the longest animation lasts the part, the others in proportion.
+            Some(frames) => {
+                let longest = seconds.iter().copied().fold(0.0, f64::max);
+                seconds
+                    .iter()
+                    .map(|&s| {
+                        let share = if longest > 0.0 { s / longest } else { 1.0 };
+                        round(share * frames as f64).max(1)
+                    })
+                    .collect()
+            }
+            None => seconds.iter().map(|&s| round(s * self.fps).max(1)).collect(),
+        };
+        let frames = match part {
+            Some(frames) => frames.max(1),
+            None => lengths.iter().copied().max().unwrap_or_else(|| {
+                round(run_time.unwrap_or(aula_core::anim::RUN_TIME) * self.fps).max(1)
+            }),
+        };
         for a in &anims {
             if let Some(m) = a.0.mobject()
                 && !self.stage.contains(&m)
@@ -677,11 +920,16 @@ impl Chapter {
             }
             self.advance(true, k);
         }
+    }
+
+    /// The order pass, after a play: what left the stage, and the audit of the picture.
+    fn after_play(&mut self, before: Vec<Mob>) {
+        let start = self.moment();
         // Still on screen inside another group counts as visible.
         let after: Vec<usize> = self.stage.family().iter().map(Mob::id).collect();
         for m in before {
             if !after.contains(&m.id()) {
-                self.note_removed(&m);
+                self.note_removed(&m, &after);
             }
         }
         for m in self.stage.mobjects.clone() {
@@ -690,15 +938,24 @@ impl Chapter {
         self.audit();
     }
 
-    /// New canvas now: fades everything except the header.
-    pub fn clear(&mut self, place: &Place, keep: &[&Mob]) {
-        self.here(place);
-        self.fade_canvas(keep);
+    /// The moment of the order pass: the number of moves so far. A text that leaves in the
+    /// moment that showed it was never on screen at the end of a move.
+    pub(crate) fn moment(&self) -> f64 {
+        self.moves as f64
+    }
+
+    /// New canvas now: fades everything except the header, in one part of the move (0.5 s
+    /// outside a move).
+    pub fn clear(&mut self, place: &Place, keep: &[&Mob]) -> Result<(), Diagnostic> {
+        let place = self.here(place);
+        let part = self.next_part("s.fadeAll", &place)?;
+        self.fade_canvas(keep, part);
+        Ok(())
     }
 
     /// Fades everything except the header and `keep`.
-    fn fade_canvas(&mut self, keep: &[&Mob]) {
-        if self.text_pass {
+    fn fade_canvas(&mut self, keep: &[&Mob], part: Part) {
+        if self.pass == Pass::Text {
             let kept: Vec<usize> = keep
                 .iter()
                 .copied()
@@ -715,18 +972,23 @@ impl Chapter {
         }
         let leaving: Vec<Mob> =
             self.stage.mobjects.iter().filter(|m| !kept.contains(&m.id())).cloned().collect();
-        for m in &leaving {
-            let shown = self.time() - self.shown_at.get(&m.id()).map_or(self.time(), |s| s.0);
-            if shown < crate::audit::MIN_VISIBLE {
-                let words: Vec<String> =
-                    m.family().iter().filter(|p| p.is_text()).map(Mob::text).collect();
-                let name = words.first().cloned().unwrap_or_else(|| m.class_name().to_string());
-                let message = format!("{:6.1}s brief: {name:?} visible {shown:.1}s", self.time(),);
-                self.layout.set(format!("brief|{}", m.id()), message);
+        if self.pass == Pass::Order {
+            for m in &leaving {
+                let since = self.shown_at.get(&m.id()).map_or(self.moment(), |s| s.0);
+                if since == self.moment() {
+                    let words: Vec<String> =
+                        m.family().iter().filter(|p| p.is_text()).map(Mob::text).collect();
+                    let name = words.first().cloned().unwrap_or_else(|| m.class_name().to_string());
+                    let message = format!("brief: {name:?} leaves in the move that shows it");
+                    self.layout.set(format!("brief|{}", m.id()), message);
+                }
             }
         }
-        if !leaving.is_empty() {
-            self.play_now(leaving.iter().map(fade_out).collect::<Vec<_>>().run_time(0.5));
+        let fades: Vec<Anim> = leaving.iter().map(fade_out).collect();
+        match part {
+            Part::Of(frames) => self.play_now(fades, Some(frames)),
+            Part::Free if !leaving.is_empty() => self.play_now(fades.run_time(0.5), None),
+            Part::Free => {}
         }
     }
 
@@ -741,6 +1003,9 @@ impl Chapter {
     /// cue 0 starts and ends, on the frame grid. Cue 0 is the heading of a chapter, or the
     /// project title on the title card. `None` in the text pass, which has no narration.
     pub fn heading_cue(&self) -> Option<(f64, f64)> {
+        if self.pass == Pass::Order {
+            return Some((0.0, 0.0));
+        }
         let cue = self.cues.first()?;
         Some((self.seconds(cue.speech_start_frame), self.seconds(cue.end_frame)))
     }
@@ -761,8 +1026,9 @@ impl Chapter {
     /// overrun check and no lint report: the text pass checked the whole text, and the
     /// paragraphs after the narrated end are not drawn.
     pub fn finish(&mut self) -> Result<(), Diagnostic> {
+        self.moving = None;
         if self.prefix {
-            self.wait(self.chapter_seconds() - self.time());
+            self.wait_frames(self.chapter_frames + self.delay - self.frame);
             self.finished = true;
             return Ok(());
         }
@@ -776,35 +1042,18 @@ impl Chapter {
                 .at_opt(self.written.place.clone())
                 .hint("add paragraph() and its say rows"));
         }
-        if self.text_pass {
-            self.finished = true;
-            return Ok(());
+        match self.pass {
+            Pass::Text => {}
+            Pass::Order => self.report.extend(self.layout.diagnostics()),
+            Pass::Render => {
+                // The last move ends after the narration: the narration waits at its end.
+                let end = self.chapter_frames + self.delay;
+                if self.frame > end {
+                    self.narration_waits(self.narration.end_frame, self.frame - end);
+                }
+                self.wait_frames(self.chapter_frames + self.delay - self.frame);
+            }
         }
-        let remaining = self.chapter_seconds() - self.time();
-        if remaining < -1.0 / self.fps {
-            return Err(Diagnostic::error(format!(
-                "the chapter overran its narration by {:.2}s",
-                -remaining
-            ))
-            .at(self.layout.place.clone())
-            .hint(
-                "make the runTime and wait values shorter, or put fewer moves in the paragraph",
-            ));
-        }
-        self.wait(remaining);
-        for (place, late, play) in &self.lags {
-            self.report.push(
-                Diagnostic::warning(
-                    format!(
-                        "the move of this say starts {late:.1}s after its first word"
-                    ),
-                )
-                .at(place.clone())
-                .related("late play", play.clone())
-                .hint("shorten the plays before this say, or split the say at the word where its move starts"),
-            );
-        }
-        self.report.extend(self.layout.diagnostics());
         self.finished = true;
         Ok(())
     }

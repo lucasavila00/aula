@@ -1,4 +1,5 @@
-//! The narration clock and the layout audits: their rules and messages.
+//! The narration clock (a move fills its say; the longer one wins) and the layout audits of
+//! the order pass: their rules and messages.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -69,11 +70,18 @@ fn written(s: &mut Chapter, between: &dyn Fn(&mut Chapter)) -> Result<(), Diagno
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
     s.paragraph(&here!(), vec![]).unwrap();
     s.say(&here!(), "A line ends there.").unwrap();
-    s.show(&here!(), "something appears").unwrap();
+    s.show(&here!(), "something appears", None).unwrap();
     between(s);
     s.say(&here!(), "It then restarts.").unwrap();
     s.open(&here!(), "the second line rises").unwrap();
     s.finish()
+}
+
+/// The order pass of [`written`] (`aula check`).
+fn order(between: &dyn Fn(&mut Chapter)) -> Chapter {
+    let mut s = Chapter::order_pass(1, 2);
+    written(&mut s, between).unwrap();
+    s
 }
 
 fn text_with(between: &dyn Fn(&mut Chapter)) -> ChapterText {
@@ -86,48 +94,42 @@ fn text_of() -> ChapterText {
     text_with(&|_| {})
 }
 
-/// Runs `between` in the render pass of [`written`] (lint mode unless `sink`).
-fn run(sink: Option<Box<dyn FrameSink>>, between: &dyn Fn(&mut Chapter)) -> Chapter {
-    let (s, finished) = run_finish(sink, between);
-    finished.unwrap();
-    s
-}
-
-/// [`run`], returning what `finish` returned.
+/// Runs `between` in the render pass of [`written`] (lint mode unless `sink`), with the parts
+/// of its order pass, and gives what `finish` returned.
 fn run_finish(
     sink: Option<Box<dyn FrameSink>>,
     between: &dyn Fn(&mut Chapter),
 ) -> (Chapter, Result<(), Diagnostic>) {
-    let options = Options { lint: sink.is_none(), text: Some(text_with(between)) };
+    let parts = order(between).parts().to_vec();
+    let options = Options { lint: sink.is_none(), text: Some(text_with(between)), parts };
     let mut s = Chapter::new(&meta(), 1, 2, BLACK, options, sink);
     let finished = written(&mut s, between);
     (s, finished)
 }
 
 fn layout(s: &Chapter) -> Vec<String> {
-    s.report()
-        .iter()
-        .filter(|d| !d.message.contains("after its first word"))
-        .map(|d| d.message.clone())
-        .collect()
+    s.report().iter().map(|d| d.message.clone()).collect()
 }
 
 #[test]
 fn chapter_has_exactly_its_frames() {
     let count = Rc::new(RefCell::new(0));
-    let options = Options { lint: false, text: Some(text_of()) };
-    let mut s = Chapter::new(&meta(), 1, 2, BLACK, options, Some(Box::new(Count(count.clone()))));
-    written(&mut s, &|s| s.play(&here!(), fade_in(&label("label", 21.0)))).unwrap();
+    let (s, finished) = run_finish(Some(Box::new(Count(count.clone()))), &|s| {
+        s.play(&here!(), fade_in(&label("label", 21.0))).unwrap();
+    });
+    finished.unwrap();
     // round(240000/24000*15)
     assert_eq!(*count.borrow(), 150);
     assert_eq!(s.frames_drawn(), 150);
 }
 
-/// Runs `body` twice, as the build does: the text pass, then the render pass.
+/// Runs `body` as the build does: the text pass, the order pass, then the render pass.
 fn two_passes(body: &dyn Fn(&mut Chapter)) -> Chapter {
     let mut t = Chapter::text_pass(1, 2);
     body(&mut t);
-    let options = Options { lint: true, text: Some(t.text().clone()) };
+    let mut o = Chapter::order_pass(1, 2);
+    body(&mut o);
+    let options = Options { lint: true, text: Some(t.text().clone()), parts: o.parts().to_vec() };
     let mut s = Chapter::new(&meta(), 1, 2, BLACK, options, None);
     body(&mut s);
     s
@@ -142,11 +144,11 @@ fn code_below_a_say_starts_on_its_first_word() {
         s.say(&here!(), "A line ends there.").unwrap();
         s.say(&here!(), "It then restarts.").unwrap();
         start.set(s.time());
-        s.show(&here!(), "the second line appears").unwrap();
+        s.show(&here!(), "the second line appears", None).unwrap();
         s.finish().unwrap();
     });
-    // "It" at sample 190000 is frame round(118.75) = 119; the chapter starts at frame 30.
-    assert!((start.get() - (119.0 - 30.0) / 15.0).abs() < 1e-9, "{}", start.get());
+    // "It" at sample 142000 is frame round(88.75) = 89.
+    assert!((start.get() - 89.0 / 15.0).abs() < 1e-9, "{}", start.get());
 }
 
 #[test]
@@ -163,27 +165,90 @@ fn the_text_pass_collects_script_and_storyboard() {
     assert!(text.place.unwrap().file.ends_with("clock_and_audits.rs"));
 }
 
-#[test]
-fn late_code_is_reported_at_its_say() {
-    // "It" (frame 119, 5.9 s) comes while the 6 s hold runs; the play after it is late.
-    let s = two_passes(&|s| {
-        s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
-        s.paragraph(&here!(), vec![]).unwrap();
-        s.say(&here!(), "A line ends there.").unwrap();
-        s.hold(&here!(), 6.0);
-        s.say(&here!(), "It then restarts.").unwrap();
-        s.show(&here!(), "the label appears").unwrap();
-        s.play(&here!(), fade_in(&label("label", 21.0)));
-        s.finish().unwrap();
+/// The second of each part's end in the move of the first say, in the render pass.
+fn part_ends(between: &dyn Fn(&mut Chapter, &dyn Fn(f64))) -> (Vec<f64>, Chapter) {
+    let ends = RefCell::new(vec![]);
+    let (s, finished) = run_finish(None, &|s| {
+        ends.borrow_mut().clear();
+        between(s, &|t| ends.borrow_mut().push(t));
     });
-    assert!(s.report().iter().any(|d| d.message.contains("starts 2.")), "{:?}", s.report());
+    finished.unwrap();
+    (ends.into_inner(), s)
+}
+
+#[test]
+fn a_move_fills_its_say_and_its_parts_share_it() {
+    // "A" starts at sample 52000 (frame 32, ties to even) and "It" at 142000 (frame 89): 57
+    // frames, three parts of 19.
+    let (ends, s) = part_ends(&|s, end| {
+        s.play(&here!(), fade_in(&label("one", 21.0))).unwrap();
+        end(s.time());
+        s.hold(&here!(), None).unwrap();
+        end(s.time());
+        s.play(&here!(), fade_in(&label("two", 21.0))).unwrap();
+        end(s.time());
+    });
+    let frames: Vec<i64> = ends.iter().map(|t| (t * 15.0).round() as i64).collect();
+    assert_eq!(frames, [51, 70, 89]);
+    assert!(s.waits().is_empty());
+    assert!(s.report().is_empty(), "{:?}", s.report());
+}
+
+#[test]
+fn a_long_move_makes_the_narration_wait() {
+    let line = line!() + 6;
+    let run = |seconds: Option<f64>, plays: usize| {
+        two_passes(&|s| {
+            s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+            s.paragraph(&here!(), vec![]).unwrap();
+            s.say(&here!(), "A line ends there.").unwrap();
+            s.show(&here!(), "it grows slowly", seconds).unwrap();
+            for _ in 0..plays {
+                s.play(&here!(), fade_in(&label("label", 21.0))).unwrap();
+            }
+            s.say(&here!(), "It then restarts.").unwrap();
+            s.finish().unwrap();
+        })
+    };
+    // Its own length: 6 s, and the say has 57 frames: the narration waits 33 frames at "It".
+    let s = run(Some(6.0), 1);
+    assert_eq!(s.waits(), [(142000, 33 * 1600)]);
+    assert!((s.chapter_seconds() - (150.0 + 33.0) / 15.0).abs() < 1e-9);
+    let warning = &s.report()[0];
+    assert_eq!(warning.message, "the narration waits 2.2 s for this move");
+    assert_eq!(warning.location.as_ref().map(|l| l.line), Some(line));
+    // The word "It" comes later in the narration on the clock of the picture.
+    assert_eq!(s.narration().cues[1].words[4].start_frame, 142000 + 33 * 1600);
+    // Ten parts of at least 0.5 s (8 frames) do not fit in 57 frames: the narration waits 23.
+    let s = run(None, 10);
+    assert_eq!(s.waits(), [(142000, 23 * 1600)]);
+    // A short wait is no warning.
+    let s = run(Some(4.0), 1);
+    assert_eq!(s.waits(), [(142000, 3 * 1600)]);
+    assert!(s.report().is_empty());
+}
+
+#[test]
+fn a_move_has_no_seconds_but_its_own_length() {
+    let s = &mut Chapter::order_pass(1, 2);
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+    s.paragraph(&here!(), vec![]).unwrap();
+    s.say(&here!(), "A line ends there.").unwrap();
+    s.show(&here!(), "a label", None).unwrap();
+    let played = s.play(&here!(), fade_in(&label("label", 21.0)).run_time(2.0));
+    assert!(played.unwrap_err().message.contains("has no runTime"));
+    let held = s.hold(&here!(), Some(1.0));
+    assert!(held.unwrap_err().message.contains("has no seconds"));
+    // A second show under the same say.
+    let second = s.show(&here!(), "another label", None);
+    assert_eq!(second.unwrap_err().message, "show: the say above already has a move");
 }
 
 #[test]
 fn a_play_that_changes_a_group_and_its_member_warns_at_its_line() {
     // The line of `here!()` in the first play.
     let line = line!() + 6;
-    let s = run(None, &|s| {
+    let s = order(&|s| {
         let label = label("label", 21.0);
         let group = Mob::group([rectangle(2.0, 1.0), label.clone()]);
         s.add(&group);
@@ -197,7 +262,8 @@ fn a_play_that_changes_a_group_and_its_member_warns_at_its_line() {
                     l.set_color(WHITE);
                 }),
             ],
-        );
+        )
+        .unwrap();
         // Two members of one group are not one object.
         let (a, b) = (rectangle(1.0, 1.0), rectangle(1.0, 1.0));
         s.add(&Mob::group([a.clone(), b.clone()]));
@@ -209,7 +275,8 @@ fn a_play_that_changes_a_group_and_its_member_warns_at_its_line() {
                 }),
                 fade_out(&b),
             ],
-        );
+        )
+        .unwrap();
     });
     let warnings: Vec<_> =
         s.report().iter().filter(|d| d.message.contains("same object")).collect();
@@ -221,18 +288,12 @@ fn a_play_that_changes_a_group_and_its_member_warns_at_its_line() {
     );
 }
 
-#[test]
-fn overrun_fails() {
-    let (_, finished) = run_finish(None, &|s| s.hold(&here!(), 20.0));
-    let error = finished.unwrap_err();
-    assert!(error.message.contains("overran its narration"), "{error:?}");
-}
-
-/// Plays `objects` in after "A line ends there.", holds 2 s, and returns the LAYOUT lines.
+/// Plays `objects` in after "A line ends there." in the order pass, and returns the LAYOUT
+/// lines.
 fn audit(objects: Vec<Mob>) -> Vec<String> {
-    let s = run(None, &|s| {
-        s.play(&here!(), objects.iter().map(fade_in).collect::<Vec<_>>().run_time(0.5));
-        s.hold(&here!(), 2.0);
+    let s = order(&|s| {
+        s.play(&here!(), objects.iter().map(fade_in).collect::<Vec<_>>()).unwrap();
+        s.hold(&here!(), None).unwrap();
     });
     layout(&s)
 }
@@ -245,10 +306,10 @@ fn clean_frame_has_no_warnings() {
 
 #[test]
 fn messages_name_the_chapter_line() {
-    let s = run(None, &|s| {
+    let s = order(&|s| {
         let objects = [rectangle(9.0, 4.0), label("edge", 21.0).move_to([7.0, -1.5])];
-        s.play(&here!(), objects.iter().map(fade_in).collect::<Vec<_>>().run_time(0.5));
-        s.hold(&here!(), 2.0);
+        s.play(&here!(), objects.iter().map(fade_in).collect::<Vec<_>>()).unwrap();
+        s.hold(&here!(), None).unwrap();
     });
     assert!(!s.report().is_empty());
     assert!(
@@ -372,13 +433,13 @@ fn a_label_in_the_empty_space_of_a_code_line_does_not_overlap() {
 
 #[test]
 fn brief() {
-    let s = run(None, &|s| {
+    let s = order(&|s| {
         let note = label("cash", 21.0);
-        s.play(&here!(), fade_in(&note));
-        s.play(&here!(), fade_out(&note));
+        s.play(&here!(), fade_in(&note)).unwrap();
+        s.play(&here!(), fade_out(&note)).unwrap();
     });
     let lines = layout(&s);
-    assert!(lines.iter().any(|l| l.contains("brief: \"cash\" visible")), "{lines:#?}");
+    assert_eq!(lines, ["brief: \"cash\" leaves in the move that shows it"]);
 }
 
 /// The hooks of the card: the times of the heading cue, and the chrome that `clear` and
@@ -386,7 +447,7 @@ fn brief() {
 #[test]
 fn the_card_hooks_give_the_heading_cue_and_keep_the_chrome() {
     assert_eq!(Chapter::text_pass(1, 2).heading_cue(), None);
-    let options = Options { lint: true, text: Some(text_of()) };
+    let options = Options { lint: true, text: Some(text_of()), parts: vec![0, 0] };
     let mut s = Chapter::new(&meta(), 1, 2, BLACK, options, None);
     // Cue 0 speaks from sample 2000 to 42000 at 24 kHz: frames 1 and 26 at 15 fps.
     assert_eq!(s.heading_cue(), Some((1.0 / 15.0, 26.0 / 15.0)));

@@ -11,8 +11,10 @@
 // ends after its narrated end. Once it is complete, its length is the narrated length.
 //
 // After a cue, the build joins the chapter's narrated cues and draws the chapter again against
-// them (a prefix: the frames up to the narrated end are those of the whole chapter), and
-// publishes its samples and Lottie: a new chapter object in the state. It draws after a cue
+// them (a prefix: the frames up to the narrated end are those of the whole chapter), puts the
+// waits of the narration into its samples (a move longer than its say), and publishes its
+// samples and Lottie: a new chapter object in the state, with a warning at each move that the
+// narration waits for 1 second or more. It draws after a cue
 // only when playback needs it: when the published part ends less than `AHEAD` seconds after the
 // player's position. Else it draws the chapter once, when it is complete. At the start of a chapter, it joins all the leading cues
 // that the store has, with no call of the narrator, and draws them once.
@@ -41,6 +43,7 @@ import {
   storedSpeeches,
   timeChapter,
   type Timing,
+  withWaits,
 } from "@beff/aula-narration";
 import type { Narration } from "@beff/aula/text";
 
@@ -85,6 +88,8 @@ class Build {
   estimates: number[] = [];
   /** Each chapter's published files. */
   files: (BuiltChapter | undefined)[] = [];
+  /** The warnings of each chapter's published drawing: the moves that the narration waits for. */
+  warnings: Diagnostic[][] = [];
   published: (Published | undefined)[] = [];
   /** What each chapter's files were made from for each cue count: the narration meta and the
    * Lottie, as JSON. */
@@ -180,6 +185,7 @@ class Build {
       ready,
       status,
       errors: this.errors,
+      warnings: this.warnings.flat(),
       chapters: [...this.files],
     };
   }
@@ -282,6 +288,7 @@ export function localVideos(capabilities: BuildCapabilities): {
       build.published = [];
       build.made = [];
       build.revisions = Array.from({ length: project.chapters }, () => 0);
+      build.warnings = [];
     }
     build.pending = Array.from({ length: project.chapters }, () => true);
     build.changed();
@@ -307,9 +314,12 @@ export function localVideos(capabilities: BuildCapabilities): {
       }
       build.doing = { what: "Drawing", index };
       build.changed();
-      const lottie = project.render(index, narrated.narration);
-      if (lottie._tag === "Left") return lottie;
-      build.publish(index, narrated, lottie.right, { complete, rest, voice: voice.id });
+      const drawing = project.render(index, narrated.narration);
+      if (drawing._tag === "Left") return drawing;
+      const { lottie, waits, warnings } = drawing.right;
+      build.warnings[index] = warnings;
+      const samples = withWaits(narrated.samples, waits);
+      build.publish(index, { ...narrated, samples }, lottie, { complete, rest, voice: voice.id });
       return { _tag: "Right", right: undefined };
     };
     for (let index = build.next(); index !== null && !build.stale && !build.halted; index = build.next()) {
