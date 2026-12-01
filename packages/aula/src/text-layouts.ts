@@ -7,7 +7,6 @@ import {
   DOWN,
   FRAME_WIDTH,
   LEFT,
-  Line,
   MED_LARGE_BUFF,
   MED_SMALL_BUFF,
   MathTex,
@@ -24,6 +23,7 @@ import {
   split,
   wrong,
 } from "./engine.ts";
+import { Line } from "./geometry.ts";
 import { engine } from "./generated/aula.js";
 import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";
 

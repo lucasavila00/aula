@@ -274,7 +274,7 @@ test("Axes: c2p, p2c, plot and axis labels", () => {
         5,
         2.5,
       ],
-      "#FFFF00",
+      "#F7D96F",
     ]
   `);
   const labels = axes.getAxisLabels();

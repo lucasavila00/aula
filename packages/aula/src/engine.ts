@@ -17,7 +17,6 @@ import type {
   Screen,
   Theme,
   Tracker as RawTracker,
-  ArrowOptions,
   NumberSettings,
 } from "./generated/interfaces/aula-engine-engine.js";
 import type {
@@ -29,6 +28,7 @@ import type {
   ParagraphText as RawParagraphText,
 } from "./generated/interfaces/aula-engine-types.js";
 import { fault } from "./errors.ts";
+import type { Circle, Rectangle } from "./geometry.ts";
 
 export type { Instant, Screen, Shown } from "./generated/interfaces/aula-engine-engine.js";
 import { register } from "./host.ts";
@@ -52,7 +52,11 @@ export const FRAME_WIDTH: number = C.frameWidth;
 export const FRAME_HEIGHT: number = C.frameHeight;
 export const WHITE: Color = C.white;
 export const BLACK: Color = C.black;
-export const YELLOW: Color = C.yellow;
+/** Manim's `YELLOW` (`YELLOW_C`). */
+export const YELLOW: Color = "#F7D96F";
+/** Manim's `PURE_YELLOW`: the default colour of `Indicate`, `Flash`, `Circumscribe` and
+ * `SurroundingRectangle`. */
+export const PURE_YELLOW: Color = C.yellow;
 export const PI = Math.PI;
 export const TAU = 2 * Math.PI;
 export const DEGREES = Math.PI / 180;
@@ -63,7 +67,7 @@ export const LARGE_BUFF = 1;
 export const BOLD = "BOLD";
 export const NORMAL = "NORMAL";
 
-export type { ArrowOptions, Theme };
+export type { Theme };
 
 /** A rate function (Manim `rate_func`): linear progress 0..1 to eased progress. */
 export type RateFunc = (t: number) => number;
@@ -83,14 +87,63 @@ function rateFunc(f: RateFunc): RawRate {
   return name === undefined ? { tag: "custom", val: register(f) } : { tag: "named", val: name };
 }
 
+/** `f` on 0..1; 0 below and 1 above (Manim's `unit_interval`). */
+function unitInterval(t: number, f: (t: number) => number): number {
+  return t < 0 ? 0 : t > 1 ? 1 : f(t);
+}
+/** `f` on 0..1; 0 outside (Manim's `zero`). */
+function zeroOutside(t: number, f: (t: number) => number): number {
+  return t < 0 || t > 1 ? 0 : f(t);
+}
+function sigmoidOf(x: number): number {
+  return 1 / (1 + Math.exp(-x));
+}
+/** Manim's `smooth(t, inflection)`, for an inflection that is not the engine's 10. */
+function smoothWith(t: number, inflection: number): number {
+  return unitInterval(t, (u) => {
+    const error = sigmoidOf(-inflection / 2);
+    return Math.min(Math.max((sigmoidOf(inflection * (u - 0.5)) - error) / (1 - 2 * error), 0), 1);
+  });
+}
+
 export const linear: RateFunc = builtin("linear");
-export const smooth: RateFunc = builtin("smooth");
-export const rushInto: RateFunc = builtin("rush-into");
-export const rushFrom: RateFunc = builtin("rush-from");
+/** Slow at the start and the end (Manim `smooth`). The engine runs the default inflection 10. */
+export function smooth(t: number, inflection = 10): number {
+  return inflection === 10 ? engine.rateAt("smooth", t) : smoothWith(t, inflection);
+}
+rateNames.set(smooth, "smooth");
+/** Manim `rush_into`: the first half of `smooth`, stretched. */
+export function rushInto(t: number, inflection = 10): number {
+  return inflection === 10 ? engine.rateAt("rush-into", t) : unitInterval(t, (u) => 2 * smoothWith(u / 2, inflection));
+}
+rateNames.set(rushInto, "rush-into");
+/** Manim `rush_from`: the second half of `smooth`, stretched. */
+export function rushFrom(t: number, inflection = 10): number {
+  return inflection === 10
+    ? engine.rateAt("rush-from", t)
+    : unitInterval(t, (u) => 2 * smoothWith(u / 2 + 0.5, inflection) - 1);
+}
+rateNames.set(rushFrom, "rush-from");
 export const slowInto: RateFunc = builtin("slow-into");
 export const doubleSmooth: RateFunc = builtin("double-smooth");
-export const thereAndBack: RateFunc = builtin("there-and-back");
-export const thereAndBackWithPause: RateFunc = builtin("there-and-back-with-pause");
+/** Manim `there_and_back`: `smooth` to 1 at the middle, then back to 0. */
+export function thereAndBack(t: number, inflection = 10): number {
+  return inflection === 10
+    ? engine.rateAt("there-and-back", t)
+    : zeroOutside(t, (u) => smoothWith(u < 0.5 ? 2 * u : 2 * (1 - u), inflection));
+}
+rateNames.set(thereAndBack, "there-and-back");
+/** Manim `there_and_back_with_pause`: there, a pause of `pauseRatio` of the time at 1, back. */
+export function thereAndBackWithPause(t: number, pauseRatio = 1 / 3): number {
+  if (pauseRatio === 1 / 3) return engine.rateAt("there-and-back-with-pause", t);
+  return zeroOutside(t, (u) => {
+    const a = 2 / (1 - pauseRatio);
+    if (u < 0.5 - pauseRatio / 2) return smoothWith(a * u, 10);
+    if (u < 0.5 + pauseRatio / 2) return 1;
+    return smoothWith(a - a * u, 10);
+  });
+}
+rateNames.set(thereAndBackWithPause, "there-and-back-with-pause");
 export const easeInSine: RateFunc = builtin("ease-in-sine");
 export const easeOutSine: RateFunc = builtin("ease-out-sine");
 export const easeInOutSine: RateFunc = builtin("ease-in-out-sine");
@@ -863,16 +916,19 @@ export function GrowArrow(arrow: Mobject, opts: AnimationOptions = {}): Animatio
   return anim("GrowArrow", () => engine.growArrow(raw(arrow)), opts);
 }
 /** Scales the mobject by `scaleFactor` and gives it `color`, then goes back (rate
- * `thereAndBack`). The default colour is Manim's `PURE_YELLOW`, `m.YELLOW`. */
+ * `thereAndBack`). The default colour is `m.PURE_YELLOW`, as in Manim. */
 export function Indicate(
   mobject: Mobject,
   opts: AnimationOptions & { scaleFactor?: number; color?: Color } = {},
 ): Animation {
-  const { scaleFactor = 1.2, color = YELLOW, ...rest } = opts;
+  const { scaleFactor = 1.2, color = PURE_YELLOW, ...rest } = opts;
   return anim("Indicate", () => engine.indicate(raw(mobject), scaleFactor, color), rest);
 }
 /** The shape of Circumscribe: `m.Rectangle` or `m.Circle`. */
 export type CircumscribeShape = typeof Rectangle | typeof Circle;
+
+/** The shape functions that Circumscribe draws as a circle: geometry.ts adds `m.Circle`. */
+export const circleFrames = new WeakSet<object>();
 /** The options of Circumscribe (Manim's keyword arguments). */
 export type CircumscribeOptions = AnimationOptions & {
   shape?: CircumscribeShape;
@@ -894,17 +950,17 @@ export function Circumscribe(
 ): Animation {
   const o = typeof shapeOrOpts === "function" ? { ...opts, shape: shapeOrOpts } : shapeOrOpts;
   const {
-    shape: frame = Rectangle,
+    shape: frame,
     fadeIn = false,
     fadeOut = false,
     timeWidth = 0.3,
     buff = SMALL_BUFF,
-    color = YELLOW,
+    color = PURE_YELLOW,
     strokeWidth = 4,
     ...rest
   } = o;
   const options = {
-    shape: frame === Circle ? ("circle" as const) : ("rectangle" as const),
+    shape: frame !== undefined && circleFrames.has(frame) ? ("circle" as const) : ("rectangle" as const),
     fadeIn,
     fadeOut,
     timeWidth,
@@ -931,7 +987,7 @@ export function Flash(pointOrMobject: Point | Mobject, opts: FlashOptions = {}):
     numLines = 12,
     flashRadius = 0.1,
     lineStrokeWidth = 3,
-    color = YELLOW,
+    color = PURE_YELLOW,
     timeWidth = 1,
     ...rest
   } = opts;
@@ -1087,13 +1143,17 @@ export interface StyleOptions {
   strokeOpacity?: number;
 }
 
-/** A new shape with the style options applied, in Manim's order. */
-export function shape(make: () => RawMobject, style: StyleOptions = {}): Mobject {
-  const m = wrap(make());
+/** `m` with the style options applied, in Manim's order. */
+export function styled<T extends Mobject>(m: T, style: StyleOptions = {}): T {
   if (style.color !== undefined) raw(m).setColor(style.color);
   raw(m).setFill(style.fillColor, style.fillOpacity);
   raw(m).setStroke(style.strokeColor, style.strokeWidth, style.strokeOpacity);
   return m;
+}
+
+/** A new shape with the style options applied, in Manim's order. */
+function shape(make: () => RawMobject, style: StyleOptions = {}): Mobject {
+  return styled(wrap(make()), style);
 }
 
 /** A text weight (Manim's `weight` and `t2w`): `m.BOLD` and the heavier weights use the house
@@ -1530,76 +1590,10 @@ export function points(items: readonly Points[]): Point[] {
   return out;
 }
 
-/** `Polygon(...vertices, opts)`: the vertices are points or arrays of points. */
-export function Polygon(...args: (Points | StyleOptions)[]): Mobject {
-  const [vertices, style] = split<Points, StyleOptions>(args);
-  return shape(() => engine.polygon(points(vertices)), style);
-}
 /** An open polyline through `points` (not in Manim): `Polyline(...points, opts)`. */
 export function Polyline(...args: (Points | StyleOptions)[]): Mobject {
   const [items, style] = split<Points, StyleOptions>(args);
   return shape(() => engine.polyline(points(items)), style);
-}
-export function Rectangle(opts: StyleOptions & { width?: number; height?: number } = {}): Mobject {
-  const { width = 4, height = 2, ...style } = opts;
-  return shape(() => engine.rectangle(width, height), style);
-}
-export function RoundedRectangle(
-  opts: StyleOptions & { width?: number; height?: number; cornerRadius?: number } = {},
-): Mobject {
-  const { width = 4, height = 2, cornerRadius = 0.5, ...style } = opts;
-  return shape(() => engine.roundedRectangle(width, height, cornerRadius), style);
-}
-export function Square(opts: StyleOptions & { sideLength?: number } = {}): Mobject {
-  const { sideLength = 2, ...style } = opts;
-  return shape(() => engine.square(sideLength), style);
-}
-/** An arc of `radius` about `arcCenter`, counter-clockwise from `startAngle` by `angle`. */
-export function Arc(
-  opts: StyleOptions & { radius?: number; startAngle?: number; angle?: number; arcCenter?: Point } = {},
-): Mobject {
-  const { radius = 1, startAngle = 0, angle = TAU / 4, arcCenter = ORIGIN, ...style } = opts;
-  return shape(() => engine.arc(radius, startAngle, angle), style).shift(arcCenter);
-}
-export function Circle(opts: StyleOptions & { radius?: number } = {}): Mobject {
-  const { radius = 1, ...style } = opts;
-  return shape(() => engine.circle(radius), style);
-}
-/** A filled dot: Manim's `fillOpacity` 1 and `strokeWidth` 0. */
-export function Dot(point: Point = ORIGIN, opts: StyleOptions & { radius?: number } = {}): Mobject {
-  const { radius = 0.08, ...style } = opts;
-  return shape(() => engine.dot(point, radius, WHITE), style);
-}
-export function Ellipse(opts: StyleOptions & { width?: number; height?: number } = {}): Mobject {
-  const { width = 2, height = 1, ...style } = opts;
-  return shape(() => engine.ellipse(width, height), style);
-}
-/** A filled ring piece: Manim's `fillOpacity` 1 and `strokeWidth` 0. */
-export function AnnularSector(
-  opts: StyleOptions & { innerRadius?: number; outerRadius?: number; angle?: number; startAngle?: number } = {},
-): Mobject {
-  const { innerRadius = 1, outerRadius = 2, angle = TAU / 4, startAngle = 0, ...style } = opts;
-  return shape(() => engine.annularSector(innerRadius, outerRadius, angle, startAngle), style);
-}
-export function RegularPolygon(n = 6, opts: StyleOptions = {}): Mobject {
-  return shape(() => engine.regularPolygon(n), opts);
-}
-export function Triangle(opts: StyleOptions = {}): Mobject {
-  return shape(() => engine.triangle(), opts);
-}
-export function Star(n = 5, opts: StyleOptions & { outerRadius?: number } = {}): Mobject {
-  const { outerRadius = 1, ...style } = opts;
-  return shape(() => engine.star(n, outerRadius), style);
-}
-/** A line from `start` to `end`. `buff` leaves a gap at both ends; `pathArc` bends it into an
- * arc of that angle (counter-clockwise for a positive angle). */
-export function Line(
-  start: Point = LEFT,
-  end: Point = RIGHT,
-  opts: StyleOptions & { buff?: number; pathArc?: number } = {},
-): Mobject {
-  const { buff = 0, pathArc = 0, ...style } = opts;
-  return shape(() => engine.line(start, end, buff, pathArc), style);
 }
 export function CubicBezier(
   startAnchor: Point,
@@ -1630,48 +1624,6 @@ export function DashedVMobject(vmobject: Mobject, opts: DashedVMobjectOptions = 
     wrong("DashedVMobject", `numDashes must be a whole number; got ${String(numDashes)}`);
   }
   return wrap(engine.dashed(raw(vmobject), numDashes, dashedRatio, dashOffset, equalLengths));
-}
-/** Manim's `DashedLine`; `numDashes` sets the count directly (not in Manim). */
-export function DashedLine(
-  start: Point = LEFT,
-  end: Point = RIGHT,
-  opts: StyleOptions & { dashLength?: number; numDashes?: number } = {},
-): Mobject {
-  const { dashLength = 0.05, numDashes, ...style } = opts;
-  const n = numDashes ?? Math.max(2, Math.ceil((norm(sub(end, start)) / dashLength) * 0.5));
-  return shape(() => engine.dashedLine(start, end, n), style);
-}
-
-function arrowOptions(o: Partial<ArrowOptions>, buff: number): ArrowOptions {
-  return {
-    color: o.color ?? WHITE,
-    strokeWidth: o.strokeWidth ?? 6,
-    buff: o.buff ?? buff,
-    tipLength: o.tipLength ?? 0.35,
-    maxTipLengthToLengthRatio: o.maxTipLengthToLengthRatio ?? 0.25,
-    maxStrokeWidthToLengthRatio: o.maxStrokeWidthToLengthRatio ?? 5,
-  };
-}
-
-export function Arrow(start: Point = LEFT, end: Point = RIGHT, opts: Partial<ArrowOptions> = {}): Mobject {
-  return shape(() => engine.arrow(start, end, arrowOptions(opts, MED_SMALL_BUFF)));
-}
-export function DoubleArrow(start: Point = LEFT, end: Point = RIGHT, opts: Partial<ArrowOptions> = {}): Mobject {
-  return shape(() => engine.doubleArrow(start, end, arrowOptions(opts, MED_SMALL_BUFF)));
-}
-export function Vector(direction: Point = RIGHT, opts: Partial<ArrowOptions> = {}): Mobject {
-  return shape(() => engine.vector(direction, arrowOptions(opts, MED_SMALL_BUFF)));
-}
-export function BackgroundRectangle(
-  mobject: Mobject,
-  opts: { color?: Color; fillOpacity?: number; buff?: number } = {},
-): Mobject {
-  return shape(() =>
-    engine.backgroundRectangle(raw(mobject), opts.color ?? BLACK, opts.fillOpacity ?? 0.75, opts.buff ?? 0),
-  );
-}
-export function SurroundingRectangle(mobject: Mobject, opts: { color?: Color; buff?: number } = {}): Mobject {
-  return shape(() => engine.surroundingRectangle(raw(mobject), opts.color ?? YELLOW, opts.buff ?? SMALL_BUFF));
 }
 /** The options of DecimalNumber and Integer (Manim's keyword arguments). */
 export interface DecimalNumberOptions {

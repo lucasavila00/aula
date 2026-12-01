@@ -139,14 +139,21 @@ pub fn dashed(mobject: &Mob, num_dashes: usize) -> Mob {
 /// Manim's `DashedVMobject`: `num_dashes` dashes that cover `ratio` of the path, moved
 /// along it by `offset` periods. With `equal_lengths`, the proportions are of the arc
 /// length, else of the curve count. An open path starts and ends with a dash.
-pub fn dashed_pattern(mobject: &Mob, num_dashes: usize, ratio: f64, offset: f64, equal_lengths: bool) -> Mob {
+pub fn dashed_pattern(
+    mobject: &Mob,
+    num_dashes: usize,
+    ratio: f64,
+    offset: f64,
+    equal_lengths: bool,
+) -> Mob {
     let style = mobject.style();
     let mut whole = Path::default();
     for m in mobject.family_with_points() {
         whole.subpaths.extend(m.node().path.subpaths.clone());
     }
     let closed = whole.is_closed();
-    let piece = |a: f64, b: f64| if equal_lengths { whole.subcurve(a, b) } else { whole.partial(a, b) };
+    let piece =
+        |a: f64, b: f64| if equal_lengths { whole.subcurve(a, b) } else { whole.partial(a, b) };
     let mut spans: Vec<(f64, f64)> = vec![];
     let n = num_dashes;
     if n > 0 {
@@ -161,7 +168,8 @@ pub fn dashed_pattern(mobject: &Mob, num_dashes: usize, ratio: f64, offset: f64,
         let period = dash + void;
         let phase = offset.rem_euclid(1.0) * period;
         let pattern = if closed { 1.0 } else { 1.0 + void };
-        let mut starts: Vec<f64> = (0..n).map(|i| (i as f64 * period + phase).rem_euclid(pattern)).collect();
+        let mut starts: Vec<f64> =
+            (0..n).map(|i| (i as f64 * period + phase).rem_euclid(pattern)).collect();
         let mut ends: Vec<f64> =
             (0..n).map(|i| (i as f64 * period + dash + phase).rem_euclid(pattern)).collect();
         if !closed {

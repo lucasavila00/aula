@@ -59,6 +59,8 @@ const grow = level.animate.setValue(2);
 const steady = level.animate({ rateFunc: m.linear }).incrementValue(1);
 ```
 
+As in Manim, the animations of one `s.play` change their objects in order on each frame. When two of them change the same object, such as `group.animate` and `label.animate` of a member of `group`, the later one wins for it, and `aula check` gives a warning at the line of the play. Chain the methods on one `.animate`, play the animations in two plays, or animate the parts separately.
+
 `m.settle(...animations)` plays animations to their end at once, off stage. Use it to set up a state with the same code as a move. It is not in Manim.
 
 ```ts
@@ -129,6 +131,31 @@ const sum = m.Text("assets = loans + cash", { t2c: { loans: m.YELLOW } });
 card.width = 4;
 ```
 
+## Arrows, arcs and curves
+
+The shapes of Manim's `geometry` modules and `FunctionGraph` take Manim's arguments and defaults.
+
+- `m.CurvedArrow(start, end, { angle, tipShape })` and `m.CurvedDoubleArrow(start, end, { angle, tipShapeStart, tipShapeEnd })` are arcs with tips. `angle` is `TAU / 4` by default: the arrow bends counter-clockwise. A negative angle bends it the other way.
+- `m.ArcBetweenPoints(start, end, { angle, radius })`: give `angle`, or `radius` (the arc on a circle of that radius). A radius smaller than half the distance between the points is an error.
+- `m.Arrow(start, end, { pathArc, tipShape, tipLength })` and `m.DoubleArrow`: `pathArc` bends the arrow into an arc. `start` and `end` of `Line` and `Arrow` can be mobjects: the line goes between their edges.
+- Tips: `m.ArrowTriangleFilledTip` (the default), `m.ArrowTriangleTip`, `m.ArrowCircleTip`, `m.ArrowCircleFilledTip`, `m.ArrowSquareTip`, `m.ArrowSquareFilledTip` and `m.StealthTip`. Give one as `tipShape`. A tip has `base`, `tipPoint`, `vector`, `tipAngle` and `length`.
+- Every line, arc and arrow has Manim's tip methods: `addTip({ tip, tipShape, tipLength, tipWidth, atStart })`, `createTip`, `getUnpositionedTip`, `positionTip`, `resetEndpointsBasedOnTip`, `assignTipAttr`, `hasTip`, `hasStartTip`, `popTips`, `getTips`, `getTip`, `getDefaultTipLength`, `getFirstHandle` and `getLastHandle`.
+- Lines: `setPointsByEnds`, `setPathArc`, `getProjection`, `getSlope`, `setAngle` and `setLength`. Arrows: `scale(factor, { scaleTips })` keeps the tip size by default. Arcs: `getArcCenter`, `moveArcCenterTo` and `stopAngle`. Circles: `surround`, `pointAtAngle` and `m.Circle.fromThreePoints(p1, p2, p3)`.
+- Angles: `m.Angle(line1, line2, { radius, quadrant, otherAngle, dot, elbow })` and `m.RightAngle(line1, line2, { length })`. `getValue({ degrees })`, `getLines()` and `m.Angle.fromThreePoints(A, B, C)`.
+- Polygrams: `m.Polygram(group1, group2, …)`, `m.RegularPolygram(n, { density })`, `m.Star(n, { innerRadius, density, startAngle })`, `m.ConvexHull(...points)` and `m.Cutout(shape, ...holes)`. They have `getVertices`, `getVertexGroups` and `roundCorners({ radius })`. `m.Rectangle({ gridXstep, gridYstep })` draws grid lines. `square.sideLength` can be read and set.
+- Other shapes: `m.Sector`, `m.Annulus`, `m.ArcPolygon`, `m.ArcPolygonFromArcs`, `m.TangentialArc`, `m.TangentLine`, `m.Elbow`, `m.AnnotationDot`, `m.LabeledDot`, `m.Cross`, `m.Underline` and `m.TipableVMobject`. `m.SurroundingRectangle` and `m.BackgroundRectangle` take one or more mobjects, `buff` (a number or `[x, y]`) and `cornerRadius`.
+- Labels: `m.Label(label)`, `m.LabeledLine(label, { start, end, labelPosition })`, `m.LabeledArrow` and `m.LabeledPolygram(...groups, { label })`. A string label becomes a `MathTex`. `labelConfig`, `boxConfig` and `frameConfig` set its text, its box and its frame.
+- Boolean operations: `m.Union(...mobs)`, `m.Intersection(...mobs)`, `m.Difference(a, b)` and `m.Exclusion(a, b)` make a new shape.
+- Curves of functions: `m.ParametricFunction((t) => [x, y], { tRange, discontinuities, useSmoothing })`, `m.FunctionGraph((x) => y, { xRange })` and `m.ImplicitFunction((x, y) => value, { xRange, yRange })`.
+
+```ts
+const loop = m.CurvedArrow(a.getRight(), b.getLeft(), { angle: -m.TAU / 4 });
+const bent = m.Arrow(m.LEFT, m.RIGHT, { pathArc: m.PI / 3, tipShape: m.StealthTip });
+const corner = m.RightAngle(m.Line(m.ORIGIN, m.RIGHT), m.Line(m.ORIGIN, m.UP), { length: 0.3 });
+const lens = m.Intersection(m.Circle().shift(m.LEFT), m.Circle().shift(m.RIGHT), { fillOpacity: 1 });
+const wave = m.FunctionGraph((x) => Math.sin(x), { xRange: [-m.PI, m.PI] });
+```
+
 ## Fades and groups
 
 Every animation takes `rateFunc`, `lagRatio`, `remover` and `runTime`. `lagRatio` staggers the parts of the mobject. In a fade, a transform and `.animate`, the default 0 moves all the parts together. Refer to [Run times](#run-times) for `runTime`.
@@ -144,7 +171,7 @@ Every animation takes `rateFunc`, `lagRatio`, `remover` and `runTime`. `lagRatio
 
 ### Rate functions
 
-A rate function is a function `(t: number) => number`, as in Manim CE: it changes the linear progress `t` (0 to 1) into the eased progress. Give a built-in one, such as `m.smooth` or `m.easeOutBounce`, or your own function, to `rateFunc` or `setRateFunc`. The built-in ones are Manim's `rate_functions`, in camelCase: `linear`, `smooth`, `rushInto`, `rushFrom`, `slowInto`, `doubleSmooth`, `thereAndBack`, `thereAndBackWithPause`, and the `ease*` family (`easeInSine` … `easeInOutBounce`: `In`, `Out` and `InOut` of `Sine`, `Quad`, `Cubic`, `Quart`, `Quint`, `Expo`, `Circ`, `Back`, `Elastic` and `Bounce`). A function that throws, or that returns a value that is not a finite number, is an error at the line of the play.
+A rate function is a function `(t: number) => number`, as in Manim CE: it changes the linear progress `t` (0 to 1) into the eased progress. Give a built-in one, such as `m.smooth` or `m.easeOutBounce`, or your own function, to `rateFunc` or `setRateFunc`. The built-in ones are Manim's `rate_functions`, in camelCase: `linear`, `smooth`, `rushInto`, `rushFrom`, `slowInto`, `doubleSmooth`, `thereAndBack`, `thereAndBackWithPause`, `smoothstep`, `smootherstep`, `smoothererstep`, `runningStart`, `wiggle`, `lingering`, `exponentialDecay`, and the `ease*` family (`easeInSine` … `easeInOutBounce`: `In`, `Out` and `InOut` of `Sine`, `Quad`, `Cubic`, `Quart`, `Quint`, `Expo`, `Circ`, `Back`, `Elastic` and `Bounce`). Manim's extra arguments come after `t`, with Manim's defaults: `m.smooth(t, inflection)` (10), also for `rushInto`, `rushFrom` and `thereAndBack`, `m.thereAndBackWithPause(t, pauseRatio)` (1/3), `m.runningStart(t, pullFactor)` (-0.5), `m.wiggle(t, wiggles)` (2) and `m.exponentialDecay(t, halfLife)` (0.1). An animation calls a rate function with `t` only: for another value, give a function, such as `(t) => m.smooth(t, 4)`. `m.notQuiteThere(func, proportion)` and `m.squishRateFunc(func, a, b)` make a rate function from another. A function that throws, or that returns a value that is not a finite number, is an error at the line of the play.
 
 ```ts
 const drop = ball.animate({ rateFunc: m.easeOutBounce }).shift(m.mul(m.DOWN, 3));
@@ -161,7 +188,7 @@ const cascade = m.LaggedStart(...bars.map((b) => m.GrowFromEdge(b, m.DOWN)), { l
 
 ## Emphasis
 
-The options and defaults are Manim CE's. The default colour is `m.YELLOW`, which is Manim's `PURE_YELLOW`.
+The options and defaults are Manim CE's. The default colour is `m.PURE_YELLOW` (`#FFFF00`), as in Manim.
 
 | Call | Options |
 | --- | --- |
@@ -285,16 +312,21 @@ const dim = listing.codeLines.submobjects.filter((line) => line !== body).map((l
 
 | Kind | Names |
 | --- | --- |
-| Shapes | `AnnularSector`, `Arc`, `ArcBrace`, `Arrow`, `Axes`, `BackgroundRectangle`, `Brace`, `BraceBetweenPoints`, `BraceLabel`, `BraceText`, `Circle`, `CubicBezier`, `DashedLine`, `DashedVMobject`, `Dot`, `DoubleArrow`, `Ellipse`, `Line`, `NumberLine`, `Polygon`, `Rectangle`, `RegularPolygon`, `RoundedRectangle`, `ScreenRectangle`, `FullScreenRectangle`, `Square`, `Star`, `SurroundingRectangle`, `Triangle`, `Vector`, `VectorizedPoint` |
+| Shapes | `Angle`, `AnnotationDot`, `AnnularSector`, `Annulus`, `Arc`, `ArcBetweenPoints`, `ArcBrace`, `ArcPolygon`, `ArcPolygonFromArcs`, `Arrow`, `Axes`, `BackgroundRectangle`, `Brace`, `BraceBetweenPoints`, `BraceLabel`, `BraceText`, `Circle`, `ConvexHull`, `Cross`, `CubicBezier`, `CurvedArrow`, `CurvedDoubleArrow`, `Cutout`, `DashedLine`, `DashedVMobject`, `Difference`, `Dot`, `DoubleArrow`, `Elbow`, `Ellipse`, `Exclusion`, `FullScreenRectangle`, `FunctionGraph`, `ImplicitFunction`, `Intersection`, `Label`, `LabeledArrow`, `LabeledDot`, `LabeledLine`, `LabeledPolygram`, `Line`, `NumberLine`, `ParametricFunction`, `Polygon`, `Polygram`, `Rectangle`, `RegularPolygon`, `RegularPolygram`, `RightAngle`, `RoundedRectangle`, `ScreenRectangle`, `Sector`, `Square`, `Star`, `SurroundingRectangle`, `TangentialArc`, `TangentLine`, `TipableVMobject`, `Triangle`, `Underline`, `Union`, `Vector`, `VectorizedPoint` |
+| Tips | `ArrowCircleFilledTip`, `ArrowCircleTip`, `ArrowSquareFilledTip`, `ArrowSquareTip`, `ArrowTip` (abstract: an error), `ArrowTriangleFilledTip`, `ArrowTriangleTip`, `StealthTip` |
 | Text and groups | `BulletedList`, `Code`, `CurvesAsSubmobjects`, `DecimalNumber`, `Group`, `Integer`, `MarkupText`, `MathTex`, `Paragraph`, `SingleStringMathTex`, `Tex`, `Text`, `Title`, `Variable`, `VDict`, `VGroup`, `alwaysRedraw` |
 | Tables and matrices | `Table`, `MathTable`, `MobjectTable`, `IntegerTable`, `DecimalTable`, `Matrix`, `DecimalMatrix`, `IntegerMatrix`, `MobjectMatrix`, `matrixToTexString`, `matrixToMobject`, `getDetText` |
 | Animations | `AnimationGroup`, `Circumscribe`, `Create`, `DrawBorderThenFill`, `FadeIn`, `FadeOut`, `FadeTransform`, `Flash`, `GrowArrow`, `GrowFromCenter`, `GrowFromEdge`, `GrowFromPoint`, `Indicate`, `LaggedStart`, `MoveAlongPath`, `MoveToTarget`, `ReplacementTransform`, `Restore`, `Rotate`, `Succession`, `Transform`, `TransformFromCopy`, `TransformMatchingShapes`, `TransformMatchingTex`, `Uncreate`, `Unwrite`, `UpdateFromAlphaFunc`, `Wait`, `Wiggle`, `Write` |
 | Classes | `Mobject`, `Animation`, `ValueTracker`, `ComplexValueTracker` |
 | Directions | `ORIGIN`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `UL`, `UR`, `DL`, `DR` |
-| Constants | `FRAME_WIDTH`, `FRAME_HEIGHT`, `PI`, `TAU`, `DEGREES`, `SMALL_BUFF`, `MED_SMALL_BUFF`, `MED_LARGE_BUFF`, `LARGE_BUFF`, `BOLD`, `NORMAL` |
-| Colours | `WHITE`, `BLACK`, `YELLOW` |
-| Rate functions | `linear`, `smooth`, `rushInto`, `rushFrom`, `slowInto`, `doubleSmooth`, `thereAndBack`, `thereAndBackWithPause`, and `easeInSine` … `easeInOutBounce` (30 functions). Any `(t: number) => number` is a rate function too. |
+| Constants | `FRAME_WIDTH`, `FRAME_HEIGHT`, `PI`, `TAU`, `DEGREES`, `SMALL_BUFF`, `MED_SMALL_BUFF`, `MED_LARGE_BUFF`, `LARGE_BUFF`, `X_AXIS`, `Y_AXIS`, `START_X`, `START_Y`, the `DEFAULT_*` constants of Manim (`DEFAULT_STROKE_WIDTH`, `DEFAULT_FONT_SIZE`, `DEFAULT_DOT_RADIUS`, …), `SCALE_FACTOR_PER_FONT_POINT`, `LineJointType`, `CapStyleType`, and the weights and slants `NORMAL`, `BOLD`, `ITALIC`, `OBLIQUE`, `THIN`, `ULTRALIGHT`, `LIGHT`, `SEMILIGHT`, `BOOK`, `MEDIUM`, `SEMIBOLD`, `ULTRABOLD`, `HEAVY`, `ULTRAHEAVY` |
+| Colours | Manim's palette (`WHITE`, `BLACK`, `YELLOW`, `PURE_YELLOW`, `BLUE`, `BLUE_A` … `BLUE_E`, `GREY`, `LOGO_BLUE`, …), the colour modules `AS2700`, `BS381`, `DVIPSNAMES`, `SVGNAMES`, `X11` and `XKCD` (`m.XKCD.AVOCADO`), `ManimColor`, `HSV`, `RGBA`, `RandomColorGenerator`, `colorToRgb`, `colorToRgba`, `colorToIntRgb`, `colorToIntRgba`, `rgbToColor`, `rgbaToColor`, `rgbToHex`, `hexToRgb`, `invertColor`, `colorGradient`, `interpolateColor`, `averageColor`, `randomColor`, `randomBrightColor` |
+| Rate functions | `linear`, `smooth`, `rushInto`, `rushFrom`, `slowInto`, `doubleSmooth`, `thereAndBack`, `thereAndBackWithPause`, `smoothstep`, `smootherstep`, `smoothererstep`, `runningStart`, `notQuiteThere`, `wiggle`, `squishRateFunc`, `lingering`, `exponentialDecay`, and `easeInSine` … `easeInOutBounce` (30 functions). Any `(t: number) => number` is a rate function too. |
 | Vector helpers | `add`, `sub`, `mul`, `norm`, `lerp` |
+| Bézier helpers | `bezier`, `partialBezierPoints`, `splitBezier`, `subdivideBezier`, `bezierRemap`, `interpolate`, `integerInterpolate`, `mid`, `inverseInterpolate`, `matchInterpolate`, `getSmoothCubicBezierHandlePoints`, `isClosed`, `proportionsAlongBezierCurveForPoint`, `pointLiesOnBezier` |
+| Paths | `straightPath`, `pathAlongArc`, `clockwisePath`, `counterclockwisePath`: functions `(startPoints, endPoints, alpha) => points` |
+| Number helpers | `binarySearch`, `choose`, `clip`, `sigmoid` |
+| Space helpers | `rotateVector`, `rotationAboutZ`, `thickDiagonal`, `angleOfVector`, `angleBetweenVectors`, `normalize`, `compassDirections`, `regularVertices`, `complexToR3`, `R3ToComplex`, `complexFuncToR3Func`, `centerOfMass`, `midpoint`, `findIntersection`, `lineIntersection`, `getWindingNumber`, `shoelace`, `shoelaceDirection`, `cross2d`, `perpendicularBisector` |
 | Debug helpers | `indexLabels`, `printFamily` |
 | Not in Manim | `Polyline`, `settle` |
 
@@ -305,7 +337,9 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **Narration:** `defineChapter`, `paragraph`, `say` and `show` are new. `say` and `show` are tagged templates: ``say`text` ``, ``show`note`((s) => { … })``. There is no `construct` method: each move is a function of `s`, the scene (`m.Scene`), as `self` in Manim. The narration clock sets the time of each `s.play`. Refer to [Chapters](./chapters.md).
 - **`s.fadeAll({ keep })`** fades out everything except the docked heading and `keep`, in 0.5 seconds. It has no other option. Manim's `clear` removes it with no animation.
 - **Points** have two dimensions.
-- **Colours** are `"#RRGGBB"` strings. The engine has only `m.WHITE`, `m.BLACK` and `m.YELLOW`. `m.YELLOW` is Manim's `PURE_YELLOW` (`#FFFF00`), not Manim's `YELLOW`. The palette of your kit gives the other colours.
+- **Colours** are `"#RRGGBB"` strings: `m.BLUE` is `"#58C4DD"`, not a `ManimColor`. Every shape takes such a string. `m.ManimColor(value, alpha)` and `m.HSV` have Manim's methods (`darker`, `lighter`, `interpolate`, `toRgb`, …); `toHex()` gives the string for a shape. The colour functions (`interpolateColor`, `averageColor`, `colorGradient`, `invertColor`, `rgbToColor`, `rgbaToColor`, `randomColor`, `randomBrightColor`) give the string, not a `ManimColor`. A list `[r, g, b]` is from 0 to 1 when no number is above 1, else from 0 to 255: JavaScript has no separate integers, so `[1, 1, 1]` is white. `ManimColor.equals(other)` is Manim's `==`.
+- **Random colours** come from a seeded generator, not from Python's `random`. With no seed, the seed is 0, so each build of a video has the same colours.
+- **Space helpers** use points with two numbers. `m.rotationAboutZ` gives a 2 × 2 matrix. A complex number is `[re, im]` (`m.Complex`). `m.regularVertices(n, { radius, startAngle })` takes Manim's keyword arguments in one object.
 - **Numbers:** `DecimalNumber`, `Integer` and the numbers of `NumberLine` use the house font, not `MathTex`. The `unit` is plain text right after the number (`" kg"`, `"%"`), not LaTeX. There is no `mob_class`, `show_ellipsis`, `digit_buff_per_font_unit`, `unit_buff_per_font_unit` or `include_background_rectangle`.
 - **Graphs:** `NumberLine` and `Axes` have only linear scales. `plot` has no `discontinuities`, `use_vectorized` or `colorscale`. `NumberLine` has no `label_constructor` and no `add_numbers` or `add_labels` after it is made. `Axes` has no `NumberPlane` grid.
 - **Text:** `slant: "ITALIC"` slants the glyphs of the house font: it has no italic face. A weight from `m.BOLD` up uses the semibold face; a lighter weight uses the regular face. `lineSpacing` (not -1) puts the baselines `(1 + lineSpacing) / 1.3` times the font's spacing apart. `MarkupText` takes only `<b>`, `<i>`, `<span>` (`foreground`, `fgcolor`, `color`, `weight`, `style`) and `<gradient>`, and its colours are `#RRGGBB`. Another tag is an error.
@@ -313,14 +347,21 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 - **`ComplexValueTracker`** holds `[re, im]`: JavaScript has no complex numbers.
 - **`BraceLabel.shiftBrace`** replaces the brace in the group. In Manim, the old brace stays in the group.
 - **`Group`** is a `VGroup`, and `VDict` gives `vdict[key]` as `get(key)` and `set(key, value)`.
-- **The default shape style** is a white stroke of width 4 and no fill, for every shape. In Manim, `Circle` is red. Give `color` for another colour.
+- **The default shape style** is a white stroke of width 4 and no fill, for every shape. In Manim, `Circle` is red, and `Polygram` and `Polygon` are blue. Give `color` for another colour.
 - **`Rectangle`'s colour** is the `color` option. In Manim, `color` is also its first positional argument.
 - **Text** uses the house font, Nunito Sans. `Code` uses JetBrains Mono. It has no `code_file` (read the file in the chapter), and `formatterStyle` has two of bat's themes, not the Pygments styles. `MathTex` and `Tex` use MathJax and its TeX font. They have no `tex_template` and no `tex_environment`, and `\color` is not available: colour the parts with `setColorByTex`. For lines, put `\begin{aligned} … \end{aligned}` in one part.
 - **The chrome** (the title card, the chapter cards and the docked heading) is drawn by the engine with the `theme` of the workspace. Refer to [Kits](./kits.md#themes).
+- **Boolean operations** (`Union`, `Intersection`, `Difference`, `Exclusion`) cut curves into short straight pieces. Manim keeps the curves. The shapes are even-odd: a hole in a mobject is a hole.
+- **`ImplicitFunction`** looks for the curve on a grid of `2 ** minDepth` cells on each side (at most `maxQuads` cells). Manim makes the grid finer near the curve.
+- **`Vector.coordinateLabel`** gives a `MathTex` matrix, not a `Matrix`.
+- **`Arc.getArcCenter`** prints no warning when it gives the origin.
+- **A tip that `addTip` adds** moves only the own path of the line to the base of the tip. In Manim, `put_start_and_end_on` also turns the tip at the other end a little.
+- **`tip.length`** of a tip is the length of its vector, as in Manim. It is not the number of submobjects.
+- **`BackgroundRectangle.setStyle(fillOpacity)`** takes only the fill opacity, as Manim uses it.
 - **Names with no Manim equivalent:** `left()`, `right()`, `top()` and `bottom()` (numbers), `bounds()`, `fitWidth`, `becomePointsOf`, the `numDashes` option of `DashedLine` (the number of dashes, in place of `dashLength`), and the names in the "Not in Manim" row.
 - **Indexing:** `group[i]`, `group.length` and iteration use the submobjects only. In Manim CE, a mobject that has points of its own (an arrow, for example) is also item 0 of itself. Here `arrow[0]` is its tip.
 - **An animation plays one time.** Make a new animation for each `s.play`.
-- **Rate functions** take only `t`. Manim's extra arguments have their default values: `inflection` 10 for `smooth`, `rushInto`, `rushFrom` and `thereAndBack`, and `pause_ratio` 1/3 for `thereAndBackWithPause`. For another value, write your own function. The other Manim rate functions (`smoothstep`, `running_start`, `not_quite_there`, `wiggle`, `lingering`, `exponential_decay`, `squish_rate_func`) are not in `m`.
+- **Rate functions:** an animation calls a rate function with `t` only, as in Manim. `notQuiteThere` and `squishRateFunc` give a function of `t` only.
 - **`TransformMatchingShapes` and `TransformMatchingTex`** match parts one to one, in order. In Manim, all the parts with one key make one group that morphs into the group with that key in the target. The other parts fade in place. In Manim, they also move toward the parts that have no match. There is no `transform_mismatches`, `fade_transform_mismatches` or `key_map`.
 - **`Unwrite(mob, { reverse: false })`** removes the mobject at the end, as with `reverse: true`. In Manim, it stays on the scene with no points.
 
@@ -356,3 +397,12 @@ Each name has a doc comment, which your editor shows. A name that `m` does not h
 | `DecimalNumber(showEllipsis)`, `DecimalNumber(includeBackgroundRectangle)` | `setValue` draws the glyphs again. Put a `Text("…")` or a `BackgroundRectangle` next to the number. |
 | `Brace(backgroundStrokeWidth)`, `Brace(backgroundStrokeColor)` | aula has no background stroke. |
 | `Variable(var)` | `var` is a keyword of JavaScript. The first argument is the value, as in Manim. |
+| `TipableVMobject(normalVector)`, `Arrow.getNormalVector`, `Arrow.resetNormalVector` | 3D: the normal of the plane of a tip. aula draws in one plane. |
+| `Arc.generatePoints`, `Arc.initPoints`, `AnnularSector.generatePoints`, `AnnularSector.initPoints`, `Annulus.generatePoints`, `Annulus.initPoints`, `Line.generatePoints`, `Line.initPoints`, `ParametricFunction.generatePoints`, `ParametricFunction.initPoints`, `ImplicitFunction.generatePoints`, `ImplicitFunction.initPoints` | Hooks that Manim calls while it makes a mobject of a subclass. The shape functions of `m` make the points. To change them, use `setPoints`, or `setPointsByEnds` and `setPathArc` of a line. |
+| `Annulus(markPathsClosed)`, `Rectangle(markPathsClosed)`, `Rectangle(closeNewPoints)` | Flags of Manim's renderer. The paths of these shapes are always closed. |
+| `ParametricFunction(useVectorized)` | NumPy: Manim calls the function one time with an array of `t`. aula calls the function for each `t`. |
+| `quaternionMult`, `quaternionFromAngleAxis`, `angleAxisFromQuaternion`, `quaternionConjugate`, `rotationMatrix`, `rotationMatrixTranspose`, `rotationMatrixZxz`, `zToVector`, `getUnitNormal`, `cartesianToSpherical`, `sphericalToCartesian`, `getShadedRgb`, `rotateVector(axis)`, `pathAlongArc(axis)`, `perpendicularBisector(normVector)` | 3D: rotations about an axis, normals, spherical coordinates and 3D shading. For a 2D rotation matrix, use `m.rotationAboutZ`. |
+| `earclipTriangulation` | The triangles of a fill, for the OpenGL renderer. The renderer of aula fills paths. |
+| `ManimColorDType` | The NumPy type of a colour. aula has no NumPy. |
+| `ManimColor.gradient` | Manim CE raises `NotImplementedError`. Use `m.colorGradient`. |
+| `binarySearch(function)` | `function` is a JavaScript keyword. The first parameter of `m.binarySearch` is `f`. |

@@ -20,13 +20,13 @@ import {
   RIGHT,
   LEFT,
   Polyline,
-  Rectangle,
   Tex,
   VGroup,
   ValueTracker,
   raw,
   wrong,
 } from "./engine.ts";
+import { Rectangle } from "./geometry.ts";
 import { engine } from "./generated/aula.js";
 import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";
 

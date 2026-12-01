@@ -11,19 +11,16 @@ import {
   type TextOptions,
   AnimationGroup,
   BLACK,
-  BackgroundRectangle,
   Create,
   DR,
   DecimalNumber,
   FadeIn,
   Integer,
   LEFT,
-  Line,
   MED_SMALL_BUFF,
   MathTex,
   Mobject,
   ORIGIN,
-  Polygon,
   RIGHT,
   Tex,
   VGroup,
@@ -31,6 +28,7 @@ import {
   raw,
   wrong,
 } from "./engine.ts";
+import { BackgroundRectangle, Line, Polygon } from "./geometry.ts";
 import { engine } from "./generated/aula.js";
 import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";
 import { Paragraph } from "./text-layouts.ts";

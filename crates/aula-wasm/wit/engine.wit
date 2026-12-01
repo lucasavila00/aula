@@ -241,7 +241,6 @@ interface engine {
   /// A formula (`name` is "MathTex" or "Tex"): one child per part, one filled glyph per
   /// path, centred on the origin.
   tex: func(name: string, parts: list<list<glyph>>, color: color) -> result<mobject, diagnostic>;
-  /// `t2c`: Manim's keys (a substring or a slice `"[start:end]"`) and their colours, in order.
   /// The options of `Text`. Each `t2*` key is a substring or a slice `"[start:end]"`.
   record text-settings {
     size: f64,

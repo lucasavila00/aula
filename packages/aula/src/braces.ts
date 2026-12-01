@@ -5,13 +5,11 @@ import {
   type MathTexMobject,
   type Point,
   type StyleOptions,
-  Arc,
   DL,
   DOWN,
   DR,
   FadeIn,
   GrowFromCenter,
-  Line,
   MED_SMALL_BUFF,
   MathTex,
   Mobject,
@@ -31,6 +29,7 @@ import {
   split,
   sub,
 } from "./engine.ts";
+import { Arc, Line } from "./geometry.ts";
 import { engine } from "./generated/aula.js";
 import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";
 

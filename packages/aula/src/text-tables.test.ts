@@ -230,7 +230,7 @@ test("Matrix, its brackets, rows and columns, and the matrix helpers", () => {
         0,
         0,
       ],
-      "colour": "#FFFF00",
+      "colour": "#F7D96F",
       "column": "\\left[ \\begin{array}{c}1 \\\\ 2\\end{array} \\right]",
       "det": 5,
       "entries": 4,
@@ -383,9 +383,9 @@ test("ScreenRectangle, trackers, Variable, numbers and the debug helpers", () =>
         true,
       ],
       "family": " Mobject #
+    	 SquareMobject #
     	 Mobject #
-    	 Mobject #
-    		 Mobject #",
+    		 CircleMobject #",
       "labels": 2,
       "number": [
         3,
