@@ -10,7 +10,7 @@ const { AUDIO, CODE, ENGINE, ERROR, GREY, HOST, INK, arrow, box, label } = kit.a
 const ROW = 0.5;
 /** The left and right edges of the three slabs. */
 const SLAB_X0 = -3.2;
-const SLAB_X1 = 3.2;
+const SLAB_X1 = 3.45;
 /** The height of one slab, and the centre heights of core, framework and project. */
 const SLAB_H = 1.15;
 const CORE_Y = -2.65;
@@ -105,7 +105,7 @@ export default defineChapter({
     // Paragraph 2: the skill document and the ten steps on the path.
     const skill = m.VGroup(kit.document(GREY, 0.4, 0.5), label("skill", INK, 18));
     skill.submobjects[1]?.nextTo(skill.submobjects[0] ?? skill, m.DOWN, { buff: 0.07 });
-    skill.moveTo([-7.7, ROW]);
+    skill.moveTo([-7.7, ROW + 0.58]);
     const steps = m.VGroup(
       ...Array.from({ length: 10 }, (_, i) =>
         m
@@ -119,9 +119,9 @@ export default defineChapter({
     // Paragraph 3: the layer stack and what each layer holds.
     const slabs = [slab(CORE_Y), slab(FRAMEWORK_Y), slab(PROJECT_Y)];
     const coreName = slabName("core", CORE_Y);
-    const engine = box("", ENGINE, { width: 1.5, height: 0.62, fill: 0.3 }).frame.moveTo([-0.4, CORE_Y]);
-    const cliFrame = box("", HOST, { width: 1.7, height: 0.62, fill: 0.3 }).frame.moveTo([1.35, CORE_Y]);
-    const cli = m.VGroup(cliFrame, label("command line", INK, 18).moveTo([1.35, CORE_Y]));
+    const engine = box("", ENGINE, { width: 1.5, height: 0.62, fill: 0.3 }).frame.moveTo([-0.7, CORE_Y]);
+    const cliFrame = box("", HOST, { width: 2.05, height: 0.62, fill: 0.3 }).frame.moveTo([1.2, CORE_Y]);
+    const cli = m.VGroup(cliFrame, label("command line", INK, 18).moveTo([1.2, CORE_Y]));
     const frameworkName = slabName("framework", FRAMEWORK_Y);
     const docs = [
       ["skill", -0.6],
@@ -132,25 +132,28 @@ export default defineChapter({
     const sources = m.VGroup(
       ...[2, 1, 0].map((k) => kit.document(GREY, 0.4, 0.5).moveTo([0.0 + k * 0.12, PROJECT_Y - 0.1 + k * 0.1])),
     );
-    const kitBox = box("kit", GREY, { width: 0.9, height: 0.6, fill: 0.1, size: 18 });
-    kitBox.frame.moveTo([1.6, PROJECT_Y - 0.15]);
-    kitBox.name.nextTo(kitBox.frame, m.UP, { buff: 0.06 });
+    const kitBox = m.VGroup(
+      box("", GREY, { width: 1.0, height: 0.8, fill: 0.1 }).frame.moveTo([1.6, PROJECT_Y - 0.05]),
+      label("kit", INK, 18).moveTo([1.6, PROJECT_Y + 0.17]),
+    );
 
     // Paragraph 4: the dependency arrows and the project's check.
     const downs = [
       arrow([2.45, PROJECT_Y - 0.2], [2.45, FRAMEWORK_Y + 0.2]),
       arrow([2.45, FRAMEWORK_Y - 0.2], [2.45, CORE_Y + 0.2]),
     ];
-    const upLow = m.Line([2.9, CORE_Y + 0.1], [2.9, CORE_Y + 0.85]).setStroke(ERROR, { width: 5 });
+    // The red arrow up from core to framework, in two pieces that break apart in the gap.
+    const UP_X = 3.0;
+    const upLow = m.Line([UP_X, CORE_Y - 0.1], [UP_X, CORE_Y + 0.8]).setStroke(ERROR, { width: 8 });
     const upHigh = m.VGroup(
-      m.Line([2.9, CORE_Y + 0.85], [2.9, FRAMEWORK_Y - 0.25]).setStroke(ERROR, { width: 5 }),
-      arrowTip([2.9, FRAMEWORK_Y - 0.15], [0, 1], ERROR),
+      m.Line([UP_X, CORE_Y + 0.8], [UP_X, FRAMEWORK_Y - 0.2]).setStroke(ERROR, { width: 8 }),
+      arrowTip([UP_X, FRAMEWORK_Y - 0.05], [0, 1], ERROR).scale(1.5),
     );
     const check = m
       .RoundedRectangle({ width: 0.4, height: 0.3, cornerRadius: 0.04 })
       .setStroke(CODE, { width: 0 })
       .setFill(CODE, { opacity: 1 })
-      .moveTo([1.6, PROJECT_Y - 0.15]);
+      .moveTo([1.6, PROJECT_Y - 0.22]);
     const prong = m
       .Rectangle({ width: 0.12, height: PROJECT_Y - 0.3 - (FRAMEWORK_Y + 0.3) })
       .setStroke(CODE, { width: 0 })
@@ -190,9 +193,9 @@ export default defineChapter({
       }),
       say`The person tells the agent to install the aula skill. The skill tells the agent how to make a video.`,
       show`a small grey document marked skill slides in from the left edge into the agent figure`((s) => {
-        // In from the left edge, past the person, onto the request arrow; then into the agent.
+        // In from the left edge, over the person, to a hold between the request arrow and the arrow back; then into the agent.
         s.add(skill);
-        s.play(skill.animate.moveTo([-5.3, ROW]), { runTime: 1.6 });
+        s.play(skill.animate.moveTo([-5.3, ROW + 0.58]), { runTime: 1.6 });
         s.wait(1.4);
         s.play(m.FadeOut(skill, { targetPosition: [-4.4, ROW + 0.05], scale: 0.2 }), { runTime: 1.0 });
       }),
@@ -234,7 +237,7 @@ export default defineChapter({
       say`The project, on top, belongs to the person: the sources, a kit of pictures, and its own rules.`,
       show`the top slab gets the name project, and a stack of source pages and a small kit box appear in it`((s) => {
         s.play(m.FadeIn(projectName), { runTime: 0.6 });
-        s.play(m.FadeIn(sources, { shift: m.mul(m.DOWN, 0.3) }), m.FadeIn(kitBox.group), { runTime: 0.8 });
+        s.play(m.FadeIn(sources, { shift: m.mul(m.DOWN, 0.3) }), m.FadeIn(kitBox), { runTime: 0.8 });
       }),
 
       paragraph`dependencies go down only, so the core stays free of any subject and a project adds its own checks without a change to aula.`(
@@ -245,11 +248,14 @@ export default defineChapter({
       say`Each layer uses only the layers under it. The core never imports the framework, and a lint rule fails on such an import.`,
       show`grey arrows point down from project to framework and from framework to core; a red arrow starts up from core to framework and breaks`(
         (s) => {
-          s.play(m.LaggedStart(...downs.map((a) => m.GrowArrow(a)), { lagRatio: 0.5 }), { runTime: 1.0 });
+          // Fade the arrows in whole, and draw the red one at a constant rate, so no arrow shows as a dot.
+          s.play(m.LaggedStart(...downs.map((a) => m.FadeIn(a, { shift: m.mul(m.DOWN, 0.25) })), { lagRatio: 0.5 }), {
+            runTime: 1.0,
+          });
           s.wait(1.4);
-          s.play(m.Create(upLow), { runTime: 0.4 });
-          s.play(m.Create(upHigh), { runTime: 0.4 });
-          s.play(upHigh.animate.shift([0.35, 0.15]).rotate(-0.5), { runTime: 0.4 });
+          s.play(m.Create(upLow), { runTime: 0.4, rateFunc: m.linear });
+          s.play(m.Create(upHigh), { runTime: 0.4, rateFunc: m.linear });
+          s.play(upHigh.animate.shift([-0.12, 0.2]).rotate(0.15), { runTime: 0.4 });
           s.wait(1.8);
           s.play(m.FadeOut(upLow, upHigh), { runTime: 0.5 });
         },
