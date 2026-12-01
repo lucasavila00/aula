@@ -28,10 +28,45 @@ pnpm install
 | `packages/aula-method` | `@beff/aula-method` (published): the framework over the core. SKILL.md, RULES.md, REVIEW.md and the checks of `paragraph`. No core package imports it: a lint rule in `.oxlintrc.json` fails on such an import. |
 | `packages/web-tests` | The Playwright tests of the web player (private). |
 | `packages/example-kit` | `example-kit`: an example userspace kit (private), with only the generic parts of the videos and examples. |
-| `packages/dev-scripts` | The scripts of this repository (private): the test runner (`test.ts`), the benchmark (`bench.ts`) and the oxlint plugin (`lint-plugin.ts`). |
+| `packages/dev-scripts` | The scripts of this repository (private): the test runner (`test.ts`), the benchmark (`bench.ts`), the oxlint plugin (`lint-plugin.ts`) and the boundary test of the packages (`boundary.test.ts`). |
 | `projects` | The real videos (private): each folder with `index.ts` is one project. The Pages build ships each of them. |
 | `examples` | The examples and test fixtures (private): each folder with `index.ts` is one project. `skills/example-video/SKILL.md` is the example of a project skill. Refer to [Examples](./examples.md). |
 | `crates/` | The Rust engine (`aula-core`, `aula-engine`, `aula-diagnostic`, `aula-highlight`, `aula-lottie`, `aula-project`), the engine component (`aula-wasm`, with its WIT package `aula:engine`), and the renderer component (`aula-render`, with its WIT package `aula:render`). `.cargo/config.toml` turns on WebAssembly SIMD for both components. `aula-highlight` highlights the code of `m.Code` with syntect and its pure-Rust regex engine, and the syntaxes and themes of bat from the `two-face` crate. |
+
+## Packages
+
+The JS packages have four layers. Imports go down only:
+
+- **Shells** do only I/O. The CLI parses the command line, makes the capabilities in its entry file, prints, sets the exit code, takes the locks, starts child processes and runs the server. The app has the DOM, audio, OPFS and workers. A shell does not decide what a project means: it calls a core function and shows its result.
+- **Core** has all the logic. Each operation is a function that takes capabilities and returns data. It does not print and does not read `process`. The visual layers go engine (Rust) → std (TypeScript defaults) → kits (userspace opinions).
+- **Userspace** builds on the core: the framework, the kits, the videos and the examples. The core does not know about it.
+- **Tooling** is the scripts and the tests of this repository. It can import all packages. No package imports it.
+
+| Package | Layer | Role | Can import |
+| --- | --- | --- | --- |
+| `aula-cli-src` | shell | The `aula` command: argv, the capabilities, printing, exit codes, locks, the renderer's child processes, the Kokoro model call (ONNX Runtime and the MLX child) and the `aula web` server. | core |
+| `@beff/aula-cli` | shell | The published bundle of `aula-cli-src`, with the private core packages inlined. No sources. | core |
+| `aula-app` | shell | The web app: the player, the page, Web Audio, OPFS, the narrator workers. | core |
+| `aula-web-node`, `aula-web-pages` | shell | The two builds of `aula-app`: an entry file and a files module each. | core, `aula-app` |
+| `@beff/aula` | core | The authoring API (`.`), the engine binding, the text views (`./text`), the run support (`./run`) and the errors (`./errors`). | core |
+| std (planned, [#350](https://github.com/lucasavila00/aula/issues/350)) | core | The TypeScript standard library: good defaults that a project can replace, such as the chapter card and the theme, taken out of the Rust engine. A private source package that ships inside `@beff/aula` (for example `@beff/aula/std`). Kits build their opinions on it. | core |
+| `@beff/aula-narration` | core | The narration pipeline around one model call: phonemes, batches, alignment, the join of a chapter, the model files. | core |
+| `@beff/aula-bundle` | core | The bundler of projects (esbuild-wasm over a tree of files), and the project modules of a tree. | core |
+| `@beff/aula-method` | userspace | The framework: SKILL.md, RULES.md, REVIEW.md and the checks of `paragraph`. | core |
+| `example-kit`, `projects`, `examples` | userspace | A kit, the real videos and the examples. | core (also std), userspace |
+| `dev-scripts`, `web-tests` | tooling | The test runner, the benchmark, the lint plugin, the boundary test and the Playwright tests. | all |
+
+The app's builds ship `@beff/aula` and `@beff/aula-method` as entry chunks for the user's code. They do not import them.
+
+`packages/dev-scripts/boundary.test.ts` checks this table. It reads the workspace dependencies in each `package.json` and the import lines of each source. A relative import that leaves its package counts as an import of the package where it lands. A new package needs a row in this table and in `LAYERS` of the test, or the test fails.
+
+Only three packages are public: `@beff/aula`, `@beff/aula-method` and `@beff/aula-cli`. `@beff/aula-cli` is one esbuild bundle, so a private package costs nothing: it has no version and no install step. Split the code by role, not by what npm publishes. A public package can also be a build of private source packages, as `@beff/aula-cli` is. If `@beff/aula` becomes such a build, its public API and its type declarations stay the same for projects.
+
+The moves of [#347](https://github.com/lucasavila00/aula/issues/347) make the CLI and the app thin:
+
+- A new private core package, `aula-project`, gets the project operations from `aula-cli-src`: project loading, the host, chapter names, `check`, the timeline, the script, the plan of `preview` (its targets, stills and paragraph windows, and the text of `moves.md`) and the diagnostics. The CLI and the app both call it, and the app's own project loading and video build move into it.
+- The files of a project zip (`project-zip.ts`) move to `@beff/aula-bundle`.
+- The narrator code moves under [#341](https://github.com/lucasavila00/aula/issues/341): the pipeline is core (`@beff/aula-narration`), and each model call is a shell capability.
 
 ## The pipeline
 
