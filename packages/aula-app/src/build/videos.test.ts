@@ -1,6 +1,6 @@
 import { Capabilities } from "@beff/diy";
 import type { ScriptCue, Speech } from "@beff/aula-narration";
-import type { Diagnostic, Narration } from "@beff/aula/text";
+import type { Diagnostic } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
 import type { NarratorCapability } from "../capabilities.ts";
@@ -20,28 +20,19 @@ const SCRIPT: ScriptCue[][] = [
   [cue("Two.", "heading")],
   [cue("Three.", "heading"), cue("B one.", "paragraph"), cue("B two.", "paragraph")],
 ];
-/** The estimate of a chapter at 10 samples a second: its cues start at `starts`, and it ends at
- * `end`. Only the starts and the end matter. */
-const estimateOf = (starts: number[], end: number): Narration => ({
-  sampleRate: 10,
-  endFrame: end,
-  cues: starts.map((startFrame) => ({
-    text: "",
-    startFrame,
-    speechStartFrame: startFrame,
-    endFrame: startFrame,
-    words: [],
-  })),
-});
-/** The chapters are 2, 6, 40 and 10 s. */
-const ESTIMATES = [
-  estimateOf([0], 20),
-  estimateOf([0, 10, 30], 60),
-  estimateOf([0], 400),
-  estimateOf([0, 20, 60], 100),
-];
-/** The other project: its title only. */
-const OTHER = [estimateOf([0], 20)];
+/** The narrator's clock of each cue, in samples at 10 a second: the chapters are 2, 6, 40 and
+ * 10 s, and the title of the other project is 2 s. */
+const CLOCK: Readonly<Record<string, number>> = {
+  "Title.": 20,
+  "One.": 10,
+  "A one.": 20,
+  "A two.": 30,
+  "Two.": 400,
+  "Three.": 20,
+  "B one.": 40,
+  "B two.": 40,
+  "Other.": 20,
+};
 
 /** The diagnostic of a chapter that breaks. */
 const broke = (index: number): Diagnostic => ({
@@ -61,22 +52,19 @@ function setup(options: { fail?: number; store?: Map<string, Speech> } = {}) {
   /** Each chapter's picture: a test edits it. */
   const pictures: string[] = [];
   const script: ScriptCue[][] = SCRIPT.map((c) => [...c]);
-  const project = (name: string, cues: () => ScriptCue[][], estimates: Narration[]): LocalProject => ({
+  const project = (name: string, cues: () => ScriptCue[][]): LocalProject => ({
     name,
     title: name,
-    chapters: estimates.length,
+    chapters: cues().length,
     titles: cues().map((c) => (c[0]?.text ?? "").slice(0, -1)),
-    script: () => ({ _tag: "Right", right: { script: cues().map((c) => [...c]), estimates } }),
+    script: () => ({ _tag: "Right", right: { script: cues().map((c) => [...c]) } }),
     render: (index, narration) => {
       if (index === options.fail) return { _tag: "Left", left: [broke(index)] };
       if (name === "demo") rendered.push([index, narration.cues.length]);
       return { _tag: "Right", right: JSON.stringify({ fr: 15, layers: [], nm: pictures[index] ?? "" }) };
     },
   });
-  const projects = [
-    project("demo", () => script, ESTIMATES),
-    project("other", () => [[cue("Other.", "title")]], OTHER),
-  ];
+  const projects = [project("demo", () => script), project("other", () => [[cue("Other.", "title")]])];
   const held = new Map<string, Promise<void>>();
   const releases = new Map<string, () => void>();
   const kept = options.store ?? new Map<string, Speech>();
@@ -89,7 +77,7 @@ function setup(options: { fail?: number; store?: Map<string, Speech> } = {}) {
         Promise.resolve({
           id: voice,
           onStatus: () => undefined,
-          time: () => Promise.reject(new Error("the build does not time cues")),
+          time: (text: string) => Promise.resolve({ samples: CLOCK[text] ?? 10, sampleRate: 10, words: [] }),
           speak: async (text: string) => {
             await held.get(text);
             spoken.push(text);

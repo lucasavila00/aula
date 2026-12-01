@@ -23,6 +23,7 @@ pnpm install
 | `packages/aula-narration` | `@beff/aula-narration` (private, in the CLI bundle): the narration pipeline that the CLI and the web app share, and the types of `POST /speak`. |
 | `packages/dizione` | `dizione` (private): the text front end of the tiny-voca narrator, copied from tiny-voca (Apache-2.0, `NOTICE`), and its typed entry `index.ts`. Lint, format and knip skip its `src/`. |
 | `packages/aula-bundle` | `@beff/aula-bundle` (private, in the CLI bundle): the bundler of projects that `aula bundle` and the web app share, and the project zip in both directions (`./zip`: the package files of a project, the zip bytes, and the files of a zip). |
+| `packages/aula-project` | `@beff/aula-project` (private, in the CLI bundle): the project operations of `check`, `timeline`, `script` and `preview`. Refer to [Packages](#packages). |
 | `packages/aula-app` | The web app, in TypeScript (private): the player, the in-browser build, the narrators and the stylesheet (Tailwind CSS). It has no entry file. See [Web app](./web.md). |
 | `packages/aula-web-node` | The web app's build for `aula web` (private): its entry file and its files module. Vite builds it into `packages/aula-cli-src/web/app/`; `pnpm install` and the CLI's `pnpm build` do this. |
 | `packages/aula-web-pages` | The web app's GitHub Pages build (private): its entry file, its files module (every real video of `projects/` as a project zip, a zip from a link, and a folder that you open). `pnpm --filter aula-web-pages build` builds it into `dist/`. |
@@ -52,6 +53,7 @@ The JS packages have four layers. Imports go down only:
 | `@beff/aula` | core | The authoring API (`.`) with the standard library (`m`: the Manim API, the chapter card and the theme), the engine binding, the text views (`./text`), the run support (`./run`) and the errors (`./errors`). | core |
 | `@beff/aula-narration` | core | The narration pipeline around one model call: phonemes, batches, alignment, the join of a chapter, the model files. | core |
 | `@beff/aula-bundle` | core | The bundler of projects (esbuild-wasm over a tree of files), and the project modules of a tree. | core |
+| `@beff/aula-project` | core | The project operations: `check`, the timeline, the script, the plan of `preview` (targets, stills, frame windows, `moves.md`), the plan of `export` (its check gate and the frames of each chapter), chapter names and diagnostics. `./node` has the Node parts: the host, the project load and the source lines. | core |
 | `dizione` | core | The text front end of the tiny-voca narrator: English text to phoneme ids and stress. Copied from tiny-voca. | none |
 | `@beff/aula-method` | userspace | The framework: SKILL.md, RULES.md, REVIEW.md and the checks of `paragraph`. | core |
 | `example-kit`, `projects`, `examples` | userspace | A kit, the real videos and the examples. | core, userspace |
@@ -65,8 +67,7 @@ Only three packages are public: `@beff/aula`, `@beff/aula-method` and `@beff/aul
 
 The moves of [#347](https://github.com/lucasavila00/aula/issues/347) make the CLI and the app thin:
 
-- A new private core package, `aula-project`, gets the project operations from `aula-cli-src`: project loading, the host, chapter names, `check`, the timeline, the script, the plan of `preview` (its targets, stills and paragraph windows, and the text of `moves.md`) and the diagnostics. The CLI and the app both call it, and the app's own project loading and video build move into it.
-- The files of a project zip (`project-zip.ts`) move to `@beff/aula-bundle`.
+- The app's own project loading and video build (`packages/aula-app/src/build/`) move into `@beff/aula-project`, so the CLI and the app call the same functions. The plan of the motion stills (now in `render-child.ts`) moves there too.
 - The narrator code moves under [#341](https://github.com/lucasavila00/aula/issues/341): the pipeline is core (`@beff/aula-narration`), and each model call is a shell capability.
 
 ## The layers: engine, `m` and kits
@@ -96,7 +97,7 @@ The overlap check runs only on the last frame of each play, and `aula check` dra
 
 ## The pipeline
 
-1. Each chapter runs on the engine component, on the narration clock (the estimate in the CLI, the Kokoro narration in the web app). The engine records one Lottie file for each chapter and reports the lint checks. The browser plays the Lottie file with the narration.
+1. Each chapter runs on the engine component, on the narration clock (Kokoro's duration predictor in the CLI, the Kokoro narration in `aula export` and in the web app). The engine records one Lottie file for each chapter and reports the lint checks. The browser plays the Lottie file with the narration.
 2. For `aula preview`, the renderer component draws the Lottie frames that the engine gives with velato on vello_cpu, and encodes them as PNG files, in one Node child process for each chapter (`src/render-child.ts`). For `aula export`, the same child draws each chapter at 1280 × 720 and 30 fps (`rgba`, raw pixels; the player gives the frames between the 15 fps keyframes) into `ffmpeg`, and `src/media.ts` joins the chapter videos with the narration audio. The renderer also makes the contact sheets. The `two-columns` example is the fixture of the tests of the CLI, the renderer and the web player.
 
 The process locks (`src/locks.ts`) are exclusive SQLite transactions on lock files, with Node's `node:sqlite`. Refer to [CLI](./cli.md#locks).
@@ -126,12 +127,21 @@ A narrator owns its whole pipeline. Kokoro v1.0 is one narrator with four backen
   3. Each spoken sound belongs to one source word. A word starts at its first sound and ends at its last sound.
 
   `alignWords` does not know Kokoro: a narrator of another model can use it with its own phones.
-- `script.ts`: each cue of a chapter is spoken alone, at the speed of its script cue. `joinChapter` gives the sample count and the words of each speech to the engine's `chapterNarration`, then copies the samples to the places that it gives.
+- `predict.ts`: `time` is `speak` without the decoder. The duration predictor gives the length of each token. The pad tokens go, and the trim is a fixed part: the audio keeps 0.07 seconds before the first phoneme, and a batch is 0.35 seconds shorter than its phonemes. The model leaves the pause after a mark in the durations, so `time` adds only the pause between two batches. The word times come from the same `timesOfWords` as the narration. `check`, `preview` and `timeline` use it. On the 94 cues of the three real videos, against the CPU narration: the length of a cue is off by median 0.08 seconds, maximum 0.30 seconds, and the start of a word by median 0.04 seconds, 90th percentile 0.13 seconds, maximum 0.35 seconds.
+- `script.ts`: each cue of a chapter is spoken alone, at the speed of its script cue. `joinChapter` gives the sample count and the words of each speech to the engine's `chapterNarration`, then copies the samples to the places that it gives. `timeChapter` does the same with the clock of each cue, with no samples.
 - `model.ts`: the pinned model files (`onnx-community/Kokoro-82M-v1.0-ONNX-timestamped`, full precision, the `bf_emma` voice).
 
 The engine's narration script (`narrationScript`) has one list of cues for each chapter: the title card has one cue for the title, and each chapter has one cue for its heading and one cue for each paragraph. Each cue has its `text`, its `kind` (`title`, `heading` or `paragraph`), the chapter line of its row (`place`), its silences (`leadIn` before it and `pause` after it) and its `speed` (0.9 for the title and the headings, 1.0 for a paragraph). The spoken text of the title and of a heading ends with a period. The title card and the chapter cards show the project title and the headings, not the spoken text.
 
-One engine function, `chapterNarration`, puts the cues of a chapter on its timeline: each cue is its lead-in, its speech and its pause, from sample 0. The narrator gives it the sample count and the words of each speech. The estimate (`estimateNarration`) gives it the sample counts of 17.4 characters a second at the speed of each cue.
+One engine function, `chapterNarration`, puts the cues of a chapter on its timeline: each cue is its lead-in, its speech and its pause, from sample 0. The narrator gives it the sample count and the words of each speech, or of each clock (`time`). The engine's estimate (`estimateNarration`) gives it the sample counts of 17.4 characters a second at the speed of each cue: the engine tests and the Pages build (until a chapter is narrated) use it, and the CLI does not.
+
+The duration predictor is a file of its own: `onnx.utils.extract_model(model, out, ["input_ids", "style", "speed"], ["durations"])` (onnx 1.19.1) of the pinned `onnx/model.onnx`. It is 56 MB; the full model is 310 MB. It is the asset of the GitHub release `kokoro-v1.0-durations`, and `PREDICTOR` of `model.ts` has its URL and its SHA-256. The CLI downloads it on first use into `~/.cache/aula/models/kokoro-v1.0-durations/<sha256>/`, and CI caches that folder. onnxruntime-node has an exact version, so the clock is the same on each machine. ONNX Runtime gives floats that differ in their last bits between CPU types: on the 94 cues of the three real videos, the durations on macOS (arm64) and on the CI runner (Linux, x86-64) differ by less than 0.0001 frame. `time` rounds each duration to 0.1 frame (2.5 ms), so the clock of these cues is the same on both.
+
+To make the file again:
+
+```bash
+uv run --no-project --with onnx==1.19.1 python -c 'import onnx.utils, sys; onnx.utils.extract_model(sys.argv[1], sys.argv[2], ["input_ids", "style", "speed"], ["durations"])' model.onnx kokoro-v1.0-durations.onnx
+```
 
 The model call of the CLI (`packages/aula-cli-src/src/kokoro.ts`). The entry file picks the backend:
 
@@ -209,6 +219,7 @@ The routes of `aula web` (each `GET` route also answers `HEAD`):
 | `GET /folders/<path>` | The subfolders of a folder, as JSON. |
 | `GET /changes` | Server-sent events: one `changed` event each time files that the page read change. |
 | `POST /speak` | The narration API. Refer to [Web app](./web.md#the-narration-api). |
+| `POST /time` | The clock of one text, from the duration predictor. Refer to [Web app](./web.md#the-narration-api). |
 
 The Playwright tests in `packages/web-tests` play an example in Chromium in both builds. CI has no WebGPU: the tests of the Pages build give the page a fake WebGPU adapter and put a fake narrator in place of the narrator's worker.
 
@@ -258,11 +269,11 @@ Write the documentation in short, plain [Simplified Technical English](https://w
 
 ## Releases
 
-npm has three packages: `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method`. They are one fixed version group in [changesets](../../.changeset/README.md). Add a changeset (`pnpm changeset`) to each PR that changes a published package. A change to `aula-cli-src`, `@beff/aula-narration` or `@beff/aula-bundle` is a change to `@beff/aula-cli`.
+npm has three packages: `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method`. They are one fixed version group in [changesets](../../.changeset/README.md). Add a changeset (`pnpm changeset`) to each PR that changes a published package. A change to `aula-cli-src`, `@beff/aula-narration`, `@beff/aula-bundle` or `@beff/aula-project` is a change to `@beff/aula-cli`.
 
 `@beff/aula` and `@beff/aula-method` are TypeScript compiled by `tsc` (`pnpm --filter <package> build`). `@beff/aula-cli` is one bundle, with the layout of the CLI of [beff](https://github.com/lucasavila00/beff) (`beff-wasm` and `@beff/cli`): the private package `aula-cli-src` (`packages/aula-cli-src`) has the sources and the development dependencies, and the published package `@beff/aula-cli` (`packages/aula-cli`) has only the bundle, the files that it reads at run time and its run-time dependencies. The published manifest has no development dependencies and names no private package. `pnpm --filter aula-cli-src build` builds the web app, then runs `scripts/bundle.ts`, which writes `packages/aula-cli/dist/`:
 
-- esbuild bundles `src/cli.ts` and `src/render-child.ts` into `dist/src/`, with the private packages (`@beff/aula-narration`, `@beff/aula-bundle`) and the npm packages that bundle well. The lazy imports stay in their own files.
+- esbuild bundles `src/cli.ts` and `src/render-child.ts` into `dist/src/`, with the private packages (`@beff/aula-narration`, `@beff/aula-bundle`, `@beff/aula-project`) and the npm packages that bundle well. The lazy imports stay in their own files.
 - It copies the files that the CLI reads at run time into `dist/`: the renderer's core wasm files, the web app (`web/app/`) and the MLX runner (`narration/`). `dist/` mirrors the package, so `src/package.ts` finds them in a checkout and in the npm package.
 - The dependencies that stay out of the bundle are the dependencies of `@beff/aula-cli`: `@beff/aula` (the chapters import the same engine as the CLI), `esbuild-wasm` (it reads its own wasm file) and `onnxruntime-node` (native binaries). `aula-cli-src` has the same three; keep their ranges the same in both packages.
 

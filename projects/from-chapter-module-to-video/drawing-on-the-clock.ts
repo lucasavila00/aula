@@ -109,7 +109,7 @@ export default defineChapter({
     const kept = lanes.flatMap((l) => l.frames.filter((_, i) => KEPT.has(i)));
     const dropped = lanes.flatMap((l) => l.frames.filter((_, i) => !KEPT.has(i)));
     const midKept = mid.frames.filter((_, i) => KEPT.has(i));
-    const keptName = label("each move, each 0.5 s").nextTo(outlines[0] ?? line, m.UP, { buff: 0.15 });
+    const keptName = label("moves, every 0.5s").nextTo(outlines[0] ?? line, m.UP, { buff: 0.15 });
     /** A contact sheet: a grid of `cols` × `rows` frames in a file block, centered at `x`. */
     const sheetAt = (x: number, cols: number, rows: number): m.Mobject =>
       m.VGroup(
@@ -174,7 +174,7 @@ export default defineChapter({
       ),
 
       paragraph`check runs the same pass with every rule, without drawing frames, and flags timing faults.`({
-        sources: [COMMANDS, CHAPTERS, CLI],
+        sources: [COMMANDS, "packages/aula-project/src/check.ts", CHAPTERS, CLI],
       }),
       say`aula check runs this same pass with every rule, and draws no frames.`,
       show`the Lottie block shrinks to a thin outline; no frames come out of it`((s) => {
@@ -200,7 +200,7 @@ export default defineChapter({
       }),
 
       paragraph`a second WebAssembly component draws the Lottie frames as PNG files, one Node child process for each chapter that preview draws.`(
-        { sources: [RENDER, CHILD, COMMANDS, "packages/aula-cli-src/src/stills.ts"] },
+        { sources: [RENDER, CHILD, COMMANDS, "packages/aula-project/src/stills.ts"] },
       ),
       say`Preview draws the frames with a second WebAssembly component, the renderer.`,
       show`the red marks, the rows and the time line leave; the Lottie file block enters a grey renderer box, and a row of faint frame outlines, one for each frame of the Lottie file, appears beside it toward a grey PNG files box`(

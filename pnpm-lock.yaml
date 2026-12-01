@@ -145,7 +145,7 @@ importers:
         specifier: ^0.28.2
         version: 0.28.2
       onnxruntime-node:
-        specifier: ^1.31.1
+        specifier: 1.31.1
         version: 1.31.1
 
   packages/aula-cli-src:
@@ -157,7 +157,7 @@ importers:
         specifier: ^0.28.2
         version: 0.28.2
       onnxruntime-node:
-        specifier: ^1.31.1
+        specifier: 1.31.1
         version: 1.31.1
     devDependencies:
       '@beff/aula-bundle':
@@ -166,6 +166,9 @@ importers:
       '@beff/aula-narration':
         specifier: workspace:*
         version: link:../aula-narration
+      '@beff/aula-project':
+        specifier: workspace:*
+        version: link:../aula-project
       '@beff/client':
         specifier: ^1.0.1
         version: 1.0.1
@@ -191,6 +194,18 @@ importers:
       phonemizer:
         specifier: ^1.2.1
         version: 1.2.1
+
+  packages/aula-project:
+    dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../aula
+      '@beff/aula-narration':
+        specifier: workspace:*
+        version: link:../aula-narration
+      '@beff/diy':
+        specifier: ^0.0.36
+        version: 0.0.36
 
   packages/aula-web-node:
     dependencies:

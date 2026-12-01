@@ -12,7 +12,7 @@ import { Capabilities } from "@beff/diy";
 import type { SpawnCapability } from "./capabilities.ts";
 import { render } from "./generated/aula-render.js";
 import { createRender } from "./render.ts";
-import { paragraphWindow, stillsOf } from "./stills.ts";
+import { paragraphWindow, stillsOf } from "@beff/aula-project";
 
 const capabilities = Capabilities.create<SpawnCapability>({ spawn });
 
