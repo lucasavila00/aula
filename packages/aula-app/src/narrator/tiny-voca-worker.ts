@@ -59,8 +59,9 @@ async function voiceOf(name: string): Promise<TinyVocaVoice> {
 
 async function load(): Promise<TinyVocaParts> {
   const { downloadProgress, startStep, TINY_VOCA_FILES, tinyVocaUrl } = await narration;
-  const progress = downloadProgress(status);
   const { model: file } = TINY_VOCA_FILES;
+  // The sizes are pinned, so the first step already has the full total.
+  const progress = downloadProgress(status, file.bytes + PHONEMIZER_BYTES + ORT_WASM_BYTES);
   // ONNX Runtime's WebAssembly file downloads at the same time as the model and the tables, and
   // the session takes its bytes: it does not download it again after them.
   const [model, phonemizer, binary] = await Promise.all([

@@ -59,18 +59,26 @@ export interface DownloadProgress {
 }
 
 /** Downloads that post each change of their step (all the bytes received, of all the totals) to
- * `changed`. The total is known when the total of each body is known. */
-export function downloadProgress(changed: (step: string) => void): DownloadProgress {
+ * `changed`. `total` is the size in bytes of all the downloads, when the narrator knows it: then
+ * the first step, before any response, already has the full total. Else the total is known when
+ * the total of each body is known. */
+export function downloadProgress(changed: (step: string) => void, total = 0): DownloadProgress {
   const files: { received: number; total: number }[] = [];
   let shown = "";
   const show = (): void => {
     const received = files.reduce((sum, file) => sum + file.received, 0);
-    const total = files.every((file) => file.total > 0) ? files.reduce((sum, file) => sum + file.total, 0) : 0;
-    const step = downloadStep(received, total);
+    const known =
+      total > 0
+        ? total
+        : files.every((file) => file.total > 0)
+          ? files.reduce((sum, file) => sum + file.total, 0)
+          : 0;
+    const step = downloadStep(received, known);
     if (step === shown) return;
     shown = step;
     changed(step);
   };
+  if (total > 0) show();
   return {
     read: async (response, size) => {
       const file = { received: 0, total: size ?? lengthOf(response) };
