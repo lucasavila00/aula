@@ -2,5 +2,6 @@
 import { defineProject } from "@beff/aula";
 import good from "./good.ts";
 import broken from "./broken.ts";
+import { theme } from "../errors/theme.ts";
 
-export default defineProject({ title: "Unloaded", chapters: [good, broken] });
+export default defineProject({ title: "Unloaded", theme, chapters: [good, broken] });

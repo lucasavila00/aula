@@ -1,7 +1,7 @@
 import * as esbuild from "esbuild-wasm";
 import { describe, expect, test } from "vitest";
 
-import { type Bundle, bundle, resolvePackage, type Tree } from "@beff/aula-cli/src/bundle.ts";
+import { type Bundle, bundle, projectModules, resolvePackage, type Tree } from "@beff/aula-cli/src/bundle.ts";
 import { original, registerSourceMap } from "./callsites.ts";
 
 /** A checkout in memory. */
@@ -14,7 +14,7 @@ const files = {
   "videos/index.ts": [
     `import { defineProject } from "@beff/aula";`,
     `import first from "./first.ts";`,
-    `export default defineProject({ title: "T", sections: [first] });`,
+    `export default defineProject({ title: "T", chapters: [first] });`,
   ].join("\n"),
   "videos/first.ts": [
     `import { kit } from "example-kit";`,
@@ -83,7 +83,7 @@ describe("bundle", () => {
     expect(await bundle(esbuild, tree(missing), "videos/index.ts", imports)).toMatchInlineSnapshot(`
       {
         "_tag": "Left",
-        "left": "videos/first.ts:1:15: cannot find the package "lodash" in node_modules",
+        "left": "videos/first.ts:1:15: cannot find the package "lodash" in node_modules or the workspace packages",
       }
     `);
   });
@@ -99,7 +99,20 @@ describe("resolvePackage", () => {
       },
       { packages: ["other", "kit"] },
     );
-    expect(await resolvePackage(workspace, "example-kit")).toBe("packages/kit/index.ts");
-    await expect(resolvePackage(workspace, "missing")).rejects.toThrow(/cannot find the package "missing"/);
+    expect(await resolvePackage(workspace, "example-kit", "projects/a/index.ts")).toBe("packages/kit/index.ts");
+    expect(await resolvePackage(workspace, "missing", "projects/a/index.ts")).toBeNull();
+  });
+});
+
+describe("projectModules", () => {
+  test("a project folder is its index.ts; a workspace is each projects/<folder>/index.ts", async () => {
+    const zip = tree({ "index.ts": "", "projects/a/index.ts": "" }, { projects: ["a"] });
+    expect(await projectModules(zip)).toEqual(["index.ts"]);
+    const workspace = tree(
+      { "projects/b/index.ts": "", "projects/a/index.ts": "", "projects/notes/notes.md": "" },
+      { projects: ["notes", "b", "a"] },
+    );
+    expect(await projectModules(workspace)).toEqual(["projects/a/index.ts", "projects/b/index.ts"]);
+    expect(await projectModules(tree({}))).toEqual([]);
   });
 });

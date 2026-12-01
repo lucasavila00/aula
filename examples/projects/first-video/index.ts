@@ -1,8 +1,10 @@
 import { defineProject } from "@beff/aula";
+import { theme } from "example-kit";
 import doubleTheSide from "./double-the-side.ts";
 
 export default defineProject({
   title: "First Video",
+  theme,
   storyboard: `A first example: one chapter that uses only m and the chapter calls. Yellow unit squares on the default background.`,
   chapters: [doubleTheSide],
 });

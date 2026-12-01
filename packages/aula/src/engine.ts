@@ -2082,6 +2082,8 @@ export interface ProjectFields {
   title: string;
   /** The storyboard header: recurring objects, symbols and colour rules. */
   storyboard?: string;
+  /** The theme of the chrome (title card, chapter card, docked heading): the `theme` of a kit. */
+  theme: Theme;
   /** The chapters, in order: the default exports of their chapter modules. */
   chapters: readonly ChapterDefinition[];
 }
@@ -2093,9 +2095,17 @@ export interface ProjectDefinition extends Required<ProjectFields> {
   readonly place: Location;
 }
 
-/** `export default defineProject({ title, storyboard, chapters })`: one
- * project. Makes no engine call. */
+/** `export default defineProject({ title, storyboard, theme, chapters })`: one project, in the
+ * `index.ts` of its folder. Makes no engine call. */
 export function defineProject(fields: ProjectFields): ProjectDefinition {
+  // Node strips the types, so a project with no theme reaches this call.
+  const theme: unknown = fields.theme;
+  if (typeof theme !== "object" || theme === null) {
+    fault(
+      "defineProject: the project has no theme",
+      'give it the theme of its kit: `import { theme } from "<kit>"`, then defineProject({ title, theme, chapters })',
+    );
+  }
   const place = definePlace();
   return { [PROJECT]: true, storyboard: "", ...fields, place };
 }

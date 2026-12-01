@@ -11,10 +11,11 @@ A project uses this skill through its own short skill. The project skill gives i
 
 ## Words
 
-- **Project**: one video. One project module (`defineProject({ title, storyboard, chapters })`) and one chapter module for each chapter. Commands name a project by the slug of its title (`My Video` is `my-video`).
+- **Project**: one video, in one folder, `projects/<slug>/`. Its `index.ts` is the project module (`defineProject({ title, theme, storyboard, chapters })`). The folder also has one chapter module for each chapter, and the notes and pictures of the project. A project imports only the files of its folder and packages. Commands name a project by the slug of its title (`My Video` is `my-video`).
+- **Workspace**: the folder that has `projects/`. aula finds each `projects/<slug>/index.ts`: no file lists the projects.
 - **Chapter**: one module, `export default defineChapter({ heading, metaphor, rows })`. `rows` returns the rows in time order. Commands name a chapter as `NN-<heading slug>`, for example `01-double-the-side`: `NN` is its place in `chapters`. The file name of the module is free, and it is not the chapter name.
 - **Rows**: ``paragraph`mechanism`({ sources })`` starts a paragraph. ``say`text` `` is the next words of the narration. ``show`note` `` is an **open move**: a storyboard note with no animation. ``show`note`((s) => { … })`` is a move with its animation. The text of a row is on one line, in backticks, with no `${…}`. Each paragraph has a minimum of one `show`. A `say` can have no `show` under it: then the picture stays still while it is spoken. A note always says a change; to keep the picture still, write no `show`.
-- **Imports**: a chapter module imports `m`, `defineChapter`, `say` and `show` from `@beff/aula`, and `paragraph` from `@beff/aula-method` (or `kit.paragraph` from the project's kit). A project module imports `defineProject` from `@beff/aula`.
+- **Imports**: a chapter module imports `m`, `defineChapter`, `say` and `show` from `@beff/aula`, and `paragraph` from `@beff/aula-method` (or `kit.paragraph` from the project's kit). A project module imports `defineProject` from `@beff/aula`, and `theme` from the project's kit.
 - **The paragraph of the method**: ``paragraph`mechanism`({ sources })`` of `@beff/aula-method`, or the `paragraph` of the project's kit, which wraps it. Do not use the core `paragraph()` of `@beff/aula`: it has no checks of the method.
 - **Address**: `<chapter file>:<line>`. Each command prints it, and each finding cites it. Lines move when an animator adds functions. When a later step uses an earlier finding, find the row by its quoted text, not by its old line.
 - **Clock**: the word times. `check`, `timeline` and `preview` estimate them from the text. `aula web` and `aula render` narrate, and use the real word times. The pacing rules are approximate: a finding near a limit can change on the narration, and the person sees real pacing problems when they watch.
@@ -213,11 +214,11 @@ A workspace has these files:
 
 | File | Contents |
 | --- | --- |
-| `package.json` | An `aula` field: `{ "entry": "./index.ts", "theme": "./theme.ts" }`. Each value is a module specifier, resolved from the workspace root: a relative path or a package name. |
+| `package.json` | The dependencies: the aula packages and the kit. It has no aula configuration. |
 | `tsconfig.json` | `{ "compilerOptions": { "module": "nodenext", "target": "es2024", "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "types": ["node"] } }`. Relative imports end in `.ts`. |
-| `index.ts` | The entry module. Its default export is the list of the projects, in order. Start with `export default []`, so that `aula check` runs. Add each new project to it. |
-| `theme.ts` | Exports `theme` (type `m.Theme`): `background`, `heading`, `accent` and `docked` (colours, `"#RRGGBB"`), and `headingSize`, `kickerSize`, `dockedSize` and `numberSize` (text sizes, for example 52, 20, 24 and 16). A project with a kit uses the kit's theme. |
-| `projects/<slug>/index.ts` | The project module: `export default defineProject({ title, storyboard, chapters })`. |
+| `projects/` | One folder for each project. This folder makes its parent the workspace: with no project in it, `aula check` runs and checks nothing. |
+| The kit | A package that exports `theme` (type `m.Theme`): `background`, `heading`, `accent` and `docked` (colours, `"#RRGGBB"`), and `headingSize`, `kickerSize`, `dockedSize` and `numberSize` (text sizes, for example 52, 20, 24 and 16). It also has the parts that two or more projects use. Refer to [Kits](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md). |
+| `projects/<slug>/index.ts` | The project module: `export default defineProject({ title, theme, storyboard, chapters })`, with `theme` from the kit. A new folder with `index.ts` is a new project: do not list it in another file. |
 | `projects/<slug>/<chapter>.ts` | One chapter module for each chapter: `export default defineChapter({ heading, metaphor, rows })`. |
 | `notes/` | The sources, if the project skill gives no other place. |
 | `check-sources.ts` | The sources check: each path in a paragraph's `sources` is a file of the workspace. The workspace's `check` script runs it. Refer to [Kits](https://github.com/lucasavila00/aula/blob/main/docs/agents/kits.md#check-the-sources). |

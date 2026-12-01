@@ -1,7 +1,7 @@
 /** The sources check: each path in a paragraph's `sources` is a file of the workspace. It reads
  * each chapter with `readChapter`, so no move runs, and reads the `sources` note of each
  * paragraph (the `paragraph` of the method, also the ones that a kit wraps). */
-import { readChapter, type m, type ProjectDefinition } from "@beff/aula";
+import { readChapter, type ProjectDefinition } from "@beff/aula";
 
 /** True for a source that is a path: it has no space and no `://`, and it has a `/` or a `.`.
  * So `recap`, URLs and free text are not paths. */
@@ -13,8 +13,6 @@ function isPath(source: string): boolean {
 export interface SourcesWorkspace {
   /** The absolute path of the workspace root, with no `/` at the end. */
   root: string;
-  /** The theme of the workspace (the `theme` export of its theme module). */
-  theme: m.Theme;
   /** True when `file`, a path relative to `root`, is a file. */
   exists: (file: string) => boolean;
 }
@@ -24,13 +22,13 @@ export interface SourcesWorkspace {
  * that each path is a file. A chapter that does not read gives no messages: `aula check`
  * reports it. */
 export function missingSources(projects: readonly ProjectDefinition[], workspace: SourcesWorkspace): string[] {
-  const { root, theme, exists } = workspace;
+  const { root, exists } = workspace;
   const prefix = `${root}/`;
   const host = { name: (file: string) => (file.startsWith(prefix) ? file.slice(prefix.length) : undefined) };
   const out: string[] = [];
   for (const project of projects) {
     for (let index = 1; index <= project.chapters.length; index++) {
-      const text = readChapter(project, index, { theme, host }).value;
+      const text = readChapter(project, index, { host }).value;
       for (const p of text?.paragraphs ?? []) {
         const at = p.place === undefined ? "" : `${p.place.file}:${String(p.place.line)}: `;
         const sources = p.notes.find((note) => note.key === "sources")?.values ?? [];
