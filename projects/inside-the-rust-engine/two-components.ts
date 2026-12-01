@@ -131,13 +131,22 @@ export default defineChapter({
           const back = (x: m.Mobject): void => {
             x.moveTo([engineDoor.left() - 0.2 - x.width / 2, y(-0.7)]);
             s.play(m.FadeIn(x), { runTime: 0.3 });
-            s.play(x.animate.moveTo([host.right() + 0.1 + x.width / 2, y(-0.7)]), { runTime: 0.8 });
+            s.play(x.animate.moveTo([host.getCenter()[0], y(-0.7)]), { runTime: 0.8 });
             s.wait(0.5);
             s.play(m.FadeOut(x, { shift: m.mul(m.LEFT, 0.3) }), { runTime: 0.3 });
           };
-          s.play(m.Indicate(callIn, { scaleFactor: 1 }), { runTime: 0.4 });
+          const call = (): void => {
+            const dot = m
+              .Dot([host.right() + 0.1, y(0.25)], { radius: 0.09 })
+              .setFill(INK, { opacity: 1 })
+              .setStroke(INK, { width: 0 });
+            s.play(m.FadeIn(dot), { runTime: 0.2 });
+            s.play(dot.animate.moveTo([engineDoor.left() - 0.1, y(0.25)]), { runTime: 0.5 });
+            s.play(m.FadeOut(dot), { runTime: 0.2 });
+          };
+          call();
           back(value);
-          s.play(m.Indicate(callIn, { scaleFactor: 1 }), { runTime: 0.4 });
+          call();
           diag.scale(0.8);
           back(diag);
         },

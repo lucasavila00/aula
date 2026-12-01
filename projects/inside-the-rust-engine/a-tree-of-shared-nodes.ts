@@ -152,7 +152,8 @@ export default defineChapter({
         // does the picture that it draws.
         s.play(a.animate.shift([0.25, 0]), { runTime: 0.4 });
         s.play(
-          m.VGroup(tree, a, b, ...pointers).animate.shift([0.55, 0]),
+          m.VGroup(tree, b, ...pointers).animate.shift([0.55, 0]),
+          a.animate.shift([0.3, 0]),
           pic.group.animate.shift([1.2, 0]),
           { runTime: 1.2 },
         );
