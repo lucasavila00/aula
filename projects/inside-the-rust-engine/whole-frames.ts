@@ -61,7 +61,9 @@ export default defineChapter({
       stripRight,
     );
     const leftBase = m.Line([x(0), Y], [x(SPLIT), Y]).setStroke(GREY, { width: 2 });
-    /** The "0" under the first tick of each chapter (the second one after it drops). */
+    /** The first chapter's last tick: its end, after its tick at SPLIT goes with the second chapter. */
+    const leftEnd = m.Line([x(SPLIT), Y], [x(SPLIT), Y + 0.3]).setStroke(GREY, { width: 2.5 });
+    /** The "0" beside the first tick of each chapter (the second one after it drops). */
     const zeros = [x(0), x(SPLIT)].map((at, k) =>
       label("0", GREY, 20).moveTo([at + 0.15, Y + 0.5 - (k === 1 ? DROP : 0)]),
     );
@@ -163,7 +165,7 @@ export default defineChapter({
           s.remove(grid.base);
           s.remove(strip);
           s.add(stripLeft, stripRight);
-          s.add(leftBase, rightBase);
+          s.add(leftBase, rightBase, leftEnd);
           // The second chapter drops below the first, with its own frame zero at the boundary line.
           s.play(right.animate.shift([0, -DROP]), { runTime: 1.2 });
           boundary.shift([0, -DROP]);
@@ -182,9 +184,17 @@ export default defineChapter({
       show`the narration strips and the second chapter leave, and the first chapter's grid grows back to full width; two amber bars start on the same tick, a short one and a long one`(
         (s) => {
           s.play(
-            ...[right, stripLeft, stripName, boundary, leftBase, ...zeros, ...ends, ...words.map((w) => w.mob)].map(
-              (o) => m.FadeOut(o),
-            ),
+            ...[
+              right,
+              stripLeft,
+              stripName,
+              boundary,
+              leftBase,
+              leftEnd,
+              ...zeros,
+              ...ends,
+              ...words.filter((w) => w.tick < SPLIT).map((w) => w.mob),
+            ].map((o) => m.FadeOut(o)),
             { runTime: 0.7 },
           );
           s.remove(...grid.ticks.slice(0, SPLIT));

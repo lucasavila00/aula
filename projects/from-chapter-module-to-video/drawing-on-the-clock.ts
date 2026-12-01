@@ -203,7 +203,7 @@ export default defineChapter({
         { sources: [RENDER, CHILD, COMMANDS, "packages/aula-cli/src/stills.ts"] },
       ),
       say`Preview draws the frames with a second WebAssembly component, the renderer.`,
-      show`the red marks leave; the Lottie file block enters a grey renderer box, and a row of faint frame outlines, one for each frame of the Lottie file, appears beside it toward a grey PNG files box`(
+      show`the red marks, the rows and the time line leave; the Lottie file block enters a grey renderer box, and a row of faint frame outlines, one for each frame of the Lottie file, appears beside it toward a grey PNG files box`(
         (s) => {
           s.play(m.FadeOut(m.VGroup(bracket, gapName, over)), { runTime: 0.4 });
           s.play(m.FadeOut(m.VGroup(...tileGroups, line, ...audio, ...ticks, ...plugs, ...bars, checkName)), {
