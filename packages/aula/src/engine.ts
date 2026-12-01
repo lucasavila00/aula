@@ -17,7 +17,6 @@ import type {
   Screen,
   Theme,
   Tracker as RawTracker,
-  ArrowOptions,
   NumberSettings,
 } from "./generated/interfaces/aula-engine-engine.js";
 import type {
@@ -29,6 +28,7 @@ import type {
   ParagraphText as RawParagraphText,
 } from "./generated/interfaces/aula-engine-types.js";
 import { fault } from "./errors.ts";
+import type { Circle, Rectangle } from "./geometry.ts";
 
 export type { Instant, Screen, Shown } from "./generated/interfaces/aula-engine-engine.js";
 import { register } from "./host.ts";
@@ -63,7 +63,7 @@ export const LARGE_BUFF = 1;
 export const BOLD = "BOLD";
 export const NORMAL = "NORMAL";
 
-export type { ArrowOptions, Theme };
+export type { Theme };
 
 /** A rate function (Manim `rate_func`): linear progress 0..1 to eased progress. */
 export type RateFunc = (t: number) => number;
@@ -148,7 +148,7 @@ const RAW = Symbol("aula.mobject");
 const ANIMATION = Symbol("aula.animation");
 
 /** The engine handle of a Mobject. */
-function raw(m: Mobject): RawMobject {
+export function raw(m: Mobject): RawMobject {
   return m[RAW];
 }
 
@@ -157,7 +157,7 @@ function isPoint(v: unknown): v is Point {
 }
 
 /** An argument error with Manim's name of the function. */
-function wrong(label: string, message: string, hint?: string): never {
+export function wrong(label: string, message: string, hint?: string): never {
   return fault(`${label}: ${message}`, hint);
 }
 
@@ -179,7 +179,7 @@ const collected = new FinalizationRegistry<number>((id) => {
 /** The wrapper of the node of `handle`: the one that exists, or a new Mobject. An unused
  * handle is freed when it is collected (jco's dispose of a handle from a list frees the
  * wrong handle). */
-function wrap(handle: RawMobject): Mobject {
+export function wrap(handle: RawMobject): Mobject {
   return wrappers.get(handle.id())?.deref() ?? new Mobject(handle);
 }
 
@@ -723,7 +723,7 @@ function isOptions(v: unknown): v is Record<string, unknown> {
 }
 
 /** Rest arguments `T` with an optional options object `O` last. */
-function split<T, O>(args: readonly (T | O)[]): [T[], O | undefined] {
+export function split<T, O>(args: readonly (T | O)[]): [T[], O | undefined] {
   const last = args.at(-1);
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an options object is the last argument only
   return isOptions(last) ? [args.slice(0, -1) as T[], last as O] : [[...args] as T[], undefined];
@@ -873,6 +873,9 @@ export function Indicate(
 }
 /** The shape of Circumscribe: `m.Rectangle` or `m.Circle`. */
 export type CircumscribeShape = typeof Rectangle | typeof Circle;
+
+/** The shape functions that Circumscribe draws as a circle: geometry.ts adds `m.Circle`. */
+export const circleFrames = new WeakSet<object>();
 /** The options of Circumscribe (Manim's keyword arguments). */
 export type CircumscribeOptions = AnimationOptions & {
   shape?: CircumscribeShape;
@@ -894,7 +897,7 @@ export function Circumscribe(
 ): Animation {
   const o = typeof shapeOrOpts === "function" ? { ...opts, shape: shapeOrOpts } : shapeOrOpts;
   const {
-    shape: frame = Rectangle,
+    shape: frame,
     fadeIn = false,
     fadeOut = false,
     timeWidth = 0.3,
@@ -904,7 +907,7 @@ export function Circumscribe(
     ...rest
   } = o;
   const options = {
-    shape: frame === Circle ? ("circle" as const) : ("rectangle" as const),
+    shape: frame !== undefined && circleFrames.has(frame) ? ("circle" as const) : ("rectangle" as const),
     fadeIn,
     fadeOut,
     timeWidth,
@@ -1077,13 +1080,17 @@ export interface StyleOptions {
   strokeOpacity?: number;
 }
 
-/** A new shape with the style options applied, in Manim's order. */
-function shape(make: () => RawMobject, style: StyleOptions = {}): Mobject {
-  const m = wrap(make());
+/** `m` with the style options applied, in Manim's order. */
+export function styled<T extends Mobject>(m: T, style: StyleOptions = {}): T {
   if (style.color !== undefined) raw(m).setColor(style.color);
   raw(m).setFill(style.fillColor, style.fillOpacity);
   raw(m).setStroke(style.strokeColor, style.strokeWidth, style.strokeOpacity);
   return m;
+}
+
+/** A new shape with the style options applied, in Manim's order. */
+function shape(make: () => RawMobject, style: StyleOptions = {}): Mobject {
+  return styled(wrap(make()), style);
 }
 
 /** House-font text. All on-screen words use Text. */
@@ -1355,7 +1362,7 @@ export function VGroup(...items: Mobjects[]): Mobject {
 /** Points of rest arguments: points, or arrays of them nested to any depth. */
 export type Points = Point | readonly Points[];
 
-function points(items: readonly Points[]): Point[] {
+export function points(items: readonly Points[]): Point[] {
   const out: Point[] = [];
   const walk = (v: Points): void => {
     if (isPoint(v)) out.push(v);
@@ -1365,76 +1372,10 @@ function points(items: readonly Points[]): Point[] {
   return out;
 }
 
-/** `Polygon(...vertices, opts)`: the vertices are points or arrays of points. */
-export function Polygon(...args: (Points | StyleOptions)[]): Mobject {
-  const [vertices, style] = split<Points, StyleOptions>(args);
-  return shape(() => engine.polygon(points(vertices)), style);
-}
 /** An open polyline through `points` (not in Manim): `Polyline(...points, opts)`. */
 export function Polyline(...args: (Points | StyleOptions)[]): Mobject {
   const [items, style] = split<Points, StyleOptions>(args);
   return shape(() => engine.polyline(points(items)), style);
-}
-export function Rectangle(opts: StyleOptions & { width?: number; height?: number } = {}): Mobject {
-  const { width = 4, height = 2, ...style } = opts;
-  return shape(() => engine.rectangle(width, height), style);
-}
-export function RoundedRectangle(
-  opts: StyleOptions & { width?: number; height?: number; cornerRadius?: number } = {},
-): Mobject {
-  const { width = 4, height = 2, cornerRadius = 0.5, ...style } = opts;
-  return shape(() => engine.roundedRectangle(width, height, cornerRadius), style);
-}
-export function Square(opts: StyleOptions & { sideLength?: number } = {}): Mobject {
-  const { sideLength = 2, ...style } = opts;
-  return shape(() => engine.square(sideLength), style);
-}
-/** An arc of `radius` about `arcCenter`, counter-clockwise from `startAngle` by `angle`. */
-export function Arc(
-  opts: StyleOptions & { radius?: number; startAngle?: number; angle?: number; arcCenter?: Point } = {},
-): Mobject {
-  const { radius = 1, startAngle = 0, angle = TAU / 4, arcCenter = ORIGIN, ...style } = opts;
-  return shape(() => engine.arc(radius, startAngle, angle), style).shift(arcCenter);
-}
-export function Circle(opts: StyleOptions & { radius?: number } = {}): Mobject {
-  const { radius = 1, ...style } = opts;
-  return shape(() => engine.circle(radius), style);
-}
-/** A filled dot: Manim's `fillOpacity` 1 and `strokeWidth` 0. */
-export function Dot(point: Point = ORIGIN, opts: StyleOptions & { radius?: number } = {}): Mobject {
-  const { radius = 0.08, ...style } = opts;
-  return shape(() => engine.dot(point, radius, WHITE), style);
-}
-export function Ellipse(opts: StyleOptions & { width?: number; height?: number } = {}): Mobject {
-  const { width = 2, height = 1, ...style } = opts;
-  return shape(() => engine.ellipse(width, height), style);
-}
-/** A filled ring piece: Manim's `fillOpacity` 1 and `strokeWidth` 0. */
-export function AnnularSector(
-  opts: StyleOptions & { innerRadius?: number; outerRadius?: number; angle?: number; startAngle?: number } = {},
-): Mobject {
-  const { innerRadius = 1, outerRadius = 2, angle = TAU / 4, startAngle = 0, ...style } = opts;
-  return shape(() => engine.annularSector(innerRadius, outerRadius, angle, startAngle), style);
-}
-export function RegularPolygon(n = 6, opts: StyleOptions = {}): Mobject {
-  return shape(() => engine.regularPolygon(n), opts);
-}
-export function Triangle(opts: StyleOptions = {}): Mobject {
-  return shape(() => engine.triangle(), opts);
-}
-export function Star(n = 5, opts: StyleOptions & { outerRadius?: number } = {}): Mobject {
-  const { outerRadius = 1, ...style } = opts;
-  return shape(() => engine.star(n, outerRadius), style);
-}
-/** A line from `start` to `end`. `buff` leaves a gap at both ends; `pathArc` bends it into an
- * arc of that angle (counter-clockwise for a positive angle). */
-export function Line(
-  start: Point = LEFT,
-  end: Point = RIGHT,
-  opts: StyleOptions & { buff?: number; pathArc?: number } = {},
-): Mobject {
-  const { buff = 0, pathArc = 0, ...style } = opts;
-  return shape(() => engine.line(start, end, buff, pathArc), style);
 }
 export function CubicBezier(
   startAnchor: Point,
@@ -1447,48 +1388,6 @@ export function CubicBezier(
 }
 export function DashedVMobject(mobject: Mobject, opts: { numDashes?: number } = {}): Mobject {
   return wrap(engine.dashed(raw(mobject), opts.numDashes ?? 15));
-}
-/** Manim's `DashedLine`; `numDashes` sets the count directly (not in Manim). */
-export function DashedLine(
-  start: Point = LEFT,
-  end: Point = RIGHT,
-  opts: StyleOptions & { dashLength?: number; numDashes?: number } = {},
-): Mobject {
-  const { dashLength = 0.05, numDashes, ...style } = opts;
-  const n = numDashes ?? Math.max(2, Math.ceil((norm(sub(end, start)) / dashLength) * 0.5));
-  return shape(() => engine.dashedLine(start, end, n), style);
-}
-
-function arrowOptions(o: Partial<ArrowOptions>, buff: number): ArrowOptions {
-  return {
-    color: o.color ?? WHITE,
-    strokeWidth: o.strokeWidth ?? 6,
-    buff: o.buff ?? buff,
-    tipLength: o.tipLength ?? 0.35,
-    maxTipLengthToLengthRatio: o.maxTipLengthToLengthRatio ?? 0.25,
-    maxStrokeWidthToLengthRatio: o.maxStrokeWidthToLengthRatio ?? 5,
-  };
-}
-
-export function Arrow(start: Point = LEFT, end: Point = RIGHT, opts: Partial<ArrowOptions> = {}): Mobject {
-  return shape(() => engine.arrow(start, end, arrowOptions(opts, MED_SMALL_BUFF)));
-}
-export function DoubleArrow(start: Point = LEFT, end: Point = RIGHT, opts: Partial<ArrowOptions> = {}): Mobject {
-  return shape(() => engine.doubleArrow(start, end, arrowOptions(opts, MED_SMALL_BUFF)));
-}
-export function Vector(direction: Point = RIGHT, opts: Partial<ArrowOptions> = {}): Mobject {
-  return shape(() => engine.vector(direction, arrowOptions(opts, MED_SMALL_BUFF)));
-}
-export function BackgroundRectangle(
-  mobject: Mobject,
-  opts: { color?: Color; fillOpacity?: number; buff?: number } = {},
-): Mobject {
-  return shape(() =>
-    engine.backgroundRectangle(raw(mobject), opts.color ?? BLACK, opts.fillOpacity ?? 0.75, opts.buff ?? 0),
-  );
-}
-export function SurroundingRectangle(mobject: Mobject, opts: { color?: Color; buff?: number } = {}): Mobject {
-  return shape(() => engine.surroundingRectangle(raw(mobject), opts.color ?? YELLOW, opts.buff ?? SMALL_BUFF));
 }
 /** The options of `putAtTip`, `getText` and `getTex` of a Brace. */
 export interface PutAtTipOptions {
