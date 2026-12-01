@@ -408,8 +408,15 @@ struct Gaps {
 impl FrameSink for Gaps {
     fn frame(&mut self, mobjects: &[Mob]) {
         let all: Vec<Mob> = mobjects.iter().flat_map(Mob::family).collect();
-        let find = |s: &str| all.iter().find(|m| m.is_text() && m.text() == s).cloned();
-        if let (Some(title), Some(number)) = (find(self.heading), find("01 / 01"))
+        // A text keeps no spaces. The kicker of the card has the same text as the number, at
+        // `kicker_size`; the number has `number_size`.
+        let find = |s: &str, size: Option<f64>| {
+            let s = s.replace(' ', "");
+            let sized = |m: &Mob| size.is_none_or(|size| (m.font_size() - size).abs() < 1.0);
+            all.iter().find(|m| m.is_text() && m.text() == s && sized(m)).cloned()
+        };
+        if let (Some(title), Some(number)) =
+            (find(self.heading, None), find("01 / 01", Some(theme().number_size)))
             && number.drawn_fill_opacity() > 0.0
         {
             let gap = number.left() - title.right();
