@@ -157,13 +157,22 @@ export default defineChapter({
         },
       ),
       say`A project module lists its chapters in order.`,
-      show`the code panel, the video frame and the engine box leave; three small chapter tiles stack inside a grey project box``25%`(
+      show`the video frame, the grey arrow and the engine box leave; the code panel shrinks into a small grey outline chapter tile, two more chapter tiles slide down out of it, and a grey project box draws around the three``90%`(
         (s) => {
-          s.play(...[panel, panelName, video, videoName, toVideo, rust.group].map((x) => m.FadeOut(x)));
+          const [first, ...more] = chapters;
+          if (first === undefined) return;
+          // A copy shrinks into the tile, so the panel keeps its shape for paragraph 3.
+          const ghost = panel.copy();
+          s.remove(panel);
+          s.add(ghost);
           s.play(
+            ...[panelName, video, videoName, toVideo, rust.group].map((x) => m.FadeOut(x)),
+            m.FadeTransform(ghost, first),
+          );
+          s.play(
+            ...more.map((c) => m.TransformFromCopy(first, c)),
             m.Create(project.frame),
             m.FadeIn(project.name),
-            m.LaggedStart(...chapters.map((c) => m.FadeIn(c, { shift: m.mul(m.DOWN, 0.2) })), { lagRatio: 0.3 }),
           );
         },
       ),
