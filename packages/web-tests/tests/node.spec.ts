@@ -52,7 +52,7 @@ const holdHeavy = (): { locked: Promise<void>; release: () => Promise<void> } =>
     },
     path.join(os.homedir(), ".cache/aula/heavy.lock"),
   );
-  const held = locks.heavy({});
+  const held = locks.heavy();
   return {
     locked: held.then(() => undefined),
     release: async () => {

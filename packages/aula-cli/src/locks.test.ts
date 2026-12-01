@@ -21,12 +21,11 @@ const twoProcesses = async () => {
 
 test("the heavy lock waits for the other process, and its holders in one process share it", async () => {
   const { errors, a, b } = await twoProcesses();
-  const first = await a.heavy({});
-  const second = await a.heavy({});
-  let waited = false;
-  const other = b.heavy({ onWait: () => (waited = true) });
+  const first = await a.heavy();
+  const second = await a.heavy();
+  const other = b.heavy();
   await first();
-  await expect.poll(() => waited).toBe(true);
+  await expect.poll(() => errors.length).toBe(1);
   await second();
   await (
     await other
@@ -39,15 +38,15 @@ test("a waiting process gets the heavy lock between two jobs of another", async 
   const { a, b } = await twoProcesses();
   const order: string[] = [];
   await (
-    await a.heavy({})
+    await a.heavy()
   )();
-  const job = await a.heavy({});
-  const other = b.heavy({}).then((release) => {
+  const job = await a.heavy();
+  const other = b.heavy().then((release) => {
     order.push("b");
     return release;
   });
   await job();
-  const again = a.heavy({}).then((release) => {
+  const again = a.heavy().then((release) => {
     order.push("a");
     return release;
   });

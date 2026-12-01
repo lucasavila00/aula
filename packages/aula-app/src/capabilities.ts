@@ -25,9 +25,8 @@ export interface FilesLike {
   read(path: string): Promise<string | null>;
   /** The names of the subfolders of `folder` ("" is the root). */
   list(folder: string): Promise<string[]>;
-  /** Calls `changed` each time files that were read change, with their paths, or null when
-   * any file may have changed. */
-  watch(changed: (paths: readonly string[] | null) => void): void;
+  /** Calls `changed` each time files that were read change. */
+  watch(changed: () => void): void;
 }
 
 /** What a files module's controls can do in the app. */
