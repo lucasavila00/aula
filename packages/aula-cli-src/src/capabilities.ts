@@ -43,12 +43,25 @@ export interface Pictures {
   groups: readonly TileGroup[];
 }
 
-/** The renderer (crates/aula-render, a WebAssembly component): Lottie frames as PNG files. */
+/** One chapter video of `aula export`: its Lottie file, the MP4 file to write, the second of the
+ * chapter of its first frame, and its number of frames. */
+export interface Clip {
+  lottie: string;
+  out: string;
+  from: number;
+  frames: number;
+}
+
+/** The renderer (crates/aula-render, a WebAssembly component): Lottie frames as PNG files, or as
+ * a video. */
 export interface RenderLike {
   /** Writes the review pictures of one chapter from its Lottie file, which it reads one time:
    * `<out>/<folder>/<name>.png` at the frame of each tile of each group, and the contact sheets
    * `sheet-NN.png` of each folder. Returns the sheet paths. */
   pictures(job: Pictures): Promise<string[]>;
+  /** Writes the frames of one chapter as an H.264 MP4 file with no audio, at 1280×720 and 30 fps
+   * (`ffmpeg`). The player draws the Lottie file between its frames. */
+  clip(job: Clip): Promise<void>;
 }
 export type RenderCapability = Capability<"render", RenderLike>;
 

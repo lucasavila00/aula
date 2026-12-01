@@ -5,6 +5,7 @@
 export * from "./chapters.ts";
 export * from "./check.ts";
 export * from "./diagnostics.ts";
+export * from "./export.ts";
 export * from "./frames.ts";
 export * from "./preview.ts";
 export * from "./stills.ts";
