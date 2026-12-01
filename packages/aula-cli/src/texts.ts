@@ -90,7 +90,7 @@ export function estimate(
 }
 
 /** The open moves of a chapter text: each `show` with no move function. */
-export function openMoves(text: ChapterText): ChapterText["paragraphs"][number]["moves"] {
+function openMoves(text: ChapterText): ChapterText["paragraphs"][number]["moves"] {
   return text.paragraphs.flatMap((p) => p.moves).filter((m) => !m.done);
 }
 

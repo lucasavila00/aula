@@ -14,7 +14,7 @@
 // - `POST /speak`: the narration API. The body is a `SpeakRequest` (JSON: `text`, `speed`); the
 //   answer is a `SpeakAnswer` (JSON: `sample_rate`, `samples` as base64 32-bit little-endian
 //   floats, `words` with their start and end in seconds). Kokoro v1.0 with the `bf_emma` voice
-//   speaks it (src/kokoro.ts, the pipeline of `aula render`), one text at a time, each under the host's heavy lock.
+//   speaks it (src/kokoro.ts), one text at a time, each under the host's heavy lock.
 
 import { once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";

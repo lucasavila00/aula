@@ -4,7 +4,7 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { AUDIO, CODE, ERROR, GREY, HOST, INK, TEXT, box, label, rowColumn, segment, tick, timeLine } = kit.aula;
+const { CODE, ERROR, GREY, HOST, INK, box, label, rowColumn, segment, tick, timeLine } = kit.aula;
 
 const RUN = "packages/aula/src/run.ts";
 const ENGINE = "packages/aula/src/engine.ts";
@@ -55,12 +55,10 @@ const placed = (name: string, at: m.Point, width: number): ReturnType<typeof box
 const frame = (x: number, y: number): m.Mobject =>
   m.Square({ sideLength: 0.22 }).setStroke(INK, { width: 1.5 }).setFill(INK, { opacity: 0.35 }).moveTo([x, y]);
 
-/** One chapter process lane: its renderer box, its ffmpeg box and its frames, at height `y`. */
-const lane = (
-  y: number,
-): { renderer: ReturnType<typeof box>; ffmpeg: ReturnType<typeof box>; frames: m.Mobject[] } => ({
+/** One chapter process lane: its renderer box, its PNG files box and its frames, at height `y`. */
+const lane = (y: number): { renderer: ReturnType<typeof box>; png: ReturnType<typeof box>; frames: m.Mobject[] } => ({
   renderer: placed("renderer", [-3.3, y], 2.0),
-  ffmpeg: placed("ffmpeg", [3.5, y], 1.6),
+  png: placed("PNG files", [3.5, y], 1.6),
   frames: Array.from({ length: 15 }, (_, i) => frame(-1.99 + i * 0.3, y)),
 });
 
@@ -96,7 +94,7 @@ export default defineChapter({
     const over = playBar(AUDIO_END, 6.0, ERROR);
     const lanes = [lane(LANE_Y + LANE_GAP), lane(LANE_Y), lane(LANE_Y - LANE_GAP)] as const;
     const [top, mid, bottom] = lanes;
-    const laneGroup = (l: (typeof lanes)[number]): m.Mobject => m.VGroup(l.renderer.group, l.ffmpeg.group, ...l.frames);
+    const laneGroup = (l: (typeof lanes)[number]): m.Mobject => m.VGroup(l.renderer.group, l.png.group, ...l.frames);
     const outlines = [1, 0, -1].map((k) =>
       m
         .RoundedRectangle({ width: 9.2, height: 1.5, cornerRadius: 0.14 })
@@ -104,39 +102,25 @@ export default defineChapter({
         .setFill(HOST, { opacity: 0 })
         .moveTo([0, LANE_Y + 0.25 + k * LANE_GAP]),
     );
-    const fps5 = label("5 fps").nextTo(outlines[1] ?? line, m.RIGHT, { buff: 0.15 });
-    const fps15 = label("15 fps").nextTo(outlines[1] ?? line, m.RIGHT, { buff: 0.15 });
-    const thin = lanes.flatMap((l) => l.frames.filter((_, i) => i % 3 !== 0));
-    const strips = lanes.map((l) =>
-      m
-        .Rectangle({ width: 3.0, height: 0.5 })
-        .setStroke(GREY, { width: 2 })
-        .setFill(INK, { opacity: 0.3 })
-        .moveTo([0.25, l.frames[0]?.getY() ?? 0]),
-    );
-    const waveform = m.VGroup(
-      ...Array.from({ length: 70 }, (_, i) => {
-        const h = 0.12 + 0.55 * Math.abs(Math.sin(i * 0.7) * Math.cos(i * 0.23));
-        return m
-          .Rectangle({ width: 0.06, height: h })
-          .setStroke(AUDIO, { width: 0 })
-          .setFill(AUDIO, { opacity: 1 })
-          .moveTo([-4.45 + i * 0.129, -0.5]);
-      }),
-    );
-    const video = fileBlock(-5.4, 3.4, 0.1, 1.9);
-    const mp4 = label("MP4").moveTo(video.getCenter());
-    const subtitleFile = m
-      .Rectangle({ width: 0.5, height: 1.9 })
-      .setStroke(TEXT, { width: 2.5 })
-      .setFill(TEXT, { opacity: 0.12 })
-      .moveTo([4.2, 0.1]);
-    const subtitleLines = m.VGroup(
-      ...[0, 1, 2, 3, 4].map((i) =>
-        m.Line([4.05, 0.7 - i * 0.3], [4.35, 0.7 - i * 0.3]).setStroke(TEXT, { width: 2.5 }),
-      ),
-    );
-    const subtitles = label("subtitles").nextTo(subtitleFile, m.DOWN, { buff: 0.15 });
+    // The frames that a review needs: one at each move and one each half second.
+    const kept = lanes.flatMap((l) => l.frames.filter((_, i) => i % 3 === 0));
+    const dropped = lanes.flatMap((l) => l.frames.filter((_, i) => i % 3 !== 0));
+    const keptName = label("each move, each 0.5 s").nextTo(outlines[0] ?? line, m.UP, { buff: 0.15 });
+    /** A contact sheet: a grid of `cols` × `rows` frames in a file block, centered at `x`. */
+    const sheetAt = (x: number, cols: number, rows: number): m.Mobject =>
+      m.VGroup(
+        fileBlock(x - 1.5, x + 1.5, 0, 2.4),
+        ...Array.from({ length: cols * rows }, (_, i) =>
+          frame(x - ((cols - 1) * 0.6) / 2 + (i % cols) * 0.6, ((rows - 1) * 0.5) / 2 - Math.floor(i / cols) * 0.5)
+            .scale(2),
+        ),
+      );
+    const sheets = [sheetAt(-2.2, 3, 3), sheetAt(2.2, 4, 4)] as const;
+    const sheetNames = [
+      label("stills").nextTo(sheets[0], m.DOWN, { buff: 0.15 }),
+      label("motion").nextTo(sheets[1], m.DOWN, { buff: 0.15 }),
+    ];
+    const reviewName = label("review", HOST).nextTo(m.VGroup(...sheets), m.UP, { buff: 0.3 });
 
     return [
       paragraph`the render pass runs each move at the first word of the say above it.`({
@@ -209,11 +193,11 @@ export default defineChapter({
         s.play(m.FadeIn(over), { runTime: 0.6 });
       }),
 
-      paragraph`a second WebAssembly component draws the Lottie frames, one Node child process per job, and ffmpeg encodes them.`(
+      paragraph`a second WebAssembly component draws the Lottie frames as PNG files, one Node child process per chapter.`(
         { sources: [RENDER, CHILD, "packages/aula-cli/src/stills.ts"] },
       ),
-      say`Preview and render draw the frames with a second WebAssembly component, the renderer.`,
-      show`the red marks leave; the Lottie file block enters a grey renderer box, and frames come out of it into a grey ffmpeg box`(
+      say`Preview draws the frames with a second WebAssembly component, the renderer.`,
+      show`the red marks leave; the Lottie file block enters a grey renderer box, and frames come out of it into a grey PNG files box`(
         (s) => {
           s.play(m.FadeOut(m.VGroup(bracket, gapName, over)), { runTime: 0.4 });
           s.play(m.FadeOut(m.VGroup(...tileGroups, line, ...audio, ...ticks, ...plugs, ...bars, checkName)), {
@@ -222,7 +206,7 @@ export default defineChapter({
           s.play(m.Transform(lottie, fileBlock(-6.3, -5.0, LANE_Y, 0.7)), lottieName.animate.moveTo([-5.65, LANE_Y]), {
             runTime: 0.6,
           });
-          s.play(m.FadeIn(mid.renderer.group), m.FadeIn(mid.ffmpeg.group), { runTime: 0.5 });
+          s.play(m.FadeIn(mid.renderer.group), m.FadeIn(mid.png.group), { runTime: 0.5 });
           s.play(
             m.FadeOut(m.VGroup(lottie, lottieName), { targetPosition: mid.renderer.frame.getCenter(), scale: 0.3 }),
             { runTime: 0.7 },
@@ -235,8 +219,8 @@ export default defineChapter({
           );
         },
       ),
-      say`Each chapter draws in its own Node child process, and ffmpeg encodes its frames.`,
-      show`the renderer and ffmpeg pair copies into three parallel lanes, one for each chapter, inside three blue process outlines`(
+      say`Each chapter draws in its own Node child process, and the renderer writes each frame as a PNG file.`,
+      show`the renderer and PNG files pair copies into three parallel lanes, one for each chapter, inside three blue process outlines`(
         (s) => {
           const up = laneGroup(top).shift([0, -LANE_GAP]);
           const down = laneGroup(bottom).shift([0, LANE_GAP]);
@@ -245,37 +229,23 @@ export default defineChapter({
           s.play(...outlines.map((o) => m.Create(o)), { runTime: 0.8 });
         },
       ),
-      say`Preview draws five frames a second, for review. Render draws fifteen.`,
-      show`the frames in the lanes thin out to five per second, then fill in to fifteen per second`((s) => {
-        s.play(m.FadeOut(m.VGroup(...thin)), m.FadeIn(fps5), { runTime: 0.8 });
-        s.wait(2.2);
-        s.play(m.FadeIn(m.VGroup(...thin)), m.FadeTransform(fps5, fps15), { runTime: 0.8 });
+      say`It draws only the frames that a review needs: one at each move, and one each half second.`,
+      show`most frames in the lanes fade out; one frame in three stays, under a label of the moves and the half seconds`((s) => {
+        s.play(m.FadeOut(m.VGroup(...dropped)), m.FadeIn(keptName), { runTime: 0.8 });
       }),
 
-      paragraph`render joins the chapter videos and the narration into one MP4 file with subtitles.`({
-        sources: [COMMANDS, CLI, "packages/aula-cli/src/media.ts"],
+      paragraph`the renderer tiles the stills and the motion frames into contact sheets for the review.`({
+        sources: [CHILD, CLI, "packages/aula-method/REVIEW.md"],
       }),
-      say`Last, render joins the chapters, end to end, with the narration, into one MP4 file and its subtitles.`,
-      show`the three chapter strips join end to end over one long green waveform, and the whole becomes one video block with a thin subtitle file beside it`(
+      say`Last, the renderer tiles these pictures into contact sheets, and the reviewer reads them.`,
+      show`the kept frames of the three lanes gather into two grid sheets, stills and motion, under a blue review label`(
         (s) => {
           s.play(
-            ...lanes.map((l, i) => m.ReplacementTransform(m.VGroup(...l.frames), strips[i] ?? line)),
-            m.FadeOut(m.VGroup(...lanes.flatMap((l) => [l.renderer.group, l.ffmpeg.group]), ...outlines, fps15)),
-            { runTime: 1.0 },
+            m.FadeOut(m.VGroup(...lanes.flatMap((l) => [l.renderer.group, l.png.group]), ...outlines, keptName)),
+            { runTime: 0.6 },
           );
-          s.play(
-            ...strips.map((st, i) => st.animate.moveTo([-3.0 + i * 3.0, 0.5])),
-            m.LaggedStart(...waveform.submobjects.map((b) => m.GrowFromEdge(b, m.DOWN)), { lagRatio: 0.02 }),
-            { runTime: 1.2 },
-          );
-          s.wait(0.4);
-          s.play(
-            m.FadeTransform(m.VGroup(...strips, waveform), video),
-            m.FadeIn(mp4),
-            m.FadeIn(m.VGroup(subtitleFile, subtitleLines)),
-            m.FadeIn(subtitles),
-            { runTime: 1.2 },
-          );
+          s.play(m.FadeTransform(m.VGroup(...kept), m.VGroup(...sheets)), { runTime: 1.2 });
+          s.play(m.FadeIn(m.VGroup(...sheetNames)), m.FadeIn(reviewName), { runTime: 0.8 });
         },
       ),
     ];

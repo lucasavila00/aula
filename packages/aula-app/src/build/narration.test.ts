@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { joinCues, narrateCues, type NarrationScript, type Speech } from "@beff/aula-narration";
+import type { NarrationScript, Speech } from "@beff/aula-narration";
 
 import { chapterCues, cueKey, joinChapter, narrateCue, type SpeechStore, storedSpeeches } from "./narration.ts";
 
@@ -37,11 +37,6 @@ describe("narration one cue at a time", () => {
   test("the cues of a chapter", () => {
     expect(chapterCues(script, 0)).toEqual([script.cues[0]]);
     expect(cues.map((c) => c.text)).toEqual(["One heading.", "Two words.", "Three more words."]);
-  });
-
-  test("the join of the speech of each cue is the narration of the cues", async () => {
-    const speeches = await Promise.all(cues.map((c) => speak(c.text, c.kind === "paragraph" ? 1 : 0.9)));
-    expect(joinCues(cues, speeches)).toEqual(await narrateCues(speak, cues));
   });
 
   test("the join of the first cues is the start of the join of all cues", async () => {

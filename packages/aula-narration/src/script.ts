@@ -1,9 +1,9 @@
 // The narration of a script (the engine's `narrationScript`: the title, then each chapter's
 // heading and paragraphs): each cue is spoken alone, with the silences that the script gives
-// each cue: a lead-in before and a pause after. The CLI narrates the whole script; the web app narrates
-// one cue at a time and joins the cues of a chapter narrated so far (`joinCues`).
+// each cue: a lead-in before and a pause after. The web app narrates one cue at a time and joins
+// the cues of a chapter narrated so far (`joinCues`).
 
-import type { NarrationChapter, NarrationCue, ScriptCue } from "@beff/aula/text";
+import type { NarrationCue, ScriptCue } from "@beff/aula/text";
 
 import type { Speech } from "./kokoro.ts";
 
@@ -31,22 +31,6 @@ export interface NarratedCues {
   samples: Float32Array;
   sampleRate: number;
   cues: Cue[];
-}
-
-/** Speaks `cues` one after the other with `speak`, then joins them (`joinCues`).
- * `onCue(index)` is called before each cue is spoken. */
-export async function narrateCues(
-  speak: (text: string, speed: number) => Promise<Speech>,
-  cues: readonly ScriptCue[],
-  onCue: (index: number) => void = () => undefined,
-): Promise<NarratedCues> {
-  const speeches: Speech[] = [];
-  for (const [i, cue] of cues.entries()) {
-    if (!cue.text.trim()) throw new Error(`cue ${String(i)} (${cue.kind}) has no text`);
-    onCue(i);
-    speeches.push(await speak(cue.text, speedOf(cue)));
-  }
-  return joinCues(cues, speeches);
 }
 
 /** Joins the speech of each cue of `cues` (`speeches[i]` speaks `cues[i]`), each with its
@@ -93,13 +77,4 @@ export function joinCues(cues: readonly ScriptCue[], speeches: readonly Speech[]
     offset += part.length;
   }
   return { samples, sampleRate: rate, cues: out };
-}
-
-/** The chapters of narrated cues: one per `chapterRanges` range, each up to the next. */
-export function chaptersOf(narrated: NarratedCues): NarrationChapter[] {
-  return chapterRanges(narrated.cues).map(([first, stop]) => ({
-    firstCue: first,
-    startFrame: narrated.cues[first]?.startFrame ?? 0,
-    endFrame: narrated.cues[stop]?.startFrame ?? narrated.samples.length,
-  }));
 }

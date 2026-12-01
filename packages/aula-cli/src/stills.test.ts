@@ -1,15 +1,21 @@
+import { spawn } from "node:child_process";
+import * as fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
 import { expect, test } from "vitest";
 
-import { defineChapter, defineProject, m, paragraph, readChapter, say, show } from "@beff/aula";
+import { defineChapter, defineProject, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula";
 import * as engine from "@beff/aula/text";
 import { estimateNarration, type Narration, type Theme } from "@beff/aula/text";
 import { Capabilities } from "@beff/diy";
 
-import type { EngineCapability } from "./capabilities.ts";
-import { cueWindow, LOTTIE_FPS } from "./narration.ts";
-import { stillTimes, videoSeconds } from "./stills.ts";
+import type { EngineCapability, SpawnCapability } from "./capabilities.ts";
+import { render } from "./generated/aula-render.js";
+import { createRender } from "./render.ts";
+import { paragraphWindow, stillsOf } from "./stills.ts";
 
-const capabilities = Capabilities.create<EngineCapability>({ engine });
+const capabilities = Capabilities.create<EngineCapability | SpawnCapability>({ engine, spawn });
 
 const theme: Theme = {
   background: "#000000",
@@ -46,10 +52,9 @@ test("the still of a move is just before the next move", () => {
   const { value: text } = readChapter(defineProject({ title: "Floors", theme, chapters: [chapter] }), 1);
   if (text === undefined) throw new Error("the chapter did not read");
   const narration = estimateNarration("Floors", [text]);
-  const stills = stillTimes(capabilities, narration, [text]);
+  const stills = stillsOf(capabilities, narration, 1, text, 160);
   expect(stills.map((s) => `${s.name} frame ${String(s.frame)}: ${s.note}`)).toMatchInlineSnapshot(`
     [
-      "title frame 16: title card",
       "L0036 frame 125: the tiles arrive one by one",
       "L0041 frame 151: the floor flashes",
       "L0044 frame 159: the floor dims",
@@ -59,8 +64,7 @@ test("the still of a move is just before the next move", () => {
 
 // The engine starts a move at the Lottie frame nearest to its word. Here the word of the second
 // move is at 3.026 s: chapter frame 30.39 (the chapter starts at 1 s), which rounds down to 30.
-// The still of the first move is frame 29, and the 5 fps preview video shows frame 27 for it,
-// not frame 30, where the second move starts.
+// The still of the first move is frame 29, not frame 30, where the second move starts.
 test("the still of a move is on the frame grid, before a next move that rounds down", () => {
   const chapter = defineChapter({
     heading: "Grid",
@@ -91,38 +95,57 @@ test("the still of a move is on the frame grid, before a next move that rounds d
       },
     ],
   };
-  const stills = stillTimes(capabilities, narration, [text]).filter((s) => s.chapter === 1);
-  const shown = (window: [number, number]): string[] =>
-    stills.map((s) => {
-      const seconds = videoSeconds(s.frame, window, 5);
-      const frame = window[0] + Math.round(seconds * LOTTIE_FPS);
-      return `${s.note}: frame ${String(s.frame)}, video ${seconds.toFixed(1)} s shows frame ${String(frame)}`;
-    });
-  expect({ chapter: shown([0, 75]), paragraph: shown(cueWindow(narration, 1, 1, 75)) }).toMatchInlineSnapshot(`
-    {
-      "chapter": [
-        "a square: frame 29, video 1.8 s shows frame 27",
-        "a circle: frame 74, video 4.8 s shows frame 72",
-      ],
-      "paragraph": [
-        "a square: frame 29, video 0.8 s shows frame 27",
-        "a circle: frame 74, video 3.8 s shows frame 72",
-      ],
-    }
-  `);
-});
-
-// A chapter of 1174 Lottie frames (15 fps) has a 5 fps preview video of round(1174 / 3) = 391
-// frames: the last one is at 78.0 s and shows Lottie frame 1170. The still of a last move (the
-// chapter's last frame, 1173) is at that frame, not after the end of the video.
-test("the still of a last move is at most the last frame of the video", () => {
-  const shown = [1050, 1173].map(
-    (frame) => `frame ${String(frame)}: ${videoSeconds(frame, [0, 1174], 5).toFixed(3)} s`,
-  );
-  expect(shown).toMatchInlineSnapshot(`
+  const stills = stillsOf(capabilities, narration, 1, text, 75);
+  expect(stills.map((s) => `${s.note}: frame ${String(s.frame)}`)).toMatchInlineSnapshot(`
     [
-      "frame 1050: 70.000 s",
-      "frame 1173: 78.000 s",
+      "a square: frame 29",
+      "a circle: frame 74",
     ]
   `);
+  // The paragraph starts at its cue, 1 s after the chapter start, and runs to the chapter end.
+  expect(paragraphWindow(capabilities, narration, 1, text, 1, 75)).toEqual([15, 75]);
+});
+
+// The preview writes each still from the Lottie file at the frame of its move: the same PNG file
+// as the renderer's frame there.
+test("a still has the pixels of the Lottie frame of its move", { timeout: 60_000 }, async () => {
+  const project = defineProject({
+    title: "Pixels",
+    theme,
+    chapters: [
+      defineChapter({
+        heading: "Pixels",
+        metaphor: "a square",
+        rows: () => [
+          paragraph(),
+          say`A square comes in.`,
+          show`a square fades in`((s) => s.play(m.FadeIn(m.Square({ sideLength: 2 })), { runTime: 0.5 })),
+          say`Then a circle comes in.`,
+          show`a circle fades in`((s) => s.play(m.FadeIn(m.Circle({ radius: 1 }).shift([3, 0])), { runTime: 0.5 })),
+        ],
+      }),
+    ],
+  });
+  const { value: text } = readChapter(project, 1);
+  if (text === undefined) throw new Error("the chapter did not read");
+  const narration = estimateNarration(project.title, [text]);
+  const drawn = renderChapter(project, 1, { narration });
+  if (drawn.value === undefined) throw new Error("the chapter did not draw");
+  const out = await fs.mkdtemp(path.join(os.tmpdir(), "aula-stills-"));
+  const lottie = path.join(out, "chapter.json");
+  await fs.writeFile(lottie, drawn.value.lottie);
+  const stills = stillsOf(capabilities, narration, 1, text, drawn.value.frames);
+  await createRender(capabilities, process.execPath).pictures({
+    lottie,
+    out,
+    window: [0, drawn.value.frames],
+    stills,
+  });
+  const player = render.Player.parse(await fs.readFile(lottie));
+  expect(stills.map((s) => s.note)).toEqual(["a square fades in", "a circle fades in"]);
+  for (const still of stills) {
+    const png = new Uint8Array(await fs.readFile(path.join(out, "stills", `${still.name}.png`)));
+    expect(png).toEqual(player.png(still.frame));
+  }
+  await fs.rm(out, { recursive: true, force: true });
 });

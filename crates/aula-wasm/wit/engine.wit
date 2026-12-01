@@ -570,9 +570,11 @@ interface engine {
   narration-script: func(title: string, texts: list<chapter-text>) -> list<script-cue>;
   check: func(texts: list<chapter-text>, narration: narration) -> list<diagnostic>;
   timeline: func(narration: narration, index: u32, text: chapter-text) -> result<list<string>, diagnostic>;
-  /// The Lottie frame where each move of chapter `index` starts, from the chapter start, on the
-  /// engine's frame grid, paragraph by paragraph. A paragraph that is not narrated has none.
-  move-frames: func(narration: narration, index: u32, text: chapter-text) -> result<list<u32>, diagnostic>;
+  /// Where a paragraph starts (its cue start, the lead-in included) and where each of its moves
+  /// starts: Lottie frames from the chapter start, on the engine's frame grid.
+  record paragraph-frames { start: u32, moves: list<u32> }
+  /// The frames of each paragraph of chapter `index`, in order, up to the last narrated one.
+  move-frames: func(narration: narration, index: u32, text: chapter-text) -> result<list<paragraph-frames>, diagnostic>;
   /// The narration estimated from the script.
   estimate-narration: func(title: string, texts: list<chapter-text>) -> narration;
   paragraph-at: func(text: chapter-text, line: u32) -> option<u32>;

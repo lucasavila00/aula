@@ -7,7 +7,7 @@ import type { spawn } from "node:child_process";
 import type { existsSync } from "node:fs";
 import type * as fsPromises from "node:fs/promises";
 
-import type { Diagnostic, ChapterText, Narration, ScriptCue } from "@beff/aula/text";
+import type { Diagnostic, ChapterText, Narration, ParagraphFrames, ScriptCue } from "@beff/aula/text";
 import type { Speech } from "@beff/aula-narration";
 import type { Project } from "./project.ts";
 
@@ -44,12 +44,21 @@ export interface LocksLike {
 }
 export type LocksCapability = Capability<"locks", LocksLike>;
 
-/** The renderer (crates/aula-render, a WebAssembly component): Lottie to MP4, contact sheets. */
+/** One chapter job of the renderer: its Lottie file, the folder of its pictures, the Lottie
+ * frames `[from, to)` of its motion stills, and its move stills by name. */
+export interface Pictures {
+  lottie: string;
+  out: string;
+  window: readonly [number, number];
+  stills: readonly { name: string; frame: number }[];
+}
+
+/** The renderer (crates/aula-render, a WebAssembly component): Lottie frames as PNG files. */
 export interface RenderLike {
-  /** Renders Lottie frames `[from, to)` into an H.264 MP4 at `fps`. */
-  video(lottiePath: string, out: string, fps: number, range: readonly [number, number]): Promise<void>;
-  /** Writes `sheet-NN.jpg` files that tile `paths` with their names into `folder`; their paths. */
-  sheets(paths: readonly string[], folder: string, cols: number, rows: number): Promise<string[]>;
+  /** Writes the review pictures of one chapter from its Lottie file, which it reads one time:
+   * `<out>/stills/<name>.png` at the frame of each still, `<out>/motion/t<s>s.png` each half second
+   * of the window, and the contact sheets `sheet-NN.png` of both folders. Returns the sheet paths. */
+  pictures(job: Pictures): Promise<string[]>;
 }
 export type RenderCapability = Capability<"render", RenderLike>;
 
@@ -78,13 +87,14 @@ export type RunnerCapability = Capability<"runner", RunnerLike>;
 interface EngineLike {
   /** `# <title>` and each chapter's Markdown, with the chapter line of each heading and paragraph. */
   scriptMarkdown(title: string, texts: readonly ChapterText[]): string;
-  /** The narration script that `aula render` and the web app speak. */
+  /** The narration script that the web app speaks. */
   narrationScript(title: string, texts: readonly ChapterText[]): ScriptCue[];
   /** The engine's rules on the texts against a narration. */
   check(texts: readonly ChapterText[], narration: Narration): Diagnostic[];
   timeline(narration: Narration, index: number, text: ChapterText): string[];
-  /** The Lottie frame where each move of chapter `index` starts, on the engine's frame grid. */
-  moveFrames(narration: Narration, index: number, text: ChapterText): number[];
+  /** Where each paragraph of chapter `index` and each of its moves start, on the engine's frame
+   * grid. */
+  moveFrames(narration: Narration, index: number, text: ChapterText): ParagraphFrames[];
   /** The narration estimated from the texts. */
   estimateNarration(title: string, texts: readonly ChapterText[]): Narration;
   paragraphAt(text: ChapterText, line: number): number | undefined;
@@ -97,8 +107,6 @@ export type EngineCapability = Capability<"engine", EngineLike>;
  * normal), loading the model on the first text. */
 export interface KokoroLike {
   speak(text: string, speed: number): Promise<Speech>;
-  /** Where the model runs, as `aula render` prints it. */
-  backend: string;
 }
 export type KokoroCapability = Capability<"kokoro", KokoroLike>;
 

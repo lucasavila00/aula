@@ -4,7 +4,9 @@ use aula_project::narration;
 use aula_project::storyboard;
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic};
-use crate::bindings::exports::aula::engine::engine::{CueKind, Narration, ScriptCue};
+use crate::bindings::exports::aula::engine::engine::{
+    CueKind, Narration, ParagraphFrames, ScriptCue,
+};
 use crate::convert::{chapter_text, diagnostic, narration_record};
 use crate::err;
 
@@ -71,10 +73,17 @@ pub(crate) fn move_frames(
     n: Narration,
     index: u32,
     t: ChapterText,
-) -> Result<Vec<u32>, Diagnostic> {
+) -> Result<Vec<ParagraphFrames>, Diagnostic> {
     let (n, index) = narrated(n, index)?;
+    let frame = |f: i64| f.max(0) as u32;
     let frames = storyboard::move_frames(&n, index, &chapter_text(t), aula_lottie::FPS);
-    Ok(frames.into_iter().map(|f| f.max(0) as u32).collect())
+    Ok(frames
+        .into_iter()
+        .map(|p| ParagraphFrames {
+            start: frame(p.start),
+            moves: p.moves.into_iter().map(frame).collect(),
+        })
+        .collect())
 }
 
 pub(crate) fn estimate_narration(title: String, t: Vec<ChapterText>) -> Narration {

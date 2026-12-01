@@ -11,7 +11,6 @@ const KOKORO = "packages/aula-narration/src/kokoro.ts";
 const PHONEMIZE = "packages/aula-narration/src/phonemize.ts";
 const ALIGN = "packages/aula-narration/src/align.ts";
 const CLI_KOKORO = "packages/aula-cli/src/kokoro.ts";
-const NARRATE = "packages/aula-cli/src/narrate.ts";
 const TEXTS = "packages/aula-cli/src/texts.ts";
 const DEVELOPMENT = "docs/agents/development.md";
 
@@ -157,13 +156,10 @@ function folder(name: string, center: m.Point): { group: m.Mobject; frame: m.Mob
   return { group: m.VGroup(tab, b.group), frame: b.frame };
 }
 
-/** The panel of the narrateCues call of the CLI. */
+/** The panel of the speak call of the CLI's narrator: the model call `infer` goes in. */
 const NARRATE_CALL = [
-  "const narrated = await narrateCues(",
-  "  (text, speed) => capabilities.kokoro.speak(text, speed),",
-  "  cues,",
-  "  …",
-  ");",
+  "return (text, speed) =>",
+  "  speak(voice, infer, phonemize, text, speed);",
 ].join("\n");
 
 // A hash as a short row of bars (no invented digits on screen): two texts, two patterns.
@@ -248,10 +244,10 @@ export default defineChapter({
       }),
 
       paragraph`the CLI passes only the model call into a narration pipeline that the web app shares.`({
-        sources: [NARRATE, SCRIPT, DEVELOPMENT],
+        sources: [CLI_KOKORO, KOKORO, DEVELOPMENT],
       }),
       say`The package aula narration speaks the cues.`,
-      show`a code panel slides in above the time line: the narrateCues call of the CLI, three lines`((s) => {
+      show`a code panel slides in above the time line: the speak call of the CLI's narrator, two lines`((s) => {
         panel.moveTo([-6.3 + panel.width / 2, 0.6]);
         s.play(m.FadeIn(panel, { shift: m.DOWN }), { runTime: 1.0 });
       }),

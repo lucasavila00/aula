@@ -900,7 +900,7 @@ impl Guest for Component {
         narration: bindings::exports::aula::engine::engine::Narration,
         index: u32,
         t: bindings::aula::engine::types::ChapterText,
-    ) -> Result<Vec<u32>, Diagnostic> {
+    ) -> Result<Vec<bindings::exports::aula::engine::engine::ParagraphFrames>, Diagnostic> {
         text::move_frames(narration, index, t)
     }
     fn estimate_narration(

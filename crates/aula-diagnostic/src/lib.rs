@@ -210,7 +210,7 @@ impl From<Diagnostic> for Problems {
     }
 }
 
-/// A plain message as an error (a missing file, an ffmpeg error).
+/// A plain message as an error (a missing file, a renderer error).
 impl From<String> for Problems {
     fn from(message: String) -> Problems {
         Problems::one(Diagnostic::error(message))

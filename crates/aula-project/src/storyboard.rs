@@ -19,14 +19,33 @@ fn frame(narration: &Narration, index: usize, cue: usize, char: usize, fps: f64)
     Some(at(sample_at(item, char)) - at(narration.chapters[index].start_frame))
 }
 
-/// The frame at `fps` where each move of chapter `index` starts, from the chapter start, on the
-/// engine's frame grid, paragraph by paragraph. A paragraph that is not narrated has none.
-pub fn move_frames(narration: &Narration, index: usize, text: &ChapterText, fps: f64) -> Vec<i64> {
+/// Where a paragraph starts and where each of its moves starts: frames at `fps` from the
+/// chapter start, on the engine's frame grid.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParagraphFrames {
+    /// The frame of the paragraph's cue start (its lead-in included).
+    pub start: i64,
+    /// The frame where each move starts, in order.
+    pub moves: Vec<i64>,
+}
+
+/// The frames of each paragraph of chapter `index`, in order, up to the last narrated one.
+pub fn move_frames(
+    narration: &Narration,
+    index: usize,
+    text: &ChapterText,
+    fps: f64,
+) -> Vec<ParagraphFrames> {
+    let cues = narration.chapter_cues(index);
+    let at = |sample: i64| frame_at(sample, narration.sample_rate, fps);
+    let first = at(narration.chapters[index].start_frame);
     text.paragraphs
         .iter()
         .enumerate()
-        .flat_map(|(n, p)| {
-            p.moves.iter().filter_map(move |m| frame(narration, index, n + 1, p.move_start(m), fps))
+        .map_while(|(n, p)| {
+            let cue = cues.get(n + 1)?;
+            let moves = p.moves.iter().map(|m| at(sample_at(cue, p.move_start(m))) - first);
+            Some(ParagraphFrames { start: at(cue.start_frame) - first, moves: moves.collect() })
         })
         .collect()
 }

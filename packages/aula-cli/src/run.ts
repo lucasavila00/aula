@@ -8,12 +8,10 @@ import type {
   EngineCapability,
   EnvCapability,
   FsCapability,
-  KokoroCapability,
   LocksCapability,
   LogCapability,
   RenderCapability,
   RunnerCapability,
-  SpawnCapability,
 } from "./capabilities.ts";
 import * as commands from "./commands.ts";
 import type { Project } from "./project.ts";
@@ -31,10 +29,8 @@ animations; messages name its lines (file:line:col).
 aula check <folder> [<chapter> ...]
                                           every check that draws no frames
 aula preview <folder> <out> [<chapter>[:<line>] ...]
-                                          pictures for review at 5 fps: per chapter, the
-                                          video, stills, contact sheets and moves.md
-aula render <folder> <file.mp4>       the final video at 15 fps, narrated in this run,
-                                          and <file>.srt
+                                          PNG pictures for review: per chapter, stills,
+                                          motion stills, contact sheets and moves.md
 aula web [<folder>] [--port N]        the web app for each subfolder with index.ts, and the
                                           folder itself if it has one (default: the current
                                           folder); also the narration API (POST /speak)
@@ -94,12 +90,10 @@ export async function run(
     | EngineCapability
     | EnvCapability
     | FsCapability
-    | KokoroCapability
     | LocksCapability
     | LogCapability
     | RenderCapability
     | RunnerCapability
-    | SpawnCapability
   >,
   cwd: string,
   command: string,
@@ -121,10 +115,6 @@ export async function run(
     case "preview": {
       const [r, [out = "", ...only]] = await projectOf(1, Infinity);
       return commands.preview(capabilities, cwd, r, path.resolve(cwd, out), only);
-    }
-    case "render": {
-      const [r, [file = ""]] = await projectOf(1, 1);
-      return commands.render(capabilities, cwd, r, path.resolve(cwd, file));
     }
     case "bundle": {
       const [r, [file = ""]] = await projectOf(1, 1);

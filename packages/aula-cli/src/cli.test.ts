@@ -4,16 +4,14 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { defineProject, defineChapter } from "@beff/aula";
 import * as engine from "@beff/aula/text";
-import type { ChapterText, Narration } from "@beff/aula/text";
+import type { ChapterText } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
 import type { EngineCapability } from "./capabilities.ts";
-import { subtitles } from "./media.ts";
-import { cueWindow } from "./narration.ts";
 import { Problems } from "./problems.ts";
 import { theme } from "./fixtures/errors/theme.ts";
 import { header, projectOf, chapterIndex } from "./project.ts";
-import { USAGE, parse } from "./run.ts";
+import { parse } from "./run.ts";
 import { openCount, paragraphCue } from "./texts.ts";
 
 // A wrong argument throws Problems: the snapshot is its diagnostics.
@@ -134,62 +132,12 @@ describe("aula CLI", () => {
     `);
   });
 
-  test("the usage", () => {
-    expect(USAGE).toMatchSnapshot();
-  });
-
   test("a project: its slug, its chapter names and its storyboard header", () => {
     const chapter = defineChapter({ heading: "Who absorbs the loss?", metaphor: "m", rows: () => [] });
     const project = projectOf(defineProject({ title: "Démo: Two Columns", theme, chapters: [chapter] }));
     expect(project.slug).toBe("demo-two-columns");
     expect(project.names).toEqual(["title", "01-who-absorbs-the-loss"]);
     expect(header(project)).toBe("# Démo: Two Columns\n");
-  });
-
-  test("subtitles follow the cue speech", () => {
-    const n: Narration = {
-      sampleRate: 1000,
-      durationSeconds: 3725.25,
-      chapters: [{ firstCue: 0, startFrame: 0, endFrame: 3725250 }],
-      cues: [
-        { text: "Title.", startFrame: 0, speechStartFrame: 0, endFrame: 1500, words: [] },
-        { text: "Lines end.", startFrame: 1500, speechStartFrame: 2000, endFrame: 3725250, words: [] },
-      ],
-    };
-    expect(subtitles(n)).toBe(
-      "1\n00:00:00,000 --> 00:00:01,500\nTitle.\n\n2\n00:00:02,000 --> 01:02:05,250\nLines end.\n",
-    );
-  });
-
-  test("cues select a frame window of the chapter", () => {
-    const n: Narration = {
-      sampleRate: 1000,
-      durationSeconds: 6,
-      chapters: [
-        { firstCue: 0, startFrame: 0, endFrame: 1000 },
-        { firstCue: 1, startFrame: 1000, endFrame: 6000 },
-      ],
-      cues: [0, 1000, 2000, 4000].map((s) => ({
-        text: "x",
-        startFrame: s,
-        speechStartFrame: s,
-        endFrame: s + 900,
-        words: [],
-      })),
-    };
-    expect([cueWindow(n, 1, 1, 75), cueWindow(n, 1, 2, 75)]).toMatchInlineSnapshot(`
-      [
-        [
-          15,
-          45,
-        ],
-        [
-          45,
-          75,
-        ],
-      ]
-    `);
-    expect(() => cueWindow(n, 1, 3, 75)).toThrowErrorMatchingInlineSnapshot(`[AulaError: Cue 3 is not in 0-2]`);
   });
 
   test(

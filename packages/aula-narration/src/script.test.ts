@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Speech } from "./kokoro.ts";
-import { chaptersOf, narrateCues, type ScriptCue } from "./script.ts";
+import { chapterRanges, joinCues, speedOf, type ScriptCue } from "./script.ts";
 
 const CUES: ScriptCue[] = [
   { text: "Title.", kind: "title", leadIn: 0.8, pause: 1.7 },
@@ -22,11 +22,13 @@ const speak = (text: string, speed: number): Promise<Speech> => {
   });
 };
 
+/** The speech of each cue of `cues`, at its speed. */
+const speeches = (cues: readonly ScriptCue[]): Promise<Speech[]> =>
+  Promise.all(cues.map((cue) => speak(cue.text, speedOf(cue))));
+
 test("each cue has its lead-in, speech, word times and pause; chapters start at headings", async () => {
-  const spoken: number[] = [];
-  const narrated = await narrateCues(speak, CUES, (index) => spoken.push(index));
+  const narrated = joinCues(CUES, await speeches(CUES));
   expect({
-    spoken,
     sampleRate: narrated.sampleRate,
     samples: narrated.samples.length,
     cues: narrated.cues.map((cue) => ({
@@ -34,25 +36,22 @@ test("each cue has its lead-in, speech, word times and pause; chapters start at 
       frames: [cue.startFrame, cue.speechStartFrame, cue.endFrame],
       words: cue.words.map((w) => `${w.text} ${String(w.startFrame)}`),
     })),
-    chapters: chaptersOf(narrated),
+    chapters: chapterRanges(CUES),
   }).toMatchInlineSnapshot(`
     {
       "chapters": [
-        {
-          "endFrame": 26,
-          "firstCue": 0,
-          "startFrame": 0,
-        },
-        {
-          "endFrame": 61,
-          "firstCue": 1,
-          "startFrame": 26,
-        },
-        {
-          "endFrame": 90,
-          "firstCue": 4,
-          "startFrame": 61,
-        },
+        [
+          0,
+          1,
+        ],
+        [
+          1,
+          4,
+        ],
+        [
+          4,
+          6,
+        ],
       ],
       "cues": [
         {
@@ -129,20 +128,13 @@ test("each cue has its lead-in, speech, word times and pause; chapters start at 
       ],
       "sampleRate": 10,
       "samples": 90,
-      "spoken": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-      ],
     }
   `);
 });
 
 test("a chapter that does not end the script keeps the pause after its last cue", async () => {
-  const narrated = await narrateCues(speak, CUES.slice(0, 2));
+  const cues = CUES.slice(0, 2);
+  const narrated = joinCues(cues, await speeches(cues));
   expect(narrated.cues.map((cue) => [cue.startFrame, cue.endFrame])).toMatchInlineSnapshot(`
     [
       [
@@ -158,11 +150,11 @@ test("a chapter that does not end the script keeps the pause after its last cue"
   expect(narrated.samples.length).toMatchInlineSnapshot(`53`);
 });
 
-/** A narrator that returns no audio. */
-const silent = (): Promise<Speech> => Promise.resolve({ samples: new Float32Array(0), sampleRate: 10, words: [] });
+/** A speech with no audio. */
+const silent: Speech = { samples: new Float32Array(0), sampleRate: 10, words: [] };
 
-test("empty audio is an error", async () => {
-  await expect(narrateCues(silent, CUES)).rejects.toThrowErrorMatchingInlineSnapshot(
+test("empty audio is an error", () => {
+  expect(() => joinCues(CUES, CUES.map(() => silent))).toThrowErrorMatchingInlineSnapshot(
     `[Error: the narrator returned empty or invalid audio for "Title."]`,
   );
 });

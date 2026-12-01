@@ -38,10 +38,16 @@ export function timeline(narration: Narration, index: number, text: ChapterText)
   return engine.timeline(narration, index, text);
 }
 
-/** The Lottie frame where each move of chapter `index` starts, from the chapter start, on the
- * engine's frame grid, paragraph by paragraph. A paragraph that is not narrated has none. */
-export function moveFrames(narration: Narration, index: number, text: ChapterText): number[] {
-  return Array.from(engine.moveFrames(narration, index, text));
+/** Where a paragraph starts (its cue start, the lead-in included) and where each of its moves
+ * starts: Lottie frames from the chapter start, on the engine's frame grid. */
+export interface ParagraphFrames {
+  start: number;
+  moves: number[];
+}
+
+/** The frames of each paragraph of chapter `index`, in order, up to the last narrated one. */
+export function moveFrames(narration: Narration, index: number, text: ChapterText): ParagraphFrames[] {
+  return engine.moveFrames(narration, index, text).map((p) => ({ start: p.start, moves: Array.from(p.moves) }));
 }
 
 /** The narration estimated from the texts. */
