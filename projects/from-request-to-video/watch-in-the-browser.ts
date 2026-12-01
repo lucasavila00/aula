@@ -4,8 +4,7 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { AUDIO, CODE, ENGINE, ERROR, FAINT, GREY, HOST, INK, TEXT, label, rowColumn, segment, tick, timeLine } =
-  kit.aula;
+const { AUDIO, CODE, ENGINE, ERROR, FAINT, GREY, HOST, INK, label, rowColumn, segment, tick, timeLine } = kit.aula;
 
 /** The browser window of aula web: its centre and size. */
 const WIN_C: m.Point = [-2.2, 0.5];
@@ -23,10 +22,13 @@ const ZIP_C: m.Point = [-0.6, -2.75];
 /** The second browser window, the page on GitHub Pages. */
 const PAGES_C: m.Point = [4.3, 0.5];
 const PAGES_W = 4.8;
-/** The recap: the window at the left, the layer stack beside it, the row column and the reviewer
- * at the right, the time line under the window. */
-const RECAP_SCALE = 0.55;
-const RECAP_WIN_C: m.Point = [-4.95, 0.9];
+/** The recap: the window at the left, the layer stack beside it, the row column at the right with
+ * the reviewer under it, the time line under the window. */
+const RECAP_SCALE = 0.8;
+const RECAP_WIN_C: m.Point = [-3.8, 0.55];
+/** The layer stack of the recap: its scale and its centre. */
+const RECAP_SLAB_SCALE = 1.1;
+const RECAP_SLAB_C: m.Point = [1.6, 0.55];
 /** The slabs of the layer stack in the recap, drawn as chapter 1 draws them: name at the left,
  * contents at the right. */
 const SLAB_X0 = -2.75;
@@ -35,12 +37,14 @@ const SLAB_H = 0.8;
 const CORE_Y = -0.55;
 const FRAMEWORK_Y = 0.37;
 const PROJECT_Y = 1.29;
-const LINE_Y = -2.3;
-const TICKS = [-6.3, -5.5, -4.8, -3.7, -2.9, -2.0];
+const LINE_Y = -2.0;
+const LINE_X0 = -6.6;
+const LINE_X1 = -1.0;
+const TICKS = [-6.33, -5.61, -4.97, -3.98, -3.26, -2.45];
 /** The move blocks of the recap time line: the tick each hangs from and its width (schematic). */
 const MOVES: readonly [number, number][] = [
-  [0, 1.6],
-  [3, 1.5],
+  [0, 1.45],
+  [3, 1.35],
 ];
 
 /** A blue browser window: a frame, a title bar with three dots, and a play bar of chapter blocks. */
@@ -83,16 +87,14 @@ const chapterBlock = (center: m.Point, width: number, built: boolean): m.Mobject
     .setFill(built ? AUDIO : FAINT, { opacity: built ? 0.7 : 1 })
     .moveTo(center);
 
-/** The same block, at the place and size of `block`, grey or green. */
-const restyled = (block: m.Mobject, built: boolean): m.Mobject => chapterBlock(block.getCenter(), block.width, built);
-
 /** The paragraphs of each chapter: green fills a block in this many steps (schematic). */
 const STEPS = 3;
 const STEP_GAP = 0.04;
-/** The height of a copy in the store, and the rows of the store: first copies, new copies. */
+/** The height of a copy in the store, the gap between two copies of one step, and how far the
+ * later copies move right to make room for a new copy. */
 const COPY_H = 0.24;
-const COPY_ROW = 0.14;
-const NEW_ROW = -0.16;
+const COPY_GAP = 0.05;
+const COPY_ROOM = 0.26;
 
 /** One step of a block: the part of the play bar of one paragraph, green when it is narrated and
  * built, grey before. */
@@ -224,7 +226,7 @@ export default defineChapter({
     const storeName = label("store", INK, 20).nextTo(store, m.LEFT, { buff: 0.2 });
     /** One copy in the store for each green step, under its step. */
     const copies = steps.map((row, i) =>
-      row.map((_, j) => stepRect([stepX(i, j), STORE_Y + COPY_ROW], stepW * 0.8, true, COPY_H)),
+      row.map((_, j) => stepRect([stepX(i, j), STORE_Y], stepW * 0.8, true, COPY_H)),
     );
     const allCopies: m.Mobject[] = copies.flat();
 
@@ -244,26 +246,40 @@ export default defineChapter({
     const zipName = label("zip", INK, 20).nextTo(zip, m.RIGHT, { buff: 0.2 });
     const second = browserWindow(PAGES_C, PAGES_W, WIN_H);
     const pagesName = label("GitHub Pages", HOST, 18).moveTo([PAGES_C[0], second.titleY]);
+    /** The green steps of the second play bar, as on the first: three for each block. */
+    const secondStepW = (second.blockW - 0.08 - STEP_GAP * (STEPS - 1)) / STEPS;
+    const secondSteps = second.blocks.flatMap((b) =>
+      Array.from({ length: STEPS }, (_, j) =>
+        stepRect(
+          [b.getCenter()[0] - second.blockW / 2 + 0.04 + j * (secondStepW + STEP_GAP) + secondStepW / 2, second.barY],
+          secondStepW,
+          true,
+        ),
+      ),
+    );
 
     // Paragraph 4: the recap.
     const contents = slabContents();
     const slabs = [slab(CORE_Y, "core"), slab(FRAMEWORK_Y, "framework"), slab(PROJECT_Y, "project")].map((sl, i) =>
       m.VGroup(sl, ...(contents[i] === undefined ? [] : [contents[i]])),
     );
+    m.VGroup(...slabs)
+      .scale(RECAP_SLAB_SCALE)
+      .moveTo(RECAP_SLAB_C);
     const column = rowColumn(["paragraph", "say", "show", "say", "show"], {
       width: 1.8,
-      top: [3.0, 1.9],
+      top: [5.1, 2.15],
       moves: [false, false],
     });
-    const reviewer = kit.figure({ color: INK, label: "reviewer", scale: 1.6, size: 20 }).moveTo([5.8, 0.8]);
+    const reviewer = kit.figure({ color: INK, label: "reviewer", scale: 1.6, size: 20 }).moveTo([5.3, -1.7]);
     const target = column.tiles[3]?.body;
     const mark = m
       .Circle({ radius: 0.11 })
       .setStroke(ERROR, { width: 0 })
       .setFill(ERROR, { opacity: 1 })
-      .moveTo([5.3, 0.9]);
-    const line = timeLine(-6.6, -0.4, LINE_Y);
-    const seg = segment(-6.3, -1.0, LINE_Y);
+      .moveTo([4.7, -1.2]);
+    const line = timeLine(LINE_X0, LINE_X1, LINE_Y);
+    const seg = segment(TICKS[0] ?? LINE_X0, -1.54, LINE_Y);
     const ticks = TICKS.map((x) => tick(x, LINE_Y, 0.38));
     const moves = MOVES.map(([t, w]) => moveBlock(TICKS[t] ?? 0, w));
 
@@ -354,9 +370,11 @@ export default defineChapter({
       show`one step of the third block turns grey and then green again, and a new copy drops into the store beside the old copy, which stays; the playhead and the other steps stay where they are`(
         (s) => {
           const edited = step(2, 1);
-          const fresh = stepRect([stepX(2, 1), STORE_Y + NEW_ROW], stepW * 0.8, true, COPY_H);
+          const fresh = stepRect([stepX(2, 1) + stepW * 0.8 + COPY_GAP, STORE_Y], stepW * 0.8, true, COPY_H);
+          /** The copies right of the old copy, which move right to make room for the new one. */
+          const later = [copies[2]?.[2], ...(copies[3] ?? [])].filter((c): c is m.Mobject => c !== undefined);
           s.play(m.Transform(edited, stepRect(edited.getCenter(), stepW, false)), { runTime: 0.6 });
-          s.play(m.Wait(0.8));
+          s.play(...later.map((c) => c.animate.shift([COPY_ROOM, 0])), { runTime: 0.8 });
           s.play(m.Transform(edited, stepRect(edited.getCenter(), stepW, true)), { runTime: 0.8 });
           s.play(m.TransformFromCopy(edited, fresh), { runTime: 1.0 });
           allCopies.push(fresh);
@@ -396,9 +414,9 @@ export default defineChapter({
           { runTime: 0.7 },
         );
         s.play(zip.animate.moveTo([PAGES_C[0] - 1.4, PAGES_C[1] + 0.85]), { runTime: 1.0 });
-        s.play(m.LaggedStart(...second.blocks.map((b) => m.Transform(b, restyled(b, true))), { lagRatio: 0.45 }), {
-          runTime: 2.0,
-        });
+        s.play(
+          m.Succession(...secondSteps.map((x) => m.GrowFromEdge(x, m.LEFT, { runTime: 0.17, rateFunc: m.linear }))),
+        );
       }),
 
       paragraph`recap: three layers, text checked before code, and words that set the clock carry one video from the request to the browser.`(
@@ -410,7 +428,7 @@ export default defineChapter({
       show`the window moves left, and the layer stack comes back beside it at a readable size; its three slabs stack again`(
         (s) => {
           s.play(
-            m.FadeOut(second.frame, second.chrome, pagesName, zip, webName, ...second.blocks),
+            m.FadeOut(second.frame, second.chrome, pagesName, zip, webName, ...second.blocks, ...secondSteps),
             m
               .VGroup(win.frame, win.chrome, ...win.blocks, ...steps.flat(), head)
               .animate.scale(RECAP_SCALE)
