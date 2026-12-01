@@ -28,43 +28,47 @@ const EXCERPT = [
 /** The height of the code panel, under the columns aside: it is as wide as the frame. */
 const PANEL_Y = -2.6;
 
-/** The strip of frames: how many, their size, and where it starts. */
-const FRAMES = 6;
+/** The strip of frames: one for each show tile of the column (three), their size, and where it starts. */
+const FRAMES = ROWS.filter((r) => r === "show").length;
 const FRAME_W = 0.8;
 const FRAME_H = 0.6;
 const STRIP_Y = 0.7;
-/** The contact sheet: its grid and the size of one still. */
-const SHEET_COLS = 3;
-const STILL_SCALE = 2.0;
+/** The contact sheet: one row of stills, and the size of one still. */
+const STILL_SCALE = 2.2;
 const SHEET_X = 1.3;
 const SHEET_Y = 0.2;
-/** The still that gets the finding. */
-const MARKED = 4;
+/** The still that gets the finding: its picture has one square out of place. */
+const MARKED = 1;
 
-/** One frame of the first example: unit squares that grow, `step` of the frames along. */
+/** The picture of the first example after move `step`: one unit square, then four, then four
+ * with the area line under them. With `defect`, the last square sits out of place and overlaps. */
+function picture(step: number, defect: boolean): m.Mobject {
+  const unit = 0.17;
+  const cells: m.Point[] = [
+    [-0.5, 0.5],
+    [0.5, 0.5],
+    [-0.5, -0.5],
+    [defect ? 0.1 : 0.5, defect ? -0.15 : -0.5],
+  ];
+  const squares = (step === 0 ? cells.slice(0, 1) : cells).map(([cx, cy]) =>
+    m
+      .Square({ sideLength: unit })
+      .setStroke(INK, { width: 1 })
+      .setFill(INK, { opacity: 0.5 })
+      .moveTo([cx * unit, cy * unit + 0.04]),
+  );
+  const area = m.Line([-0.12, -0.2], [0.12, -0.2]).setStroke(INK, { width: 2 });
+  return m.VGroup(...squares, ...(step === 2 ? [area] : []));
+}
+
+/** One frame of the strip: its outline and the picture after move `step`. */
 function frame(step: number): { group: m.Mobject; outline: m.Mobject; picture: m.Mobject } {
   const outline = m
     .Rectangle({ width: FRAME_W, height: FRAME_H })
     .setStroke(GREY, { width: 2 })
     .setFill(INK, { opacity: 0.04 });
-  const unit = 0.17;
-  const grown = Math.min(1, step / (FRAMES - 2));
-  const cells: m.Point[] = [
-    [-0.5, 0.5],
-    [0.5, 0.5],
-    [-0.5, -0.5],
-    [0.5, -0.5],
-  ];
-  const shown = grown === 0 ? cells.slice(0, 1) : cells;
-  const squares = shown.map(([cx, cy], i) =>
-    m
-      .Square({ sideLength: unit * (i === 0 ? 1 : grown) })
-      .setStroke(INK, { width: 1 })
-      .setFill(INK, { opacity: 0.5 })
-      .moveTo([cx * unit, cy * unit]),
-  );
-  const picture = m.VGroup(...squares);
-  return { group: m.VGroup(outline, picture), outline, picture };
+  const shown = picture(step, step === MARKED);
+  return { group: m.VGroup(outline, shown), outline, picture: shown };
 }
 
 export default defineChapter({
@@ -109,119 +113,128 @@ export default defineChapter({
     // Paragraph 3: the contact sheet, the reviewer and the finding.
     const cellW = FRAME_W * STILL_SCALE + 0.15;
     const cellH = FRAME_H * STILL_SCALE + 0.15;
-    const cells: m.Point[] = frames.map((_, i) => [
-      SHEET_X + ((i % SHEET_COLS) - (SHEET_COLS - 1) / 2) * cellW,
-      SHEET_Y - (Math.floor(i / SHEET_COLS) - 0.5) * cellH,
-    ]);
-    const sheetName = label("contact sheet", INK, 20).moveTo([SHEET_X, SHEET_Y + cellH + 0.25]);
+    const cells: m.Point[] = frames.map((_, i) => [SHEET_X + (i - (FRAMES - 1) / 2) * cellW, SHEET_Y]);
+    const sheetName = label("contact sheet", INK, 20).moveTo([SHEET_X, SHEET_Y + cellH / 2 + 0.25]);
     const reviewer = kit.figure({ color: INK, label: "reviewer", size: 18 }).moveTo([5.6, SHEET_Y]);
     const finding = m.Circle({ radius: 0.12 }).setStroke(ERROR, { width: 0 }).setFill(ERROR, { opacity: 1 });
     finding.moveTo([5.6 - 0.45, SHEET_Y + 0.1]);
     const marked = frames[MARKED] ?? frames[0];
 
     return [
-    paragraph`after the text passes, one animator for each chapter writes the function of each open move.`({
-      sources: ["packages/aula-method/SKILL.md", "README.md", "projects/first-video/double-the-side.ts"],
-    }),
-    say`Now the animators start. Each chapter gets its own animator, and they work at the same time.`,
-    show`three row columns with empty sockets stand side by side, each with an animator figure under it`((s) => {
-      s.play(
-        ...parts.map((p) => m.FadeIn(p.whole, { shift: m.mul(m.DOWN, 0.2) })),
-        ...animators.map((a) => m.FadeIn(a, { shift: m.mul(m.UP, 0.2) })),
-        { runTime: 1.0 },
-      );
-    }),
-    say`An animator gives each show a function. It draws with m, which has the names of the Manim library.`,
-    show`amber plugs slide into the empty sockets of all three columns`((s) => {
-      s.play(
-        m.LaggedStart(
-          ...plugs.map((ps) => m.AnimationGroup(...ps.map((p) => m.FadeIn(p, { shift: m.mul(m.LEFT, 0.5) })))),
-          { lagRatio: 0.35 },
-        ),
-        { runTime: 1.4 },
-      );
-    }),
-    say`For example, this function makes three squares grow. It draws only what its note says, and it changes no words.`,
-    show`the columns move aside, and a code panel opens with one finished show row of the first example: its note and its function`((s) => {
-      s.play(
-        ...columns.map((c, i) => {
-          const whole = m.VGroup(parts[i]?.whole ?? c.group, ...(plugs[i] ?? []));
-          const x = ASIDE_XS[i] ?? 0;
-          return whole.animate.scale(ASIDE).moveTo([x, ASIDE_TOP - whole.height * ASIDE / 2]);
-        }),
-        ...animators.map((a, i) => a.animate.moveTo([(ASIDE_XS[i] ?? 0) + 0.05, ASIDE_FIGURE_Y])),
-        { runTime: 1.0 },
-      );
-      s.play(m.FadeIn(panel, { shift: m.mul(m.UP, 0.2) }), m.FadeIn(panelName), { runTime: 0.8 });
-    }),
+      paragraph`after the text passes, one animator for each chapter writes the function of each open move.`({
+        sources: ["packages/aula-method/SKILL.md", "README.md", "projects/first-video/double-the-side.ts"],
+      }),
+      say`Now the animators start. Each chapter gets its own animator, and they work at the same time.`,
+      show`three row columns with empty sockets stand side by side, each with an animator figure under it`((s) => {
+        s.play(
+          ...parts.map((p) => m.FadeIn(p.whole, { shift: m.mul(m.DOWN, 0.2) })),
+          ...animators.map((a) => m.FadeIn(a, { shift: m.mul(m.UP, 0.2) })),
+          { runTime: 1.0 },
+        );
+      }),
+      say`An animator gives each show a function. It draws with m, which has the names of the Manim library.`,
+      show`amber plugs slide into the empty sockets of all three columns`((s) => {
+        s.play(
+          m.LaggedStart(
+            ...plugs.map((ps) => m.AnimationGroup(...ps.map((p) => m.FadeIn(p, { shift: m.mul(m.LEFT, 0.5) })))),
+            { lagRatio: 0.35 },
+          ),
+          { runTime: 1.4 },
+        );
+      }),
+      say`For example, this function makes three squares grow. It draws only what its note says, and it changes no words.`,
+      show`the columns move aside, and a code panel opens with one finished show row of the first example: its note and its function`(
+        (s) => {
+          s.play(
+            ...columns.map((c, i) => {
+              const whole = m.VGroup(parts[i]?.whole ?? c.group, ...(plugs[i] ?? []));
+              const x = ASIDE_XS[i] ?? 0;
+              return whole.animate.scale(ASIDE).moveTo([x, ASIDE_TOP - (whole.height * ASIDE) / 2]);
+            }),
+            ...animators.map((a, i) => a.animate.moveTo([(ASIDE_XS[i] ?? 0) + 0.05, ASIDE_FIGURE_Y])),
+            { runTime: 1.0 },
+          );
+          s.play(m.FadeIn(panel, { shift: m.mul(m.UP, 0.2) }), m.FadeIn(panelName), { runTime: 0.8 });
+        },
+      ),
 
-    paragraph`the Rust engine, built as WebAssembly, runs each move on its word and records each chapter as one Lottie file.`(
-      {
-        sources: ["docs/agents/development.md", "crates/aula-wasm/wit/engine.wit", "packages/aula/src/run.ts"],
-      },
-    ),
-    say`The engine is written in Rust and built as WebAssembly. So the same engine runs in Node and in the browser.`,
-    show`the code panel leaves; a violet engine box sits on two blue boxes, Node and browser`((s) => {
-      s.play(m.FadeOut(panel), m.FadeOut(panelName), { runTime: 0.6 });
-      s.play(...hosts.map((h) => m.FadeIn(h, { shift: m.mul(m.UP, 0.2) })), { runTime: 0.6 });
-      s.play(m.FadeIn(engine.group, { shift: m.mul(m.DOWN, 0.3) }), { runTime: 0.7 });
-    }),
-    say`It runs each move on its word, and records the chapter as one Lottie file, an animation that a player draws.`,
-    show`a plugged row column slides into the engine box, and a strip of frames comes out of its right side`((s) => {
-      const last = m.VGroup(parts[2]?.whole ?? m.VGroup(), ...(plugs[2] ?? []));
-      s.play(last.animate.moveTo(engine.frame.getCenter()), { runTime: 0.8 });
-      s.play(last.animate.scale(0.2).setOpacity(0), { runTime: 0.5 });
-      s.remove(last);
-      s.play(
-        m.LaggedStart(
-          ...frames.map((f) => m.FadeIn(f.group, { shift: m.mul(m.RIGHT, 0.5) })),
-          { lagRatio: 0.3 },
-        ),
-        { runTime: 1.4 },
-      );
-    }),
-    say`A separate video, about aula's Rust side, shows the engine inside.`,
+      paragraph`the Rust engine, built as WebAssembly, runs each move on its word and records each chapter as one Lottie file.`(
+        {
+          sources: ["docs/agents/development.md", "crates/aula-wasm/wit/engine.wit", "packages/aula/src/run.ts"],
+        },
+      ),
+      say`The engine is written in Rust and built as WebAssembly. So the same engine runs in Node and in the browser.`,
+      show`the code panel leaves; a violet engine box sits on two blue boxes, Node and browser`((s) => {
+        s.play(m.FadeOut(panel), m.FadeOut(panelName), { runTime: 0.6 });
+        s.play(...hosts.map((h) => m.FadeIn(h, { shift: m.mul(m.UP, 0.2) })), { runTime: 0.6 });
+        s.play(m.FadeIn(engine.group, { shift: m.mul(m.DOWN, 0.3) }), { runTime: 0.7 });
+      }),
+      say`It runs each move on its word, and records the chapter as one Lottie file, an animation that a player draws.`,
+      show`a plugged row column slides into the engine box, and a strip of three frames, one for each show tile, comes out of its right side; in the second frame one square sits out of place`(
+        (s) => {
+          const last = m.VGroup(parts[2]?.whole ?? m.VGroup(), ...(plugs[2] ?? []));
+          s.play(last.animate.moveTo(engine.frame.getCenter()), { runTime: 0.8 });
+          s.play(last.animate.scale(0.2).setOpacity(0), { runTime: 0.5 });
+          s.remove(last);
+          s.play(
+            m.LaggedStart(...frames.map((f) => m.FadeIn(f.group, { shift: m.mul(m.RIGHT, 0.5) })), { lagRatio: 0.3 }),
+            { runTime: 1.4 },
+          );
+        },
+      ),
+      say`A separate video, about aula's Rust side, shows the engine inside.`,
 
-    paragraph`preview draws a still for each move, and a new reviewer judges the stills with no sound before one polish round.`(
-      {
-        sources: [
-          "packages/aula-method/SKILL.md",
-          "packages/aula-method/REVIEW.md",
-          "packages/aula-cli/src/commands.ts",
-        ],
-      },
-    ),
-    say`aula preview draws the chapter at five frames a second: one still for each move, and contact sheets.`,
-    show`the engine and the blue boxes leave, and the strip of frames folds into a grid of stills, a contact sheet`((s) => {
-      s.play(m.FadeOut(engine.group), ...hosts.map((h) => m.FadeOut(h)), { runTime: 0.6 });
-      s.play(
-        ...frames.map((f, i) => f.group.animate.scale(STILL_SCALE).moveTo(cells[i] ?? [0, 0])),
-        m.FadeIn(sheetName),
-        { runTime: 1.2 },
-      );
-    }),
-    say`A new reviewer looks at the sheets first, with no sound, and says what each chapter shows.`,
-    show`a reviewer figure comes in beside the sheet, and a red finding mark lands on one still`((s) => {
-      s.play(m.FadeIn(reviewer, { shift: m.mul(m.LEFT, 0.5) }), { runTime: 0.7 });
-      s.play(m.FadeIn(finding), { runTime: 0.3 });
-      s.play(
-        finding.animate({ pathArc: -m.PI / 3 }).moveTo(m.add(marked?.outline.getCorner(m.UR) ?? [0, 0], [-0.12, -0.12])),
-        { runTime: 0.8 },
-      );
-      s.play(marked?.outline.animate.setStroke(ERROR, { width: 3 }) ?? m.Wait(0.1), { runTime: 0.4 });
-    }),
-    say`A blocking finding goes back to the animator. Then one polish round fixes small defects, and it does not block.`,
-    show`the red mark travels back to the animator figure, and the marked still is drawn again`((s) => {
-      const animator = animators[2] ?? reviewer;
-      s.play(
-        finding.animate({ pathArc: m.PI / 4 }).moveTo(m.add(animator.getCorner(m.UR), [0.05, 0.05])),
-        { runTime: 1.0 },
-      );
-      if (marked === undefined) return;
-      s.play(m.FadeOut(marked.picture), { runTime: 0.4 });
-      s.play(m.Create(marked.picture), marked.outline.animate.setStroke(GREY, { width: 2 }), { runTime: 0.8 });
-      s.play(m.FadeOut(finding), { runTime: 0.5 });
-    }),
+      paragraph`preview draws a still for each move, and a new reviewer judges the stills with no sound before one polish round.`(
+        {
+          sources: [
+            "packages/aula-method/SKILL.md",
+            "packages/aula-method/REVIEW.md",
+            "packages/aula-cli/src/commands.ts",
+          ],
+        },
+      ),
+      say`aula preview draws the chapter at five frames a second: one still for each move, and contact sheets.`,
+      show`the engine and the blue boxes leave, and the three frames grow into a row of three stills, a contact sheet`(
+        (s) => {
+          s.play(m.FadeOut(engine.group), ...hosts.map((h) => m.FadeOut(h)), { runTime: 0.6 });
+          s.play(
+            ...frames.map((f, i) => f.group.animate.scale(STILL_SCALE).moveTo(cells[i] ?? [0, 0])),
+            m.FadeIn(sheetName),
+            { runTime: 1.2 },
+          );
+        },
+      ),
+      say`A new reviewer looks at the sheets first, with no sound, and says what each chapter shows.`,
+      show`a reviewer figure comes in beside the sheet, and a red finding mark lands on the still with the square out of place`(
+        (s) => {
+          s.play(m.FadeIn(reviewer, { shift: m.mul(m.LEFT, 0.5) }), { runTime: 0.7 });
+          s.play(m.FadeIn(finding), { runTime: 0.3 });
+          s.play(
+            finding
+              .animate({ pathArc: -m.PI / 3 })
+              .moveTo(m.add(marked?.outline.getCorner(m.UR) ?? [0, 0], [-0.12, -0.12])),
+            { runTime: 0.8 },
+          );
+          s.play(marked?.outline.animate.setStroke(ERROR, { width: 3 }) ?? m.Wait(0.1), { runTime: 0.4 });
+        },
+      ),
+      say`A blocking finding goes back to the animator. Then one polish round fixes small defects, and it does not block.`,
+      show`the red mark travels back to the animator figure, and the marked still is drawn again with its squares in place`(
+        (s) => {
+          const animator = animators[2] ?? reviewer;
+          s.play(finding.animate({ pathArc: m.PI / 4 }).moveTo(m.add(animator.getCorner(m.UR), [0.05, 0.05])), {
+            runTime: 1.0,
+          });
+          if (marked === undefined) return;
+          // The picture again, with its squares in place: its first square sits on the old first square.
+          const fixed = picture(MARKED, false).scale(STILL_SCALE);
+          const anchor = (p: m.Mobject): m.Point => (p.submobjects[0] ?? p).getCenter();
+          fixed.shift(m.sub(anchor(marked.picture), anchor(fixed)));
+          s.play(m.FadeOut(marked.picture), { runTime: 0.4 });
+          s.play(m.Create(fixed), marked.outline.animate.setStroke(GREY, { width: 2 }), { runTime: 0.8 });
+          s.play(m.FadeOut(finding), { runTime: 0.5 });
+        },
+      ),
     ];
   },
 });
