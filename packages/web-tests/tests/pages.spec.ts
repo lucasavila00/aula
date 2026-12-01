@@ -13,11 +13,13 @@ import { EXAMPLES } from "../examples.ts";
 // Then the viewer opens a folder of projects and the page builds and plays its videos by itself.
 // The folder is this repository's examples, with the kit, copied into the origin private file
 // system (the folder picker returns it). CI has no WebGPU: the test puts a fake in place of the
-// narrator's worker, which answers with silence and even word times.
+// narrator's worker. Like the real worker, it posts its steps as statuses (the download, the
+// start, then ready), then answers with silence and even word times, or with a failure.
 declare global {
   interface Window {
-    /** The fake narrator of the tests: the word times and the number of silent samples. */
-    fakeNarrator(text: string): Promise<{ words: unknown[]; samples: number }>;
+    /** The fake narrator of the tests: the word times and the number of silent samples, or the
+     * error of a failed speech. */
+    fakeNarrator(text: string): Promise<{ words: unknown[]; samples: number } | { error: string }>;
   }
 }
 
@@ -37,6 +39,12 @@ const hold = (text: string): void => {
   const { promise, resolve } = Promise.withResolvers<void>();
   held = { text, released: promise, release: resolve };
 };
+
+/** While set, the fake narrator holds every text until the test releases it. */
+let gate: { released: Promise<void>; release: () => void } | null = null;
+
+/** While set, the fake narrator fails each speech with this error. */
+let failure: string | null = null;
 
 /** A real video of projects/: the Pages build ships its zip. */
 const VIDEO = { name: "from-chapter-module-to-video", title: "From Chapter Module to Video" };
@@ -79,6 +87,8 @@ test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   await page.exposeFunction("fakeNarrator", async (text: string) => {
     if (held?.text === text) await held.released;
+    if (gate) await gate.released;
+    if (failure !== null) return { error: failure };
     spoken.push(text);
     const words = [...text.matchAll(/\S+/g)].map((m, i) => ({
       text: m[0],
@@ -92,11 +102,30 @@ test.beforeAll(async ({ browser }) => {
     // The narrator's worker (Vite's assets/worker-<hash>.js) is a fake that calls
     // `fakeNarrator`; other workers (esbuild's) are real.
     class FakeNarrator extends EventTarget {
+      started = false;
+      post(data: unknown): void {
+        this.dispatchEvent(new MessageEvent("message", { data }));
+      }
       postMessage({ id, text }: { id: number; text: string }): void {
-        void window.fakeNarrator(text).then(({ words, samples }) => {
-          const data = { kind: "speech", id, samples: new Float32Array(samples), sampleRate: 24_000, words };
-          this.dispatchEvent(new MessageEvent("message", { data }));
+        // The steps of the real worker before its first answer.
+        if (!this.started) {
+          this.started = true;
+          for (const step of ["Loading the narrator (100%)…", "Starting the narrator…", ""]) {
+            this.post({ kind: "status", text: step });
+          }
+        }
+        void window.fakeNarrator(text).then((answer) => {
+          if ("error" in answer) {
+            this.post({ kind: "status", text: "" });
+            this.post({ kind: "failed", id, error: answer.error });
+            return;
+          }
+          const { words, samples } = answer;
+          this.post({ kind: "speech", id, samples: new Float32Array(samples), sampleRate: 24_000, words });
         });
+      }
+      terminate(): void {
+        this.started = false;
       }
     }
     Object.defineProperty(window, "Worker", {
@@ -136,7 +165,14 @@ test("the page lists the real videos; one click opens a video's zip, narrates it
   const own = page.getByRole("region", { name: "Your own video" });
   await expect(own.getByRole("button", { name: "Open a folder" })).toBeVisible();
   await expect(own.getByRole("button", { name: "Open a .zip file" })).toBeVisible();
+  // The narrator holds the first speech: the status names the step after the narrator's start.
+  const { promise, resolve } = Promise.withResolvers<void>();
+  gate = { released: promise, release: resolve };
   await videos().filter({ hasText: VIDEO.title }).click();
+  const status = page.locator(".statusbar");
+  await expect(status).toHaveText(/^Narrating chapter 1 of \d+…$/, { timeout: 60_000 });
+  gate.release();
+  gate = null;
   // The opened zip's video is the same entry of the list, highlighted: it shows one time.
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
   await expect(page.locator("nav ul button.on")).toHaveText(VIDEO.title);
@@ -225,6 +261,25 @@ test("an edit in the folder: the page builds the changed chapter again", async (
   await expect(chapters.nth(1)).toContainText("edited", { timeout: 30_000 });
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
+});
+
+test("a narrator error shows its message, and playback stops", async () => {
+  failure = "the GPU device was lost";
+  await page.locator("nav ul button", { hasText: first.title }).first().click();
+  // A heading that the store does not have: the page asks the narrator for it.
+  await page.evaluate(async () => {
+    let folder = await (await navigator.storage.getDirectory()).getDirectoryHandle("examples");
+    folder = await folder.getDirectoryHandle("two-columns");
+    const handle = await folder.getFileHandle("a-bank-in-two-columns.ts");
+    const text = await (await handle.getFile()).text();
+    const writable = await handle.createWritable();
+    await writable.write(text.replace(/heading: "A bank in two columns[^"]*"/, 'heading: "A bank in two columns, failed"'));
+    await writable.close();
+  });
+  await expect(page.getByRole("alert")).toContainText("narration failed: the GPU device was lost", { timeout: 30_000 });
+  await expect(page.locator(".statusbar")).toBeHidden();
+  await expect(page.locator("main")).not.toHaveAttribute("data-playback", "waiting");
+  failure = null;
 });
 
 test("a link with ?src= names the host, and opens its zip after one click", async () => {

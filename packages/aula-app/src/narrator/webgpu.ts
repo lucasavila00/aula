@@ -1,5 +1,6 @@
 // The narrator as Kokoro v1.0 on WebGPU, in a Web Worker (worker.ts) so the page keeps playing
-// while it speaks. The entry file makes the worker; the model loads on the first request.
+// while it speaks. The entry file makes the worker; the model loads on the first request. The
+// worker posts each of its steps as a status.
 
 import type { NarratorLike, Speech } from "../capabilities.ts";
 import type { SpeakRequest, WorkerMessage } from "./protocol.ts";
@@ -19,19 +20,20 @@ export function workerNarrator(make: () => Worker): NarratorLike {
     const made = make();
     made.addEventListener("message", (event: MessageEvent<WorkerMessage>) => {
       const message = event.data;
-      if (message.kind === "loading") {
+      if (message.kind === "status") {
         changed(message.text);
         return;
       }
-      changed("");
       const request = waiting.get(message.id);
       waiting.delete(message.id);
       if (message.kind === "speech") {
         request?.resolve({ samples: message.samples, sampleRate: message.sampleRate, words: message.words });
       } else request?.reject(new Error(`narration failed: ${message.error}`));
     });
+    // An error that the worker did not catch, or a worker that did not load: it stops.
     made.addEventListener("error", (event) => {
-      for (const request of waiting.values()) request.reject(new Error(`the narrator stopped: ${event.message}`));
+      made.terminate();
+      for (const request of waiting.values()) request.reject(new Error(`the narrator stopped: ${event.message || "its worker did not load"}`));
       waiting.clear();
       changed("");
       worker = null;

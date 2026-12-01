@@ -79,12 +79,12 @@ class Build {
   /** True when the viewer watches another video: the build stops after the current cue. */
   halted = false;
   from = 0;
-  doing: { what: "Narrating" | "Building"; index: number } | null = null;
+  doing: { what: "Narrating" | "Drawing"; index: number } | null = null;
   running = true;
   errors: Diagnostic[] = [];
   /** The player that watches this build, if any. */
   watcher: BuildWatcher | null = null;
-  /** What the narrator does while it gets ready. */
+  /** What the narrator does now, when the page must show it: its start, or a slow speech. */
   private readonly narrator: () => string;
 
   constructor(narrator: () => string) {
@@ -158,7 +158,7 @@ class Build {
         ? narrator
         : this.doing
           ? `${this.doing.what} chapter ${String(this.doing.index + 1)} of ${String(this.files.length)}…`
-          : "Starting…";
+          : "Loading the video…";
     return {
       building: this.running,
       timeline,
@@ -255,7 +255,7 @@ export function localVideos(capabilities: BuildCapabilities): {
       if (!complete && !build.near(index, narrated.samples.length / narrated.narration.sampleRate)) {
         return { _tag: "Right", right: undefined };
       }
-      build.doing = { what: "Building", index };
+      build.doing = { what: "Drawing", index };
       build.changed();
       const lottie = project.render(index, narrated.narration);
       if (lottie._tag === "Left") return lottie;

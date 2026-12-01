@@ -9,8 +9,9 @@ export interface SpeakRequest {
   speed: number;
 }
 
-/** Worker to page: the answer to request `id`, the model's loading progress, or a failure. */
+/** Worker to page: the answer to request `id`, a failure, or the step that the narrator does
+ * now ("" when it does nothing that the page must show). */
 export type WorkerMessage =
   | ({ kind: "speech"; id: number } & Speech)
   | { kind: "failed"; id: number; error: string }
-  | { kind: "loading"; text: string };
+  | { kind: "status"; text: string };
