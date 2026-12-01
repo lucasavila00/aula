@@ -7,6 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { createLocks } from "../../aula-cli-src/src/locks.ts";
 import { EXAMPLES } from "../examples.ts";
+import { idleNarrators } from "../idle-narrator.ts";
 
 // The Node build, served by `aula web`: one build of the first example project, from
 // scratch, in the page, narrated by the server's own narration API (its default narrator: CI
@@ -76,9 +77,13 @@ test("lists the projects of the folder, then the open action", async () => {
 });
 
 test("the narrator setting: the server's narrator by default, and the page keeps a choice", async ({ browser }) => {
-  // A page of its own, with a WebGPU adapter, so the setting lists every narrator. It plays no
-  // video, so no narrator downloads its model.
+  // A page of its own, with a WebGPU adapter, so the setting lists every narrator. The page
+  // starts the chosen narrator when it opens and at each choice. Here the narrator workers are a
+  // fake that does nothing: the real Kokoro worker has no WebGPU adapter (the fake adapter is
+  // only the page's), so it would stop the app with the error screen at a time that the test
+  // does not control.
   const other = await browser.newPage();
+  await other.addInitScript(idleNarrators);
   await other.addInitScript(() => {
     Object.defineProperty(navigator, "gpu", { value: { requestAdapter: () => Promise.resolve({}) } });
   });
@@ -329,90 +334,5 @@ test("an error in a narrator worker stops the app with the error screen and its 
   await other.locator("nav ul button", { hasText: title }).first().click();
   const screen = await crashScreen(other, "the narrator stopped: Uncaught Error: the worker failed in a test");
   await expect(screen.locator(".place")).toHaveText("at http://127.0.0.1/assets/tiny-voca-worker-test.js:12:34");
-  await other.close();
-});
-
-// TEMPORARY (#410): what the page does after a reload with Kokoro on WebGPU chosen, in CI.
-test("diag410", async ({ browser }) => {
-  const other = await browser.newPage();
-  const t0 = Date.now();
-  const log = (s: string) => {
-    console.log(`[diag410 +${String(Date.now() - t0)}ms] ${s}`);
-  };
-  other.on("console", (m) => {
-    log(`console.${m.type()}: ${m.text().slice(0, 300)}`);
-  });
-  other.on("pageerror", (e) => {
-    log(`pageerror: ${e.message.slice(0, 300)}`);
-  });
-  other.on("worker", (w) => {
-    log(`worker: ${w.url()}`);
-  });
-  other.on("request", (r) => {
-    if (!r.url().startsWith("http://127.0.0.1")) log(`request: ${r.url().slice(0, 200)}`);
-  });
-  other.on("crash", () => {
-    log("page crash");
-  });
-  await other.addInitScript(() => {
-    Object.defineProperty(navigator, "gpu", { value: { requestAdapter: () => Promise.resolve({}) } });
-  });
-  await other.goto("/");
-  const inWorker = await other.evaluate(
-    () =>
-      new Promise<string>((resolve) => {
-        const w = new Worker(
-          URL.createObjectURL(
-            new Blob([
-              "const g = navigator.gpu; if (!g) postMessage('no navigator.gpu'); else g.requestAdapter().then((a) => postMessage('adapter: ' + String(a)), (e) => postMessage('error: ' + String(e)));",
-            ]),
-          ),
-        );
-        w.addEventListener("message", (e: MessageEvent<string>) => {
-          resolve(e.data);
-        });
-        setTimeout(() => {
-          resolve("no answer in 20 s");
-        }, 20_000);
-      }),
-  );
-  log(`gpu in a worker: ${inWorker}`);
-  const setting = other.getByRole("radiogroup", { name: "Narrator" });
-  const server = setting.getByRole("radio", { name: /^Kokoro on this computer/ });
-  const webgpu = setting.getByRole("radio", { name: /^Kokoro in this browser/ });
-  await webgpu.check();
-  log("checked webgpu");
-  await other.reload();
-  log("reloaded");
-  const pause = (ms: number) =>
-    new Promise<void>((resolve) => {
-      setTimeout(resolve, ms);
-    });
-  const probe = async () => {
-    const start = Date.now();
-    const state: unknown = await Promise.race([
-      other.evaluate(() => ({
-        alert: document.querySelector("[role=alert]")?.textContent ?? null,
-        panel: document.querySelector("nav .narrator")?.textContent ?? null,
-        checked: document.querySelector<HTMLInputElement>("nav .narrator input:checked")?.value ?? null,
-      })),
-      pause(10_000).then(() => "evaluate gave no answer in 10 s"),
-    ]);
-    log(`probe (${String(Date.now() - start)}ms): ${JSON.stringify(state).slice(0, 600)}`);
-  };
-  for (let i = 0; i < 6; i++) {
-    await probe();
-    await pause(2_000);
-  }
-  try {
-    await server.check({ timeout: 30_000 });
-    log("checked server");
-  } catch (error) {
-    log(`server.check failed: ${String(error).slice(0, 1500)}`);
-  }
-  for (let i = 0; i < 6; i++) {
-    await probe();
-    await pause(5_000);
-  }
   await other.close();
 });

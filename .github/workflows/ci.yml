@@ -137,5 +137,5 @@ jobs:
           key: playwright-chromium-headless-shell-${{ steps.playwright.outputs.version }}
       - run: pnpm exec playwright install --only-shell chromium
       # TEMPORARY (#410): run the narrator setting test 30 times. Remove before the PR is ready.
-      - run: pnpm --filter aula-web-node --filter aula-web-pages build && cd packages/web-tests && pnpm exec playwright test --project node -g "diag410"
+      - run: pnpm --filter aula-web-node --filter aula-web-pages build && cd packages/web-tests && pnpm exec playwright test --project node -g "the narrator setting" --repeat-each=30
       - run: pnpm test:web

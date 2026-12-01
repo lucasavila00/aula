@@ -231,7 +231,7 @@ The routes of `aula web` (each `GET` route also answers `HEAD`):
 | `POST /speak`         | The narration API. Refer to [Web app](./web.md#the-narration-api).                                                    |
 | `POST /time`          | The clock of one text, from the duration predictor. Refer to [Web app](./web.md#the-narration-api).                   |
 
-The Playwright tests in `packages/web-tests` play an example in Chromium in both builds. CI has no WebGPU: the tests of the Pages build give the page a fake WebGPU adapter and put a fake narrator in place of the narrator's worker.
+The Playwright tests in `packages/web-tests` play an example in Chromium in both builds. CI has no WebGPU: the tests of the Pages build give the page a fake WebGPU adapter and put a fake narrator in place of the narrator's worker. The page starts the chosen narrator's worker when it opens. So a test that gives the page a fake adapter also puts a fake in place of the workers (`packages/web-tests/idle-narrator.ts`): the real Kokoro worker has no adapter, and it would stop the app with the error screen ([#410](https://github.com/lucasavila00/aula/issues/410)).
 
 ## Errors
 
