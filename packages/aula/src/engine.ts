@@ -3979,7 +3979,8 @@ export interface SceneRun {
  * second, on a black background. There is no project, no narration and no heading. */
 export function renderScene(draw: (s: Scene) => void): SceneRun {
   const handle = engine.Chapter.scene();
-  draw(new Scene(handle, "scene", "scene"));
+  const slot: ChapterSlot = { number: 0, count: 1, source: "scene", file: "scene", frames: () => [] };
+  draw(new Scene(handle, slot));
   handle.finish();
   const trace: unknown = JSON.parse(handle.trace());
   if (!Array.isArray(trace)) fault("renderScene: the trace is not a list of frames");
