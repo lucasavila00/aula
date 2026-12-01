@@ -272,7 +272,7 @@ export default defineChapter({
           "packages/aula-method/src/index.ts",
           "packages/aula-method/RULES.md",
           "packages/aula-method/SKILL.md",
-          "packages/dev-scripts/check-sources.ts",
+          "docs/agents/kits.md",
         ],
       }),
       say`The writer uses the paragraph of the framework, not the one of the core. It names the one mechanism that the viewer must understand, and its sources.`,
@@ -286,7 +286,7 @@ export default defineChapter({
           s.play(writer.animate.moveTo(DESK), { runTime: 0.5 });
         },
       ),
-      say`A paragraph with no mechanism or no sources gets a warning. Another check makes sure that each source is a file.`,
+      say`A paragraph with no mechanism or no sources gets a warning. The check also makes sure that each source is a file.`,
       show`the writer pushes only a mechanism tag onto the second paragraph bar, and the bar turns red; the writer pushes a sources tag onto it, and once the tag lands the bar turns grey again`(
         (s) => {
           s.play(writer.animate.shift([0.3, 0]), pushTag(mech2), { runTime: 1.0 });
