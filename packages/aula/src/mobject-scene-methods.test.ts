@@ -21,6 +21,7 @@ const theme: m.Theme = {
 function runMove(move: (s: m.Scene) => void): string {
   const project = defineProject({
     title: "Methods",
+    theme,
     chapters: [
       defineChapter({
         heading: "Layers",
@@ -29,9 +30,9 @@ function runMove(move: (s: m.Scene) => void): string {
       }),
     ],
   });
-  const read = readChapter(project, 1, { theme });
+  const read = readChapter(project, 1);
   if (read.value === undefined) throw new Error("the chapter did not read");
-  const render = renderChapter(project, 1, { theme, metaJson: estimateNarration(project.title, [read.value]) });
+  const render = renderChapter(project, 1, { metaJson: estimateNarration(project.title, [read.value]) });
   if (!render.ok || render.value === undefined) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));
   return render.value.lottie;
 }
