@@ -123,7 +123,7 @@ impl Cue {
     }
 }
 
-/// One chapter: a `#` or `##` heading and its cues.
+/// One chapter: its heading cue and its paragraph cues. Chapter 0 is the title card.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Chapter {
     /// The heading without its final punctuation.
@@ -167,7 +167,7 @@ impl Narration {
     }
 
     /// Timings estimated from the narration script, without running Kokoro. Lead-ins,
-    /// the pauses after each cue and heading speed follow the narration. Good enough for `check` and `cues`; the
+    /// the pauses after each cue and heading speed follow the narration. Good enough for `check` and `timeline`; the
     /// real narration replaces it when the video is built.
     pub fn estimate(lines: &[Line]) -> Narration {
         let (mut cues, mut chapters, mut frame) = (Vec::new(), Vec::<Chapter>::new(), 0.0f64);

@@ -53,11 +53,6 @@ export function chapterCues(n: Narration, index: number): NarrationCue[] {
   return n.cues.slice(chapterAt(n, index).firstCue, stop);
 }
 
-/** Seconds from the start of the narration where chapter `index` starts. */
-export function chapterStart(n: Narration, index: number): number {
-  return chapterAt(n, index).startFrame / n.sampleRate;
-}
-
 /** Frames of chapter `index` at `fps`, as the engine counts them. */
 export function expectedFrames(n: Narration, index: number, fps: number): number {
   const s = chapterAt(n, index);

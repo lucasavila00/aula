@@ -3,7 +3,7 @@
 // Each name must be in `m`, with its options and members, or in the out-of-scope table of
 // docs/agents/api.md. The TypeScript compiler reads the types of `m`: an option is a parameter
 // name or a property of the last parameter, and a member is a property of the instance type.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 
 import ts from "typescript";
 import { expect, test } from "vitest";
@@ -128,7 +128,6 @@ const knownMissing: string[] = JSON.parse(readFileSync(new URL("../manim-ce-miss
 
 test("every Manim CE name is in m or in the out-of-scope table of api.md", () => {
   expect(exported.size).toBeGreaterThan(100);
-  if (process.env.DUMP) writeFileSync(process.env.DUMP, JSON.stringify(missing(), null, 1));
   expect(missing()).toEqual(knownMissing);
 });
 

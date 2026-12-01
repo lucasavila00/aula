@@ -48,7 +48,7 @@ const timeline = (lengths: number[], parts: (Part | null)[], building = true): P
       complete: built?.complete ?? false,
     };
   });
-  return { building, step: "", chapters, duration: at };
+  return { building, chapters, duration: at };
 };
 
 /** A fake build and its files, a fake audio clock and a view that records what it shows. */
@@ -85,7 +85,7 @@ function setup() {
         return Promise.resolve();
       },
       progress: () => {
-        const next = progress.shift() ?? { building: true, step: "" };
+        const next = progress.shift() ?? { building: true };
         if (next.chapters)
           built = next.chapters.map((c) => (c.ready ? { narrated: c.narrated, complete: c.complete } : null));
         return Promise.resolve(next);
@@ -285,7 +285,7 @@ describe("the player", () => {
     audio.advance(2.53);
     expect(player.tick()?.now).toBeCloseTo(2.5);
     // Chapter 1's module changed: the build makes it again.
-    const changed: Changed = { type: "changed", revisions: [0, 1] };
+    const changed: Changed = { revisions: [0, 1] };
     await poll({ ...timeline([2, 2], [done(2), null]), changed });
     expect(player.tick()?.playback).toBe("waiting");
     expect(player.tick()?.now).toBeCloseTo(2.5);

@@ -47,7 +47,6 @@ export function createLocks(
     count: 0,
     held: null as Promise<DatabaseSync> | null,
     waiting: false,
-    waiters: new Set<() => void>(),
     /** When this process last released it (clock milliseconds). */
     released: null as number | null,
   };
@@ -67,31 +66,21 @@ export function createLocks(
       if (!heavy.waiting) {
         heavy.waiting = true;
         capabilities.log.err(`Waiting for lock 'heavy': ${file}`);
-        for (const f of heavy.waiters) f();
-        heavy.waiters.clear();
       }
       await sleep(RETRY);
     }
   };
 
   return {
-    async heavy({ onWait }): Promise<Release> {
-      if (onWait) {
-        if (heavy.waiting) onWait();
-        else heavy.waiters.add(onWait);
-      }
+    async heavy(): Promise<Release> {
       // The count grows only after the acquire: busy is not a failure (tryLock gives null), so the
       // acquire fails only for a broken cache folder, and the next caller gets the same error.
       let held: Promise<DatabaseSync>;
-      try {
-        // A holder can release it while this one waits for the promise: then acquire again.
-        do {
-          held = heavy.held ??= acquireHeavy();
-          await held;
-        } while (heavy.held !== held);
-      } finally {
-        if (onWait) heavy.waiters.delete(onWait);
-      }
+      // A holder can release it while this one waits for the promise: then acquire again.
+      do {
+        held = heavy.held ??= acquireHeavy();
+        await held;
+      } while (heavy.held !== held);
       heavy.count += 1;
       let released = false;
       return async () => {
