@@ -6,9 +6,12 @@
     "ffmpeg"
   ],
   "workspaces": {
-    ".": {
-      // scripts/test.ts runs the sources check by its path.
-      "entry": ["scripts/check-sources.ts"]
+    // aula finds each project by its folder: no module imports a project module.
+    "projects": {
+      "entry": ["*/index.ts"]
+    },
+    "examples": {
+      "entry": ["projects/*/index.ts"]
     },
     "packages/aula": {
       // The generated engine component imports it for the WIT interface `aula:engine/host`.
@@ -22,7 +25,9 @@
     },
     "packages/aula-cli": {
       // The renderer's child process: render.ts starts it by its path.
-      "entry": ["src/render-child.ts"]
+      "entry": ["src/render-child.ts"],
+      // The generated Beff validators (generated/, ignored by Git) import it.
+      "ignoreDependencies": ["@beff/client"]
     }
   }
 }
