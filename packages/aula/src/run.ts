@@ -278,6 +278,9 @@ export function renderChapter(
   return attempt(file, host, () => drawRows(chapter, project.theme, slot, drawing));
 }
 
+/** A chapter with no narration that starts at cue `firstCue`. */
+const empty = (firstCue: number): NarrationChapter => ({ firstCue, startFrame: 0, endFrame: 0 });
+
 /** The narration of chapter `index` narrated alone (its cues, or its first cues for a partial
  * render, audio samples counted from its start, and its one entry in `chapters`), placed among
  * `total` chapters for the render pass, so the chapter knows its "n / total": the chapters before
@@ -285,7 +288,6 @@ export function renderChapter(
 export function chapterMeta(narration: Narration, index: number, total: number): Narration {
   const chapter = narration.chapters[0];
   if (chapter === undefined) throw new Error("the narration has no chapter");
-  const empty = (firstCue: number): NarrationChapter => ({ firstCue, startFrame: 0, endFrame: 0 });
   const chapters = Array.from({ length: total }, (_, i) =>
     i < index ? empty(0) : i === index ? chapter : empty(narration.cues.length),
   );
