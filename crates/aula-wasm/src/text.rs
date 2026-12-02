@@ -131,8 +131,10 @@ thread_local! {
     static G2P: aula_g2p::G2p = aula_g2p::G2p::new().expect("the data of aula-g2p");
 }
 
-/// The phonemes of English text as Kokoro's British voices read it (misaki).
+/// The phonemes of English text as Kokoro's British voices read it (misaki), with aula's
+/// pronunciation lexicon (`lexicon.rs`) before misaki.
 pub(crate) fn phonemize(text: &str) -> Result<String, Diagnostic> {
-    G2P.with(|g2p| g2p.phonemize(text, &mut Espeak))
+    let read = crate::lexicon::apply(text);
+    G2P.with(|g2p| g2p.phonemize(&read, &mut Espeak))
         .map_err(|e| err(format!("misaki cannot read {text:?}: {}", e.0), None))
 }

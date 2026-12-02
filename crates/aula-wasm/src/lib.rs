@@ -13,6 +13,7 @@
 
 mod chapter;
 mod convert;
+mod lexicon;
 mod mobject;
 mod text;
 mod tts;

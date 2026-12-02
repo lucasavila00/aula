@@ -1,9 +1,11 @@
 // The phonemes and batches of real text, with misaki (in the engine) and the vocabulary of the
 // pinned Kokoro model.
+import { phonemize as engine } from "@beff/aula/text";
 import { expect, test } from "vitest";
 
 import { splitPhonemes, timesOfWords, tokenize } from "./tokens.ts";
 import { britishPhonemizer } from "./phonemize.ts";
+import { KOKORO_VOCAB } from "./vocab.ts";
 
 /** The phonemes of Kokoro v1.0's vocabulary (its tokenizer.json). */
 const VOCAB = new Set(
@@ -99,6 +101,76 @@ test("each word gets the time of its own sounds, also where the reading depends 
         "draws dɹˈɔːz",
         "the ðə",
         "frame. fɹˈAm",
+      ]
+    `);
+});
+
+// aula's pronunciation lexicon (crates/aula-wasm/src/lexicon.rs, issue #438). The CLI and the
+// browser's narrator worker both use `britishPhonemizer` over this same engine, so these
+// readings are the readings of both.
+const LEXICON: Record<string, string> = {
+  rustc: "ɹˈʌst sˈiː",
+  kHz: "kˈɪlQhəːts",
+  onnx: "ˈɒnɪks",
+  ONNX: "ˈɒnɪks",
+  JSON: "ʤˈAsᵊn",
+  json: "ʤˈAsᵊn",
+  WASM: "wˈɒzəm",
+  CUDA: "kˈuːdə",
+  esbuild: "ˌiːˌɛs bˈɪld",
+  Kokoro: "kˈQkəɹQ",
+};
+
+test("each word of the lexicon gives its phonemes, and each phoneme is in Kokoro's token table", async () => {
+  for (const [word, expected] of Object.entries(LEXICON)) {
+    // The engine's own output: no phoneme is dropped by the token table.
+    expect({ word, phonemes: engine(word) }).toEqual({ word, phonemes: expected });
+    expect({ word, phonemes: await phonemize(word) }).toEqual({ word, phonemes: expected });
+    const missing = Array.from(expected.replaceAll(" ", "")).filter((phoneme) => !KOKORO_VOCAB.has(phoneme));
+    expect({ word, missing }).toEqual({ word, missing: [] });
+  }
+});
+
+test("a file name is said with dot between its parts, and a full stop does not change", async () => {
+  const cases = ["join.onnx", "size.lock", "index.ts", "package.json", "Node.js", "It ends here.", "e.g. this"];
+  const readings: Record<string, string> = {};
+  for (const text of cases) readings[text] = await phonemize(text);
+  expect(readings).toMatchInlineSnapshot(`
+    {
+      "It ends here.": "ˌɪt ˈɛndz hˈɪə.",
+      "Node.js": "nˈQd dˈɒt ʤˌAˈɛs",
+      "e.g. this": "ˌiːʤˈiː ðˈɪs",
+      "index.ts": "ˈɪndɛks dˈɒt tˌiːˈɛs",
+      "join.onnx": "ʤˈYn dˈɒt ˈɒnɪks",
+      "package.json": "pˈakɪʤ dˈɒt ʤˈAsᵊn",
+      "size.lock": "sˈIz dˈɒt lˈɒk",
+    }
+  `);
+});
+
+test("a word of the lexicon keeps its place in the word timings", async () => {
+  const text = "Run rustc on the ONNX file, then open package.json at 24 kHz.";
+  const phonemes = await phonemize(text);
+  expect(phonemes).toMatchInlineSnapshot(
+    `"ɹˈʌn ɹˈʌst sˈiː ˌɒn ði ˈɒnɪks fˈIl, ðˈɛn ˈQpᵊn pˈakɪʤ dˈɒt ʤˈAsᵊn at twˈɛnti fˈɔː kˈɪlQhəːts."`,
+  );
+  const timings = Array.from(phonemes).map((phoneme, i) => ({ phoneme, start: i / 10, end: (i + 1) / 10 }));
+  const words = await timesOfWords(phonemize, text, timings);
+  expect(words.map((word) => `${word.text} ${phonemes.slice(Math.round(word.start * 10), Math.round(word.end * 10))}`))
+    .toMatchInlineSnapshot(`
+      [
+        "Run ɹˈʌn",
+        "rustc ɹˈʌst sˈiː",
+        "on ɒn",
+        "the ði",
+        "ONNX ɒnɪks",
+        "file, fˈIl",
+        "then ðˈɛn",
+        "open Qpᵊn",
+        "package.json pˈakɪʤ dˈɒt ʤˈAsᵊn",
+        "at at",
+        "24 twˈɛnti fˈɔː",
+        "kHz. kˈɪlQhəːts",
       ]
     `);
 });
