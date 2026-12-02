@@ -1,9 +1,0 @@
----
-"@beff/aula": minor
----
-
-`m` has all of Manim CE's animations, with CE's arguments and defaults (#181): the transforms (`ClockwiseTransform`, `CounterclockwiseTransform`, `FadeTransformPieces`, `TransformAnimations`, and `pathFunc`, `pathArcCenters` and `replaceMobjectWithTargetInScene`), the method and function animations (`ApplyMethod`, `ApplyFunction`, `ApplyPointwiseFunction`, `ApplyPointwiseFunctionToCenter`, `ApplyMatrix`, `ApplyComplexFunction`, `FadeToColor`, `ScaleInPlace`, `ShrinkToCenter`, `CyclicReplace`, `Swap`), `SpinInFromNothing` and `pointColor`, `FocusOn`, `ShowPassingFlash`, `ShowPassingFlashWithThinningStrokeWidth`, `ApplyWave`, `Blink`, the `Wiggle` options, `ShowPartial`, `ShowIncreasingSubsets`, `ShowSubmobjectsOneByOne`, `SpiralIn`, the text animations (`AddTextLetterByLetter`, `RemoveTextLetterByLetter`, `AddTextWordByWord`, `TypeWithCursor`, `UntypeWithCursor`), `Homotopy`, `SmoothedVectorizedHomotopy`, `ComplexHomotopy`, `PhaseFlow`, `ChangingDecimal`, `ChangeDecimalToValue`, `Rotating`, `Rotate({ aboutEdge })`, `Broadcast`, `ChangeSpeed`, `LaggedStartMap`, `Add`, `UpdateFromFunc`, `MaintainPositionRelativeTo`, the updater functions (`always`, `fAlways`, `alwaysShift`, `alwaysRotate`, `turnAnimationIntoUpdater`, `cycleAnimation`, `assertIsMobjectMethod`), `TracedPath` and `AnimatedBoundary`.
-
-Every animation takes Manim's options `reverseRateFunction`, `name`, `suspendMobjectUpdating` and `introducer`, and has Manim's members (`begin`, `interpolate`, `finish`, `getRunTime`, `getSubAlpha`, …). Extend `m.Animation` (override `interpolateMobject` or `interpolateSubmobject`) or `m.TransformAnimation` (override `createTarget`) to write your own animation. `mob.shift` and the other methods of a Mobject know their Mobject, as Python's bound methods do.
-
-The default colour of `Indicate`, `Flash` and `Circumscribe` is Manim's `PURE_YELLOW` (`#FFFF00`).

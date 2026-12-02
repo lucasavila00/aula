@@ -271,6 +271,24 @@ Write the documentation in short, plain [Simplified Technical English](https://w
 
 npm has three packages: `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method`. They are one fixed version group in [changesets](../../.changeset/README.md). Add a changeset (`pnpm changeset`) to each PR that changes a published package. A change to `aula-cli-src`, `@beff/aula-narration`, `@beff/aula-bundle` or `@beff/aula-project` is a change to `@beff/aula-cli`.
 
+To release:
+
+1. Each PR that changes a published package has a changeset (`pnpm changeset`). Write it for the user of the package, in STE100.
+2. Open a PR "Version packages" off `main`. In it, run `pnpm changeset version`: it sets the new version of the three packages, writes their `CHANGELOG.md` and deletes the changesets. Read the changelog before the merge. The owner merges it.
+3. The owner creates a GitHub release on the merge commit, with the tag `v<version>` (for example `v0.1.0`). When the release is published, `.github/workflows/publish.yml` runs. It publishes only for a tag that starts with `v`. It checks that npm is 11.5.1 or newer (npm trusted publishing needs it), builds and packs the three packages, then runs `npm publish` with OIDC: no npm token, and npm adds provenance. There is no dry run. If a publish is wrong, fix it, release a new version and publish again.
+
+`@beff/aula` and `@beff/aula-cli` have `dist/licenses/`: the licenses of the third-party code and data in the engine and renderer components (eSpeak NG, misaki, spaCy and the fonts). Their license field is `MIT AND GPL-3.0-or-later`: aula's own code is MIT, and the engine includes eSpeak NG (GPL-3.0-or-later). `@beff/aula-method` has no engine, and it is `MIT`. `packages/aula/scripts/dist.ts` and `packages/aula-cli-src/scripts/bundle.ts` copy them. CI lists the files of each tarball, checks that no tarball has tests or TypeScript sources, checks the license files and fields, and runs `aula --help` from the CLI tarball in a new folder.
+
+The one-time setup on npm is done. Only the owner can change it, with the npm account of the `@beff` scope ([#442](https://github.com/lucasavila00/aula/issues/442)):
+
+- The three packages exist on npm (placeholder version `0.0.1`). npm adds a trusted publisher only to a package that exists.
+- Each package has a trusted publisher on npmjs.com (**Settings**, **Trusted Publisher**, **GitHub Actions**): organization or user `lucasavila00`, repository `aula`, workflow filename `publish.yml`.
+- Recommended: for each package, **Settings**, **Publishing access**, "Require two-factor authentication and disallow tokens". Then only the workflow, and the owner with 2FA, can publish.
+
+After the first release (`v0.1.0`), check that each package shows version 0.1.0 and a provenance badge on npmjs.com, and that `npx @beff/aula-cli --help` runs on a clean machine. Then hide the placeholders: `npm deprecate @beff/aula@0.0.1 "placeholder"`, and the same for `@beff/aula-cli` and `@beff/aula-method`.
+
+Later releases need only the steps at the start of this section: changesets, the "Version packages" PR and a GitHub release with the new `v*` tag.
+
 `@beff/aula` and `@beff/aula-method` are TypeScript compiled by `tsc` (`pnpm --filter <package> build`). `@beff/aula-cli` is one bundle, with the layout of the CLI of [beff](https://github.com/lucasavila00/beff) (`beff-wasm` and `@beff/cli`): the private package `aula-cli-src` (`packages/aula-cli-src`) has the sources and the development dependencies, and the published package `@beff/aula-cli` (`packages/aula-cli`) has only the bundle, the files that it reads at run time and its run-time dependencies. The published manifest has no development dependencies and names no private package. `pnpm --filter aula-cli-src build` builds the web app, then runs `scripts/bundle.ts`, which writes `packages/aula-cli/dist/`:
 
 - esbuild bundles `src/cli.ts` and `src/render-child.ts` into `dist/src/`, with the private packages (`@beff/aula-narration`, `@beff/aula-bundle`, `@beff/aula-project`) and the npm packages that bundle well. The lazy imports stay in their own files.
