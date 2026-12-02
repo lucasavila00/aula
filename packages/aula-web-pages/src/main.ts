@@ -19,7 +19,6 @@ async function pick(): Promise<FileSystemDirectoryHandle | null> {
 
 startApp(
   window,
-  { server: false },
   pageFiles({
     pick: () => ("showDirectoryPicker" in window ? pick() : null),
     every: (callback, ms) => {

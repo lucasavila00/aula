@@ -11,4 +11,3 @@ export * from "./steps.ts";
 export * from "./tokens.ts";
 export * from "./vocab.ts";
 export * from "./wav.ts";
-export type * from "./speak.ts";

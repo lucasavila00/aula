@@ -4,7 +4,7 @@ To see what aula makes, open https://lucasavila00.github.io/aula/. The page list
 
 Watching the video is the goal. The agent starts `aula web` and gives you its address. Open it in your browser. The page lists the videos. Click a video to play it.
 
-The narrator is aula-voice, a female British voice. With `aula web`, your computer speaks. On the site, your browser speaks, after a 34 MB download one time. The narration is the same in both places.
+The narrator is aula-voice, a female British voice. Your browser speaks, in `aula web` and on the site. It downloads the narrator (34 MB) when the page opens. The narration is the same in both places.
 
 ## Ask for changes
 

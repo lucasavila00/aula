@@ -11,7 +11,7 @@ A narrator is a model and a voice. A backend is how it runs. A narrator has its 
 | Place | Backend |
 | --- | --- |
 | CLI | aula's engine (aula-tts, in the engine's WebAssembly component), in the CLI process (`createAulaVoice` of `@beff/aula-narration/node`). Its `time` asks the engine for the token lengths only. |
-| `aula web` | The narration API of the server: the CLI's narrator. |
+| `aula web` | WebAssembly, in a worker of the page, as in the Pages build. The server gives the page the weight file of the CLI's model cache. |
 | Pages build | The same engine, in a worker of the page. |
 
 The CLI has no native inference code. aula-voice runs on aula's engine (`tts` of `@beff/aula`). The release [v0.1.1](https://github.com/lucasavila00/aula-voice/releases/tag/v0.1.1) of aula-voice has the raw model: `model.safetensors` (the float32 weights by their PyTorch names) and `config.json` (the settings and the vowel ids). aula pins both by URL, size and SHA-256 (`AULA_VOICE_FILES`). aula makes the engine's weight file (`.avw`) from them (`studentWeightFile` of `avw.ts`, a port of aula-voice's `engine_weights.py`), and checks its SHA-256 too (`AULA_VOICE_WEIGHTS`): the conversion gives the same bytes on every machine. The CLI makes it on first use. The npm package of the CLI has no model file: `aula web` serves the weight file of the model cache to its page. The Pages build makes the file and puts it in the site.
@@ -43,7 +43,7 @@ aula gives each word of a `say` a start time. The engine starts the move of each
 
 `aula check` uses no clock. `aula preview` and `aula timeline` use the clock of the narrator (`time`), with no audio. aula-voice's clock is its speech without the samples: the engine gives the duration of each token without the sound head, so its clock is the clock of its audio. The word times come from these durations (`alignWords`).
 
-In `aula web`, the page uses the clock of the server's narrator (`POST /time`) for a chapter until its audio is ready. In the Pages build, the narrator runs in the browser and has no clock of its own: until a chapter is narrated, the page uses an estimate of approximately 17 characters a second, only for the length of the timeline.
+In the web app (`aula web` and the Pages build), the narrator runs in the browser and has no clock of its own: until a chapter is narrated, the page uses an estimate of approximately 17 characters a second, only for the length of the timeline.
 
 ## Math
 

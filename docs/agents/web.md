@@ -4,7 +4,7 @@ This page is the technical reference. For how the person watches the video, refe
 
 The web app builds and plays the video of a project in the browser: the projects of a folder (each subfolder with `index.ts`, and the folder itself if it has `index.ts`). It has two builds of the same app:
 
-- **`aula web [<folder>]`** serves it for a folder on your computer (the default is the current folder), with the folder's files and a narration server.
+- **`aula web [<folder>]`** serves it for a folder on your computer (the default is the current folder), with the folder's files. The page narrates in the browser, and the server gives it the model file.
 - **The GitHub Pages build** (https://lucasavila00.github.io/aula/) runs fully in the browser. It lists the real videos of this repository. You can open a folder on your computer, and the page builds and plays its projects without a server.
 
 Both builds open a [project zip](#project-zips), the file that `aula bundle` makes.
@@ -49,14 +49,16 @@ When you save a file, the page builds the projects again, without a reload, and 
 
 ## The narrator
 
-The page has one narrator: [aula-voice](https://github.com/lucasavila00/aula-voice), Kokoro's British English female voice `bf_emma`, distilled into a small model (refer to [Narration](./narration.md)). Each build runs it in its own place:
+The page has one narrator: [aula-voice](https://github.com/lucasavila00/aula-voice), Kokoro's British English female voice `bf_emma`, distilled into a small model (refer to [Narration](./narration.md)). Both builds run it in a worker of the page. Only the place of its weight file is different:
 
 | Build | Where it runs |
 | --- | --- |
-| `aula web` | The [narration API](#the-narration-api) of the server: the CLI's narrator. The browser downloads no model. The build has no copy of the weight file: if the page needs it, the server serves the file of the CLI's model cache (`GET /models/aula-voice.avw`). |
-| The Pages build | WebAssembly, in a worker of the page. The first use downloads the weight file (34 MB) from the site. aula's engine runs it, and misaki in the engine gives the phonemes. |
+| `aula web` | WebAssembly, in a worker of the page. The page downloads the weight file (34 MB) from the server, which serves the file of the CLI's model cache ([The model file](#the-model-file)). |
+| The Pages build | WebAssembly, in a worker of the page. The first use downloads the weight file (34 MB) from the site. |
 
-- The narrator starts to load when the page opens: in the Pages build, its worker starts, and its download runs while the page loads and builds the project, not after the click on a video.
+In both builds, aula's engine runs the weight file, and misaki in the engine gives the phonemes.
+
+- The narrator starts to load when the page opens: its worker starts, and its download runs while the page loads and builds the project, not after the click on a video.
 - The status line under the player shows the step of the build. While the page narrates, it also shows the step of the narrator, or the cue that it speaks:
 
   | Narrator step | Status line |
@@ -65,7 +67,7 @@ The page has one narrator: [aula-voice](https://github.com/lucasavila00/aula-voi
   | Each part of the start | Narrating chapter 1 of 9: starting the narrator, 1 of 1: the engine and the model |
   | The speech of a cue | Narrating chapter 1 of 9: cue 3 of 14 |
 
-  aula-voice starts the engine and the model. In `aula web`, the status line shows "starting the narrator on this computer" until the first answer of the server. A step that does not change for 30 seconds gets "(longer than usual)". A speech that takes 30 seconds shows "the speech takes longer than usual".
+  aula-voice starts the engine and the model. A step that does not change for 30 seconds gets "(longer than usual)". A speech that takes 30 seconds shows "the speech takes longer than usual".
 - The speech of a cue is kept by narrator (`Narrator.id`): the page does not narrate a cue again that the narrator spoke before.
 
 The page makes its narrator in `packages/aula-app/src/narrator/made.ts`. The `Narrator` interface, the narrator worker and the speech kept by narrator stay, so more voices can come back later.
@@ -91,49 +93,8 @@ The page lists every real video of this repository: each project of `projects/`.
 
 To open a folder, the browser must have the File System Access API. Use Chrome or Edge.
 
-## The narration API
+## The model file
 
-`aula web` answers `POST /speak`: it speaks one text with the CLI's narrator (aula-voice with the voice `bf_emma`), one text at a time, under the heavy lock. It also answers `POST /time`: the clock of one text from that narrator (`time`), with no audio and no lock. Only the page that `aula web` serves uses them. The page times each cue with `POST /time` until the cue is narrated.
+The server of `aula web` does only file work: the app, the folder's files and folders, their changes, the folder's name and the model file. It does no narration.
 
-`GET /models/aula-voice.avw` gives aula-voice's weight file from the CLI's model cache (`~/.cache/aula/models/aula-voice/`). The first request downloads and makes it, as the first narration does. The npm package of the CLI has no copy of it.
-
-The request body:
-
-```ts
-/** `POST /speak` and `POST /time`: the text, and its speed (1 is normal; headings use 0.9). */
-export interface SpeakRequest {
-  text: string;
-  speed: number;
-}
-```
-
-The answer:
-
-```ts
-/** One spoken word: its text, its character offset in the text, and its start and end in
- * seconds from the start of the audio. */
-interface SpeechWord {
-  text: string;
-  char: number;
-  start: number;
-  end: number;
-}
-
-/** The answer of `POST /speak`: mono samples at `sample_rate` (base64 of 32-bit little-endian
- * floats) and each word's time. */
-export interface SpeakAnswer {
-  sample_rate: number;
-  samples: string;
-  words: SpeechWord[];
-}
-
-/** The answer of `POST /time`: the clock of the text with no audio (the narrator's `time`):
- * its length in samples at `sample_rate`, and each word's time. */
-export interface TimeAnswer {
-  sample_rate: number;
-  samples: number;
-  words: SpeechWord[];
-}
-```
-
-The word times are the same as in [narration](./narration.md#word-timings). The narrator worker of the Pages build uses the same rules.
+`GET /models/aula-voice.avw` gives aula-voice's weight file from the CLI's model cache (`~/.cache/aula/models/aula-voice/`). On the first request, the server downloads the raw model of aula-voice's release v0.1.1, checks the SHA-256 of each file, makes the weight file and checks its SHA-256, as the first narration of the CLI does. The npm package of the CLI has no copy of it.

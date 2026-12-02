@@ -161,7 +161,7 @@ export function buildClient(
       post({ kind: "position", seconds: now });
     },
     narrate: (made) => {
-      post({ kind: "narrator", made }, made.link.kind === "worker" ? [made.link.port] : []);
+      post({ kind: "narrator", made }, [made.port]);
     },
   };
 }
