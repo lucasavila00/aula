@@ -1,9 +1,10 @@
 // Every backend of one narrator gives the same word times, so the clock that `aula preview`
 // draws on is the clock that plays. This test runs each backend on the same texts:
-// - tiny-voca: the CLI's narrator (`createTinyVoca`: the model files from Hugging Face, dizione's
-//   tables from tiny-voca's GGUF file) and the browser's parts (the same WebAssembly model call,
-//   dizione's tables from `phonemizer.gguf` of the dizione package). The word times and the
-//   length must be equal. It runs in CI.
+// - tiny-voca: the CLI's narrator (`createTinyVoca`: the weight file from aula-voice's release,
+//   dizione's tables from tiny-voca's GGUF file) and the browser's parts (the same engine,
+//   aula-tts, dizione's tables from `phonemizer.gguf` of the dizione package). The word times and
+//   the length must be equal, and they must be the golden ones (`GOLDEN`): the times of ONNX
+//   Runtime Web, the narrator's engine before aula-tts. It runs in CI.
 // The model files download on first use, and the workflow caches tiny-voca's. Outside CI it skips
 // when they are missing. It runs the models: `pnpm test` runs it with the narration tests,
 // under the heavy lock.
@@ -18,7 +19,7 @@ import { expect, test } from "vitest";
 
 import { speakTinyVoca, TINY_VOCA_FILES, TINY_VOCA_REVISION, tinyVocaNarrator } from "../aula-narration/src/index.ts";
 import { createTinyVoca, type FsCapability } from "../aula-narration/src/node.ts";
-import { wasmInfer } from "../aula-narration/src/tiny-voca-wasm.ts";
+import { tinyVocaModel } from "../aula-narration/src/tiny-voca-tts.ts";
 import { phonemizerOf } from "../dizione/index.ts";
 
 const MODELS = path.join(os.homedir(), ".cache/aula/models");
@@ -55,20 +56,19 @@ test.skipIf(!tinyVocaPresent && !ci)(
     // The browser reads dizione's tables from phonemizer.gguf of the dizione package.
     const gguf = readFileSync(new URL("../dizione/phonemizer.gguf", import.meta.url));
     const parts = {
-      infer: await wasmInfer(new Uint8Array(readFileSync(path.join(tinyVocaFolder, TINY_VOCA_FILES.model.path))), 1),
+      model: await tinyVocaModel(new Uint8Array(readFileSync(path.join(tinyVocaFolder, TINY_VOCA_FILES.weights.path)))),
       phonemize: await phonemizerOf(new Uint8Array(gguf).buffer),
     };
     const browser = tinyVocaNarrator("wasm", () => Promise.resolve(parts));
+    const clocks = [];
     for (const [text, speed] of TEXTS) {
       const [a, b] = [await cli.time(text, speed), await browser.time(text, speed)];
       expect({ text, clock: b }).toEqual({ text, clock: a });
-      expect(a.words.length).toBeGreaterThan(0);
+      // `time` is `speak` without the samples.
+      const spoken = speakTinyVoca(parts, text, speed);
+      expect({ samples: spoken.samples.length, sampleRate: spoken.sampleRate, words: spoken.words }).toEqual(a);
+      clocks.push({ text, clock: a });
     }
-    // `time` is `speak` without the samples.
-    const [text, speed] = TEXTS[2] ?? ["", 1];
-    const spoken = await speakTinyVoca(parts, text, speed);
-    expect({ samples: spoken.samples.length, sampleRate: spoken.sampleRate, words: spoken.words }).toEqual(
-      await cli.time(text, speed),
-    );
+    expect(clocks).toMatchSnapshot();
   },
 );

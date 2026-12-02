@@ -8,13 +8,13 @@ A narrator is a model and a voice. A backend is how it runs. A narrator has its 
 
 | Place | Backend |
 | --- | --- |
-| CLI | ONNX Runtime Web on WebAssembly, in the CLI process (`createTinyVoca` of `@beff/aula-narration/node`). Its `time` is `speak` without the samples. |
+| CLI | aula's engine (aula-tts, in the engine's WebAssembly component), in the CLI process (`createTinyVoca` of `@beff/aula-narration/node`). Its `time` asks the engine for the token lengths only. |
 | `aula web` | The narration API of the server: the CLI's narrator. |
-| Pages build | WebAssembly, in a worker of the page. |
+| Pages build | The same engine, in a worker of the page. |
 
-The CLI has no native inference code. tiny-voca runs on the WebAssembly build of ONNX Runtime Web, which is in the bundle of `@beff/aula-cli`.
+The CLI has no native inference code. tiny-voca runs on aula's engine (`tts` of `@beff/aula`). tiny-voca's weight file is a release of aula-voice, pinned by URL and SHA-256.
 
-All backends give the same word times. `packages/dev-scripts/same-times.test.ts` proves it: the CLI and the browser run the same model call (`@beff/aula-narration/wasm`), and the test gives equal word times and lengths on the texts of the test. It runs in CI.
+All backends give the same word times. `packages/dev-scripts/same-times.test.ts` proves it: the CLI and the browser run the same engine (`@beff/aula-narration/tts`), and the test gives equal word times and lengths on the texts of the test, equal to the golden times. It runs in CI.
 
 The CLI commands `preview`, `timeline` and `export` use this narrator. They have no narrator option. `check` uses no narrator: it needs no clock.
 

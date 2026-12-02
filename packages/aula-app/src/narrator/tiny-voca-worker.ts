@@ -1,15 +1,14 @@
-// The tiny-voca narrator worker (the page starts it: start.ts), an entry file: tiny-voca's ONNX export
-// on ONNX Runtime Web's WebAssembly backend (`@beff/aula-narration/wasm`, as in the CLI), with dizione as its
+// The tiny-voca narrator worker (the page starts it: start.ts), an entry file: tiny-voca's weight
+// file on aula's engine (aula-tts, `@beff/aula-narration/tts`, as in the CLI), with dizione as its
 // text front end, and the pipeline of @beff/aula-narration. It needs no WebGPU.
 //
 // It starts when the page makes the narrator (made.ts): when the page opens.
-// It downloads the pinned model from Hugging Face (21 MB) and dizione's phonemizer tables from
-// the site (2.5 MB), and at the same time ONNX Runtime's WebAssembly file from the site (15 MB,
-// about 4 MB with gzip). It posts each step (@beff/aula-narration's steps.ts) as a status: the
-// bytes of the download, then each part of the start.
+// It downloads the weight file (20 MB; the build puts the pinned file of aula-voice's release in
+// the site: vite.ts) and dizione's phonemizer tables (2.5 MB) from the site. It posts each step
+// (@beff/aula-narration's steps.ts) as a status: the bytes of the download, then the start.
 
-import wasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import tables from "dizione/phonemizer.gguf?url";
+import weights from "virtual:aula-tiny-voca.avw?url";
 
 import {
   type DownloadProgress,
@@ -18,12 +17,10 @@ import {
   startStep,
   TINY_VOCA_FILES,
   type TinyVocaParts,
-  tinyVocaUrl,
 } from "@beff/aula-narration";
-import { wasmInfer } from "@beff/aula-narration/wasm";
+import { tinyVocaModel } from "@beff/aula-narration/tts";
 import { PHONEMIZER_BYTES, phonemizerOf } from "dizione";
 
-import { ORT_WASM_BYTES } from "./ort-wasm.ts";
 import { narratorEndpoint } from "./protocol.ts";
 
 // The port to the build worker, from the page: the requests come on it, and the answers, the
@@ -35,8 +32,8 @@ const status = (text: string): void => {
   post({ kind: "status", text });
 };
 
-/** The bytes at `url` (`size` bytes), with their progress in `progress`. The URLs are pinned (a
- * Hugging Face revision, a bundled asset) and come over HTTPS, so the page checks no hash. */
+/** The bytes at `url` (`size` bytes), with their progress in `progress`. The files come from the
+ * site, and the build checked the weight file's SHA-256, so the page checks no hash. */
 async function download(url: string, size: number, progress: DownloadProgress): Promise<ArrayBuffer> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
@@ -44,23 +41,19 @@ async function download(url: string, size: number, progress: DownloadProgress): 
 }
 
 async function load(): Promise<TinyVocaParts> {
-  const { model: file } = TINY_VOCA_FILES;
+  const file = TINY_VOCA_FILES.weights;
   // The sizes are pinned, so the first step already has the full total.
-  const progress = downloadProgress(status, file.bytes + PHONEMIZER_BYTES + ORT_WASM_BYTES);
-  // ONNX Runtime's WebAssembly file downloads at the same time as the model and the tables, and
-  // the session takes its bytes: it does not download it again after them.
-  const [model, phonemizer, binary] = await Promise.all([
-    download(tinyVocaUrl(file), file.bytes, progress),
+  const progress = downloadProgress(status, file.bytes + PHONEMIZER_BYTES);
+  const [avw, phonemizer] = await Promise.all([
+    download(weights, file.bytes, progress),
     download(tables, PHONEMIZER_BYTES, progress),
-    download(wasm, ORT_WASM_BYTES, progress),
   ]);
-  // ONNX Runtime compiles its WebAssembly module with the first session.
-  status(startStep(1, 2, "ONNX Runtime and the model"));
-  // More threads need a cross-origin isolated page (SharedArrayBuffer).
-  const infer = await wasmInfer(new Uint8Array(model), self.crossOriginIsolated ? 4 : 1, binary);
+  status(startStep(1, 2, "the engine and the model"));
+  const model = await tinyVocaModel(new Uint8Array(avw));
+  status(startStep(2, 2, "the phonemizer"));
   const phonemize = await phonemizerOf(phonemizer);
   status("");
-  return { infer, phonemize };
+  return { model, phonemize };
 }
 
 const ready = load();
@@ -69,7 +62,7 @@ let queue: Promise<void> = Promise.resolve();
 
 endpoint.requests(({ id, text, speed }) => {
   queue = queue.then(async () => {
-    const speech = await speakTinyVoca(await ready, text, speed);
+    const speech = speakTinyVoca(await ready, text, speed);
     post({ kind: "speech", id, ...speech }, [speech.samples.buffer]);
   });
 });

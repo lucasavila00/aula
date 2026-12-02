@@ -23,7 +23,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.cache/aula/models/tiny-voca
-          key: tiny-voca-5fe06641d0afecb3c04bc9faca2cf64d9b2b1600
+          key: tiny-voca-5fe06641d0afecb3c04bc9faca2cf64d9b2b1600-avw-1
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:

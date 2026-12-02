@@ -1,6 +1,6 @@
-// tiny-voca for the CLI, where MLX is not available: the narrator of `@beff/aula-narration/node`
-// (ONNX Runtime Web on WebAssembly, the model call of the browser too), with the effects of the
-// CLI: the files, the download, and the line that names a download.
+// tiny-voca for the CLI: the narrator of `@beff/aula-narration/node` (aula's engine, aula-tts, the
+// model of the browser too), with the effects of the CLI: the files, the download, and the line
+// that names a download.
 
 import type { Capabilities } from "@beff/diy";
 import type { Narrator } from "@beff/aula-narration";
@@ -8,7 +8,7 @@ import { createTinyVoca as tinyVoca, type Fetch } from "@beff/aula-narration/nod
 
 import type { FsCapability, LogCapability } from "./capabilities.ts";
 
-/** tiny-voca on WebAssembly, with its model files in `models/`. */
+/** tiny-voca on aula-tts, with its model files in `models/`. */
 export function createTinyVoca(
   capabilities: Capabilities<FsCapability | LogCapability>,
   fetch: Fetch,

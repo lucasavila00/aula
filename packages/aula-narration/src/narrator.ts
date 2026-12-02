@@ -5,11 +5,11 @@
 // A narrator is a model and a voice. A backend is how that narrator runs, and each environment
 // picks one. Only the backend's model call changes: the phonemizer, the batching, the pauses and
 // the word times are this package's, so every backend of one narrator gives the same word times.
-// aula has one narrator now: tiny-voca (M2), on ONNX Runtime Web's WebAssembly backend, in the
-// CLI and in the browser. Its `time` is `speak` without the samples.
+// aula has one narrator now: tiny-voca (M2), on aula's engine, aula-tts, on WebAssembly, in the
+// CLI and in the browser. Its `time` asks the engine for the token lengths only.
 
 import type { WordTime } from "./align.ts";
-import { speakTinyVoca, tinyVocaId, type TinyVocaParts } from "./tiny-voca.ts";
+import { speakTinyVoca, timeTinyVoca, tinyVocaId, type TinyVocaParts } from "./tiny-voca.ts";
 import type { Speech } from "./tokens.ts";
 
 /** The clock of one text with no audio: the length of its speech, in samples at `sampleRate`,
@@ -57,19 +57,14 @@ export function once<T>(load: () => Promise<T>): () => Promise<T> {
   };
 }
 
-/** tiny-voca on `backend`: its pipeline around the model call of `load`, which loads on the
- * first text. The model gives the length of each token only with the audio, so
- * `time` is `speak` without the samples. */
+/** tiny-voca on `backend`: its pipeline around the model of `load`, which loads on the first
+ * text. `time` asks the model for the token lengths only. */
 export function tinyVocaNarrator(backend: string, load: () => Promise<TinyVocaParts>): Narrator {
   const model = once(load);
-  const speakIt = async (text: string, speed: number): Promise<Speech> => speakTinyVoca(await model(), text, speed);
   return {
     id: tinyVocaId(backend),
-    speak: speakIt,
-    time: async (text, speed) => {
-      const { samples, sampleRate, words } = await speakIt(text, speed);
-      return { samples: samples.length, sampleRate, words };
-    },
+    speak: async (text, speed) => speakTinyVoca(await model(), text, speed),
+    time: async (text, speed) => timeTinyVoca(await model(), text, speed),
     onStatus: () => undefined,
   };
 }

@@ -52,7 +52,7 @@ const STEPS = [
   "downloading the narrator, 0 of 29 MB",
   "downloading the narrator, 12 of 29 MB",
   "downloading the narrator, 29 of 29 MB",
-  "starting the narrator, 1 of 2: ONNX Runtime and the model",
+  "starting the narrator, 1 of 2: the engine and the model",
   "starting the narrator, 2 of 2: the phonemizer",
 ];
 

@@ -49,8 +49,7 @@
       // The renderer's child process: render.ts starts it by its path.
       "entry": ["src/render-child.ts"],
       // @beff/client: the generated Beff validators (generated/, ignored by Git) import it.
-      // onnxruntime-web: scripts/bundle.ts copies its WebAssembly file by its path.
-      "ignoreDependencies": ["@beff/client", "onnxruntime-web"]
+      "ignoreDependencies": ["@beff/client"]
     },
     "packages/web-tests": {
       // The generated Beff validators (generated/, ignored by Git) import it.
