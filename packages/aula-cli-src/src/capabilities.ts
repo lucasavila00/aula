@@ -68,10 +68,6 @@ export type RenderCapability = Capability<"render", RenderLike>;
 /** The narrator: aula-voice on WebAssembly (src/aula-voice.ts). */
 export type NarratorCapability = Capability<"narrator", Narrator>;
 
-/** aula-voice's weight file (src/aula-voice.ts): from the model cache. The first call downloads
- * the raw model, checks it and makes the file. `aula web` serves it to the page. */
-export type WeightsCapability = Capability<"weights", () => Promise<Uint8Array>>;
-
 /** Output lines: `out` and `write` to stdout, `err` to stderr. */
 interface LogLike {
   out(line: string): void;
