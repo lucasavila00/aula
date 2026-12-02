@@ -26,11 +26,22 @@ declare const WebAssembly: {
   compileStreaming(source: Response): Promise<CoreModule>;
 };
 
-/** The core wasm files of the component, by the name that jco gives them. */
+/** The core wasm files of the component, by the name that jco gives them: the engine with
+ * eSpeak NG plugged in (scripts/engine-build.ts). Each URL is written out, so that a bundler
+ * finds the file. */
 const CORE: Readonly<Record<string, URL>> = {
   "aula.core.wasm": new URL("./generated/aula.core.wasm", import.meta.url),
   "aula.core2.wasm": new URL("./generated/aula.core2.wasm", import.meta.url),
   "aula.core3.wasm": new URL("./generated/aula.core3.wasm", import.meta.url),
+  "aula.core4.wasm": new URL("./generated/aula.core4.wasm", import.meta.url),
+  "aula.core5.wasm": new URL("./generated/aula.core5.wasm", import.meta.url),
+  "aula.core6.wasm": new URL("./generated/aula.core6.wasm", import.meta.url),
+  "aula.core7.wasm": new URL("./generated/aula.core7.wasm", import.meta.url),
+  "aula.core8.wasm": new URL("./generated/aula.core8.wasm", import.meta.url),
+  "aula.conditional-suspending-3-i32-to-void.wasm": new URL(
+    "./generated/aula.conditional-suspending-3-i32-to-void.wasm",
+    import.meta.url,
+  ),
 };
 
 /** The engine before `loadEngine()`: each use fails with the fix. */

@@ -217,7 +217,7 @@ function entries(folder: string): string[] {
     .map((file) => path.join(folder, file));
 }
 
-// One Node process for each entry file: seconds in all.
+// It starts one Node process per entry file: more than the default 5 seconds on a CI runner.
 test("an import of a core package does no async work: no top-level await", { timeout: 60_000 }, () => {
   // A module worker adds its `message` listener when its imports are done. A top-level await
   // under them (the engine's WebAssembly, #384) holds the worker, and the worker loses the

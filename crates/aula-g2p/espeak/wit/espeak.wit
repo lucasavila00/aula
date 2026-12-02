@@ -1,0 +1,14 @@
+// eSpeak NG 1.52.0 (British English voice `gmw/en`), as a WebAssembly component built by
+// ../build.sh. aula-g2p imports it for misaki's eSpeak fallback; aula-wasm is composed with it.
+package aula:espeak;
+
+interface espeak {
+  /// espeak_TextToPhonemes over `text` (UTF-8), until the text ends, as phonemizer-fork calls
+  /// it: the phonemes of each clause, joined by a space. `phoneme-mode` is espeak's
+  /// `phonememode` (for example IPA with a tie: 0x02 | 0x80 | 0x361 << 8).
+  text-to-phonemes: func(text: string, phoneme-mode: s32) -> string;
+}
+
+world espeak-ng {
+  export espeak;
+}
