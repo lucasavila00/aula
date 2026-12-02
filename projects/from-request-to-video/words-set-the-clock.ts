@@ -187,14 +187,22 @@ export default defineChapter({
       show`teal spans mark the words of each say above the line; a playhead runs along the line from the first tick of the first say to the first tick of the second say, and an amber move block grows from the first tick, a quarter of that way``100%`(
         (s) => {
           const first = moves[0];
-          s.play(...spans.map((sp) => m.FadeIn(sp)));
-          s.play(m.FadeIn(head));
           const run = SECOND - (SAYS[0]?.[0] ?? 0);
-          // The playhead runs the whole say; the block grows in the first quarter of it.
-          const anims: m.Animation[] = [head.animate({ rateFunc: m.linear, runTime: 4 }).shift([run, 0])];
+          // One play, so the playhead does not wait on the first tick: the spans and the playhead fade in
+          // quickly, then the playhead runs the whole say, and the block grows in the first quarter of it.
+          const FADE = 0.3;
+          const anims: m.Animation[] = [
+            ...spans.map((sp) => m.FadeIn(sp, { runTime: FADE })),
+            m.Succession(
+              m.FadeIn(head, { runTime: FADE }),
+              head.animate({ rateFunc: m.linear, runTime: 4 }).shift([run, 0]),
+            ),
+          ];
           if (first !== undefined) {
             s.add(first.hanger);
-            anims.push(m.GrowFromEdge(first.block, m.LEFT, { rateFunc: m.linear, runTime: 1 }));
+            anims.push(
+              m.Succession(m.Wait(FADE), m.GrowFromEdge(first.block, m.LEFT, { rateFunc: m.linear, runTime: 1 })),
+            );
           }
           s.play(...anims);
         },
@@ -204,9 +212,10 @@ export default defineChapter({
         (s) => {
           const second = moves[1];
           if (second === undefined) return;
-          s.play(m.Create(second.hanger));
+          // One play, so the playhead does not stop on the tick: the hanger drops while the playhead runs on.
           s.play(
             head.animate({ rateFunc: m.linear, runTime: 4 }).shift([SEG_X1 - SECOND, 0]),
+            m.Create(second.hanger, { rateFunc: m.linear, runTime: 0.25 }),
             m.GrowFromEdge(second.block, m.LEFT, { rateFunc: m.linear, runTime: 1 }),
           );
         },

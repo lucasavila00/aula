@@ -99,14 +99,24 @@ export default defineChapter({
         label("diagnostic", INK, 18),
       )
       .moveTo([-1.2, -0.9]);
-    const report = arrow([engineDoor.left(), y(-0.25)], [host.right(), y(-0.25)], RED);
-    const reportName = label("panic", RED, 18).nextTo(report, m.DOWN, { buff: 0.1 });
+    // The panic report is a call out: it takes the path of the callback, over the door, down to the host.
+    const report = m.VGroup(
+      m
+        .Polyline([
+          [engineDoor.left() - 0.08, engineDoor.top()],
+          [engineDoor.left() - 0.08, 1.4],
+          [host.getCenter()[0], 1.4],
+        ])
+        .setStroke(RED, { width: 4 }),
+      arrow([host.getCenter()[0], 1.4], [host.getCenter()[0], host.top()], RED),
+    );
+    const reportName = label("panic", RED, 18).moveTo([-3.6, 1.65]);
 
-    /** A result travels back from the engine's door to the host, and stays there. */
+    /** A result travels back just under the return arrow, from the engine's door to the host, and stays beside the host box. */
     const back = (s: m.Scene, x: m.Mobject): void => {
-      x.moveTo([engineDoor.left() - 0.2 - x.width / 2, y(-0.7)]);
+      x.moveTo([engineDoor.left() - 0.1 - x.width / 2, y(-0.55)]);
       s.play(m.FadeIn(x));
-      s.play(x.animate.moveTo([host.getCenter()[0], y(-0.7)]));
+      s.play(x.animate.moveTo([host.right() + 0.1 + x.width / 2, y(-0.55)]));
     };
     /** A call: a white dot goes from the host into the engine's door. */
     const call = (s: m.Scene): void => {
@@ -180,14 +190,10 @@ export default defineChapter({
         back(s, diag);
       }),
       say`A Rust panic is an engine bug. A hook reports it to the host first, and then the instance stops.`,
-      show`the engine box turns red and a red arrow carries a report to the host box, then the engine box goes dark``25%`(
+      show`the engine box turns red and a red call arrow carries a report out through the door, up and over to the host box, on the path of the callback, then the engine box goes dark``25%`(
         (s) => {
-          s.play(
-            m.FadeOut(returnOut),
-            m.FadeOut(diag),
-            engine.animate.setStroke(RED, { width: 3 }).setFill(RED, { opacity: 0.3 }),
-          );
-          s.play(m.GrowArrow(report), m.FadeIn(reportName));
+          s.play(m.FadeOut(diag), engine.animate.setStroke(RED, { width: 3 }).setFill(RED, { opacity: 0.3 }));
+          s.play(m.Create(report), m.FadeIn(reportName));
           s.wait();
           s.play(engine.animate.setStroke(GREY, { width: 3, opacity: 0.4 }).setFill("#000000", { opacity: 0.6 }));
         },
