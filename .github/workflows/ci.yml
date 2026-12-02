@@ -109,9 +109,14 @@ jobs:
             # No tests and no TypeScript sources (only declarations).
             ! tar -tzf "$RUNNER_TEMP/$package.tgz" | grep -P '\.test\.|(?<!\.d)\.ts$'
           done
+          # The engine component has eSpeak NG (GPL-3.0-or-later), so the packages that ship it
+          # have its license file and the license field "MIT AND GPL-3.0-or-later".
+          license() { tar -xOzf "$RUNNER_TEMP/$1.tgz" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).license'; }
           for package in aula aula-cli; do
             tar -tzf "$RUNNER_TEMP/$package.tgz" | grep -q '^package/dist/licenses/espeak-ng-COPYING.txt$'
+            [ "$(license "$package")" = "MIT AND GPL-3.0-or-later" ]
           done
+          [ "$(license aula-method)" = "MIT" ]
           clean=$(mktemp -d)
           cd "$clean"
           npm init --yes > /dev/null

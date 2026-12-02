@@ -2,7 +2,7 @@
 
 aula speaks the script with one narrator: [aula-voice](https://github.com/lucasavila00/aula-voice), on WebAssembly, on every machine. The narration is the clock of the chapters.
 
-aula-voice is Kokoro v1.0's British English female voice `bf_emma`, distilled into a small model (approximately 8.4 million parameters, 24 kHz). It keeps the acoustic model of tiny-voca and has a Vocos-style sound head (ConvNeXt blocks and an inverse STFT). It gives a duration for each token, and it has no noise input, so the same text gives the same audio. It reads the tokens of `aula tokens`: misaki's British G2P (in the engine) and Kokoro's token table. The model, its training data and their licenses are in the release [v0.1.1](https://github.com/lucasavila00/aula-voice/releases/tag/v0.1.1) and its model card (`MODEL_CARD.md`).
+aula-voice is Kokoro v1.0's British English female voice `bf_emma`, distilled into a small model (approximately 8.4 million parameters, 24 kHz). It has a transformer body (a text encoder, a duration predictor and frame transformers) and a Vocos-style sound head (ConvNeXt blocks and an inverse STFT). It gives a duration for each token, and it has no noise input, so the same text gives the same audio. It reads the tokens of `aula tokens`: misaki's British G2P (in the engine) and Kokoro's token table. The model, its sources, its training data and their licenses are in the release [v0.1.1](https://github.com/lucasavila00/aula-voice/releases/tag/v0.1.1) and its [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.1.1/MODEL_CARD.md).
 
 ## Narrators and backends
 
