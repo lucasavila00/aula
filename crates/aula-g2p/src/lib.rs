@@ -3,10 +3,8 @@
 //! part-of-speech tagger of spaCy's `en_core_web_sm` 3.8.0.
 //!
 //! eSpeak NG is not in this crate. misaki reads the words that its dictionaries do not have with
-//! eSpeak NG; here [`G2p::phonemize`] gives those words back, the caller reads them with eSpeak
-//! NG (see [`espeak`]) and calls again with their phonemes.
-
-use std::collections::HashMap;
+//! eSpeak NG; here the caller gives eSpeak NG ([`Espeak`]: in aula, the eSpeak NG component that
+//! aula-wasm is composed with), and [`espeak`] does the rest of misaki's fallback.
 
 pub mod en;
 pub mod espeak;
@@ -16,28 +14,13 @@ pub mod tagger;
 pub mod tokenizer;
 
 pub use en::Error;
+pub use espeak::Espeak;
 
-/// The answer of [`G2p::phonemize`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Phonemes {
-    /// The phonemes of the text.
-    Done(String),
-    /// The texts that need eSpeak NG first, each once, in the order misaki asks for them.
-    Missing(Vec<String>),
-}
+struct Fallback<'a>(&'a mut dyn Espeak);
 
-struct Known<'a> {
-    known: &'a HashMap<String, String>,
-    missing: Vec<String>,
-}
-
-impl en::Fallback for Known<'_> {
+impl en::Fallback for Fallback<'_> {
     fn phonemes(&mut self, text: &str) -> Option<String> {
-        let found = self.known.get(text).cloned();
-        if found.is_none() && !self.missing.iter().any(|m| m == text) {
-            self.missing.push(text.to_string());
-        }
-        found
+        espeak::fallback(text, self.0)
     }
 }
 
@@ -55,12 +38,9 @@ impl G2p {
         Ok(G2p { inner: en::G2p::new(lexicon, tokenizer, tagger) })
     }
 
-    /// The phonemes of `text`. `fallback` has misaki's eSpeak phonemes of the texts that the
-    /// dictionaries cannot read ([`espeak::fallback`]). When one is missing, the answer is the
-    /// list of missing texts: read them and call again with them added.
-    pub fn phonemize(&self, text: &str, fallback: &HashMap<String, String>) -> Result<Phonemes, Error> {
-        let mut known = Known { known: fallback, missing: Vec::new() };
-        let ps = self.inner.call(text, &mut known)?;
-        Ok(if known.missing.is_empty() { Phonemes::Done(ps) } else { Phonemes::Missing(known.missing) })
+    /// The phonemes of `text`, as misaki gives them. The words that the dictionaries cannot read
+    /// go to `espeak`.
+    pub fn phonemize(&self, text: &str, espeak: &mut dyn Espeak) -> Result<String, Error> {
+        self.inner.call(text, &mut Fallback(espeak))
     }
 }
