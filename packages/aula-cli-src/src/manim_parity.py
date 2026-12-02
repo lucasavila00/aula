@@ -12,7 +12,9 @@ import traceback
 import numpy as np
 from manim import (
     BLACK,
+    BLUE,
     DOWN,
+    LEFT,
     ORIGIN,
     RIGHT,
     UP,
@@ -22,6 +24,7 @@ from manim import (
     AnnularSector,
     Annulus,
     ApplyMatrix,
+    ApplyMethod,
     Arc,
     ArcBetweenPoints,
     ArcBrace,
@@ -42,9 +45,12 @@ from manim import (
     Circle,
     ClockwiseTransform,
     Code,
+    ComplexValueTracker,
     ConvexHull,
     CounterclockwiseTransform,
     Create,
+    CurvesAsSubmobjects,
+    FadeTransformPieces,
     Cross,
     CubicBezier,
     CurvedArrow,
@@ -52,6 +58,7 @@ from manim import (
     Cutout,
     DashedLine,
     DashedVMobject,
+    ChangingDecimal,
     DecimalNumber,
     DiGraph,
     Difference,
@@ -71,11 +78,16 @@ from manim import (
     Intersection,
     Line,
     MathTex,
+    Mobject1D,
+    Mobject2D,
     MoveToTarget,
     NumberLine,
     NumberPlane,
     ParametricFunction,
+    PGroup,
+    PMobject,
     Point,
+    PointCloudDot,
     Polygon,
     Polygram,
     Rectangle,
@@ -106,9 +118,13 @@ from manim import (
     Underline,
     Union,
     UnitInterval,
+    UpdateFromFunc,
     Scene,
     Vector,
+    VectorField,
     VectorizedPoint,
+    VGroup,
+    VMobject,
     config,
 )
 from manim.utils.rate_functions import (
@@ -119,11 +135,24 @@ from manim.utils.rate_functions import (
     ease_in_cubic,
     ease_in_elastic,
     ease_in_expo,
+    ease_in_out_back,
     ease_in_out_bounce,
+    ease_in_out_circ,
+    ease_in_out_elastic,
+    ease_in_out_expo,
+    ease_in_out_quart,
+    ease_in_out_quint,
     ease_in_out_sine,
     ease_in_quad,
+    ease_in_quart,
+    ease_in_quint,
     ease_in_sine,
+    ease_out_back,
     ease_out_bounce,
+    ease_out_circ,
+    ease_out_elastic,
+    ease_out_quart,
+    ease_out_quint,
     ease_out_sine,
     exponential_decay,
     linear,
@@ -136,11 +165,54 @@ from manim.utils.rate_functions import (
     smoothererstep,
     smootherstep,
     smoothstep,
+    squish_rate_func,
     there_and_back,
     there_and_back_with_pause,
     wiggle,
 )
-from manim.utils.space_ops import angle_of_vector, midpoint, normalize, rotate_vector, shoelace
+from manim.animation.updaters.mobject_update_utils import turn_animation_into_updater
+from manim.utils.bezier import (
+    bezier_remap,
+    get_smooth_cubic_bezier_handle_points,
+    integer_interpolate,
+    inverse_interpolate,
+    is_closed,
+    match_interpolate,
+    mid,
+    point_lies_on_bezier,
+    proportions_along_bezier_curve_for_point,
+    split_bezier,
+    subdivide_bezier,
+)
+from manim.utils.color import (
+    color_to_int_rgb,
+    color_to_int_rgba,
+    color_to_rgb,
+    color_to_rgba,
+    hex_to_rgb,
+    rgb_to_color,
+    rgb_to_hex,
+)
+from manim.utils.paths import clockwise_path, counterclockwise_path
+from manim.utils.simple_functions import binary_search, sigmoid
+from manim.utils.space_ops import (
+    R3_to_complex,
+    angle_of_vector,
+    center_of_mass,
+    compass_directions,
+    complex_func_to_R3_func,
+    complex_to_R3,
+    find_intersection,
+    get_winding_number,
+    line_intersection,
+    midpoint,
+    normalize,
+    perpendicular_bisector,
+    rotate_vector,
+    shoelace,
+    shoelace_direction,
+    thick_diagonal,
+)
 
 config.pixel_width = 854
 config.pixel_height = 480
@@ -362,6 +434,211 @@ boxes = {
 }
 
 ts = [0, 0.25, 0.5, 0.75, 1]
+
+
+def xy(value):
+    """x and y of Manim points, one list. z is the documented two-number point."""
+    arr = np.asarray(value, dtype=float)
+    if arr.ndim == 0:
+        return float(arr)
+    if arr.shape[-1] == 3:
+        arr = arr[..., :2]
+    return [float(item) for item in arr.reshape(-1)]
+
+
+def P(*coords):
+    return np.array([coords[0], coords[1], 0.0])
+
+
+def xy_center(mob):
+    c = mob.get_center()
+    return [float(c[0]), float(c[1])]
+
+
+def played(anim, read, n=15):
+    anim.begin()
+    out = []
+    for k in range(n):
+        anim.interpolate((k + 1) / n)
+        out.extend(read())
+    return out
+
+
+def motion_numbers():
+    """The animations compared after the helpers. A centre is two numbers."""
+    square = Square()
+    moved = Square()
+    number = DecimalNumber(0)
+    src = VGroup(Square(), Square().shift(RIGHT * 2))
+    dst = VGroup(Circle().shift(RIGHT * 3), Circle().shift(RIGHT * 5))
+    dot = Square()
+    turn_animation_into_updater(ApplyMethod(dot.shift, RIGHT, rate_func=linear, run_time=1))
+    updater = []
+    for _ in range(16):
+        dot.update(1 / 15)
+        updater.extend(xy_center(dot) + [float(len(dot.updaters))])
+    held = Square()
+    turn_animation_into_updater(ApplyMethod(held.shift, RIGHT, rate_func=linear, run_time=1), delay=0.2)
+    delayed = []
+    for _ in range(4):
+        held.update(0.1)
+        delayed.extend(xy_center(held))
+    curve = VMobject()
+    curve.set_points(
+        [[0, 0, 0], [1, 1, 0], [2, 1, 0], [3, 0, 0], [3, 0, 0], [4, -1, 0], [5, -1, 0], [6, 0, 0]]
+    )
+    parts = CurvesAsSubmobjects(curve)
+    tracker = ComplexValueTracker(1 + 2j)
+    tracker.increment_value(1j)
+    incremented = [float(tracker.get_value().real), float(tracker.get_value().imag)]
+    tracker.set_value(3)
+    return {
+        "applyMethod": played(ApplyMethod(square.shift, RIGHT, rate_func=linear), lambda: xy_center(square)),
+        "updateFromFunc": played(UpdateFromFunc(moved, lambda m: m.move_to(RIGHT)), lambda: xy_center(moved)),
+        "changingDecimal": played(
+            ChangingDecimal(number, lambda a: 10 * a, rate_func=linear),
+            lambda: [float(number.get_value())],
+        ),
+        "fadePieces": played(FadeTransformPieces(src, dst), lambda: xy_center(src[0]) + xy_center(src[1])),
+        "updater": updater,
+        "updaterDelay": delayed,
+        "curves": [float(v) for part in parts for row in part.points[:, :2] for v in row],
+        "vgroup": xy_center(Square().shift(LEFT)) + xy_center(Circle().shift(RIGHT)),
+        "complex": incremented + [float(tracker.get_value().real), float(tracker.get_value().imag)],
+    }
+
+
+def cloud_numbers():
+    """Point centres and the VectorField calls. A point is two numbers."""
+    cloud = PointCloudDot(center=[1, 0.5, 0], radius=0.4, density=5, color=BLUE)
+    group = PGroup(
+        Mobject1D(density=4).add_line([0, 0, 0], [1, 0, 0]),
+        Mobject1D(density=4).add_line([0, 0, 0], [0, 1, 0]),
+    )
+    field = VectorField(lambda p: np.array([1.0, 0.0, 0.0]))
+    dot = Dot(ORIGIN)
+    field.nudge(dot, 0.5, 1)
+    block = Square(side_length=1)
+    field.nudge(block, 0.25, 2, True)
+    vary = VectorField(lambda p: np.array([p[1], 0.0, 0.0]))
+    moved = Dot(np.array([0.0, 1.0, 0.0]))
+    vary.nudge(moved, 0.4, 2)
+    colored = VectorField(lambda p: np.array([p[0], 0.0, 0.0]))
+    single = VectorField(lambda p: RIGHT, color=BLUE)
+    empty = Mobject2D()
+    return {
+        "pmobject": xy(PMobject(color=WHITE).add_points([[0, 0, 0], [1, 0, 0], [0, 1, 0]]).points),
+        "line": xy(Mobject1D(density=4).add_line([-1, 0, 0], [1, 0, 0]).points),
+        "mobject2d": [float(len(empty.points)), float(empty.density)],
+        "cloud": xy(cloud.points),
+        "cloudWidth": float(cloud.stroke_width),
+        "pgroup": xy(group.submobjects[0].points) + xy(group.submobjects[1].points),
+        "shiftFunc": xy(VectorField.shift_func(lambda p: np.array([p[0], 0.0, 0.0]), RIGHT)(np.array([2.0, 3.0, 0.0]))),
+        "scaleFunc": xy(VectorField.scale_func(lambda p: np.array([p[0], p[1], 0.0]), 2)(np.array([1.0, 1.0, 0.0]))),
+        "colorOrigin": [float(v) for v in colored.pos_to_color(ORIGIN).to_rgb()],
+        "colorRight": [float(v) for v in colored.pos_to_color(RIGHT).to_rgb()],
+        "singleColor": [float(v) for v in single.color.to_rgb()],
+        "nudgeCenter": xy(dot.get_center()),
+        "nudgePoints": xy(block.points),
+        "nudgeVary": xy(moved.get_center()),
+    }
+
+
+def more_helpers():
+    cubic = np.array([[0, 0, 0], [1, 2, 0], [3, 1, 0], [4, 0, 0]], dtype=float)
+    cubic_b = np.array([[4, 0, 0], [5, 2, 0], [6, -1, 0], [7, 0, 0]], dtype=float)
+    opened = np.array([[0, 0, 0], [1, 1, 0], [2, 0, 0], [3, 1, 0]], dtype=float)
+    closed = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 0]], dtype=float)
+    on = np.array([2.0, 1.125, 0.0])
+    start = np.array([P(0, 0), P(1, 0)])
+    end = np.array([P(0, 2), P(2, 1)])
+
+    def path_at(path):
+        return xy([path(start, end, alpha) for alpha in (0, 0.5, 1)])
+
+    def smooth_of(anchors):
+        first, second = get_smooth_cubic_bezier_handle_points(anchors)
+        return xy(first) + xy(second)
+
+    def squish(fn, a=0.4, b=0.6):
+        made = squish_rate_func(fn, a, b)
+        return [float(made(t)) for t in ts]
+
+    hit = binary_search(lambda x: x * x, 0.25, 0, 1)
+    miss = binary_search(lambda x: x * x, 4, 0, 1)
+    square = [P(1, 1), P(-1, 1), P(-1, -1), P(1, -1)]
+    shifted = [P(3, 3), P(2, 3), P(2, 2), P(3, 2)]
+    return {
+        "squishLinear": squish(linear),
+        "squishSmooth": squish(smooth),
+        "squishWindow": squish(linear, 0.2, 0.8),
+        "squishEqual": [float(squish_rate_func(linear, 0.5, 0.5)(t)) for t in (0.2, 0.5, 0.9)],
+        "mul": [6.0, 8.0],
+        "sigmoid": [float(sigmoid(x)) for x in (-2, -1, 0, 1, 2)],
+        "binaryHit": float(hit),
+        "binaryMiss": 0 if miss is None else 1,
+        "splitHalf": xy(split_bezier(cubic, 0.5)),
+        "splitThird": xy(split_bezier(cubic, 0.3)),
+        "subdivide2": xy(subdivide_bezier(cubic, 2)),
+        "subdivide4": xy(subdivide_bezier(cubic, 4)),
+        "remap3": xy(bezier_remap(np.array([cubic, cubic_b]), 3)),
+        "integerInterpolate": xy(
+            [integer_interpolate(0, 10, alpha) for alpha in (0, 0.25, 0.5, 1)] + [integer_interpolate(3, 7, 0.5)]
+        ),
+        "midNumbers": float(mid(2, 8)),
+        "midPoints": xy(mid(P(0, 0), P(2, 4))),
+        "inverseNumbers": float(inverse_interpolate(0, 10, 4)),
+        "inversePoints": xy(inverse_interpolate(P(0, 0), P(2, 4), P(1, 2))),
+        "matchInterpolate": float(match_interpolate(0, 100, 0, 50, 10)),
+        "smoothOpen": smooth_of(opened),
+        "smoothClosed": smooth_of(closed),
+        "closedYes": 1 if is_closed(closed) else 0,
+        "closedNo": 1 if is_closed(opened) else 0,
+        "proportionsOn": [float(v) for v in np.ravel(proportions_along_bezier_curve_for_point(on, cubic))],
+        "proportionsOff": [float(len(np.ravel(proportions_along_bezier_curve_for_point(P(2, 5), cubic))))],
+        "liesOn": 1 if point_lies_on_bezier(on, cubic) else 0,
+        "liesOff": 1 if point_lies_on_bezier(P(2, 5), cubic) else 0,
+        "clockwise": path_at(clockwise_path()),
+        "counterclockwise": path_at(counterclockwise_path()),
+        "thick3": [float(v) for v in np.ravel(thick_diagonal(3))],
+        "thick4": [float(v) for v in np.ravel(thick_diagonal(4, 1))],
+        "compass4": xy(compass_directions()),
+        "compass3": xy(compass_directions(3, UP)),
+        "complexToR3": xy(complex_to_R3(1 + 2j)),
+        "R3ToComplex": [float(R3_to_complex([1, 2, 0]).real), float(R3_to_complex([1, 2, 0]).imag)],
+        "complexFunc": xy(complex_func_to_R3_func(lambda z: z * z)(P(1, 1))),
+        "centerOfMass": xy(center_of_mass(np.array([P(0, 0), P(2, 0), P(2, 2)]))),
+        "findIntersection": xy(
+            find_intersection(
+                [P(0, 0), P(1, 1)],
+                [P(1, 0), P(1, 1)],
+                [P(0, 1), P(0, 2)],
+                [P(0, -1), P(1, 0)],
+            )
+        ),
+        "lineIntersection": xy(line_intersection([P(0, 0), P(2, 2)], [P(0, 2), P(2, 0)])),
+        "windingSquare": float(get_winding_number(square)),
+        "windingShifted": float(get_winding_number(shifted)),
+        "directionCcw": 1
+        if shoelace_direction(np.array([[1, 1], [-1, 1], [-1, -1], [1, -1]], dtype=float)) == "CCW"
+        else 0,
+        "directionCw": 1
+        if shoelace_direction(np.array([[1, 1], [1, -1], [-1, -1], [-1, 1]], dtype=float)) == "CW"
+        else 0,
+        "bisectorAxis": xy(perpendicular_bisector([P(-1, 0), P(1, 0)])),
+        "bisectorDiagonal": xy(perpendicular_bisector([P(0, 0), P(1, 1)])),
+        "rgbBlue": [float(v) for v in color_to_rgb(BLUE)],
+        "rgbaBlue": [float(v) for v in color_to_rgba(BLUE, 0.25)],
+        "intRgbBlue": [float(v) for v in color_to_int_rgb(BLUE)],
+        "intRgbaBlue": [float(v) for v in color_to_int_rgba(BLUE, 0.25)],
+        "rgbHex": [float(v) for v in color_to_rgb("#FF8800")],
+        "intRgbHex": [float(v) for v in color_to_int_rgb("#FF8800")],
+        "rgbToColor": [float(v) for v in hex_to_rgb(rgb_to_color([0.2, 0.4, 0.6]).to_hex())],
+        "rgbToHex": [float(v) for v in hex_to_rgb(rgb_to_hex([0.2, 0.4, 0.6]))],
+        "hexToRgb": [float(v) for v in hex_to_rgb("#58C4DD")],
+        **cloud_numbers(),
+        **motion_numbers(),
+    }
 rate_fns = {
     "linear": linear,
     "smooth": smooth,
@@ -390,6 +667,19 @@ rate_fns = {
     "easeInBounce": ease_in_bounce,
     "easeOutBounce": ease_out_bounce,
     "easeInOutBounce": ease_in_out_bounce,
+    "easeInQuart": ease_in_quart,
+    "easeOutQuart": ease_out_quart,
+    "easeInOutQuart": ease_in_out_quart,
+    "easeInQuint": ease_in_quint,
+    "easeOutQuint": ease_out_quint,
+    "easeInOutQuint": ease_in_out_quint,
+    "easeInOutExpo": ease_in_out_expo,
+    "easeOutCirc": ease_out_circ,
+    "easeInOutCirc": ease_in_out_circ,
+    "easeOutBack": ease_out_back,
+    "easeInOutBack": ease_in_out_back,
+    "easeOutElastic": ease_out_elastic,
+    "easeInOutElastic": ease_in_out_elastic,
 }
 
 report = {
@@ -403,6 +693,7 @@ report = {
         "normalize": [float(x) for x in normalize([3, 4, 0])[:2]],
         "midpoint": [float(x) for x in midpoint([-1, 0, 0], [1, 2, 0])[:2]],
         "shoelace": float(shoelace(np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]]))),
+        **more_helpers(),
     },
 }
 
