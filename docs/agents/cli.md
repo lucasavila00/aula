@@ -48,7 +48,7 @@ Style rules belong to the kit. A kit reports them from a paragraph check or with
 
 ## preview
 
-`preview` runs `check` on its chapters and prints the findings. When there is no error, it draws the chapters on the predicted clock, with the narration waits. It does not narrate. An open move is drawn as a hold. Then it prints the narration-wait warnings: one for each move that the narration waits for 1 second or more, and the slow-play warnings: one for each play that runs 3 times the run time of its animations, or more. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
+`preview` runs `check` on its chapters and prints the findings. When there is no error, it draws the chapters on the predicted clock, with the narration waits. It does not narrate. An open move is drawn as a hold. Then it prints the narration-wait warnings: one for each move that the narration waits for 1 second or more, and the slow-move warnings: one for each move that runs 3 times its Manim length, or more. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
 
 The pictures are PNG files of the frames of the Lottie file, at the frames that the engine gives. aula needs no video tool.
 

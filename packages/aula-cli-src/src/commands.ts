@@ -93,7 +93,7 @@ async function parallel<T>(items: readonly T[], limit: number, task: (item: T) =
 /** What a chapter draw reports: `ok` is false when errors stopped it. */
 interface Drawn {
   ok: boolean;
-  /** The problems that stopped it, or the timing warnings: the narration waits and the slow plays. */
+  /** The problems that stopped it, or the timing warnings: the narration waits and the slow moves. */
   findings: Diagnostic[];
   /** The number of Lottie frames of the chapter. */
   frames: number;
@@ -182,7 +182,7 @@ export async function timeline(
  * narrator's clock into `<folder>/<chapter>/` (or `<chapter>-L<line>/`, the frames of that
  * paragraph): one still for each move with `moves.md`, motion stills every 0.5 seconds, and
  * contact sheets. The pictures are the Lottie frames that the engine gives. It prints the
- * timing warnings (the narration waits and the slow plays), and the paths it wrote. */
+ * timing warnings (the narration waits and the slow moves), and the paths it wrote. */
 export async function preview(
   capabilities: Capabilities<Draw>,
   root: string,

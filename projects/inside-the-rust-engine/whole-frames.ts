@@ -79,16 +79,22 @@ export default defineChapter({
     const MID = 8;
     const END = 13;
     const NEXT_WORD = 18;
-    const bar = (y: number, from: number, to: number): m.Mobject =>
-      m
-        .Rectangle({ width: x(to) - x(from), height: 0.3 })
+    /** A bar sits inside the outline of its play, `INSET` from each side, so that two plays never read as one bar. */
+    const INSET = 0.1;
+    /** An amber bar in the outline from `from` to `to`, `fill` of its width full. */
+    const bar = (y: number, from: number, to: number, fill = 1): m.Mobject => {
+      const width = (x(to) - x(from) - 2 * INSET) * fill;
+      return m
+        .Rectangle({ width, height: 0.3 })
         .setStroke(VALUE, { width: 0 })
         .setFill(VALUE, { opacity: 0.85 })
-        .moveTo([(x(from) + x(to)) / 2, y]);
+        .moveTo([x(from) + INSET + width / 2, y]);
+    };
     /** The short animation keeps its length in proportion: two frames of the five of its share. */
-    const shortBar = bar(0.2, START, START + 2);
+    const shortBar = bar(0.2, START, MID, 2 / 5);
     const longBar = bar(0.75, START, MID);
-    const secondBar = bar(0.75, MID, END);
+    /** The bar of the second play, in the middle row of its own outline: not a continuation of the long bar. */
+    const secondBar = bar(0.475, MID, END);
     /** The share of one play: an amber outline over its frames, around both bars. */
     const share = (from: number, to: number): m.Mobject =>
       m
@@ -97,7 +103,8 @@ export default defineChapter({
         .moveTo([(x(from) + x(to)) / 2, 0.475]);
     const shares = [share(START, MID), share(MID, END)];
     const startTick = m.Line([x(START), Y], [x(START), 1.05]).setStroke(VALUE, { width: 2.5 });
-    const finish = m.Line([x(MID), Y], [x(MID), 1.05]).setStroke(VALUE, { width: 4 });
+    /** The finish tick: thicker than the divider of the outlines, and below the ruler, so that it stands out from it. */
+    const finish = m.Line([x(MID), Y - 0.3], [x(MID), 1.05]).setStroke(VALUE, { width: 7 });
     /** The end of the move: its share of the say ends here, and the picture holds. */
     const endWord = m.Line([x(END), Y], [x(END), 1.05]).setStroke(VALUE, { width: 2.5 });
     const nextWord = wordTick(x(NEXT_WORD), Y + 0.35, 0.5);

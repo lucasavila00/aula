@@ -28,7 +28,7 @@ const SAYS = [
 const AUDIO_END = 5.0;
 /** A small gap between two play bars, so that each part reads as one bar. */
 const BAR_GAP = 0.06;
-/** Each move takes a quarter of its say: the first has two plays, two equal parts. */
+/** Each move takes a quarter of its say: the first has two plays of the same run time, two equal parts. */
 const QUARTER_END = SAYS[0].x0 + (SAYS[1].x0 - SAYS[0].x0) / 4;
 const PART_END = (SAYS[0].x0 + QUARTER_END - BAR_GAP) / 2;
 /** The second move ends a quarter of the way to the end of the audio. */
@@ -169,12 +169,12 @@ export default defineChapter({
         );
       }),
 
-      paragraph`a move takes a share of its say, usually a quarter: its plays share that time in equal parts, the picture holds until the next say, and the engine records the chapter as one Lottie file.`(
+      paragraph`a move takes a share of its say, usually a quarter: its plays share that time in proportion to their run times, the picture holds until the next say, and the engine records the chapter as one Lottie file.`(
         {
           sources: [ENGINE, CLOCK, "docs/agents/development.md"],
         },
       ),
-      say`A move takes a share of its say, usually a quarter. Each call to play in it is one part, and the parts share that time equally. Then the picture holds until the next say.`,
+      say`A move takes a share of its say, usually a quarter. Each call to play in it is one part, and the parts share that time in proportion to their run times. Then the picture holds until the next say.`,
       show`from the first dropped plug, an amber bar grows along the time line in two equal parts, one for each play, a quarter of the way to the next say; then a thin grey hold line runs on to the tick of the next say``25%`(
         (s) => {
           s.play(m.GrowFromEdge(parts[0], m.LEFT, { rateFunc: m.linear }));

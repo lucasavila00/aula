@@ -523,7 +523,7 @@ interface engine {
     remove: func(m: borrow<mobject>) -> result<_, diagnostic>;
     /// Moves the objects to the back of the stage, in their order (Manim `bring_to_back`).
     bring-to-back: func(mobs: list<borrow<mobject>>) -> result<_, diagnostic>;
-    /// A hold: one part of a move (no seconds), or `seconds` outside a move (none: 1).
+    /// A hold of `seconds` (none: 1): in a move, one part of `seconds` Manim seconds.
     wait: func(place: location, seconds: option<f64>) -> result<_, diagnostic>;
     fade-all: func(place: location, keep: list<borrow<mobject>>) -> result<_, diagnostic>;
     canvas: func() -> result<mobject, diagnostic>;
