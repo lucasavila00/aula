@@ -1,6 +1,6 @@
 [package]
 name = "aula-tts"
-description = "The narrator's inference engine: tokens -> audio and durations for tiny-voca and the aula-voice student. One thread, the same bytes on every run and every target (no I/O)."
+description = "The narrator's inference engine: tokens -> audio and durations for the aula-voice model. One thread, the same bytes on every run and every target (no I/O)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

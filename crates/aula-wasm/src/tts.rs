@@ -20,16 +20,7 @@ fn fail(e: aula_tts::Error) -> Diagnostic {
 
 /// Calls `f` with the engine's options for `o`.
 fn with_options<T>(o: &SpeakOptions, f: impl FnOnce(&Options) -> T) -> T {
-    f(&Options {
-        stress: o.stress.as_deref(),
-        voice: o.voice,
-        speed: o.speed,
-        pitch_shift: o.pitch_shift,
-        pitch_range: o.pitch_range,
-        seed: o.seed,
-        durations: o.durations.as_deref(),
-        noise: o.noise.as_deref(),
-    })
+    f(&Options { voice: o.voice, speed: o.speed, durations: o.durations.as_deref() })
 }
 
 impl Guest for Component {
@@ -42,9 +33,6 @@ impl GuestTtsModel for TtsModelRes {
             let engine = Engine::new(&weights).map_err(fail)?;
             Ok(TtsModel::new(TtsModelRes(RefCell::new(engine))))
         })
-    }
-    fn kind(&self) -> String {
-        self.0.borrow().kind().name().to_string()
     }
     fn hop(&self) -> u32 {
         self.0.borrow().hop() as u32
