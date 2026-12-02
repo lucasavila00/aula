@@ -49,23 +49,23 @@ When you save a file, the page builds the projects again, without a reload, and 
 
 ## The narrator
 
-The page has one narrator: [tiny-voca](https://huggingface.co/n4ze3m/tiny-voca) with its American English male voice `M2`. Each build runs it in its own place:
+The page has one narrator: [aula-voice](https://github.com/lucasavila00/aula-voice), Kokoro's British English female voice `bf_emma`, distilled into a small model (refer to [Narration](./narration.md)). Each build runs it in its own place:
 
 | Build | Where it runs |
 | --- | --- |
 | `aula web` | The [narration API](#the-narration-api) of the server: the CLI's narrator. The browser downloads no model. |
-| The Pages build | WebAssembly, in a worker of the page. The first use downloads the weight file (20 MB) and the phonemizer tables (2.5 MB) from the site. aula's engine runs it. |
+| The Pages build | WebAssembly, in a worker of the page. The first use downloads the weight file (34 MB) from the site. aula's engine runs it, and misaki in the engine gives the phonemes. |
 
 - The narrator starts to load when the page opens: in the Pages build, its worker starts, and its download runs while the page loads and builds the project, not after the click on a video.
 - The status line under the player shows the step of the build. While the page narrates, it also shows the step of the narrator, or the cue that it speaks:
 
   | Narrator step | Status line |
   | --- | --- |
-  | The download, with the bytes from the response body and the total | Narrating chapter 1 of 9: downloading the narrator, 12 of 29 MB |
-  | Each part of the start | Narrating chapter 1 of 9: starting the narrator, 1 of 2: the engine and the model |
+  | The download, with the bytes from the response body and the total | Narrating chapter 1 of 9: downloading the narrator, 12 of 34 MB |
+  | Each part of the start | Narrating chapter 1 of 9: starting the narrator, 1 of 1: the engine and the model |
   | The speech of a cue | Narrating chapter 1 of 9: cue 3 of 14 |
 
-  tiny-voca starts the engine and the model, then the phonemizer. In `aula web`, the status line shows "starting the narrator on this computer" until the first answer of the server. A step that does not change for 30 seconds gets "(longer than usual)". A speech that takes 30 seconds shows "the speech takes longer than usual".
+  aula-voice starts the engine and the model. In `aula web`, the status line shows "starting the narrator on this computer" until the first answer of the server. A step that does not change for 30 seconds gets "(longer than usual)". A speech that takes 30 seconds shows "the speech takes longer than usual".
 - The speech of a cue is kept by narrator (`Narrator.id`): the page does not narrate a cue again that the narrator spoke before.
 
 The page makes its narrator in `packages/aula-app/src/narrator/made.ts`. The `Narrator` interface, the narrator worker and the speech kept by narrator stay, so more voices can come back later.
@@ -93,7 +93,7 @@ To open a folder, the browser must have the File System Access API. Use Chrome o
 
 ## The narration API
 
-`aula web` answers `POST /speak`: it speaks one text with the CLI's narrator (tiny-voca with the voice `M2`), one text at a time, under the heavy lock. It also answers `POST /time`: the clock of one text from that narrator (`time`), with no audio and no lock. Only the page that `aula web` serves uses them. The page times each cue with `POST /time` until the cue is narrated.
+`aula web` answers `POST /speak`: it speaks one text with the CLI's narrator (aula-voice with the voice `bf_emma`), one text at a time, under the heavy lock. It also answers `POST /time`: the clock of one text from that narrator (`time`), with no audio and no lock. Only the page that `aula web` serves uses them. The page times each cue with `POST /time` until the cue is narrated.
 
 The request body:
 

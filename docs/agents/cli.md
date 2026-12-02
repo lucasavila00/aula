@@ -26,7 +26,7 @@ Each command reads the project's modules. A result goes to the path that the com
 | [`timeline <folder> [<chapter> ...]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note. |
 | [`tokens`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator. |
 
-`check`, `preview` and `timeline` do not narrate. `export` narrates in its run. `check` needs no clock. `preview` and `timeline` use the clock of the narrator, with no audio. The narrator is tiny-voca on WebAssembly. aula keeps no narration on disk. `aula web` narrates on demand, and the browser keeps its narrations. Refer to [Narration](./narration.md#word-timings).
+`check`, `preview` and `timeline` do not narrate. `export` narrates in its run. `check` needs no clock. `preview` and `timeline` use the clock of the narrator, with no audio. The narrator is aula-voice on WebAssembly. aula keeps no narration on disk. `aula web` narrates on demand, and the browser keeps its narrations. Refer to [Narration](./narration.md#word-timings).
 
 ## check
 
@@ -80,7 +80,7 @@ pnpm aula export first-video out/first-video.mp4
 ```
 
 1. It runs `check` on the whole project and prints the findings. An error or an open move stops it, so an unfinished video is never exported.
-2. It narrates the script with tiny-voca and the `M2` voice, as `aula web` does. The narration is the clock of the video: each move starts on its spoken word, as in `aula web`. It prints one line for each cue. It keeps no narration on disk.
+2. It narrates the script with aula-voice (the voice `bf_emma`), as `aula web` does. The narration is the clock of the video: each move starts on its spoken word, as in `aula web`. It prints one line for each cue. It keeps no narration on disk.
 3. It draws each chapter on the narration, in parallel, and encodes it with `ffmpeg`. The engine records the Lottie file at 15 fps. The renderer draws it at 30 fps: the Lottie player gives the frames between two keyframes.
 4. It puts the narration waits into the audio as silence, and joins the chapters with the audio. It prints the length of the narration, and stops when the video and the narration differ by more than one frame.
 
@@ -135,7 +135,7 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
 ## Files
 
 - Work files (the Lottie files, and for `export` the narration audio and the chapter videos) go to a new folder in the system's temporary folder. The command deletes it when it ends.
-- The model files of the narrator go to `~/.cache/aula/models/`: tiny-voca's model and phonemizer (approximately 29 MB). The first command that narrates or times the video (`preview`, `timeline`, `export`, `aula web`) downloads them. When the narrator cannot load, the command stops with the error. It has no other clock.
+- The model of the narrator goes to `~/.cache/aula/models/aula-voice/`: aula-voice's raw model (approximately 34 MB) and the weight file that aula makes from it. The first command that narrates or times the video (`preview`, `timeline`, `export`, `aula web`) downloads it. When the narrator cannot load, the command stops with the error. It has no other clock.
 - Results go to the paths that the commands take: `preview` writes to `<out>`, `export` writes `<file.mp4>`, and `bundle` writes `<file.zip>`.
 
 ## Locks

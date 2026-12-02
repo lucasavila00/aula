@@ -65,7 +65,7 @@ export interface RenderLike {
 }
 export type RenderCapability = Capability<"render", RenderLike>;
 
-/** The narrator: tiny-voca on WebAssembly (src/tiny-voca.ts). */
+/** The narrator: aula-voice on WebAssembly (src/aula-voice.ts). */
 export type NarratorCapability = Capability<"narrator", Narrator>;
 
 /** Output lines: `out` and `write` to stdout, `err` to stderr. */

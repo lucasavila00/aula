@@ -5,11 +5,11 @@
 // A narrator is a model and a voice. A backend is how that narrator runs, and each environment
 // picks one. Only the backend's model call changes: the phonemizer, the batching, the pauses and
 // the word times are this package's, so every backend of one narrator gives the same word times.
-// aula has one narrator now: tiny-voca (M2), on aula's engine, aula-tts, on WebAssembly, in the
-// CLI and in the browser. Its `time` asks the engine for the token lengths only.
+// aula has one narrator now: aula-voice (bf_emma), on aula's engine, aula-tts, on WebAssembly, in
+// the CLI and in the browser. Its `time` asks the engine for the token lengths only.
 
 import type { WordTime } from "./align.ts";
-import { speakTinyVoca, timeTinyVoca, tinyVocaId, type TinyVocaParts } from "./tiny-voca.ts";
+import { type AulaVoiceParts, aulaVoiceId, speakAulaVoice, timeAulaVoice } from "./aula-voice.ts";
 import type { Speech } from "./tokens.ts";
 
 /** The clock of one text with no audio: the length of its speech, in samples at `sampleRate`,
@@ -36,7 +36,7 @@ export interface Narrator {
 }
 
 /** The id of the narrator of the `aula web` server, as the page sees it: the CLI's narrator of
- * that computer (tiny-voca). */
+ * that computer (aula-voice). */
 export const SERVER_NARRATOR_ID = "aula-web/server";
 
 /** `load` on its first call, one time; a failed load is tried again on the next call. */
@@ -57,14 +57,14 @@ export function once<T>(load: () => Promise<T>): () => Promise<T> {
   };
 }
 
-/** tiny-voca on `backend`: its pipeline around the model of `load`, which loads on the first
+/** aula-voice on `backend`: its pipeline around the model of `load`, which loads on the first
  * text. `time` asks the model for the token lengths only. */
-export function tinyVocaNarrator(backend: string, load: () => Promise<TinyVocaParts>): Narrator {
+export function aulaVoiceNarrator(backend: string, load: () => Promise<AulaVoiceParts>): Narrator {
   const model = once(load);
   return {
-    id: tinyVocaId(backend),
-    speak: async (text, speed) => speakTinyVoca(await model(), text, speed),
-    time: async (text, speed) => timeTinyVoca(await model(), text, speed),
+    id: aulaVoiceId(backend),
+    speak: async (text, speed) => speakAulaVoice(await model(), text, speed),
+    time: async (text, speed) => timeAulaVoice(await model(), text, speed),
     onStatus: () => undefined,
   };
 }

@@ -42,7 +42,7 @@ test("no long task on the main thread while a video plays, its cues arrive and i
       }));
       return { words, samples: new Float32Array(Math.round(24_000 * 0.3 * Math.max(1, words.length))) };
     };
-    // The narrator workers (Vite's assets/worker-<hash>.js and assets/tiny-voca-worker-<hash>.js)
+    // The narrator workers (Vite's assets/worker-<hash>.js and assets/aula-voice-worker-<hash>.js)
     // are a fake. The page gives it a port to the build: the requests come on that port, and the
     // fake answers on it.
     class FakeNarrator extends EventTarget {
@@ -63,7 +63,7 @@ test("no long task on the main thread while a video plays, its cues arrive and i
     Object.defineProperty(window, "Worker", {
       value: new Proxy(Worker, {
         construct: (real, args: [URL | string, WorkerOptions?]) =>
-          /\/assets\/(?:tiny-voca-)?worker-[^/]*\.js$/.test(String(args[0]))
+          /\/assets\/(?:aula-voice-)?worker-[^/]*\.js$/.test(String(args[0]))
             ? new FakeNarrator()
             : Reflect.construct(real, args),
       }),

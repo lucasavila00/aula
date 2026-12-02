@@ -5,9 +5,9 @@ const pages = 8766;
 
 // The web app in Chromium, in both of its builds:
 // - "node": packages/aula-web-node, served by `aula web examples` (the example projects), which
-//   also narrates (POST /speak: tiny-voca on WebAssembly in CI).
+//   also narrates (POST /speak: aula-voice on WebAssembly in CI).
 // - "pages": packages/aula-web-pages, the GitHub Pages build, served as static files. Its tests put a fake narrator
-//   in place of the narrator worker (tiny-voca), so CI downloads no model.
+//   in place of the narrator worker (aula-voice), so CI downloads no model.
 export default defineConfig({
   testDir: "tests",
   // One build from scratch: the narration takes a while.

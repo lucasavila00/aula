@@ -69,7 +69,7 @@ test("the sound has no step when it starts, stops, grows and jumps to another ch
     Object.defineProperty(window, "Worker", {
       value: new Proxy(Worker, {
         construct: (real, args: [URL | string, WorkerOptions?]) =>
-          /\/assets\/(?:tiny-voca-)?worker-[^/]*\.js$/.test(String(args[0]))
+          /\/assets\/(?:aula-voice-)?worker-[^/]*\.js$/.test(String(args[0]))
             ? new FakeNarrator()
             : Reflect.construct(real, args),
       }),

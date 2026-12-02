@@ -127,7 +127,6 @@
           "packages/aula-cli-src/src/locks.ts",
           "packages/aula-cli-src/src/render-child.ts",
           "packages/aula-cli-src/src/web/server.ts",
-          "packages/dizione/index.ts",
           "packages/aula-web-pages/src/main.ts",
           "packages/aula/src/user-code.ts"
         ]
@@ -137,7 +136,6 @@
   "ignorePatterns": [
     "**/generated/**",
     "packages/aula-cli-src/web/app/**",
-    "packages/dizione/src/**",
     "crates/**"
   ],
   "overrides": [
@@ -229,6 +227,7 @@
         "packages/aula-cli-src/src/render-child.ts",
         "packages/aula-cli-src/src/export.test.ts",
         "packages/aula-cli-src/src/reproducibility.test.ts",
+        "packages/tts-tests/test/release.test.ts",
         "packages/aula-cli-src/src/manim-parity.test.ts",
         "packages/aula/scripts/engine-build.ts",
         "packages/dev-scripts/*.ts",
@@ -237,7 +236,7 @@
         "packages/aula-web-node/src/**/*.ts",
         "packages/aula-web-pages/src/**/*.ts",
         "packages/aula-web-pages/bundle-videos.ts",
-        "packages/aula-app/src/narrator/tiny-voca-worker.ts",
+        "packages/aula-app/src/narrator/aula-voice-worker.ts",
         "packages/aula-app/src/build/build-worker.ts"
       ],
       "rules": {
