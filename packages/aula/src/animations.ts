@@ -739,34 +739,19 @@ class FadeTransformPiecesAnimation extends FadeTransformAnimation {
 }
 
 /** `FadeTransform` part by part: each submobject of `mobject` goes to the submobject of
- * `targetMobject` at the same place in the list (Manim `FadeTransformPieces`). */
+ * `targetMobject` at the same place in the list (Manim `FadeTransformPieces`). It is one
+ * transform, as in Manim: the rate and the lag ratio apply to all the parts together. */
 export function FadeTransformPieces(
   mobject: Mobject,
   targetMobject: Mobject,
   opts: FadeTransformOptions = {},
 ): FadeTransformAnimation {
-  const sources = mobject.submobjects;
-  const targets = targetMobject.submobjects;
-  if (sources.length === 0 || targets.length === 0) return FadeTransform(mobject, targetMobject, opts);
-  const { runTime, rateFunc: rate, lagRatio, stretch = true, dimToMatch = 1, ...each } = opts;
-  const n = Math.max(sources.length, targets.length);
-  const pieces = Array.from({ length: n }, (_, i) => {
-    const s = sources[Math.min(i, sources.length - 1)];
-    const t = targets[Math.min(i, targets.length - 1)];
-    const source = i < sources.length ? s : s?.copy();
-    return source === undefined || t === undefined ? [] : [FadeTransform(source, t, { ...each, stretch, dimToMatch })];
-  }).flat();
-  const handle = engine.animationGroup(animations("FadeTransformPieces", pieces));
+  const { stretch = true, dimToMatch = 1, ...rest } = opts;
   const a = engineAnimation(
     FadeTransformPiecesAnimation,
-    handle,
+    engine.fadeTransformPieces(raw(mobject), raw(targetMobject), stretch, dimToMatch),
     mobject,
-    {
-      ...(runTime === undefined ? {} : { runTime }),
-      ...(rate === undefined ? {} : { rateFunc: rate }),
-      ...(lagRatio === undefined ? {} : { lagRatio }),
-    },
-    { rate: linear },
+    rest,
   );
   a.targetMobject = targetMobject;
   a.stretch = stretch;

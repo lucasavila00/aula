@@ -323,6 +323,14 @@ fn add_more_children(m: &Mob, n: usize) {
     m.node_mut().children = children;
 }
 
+/// Gives `a` and `b` the same number of children, and no more (Manim's
+/// `align_submobjects`).
+pub(crate) fn align_children(a: &Mob, b: &Mob) {
+    let (n1, n2) = (a.children().len(), b.children().len());
+    add_more_children(a, n2.saturating_sub(n1));
+    add_more_children(b, n1.saturating_sub(n2));
+}
+
 /// Gives `a` and `b` the same tree shape and point counts (Manim's `align_data`).
 pub(crate) fn align_data(a: &Mob, b: &Mob) {
     for (m1, m2) in [(a, b), (b, a)] {
