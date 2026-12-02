@@ -1,6 +1,19 @@
 import { describe, expect, test } from "vitest";
 
-import { pauseAfter, SAMPLE_RATE, speak, splitPhonemes, styleFor, tokenEdges, trimSpan, type Voice } from "./kokoro.ts";
+import {
+  pauseAfter,
+  SAMPLE_RATE,
+  speak,
+  splitPhonemes,
+  styleFor,
+  tokenBatches,
+  tokenEdges,
+  trimSpan,
+  type Voice,
+} from "./kokoro.ts";
+
+// The phonemizer's newline is not in the vocabulary: the batches have one space there.
+const phonemize = async (text: string): Promise<string> => text.replace("|", "\n");
 
 describe("kokoro", () => {
   test("phonemes split at sentences first, into balanced batches", () => {
@@ -32,6 +45,14 @@ describe("kokoro", () => {
         0,
       ]
     `);
+  });
+
+  test("token batches are the batches of speak, with their ids", async () => {
+    const vocab = new Map(["a", "b", " ", ".", ","].map((symbol, id) => [symbol, id + 1]));
+    expect(await tokenBatches(vocab, phonemize, "ab,|ba.")).toEqual([
+      { phonemes: "ab, ba.", ids: [1, 2, 5, 3, 2, 1, 4] },
+    ]);
+    expect(await tokenBatches(vocab, phonemize, "")).toEqual([]);
   });
 
   test("n phonemes use style row n - 1", () => {

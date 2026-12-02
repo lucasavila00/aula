@@ -12,8 +12,14 @@ import readline from "node:readline";
 import { fileURLToPath } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
-import type { Infer, Narrator } from "@beff/aula-narration";
-import { type Backend, createKokoro as kokoro, type Fetch, type MlxProtocol } from "@beff/aula-narration/node";
+import type { Infer, Narrator, TokenBatch } from "@beff/aula-narration";
+import {
+  type Backend,
+  createKokoro as kokoro,
+  type Fetch,
+  kokoroTokens,
+  type MlxProtocol,
+} from "@beff/aula-narration/node";
 
 import type { FsCapability, LogCapability, SpawnCapability } from "./capabilities.ts";
 import { PACKAGE } from "./package.ts";
@@ -82,6 +88,23 @@ export function createKokoro(
     models,
     backend,
     mlx: (protocol, folder) => mlxInfer(capabilities, protocol, folder),
+    tokenizer: (json) => Parsers.KokoroTokenizer.parse(json),
+    downloading: (file) => {
+      capabilities.log.err(`Downloading ${file} of Kokoro v1.0`);
+    },
+  });
+}
+
+/** Kokoro's text path with no model, for `aula tokens`: the token ids of each model run of a
+ * text. Only `tokenizer.json` of the model is read (downloaded into `models/` on first use). */
+export function createKokoroTokens(
+  capabilities: Capabilities<FsCapability | LogCapability>,
+  fetch: Fetch,
+  models: string,
+): Promise<(text: string) => Promise<TokenBatch[]>> {
+  return kokoroTokens(capabilities, {
+    fetch,
+    models,
     tokenizer: (json) => Parsers.KokoroTokenizer.parse(json),
     downloading: (file) => {
       capabilities.log.err(`Downloading ${file} of Kokoro v1.0`);
