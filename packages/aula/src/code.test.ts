@@ -26,7 +26,16 @@ test("the parts are the background, the line numbers and the lines of characters
       ]
     `);
   expect(code.background.getFillColor()).toMatchInlineSnapshot(`"#282C34"`);
-  expect(code.getCenter().map((v) => Math.abs(v) < 1e-9)).toEqual([true, true]);
+});
+
+test("the block sits where Manim's does: left of the origin by its line numbers", () => {
+  // Manim CE 0.22.1: centre [-0.6219, 0], width 2.4997, height 0.9385 (a different font).
+  const code = m.Code({ codeString: "print(1)", language: "python" });
+  const [x, y] = code.getCenter();
+  expect(Math.abs(x - -0.6219)).toBeLessThan(1e-3);
+  expect(Math.abs(y)).toBeLessThan(1e-3);
+  expect(code.width).toBeCloseTo(2.4997, 1);
+  expect(code.height).toBeCloseTo(0.9385, 2);
 });
 
 test("a line is a part that moves and fades alone", () => {
@@ -63,7 +72,7 @@ test("a language with no grammar is an error at the Code call", () => {
     rows: () => {
       call = new Error("the line before the Code call");
       const listing = m.Code({ codeString: "PRINT 1", language: "klingon" });
-      return [paragraph(), say`A listing.`, show`the listing`((s) => s.add(listing))];
+      return [paragraph(), say`A listing.`, show`the listing``25%`((s) => s.add(listing))];
     },
   });
   const theme = { background: "#000000", heading: m.WHITE, accent: m.YELLOW, docked: m.WHITE };

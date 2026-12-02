@@ -2,8 +2,8 @@ import { Capabilities } from "@beff/diy";
 import type { Diagnostic } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
-import type { BuildState, BuiltChapter } from "./types.ts";
-import type { AudioCapability, BuildCapability, BuildWatcher } from "./capabilities.ts";
+import type { BuildCapability, BuildState, BuildWatcher, BuiltChapter } from "@beff/aula-project";
+import type { AudioCapability } from "./capabilities.ts";
 import { createPlayer, type View } from "./player.ts";
 
 /** The built part of a chapter: its narrated seconds, whether it is complete, and its revision. */
@@ -61,17 +61,38 @@ function setup() {
       ready,
       status: "",
       errors: [],
+      warnings: [],
       chapters: lengths.map((_, index) => chapterOf(index, parts[index] ?? null)),
     };
   };
   const seeks: number[] = [];
+  /** Each start: its audio time and offset. */
   const started: [number, number][] = [];
+  /** The seconds of the rise of each start. */
+  const rises: number[] = [];
+  /** Each stop: the index of its start. */
   const stopped: number[] = [];
+  /** Each stop: the audio time of its fall and the seconds of the fall. */
+  const falls: [number, number][] = [];
   const shown: (number | null)[] = [];
   const loads: number[] = [];
   const errors: string[] = [];
   let time = 0;
-  const audio = { time: () => time, advance: (seconds: number) => (time += seconds) };
+  /** The clock's state: the browser can stop it. */
+  let clock: "running" | "suspended" = "running";
+  const listeners: (() => void)[] = [];
+  /** The starts of the clock that the player asked for. */
+  const resumes: number[] = [];
+  const audio = {
+    time: () => time,
+    advance: (seconds: number) => (clock === "running" ? (time += seconds) : time),
+    /** The browser stops or starts the clock. */
+    set: (state: "running" | "suspended") => {
+      clock = state;
+      for (const listener of listeners) listener();
+    },
+    resumes,
+  };
   const capabilities = Capabilities.create<AudioCapability | BuildCapability>({
     build: {
       list: () => Promise.resolve({ _tag: "Right", right: [] }),
@@ -84,14 +105,26 @@ function setup() {
       },
     },
     audio: {
-      unlock: () => undefined,
+      resume: () => {
+        resumes.push(time);
+        return Promise.resolve();
+      },
+      changed: (listener) => {
+        listeners.push(listener);
+      },
       now: () => time,
-      running: () => true,
+      running: () => clock === "running",
       sound: (samples, rate) => ({
         duration: samples.length / rate,
-        start: (when, offset) => {
+        start: (when, offset, fade) => {
           const voice = started.push([when, offset]) - 1;
-          return { stop: () => stopped.push(voice) };
+          rises.push(fade);
+          return {
+            stop: (at, out) => {
+              stopped.push(voice);
+              falls.push([at, out]);
+            },
+          };
         },
       }),
       volume: () => undefined,
@@ -115,6 +148,7 @@ function setup() {
     recover: () => {
       errors.length = 0;
     },
+    warn: () => undefined,
     build: () => undefined,
   };
   const player = createPlayer(capabilities, view);
@@ -124,7 +158,7 @@ function setup() {
   };
   /** The audio time and the offset of the last sound started. */
   const last = (): [number, number] => started.at(-1) ?? [NaN, NaN];
-  return { player, publish, timeline, seeks, started, stopped, last, shown, audio, loads, errors };
+  return { player, publish, timeline, seeks, started, rises, stopped, falls, last, shown, audio, loads, errors };
 }
 
 describe("the player", () => {
@@ -133,19 +167,46 @@ describe("the player", () => {
     player.choose("a");
     expect(player.tick()?.playback).toBe("waiting");
     publish(timeline([4, 4], [done(4), null]));
-    expect(started).toEqual([[0.03, 0]]);
-    audio.advance(1.03);
+    expect(started).toEqual([[0.1, 0]]);
+    audio.advance(1.1);
     expect(player.tick()).toMatchObject({ now: 1, playback: "playing" });
     // Past the built part: the clock waits at the next chapter's start.
     audio.advance(3.5);
     expect(player.tick()).toMatchObject({ now: 4, playback: "waiting" });
     publish(timeline([4, 4], [done(4), done(4)], false));
     expect(last()[1]).toBe(0);
-    audio.advance(1.03);
+    audio.advance(1.1);
     expect(player.tick()?.playback).toBe("playing");
     expect(player.tick()?.now).toBeCloseTo(5);
     audio.advance(3.5);
     expect(player.tick()).toMatchObject({ now: 8, playback: "ended" });
+  });
+
+  test("after the browser stops the clock, a click starts it, and the player plays when it runs", () => {
+    const { player, publish, timeline, started, audio } = setup();
+    player.choose("a");
+    publish(timeline([20], [done(20)], false));
+    expect(started).toHaveLength(1);
+    audio.advance(2.1);
+    player.toggle();
+    expect(player.tick()).toMatchObject({ playback: "paused" });
+    expect(player.tick()?.now).toBeCloseTo(2);
+    // The page goes to the background: the browser stops the clock.
+    audio.set("suspended");
+    player.toggle();
+    // No sound on a clock that does not run: the player starts it and waits for it.
+    expect(audio.resumes).toHaveLength(1);
+    expect(started).toHaveLength(1);
+    expect(player.tick()?.playback).toBe("waiting");
+    // A click while it waits for the clock does not pause.
+    player.toggle();
+    expect(player.tick()?.playback).toBe("waiting");
+    audio.set("running");
+    expect(started).toHaveLength(2);
+    expect(started[1]?.[1]).toBeCloseTo(2);
+    audio.advance(1.1);
+    expect(player.tick()?.playback).toBe("playing");
+    expect(player.tick()?.now).toBeCloseTo(3);
   });
 
   test("starts when 3 s are ready, waits at the narrated end, and continues when 3 s are ready again", () => {
@@ -155,7 +216,7 @@ describe("the player", () => {
     expect(player.tick()?.playback).toBe("waiting");
     expect(started).toEqual([]);
     publish(timeline([10], [part(3.5)]));
-    expect(started).toEqual([[0.03, 0]]);
+    expect(started).toEqual([[0.1, 0]]);
     audio.advance(4);
     // The narrated end of the chapter: playback waits there.
     expect(player.tick()).toMatchObject({ now: 3.5, playback: "waiting" });
@@ -172,13 +233,13 @@ describe("the player", () => {
     const { player, publish, timeline, started, stopped, audio, loads } = setup();
     player.choose("a");
     publish(timeline([10, 4], [part(4)]));
-    expect(started).toEqual([[0.03, 0]]);
-    audio.advance(1.03);
+    expect(started).toEqual([[0.1, 0]]);
+    audio.advance(1.1);
     // The narration is longer than the estimate: chapter 1 moves; the sound that plays stays.
     publish(timeline([12, 4], [part(6)]));
     expect(loads).toEqual([0, 0]);
     expect(started).toHaveLength(2);
-    expect(started[1]?.[0]).toBeCloseTo(4.03);
+    expect(started[1]?.[0]).toBeCloseTo(4.1);
     expect(started[1]?.[1]).toBe(4);
     expect(stopped).toEqual([]);
     audio.advance(4);
@@ -190,7 +251,7 @@ describe("the player", () => {
     const { player, publish, timeline, started, stopped, loads } = setup();
     player.choose("a");
     publish(timeline([4, 4, 10], [done(4), null, part(1)]));
-    expect(started).toEqual([[0.03, 0]]);
+    expect(started).toEqual([[0.1, 0]]);
     publish(timeline([4, 4, 10], [done(4), null, part(2)]));
     expect(loads).toEqual([0, 2, 2]);
     expect(started).toHaveLength(1);
@@ -223,7 +284,7 @@ describe("the player", () => {
     publish(timeline([10], [part(1)]));
     expect(started).toEqual([]);
     publish({ ...timeline([10], [part(1)], false), errors: [failure("the narrator failed")] });
-    expect(started).toEqual([[0.03, 0]]);
+    expect(started).toEqual([[0.1, 0]]);
   });
 
   test("a seek into a chapter that is not narrated waits for 3 s after the seek point", () => {
@@ -262,7 +323,7 @@ describe("the player", () => {
     expect(player.tick()).toMatchObject({ now: 4.5, playback: "waiting" });
     expect(shown.at(-1)).toBeNull();
     publish(timeline([2, 2, 2], [null, null, done(2)]));
-    expect(started).toEqual([[0.03, 0.5]]);
+    expect(started).toEqual([[0.1, 0.5]]);
     player.tick();
     expect(shown.at(-1)).toBe(2);
   });
@@ -272,7 +333,7 @@ describe("the player", () => {
     player.choose("a");
     publish(timeline([2, 2], [done(2), done(2)]));
     expect(loads).toEqual([0, 1]);
-    audio.advance(2.53);
+    audio.advance(2.6);
     expect(player.tick()?.now).toBeCloseTo(2.5);
     // Chapter 1's module changed: the build replaces it with its new revision.
     publish(timeline([2, 2], [done(2), done(2, 1)]));
@@ -300,5 +361,49 @@ describe("the player", () => {
     expect(errors).toEqual(["the import failed"]);
     publish(timeline([2], [done(2)]));
     expect(errors).toEqual([]);
+  });
+});
+
+describe("the sound has no clicks", () => {
+  test("each voice rises from 0 at its start, and a pause makes it fall to 0 from the clock's time", () => {
+    const { player, publish, timeline, rises, falls, audio } = setup();
+    player.choose("a");
+    publish(timeline([4, 4], [done(4), done(4)], false));
+    // The second chapter starts at its own time: each voice rises.
+    expect(rises).toEqual([0.01, 0.01]);
+    audio.advance(1.1);
+    player.toggle();
+    expect(player.tick()?.playback).toBe("paused");
+    expect(falls).toEqual([
+      [1.1, 0.01],
+      [1.1, 0.01],
+    ]);
+  });
+
+  test("a new revision of the chapter that plays cross-fades with it, at the position", () => {
+    const { player, publish, timeline, started, rises, stopped, falls, audio } = setup();
+    player.choose("a");
+    publish(timeline([4], [done(4)], false));
+    audio.advance(2.1);
+    // New words in the chapter: the old voice falls while the new one rises, at the same time.
+    publish(timeline([4], [done(4, 1)], false));
+    expect(stopped).toEqual([0]);
+    expect(falls[0]?.[0]).toBeCloseTo(2.2);
+    expect(falls[0]?.[1]).toBe(0.05);
+    expect(started[1]?.[0]).toBeCloseTo(2.2);
+    expect(started[1]?.[1]).toBeCloseTo(2);
+    expect(rises[1]).toBe(0.05);
+  });
+
+  test("a longer part that comes just before the old end follows the old sound, with no restart", () => {
+    const { player, publish, timeline, started, stopped, audio } = setup();
+    player.choose("a");
+    publish(timeline([10], [part(4)]));
+    // The old sound ends at audio time 4.1: the new part comes 0.05 s before.
+    audio.advance(4.05);
+    publish(timeline([10], [part(6)]));
+    expect(stopped).toEqual([]);
+    expect(started[1]?.[0]).toBeCloseTo(4.1);
+    expect(started[1]?.[1]).toBe(4);
   });
 });

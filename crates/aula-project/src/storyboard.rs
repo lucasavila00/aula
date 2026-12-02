@@ -1,15 +1,12 @@
 //! The storyboard of a project: the notes its chapters write (the chapter metaphor, the
-//! notes of the open moves and of the moves), and the engine's checks on them and on the narration
-//! timings: the structure of the chapter and the timing of its moves. Every finding names
-//! its chapter line. Style rules belong to the kit (paragraph checks); the reviewer decides
+//! notes of the open moves and of the moves), the engine's checks on them (the structure of
+//! the chapter), and the timeline of a chapter on its narration. Every finding names its
+//! chapter line. Style rules belong to the kit (paragraph checks); the reviewer decides
 //! whether a storyboard is *good*.
 
 use aula_engine::chapter::FPS;
 use aula_engine::narration::{frame_at, sample_at};
 use aula_engine::{ChapterText, Diagnostic, Narration, Place};
-
-/// The least seconds between consecutive moves in one cue.
-pub const MIN_MOVE_GAP: f64 = aula_engine::chapter::MIN_GAP;
 
 /// Where a paragraph starts and where each of its moves starts: frames from the
 /// chapter start, on the engine's frame grid.
@@ -62,10 +59,11 @@ pub fn timeline(narration: &Narration, text: &ChapterText) -> Vec<String> {
             for m in p.moves.iter().filter(|m| m.say == k) {
                 let state = if m.done { "show" } else { "open" };
                 out.push(format!(
-                    "{:>5} {:6.1}s   {state} {}",
+                    "{:>5} {:6.1}s   {state} {} ({})",
                     m.place.line,
                     at(p.say_start(k)),
-                    m.note
+                    m.note,
+                    m.timing
                 ));
             }
         }
@@ -73,9 +71,9 @@ pub fn timeline(narration: &Narration, text: &ChapterText) -> Vec<String> {
     out
 }
 
-/// The findings of the engine's rules on the text of a chapter against its `narration` (the
-/// real one or the estimate), each at its chapter line. The moves are on the frame grid.
-pub fn check(text: &ChapterText, narration: &Narration) -> Vec<Diagnostic> {
+/// The findings of the engine's rules on the text of a chapter, each at its chapter line. They
+/// need no narration.
+pub fn check(text: &ChapterText) -> Vec<Diagnostic> {
     let mut problems = Vec::new();
     let mut push = |at: &Option<Place>, message: String, hint: &str| {
         let d = Diagnostic::warning(message).at_opt(at.clone());
@@ -88,28 +86,13 @@ pub fn check(text: &ChapterText, narration: &Narration) -> Vec<Diagnostic> {
             "name the one recurring picture of the chapter",
         );
     }
-    let frames = move_frames(narration, text);
-    for (k, p) in text.paragraphs.iter().enumerate() {
-        let at = &p.place;
+    for p in &text.paragraphs {
         if p.moves.is_empty() {
             push(
-                at,
+                &p.place,
                 "the paragraph has no move".into(),
                 "add a show`…` with what changes on screen",
             );
-        }
-        let times: Vec<f64> = frames
-            .get(k)
-            .map_or(vec![], |f| f.moves.iter().map(|&frame| frame as f64 / FPS).collect());
-        for (pair, m) in times.windows(2).zip(p.moves.iter().skip(1)) {
-            let gap = pair[1] - pair[0];
-            if gap < MIN_MOVE_GAP {
-                push(
-                    &Some(m.place.clone()),
-                    format!("only {gap:.1}s after the move before (min {MIN_MOVE_GAP}s)"),
-                    "merge into one move or start it on a later say",
-                );
-            }
         }
     }
     problems
@@ -131,7 +114,13 @@ mod tests {
             says: says.iter().map(|t| Say { place: at(), text: t.to_string() }).collect(),
             moves: moves
                 .iter()
-                .map(|(k, note)| Move { place: at(), note: note.to_string(), done: false, say: *k })
+                .map(|(k, note)| Move {
+                    place: at(),
+                    note: note.to_string(),
+                    timing: "25%".into(),
+                    done: false,
+                    say: *k,
+                })
                 .collect(),
         }
     }
@@ -163,23 +152,18 @@ mod tests {
             ),
             paragraph(&["So the height stays."], &[(0, "the top line holds")]),
         ]);
-        assert_eq!(check(&text, &estimate(&text)), Vec::<Diagnostic>::new());
+        assert_eq!(check(&text), Vec::<Diagnostic>::new());
     }
 
     #[test]
-    fn moves_too_close_and_no_move() {
+    fn a_paragraph_with_no_move() {
         let text = chapter(vec![
-            paragraph(
-                &["A square", "joins the row."],
-                &[(0, "a square appears"), (1, "a dashed outline")],
-            ),
+            paragraph(&["A square", "joins the row."], &[(0, "a square appears")]),
             paragraph(&["So."], &[]),
         ]);
-        let problems = check(&text, &estimate(&text));
+        let problems = check(&text);
         let messages: Vec<&str> = problems.iter().map(|p| p.message.as_str()).collect();
-        assert!(messages[0].contains("after the move before"), "{messages:?}");
-        assert_eq!(messages[1], "the paragraph has no move");
-        assert_eq!(messages.len(), 2);
+        assert_eq!(messages, ["the paragraph has no move"]);
     }
 
     #[test]

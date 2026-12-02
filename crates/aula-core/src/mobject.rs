@@ -126,6 +126,10 @@ pub enum Kind {
     Text(TextInfo),
     /// An arrow: its own path is the shaft, its first child the tip.
     Arrow,
+    /// A number line with a tip (an axis): as [`Kind::Arrow`], its own path ends at the base
+    /// of its first child, the tip. It is not an arrow for the audits: its numbers and labels
+    /// sit on it by design.
+    Axis,
 }
 
 /// One node of the scene tree.
@@ -141,8 +145,8 @@ pub struct Node {
     /// The Manim class it stands for ("Rectangle", "VGroup", ...), for audit messages.
     pub(crate) name: &'static str,
     /// Functions run on every frame with the frame time (Manim updaters), each with an
-    /// optional key for [`Mob::remove_updater`]. Not copied by [`Mob::copy`].
-    pub(crate) updaters: Vec<(Option<u32>, Updater)>,
+    /// optional key for [`Mob::remove_updater`] and its [`Clock`]. Not copied by [`Mob::copy`].
+    pub(crate) updaters: Vec<(Option<u32>, Updater, Clock)>,
     /// Updaters paused while an animation plays the node (Manim `suspend_updating`).
     pub(crate) updating_suspended: bool,
     /// Manim's `target` (`generate_target`, `MoveToTarget`). Not copied by [`Mob::copy`].
@@ -156,6 +160,18 @@ pub struct Node {
 /// A per-frame function of a node and the seconds since the last frame (Manim's
 /// `add_updater` with `dt`; ignore the time for a plain updater).
 pub(crate) type Updater = Rc<dyn Fn(&Mob, f64)>;
+
+/// The clock of an updater in a move. A move runs once, on a tape that is compressed to its
+/// length when it ends (`aula-engine`'s `chapter`). Outside a move, the two clocks are one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Clock {
+    /// The clock of the move: the updater runs on the tape, between the frames of the
+    /// animations, with the Manim seconds of each part. An updater with no `dt`.
+    Move,
+    /// The clock of the video: the updater runs when the move ends, on its final frames, with
+    /// real seconds. Its node is closed in the move: the move code does not read or change it.
+    Real,
+}
 
 /// A shared handle to a node. See the module documentation.
 #[derive(Clone)]
@@ -197,6 +213,7 @@ impl Mob {
                 Kind::Shape => "VMobject",
                 Kind::Text(_) => "Text",
                 Kind::Arrow => "Arrow",
+                Kind::Axis => "NumberLine",
             },
             kind,
             updaters: Vec::new(),
@@ -379,7 +396,7 @@ impl Mob {
     /// The last point: an arrow's tip point, else the last point of its own path.
     pub fn end(&self) -> P {
         let n = self.node();
-        if n.kind == Kind::Arrow
+        if matches!(n.kind, Kind::Arrow | Kind::Axis)
             && let Some(p) = n.children.first().and_then(|t| t.node().path.first_point())
         {
             return p;
@@ -797,7 +814,7 @@ impl Mob {
     /// frame.
     pub fn add_updater(&self, f: impl Fn(&Mob, f64) + 'static) -> Mob {
         let f: Updater = Rc::new(f);
-        self.node_mut().updaters.push((None, f.clone()));
+        self.node_mut().updaters.push((None, f.clone(), Clock::Move));
         f(self, 0.0);
         self.clone()
     }
@@ -805,20 +822,21 @@ impl Mob {
     /// Adds a per-frame updater without running it now (Manim CE's `add_updater`
     /// default, `call_updater=False`).
     pub fn push_updater(&self, f: impl Fn(&Mob, f64) + 'static) -> Mob {
-        self.node_mut().updaters.push((None, Rc::new(f)));
+        self.node_mut().updaters.push((None, Rc::new(f), Clock::Move));
         self.clone()
     }
 
-    /// Adds a per-frame updater with `key`, which [`Mob::remove_updater`] removes; with
-    /// `call_now`, runs it once now with dt 0.
+    /// Adds a per-frame updater with `key`, which [`Mob::remove_updater`] removes, on `clock`;
+    /// with `call_now`, runs it once now with dt 0.
     pub fn add_keyed_updater(
         &self,
         key: u32,
         call_now: bool,
+        clock: Clock,
         f: impl Fn(&Mob, f64) + 'static,
     ) -> Mob {
         let f: Updater = Rc::new(f);
-        self.node_mut().updaters.push((Some(key), f.clone()));
+        self.node_mut().updaters.push((Some(key), f.clone(), clock));
         if call_now {
             f(self, 0.0);
         }
@@ -828,7 +846,7 @@ impl Mob {
     /// Removes the node's own updaters with `key` (Manim `remove_updater`: the node only,
     /// not its members).
     pub fn remove_updater(&self, key: u32) -> Mob {
-        self.node_mut().updaters.retain(|(k, _)| *k != Some(key));
+        self.node_mut().updaters.retain(|(k, _, _)| *k != Some(key));
         self.clone()
     }
 
@@ -860,18 +878,34 @@ impl Mob {
     /// [`Mob::update`]; without `recursive`, the node's own updaters only (Manim's
     /// `update(dt, recursive)`).
     pub fn update_of(&self, dt: f64, recursive: bool) {
+        self.update_clock(dt, recursive, None);
+    }
+
+    /// [`Mob::update_of`] with only the updaters on `clock` (all of them with `None`).
+    pub fn update_clock(&self, dt: f64, recursive: bool, clock: Option<Clock>) {
         if self.node().updating_suspended {
             return;
         }
-        let updaters: Vec<Updater> = self.node().updaters.iter().map(|(_, f)| f.clone()).collect();
+        let updaters: Vec<Updater> = self
+            .node()
+            .updaters
+            .iter()
+            .filter(|u| clock.is_none_or(|c| c == u.2))
+            .map(|u| u.1.clone())
+            .collect();
         for f in updaters {
             f(self, dt);
         }
         if recursive {
             for c in self.children() {
-                c.update_of(dt, true);
+                c.update_clock(dt, true, clock);
             }
         }
+    }
+
+    /// True when the node itself has an updater on the real clock ([`Clock::Real`]).
+    pub fn on_real_clock(&self) -> bool {
+        self.node().updaters.iter().any(|u| u.2 == Clock::Real)
     }
 
     /// Pauses the updaters of the family (Manim `suspend_updating`).

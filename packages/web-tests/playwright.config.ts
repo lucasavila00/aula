@@ -6,8 +6,8 @@ const pages = 8766;
 // The web app in Chromium, in both of its builds:
 // - "node": packages/aula-web-node, served by `aula web examples` (the example projects), which
 //   also narrates (POST /speak, Kokoro on the CPU in CI).
-// - "pages": packages/aula-web-pages, the GitHub Pages build, served as static files. CI has no WebGPU, so its tests
-//   put a fake narrator in place of the narrator's worker.
+// - "pages": packages/aula-web-pages, the GitHub Pages build, served as static files. Its tests put a fake narrator
+//   in place of the narrator workers (tiny-voca, and Kokoro on WebGPU), so CI downloads no model.
 export default defineConfig({
   testDir: "tests",
   // One build from scratch: Kokoro narration takes a while.
@@ -25,7 +25,7 @@ export default defineConfig({
     },
     {
       name: "pages",
-      testMatch: "pages.spec.ts",
+      testMatch: ["pages.spec.ts", "workers.spec.ts", "smooth.spec.ts", "sound.spec.ts", "players.spec.ts"],
       use: { ...devices["Desktop Chrome"], baseURL: `http://127.0.0.1:${String(pages)}` },
     },
   ],

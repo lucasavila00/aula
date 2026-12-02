@@ -1,7 +1,8 @@
 name: Publish to npm
 
 # Creating a GitHub release publishes the packages at the versions in main
-# (`pnpm changeset version` sets them before the release).
+# (`pnpm changeset version` sets them before the release). A release whose tag starts with
+# `kokoro-` only hosts a model file: it publishes nothing.
 on:
   release:
     types: [created]
@@ -11,6 +12,9 @@ permissions:
 
 jobs:
   publish:
+    # A release of a model file (such as `kokoro-v1.0-durations`, the duration predictor) is not
+    # a release of the packages.
+    if: ${{ !startsWith(github.event.release.tag_name, 'kokoro-') }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -29,7 +33,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # @beff/aula-cli (packages/aula-cli) is one bundle: the private package aula-cli-src
       # (packages/aula-cli-src/scripts/bundle.ts) bundles its sources, the private packages
-      # (@beff/aula-narration, @beff/aula-bundle) and the web app into it.
+      # (@beff/aula-narration, @beff/aula-bundle, @beff/aula-project) and the web app into it.
       - name: Build and pack
         run: |
           pnpm --filter @beff/aula build

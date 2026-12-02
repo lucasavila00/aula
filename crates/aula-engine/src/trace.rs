@@ -1,6 +1,8 @@
 //! The leaves of each frame of a scene, in frame units. The Lottie file is not this
 //! record: its points are in pixels, y down, and a leaf that does not change is omitted.
 
+use std::collections::HashSet;
+
 use aula_core::Mob;
 
 use crate::FrameSink;
@@ -47,7 +49,7 @@ pub struct Trace {
 }
 
 impl FrameSink for Trace {
-    fn frame(&mut self, mobjects: &[Mob]) {
+    fn frame(&mut self, mobjects: &[Mob], _at: Option<i64>, _held: &HashSet<usize>) {
         let mut leaves = Vec::new();
         for top in mobjects {
             for m in top.family() {

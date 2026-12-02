@@ -1,5 +1,6 @@
 /** The checks of the aula method: each paragraph names its sources (each path a file) and the
- * one mechanism that the viewer must understand, and the texts on screen name things. RULES.md
+ * one mechanism that the viewer must understand, and the texts on screen name things and are
+ * few. RULES.md
  * tags these rules [check]. The core never imports this package: `paragraph` returns a core paragraph row whose
  * check returns each broken rule as a finding with a message that says the fix, which
  * `aula check` prints. */
@@ -10,6 +11,7 @@ import {
   type CheckedChapter,
   type CheckedParagraph,
   type Finding,
+  type Instant,
   type Row,
   type Shown,
 } from "@beff/aula";
@@ -24,25 +26,11 @@ export interface ParagraphNotes {
   mechanism: string;
 }
 
-/** Storyboard words that describe a slide or a symbolic prop, not a picture. */
-const SLIDE_WORDS = [
-  "bullet",
-  "caption",
-  "text appears",
-  "text reads",
-  "list of",
-  "pill",
-  "card with",
-  "title card",
-  "quote",
-  "question mark",
-  "stamp",
-  "knob",
-  "gauge",
-  "lever",
-  "glows",
-  "highlight",
-];
+/** The most labels on screen at one instant, approximately (Pictures 11). */
+const MAX_LABELS = 8;
+/** The opacity over which a text counts as a label on screen: a text that fades in or out
+ * counts while it is more than half opaque. */
+const LABEL_OPACITY = 0.5;
 /** The most words of one text on screen. */
 const MAX_TEXT_WORDS = 3;
 /** Consecutive narration words that make a text on screen an echo. */
@@ -126,6 +114,18 @@ export function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: Pa
     if (echoes(shown.text, spoken))
       add(`text on screen repeats the narration: ${quote(shown.text)}; use other words`, shown.place);
   }
+  // At most about eight labels on screen at each instant: report the most of each move.
+  const labels = new Map<string, { count: number; at: Instant["place"] }>();
+  for (const instant of p.screen.instants) {
+    const count = new Set(instant.texts.filter((t) => t.opacity > LABEL_OPACITY).map((t) => t.id)).size;
+    const key = JSON.stringify(instant.place);
+    if (count > (labels.get(key)?.count ?? MAX_LABELS)) labels.set(key, { count, at: instant.place });
+  }
+  for (const { count, at } of labels.values())
+    add(
+      `${String(count)} labels on screen (about ${String(MAX_LABELS)} at most): show fewer labels at one time, or split the picture`,
+      at,
+    );
   // A dashed shape needs an attribution text near it at one instant at least.
   const unattributed = new Map<number, Shown>();
   const attributed = new Set<number>();
@@ -141,12 +141,6 @@ export function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: Pa
         'dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith\'s view", next to it',
         dashed.place,
       );
-  }
-  for (const move of p.moves) {
-    const note = move.note.toLowerCase();
-    for (const word of SLIDE_WORDS) {
-      if (note.includes(word)) add(`slide pattern (${quote(word)}): show it, don't write it`, move.place);
-    }
   }
   const last = chapter.number === chapter.count && p.index === chapter.paragraphs.length - 1;
   if (last && !(notes.sources.length === 1 && notes.sources[0] === "recap"))

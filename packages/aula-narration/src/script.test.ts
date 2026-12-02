@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Speech } from "./kokoro.ts";
-import { joinChapter, type ScriptCue } from "./script.ts";
+import { joinChapter, type ScriptCue, withWaits } from "./script.ts";
 
 const CUES: ScriptCue[] = [
   { text: "One heading.", kind: "heading", leadIn: 1.4, pause: 1.1, speed: 0.9 },
@@ -66,4 +66,14 @@ test("empty audio is an error", () => {
   expect(() => joinChapter(CUES, [silent])).toThrowErrorMatchingInlineSnapshot(
     `[Error: the narrator returned empty or invalid audio for "One heading."]`,
   );
+});
+
+test("the waits of a drawing are silence before their samples", () => {
+  const samples = Float32Array.from([1, 2, 3, 4, 5]);
+  expect([...withWaits(samples, [])]).toEqual([1, 2, 3, 4, 5]);
+  const waits = [
+    { sample: 5, samples: 1 },
+    { sample: 2, samples: 2 },
+  ];
+  expect([...withWaits(samples, waits)]).toEqual([1, 2, 0, 0, 3, 4, 5, 0]);
 });

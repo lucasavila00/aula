@@ -5,12 +5,13 @@
 ## Code
 
 - A project is a folder with `index.ts` (`defineProject`), its chapter modules and its other files. Each command takes the path of the project folder. No file lists the projects, and `package.json` has no aula configuration. A project imports only its own files and packages, so `aula bundle` zips the folder with its packages. Do not add a second shape.
-- Keep the engine domain-agnostic. Domain components, palettes and checks belong in userspace kits. `kit` is only an example of one: add to it only what the videos and examples need.
+- The JS packages have layers: shells (the CLI and the app) do only I/O, core packages have all the logic, and userspace builds on the core. Imports go down only. [Packages](docs/agents/development.md#packages) has the role, the layer and the allowed imports of each package, and `packages/dev-scripts/boundary.test.ts` checks them. Put new logic in a core package, not in a shell.
+- Keep the engine domain-agnostic. Domain components, palettes and checks belong in userspace kits. The generic presentation of every video (the chapter card, the docked heading, the theme) belongs in `m`, the TypeScript standard library of `@beff/aula` (`m.card`, `m.theme`). The engine gives it only small hooks. Refer to [The layers](docs/agents/development.md#the-layers-engine-m-and-kits). `kit` is only an example of one: add to it only what the videos and examples need.
 - Fix defects in the engine first. When a review finds a defect, ask if the engine could prevent it with a better API, a safer default or an automatic check.
 - Every effect (files, time, child processes, the environment) is a DIY capability that the entry point passes in. Only entry files touch `process`, `Date`, `performance` or `globalThis` (`.oxlintrc.json`).
 - Tests use plain fake capabilities. Mocks are forbidden in TypeScript (`.oxlintrc.json`).
 - Beff validates data that aula did not write (JSON files, OPFS, HTTP from other servers). Data that aula writes in the same run is read as its type.
-- Keep inference imports lazy (`packages/aula-cli-src/src/kokoro.ts`, `narration/kokoro_mlx.py`).
+- Keep inference imports lazy (`packages/aula-narration/src/node.ts`, `packages/aula-cli-src/narration/kokoro_mlx.py`).
 - Get process locks only through `packages/aula-cli-src/src/locks.ts`.
 - Hard-wire good defaults. Do not add settings, flags or version fields unless something must vary.
 
@@ -28,6 +29,10 @@
 - Check a change to one chapter with `aula check <folder> <chapter>` and `aula preview` stills. Build a whole video only when someone will watch it, or when an engine change affects every chapter.
 - Do not write wait or poll loops. Run a command in the foreground, or in the background and wait for its completion notice. The heavy lock makes heavy jobs wait.
 - Push and let CI run the test suites. Run tests locally to debug a failure.
+- Use few GitHub API calls. The account has 5,000 REST calls an hour, and every agent shares them. `gh run watch` and `gh pr checks --watch` poll every 3 seconds by default: always pass `--interval 60`, run one watch for each CI run, in the background, and wait for its completion notice. Do not run `gh pr checks`, `gh pr view` or `gh run list` again and again to see if something changed.
+- Push over SSH, with git: `git push git@github.com:lucasavila00/aula.git HEAD:<branch>`. SSH can push every file, `.github/workflows/` too, and it uses no API call.
+- If a `gh` call fails with "API rate limit exceeded", stop the `gh` calls until the reset time (`gh api rate_limit`) and do local work.
 - Add a changeset (`pnpm changeset`) to each PR that changes a published package.
 - Write issues and PR descriptions for a reader who does not know the conversation.
+- Before you open an issue, read [Known issues](docs/agents/known-issues.md). Do not report a limit that it lists.
 - Do not force push to `main` or rewrite its history.

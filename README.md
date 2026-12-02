@@ -5,7 +5,7 @@ aula is the tool that a coding agent uses to make narrated explainer videos. You
 ## Why aula?
 
 - **Made for agents**: aula has a project format, a production skill and checks. The agent writes, checks and fixes the video without your help.
-- **The script is the clock**: each animation starts on the words that go with it. Nobody sets times.
+- **The script is the clock**: each animation starts on the words that go with it, and takes a share of them (usually a quarter). Nobody types a start time.
 - **A voice included**: aula speaks the script with Kokoro, on your machine.
 - **Watch in the browser**: `aula web` plays the video. When you like it, you are done.
 
@@ -30,18 +30,18 @@ export default defineChapter({
     return [
       paragraph(),
       say`A square with sides of one unit has an area of one.`,
-      show`a yellow unit square fades in, with its area under it`((s) => {
-        s.play(m.FadeIn(first), m.FadeIn(area), { runTime: 0.8 });
+      show`a yellow unit square fades in, with its area under it``25%`((s) => {
+        s.play(m.FadeIn(first), m.FadeIn(area));
       }),
 
       paragraph(),
       say`Now double the length of each side.`,
-      show`three more unit squares grow beside it, into a square of side two`((s) => {
-        s.play(...more.map((t) => m.GrowFromCenter(t)), { runTime: 0.8 });
+      show`three more unit squares grow beside it, into a square of side two``25%`((s) => {
+        s.play(...more.map((t) => m.GrowFromCenter(t)));
       }),
       say`The new square holds four unit squares, so its area is four.`,
-      show`the area under the square changes from one to four`((s) => {
-        s.play(m.Transform(area, m.Text("area 4", { fontSize: 36 }).moveTo([0, -1.6])), { runTime: 0.8 });
+      show`the area under the square changes from one to four``25%`((s) => {
+        s.play(m.Transform(area, m.Text("area 4", { fontSize: 36 }).moveTo([0, -1.6])));
       }),
     ];
   },
@@ -58,13 +58,13 @@ npm has three packages: `@beff/aula` (the engine), `@beff/aula-cli` (the `aula` 
 <details>
 <summary>For agents and tools</summary>
 
-- A chapter module default-exports `defineChapter({ heading, metaphor, rows })`. `rows` returns a flat list: `paragraph(notes?, check?)`, ``say`text` `` and ``show`note`((s) => …)``. A ``show`note` `` with no function is an open move.
+- A chapter module default-exports `defineChapter({ heading, metaphor, rows })`. `rows` returns a flat list: `paragraph(notes?, check?)`, ``say`text` `` and ``` show`note``25%`((s) => …) ```. The second template is the timing of the move: a share of its `say` (`` `25%` ``) or seconds (`` `3s` ``). A ``` show`note``25%` ``` with no function is an open move.
 - The text and the notes are data: aula reads them without running animation code. Animation functions run only when aula draws.
 - The text of each `say` and `show` is a tagged template on the line of the call, so `grep` gives the script and each finding is a `file:line:col` address.
 - The animation API is Manim CE in camelCase on `m` (`m.<ManimName>`). Refer to [API](./docs/agents/api.md).
 - Diagnostics are messages with the fix. Refer to [CLI](./docs/agents/cli.md#diagnostics).
 - A project is one folder: `index.ts` (`defineProject`), the chapter modules and the project's other files. Each command takes the path of the project folder. `aula bundle` zips the folder with its packages, and the web app plays the zip.
-- Commands: `check`, `preview`, `web`, `bundle`, `script`, `timeline`.
+- Commands: `check`, `preview`, `web`, `export`, `bundle`, `script`, `timeline`.
 - Kits are plain TypeScript functions. A kit adds its own checks. aula has no domain components.
 - The production steps are in [SKILL.md](./packages/aula-method/SKILL.md) of `@beff/aula-method`, with [RULES.md](./packages/aula-method/RULES.md) and [REVIEW.md](./packages/aula-method/REVIEW.md).
 
@@ -74,7 +74,7 @@ npm has three packages: `@beff/aula` (the engine), `@beff/aula-cli` (the `aula` 
 
 | Layer | Packages | What it has |
 | --- | --- | --- |
-| Core | `@beff/aula`, `@beff/aula-cli` | The engine and `m`. The rows (`paragraph`, `say`, `show`), the `metaphor` and `storyboard` fields. The seven commands. The structure and timing checks. |
+| Core | `@beff/aula`, `@beff/aula-cli` | The engine and `m`. The rows (`paragraph`, `say`, `show`), the `metaphor` and `storyboard` fields. The seven commands. The structure and picture checks. |
 | Framework | `@beff/aula-method` | One way to make a video: the production skill, the rules for scripts, storyboards and pictures, the review rubric, and the ``paragraph`mechanism`({ sources })`` checks. |
 | Project | yours | Your kit and theme, your domain checks, your sources, your guide, and a short skill with your review items and gates. The [example videos](./examples) and the [example kit](./packages/example-kit) are a complete example. |
 
@@ -104,6 +104,7 @@ Dependencies go in one direction: project, then framework, then core. The core n
 | [Web app](./docs/agents/web.md)                     | `aula web`, the GitHub Pages build, the narrator and the narration API.          |
 | [Examples](./docs/agents/examples.md)               | The example videos and what each one shows.                                      |
 | [Development](./docs/agents/development.md)         | The repository layout, the checks and the releases.                              |
+| [Known issues](./docs/agents/known-issues.md)       | Limits that we keep for now. Do not report them again.                           |
 | [SKILL.md](./packages/aula-method/SKILL.md)         | The production steps that the agent follows.                                     |
 | [RULES.md](./packages/aula-method/RULES.md)         | The rules for scripts, storyboards and pictures.                                 |
 | [REVIEW.md](./packages/aula-method/REVIEW.md)       | The review rubric: what blocks and what is polish.                               |

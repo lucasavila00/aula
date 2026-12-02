@@ -24,8 +24,13 @@ const WORDS = SAYS.flat();
 const SECOND = SAYS[1]?.[0] ?? 0;
 /** The end of the words of each say. */
 const SAY_ENDS = [-2.0, 1.2];
-/** The length of the move of each say (schematic). */
-const MOVES = [1.9, 2.3];
+/** Each move takes a quarter of its say: of the time from the first word of its say to the
+ * first word of the next say, or to the end of the paragraph's audio. */
+const BLOCK_GAP = 0.08;
+const MOVE_ENDS = [SECOND, SEG_X1];
+/** The width of a move block from `x0`, a quarter of the way to `x1`. */
+const quarter = (x0: number, x1: number): number => (x1 - x0) / 4;
+const MOVES = SAYS.map((words, i) => quarter(words[0] ?? 0, MOVE_ENDS[i] ?? 0));
 /** The move blocks hang below the line. */
 const BLOCK_Y = LINE_Y - 0.75;
 const BLOCK_H = 0.36;
@@ -34,23 +39,17 @@ const SPAN_Y = LINE_Y + 1.0;
 /** The stretch of the segment when the words change. */
 const STRETCH = 1.35;
 const stretched = (x: number): number => SEG_X0 + (x - SEG_X0) * STRETCH;
-/** How far each estimated tick is from its real tick (schematic). */
+/** How far each predicted tick is from its real tick (schematic). */
 const ESTIMATE = [0.12, -0.1, 0.16, -0.14, 0.08, -0.3, -0.12, 0.1, -0.16];
 const EST_Y = LINE_Y + SEG_H + 0.1;
-/** The amber blocks of the check row stand above the grey ticks. */
+/** The amber blocks of the preview row stand above the grey ticks. */
 const CHECK_BLOCK_Y = EST_Y + 0.75;
-/** The gap marks: above the check blocks, below the browser blocks. */
-const CHECK_GAP_Y = CHECK_BLOCK_Y + 0.45;
-const REAL_GAP_Y = BLOCK_Y - 0.45;
-
-/** The gap between two move starts, from `x0` to `x1` at height `y`: a line with an end mark at each end. */
-function gapMark(x0: number, x1: number, y: number, color: m.Color): m.Mobject {
-  return m.VGroup(
-    m.Line([x0, y], [x1, y]).setStroke(color, { width: 2.5 }),
-    m.Line([x0, y - 0.12], [x0, y + 0.12]).setStroke(color, { width: 2.5 }),
-    m.Line([x1, y - 0.12], [x1, y + 0.12]).setStroke(color, { width: 2.5 }),
-  );
-}
+/** How much longer than its say the first move is, when it sets its own length (schematic). */
+const LONGER = 1.2;
+/** The time line after the wait: long enough for the second say, moved right. */
+const LONG_LINE_X1 = 5.4;
+/** How far the second move block drops out of the way of the longer first move. */
+const DROP = BLOCK_H + 0.2;
 
 /** The blue browser window: a frame with a title bar, and its name above it. */
 function browserWindow(center: m.Point): { group: m.Mobject; frame: m.Mobject } {
@@ -123,12 +122,29 @@ export default defineChapter({
         .Line([stretched(x) + (ESTIMATE[i] ?? 0), EST_Y], [stretched(x) + (ESTIMATE[i] ?? 0), EST_Y + 0.26])
         .setStroke(GREY, { width: 4.5 }),
     );
-    const check = box("check", HOST, { width: 1.7, height: 0.6 });
+    const check = box("preview", HOST, { width: 1.7, height: 0.6 });
     check.group.shift(m.sub([5.4, EST_Y + 0.55], check.frame.getCenter()));
     const browser = browserWindow([5.4, LINE_Y - 0.55]);
     const est = (i: number): number => stretched(WORDS[i] ?? 0) + (ESTIMATE[i] ?? 0);
     /** The index of the first word of the second say. */
     const SECOND_I = SAYS[0]?.length ?? 0;
+    const toCheck = arrow(
+      [est(WORDS.length - 1) + 0.15, EST_Y + 0.13],
+      [check.frame.left(), check.frame.getCenter()[1]],
+    );
+    const toBrowser = arrow([LINE_X1 - 0.05, LINE_Y + SEG_H / 2], [browser.frame.left(), browser.frame.getCenter()[1]]);
+    /** The moves on the preview row: each a quarter of the way from the grey tick of its say to the next grey tick, or the end of the audio. */
+    const checkEnds = [est(SECOND_I), stretched(SEG_X1) + (ESTIMATE.at(-1) ?? 0)];
+    const checkMoves = [est(0), est(SECOND_I)].map((x, i) => {
+      const w = quarter(x, checkEnds[i] ?? 0);
+      const hanger = m.Line([x, EST_Y + 0.26], [x, CHECK_BLOCK_Y - BLOCK_H / 2]).setStroke(CODE, { width: 2.5 });
+      const block = m
+        .RoundedRectangle({ width: w, height: BLOCK_H, cornerRadius: 0.05 })
+        .setStroke(CODE, { width: 2.5 })
+        .setFill(CODE, { opacity: 0.45 })
+        .moveTo([x + w / 2, CHECK_BLOCK_Y]);
+      return { hanger, block };
+    });
 
     return [
       paragraph`the narration speaks each paragraph and gives every word a start time.`({
@@ -142,133 +158,157 @@ export default defineChapter({
         ],
       }),
       say`The words become sound when the video plays. The Kokoro voice speaks the script on the person's computer, one paragraph at a time.`,
-      show`a teal paragraph tile goes into a grey Kokoro box and comes out as a green audio segment on a time line`(
+      show`a teal paragraph tile goes into a grey Kokoro box and comes out as a green audio segment on a time line``45%`(
         (s) => {
-          s.play(m.FadeIn(tile, { shift: m.DOWN }), { runTime: 0.7 });
-          s.play(m.FadeIn(kokoro.group), m.Create(line), { runTime: 0.8 });
-          s.play(tile.animate.scale(0.35).moveTo(kokoro.frame.getCenter()), { runTime: 1.1 });
-          s.play(m.ReplacementTransform(tile, seg), { runTime: 1.4 });
+          s.play(m.FadeIn(tile, { shift: m.DOWN }));
+          s.play(m.FadeIn(kokoro.group), m.Create(line));
+          s.play(tile.animate.scale(0.35).moveTo(kokoro.frame.getCenter()));
+          s.play(m.ReplacementTransform(tile, seg));
         },
       ),
       say`The voice also gives the length of each sound it speaks. From these lengths, each word gets a start time.`,
-      show`white ticks drop onto the green segment, one at the start of each word`((s) => {
+      show`white ticks drop onto the green segment, one at the start of each word``55%`((s) => {
         const from = kokoro.frame.bottom();
         ticks.forEach((t) => t.shift([0, from - 0.1 - t.top()]));
-        s.play(...ticks.map((t) => m.FadeIn(t)), { runTime: 0.5 });
+        s.play(...ticks.map((t) => m.FadeIn(t)));
         s.play(
           m.LaggedStart(...ticks.map((t) => t.animate.shift([0, LINE_Y + SEG_H + 0.08 - t.top()])), { lagRatio: 0.15 }),
-          {
-            runTime: 2.0,
-          },
         );
-        s.play(m.FadeOut(kokoro.group), { runTime: 0.5 });
+        s.play(m.FadeOut(kokoro.group));
       }),
       say`The video From Chapter Module to Video shows how.`,
 
-      paragraph`the engine starts each move on the first word of the say above it, so the words are the clock.`({
-        sources: ["crates/aula-engine/src/chapter.rs", "docs/agents/chapters.md", "README.md"],
-      }),
+      paragraph`the engine starts each move on the first word of the say above it, and the move takes a share of that say, usually a quarter, so the words are the clock.`(
+        {
+          sources: ["crates/aula-engine/src/chapter.rs", "packages/aula/src/engine.ts", "README.md"],
+        },
+      ),
       say`The engine runs the rows in order. At each say, it waits for the first word of that say.`,
-      show`teal spans mark the words of each say above the line; a playhead runs along the line, an amber move block grows from the first tick of the first say, and the playhead stops at the first tick of the second say`(
+      show`teal spans mark the words of each say above the line; a playhead runs along the line from the first tick of the first say to the first tick of the second say, and an amber move block grows from the first tick, a quarter of that way``100%`(
         (s) => {
           const first = moves[0];
-          s.play(...spans.map((sp) => m.FadeIn(sp)), { runTime: 0.7 });
-          s.play(m.FadeIn(head), { runTime: 0.4 });
           const run = SECOND - (SAYS[0]?.[0] ?? 0);
-          const speed = 1.4;
-          const anims: m.Animation[] = [head.animate({ rateFunc: m.linear, runTime: run / speed }).shift([run, 0])];
+          // One play, so the playhead does not wait on the first tick: the spans and the playhead fade in
+          // quickly, then the playhead runs the whole say, and the block grows in the first quarter of it.
+          const FADE = 0.3;
+          const anims: m.Animation[] = [
+            ...spans.map((sp) => m.FadeIn(sp, { runTime: FADE })),
+            m.Succession(
+              m.FadeIn(head, { runTime: FADE }),
+              head.animate({ rateFunc: m.linear, runTime: 4 }).shift([run, 0]),
+            ),
+          ];
           if (first !== undefined) {
+            s.add(first.hanger);
             anims.push(
-              m.Create(first.hanger, { runTime: 0.3 }),
-              m.GrowFromEdge(first.block, m.LEFT, { runTime: (MOVES[0] ?? 1) / speed, rateFunc: m.linear }),
+              m.Succession(m.Wait(FADE), m.GrowFromEdge(first.block, m.LEFT, { rateFunc: m.linear, runTime: 1 })),
             );
           }
           s.play(...anims);
         },
       ),
-      say`Then the move under that say starts. Nobody types a time.`,
-      show`an amber move block hangs from that tick and grows to the right as the playhead runs on`((s) => {
-        const second = moves[1];
-        if (second === undefined) return;
-        const w = MOVES[1] ?? 1;
-        const speed = 1.1;
-        s.play(m.Create(second.hanger), { runTime: 0.3 });
-        s.play(
-          head.animate({ rateFunc: m.linear }).shift([w, 0]),
-          m.GrowFromEdge(second.block, m.LEFT, { rateFunc: m.linear }),
-          { runTime: w / speed },
-        );
-      }),
-      say`Change the words, and the ticks move. The moves move with them.`,
-      show`the green segment stretches, its ticks spread out, and the amber move blocks slide right with their ticks`(
+      say`Then the move under that say starts, and takes a quarter of that say. Nobody types a time.`,
+      show`an amber move block hangs from that tick and grows a quarter of the way to the end of the green audio, while the playhead runs on to the end of the audio``100%`(
         (s) => {
-          s.play(m.FadeOut(head), { runTime: 0.4 });
+          const second = moves[1];
+          if (second === undefined) return;
+          // One play, so the playhead does not stop on the tick: the hanger drops while the playhead runs on.
+          s.play(
+            head.animate({ rateFunc: m.linear, runTime: 4 }).shift([SEG_X1 - SECOND, 0]),
+            m.Create(second.hanger, { rateFunc: m.linear, runTime: 0.25 }),
+            m.GrowFromEdge(second.block, m.LEFT, { rateFunc: m.linear, runTime: 1 }),
+          );
+        },
+      ),
+      say`Change the words, and the ticks move. The moves move and stretch with them.`,
+      show`the green segment stretches, its ticks spread out, and the amber move blocks slide right and stretch with their ticks``35%`(
+        (s) => {
+          s.play(m.FadeOut(head));
           const newSpans = SAYS.map((words, i) => saySpan(stretched(words[0] ?? 0), stretched(SAY_ENDS[i] ?? 0)));
           s.play(
             m.Transform(seg, segment(SEG_X0, stretched(SEG_X1), LINE_Y, SEG_H)),
             ...ticks.map((t, i) => t.animate.shift([stretched(WORDS[i] ?? 0) - (WORDS[i] ?? 0), 0])),
             ...spans.map((sp, i) => m.Transform(sp, newSpans[i] ?? sp)),
-            ...moves.map((mv, i) => {
+            ...moves.flatMap((mv, i) => {
               const x = SAYS[i]?.[0] ?? 0;
-              return m.VGroup(mv.hanger, mv.block).animate.shift([stretched(x) - x, 0]);
+              const to = moveBlock(stretched(x), quarter(stretched(x), stretched(MOVE_ENDS[i] ?? 0)));
+              return [m.Transform(mv.hanger, to.hanger), m.Transform(mv.block, to.block)];
             }),
-            { runTime: 1.8 },
           );
         },
       ),
 
-      paragraph`check, timeline and preview time the video on the estimated clock and the browser on the real one, so the pacing of check is approximate.`(
+      paragraph`timeline and preview time the video on the predicted clock and the browser on the real one; on both clocks, each move starts on its word and takes its share of the say.`(
         {
-          sources: ["packages/aula-method/SKILL.md", "docs/agents/narration.md"],
+          sources: [
+            "packages/aula-cli-src/src/commands.ts",
+            "docs/agents/narration.md",
+            "packages/aula-narration/src/predict.ts",
+          ],
         },
       ),
-      say`Check, timeline and preview use the estimated word times. The browser uses the real ones.`,
-      show`a row of grey estimated ticks drops in just above the white ticks, each one near its white tick; a blue check box is joined to the grey row and a blue browser window to the white row`(
+      say`Timeline and preview use the word times that Kokoro predicts, with no audio. The browser uses the real ones.`,
+      show`a row of grey predicted ticks drops in just above the white ticks, each one near its white tick; a blue preview box is joined to the grey row and a blue browser window to the white row``25%`(
         (s) => {
           s.play(
             m.LaggedStart(...estimated.map((t) => m.FadeIn(t, { shift: m.mul(m.DOWN, 0.4) })), { lagRatio: 0.12 }),
-            { runTime: 1.6 },
           );
-          s.play(m.FadeIn(check.group, { shift: m.LEFT }), { runTime: 0.7 });
+          s.play(m.FadeIn(check.group, { shift: m.LEFT }));
+          s.play(m.GrowArrow(toCheck));
+          s.play(m.FadeIn(browser.group, { shift: m.LEFT }));
+          s.play(m.GrowArrow(toBrowser));
+        },
+      ),
+      say`The two clocks are usually a few hundredths of a second apart. On both, each move starts on its word and takes its share of the say.`,
+      show`the say spans leave; two amber move blocks hang above from the grey ticks, each a quarter of the way from the first grey tick of its say to the first grey tick of the next, nearly as long as the blocks below``25%`(
+        (s) => {
+          s.play(...spans.map((sp) => m.FadeOut(sp)));
+          s.play(...checkMoves.map((c) => m.Create(c.hanger)));
+          s.play(...checkMoves.map((c) => m.GrowFromEdge(c.block, m.LEFT)));
+        },
+      ),
+
+      paragraph`a move can set its own length; the longer one wins, so when the move is longer than its say, the narration waits for it.`(
+        {
+          sources: ["packages/aula/src/engine.ts", "crates/aula-engine/src/chapter.rs"],
+        },
+      ),
+      say`A move can also set its own length, in seconds. Then the longer one wins.`,
+      show`the grey row, its blocks, the preview box, the browser and their arrows leave; the second amber move block drops down out of the way, and the first amber move block grows to the right, past the first tick of the second say``40%`(
+        (s) => {
           s.play(
-            m.GrowArrow(
-              arrow([est(WORDS.length - 1) + 0.15, EST_Y + 0.13], [check.frame.left(), check.frame.getCenter()[1]]),
+            ...[...estimated, ...checkMoves.flatMap((c) => [c.hanger, c.block]), check.group, browser.group].map((x) =>
+              m.FadeOut(x),
             ),
-            {
-              runTime: 0.5,
-            },
+            m.FadeOut(toCheck),
+            m.FadeOut(toBrowser),
           );
-          s.play(m.FadeIn(browser.group, { shift: m.LEFT }), { runTime: 0.7 });
+          const first = moves[0];
+          if (first === undefined) return;
+          const x = stretched(SAYS[0]?.[0] ?? 0);
+          const longer = moveBlock(x, stretched(SECOND) - x - BLOCK_GAP + LONGER);
+          const second = moves[1];
           s.play(
-            m.GrowArrow(
-              arrow([LINE_X1 - 0.05, LINE_Y + SEG_H / 2], [browser.frame.left(), browser.frame.getCenter()[1]]),
-            ),
-            { runTime: 0.5 },
+            m.Transform(first.block, longer.block),
+            m.Transform(line, timeLine(LINE_X0, LONG_LINE_X1, LINE_Y)),
+            ...(second === undefined ? [] : [m.VGroup(second.hanger, second.block).animate.shift([0, -DROP])]),
           );
         },
       ),
-      say`So the pacing rules of check are approximate. The person sees real pacing problems when they watch.`,
-      show`the say spans leave; the two amber move blocks hang again above from their grey ticks, and the gap between the two move starts is marked on the check row and on the browser row: the check gap is a little shorter`(
+      say`Here the move is longer than its say. So the narration waits, and the next say starts when the move ends.`,
+      show`the green segment splits at the second say; its second part, with its ticks and its move block, slides right to the end of the longer move, then the move block rises back to its row; a gap with no audio stays between the two parts``25%`(
         (s) => {
-          s.play(...spans.map((sp) => m.FadeOut(sp)), { runTime: 0.5 });
-          const xs = [est(0), est(SECOND_I)];
-          const checkMoves = xs.map((x, i) => {
-            const w = MOVES[i] ?? 1;
-            const hanger = m.Line([x, EST_Y + 0.26], [x, CHECK_BLOCK_Y - BLOCK_H / 2]).setStroke(CODE, { width: 2.5 });
-            const block = m
-              .RoundedRectangle({ width: w, height: BLOCK_H, cornerRadius: 0.05 })
-              .setStroke(CODE, { width: 2.5 })
-              .setFill(CODE, { opacity: 0.45 })
-              .moveTo([x + w / 2, CHECK_BLOCK_Y]);
-            return { hanger, block };
-          });
-          s.play(...checkMoves.map((c) => m.Create(c.hanger)), { runTime: 0.4 });
-          s.play(...checkMoves.map((c) => m.GrowFromEdge(c.block, m.LEFT)), { runTime: 0.9 });
-          const real0 = stretched(WORDS[0] ?? 0);
-          const real1 = stretched(WORDS[SECOND_I] ?? 0);
-          const checkGap = gapMark(xs[0] ?? 0, xs[1] ?? 0, CHECK_GAP_Y, GREY);
-          const realGap = gapMark(real0, real1, REAL_GAP_Y, INK);
-          s.play(m.Create(checkGap), m.Create(realGap), { runTime: 1.0 });
+          const cut = stretched(SECOND);
+          const before = segment(SEG_X0, cut, LINE_Y, SEG_H);
+          const after = segment(cut, stretched(SEG_X1), LINE_Y, SEG_H);
+          s.remove(seg);
+          s.add(before, after);
+          const second = moves[1];
+          s.play(
+            ...[after, ...ticks.slice(SECOND_I)].map((x) => x.animate.shift([LONGER, 0])),
+            ...(second === undefined ? [] : [m.VGroup(second.hanger, second.block).animate.shift([LONGER, 0])]),
+          );
+          if (second !== undefined) s.play(m.VGroup(second.hanger, second.block).animate.shift([0, DROP]));
         },
       ),
     ];

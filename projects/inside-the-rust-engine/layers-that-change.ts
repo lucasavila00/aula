@@ -130,7 +130,7 @@ export default defineChapter({
         },
       ),
       say`The engine hands each frame to a recorder.`,
-      show`a film strip of frames runs along the top; each frame shows the teal box and its label`((s) => {
+      show`a film strip of frames runs along the top; each frame shows the teal box and its label``25%`((s) => {
         s.play(
           m.LaggedStart(
             ...outlines.map((o, i) => {
@@ -141,16 +141,13 @@ export default defineChapter({
             }),
             { lagRatio: 0.25 },
           ),
-          { runTime: 1.6 },
         );
       }),
       say`On every frame, the recorder reads each leaf, a node that has points, and keeps its look only when the look changes.`,
-      show`under the strip, one lane for the box and one lane for each letter of the label; an amber dot appears in a lane only on the frames where that leaf changed`(
+      show`under the strip, one lane for the box and one lane for each letter of the label; an amber dot appears in a lane only on the frames where that leaf changed``25%`(
         (s) => {
-          s.play(...names.map((n) => m.FadeIn(n)), ...lines.map((l) => m.Create(l)), { runTime: 0.8 });
-          s.play(m.LaggedStart(...[...boxDots, ...letterDots].map((d) => m.GrowFromCenter(d)), { lagRatio: 0.2 }), {
-            runTime: 1.2,
-          });
+          s.play(...names.map((n) => m.FadeIn(n)), ...lines.map((l) => m.Create(l)));
+          s.play(m.LaggedStart(...[...boxDots, ...letterDots].map((d) => m.GrowFromCenter(d)), { lagRatio: 0.2 }));
         },
       ),
 
@@ -160,41 +157,40 @@ export default defineChapter({
         },
       ),
       say`Each stretch of frames that a leaf is on screen becomes one shape layer of a Lottie file.`,
-      show`each lane becomes a solid bar from the frame where the leaf appears to the frame where it leaves`((s) => {
-        s.play(
-          ...lines.map((l) => m.FadeOut(l)),
-          ...bars.map((b) => m.GrowFromEdge(b, m.LEFT)),
-          ...[...boxDots, ...letterDots].map((d) => m.FadeOut(d)),
-          ...[...keptBoxDots, ...keptLetterDots].map((d) => m.FadeIn(d)),
-          { runTime: 1.0 },
-        );
-      }),
+      show`each lane becomes a solid bar from the frame where the leaf appears to the frame where it leaves``40%`(
+        (s) => {
+          s.play(
+            ...lines.map((l) => m.FadeOut(l)),
+            ...bars.map((b) => m.GrowFromEdge(b, m.LEFT)),
+            ...[...boxDots, ...letterDots].map((d) => m.FadeOut(d)),
+            ...[...keptBoxDots, ...keptLetterDots].map((d) => m.FadeIn(d)),
+          );
+        },
+      ),
       say`When a change only moves or scales the outline, the path stays fixed, and the layer gets position and scale keyframes.`,
-      show`the box slides right in the strip; its lane keeps one path icon, and an amber position keyframe dot appears on each frame of the slide`(
+      show`the box slides right in the strip; its lane keeps one path icon, and an amber position keyframe dot appears on each frame of the slide``25%`(
         (s) => {
           const firstDot = keptBoxDots[0] ?? icon;
-          s.play(m.ReplacementTransform(firstDot, icon), { runTime: 0.6 });
+          s.play(m.ReplacementTransform(firstDot, icon));
           const moved = [4, 5, 6, 7].map((i) => {
             const f = frames[i];
             const to = contents(i, { dx: i === 4 ? 0.16 : 0.32, bright: true, bend: 0 });
             return f === null || f === undefined ? [] : [f.box.animate.become(to.box), f.bar.animate.become(to.bar)];
           });
-          s.play(...moved.flat(), { runTime: 0.9 });
-          s.play(m.LaggedStart(...slideDots.map((d) => m.GrowFromCenter(d)), { lagRatio: 0.1 }), { runTime: 1.0 });
+          s.play(...moved.flat());
+          s.play(m.LaggedStart(...slideDots.map((d) => m.GrowFromCenter(d)), { lagRatio: 0.1 }));
         },
       ),
       say`Any other change keyframes the path itself.`,
-      show`the box bends into a new outline over several frames; in its lane, an amber path keyframe appears on each frame of the bend`(
+      show`the box bends into a new outline over several frames; in its lane, an amber path keyframe appears on each frame of the bend``35%`(
         (s) => {
           const bent = [6, 7].map((i) => {
             const f = frames[i];
             const to = contents(i, { dx: 0.32, bright: true, bend: i === 6 ? 0.08 : 0.18 });
             return f === null || f === undefined ? [] : [f.box.animate.become(to.box)];
           });
-          s.play(...bent.flat(), { runTime: 0.9 });
-          s.play(m.LaggedStart(...bendIcons.map((b) => m.FadeIn(b, { scale: 0.5 })), { lagRatio: 0.4 }), {
-            runTime: 0.9,
-          });
+          s.play(...bent.flat());
+          s.play(m.LaggedStart(...bendIcons.map((b) => m.FadeIn(b, { scale: 0.5 })), { lagRatio: 0.4 }));
         },
       ),
 
@@ -202,12 +198,12 @@ export default defineChapter({
         sources: [LOTTIE, TEXT],
       }),
       say`Text is already letter outlines, so the file has no fonts and no text layers. It holds only paths and colours.`,
-      show`one letter lane opens: inside it are only a path of the letter's outline and a fill colour`((s) => {
+      show`one letter lane opens: inside it are only a path of the letter's outline and a fill colour``25%`((s) => {
         const lane = bars[1] ?? panel;
-        s.play(m.Create(laneMark), { runTime: 0.5 });
-        s.play(m.TransformFromCopy(lane, panel), m.Create(link), { runTime: 0.9 });
-        s.play(m.Create(glyph), m.FadeIn(pathName), { runTime: 1.0 });
-        s.play(m.FadeIn(swatch), m.FadeIn(fillName), { runTime: 0.7 });
+        s.play(m.Create(laneMark));
+        s.play(m.TransformFromCopy(lane, panel), m.Create(link));
+        s.play(m.Create(glyph), m.FadeIn(pathName));
+        s.play(m.FadeIn(swatch), m.FadeIn(fillName));
       }),
     ];
   },

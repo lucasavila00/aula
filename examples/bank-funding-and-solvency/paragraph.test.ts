@@ -1,35 +1,32 @@
 import { expect, test } from "vitest";
-import { defineChapter, defineProject, readChapter, renderChapter, say, show, type OpenMove } from "@beff/aula";
-import { estimateNarration, narrationScript } from "@beff/aula/text";
+import { checkChapter, defineChapter, defineProject, say, show, type OpenMove } from "@beff/aula";
 
 import { theme } from "example-kit";
 import { paragraph } from "./paragraph.ts";
 
-/** The findings of `check` on a one-paragraph recap chapter with these open moves: the paragraph
- * checks run when the chapter is drawn. */
+/** The findings of `check` on a one-paragraph recap chapter with these open moves, each under
+ * its own say: the paragraph checks run when the chapter is checked. */
 function findings(...moves: OpenMove[]): string[] {
   const chapter = defineChapter({
     heading: "A run",
     metaphor: "the balance sheet",
     rows: () => [
       paragraph`a run drains cash.`({ sources: ["recap"] }),
-      say`Savers take their money out of the bank, one after the other.`,
-      ...moves,
+      ...moves.flatMap((move) => [say`Savers take their money out of the bank, one after the other.`, move]),
     ],
   });
   const project = defineProject({ title: "A run", theme, chapters: [chapter] });
-  const read = readChapter(project, 1);
-  if (read.value === undefined) throw new Error("the chapter did not read");
-  const narration = estimateNarration(narrationScript(project.title, [read.value])[1] ?? []);
-  return renderChapter(project, 1, { narration, lint: true }).diagnostics.map((d) => d.message);
+  return checkChapter(project, 1).diagnostics.map((d) => d.message);
 }
 
 test("cash that leaves needs an equal liability or equity change", () => {
-  expect(findings(show`the cash slice drains`)).toMatchInlineSnapshot(`
+  expect(findings(show`the cash slice drains``25%`)).toMatchInlineSnapshot(`
     [
       "cash leaves and no liability or equity changes in this paragraph: show the equal change (the accounting rule of the bank project's GUIDE.md)",
     ]
   `);
-  expect(findings(show`the cash slice drains`, show`the deposits block shrinks by the same amount`)).toEqual([]);
-  expect(findings(show`the cash slice grows`)).toEqual([]);
+  expect(findings(show`the cash slice drains``25%`, show`the deposits block shrinks by the same amount``25%`)).toEqual(
+    [],
+  );
+  expect(findings(show`the cash slice grows``25%`)).toEqual([]);
 });

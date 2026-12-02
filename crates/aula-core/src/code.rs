@@ -5,9 +5,12 @@
 //! `Code` group whose children are, as in Manim, the background, the line numbers (when
 //! asked) and the code lines. The line numbers and the code lines are texts; their children
 //! are the lines, and the children of a line are its glyphs (one per character that is not
-//! whitespace). The group is centred on the origin.
+//! whitespace). The block sits where Manim's does: the code lines, with the alignment
+//! glyphs of Manim (` pA1` after the first and the last line) still in them, are centred
+//! on the origin, so the block is left of the origin by the width of its line numbers.
 
 use crate::color::{Color, WHITE};
+use crate::geometry::P;
 use crate::mobject::{Kind, Mob, TextInfo};
 use crate::path::Path;
 use crate::shapes::{dot, rectangle, rounded_rectangle};
@@ -48,15 +51,18 @@ pub struct CodeOptions {
     /// Extra space between lines, in ems (Manim's `line_spacing`: 0.5 puts baselines 1.5
     /// ems apart).
     pub line_spacing: f64,
-    /// The first line number and the colour of the numbers; `None` for no line numbers.
-    pub line_numbers: Option<(i64, Color)>,
+    /// The first line number (Manim's `line_numbers_from`).
+    pub line_numbers_from: i64,
+    /// The colour of the line numbers; `None` for no line numbers.
+    pub line_numbers: Option<Color>,
     /// The kind of background.
     pub background: Background,
     /// The panel.
     pub panel: Panel,
 }
 
-/// Gap between the line numbers and the code (Manim's `next_to` default buff).
+/// Gap between the glyphs of the line numbers and of the code (Manim's `next_to` default
+/// buff).
 const GUTTER_GAP: f64 = 0.25;
 
 /// `code` with each tab replaced by spaces up to the next multiple of `width` columns
@@ -85,14 +91,12 @@ pub fn expand_tabs(code: &str, width: usize) -> String {
     out
 }
 
-/// A paragraph: a text whose children are its lines, laid out on baselines `step` apart.
+/// The lines of a paragraph: one group of glyphs for each line, on baselines `step` apart.
 /// Each line is runs of coloured text; `x` gives the pen start of each line.
-fn paragraph(lines: &[Vec<(String, Color)>], size: f64, step: f64, x: impl Fn(&str) -> f64) -> Mob {
+fn rows(lines: &[Vec<(String, Color)>], size: f64, step: f64, x: impl Fn(&str) -> f64) -> Vec<Mob> {
     let face = mono();
     let scale = EM_PER_SIZE * size / face.units_per_em() as f64;
-    let mut all = String::new();
-    let mut written = Vec::new();
-    let rows: Vec<Mob> = lines
+    lines
         .iter()
         .enumerate()
         .map(|(row, runs)| {
@@ -100,8 +104,6 @@ fn paragraph(lines: &[Vec<(String, Color)>], size: f64, step: f64, x: impl Fn(&s
             // The colour of each byte of the line.
             let colors: Vec<Color> =
                 runs.iter().flat_map(|(t, c)| std::iter::repeat_n(*c, t.len())).collect();
-            all.extend(text.chars().filter(|c| !c.is_whitespace()));
-            written.push(text.clone());
             let origin = [x(&text), -(row as f64) * step];
             let line = Mob::group([]).named("VGroup");
             line.node_mut().children = shape_line(face, &text, scale, origin)
@@ -113,10 +115,17 @@ fn paragraph(lines: &[Vec<(String, Color)>], size: f64, step: f64, x: impl Fn(&s
                 .collect();
             line
         })
-        .collect();
+        .collect()
+}
+
+/// A paragraph: a text of `lines` whose children are the `rows` of glyphs.
+fn paragraph(lines: &[Vec<(String, Color)>], rows: Vec<Mob>, size: f64) -> Mob {
+    let line_text =
+        |runs: &Vec<(String, Color)>| runs.iter().map(|(t, _)| t.as_str()).collect::<String>();
+    let written: Vec<String> = lines.iter().map(line_text).collect();
     let first = lines.first().and_then(|l| l.first()).map(|(_, c)| *c).unwrap_or(WHITE);
     let info = TextInfo {
-        text: all,
+        text: written.iter().flat_map(|t| t.chars()).filter(|c| !c.is_whitespace()).collect(),
         content: written.join("\n"),
         size,
         initial_height: 0.0,
@@ -149,23 +158,67 @@ fn panel(m: &Mob, p: &Panel) -> Mob {
 pub fn code(lines: &[Vec<(String, Color)>], o: &CodeOptions) -> Mob {
     let em = EM_PER_SIZE * o.font_size;
     let step = em * (1.0 + o.line_spacing);
-    let code_lines = paragraph(lines, o.font_size, step, |_| 0.0);
+    let empty = [vec![]];
+    let lines = if lines.is_empty() { &empty[..] } else { lines };
+    // Manim adds ` pA<first number>` to the first and the last line, so that the bounds of
+    // every listing have an ascender and a descender, and centres these lines.
+    let suffix = format!(" pA{}", o.line_numbers_from);
+    let suffix_glyphs = suffix.chars().filter(|c| !c.is_whitespace()).count();
+    let last = lines.len() - 1;
+    let aligned: Vec<Vec<(String, Color)>> = lines
+        .iter()
+        .enumerate()
+        .map(|(i, runs)| {
+            let mut runs = runs.clone();
+            if i == 0 || i == last {
+                runs.push((suffix.clone(), WHITE));
+            }
+            runs
+        })
+        .collect();
+    let code_rows = rows(&aligned, o.font_size, step, |_| 0.0);
+    let all = Mob::group(code_rows.iter().cloned());
+    let center = all.get_center();
+    all.shift([-center[0], -center[1]]);
     let mut parts = vec![];
-    if let Some((from, color)) = o.line_numbers {
-        let face = mono();
-        let advance =
-            face.glyph_hor_advance(face.glyph_index('0').unwrap_or_default()).unwrap_or(600) as f64
-                * em
-                / face.units_per_em() as f64;
-        let numbers: Vec<Vec<(String, Color)>> =
-            (0..lines.len()).map(|i| vec![((from + i as i64).to_string(), color)]).collect();
-        // Right-aligned, on the baselines of the code, GUTTER_GAP left of the code's pen.
-        parts.push(paragraph(&numbers, o.font_size, step, |n| {
-            -GUTTER_GAP - n.chars().count() as f64 * advance
-        }));
+    if let Some(color) = o.line_numbers {
+        let numbers: Vec<Vec<(String, Color)>> = (0..lines.len())
+            .map(|i| vec![((o.line_numbers_from + i as i64).to_string(), color)])
+            .collect();
+        // Right-aligned on their glyphs, on the baselines of the code, GUTTER_GAP left of
+        // the glyphs of the code (alignment glyphs included).
+        let number_rows = rows(&numbers, o.font_size, step, |_| 0.0);
+        for r in &number_rows {
+            r.shift([-r.right(), -center[1]]);
+        }
+        let p = paragraph(&numbers, number_rows, o.font_size);
+        p.shift([all.left() - GUTTER_GAP - p.right(), 0.0]);
+        parts.push(p);
     }
-    parts.push(code_lines);
-    let body = Mob::group(parts.iter().cloned());
+    // Manim takes the alignment glyphs out and keeps them, squashed to no width at their
+    // left, for the bounds of the background. Their left is the space before them: Manim
+    // puts a space at the centre of the glyph before it, or of the first glyph.
+    let mut before: Option<P> = None;
+    let mut alignment = vec![];
+    for (i, row) in code_rows.iter().enumerate() {
+        let glyphs = row.children();
+        if i == 0 || i == last {
+            let at = glyphs.len() - suffix_glyphs;
+            let space = match at {
+                0 => before.unwrap_or_else(|| glyphs[at].get_center()),
+                _ => glyphs[at - 1].get_center(),
+            };
+            row.node_mut().children.truncate(at);
+            alignment.push(dot(space, 0.0, WHITE));
+            alignment.extend(glyphs[at..].iter().cloned());
+        }
+        if let Some(g) = glyphs.last() {
+            before = Some(g.get_center());
+        }
+    }
+    let alignment = Mob::group(alignment).stretch(0.0, 0, LEFT);
+    parts.push(paragraph(lines, code_rows, o.font_size));
+    let body = Mob::group(parts.iter().cloned().chain([alignment]));
     let background = match o.background {
         Background::Rectangle => panel(&body, &o.panel),
         Background::Window => {
@@ -184,7 +237,7 @@ pub fn code(lines: &[Vec<(String, Color)>], o: &CodeOptions) -> Mob {
     };
     let block = Mob::group([]).named("Code");
     block.node_mut().children = std::iter::once(background).chain(parts).collect();
-    block.move_to([0.0, 0.0])
+    block
 }
 
 #[cfg(test)]
@@ -196,7 +249,8 @@ mod tests {
         CodeOptions {
             font_size: 24.0,
             line_spacing: 0.5,
-            line_numbers: numbers.then_some((1, WHITE)),
+            line_numbers_from: 1,
+            line_numbers: numbers.then_some(WHITE),
             background,
             panel: Panel {
                 buff: 0.3,
@@ -240,7 +294,8 @@ mod tests {
         // The numbers are left of the code and on its baselines.
         assert!(numbers.right() < lines.left());
         assert!((numbers.child(2).bottom() - lines.child(2).child(0).bottom()).abs() < 0.05);
-        assert!(c.get_center()[0].abs() < 1e-9 && c.get_center()[1].abs() < 1e-9);
+        // The numbers sit GUTTER_GAP left of the glyphs of the code.
+        assert!((lines.left() - numbers.right() - GUTTER_GAP).abs() < 1e-9);
         assert!(bg.width() > lines.width() + numbers.width() + 0.5);
     }
 

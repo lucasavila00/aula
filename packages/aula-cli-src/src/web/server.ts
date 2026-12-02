@@ -16,6 +16,9 @@
 //   answer is a `SpeakAnswer` (JSON: `sample_rate`, `samples` as base64 32-bit little-endian
 //   floats, `words` with their start and end in seconds). Kokoro v1.0 with the `bf_emma` voice
 //   speaks it (src/kokoro.ts), one text at a time, each under the host's heavy lock.
+// - `POST /time`: the clock of a text with no audio (Kokoro's duration predictor, as in
+//   `aula preview` and `aula timeline`). The body is a `SpeakRequest`; the answer is a `TimeAnswer` (JSON:
+//   `sample_rate`, `samples` as a count, `words`). It takes no lock: the predictor is light.
 
 import { once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -23,14 +26,15 @@ import { basename, dirname, join } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 import { AulaError } from "@beff/aula/errors";
-import type { SpeakAnswer } from "@beff/aula-narration";
+import type { SpeakAnswer, TimeAnswer } from "@beff/aula-narration";
+import { speakAnswer, timeAnswer } from "@beff/aula-narration/node";
 
 import type {
   ClockCapability,
   FsCapability,
-  KokoroCapability,
   LocksCapability,
   LogCapability,
+  NarratorCapability,
   WatchCapability,
 } from "../capabilities.ts";
 import { Parsers } from "../parsers.ts";
@@ -39,7 +43,7 @@ import { asset } from "./page.ts";
 import { watcher } from "./reload.ts";
 
 type WebCapabilities = Capabilities<
-  ClockCapability | FsCapability | KokoroCapability | LocksCapability | LogCapability | WatchCapability
+  ClockCapability | FsCapability | LocksCapability | LogCapability | NarratorCapability | WatchCapability
 >;
 
 /** The change events: the open `GET /changes` streams, and the folders of the files served. */
@@ -114,22 +118,22 @@ export async function serve(
 
 /** The narration: Kokoro in this process, loaded on the first request; one text at a time,
  * each under the heavy lock, so other heavy jobs can run between two texts. */
-function narrator(capabilities: Capabilities<KokoroCapability | LocksCapability>): {
+function narrator(capabilities: Capabilities<LocksCapability | NarratorCapability>): {
   speak(text: string, speed: number): Promise<SpeakAnswer>;
+  time(text: string, speed: number): Promise<TimeAnswer>;
 } {
   // The turn of the text that speaks last: it resolves when that text is done, said or failed.
   let turn: Promise<void> = Promise.resolve();
   const speak = async (text: string, speed: number): Promise<SpeakAnswer> => {
     const release = await capabilities.locks.heavy();
     try {
-      const spoken = await capabilities.kokoro.speak(text, speed);
-      const bytes = new Uint8Array(spoken.samples.buffer, spoken.samples.byteOffset, spoken.samples.byteLength);
-      return { sample_rate: spoken.sampleRate, samples: Buffer.from(bytes).toString("base64"), words: spoken.words };
+      return speakAnswer(await capabilities.narrator.speak(text, speed));
     } finally {
       await release();
     }
   };
   return {
+    time: async (text, speed) => timeAnswer(await capabilities.narrator.time(text, speed)),
     speak: async (text, speed) => {
       const before = turn;
       const { promise, resolve: done } = Promise.withResolvers<void>();
@@ -230,7 +234,7 @@ async function answer(
   response: ServerResponse,
 ): Promise<void> {
   const path = new URL(request.url ?? "/", "http://localhost").pathname;
-  if (path === "/speak") {
+  if (path === "/speak" || path === "/time") {
     if (request.method !== "POST") {
       send(request, response, "Use POST\n", "text/plain", 405);
       return;
@@ -240,8 +244,9 @@ async function answer(
       send(request, response, 'The body must be {"text": <text>, "speed": <number>}\n', "text/plain", 400);
       return;
     }
-    const spoken = await narration.speak(parsed.data.text, parsed.data.speed);
-    send(request, response, JSON.stringify(spoken), "application/json", 200);
+    const { text, speed } = parsed.data;
+    const answered = path === "/speak" ? await narration.speak(text, speed) : await narration.time(text, speed);
+    send(request, response, JSON.stringify(answered), "application/json", 200);
     return;
   }
   if (request.method !== "GET" && request.method !== "HEAD") {

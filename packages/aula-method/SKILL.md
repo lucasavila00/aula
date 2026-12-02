@@ -13,11 +13,11 @@ A project uses this skill through its own short skill. The project skill gives i
 
 - **Project**: one video, in one folder. Its `index.ts` is the project module (`defineProject({ title, theme, storyboard, chapters })`). The folder also has one chapter module for each chapter, and the notes and pictures of the project. A project imports only the files of its folder and packages. Each command takes the path of the project folder: `<project>` below. No file lists the projects.
 - **Chapter**: one module, `export default defineChapter({ heading, metaphor, rows })`. `rows` returns the rows in time order. Commands name a chapter as `NN-<heading slug>`, for example `01-double-the-side`: `NN` is its place in `chapters`. The file name of the module is free, and it is not the chapter name.
-- **Rows**: ``paragraph`mechanism`({ sources })`` starts a paragraph. ``say`text` `` is the next words of the narration. ``show`note` `` is an **open move**: a storyboard note with no animation. ``show`note`((s) => { … })`` is a move with its animation. The text of a row is on one line, in backticks, with no `${…}`. Each paragraph has a minimum of one `show`. A `say` can have no `show` under it: then the picture stays still while it is spoken. A note always says a change; to keep the picture still, write no `show`.
+- **Rows**: ``paragraph`mechanism`({ sources })`` starts a paragraph. ``say`text` `` is the next words of the narration. ``` show`note``25%` ``` is an **open move**: a storyboard note with its timing and no animation. ``` show`note``25%`((s) => { … }) ``` is a move with its animation. The timing after the note is required: `` `25%` `` (a quarter of its `say`) is the usual value. The text of a row is on one line, in backticks, with no `${…}`. Each paragraph has a minimum of one `show`. A `say` has a maximum of one `show`, and it can have none: then the picture stays still while it is spoken. A move takes the share of its `say` that its timing gives (refer to [How long a move takes](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#how-long-a-move-takes)). A note always says a change; to keep the picture still, write no `show`.
 - **Imports**: a chapter module imports `m`, `defineChapter`, `say` and `show` from `@beff/aula`, and `paragraph` from `@beff/aula-method` (or `kit.paragraph` from the project's kit). A project module imports `defineProject` from `@beff/aula`, and `theme` from the project's kit.
 - **The paragraph of the method**: ``paragraph`mechanism`({ sources })`` of `@beff/aula-method`, or the `paragraph` of the project's kit, which wraps it. Do not use the core `paragraph()` of `@beff/aula`: it has no checks of the method.
 - **Address**: `<chapter file>:<line>`. Each command prints it, and each finding cites it. Lines move when an animator adds functions. When a later step uses an earlier finding, find the row by its quoted text, not by its old line.
-- **Clock**: the word times. `check`, `timeline` and `preview` estimate them from the text. `aula web` narrates, and uses the real word times. The pacing rules are approximate: a finding near a limit can change on the narration, and the person sees real pacing problems when they watch.
+- **Clock**: the word times. `check` uses no clock. `timeline` and `preview` use the times that Kokoro's duration predictor gives, with no audio. `aula web` and `aula export` narrate, and use the real word times. The length of a cue on the two clocks differs by median 0.08 seconds, maximum 0.30 seconds: a narration wait near 1 second can change when the audio plays.
 
 ## Roles
 
@@ -34,12 +34,13 @@ The roles are a default. The coordinator can also take the writer and animator r
 
 | Command | Use |
 | --- | --- |
-| `aula check <project> [<chapter> ...]` | Every check that draws no frames. It prints the findings, then `<folder name>: N errors, M warnings, T open moves, narration <minutes> min`. With chapters, T counts only the open moves of those chapters. |
+| `aula check <project> [<chapter> ...]` | Every check that draws no frames. It prints the findings, then `<folder name>: N errors, M warnings, T open moves`. With chapters, it prints only the findings of those chapters, and N, M and T count only those chapters. One line `other chapters: N errors, M warnings` gives the count of the findings of the other chapters. |
 | `aula script <project>` | The narration text, with the line of each paragraph. |
 | `aula timeline <project> [<chapter> ...]` | The storyboard header, then each chapter file and metaphor, each paragraph with its notes, and each `say` and move, with its line, its second and its note. |
-| `aula preview <project> <folder> [<chapter>[:<line>] ...]` | It runs `check` first and prints its findings. Then PNG pictures from the Lottie file: for each chapter a folder with `moves.md`, one still for each move (its end state, just before the next move), one frame each 0.5 seconds and contact sheets. `<chapter>:<line>` draws only the paragraph that holds that line. |
+| `aula preview <project> <folder> [<chapter>[:<line>] ...]` | It runs `check` first and prints its findings. Then PNG pictures from the Lottie file, and a warning at each move that the narration waits for 1 second or more: for each chapter a folder with `moves.md`, one still for each move (its end state, just before the next move), one frame each 0.5 seconds and contact sheets. `<chapter>:<line>` draws only the paragraph that holds that line. |
 | `aula web [<parent>]` | A local page that plays the video of each project folder in `<parent>` (default: the current folder) in a browser, with its narration. It builds a chapter again when its files change. A move with no animation holds its picture. The person watches the video here. |
-| `aula bundle <project> <file.zip>` | The project zip: the source files that the video uses, its kit and its assets. The page of `aula web` or of the Pages site plays it when the person drops it. Use it to send or host the video. |
+| `aula export <project> <file.mp4>` | The video as one MP4 file (H.264 and AAC, 1280 × 720, 30 fps) that plays everywhere. It runs `check` first and stops on an error or an open move, then narrates the video. It needs `ffmpeg` on the `PATH`. Use it to send the video. |
+| `aula bundle <project> <file.zip>` | The project zip: the source files that the video uses, its kit and its assets. The page of `aula web` or of the Pages site plays it when the person drops it. Use it to send a video that the receiver can edit, or to host it. |
 
 Run the commands as `pnpm aula <command>` (or with the package runner of the repository), in the folder of `package.json`. Do not write wait loops around them: they wait for their locks.
 
@@ -67,10 +68,10 @@ If the repository has no `package.json` with the aula packages, set it up first.
 1. Read the sources. List the claims, numbers and examples that the video can use.
 2. Choose the chapters: one idea for each chapter, a first move that shows the central object, a recap last (Scripts 9).
 3. Write the project module: the `title`, the `storyboard` header (the recurring objects, symbols and colours, and what the sizes mean) and the `chapters` in order.
-4. For each chapter, write the `heading`, the `metaphor` and the rows: ``paragraph`mechanism`({ sources })``, ``say`text` `` and ``show`note` ``. Write the `say` rows and the notes together (Scripts 6).
+4. For each chapter, write the `heading`, the `metaphor` and the rows: ``paragraph`mechanism`({ sources })``, ``say`text` `` and ``` show`note``25%` ```. Write the `say` rows and the notes together (Scripts 6). Give each `show` the timing `` `25%` ``, unless the picture needs a different share of its `say`: `` `100%` `` for a motion that runs with the words to the end of the `say`.
 5. Run `aula check <project>`. It also checks that each path in `sources` is a file. Fix each finding.
 
-**Exit**: no findings, on the estimated clock. Then step 2.
+**Exit**: no findings. Then step 2.
 
 ## Step 2: review the text
 
@@ -90,17 +91,17 @@ Follow [The text review](REVIEW.md#the-text-review). **Exit**: `PASS`, or findin
 
 ## Step 5: animate
 
-**Role**: one animator for each chapter, in parallel. A chapter starts when the text review gives no finding on it, also when other chapters are still in step 3. Do not animate a paragraph before its text passes: a finding on it deletes the functions. **Reads**: this step, its chapter module, `aula timeline <project> <chapter>`, the storyboard header, RULES.md (Pictures), the project guide and the kit, the timing rules ([Timing on spoken words](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#timing-on-spoken-words) and [Run times](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md#run-times)), and the type declarations of `@beff/aula`. `grep -r` the package folder in the `node_modules` of the repository (`node_modules/@beff/aula/`, also when it is a link) for the names and signatures: `engine.d.ts` has the mobjects, the animations and the scene `s`, and `manim.d.ts` lists the names of `m`. In a link to a source checkout of aula, they are `src/engine.ts` and `src/manim.ts`. Do not read all of the Chapters and API pages. **Edits**: the function of each open move of its chapter.
+**Role**: one animator for each chapter, in parallel. A chapter starts when the text review gives no finding on it, also when other chapters are still in step 3. Do not animate a paragraph before its text passes: a finding on it deletes the functions. **Reads**: this step, its chapter module, `aula timeline <project> <chapter>`, the storyboard header, RULES.md (Pictures), the project guide and the kit, the timing rules ([Timing on spoken words](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#timing-on-spoken-words), [How long a move takes](https://github.com/lucasavila00/aula/blob/main/docs/agents/chapters.md#how-long-a-move-takes) and [Run times](https://github.com/lucasavila00/aula/blob/main/docs/agents/api.md#run-times)), and the type declarations of `@beff/aula`. `grep -r` the package folder in the `node_modules` of the repository (`node_modules/@beff/aula/`, also when it is a link) for the names and signatures: `engine.d.ts` has the mobjects, the animations and the scene `s`, and `manim.d.ts` lists the names of `m`. In a link to a source checkout of aula, they are `src/engine.ts` and `src/manim.ts`. Do not read all of the Chapters and API pages. **Edits**: the function of each open move of its chapter, and the rows that the writer sends (refer to [Rewrites](#rewrites)). The animator owns its chapter module until it reports.
 
 Before the animators start, the coordinator makes one kit function for each recurring object of the storyboard header. No animator starts before each of these functions exists. Each chapter, and the recap, draws the object with that function, so that it looks the same in each chapter (Storyboards 5). An animator does not draw a recurring object again in its own way.
 
-1. Give each ``show`note` `` its function: ``show`note`((s) => { … })``. The function makes the picture that the note says, and nothing more.
+1. Give each ``` show`note``25%` ``` its function: ``` show`note``25%`((s) => { … }) ```. The function makes the picture that the note says, and nothing more.
 2. The frame is approximately 14.2 units wide and 8 units high, with the origin at the center. The chapter heading docks at the top left: keep the picture below it. Objects for the whole chapter go before the `return [` of `rows`. An object that one move makes and a later move uses is a `let` before `return [`.
-3. To start a move on a later word, split its `say` at that word into two adjacent `say` rows. Do not change the words or the notes. If a note cannot be drawn, stop and report it (refer to [Where a finding goes](#where-a-finding-goes)).
+3. The timing after the note gives the length of the move: a share of its `say` (`` `25%` ``) or seconds (`` `3s` ``). The timing gives the length of the move. Write the plays as in Manim: a `runTime` or the seconds of a wait make a part longer or shorter than the other parts, and do not change the length of the move. To start a move on a later word, split its `say` at that word into two adjacent `say` rows. Change the share when the motion is too fast or too slow on the motion sheets. Use seconds only when a share does not fit. Do not change the words or the notes. If a note cannot be drawn, stop and report it (refer to [Where a finding goes](#where-a-finding-goes)).
 4. Run `tsc --noEmit` and fix each error. `tsc` finds a name that `m` or a mobject does not have. `aula check` gives only `… is not a function` for it.
-5. Run `aula preview <project> <folder> <chapter>:<line>` for one paragraph, or `<chapter>` for the chapter. `preview` runs `check` first and prints its findings: do not run `aula check` before it. Fix each finding. Its line gives the open moves of your chapter only. Look at the stills and the contact sheets yourself before you report.
+5. Run `aula preview <project> <folder> <chapter>:<line>` for one paragraph, or `<chapter>` for the chapter. `preview` runs `check` first and prints its findings: do not run `aula check` before it. Fix each finding. It prints only the findings of your chapter, and its line gives the open moves of your chapter only. A narration-wait warning (`the narration waits 2.1 s for this move`) is polish: give the move fewer parts or a smaller share. A slow-move warning (`this move runs 4.5 s, 4.5 times its 1.0 s in Manim: it moves slowly`) is polish: give the move a smaller share. When only more words in its `say` fix it, report it: do not change the words. Look at the stills and the contact sheets yourself before you report. As Manim's `construct()`, the function of a move runs one time for each drawing. An updater with `dt` runs on the real clock: after the first part of a move, the move does not read or change its object (refer to [Updaters in a move](../../docs/agents/chapters.md#updaters-in-a-move)).
 
-**Exit**: no open move and no findings in the chapter, and the animator looked at its sheets. Then step 6 for that chapter, also when other animators did not finish.
+**Exit**: no open move and no findings in the chapter, other than the narration waits that it reported, and the animator looked at its sheets. Then step 6 for that chapter, also when other animators did not finish.
 
 ## Step 6: review the pictures
 
@@ -118,13 +119,13 @@ When each chapter passed this step, one more new reviewer reviews the whole vide
 
 **Role**: the animator of the chapter, as soon as the review of its chapter ends, one round. **Reads**: the polish findings, and the stills and motion sheets of its chapter (`aula preview <project> <folder> <chapter>`). **Edits**: the functions of its chapter.
 
-The animator fixes only the polish findings that it gets: small, local defects, for example motion timing, leftovers, overlaps, a label that does not fit. It adds no object and does not change what a move shows. It adds no ideas. It does not change the narration, the notes, other chapters or the kit. It reports a problem that needs a larger change, and does not fix it. Then it runs one preview of its chapter and looks at the new sheets, because the checks do not find each collision. Polish needs no new review. **Exit**: each polish finding is fixed or reported, and `aula preview` of the chapter has no findings.
+The animator fixes only the polish findings that it gets: small, local defects, for example motion timing, leftovers, overlaps, a label that does not fit. It adds no object and does not change what a move shows. It adds no ideas. It does not change the narration, the notes, other chapters or the kit. It reports a problem that needs a larger change, and does not fix it. Then it runs one preview of its chapter and looks at the new sheets, because the checks do not find each collision. Polish needs no new review. **Exit**: each polish finding is fixed or reported, and `aula preview` of the chapter has no findings, other than the narration waits that it reported.
 
 ## Step 9: watch
 
 **Role**: coordinator. Run `aula web <parent>` and give its address to the person. The person watches the video in `aula web`, and approves it or asks for changes. A change starts a rewrite (refer to [Rewrites](#rewrites)). The project skill can give a different watch gate. With no person and no gate, the video is done when step 8 is done.
 
-**Share, only when the person asks**: run `aula bundle <project> <file.zip>` and give the zip to the person. Other people drop it on https://lucasavila00.github.io/aula/. For a link, host the zip where CORS is allowed (GitHub Pages or a raw GitHub URL) and give `https://lucasavila00.github.io/aula/?src=<URL of the zip>`.
+**Share, only when the person asks**: run `aula export <project> <file.mp4>` and give the MP4 file to the person. It plays in browsers, chat apps and video players. When the receiver must edit the video, run `aula bundle <project> <file.zip>` and give the zip to the person. Other people drop it on https://lucasavila00.github.io/aula/. For a link, host the zip where CORS is allowed (GitHub Pages or a raw GitHub URL) and give `https://lucasavila00.github.io/aula/?src=<URL of the zip>`.
 
 ## Briefs
 
@@ -140,7 +141,7 @@ Copy the brief of the role. Put the names in place of `<project>`, `<chapter>`, 
 
 **Animator** (step 5):
 
-> You animate chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 5 of SKILL.md and only what it lists, then do step 5. For names and signatures, `grep -r` the type declarations in `node_modules/@beff/aula/` (step 5 gives the files). Draw the recurring objects with their kit functions: `<functions>`. Edit only the functions of the open moves in `<file>`. Preview into `<folder>`. Do not hide an object from the checks (Pictures 13). `preview` runs `check`: do not run `aula check` before it. Report when the preview has no findings and you looked at the sheets.
+> You animate chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 5 of SKILL.md and only what it lists, then do step 5. For names and signatures, `grep -r` the type declarations in `node_modules/@beff/aula/` (step 5 gives the files). Draw the recurring objects with their kit functions: `<functions>`. Edit only the functions of the open moves in `<file>`, and insert word for word the rows that the writer sends you. Preview into `<folder>`. Do not hide an object from the checks (Pictures 13). `preview` runs `check`: do not run `aula check` before it. Report when the preview has no findings and you looked at the sheets.
 
 **Picture reviewer** (step 6):
 
@@ -172,7 +173,7 @@ For the review of the whole video, use the same brief with "the whole video" in 
 ## Loop limits
 
 - **Step 2**: the first round reads the full video. A later round reviews only the paragraphs that step 3 changed (refer to [The text review](REVIEW.md#the-text-review)). A round fails when a finding repeats a finding of an earlier round. After three rounds that fail, stop. Report the open findings to the person who asked for the video. Do not animate a text that is not approved.
-- **Step 6**: when the same blocking finding stays after two rounds of step 7, open the move again: delete its function, write a new note, and go to step 2 for that paragraph. Do not try a third time.
+- **Step 6**: when the same blocking finding stays after two rounds of step 7, open the move again: delete its function, write a new note, and go to step 2 for that paragraph. Do not try a third time. After three rounds of step 6 on a chapter, the coordinator stops and gives the open findings to the person who asked for the video. A round that only checks the fixes and finds no new blocking finding is a pass.
 
 ## Rewrites
 
@@ -180,6 +181,7 @@ A rewrite uses the same steps. The size of the change selects the first step.
 
 | Change | Edit | Do again |
 | --- | --- | --- |
+| A text change during step 5 | the writer sends the new rows to the animator of the chapter. The animator inserts them word for word, with no function | step 2 for that paragraph only; then the animator animates it (step 5) |
 | The words of a sentence | the `say` text | step 2 for the paragraph; `preview <chapter>:<line>`, because the timing moved |
 | One animation | the function of one `show` | `preview <chapter>:<line>`; step 6 for the chapter |
 | The picture of one move | delete the function, write a new note | step 2 for the note; steps 5 and 6 for the chapter |

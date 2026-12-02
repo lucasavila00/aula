@@ -99,26 +99,50 @@ export default defineChapter({
         label("diagnostic", INK, 18),
       )
       .moveTo([-1.2, -0.9]);
-    const report = arrow([engineDoor.left(), y(-0.25)], [host.right(), y(-0.25)], RED);
-    const reportName = label("panic", RED, 18).nextTo(report, m.DOWN, { buff: 0.1 });
+    // The panic report is a call out: it takes the path of the callback, over the door, down to the host.
+    const report = m.VGroup(
+      m
+        .Polyline([
+          [engineDoor.left() - 0.08, engineDoor.top()],
+          [engineDoor.left() - 0.08, 1.4],
+          [host.getCenter()[0], 1.4],
+        ])
+        .setStroke(RED, { width: 4 }),
+      arrow([host.getCenter()[0], 1.4], [host.getCenter()[0], host.top()], RED),
+    );
+    const reportName = label("panic", RED, 18).moveTo([-3.6, 1.65]);
+
+    /** A result travels back just under the return arrow, from the engine's door to the host, and stays beside the host box. */
+    const back = (s: m.Scene, x: m.Mobject): void => {
+      x.moveTo([engineDoor.left() - 0.1 - x.width / 2, y(-0.55)]);
+      s.play(m.FadeIn(x));
+      s.play(x.animate.moveTo([host.right() + 0.1 + x.width / 2, y(-0.55)]));
+    };
+    /** A call: a white dot goes from the host into the engine's door. */
+    const call = (s: m.Scene): void => {
+      const dot = m
+        .Dot([host.right() + 0.1, y(0.25)], { radius: 0.09 })
+        .setFill(INK, { opacity: 1 })
+        .setStroke(INK, { width: 0 });
+      s.play(m.FadeIn(dot));
+      s.play(dot.animate.moveTo([engineDoor.left() - 0.1, y(0.25)]));
+      s.play(m.FadeOut(dot));
+    };
 
     return [
       paragraph`the crates build into two WebAssembly components, and a WIT file is the whole interface of each.`({
         sources: [DEVELOPMENT, ENGINE_WIT, RENDER_WIT],
       }),
       say`The crates build into two WebAssembly components: the engine and the renderer.`,
-      show`a violet engine box and a blue renderer box appear side by side`((s) => {
-        s.play(m.FadeIn(engine), m.FadeIn(engineName), { runTime: 0.7 });
-        s.play(m.FadeIn(renderer), m.FadeIn(rendererName), { runTime: 0.7 });
+      show`a violet engine box and a blue renderer box appear side by side``25%`((s) => {
+        s.play(m.FadeIn(engine), m.FadeIn(engineName));
+        s.play(m.FadeIn(renderer), m.FadeIn(rendererName));
       }),
       say`Each has a WIT file, a typed list of everything that crosses its edge. Nothing else gets in or out.`,
-      show`a WIT tag attaches to the edge of each box, as its only door`((s) => {
+      show`a WIT tag attaches to the edge of each box, as its only door``25%`((s) => {
         s.play(
           m.FadeIn(engineDoor, { shift: m.mul(m.RIGHT, 0.4) }),
           m.FadeIn(rendererDoor, { shift: m.mul(m.UP, 0.4) }),
-          {
-            runTime: 0.9,
-          },
         );
       }),
 
@@ -126,70 +150,52 @@ export default defineChapter({
         sources: [ENGINE_WIT, RENDER_WIT],
       }),
       say`The engine's world imports one interface, the host, and exports one, the engine.`,
-      show`a code panel with the four lines of the engine world appears above the boxes; a grey host box at the left sends a call arrow into the engine's door, and a return arrow comes back to the host`(
+      show`a code panel with the four lines of the engine world appears above the boxes; a grey host box at the left sends a call arrow into the engine's door, and a return arrow comes back to the host``25%`(
         (s) => {
-          s.play(m.FadeIn(enginePanel), { runTime: 0.7 });
-          s.play(m.FadeIn(host), m.FadeIn(hostName), { runTime: 0.6 });
-          s.play(m.GrowArrow(callIn), { runTime: 0.6 });
-          s.play(m.GrowArrow(returnOut), { runTime: 0.6 });
+          s.play(m.FadeIn(enginePanel));
+          s.play(m.FadeIn(host), m.FadeIn(hostName));
+          s.play(m.GrowArrow(callIn));
+          s.play(m.GrowArrow(returnOut));
         },
       ),
       say`The host interface lists the only calls out: the JavaScript callbacks, and the panic report.`,
-      show`a third arrow, a call that starts at the engine, runs from the engine to the host box`((s) => {
-        s.play(m.Create(callback), m.FadeIn(callbackName), { runTime: 1.0 });
+      show`a third arrow, a call that starts at the engine, runs from the engine to the host box``25%`((s) => {
+        s.play(m.Create(callback), m.FadeIn(callbackName));
       }),
       say`The renderer's world only exports. It cannot call anything outside itself.`,
-      show`the code panel changes to the three lines of the renderer world; the host sends a call arrow into the renderer's door and a return arrow comes back, but no call starts from the renderer`(
+      show`the code panel changes to the three lines of the renderer world; the host sends a call arrow into the renderer's door and a return arrow comes back, but no call starts from the renderer``50%`(
         (s) => {
-          s.play(m.FadeOut(enginePanel), m.FadeIn(renderPanel), { runTime: 0.7 });
-          s.play(m.Create(toRenderer), { runTime: 0.9 });
-          s.play(m.Create(fromRenderer), { runTime: 0.9 });
+          s.play(m.FadeOut(enginePanel), m.FadeIn(renderPanel));
+          s.play(m.Create(toRenderer));
+          s.play(m.Create(fromRenderer));
         },
       ),
 
       paragraph`every call that can fail returns a result with a diagnostic, and a panic is reported before the trap.`({
         sources: [ENGINE_WIT, WASM],
       }),
-      say`In the engine, every call that can fail returns a result: a value, or a diagnostic with its place and its fix.`,
-      show`the code panel leaves; a first call goes in through the engine's door and a grey value travels back along the return arrow to the host; then a second call goes in and a red diagnostic tag travels back to the host`(
+      say`In the engine, every call that can fail returns a result: a value,`,
+      show`the code panel leaves; a call goes in through the engine's door, and a grey value travels back along the return arrow to the host``25%`(
         (s) => {
-          s.play(...[renderPanel, toRenderer, fromRenderer, callback, callbackName].map((x) => m.FadeOut(x)), {
-            runTime: 0.6,
-          });
-          const back = (x: m.Mobject): void => {
-            x.moveTo([engineDoor.left() - 0.2 - x.width / 2, y(-0.7)]);
-            s.play(m.FadeIn(x), { runTime: 0.3 });
-            s.play(x.animate.moveTo([host.getCenter()[0], y(-0.7)]), { runTime: 0.8 });
-            s.wait(0.5);
-            s.play(m.FadeOut(x, { shift: m.mul(m.LEFT, 0.3) }), { runTime: 0.3 });
-          };
-          const call = (): void => {
-            const dot = m
-              .Dot([host.right() + 0.1, y(0.25)], { radius: 0.09 })
-              .setFill(INK, { opacity: 1 })
-              .setStroke(INK, { width: 0 });
-            s.play(m.FadeIn(dot), { runTime: 0.2 });
-            s.play(dot.animate.moveTo([engineDoor.left() - 0.1, y(0.25)]), { runTime: 0.5 });
-            s.play(m.FadeOut(dot), { runTime: 0.2 });
-          };
-          call();
-          back(value);
-          call();
-          diag.scale(0.8);
-          back(diag);
+          s.play(...[renderPanel, toRenderer, fromRenderer, callback, callbackName].map((x) => m.FadeOut(x)));
+          call(s);
+          back(s, value);
         },
       ),
+      say`or a diagnostic with its place and its fix.`,
+      show`the value leaves; a second call goes in, and a red diagnostic tag travels back to the host``25%`((s) => {
+        s.play(m.FadeOut(value, { shift: m.mul(m.LEFT, 0.3) }));
+        call(s);
+        diag.scale(0.8);
+        back(s, diag);
+      }),
       say`A Rust panic is an engine bug. A hook reports it to the host first, and then the instance stops.`,
-      show`the engine box turns red and a red arrow carries a report to the host box, then the engine box goes dark`(
+      show`the engine box turns red and a red call arrow carries a report out through the door, up and over to the host box, on the path of the callback, then the engine box goes dark``25%`(
         (s) => {
-          s.play(m.FadeOut(returnOut), engine.animate.setStroke(RED, { width: 3 }).setFill(RED, { opacity: 0.3 }), {
-            runTime: 0.7,
-          });
-          s.play(m.GrowArrow(report), m.FadeIn(reportName), { runTime: 0.7 });
-          s.wait(0.6);
-          s.play(engine.animate.setStroke(GREY, { width: 3, opacity: 0.4 }).setFill("#000000", { opacity: 0.6 }), {
-            runTime: 0.8,
-          });
+          s.play(m.FadeOut(diag), engine.animate.setStroke(RED, { width: 3 }).setFill(RED, { opacity: 0.3 }));
+          s.play(m.Create(report), m.FadeIn(reportName));
+          s.wait();
+          s.play(engine.animate.setStroke(GREY, { width: 3, opacity: 0.4 }).setFill("#000000", { opacity: 0.6 }));
         },
       ),
     ];

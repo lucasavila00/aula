@@ -13,7 +13,7 @@
  * LOSS_FILL is the fill opacity of a measured loss or shortfall: a solid LOSS outline
  * with a faint LOSS fill, not a dashed outline.
  */
-import type { m } from "@beff/aula";
+import { m } from "@beff/aula";
 
 /** The background. */
 export const BG = "#11151B";
@@ -45,18 +45,9 @@ export const CASH = "#A8DB7D";
 /** Purple: rules, contracts, institutions, counterparties. */
 export const VIOLET = "#AA8DE2";
 
-/** The chrome the engine draws (title card, chapter card, docked heading). A project gives it to
- * `defineProject({ theme })`. */
-export const theme: m.Theme = {
-  background: BG,
-  heading: INK,
-  accent: EQUITY,
-  docked: DIM,
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
-};
+/** The theme of the chrome (title card, chapter card, docked heading): the default theme,
+ * `m.theme`, in the colours of this palette. A project gives it to `defineProject({ theme })`. */
+export const theme: m.Theme = { ...m.theme, background: BG, heading: INK, accent: EQUITY, docked: DIM };
 
 /** Fill opacity of a measured loss or shortfall (faint red fill, solid outline, not dashed). */
 export const LOSS_FILL = 0.12;

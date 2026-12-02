@@ -118,7 +118,7 @@ export function Stream(points: m.Point[], color: m.Color, given: Partial<StreamO
 export function rope(startFn: () => m.Point, endFn: () => m.Point, color: m.Color, width: number): m.Mobject {
   const l = m.Line(startFn(), endFn()).setStroke(color, { width, opacity: 1.0 });
   l.addUpdater(
-    (mo, _dt) => {
+    (mo) => {
       const a = startFn();
       const b = endFn();
       if (m.norm([b[0] - a[0], b[1] - a[1]]) > 1e-3) {

@@ -222,29 +222,24 @@ export default defineChapter({
         sources: [TEXT_TS, SCRIPT, DEVELOPMENT],
       }),
       say`From the text, the engine makes the narration script: the title, then each heading and each paragraph, one cue each.`,
-      show`the teal paragraph blocks lay themselves end to end along a horizontal time line: a short title cue, a heading cue, then paragraph cues`(
+      show`the teal paragraph blocks lay themselves end to end along a horizontal time line: a short title cue, a heading cue, then paragraph cues``60%`(
         (s) => {
           const landed = cues.map((c) => c.copy());
           cues.forEach((c, i) => c.moveTo([-0.4 + (CUES[i] ?? 0) / 2 - 1.2, 2.0 - i * 0.62]));
-          s.play(m.LaggedStart(...cues.map((c) => m.FadeIn(c, { shift: m.DOWN })), { lagRatio: 0.2 }), {
-            runTime: 1.0,
-          });
-          s.play(m.Create(line), { runTime: 0.5 });
-          s.play(m.LaggedStart(...cues.map((c, i) => m.Transform(c, landed[i] ?? c)), { lagRatio: 0.25 }), {
-            runTime: 1.8,
-          });
-          s.play(...names.map((n) => m.FadeIn(n)), { runTime: 0.6 });
+          s.play(m.LaggedStart(...cues.map((c) => m.FadeIn(c, { shift: m.DOWN })), { lagRatio: 0.2 }));
+          s.play(m.Create(line));
+          s.play(m.LaggedStart(...cues.map((c, i) => m.Transform(c, landed[i] ?? c)), { lagRatio: 0.25 }));
+          s.play(...names.map((n) => m.FadeIn(n)));
         },
       ),
       say`Each cue gets a lead-in before it and a pause after it.`,
-      show`small gaps open before and after each cue, pushing the cues apart along the line`((s) => {
+      show`small gaps open before and after each cue, pushing the cues apart along the line``40%`((s) => {
         s.play(
           ...cues.map((c, i) => {
             const dx = (SPREAD[i] ?? 0) - (PACKED[i] ?? 0);
             const n = names[i];
             return n === undefined ? c.animate.shift([dx, 0]) : m.VGroup(c, n).animate.shift([dx, 0]);
           }),
-          { runTime: 1.4 },
         );
       }),
 
@@ -252,12 +247,12 @@ export default defineChapter({
         sources: [CLI_KOKORO, KOKORO, WORKER, DEVELOPMENT],
       }),
       say`The package aula narration speaks each cue.`,
-      show`a code panel slides in above the time line: the speak call of the CLI, with its model call`((s) => {
+      show`a code panel slides in above the time line: the speak call of the CLI, with its model call``25%`((s) => {
         panel.moveTo([-6.3 + panel.width / 2, 0.6]);
-        s.play(m.FadeIn(panel, { shift: m.DOWN }), { runTime: 1.0 });
+        s.play(m.FadeIn(panel, { shift: m.DOWN }));
       }),
       say`The command line tool passes in only the call to the model. The web app uses the same pipeline with its own model call.`,
-      show`the model call lines of the code panel are boxed in amber, and a blue box labelled web app slides in beside the panel, with its own amber model call, infer, inside`(
+      show`the model call lines of the code panel are boxed in amber, and a blue box labelled web app slides in beside the panel, with its own amber model call, infer, inside``35%`(
         (s) => {
           highlight = m.SurroundingRectangle(inferLines, { buff: 0.1 }).setStroke(CODE, { width: 3 });
           const b = box("web app", HOST, { width: 2.2, height: highlight.height });
@@ -268,8 +263,8 @@ export default defineChapter({
             .setStroke(CODE, { width: 3 })
             .moveTo(b.frame.getCenter());
           webApp = m.VGroup(b.group, own, label("infer", CODE, 18).moveTo(own.getCenter()));
-          s.play(m.Create(highlight), { runTime: 0.8 });
-          s.play(m.FadeIn(webApp, { shift: m.LEFT }), { runTime: 1.0 });
+          s.play(m.Create(highlight));
+          s.play(m.FadeIn(webApp, { shift: m.LEFT }));
         },
       ),
 
@@ -277,35 +272,31 @@ export default defineChapter({
         sources: [SCRIPT, PHONEMIZE, KOKORO],
       }),
       say`Each cue is spoken alone. eSpeak turns its words into British English phonemes.`,
-      show`the code panel leaves; one paragraph cue lifts off the time line into a small grey eSpeak NG box, and comes out as a strip of small phoneme squares`(
+      show`the code panel leaves; one paragraph cue lifts off the time line into a small grey eSpeak NG box, and comes out as a strip of small phoneme squares``50%`(
         (s) => {
           const spoken = cues[SPOKEN] ?? line;
-          s.play(m.FadeOut(panel), m.FadeOut(highlight), m.FadeOut(webApp), ...names.map((n) => m.FadeOut(n)), {
-            runTime: 0.6,
-          });
-          s.play(m.FadeIn(espeak.group), { runTime: 0.6 });
-          s.play(spoken.animate.stretchToFitWidth(espeak.frame.width - 0.3).moveTo(espeak.frame.getCenter()), {
-            runTime: 1.0,
-          });
+          s.play(m.FadeOut(panel), m.FadeOut(highlight), m.FadeOut(webApp), ...names.map((n) => m.FadeOut(n)));
+          s.play(m.FadeIn(espeak.group));
+          s.play(spoken.animate.stretchToFitWidth(espeak.frame.width - 0.3).moveTo(espeak.frame.getCenter()));
           phonemes = strip(WORDS, STRIP_X0, ROW1);
           phonemesName = label("phonemes", TEXT, 20).nextTo(phonemes, m.UP, { buff: 0.2 }).alignTo(phonemes, m.LEFT);
-          s.play(m.ReplacementTransform(spoken, phonemes), m.FadeIn(phonemesName), { runTime: 1.0 });
+          s.play(m.ReplacementTransform(spoken, phonemes), m.FadeIn(phonemesName));
         },
       ),
       say`A long strip is cut into batches of at most five hundred and ten phonemes, at a sentence, a clause or a word.`,
-      show`a cut line splits the strip at a gap between words into two batches of about equal length, both below a cap line marked 510`(
+      show`a cut line splits the strip at a gap between words into two batches of about equal length, both below a cap line marked 510``35%`(
         (s) => {
           cap = m.VGroup(
             m.Line([CAP_X, ROW1 + 0.5], [CAP_X, ROW2 - 0.45]).setStroke(INK, { width: 3 }),
             label("510", INK, 22).moveTo([CAP_X, ROW1 + 0.75]),
           );
-          s.play(m.Create(cap), m.FadeOut(espeak.group), { runTime: 0.8 });
+          s.play(m.Create(cap), m.FadeOut(espeak.group));
           const first = m.VGroup(...phonemes.submobjects.slice(0, CUT));
           const second = m.VGroup(...phonemes.submobjects.slice(CUT));
           const x = (first.right() + second.left()) / 2;
           cut = m.Line([x, ROW1 + 0.35], [x, ROW1 - 0.35]).setStroke(INK, { width: 3 });
-          s.play(m.Create(cut), { runTime: 0.5 });
-          s.play(second.animate.shift([STRIP_X0 - second.left(), ROW2 - ROW1]), m.FadeOut(cut), { runTime: 1.2 });
+          s.play(m.Create(cut));
+          s.play(second.animate.shift([STRIP_X0 - second.left(), ROW2 - ROW1]), m.FadeOut(cut));
           batches = [first, second];
         },
       ),
@@ -314,24 +305,23 @@ export default defineChapter({
         sources: [KOKORO, CLI_KOKORO],
       }),
       say`Each batch is one call to the Kokoro model. It gives back the audio, and how long it speaks each phoneme.`,
-      show`each batch passes through a grey model box and comes out as a waveform, each phoneme square stretched to its own width`(
+      show`each batch passes through a grey model box and comes out as a waveform, each phoneme square stretched to its own width``60%`(
         (s) => {
           s.play(
             m.FadeOut(cap),
             m.FadeOut(phonemesName),
             ...batches.map((b) => b.animate.shift([-1.0, 0])),
             m.FadeIn(kokoro.group),
-            { runTime: 0.8 },
           );
           batches.forEach((b, i) => {
             const part = parts[i] ?? b;
-            s.play(b.animate.moveTo(MODEL).scale(0.3), { runTime: 0.7 });
-            s.play(m.ReplacementTransform(b, part), { runTime: 0.9 });
+            s.play(b.animate.moveTo(MODEL).scale(0.3));
+            s.play(m.ReplacementTransform(b, part));
           });
         },
       ),
       say`In the command line tool, on Apple Silicon, the call runs on the GPU with MLX. Elsewhere, ONNX Runtime runs it on the CPU.`,
-      show`the model box splits into two lanes, MLX on top and ONNX Runtime below, that both end in the same waveform`(
+      show`the model box splits into two lanes, MLX on top and ONNX Runtime below, that both end in the same waveform``35%`(
         (s) => {
           lower = kokoro.frame.copy();
           s.add(lower);
@@ -339,14 +329,13 @@ export default defineChapter({
             m.Transform(kokoro.frame, top.frame),
             m.Transform(lower, bottom.frame),
             kokoro.name.animate.nextTo(top.frame, m.UP, { buff: 0.12 }),
-            { runTime: 1.0 },
           );
-          s.wait(2.0);
-          s.play(m.FadeIn(top.name), { runTime: 0.5 });
-          s.wait(0.9);
-          s.play(m.FadeIn(bottom.name), { runTime: 0.5 });
+          s.wait();
+          s.play(m.FadeIn(top.name));
+          s.wait();
+          s.play(m.FadeIn(bottom.name));
           arrows = [top.frame, bottom.frame].map((f) => arrow([f.right(), f.getCenter()[1]], lanesEnd));
-          s.play(...arrows.map((a) => m.GrowArrow(a)), { runTime: 0.8 });
+          s.play(...arrows.map((a) => m.GrowArrow(a)));
         },
       ),
 
@@ -354,7 +343,7 @@ export default defineChapter({
         { sources: [ALIGN, DEVELOPMENT] },
       ),
       say`Spaces in the phonemes mark the spoken words. So each word gets a start and an end, with no second speech model.`,
-      show`white ticks drop from the gaps between phoneme groups onto the time line, one tick at the start of each word`(
+      show`white ticks drop from the gaps between phoneme groups onto the time line, one tick at the start of each word``40%`(
         (s) => {
           const lift = 1.15;
           ticks.forEach((t) => t.shift([0, lift]));
@@ -364,53 +353,43 @@ export default defineChapter({
             m.FadeOut(top.name),
             m.FadeOut(bottom.name),
             ...arrows.map((a) => m.FadeOut(a)),
-            { runTime: 0.6 },
           );
-          s.play(m.VGroup(...wave.words).animate.shift([0, LINE_Y + 0.45 - WAVE_Y]), { runTime: 1.0 });
-          s.play(...ticks.map((t) => m.FadeIn(t)), { runTime: 0.5 });
-          s.play(m.LaggedStart(...ticks.map((t) => t.animate.shift([0, -lift])), { lagRatio: 0.15 }), {
-            runTime: 1.6,
-          });
+          s.play(m.VGroup(...wave.words).animate.shift([0, LINE_Y + 0.45 - WAVE_Y]));
+          s.play(...ticks.map((t) => m.FadeIn(t)));
+          s.play(m.LaggedStart(...ticks.map((t) => t.animate.shift([0, -lift])), { lagRatio: 0.15 }));
         },
       ),
 
       paragraph`the browser keeps the speech of each cue under a hash of its text, so a changed word narrates only that cue again.`(
         {
-          sources: ["packages/aula-app/src/build/narration.ts", "packages/aula-app/src/build/store.ts"],
+          sources: ["packages/aula-narration/src/cues.ts", "packages/aula-app/src/build/store.ts"],
         },
       ),
       say`The web app keeps the audio and the word times of each paragraph in the browser, under a hash of its text.`,
-      show`the audio and the ticks of the spoken paragraph fold into a grey browser folder block with a short hash on it; the other cues stay on the time line`(
+      show`the audio and the ticks of the spoken paragraph fold into a grey browser folder block with a short hash on it; the other cues stay on the time line``35%`(
         (s) => {
           stored = m.VGroup(...wave.words, ...ticks);
-          s.play(m.FadeIn(old.group), { runTime: 0.8 });
-          s.play(stored.animate.scale(4.9 / stored.width).moveTo(m.add(old.frame.getCenter(), [0, 0.2])), {
-            runTime: 1.2,
-          });
+          s.play(m.FadeIn(old.group));
+          s.play(stored.animate.scale(4.9 / stored.width).moveTo(m.add(old.frame.getCenter(), [0, 0.2])));
           oldHash.moveTo(m.add(old.frame.getCenter(), [0.35, -0.7]));
           hashName.nextTo(oldHash, m.LEFT, { buff: 0.2 });
-          s.play(m.FadeIn(hashName), m.FadeIn(oldHash), { runTime: 0.6 });
+          s.play(m.FadeIn(hashName), m.FadeIn(oldHash));
         },
       ),
       say`Change one word, and the hash of that paragraph changes. Only that paragraph is narrated again.`,
-      show`the text block of the spoken paragraph comes back to its slot on the time line, and its words line gets longer; a new hash grows from it into a new browser folder beside the old one, then new audio with its word ticks grows from it into the new folder; the old folder and the other cues do not change`(
+      show`the text block of the spoken paragraph comes back to its slot on the time line, and its words line gets longer; a new hash grows from it into a new browser folder beside the old one, then new audio with its word ticks grows from it into the new folder; the old folder and the other cues do not change``60%`(
         (s) => {
           const x0 = SPREAD[SPOKEN] ?? 0;
           const edited = cueBlock(x0, x0 + (CUES[SPOKEN] ?? 0));
-          s.play(m.FadeIn(edited, { shift: m.mul(m.DOWN, 0.3) }), { runTime: 0.6 });
+          s.play(m.FadeIn(edited, { shift: m.mul(m.DOWN, 0.3) }));
           // One word of its text changes: its words line gets longer.
           const words = edited.submobjects[1] ?? edited;
           const y = words.getCenter()[1];
-          s.play(
-            m.Transform(words, m.Line([words.left(), y], [words.right() + 1.2, y]).setStroke(TEXT, { width: 3 })),
-            {
-              runTime: 0.6,
-            },
-          );
+          s.play(m.Transform(words, m.Line([words.left(), y], [words.right() + 1.2, y]).setStroke(TEXT, { width: 3 })));
           newHash.moveTo(m.add(fresh.frame.getCenter(), [0.35, -0.7]));
           const newName = hashName.copy().nextTo(newHash, m.LEFT, { buff: 0.2 });
-          s.play(m.FadeIn(fresh.group), { runTime: 0.5 });
-          s.play(m.ReplacementTransform(edited.copy(), newHash), m.FadeIn(newName), { runTime: 1.0 });
+          s.play(m.FadeIn(fresh.group));
+          s.play(m.ReplacementTransform(edited.copy(), newHash), m.FadeIn(newName));
           // The new narration of the changed paragraph: new audio, longer, like its text.
           const again = waveform(NEW_LOUDNESS);
           // Its audio and its word ticks, laid out as the stored paragraph is.
@@ -421,7 +400,7 @@ export default defineChapter({
             .scale(4.9 / audio.width)
             .stretch(1.06, 0)
             .moveTo(m.add(fresh.frame.getCenter(), [0, 0.2]));
-          s.play(m.ReplacementTransform(m.VGroup(...edited.copy().submobjects.slice(0, 1)), audio), { runTime: 1.0 });
+          s.play(m.ReplacementTransform(m.VGroup(...edited.copy().submobjects.slice(0, 1)), audio));
         },
       ),
     ];

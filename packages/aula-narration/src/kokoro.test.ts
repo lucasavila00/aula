@@ -117,7 +117,7 @@ describe("kokoro", () => {
           },
           {
             "char": 4,
-            "end": 0.7,
+            "end": 0.6,
             "start": 0.4,
             "text": "two",
           },

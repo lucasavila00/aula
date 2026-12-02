@@ -2,12 +2,12 @@
 // phonemes are split into batches of at most 510, each batch is one model run, its leading and trailing silence is trimmed, and the
 // pause that its last mark calls for follows it. The model reports each token's duration in
 // frames, which places every phoneme in time; the pauses after marks are then topped up with
-// those timings. `align.ts` turns the timings into word times.
+// those timings. `align.ts` turns the timings into word times (`timesOfWords`).
 //
 // This module is pure: the narrator (the CLI's ONNX Runtime session, the web app's worker)
 // passes in the model run and the phonemizer.
 
-import { type Timing, tokens, type WordTime, wordTimes } from "./align.ts";
+import { alignWords, type PhonemeTime, tokens, type WordTime } from "./align.ts";
 
 /** Audio samples per second (fixed by Kokoro). */
 export const SAMPLE_RATE = 24_000;
@@ -104,9 +104,13 @@ export function splitPhonemes(phonemes: string, maxLength = MAX_PHONEME_LENGTH):
 
 /** Seconds of silence after a batch that ends with this text. */
 export function pauseAfter(phonemes: string): number {
-  const mark = phonemes.trimEnd().slice(-1);
-  if (mark && SENTENCE_MARKS.includes(mark)) return SENTENCE_PAUSE;
-  if (mark && CLAUSE_MARKS.includes(mark)) return CLAUSE_PAUSE;
+  return markPause(phonemes.trimEnd().slice(-1));
+}
+
+/** Seconds of silence that mark `phoneme` calls for: a sentence mark, a clause mark, or none. */
+function markPause(phoneme: string): number {
+  if (phoneme && SENTENCE_MARKS.includes(phoneme)) return SENTENCE_PAUSE;
+  if (phoneme && CLAUSE_MARKS.includes(phoneme)) return CLAUSE_PAUSE;
   return 0;
 }
 
@@ -195,8 +199,8 @@ const REACH = 0.15;
  * the silence the model left, and moves the later timings along (kokoro-onnx's pauses.py). */
 export function insertPauses(
   audio: Float32Array,
-  timings: readonly Timing[],
-): { audio: Float32Array; timings: Timing[] } {
+  timings: readonly PhonemeTime[],
+): { audio: Float32Array; timings: PhonemeTime[] } {
   if (!timings.length) return { audio, timings: [...timings] };
   const frame = Math.max(1, Math.floor(FRAME * SAMPLE_RATE));
   const frames = Math.floor(audio.length / frame);
@@ -210,16 +214,12 @@ export function insertPauses(
   const quiet = (f: number): boolean => f >= 0 && f < frames && (loudness[f] ?? 0) <= limit;
   const reach = Math.floor(REACH / FRAME);
   const parts: Float32Array[] = [];
-  const moved: Timing[] = [];
+  const moved: PhonemeTime[] = [];
   let cut = 0;
   let shift = 0;
   for (const timing of timings) {
     moved.push({ phoneme: timing.phoneme, start: timing.start + shift, end: timing.end + shift });
-    const target = SENTENCE_MARKS.includes(timing.phoneme)
-      ? SENTENCE_PAUSE
-      : CLAUSE_MARKS.includes(timing.phoneme)
-        ? CLAUSE_PAUSE
-        : 0;
+    const target = markPause(timing.phoneme);
     if (!target) continue;
     const at = Math.floor(Math.floor(timing.end * SAMPLE_RATE) / frame);
     const near = Array.from({ length: 2 * reach + 1 }, (_, k) => at - reach + k).toSorted(
@@ -252,12 +252,10 @@ export async function speak(
   text: string,
   speed: number,
 ): Promise<Speech> {
-  // Newlines are not in the vocabulary: without this the lines run together.
-  const phonemes = (await phonemize(text)).split(/\s+/).filter(Boolean).join(" ");
-  const batches = splitPhonemes(phonemes);
+  const batches = await batchesOf(phonemize, text);
   if (!batches.length) throw new Error(`Nothing to say: ${JSON.stringify(text)} has no phonemes`);
   const parts: Float32Array[] = [];
-  let timings: Timing[] = [];
+  let timings: PhonemeTime[] = [];
   let offset = 0;
   for (const [index, batch] of batches.entries()) {
     const { ids, known } = tokenize(voice.vocab, batch);
@@ -281,9 +279,32 @@ export async function speak(
   }
   const paused = insertPauses(concat(parts), timings);
   timings = paused.timings;
-  const counts: number[] = [];
-  for (const word of tokens(text)) {
-    counts.push((await phonemize(word.text)).split(/\s+/).filter(Boolean).length);
-  }
-  return { samples: paused.audio, sampleRate: SAMPLE_RATE, words: wordTimes(text, timings, counts) };
+  return { samples: paused.audio, sampleRate: SAMPLE_RATE, words: await timesOfWords(phonemize, text, timings) };
+}
+
+/** The phoneme batches of `text`, one model run each: none when it has no phonemes. */
+export async function batchesOf(phonemize: Phonemize, text: string): Promise<string[]> {
+  // Newlines are not in the vocabulary: without this the lines run together.
+  const phonemes = (await phonemize(text)).split(/\s+/).filter(Boolean).join(" ");
+  return splitPhonemes(phonemes);
+}
+
+const STRESS = "ˈˌ";
+
+/** True for a phoneme that is a sound: not a space, a mark or a stress mark. In context, eSpeak
+ * NG drops the stress of short words, so stress marks are left out of the alignment. */
+const isSound = (phoneme: string): boolean => /\p{L}/u.test(phoneme) && !STRESS.includes(phoneme);
+
+/** The time of each word of `text`, from the times of its phonemes: each word is phonemized
+ * alone, and its sounds are aligned to the spoken sounds (`alignWords`). */
+export async function timesOfWords(
+  phonemize: Phonemize,
+  text: string,
+  timings: readonly PhonemeTime[],
+): Promise<WordTime[]> {
+  const spoken = timings.filter((timing) => isSound(timing.phoneme));
+  if (!spoken.length) throw new Error("Kokoro returned no phoneme timings");
+  const read: string[][] = [];
+  for (const word of tokens(text)) read.push(Array.from(await phonemize(word.text)).filter(isSound));
+  return alignWords(text, spoken, read);
 }

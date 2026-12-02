@@ -7,7 +7,7 @@ The aula method has two reviews: the text review (step 2 of [SKILL.md](SKILL.md)
 - The reviewer is a new agent, with a new context, in each round. It did not write the text or the pictures.
 - The reviewer edits nothing. It reads, and it gives a verdict.
 - The coordinator gives the reviewer only these: this file, RULES.md, the project guide and the extra rubric items of the project, the sources, the last line of `aula check`, and the command output or the preview folder. The coordinator does not tell the reviewer what to find. In a later round of the text review, it gives the changed paragraphs and the earlier findings. The briefs are in [SKILL.md](SKILL.md#briefs).
-- The rules that RULES.md tags [check] and [core] passed when `aula check` has no findings. The reviewer does not check them again. These include the length of each text on screen, a text that repeats the narration and the attribution text of a dashed shape.
+- The rules that RULES.md tags [check] and [core] passed when `aula check` has no findings, and the rules that it tags [preview] when `aula preview` has no warnings. The reviewer does not check them again. These include the length of each text on screen, a text that repeats the narration and the attribution text of a dashed shape. The number of labels on screen (Pictures 11) is a limit of approximately eight: when `aula check` reports more, the picture reviewer decides if the case is acceptable.
 
 ## Blocking and polish
 
@@ -19,7 +19,7 @@ A **blocking** finding stops the video until it is fixed:
 - a text or a dashed shape that is drawn so that the checks cannot see it (Pictures 13);
 - an item that the project skill adds as blocking.
 
-A **polish** finding does not block: a late motion, a bad transition, a small overlap, a leftover, a label that almost does not fit. The picture reviewer lists each polish defect that is cheap to fix, as a finding that does not block. No other agent looks for polish. The animator fixes it in the polish step.
+A **polish** finding does not block: a long narration wait, a bad transition, a small overlap, a leftover, a label that almost does not fit. The picture reviewer lists each polish defect that is cheap to fix, as a finding that does not block. No other agent looks for polish. The animator fixes it in the polish step.
 
 A picture finding that adds an object, or changes what a move shows, is never polish, also when it is small. Mark it blocking. The animator changes the note of the move with it.
 

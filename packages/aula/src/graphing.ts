@@ -48,7 +48,7 @@ import { Brace, type LabelConstructor } from "./braces.ts";
 import { Arrow, Circle, DashedLine, Dot, Line, Polygon, Rectangle, Triangle, type TipShape } from "./geometry.ts";
 import { type ParsableManimColor, invertColor, interpolateColor } from "./colors.ts";
 import { insertCurves } from "./curves.ts";
-import { engine } from "./generated/aula.js";
+import { engine } from "./load.ts";
 import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";
 import { VDict, type VDictMobject } from "./mobjects.ts";
 

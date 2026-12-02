@@ -14,18 +14,18 @@ export default defineChapter({
     return [
       paragraph(),
       say`A square with sides of one unit has an area of one.`,
-      show`a yellow unit square fades in, with its area under it`((s) => {
-        s.play(m.FadeIn(first), m.FadeIn(area), { runTime: 0.8 });
+      show`a yellow unit square fades in, with its area under it``25%`((s) => {
+        s.play(m.FadeIn(first), m.FadeIn(area));
       }),
 
       paragraph(),
       say`Now double the length of each side.`,
-      show`three more unit squares grow beside it, into a square of side two`((s) => {
-        s.play(...more.map((t) => m.GrowFromCenter(t)), { runTime: 0.8 });
+      show`three more unit squares grow beside it, into a square of side two``25%`((s) => {
+        s.play(...more.map((t) => m.GrowFromCenter(t)));
       }),
       say`The new square holds four unit squares, so its area is four.`,
-      show`the area under the square changes from one to four`((s) => {
-        s.play(m.Transform(area, m.Text("area 4", { fontSize: 36 }).moveTo([0, -1.6])), { runTime: 0.8 });
+      show`the area under the square changes from one to four``25%`((s) => {
+        s.play(m.Transform(area, m.Text("area 4", { fontSize: 36 }).moveTo([0, -1.6])));
       }),
     ];
   },

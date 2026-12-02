@@ -2,7 +2,7 @@
 // defaults. Most run in the engine (`engineAnimation`). The others run in JavaScript, as
 // subclasses of `Animation` that override `interpolateMobject` or `interpolateSubmobject`,
 // exactly as in CE: the engine plays them with its clock (WIT `driven`).
-import { engine } from "./generated/aula.js";
+import { engine } from "./load.ts";
 import type { Animation as RawAnimation } from "./generated/interfaces/aula-engine-engine.js";
 import {
   Animation,
@@ -531,14 +531,14 @@ export function ApplyMatrix(
   return lazy(mobject, () => mobject.copy().applyFunction(f), { runTime: 3, ...rest }, {}, ApplyMatrixAnimation);
 }
 /** Moves every point `z` (a complex number `[re, im]`) to `function(z)` (Manim
- * `ApplyComplexFunction`). The points move along arcs of the angle of `function([1, 0])`. */
+ * `ApplyComplexFunction`). The points move in straight lines, as in Manim CE 0.22.1: its
+ * `_init_path_func` would set the path arc from `function(1)`, but nothing calls it. */
 export function ApplyComplexFunction(
   func: (z: Point) => Point,
   mobject: Mobject,
   opts: TransformOptions = {},
 ): TransformAnimation {
-  const one = func([1, 0]);
-  return lazy(mobject, () => mobject.copy().applyFunction(func), { pathArc: Math.atan2(one[1], one[0]), ...opts });
+  return lazy(mobject, () => mobject.copy().applyFunction(func), opts);
 }
 /** Each mobject moves to the place of the next one, the last to the first (Manim
  * `CyclicReplace`), along arcs of `pathArc` (90°). */
@@ -1849,7 +1849,7 @@ export class ChangeSpeedAnimation extends Animation {
   /** Adds an updater to `mobject` (Manim's class method `ChangeSpeed.add_updater`). While a
    * ChangeSpeed with `affectsSpeedUpdaters` plays, its `dt` follows the changed speed. */
   addUpdater(mobject: Mobject, updateFunction: (m: Mobject, dt: number) => void, callUpdater = false): void {
-    mobject.addUpdater((m, dt) => updateFunction(m, speedDt ?? dt), { callUpdater });
+    mobject.addUpdater((m, dt) => updateFunction(m, speedDt ?? dt), { callUpdater, clock: "move" });
   }
   override begin(): void {
     this.anim?.begin();
@@ -2345,9 +2345,13 @@ export function AnimatedBoundary(
   b.backAndForth = opts.backAndForth ?? true;
   b.drawRateFunc = opts.drawRateFunc ?? smooth;
   b.fadeRateFunc = opts.fadeRateFunc ?? smooth;
-  return b.addUpdater((m, dt) => {
-    m.updateBoundaryCopies(dt);
-  });
+  // It follows `vmobject`, which the move changes: the move clock.
+  return b.addUpdater(
+    (m, dt) => {
+      m.updateBoundaryCopies(dt);
+    },
+    { clock: "move" },
+  );
 }
 
 /** Manim `TracedPath`: a path that follows a point. */
@@ -2389,7 +2393,11 @@ export function TracedPath(
   path.tracedPointFunc = tracedPointFunc;
   path.dissipatingTime = dissipatingTime;
   path.time = dissipatingTime === undefined ? undefined : 1;
-  return path.addUpdater((m, dt) => {
-    m.updatePath(m, dt);
-  });
+  // It follows a point that the move changes: the move clock.
+  return path.addUpdater(
+    (m, dt) => {
+      m.updatePath(m, dt);
+    },
+    { clock: "move" },
+  );
 }

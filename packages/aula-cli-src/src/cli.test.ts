@@ -4,13 +4,12 @@ import { fileURLToPath } from "node:url";
 import { defineProject, defineChapter } from "@beff/aula";
 import { chapterNames } from "@beff/aula/run";
 import type { ChapterText } from "@beff/aula/text";
+import { chapterIndex, header, openCount, paragraphCue, Problems } from "@beff/aula-project";
+import { nameOf } from "@beff/aula-project/node";
 import { describe, expect, test } from "vitest";
 
-import { Problems } from "./problems.ts";
 import { theme } from "./fixtures/errors/theme.ts";
-import { header, chapterIndex, nameOf } from "./project.ts";
 import { parse } from "./run.ts";
-import { openCount, paragraphCue } from "./texts.ts";
 
 // A wrong argument throws Problems: the snapshot is its diagnostics.
 expect.addSnapshotSerializer({
@@ -53,7 +52,7 @@ describe("aula CLI", () => {
           place: at,
           notes: [],
           says: [{ place: at, text: "a" }],
-          moves: done.map((d) => ({ place: at, note: "n", done: d, say: 0 })),
+          moves: done.map((d) => ({ place: at, note: "n", timing: "25%", done: d, say: 0 })),
         },
       ],
     });

@@ -1,6 +1,6 @@
 // The engine's pure text rules (crates/aula-project): script, narration script, check,
 // timeline, narration estimate, and the one diagnostic text format.
-import { engine } from "./generated/aula.js";
+import { engine } from "./load.ts";
 import type { Diagnostic, Location, ChapterText } from "./generated/interfaces/aula-engine-types.js";
 import type { Narration, ParagraphFrames, ScriptCue, SpokenCue } from "./generated/interfaces/aula-engine-engine.js";
 
@@ -11,13 +11,14 @@ export type {
   CueKind,
   Narration,
   NarrationCue,
+  NarrationWait,
   NarrationWord,
   ParagraphFrames,
   ScriptCue,
   SpokenCue,
   SpokenWord,
-  Theme,
 } from "./generated/interfaces/aula-engine-engine.js";
+export type { Theme } from "./theme.ts";
 
 /** `# <title>` and each chapter's Markdown, with the chapter line of each heading and paragraph:
  * for people to read. */
@@ -42,12 +43,13 @@ export function chapterNarration(
   return engine.chapterNarration([...cues], [...spoken], sampleRate);
 }
 
-/** The engine's rules on the text of a chapter against its narration. */
-export function check(text: ChapterText, narration: Narration): Diagnostic[] {
-  return engine.check(text, narration);
+/** The engine's rules on the text of a chapter. */
+export function check(text: ChapterText): Diagnostic[] {
+  return engine.check(text);
 }
 
-/** Each say and move of a chapter with its line and second. */
+/** Each say and move of a chapter with its line and second, on `narration`: the narration on
+ * the clock of the picture (`ChapterRun.narration`), so the waits are in it. */
 export function timeline(narration: Narration, text: ChapterText): string[] {
   return engine.timeline(narration, text);
 }

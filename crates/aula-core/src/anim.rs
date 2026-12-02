@@ -75,11 +75,15 @@ impl Stage {
         self.mobjects.extend(added);
     }
 
-    /// Manim's `Scene.remove`: removes `m` and its members; a parent that holds one of them
-    /// is split into its other members. It also leaves the foreground.
+    /// Manim's `Scene.remove`: removes `m`; a parent that holds it is split into its other
+    /// members. It also leaves the foreground. As in Manim (which does not extract the family),
+    /// a member of `m` that is also on the stage by itself stays: the cursor of
+    /// `UntypeWithCursor` is a member of the text and on the stage. When `m` is not on the
+    /// stage, its members leave it: `remove(&Mob::group([a, b]))` removes `a` and `b`.
     pub fn remove(&mut self, m: &Mob) {
-        self.mobjects = restructure(&self.mobjects, &m.family());
-        self.foreground = restructure(&self.foreground, &m.family());
+        let gone = if self.contains(m) { vec![m.clone()] } else { m.family() };
+        self.mobjects = restructure(&self.mobjects, &gone);
+        self.foreground = restructure(&self.foreground, &gone);
     }
 
     /// Manim's `Scene.add_foreground_mobjects`: `ms` go to the end of the foreground, then
@@ -125,9 +129,19 @@ impl Stage {
 
     /// Runs the updaters of every object on stage (Manim `update_mobjects(dt)`).
     pub fn update(&self, dt: f64) {
+        self.update_clock(dt, None);
+    }
+
+    /// [`Stage::update`] with only the updaters on `clock` (all of them with `None`).
+    pub fn update_clock(&self, dt: f64, clock: Option<crate::Clock>) {
         for m in self.mobjects.clone() {
-            m.update(dt);
+            m.update_clock(dt, true, clock);
         }
+    }
+
+    /// The nodes on stage that have an updater on the real clock, in drawing order.
+    pub fn on_real_clock(&self) -> Vec<Mob> {
+        self.family().into_iter().filter(Mob::on_real_clock).collect()
     }
 
     /// Every object on stage and all their members.
@@ -1454,6 +1468,19 @@ mod tests {
 mod remove_tests {
     use super::*;
     use crate::shapes::rectangle;
+
+    #[test]
+    fn removing_an_object_keeps_a_member_that_is_on_the_stage_by_itself() {
+        // #329: Manim's `Scene.remove` removes only the object, so `UntypeWithCursor` leaves
+        // the cursor that the text holds and that the scene also holds.
+        let mut stage = Stage::default();
+        let (text, cursor) = (rectangle(1.0, 1.0), rectangle(0.05, 0.4));
+        stage.add(&text);
+        stage.add(&cursor);
+        text.add(&cursor);
+        stage.remove(&text);
+        assert_eq!(stage.mobjects, vec![cursor]);
+    }
 
     #[test]
     fn removing_a_group_removes_its_members() {

@@ -9,22 +9,12 @@
 // - The browser's services (time, sound, the narrator, esbuild, modules, storage) come from
 //   src/services.ts, from the `platform` (`window`) that the entry gives to `startApp`.
 //
-// From `files` and the narrator, the app's in-browser build (src/build/) makes `build`, whose
-// state the player (src/player.ts) plays.
+// From `files` and the narrator, the video build of @beff/aula-project makes `build`, whose
+// state the player (src/player.ts) plays. Its capability types are @beff/aula-project's.
 
 import type { Capability } from "@beff/diy";
-import type { Either } from "@beff/aula/errors";
-import type { Diagnostic } from "@beff/aula/text";
-
 import type { Speech as NarrationSpeech } from "@beff/aula-narration";
-import type { BuildState, Video } from "./types.ts";
-
-/** The part of a chapter's Lottie file that the player reads; lottie-web reads the rest. */
-export interface LottieAnimation {
-  /** Frames per second. */
-  fr: number;
-  layers: unknown[];
-}
+import type { Video } from "@beff/aula-project";
 
 /** The files of the workspace, by paths from its root (`/`-separated, no leading `/`). */
 export interface FilesLike {
@@ -77,46 +67,32 @@ export interface FilesModule {
   mount?(slots: FilesSlots, controls: FilesControls): void;
 }
 
-/** What a watch of a build gets. */
-export interface BuildWatcher {
-  /** Called with the build's state at once, then after each change. */
-  changed(state: BuildState): void;
-  /** The player's video second: the build draws a chapter after each cue only near it. */
-  position(): number;
-}
-
-/** The build of the workspace's videos, which runs while a video plays. */
-export interface BuildLike {
-  /** The videos to list; a Left has the diagnostics of the workspace's code. */
-  list(): Promise<Either<Diagnostic[], Video[]>>;
-  /** Builds `name`, unless its build runs, and gives its state to `watcher` until the next
-   * watch, also after the build ends: after an edit, the build makes the changed chapters
-   * again. The builds of other videos stop after their current cue: the narrator speaks for the
-   * video being watched. */
-  watch(name: string, watcher: BuildWatcher): void;
-  /** The viewer sought to video second `seconds`: the build makes that chapter next. */
-  seek(name: string, seconds: number): void;
-}
-export type BuildCapability = Capability<"build", BuildLike>;
-
-/** A playing sound; `stop()` silences it. */
+/** A playing sound. A sound that starts or stops at full level in the middle of its waveform is
+ * an audible click: so its level rises from 0 at its start, and falls to 0 before it stops. */
 export interface Voice {
-  stop(): void;
+  /** Silences it: its level falls from 1 to 0 in `fade` seconds from audio time `at` (or from the
+   * end of its rise, when that comes later), then it stops. */
+  stop(at: number, fade: number): void;
 }
 
 /** Decoded samples, ready to play. */
 export interface Sound {
   /** Its length, in seconds. */
   readonly duration: number;
-  /** Plays from `offset` seconds into the sound, at audio time `when`. */
-  start(when: number, offset: number): Voice;
+  /** Plays from `offset` seconds into the sound, at audio time `when`. Its level rises from 0
+   * to 1 in `fade` seconds. */
+  start(when: number, offset: number, fade: number): Voice;
 }
 
 /** Sound on one audio clock (Web Audio). */
 export interface AudioLike {
   /** Starts the clock and plays one silent sample. Call it inside a click: Safari starts sound
-   * only in a context that a click started. */
-  unlock(): void;
+   * only in a context that a click started. It resolves when the clock runs. While the system
+   * interrupts the sound, it waits for the end of the interruption. It rejects when the browser
+   * does not start the sound. */
+  resume(): Promise<void>;
+  /** Calls `listener` after each change of the clock's state: it stops or it runs. */
+  changed(listener: () => void): void;
   /** The clock, in seconds. */
   now(): number;
   /** True while the clock runs. */
@@ -130,14 +106,3 @@ export type AudioCapability = Capability<"audio", AudioLike>;
 
 /** Speech of one text: mono samples at `sampleRate`, and each word's time. */
 export type Speech = NarrationSpeech;
-
-/** Text to speech with word times. Each build has one implementation (src/narrator/): Kokoro
- * on WebGPU in a worker, or the narration API of `aula web`. */
-export interface NarratorLike {
-  /** Speaks `text` at `speed` (1 is normal). */
-  speak(text: string, speed: number): Promise<Speech>;
-  /** Calls `changed` with what the narrator does while it gets ready (loading a model), and
-   * with "" once it is ready. */
-  onStatus(changed: (status: string) => void): void;
-}
-export type NarratorCapability = Capability<"narrator", NarratorLike>;

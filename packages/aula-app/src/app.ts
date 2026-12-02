@@ -1,86 +1,85 @@
-// The app, the same in both builds: the player and its page, the in-browser build of the
-// workspace's videos. `runApp` takes the browser's services (src/services.ts), with the
-// build's one narrator, and the entry's files module. A project zip
-// that the viewer drops or opens (src/zip.ts) takes the place of the module's files, until the
-// module's files change.
+// The app, the same in both builds: the player and its page, the build of the workspace's videos
+// in the build worker, the narrator setting. `runApp` takes the browser's services
+// (src/services.ts) and the entry's files module. A project zip that the viewer drops or opens
+// (src/zip.ts) takes the place of the module's files, until the module's files change.
+//
+// The page's thread keeps only the DOM, lottie-web's drawing and the scheduling of the sound: the
+// build worker bundles, draws the chapters with the engine, narrates, joins the audio and keeps
+// the speech, and gives the finished chapters to the page (src/build/).
 
 import { Capabilities } from "@beff/diy";
-import type { Either } from "@beff/aula/errors";
-import type { Diagnostic } from "@beff/aula/text";
 
-import type { SpeechStore, SpeechStoreCapability } from "./build/narration.ts";
-import { localVideos, type WorkspaceCapability } from "./build/videos.ts";
-import type { LocalProject } from "./build/workspace.ts";
-import type {
-  AudioCapability,
-  BuildCapability,
-  FilesLike,
-  FilesModule,
-  NarratorCapability,
-  NarratorLike,
-} from "./capabilities.ts";
+import type { BuildCapability } from "@beff/aula-project";
+import { type BuildWorker, buildClient } from "./build/client.ts";
+import type { AudioCapability, FilesLike, FilesModule } from "./capabilities.ts";
+import { type Crash, showCrash } from "./crash.ts";
 import { MARKUP } from "./markup.ts";
+import type { NarratorBuild, NarratorChoice } from "./narrator/choice.ts";
 import { createPlayer } from "./player.ts";
 import { Page } from "./view.ts";
 import { zipFiles, zipName } from "./zip.ts";
 
-/** The browser's services (src/browser.ts). */
+/** The browser's services (src/services.ts). */
 export interface Services {
   document: Document;
   /** `requestAnimationFrame`. */
   frame(callback: () => void): void;
   audio: Capabilities<AudioCapability>["audio"];
-  /** The build's one narrator. */
-  narrator: NarratorLike;
-  /** The projects of a workspace's files, bundled and loaded in this page; a Left has the
-   * diagnostics of the workspace's code. */
-  projects(files: FilesLike): Promise<Either<Diagnostic[], LocalProject[]>>;
-  /** Calls `show` with the message of each error that went up to the page (its `error` and
-   * `unhandledrejection` events). */
-  onError(show: (message: string) => void): void;
-  /** The speech of narrated cues, kept between visits. */
-  store: SpeechStore;
+  /** Starts the build worker. */
+  build(): BuildWorker;
+  /** Resolves in a later task: the page draws and plays between two parts of a long work. */
+  pause(): Promise<void>;
+  /** The narrator setting: the narrators that run here and the chosen one, which speak in the
+   * build worker (`link`). */
+  narrator(link: NarratorBuild): NarratorChoice;
+  /** Calls `crash` with each error that went up to the page (its `error` and
+   * `unhandledrejection` events): its message and its place. */
+  onError(crash: (crash: Crash) => void): void;
+  /** Loads the page again. */
+  reload(): void;
 }
 
 /** Starts the app in `services.document`. */
 export function runApp(services: Services, files: FilesModule): void {
   const document = services.document;
   document.body.innerHTML = MARKUP;
-  const capabilities = Capabilities.create<AudioCapability | NarratorCapability>({
-    audio: services.audio,
-    narrator: services.narrator,
-  });
   /** The zip that the viewer opened last, in place of the module's files. */
   let opened: FilesLike | null = null;
   const current = (): FilesLike | null => opened ?? files.files();
-  const built = localVideos(
-    Capabilities.extend(
-      capabilities,
-      Capabilities.create<SpeechStoreCapability | WorkspaceCapability>({
-        workspace: {
-          projects: async () => {
-            const workspace = current();
-            return workspace ? services.projects(workspace) : { _tag: "Right", right: [] };
-          },
-        },
-        store: services.store,
-      }),
-    ),
-  );
-  const all = Capabilities.extend(capabilities, Capabilities.create<BuildCapability>({ build: built.build }));
+  const built = buildClient(services.build(), current, () => services.pause());
+  const narrator = services.narrator(built.narrators);
+  const all = Capabilities.create<AudioCapability | BuildCapability>({ audio: services.audio, build: built.build });
   const page = new Page(document);
-  // The one handler of the page: an error that went up shows here.
-  services.onError((message) => {
-    page.fail(message);
-  });
   const player = createPlayer(all, page);
+  // The one handler of the page: an error that went up stops the app. Playback, the builds and
+  // the frame loop stop, and the error screen takes the place of the page. The first error wins.
+  let crashed = false;
+  services.onError((crash) => {
+    if (crashed) return;
+    crashed = true;
+    player.pause();
+    built.stop();
+    showCrash(document, crash, () => {
+      services.reload();
+    });
+  });
+  // Another narrator: the build of the video on show narrates again with it, from the position.
+  narrator.panel((panel) => {
+    page.narrators(panel, (key) => {
+      void narrator.choose(key).then((chose) => {
+        if (chose) built.refresh();
+      });
+    });
+  });
   page.wire(player, (level) => {
     all.audio.volume(level);
   });
   const tick = (): void => {
+    if (crashed) return;
     services.frame(tick);
     const moment = player.tick();
     if (moment) page.render(moment);
+    built.track();
   };
   services.frame(tick);
   // The module's shelf, read once: its videos stay in the list whatever files are open.

@@ -6,7 +6,7 @@ export default defineChapter({
   rows: () => [
     paragraph(),
     say`Words.`,
-    show`a formula`((s) => {
+    show`a formula``25%`((s) => {
       s.add(m.MathTex("a^2", "+", "\\frac{b}"));
     }),
   ],

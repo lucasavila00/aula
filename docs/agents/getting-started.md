@@ -31,6 +31,7 @@ aula runs these tools. It does not install them:
 
 - Node 24 or later.
 - On Apple Silicon, [uv](https://docs.astral.sh/uv/) and Python 3.11 or later, for the narration on the GPU. Refer to [Narration](./narration.md#requirements).
+- [ffmpeg](https://ffmpeg.org), only for `aula export`.
 
 ## Make the project
 
@@ -51,7 +52,7 @@ Run each command in that folder as `pnpm aula <command> <folder>`, such as `pnpm
 
 ## Make a first project
 
-A project is one folder that makes one video. Its `index.ts` has a default export that comes from `defineProject`: a title, a theme, a storyboard header and the chapters in order. The folder also has the chapter modules (one module for each chapter, with any file name) and the other files of the project, such as its notes and pictures.
+A project is one folder that makes one video. Its `index.ts` has a default export that comes from `defineProject`: a title, a theme (optional), a storyboard header and the chapters in order. The folder also has the chapter modules (one module for each chapter, with any file name) and the other files of the project, such as its notes and pictures.
 
 ```ts
 import { defineProject } from "@beff/aula";
@@ -66,11 +67,11 @@ export default defineProject({
 });
 ```
 
-The `theme` styles the title card, the chapter cards and the docked heading. A project imports it from its kit. Refer to [Kits](./kits.md#themes).
+The `theme` styles the title card, the chapter cards and the docked heading. A project imports it from its kit. With no `theme`, the project has the default theme, `m.theme`. Refer to [Kits](./kits.md#themes).
 
 A project imports only the files of its own folder and packages (aula, its kit, other npm packages). Then the folder is complete: `aula bundle` zips it with its packages, and the web app plays the zip. Put the parts that two projects use in a kit.
 
-Write the script and the storyboard notes first, with no animation code. Each ``show`note` `` with no function is an open move: it has no animation yet:
+Write the script and the storyboard notes first, with no animation code. Each ``` show`note``25%` ``` with no function is an open move: it has no animation yet. The `` `25%` `` after the note is the timing of the move: a quarter of its `say`. Each `show` has a timing:
 
 ```ts
 import { defineChapter, paragraph, say, show } from "@beff/aula";
@@ -81,13 +82,13 @@ export default defineChapter({
   rows: () => [
     paragraph(),
     say`A square with sides of one unit has an area of one.`,
-    show`a yellow unit square fades in, with its area under it`,
+    show`a yellow unit square fades in, with its area under it``25%`,
 
     paragraph(),
     say`Now double the length of each side.`,
-    show`three more unit squares grow beside it, into a square of side two`,
+    show`three more unit squares grow beside it, into a square of side two``25%`,
     say`The new square holds four unit squares, so its area is four.`,
-    show`the area under the square changes from one to four`,
+    show`the area under the square changes from one to four``25%`,
   ],
 });
 ```
@@ -100,14 +101,14 @@ Refer to [Chapters](./chapters.md) for each call, and to [RULES.md](../../packag
 pnpm aula check first-video-draft
 ```
 
-`check` runs every check that draws no frames. It needs no narration: it estimates the timings from the text. An open move runs as a hold, so it is not a problem. `check` prints each problem as a diagnostic, then the number of open moves and the narration length. Refer to [CLI](./cli.md#diagnostics).
+`check` runs every check that draws no frames. It needs no narration and no clock: it runs the moves in order and checks the picture after each play. An open move runs as a hold, so it is not a problem. `check` prints each problem as a diagnostic, then the number of open moves. Refer to [CLI](./cli.md#diagnostics).
 
 ```bash
 pnpm aula script first-video-draft
 pnpm aula timeline first-video-draft
 ```
 
-`script` prints the narration text, and `timeline` prints each paragraph with its notes, and each `say` and move with its line and its second.
+`script` prints the narration text, and `timeline` prints each paragraph with its notes, and each `say` and move with its line and its second. `timeline` times the words with Kokoro's duration predictor, with no audio: the first run downloads it (56 MB).
 
 ## Play it in the web player
 
@@ -119,7 +120,7 @@ pnpm aula web
 
 ## Animate the moves
 
-Give each `show` its move: ``show`note`((s) => { … })``. Do not change the texts. Objects for the whole chapter go before `return [` in `rows`. The finished chapter of this example is in the [README](../../README.md#a-chapter). Check the types and one chapter, then look at its pictures. `tsc` finds a name that `m` does not have; `check` gives only `… is not a function`.
+Give each `show` its move: ``` show`note``25%`((s) => { … }) ```. A move takes the share of its `say` that its timing gives, and its plays split that time in proportion to their Manim run times (refer to [Chapters](./chapters.md#how-long-a-move-takes)). Do not change the texts. Objects for the whole chapter go before `return [` in `rows`. The finished chapter of this example is in the [README](../../README.md#a-chapter). Check the types and one chapter, then look at its pictures. `tsc` finds a name that `m` does not have; `check` gives only `… is not a function`.
 
 ```bash
 pnpm exec tsc --noEmit
@@ -127,13 +128,21 @@ pnpm aula check first-video 01-double-the-side
 pnpm aula preview first-video /tmp/preview 01-double-the-side
 ```
 
-`check` and `preview` use the word times that aula estimates from the text: they do not narrate. `preview` writes PNG pictures of the chapter into `/tmp/preview/01-double-the-side/`: one still for each move, one frame each 0.5 seconds, and contact sheets. `01-double-the-side:22` draws only the paragraph that holds line 22. Refer to [CLI](./cli.md#preview).
+`preview` uses the predicted word times: it does not narrate. It prints a warning at each move that the narration waits for 1 second or more. It writes PNG pictures of the chapter into `/tmp/preview/01-double-the-side/`: one still for each move, one frame each 0.5 seconds, and contact sheets. `01-double-the-side:22` draws only the paragraph that holds line 22. Refer to [CLI](./cli.md#preview).
 
 ## Give the video to the person
 
 Start `pnpm aula web` and give the person its address. The person watches the video there and asks for changes. When the person likes the video, the work is done.
 
-To send or host the video, make its project zip:
+To send the video, export it as one MP4 file. It plays in browsers, chat apps and video players:
+
+```bash
+pnpm aula export first-video out/first-video.mp4
+```
+
+`export` runs `check` first and stops on an error or an open move. It narrates the video in its run. Refer to [CLI](./cli.md#export).
+
+To send a video that the receiver can edit, or to host it, make its project zip:
 
 ```bash
 pnpm aula bundle first-video out/first-video.zip

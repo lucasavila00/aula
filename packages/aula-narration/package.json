@@ -1,18 +1,20 @@
 {
   "name": "@beff/aula-narration",
   "private": true,
+  "description": "The narration pipeline of aula, shared by the aula command and the web app: Kokoro v1.0 phonemes, batching, pauses and word times around one model call. `./node` has the parts that need Node: the model files, the model call on ONNX Runtime's CPU provider, the clock, the protocol of the MLX runner and the answers of the narration API.",
   "type": "module",
-  "description": "The narration pipeline of aula, shared by the aula command and the web app: Kokoro v1.0 phonemes, batching, pauses and word times around one model call.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@beff/aula": "workspace:*"
-  },
-  "devDependencies": {
+    "@beff/aula": "workspace:*",
+    "@beff/diy": "^0.0.36",
+    "dizione": "workspace:*",
+    "onnxruntime-node": "1.31.1",
     "phonemizer": "^1.2.1"
   }
 }

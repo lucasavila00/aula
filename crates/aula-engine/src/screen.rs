@@ -21,11 +21,17 @@ pub struct Shown {
     pub low: P,
     /// The upper-right corner of those bounds.
     pub high: P,
+    /// How opaque it is drawn at that instant, from 0 to 1: the largest fill opacity of the
+    /// glyphs of a text, or the largest stroke opacity of the dashes of a dashed shape.
+    pub opacity: f64,
 }
 
 /// What was on screen at the end of one animation.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Instant {
+    /// The chapter line of the move whose animation ended at this instant (its `show`), or of
+    /// the call that played it when no move runs.
+    pub place: Place,
     /// The texts (Manim `Text`, not code or formulas), one for each text object.
     pub texts: Vec<Shown>,
     /// The dashed shapes (Manim `DashedVMobject` and `DashedLine`).
@@ -41,8 +47,16 @@ pub struct Screen {
 
 /// A dashed shape that a viewer can see.
 fn is_dashed(m: &Mob) -> bool {
-    m.class_name() == "DashedVMobject"
-        && m.family().iter().any(|d| d.stroke_opacity() > 0.2 && d.stroke_width() > 0.0)
+    m.class_name() == "DashedVMobject" && dash_opacity(m) > 0.2
+}
+
+/// The largest stroke opacity of the drawn dashes of `m`.
+fn dash_opacity(m: &Mob) -> f64 {
+    m.family()
+        .iter()
+        .filter(|d| d.stroke_width() > 0.0)
+        .map(Mob::stroke_opacity)
+        .fold(0.0, f64::max)
 }
 
 impl Chapter {
@@ -51,7 +65,7 @@ impl Chapter {
     pub(crate) fn record_screen(&mut self, texts: &[&Mob]) {
         let Some(index) = self.written.paragraphs.len().checked_sub(1) else { return };
         let chrome: Vec<usize> =
-            self.header.iter().flat_map(|m| m.family()).map(|m| m.id()).collect();
+            self.chrome.iter().flat_map(|m| m.family()).map(|m| m.id()).collect();
         let dashed: Vec<Mob> = self
             .stage
             .family()
@@ -59,18 +73,21 @@ impl Chapter {
             .filter(|m| !chrome.contains(&m.id()) && is_dashed(m))
             .collect();
         let place = self.layout.place.clone();
-        let mut shown = |m: &Mob, text: String| {
+        let step =
+            self.written.paragraphs[index].moves.last().map_or(place.clone(), |m| m.place.clone());
+        let mut shown = |m: &Mob, text: String, opacity: f64| {
             let first = self.first_shown.entry((m.id(), text.clone())).or_insert(place.clone());
             let (low, high) = m.bounds().unwrap_or(([0.0, 0.0], [0.0, 0.0]));
-            Shown { id: m.id(), place: first.clone(), text, low, high }
+            Shown { id: m.id(), place: first.clone(), text, low, high, opacity }
         };
         let instant = Instant {
+            place: step,
             texts: texts
                 .iter()
                 .filter(|t| t.class_name() == "Text")
-                .map(|t| shown(t, t.content()))
+                .map(|t| shown(t, t.content(), t.drawn_fill_opacity()))
                 .collect(),
-            dashed: dashed.iter().map(|d| shown(d, String::new())).collect(),
+            dashed: dashed.iter().map(|d| shown(d, String::new(), dash_opacity(d))).collect(),
         };
         if self.screens.len() <= index {
             self.screens.resize_with(index + 1, Screen::default);

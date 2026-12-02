@@ -1,4 +1,4 @@
-// Narration on the CPU (the reference path, not MLX) is reproducible on one machine: one sentence, narrated
+// Kokoro on the CPU (not MLX) is reproducible on one machine: one sentence, narrated
 // two times by two fresh Kokoro sessions, gives the same samples and the same word times.
 // Outside CI it skips when the Kokoro model files are missing; in CI they download on first
 // use, and the workflow caches them. It runs Kokoro: `pnpm test` runs it alone, under the
@@ -34,8 +34,8 @@ test.skipIf(!present.every(Boolean) && process.env["CI"] === undefined)(
   "CPU narration is deterministic",
   { timeout: 600_000 },
   async () => {
-    const first = await createKokoro(capabilities, fetch, MODELS, false).speak(SENTENCE, 1);
-    const second = await createKokoro(capabilities, fetch, MODELS, false).speak(SENTENCE, 1);
+    const first = await createKokoro(capabilities, fetch, MODELS, "cpu").speak(SENTENCE, 1);
+    const second = await createKokoro(capabilities, fetch, MODELS, "cpu").speak(SENTENCE, 1);
     // The times depend on the machine; the words and the equality do not.
     expect({
       words: first.words.map((w) => `${w.text}@${String(w.char)}`),

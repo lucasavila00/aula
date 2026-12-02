@@ -10,7 +10,7 @@ const RUN = "packages/aula/src/run.ts";
 const ENGINE = "packages/aula/src/engine.ts";
 const CHAPTERS = "docs/agents/chapters.md";
 const COMMANDS = "packages/aula-cli-src/src/commands.ts";
-const TEXTS = "packages/aula-cli-src/src/texts.ts";
+const TEXTS = "packages/aula-project/src/chapters.ts";
 
 /** Where the engine box stands. */
 const CORE: m.Point = [-1.2, 1.0];
@@ -105,17 +105,17 @@ export default defineChapter({
         sources: [RUN, ENGINE, CHAPTERS],
       }),
       say`To read a chapter, aula calls its rows function, and gives each row to the engine, in order.`,
-      show`the row column stands at the left with its plugs; a violet engine box appears at the right; the tiles slide into the engine box one by one, from the top`(
+      show`the row column stands at the left with its plugs; a violet engine box appears at the right; the tiles slide into the engine box one by one, from the top``55%`(
         (s) => {
-          s.play(m.FadeIn(m.VGroup(...tiles, ...plugs)), { runTime: 0.8 });
-          s.play(m.FadeIn(engine.group), { runTime: 0.6 });
-          s.wait(0.4);
-          for (const g of tiles.slice(0, 2)) s.play(intoEngine(g), { runTime: 1.3 });
+          s.play(m.FadeIn(m.VGroup(...tiles, ...plugs)));
+          s.play(m.FadeIn(engine.group));
+          s.wait();
+          for (const g of tiles.slice(0, 2)) s.play(intoEngine(g));
           s.remove(...tiles.slice(0, 2));
         },
       ),
       say`It never calls a move function.`,
-      show`as each show tile enters the engine box, its amber plug comes off and stays outside, in a small pile at the left of the box`(
+      show`as each show tile enters the engine box, its amber plug comes off and stays outside, in a small pile at the left of the box``50%`(
         (s) => {
           const [show1, para2, say2, show2] = tiles.slice(2);
           const [plug1, plug2] = plugs;
@@ -128,7 +128,6 @@ export default defineChapter({
               m.AnimationGroup(intoEngine(show2), plug2.animate.moveTo(pile[1] ?? CORE)),
               { lagRatio: 0.45 },
             ),
-            { runTime: 1.8 },
           );
           s.remove(show1, para2, say2, show2);
         },
@@ -138,36 +137,32 @@ export default defineChapter({
         sources: [ENGINE, "packages/aula/src/text.ts", "crates/aula-wasm/wit/engine.wit"],
       }),
       say`Out comes the chapter text: each paragraph, with its words and its notes.`,
-      show`a stack of teal paragraph blocks slides out of the bottom of the engine box`((s) => {
-        s.play(m.LaggedStart(...blocks.map((b) => m.FadeIn(b, { shift: m.mul(m.DOWN, 0.9) })), { lagRatio: 0.5 }), {
-          runTime: 1.4,
-        });
-        s.play(m.FadeIn(textName), { runTime: 0.6 });
+      show`a stack of teal paragraph blocks slides out of the bottom of the engine box``40%`((s) => {
+        s.play(m.LaggedStart(...blocks.map((b) => m.FadeIn(b, { shift: m.mul(m.DOWN, 0.9) })), { lagRatio: 0.5 }));
+        s.play(m.FadeIn(textName));
       }),
       say`Each of them still knows its file and its line.`,
-      show`a small grey file and line tag clips onto each teal block`((s) => {
-        s.play(m.LaggedStart(...tags.map((t) => m.FadeIn(t, { shift: m.mul(m.RIGHT, 0.4) })), { lagRatio: 0.5 }), {
-          runTime: 1.2,
-        });
+      show`a small grey file and line tag clips onto each teal block``25%`((s) => {
+        s.play(m.LaggedStart(...tags.map((t) => m.FadeIn(t, { shift: m.mul(m.RIGHT, 0.4) })), { lagRatio: 0.5 }));
       }),
 
       paragraph`the script, the timeline, the text rules of check and the narration read only the text.`({
         sources: [COMMANDS, TEXTS, "docs/agents/cli.md"],
       }),
       say`The script and timeline commands print this text.`,
-      show`two arrows lead from the teal stack to two blue terminal boxes, script and timeline`((s) => {
-        s.play(m.FadeIn(script), m.FadeIn(timeline), { runTime: 0.8 });
-        s.play(m.GrowArrow(arrow(from, left(script))), m.GrowArrow(arrow(from, left(timeline))), { runTime: 0.8 });
+      show`two arrows lead from the teal stack to two blue terminal boxes, script and timeline``25%`((s) => {
+        s.play(m.FadeIn(script), m.FadeIn(timeline));
+        s.play(m.GrowArrow(arrow(from, left(script))), m.GrowArrow(arrow(from, left(timeline))));
       }),
       say`The text rules of aula check run on it.`,
-      show`a third arrow leads to a blue check box`((s) => {
-        s.play(m.FadeIn(check), { runTime: 0.6 });
-        s.play(m.GrowArrow(arrow(from, left(check))), { runTime: 0.6 });
+      show`a third arrow leads to a blue check box``25%`((s) => {
+        s.play(m.FadeIn(check));
+        s.play(m.GrowArrow(arrow(from, left(check))));
       }),
       say`And the narration starts from it.`,
-      show`a green arrow leads from the teal stack to a green speaker shape`((s) => {
-        s.play(m.FadeIn(voice), m.FadeIn(narrate), { runTime: 0.6 });
-        s.play(m.GrowArrow(arrow(from, [voice.left() - 0.05, voice.getCenter()[1]], AUDIO)), { runTime: 0.7 });
+      show`a green arrow leads from the teal stack to a green speaker shape``25%`((s) => {
+        s.play(m.FadeIn(voice), m.FadeIn(narrate));
+        s.play(m.GrowArrow(arrow(from, [voice.left() - 0.05, voice.getCenter()[1]], AUDIO)));
       }),
       say`None of these needs animation code, so the script can be finished and narrated before any move exists.`,
     ];

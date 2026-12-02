@@ -1,14 +1,15 @@
 // Manim CE's point clouds: PMobject, Mobject1D, Mobject2D, PGroup, PointCloudDot and Point.
-// Each point is a small filled square, `strokeWidth` pixels of a 1080-pixel-high frame wide, as
-// Manim's Cairo camera draws it. The points of one colour run are the subpaths of one node, so
+// Each point is a small filled square, `strokeWidth` pixels of the frame wide, as Manim's
+// camera draws it. The points of one colour run are the subpaths of one node, so
 // a cloud of thousands of points is a few nodes. The points and their colours are read back from
 // the nodes, so every Mobject method and animation keeps them right.
 import {
   type Color,
   type Point as EnginePoint,
   BLACK,
-  FRAME_HEIGHT,
+  FRAME_WIDTH,
   ORIGIN,
+  PIXEL_WIDTH,
   PURE_YELLOW,
   TAU,
   WHITE,
@@ -22,7 +23,7 @@ import {
   wrong,
 } from "./engine.ts";
 import { type ParsableManimColor, colorGradient, colorToRgba, rgbaToColor } from "./colors.ts";
-import { engine } from "./generated/aula.js";
+import { engine } from "./load.ts";
 import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";
 
 /** A point: `[x, y]`. `m.Point(location)` is also Manim's one-point cloud. */
@@ -31,8 +32,8 @@ export type Point = EnginePoint;
 /** `[r, g, b, a]`, each from 0 to 1. */
 type Rgba = [number, number, number, number];
 
-/** Frame units of one pixel of a 1080-pixel-high frame. */
-const PIXEL = FRAME_HEIGHT / 1080;
+/** Frame units of one pixel of the frame. */
+const PIXEL = FRAME_WIDTH / PIXEL_WIDTH;
 
 /** The square subpaths of `points` with side `side`, four lines each. */
 function squares(points: readonly Point[], side: number): Point[] {

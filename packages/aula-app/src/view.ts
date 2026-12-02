@@ -1,13 +1,15 @@
-// The page: the list of videos (each one time, the chosen one highlighted), the player's controls and pictures (lottie-web's light SVG
-// build), the chapters, the status line and errors. index.html holds the markup.
+// The page: the list of videos (each one time, the chosen one highlighted), the narrator
+// setting, the player's controls and pictures (lottie-web's light SVG build), the chapters, the
+// status line and errors. markup.ts holds the markup.
 
 import lottie, { type AnimationItem } from "lottie-web/build/player/lottie_light";
-import { type Diagnostic, renderDiagnostic } from "@beff/aula/text";
+import type { Diagnostic } from "@beff/aula/text";
 
-import type { TimelineChapter, Video } from "./types.ts";
-import type { LottieAnimation } from "./capabilities.ts";
+import type { LottieAnimation, TimelineChapter, Video } from "@beff/aula-project";
+import type { NarratorPanel } from "./narrator/choice.ts";
 import type { Moment, Player, View } from "./player.ts";
 import { bar, clock } from "./timeline.ts";
+import { diagnosticText } from "./build/protocol.ts";
 
 const find = <T extends Element>(root: ParentNode, selector: string, kind: new () => T): T => {
   const found = root.querySelector(selector);
@@ -27,6 +29,7 @@ export class Page implements View {
   readonly volume: HTMLInputElement;
   readonly fullscreen: HTMLButtonElement;
   readonly alert: HTMLElement;
+  readonly notes: HTMLElement;
   readonly chapterList: HTMLElement;
   readonly statusbar: HTMLElement;
   /** Each loaded chapter's picture, by index. */
@@ -54,6 +57,7 @@ export class Page implements View {
     this.volume = find(this.box, ".volume", HTMLInputElement);
     this.fullscreen = find(this.box, ".fullscreen", HTMLButtonElement);
     this.alert = find(this.main, ".error", HTMLElement);
+    this.notes = find(this.main, ".warnings", HTMLElement);
     this.chapterList = find(this.main, ".chapters", HTMLElement);
     this.statusbar = find(document, ".statusbar", HTMLElement);
   }
@@ -69,7 +73,9 @@ export class Page implements View {
       loop: false,
       autoplay: false,
       animationData: animation,
-      rendererSettings: { preserveAspectRatio: "xMidYMid meet" },
+      // lottie-web makes the elements of a layer when the layer first shows, not all of them
+      // (hundreds) at the load: the load holds the page's thread for less than a millisecond.
+      rendererSettings: { preserveAspectRatio: "xMidYMid meet", progressiveLoad: true },
     });
     const old = this.pictures.get(index);
     old?.animation.destroy();
@@ -97,6 +103,7 @@ export class Page implements View {
     this.chapterList.replaceChildren();
     this.ticks.replaceChildren();
     this.alert.hidden = true;
+    this.notes.hidden = true;
   }
 
   /** The chapters below the player and their ticks on the seek bar. */
@@ -136,7 +143,7 @@ export class Page implements View {
     this.alert.replaceChildren(text);
     if (diagnostics.length > 0) {
       const log = this.document.createElement("pre");
-      log.textContent = diagnostics.map((d) => renderDiagnostic(d)).join("\n");
+      log.textContent = diagnostics.map((d) => diagnosticText(d)).join("\n");
       this.alert.append(log);
     }
     this.alert.hidden = false;
@@ -144,6 +151,17 @@ export class Page implements View {
 
   recover(): void {
     this.alert.hidden = true;
+  }
+
+  /** Shows the text of each warning, or nothing when there is none. */
+  warn(diagnostics: readonly Diagnostic[]): void {
+    this.notes.hidden = diagnostics.length === 0;
+    if (diagnostics.length === 0) return;
+    const text = this.document.createElement("p");
+    text.textContent = "The timing warnings of the drawn chapters:";
+    const log = this.document.createElement("pre");
+    log.textContent = diagnostics.map((d) => diagnosticText(d)).join("\n");
+    this.notes.replaceChildren(text, log);
   }
 
   build(state: "running" | "failed" | "done"): void {
@@ -186,6 +204,51 @@ export class Page implements View {
         return item;
       }),
     );
+  }
+
+  /** The narrator setting: one radio button for each narrator, with its state, and the note.
+   * A click on a narrator calls `choose` with its key. The rows of the same narrators are
+   * updated in place, so a click is not lost while a narrator loads. */
+  narrators(panel: NarratorPanel, choose: (key: string) => void): void {
+    const section = find(this.document, "nav .narrator", HTMLElement);
+    const choices = find(section, ".choices", HTMLElement);
+    const same =
+      choices.children.length === panel.rows.length &&
+      panel.rows.every((row, i) => choices.children[i]?.querySelector("input")?.value === row.key);
+    if (!same) {
+      choices.replaceChildren(
+        ...panel.rows.map((row) => {
+          const input = this.document.createElement("input");
+          input.type = "radio";
+          input.name = "narrator";
+          input.value = row.key;
+          input.className = "mt-1";
+          input.addEventListener("change", () => {
+            if (input.checked) choose(row.key);
+          });
+          const label = this.document.createElement("span");
+          label.className = "block";
+          label.textContent = row.label;
+          const state = this.document.createElement("span");
+          state.className = "state block text-sm text-[#6e6e73]";
+          const text = this.document.createElement("span");
+          text.append(label, state);
+          const item = this.document.createElement("label");
+          item.append(input, text);
+          return item;
+        }),
+      );
+    }
+    panel.rows.forEach((row, i) => {
+      const item = choices.children[i];
+      const input = item?.querySelector("input");
+      const state = item?.querySelector(".state");
+      if (input) input.checked = row.chosen;
+      if (state) state.textContent = row.state;
+    });
+    const note = find(section, ".note", HTMLElement);
+    note.textContent = panel.note;
+    note.hidden = panel.note === "";
   }
 
   /** Chooses the video `name` of the list, as a click on it does. */

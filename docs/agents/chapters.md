@@ -23,18 +23,18 @@ export default defineChapter({
     return [
       paragraph(),
       say`A square with sides of one unit has an area of one.`,
-      show`a yellow unit square fades in, with its area under it`((s) => {
-        s.play(m.FadeIn(first), m.FadeIn(area), { runTime: 0.8 });
+      show`a yellow unit square fades in, with its area under it``25%`((s) => {
+        s.play(m.FadeIn(first), m.FadeIn(area));
       }),
 
       paragraph(),
       say`Now double the length of each side.`,
-      show`three more unit squares grow beside it, into a square of side two`((s) => {
-        s.play(...more.map((t) => m.GrowFromCenter(t)), { runTime: 0.8 });
+      show`three more unit squares grow beside it, into a square of side two``25%`((s) => {
+        s.play(...more.map((t) => m.GrowFromCenter(t)));
       }),
       say`The new square holds four unit squares, so its area is four.`,
-      show`the area under the square changes from one to four`((s) => {
-        s.play(m.Transform(area, m.Text("area 4", { fontSize: 36 }).moveTo([0, -1.6])), { runTime: 0.8 });
+      show`the area under the square changes from one to four``25%`((s) => {
+        s.play(m.Transform(area, m.Text("area 4", { fontSize: 36 }).moveTo([0, -1.6])));
       }),
     ];
   },
@@ -52,17 +52,20 @@ The module has imports, plain constants (source paths, numbers) and one `export 
 
 1. aula calls `rows` to read the chapter. Each call makes new objects and must return the same rows.
 2. To read the text (`script`, `timeline`, the text rules of `check`, the narration, the web app), aula uses the rows and calls no move.
-3. To make the picture (`check`, `preview`, `render`), aula then calls the moves in list order, each on the first word of its `say`.
+3. To check the picture (`check`), aula calls the moves in list order, with no clock: the order pass. Each animation jumps to its end, and the checks look at the picture after each play.
+4. To draw (`preview`, `export`, the web app), aula calls `rows` again and each move one time, as Manim's `construct()`, from the first word of its `say`, on the narration clock. aula knows the parts of a move only when it ends, so it records each part at the longest length that the part can get, and then compresses it to its final length. Refer to [How long a move takes](#how-long-a-move-takes).
+
+Each command calls `rows` and the moves again: `check`, `preview`, `export` and the web app must draw the same picture. So keep the state of a chapter in `rows`, and do not use `Math.random` or `Date` in it.
 
 ## The title card, the chapter cards and the docked heading
 
-aula draws these for every video. A chapter does not draw them.
+aula draws these for every video. A chapter does not draw them. The default card, `m.card`, draws them, and a project can replace it (refer to [Kits](./kits.md#replace-the-card)).
 
 - The title card is chapter 0. It shows the title of the project while the narration speaks it.
 - Each chapter starts with its chapter card: the `heading` of `defineChapter` and the chapter number, such as `01 / 05`.
 - After the card, the heading and the number dock at the top-left, and stay there while the chapter plays. Keep the picture below them.
 
-The `theme` of the project gives their colours and text sizes. aula gives their layout. Refer to [Kits](./kits.md#themes).
+The `theme` of the project gives their colours and text sizes. The card gives their layout and their motion. Refer to [Kits](./kits.md#themes).
 
 ## The calls
 
@@ -71,21 +74,24 @@ The `theme` of the project gives their colours and text sizes. aula gives their 
 | `defineChapter({ heading, metaphor, rows })` | The chapter heading, the metaphor (the one picture that the chapter is built on), and `rows`: a function with no parameters that makes the objects of the chapter and returns the rows. |
 | `paragraph(notes?, check?)` | Starts a paragraph: one narration cue and one visual idea. `notes` and `check` are for kits. Refer to [Paragraphs](#paragraphs). |
 | ``say`text` `` | The next words of the narration. The says of a paragraph are joined with one space. |
-| ``show`note`((s) => { … })`` | A move. The note says what changes on screen. The function changes it. The move belongs to the `say` above it. |
-| ``show`note` `` | An open move: no animation yet. It runs as a hold. `aula check` counts the open moves. |
-| ``show`note`(() => {})`` | A hold: the picture does not change. |
+| ``` show`note``25%`((s) => { … }) ``` | A move. The note says what changes on screen. The timing after it gives the length of the move: `` `25%` `` is a quarter of its `say`. The function changes the picture. The move belongs to the `say` above it. A `say` has a maximum of one `show`. Refer to [How long a move takes](#how-long-a-move-takes). |
+| ``` show`note``3s`((s) => { … }) ``` | A move of 3 seconds. Use seconds only when a share of the `say` does not fit. |
+| ``` show`note``25%` ``` | An open move: no animation yet. It runs as a hold. `aula check` counts the open moves. |
+| ``` show`note``25%`(() => {}) ``` | A hold: the picture does not change. |
+
+Each `show` has its timing, also an open move and a hold. ``show`note` `` with no timing is a type error, and aula stops at its line: `show: the move has no timing`.
 
 `s` is the scene of a move, as `self` in a Manim `construct`. Its type is `m.Scene`. A helper that plays takes it as a parameter: `const tidy = (s: m.Scene, leaving: m.Mobject[]) => …`.
 
 | Scene call | Description |
 | --- | --- |
-| `s.play(...animations, { runTime })` | Plays the animations together, until the longest ends. `runTime` is in seconds: it replaces the run time of every animation. Refer to [Run times](./api.md#run-times). |
+| `s.play(...animations, { runTime, rateFunc, lagRatio })` | Plays the animations together. In a move, a play is one part of the move, and its `runTime` (or the run time of its longest animation) is its Manim length. Refer to [Run times](./api.md#run-times). |
 | `s.add(...mobjects)`, `s.remove(...mobjects)` | Puts objects on screen, or takes them off, with no animation. |
 | `s.bringToFront(...mobjects)`, `s.bringToBack(...mobjects)` | Draws the objects over, or under, all the others, in their order. An object that is not on screen is added. `bringToFront` is the same as `add`, as in Manim. |
-| `s.wait(duration)` | Holds the picture. The default is 1 second. |
-| `s.fadeAll({ keep })` | Fades everything out, except the docked heading and the objects in `keep`. |
+| `s.wait(seconds)` | Holds the picture for one part of the move. Its Manim length is `seconds`, or 1 with no seconds. |
+| `s.fadeAll({ keep })` | Fades everything out, except the docked heading and the objects in `keep`. It is one part of the move, with a Manim length of 1. |
 | `s.canvas()` | Everything on screen except the docked heading, as one group. |
-| `s.time` | The seconds since the chapter start. |
+| `s.time` | The seconds since the chapter start. In a move, the clock of the move: the start of the move plus the Manim lengths of its parts so far. |
 | `s.warn(message, at)` | A kit finding on the picture: a warning with a message that says the fix. `aula check` prints it. Refer to [Kits](./kits.md#editorial-rules). |
 
 ## State across moves
@@ -101,7 +107,7 @@ aula calls `rows` again for each run, so no state stays between runs.
 
 A paragraph is one narration cue: its `say` texts joined with one space. The narration speaks the `say` texts as they are: aula does not read Markdown or LaTeX in them.
 
-`paragraph()` takes no notes. A kit can give it notes (a record of strings and lists of strings, which `timeline` prints) and a check. The ``paragraph`mechanism`({ sources })`` of `@beff/aula-method` is such a row, with the checks of the method. aula calls the check when the rows are complete, and prints the findings that it returns. Refer to [Kits](./kits.md#editorial-rules).
+`paragraph()` takes no notes. A kit can give it notes (a record of strings and lists of strings, which `timeline` prints) and a check. The ``paragraph`mechanism`({ sources })`` of `@beff/aula-method` is such a row, with the checks of the method. aula calls the check one time, when it checks the chapter (the order pass), and prints the findings that it returns. Refer to [Kits](./kits.md#editorial-rules).
 
 ## Timing on spoken words
 
@@ -110,15 +116,68 @@ The narration is the clock. You do not write times.
 - A move starts on the first word of the `say` above it. This rule has no exception.
 - Each `show` is below a `say` of its paragraph. A chapter has no move before its first `say`. The opening picture is the `show` below the first `say`.
 - To start a move on a later word, split the `say` at that word. Do not use cue numbers or quoted phrases.
-- `s.play` advances the clock by the run time of its longest animation. `aula check` flags a move that starts more than 0.6 seconds after the first word of its `say`. The chapter must not play longer than its narration: that is an error.
+- A move takes the share of its `say` that its timing gives, usually `25%`. Refer to [How long a move takes](#how-long-a-move-takes).
 - Each paragraph changes the picture: it has a minimum of one `show`.
-- The moves of one paragraph start a minimum of 1.2 seconds apart, so that each change is seen. To get more time between two moves, put more words between them.
 - The start of a chapter is not empty. The screen holds for a 1.4-second lead-in, then the heading card fades in while the heading is spoken. The card is docked 1.0 second after the heading ends. The first word of the first paragraph comes 1.1 seconds after the heading ends. So the first move starts 0.1 second after the card is docked. If the first word comes before the card is docked, the first move starts when the card is docked.
-- `aula check`, `aula preview` and `aula timeline` estimate the word times from the text, at approximately 17 characters a second. The estimate adds the same pauses as the narration: 1.7 seconds after the title, 1.1 seconds after a heading and 0.25 second after a paragraph. `aula web` narrates and draws on the real word times. Refer to [Narration](./narration.md#word-timings).
+- `aula check` uses no clock. `aula preview` and `aula timeline` use the word times of Kokoro's duration predictor, with no audio. The clock adds the same pauses as the narration: 1.7 seconds after the title, 1.1 seconds after a heading and 0.25 second after a paragraph. `aula web` narrates and draws on the real word times. The length of a cue on the two clocks differs by median 0.08 seconds, maximum 0.30 seconds. Refer to [Narration](./narration.md#word-timings).
+
+## How long a move takes
+
+A move starts on the first word of its `say`. Its timing, the second template after the note, gives its length:
+
+- **A share of its `say`:** `` `N%` ``, with 0 < N ≤ 100. The length of a `say` is from its first word to the first word of the next `say`, or to the end of the speech of its paragraph. `` `25%` `` is a quarter of it, and the usual timing: the animation is quick, and then the picture holds until the `say` ends. A share scales with the speed of the narration. `` `100%` `` fills the `say`.
+- **Seconds:** `` `Ns` ``, with N > 0, as `` `3s` ``. It is exact: it does not change with the `say` or with the speed of the narration. Use it only when a share does not fit.
+
+The timing is a number and its unit, with no space: `` `12.5%` `` and `` `0.8s` `` are correct. Other text, as `` `25` ``, `` `150%` `` or `` `fast` ``, is an error at the row: ``show: `fast` is not a timing``.
+
+Write the function of a move as Manim code. The engine multiplies all its times by one factor, so that the move has the length that its timing states.
+
+- **Parts.** Each `s.play`, each `s.wait` and each `s.fadeAll` of the move is one part. Each part has its Manim length, the time that it takes in Manim: for a play, its `runTime`, or the run time of its longest animation (1 second for most animations); for a wait, its seconds (`s.wait()` is 1 second); for a fade, 1 second.
+- **The split.** The parts split the length of the move in proportion to their Manim lengths. A `runTime` or the seconds of a wait make a part longer or shorter than the other parts, and do not change the length of the move. When the Manim lengths of a `` `Ns` `` move add up to N, each `runTime` is exact seconds.
+- **The floor.** Each part is a minimum of 0.5 seconds. A part that gets less takes 0.5 seconds, and the other parts share the rest of the length in proportion. When the parts at 0.5 seconds each are longer than the move, each part takes 0.5 seconds and the move is longer than its timing. For example, a move of 2 seconds with Manim lengths 0.2, 1 and 1 gives 0.5, 0.75 and 0.75 seconds.
+- **In one play**, the animations keep their relative lengths. The longest animation fills the part. A `runTime` of an animation, as in `m.Succession(m.FadeIn(a, { runTime: 0.3 }), m.FadeIn(b))`, is a relative length. `rateFunc` and `lagRatio` of `s.play` work as in Manim.
+- **Errors.** A `runTime` of a play, or the seconds of a wait, that is not a number above 0 is an error at the line of the call: `s.play: runTime must be a number above 0`.
+- **The longer one wins.** When the `say` is longer than the move, the picture holds until the `say` ends. When the move is longer (its seconds, or its parts at 0.5 seconds each), the narration waits: the audio gets silence before the next `say`, and the next `say` starts when the move ends. A wait at the end of the chapter makes the chapter longer.
+
+A wait of 1 second or more is a warning at the move: `the narration waits 2.1 s for this move`, with the hint `give its say more words, or give the move fewer parts or a smaller share`. A move with plays that runs 3 times its Manim length, or more, is a warning at the move: `this move runs 4.5 s, 4.5 times its 1.0 s in Manim: it moves slowly`. Give the move a smaller share. For a slow motion on purpose, write its run times as in Manim, as `s.play(m.Rotate(square, m.TAU), { runTime: 4 })`. `aula preview` prints these warnings, and the web app shows them under the player. `aula check` does not time the moves, so it does not print them.
+
+To show two changes on two words, split the `say` at the second word and give each part its `show`. A second `show` under one `say` is an error: `show: the say above already has a move`.
+
+```ts
+say`Now double the length of each side, and look at what happens to the area of the square.`,
+show`three more unit squares grow beside it``40%`((s) => { // a say of 7 s: the move takes 2.8 s
+  s.play(...more.map((t) => m.GrowFromCenter(t)));         // Manim 1 s:   0.77 s
+  s.wait(0.5);                                             // Manim 0.5 s: 0.4 s, so the floor: 0.5 s
+  s.play(area.animate.setColor(m.YELLOW), { runTime: 2 }); // Manim 2 s:   1.53 s
+}),
+say`Turn it.`,
+show`the big square turns once, slowly``3s`((s) => {
+  s.play(m.FadeIn(axis));                                  // Manim 1 s: 1 s
+  s.play(m.Rotate(m.VGroup(first, ...more), m.TAU), { runTime: 2 }); // Manim 2 s: 2 s
+}),
+```
+
+When its `say` takes 7 seconds, the first move takes 40% of it, 2.8 seconds, for 3.5 Manim seconds: the factor is 0.8. The wait gets 0.4 seconds, below the floor, so it takes 0.5 seconds. The two plays share the other 2.3 seconds as 1 to 2: 0.77 and 1.53 seconds. In whole frames at 15 frames a second, the three parts take 11, 8 and 23 frames. The second move lasts 3 seconds, and its Manim lengths add up to 3, so each run time is in seconds. Its `say` is shorter, so the narration waits for the move to end, and `preview` warns at the move.
+
+Outside a move (the card of a kit), Manim's run times are seconds. Refer to [Run times](./api.md#run-times).
+
+## Updaters in a move
+
+A move runs one time. aula knows the length of each part only when the move ends, so it records each part on a tape at the longest length that the part can get, then compresses the part to its final length. An updater has one of two clocks:
+
+- **The clock of the move.** An updater with no `dt` (`alwaysRedraw`, `always`, `f(m) => …`) runs on the tape, between the frames of the animations, so it follows them exactly. An updater with `dt` runs there only with `{ clock: "move" }`: `mob.addUpdater((m, dt) => …, { clock: "move" })`. Its `dt` is then Manim seconds: in each part, it moves as far as in Manim (the Manim length of the part), so its speed on screen changes with the length of the part. `TracedPath`, `AnimatedBoundary` and `ChangeSpeed.addUpdater` follow other objects, so they use this clock.
+- **The real clock.** Each other updater with `dt` (a pulse, a flow of dots, `alwaysShift`, `alwaysRotate`, `cycleAnimation`) does not run on the tape. When the move ends, it runs on the final frames of the move with real seconds. So its speed is the same in the move and in the hold after it.
+
+The object of an updater on the real clock, and its members, are closed in a move from its first part (the first `s.play`, `s.wait()` or `s.fadeAll`). Before the first part, the move can read and change it: the move starts then on both clocks.
+
+- A read or a change of it from the move code, after the first part, is an error at its line: `getCenter: this object runs on the real clock, so a move cannot read or change it after its first part`, with the fix `read or change it before the first play of the move, or give its dt updater { clock: "move" }`.
+- An animation of it (`m.FadeOut(stream)`, or of a group that holds it) and an `s.fadeAll` that fades it are errors at the play: `s.play: this changes an object on the real clock in a move`. Stop its updater first (`clearUpdaters`) before the first play of the move, or keep it with `s.fadeAll({ keep })`.
+- `s.add` and `s.remove` of it work at each place in a move: it starts or stops on the next whole frame.
+- A read of it from a group, from `s.canvas()` or from another updater is not checked: it gives its state at the start of the move. An updater on the real clock that reads another object gets the state of that object at the end of the move.
 
 ## Rules
 
-- The text of a row is a tagged template on one line: ``say`…` ``, ``show`…` ``, ``show`…`((s) => { … })``. Write no `${…}` and no line break in it. Escape only a backtick, a backslash and `${`. A formatter does not move or change a template, so ``grep -n 'say`'`` prints the script, ``grep -n 'show`'`` prints the storyboard, and ``grep -n 'show`.*`,$'`` prints the open moves.
+- The text of a row is a tagged template on one line: ``say`…` ``, ``` show`…``25%` ```, ``` show`…``25%`((s) => { … }) ```. Write no `${…}` and no line break in it. Escape only a backtick, a backslash and `${`. A formatter does not move or change a template, and it does not break between the note and the timing. So ``grep -n 'say`'`` prints the script, ``grep -n 'show`'`` prints the storyboard with the timing of each move, ``grep -n 'show`.*`,$'`` prints the open moves, and ``` grep -n 'show`.*``[0-9.]*s`' ``` prints the moves that use seconds.
 - The texts (`say` texts and notes) come first, and the functions after. The [production skill](../../packages/aula-method/SKILL.md) gives the steps and who edits what.
 
-The types give the shapes: `rows` returns `Row[]`, `s` exists only in a move, and a row tag takes only a template: `say("…")` and ``say`…${x}…` `` do not compile. A `${…}` or a line break in the text is also an error when aula reads the chapter. The order rules are `check` findings: a `say` or `show` before the first `paragraph`, a `show` between a `paragraph` and its first `say`, and a paragraph with no `say`. A `say`, `show` or `paragraph` call while a move runs is an error. `aula check` and `aula preview` stop on these problems, with a diagnostic that gives the fix. Refer to [CLI](./cli.md#diagnostics).
+The types give the shapes: `rows` returns `Row[]`, `s` exists only in a move, and a row tag takes only a template: `say("…")` and ``say`…${x}…` `` do not compile. ``show`note` `` with no timing is not a row, and ``show`note`((s) => { … })`` does not compile. A `${…}` or a line break in the text is also an error when aula reads the chapter. The order rules are `check` findings: a `say` or `show` before the first `paragraph`, a `show` between a `paragraph` and its first `say`, and a paragraph with no `say`. A `say`, `show` or `paragraph` call while a move runs is an error. `aula check` and `aula preview` stop on these problems, with a diagnostic that gives the fix. Refer to [CLI](./cli.md#diagnostics).

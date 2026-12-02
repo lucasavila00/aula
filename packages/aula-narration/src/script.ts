@@ -3,9 +3,10 @@
 // `chapterNarration` places each speech after the lead-in of its cue and before its pause; this
 // module only copies the samples to the places that it gives.
 
-import { chapterNarration, type Narration, type ScriptCue } from "@beff/aula/text";
+import { chapterNarration, type Narration, type NarrationWait, type ScriptCue } from "@beff/aula/text";
 
 import type { Speech } from "./kokoro.ts";
+import type { Narrator, Timing } from "./narrator.ts";
 
 export type { ScriptCue };
 
@@ -36,4 +37,80 @@ export function joinChapter(cues: readonly ScriptCue[], speeches: readonly Speec
   const samples = new Float32Array(narration.endFrame);
   for (const [i, speech] of speeches.entries()) samples.set(speech.samples, narration.cues[i]?.speechStartFrame ?? 0);
   return { samples, narration };
+}
+
+/** The audio of a chapter with the waits of its drawing (`ChapterRun.waits`): before audio
+ * sample `sample` of `samples`, `wait.samples` of silence, while a move that is longer than its
+ * `say` ends. */
+export function withWaits(
+  samples: Float32Array<ArrayBuffer>,
+  waits: readonly NarrationWait[],
+): Float32Array<ArrayBuffer> {
+  if (waits.length === 0) return samples;
+  const out = new Float32Array(samples.length + waits.reduce((sum, w) => sum + w.samples, 0));
+  let from = 0;
+  let to = 0;
+  for (const wait of waits.toSorted((a, b) => a.sample - b.sample)) {
+    const at = Math.min(wait.sample, samples.length);
+    out.set(samples.subarray(from, at), to);
+    to += at - from + wait.samples;
+    from = at;
+  }
+  out.set(samples.subarray(from), to);
+  return out;
+}
+
+/** The narration of a chapter's `cues` on the clock of `timings` (`timings[i]` times
+ * `cues[i]`), with no audio. */
+export function timeChapter(cues: readonly ScriptCue[], timings: readonly Timing[]): Narration {
+  const rate = timings[0]?.sampleRate ?? 0;
+  if (timings.some((t) => t.sampleRate !== rate)) throw new Error("the narrator changed its sample rate");
+  const spoken = timings.map((t) => ({
+    samples: t.samples,
+    words: t.words.map((w) => ({ text: w.text, char: w.char, start: w.start })),
+  }));
+  return chapterNarration(cues, spoken, rate);
+}
+
+/** Narrates the script `chapters` (the cues of each chapter) with `narrator`, one cue at a time:
+ * each cue is spoken alone, and `joinChapter` places it. `speaking` gets the number of each cue
+ * (from 1), the number of cues and the cue, before its speech. It gives the audio and the
+ * narration of each chapter: `scriptAudio` joins them after the drawing gives their waits. */
+export async function narrateScript(
+  narrator: Pick<Narrator, "speak">,
+  chapters: readonly (readonly ScriptCue[])[],
+  speaking: (number: number, count: number, cue: ScriptCue) => void,
+): Promise<NarratedChapter[]> {
+  const count = chapters.reduce((sum, c) => sum + c.length, 0);
+  let spoken = 0;
+  const narrated: NarratedChapter[] = [];
+  for (const cues of chapters) {
+    const speeches: Speech[] = [];
+    for (const cue of cues) {
+      spoken += 1;
+      speaking(spoken, count, cue);
+      speeches.push(await narrator.speak(cue.text, cue.speed));
+    }
+    narrated.push(joinChapter(cues, speeches));
+  }
+  if (!narrated.some((c) => c.narration.sampleRate > 0)) throw new Error("the script has no cues");
+  return narrated;
+}
+
+/** The audio of a video: the samples of each chapter of `chapters` with the waits of its drawing
+ * (`waits[i]` of chapter `i`, `ChapterRun.waits`), one after the other, at `sampleRate`: the
+ * audio of `aula export`. */
+export function scriptAudio(
+  chapters: readonly NarratedChapter[],
+  waits: readonly (readonly NarrationWait[])[],
+): { samples: Float32Array<ArrayBuffer>; sampleRate: number } {
+  const sounds = chapters.map((c, i) => withWaits(c.samples, waits[i] ?? []));
+  const samples = new Float32Array(sounds.reduce((sum, s) => sum + s.length, 0));
+  let at = 0;
+  for (const sound of sounds) {
+    samples.set(sound, at);
+    at += sound.length;
+  }
+  const sampleRate = chapters.find((c) => c.narration.sampleRate > 0)?.narration.sampleRate ?? 0;
+  return { samples, sampleRate };
 }

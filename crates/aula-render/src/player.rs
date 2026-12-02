@@ -1,23 +1,133 @@
 //! Lottie files to frames on the CPU, with velato (parsing and
 //! animation) drawing through a [`RenderSink`] into vello_cpu.
 //!
-//! [`Player::png`] renders any single frame directly, as a PNG file. CPU rendering is the reference:
-//! the same file renders the same pixels on every run.
+//! [`Player::png`] renders any single frame directly, as a PNG file, and [`Player::rgba`] as raw
+//! pixels at another size, for a video. CPU rendering is the reference: the same file renders the
+//! same pixels on every run.
 
+use i_overlay::core::fill_rule::FillRule;
+use i_overlay::float::simplify::SimplifyShape;
 use velato::model::fixed;
 use velato::{Composition, RenderSink, Renderer};
-use vello_cpu::kurbo::{Affine, BezPath, Shape};
+use vello_cpu::kurbo::{self, Affine, BezPath, PathEl, Point, QuadBez, Shape, StrokeOpts};
 use vello_cpu::peniko::{BlendMode, Brush, Fill};
 use vello_cpu::{Pixmap, RenderContext, Resources};
 
-/// Curve flattening tolerance, in pixels.
-const TOLERANCE: f64 = 0.1;
+/// How far a chord may leave its curve, in pixels: Cairo's default tolerance, which Manim's
+/// camera keeps.
+const CHORD: f64 = 0.1;
+
+/// How far the lines of round joins and caps may leave their arcs, in pixels.
+const ARC: f64 = 0.025;
 
 /// Draws velato's output into a vello_cpu context.
 struct Sink<'a>(&'a mut RenderContext);
 
-fn path(shape: &impl Shape) -> BezPath {
-    shape.to_path(TOLERANCE)
+/// Pixels per unit of `transform`.
+fn scale(transform: Affine) -> f64 {
+    transform.determinant().abs().sqrt().max(1e-9)
+}
+
+/// The largest distance (squared) of the handles `b` and `c` from the chord `a`–`d`
+/// (`_cairo_spline_error_squared`).
+fn chord_error(a: Point, b: Point, c: Point, d: Point) -> f64 {
+    let chord = d - a;
+    let v = chord.hypot2();
+    let off = |p: Point| {
+        let q = p - a;
+        let u = q.dot(chord);
+        let r = if v == 0.0 || u <= 0.0 {
+            q
+        } else if u >= v {
+            q - chord
+        } else {
+            q - chord * (u / v)
+        };
+        r.hypot2()
+    };
+    off(b).max(off(c))
+}
+
+/// Cairo's decomposition of a cubic (`_cairo_spline_decompose`): halve it until both
+/// handles are within the tolerance of the chord, and add the chords to `out`.
+fn split(a: Point, b: Point, c: Point, d: Point, tolerance2: f64, depth: u32, out: &mut BezPath) {
+    let error = chord_error(a, b, c, d);
+    if depth == 0 || error.is_nan() || error < tolerance2 {
+        out.line_to(d);
+        return;
+    }
+    let (ab, bc, cd) = (a.midpoint(b), b.midpoint(c), c.midpoint(d));
+    let (abc, bcd) = (ab.midpoint(bc), bc.midpoint(cd));
+    let m = abc.midpoint(bcd);
+    split(a, ab, abc, m, tolerance2, depth - 1, out);
+    split(m, bcd, cd, d, tolerance2, depth - 1, out);
+}
+
+/// `shape` with its curves as the chords that Cairo draws in their place, within [`CHORD`]
+/// pixels once `transform` maps it. vello_cpu would flatten them at 0.25 px.
+fn chords(shape: &impl Shape, transform: Affine) -> BezPath {
+    let tolerance = CHORD / scale(transform);
+    let tolerance2 = tolerance * tolerance;
+    let mut out = BezPath::new();
+    let (mut start, mut last) = (Point::ZERO, Point::ZERO);
+    for el in shape.path_elements(tolerance) {
+        match el {
+            PathEl::MoveTo(p) => {
+                out.move_to(p);
+                (start, last) = (p, p);
+            }
+            PathEl::LineTo(p) => {
+                out.line_to(p);
+                last = p;
+            }
+            PathEl::QuadTo(q, p) => {
+                let c = QuadBez::new(last, q, p).raise();
+                split(c.p0, c.p1, c.p2, c.p3, tolerance2, 24, &mut out);
+                last = p;
+            }
+            PathEl::CurveTo(b, c, p) => {
+                split(last, b, c, p, tolerance2, 24, &mut out);
+                last = p;
+            }
+            PathEl::ClosePath => {
+                out.close_path();
+                last = start;
+            }
+        }
+    }
+    out
+}
+
+/// The outline of `shape` stroked with `stroke`, as straight lines that do not overlap.
+///
+/// The stroke follows Cairo's chords. Where the outline crosses itself (the inner side of
+/// a join), vello_cpu would add the coverage of both layers and draw the pixels too bright,
+/// so the outline is first merged into one shape with the non-zero rule, as Cairo fills it.
+fn outline(shape: &impl Shape, stroke: &fixed::Stroke, transform: Affine) -> BezPath {
+    let tolerance = ARC / scale(transform);
+    let path = chords(shape, transform);
+    let expanded = kurbo::stroke(path.iter(), stroke, &StrokeOpts::default(), tolerance);
+    let mut contours: Vec<Vec<[f64; 2]>> = Vec::new();
+    kurbo::flatten(expanded.iter(), tolerance, |el| match el {
+        PathEl::MoveTo(p) => contours.push(vec![[p.x, p.y]]),
+        PathEl::LineTo(p) => {
+            if let Some(c) = contours.last_mut() {
+                c.push([p.x, p.y]);
+            }
+        }
+        _ => {}
+    });
+    let mut out = BezPath::new();
+    for shape in contours.simplify_shape(FillRule::NonZero) {
+        for contour in shape {
+            let mut points = contour.iter().map(|p| Point::new(p[0], p[1]));
+            let Some(first) = points.next() else { continue };
+            out.move_to(first);
+            points.for_each(|p| out.line_to(p));
+            out.close_path();
+        }
+    }
+    out
 }
 
 impl RenderSink for Sink<'_> {
@@ -29,12 +139,13 @@ impl RenderSink for Sink<'_> {
         shape: &impl Shape,
     ) {
         self.0.set_transform(transform);
-        self.0.push_layer(Some(&path(shape)), Some(blend.into()), Some(alpha), None, None);
+        let clip = chords(shape, transform);
+        self.0.push_layer(Some(&clip), Some(blend.into()), Some(alpha), None, None);
     }
 
     fn push_clip_layer(&mut self, transform: Affine, shape: &impl Shape) {
         self.0.set_transform(transform);
-        self.0.push_clip_layer(&path(shape));
+        self.0.push_clip_layer(&chords(shape, transform));
     }
 
     fn pop_layer(&mut self) {
@@ -52,16 +163,12 @@ impl RenderSink for Sink<'_> {
         let Brush::Solid(color) = brush else { return };
         self.0.set_transform(transform);
         self.0.set_paint(*color);
-        match stroke {
-            Some(stroke) => {
-                self.0.set_stroke(stroke.clone());
-                self.0.stroke_path(&path(shape));
-            }
-            None => {
-                self.0.set_fill_rule(Fill::NonZero);
-                self.0.fill_path(&path(shape));
-            }
-        }
+        self.0.set_fill_rule(Fill::NonZero);
+        let path = match stroke {
+            Some(stroke) => outline(shape, stroke, transform),
+            None => chords(shape, transform),
+        };
+        self.0.fill_path(&path);
     }
 
     fn draw_image(&mut self, _: &velato::model::ImageAsset, _: Affine, _: f64) {}
@@ -74,6 +181,8 @@ pub struct Player {
     resources: Resources,
     context: RenderContext,
     pixmap: Pixmap,
+    /// The context and the pixels of [`Player::rgba`], made for its first size.
+    sized: Option<(RenderContext, Pixmap)>,
 }
 
 impl Player {
@@ -87,6 +196,7 @@ impl Player {
             resources: Resources::new(),
             context: RenderContext::new(w, h),
             pixmap: Pixmap::new(w, h),
+            sized: None,
         })
     }
 
@@ -103,16 +213,35 @@ impl Player {
     /// Renders frame `frame` and returns its RGBA pixels (opaque: the files have a
     /// background layer).
     pub(crate) fn frame(&mut self, frame: f64) -> &[u8] {
-        self.draw(frame);
-        self.pixmap.data_as_u8_slice()
+        let target = (&mut self.context, &mut self.pixmap);
+        draw(
+            &self.composition,
+            &mut self.renderer,
+            &mut self.resources,
+            frame,
+            Affine::IDENTITY,
+            target,
+        )
     }
 
-    fn draw(&mut self, frame: f64) {
-        self.context.reset();
-        let mut sink = Sink(&mut self.context);
-        self.renderer.append(&self.composition, frame, Affine::IDENTITY, 1.0, &mut sink);
-        self.context.flush();
-        self.context.render(&mut self.pixmap, &mut self.resources);
+    /// Renders frame `frame` at `width`×`height` pixels and returns its RGBA pixels: the
+    /// picture is scaled to `height`, from the top left corner. A wider picture is cut at the
+    /// right edge (854×480 at 720 pixels is 1281 pixels wide).
+    pub(crate) fn rgba(&mut self, frame: f64, width: u16, height: u16) -> &[u8] {
+        if self.sized.as_ref().is_none_or(|(_, p)| p.width() != width || p.height() != height) {
+            self.sized = Some((RenderContext::new(width, height), Pixmap::new(width, height)));
+        }
+        let Some((context, pixmap)) = &mut self.sized else { unreachable!("made above") };
+        let scale = f64::from(height) / self.composition.height as f64;
+        let target = (context, pixmap);
+        draw(
+            &self.composition,
+            &mut self.renderer,
+            &mut self.resources,
+            frame,
+            Affine::scale(scale),
+            target,
+        )
     }
 
     /// Renders frame `frame` as a PNG file.
@@ -120,4 +249,21 @@ impl Player {
         self.frame(frame);
         self.pixmap.clone().into_png().expect("a PNG file encodes into memory")
     }
+}
+
+/// Draws frame `frame` of `composition` with `transform` into `target`; its RGBA pixels.
+fn draw<'a>(
+    composition: &Composition,
+    renderer: &mut Renderer,
+    resources: &mut Resources,
+    frame: f64,
+    transform: Affine,
+    (context, pixmap): (&mut RenderContext, &'a mut Pixmap),
+) -> &'a [u8] {
+    context.reset();
+    let mut sink = Sink(context);
+    renderer.append(composition, frame, transform, 1.0, &mut sink);
+    context.flush();
+    context.render(&mut *pixmap, resources);
+    pixmap.data_as_u8_slice()
 }

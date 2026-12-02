@@ -77,7 +77,8 @@ pub(crate) fn code(code: String, o: CodeSettings) -> Result<Handle, Diagnostic> 
     let options = Options {
         font_size: num(l, "paragraphConfig.fontSize", o.font_size)?,
         line_spacing: num(l, "paragraphConfig.lineSpacing", o.line_spacing)?,
-        line_numbers: o.add_line_numbers.then(|| (o.line_numbers_from, rgb(style.gutter()))),
+        line_numbers_from: o.line_numbers_from,
+        line_numbers: o.add_line_numbers.then(|| rgb(style.gutter())),
         background: match o.background {
             CodeBackground::Rectangle => Background::Rectangle,
             CodeBackground::Window => Background::Window,
@@ -169,7 +170,9 @@ pub(crate) fn arrow_options(l: &str, o: ArrowOptions) -> Result<ArrowOpts, Diagn
 
 /// Directions, frame size and the engine's colours.
 pub(crate) fn constants() -> EngineConstants {
-    use aula_core::{DL, DOWN, DR, FRAME_HEIGHT, FRAME_WIDTH, LEFT, ORIGIN, RIGHT, UL, UP, UR};
+    use aula_core::{
+        DL, DOWN, DR, FRAME_HEIGHT, FRAME_WIDTH, LEFT, ORIGIN, PIXEL_WIDTH, RIGHT, UL, UP, UR,
+    };
     EngineConstants {
         origin: point(ORIGIN),
         up: point(UP),
@@ -182,6 +185,7 @@ pub(crate) fn constants() -> EngineConstants {
         dr: point(DR),
         frame_width: FRAME_WIDTH,
         frame_height: FRAME_HEIGHT,
+        pixel_width: PIXEL_WIDTH,
         white: hex(WHITE),
         black: hex(BLACK),
         yellow: hex(YELLOW),
@@ -582,7 +586,7 @@ impl GuestMobject for MobjectRes {
     fn font_size(&self) -> f64 {
         self.m().font_size()
     }
-    fn add_updater(&self, f: u32, call_now: bool) -> Result<(), Diagnostic> {
+    fn add_updater(&self, f: u32, call_now: bool, real: bool) -> Result<(), Diagnostic> {
         let cb = Callback(f);
         let updater = move |_: &Mob, dt: f64| {
             if !host::call_updater(cb.id(), dt) {
@@ -590,7 +594,8 @@ impl GuestMobject for MobjectRes {
             }
         };
         run(|| {
-            self.m().add_keyed_updater(f, call_now, updater);
+            let clock = if real { aula_core::Clock::Real } else { aula_core::Clock::Move };
+            self.m().add_keyed_updater(f, call_now, clock, updater);
             Ok(())
         })
     }

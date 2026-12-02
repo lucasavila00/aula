@@ -24,7 +24,7 @@ import {
   wrong,
 } from "./engine.ts";
 import { Line } from "./geometry.ts";
-import { engine } from "./generated/aula.js";
+import { engine } from "./load.ts";
 import type { Mobject as RawMobject } from "./generated/interfaces/aula-engine-engine.js";
 
 /** Lines of text, each one a submobject of its glyphs: Manim's `Paragraph`. */

@@ -7,9 +7,11 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { createLocks } from "../../aula-cli-src/src/locks.ts";
 import { EXAMPLES } from "../examples.ts";
+import { idleNarrators } from "../idle-narrator.ts";
 
 // The Node build, served by `aula web`: one build of the first example project, from
-// scratch, in the page, narrated by the server's own narration API (its default narrator).
+// scratch, in the page, narrated by the server's own narration API (its default narrator: CI
+// has no WebGPU).
 test.describe.configure({ mode: "serial" });
 
 const [first] = EXAMPLES;
@@ -72,6 +74,91 @@ test("lists the projects of the folder, then the open action", async () => {
   const own = page.getByRole("region", { name: "Your own video" });
   await expect(own.getByRole("button", { name: "Open a .zip file" })).toBeVisible();
   await expect(own.getByRole("button", { name: "Open a folder" })).toHaveCount(0);
+});
+
+test("the narrator setting: the server's narrator by default, and the page keeps a choice", async ({ browser }) => {
+  // A page of its own, with a WebGPU adapter, so the setting lists every narrator. The page
+  // starts the chosen narrator when it opens and at each choice. Here the narrator workers are a
+  // fake that does nothing: the real Kokoro worker has no WebGPU adapter (the fake adapter is
+  // only the page's), so it would stop the app with the error screen at a time that the test
+  // does not control.
+  const other = await browser.newPage();
+  await other.addInitScript(idleNarrators);
+  await other.addInitScript(() => {
+    Object.defineProperty(navigator, "gpu", { value: { requestAdapter: () => Promise.resolve({}) } });
+  });
+  await other.goto("/");
+  const setting = other.getByRole("radiogroup", { name: "Narrator" });
+  const server = setting.getByRole("radio", { name: /^Kokoro on this computer/ });
+  const webgpu = setting.getByRole("radio", { name: /^Kokoro in this browser/ });
+  await expect(setting.getByRole("radio")).toHaveCount(3);
+  await expect(setting.getByRole("radio", { name: /^tiny-voca in this browser/ })).toBeVisible();
+  await expect(server).toBeChecked();
+  await expect(setting.locator("label", { hasText: "Kokoro in this browser" })).toContainText(
+    "Downloads 330 MB one time.",
+  );
+  await expect(other.locator("nav .narrator .note")).toBeHidden();
+  await webgpu.check();
+  await other.reload();
+  await expect(webgpu).toBeChecked();
+  await server.check();
+  await other.reload();
+  await expect(server).toBeChecked();
+  await other.close();
+});
+
+test("a kept choice of a removed narrator gives the build's default", async ({ browser }) => {
+  // A page of its own that kept the key of a narrator that the app no longer has.
+  const other = await browser.newPage();
+  await other.addInitScript(() => {
+    localStorage.setItem("aula-narrator", "a-removed-narrator");
+  });
+  await other.goto("/");
+  const setting = other.getByRole("radiogroup", { name: "Narrator" });
+  await expect(setting.getByRole("radio", { name: /^Kokoro on this computer/ })).toBeChecked();
+  await expect(other.locator("nav .narrator .note")).toBeHidden();
+  await other.close();
+});
+
+test("the status line names the narrator's start, then each cue", async ({ browser }) => {
+  // A page of its own, with a slow fake of the narration API: each answer waits until the test
+  // releases it. So the server narrates nothing.
+  const other = await browser.newPage();
+  const held: (() => void)[] = [];
+  const asked: string[] = [];
+  await other.route("**/speak", async (route) => {
+    const { text }: { text: string } = route.request().postDataJSON();
+    asked.push(text);
+    await new Promise<void>((resolve) => held.push(resolve));
+    const words = [...text.matchAll(/\S+/g)].map((m, i) => ({
+      text: m[0],
+      char: m.index,
+      start: i * 0.3,
+      end: i * 0.3 + 0.25,
+    }));
+    const samples = Buffer.from(new Float32Array(Math.round(24_000 * 0.3 * Math.max(1, words.length))).buffer);
+    await route.fulfill({ json: { sample_rate: 24_000, samples: samples.toString("base64"), words } });
+  });
+  await other.goto("/");
+  await other.locator("nav ul button", { hasText: title }).first().click();
+  const status = other.locator(".statusbar");
+  // The page times every cue with POST /time first (the real server). Then, until the first
+  // answer of POST /speak, the narrator starts.
+  await expect(status).toHaveText(/^Narrating chapter 1 of \d+: starting the narrator on this computer$/, {
+    timeout: 3 * 60_000,
+  });
+  await expect.poll(() => held.length).toBe(1);
+  held.shift()?.();
+  // Then the line names the cue: the title card has one cue, chapter 2 has more.
+  await expect(status).toHaveText(/^Narrating chapter 2 of \d+: cue 1 of \d+$/);
+  await expect.poll(() => held.length).toBe(1);
+  held.shift()?.();
+  await expect(status).toHaveText(/^Narrating chapter 2 of \d+: cue 2 of \d+$/);
+  await expect.poll(() => held.length).toBe(1);
+  expect(asked.length).toBe(3);
+  // The third answer never comes: the page closes first.
+  await other.unrouteAll({ behavior: "ignoreErrors" });
+  await other.close();
 });
 
 test("the narration API speaks a text with word times", async ({ request }) => {
@@ -193,4 +280,71 @@ test("an error in a chapter shows its place, and hides once the chapter is fixed
   }
   await expect(page.getByRole("alert")).toBeHidden({ timeout: 60_000 });
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
+});
+
+/** The error screen of `other`: it takes the place of the whole page. */
+const crashScreen = async (other: Page, message: string) => {
+  const screen = other.getByRole("alert");
+  await expect(screen).toContainText("The app stopped because of an error.", { timeout: 3 * 60_000 });
+  await expect(screen).toContainText(message);
+  await expect(screen.getByRole("button", { name: "Reload" })).toBeVisible();
+  await expect(other.locator("main")).toHaveCount(0);
+  await expect(other.locator("nav")).toHaveCount(0);
+  return screen;
+};
+
+test("an error thrown in a build step stops the app with the error screen and its place", async ({ browser }) => {
+  // A page of its own, where the store of narrated cues in the build worker fails: the build
+  // reads the store before it narrates a cue.
+  const other = await browser.newPage();
+  const started = other.waitForEvent("worker", (worker) => worker.url().endsWith("/assets/build-worker.js"));
+  await other.goto("/");
+  // The store keys each cue by its SHA-256: with no digest, the build worker's code throws.
+  await (
+    await started
+  ).evaluate(() => {
+    Object.defineProperty(crypto.subtle, "digest", { value: undefined });
+  });
+  await other.locator("nav ul button", { hasText: title }).first().click();
+  const screen = await crashScreen(other, "crypto.subtle.digest is not a function");
+  await expect(screen.locator(".place")).toHaveText(/^at \S+:\d+:\d+$/);
+  await expect(screen.locator(".stack")).toContainText(/assets\/\S+\.js:\d+:\d+/);
+  await other.close();
+});
+
+test("an error in a narrator worker stops the app with the error screen and its place", async ({ browser }) => {
+  // A page of its own, with tiny-voca as the chosen narrator, and a fake of its worker that
+  // fails as a worker that throws: the page gets the worker's `error` event. The page starts
+  // the narrator and gives it its port when it opens: the error comes then.
+  const other = await browser.newPage();
+  await other.addInitScript(() => {
+    localStorage.setItem("aula-narrator", "tiny-voca-m2");
+    class FailingWorker extends EventTarget {
+      postMessage(): void {
+        this.dispatchEvent(
+          new ErrorEvent("error", {
+            message: "Uncaught Error: the worker failed in a test",
+            filename: "http://127.0.0.1/assets/tiny-voca-worker-test.js",
+            lineno: 12,
+            colno: 34,
+          }),
+        );
+      }
+      terminate(): void {
+        this.dispatchEvent(new Event("terminated"));
+      }
+    }
+    Object.defineProperty(window, "Worker", {
+      value: new Proxy(Worker, {
+        construct: (real, args: [URL | string, WorkerOptions?]) =>
+          /\/assets\/(?:tiny-voca-)?worker-[^/]*\.js$/.test(String(args[0]))
+            ? new FailingWorker()
+            : Reflect.construct(real, args),
+      }),
+    });
+  });
+  await other.goto("/");
+  const screen = await crashScreen(other, "the narrator stopped: Uncaught Error: the worker failed in a test");
+  await expect(screen.locator(".place")).toHaveText("at http://127.0.0.1/assets/tiny-voca-worker-test.js:12:34");
+  await other.close();
 });

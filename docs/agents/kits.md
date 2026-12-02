@@ -174,9 +174,9 @@ if (n > 3 || !columns.every((c) => c <= 2)) {
 
 ### Editorial rules
 
-aula checks only the structure of the chapters and the timing of their moves. A kit chooses its own style rules, and reports them in two ways:
+aula checks only the structure of the chapters and the layout of their pictures. A kit chooses its own style rules, and reports them in two ways:
 
-- A rule on the text is a paragraph check. `paragraph(notes, check)` takes the notes of the paragraph (plain data that `aula timeline` prints) and one function. aula calls it one time, when the rows are complete, with the paragraph and the chapter text, and reports the findings that it returns. `aula check` prints each finding with its `file:line:col`.
+- A rule on the text is a paragraph check. `paragraph(notes, check)` takes the notes of the paragraph (plain data that `aula timeline` prints) and one function. aula calls it one time, when the chapter is checked (`aula check`, `checkChapter`), with the paragraph and the chapter text, and reports the findings that it returns. `aula check` prints each finding with its `file:line:col`.
 - A rule on the picture reports from a move with `s.warn(message, at?)`. It reads the Mobjects that the kit made. `aula check` prints it.
 
 ```ts
@@ -191,7 +191,7 @@ export interface Finding {
 export type Check = (p: CheckedParagraph, chapter: CheckedChapter) => Finding[];
 ```
 
-The paragraph is a `CheckedParagraph`: its place, its index, its notes, its says, its moves and its `screen`. `screen.instants` are the instants of the paragraph, one for each animation that changes the screen. An instant has `texts`, the texts on screen at the end of the animation (`m.Text`, not `m.Code` or `m.MathTex`), one for each text object, and `dashed`, the dashed shapes on screen (`m.DashedVMobject`, `m.DashedLine`). Each has `id`, the same for the same object in every instant, `place`, the line of the call that first showed it, and `low` and `high`, the corners of its bounds at that instant. The moves run only when the chapter is drawn, so when it is only read, there are no instants. The chapter is a `CheckedChapter`: its text, its number and the number of chapters. A finding is a message that says the fix.
+The paragraph is a `CheckedParagraph`: its place, its index, its notes, its says, its moves and its `screen`. `screen.instants` are the instants of the paragraph, one for each animation that changes the screen. An instant has `place`, the line of the move (its `show`) whose animation ended there, `texts`, the texts on screen at the end of the animation (`m.Text`, not `m.Code` or `m.MathTex`), one for each text object, and `dashed`, the dashed shapes on screen (`m.DashedVMobject`, `m.DashedLine`). Each has `id`, the same for the same object in every instant, `place`, the line of the call that first showed it, `low` and `high`, the corners of its bounds at that instant, and `opacity`, from 0 to 1: the largest fill opacity of the letters of a text, or the largest stroke opacity of the dashes of a dashed shape. The moves run only when the chapter is checked or drawn, so when it is only read, there are no instants. The chapter is a `CheckedChapter`: its text, its number and the number of chapters. A finding is a message that says the fix.
 
 ### The paragraph of the method
 
@@ -221,8 +221,8 @@ A chapter writes ``paragraph`mechanism`({ sources })`` in place of the core `par
 - The paragraph has no mechanism.
 - The paragraph has no sources. Give its sources, or `["recap"]`.
 - A path in `sources` is not a file (refer to [Check the sources](#check-the-sources)).
-- A note uses slide words, for example "bullet", "caption" or "text appears".
 - A text on screen has more than three words, or repeats three words of the narration.
+- More than eight texts are on screen at the end of an animation of a move, for example `12 labels on screen (about 8 at most)`. A text counts while its opacity is more than half. The warning is at the move.
 - A dashed shape has no attribution text near it, for example "Smith's view".
 - The project does not end with a recap paragraph (`sources: ["recap"]`).
 
@@ -240,7 +240,7 @@ export function paragraph(strings: TemplateStringsArray): (notes: Omit<Paragraph
 }
 ```
 
-A chapter of the bank project writes ``paragraph`mechanism`({ sources })`` with this `paragraph`. The check is a pure function of data. aula calls it one time, after the chapter is drawn, so a test draws a chapter with `renderChapter` on the estimated narration (`estimateNarration` of `@beff/aula/text`) and `lint: true`.
+A chapter of the bank project writes ``paragraph`mechanism`({ sources })`` with this `paragraph`. The check is a pure function of data. aula calls it one time, when the chapter is checked, so a test checks a chapter with `checkChapter` (refer to [Tests](#tests)). It needs no narration.
 
 ### Check the sources
 
@@ -255,24 +255,59 @@ Run `aula check` from the folder that the paths start from, such as the reposito
 
 ## Themes
 
-The engine draws the chrome: the title card, the chapter cards and the docked heading. The `theme` gives their colours and text sizes. A kit exports it, and each project gives it to `defineProject({ theme })`. Refer to [Getting started](./getting-started.md#make-a-first-project).
+The default card, `m.card`, draws the chrome: the title card, the chapter cards and the docked heading. The `theme` gives their colours and text sizes, and the colour of the frame (`background`). A kit exports it, and each project gives it to `defineProject({ theme })`. With no `theme`, a project has the default theme, `m.theme`. Refer to [Getting started](./getting-started.md#make-a-first-project).
+
+A kit spreads `m.theme` and gives the colours of its palette. It keeps the default text sizes:
 
 ```ts
-/** The chrome the engine draws (title card, chapter card, docked heading). A project gives it to
- * `defineProject({ theme })`. */
-export const theme: m.Theme = {
-  background: BG,
-  heading: INK,
-  accent: EQUITY,
-  docked: DIM,
-  headingSize: 52,
-  kickerSize: 20,
-  dockedSize: 24,
-  numberSize: 16,
-};
+/** The theme of the chrome (title card, chapter card, docked heading): the default theme,
+ * `m.theme`, in the colours of this palette. A project gives it to `defineProject({ theme })`. */
+export const theme: m.Theme = { ...m.theme, background: BG, heading: INK, accent: EQUITY, docked: DIM };
 ```
 
+| Field | Default | What it sets |
+| --- | --- | --- |
+| `background` | `#0F1318` | The colour of the frame. |
+| `heading` | `#ECE7DC` | The big heading of the card. |
+| `accent` | `#E9B04A` | The kicker and the rule of the card, and the docked chapter number. |
+| `docked` | `#7E8A96` | The docked heading. |
+| `headingSize` | 52 | The font size of the big heading. |
+| `kickerSize` | 20 | The font size of the kicker. |
+| `dockedSize` | 24 | The font size of the docked heading. |
+| `numberSize` | 16 | The font size of the docked chapter number. |
+
 Keep one meaning for each colour in all projects. Write the meanings in the palette's doc comment.
+
+## Replace the card
+
+`m.card` is the default card of every project: the big heading while the heading is spoken, then the heading docks in the top left with its number. A kit or a project can give another card to `defineProject({ card })`. A card is a function of the scene and the `Heading`, and it draws with `m`, as a move does:
+
+```ts
+import { defineProject, m } from "@beff/aula";
+
+/** The default card, with the number above the heading. */
+const card: m.Card = (s, heading) => {
+  const number = `${heading.chapter} of ${heading.count}`;
+  const big = m.chapterCard(heading.title, heading.chapter > 0 ? number : "", heading.theme);
+  s.wait(Math.max(0, heading.start - s.time));
+  heading.chrome(big);
+  s.play(m.FadeIn(big), { runTime: 0.8 });
+  s.wait(Math.max(0, heading.end + 0.3 - s.time));
+  s.play(big.animate.scale(0.45).toCorner(m.UL, { buff: 0.35 }), { runTime: 0.7 });
+};
+
+export default defineProject({ title, theme, card, chapters: [chapter] });
+```
+
+The `Heading` has:
+
+- `title`: the heading of the chapter, or the project title on the title card (chapter 0).
+- `chapter`: the number of the chapter, from 1, or 0 for the title card. `count`: the number of chapters.
+- `theme`: the `theme` of the project.
+- `start` and `end`: the seconds where the speech of the heading starts and ends.
+- `chrome(...mobjects)`: makes the objects the chrome. `s.fadeAll`, `s.clear`, `s.canvas()` and `s.getTopLevelMobjects()` leave them, and the reading checks skip them. The overlap checks see them. Each call replaces the list. Call it before the first play that shows them.
+
+aula calls the card after the header of each chapter, and on the title card, only when it draws the chapter. The card must end before the first word of the first paragraph: a later end makes the narration wait. `m.chapterCard(title, kicker, theme)` and `m.dockedHeading(title, number, theme)` are the two pictures of the default card, for a card that keeps one of them.
 
 ## Where a component goes
 
@@ -283,7 +318,9 @@ Keep one meaning for each colour in all projects. Write the meanings in the pale
 
 ## Tests
 
-Kit tests use [Vitest](https://vitest.dev). A component needs no chapter, so most tests need no setup:
+Kit tests use [Vitest](https://vitest.dev). The engine loads on its first use, not when a module imports `@beff/aula`. The CLI and the web app load it before they run a project. A test calls the engine directly, so it loads the engine first: call `await loadEngine()` of `@beff/aula/run` in a Vitest setup file (`setupFiles` in `vitest.config.ts`), or in `beforeAll`. Before the load, each call to the engine fails with "the aula engine is not loaded". This repository's setup file is `packages/dev-scripts/engine-setup.ts`.
+
+A component needs no chapter, so most tests need no other setup:
 
 ```ts
 import { expect, test } from "vitest";
@@ -313,11 +350,11 @@ test("a sheet follows its recap panel", () => {
 });
 ```
 
-To test a full chapter, call `readChapter(project, number)` from `@beff/aula`, as the CLI does. It needs no narration and no files, and it calls no move. It gives `{ ok, diagnostics, value }`: `value` is the chapter's text, and `diagnostics` are its text problems. To draw the chapter and run its paragraph checks, call `renderChapter(project, number, { narration, lint: true })` with the narration of that chapter, for example its estimate: `estimateNarration(narrationScript(project.title, texts)[number])` of `@beff/aula/text`:
+To test a full chapter, call `readChapter(project, number)` from `@beff/aula`, as the CLI does. It needs no narration and no files, and it calls no move. It gives `{ ok, diagnostics, value }`: `value` is the chapter's text, and `diagnostics` are its text problems. To run its moves and its paragraph checks, as `aula check` does, call `checkChapter(project, number)`. It needs no narration and no clock. It gives `{ ok, diagnostics }`: the text problems, the checks of the picture, the kit findings and the paragraph checks. `renderChapter(project, number, { narration })` only draws on a narration, and it runs no paragraph check.
 
 ```ts
 import { expect, test } from "vitest";
-import { readChapter } from "@beff/aula";
+import { checkChapter, readChapter } from "@beff/aula";
 
 import project from "../../examples/two-columns/index.ts";
 
@@ -339,5 +376,9 @@ test("the chapter reads with its heading and its moves", () => {
       ],
     }
   `);
+});
+
+test("the chapter passes its checks", () => {
+  expect(checkChapter(project, 1).diagnostics).toEqual([]);
 });
 ```

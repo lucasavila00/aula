@@ -4,15 +4,15 @@ use std::cell::{RefCell, RefMut};
 use std::rc::Rc;
 
 use aula_core::Mob;
-use aula_engine::{Chapter, Header, Options, Play, Trace, theme};
+use aula_engine::{Chapter, Header, Options, Play, Trace};
 use aula_lottie::{Recorder, Recording};
 use serde_json::{Value as Json, json};
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note};
 use crate::bindings::exports::aula::engine::engine::{
-    AnimationBorrow, GuestChapter, MobjectBorrow, Narration, Screen, Theme,
+    AnimationBorrow, GuestChapter, MobjectBorrow, Narration, NarrationWait, Screen,
 };
-use crate::convert::{chapter_text, diagnostic, place, wit_screen, wit_text};
+use crate::convert::{chapter_text, diagnostic, narration_record, place, wit_screen, wit_text};
 use crate::mobject::{Handle, of, wrap};
 use crate::{Callback, color, err, num, run, take_all};
 
@@ -31,9 +31,9 @@ struct Sinks {
 }
 
 impl aula_engine::FrameSink for Sinks {
-    fn frame(&mut self, mobjects: &[Mob]) {
-        Recorder(self.recording.clone()).frame(mobjects);
-        self.trace.borrow_mut().frame(mobjects);
+    fn frame(&mut self, mobjects: &[Mob], at: Option<i64>, held: &std::collections::HashSet<usize>) {
+        Recorder(self.recording.clone()).frame(mobjects, at, held);
+        self.trace.borrow_mut().frame(mobjects, at, held);
     }
 }
 
@@ -103,29 +103,25 @@ pub(crate) fn seconds(
     Ok(x)
 }
 
-/// The engine form of a workspace theme, with checked values.
-fn theme(t: Theme) -> Result<theme::Theme, Diagnostic> {
-    let l = "theme";
-    Ok(theme::Theme {
-        background: color(l, "background", &t.background)?,
-        heading: color(l, "heading", &t.heading)?,
-        accent: color(l, "accent", &t.accent)?,
-        docked: color(l, "docked", &t.docked)?,
-        heading_size: num(l, "headingSize", t.heading_size)?,
-        kicker_size: num(l, "kickerSize", t.kicker_size)?,
-        docked_size: num(l, "dockedSize", t.docked_size)?,
-        number_size: num(l, "numberSize", t.number_size)?,
-    })
-}
-
 impl GuestChapter for ChapterRes {
     fn text_pass(
         chapter: u32,
         count: u32,
-        t: Theme,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
-            inner: RefCell::new(Chapter::text_pass(chapter as usize, count as usize, theme(t)?)),
+            inner: RefCell::new(Chapter::text_pass(chapter as usize, count as usize)),
+            recording: Rc::default(),
+            trace: Rc::default(),
+            name: String::new(),
+        }))
+    }
+
+    fn order_pass(
+        chapter: u32,
+        count: u32,
+    ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
+        Ok(crate::bindings::exports::aula::engine::engine::Chapter::new(ChapterRes {
+            inner: RefCell::new(Chapter::order_pass(chapter as usize, count as usize)),
             recording: Rc::default(),
             trace: Rc::default(),
             name: String::new(),
@@ -134,7 +130,7 @@ impl GuestChapter for ChapterRes {
 
     fn render(
         narration: Narration,
-        t: Theme,
+        background: crate::bindings::aula::engine::types::Color,
         chapter: u32,
         count: u32,
         name: String,
@@ -149,7 +145,7 @@ impl GuestChapter for ChapterRes {
             &narration,
             chapter as usize,
             count as usize,
-            theme(t)?,
+            color("theme", "background", &background)?,
             options,
             Some(sink),
         );
@@ -173,13 +169,6 @@ impl GuestChapter for ChapterRes {
         }))
     }
 
-    fn title_card(&self, title: String) -> Result<(), Diagnostic> {
-        self.row("titleCard", |c| {
-            c.title_card(&title);
-            Ok(())
-        })
-    }
-
     fn header(&self, at: Location, heading: String, metaphor: String) -> Result<(), Diagnostic> {
         self.row("header", |s| {
             s.header(&place(&at), Header { heading: &heading, metaphor: &metaphor });
@@ -196,12 +185,12 @@ impl GuestChapter for ChapterRes {
         self.row("say", |c| c.say(&place(&at), &text))
     }
 
-    fn show(&self, at: Location, note: String) -> Result<(), Diagnostic> {
-        self.row("show", |c| c.show(&place(&at), &note))
+    fn show(&self, at: Location, note: String, timing: Option<String>) -> Result<(), Diagnostic> {
+        self.row("show", |c| c.show(&place(&at), &note, timing.as_deref()))
     }
 
-    fn open(&self, at: Location, note: String) -> Result<(), Diagnostic> {
-        self.row("open", |c| c.open(&place(&at), &note))
+    fn open(&self, at: Location, note: String, timing: Option<String>) -> Result<(), Diagnostic> {
+        self.row("open", |c| c.open(&place(&at), &note, timing.as_deref()))
     }
 
     fn play(
@@ -210,14 +199,9 @@ impl GuestChapter for ChapterRes {
         anims: Vec<AnimationBorrow<'_>>,
         run_time: Option<f64>,
     ) -> Result<(), Diagnostic> {
-        let run_time = run_time
-            .map(|x| seconds("s.play", "runTime", x, f64::MIN_POSITIVE, "a number of seconds > 0"))
-            .transpose()?;
+        // The engine checks `run_time`, at the line of the call.
         let anims = take_all("s.play", &anims)?;
-        self.row("play", |s| {
-            s.play(&place(&at), Play { anims, run_time });
-            Ok(())
-        })
+        self.row("play", |s| s.play(&place(&at), Play { anims, run_time }))
     }
 
     fn add(&self, m: MobjectBorrow<'_>) -> Result<(), Diagnostic> {
@@ -226,6 +210,10 @@ impl GuestChapter for ChapterRes {
             s.add(&m);
             Ok(())
         })
+    }
+
+    fn closed(&self) -> Vec<u32> {
+        self.inner.borrow().closed().into_iter().map(|id| id as u32).collect()
     }
 
     fn remove(&self, m: MobjectBorrow<'_>) -> Result<(), Diagnostic> {
@@ -244,21 +232,15 @@ impl GuestChapter for ChapterRes {
         })
     }
 
-    fn wait(&self, at: Location, duration: f64) -> Result<(), Diagnostic> {
-        let duration = seconds("s.wait", "duration", duration, 0.0, "a number of seconds >= 0")?;
-        self.row("wait", |s| {
-            s.hold(&place(&at), duration);
-            Ok(())
-        })
+    fn wait(&self, at: Location, duration: Option<f64>) -> Result<(), Diagnostic> {
+        // The engine checks `duration`, at the line of the call.
+        self.row("wait", |s| s.hold(&place(&at), duration))
     }
 
     fn fade_all(&self, at: Location, keep: Vec<MobjectBorrow<'_>>) -> Result<(), Diagnostic> {
         let keep: Vec<Mob> = keep.iter().map(of).collect();
         let keep: Vec<&Mob> = keep.iter().collect();
-        self.row("fadeAll", |s| {
-            s.clear(&place(&at), &keep);
-            Ok(())
-        })
+        self.row("fadeAll", |s| s.clear(&place(&at), &keep))
     }
 
     fn canvas(&self) -> Result<Handle, Diagnostic> {
@@ -317,6 +299,21 @@ impl GuestChapter for ChapterRes {
         Ok(self.inner("time")?.time())
     }
 
+    fn heading_cue(&self) -> Result<(f64, f64), Diagnostic> {
+        self.inner("headingCue")?.heading_cue().ok_or_else(|| {
+            err(
+                "headingCue: the chapter has no narration".to_string(),
+                Some("the card runs only when the chapter is drawn"),
+            )
+        })
+    }
+
+    fn chrome(&self, ms: Vec<MobjectBorrow<'_>>) -> Result<(), Diagnostic> {
+        let ms: Vec<Mob> = ms.iter().map(of).collect();
+        self.inner("chrome")?.set_chrome(ms);
+        Ok(())
+    }
+
     fn finish(&self) -> Result<(), Diagnostic> {
         self.row("finish", Chapter::finish)
     }
@@ -335,6 +332,21 @@ impl GuestChapter for ChapterRes {
 
     fn screens(&self) -> Vec<Screen> {
         self.inner.borrow().screens().iter().map(wit_screen).collect()
+    }
+
+    fn waits(&self) -> Vec<NarrationWait> {
+        let waits = self.inner.borrow().waits();
+        waits
+            .into_iter()
+            .map(|(sample, samples)| NarrationWait {
+                sample: sample as u32,
+                samples: samples as u32,
+            })
+            .collect()
+    }
+
+    fn narration(&self) -> Narration {
+        narration_record(self.inner.borrow().narration())
     }
 
     fn lottie(&self) -> String {

@@ -1,6 +1,6 @@
-// The Kokoro v1.0 files that every narrator runs: the ONNX export that also returns each
+// The Kokoro v1.0 files that every backend of Kokoro runs: the ONNX export that also returns each
 // token's duration, at full precision, with the British English voice `bf_emma`. The CLI runs
-// it on ONNX Runtime's CPU provider (the reproducible reference), the web app on WebGPU.
+// it on ONNX Runtime's CPU provider or MLX, the web app on WebGPU.
 
 import type { Voice } from "./kokoro.ts";
 
@@ -15,6 +15,16 @@ export const FILES = {
   model: "onnx/model.onnx",
   tokenizer: "tokenizer.json",
   voice: `voices/${VOICE}.bin`,
+} as const;
+
+/** Kokoro's duration predictor: the part of `FILES.model` from `input_ids`, `style` and `speed`
+ * to `durations`, with no decoder. It is
+ * `onnx.utils.extract_model(model, out, ["input_ids", "style", "speed"], ["durations"])` (onnx
+ * 1.19.1) of the pinned model, hosted on a release of aula, with its SHA-256. */
+export const PREDICTOR = {
+  file: "kokoro-v1.0-durations.onnx",
+  url: "https://github.com/lucasavila00/aula/releases/download/kokoro-v1.0-durations/kokoro-v1.0-durations.onnx",
+  sha256: "3433a1bb34e3f2b075030195a8f2ddd836fe1ab248f71138d8b8d0142597f89f",
 } as const;
 
 /** The URL of a file of the pinned model. */

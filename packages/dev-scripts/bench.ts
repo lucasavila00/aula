@@ -24,11 +24,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { slugOf } from "../aula/src/run.ts";
 import { type Diagnostic, type Narration, renderDiagnostic } from "../aula/src/text.ts";
-import { loadProjects } from "../aula-app/src/build/workspace.ts";
-import { narrateCue, type SpeechStore } from "../aula-app/src/build/narration.ts";
+import { frames as bundleFrames } from "../aula-app/src/build/frames.ts";
+import { loadProjects, workspaceHost } from "../aula-project/src/workspace.ts";
 import { createKokoro } from "../aula-cli-src/src/kokoro.ts";
 import { createLocks } from "../aula-cli-src/src/locks.ts";
-import { joinChapter, type ScriptCue } from "../aula-narration/src/index.ts";
+import { joinChapter, narrateCue, type ScriptCue, type SpeechStore } from "../aula-narration/src/index.ts";
 
 /** The error of diagnostics of the project's code: their text. */
 const failure = (diagnostics: readonly Diagnostic[]): Error =>
@@ -195,7 +195,7 @@ async function lottieBuild(
   };
   log.out("\n== Lottie build of the watch path");
   let start = performance.now();
-  const loaded = await loadProjects(files, loader, esbuild, player);
+  const loaded = await loadProjects(files, workspaceHost(bundleFrames), loader, esbuild, player);
   if (loaded._tag === "Left") throw failure(loaded.left);
   const load = since(start);
   const [project] = loaded.right;
@@ -205,7 +205,7 @@ async function lottieBuild(
   if (script._tag === "Left") throw failure(script.left);
   const read = since(start);
   log.out("\n== Narration of every chapter, as the app narrates it (not timed)");
-  const kokoro = createKokoro(effects, fetch, models, appleSilicon);
+  const kokoro = createKokoro(effects, fetch, models, appleSilicon ? "mlx" : "cpu");
   // Each cue is narrated once: the store keeps nothing.
   const store: SpeechStore = { get: async () => null, put: async () => undefined };
   const metas: Narration[] = [];
@@ -256,7 +256,7 @@ function firstChapter(script: readonly ScriptCue[][]): { name: string; line: num
 /** Narrates `cues` on the CPU, or with MLX, holding the heavy lock: the seconds of the narration
  * and of its audio. The model loads first, outside the timing. */
 async function narrate(cues: ScriptCue[], mlx: boolean): Promise<{ seconds: number; audioSeconds: number }> {
-  const kokoro = createKokoro(effects, fetch, models, mlx);
+  const kokoro = createKokoro(effects, fetch, models, mlx ? "mlx" : "cpu");
   log.out(`\n== Narration of "${cues[0]?.text ?? ""}" (${mlx ? "MLX" : "CPU"})`);
   return heavy(async () => {
     await kokoro.speak("Warm up.", 1);

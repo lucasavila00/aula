@@ -1,7 +1,8 @@
-// The page's markup, the same in both builds. The sidebar has two parts: the videos (each one
+// The page's markup, the same in both builds. The sidebar has three parts: the videos (each one
 // time; a files module's question about a link goes above them), "Your own video" (the files
-// module's folder picker, the button that opens a project zip, and one short line). Then the
-// player, the chapters and the status line.
+// module's folder picker, the button that opens a project zip, and one short line), and the
+// narrator setting (the narrators that run here, and one short line). Then the player, the
+// errors, the warnings, the chapters and the status line.
 
 export const MARKUP = `
     <nav>
@@ -17,6 +18,11 @@ export const MARKUP = `
           <input type="file" accept=".zip,application/zip" hidden />
         </div>
         <p class="note mx-5 mt-1 mb-3 text-sm text-[#6e6e73]">Make a .zip with <code>aula bundle</code>, or drop it on this page.</p>
+      </section>
+      <section class="narrator" aria-labelledby="narrator-heading">
+        <h1 id="narrator-heading">Narrator</h1>
+        <div class="choices px-2" role="radiogroup" aria-labelledby="narrator-heading"></div>
+        <p class="note mx-5 mt-1 mb-3 text-sm text-[#6e6e73]" hidden></p>
       </section>
     </nav>
     <main data-build="idle" data-playback="idle">
@@ -48,6 +54,7 @@ export const MARKUP = `
         </div>
       </div>
       <div class="error" role="alert" hidden></div>
+      <div class="warnings" hidden></div>
       <ol class="chapters" aria-label="Chapters"></ol>
     </main>
     <div class="statusbar" hidden></div>

@@ -2,7 +2,7 @@
 // iteration, `tracker.animate(opts)`, and `s.bringToFront` / `s.bringToBack`.
 import { expect, test } from "vitest";
 
-import { defineChapter, defineProject, m, paragraph, readChapter, renderChapter, say, show } from "./index.ts";
+import { defineProject, m, renderChapter } from "./index.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
 const theme: m.Theme = {
@@ -18,21 +18,10 @@ const theme: m.Theme = {
 
 /** Draws a chapter with `move` as its one move. */
 function runMove(move: (s: m.Scene) => void): void {
-  const project = defineProject({
-    title: "Ergonomics",
-    theme,
-    chapters: [
-      defineChapter({
-        heading: "Layers",
-        metaphor: "a stack of cards",
-        rows: () => [paragraph(), say`The cards change places.`, show`the cards change places`(move)],
-      }),
-    ],
-  });
-  const read = readChapter(project, 1);
-  if (read.value === undefined) throw new Error("the chapter did not read");
-  const narration = estimateNarration(narrationScript(project.title, [read.value])[1] ?? []);
-  const render = renderChapter(project, 1, { narration });
+  // The card is a scene outside a chapter: Manim's run times hold there.
+  const project = defineProject({ title: "Ergonomics", theme, chapters: [], card: move });
+  const narration = estimateNarration(narrationScript(project.title, [])[0] ?? []);
+  const render = renderChapter(project, 0, { narration });
   if (!render.ok) throw new Error(render.diagnostics.map((d) => d.message).join("\n"));
 }
 
@@ -115,7 +104,7 @@ test("tracker.animate takes the animation options, as mob.animate does", () => {
   });
   // Linear: the same step on each frame, up to 3.
   expect(values.join(" ")).toMatchInlineSnapshot(
-    `"0.20 0.40 0.60 0.80 1.00 1.20 1.40 1.60 1.80 2.00 2.20 2.40 2.60 2.80 3.00 3.00 3.00 3.00 3.00 3.00 3.00"`,
+    `"0.20 0.40 0.60 0.80 1.00 1.20 1.40 1.60 1.80 2.00 2.20 2.40 2.60 2.80 3.00 3.00 3.00 3.00 3.00 3.00 3.00 3.00"`,
   );
   m.settle(level.animate.incrementValue(1));
   expect(level.getValue()).toBe(4);

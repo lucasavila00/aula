@@ -2,7 +2,7 @@
 // Animation, and the animations that you write as a subclass of m.Animation.
 import { expect, test } from "vitest";
 
-import { defineChapter, defineProject, m, readChapter, renderChapter, say, show, paragraph } from "./index.ts";
+import { defineProject, m, renderChapter } from "./index.ts";
 import { estimateNarration, narrationScript } from "./text.ts";
 
 const theme: m.Theme = {
@@ -16,25 +16,16 @@ const theme: m.Theme = {
   numberSize: 16,
 };
 
-/** Runs `move` in a chapter at 4 frames a second and returns the lines that it logs. */
+/** Runs `move` in a scene outside a chapter (the card), where Manim's run times hold, and
+ * returns the lines that it logs. */
 function run(move: (s: m.Scene, log: (line: string) => void) => void): string[] {
   const lines: string[] = [];
-  const chapter = defineChapter({
-    heading: "Moves",
-    metaphor: "a move",
-    rows: () => [
-      paragraph(),
-      say`Many shapes move, turn, grow and fade, and numbers count, and letters appear one at a time, and a wave runs along a line, and dots fly in along a spiral, and a path follows a point, and a frame goes around the box, and then the shapes trade places, and the picture rests for a long while at the end of the chapter, before the next chapter starts with its own heading and its own words, which take some time to say. The shapes keep moving while the words go on, and the moves take their time, one after another, until the last one ends and the picture is still again.`,
-      show`the moves play`((s) => {
-        move(s, (line) => lines.push(line));
-      }),
-    ],
-  });
-  const project = defineProject({ title: "Moves", theme, chapters: [chapter] });
-  const read = readChapter(project, 1);
-  if (read.value === undefined) throw new Error("the chapter did not read");
-  const narration = estimateNarration(narrationScript(project.title, [read.value])[1] ?? []);
-  const drawn = renderChapter(project, 1, { narration });
+  const card = (s: m.Scene): void => {
+    move(s, (line) => lines.push(line));
+  };
+  const project = defineProject({ title: "Moves", theme, chapters: [], card });
+  const narration = estimateNarration(narrationScript(project.title, [])[0] ?? []);
+  const drawn = renderChapter(project, 0, { narration });
   expect(drawn.diagnostics.filter((d) => d.severity === "error").map((d) => d.message)).toEqual([]);
   return lines;
 }
@@ -146,6 +137,25 @@ test("the ApplyMethod family morphs into a target that it makes when it begins",
   `);
 });
 
+test("ApplyComplexFunction moves the points in straight lines, as Manim CE 0.22.1 does (#328)", () => {
+  const lines = run((s, log) => {
+    const box = m.Square({ sideLength: 2, color: m.WHITE });
+    const probe = m.Dot();
+    const atAlpha = (alpha: number): void => {
+      if (Math.abs(alpha - 7 / 15) > 1e-9) return;
+      const first = box.getPoints()[0] ?? m.ORIGIN;
+      log(`alpha 7/15: first point [${first[0].toFixed(4)}, ${first[1].toFixed(4)}], width ${box.width.toFixed(4)}`);
+    };
+    s.play(
+      m.ApplyComplexFunction(([re, im]) => [-im, re], box),
+      m.UpdateFromAlphaFunc(probe, (_, alpha) => atAlpha(alpha), { rateFunc: m.linear }),
+      { runTime: 1 },
+    );
+  });
+  // Manim CE 0.22.1 at alpha 7/15: the first point is [0.16738092406936, 1], and the box is ±1.
+  expect(lines).toEqual(["alpha 7/15: first point [0.1674, 1.0000], width 2.0000"]);
+});
+
 test("movement, rotation, numbers and updater animations end where Manim CE ends", () => {
   const lines = run((s, log) => {
     const dot = m.Dot();
@@ -194,6 +204,21 @@ test("movement, rotation, numbers and updater animations end where Manim CE ends
       "Wiggle settles: [-0.10, 0.10]",
     ]
   `);
+});
+
+test("UntypeWithCursor leaves the cursor on the stage, as Manim CE does (#329)", () => {
+  const lines = run((s, log) => {
+    const text = m.Text("II", { color: m.WHITE });
+    const cursor = m.Rectangle({ width: 0.05, height: 0.4, color: m.WHITE });
+    s.add(text, cursor);
+    s.play(m.UntypeWithCursor(text, cursor));
+    const stage = s.canvas().getFamily();
+    log(
+      `text ${String(stage.includes(text))}, cursor ${String(stage.includes(cursor))}, fill ${fix(cursor.getFillOpacity())}, stroke ${fix(cursor.getStrokeOpacity())}`,
+    );
+  });
+  // Manim CE 0.22.1 removes the text and keeps the cursor, with fill and stroke opacity 1.
+  expect(lines).toEqual(["text false, cursor true, fill 1.00, stroke 1.00"]);
 });
 
 test("creation and text animations show the parts as in Manim CE", () => {
@@ -297,6 +322,27 @@ test("updaters: always, fAlways, alwaysShift, alwaysRotate, turnAnimationIntoUpd
       "AnimatedBoundary has its two copies: 2",
     ]
   `);
+});
+
+test("cycleAnimation wraps to the start on the frame where the cycle ends, as in Manim CE (#330)", () => {
+  const lines = run((s, log) => {
+    const square = m.Square({ sideLength: 1, color: m.WHITE });
+    // oxlint-disable-next-line typescript/unbound-method -- Manim's ApplyMethod takes a method of a Mobject
+    m.cycleAnimation(m.ApplyMethod(square.shift, m.RIGHT));
+    s.add(square);
+    const xs: number[] = [];
+    const record = (): void => {
+      xs.push(square.getPoints()[0]?.[0] ?? Number.NaN);
+    };
+    s.addUpdater(record);
+    s.wait(2);
+    s.removeUpdater(record);
+    const frames = xs.slice(14, 17).map((x) => x.toFixed(4));
+    log(`frames 14 to 16: ${frames.join(" ")}`);
+  });
+  // Manim CE 0.22.1: 1.4936541801409713, then 0.5 (the corner before the shift), then
+  // 0.5063458198590287.
+  expect(lines).toEqual(["frames 14 to 16: 1.4937 0.5000 0.5063"]);
 });
 
 test("Animation options and members: name, remover, introducer, rate functions, run time", () => {

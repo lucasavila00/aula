@@ -4,12 +4,13 @@
 //   import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 //   import { defineProject } from "@beff/aula";
 //
-// readChapter and renderChapter run a chapter, as the CLI and the web app do.
+// readChapter, checkChapter and renderChapter run a chapter, as the CLI and the web app do.
 // renderScene runs a Manim construct, with no narration.
 export * as m from "./manim.ts";
 export { defineChapter, defineProject, isProjectDefinition, paragraph, say, show, tagText } from "./engine.ts";
-export { readChapter, renderChapter, renderScene } from "./run.ts";
+export { checkChapter, readChapter, renderChapter, renderScene } from "./run.ts";
 export type {
+  Card,
   ChapterDefinition,
   ChapterFields,
   ChapterRun,
@@ -17,10 +18,12 @@ export type {
   CheckedParagraph,
   Check,
   Finding,
+  Heading,
   Notes,
   OpenMove,
   Leaf,
   SceneRun,
+  Untimed,
   ProjectDefinition,
   ProjectFields,
   Instant,
