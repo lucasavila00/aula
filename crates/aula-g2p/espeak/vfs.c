@@ -1,5 +1,4 @@
-// The data files of eSpeak NG, in memory: the English voice and dictionary of the pinned build
-// (data/, see build.sh). fopen gives a read-only memory stream (fmemopen); stat and the directory
+// The data files of eSpeak NG, in memory (data.sha256, see build.sh). fopen gives a read-only memory stream (fmemopen); stat and the directory
 // calls see the folders of these paths. No other file exists.
 
 #include <errno.h>
@@ -16,37 +15,14 @@
 
 #define ROOT "/espeak-ng-data"
 
-static const unsigned char phontab[] = {
-#embed "data/phontab"
-};
-static const unsigned char phonindex[] = {
-#embed "data/phonindex"
-};
-static const unsigned char phondata[] = {
-#embed "data/phondata"
-};
-static const unsigned char intonations[] = {
-#embed "data/intonations"
-};
-static const unsigned char en_dict[] = {
-#embed "data/en_dict"
-};
-static const unsigned char lang_gmw_en[] = {
-#embed "data/lang/gmw/en"
-};
-
 struct file {
   const char *path;
   const unsigned char *data;
   size_t size;
 };
 
-#define FILE_OF(name, bytes) {ROOT "/" name, bytes, sizeof(bytes)}
-static const struct file files[] = {
-    FILE_OF("phontab", phontab),         FILE_OF("phonindex", phonindex),
-    FILE_OF("phondata", phondata),       FILE_OF("intonations", intonations),
-    FILE_OF("en_dict", en_dict),         FILE_OF("lang/gmw/en", lang_gmw_en),
-};
+// The data files: `files`, written by build.sh.
+#include "files.inc"
 #define FILE_COUNT (sizeof(files) / sizeof(files[0]))
 
 static const struct file *find(const char *path) {

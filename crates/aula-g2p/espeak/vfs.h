@@ -6,6 +6,27 @@
 #include <dirent.h>
 #include <stdio.h>
 #include <sys/stat.h>
+#include <ctype.h>
+#include <wchar.h>
+#include <wctype.h>
+
+// The character classes of eSpeak NG's own Unicode tables (ucd-tools), as the upstream build
+// maps them (src/include/compat/wctype.h, which cannot be used here: wasi-libc's <wchar.h>
+// declares the isw functions too). Without this, wasi-libc's tables would decide.
+#include <ucd/ucd.h>
+#define iswalnum ucd_isalnum
+#define iswalpha ucd_isalpha
+#define iswblank ucd_isblank
+#define iswcntrl ucd_iscntrl
+#define iswdigit ucd_isdigit
+#define iswgraph ucd_isgraph
+#define iswlower ucd_islower
+#define iswprint ucd_isprint
+#define iswpunct ucd_ispunct
+#define iswspace ucd_isspace
+#define iswupper ucd_isupper
+#define iswxdigit ucd_isxdigit
+#define tolower ucd_tolower
 
 FILE *aula_fopen(const char *path, const char *mode);
 int aula_stat(const char *path, struct stat *st);

@@ -50,18 +50,28 @@ tar -xzf "$WORK/dl/espeak-ng.tar.gz" -C "$WORK/src" --strip-components=1
 WASM_TOOLS="$WORK/tools/wasm-tools/wasm-tools"
 WASM_OPT="$WORK/tools/binaryen/bin/wasm-opt"
 
-# The data files, from the wheel: only those that British English reads.
-DATA_FILES="phontab phonindex phondata intonations en_dict lang/gmw/en"
-(cd "$WORK/build/data" && python3 -I -c '
-import sys, zipfile
-names = sys.argv[2:]
-with zipfile.ZipFile(sys.argv[1]) as wheel:
-    for name in names:
+# The data files (data.sha256), from the wheel: what phonemizing British English reads. That is
+# the phoneme tables, the English dictionary, the voice files (eSpeak NG lists them all), and the
+# dictionaries of the languages that it switches to for a word in another script (the alphabets
+# of tr_languages.c): el hy hi bn pa gu ta te kn ml si ka ko. files.inc embeds them (vfs.c).
+(cd "$WORK/build" && python3 -I -c '
+import os, sys, zipfile
+names = [line.rstrip("\n").split("  ", 1)[1] for line in open(sys.argv[2], encoding="utf-8")]
+with zipfile.ZipFile(sys.argv[1]) as wheel, open("files.inc", "w") as inc:
+    for i, name in enumerate(names):
         data = wheel.read("espeakng_loader/espeak-ng-data/" + name)
-        import os
-        os.makedirs(os.path.dirname(name) or ".", exist_ok=True)
-        open(name, "wb").write(data)
-' "$WORK/dl/espeakng_loader.whl" $DATA_FILES)
+        assert data, name + " is empty: fmemopen needs a size of at least 1"
+        path = os.path.join("data", name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path, "wb").write(data)
+        inc.write(f"static const unsigned char file{i}[{len(data)}] = {{\n")
+        inc.write(f"#embed \"{path}\"\n}};\n")
+    inc.write("static const struct file files[] = {\n")
+    for i, name in enumerate(names):
+        size = len(wheel.read("espeakng_loader/espeak-ng-data/" + name))
+        inc.write(f"    {{ROOT \"/{name}\", file{i}, {size}}},\n")
+    inc.write("};\n")
+' "$WORK/dl/espeakng_loader.whl" "$HERE/data.sha256")
 (cd "$WORK/build/data" && sha256sum -c --quiet "$HERE/data.sha256")
 
 # config.h of the text-only build (src/libespeak-ng/config.h.in).
@@ -97,7 +107,7 @@ for name in $UCD_SOURCES; do
   "$CC" "${CFLAGS[@]}" -c "$SRC/ucd-tools/src/$name.c" -o "$WORK/build/ucd-$name.o"
   OBJECTS+=("$WORK/build/ucd-$name.o")
 done
-(cd "$WORK/build" && "$CC" "${CFLAGS[@]}" -c "$HERE/vfs.c" -o vfs.o)
+(cd "$WORK/build" && "$CC" "${CFLAGS[@]}" -I"$WORK/build" -c "$HERE/vfs.c" -o vfs.o)
 "$CC" "${CFLAGS[@]}" -c "$HERE/aula_espeak.c" -o "$WORK/build/aula_espeak.o"
 OBJECTS+=("$WORK/build/vfs.o" "$WORK/build/aula_espeak.o")
 
