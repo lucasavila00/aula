@@ -289,6 +289,186 @@ function boxOf(mob: m.Mobject): Box {
 
 const samples = [0, 0.25, 0.5, 0.75, 1];
 
+function nums(values: readonly (number | readonly number[])[]): number[] {
+  return values.flatMap((value) => (typeof value === "number" ? [value] : [...value]));
+}
+
+function squish(fn: m.RateFunc, a?: number, b?: number): number[] {
+  return samples.map((t) =>
+    a === undefined || b === undefined ? m.squishRateFunc(fn)(t) : m.squishRateFunc(fn, a, b)(t),
+  );
+}
+
+/** Helpers compared outside the first batch. A point is two numbers. */
+function helperNumbers(): Record<string, number | number[]> {
+  const cubic: m.Point[] = [
+    [0, 0],
+    [1, 2],
+    [3, 1],
+    [4, 0],
+  ];
+  const cubicB: m.Point[] = [
+    [4, 0],
+    [5, 2],
+    [6, -1],
+    [7, 0],
+  ];
+  const open: m.Point[] = [
+    [0, 0],
+    [1, 1],
+    [2, 0],
+    [3, 1],
+  ];
+  const closed: m.Point[] = [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+    [0, 0],
+  ];
+  const on: m.Point = [2, 1.125];
+  const start: m.Point[] = [
+    [0, 0],
+    [1, 0],
+  ];
+  const end: m.Point[] = [
+    [0, 2],
+    [2, 1],
+  ];
+  const pathAt = (path: m.PathFunc): number[] => nums([0, 0.5, 1].map((alpha) => nums(path(start, end, alpha))));
+  const smoothOf = (anchors: readonly m.Point[]): number[] => {
+    const [first, second] = m.getSmoothCubicBezierHandlePoints(anchors);
+    return nums([...(first ?? []), ...(second ?? [])]);
+  };
+  return {
+    squishLinear: squish(m.linear),
+    squishSmooth: squish(m.smooth),
+    squishWindow: squish(m.linear, 0.2, 0.8),
+    squishEqual: [0.2, 0.5, 0.9].map((t) => m.squishRateFunc(m.linear, 0.5, 0.5)(t)),
+    mul: m.mul([3, 4], 2),
+    sigmoid: [-2, -1, 0, 1, 2].map((x) => m.sigmoid(x)),
+    binaryHit: m.binarySearch((x) => x * x, 0.25, 0, 1) ?? Number.NaN,
+    binaryMiss: m.binarySearch((x) => x * x, 4, 0, 1) === undefined ? 0 : 1,
+    splitHalf: nums(m.splitBezier(cubic, 0.5)),
+    splitThird: nums(m.splitBezier(cubic, 0.3)),
+    subdivide2: nums(m.subdivideBezier(cubic, 2)),
+    subdivide4: nums(m.subdivideBezier(cubic, 4)),
+    remap3: nums(m.bezierRemap([cubic, cubicB], 3).map((curve) => nums(curve))),
+    integerInterpolate: nums([
+      ...[0, 0.25, 0.5, 1].map((alpha) => m.integerInterpolate(0, 10, alpha)),
+      m.integerInterpolate(3, 7, 0.5),
+    ]),
+    midNumbers: m.mid(2, 8),
+    midPoints: m.mid([0, 0], [2, 4]),
+    inverseNumbers: m.inverseInterpolate(0, 10, 4),
+    inversePoints: m.inverseInterpolate([0, 0], [2, 4], [1, 2]),
+    matchInterpolate: m.matchInterpolate(0, 100, 0, 50, 10),
+    smoothOpen: smoothOf(open),
+    smoothClosed: smoothOf(closed),
+    closedYes: m.isClosed(closed) ? 1 : 0,
+    closedNo: m.isClosed(open) ? 1 : 0,
+    proportionsOn: m.proportionsAlongBezierCurveForPoint(on, cubic),
+    proportionsOff: [m.proportionsAlongBezierCurveForPoint([2, 5], cubic).length],
+    liesOn: m.pointLiesOnBezier(on, cubic) ? 1 : 0,
+    liesOff: m.pointLiesOnBezier([2, 5], cubic) ? 1 : 0,
+    clockwise: pathAt(m.clockwisePath()),
+    counterclockwise: pathAt(m.counterclockwisePath()),
+    thick3: nums(m.thickDiagonal(3)),
+    thick4: nums(m.thickDiagonal(4, 1)),
+    compass4: nums(m.compassDirections()),
+    compass3: nums(m.compassDirections(3, m.UP)),
+    complexToR3: m.complexToR3([1, 2]),
+    R3ToComplex: [...m.R3ToComplex([1, 2])],
+    complexFunc: m.complexFuncToR3Func((z) => [z[0] * z[0] - z[1] * z[1], 2 * z[0] * z[1]])([1, 1]),
+    centerOfMass: m.centerOfMass([
+      [0, 0],
+      [2, 0],
+      [2, 2],
+    ]),
+    findIntersection: nums(
+      m.findIntersection(
+        [
+          [0, 0],
+          [1, 1],
+        ],
+        [
+          [1, 0],
+          [1, 1],
+        ],
+        [
+          [0, 1],
+          [0, 2],
+        ],
+        [
+          [0, -1],
+          [1, 0],
+        ],
+      ),
+    ),
+    lineIntersection: m.lineIntersection(
+      [
+        [0, 0],
+        [2, 2],
+      ],
+      [
+        [0, 2],
+        [2, 0],
+      ],
+    ),
+    windingSquare: m.getWindingNumber([
+      [1, 1],
+      [-1, 1],
+      [-1, -1],
+      [1, -1],
+    ]),
+    windingShifted: m.getWindingNumber([
+      [3, 3],
+      [2, 3],
+      [2, 2],
+      [3, 2],
+    ]),
+    directionCcw:
+      m.shoelaceDirection([
+        [1, 1],
+        [-1, 1],
+        [-1, -1],
+        [1, -1],
+      ]) === "CCW"
+        ? 1
+        : 0,
+    directionCw:
+      m.shoelaceDirection([
+        [1, 1],
+        [1, -1],
+        [-1, -1],
+        [-1, 1],
+      ]) === "CW"
+        ? 1
+        : 0,
+    bisectorAxis: nums(
+      m.perpendicularBisector([
+        [-1, 0],
+        [1, 0],
+      ]),
+    ),
+    bisectorDiagonal: nums(
+      m.perpendicularBisector([
+        [0, 0],
+        [1, 1],
+      ]),
+    ),
+    rgbBlue: m.colorToRgb(m.BLUE),
+    rgbaBlue: m.colorToRgba(m.BLUE, 0.25),
+    intRgbBlue: m.colorToIntRgb(m.BLUE),
+    intRgbaBlue: m.colorToIntRgba(m.BLUE, 0.25),
+    rgbHex: m.colorToRgb("#FF8800"),
+    intRgbHex: m.colorToIntRgb("#FF8800"),
+    rgbToColor: m.hexToRgb(m.rgbToColor([0.2, 0.4, 0.6])),
+    rgbToHex: m.hexToRgb(m.rgbToHex([0.2, 0.4, 0.6])),
+    hexToRgb: m.hexToRgb("#58C4DD"),
+  };
+}
+
 /** Every case, drawn through `renderScene` (rates and helpers are numbers). */
 export function aulaReport(): ParityReport {
   const drawn: Record<string, Leaf[]> = {};
@@ -360,6 +540,7 @@ export function aulaReport(): ParityReport {
         [1, 1],
         [0, 1],
       ]),
+      ...helperNumbers(),
     },
   };
 }
@@ -527,6 +708,10 @@ function numberMisses(aula: ParityReport, manim: ParityReport): string[] {
     const ours = aula.helpers[name];
     const left = Array.isArray(ours) ? ours : [ours ?? Number.NaN];
     const right = Array.isArray(theirs) ? theirs : [theirs];
+    if (left.length !== right.length) {
+      out.push(`${name}: ${String(left.length)} numbers, Manim ${String(right.length)}`);
+      continue;
+    }
     let worst = 0;
     right.forEach((value, i) => {
       worst = Math.max(worst, delta(left[i] ?? 0, value));
