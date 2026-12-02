@@ -49,6 +49,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "aula-g2p"
+version = "0.1.0"
+dependencies = [
+ "fancy-regex",
+ "serde_json",
+]
+
+[[package]]
 name = "aula-highlight"
 version = "0.1.0"
 dependencies = [
