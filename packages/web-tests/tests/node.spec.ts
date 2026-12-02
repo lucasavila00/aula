@@ -191,9 +191,9 @@ test("an edit: the page builds the changed chapter again and shows it without a 
   try {
     await expect(chapters().nth(1)).toContainText("edited", { timeout: 60_000 });
     await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
-    // Only chapter 1 is narrated again: the title card keeps its narration.
+    // The page keeps no speech: every chapter is narrated again, the title card too.
     expect(spoken.some((text) => text.includes("A bank in two columns, edited"))).toBe(true);
-    expect(spoken.some((text) => text.startsWith(title))).toBe(false);
+    expect(spoken.some((text) => text.startsWith(title))).toBe(true);
     // One picture per chapter: the old picture of chapter 1 is gone.
     await expect(page.locator(".stage > div")).toHaveCount(pictures);
     await expect(page.locator("body")).toHaveAttribute("data-mark", "same page");
@@ -205,7 +205,7 @@ test("an edit: the page builds the changed chapter again and shows it without a 
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
 });
 
-test("an edit of the kit: the chapter keeps its narration and gets the new picture", async () => {
+test("an edit of the kit: the chapter is narrated again and gets the new picture", async () => {
   await page.evaluate("document.querySelector('.stage > div[data-index=\"1\"]').dataset.old = 'yes'");
   const pictures = await page.locator(".stage > div").count();
   spoken.length = 0;
@@ -214,7 +214,7 @@ test("an edit of the kit: the chapter keeps its narration and gets the new pictu
     await expect(page.locator(".stage > div[data-old]")).toHaveCount(0, { timeout: 60_000 });
     await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
     await expect(page.locator(".stage > div")).toHaveCount(pictures);
-    expect(spoken).toEqual([]);
+    expect(spoken).not.toEqual([]);
     await expect(page.locator("body")).toHaveAttribute("data-mark", "same page");
   } finally {
     await writeFile(PALETTE, source);
@@ -248,19 +248,19 @@ const crashScreen = async (other: Page, message: string) => {
 };
 
 test("an error thrown in a build step stops the app with the error screen and its place", async ({ browser }) => {
-  // A page of its own, where the store of narrated cues in the build worker fails: the build
-  // reads the store before it narrates a cue.
+  // A page of its own, where the narrator of the build worker fails on its first speech: it
+  // decodes the samples of the server's answer with `atob`.
   const other = await browser.newPage();
   const started = other.waitForEvent("worker", (worker) => worker.url().endsWith("/assets/build-worker.js"));
   await other.goto("/");
-  // The store keys each cue by its SHA-256: with no digest, the build worker's code throws.
+  // With no `atob`, the build worker's code throws.
   await (
     await started
   ).evaluate(() => {
-    Object.defineProperty(crypto.subtle, "digest", { value: undefined });
+    Object.defineProperty(self, "atob", { value: undefined });
   });
   await other.locator("nav ul button", { hasText: title }).first().click();
-  const screen = await crashScreen(other, "crypto.subtle.digest is not a function");
+  const screen = await crashScreen(other, "atob is not a function");
   await expect(screen.locator(".place")).toHaveText(/^at \S+:\d+:\d+$/);
   await expect(screen.locator(".stack")).toContainText(/assets\/\S+\.js:\d+:\d+/);
   await other.close();

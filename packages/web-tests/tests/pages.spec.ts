@@ -447,7 +447,7 @@ test("after a pause and the background, play starts the sound again (resume() re
 test("an error in the narrator worker stops the app with the error screen", async () => {
   failure = "the GPU device was lost";
   await page.locator("nav ul button", { hasText: first.title }).first().click();
-  // A heading that the store does not have: the page asks the narrator for it.
+  // An edited heading: the page asks the narrator for it.
   await page.evaluate(async () => {
     let folder = await (await navigator.storage.getDirectory()).getDirectoryHandle("examples");
     folder = await folder.getDirectoryHandle("two-columns");
@@ -470,24 +470,23 @@ test("an error in the narrator worker stops the app with the error screen", asyn
 });
 
 test("an error thrown in a build step stops the app with the error screen and its place", async ({ browser }) => {
-  // A page of its own, where the store of narrated cues in the build worker fails: the build
-  // reads the store before it narrates a cue. So the narrator speaks no cue. The narrator starts
-  // when the page opens: here its worker is a fake that does nothing, so that CI downloads no
-  // model.
+  // A page of its own, where the build worker cannot ask the narrator for a cue: it posts each
+  // request on a port. So the narrator speaks no cue. The narrator starts when the page opens:
+  // here its worker is a fake that does nothing, so that CI downloads no model.
   const other = await browser.newPage();
   await other.addInitScript(idleNarrators);
   const started = other.waitForEvent("worker", (worker) => worker.url().endsWith("/assets/build-worker.js"));
   await other.goto("/");
-  // The store keys each cue by its SHA-256: with no digest, the build worker's code throws.
+  // With no `postMessage` on the ports, the build worker's code throws.
   await (
     await started
   ).evaluate(() => {
-    Object.defineProperty(crypto.subtle, "digest", { value: undefined });
+    Object.defineProperty(MessagePort.prototype, "postMessage", { value: undefined });
   });
   await other.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO.title }).click();
   const screen = other.getByRole("alert");
   await expect(screen).toContainText("The app stopped because of an error.", { timeout: 60_000 });
-  await expect(screen).toContainText("crypto.subtle.digest is not a function");
+  await expect(screen).toContainText(/postMessage is not a function/);
   await expect(screen.locator(".place")).toHaveText(/^at \S+:\d+:\d+$/);
   await expect(screen.locator(".stack")).toContainText(/assets\/\S+\.js:\d+:\d+/);
   await expect(other.locator("main")).toHaveCount(0);

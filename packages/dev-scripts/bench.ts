@@ -27,13 +27,7 @@ import { frames as bundleFrames } from "../aula-app/src/build/frames.ts";
 import { loadProjects, workspaceHost } from "../aula-project/src/workspace.ts";
 import { createLocks } from "../aula-cli-src/src/locks.ts";
 import { createAulaVoice } from "../aula-cli-src/src/aula-voice.ts";
-import {
-  joinChapter,
-  narrateCue,
-  type Narrator,
-  type ScriptCue,
-  type SpeechStore,
-} from "../aula-narration/src/index.ts";
+import { joinChapter, type Narrator, type ScriptCue } from "../aula-narration/src/index.ts";
 
 /** The error of diagnostics of the project's code: their text. */
 const failure = (diagnostics: readonly Diagnostic[]): Error =>
@@ -215,14 +209,12 @@ async function lottieBuild(
   log.out("\n== Narration of every chapter, as the app narrates it (not timed)");
   const narrator = Object.values(narrators)[0]?.();
   if (narrator === undefined) throw new Error("no narrator");
-  // Each cue is narrated once: the store keeps nothing.
-  const store: SpeechStore = { get: async () => null, put: async () => undefined };
   const metas: Narration[] = [];
   await heavy(async () => {
     for (let index = 0; index < project.chapters; index++) {
       const cues = script.right.script[index] ?? [];
       const speeches = [];
-      for (const cue of cues) speeches.push(await narrateCue(narrator, store, cue));
+      for (const cue of cues) speeches.push(await narrator.speak(cue.text, cue.speed));
       metas.push(joinChapter(cues, speeches).narration);
     }
   });

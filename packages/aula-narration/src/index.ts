@@ -3,7 +3,6 @@
 
 export * from "./align.ts";
 export * from "./aula-voice.ts";
-export * from "./cues.ts";
 export * from "./narrator.ts";
 export * from "./phonemize.ts";
 export * from "./script.ts";
