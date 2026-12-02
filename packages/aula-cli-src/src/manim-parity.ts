@@ -218,8 +218,9 @@ function target(): m.Mobject {
 function playOf(draw: (s: m.Scene) => void): AnimFrame[] {
   return renderScene(draw).trace.map((frame) => {
     const leaf = frame[0];
-    return leaf
-      ? { n: leaf.points.length, p0: leaf.points[0], strokeOpacity: leaf.strokeOpacity }
+    const p0 = leaf?.points[0];
+    return leaf !== undefined && p0 !== undefined
+      ? { n: leaf.points.length, p0, strokeOpacity: leaf.strokeOpacity }
       : { leaves: frame.length };
   });
 }
@@ -401,8 +402,12 @@ function leafDelta(aula: Leaf, manim: ManimLeaf, orderFree: boolean): number {
   }
   for (let channel = 0; channel < 3; channel++) {
     const fillGone = aula.fillOpacity <= TRACE && manim.fillOpacity <= TRACE;
-    if (!fillGone) worst = Math.max(worst, delta(aula.fill[channel], manim.fill[channel]));
-    worst = Math.max(worst, delta(aula.stroke[channel], manim.stroke[channel]));
+    const fill = aula.fill[channel];
+    const theirFill = manim.fill[channel];
+    const stroke = aula.stroke[channel];
+    const theirStroke = manim.stroke[channel];
+    if (!fillGone && fill !== undefined && theirFill !== undefined) worst = Math.max(worst, delta(fill, theirFill));
+    if (stroke !== undefined && theirStroke !== undefined) worst = Math.max(worst, delta(stroke, theirStroke));
   }
   worst = Math.max(worst, delta(aula.fillOpacity, manim.fillOpacity));
   worst = Math.max(worst, delta(aula.strokeOpacity, manim.strokeOpacity));
