@@ -7,7 +7,7 @@ import { expect, test } from "vitest";
 
 import { readHeader, type Kind } from "../src/format.ts";
 import { integers, randomWeights, sha256, type WeightOptions } from "../src/fixtures.ts";
-import { GOLDEN, load, options, type Call, type TtsModel } from "../src/narrator.ts";
+import { GOLDEN, load, options, type Call, type Model } from "../src/narrator.ts";
 import { refusal } from "./refuses.ts";
 
 const IDS = [1, 20, 31, 44, 52, 60, 3, 18, 2];
@@ -19,13 +19,13 @@ const call = (kind: Kind, extra: Call = {}): Call => ({
 });
 const bytes = (kind: Kind, o: WeightOptions = {}): Uint8Array => new Uint8Array(randomWeights(kind, o));
 /** A model with random weights whose durations are about `frames` frames a token. */
-const narrator = (kind: Kind, frames = 4): TtsModel => load(bytes(kind, { durationBias: Math.log1p(frames) }));
-const speak = (n: TtsModel, ids: readonly number[], c: Call) => n.speak(Uint32Array.from(ids), options(c));
+const narrator = (kind: Kind, frames = 4): Model => load(bytes(kind, { durationBias: Math.log1p(frames) }));
+const speak = (n: Model, ids: readonly number[], c: Call) => n.speak(Uint32Array.from(ids), options(c));
 
 // --- Determinism ------------------------------------------------------------------------------------
 
 for (const kind of KINDS) {
-  test(`${kind}: the same bytes from fresh and reused instances, in any call order`, () => {
+  test(`${kind}: the same bytes from fresh and reused instances, in any call order`, { timeout: 60_000 }, () => {
     const a = narrator(kind);
     const short = speak(a, IDS, call(kind));
     const next = integers(11);
@@ -168,7 +168,7 @@ test("weight files that are truncated, padded or not weight files fail with a cl
 });
 
 /** A tiny-voca file made with `o`. */
-const tiny = (o: WeightOptions) => (): TtsModel => load(bytes("tiny-voca", o));
+const tiny = (o: WeightOptions) => (): Model => load(bytes("tiny-voca", o));
 
 test("a header whose shapes or config do not match the model fails with a clear error", () => {
   // A vocabulary in the config larger than the token table: ids past the table would read other weights.

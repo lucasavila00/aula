@@ -6,7 +6,7 @@ import { tts } from "@beff/aula/run";
 import type { Kind } from "./format.ts";
 
 /** A loaded model. */
-export type TtsModel = ReturnType<typeof tts.TtsModel.load>;
+export type Model = ReturnType<typeof tts.TtsModel.load>;
 
 /** The options of one call, with plain arrays; each one has a default (`call`). */
 export interface Call {
@@ -21,12 +21,12 @@ export interface Call {
 }
 
 /** A model from its weight file. */
-export function load(weights: Uint8Array): TtsModel {
+export function load(weights: Uint8Array): Model {
   return tts.TtsModel.load(weights);
 }
 
 /** The options of the component for `c`: the default voice, speed 1, pitch shift 0, pitch range 1, seed 0. */
-export function options(c: Call = {}): Parameters<TtsModel["speak"]>[1] {
+export function options(c: Call = {}): Parameters<Model["speak"]>[1] {
   return {
     ...(c.stress === undefined ? {} : { stress: Uint8Array.from(c.stress) }),
     ...(c.voice === undefined ? {} : { voice: c.voice }),

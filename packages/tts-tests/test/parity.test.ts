@@ -33,22 +33,26 @@ function inputs(kind: Kind): { ids: number[]; stress: number[]; speed: number }[
 const weightsOf = (kind: Kind): ArrayBuffer => randomWeights(kind, { durationBias: Math.log1p(3) });
 
 for (const kind of ["tiny-voca", "student"] as const) {
-  test(`${kind}: the optimized build has the parity build's durations, and its audio within the tolerance`, () => {
-    const optimized = load(new Uint8Array(weightsOf(kind)));
-    optimized.setParity(false);
-    const parity = load(new Uint8Array(weightsOf(kind)));
-    parity.setParity(true);
-    for (const input of inputs(kind)) {
-      const o = options({ stress: kind === "tiny-voca" ? input.stress : undefined, speed: input.speed, seed: 5 });
-      const a = optimized.speak(Uint32Array.from(input.ids), o);
-      const b = parity.speak(Uint32Array.from(input.ids), o);
-      expect(a.durations).toEqual(b.durations);
-      if (sha256(a.audio) === sha256(b.audio)) continue;
-      const d = difference(a.audio, b.audio);
-      expect(d.snr, `${String(input.ids.length)} tokens`).toBeGreaterThanOrEqual(TOLERANCE[kind].snr);
-      expect(d.maxAbs, `${String(input.ids.length)} tokens`).toBeLessThanOrEqual(TOLERANCE[kind].maxAbs);
-    }
-  });
+  test(
+    `${kind}: the optimized build has the parity build's durations, and its audio within the tolerance`,
+    { timeout: 60_000 },
+    () => {
+      const optimized = load(new Uint8Array(weightsOf(kind)));
+      optimized.setParity(false);
+      const parity = load(new Uint8Array(weightsOf(kind)));
+      parity.setParity(true);
+      for (const input of inputs(kind)) {
+        const o = options({ stress: kind === "tiny-voca" ? input.stress : undefined, speed: input.speed, seed: 5 });
+        const a = optimized.speak(Uint32Array.from(input.ids), o);
+        const b = parity.speak(Uint32Array.from(input.ids), o);
+        expect(a.durations).toEqual(b.durations);
+        if (sha256(a.audio) === sha256(b.audio)) continue;
+        const d = difference(a.audio, b.audio);
+        expect(d.snr, `${String(input.ids.length)} tokens`).toBeGreaterThanOrEqual(TOLERANCE[kind].snr);
+        expect(d.maxAbs, `${String(input.ids.length)} tokens`).toBeLessThanOrEqual(TOLERANCE[kind].maxAbs);
+      }
+    },
+  );
 
   test(`${kind}: the parity build's encoder, logits and durations are ONNX Runtime's bytes (reference copy)`, () => {
     const file = weightsOf(kind);

@@ -217,7 +217,8 @@ function entries(folder: string): string[] {
     .map((file) => path.join(folder, file));
 }
 
-test("an import of a core package does no async work: no top-level await", () => {
+// One Node process for each entry file: seconds in all.
+test("an import of a core package does no async work: no top-level await", { timeout: 60_000 }, () => {
   // A module worker adds its `message` listener when its imports are done. A top-level await
   // under them (the engine's WebAssembly, #384) holds the worker, and the worker loses the
   // first request. Node's require() of an ES module fails on a top-level await anywhere in its
