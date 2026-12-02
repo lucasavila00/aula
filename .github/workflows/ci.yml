@@ -99,6 +99,24 @@ jobs:
           npm install "$RUNNER_TEMP/aula.tgz" "$RUNNER_TEMP/aula-cli.tgz" "$RUNNER_TEMP/aula-method.tgz" ./example-kit
           npx aula check first-video
           npx aula timeline first-video
+      # The files of each tarball, and the CLI alone from its tarball in a new folder outside the
+      # checkout. @beff/aula is not on npm before the first release, so its tarball comes too.
+      - name: Check the tarballs and run the CLI from a clean folder
+        run: |
+          for package in aula aula-cli aula-method; do
+            echo "== $package: $(tar -tzf "$RUNNER_TEMP/$package.tgz" | wc -l) files"
+            tar -tvzf "$RUNNER_TEMP/$package.tgz"
+            # No tests and no TypeScript sources (only declarations).
+            ! tar -tzf "$RUNNER_TEMP/$package.tgz" | grep -P '\.test\.|(?<!\.d)\.ts$'
+          done
+          for package in aula aula-cli; do
+            tar -tzf "$RUNNER_TEMP/$package.tgz" | grep -q '^package/dist/licenses/espeak-ng-COPYING.txt$'
+          done
+          clean=$(mktemp -d)
+          cd "$clean"
+          npm init --yes > /dev/null
+          npm install "$RUNNER_TEMP/aula.tgz" "$RUNNER_TEMP/aula-cli.tgz"
+          npx aula --help
 
   # The web player in Chromium, against the Node server: one build of an example.
   web:

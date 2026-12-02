@@ -272,6 +272,21 @@ Write the documentation in short, plain [Simplified Technical English](https://w
 
 npm has three packages: `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method`. They are one fixed version group in [changesets](../../.changeset/README.md). Add a changeset (`pnpm changeset`) to each PR that changes a published package. A change to `aula-cli-src`, `@beff/aula-narration`, `@beff/aula-bundle` or `@beff/aula-project` is a change to `@beff/aula-cli`.
 
+To release:
+
+1. Each PR that changes a published package has a changeset (`pnpm changeset`). Write it for the user of the package, in STE100.
+2. Open a PR "Version packages" off `main`. In it, run `pnpm changeset version`: it sets the new version of the three packages, writes their `CHANGELOG.md` and deletes the changesets. Read the changelog before the merge. The owner merges it.
+3. The owner creates a GitHub release on the merge commit, with the tag `v<version>` (for example `v0.1.0`). When the release is published, `.github/workflows/publish.yml` runs. It publishes only for a tag that starts with `v`. It checks that npm is 11.5.1 or newer (npm trusted publishing needs it), builds and packs the three packages, then runs `npm publish` with OIDC: no npm token, and npm adds provenance. There is no dry run. If a publish is wrong, fix it, release a new version and publish again.
+
+`@beff/aula` and `@beff/aula-cli` have `dist/licenses/`: the licenses of the third-party code and data in the engine and renderer components (eSpeak NG, misaki, spaCy and the fonts). `packages/aula/scripts/dist.ts` and `packages/aula-cli-src/scripts/bundle.ts` copy them. CI lists the files of each tarball, checks that no tarball has tests or TypeScript sources, and runs `aula --help` from the CLI tarball in a new folder.
+
+The one-time setup on npm (only the owner can do it, with the npm account of the `@beff` scope and the settings of the repository):
+
+1. npm configures a trusted publisher on the settings page of a package, so the package must exist first. Publish each of the three packages one time by hand from the owner's account (for example `0.0.0` from a local `pnpm pack`, or the first real version).
+2. On npmjs.com, for each package, add a trusted publisher: GitHub Actions, the repository `lucasavila00/aula`, the workflow `publish.yml`, and the environment if you use one (step 3).
+3. Optional: to approve each publish, create the GitHub environment `npm` (Settings, Environments) with the owner as a required reviewer, remove the `#` of `environment: npm` in `publish.yml`, and give `npm` as the environment of the trusted publishers.
+4. After the first release, check that npmjs.com shows the provenance of each package, and that `npx @beff/aula-cli --help` runs on a clean machine.
+
 `@beff/aula` and `@beff/aula-method` are TypeScript compiled by `tsc` (`pnpm --filter <package> build`). `@beff/aula-cli` is one bundle, with the layout of the CLI of [beff](https://github.com/lucasavila00/beff) (`beff-wasm` and `@beff/cli`): the private package `aula-cli-src` (`packages/aula-cli-src`) has the sources and the development dependencies, and the published package `@beff/aula-cli` (`packages/aula-cli`) has only the bundle, the files that it reads at run time and its run-time dependencies. The published manifest has no development dependencies and names no private package. `pnpm --filter aula-cli-src build` builds the web app, then runs `scripts/bundle.ts`, which writes `packages/aula-cli/dist/`:
 
 - esbuild bundles `src/cli.ts` and `src/render-child.ts` into `dist/src/`, with the private packages (`@beff/aula-narration`, `@beff/aula-bundle`, `@beff/aula-project`) and the npm packages that bundle well. The lazy imports stay in their own files.
