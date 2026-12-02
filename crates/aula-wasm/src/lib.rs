@@ -15,6 +15,7 @@ mod chapter;
 mod convert;
 mod mobject;
 mod text;
+mod tts;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;

@@ -23,6 +23,7 @@ aula-engine = { path = "crates/aula-engine" }
 aula-highlight = { path = "crates/aula-highlight" }
 aula-project = { path = "crates/aula-project" }
 aula-lottie = { path = "crates/aula-lottie" }
+aula-tts = { path = "crates/aula-tts" }
 rustybuzz = "0.20"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

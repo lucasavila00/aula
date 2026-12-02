@@ -104,6 +104,7 @@ dependencies = [
  "aula-highlight",
  "aula-lottie",
  "aula-project",
+ "aula-tts",
  "serde_json",
  "wit-bindgen",
 ]
