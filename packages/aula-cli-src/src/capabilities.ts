@@ -65,8 +65,7 @@ export interface RenderLike {
 }
 export type RenderCapability = Capability<"render", RenderLike>;
 
-/** The narrator: Kokoro v1.0 with the `bf_emma` voice on MLX (src/kokoro.ts, Apple Silicon), or
- * tiny-voca on WebAssembly (src/tiny-voca.ts) elsewhere. The entry picks it. */
+/** The narrator: tiny-voca on WebAssembly (src/tiny-voca.ts). */
 export type NarratorCapability = Capability<"narrator", Narrator>;
 
 /** Output lines: `out` and `write` to stdout, `err` to stderr. */

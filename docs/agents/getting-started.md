@@ -30,7 +30,7 @@ The CLI runs on each platform that has Node. You do not need Rust.
 aula runs these tools. It does not install them:
 
 - Node 24 or later.
-- On Apple Silicon, [uv](https://docs.astral.sh/uv/) and Python 3.11 or later, for Kokoro on MLX (uv gets MLX on first use). Other machines narrate with tiny-voca on WebAssembly, with no Python. Refer to [Narration](./narration.md#requirements).
+- Nothing more for the narration: tiny-voca runs on WebAssembly, in Node. Refer to [Narration](./narration.md#requirements).
 - [ffmpeg](https://ffmpeg.org), only for `aula export`.
 
 ## Make the project
@@ -108,7 +108,7 @@ pnpm aula script first-video-draft
 pnpm aula timeline first-video-draft
 ```
 
-`script` prints the narration text, and `timeline` prints each paragraph with its notes, and each `say` and move with its line and its second. `timeline` times the words with the clock of the narrator, with no audio: the first run downloads the model (Kokoro on Apple Silicon, approximately 310 MB; tiny-voca elsewhere, approximately 29 MB).
+`script` prints the narration text, and `timeline` prints each paragraph with its notes, and each `say` and move with its line and its second. `timeline` times the words with the clock of the narrator, with no audio: the first run downloads the model (tiny-voca, approximately 29 MB).
 
 ## Play it in the web player
 

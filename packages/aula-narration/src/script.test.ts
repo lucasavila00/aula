@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Speech } from "./kokoro.ts";
+import type { Speech } from "./tokens.ts";
 import { joinChapter, type ScriptCue, withWaits } from "./script.ts";
 
 const CUES: ScriptCue[] = [

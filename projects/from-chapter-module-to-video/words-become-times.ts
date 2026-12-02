@@ -7,11 +7,11 @@ import { kit } from "example-kit";
 const { AUDIO, CODE, GREY, HOST, INK, TEXT, arrow, box, code, label, tick, timeLine } = kit.aula;
 
 const SCRIPT = "packages/aula-narration/src/script.ts";
-const KOKORO = "packages/aula-narration/src/kokoro.ts";
-const PHONEMIZE = "packages/aula-narration/src/phonemize.ts";
+const TINY_VOCA = "packages/aula-narration/src/tiny-voca.ts";
+const FRONT_END = "packages/dizione/index.ts";
 const ALIGN = "packages/aula-narration/src/align.ts";
-const CLI_KOKORO = "packages/aula-cli-src/src/kokoro.ts";
-const WORKER = "packages/aula-app/src/narrator/worker.ts";
+const CLI_TINY_VOCA = "packages/aula-cli-src/src/tiny-voca.ts";
+const WORKER = "packages/aula-app/src/narrator/tiny-voca-worker.ts";
 const TEXT_TS = "packages/aula/src/text.ts";
 const DEVELOPMENT = "docs/agents/development.md";
 
@@ -91,7 +91,7 @@ const stripWidth = (words: readonly number[]): number => {
   return n * SQ + (n - words.length) * SQ_GAP + (words.length - 1) * WORD_GAP;
 };
 
-/** The cap of a batch, 510 phonemes, if the whole strip is about 800 phonemes (schematic). */
+/** The cap of a batch, about five eighths of the strip (schematic). */
 const CAP_X = STRIP_X0 + (stripWidth(WORDS) * 510) / 800;
 
 /** How long the model speaks each phoneme, and how loud (schematic). */
@@ -159,12 +159,13 @@ function folder(name: string, center: m.Point): { group: m.Mobject; frame: m.Mob
   return { group: m.VGroup(tab, b.group), frame: b.frame };
 }
 
-/** The model call and the speak call of the CLI (packages/aula-cli-src/src/kokoro.ts), shortened. */
+/** The model call and the speak call of the CLI's narrator (packages/aula-narration/src/node.ts
+ * and narrator.ts), shortened. */
 const SPEAK_CALL = [
-  "const infer = mlx",
-  "  ? await mlxInfer(…)",
-  "  : await cpuInfer(…);",
-  "return (text, speed) => speak(voice, infer, phonemize, text, speed);",
+  "const infer = await wasmInfer(",
+  "  model, 1,",
+  ");",
+  "return (text, speed) => speakTinyVoca({ infer, phonemize }, text, speed);",
 ].join("\n");
 
 // A hash as a short row of bars (no invented digits on screen): two texts, two patterns.
@@ -193,12 +194,12 @@ export default defineChapter({
     const wave = waveform();
     const parts = [m.VGroup(...wave.words.slice(0, CUT)), m.VGroup(...wave.words.slice(CUT))];
     const ticks = wave.starts.map((x) => tick(x - WAVE_GAP / 2, LINE_Y, 0.4));
-    const espeak = box("eSpeak NG", GREY, { width: 1.6, height: 0.7, fill: 0.16, size: 20 });
-    espeak.group.moveTo([5.0, ROW1]);
-    const kokoro = box("Kokoro", GREY, { width: 1.6, height: 1.5, fill: 0.16 });
-    kokoro.group.moveTo(MODEL);
-    const top = lane("MLX", 1.75);
-    const bottom = lane("ONNX Runtime", 0.35);
+    const frontEnd = box("front end", GREY, { width: 1.6, height: 0.7, fill: 0.16, size: 20 });
+    frontEnd.group.moveTo([5.0, ROW1]);
+    const voice = box("model", GREY, { width: 1.6, height: 1.5, fill: 0.16 });
+    voice.group.moveTo(MODEL);
+    const top = lane("CLI", 1.75);
+    const bottom = lane("browser", 0.35);
     const lanesEnd: m.Point = [(SPREAD[SPOKEN] ?? 0) - 0.05, WAVE_Y];
     const old = folder("browser", [-3.3, -0.7]);
     const fresh = folder("browser", [3.3, -0.7]);
@@ -244,7 +245,7 @@ export default defineChapter({
       }),
 
       paragraph`the CLI passes only the model call into a narration pipeline that the web app shares.`({
-        sources: [CLI_KOKORO, KOKORO, WORKER, DEVELOPMENT],
+        sources: [CLI_TINY_VOCA, TINY_VOCA, WORKER, DEVELOPMENT],
       }),
       say`The package aula narration speaks each cue.`,
       show`a code panel slides in above the time line: the speak call of the CLI, with its model call``25%`((s) => {
@@ -269,28 +270,28 @@ export default defineChapter({
       ),
 
       paragraph`each cue becomes phonemes, cut into batches that fit the model.`({
-        sources: [SCRIPT, PHONEMIZE, KOKORO],
+        sources: [SCRIPT, FRONT_END, TINY_VOCA],
       }),
-      say`Each cue is spoken alone. eSpeak turns its words into British English phonemes.`,
-      show`the code panel leaves; one paragraph cue lifts off the time line into a small grey eSpeak NG box, and comes out as a strip of small phoneme squares``50%`(
+      say`Each cue is spoken alone. The narrator's text front end turns its words into phonemes.`,
+      show`the code panel leaves; one paragraph cue lifts off the time line into a small grey front end box, and comes out as a strip of small phoneme squares``50%`(
         (s) => {
           const spoken = cues[SPOKEN] ?? line;
           s.play(m.FadeOut(panel), m.FadeOut(highlight), m.FadeOut(webApp), ...names.map((n) => m.FadeOut(n)));
-          s.play(m.FadeIn(espeak.group));
-          s.play(spoken.animate.stretchToFitWidth(espeak.frame.width - 0.3).moveTo(espeak.frame.getCenter()));
+          s.play(m.FadeIn(frontEnd.group));
+          s.play(spoken.animate.stretchToFitWidth(frontEnd.frame.width - 0.3).moveTo(frontEnd.frame.getCenter()));
           phonemes = strip(WORDS, STRIP_X0, ROW1);
           phonemesName = label("phonemes", TEXT, 20).nextTo(phonemes, m.UP, { buff: 0.2 }).alignTo(phonemes, m.LEFT);
           s.play(m.ReplacementTransform(spoken, phonemes), m.FadeIn(phonemesName));
         },
       ),
-      say`A long strip is cut into batches of at most five hundred and ten phonemes, at a sentence, a clause or a word.`,
-      show`a cut line splits the strip at a gap between words into two batches of about equal length, both below a cap line marked 510``35%`(
+      say`A long strip is cut into batches that fit the model, at a sentence, a clause or a word.`,
+      show`a cut line splits the strip at a gap between words into two batches of about equal length, both below a cap line marked max``35%`(
         (s) => {
           cap = m.VGroup(
             m.Line([CAP_X, ROW1 + 0.5], [CAP_X, ROW2 - 0.45]).setStroke(INK, { width: 3 }),
-            label("510", INK, 22).moveTo([CAP_X, ROW1 + 0.75]),
+            label("max", INK, 22).moveTo([CAP_X, ROW1 + 0.75]),
           );
-          s.play(m.Create(cap), m.FadeOut(espeak.group));
+          s.play(m.Create(cap), m.FadeOut(frontEnd.group));
           const first = m.VGroup(...phonemes.submobjects.slice(0, CUT));
           const second = m.VGroup(...phonemes.submobjects.slice(CUT));
           const x = (first.right() + second.left()) / 2;
@@ -301,17 +302,19 @@ export default defineChapter({
         },
       ),
 
-      paragraph`one model call per batch gives the audio and the length of each phoneme, on MLX or on the CPU.`({
-        sources: [KOKORO, CLI_KOKORO],
-      }),
-      say`Each batch is one call to the Kokoro model. It gives back the audio, and how long it speaks each phoneme.`,
+      paragraph`one model call per batch gives the audio and the length of each phoneme, the same in the CLI and in the browser.`(
+        {
+          sources: [TINY_VOCA, CLI_TINY_VOCA],
+        },
+      ),
+      say`Each batch is one call to the model. It gives back the audio, and how long it speaks each phoneme.`,
       show`each batch passes through a grey model box and comes out as a waveform, each phoneme square stretched to its own width``60%`(
         (s) => {
           s.play(
             m.FadeOut(cap),
             m.FadeOut(phonemesName),
             ...batches.map((b) => b.animate.shift([-1.0, 0])),
-            m.FadeIn(kokoro.group),
+            m.FadeIn(voice.group),
           );
           batches.forEach((b, i) => {
             const part = parts[i] ?? b;
@@ -320,15 +323,15 @@ export default defineChapter({
           });
         },
       ),
-      say`In the command line tool, on Apple Silicon, the call runs on the GPU with MLX. Elsewhere, ONNX Runtime runs it on the CPU.`,
-      show`the model box splits into two lanes, MLX on top and ONNX Runtime below, that both end in the same waveform``35%`(
+      say`The command line tool and the browser run the same model call, with ONNX Runtime on WebAssembly.`,
+      show`the model box splits into two lanes, the CLI on top and the browser below, that both end in the same waveform``35%`(
         (s) => {
-          lower = kokoro.frame.copy();
+          lower = voice.frame.copy();
           s.add(lower);
           s.play(
-            m.Transform(kokoro.frame, top.frame),
+            m.Transform(voice.frame, top.frame),
             m.Transform(lower, bottom.frame),
-            kokoro.name.animate.nextTo(top.frame, m.UP, { buff: 0.12 }),
+            voice.name.animate.nextTo(top.frame, m.UP, { buff: 0.12 }),
           );
           s.wait();
           s.play(m.FadeIn(top.name));
@@ -348,7 +351,7 @@ export default defineChapter({
           const lift = 1.15;
           ticks.forEach((t) => t.shift([0, lift]));
           s.play(
-            m.FadeOut(kokoro.group),
+            m.FadeOut(voice.group),
             m.FadeOut(lower),
             m.FadeOut(top.name),
             m.FadeOut(bottom.name),

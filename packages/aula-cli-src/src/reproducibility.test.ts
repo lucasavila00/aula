@@ -1,4 +1,4 @@
-// tiny-voca on WebAssembly (the CLI's narrator where MLX is not available) is reproducible: one
+// tiny-voca on WebAssembly (the CLI's narrator) is reproducible: one
 // sentence, narrated two times by two fresh narrators, gives the same length and the same word
 // times. The model makes its own noise signal, so the samples differ a little.
 // Outside CI it skips when the tiny-voca model files are missing; in CI they download on first

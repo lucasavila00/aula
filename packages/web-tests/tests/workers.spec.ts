@@ -2,7 +2,7 @@ import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 
-// The real narrator workers and the build worker of the Pages build (not the fake of
+// The real narrator worker and the build worker of the Pages build (not the fake of
 // pages.spec.ts). The page posts its first message as soon as it starts a worker: the port to the
 // build worker, or the first request of the build. A worker that is not ready to take it when its
 // module starts (a top-level await under its imports, #384) loses it, and the page waits for
@@ -22,7 +22,7 @@ function asset(name: string): string {
   return `/assets/${file}`;
 }
 
-for (const worker of ["tiny-voca-worker", "worker"]) {
+for (const worker of ["tiny-voca-worker"]) {
   test(`the ${worker} reads a message posted when it starts`, async ({ page, context }) => {
     // Held: the request never gets an answer.
     await context.route("https://huggingface.co/**", () => undefined);
@@ -31,7 +31,7 @@ for (const worker of ["tiny-voca-worker", "worker"]) {
       async (url) =>
         new Promise((resolve) => {
           const made = new Worker(url, { type: "module" });
-          // Only the error of the listener: the Kokoro worker's load also fails (no WebGPU).
+          // Only the error of the listener.
           made.addEventListener("error", (event) => {
             if (event.message.includes("destructure")) resolve(event.message);
           });

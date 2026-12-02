@@ -2,7 +2,7 @@
 // on ONNX Runtime Web's WebAssembly backend (`@beff/aula-narration/wasm`, as in the CLI), with dizione as its
 // text front end, and the pipeline of @beff/aula-narration. It needs no WebGPU.
 //
-// It starts when the page makes the narrator (choice.ts): when the page opens, or at the choice.
+// It starts when the page makes the narrator (made.ts): when the page opens.
 // It downloads the pinned model from Hugging Face (21 MB) and dizione's phonemizer tables from
 // the site (2.5 MB), and at the same time ONNX Runtime's WebAssembly file from the site (15 MB,
 // about 4 MB with gzip). It posts each step (@beff/aula-narration's steps.ts) as a status: the

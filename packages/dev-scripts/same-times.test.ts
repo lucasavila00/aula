@@ -4,13 +4,10 @@
 //   tables from tiny-voca's GGUF file) and the browser's parts (the same WebAssembly model call,
 //   dizione's tables from `phonemizer.gguf` of the dizione package). The word times and the
 //   length must be equal. It runs in CI.
-// - Kokoro v1.0 on MLX (Apple Silicon only, not in CI): the clock (the duration predictor) gives
-//   the durations of the speech, before their rounding to whole frames. WebGPU does not run here.
 // The model files download on first use, and the workflow caches tiny-voca's. Outside CI it skips
 // when they are missing. It runs the models: `pnpm test` runs it with the narration tests,
 // under the heavy lock.
 
-import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -19,17 +16,7 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import type { LogCapability, SpawnCapability } from "../aula-cli-src/src/capabilities.ts";
-import { kokoroParts } from "../aula-cli-src/src/kokoro.ts";
-import {
-  batchesOf,
-  speakTinyVoca,
-  styleFor,
-  TINY_VOCA_FILES,
-  TINY_VOCA_REVISION,
-  tinyVocaNarrator,
-  tokenize,
-} from "../aula-narration/src/index.ts";
+import { speakTinyVoca, TINY_VOCA_FILES, TINY_VOCA_REVISION, tinyVocaNarrator } from "../aula-narration/src/index.ts";
 import { createTinyVoca, type FsCapability } from "../aula-narration/src/node.ts";
 import { wasmInfer } from "../aula-narration/src/tiny-voca-wasm.ts";
 import { phonemizerOf } from "../dizione/index.ts";
@@ -55,7 +42,6 @@ const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync
 const options = { fetch, models: MODELS, downloading: () => undefined };
 
 const ci = process.env["CI"] !== undefined;
-const appleSilicon = process.platform === "darwin" && process.arch === "arm64";
 const tinyVocaFolder = path.join(MODELS, "tiny-voca", TINY_VOCA_REVISION);
 const tinyVocaPresent = Object.values(TINY_VOCA_FILES).every((f) => existsSync(path.join(tinyVocaFolder, f.path)));
 
@@ -84,32 +70,5 @@ test.skipIf(!tinyVocaPresent && !ci)(
     expect({ samples: spoken.samples.length, sampleRate: spoken.sampleRate, words: spoken.words }).toEqual(
       await cli.time(text, speed),
     );
-  },
-);
-
-test.skipIf(!appleSilicon || ci)(
-  "Kokoro's clock on MLX has the durations of its speech",
-  { timeout: 600_000 },
-  async () => {
-    const effects = Capabilities.create<FsCapability | LogCapability | SpawnCapability>({
-      fs: { ...fs, existsSync },
-      spawn,
-      log: { out: () => undefined, write: () => undefined, err: () => undefined },
-    });
-    const { voice, phonemize, infer, predict } = await kokoroParts(effects, fetch, MODELS)();
-    let batches = 0;
-    for (const [text, speed] of TEXTS) {
-      for (const batch of await batchesOf(phonemize, text)) {
-        const { ids } = tokenize(voice.vocab, batch);
-        const style = styleFor(voice.styles, ids.length);
-        const clock = await predict([0, ...ids, 0], style, speed);
-        const speech = await infer([0, ...ids, 0], style, speed);
-        // The speech rounds each duration to whole frames, from 1 to 100.
-        const rounded = Array.from(clock, (d) => Math.min(100, Math.max(1, Math.round(d))));
-        expect({ batch, durations: rounded }).toEqual({ batch, durations: Array.from(speech.durations) });
-        batches++;
-      }
-    }
-    expect(batches).toBeGreaterThanOrEqual(TEXTS.length);
   },
 );

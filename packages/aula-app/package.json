@@ -15,7 +15,6 @@
     "@beff/aula-bundle": "workspace:*",
     "@beff/aula-narration": "workspace:*",
     "dizione": "workspace:*",
-    "@huggingface/transformers": "^4.3.2",
     "@jridgewell/trace-mapping": "^0.3.31",
     "@tailwindcss/vite": "^4.3.5",
     "esbuild-wasm": "^0.28.2",

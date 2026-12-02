@@ -1,7 +1,7 @@
 {
   "name": "aula-web-pages",
   "private": true,
-  "description": "The web app's GitHub Pages build: every real video of projects/ as a project zip (made by `aula bundle`), a zip from a link (`?src=`), then the files of a folder that the viewer opens (File System Access), and Kokoro on WebGPU as the default narrator. bundle-videos.ts makes the zips; Vite builds it into dist/.",
+  "description": "The web app's GitHub Pages build: every real video of projects/ as a project zip (made by `aula bundle`), a zip from a link (`?src=`), then the files of a folder that the viewer opens (File System Access), and tiny-voca in the browser as its narrator. bundle-videos.ts makes the zips; Vite builds it into dist/.",
   "type": "module",
   "scripts": {
     "build": "node bundle-videos.ts && vite build",

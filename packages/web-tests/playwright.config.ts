@@ -7,7 +7,7 @@ const pages = 8766;
 // - "node": packages/aula-web-node, served by `aula web examples` (the example projects), which
 //   also narrates (POST /speak: tiny-voca on WebAssembly in CI).
 // - "pages": packages/aula-web-pages, the GitHub Pages build, served as static files. Its tests put a fake narrator
-//   in place of the narrator workers (tiny-voca, and Kokoro on WebGPU), so CI downloads no model.
+//   in place of the narrator worker (tiny-voca), so CI downloads no model.
 export default defineConfig({
   testDir: "tests",
   // One build from scratch: the narration takes a while.

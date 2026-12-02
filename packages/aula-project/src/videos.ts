@@ -5,7 +5,7 @@
 // edits show), then narrates one cue at a time, in the order of a queue of chapters: from the
 // start, or, after a seek into a chapter not built yet, from that chapter on, then the gaps
 // before it. A seek can change the chapter between two cues. Until a chapter is narrated, its
-// length is the narrator's clock (`time`: for Kokoro, its duration predictor), so the timeline
+// length is the narrator's clock (`time`), so the timeline
 // spans the whole video from the start. While it is narrated, its length is the longer of the
 // clock and the narrated part with the clock of its other cues, so a partial chapter always
 // ends after its narrated end. Once it is complete, its length is the narrated length.

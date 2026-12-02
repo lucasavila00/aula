@@ -18,7 +18,7 @@
 // This module is pure: the narrator passes in the model call and the phonemizer.
 
 import { alignWords, type PhonemeTime, tokens } from "./align.ts";
-import { type Speech, tokenEdges } from "./kokoro.ts";
+import { type Speech, tokenEdges } from "./tokens.ts";
 
 /** The Hugging Face repository of the model, and its pinned revision. */
 const TINY_VOCA_MODEL = "n4ze3m/tiny-voca";

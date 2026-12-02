@@ -1,33 +1,35 @@
-// Kokoro v1.0 speech with phoneme timings (the rules of kokoro-onnx 0.6's `create_timed`): the
-// phonemes are split into batches of at most 510, each batch is one model run, its leading and trailing silence is trimmed, and the
-// pause that its last mark calls for follows it. The model reports each token's duration in
-// frames, which places every phoneme in time; the pauses after marks are then topped up with
-// those timings. `align.ts` turns the timings into word times (`timesOfWords`).
+// The token path of a narration, with no model: English text to phonemes, the phonemes cut into
+// batches of at most 510 (one model run each), the token ids of each batch in Kokoro v1.0's token
+// table, the pause after a batch, the place of each token in the audio, and the time of each word.
+// These are the rules of kokoro-onnx 0.6's `create_timed`. Kokoro is not a narrator of aula now,
+// but its token table and these rules stay: `aula tokens` gives the token ids of texts with them,
+// and the aula-voice narrator (a small model trained on Kokoro's speech) uses the same tokens. The
+// aula-voice data and its gate copy these rules, so a change here changes the training data.
 //
-// This module is pure: the narrator (the CLI's ONNX Runtime session, the web app's worker)
-// passes in the model run and the phonemizer.
+// This module is pure: the caller passes in the phonemizer (phonemize.ts) and the token table.
 
 import { alignWords, type PhonemeTime, tokens, type WordTime } from "./align.ts";
 
-/** Audio samples per second (fixed by Kokoro). */
-export const SAMPLE_RATE = 24_000;
-/** The model's context, without its two pad tokens. */
+/** The context of a model run, without its two pad tokens. */
 export const MAX_PHONEME_LENGTH = 510;
-/** Rows of a voice file: one 256-float style per phoneme count. */
-export const STYLE_SIZE = 256;
+
+/** Kokoro v1.0's token table: `tokenizer.json` of the ONNX export at its pinned revision, and
+ * the folder of the models folder that keeps it. */
+const TABLE_REVISION = "dd4401a9add81ac692d20e240d22ec9dda82cc29";
+export const TOKEN_TABLE = {
+  url: `https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX-timestamped/resolve/${TABLE_REVISION}/tokenizer.json`,
+  path: `kokoro-v1.0-timestamped/${TABLE_REVISION}/tokenizer.json`,
+} as const;
+
+/** The part of `tokenizer.json` that the token path reads: phoneme to token id. */
+export interface KokoroTokenizer {
+  model: { vocab: Record<string, number> };
+}
 
 const SENTENCE_MARKS = ".!?…";
 const CLAUSE_MARKS = ",;:";
 const SENTENCE_PAUSE = 0.25;
 const CLAUSE_PAUSE = 0.1;
-
-/** One model run: the token ids (with the pad token 0 at both ends), the style and the speed;
- * the audio and each token's duration in frames. */
-export type Infer = (
-  ids: readonly number[],
-  style: Float32Array,
-  speed: number,
-) => Promise<{ audio: Float32Array; durations: ArrayLike<number> }>;
 
 /** Speech of one text: mono samples at `sampleRate`, and each word's time. */
 export interface Speech {
@@ -38,13 +40,6 @@ export interface Speech {
 
 /** Phonemes of English text, as Kokoro's British voices read it. */
 export type Phonemize = (text: string) => Promise<string>;
-
-/** What a model needs besides the run: its vocabulary (phoneme -> id) and a voice file. */
-export interface Voice {
-  vocab: ReadonlyMap<string, number>;
-  /** The voice file: one style row per phoneme count. */
-  styles: Float32Array;
-}
 
 const escape = (marks: string): string => marks.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const BOUNDARIES = [
@@ -114,13 +109,6 @@ function markPause(phoneme: string): number {
   return 0;
 }
 
-/** The style of `count` phonemes: row `count - 1` of the voice file. */
-export function styleFor(styles: Float32Array, count: number): Float32Array {
-  const rows = Math.floor(styles.length / STYLE_SIZE);
-  const row = Math.min(count, rows) - 1;
-  return styles.slice(row * STYLE_SIZE, (row + 1) * STYLE_SIZE);
-}
-
 /** The sample offset of every token boundary, the leading pad included. */
 export function tokenEdges(durations: ArrayLike<number>, samples: number): number[] {
   const frames = [0];
@@ -181,107 +169,6 @@ export function tokenize(vocab: ReadonlyMap<string, number>, phonemes: string): 
   return { ids, known };
 }
 
-function concat(parts: readonly Float32Array[]): Float32Array {
-  const out = new Float32Array(parts.reduce((n, part) => n + part.length, 0));
-  let at = 0;
-  for (const part of parts) {
-    out.set(part, at);
-    at += part.length;
-  }
-  return out;
-}
-
-const FRAME = 0.01;
-const QUIET_DB = -40;
-const REACH = 0.15;
-
-/** Lengthens the pause after every sentence or clause mark to what the text asks for, inside
- * the silence the model left, and moves the later timings along (kokoro-onnx's pauses.py). */
-export function insertPauses(
-  audio: Float32Array,
-  timings: readonly PhonemeTime[],
-): { audio: Float32Array; timings: PhonemeTime[] } {
-  if (!timings.length) return { audio, timings: [...timings] };
-  const frame = Math.max(1, Math.floor(FRAME * SAMPLE_RATE));
-  const frames = Math.floor(audio.length / frame);
-  const loudness = new Float64Array(frames);
-  for (let f = 0; f < frames; f++) {
-    let sum = 0;
-    for (let i = f * frame; i < (f + 1) * frame; i++) sum += (audio[i] ?? 0) ** 2;
-    loudness[f] = Math.sqrt(sum / frame);
-  }
-  const limit = Math.max(0, ...loudness) * 10 ** (QUIET_DB / 20);
-  const quiet = (f: number): boolean => f >= 0 && f < frames && (loudness[f] ?? 0) <= limit;
-  const reach = Math.floor(REACH / FRAME);
-  const parts: Float32Array[] = [];
-  const moved: PhonemeTime[] = [];
-  let cut = 0;
-  let shift = 0;
-  for (const timing of timings) {
-    moved.push({ phoneme: timing.phoneme, start: timing.start + shift, end: timing.end + shift });
-    const target = markPause(timing.phoneme);
-    if (!target) continue;
-    const at = Math.floor(Math.floor(timing.end * SAMPLE_RATE) / frame);
-    const near = Array.from({ length: 2 * reach + 1 }, (_, k) => at - reach + k).toSorted(
-      (a, b) => Math.abs(a - at) - Math.abs(b - at),
-    );
-    const inside = near.find(quiet);
-    if (inside === undefined) continue;
-    let start = inside;
-    while (start > 0 && quiet(start - 1)) start--;
-    let end = inside;
-    while (end + 1 < frames && quiet(end + 1)) end++;
-    const length = end - start + 1;
-    const missing = target - length * FRAME;
-    if (missing <= 0) continue;
-    const middle = (start + Math.floor(length / 2)) * frame;
-    parts.push(audio.subarray(cut, middle), new Float32Array(Math.floor(missing * SAMPLE_RATE)));
-    cut = middle;
-    shift += missing;
-  }
-  if (!parts.length) return { audio, timings: moved };
-  parts.push(audio.subarray(cut));
-  return { audio: concat(parts), timings: moved };
-}
-
-/** Speaks `text` at `speed` and times each of its words. */
-export async function speak(
-  voice: Voice,
-  infer: Infer,
-  phonemize: Phonemize,
-  text: string,
-  speed: number,
-): Promise<Speech> {
-  const batches = await batchesOf(phonemize, text);
-  if (!batches.length) throw new Error(`Nothing to say: ${JSON.stringify(text)} has no phonemes`);
-  const parts: Float32Array[] = [];
-  let timings: PhonemeTime[] = [];
-  let offset = 0;
-  for (const [index, batch] of batches.entries()) {
-    const { ids, known } = tokenize(voice.vocab, batch);
-    if (!ids.length) throw new Error(`No phonemes of ${JSON.stringify(batch)} are in the model vocabulary`);
-    const { audio, durations } = await infer([0, ...ids, 0], styleFor(voice.styles, ids.length), speed);
-    // Without the leading pad, index i is where phoneme i starts.
-    const edges = tokenEdges(durations, audio.length).slice(1);
-    const [head, tail] = trimSpan(audio);
-    const kept = audio.slice(head, tail);
-    const clipped = edges.map((edge) => Math.min(Math.max(edge - head, 0), kept.length));
-    const pause = index < batches.length - 1 ? pauseAfter(batch) : 0;
-    const piece = pause ? concat([kept, new Float32Array(Math.floor(pause * SAMPLE_RATE))]) : kept;
-    known.forEach((phoneme, i) => {
-      const start = clipped[i];
-      const end = clipped[i + 1];
-      if (start === undefined || end === undefined) return;
-      timings.push({ phoneme, start: (start + offset) / SAMPLE_RATE, end: (end + offset) / SAMPLE_RATE });
-    });
-    parts.push(piece);
-    offset += piece.length;
-  }
-  const paused = insertPauses(concat(parts), timings);
-  timings = paused.timings;
-  return { samples: paused.audio, sampleRate: SAMPLE_RATE, words: await timesOfWords(phonemize, text, timings) };
-}
-
 /** The phoneme batches of `text`, one model run each: none when it has no phonemes. */
 export async function batchesOf(phonemize: Phonemize, text: string): Promise<string[]> {
   // Newlines are not in the vocabulary: without this the lines run together.
@@ -295,9 +182,9 @@ export interface TokenBatch {
   ids: number[];
 }
 
-/** The token ids that Kokoro runs for `text`, one batch for each model run: the text path of
- * `speak` and `time` (numbers, phonemes, batches, token ids) with no model. Training data that
- * must match the narration at run time takes its tokens from here. */
+/** The token ids of `text`, one batch for each model run (numbers, phonemes, batches, token ids),
+ * with no model. Training data that must match the narration at run time takes its tokens from
+ * here (`aula tokens`). */
 export async function tokenBatches(
   vocab: ReadonlyMap<string, number>,
   phonemize: Phonemize,
@@ -320,7 +207,7 @@ export async function timesOfWords(
   timings: readonly PhonemeTime[],
 ): Promise<WordTime[]> {
   const spoken = timings.filter((timing) => isSound(timing.phoneme));
-  if (!spoken.length) throw new Error("Kokoro returned no phoneme timings");
+  if (!spoken.length) throw new Error("the model gave no phoneme timings");
   const read: string[][] = [];
   for (const word of tokens(text)) read.push(Array.from(await phonemize(word.text)).filter(isSound));
   return alignWords(text, spoken, read);

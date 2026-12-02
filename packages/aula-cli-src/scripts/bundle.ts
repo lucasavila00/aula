@@ -51,7 +51,3 @@ for (const name of ["ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"]
 }
 // The web app (packages/aula-web-node's build, made by `pnpm build`).
 copy("web/app");
-// The MLX runner of the narration: a uv project, without its local environment.
-for (const name of [".python-version", "pyproject.toml", "uv.lock", "kokoro_mlx.py"]) {
-  copy(join("narration", name));
-}

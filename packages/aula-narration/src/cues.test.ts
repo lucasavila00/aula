@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { cueKey, narrateCue, type SpeechStore, storedSpeeches } from "./cues.ts";
 import type { ScriptCue } from "@beff/aula/text";
-import type { Speech } from "./kokoro.ts";
+import type { Speech } from "./tokens.ts";
 
 const cues: ScriptCue[] = [
   { text: "One heading.", kind: "heading", leadIn: 1.4, pause: 1.1, speed: 0.9 },

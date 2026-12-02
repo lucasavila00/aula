@@ -17,7 +17,7 @@ A project uses this skill through its own short skill. The project skill gives i
 - **Imports**: a chapter module imports `m`, `defineChapter`, `say` and `show` from `@beff/aula`, and `paragraph` from `@beff/aula-method` (or `kit.paragraph` from the project's kit). A project module imports `defineProject` from `@beff/aula`, and `theme` from the project's kit.
 - **The paragraph of the method**: ``paragraph`mechanism`({ sources })`` of `@beff/aula-method`, or the `paragraph` of the project's kit, which wraps it. Do not use the core `paragraph()` of `@beff/aula`: it has no checks of the method.
 - **Address**: `<chapter file>:<line>`. Each command prints it, and each finding cites it. Lines move when an animator adds functions. When a later step uses an earlier finding, find the row by its quoted text, not by its old line.
-- **Clock**: the word times. `check` uses no clock. `timeline` and `preview` use the times of the narrator's clock, with no audio: Kokoro's duration predictor on Apple Silicon, tiny-voca elsewhere. `aula web` and `aula export` narrate, and use the real word times. With Kokoro, the length of a cue on the two clocks differs by median 0.08 seconds, maximum 0.30 seconds: a narration wait near 1 second can change when the audio plays.
+- **Clock**: the word times. `check` uses no clock. `timeline` and `preview` use the times of the narrator's clock, with no audio. `aula web` and `aula export` narrate, and use the real word times. The narrator (tiny-voca) gives the same times on both clocks.
 
 ## Roles
 
@@ -205,7 +205,7 @@ The project's kit can add checks in code: its `paragraph` calls ``paragraph`…`
 
 ## Set up a repository
 
-aula needs Node 24 or later. On Apple Silicon, the narration (Kokoro on MLX) also needs [uv](https://docs.astral.sh/uv/) and Python 3.11 or later. Other machines narrate with tiny-voca, with no Python. aula does not install these tools. Install the packages with the package manager of the repository, for example `pnpm add @beff/aula @beff/aula-cli @beff/aula-method` and `pnpm add -D typescript @types/node`.
+aula needs Node 24 or later. The narration (tiny-voca) needs no other tool. aula does not install Node. Install the packages with the package manager of the repository, for example `pnpm add @beff/aula @beff/aula-cli @beff/aula-method` and `pnpm add -D typescript @types/node`.
 
 A repository has these files:
 
