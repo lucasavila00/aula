@@ -1,0 +1,65 @@
+//! English text to Kokoro phonemes: misaki's British path, as Kokoro's `KPipeline(lang_code="b")`
+//! calls it (misaki 0.9.4, `en.G2P(trf=False, british=True)`), with the tokenizer and the
+//! part-of-speech tagger of spaCy's `en_core_web_sm` 3.8.0.
+//!
+//! eSpeak NG is not in this crate. misaki reads the words that its dictionaries do not have with
+//! eSpeak NG; here the caller gives eSpeak NG ([`Espeak`]: in aula, the eSpeak NG component that
+//! aula-wasm is composed with), and [`espeak`] does the rest of misaki's fallback.
+
+pub mod en;
+pub mod espeak;
+pub mod numbers;
+pub mod pyunicode;
+pub mod tagger;
+pub mod tokenizer;
+
+pub use en::Error;
+pub use espeak::Espeak;
+
+struct Fallback<'a>(&'a mut dyn Espeak);
+
+impl en::Fallback for Fallback<'_> {
+    fn phonemes(&mut self, text: &str) -> Option<String> {
+        espeak::fallback(text, self.0)
+    }
+}
+
+/// misaki's British G2P with its data.
+pub struct G2p {
+    inner: en::G2p,
+}
+
+impl G2p {
+    /// The G2P from its data: misaki's gold and silver dictionaries (JSON), spaCy's tokenizer
+    /// rules (`tools/export_spacy.py`), the tagger weights (`tools/export_tagger.py`) and spaCy's
+    /// symbol table.
+    pub fn from_parts(
+        gold: &str,
+        silver: &str,
+        spacy: &str,
+        tagger: &[u8],
+        symbols: &str,
+    ) -> Result<G2p, String> {
+        let lexicon = en::Lexicon::new(gold, silver)?;
+        let tokenizer = tokenizer::Tokenizer::from_json(spacy)?;
+        let tagger = tagger::Tagger::new(tagger, symbols)?;
+        Ok(G2p { inner: en::G2p::new(lexicon, tokenizer, tagger) })
+    }
+
+    /// The G2P with the data of this crate (`data/`), which is in the program.
+    pub fn new() -> Result<G2p, String> {
+        G2p::from_parts(
+            include_str!("../data/gb_gold.json"),
+            include_str!("../data/gb_silver.json"),
+            include_str!("../data/spacy_en.json"),
+            include_bytes!("../data/tagger.bin"),
+            include_str!("../data/symbols.txt"),
+        )
+    }
+
+    /// The phonemes of `text`, as misaki gives them. The words that the dictionaries cannot read
+    /// go to `espeak`.
+    pub fn phonemize(&self, text: &str, espeak: &mut dyn Espeak) -> Result<String, Error> {
+        self.inner.call(text, &mut Fallback(espeak))
+    }
+}

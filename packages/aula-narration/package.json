@@ -15,7 +15,6 @@
     "@beff/aula": "workspace:*",
     "@beff/diy": "^0.0.36",
     "dizione": "workspace:*",
-    "onnxruntime-web": "^1.31.1",
-    "phonemizer": "^1.2.1"
+    "onnxruntime-web": "^1.31.1"
   }
 }

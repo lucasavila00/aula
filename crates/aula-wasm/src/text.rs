@@ -113,3 +113,26 @@ pub(crate) fn estimate_narration(cues: Vec<ScriptCue>) -> Narration {
     let lines: Vec<narration::Line> = cues.into_iter().map(line).collect();
     narration_record(narration::estimate(&lines))
 }
+
+/// eSpeak NG: the component that engine-build.ts plugs into the engine.
+struct Espeak;
+
+impl aula_g2p::Espeak for Espeak {
+    fn text_to_phonemes(&mut self, text: &str) -> String {
+        crate::bindings::aula::espeak::espeak::text_to_phonemes(
+            text,
+            aula_g2p::espeak::PHONEME_MODE,
+        )
+    }
+}
+
+thread_local! {
+    /// misaki's G2P, made on the first call: it reads its dictionaries and tagger then.
+    static G2P: aula_g2p::G2p = aula_g2p::G2p::new().expect("the data of aula-g2p");
+}
+
+/// The phonemes of English text as Kokoro's British voices read it (misaki).
+pub(crate) fn phonemize(text: &str) -> Result<String, Diagnostic> {
+    G2P.with(|g2p| g2p.phonemize(text, &mut Espeak))
+        .map_err(|e| err(format!("misaki cannot read {text:?}: {}", e.0), None))
+}

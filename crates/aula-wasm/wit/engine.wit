@@ -619,9 +619,16 @@ interface engine {
   render-diagnostic: func(d: diagnostic) -> string;
   /// Frames per second of a chapter run and of its Lottie file.
   fps: func() -> f64;
+  /// The phonemes of English text as Kokoro's British voices read it: misaki 0.9.4's British
+  /// G2P (crates/aula-g2p), with eSpeak NG for the words its dictionaries do not have. An
+  /// error where misaki raises one (for example a number of more than 4,300 digits).
+  phonemize: func(text: string) -> result<string, diagnostic>;
 }
 
 world aula {
   import host;
+  /// eSpeak NG (crates/aula-g2p/espeak): packages/aula/scripts/engine-build.ts plugs the
+  /// eSpeak NG component in, so the built engine does not import it.
+  import aula:espeak/espeak;
   export engine;
 }

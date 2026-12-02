@@ -1,6 +1,5 @@
-// The phonemes and batches of real text, with eSpeak NG (the `phonemizer` package) and the
-// vocabulary of the pinned Kokoro model.
-import { phonemize as espeak } from "phonemizer";
+// The phonemes and batches of real text, with misaki (in the engine) and the vocabulary of the
+// pinned Kokoro model.
 import { expect, test } from "vitest";
 
 import { splitPhonemes, timesOfWords, tokenize } from "./tokens.ts";
@@ -12,14 +11,14 @@ const VOCAB = new Set(
     '$;:,.!?—…"()“” ̃ʣʥʦʨᵝꭧAIOQSTWYᵊabcdefhijklmnopqrstuvwxyzɑɐɒæβɔɕçɖðʤəɚɛɜɟɡɥɨɪʝɯɰŋɳɲɴøɸθœɹɾɻʁɽʂʃʈʧʊʋʌɣɤχʎʒʔˈˌːʰʲ↓→↗↘ᵻ',
   ),
 );
-const phonemize = britishPhonemizer(espeak, VOCAB);
+const phonemize = britishPhonemizer(VOCAB);
 
 test("British English phonemes keep the punctuation and the stress marks", async () => {
   expect(await phonemize("A bank lends the deposits of savers to borrowers, plus interest.")).toMatchInlineSnapshot(
-    `"ɐ bˈaŋk lˈɛndz ðə dɪpˈɒzɪts ɒv sˈeɪvəz tə bˈɒɹəʊəz, plˈʌs ˈɪntɹɛst."`,
+    `"ɐ bˈaŋk lˈɛndz ðə dɪpˈɒzɪts ɒv sˈAvəz tə bˈɒɹQəz, plˈʌs ˈɪntɹɪst."`,
   );
   expect(await phonemize("In 2023, it covered $250,000 per depositor!")).toMatchInlineSnapshot(
-    `"ɪn tˈuː θˈaʊzənd ən twˈɛnti θɹˈiː, ɪt kˈʌvəd tˈuːhˈʌndɹɪdən fˈɪfti θˈaʊzənd dˈɒləz pɜː dɪpˈɒzɪtə!"`,
+    `"ɪn twˈɛnti twˈɛnti θɹˈiː, ɪt kˈʌvəd tˈuː hˈʌndɹəd fˈɪfti θˈWzᵊnd dˈɒləz pɜː dɪpˈɒzɪtə!"`,
   );
 });
 
@@ -29,14 +28,14 @@ test("a number is read whole, with its currency after it", async () => {
   for (const text of cases) readings[text] = await phonemize(text);
   expect(readings).toMatchInlineSnapshot(`
     {
-      "$1": "wˈɒn dˈɒlə",
-      "$1.5 million": "wˈɒn pɔɪnt fˈaɪv mˈɪliən dˈɒləz",
-      "$250,000": "tˈuːhˈʌndɹɪdən fˈɪfti θˈaʊzənd dˈɒləz",
-      "1, 2, 3": "wˈɒn, tˈuː, θɹˈiː",
-      "1,500": "wˈɒn θˈaʊzənd fˈaɪvhˈʌndɹɪd",
+      "$1": "wˈʌn dˈɒlə",
+      "$1.5 million": "wˈʌn pYnt fˈIv mˈɪljən dˈɒləz",
+      "$250,000": "tˈuː hˈʌndɹəd fˈɪfti θˈWzᵊnd dˈɒləz",
+      "1, 2, 3": "wˈʌn, tˈuː, θɹˈiː",
+      "1,500": "wˈʌn θˈWzᵊnd fˈIv hˈʌndɹəd",
       "10%": "tˈɛn pəsˈɛnt",
-      "3,000.50": "θɹˈiː θˈaʊzənd pɔɪnt fˈaɪv zˈiəɹəʊ",
-      "€40,000": "fˈɔːti θˈaʊzənd jˈʊəɹəʊz",
+      "3,000.50": "θɹˈiː θˈWzᵊnd pYnt fˈIv",
+      "€40,000": "fˈɔːti θˈWzᵊnd jˈʊəɹQz",
     }
   `);
 });
@@ -81,25 +80,25 @@ test("phonemes outside the vocabulary are dropped before the model call", () => 
   `);
 });
 
-test("each word gets the time of its own sounds, also where eSpeak joins short words", async () => {
-  // In context eSpeak NG reads "From the" as one spoken word, and "the" before a vowel as "ðɪ".
+test("each word gets the time of its own sounds, also where the reading depends on the next word", async () => {
+  // In context misaki reads "the" before a vowel as "ði", and alone as "ðə".
   const text = "From the text, the engine draws the frame.";
   const phonemes = await phonemize(text);
-  expect(phonemes).toMatchInlineSnapshot(`"fɹʌmðə tˈɛkst, ðɪ ˈɛndʒɪn dɹˈɔːz ðə fɹˈeɪm."`);
+  expect(phonemes).toMatchInlineSnapshot(`"fɹˌɒm ðə tˈɛkst, ði ˈɛnʤɪn dɹˈɔːz ðə fɹˈAm."`);
   // One phoneme every 0.1 seconds: a word's time gives the phonemes that it covers.
   const timings = Array.from(phonemes).map((phoneme, i) => ({ phoneme, start: i / 10, end: (i + 1) / 10 }));
   const words = await timesOfWords(phonemize, text, timings);
   expect(words.map((word) => `${word.text} ${phonemes.slice(Math.round(word.start * 10), Math.round(word.end * 10))}`))
     .toMatchInlineSnapshot(`
       [
-        "From fɹʌm",
+        "From fɹˌɒm",
         "the ðə",
         "text, tˈɛkst",
-        "the ðɪ",
-        "engine ɛndʒɪn",
+        "the ði",
+        "engine ɛnʤɪn",
         "draws dɹˈɔːz",
         "the ðə",
-        "frame. fɹˈeɪm",
+        "frame. fɹˈAm",
       ]
     `);
 });

@@ -1,13 +1,16 @@
 // Builds the two WebAssembly components of a checkout: a Rust crate (wasm32-unknown-unknown)
-// -> a component (`jco new`) -> JS + core wasm in a `generated` folder (`jco transpile`).
+// -> a component (`jco new`) -> the components it imports plugged in (crates/aula-compose, as
+// `wac plug`) -> JS + core wasm in a `generated` folder (`jco transpile`).
 // - the engine: crates/aula-wasm -> packages/aula/src/generated, as an `instantiate` function
 //   that does nothing at import time: src/load.ts compiles its core wasm files and passes the
-//   host (src/host.ts) on the first `loadEngine()`;
+//   host (src/host.ts) on the first `loadEngine()`. eSpeak NG (crates/aula-g2p/espeak/espeak.wasm,
+//   built by its own build.sh and committed) is plugged in;
 // - the renderer: crates/aula-render -> packages/aula-cli-src/src/generated.
 // `pnpm build:engine` and the package's `prepare` run it. A published package ships the built
 // components.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -21,6 +24,8 @@ interface Component {
   name: string;
   /** True for a component that loads only when it is called, with no top-level await. */
   lazy?: boolean;
+  /** Components that satisfy some of its imports. */
+  plugs?: string[];
 }
 
 const COMPONENTS: Component[] = [
@@ -29,6 +34,7 @@ const COMPONENTS: Component[] = [
     out: join(ROOT, "packages/aula/src/generated"),
     name: "aula",
     lazy: true,
+    plugs: [join(ROOT, "crates/aula-g2p/espeak/espeak.wasm")],
   },
   {
     crate: "aula-render",
@@ -37,12 +43,30 @@ const COMPONENTS: Component[] = [
   },
 ];
 
+/** Runs cargo in the checkout, or fails with `what`. */
+function cargo(args: string[], what: string): void {
+  const run = spawnSync("cargo", args, { cwd: ROOT, stdio: "inherit" });
+  if (run.status !== 0) throw new Error(`cargo could not ${what} (see the errors above)`);
+}
+
+/** `socket` with `plug` plugged into the imports that it exports (crates/aula-compose). */
+function plugInto(socket: Uint8Array, plug: string): Uint8Array {
+  const dir = mkdtempSync(join(tmpdir(), "aula-compose-"));
+  try {
+    writeFileSync(join(dir, "socket.wasm"), socket);
+    const args = [join(dir, "socket.wasm"), plug, join(dir, "out.wasm")];
+    cargo(["run", "--release", "--locked", "--quiet", "-p", "aula-compose", "--", ...args], `plug ${plug} in`);
+    return readFileSync(join(dir, "out.wasm"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 /** Builds one component and its JS bindings. */
 async function build(component: Component): Promise<void> {
   // jco is a development dependency: only a checkout builds the components.
   const { componentNew, transpile } = await import("@bytecodealliance/jco");
-  const cargo = spawnSync(
-    "cargo",
+  cargo(
     [
       "rustc",
       "--release",
@@ -55,13 +79,12 @@ async function build(component: Component): Promise<void> {
       "--crate-type",
       "cdylib",
     ],
-    { cwd: ROOT, stdio: "inherit" },
+    `build crates/${component.crate}`,
   );
-  if (cargo.status !== 0) {
-    throw new Error(`cargo could not build crates/${component.crate} (see the errors above)`);
-  }
   const wasm = join(ROOT, "target/wasm32-unknown-unknown/release", `${component.crate.replace("-", "_")}.wasm`);
-  const { files } = await transpile(await componentNew(readFileSync(wasm)), {
+  let built = await componentNew(readFileSync(wasm));
+  for (const plug of component.plugs ?? []) built = plugInto(built, plug);
+  const { files } = await transpile(built, {
     name: component.name,
     ...(component.lazy === true ? { instantiation: "async" as const } : {}),
     quiet: true,

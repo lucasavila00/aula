@@ -1,12 +1,13 @@
 // The narrators of the aula command, with the parts that need Node: the pipelines of this package
 // around one model call.
 // - The model files: the first use downloads the pinned files into the models folder.
-// - The token path of `aula tokens` (tokens.ts), with Kokoro v1.0's token table and eSpeak NG.
+// - The token path of `aula tokens` (tokens.ts), with Kokoro v1.0's token table and misaki (in the
+//   engine).
 // - tiny-voca on ONNX Runtime Web's WebAssembly backend (`tiny-voca-wasm.ts`, the model call of
 //   the browser too), with dizione: its own `time` and `speak`. It runs on every machine.
 // - The answers of the narration API of `aula web` (`POST /speak`, `POST /time`).
-// The model loads on the first text; its imports (ONNX Runtime Web, the eSpeak NG phonemizer,
-// dizione) load only then. The caller passes in the files and the download.
+// The model loads on the first text; its imports (ONNX Runtime Web, dizione) load only then.
+// The caller passes in the files and the download.
 
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
@@ -76,10 +77,9 @@ async function download(
   return bytes;
 }
 
-/** The British phonemizer (eSpeak NG) of the vocabulary `vocab`. */
+/** The British phonemizer (misaki, in the engine) of the vocabulary `vocab`. */
 async function phonemizer(vocab: ReadonlyMap<string, number>): Promise<Phonemize> {
-  const { phonemize: espeak } = await import("phonemizer");
-  return britishPhonemizer(espeak, new Set(vocab.keys()));
+  return britishPhonemizer(new Set(vocab.keys()));
 }
 
 /** What the narrators in Node need besides the files. */
@@ -99,8 +99,8 @@ export interface TokensOptions extends NarratorOptions {
 }
 
 /** The token path with no model (`tokenBatches`): the token ids of each model run of a text. It
- * reads only Kokoro v1.0's token table (`tokenizer.json`, a download on first use) and the eSpeak
- * NG phonemizer. */
+ * reads only Kokoro v1.0's token table (`tokenizer.json`, a download on first use) and the
+ * phonemizer (misaki, in the engine). */
 export async function textTokens(
   capabilities: Capabilities<FsCapability>,
   options: TokensOptions,
