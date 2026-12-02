@@ -118,28 +118,6 @@
     margin: 0;
     color: #8e8e93;
   }
-  .spinner {
-    display: none;
-    position: absolute;
-    left: 50%;
-    top: 45%;
-    width: 2.5rem;
-    height: 2.5rem;
-    margin: -1.25rem;
-    border: 3px solid #ffffff40;
-    border-top-color: #fff;
-    border-radius: 50%;
-    animation: spin 0.9s linear infinite;
-    pointer-events: none;
-  }
-  main[data-playback="waiting"] .spinner {
-    display: block;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
   .controls {
     display: flex;
     align-items: center;
@@ -167,12 +145,10 @@
     fill: currentColor;
   }
   .play .icon-pause,
-  main[data-playback="playing"] .play .icon-play,
-  main[data-playback="waiting"] .play .icon-play {
+  main[data-playback="playing"] .play .icon-play {
     display: none;
   }
-  main[data-playback="playing"] .play .icon-pause,
-  main[data-playback="waiting"] .play .icon-pause {
+  main[data-playback="playing"] .play .icon-pause {
     display: block;
   }
   .mute[aria-pressed="true"] .waves {

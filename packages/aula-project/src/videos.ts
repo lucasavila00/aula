@@ -4,29 +4,23 @@
 // A watch loads the workspace fresh (the project modules, bundled from the files, so
 // edits show), then narrates one cue at a time, in the order of a queue of chapters: from the
 // start, or, after a seek into a chapter not built yet, from that chapter on, then the gaps
-// before it. A seek can change the chapter between two cues. Until a chapter is narrated, its
-// length is the narrator's clock (`time`), so the timeline
-// spans the whole video from the start. While it is narrated, its length is the longer of the
-// clock and the narrated part with the clock of its other cues, so a partial chapter always
-// ends after its narrated end. Once it is complete, its length is the narrated length.
+// before it. A seek can change the chapter between two cues: the chapter that it leaves is
+// narrated again from its first cue later. Until a chapter is built, its length is the
+// narrator's clock (`time`), so the timeline spans the whole video from the start. Once it is
+// built, its length is the narrated length.
 //
-// After a cue, the build joins the chapter's narrated cues and draws the chapter again against
-// them (a prefix: the frames up to the narrated end are those of the whole chapter), puts the
+// When all the cues of a chapter are narrated, the build joins them, draws the chapter, puts the
 // waits of the narration into its samples (a move longer than its say), and publishes its
 // samples and Lottie: a new chapter object in the state, with a warning at each move that the
-// narration waits for 1 second or more. It draws after a cue
-// only when playback needs it: when the published part ends less than `AHEAD` seconds after the
-// player's position. Else it draws the chapter once, when it is complete.
+// narration waits for 1 second or more. The build publishes each chapter once, when it is
+// complete: the narrator is much faster than playback.
 //
 // After an edit or a change of the chosen narrator (`refresh`), the build loads the workspace
 // again and narrates every chapter again, from the viewer's position on, with the narrator that
 // is chosen at the start of the pass. The build keeps no speech: the narrator is fast enough.
-// The build keeps what it made of each chapter for each cue count. Files
-// with more cues than the published ones, whose first cues are the published cues, are growth:
-// they replace the files and keep the revision. Files with as many cues as the published ones,
-// or fewer, replace them only when they differ from what that cue count made before, and then
-// the revision grows. The player plays again each chapter whose revision is new and keeps the
-// position.
+// The build keeps what it made each chapter from. New files replace the published ones only when
+// they differ, and then the revision grows. The player plays again each chapter whose revision is
+// new and keeps the position.
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { Either } from "@beff/aula/errors";
@@ -54,10 +48,6 @@ import type {
 } from "./video-types.ts";
 import type { LocalProject } from "./workspace.ts";
 
-/** The build draws a chapter after a cue only when its published part ends less than this many
- * seconds after the player's position. */
-const AHEAD = 30;
-
 /** The workspace's projects, loaded fresh on each call; a Left has the diagnostics of the
  * workspace's code. */
 interface WorkspaceLike {
@@ -66,16 +56,6 @@ interface WorkspaceLike {
 export type WorkspaceCapability = Capability<"workspace", WorkspaceLike>;
 
 export type BuildCapabilities = Capabilities<NarratorCapability | WorkspaceCapability>;
-
-/** The published files of a chapter: their cues (as JSON, one for each cue), their seconds of
- * narration and whether they have all the chapter's cues. */
-interface Published {
-  cues: string[];
-  seconds: number;
-  /** The seconds of the cues that are not narrated yet, on the narrator's clock. */
-  rest: number;
-  complete: boolean;
-}
 
 /** One build, with its queue: what the player sees of it. */
 class Build {
@@ -86,10 +66,11 @@ class Build {
   files: (BuiltChapter | undefined)[] = [];
   /** The warnings of each chapter's published drawing: the narration waits and the slow moves. */
   warnings: Diagnostic[][] = [];
-  published: (Published | undefined)[] = [];
-  /** What each chapter's files were made from for each cue count: the narration meta and the
+  /** Each published chapter's seconds of narration. */
+  seconds: (number | undefined)[] = [];
+  /** What each chapter's published files were made from: the narrator, the narration meta and the
    * Lottie, as JSON. */
-  made: Map<number, string>[] = [];
+  made: (string | undefined)[] = [];
   /** Each chapter's revision: it grows when its files change after an edit. */
   revisions: number[] = [];
   /** The chapters this pass still has to make. */
@@ -123,13 +104,10 @@ class Build {
     this.watcher?.changed(this.state());
   }
 
-  /** Chapter `index`'s seconds on the timeline: the clock until its narration with the clock
-   * of its other cues is longer, and the narration once it is complete. */
+  /** Chapter `index`'s seconds on the timeline: the clock until it is built, then the
+   * narration. */
   duration(index: number): number {
-    const estimate = this.estimates[index] ?? 0;
-    const published = this.published[index];
-    if (!published) return estimate;
-    return published.complete ? published.seconds : Math.max(estimate, published.seconds + published.rest);
+    return this.seconds[index] ?? this.estimates[index] ?? 0;
   }
 
   starts(): number[] {
@@ -147,28 +125,17 @@ class Build {
     );
   }
 
-  /** True when playback needs a draw of chapter `index` with `seconds` of narration: its
-   * published part ends less than `AHEAD` seconds after the position, and the new part reaches
-   * past the position. */
-  near(index: number, seconds: number): boolean {
-    const position = this.watcher?.position() ?? 0;
-    const start = this.starts()[index] ?? 0;
-    const published = start + (this.published[index]?.seconds ?? 0);
-    return position < start + seconds && published - position < AHEAD;
-  }
-
   state(): BuildState {
     const starts = this.starts();
-    const timeline: TimelineChapter[] = this.files.map((_, i) => ({
+    const timeline: TimelineChapter[] = this.files.map((file, i) => ({
       title: this.titles[i] ?? "",
       start: starts[i] ?? 0,
-      complete: this.published[i]?.complete ?? false,
+      complete: file !== undefined,
     }));
     const ready: [number, number][] = [];
     timeline.forEach((chapter, i) => {
-      const published = this.published[i];
-      if (!published) return;
-      const end = chapter.start + (chapter.complete ? this.duration(i) : published.seconds);
+      if (!chapter.complete) return;
+      const end = chapter.start + this.duration(i);
       const last = ready.at(-1);
       if (last && timeline[i - 1]?.complete === true) last[1] = end;
       else ready.push([chapter.start, end]);
@@ -202,31 +169,17 @@ class Build {
   /** Publishes the files of chapter `index` drawn against `narrated`, spoken by narrator
    * `voice`, by the rules at the top of this file. The narrator's id is part of each cue: the
    * audio of another narrator differs, also when its word times are the same. */
-  publish(
-    index: number,
-    narrated: NarratedChapter,
-    lottie: string,
-    { complete, rest, voice }: Pick<Published, "complete" | "rest"> & { voice: string },
-  ): void {
+  publish(index: number, narrated: NarratedChapter, lottie: string, voice: string): void {
     const made = JSON.stringify([voice, narrated.narration, lottie]);
-    const cues = narrated.narration.cues.map((cue) => JSON.stringify([voice, cue]));
-    const counts = (this.made[index] ??= new Map());
-    const before = counts.get(cues.length);
-    counts.set(cues.length, made);
-    const old = this.published[index];
-    if (old !== undefined) {
-      if (cues.length <= old.cues.length) {
-        if (made === before) return;
-        this.revisions[index] = (this.revisions[index] ?? 0) + 1;
-      } else if (old.cues.some((cue, i) => cue !== cues[i])) {
-        this.revisions[index] = (this.revisions[index] ?? 0) + 1;
-      }
-    }
+    const before = this.made[index];
+    if (made === before) return;
+    if (before !== undefined) this.revisions[index] = (this.revisions[index] ?? 0) + 1;
+    this.made[index] = made;
     const animation: LottieAnimation = JSON.parse(lottie);
     const rate = narrated.narration.sampleRate;
     const revision = this.revisions[index] ?? 0;
-    this.files[index] = { samples: narrated.samples, rate, animation, complete, revision };
-    this.published[index] = { cues, seconds: narrated.samples.length / rate, rest, complete };
+    this.files[index] = { samples: narrated.samples, rate, animation, revision };
+    this.seconds[index] = narrated.samples.length / rate;
     this.changed();
   }
 }
@@ -285,43 +238,13 @@ export function localVideos(capabilities: BuildCapabilities): {
     build.estimates = estimates.map((e) => e.endFrame / e.sampleRate);
     if (build.files.length !== project.chapters) {
       build.files = Array.from({ length: project.chapters }, () => undefined);
-      build.published = [];
+      build.seconds = [];
       build.made = [];
       build.revisions = Array.from({ length: project.chapters }, () => 0);
       build.warnings = [];
     }
     build.pending = Array.from({ length: project.chapters }, () => true);
     build.changed();
-    /** Joins the first cues of chapter `index` that `speeches` speak and, when playback needs
-     * it or the chapter is complete, draws them and publishes the files. */
-    const drawn = (
-      index: number,
-      cues: readonly ScriptCue[],
-      speeches: readonly Speech[],
-    ): Either<Diagnostic[], void> => {
-      const narrated = joinChapter(cues, speeches);
-      const complete = speeches.length === cues.length;
-      // The clock of the cues that are not narrated: from the start of the next one to the
-      // chapter's end, and more than 0, so a partial chapter ends after its narrated end.
-      const estimate = estimates[index];
-      const next = estimate?.cues[speeches.length];
-      const rest =
-        complete || estimate === undefined
-          ? 0
-          : Math.max(1 / estimate.sampleRate, next ? (estimate.endFrame - next.startFrame) / estimate.sampleRate : 0);
-      if (!complete && !build.near(index, narrated.samples.length / narrated.narration.sampleRate)) {
-        return { _tag: "Right", right: undefined };
-      }
-      build.doing = { what: "Drawing", index };
-      build.changed();
-      const drawing = project.render(index, narrated.narration);
-      if (drawing._tag === "Left") return drawing;
-      const { lottie, waits, warnings } = drawing.right;
-      build.warnings[index] = warnings;
-      const samples = withWaits(narrated.samples, waits);
-      build.publish(index, { ...narrated, samples }, lottie, { complete, rest, voice: voice.id });
-      return { _tag: "Right", right: undefined };
-    };
     for (let index = build.next(); index !== null && !build.stale && !build.halted; index = build.next()) {
       const cues = script[index];
       if (cues === undefined) throw new Error(`the script has no chapter ${String(index)}`);
@@ -336,10 +259,17 @@ export function localVideos(capabilities: BuildCapabilities): {
         build.doing = { what: "Narrating", index, cue: { at: speeches.length, of: cues.length } };
         build.changed();
         speeches.push(await voice.speak(cue.text, cue.speed));
-        const next = drawn(index, cues, speeches);
-        if (next._tag === "Left") return next;
       }
-      if (speeches.length === cues.length) build.pending[index] = false;
+      if (speeches.length < cues.length) continue;
+      build.doing = { what: "Drawing", index };
+      build.changed();
+      const narrated = joinChapter(cues, speeches);
+      const drawing = project.render(index, narrated.narration);
+      if (drawing._tag === "Left") return drawing;
+      const { lottie, waits, warnings } = drawing.right;
+      build.warnings[index] = warnings;
+      build.publish(index, { ...narrated, samples: withWaits(narrated.samples, waits) }, lottie, voice.id);
+      build.pending[index] = false;
     }
     return { _tag: "Right", right: undefined };
   };

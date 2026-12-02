@@ -1,5 +1,4 @@
-// A chapter drawn against its first cues (a prefix, as the app's build draws it while
-// the chapter is narrated): the runner stops at the first paragraph that is not narrated, the
+// A chapter drawn against its first cues (a prefix): the runner stops at the first paragraph that is not narrated, the
 // picture holds to the narrated end, and a move that started before it runs to its end.
 import { defineChapter, defineProject, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula";
 import { type ChapterText, type Narration, narrationScript } from "@beff/aula/text";

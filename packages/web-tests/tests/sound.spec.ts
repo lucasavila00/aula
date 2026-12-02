@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 // starts or stops at full level in the middle of its wave. The fake narrator speaks each cue as a
 // smooth tone (a sine wave that rises and falls at its ends), so the samples of the narration
 // have no step. The test records what the page plays (an audio worklet before the output of the page's
-// audio context) while the page plays a video, its cues arrive, it pauses, plays again and jumps
+// audio context) while the page plays a video, its chapters arrive, it pauses, plays again and jumps
 // to other chapters. Then it looks for the largest step between two samples: it must be no larger
 // than the steps of the tone itself.
 declare global {
@@ -24,7 +24,7 @@ const VIDEO = "From Chapter Module to Video";
 /** The tone of the fake narrator: its frequency and its level. */
 const TONE = { hertz: 220, level: 0.3 };
 
-test("the sound has no step when it starts, stops, grows and jumps to another chapter", async ({ page }) => {
+test("the sound has no step when it starts, stops and jumps to another chapter", async ({ page }) => {
   test.setTimeout(4 * 60_000);
   await page.addInitScript((tone: typeof TONE) => {
     window.played = [];
@@ -131,8 +131,8 @@ test("the sound has no step when it starts, stops, grows and jumps to another ch
   const main = page.locator("main");
   const play = main.locator("button.play");
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  // Into chapter 1 while its cues arrive: the sound grows.
-  await mark("start and growth");
+  // Into chapter 1, which is built while the title plays.
+  await mark("start");
   await page.waitForTimeout(10_000);
   // A pause in the middle of a word, and play again.
   await mark("pause");
