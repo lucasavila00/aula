@@ -40,8 +40,7 @@ export interface LocalProject {
   /** The narration script of the engine, from the chapters' texts; a Left has the
    * diagnostics. */
   script(): Either<Diagnostic[], { script: ScriptCue[][] }>;
-  /** Chapter `index` drawn against its narration, or the narration of its first cues (a
-   * prefix: the chapter is drawn up to the narrated end); a Left has the diagnostics. */
+  /** Chapter `index` drawn against its narration; a Left has the diagnostics. */
   render(index: number, narration: Narration): Either<Diagnostic[], DrawnChapter>;
 }
 

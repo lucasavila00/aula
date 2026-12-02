@@ -32,14 +32,9 @@ export interface BuildClient {
   refresh(): void;
   /** Stops the build for good: an error stopped the app. */
   stop(): void;
-  /** Tells the build the player's position when it moved: call it at each animation frame. */
-  track(): void;
   /** Gives the build the narrator that the page made. */
   narrate(made: MadeNarrator): void;
 }
-
-/** The player's position moves this many seconds before the page tells the build. */
-const STEP = 0.25;
 
 /** The build in `worker`, over the workspace's files that `files` gives now (null: none).
  * `pause` resolves in a later task of the page: the page can draw and play between two parts of
@@ -58,8 +53,6 @@ export function buildClient(
   let watch = 0;
   let watcher: BuildWatcher | null = null;
   let chapters: (BuiltChapter | undefined)[] = [];
-  /** The position that the build has. */
-  let told = 0;
 
   const answer = async (question: FilesQuestion): Promise<FilesAnswer> => {
     const now = files();
@@ -137,13 +130,9 @@ export function buildClient(
         watch++;
         watcher = watching;
         chapters = [];
-        told = watching.position();
-        post({ kind: "position", seconds: told });
         post({ kind: "watch", watch, name });
       },
       seek: (name, seconds) => {
-        told = seconds;
-        post({ kind: "position", seconds });
         post({ kind: "seek", name, seconds });
       },
     },
@@ -153,12 +142,6 @@ export function buildClient(
     stop: () => {
       watcher = null;
       worker.terminate();
-    },
-    track: () => {
-      const now = watcher?.position();
-      if (now === undefined || Math.abs(now - told) < STEP) return;
-      told = now;
-      post({ kind: "position", seconds: now });
     },
     narrate: (made) => {
       post({ kind: "narrator", made }, made.link.kind === "worker" ? [made.link.port] : []);

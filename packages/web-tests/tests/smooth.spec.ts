@@ -77,9 +77,9 @@ test("no long task on the main thread while a video plays, its cues arrive and i
   const main = page.locator("main");
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await browser.startTracing(page, { categories: TRACE_CATEGORIES });
-  // The title card, then into chapter 1 while its cues arrive.
+  // The title card, then into chapter 1.
   await page.waitForTimeout(15_000);
-  // Jumps into chapters that are not built: each is a change of scene, and its cues arrive.
+  // Jumps into chapters that are not built: each is a change of scene, and the chapter arrives.
   for (const index of [3, 5, 2]) {
     await main.locator(".chapters button").nth(index).click();
     await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
