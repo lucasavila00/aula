@@ -289,12 +289,12 @@ export default defineChapter({
       say`Now the agent runs aula check. It runs each chapter on the engine with every check, and draws no frames. An open move only holds the picture.`,
       show`the row column slides into the violet engine box tile by tile, and the empty sockets pass through as they are``100%`(
         (s) => {
-          // One play: the tags leave while the engine comes in (0.6 of its time), then the tiles go.
-          const ENTER = 0.6;
-          const enter = [
-            ...[mech1, src1, mech2, src2].map((t) => m.FadeOut(t, { shift: m.mul(m.UP, 0.4), runTime: ENTER })),
-            m.FadeIn(engine.group, { runTime: ENTER }),
-          ];
+          // The tags leave while the engine comes in, then the tiles go.
+          s.play(
+            ...[mech1, src1, mech2, src2].map((t) => m.FadeOut(t, { shift: m.mul(m.UP, 0.4) })),
+            m.FadeIn(engine.group),
+            { runTime: 0.6 },
+          );
           // Single file: each tile goes right to the lane before the box, along it to the line of
           // the box, through the box, then along the lane after it back to its height.
           const paths = tiles.map((t) => {
@@ -312,10 +312,9 @@ export default defineChapter({
           });
           const lead = Math.max(...paths.map((p) => pathLength(p.c, p.into))) / SPEED;
           s.play(
-            ...enter,
             m.AnimationGroup(
               ...paths.map(({ t, c, into, out }, i) => {
-                const delay = ENTER + lead + (i * SPACING - pathLength(c, into)) / SPEED;
+                const delay = lead + (i * SPACING - pathLength(c, into)) / SPEED;
                 return m.Succession(
                   ...(delay > 0.01 ? [m.Wait(delay)] : []),
                   ...along(t, c, into),

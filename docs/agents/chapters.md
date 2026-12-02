@@ -85,13 +85,13 @@ Each `show` has its timing, also an open move and a hold. ``show`note` `` with n
 
 | Scene call | Description |
 | --- | --- |
-| `s.play(...animations, { rateFunc, lagRatio })` | Plays the animations together. In a move, a play is one part of the move, and it has no `runTime`. Refer to [Run times](./api.md#run-times). |
+| `s.play(...animations, { runTime, rateFunc, lagRatio })` | Plays the animations together. In a move, a play is one part of the move, and its `runTime` (or the run time of its longest animation) is its Manim length. Refer to [Run times](./api.md#run-times). |
 | `s.add(...mobjects)`, `s.remove(...mobjects)` | Puts objects on screen, or takes them off, with no animation. |
 | `s.bringToFront(...mobjects)`, `s.bringToBack(...mobjects)` | Draws the objects over, or under, all the others, in their order. An object that is not on screen is added. `bringToFront` is the same as `add`, as in Manim. |
-| `s.wait()` | Holds the picture for one part of the move. In a move, `s.wait(seconds)` is an error. |
-| `s.fadeAll({ keep })` | Fades everything out, except the docked heading and the objects in `keep`. It is one part of the move. |
+| `s.wait(seconds)` | Holds the picture for one part of the move. Its Manim length is `seconds`, or 1 with no seconds. |
+| `s.fadeAll({ keep })` | Fades everything out, except the docked heading and the objects in `keep`. It is one part of the move, with a Manim length of 1. |
 | `s.canvas()` | Everything on screen except the docked heading, as one group. |
-| `s.time` | The seconds since the chapter start. In a move, the clock of the move: the start of the move plus the Manim seconds of its parts so far (the run time of each play, 1 second for each `s.wait()` and `s.fadeAll`). |
+| `s.time` | The seconds since the chapter start. In a move, the clock of the move: the start of the move plus the Manim lengths of its parts so far. |
 | `s.warn(message, at)` | A kit finding on the picture: a warning with a message that says the fix. `aula check` prints it. Refer to [Kits](./kits.md#editorial-rules). |
 
 ## State across moves
@@ -130,36 +130,42 @@ A move starts on the first word of its `say`. Its timing, the second template af
 
 The timing is a number and its unit, with no space: `` `12.5%` `` and `` `0.8s` `` are correct. Other text, as `` `25` ``, `` `150%` `` or `` `fast` ``, is an error at the row: ``show: `fast` is not a timing``.
 
-- **Parts.** Each `s.play`, each `s.fadeAll` and each `s.wait()` of the move is one part. The parts share the length of the move equally, in order. Each part is a minimum of 0.5 seconds.
+Write the function of a move as Manim code. The engine multiplies all its times by one factor, so that the move has the length that its timing states.
+
+- **Parts.** Each `s.play`, each `s.wait` and each `s.fadeAll` of the move is one part. Each part has its Manim length, the time that it takes in Manim: for a play, its `runTime`, or the run time of its longest animation (1 second for most animations); for a wait, its seconds (`s.wait()` is 1 second); for a fade, 1 second.
+- **The split.** The parts split the length of the move in proportion to their Manim lengths. A `runTime` or the seconds of a wait make a part longer or shorter than the other parts, and do not change the length of the move. When the Manim lengths of a `` `Ns` `` move add up to N, each `runTime` is exact seconds.
+- **The floor.** Each part is a minimum of 0.5 seconds. A part that gets less takes 0.5 seconds, and the other parts share the rest of the length in proportion. When the parts at 0.5 seconds each are longer than the move, each part takes 0.5 seconds and the move is longer than its timing. For example, a move of 2 seconds with Manim lengths 0.2, 1 and 1 gives 0.5, 0.75 and 0.75 seconds.
 - **In one play**, the animations keep their relative lengths. The longest animation fills the part. A `runTime` of an animation, as in `m.Succession(m.FadeIn(a, { runTime: 0.3 }), m.FadeIn(b))`, is a relative length. `rateFunc` and `lagRatio` of `s.play` work as in Manim.
+- **Errors.** A `runTime` of a play, or the seconds of a wait, that is not a number above 0 is an error at the line of the call: `s.play: runTime must be a number above 0`.
 - **The longer one wins.** When the `say` is longer than the move, the picture holds until the `say` ends. When the move is longer (its seconds, or its parts at 0.5 seconds each), the narration waits: the audio gets silence before the next `say`, and the next `say` starts when the move ends. A wait at the end of the chapter makes the chapter longer.
 
-A wait of 1 second or more is a warning at the move: `the narration waits 2.1 s for this move`, with the hint `give its say more words, or give the move fewer parts or a smaller share`. A play that runs 3 times the run time of its animations, or more, is a warning at the play: `this play runs 4.5 s, 4.5 times the 1.0 s of its animations: it moves slowly`. Give the move a smaller share. For a slow motion on purpose, give its animation that `runTime`, as `m.Rotate(square, m.TAU, { runTime: 4 })`. `aula preview` prints these warnings, and the web app shows them under the player. `aula check` does not time the moves, so it does not print them.
+A wait of 1 second or more is a warning at the move: `the narration waits 2.1 s for this move`, with the hint `give its say more words, or give the move fewer parts or a smaller share`. A move with plays that runs 3 times its Manim length, or more, is a warning at the move: `this move runs 4.5 s, 4.5 times its 1.0 s in Manim: it moves slowly`. Give the move a smaller share. For a slow motion on purpose, write its run times as in Manim, as `s.play(m.Rotate(square, m.TAU), { runTime: 4 })`. `aula preview` prints these warnings, and the web app shows them under the player. `aula check` does not time the moves, so it does not print them.
 
 To show two changes on two words, split the `say` at the second word and give each part its `show`. A second `show` under one `say` is an error: `show: the say above already has a move`.
 
 ```ts
-say`Now double the length of each side.`,
-show`three more unit squares grow beside it``40%`((s) => {
-  s.play(...more.map((t) => m.GrowFromCenter(t)));
-  s.wait();
-  s.play(area.animate.setColor(m.YELLOW));
+say`Now double the length of each side, and look at what happens to the area of the square.`,
+show`three more unit squares grow beside it``40%`((s) => { // a say of 7 s: the move takes 2.8 s
+  s.play(...more.map((t) => m.GrowFromCenter(t)));         // Manim 1 s:   0.77 s
+  s.wait(0.5);                                             // Manim 0.5 s: 0.4 s, so the floor: 0.5 s
+  s.play(area.animate.setColor(m.YELLOW), { runTime: 2 }); // Manim 2 s:   1.53 s
 }),
 say`Turn it.`,
 show`the big square turns once, slowly``3s`((s) => {
-  s.play(m.Rotate(m.VGroup(first, ...more), m.TAU, { runTime: 3 }));
+  s.play(m.FadeIn(axis));                                  // Manim 1 s: 1 s
+  s.play(m.Rotate(m.VGroup(first, ...more), m.TAU), { runTime: 2 }); // Manim 2 s: 2 s
 }),
 ```
 
-The first move takes 40% of its `say`, in three equal parts. The second move lasts 3 seconds. Its `say` is shorter, so the narration waits for the move to end, and `preview` warns at the move.
+When its `say` takes 7 seconds, the first move takes 40% of it, 2.8 seconds, for 3.5 Manim seconds: the factor is 0.8. The wait gets 0.4 seconds, below the floor, so it takes 0.5 seconds. The two plays share the other 2.3 seconds as 1 to 2: 0.77 and 1.53 seconds. In whole frames at 15 frames a second, the three parts take 11, 8 and 23 frames. The second move lasts 3 seconds, and its Manim lengths add up to 3, so each run time is in seconds. Its `say` is shorter, so the narration waits for the move to end, and `preview` warns at the move.
 
-Outside a move (the card of a kit), Manim's run times hold: `runTime` of `s.play`, the run time of each animation and `s.wait(seconds)`. Refer to [Run times](./api.md#run-times).
+Outside a move (the card of a kit), Manim's run times are seconds. Refer to [Run times](./api.md#run-times).
 
 ## Updaters in a move
 
 A move runs one time. aula knows the length of each part only when the move ends, so it records each part on a tape at the longest length that the part can get, then compresses the part to its final length. An updater has one of two clocks:
 
-- **The clock of the move.** An updater with no `dt` (`alwaysRedraw`, `always`, `f(m) => …`) runs on the tape, between the frames of the animations, so it follows them exactly. An updater with `dt` runs there only with `{ clock: "move" }`: `mob.addUpdater((m, dt) => …, { clock: "move" })`. Its `dt` is then Manim seconds: in each part, it moves as far as in Manim (the run time of the play, 1 second for a wait or a fade), so its speed on screen changes with the length of the part. `TracedPath`, `AnimatedBoundary` and `ChangeSpeed.addUpdater` follow other objects, so they use this clock.
+- **The clock of the move.** An updater with no `dt` (`alwaysRedraw`, `always`, `f(m) => …`) runs on the tape, between the frames of the animations, so it follows them exactly. An updater with `dt` runs there only with `{ clock: "move" }`: `mob.addUpdater((m, dt) => …, { clock: "move" })`. Its `dt` is then Manim seconds: in each part, it moves as far as in Manim (the Manim length of the part), so its speed on screen changes with the length of the part. `TracedPath`, `AnimatedBoundary` and `ChangeSpeed.addUpdater` follow other objects, so they use this clock.
 - **The real clock.** Each other updater with `dt` (a pulse, a flow of dots, `alwaysShift`, `alwaysRotate`, `cycleAnimation`) does not run on the tape. When the move ends, it runs on the final frames of the move with real seconds. So its speed is the same in the move and in the hold after it.
 
 The object of an updater on the real clock, and its members, are closed in a move from its first part (the first `s.play`, `s.wait()` or `s.fadeAll`). Before the first part, the move can read and change it: the move starts then on both clocks.
