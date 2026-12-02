@@ -88,6 +88,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "aula-tts"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "aula-wasm"
 version = "0.1.0"
 dependencies = [

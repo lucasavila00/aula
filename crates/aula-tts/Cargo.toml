@@ -1,0 +1,19 @@
+[package]
+name = "aula-tts"
+description = "The narrator's inference engine: tokens -> audio and durations for tiny-voca and the aula-voice student. One thread, the same bytes on every run and every target (no I/O)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[features]
+# ONNX Runtime Web 1.31.1's order of operations (the student's inverse DFT as a matrix product).
+parity = []
+
+[dependencies]
+# musl's sinf and cosf (the workspace already has libm 0.2.16).
+libm = "=0.2.16"
+
+[lints]
+workspace = true

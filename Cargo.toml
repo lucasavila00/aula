@@ -3,7 +3,8 @@
 # audits, house theme), aula-diagnostic (the one error format), aula-lottie (a chapter run -> Lottie),
 # aula-render (the renderer component: Lottie -> frames with velato + vello_cpu, contact
 # sheets).
-# aula-highlight (syntax highlighting of m.Code), aula-wasm (the engine component).
+# aula-highlight (syntax highlighting of m.Code), aula-tts (the narrator's inference engine:
+# tokens -> audio), aula-wasm (the engine component).
 [workspace]
 resolver = "3"
 members = ["crates/*"]
@@ -49,6 +50,9 @@ lto = "thin"
 [profile.dev]
 # Frames are rasterized in debug test runs too: optimize dependencies.
 [profile.dev.package."*"]
+opt-level = 3
+# The narrator's engine runs whole utterances in its tests: optimize it too.
+[profile.dev.package.aula-tts]
 opt-level = 3
 
 # The highlighter of m.Code runs on a few lines of code: build it for size, not speed.
