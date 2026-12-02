@@ -9,5 +9,3 @@
 **/generated/
 packages/aula-cli-src/web/app/
 **/*.toml
-# Copied from tiny-voca as it is (packages/dizione/NOTICE).
-packages/dizione/src/

@@ -8,11 +8,8 @@
 // PARITY=1 uses the parity build and ONNX Runtime with graph optimizations disabled: the audio must
 // be the same bytes. Else the optimized build against all graph optimizations.
 //
-// The model files come from aula-voice (`aula_voice.engine_weights`):
-// - tiny-voca: <model.onnx> is the graph with the noise as an input (`--noise-input`), and
-//   <cues.json> has `sentences` of `ids` and `stress`. Both runtimes get the same noise.
-// - the student: <cues.json> has `input_ids` (and `student_durations`, if the graph takes
-//   `given_durations`: then each cue also runs with them).
+// The model files come from aula-voice (`aula_voice.engine_weights`). <cues.json> has `input_ids`
+// (and `student_durations`, if the graph takes `given_durations`: then each cue also runs with them).
 import { readFile } from "node:fs/promises";
 
 import { loadEngine } from "@beff/aula/run";
@@ -35,7 +32,7 @@ const session = await ort.InferenceSession.create(onnxPath, {
   executionProviders: ["wasm"],
   graphOptimizationLevel: level,
 });
-console.log(`${narrator.kind()} (${parity ? "parity" : "optimized"} build) against ONNX Runtime Web (${level})`);
+console.log(`aula-voice (${parity ? "parity" : "optimized"} build) against ONNX Runtime Web (${level})`);
 
 /** A list of whole numbers from the cue file. */
 function numbers(value: unknown, what: string): number[] {
@@ -55,20 +52,6 @@ if (!Array.isArray(cues)) throw new Error("the cue file is not a list of cues");
 
 const i64 = (xs: readonly number[]) => new ort.Tensor("int64", BigInt64Array.from(xs, BigInt), [1, xs.length]);
 const f32 = (x: number) => new ort.Tensor("float32", Float32Array.of(x), [1]);
-
-/** Standard normal noise from a fixed seed, the same for both runtimes. */
-function gaussian(count: number, seed: number): Float32Array {
-  const out = new Float32Array(count);
-  let s = seed >>> 0 || 1;
-  const next = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0), (s + 1) / 4294967297);
-  for (let i = 0; i < count; i += 2) {
-    const r = Math.sqrt(-2 * Math.log(next()));
-    const a = 2 * Math.PI * next();
-    out[i] = r * Math.cos(a);
-    if (i + 1 < count) out[i + 1] = r * Math.sin(a);
-  }
-  return out;
-}
 
 let calls = 0;
 let equalDurations = 0;
@@ -105,38 +88,18 @@ async function compare(
 }
 
 for (const [c, cue] of cues.entries()) {
-  const sentences = field(cue, "sentences");
-  if (Array.isArray(sentences)) {
-    for (const [s, sentence] of sentences.entries()) {
-      const ids = numbers(field(sentence, "ids"), "ids");
-      const stress = numbers(field(sentence, "stress"), "stress");
-      const frames = narrator.durations(Uint32Array.from(ids), options({ stress })).reduce((a, b) => a + b, 0);
-      const noise = gaussian(frames * narrator.hop(), 1000 * c + s);
-      const ours = narrator.speak(Uint32Array.from(ids), options({ stress, noise }));
-      await compare(`cue ${String(c)} call ${String(s)} (${String(ids.length)} tokens)`, ours, {
-        tokens: i64(ids),
-        stress: i64(stress),
-        voice: new ort.Tensor("int64", BigInt64Array.of(1n), [1]),
-        speed: f32(1),
-        pitch_shift: f32(0),
-        pitch_range: f32(1),
-        noise: new ort.Tensor("float32", noise, [1, noise.length]),
-      });
-    }
-  } else {
-    const ids = numbers(field(cue, "input_ids"), "input_ids");
-    const givenInput = session.inputNames.includes("given_durations");
-    for (const given of givenInput ? [false, true] : [false]) {
-      const durations = given ? numbers(field(cue, "student_durations"), "student_durations") : undefined;
-      const ours = narrator.speak(Uint32Array.from(ids), options({ durations }));
-      const feeds: Record<string, ort.Tensor> = {
-        input_ids: i64(ids),
-        voice: new ort.Tensor("int64", BigInt64Array.of(0n), [1]),
-        speed: f32(1),
-      };
-      if (givenInput) feeds["given_durations"] = i64(durations ?? Array.from(ours.durations));
-      await compare(`cue ${String(c)}${given ? " (given durations)" : ""} (${String(ids.length)} tokens)`, ours, feeds);
-    }
+  const ids = numbers(field(cue, "input_ids"), "input_ids");
+  const givenInput = session.inputNames.includes("given_durations");
+  for (const given of givenInput ? [false, true] : [false]) {
+    const durations = given ? numbers(field(cue, "student_durations"), "student_durations") : undefined;
+    const ours = narrator.speak(Uint32Array.from(ids), options({ durations }));
+    const feeds: Record<string, ort.Tensor> = {
+      input_ids: i64(ids),
+      voice: new ort.Tensor("int64", BigInt64Array.of(0n), [1]),
+      speed: f32(1),
+    };
+    if (givenInput) feeds["given_durations"] = i64(durations ?? Array.from(ours.durations));
+    await compare(`cue ${String(c)}${given ? " (given durations)" : ""} (${String(ids.length)} tokens)`, ours, feeds);
   }
 }
 console.log(

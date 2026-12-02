@@ -17,7 +17,7 @@ A project uses this skill through its own short skill. The project skill gives i
 - **Imports**: a chapter module imports `m`, `defineChapter`, `say` and `show` from `@beff/aula`, and `paragraph` from `@beff/aula-method` (or `kit.paragraph` from the project's kit). A project module imports `defineProject` from `@beff/aula`, and `theme` from the project's kit.
 - **The paragraph of the method**: ``paragraph`mechanism`({ sources })`` of `@beff/aula-method`, or the `paragraph` of the project's kit, which wraps it. Do not use the core `paragraph()` of `@beff/aula`: it has no checks of the method.
 - **Address**: `<chapter file>:<line>`. Each command prints it, and each finding cites it. Lines move when an animator adds functions. When a later step uses an earlier finding, find the row by its quoted text, not by its old line.
-- **Clock**: the word times. `check` uses no clock. `timeline` and `preview` use the times of the narrator's clock, with no audio. `aula web` and `aula export` narrate, and use the real word times. The narrator (tiny-voca) gives the same times on both clocks.
+- **Clock**: the word times. `check` uses no clock. `timeline` and `preview` use the times of the narrator's clock, with no audio. `aula web` and `aula export` narrate, and use the real word times. The narrator (aula-voice) gives the same times on both clocks.
 
 ## Roles
 
@@ -205,7 +205,7 @@ The project's kit can add checks in code: its `paragraph` calls ``paragraph`…`
 
 ## Set up a repository
 
-aula needs Node 24 or later. The narration (tiny-voca) needs no other tool. aula does not install Node. Install the packages with the package manager of the repository, for example `pnpm add @beff/aula @beff/aula-cli @beff/aula-method` and `pnpm add -D typescript @types/node`.
+aula needs Node 24 or later. The narration (aula-voice) needs no other tool. aula does not install Node. Install the packages with the package manager of the repository, for example `pnpm add @beff/aula @beff/aula-cli @beff/aula-method` and `pnpm add -D typescript @types/node`.
 
 A repository has these files:
 

@@ -625,30 +625,19 @@ interface engine {
   phonemize: func(text: string) -> result<string, diagnostic>;
 }
 
-/// The narrator's inference engine (crates/aula-tts): tokens -> audio, for tiny-voca M2 and the
-/// aula-voice student. One thread; the same bytes on every run and on every machine.
+/// The narrator's inference engine (crates/aula-tts): tokens -> audio, for the aula-voice model.
+/// One thread; the same bytes on every run and on every machine.
 interface tts {
   use types.{diagnostic};
 
-  /// The options of one call. The defaults of the TypeScript layer: no stress, the default voice, speed 1,
-  /// pitch shift 0, pitch range 1, seed 0, predicted durations, the engine's own noise.
+  /// The options of one call.
   record speak-options {
-    /// tiny-voca only: the stress of each token (0, 1 or 2).
-    stress: option<list<u8>>,
-    /// Default: 1 for tiny-voca (M2), 0 for the student.
+    /// Default: 0.
     voice: option<u32>,
     /// From 0.25 to 4.
     speed: f32,
-    /// tiny-voca only: semitones.
-    pitch-shift: f32,
-    /// tiny-voca only: the scale of the pitch movement.
-    pitch-range: f32,
-    /// tiny-voca only: the seed of the source noise.
-    seed: u32,
     /// The frames of each token, in place of the predicted durations.
     durations: option<list<u32>>,
-    /// tiny-voca only: the source noise (frames x hop samples), in place of the seeded noise.
-    noise: option<list<f32>>,
   }
   /// The audio (24,000 samples a second) and the frames of each token.
   record tts-output { audio: list<f32>, durations: list<u32> }
@@ -659,8 +648,6 @@ interface tts {
   resource tts-model {
     /// Reads a weight file (an `.avw` file of aula-voice). A bad file is an error.
     load: static func(weights: list<u8>) -> result<tts-model, diagnostic>;
-    /// "tiny-voca" or "student".
-    kind: func() -> string;
     /// Samples per frame.
     hop: func() -> u32;
     /// True when the calls follow ONNX Runtime's order of operations (the parity build).

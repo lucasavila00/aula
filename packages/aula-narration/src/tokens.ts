@@ -1,10 +1,11 @@
 // The token path of a narration, with no model: English text to phonemes, the phonemes cut into
 // batches of at most 510 (one model run each), the token ids of each batch in Kokoro v1.0's token
 // table, the pause after a batch, the place of each token in the audio, and the time of each word.
-// These are the rules of kokoro-onnx 0.6's `create_timed`. Kokoro is not a narrator of aula now,
-// but its token table and these rules stay: `aula tokens` gives the token ids of texts with them,
-// and the aula-voice narrator (a small model trained on Kokoro's speech) uses the same tokens. The
-// aula-voice data and its gate copy these rules, so a change here changes the training data.
+// These are the rules of kokoro-onnx 0.6's `create_timed`. Kokoro is not a narrator of aula, but
+// its token table (vocab.ts) and these rules stay: `aula tokens` gives the token ids of texts with
+// them, and the aula-voice narrator (aula-voice.ts, a small model trained on Kokoro's speech) uses
+// the same tokens, in batches of at most 250. The aula-voice data and its gate copy these rules,
+// so a change here changes the training data.
 //
 // This module is pure: the caller passes in the phonemizer (phonemize.ts) and the token table.
 
@@ -12,19 +13,6 @@ import { alignWords, type PhonemeTime, tokens, type WordTime } from "./align.ts"
 
 /** The context of a model run, without its two pad tokens. */
 export const MAX_PHONEME_LENGTH = 510;
-
-/** Kokoro v1.0's token table: `tokenizer.json` of the ONNX export at its pinned revision, and
- * the folder of the models folder that keeps it. */
-const TABLE_REVISION = "dd4401a9add81ac692d20e240d22ec9dda82cc29";
-export const TOKEN_TABLE = {
-  url: `https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX-timestamped/resolve/${TABLE_REVISION}/tokenizer.json`,
-  path: `kokoro-v1.0-timestamped/${TABLE_REVISION}/tokenizer.json`,
-} as const;
-
-/** The part of `tokenizer.json` that the token path reads: phoneme to token id. */
-export interface KokoroTokenizer {
-  model: { vocab: Record<string, number> };
-}
 
 const SENTENCE_MARKS = ".!?…";
 const CLAUSE_MARKS = ",;:";
@@ -169,11 +157,12 @@ export function tokenize(vocab: ReadonlyMap<string, number>, phonemes: string): 
   return { ids, known };
 }
 
-/** The phoneme batches of `text`, one model run each: none when it has no phonemes. */
-export async function batchesOf(phonemize: Phonemize, text: string): Promise<string[]> {
+/** The phoneme batches of `text`, of at most `maxLength` each, one model run each: none when it
+ * has no phonemes. */
+export async function batchesOf(phonemize: Phonemize, text: string, maxLength = MAX_PHONEME_LENGTH): Promise<string[]> {
   // Newlines are not in the vocabulary: without this the lines run together.
   const phonemes = (await phonemize(text)).split(/\s+/).filter(Boolean).join(" ");
-  return splitPhonemes(phonemes);
+  return splitPhonemes(phonemes, maxLength);
 }
 
 /** One model run of a text: its phonemes, and their token ids without the pad tokens. */

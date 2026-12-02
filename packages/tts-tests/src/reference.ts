@@ -266,7 +266,6 @@ function depthwise7(x: Float32Array, t: number, c: number, w: Float32Array, b: F
 }
 
 export interface Weights {
-  kind: "tiny-voca" | "student";
   get(name: string): Float32Array;
   vocab: number;
 }
@@ -283,7 +282,7 @@ export function weightsFrom(file: ArrayBuffer): Weights {
     tensors.set(name, new Float32Array(file, at, n));
     at += Math.ceil((n * 4) / 16) * 16;
   }
-  return { kind: header.kind, vocab: header.config.vocab, get: (name) => tensors.get(name)! };
+  return { vocab: header.config.vocab, get: (name) => tensors.get(name)! };
 }
 
 /** sinf and cosf of arrays. */
@@ -331,12 +330,11 @@ const INVERSE_FREQUENCIES = new Float32Array(
   ).buffer,
 );
 
-/** The encoder output [T, C] and the duration logits [T, outputs]. */
+/** The encoder output [T, C] and the duration logit of each token [T]. */
 export function encoderAndLogits(
   wt: Weights,
   trig: Trig,
   ids: number[],
-  stress: number[],
   voice: number,
   trace: (stage: string, value: Float32Array) => void = () => {},
 ) {
@@ -347,9 +345,7 @@ export function encoderAndLogits(
     voices = g("model.voices.weight");
   for (let i = 0; i < t; i++)
     for (let c = 0; c < C; c++) {
-      let v = tokens[ids[i] * C + c];
-      if (wt.kind === "tiny-voca") v = f(v + g("model.stress.weight")[stress[i] * C + c]);
-      x[i * C + c] = f(v + voices[voice * C + c]);
+      x[i * C + c] = f(tokens[ids[i] * C + c] + voices[voice * C + c]);
     }
   trace("embedding", x);
   // Rotary tables: angle = position * inverse frequency (float32), then musl's cos and sin.
@@ -437,23 +433,18 @@ export function encoderAndLogits(
   const b = conv3(an, t, 128, g(`${d}.conv2.weight`), g(`${d}.conv2.bias`), 128);
   gelu(b);
   const bn = layerNorm(b, t, 128, g(`${d}.norm2.weight`), g(`${d}.norm2.bias`));
-  const outputs = wt.kind === "tiny-voca" ? 2 : 1;
-  const logits = linear(bn, t, 128, g(`${d}.out.weight`), g(`${d}.out.bias`), outputs);
+  const logits = linear(bn, t, 128, g(`${d}.out.weight`), g(`${d}.out.bias`), 1);
   return { encoder, logits };
 }
 
 /** The durations from the logits, as the graph: Round((Exp(Clip(x, 0, log 401)) - 1) / speed), at
- * least 1; tiny-voca: 0 for a token that is not a phone, unless its presence logit is positive. */
-export function durations(wt: Weights, ids: number[], logits: Float32Array, speed: number): number[] {
-  const stride = wt.kind === "tiny-voca" ? 2 : 1;
+ * least 1. */
+export function durations(logits: Float32Array, speed: number): number[] {
   const top = f(5.9939613);
-  const phones = wt.kind === "tiny-voca" ? wt.get("phone_tokens") : null;
-  return ids.map((id, t) => {
-    const x = f(Math.min(top, Math.max(0, logits[t * stride])));
+  return Array.from(logits, (logit) => {
+    const x = f(Math.min(top, Math.max(0, logit)));
     const value = f(f(f(exp(x) - 1)) / f(speed));
-    let d = Math.max(1, roundHalfEven(value));
-    if (phones && !(phones[id] > 0.5 || logits[t * stride + 1] > 0)) d = 0;
-    return d;
+    return Math.max(1, roundHalfEven(value));
   });
 }
 

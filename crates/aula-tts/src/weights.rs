@@ -6,32 +6,17 @@
 //! tensor 1 ...
 //! ```
 //!
-//! The header is `{"kind", "dtype", "config": {"vocab", "voices", "channels", "head_blocks"?},
-//! "tensors": [[name, shape], ...]}`. The tensors must be those of the kind, in order, with the shapes
+//! The header is `{"kind": "student", "dtype", "config": {"vocab", "voices", "channels", "head_blocks"},
+//! "tensors": [[name, shape], ...]}`. The tensors must be those of the model, in order, with the shapes
 //! that the config gives. Layouts: linear [in, out], convolution [kernel, in, out], depthwise
 //! convolution [kernel, channels].
 
 use crate::Error;
 use crate::json::{self, Value};
 
-/// The model that a weight file holds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    /// tiny-voca: the source-filter head, 256 samples a frame.
-    TinyVoca,
-    /// The student: a ConvNeXt head and an inverse STFT, 300 samples a frame.
-    Student,
-}
-
-impl Kind {
-    /// The name in the weight file: "tiny-voca" or "student".
-    pub fn name(self) -> &'static str {
-        match self {
-            Kind::TinyVoca => "tiny-voca",
-            Kind::Student => "student",
-        }
-    }
-}
+/// The kind in the header of a weight file: the aula-voice student (a ConvNeXt head and an
+/// inverse STFT, 300 samples a frame).
+pub const KIND: &str = "student";
 
 /// The channels of the body.
 pub const CHANNELS: usize = 192;
@@ -46,7 +31,6 @@ const MAX_VOICES: usize = 1 << 12;
 
 /// The tensors of a weight file, as float32.
 pub struct Weights {
-    pub kind: Kind,
     pub vocab: usize,
     pub voices: usize,
     pub head_blocks: usize,
@@ -54,12 +38,7 @@ pub struct Weights {
 }
 
 /// The names and shapes of the tensors of a model, in the order of the weight file.
-pub fn tensor_list(
-    kind: Kind,
-    vocab: usize,
-    voices: usize,
-    head_blocks: usize,
-) -> Vec<(String, Vec<usize>)> {
+pub fn tensor_list(vocab: usize, voices: usize, head_blocks: usize) -> Vec<(String, Vec<usize>)> {
     let c = CHANNELS;
     let mut list: Vec<(String, Vec<usize>)> = Vec::new();
     let mut add = |name: String, shape: &[usize]| list.push((name, shape.to_vec()));
@@ -85,12 +64,7 @@ pub fn tensor_list(
         add(format!("{prefix}.norm.bias"), &[c]);
     };
     let s = |x: &str| x.to_string();
-    let tiny = kind == Kind::TinyVoca;
-    let outputs = if tiny { 2 } else { 1 };
     add(s("model.tokens.weight"), &[vocab, c]);
-    if tiny {
-        add(s("model.stress.weight"), &[3, c]);
-    }
     add(s("model.voices.weight"), &[voices, c]);
     stack(&mut add, "model.encoder", 4);
     let p = PREDICTOR;
@@ -103,8 +77,8 @@ pub fn tensor_list(
         ("conv2.bias", vec![p]),
         ("norm2.weight", vec![p]),
         ("norm2.bias", vec![p]),
-        ("out.weight", vec![p, outputs]),
-        ("out.bias", vec![outputs]),
+        ("out.weight", vec![p, 1]),
+        ("out.bias", vec![1]),
     ] {
         add(format!("model.duration.{name}"), &shape);
     }
@@ -117,45 +91,27 @@ pub fn tensor_list(
     add(s("model.prosody_projection.weight"), &[3, c]);
     add(s("model.prosody_projection.bias"), &[c]);
     stack(&mut add, "model.acoustic_stack", 5);
-    if tiny {
-        add(s("model.vocoder.harmonic.weight"), &[c, 98]);
-        add(s("model.vocoder.harmonic.bias"), &[98]);
-        add(s("model.vocoder.noise.weight"), &[c, 36]);
-        add(s("model.vocoder.noise.bias"), &[36]);
-        add(s("phone_tokens"), &[vocab]);
-        add(s("vowel_tokens"), &[vocab]);
-        // The graph's DFT tables (the parity build uses them).
-        for (part, taps, size) in [("harmonic", 96, 512), ("noise", 32, 256)] {
-            add(format!("vocoder.{part}.cepstrum_real"), &[taps, size / 2 + 1]);
-            add(format!("vocoder.{part}.cepstrum_imag"), &[taps, size / 2 + 1]);
-        }
-        for (part, size) in [("harmonic", 512), ("noise", 256)] {
-            add(format!("vocoder.{part}.frame_real"), &[size / 2 + 1, size]);
-            add(format!("vocoder.{part}.frame_imag"), &[size / 2 + 1, size]);
-        }
-    } else {
-        add(s("model.head.embed.weight"), &[7, c + 3, HEAD]);
-        add(s("model.head.embed.bias"), &[HEAD]);
-        add(s("model.head.norm_in.weight"), &[HEAD]);
-        add(s("model.head.norm_in.bias"), &[HEAD]);
-        for b in 0..head_blocks {
-            let p = format!("model.head.blocks.{b}");
-            add(format!("{p}.depthwise.weight"), &[7, HEAD]);
-            add(format!("{p}.depthwise.bias"), &[HEAD]);
-            add(format!("{p}.norm.weight"), &[HEAD]);
-            add(format!("{p}.norm.bias"), &[HEAD]);
-            add(format!("{p}.expand.weight"), &[HEAD, HEAD_INNER]);
-            add(format!("{p}.expand.bias"), &[HEAD_INNER]);
-            add(format!("{p}.project.weight"), &[HEAD_INNER, HEAD]);
-            add(format!("{p}.project.bias"), &[HEAD]);
-            add(format!("{p}.gamma"), &[HEAD]);
-        }
-        add(s("model.head.norm_out.weight"), &[HEAD]);
-        add(s("model.head.norm_out.bias"), &[HEAD]);
-        add(s("model.head.out.weight"), &[HEAD, BINS2]);
-        add(s("model.head.out.bias"), &[BINS2]);
-        add(s("vowel_tokens"), &[vocab]);
+    add(s("model.head.embed.weight"), &[7, c + 3, HEAD]);
+    add(s("model.head.embed.bias"), &[HEAD]);
+    add(s("model.head.norm_in.weight"), &[HEAD]);
+    add(s("model.head.norm_in.bias"), &[HEAD]);
+    for b in 0..head_blocks {
+        let p = format!("model.head.blocks.{b}");
+        add(format!("{p}.depthwise.weight"), &[7, HEAD]);
+        add(format!("{p}.depthwise.bias"), &[HEAD]);
+        add(format!("{p}.norm.weight"), &[HEAD]);
+        add(format!("{p}.norm.bias"), &[HEAD]);
+        add(format!("{p}.expand.weight"), &[HEAD, HEAD_INNER]);
+        add(format!("{p}.expand.bias"), &[HEAD_INNER]);
+        add(format!("{p}.project.weight"), &[HEAD_INNER, HEAD]);
+        add(format!("{p}.project.bias"), &[HEAD]);
+        add(format!("{p}.gamma"), &[HEAD]);
     }
+    add(s("model.head.norm_out.weight"), &[HEAD]);
+    add(s("model.head.norm_out.bias"), &[HEAD]);
+    add(s("model.head.out.weight"), &[HEAD, BINS2]);
+    add(s("model.head.out.bias"), &[BINS2]);
+    add(s("vowel_tokens"), &[vocab]);
     list
 }
 
@@ -200,15 +156,10 @@ impl Weights {
         })?;
         let header =
             json::parse(text).map_err(|e| bad(format!("the header is not valid JSON: {e}")))?;
-        let kind = match header.get("kind").and_then(Value::as_str) {
-            Some("tiny-voca") => Kind::TinyVoca,
-            Some("student") => Kind::Student,
-            other => {
-                return Err(bad(format!(
-                    "the header's kind is {other:?}, not \"tiny-voca\" or \"student\""
-                )));
-            }
-        };
+        match header.get("kind").and_then(Value::as_str) {
+            Some(KIND) => {}
+            other => return Err(bad(format!("the header's kind is {other:?}, not \"{KIND}\""))),
+        }
         let bytes_per = match header.get("dtype").and_then(Value::as_str) {
             Some("f32") => 4,
             Some("f16") => 2,
@@ -235,22 +186,14 @@ impl Weights {
                 "the config's channels is {channels}; the engine needs {CHANNELS}"
             )));
         }
-        let head_blocks = match kind {
-            Kind::TinyVoca => 0,
-            Kind::Student => count("head_blocks", MAX_HEAD_BLOCKS)?,
-        };
+        let head_blocks = count("head_blocks", MAX_HEAD_BLOCKS)?;
         let listed = header
             .get("tensors")
             .and_then(Value::as_array)
             .ok_or_else(|| bad("the header has no tensor list"))?;
-        let expected = tensor_list(kind, vocab, voices, head_blocks);
+        let expected = tensor_list(vocab, voices, head_blocks);
         if listed.len() != expected.len() {
-            return Err(bad(format!(
-                "{} tensors; {} has {}",
-                listed.len(),
-                kind.name(),
-                expected.len()
-            )));
+            return Err(bad(format!("{} tensors; the model has {}", listed.len(), expected.len())));
         }
         for (item, (name, shape)) in listed.iter().zip(&expected) {
             let pair = item.as_array().unwrap_or(&[]);
@@ -298,7 +241,7 @@ impl Weights {
                 file.len()
             )));
         }
-        Ok(Weights { kind, vocab, voices, head_blocks, tensors })
+        Ok(Weights { vocab, voices, head_blocks, tensors })
     }
 }
 

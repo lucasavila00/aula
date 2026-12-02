@@ -92,9 +92,6 @@ importers:
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
-      dizione:
-        specifier: workspace:*
-        version: link:../dizione
       esbuild-wasm:
         specifier: ^0.28.2
         version: 0.28.2
@@ -178,9 +175,6 @@ importers:
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36
-      dizione:
-        specifier: workspace:*
-        version: link:../dizione
 
   packages/aula-project:
     dependencies:
@@ -231,9 +225,6 @@ importers:
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36
-      dizione:
-        specifier: workspace:*
-        version: link:../dizione
       esbuild-wasm:
         specifier: ^0.28.2
         version: 0.28.2
@@ -244,8 +235,6 @@ importers:
       '@types/wicg-file-system-access':
         specifier: ^2023.10.7
         version: 2023.10.7
-
-  packages/dizione: {}
 
   packages/example-kit:
     dependencies:
@@ -258,6 +247,12 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
+      '@beff/aula-narration':
+        specifier: workspace:*
+        version: link:../aula-narration
+      '@beff/diy':
+        specifier: ^0.0.36
+        version: 0.0.36
     devDependencies:
       onnxruntime-web:
         specifier: ^1.31.1

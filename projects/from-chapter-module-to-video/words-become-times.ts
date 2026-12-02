@@ -7,11 +7,11 @@ import { kit } from "example-kit";
 const { AUDIO, CODE, GREY, HOST, INK, TEXT, arrow, box, code, label, tick, timeLine } = kit.aula;
 
 const SCRIPT = "packages/aula-narration/src/script.ts";
-const TINY_VOCA = "packages/aula-narration/src/tiny-voca.ts";
-const FRONT_END = "packages/dizione/index.ts";
+const AULA_VOICE = "packages/aula-narration/src/aula-voice.ts";
+const FRONT_END = "packages/aula-narration/src/phonemize.ts";
 const ALIGN = "packages/aula-narration/src/align.ts";
-const CLI_TINY_VOCA = "packages/aula-cli-src/src/tiny-voca.ts";
-const WORKER = "packages/aula-app/src/narrator/tiny-voca-worker.ts";
+const CLI_AULA_VOICE = "packages/aula-cli-src/src/aula-voice.ts";
+const WORKER = "packages/aula-app/src/narrator/aula-voice-worker.ts";
 const TEXT_TS = "packages/aula/src/text.ts";
 const DEVELOPMENT = "docs/agents/development.md";
 
@@ -162,10 +162,10 @@ function folder(name: string, center: m.Point): { group: m.Mobject; frame: m.Mob
 /** The model call and the speak call of the CLI's narrator (packages/aula-narration/src/node.ts
  * and narrator.ts), shortened. */
 const SPEAK_CALL = [
-  "const infer = await wasmInfer(",
-  "  model, 1,",
+  "const model = await aulaVoiceModel(",
+  "  weights,",
   ");",
-  "return (text, speed) => speakTinyVoca({ infer, phonemize }, text, speed);",
+  "return (text, speed) => speakAulaVoice({ model, phonemize }, text, speed);",
 ].join("\n");
 
 // A hash as a short row of bars (no invented digits on screen): two texts, two patterns.
@@ -245,7 +245,7 @@ export default defineChapter({
       }),
 
       paragraph`the CLI passes only the model call into a narration pipeline that the web app shares.`({
-        sources: [CLI_TINY_VOCA, TINY_VOCA, WORKER, DEVELOPMENT],
+        sources: [CLI_AULA_VOICE, AULA_VOICE, WORKER, DEVELOPMENT],
       }),
       say`The package aula narration speaks each cue.`,
       show`a code panel slides in above the time line: the speak call of the CLI, with its model call``25%`((s) => {
@@ -270,7 +270,7 @@ export default defineChapter({
       ),
 
       paragraph`each cue becomes phonemes, cut into batches that fit the model.`({
-        sources: [SCRIPT, FRONT_END, TINY_VOCA],
+        sources: [SCRIPT, FRONT_END, AULA_VOICE],
       }),
       say`Each cue is spoken alone. The narrator's text front end turns its words into phonemes.`,
       show`the code panel leaves; one paragraph cue lifts off the time line into a small grey front end box, and comes out as a strip of small phoneme squares``50%`(
@@ -304,7 +304,7 @@ export default defineChapter({
 
       paragraph`one model call per batch gives the audio and the length of each phoneme, the same in the CLI and in the browser.`(
         {
-          sources: [TINY_VOCA, CLI_TINY_VOCA],
+          sources: [AULA_VOICE, CLI_AULA_VOICE],
         },
       ),
       say`Each batch is one call to the model. It gives back the audio, and how long it speaks each phoneme.`,

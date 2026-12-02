@@ -1,33 +1,18 @@
-//! The models: the body that tiny-voca and the student share, tiny-voca's source-filter head and the
-//! student's head.
+//! The model: the aula-voice student. Its body (the text encoder, the duration predictor and the
+//! frame transformers) and its head (ConvNeXt blocks and an inverse STFT).
 
 use crate::fft::Plan;
 use crate::kernels::{
-    BLOCK_TENSORS, PACKED_K, StackWork, blocks, conv, conv_gemm, depthwise, gemm, im2col_weight,
-    layer_norm, linear, pack, predictor, stack, strides, take,
+    BLOCK_TENSORS, StackWork, blocks, conv, depthwise, gemm, im2col_weight, layer_norm, linear,
+    pack, predictor, stack, take,
 };
 use crate::mlas::{exp, gelu};
 use crate::musl;
 use crate::tables::STUDENT_WINDOW;
-use crate::weights::{CHANNELS, Kind, Weights, tensor_list};
+use crate::weights::{CHANNELS, Weights, tensor_list};
 
-// tiny-voca's head.
-pub const TINY_HOP: usize = 256;
-const RATE: f32 = 24000.0;
-const SYNTH_FFT: usize = 512;
-const SYNTH_HOP: usize = 128;
-const NOISE_FFT: usize = 256;
-const NOISE_HOP: usize = 64;
-const CAUSAL: usize = 80;
-const ANTI: usize = 16;
-const NOISE_CEP: usize = 32;
-const HARMONIC_OUT: usize = CAUSAL + ANTI + TINY_HOP / SYNTH_HOP;
-const NOISE_OUT: usize = NOISE_CEP + TINY_HOP / NOISE_HOP;
-const LIMIT: f32 = 11280.0;
-const PHASE_STEPS: i64 = 1 << 24;
-
-// The student's head.
-pub const STUDENT_HOP: usize = 300;
+// The head.
+pub const HOP: usize = 300;
 const FFT: usize = 1200;
 const BINS: usize = FFT / 2 + 1;
 const HEAD: usize = 256;
@@ -39,24 +24,6 @@ const DFT_BLOCK: usize = 128;
 
 /// The largest duration logit that counts: log(401) in float32.
 const TOP_LOGIT: f32 = 5.993_961_3_f64 as f32;
-
-fn hann64(size: usize) -> Vec<f32> {
-    (0..size)
-        .map(|i| {
-            (0.5 - 0.5 * libm::cos(2.0 * core::f64::consts::PI * i as f64 / size as f64)) as f32
-        })
-        .collect()
-}
-
-fn lifter(out: &mut Vec<f32>, size: usize, first: usize) {
-    let start = out.len();
-    for i in 0..size {
-        out.push(1.0 / (1.0 + (first + i) as f32 / 4.0));
-    }
-    if first == 0 {
-        out[start] = 2.0;
-    }
-}
 
 const fn stack_tensors(layers: usize) -> usize {
     layers * BLOCK_TENSORS + 2
@@ -74,16 +41,15 @@ struct Layout {
     after: usize,
 }
 
-fn layout(stress: bool) -> Layout {
-    let s = stress as usize;
-    let encoder = 2 + s;
+fn layout() -> Layout {
+    let encoder = 2;
     let duration = encoder + stack_tensors(4);
     let frame_voices = duration + 10;
     let prosody = frame_voices + 3;
     let prosody_head = prosody + stack_tensors(2);
     let acoustic = prosody_head + 4;
     Layout {
-        voices: 1 + s,
+        voices: 1,
         encoder,
         duration,
         frame_voices,
@@ -107,18 +73,8 @@ pub struct Scratch {
     prosody: Vec<f32>,
     voiced: Vec<f32>,
     condition: Vec<f32>,
-    pitch: Vec<f32>,
     acoustic: Vec<f32>,
-    f0: Vec<f32>,
-    noise: Vec<f32>,
-    harmonic: Vec<f32>,
-    noise_params: Vec<f32>,
-    source: Vec<f32>,
-    within: Vec<f32>,
-    frequency: Vec<f32>,
     fft_work: Vec<f32>,
-    cepstrum: Vec<f32>,
-    response: Vec<f32>,
     segment: Vec<f32>,
     spectrum: Vec<f32>,
     wave: Vec<f32>,
@@ -147,18 +103,8 @@ impl Scratch {
             &self.prosody,
             &self.voiced,
             &self.condition,
-            &self.pitch,
             &self.acoustic,
-            &self.f0,
-            &self.noise,
-            &self.harmonic,
-            &self.noise_params,
-            &self.source,
-            &self.within,
-            &self.frequency,
             &self.fft_work,
-            &self.cepstrum,
-            &self.response,
             &self.segment,
             &self.spectrum,
             &self.wave,
@@ -180,7 +126,6 @@ impl Scratch {
 
 /// A model and its tensors.
 pub struct Model {
-    pub kind: Kind,
     pub vocab: usize,
     pub voices: usize,
     head_blocks: usize,
@@ -189,84 +134,12 @@ pub struct Model {
     conv1: Vec<f32>,
     conv2: Vec<f32>,
     embed: Vec<f32>,
-    synth_plan: Plan,
-    noise_plan: Plan,
-    student_plan: Plan,
-    synth_window: Vec<f32>,
-    noise_window: Vec<f32>,
-    harmonic_lifter: Vec<f32>,
-    noise_lifter: Vec<f32>,
-    /// The student's DFT as a matrix [1202, 1200] (only in the parity build).
+    plan: Plan,
+    /// The inverse DFT as a matrix [1202, 1200] (only in the parity build).
     basis: Option<Vec<f32>>,
-    /// tiny-voca's DFTs as the graph's matrix products, harmonic then noise (only in the parity
-    /// build).
-    graph_dft: Option<[GraphDft; 2]>,
 }
 
-/// One of tiny-voca's two filters as the graph computes it, from the tables of the weight file.
-struct GraphDft {
-    /// The MatMuls of the cepstrum [taps] to the log magnitude and the phase [2 * bins], packed.
-    cepstrum: Vec<f32>,
-    /// The Convs of the source: the real and the imaginary DFT of a windowed frame, each packed
-    /// [size, bins].
-    real: Vec<f32>,
-    imag: Vec<f32>,
-    /// The ConvTranspose: the real and imaginary parts [2 * bins] to a windowed frame [size], packed.
-    inverse: Vec<f32>,
-    /// The window squared (the ConvTranspose of ones).
-    squares: Vec<f32>,
-}
-
-impl GraphDft {
-    /// `tables`: the cepstrum tables [taps, bins] (real, imaginary), then the frame tables
-    /// [bins, size] (real, imaginary).
-    fn new(tables: [&[f32]; 4], taps: usize, size: usize) -> GraphDft {
-        let bins = size / 2 + 1;
-        let mut cepstrum = vec![0.0f32; taps * 2 * bins];
-        for i in 0..taps {
-            cepstrum[i * 2 * bins..i * 2 * bins + bins]
-                .copy_from_slice(&tables[0][i * bins..(i + 1) * bins]);
-            cepstrum[i * 2 * bins + bins..(i + 1) * 2 * bins]
-                .copy_from_slice(&tables[1][i * bins..(i + 1) * bins]);
-        }
-        let transposed = |table: &[f32]| -> Vec<f32> {
-            let mut out = vec![0.0f32; size * bins];
-            for k in 0..bins {
-                for n in 0..size {
-                    out[n * bins + k] = table[k * size + n];
-                }
-            }
-            pack(&out, size, bins)
-        };
-        // The inverse DFT: the frame tables times 1 / size (2 / size for the bins inside), exact
-        // (a power of two); the converter checks that the graph's table is this.
-        let mut inverse = vec![0.0f32; 2 * bins * size];
-        for k in 0..bins {
-            let scale = if k == 0 || k == bins - 1 { 1.0 } else { 2.0 } / size as f32;
-            for n in 0..size {
-                inverse[k * size + n] = tables[2][k * size + n] * scale;
-                inverse[(bins + k) * size + n] = tables[3][k * size + n] * scale;
-            }
-        }
-        GraphDft {
-            cepstrum: pack(&cepstrum, taps, 2 * bins),
-            real: transposed(tables[2]),
-            imag: transposed(tables[3]),
-            inverse: pack(&inverse, 2 * bins, size),
-            squares: tables[2][..size].iter().map(|w| w * w).collect(),
-        }
-    }
-
-    fn len(&self) -> usize {
-        self.cepstrum.len()
-            + self.real.len()
-            + self.imag.len()
-            + self.inverse.len()
-            + self.squares.len()
-    }
-}
-
-/// The student's inverse DFT as the graph builds it: rows k < 601 are W[k] cos(angle), rows 601 + k
+/// The inverse DFT as the graph builds it: rows k < 601 are W[k] cos(angle), rows 601 + k
 /// are -W[k] sin(angle), angle = ((k n) mod 1200) * float32(2 pi / 1200); W = 1/1200 for bins 0 and
 /// 600, 2/1200 for the others.
 fn student_basis() -> Vec<f32> {
@@ -286,8 +159,7 @@ fn student_basis() -> Vec<f32> {
 impl Model {
     /// A model from checked weights. `parity`: the DFT as a matrix product, as the graph does it.
     pub fn new(w: Weights, parity: bool) -> Model {
-        let stressed = w.kind == Kind::TinyVoca;
-        let l = layout(stressed);
+        let l = layout();
         let mut t = w.tensors;
         // The weights of the linear layers, packed for `gemm`.
         let linear = [
@@ -299,12 +171,10 @@ impl Model {
             "frame_position.weight",
             "prosody_head.weight",
             "prosody_projection.weight",
-            "harmonic.weight",
-            "noise.weight",
             "head.out.weight",
         ];
         for (tensor, (name, shape)) in
-            t.iter_mut().zip(tensor_list(w.kind, w.vocab, w.voices, w.head_blocks))
+            t.iter_mut().zip(tensor_list(w.vocab, w.voices, w.head_blocks))
         {
             if linear.iter().any(|suffix| name.ends_with(suffix)) {
                 *tensor = pack(tensor, shape[0], shape[1]);
@@ -312,18 +182,8 @@ impl Model {
         }
         let conv1 = im2col_weight(&t[l.duration], 3, CHANNELS, 128);
         let conv2 = im2col_weight(&t[l.duration + 4], 3, 128, 128);
-        let embed = if stressed {
-            Vec::new()
-        } else {
-            im2col_weight(&t[l.after], HEAD_KERNEL, CHANNELS + 3, HEAD)
-        };
-        let mut harmonic_lifter = Vec::new();
-        lifter(&mut harmonic_lifter, CAUSAL, 0);
-        lifter(&mut harmonic_lifter, ANTI, 1);
-        let mut noise_lifter = Vec::new();
-        lifter(&mut noise_lifter, NOISE_CEP, 0);
+        let embed = im2col_weight(&t[l.after], HEAD_KERNEL, CHANNELS + 3, HEAD);
         let mut model = Model {
-            kind: w.kind,
             vocab: w.vocab,
             voices: w.voices,
             head_blocks: w.head_blocks,
@@ -332,15 +192,8 @@ impl Model {
             conv1,
             conv2,
             embed,
-            synth_plan: Plan::new(SYNTH_FFT),
-            noise_plan: Plan::new(NOISE_FFT),
-            student_plan: Plan::new(FFT),
-            synth_window: hann64(SYNTH_FFT),
-            noise_window: hann64(NOISE_FFT),
-            harmonic_lifter,
-            noise_lifter,
+            plan: Plan::new(FFT),
             basis: None,
-            graph_dft: None,
         };
         model.set_parity(parity);
         model
@@ -348,30 +201,12 @@ impl Model {
 
     /// Chooses the DFT: a matrix product (parity) or the FFT.
     pub fn set_parity(&mut self, parity: bool) {
-        self.basis =
-            if parity && self.kind == Kind::Student { Some(student_basis()) } else { None };
-        self.graph_dft = (parity && self.kind == Kind::TinyVoca).then(|| {
-            let t = &self.t[self.l.after + 6..self.l.after + 14];
-            [
-                GraphDft::new([&t[0], &t[1], &t[4], &t[5]], CAUSAL + ANTI, SYNTH_FFT),
-                GraphDft::new([&t[2], &t[3], &t[6], &t[7]], NOISE_CEP, NOISE_FFT),
-            ]
-        });
+        self.basis = parity.then(student_basis);
     }
 
     /// Whether the DFT is a matrix product.
     pub fn parity(&self) -> bool {
-        self.basis.is_some() || self.graph_dft.is_some()
-    }
-
-    /// Samples a frame.
-    pub fn hop(&self) -> usize {
-        if self.kind == Kind::TinyVoca { TINY_HOP } else { STUDENT_HOP }
-    }
-
-    /// The duration logits a token: 2 for tiny-voca (frames, presence), 1 for the student.
-    pub fn outputs(&self) -> usize {
-        if self.kind == Kind::TinyVoca { 2 } else { 1 }
+        self.basis.is_some()
     }
 
     /// The weight file's tensors and the work space, in bytes.
@@ -380,14 +215,12 @@ impl Model {
             + self.conv1.len()
             + self.conv2.len()
             + self.embed.len()
-            + self.basis.as_ref().map_or(0, |b| b.len())
-            + self.graph_dft.as_ref().map_or(0, |g| g[0].len() + g[1].len()))
+            + self.basis.as_ref().map_or(0, |b| b.len()))
     }
 
     /// The encoder output (to `s.hidden` [count, CHANNELS]) and the duration logits (to `s.logits`
-    /// [count, outputs]). The ids, stress and voice are checked.
-    pub fn encode(&self, ids: &[u32], stress: &[u8], voice: usize, s: &mut Scratch) {
-        let stressed = self.kind == Kind::TinyVoca;
+    /// [count]). The ids and the voice are checked.
+    pub fn encode(&self, ids: &[u32], voice: usize, s: &mut Scratch) {
         let l = &self.l;
         let t = &self.t;
         let count = ids.len();
@@ -395,67 +228,39 @@ impl Model {
         let voices = &t[l.voices][voice * CHANNELS..(voice + 1) * CHANNELS];
         for (i, row) in x.chunks_exact_mut(CHANNELS).enumerate() {
             let e = &t[0][ids[i] as usize * CHANNELS..(ids[i] as usize + 1) * CHANNELS];
-            if stressed {
-                let st = &t[1][stress[i] as usize * CHANNELS..(stress[i] as usize + 1) * CHANNELS];
-                for c in 0..CHANNELS {
-                    row[c] = (e[c] + st[c]) + voices[c];
-                }
-            } else {
-                for c in 0..CHANNELS {
-                    row[c] = e[c] + voices[c];
-                }
+            for c in 0..CHANNELS {
+                row[c] = e[c] + voices[c];
             }
         }
         let hidden = take(&mut s.hidden, count * CHANNELS);
         stack(&t[l.encoder..l.encoder + stack_tensors(4)], 4, x, count, hidden, &mut s.stack);
-        let outputs = self.outputs();
-        let logits = take(&mut s.logits, count * outputs);
+        let logits = take(&mut s.logits, count);
         predictor(
             &t[l.duration..l.duration + 10],
             &self.conv1,
             &self.conv2,
             hidden,
             count,
-            outputs,
+            1,
             logits,
             &mut s.stack,
         );
     }
 
     /// The frames of each token from the logits of `encode`: round((exp(clip(x, 0, log 401)) - 1) /
-    /// speed), ties to even, at least 1. tiny-voca: 0 for a token that is not a phone, unless its
-    /// presence logit is positive.
-    pub fn durations(&self, ids: &[u32], logits: &[f32], speed: f32) -> Vec<u32> {
-        let outputs = self.outputs();
-        let phones = (self.kind == Kind::TinyVoca).then(|| &self.t[self.l.after + 4]);
-        ids.iter()
-            .enumerate()
-            .map(|(i, &id)| {
-                let x = logits[i * outputs].clamp(0.0, TOP_LOGIT);
-                let value = ((exp(x) - 1.0) / speed).round_ties_even();
-                let d = if value >= 1.0 { value as u32 } else { 1 };
-                match phones {
-                    Some(p) if !(p[id as usize] > 0.5 || logits[i * outputs + 1] > 0.0) => 0,
-                    _ => d,
-                }
+    /// speed), ties to even, at least 1.
+    pub fn durations(&self, logits: &[f32], speed: f32) -> Vec<u32> {
+        logits
+            .iter()
+            .map(|&x| {
+                let value = ((exp(x.clamp(0.0, TOP_LOGIT)) - 1.0) / speed).round_ties_even();
+                if value >= 1.0 { value as u32 } else { 1 }
             })
             .collect()
     }
 
     /// The audio of a call after `encode`, for the given durations (their sum is `total`, at least 1).
-    /// tiny-voca: `noise` [total * 256] is the source noise; if None, it comes from `seed`.
-    pub fn audio(
-        &self,
-        ids: &[u32],
-        durations: &[u32],
-        voice: usize,
-        pitch_shift: f32,
-        pitch_range: f32,
-        noise: Option<&[f32]>,
-        seed: u32,
-        s: &mut Scratch,
-    ) -> Vec<f32> {
-        let stressed = self.kind == Kind::TinyVoca;
+    pub fn audio(&self, ids: &[u32], durations: &[u32], voice: usize, s: &mut Scratch) -> Vec<f32> {
         let l = &self.l;
         let t = &self.t;
         let total: usize = durations.iter().map(|&d| d as usize).sum();
@@ -519,32 +324,18 @@ impl Model {
             prosody,
             false,
         );
-        let vowels = if stressed {
-            &t[l.after + 5]
-        } else {
-            &t[l.after + 4 + self.head_blocks * HEAD_BLOCK + 4]
-        };
+        let vowels = &t[l.after + 4 + self.head_blocks * HEAD_BLOCK + 4];
         let voiced = take(&mut s.voiced, total);
-        let mut mean = 0.0f32;
-        let mut voiced_count = 0.0f32;
         for i in 0..total {
             let mut v = prosody[3 * i + 1];
             if vowels[ids[owner[i] as usize] as usize] > 0.5 && v < 2.0 {
                 v = 2.0;
             }
-            let on = if v > 0.0 { 1.0 } else { 0.0 };
-            voiced[i] = on;
-            mean += prosody[3 * i] * on;
-            voiced_count += on;
+            voiced[i] = if v > 0.0 { 1.0 } else { 0.0 };
         }
-        mean /= voiced_count.max(1.0);
         let condition = take(&mut s.condition, total * 3);
-        let pitch = take(&mut s.pitch, total);
         for i in 0..total {
-            let p0 = prosody[3 * i];
-            let p = if stressed { mean + (p0 - mean) * pitch_range } else { p0 };
-            pitch[i] = p;
-            condition[3 * i] = p.clamp(-2.0, 1.5);
+            condition[3 * i] = prosody[3 * i].clamp(-2.0, 1.5);
             condition[3 * i + 1] = voiced[i];
             condition[3 * i + 2] = prosody[3 * i + 2].clamp(-4.5, 3.0);
         }
@@ -568,235 +359,8 @@ impl Model {
             acoustic,
             &mut s.stack,
         );
-        if !stressed {
-            return self.head(total, s);
-        }
-        let f0 = take(&mut s.f0, total);
-        for i in 0..total {
-            f0[i] = (200.0 * exp(pitch[i] + pitch_shift)).clamp(50.0, 600.0);
-        }
-        let source = take(&mut s.noise, total * TINY_HOP);
-        match noise {
-            Some(n) => source.copy_from_slice(&n[..total * TINY_HOP]),
-            None => gaussian(source, seed),
-        }
-        self.vocode(total, s)
+        self.head(total, s)
     }
-
-    // --- tiny-voca's head ---------------------------------------------------------------------------
-
-    fn vocode(&self, frames: usize, s: &mut Scratch) -> Vec<f32> {
-        let first = self.l.after;
-        let t = &self.t;
-        let samples = frames * TINY_HOP;
-        let acoustic = &s.acoustic[..frames * CHANNELS];
-        let h = take(&mut s.harmonic, frames * HARMONIC_OUT);
-        linear(acoustic, frames, CHANNELS, &t[first], &t[first + 1], HARMONIC_OUT, h, false);
-        let nz = take(&mut s.noise_params, frames * NOISE_OUT);
-        linear(acoustic, frames, CHANNELS, &t[first + 2], &t[first + 3], NOISE_OUT, nz, false);
-        let mut source = core::mem::take(&mut s.source);
-        pulses(&s.f0[..frames], take(&mut source, samples), &mut s.within, &mut s.frequency);
-        let mut audio = vec![0.0f32; samples];
-        let harmonic = core::mem::take(&mut s.harmonic);
-        let noise_params = core::mem::take(&mut s.noise_params);
-        let noise = core::mem::take(&mut s.noise);
-        if self.graph_dft.is_some() {
-            // The graph adds the two filtered parts: harmonic + noise.
-            let mut part = vec![0.0f32; samples];
-            self.shape_graph(true, &harmonic, frames, &source, &mut audio, s);
-            self.shape_graph(false, &noise_params, frames, &noise, &mut part, s);
-            for (a, b) in audio.iter_mut().zip(&part) {
-                *a += b;
-            }
-        } else {
-            self.shape(true, &harmonic, frames, &source, &mut audio, s);
-            self.shape(false, &noise_params, frames, &noise, &mut audio, s);
-        }
-        s.harmonic = harmonic;
-        s.noise_params = noise_params;
-        s.noise = noise;
-        s.source = source;
-        audio
-    }
-
-    /// The cepstrum [taps] of filter frame `m` (of `steps * frames + 3`), in the graph's order:
-    /// the causal taps, then the anticausal ones.
-    fn cepstrum(&self, harmonic: bool, params: &[f32], frames: usize, m: usize, out: &mut [f32]) {
-        if harmonic {
-            let sub = m.min(2 * frames - 1);
-            let here = &params[(sub >> 1) * HARMONIC_OUT..];
-            let following = &params[((sub + 1) >> 1).min(frames - 1) * HARMONIC_OUT..];
-            for (i, c) in out.iter_mut().enumerate() {
-                *c = 0.5f32 * (here[i] + following[i]) * self.harmonic_lifter[i];
-            }
-            out[0] += here[CAUSAL + ANTI + (sub & 1)];
-        } else {
-            let sub = m.min(4 * frames - 1);
-            let row = &params[(sub >> 2) * NOISE_OUT..];
-            for (i, c) in out.iter_mut().enumerate() {
-                *c = row[i] * self.noise_lifter[i];
-            }
-            out[0] += row[NOISE_CEP + (sub & 3)];
-        }
-    }
-
-    /// A filter as the graph computes it (the parity build): MatMuls from the cepstrum to the
-    /// response; Convs for the DFT of the source frames; the product; a ConvTranspose for the
-    /// inverse DFT and the overlap-add; then the division by the ConvTranspose of the window
-    /// squared. The result goes to `out` [frames * 256].
-    fn shape_graph(
-        &self,
-        harmonic: bool,
-        params: &[f32],
-        frames: usize,
-        source: &[f32],
-        out: &mut [f32],
-        s: &mut Scratch,
-    ) {
-        let Some(dft) = &self.graph_dft else { return };
-        let g = &dft[usize::from(!harmonic)];
-        let size = if harmonic { SYNTH_FFT } else { NOISE_FFT };
-        let hop = if harmonic { SYNTH_HOP } else { NOISE_HOP };
-        let taps = if harmonic { CAUSAL + ANTI } else { NOISE_CEP };
-        let samples = frames * TINY_HOP;
-        let count = (TINY_HOP / hop) * frames + 3;
-        let bins = size / 2 + 1;
-        let half = size / 2;
-        // The response [count, 2 * bins]: the log magnitude, then the phase; then the real and
-        // imaginary parts in place.
-        let rows = take(&mut s.cepstrum, count * taps);
-        for (m, row) in rows.chunks_exact_mut(taps).enumerate() {
-            self.cepstrum(harmonic, params, frames, m, row);
-        }
-        let response = take(&mut s.response, count * 2 * bins);
-        let sizes = blocks(taps, PACKED_K);
-        gemm(rows, count, taps, &g.cepstrum, 2 * bins, &sizes, None, false, response);
-        for row in response.chunks_exact_mut(2 * bins) {
-            let (magnitudes, phases) = row.split_at_mut(bins);
-            for k in 0..bins {
-                let magnitude = exp(magnitudes[k].clamp(-14.0, 6.0));
-                let phase = phases[k];
-                magnitudes[k] = magnitude * libm::cosf(phase);
-                phases[k] = magnitude * libm::sinf(phase);
-            }
-        }
-        // The frames of the source, padded by half a frame before and a frame after: im2col.
-        let cols = take(&mut s.columns, count * size);
-        for (m, col) in cols.chunks_exact_mut(size).enumerate() {
-            for (i, v) in col.iter_mut().enumerate() {
-                let at = (m * hop + i).wrapping_sub(half);
-                *v = if at < samples { source[at] } else { 0.0 };
-            }
-        }
-        let real = take(&mut s.segment, count * bins);
-        conv_gemm(cols, count, size, &g.real, bins, None, real);
-        let imag = take(&mut s.spectrum, count * bins);
-        conv_gemm(cols, count, size, &g.imag, bins, None, imag);
-        // The product, as [real (bins), imaginary (bins)] for each frame.
-        let product = take(&mut s.head_input, count * 2 * bins);
-        for m in 0..count {
-            let r = &response[m * 2 * bins..(m + 1) * 2 * bins];
-            let p = &mut product[m * 2 * bins..(m + 1) * 2 * bins];
-            for k in 0..bins {
-                let (a, b) = (real[m * bins + k], imag[m * bins + k]);
-                let (c, d) = (r[k], r[bins + k]);
-                p[k] = a * c - b * d;
-                p[bins + k] = a * d + b * c;
-            }
-        }
-        // The ConvTranspose: one MlasGemm (N = count, K = 2 * bins), then col2im, which adds the
-        // terms of each output sample from +0 in the order of the kernel position.
-        let k = 2 * bins;
-        let inverse = take(&mut s.head_x, count * size);
-        let sizes = blocks(k, strides(count, k).1);
-        gemm(product, count, k, &g.inverse, size, &sizes, None, false, inverse);
-        for (i, o) in out[..samples].iter_mut().enumerate() {
-            let p = i + half;
-            // The frames m with m * hop <= p < m * hop + size, from the last one (the smallest
-            // kernel position) back.
-            let first = if p >= size { (p - size) / hop + 1 } else { 0 };
-            let (mut sum, mut weight) = (0.0f32, 0.0f32);
-            for m in (first..=(p / hop).min(count - 1)).rev() {
-                sum += inverse[m * size + p - m * hop];
-                weight += g.squares[p - m * hop];
-            }
-            *o = sum / weight;
-        }
-    }
-
-    fn shape(
-        &self,
-        harmonic: bool,
-        params: &[f32],
-        frames: usize,
-        source: &[f32],
-        audio: &mut [f32],
-        s: &mut Scratch,
-    ) {
-        let size = if harmonic { SYNTH_FFT } else { NOISE_FFT };
-        let hop = if harmonic { SYNTH_HOP } else { NOISE_HOP };
-        let plan = if harmonic { &self.synth_plan } else { &self.noise_plan };
-        let window = if harmonic { &self.synth_window } else { &self.noise_window };
-        let steps = TINY_HOP / hop;
-        let samples = frames * TINY_HOP;
-        let count = steps * frames + 3;
-        let bins = size / 2 + 1;
-        let half = size / 2;
-        let fft_work = take(&mut s.fft_work, plan.work_size());
-        let cepstrum = take(&mut s.cepstrum, size);
-        let response = take(&mut s.response, 2 * bins);
-        let segment = take(&mut s.segment, size);
-        let spectrum = take(&mut s.spectrum, 2 * bins);
-        let length = (count - 1) * hop + size;
-        let wave = take(&mut s.wave, length);
-        wave.fill(0.0);
-        let envelope = take(&mut s.envelope, length);
-        envelope.fill(0.0);
-        let taps = if harmonic { CAUSAL + ANTI } else { NOISE_CEP };
-        let mut row = [0.0f32; CAUSAL + ANTI];
-        for m in 0..count {
-            cepstrum.fill(0.0);
-            self.cepstrum(harmonic, params, frames, m, &mut row[..taps]);
-            for (i, &c) in row[..taps].iter().enumerate() {
-                cepstrum[if i < CAUSAL { i } else { size - 1 - (i - CAUSAL) }] = c;
-            }
-            plan.rfft(cepstrum, response, fft_work);
-            for k in 0..bins {
-                let magnitude = exp(response[2 * k].clamp(-14.0, 6.0));
-                let angle = response[2 * k + 1];
-                response[2 * k] = magnitude * libm::cosf(angle);
-                response[2 * k + 1] = magnitude * libm::sinf(angle);
-            }
-            let from = (m * hop) as isize - half as isize;
-            for i in 0..size {
-                let at = from + i as isize;
-                segment[i] = if at >= 0 && (at as usize) < samples {
-                    source[at as usize] * window[i]
-                } else {
-                    0.0
-                };
-            }
-            plan.rfft(segment, spectrum, fft_work);
-            for k in 0..bins {
-                let (ar, ai) = (spectrum[2 * k], spectrum[2 * k + 1]);
-                let (br, bi) = (response[2 * k], response[2 * k + 1]);
-                spectrum[2 * k] = ar * br - ai * bi;
-                spectrum[2 * k + 1] = ar * bi + ai * br;
-            }
-            plan.irfft(spectrum, segment, fft_work);
-            let at = m * hop;
-            for i in 0..size {
-                let wi = window[i];
-                wave[at + i] += segment[i] * wi;
-                envelope[at + i] += wi * wi;
-            }
-        }
-        for (i, a) in audio[..samples].iter_mut().enumerate() {
-            *a += wave[i + half] / envelope[i + half];
-        }
-    }
-
-    // --- The student's head -------------------------------------------------------------------------
 
     fn head(&self, frames: usize, s: &mut Scratch) -> Vec<f32> {
         let first = self.l.after;
@@ -863,7 +427,7 @@ impl Model {
                 wave_frames,
             ),
             None => {
-                let plan = &self.student_plan;
+                let plan = &self.plan;
                 let fft_work = take(&mut s.fft_work, plan.work_size());
                 let spectrum = take(&mut s.spectrum, 2 * BINS);
                 for (row, frame) in
@@ -886,89 +450,23 @@ impl Model {
         // ((q0 + q1) + q2) + q3; the envelope the same from the squared window.
         let squares: [f32; FFT] = core::array::from_fn(|i| window[i] * window[i]);
         let chunks = frames + 3;
-        let wave = take(&mut s.wave, chunks * STUDENT_HOP);
-        let envelope = take(&mut s.envelope, chunks * STUDENT_HOP);
+        let wave = take(&mut s.wave, chunks * HOP);
+        let envelope = take(&mut s.envelope, chunks * HOP);
         for j in 0..chunks {
-            for i in 0..STUDENT_HOP {
+            for i in 0..HOP {
                 let part = |q: usize| -> (f32, f32) {
                     if j >= q && j - q < frames {
-                        (
-                            wave_frames[(j - q) * FFT + q * STUDENT_HOP + i],
-                            squares[q * STUDENT_HOP + i],
-                        )
+                        (wave_frames[(j - q) * FFT + q * HOP + i], squares[q * HOP + i])
                     } else {
                         (0.0, 0.0)
                     }
                 };
                 let (p0, p1, p2, p3) = (part(0), part(1), part(2), part(3));
-                wave[j * STUDENT_HOP + i] = ((p0.0 + p1.0) + p2.0) + p3.0;
-                envelope[j * STUDENT_HOP + i] = ((p0.1 + p1.1) + p2.1) + p3.1;
+                wave[j * HOP + i] = ((p0.0 + p1.0) + p2.0) + p3.0;
+                envelope[j * HOP + i] = ((p0.1 + p1.1) + p2.1) + p3.1;
             }
         }
-        let pad = (FFT - STUDENT_HOP) / 2;
-        (0..frames * STUDENT_HOP).map(|i| wave[i + pad] / envelope[i + pad].max(1e-8)).collect()
-    }
-}
-
-/// The pulse train [frames * 256] for f0 [frames] in Hz.
-fn pulses(f0: &[f32], out: &mut [f32], within: &mut Vec<f32>, frequency: &mut Vec<f32>) {
-    let frames = f0.len();
-    let within = take(within, TINY_HOP);
-    let frequency = take(frequency, TINY_HOP);
-    let mut steps: i64 = 0;
-    for i in 0..frames {
-        let low = musl::logf(f0[i].max(1.0));
-        let high = musl::logf(f0[(i + 1).min(frames - 1)].max(1.0));
-        let mut sum = 0.0f32;
-        for j in 0..TINY_HOP {
-            let ramp = j as f32 / TINY_HOP as f32;
-            let fr = exp(low * (1.0 - ramp) + high * ramp);
-            frequency[j] = fr;
-            sum += fr / RATE;
-            within[j] = sum;
-        }
-        let start = (steps % PHASE_STEPS) as f32 / PHASE_STEPS as f32;
-        let whole = within[TINY_HOP - 1];
-        steps += ((whole - whole.floor()) * PHASE_STEPS as f32).round_ties_even() as i64;
-        let o = &mut out[i * TINY_HOP..(i + 1) * TINY_HOP];
-        for j in 0..TINY_HOP {
-            let cycles = within[j] + start;
-            let theta = 6.283_185_5_f32 * (cycles - cycles.floor());
-            let fr = frequency[j];
-            // The graph: Reciprocal, then Mul, then Clip.
-            let harmonics = ((1.0 / fr) * LIMIT).max(1.0);
-            let k = harmonics.floor();
-            let denominator = 2.0 * libm::sinf(theta / 2.0);
-            let core = if denominator.abs() < 1e-6 {
-                k
-            } else {
-                libm::sinf((k + 0.5) * theta) / denominator - 0.5
-            };
-            let wave = core + (harmonics - k) * libm::cosf((k + 1.0) * theta);
-            o[j] = wave * ((1.0 / harmonics) * 2.0).sqrt();
-        }
-    }
-}
-
-/// Standard normal noise from a fixed seed (xorshift32 and Box-Muller in float64).
-fn gaussian(out: &mut [f32], seed: u32) {
-    let mut s: u32 = seed ^ 0x9e37_79b9;
-    if s == 0 {
-        s = 1;
-    }
-    let mut next = || {
-        s ^= s << 13;
-        s ^= s >> 17;
-        s ^= s << 5;
-        s >> 8
-    };
-    for pair in out.chunks_mut(2) {
-        let u1 = (next() as f64 + 1.0) / 16_777_217.0;
-        let u2 = next() as f64 / 16_777_216.0;
-        let radius = (-2.0 * musl::log(u1)).sqrt();
-        pair[0] = (radius * libm::cos(2.0 * core::f64::consts::PI * u2)) as f32;
-        if pair.len() > 1 {
-            pair[1] = (radius * libm::sin(2.0 * core::f64::consts::PI * u2)) as f32;
-        }
+        let pad = (FFT - HOP) / 2;
+        (0..frames * HOP).map(|i| wave[i + pad] / envelope[i + pad].max(1e-8)).collect()
     }
 }

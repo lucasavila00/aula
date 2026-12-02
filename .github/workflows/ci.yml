@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 # Two jobs in parallel: the checks and unit tests, and the web player in Chromium. Both set up the
-# checkout with .github/actions/setup. The narrator here is tiny-voca on aula's engine (aula-tts,
+# checkout with .github/actions/setup. The narrator here is aula-voice on aula's engine (aula-tts,
 # WebAssembly), the one narrator of the CLI.
 jobs:
   checks:
@@ -20,13 +20,13 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           rust: "true"
-      # Narration downloads tiny-voca on first use, into the models folder of aula's user cache:
-      # the narration tests, the narration from the install below, and the web app's build. By its
-      # pinned revision and the release of its weight file.
+      # Narration downloads aula-voice's weight file on first use, into the models folder of aula's
+      # user cache: the narration tests, the narration from the install below, and the web app's
+      # build. By its release and the start of its SHA-256.
       - uses: actions/cache@v4
         with:
-          path: ~/.cache/aula/models/tiny-voca
-          key: tiny-voca-5fe06641d0afecb3c04bc9faca2cf64d9b2b1600-avw-1
+          path: ~/.cache/aula/models/aula-voice
+          key: aula-voice-v0.1.1-b382770c5563
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-shear
@@ -69,13 +69,13 @@ jobs:
           echo "$HOME/.cache/ffmpeg" >> "$GITHUB_PATH"
           "$HOME/.cache/ffmpeg/ffmpeg" -hide_banner -version | head -1
           "$HOME/.cache/ffmpeg/ffprobe" -hide_banner -version | head -1
-      # cargo test, Vitest, then the narration tests (tiny-voca): the command agents run.
+      # cargo test, Vitest, then the narration tests (aula-voice): the command agents run.
       - run: pnpm test
       # Every chapter of every project and example runs, with every check and no frames.
       - run: for folder in projects/*/ examples/*/; do [ ! -f "$folder/index.ts" ] || pnpm aula check "$folder"; done
       # The three npm packages, and the CLI from its tarball in an empty folder: an example with
       # its kit runs `aula check` there, without the workspace, and `aula timeline`, which times
-      # it with the bundled narrator (tiny-voca on aula-tts).
+      # it with the bundled narrator (aula-voice on aula-tts).
       - name: Pack the npm packages and check an example from the install
         run: |
           pnpm --filter @beff/aula build
@@ -109,9 +109,14 @@ jobs:
             # No tests and no TypeScript sources (only declarations).
             ! tar -tzf "$RUNNER_TEMP/$package.tgz" | grep -P '\.test\.|(?<!\.d)\.ts$'
           done
+          # The engine component has eSpeak NG (GPL-3.0-or-later), so the packages that ship it
+          # have its license file and the license field "MIT AND GPL-3.0-or-later".
+          license() { tar -xOzf "$RUNNER_TEMP/$1.tgz" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).license'; }
           for package in aula aula-cli; do
             tar -tzf "$RUNNER_TEMP/$package.tgz" | grep -q '^package/dist/licenses/espeak-ng-COPYING.txt$'
+            [ "$(license "$package")" = "MIT AND GPL-3.0-or-later" ]
           done
+          [ "$(license aula-method)" = "MIT" ]
           clean=$(mktemp -d)
           cd "$clean"
           npm init --yes > /dev/null
@@ -124,12 +129,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      # The Node server narrates and times the cues with tiny-voca on aula-tts, and the web app's
-      # build puts tiny-voca's weight file in the site.
+      # The Node server narrates and times the cues with aula-voice on aula-tts, and the web app's
+      # build puts aula-voice's weight file in the site.
       - uses: actions/cache@v4
         with:
-          path: ~/.cache/aula/models/tiny-voca
-          key: tiny-voca-5fe06641d0afecb3c04bc9faca2cf64d9b2b1600-avw-1
+          path: ~/.cache/aula/models/aula-voice
+          key: aula-voice-v0.1.1-b382770c5563
       - name: Read the Playwright version
         id: playwright
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"

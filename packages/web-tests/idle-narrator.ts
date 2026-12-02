@@ -1,5 +1,5 @@
 // An init script (`page.addInitScript(idleNarrators)`) that puts a fake that does nothing in
-// place of the narrator worker: Vite's assets/tiny-voca-worker-<hash>.js. Other workers are real.
+// place of the narrator worker: Vite's assets/aula-voice-worker-<hash>.js. Other workers are real.
 //
 // The page makes its narrator when it opens (made.ts): a narrator in the browser starts its
 // worker then. Use it on a page that asks for no speech, so that no worker downloads a model.
@@ -16,7 +16,7 @@ export function idleNarrators(): void {
   Object.defineProperty(window, "Worker", {
     value: new Proxy(Worker, {
       construct: (real, args: [URL | string, WorkerOptions?]) =>
-        /\/assets\/tiny-voca-worker-[^/]*\.js$/.test(String(args[0]))
+        /\/assets\/aula-voice-worker-[^/]*\.js$/.test(String(args[0]))
           ? new IdleNarrator()
           : Reflect.construct(real, args),
     }),

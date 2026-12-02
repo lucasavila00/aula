@@ -1,73 +1,35 @@
 //! Tests of the whole engine with random weights (no model files, so they run in CI). The random
-//! weight files and the inputs are those of packages/engine-tests (src/fixtures.ts and
+//! weight files and the inputs are those of packages/tts-tests (src/fixtures.ts and
 //! test/adversarial.test.ts), so the golden hashes here are the hashes of the WebAssembly build
 //! there: the native build and the WebAssembly build give the same bytes.
 
-use crate::weights::tensor_list;
-use crate::{Engine, Kind, Options};
+use crate::weights::{KIND, tensor_list};
+use crate::{Engine, Options};
 
 const IDS: [u32; 9] = [1, 20, 31, 44, 52, 60, 3, 18, 2];
-const STRESS: [u8; 9] = [0, 1, 2, 0, 1, 2, 0, 1, 2];
-
-/// The hashes of src/engines.ts (the optimized build).
-const GOLDEN: [(Kind, &str, &str); 2] = [
-    (
-        Kind::TinyVoca,
-        "d48f88fde4d1b683144c84006a932c3ef82498c198168e3aa9d47d5fa98d1125",
-        "c13ca5ba1017cd7f12fc2c4730a7bb38cad88443d401a342bf1ff0346c6abd81",
-    ),
-    (
-        Kind::Student,
-        "36adfec4f5d3dc52f8356928c2d2aa60d5043f79a92c86199853dfd0ba8684ed",
-        "c75813e325606cad69e2fefebe4f8e37d72e0a4a53e971213b71c23f53fd89d7",
-    ),
-];
-
-/// `dftTable` of src/fixtures.ts: tiny-voca's DFT tables from a formula in float32 (the model's
-/// own tables come from its graph). Cepstrum tables [taps, bins]: cos and -sin of the angle of tap
-/// position n and bin k (the harmonic filter's last 16 taps are at the end of the frame). Frame
-/// tables [bins, size]: the same of bin k and sample n, times the Hann window.
-fn dft_table(name: &str, shape: &[usize]) -> Vec<f32> {
-    let size = if name.contains("harmonic") { 512 } else { 256 };
-    let step = (2.0 * core::f64::consts::PI / size as f64) as f32;
-    let angle = |n: usize, k: usize| ((n * k) % size) as f32 * step;
-    let real = name.ends_with("_real");
-    let wave = |a: f32| if real { libm::cosf(a) } else { -libm::sinf(a) };
-    let (rows, cols) = (shape[0], shape[1]);
-    let mut out = Vec::with_capacity(rows * cols);
-    for r in 0..rows {
-        for c in 0..cols {
-            out.push(if name.contains("cepstrum") {
-                let n = if r < 80 || size == 256 { r } else { size - 1 - (r - 80) };
-                wave(angle(n, c))
-            } else {
-                let hann = 0.5f32 - 0.5f32 * libm::cosf(c as f32 * step);
-                wave(angle(c, r)) * hann
-            });
-        }
-    }
-    out
-}
+/// The hashes of src/narrator.ts (the optimized build): durations, then audio.
+const GOLDEN: (&str, &str) = (
+    "36adfec4f5d3dc52f8356928c2d2aa60d5043f79a92c86199853dfd0ba8684ed",
+    "c75813e325606cad69e2fefebe4f8e37d72e0a4a53e971213b71c23f53fd89d7",
+);
 
 /// `randomWeights` of src/fixtures.ts: the same bytes for the tensors (the header may differ).
-fn random_weights(kind: Kind, edit: impl Fn(&mut String, &mut Vec<usize>)) -> Vec<u8> {
-    let (vocab, voices) = (if kind == Kind::TinyVoca { 76 } else { 178 }, 2);
-    let mut s: u32 = if kind == Kind::TinyVoca { 1 } else { 2 };
+fn random_weights(edit: impl Fn(&mut String, &mut Vec<usize>)) -> Vec<u8> {
+    let (vocab, voices) = (178, 2);
+    let mut s: u32 = 2;
     let mut next = move || {
         s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         s as f64 / 4_294_967_296.0 - 0.5
     };
-    let tensors = tensor_list(kind, vocab, voices, 8);
+    let tensors = tensor_list(vocab, voices, 8);
     let mut declared = tensors.clone();
     for (name, shape) in &mut declared {
         edit(name, shape);
     }
     let list: Vec<String> =
         declared.iter().map(|(n, s)| format!("[\"{n}\",{s:?}]").replace(' ', "")).collect();
-    let blocks = if kind == Kind::Student { ",\"head_blocks\":8" } else { "" };
     let header = format!(
-        "{{\"kind\":\"{}\",\"dtype\":\"f32\",\"config\":{{\"vocab\":{vocab},\"voices\":{voices},\"channels\":192{blocks}}},\"tensors\":[{}]}}",
-        kind.name(),
+        "{{\"kind\":\"{KIND}\",\"dtype\":\"f32\",\"config\":{{\"vocab\":{vocab},\"voices\":{voices},\"channels\":192,\"head_blocks\":8}},\"tensors\":[{}]}}",
         list.join(",")
     );
     let mut file = b"AVW1".to_vec();
@@ -80,13 +42,6 @@ fn random_weights(kind: Kind, edit: impl Fn(&mut String, &mut Vec<usize>)) -> Ve
             ["norm.weight", "norm1.weight", "norm2.weight", "norm_in.weight", "norm_out.weight"]
                 .iter()
                 .any(|n| name.ends_with(n));
-        if name.starts_with("vocoder.") {
-            for v in dft_table(name, shape) {
-                file.extend(v.to_le_bytes());
-            }
-            file.resize(file.len().div_ceil(16) * 16, 0);
-            continue;
-        }
         for j in 0..size {
             let v = if name.ends_with("_tokens") {
                 (j % 2) as f32
@@ -95,7 +50,7 @@ fn random_weights(kind: Kind, edit: impl Fn(&mut String, &mut Vec<usize>)) -> Ve
             } else {
                 (0.2 * next()) as f32
             };
-            // The duration bias of `engine(kind)`: about 4 frames a token.
+            // The duration bias of `engine()`: about 4 frames a token.
             let v = if name == "model.duration.out.bias" { 5f64.ln() as f32 } else { v };
             file.extend(v.to_le_bytes());
         }
@@ -104,14 +59,10 @@ fn random_weights(kind: Kind, edit: impl Fn(&mut String, &mut Vec<usize>)) -> Ve
     file
 }
 
-fn engine(kind: Kind) -> Engine {
-    let mut e = Engine::new(&random_weights(kind, |_, _| {})).unwrap();
+fn engine() -> Engine {
+    let mut e = Engine::new(&random_weights(|_, _| {})).unwrap();
     e.set_parity(false);
     e
-}
-
-fn options(kind: Kind) -> Options<'static> {
-    Options { stress: (kind == Kind::TinyVoca).then_some(&STRESS[..]), ..Options::default() }
 }
 
 /// SHA-256 (FIPS 180-4) of the little-endian bytes of 32-bit values.
@@ -184,71 +135,51 @@ fn sha256_of_abc() {
 
 #[test]
 fn golden_hashes() {
-    for (kind, durations, audio) in GOLDEN {
-        let mut e = engine(kind);
-        let out = e.speak(&IDS, &Options { seed: 3, ..options(kind) }).unwrap();
-        assert_eq!(sha256(out.durations.iter().copied()), durations, "{} durations", kind.name());
-        assert_eq!(sha256(out.audio.iter().map(|x| x.to_bits())), audio, "{} audio", kind.name());
-    }
+    let out = engine().speak(&IDS, &Options::default()).unwrap();
+    assert_eq!(sha256(out.durations.iter().copied()), GOLDEN.0, "durations");
+    assert_eq!(sha256(out.audio.iter().map(|x| x.to_bits())), GOLDEN.1, "audio");
 }
 
 #[test]
 fn optimized_against_parity() {
-    for kind in [Kind::TinyVoca, Kind::Student] {
-        let mut e = engine(kind);
-        let a = e.speak(&IDS, &options(kind)).unwrap();
-        e.set_parity(true);
-        let b = e.speak(&IDS, &options(kind)).unwrap();
-        assert_eq!(a.durations, b.durations, "{}", kind.name());
-        let (mut error, mut signal, mut max, mut peak) = (0.0f64, 0.0f64, 0.0f32, 0.0f32);
-        for (x, y) in a.audio.iter().zip(&b.audio) {
-            error += ((x - y) as f64).powi(2);
-            signal += (*y as f64).powi(2);
-            max = max.max((x - y).abs());
-            peak = peak.max(y.abs());
-        }
-        let snr = 10.0 * (signal / error.max(1e-300)).log10();
-        // The largest error, relative to the peak.
-        let max = max / peak;
-        assert!(snr >= 100.0 && max <= 1e-5, "{}: SNR {snr:.1} dB, max {max:e}", kind.name());
+    let mut e = engine();
+    let a = e.speak(&IDS, &Options::default()).unwrap();
+    e.set_parity(true);
+    let b = e.speak(&IDS, &Options::default()).unwrap();
+    assert_eq!(a.durations, b.durations);
+    let (mut error, mut signal, mut max, mut peak) = (0.0f64, 0.0f64, 0.0f32, 0.0f32);
+    for (x, y) in a.audio.iter().zip(&b.audio) {
+        error += ((x - y) as f64).powi(2);
+        signal += (*y as f64).powi(2);
+        max = max.max((x - y).abs());
+        peak = peak.max(y.abs());
     }
+    let snr = 10.0 * (signal / error.max(1e-300)).log10();
+    // The largest error, relative to the peak.
+    let max = max / peak;
+    assert!(snr >= 100.0 && max <= 1e-5, "SNR {snr:.1} dB, max {max:e}");
 }
 
 #[test]
 fn the_same_bytes_on_reuse() {
-    for kind in [Kind::TinyVoca, Kind::Student] {
-        let mut e = engine(kind);
-        let short = e.speak(&IDS, &options(kind)).unwrap();
-        let long: Vec<u32> = (0..160).map(|i| 1 + (i * 7) % 60).collect();
-        let stress: Vec<u8> = (0..160).map(|i| (i % 3) as u8).collect();
-        let long_options = Options {
-            stress: (kind == Kind::TinyVoca).then_some(&stress[..]),
-            ..Options::default()
-        };
-        e.speak(&long, &long_options).unwrap();
-        let again = e.speak(&IDS, &options(kind)).unwrap();
-        assert_eq!(again.durations, short.durations);
-        assert!(again.audio.iter().zip(&short.audio).all(|(a, b)| a.to_bits() == b.to_bits()));
-        assert_eq!(e.durations(&IDS, &options(kind)).unwrap(), short.durations);
-    }
+    let mut e = engine();
+    let short = e.speak(&IDS, &Options::default()).unwrap();
+    let long: Vec<u32> = (0..160).map(|i| 1 + (i * 7) % 60).collect();
+    e.speak(&long, &Options::default()).unwrap();
+    let again = e.speak(&IDS, &Options::default()).unwrap();
+    assert_eq!(again.durations, short.durations);
+    assert!(again.audio.iter().zip(&short.audio).all(|(a, b)| a.to_bits() == b.to_bits()));
+    assert_eq!(e.durations(&IDS, &Options::default()).unwrap(), short.durations);
 }
 
 /// The input faults of #24 that the types of Rust allow (whole numbers are already whole).
 #[test]
 fn bad_inputs_give_errors() {
-    let mut t = engine(Kind::TinyVoca);
-    let mut s = engine(Kind::Student);
+    let mut s = engine();
     let fails = |e: &mut Engine, ids: &[u32], o: Options, what: &str| {
         let error = e.speak(ids, &o).err().unwrap_or_else(|| panic!("no error for {what}"));
         assert!(!error.to_string().is_empty());
     };
-    fails(
-        &mut t,
-        &IDS,
-        Options { stress: Some(&STRESS[..3]), ..Options::default() },
-        "short stress",
-    );
-    fails(&mut t, &IDS, Options::default(), "no stress");
     fails(&mut s, &[], Options::default(), "no tokens");
     fails(&mut s, &[178], Options::default(), "a token out of range");
     fails(&mut s, &IDS, Options { voice: Some(2), ..Options::default() }, "a voice out of range");
@@ -260,53 +191,37 @@ fn bad_inputs_give_errors() {
         Options { durations: Some(&[1; 3]), ..Options::default() },
         "short durations",
     );
-    fails(&mut s, &IDS, Options { pitch_shift: f32::NAN, ..Options::default() }, "NaN pitch shift");
-    fails(
-        &mut s,
-        &IDS,
-        Options { pitch_range: f32::INFINITY, ..Options::default() },
-        "infinite range",
-    );
     fails(&mut s, &IDS, Options { speed: f32::NAN, ..Options::default() }, "NaN speed");
     fails(&mut s, &IDS, Options { durations: Some(&[0; 9]), ..Options::default() }, "no frames");
-    // A token that is not a phone (the random weights mark the odd ids as phones): one duration, whose
-    // size its presence logit decides.
-    let one = [0u8];
-    assert_eq!(
-        t.durations(&[14], &Options { stress: Some(&one), ..Options::default() }).unwrap().len(),
-        1
-    );
 }
 
 #[test]
 fn bad_weight_files_give_errors() {
-    for kind in [Kind::TinyVoca, Kind::Student] {
-        let good = random_weights(kind, |_, _| {});
-        for cut in [0, 3, 7, 20, 200, good.len() / 2, good.len() - 1] {
-            let error = Engine::new(&good[..cut]).err().expect("a truncated file");
-            assert!(!error.to_string().is_empty());
-        }
-        let mut longer = good.clone();
-        longer.extend([0; 16]);
-        assert!(Engine::new(&longer).is_err(), "bytes after the tensors");
-        // A header whose shapes do not match the model.
-        let lies = random_weights(kind, |name, shape| {
-            if name.ends_with("attention.qkv.weight") {
-                shape[1] = 192;
-            }
-        });
-        assert!(Engine::new(&lies).is_err(), "a qkv shape that does not match");
-        let renamed = random_weights(kind, |name, _| {
-            if name == "model.tokens.weight" {
-                *name = "model.token.weight".into();
-            }
-        });
-        assert!(Engine::new(&renamed).is_err(), "a renamed tensor");
-        // A NaN weight.
-        let mut nan = good.clone();
-        let header = u32::from_le_bytes(nan[4..8].try_into().unwrap()) as usize;
-        let at = (8 + header).div_ceil(16) * 16;
-        nan[at..at + 4].copy_from_slice(&f32::NAN.to_le_bytes());
-        assert!(Engine::new(&nan).is_err(), "a NaN weight");
+    let good = random_weights(|_, _| {});
+    for cut in [0, 3, 7, 20, 200, good.len() / 2, good.len() - 1] {
+        let error = Engine::new(&good[..cut]).err().expect("a truncated file");
+        assert!(!error.to_string().is_empty());
     }
+    let mut longer = good.clone();
+    longer.extend([0; 16]);
+    assert!(Engine::new(&longer).is_err(), "bytes after the tensors");
+    // A header whose shapes do not match the model.
+    let lies = random_weights(|name, shape| {
+        if name.ends_with("attention.qkv.weight") {
+            shape[1] = 192;
+        }
+    });
+    assert!(Engine::new(&lies).is_err(), "a qkv shape that does not match");
+    let renamed = random_weights(|name, _| {
+        if name == "model.tokens.weight" {
+            *name = "model.token.weight".into();
+        }
+    });
+    assert!(Engine::new(&renamed).is_err(), "a renamed tensor");
+    // A NaN weight.
+    let mut nan = good.clone();
+    let header = u32::from_le_bytes(nan[4..8].try_into().unwrap()) as usize;
+    let at = (8 + header).div_ceil(16) * 16;
+    nan[at..at + 4].copy_from_slice(&f32::NAN.to_le_bytes());
+    assert!(Engine::new(&nan).is_err(), "a NaN weight");
 }

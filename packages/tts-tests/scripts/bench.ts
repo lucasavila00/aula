@@ -6,8 +6,7 @@
 //
 //   node packages/tts-tests/scripts/bench.ts <model.onnx> <weights.avw> <cues.json>
 //
-// tiny-voca: <model.onnx> is the released graph, voice 1. The student: the graph takes
-// `given_durations`, and both runtimes get the cue's `student_durations`.
+// The graph takes `given_durations`, and both runtimes get the cue's `student_durations`.
 import { readFile } from "node:fs/promises";
 
 import { loadEngine } from "@beff/aula/run";
@@ -52,25 +51,6 @@ interface ModelCall {
 const cues: unknown = JSON.parse(await readFile(cuesPath, "utf8"));
 if (!Array.isArray(cues)) throw new Error("the cue file is not a list of cues");
 const lists: ModelCall[][] = cues.map((cue: unknown) => {
-  const sentences = field(cue, "sentences");
-  if (Array.isArray(sentences)) {
-    return sentences.map((s: unknown) => {
-      const ids = numbers(field(s, "ids"), "ids");
-      const stress = numbers(field(s, "stress"), "stress");
-      return {
-        ids,
-        engine: { stress, voice: 1 },
-        ort: {
-          tokens: i64(ids),
-          stress: i64(stress),
-          voice: voice(1),
-          speed: one(1),
-          pitch_shift: one(0),
-          pitch_range: one(1),
-        },
-      };
-    });
-  }
   const ids = numbers(field(cue, "input_ids"), "input_ids");
   const durations = numbers(field(cue, "student_durations"), "student_durations");
   return [
@@ -114,6 +94,6 @@ const geo = (xs: readonly number[]) => Math.exp(xs.reduce((s, x) => s + Math.log
 const rtf = (rows: readonly { ms: number; seconds: number }[]) => geo(rows.map((r) => r.seconds / (r.ms / 1000)));
 const ratio = geo(engineTimes.map((e, i) => (ortTimes[i]?.ms ?? Number.NaN) / e.ms));
 console.log(
-  `${narrator.kind()}, ${String(lists.length)} cues: engine ${rtf(engineTimes).toFixed(1)}x real time, ` +
+  `aula-voice, ${String(lists.length)} cues: engine ${rtf(engineTimes).toFixed(1)}x real time, ` +
     `ONNX Runtime Web ${rtf(ortTimes).toFixed(1)}x; the engine is ${ratio.toFixed(2)}x as fast (geometric mean)`,
 );

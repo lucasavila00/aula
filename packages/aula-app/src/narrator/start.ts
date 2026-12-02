@@ -1,4 +1,4 @@
-// The page starts a narrator worker in the browser (tiny-voca-worker.ts: tiny-voca on aula's
+// The page starts a narrator worker in the browser (aula-voice-worker.ts: aula-voice on aula's
 // engine), so that its download runs while the page loads.
 // It gives the worker a port to the build worker (src/build/): the build worker asks it for
 // speech on that port (port.ts), and the worker posts its answers, its steps and its unhandled
