@@ -487,7 +487,7 @@ fn attend(qkv: &[f32], rows: usize, rotary: &[f32], y: &mut [f32], s: &mut Stack
 /// The tensors of one block of a stack.
 pub const BLOCK_TENSORS: usize = 14;
 
-/// tiny-voca's `Stack`: `layers` blocks, then a layer norm. x [rows, CHANNELS] changes in place; the
+/// A transformer stack: `layers` blocks, then a layer norm. x [rows, CHANNELS] changes in place; the
 /// output goes to y. `w` are the stack's tensors.
 pub fn stack(
     w: &[Vec<f32>],

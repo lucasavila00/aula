@@ -1,4 +1,4 @@
-//! The narrator's inference engine (from aula-voice): tiny-voca and the aula-voice student, from a weight file to audio.
+//! The narrator's inference engine: the aula-voice model, from a weight file to audio.
 //!
 //! ```no_run
 //! use aula_tts::{Engine, Options};
@@ -16,11 +16,9 @@
 //!
 //! Two builds:
 //!
-//! - the default (`optimized`) does the DFTs with an FFT: the student's inverse STFT, and
-//!   tiny-voca's filters (the STFT of the source and its inverse);
-//! - the `parity` feature does them as the ONNX graph does: matrix products, convolutions and a
-//!   transposed convolution, with tiny-voca's DFT tables from the weight file. Its audio is the
-//!   bytes of ONNX Runtime Web for both models (packages/tts-tests/scripts/compare.ts checks it).
+//! - the default (`optimized`) does the inverse DFT of the inverse STFT with an FFT;
+//! - the `parity` feature does it as the ONNX graph does: a matrix product. Its audio is the bytes
+//!   of ONNX Runtime Web (packages/tts-tests/scripts/compare.ts checks it).
 //!
 //! Both give the same durations; the audio of the two builds is within 1e-5 of the peak (SNR above
 //! 100 dB) on the random weights of the tests.
@@ -39,4 +37,3 @@ mod tests;
 mod weights;
 
 pub use engine::{Encoding, Engine, Error, MAX_FRAMES, MAX_TOKENS, Options, SAMPLE_RATE, Speech};
-pub use weights::Kind;

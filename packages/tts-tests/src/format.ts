@@ -1,17 +1,14 @@
 // The weight file format of the engines ("AVW1", written by aula_voice.engine_weights), for the tests:
 // the names of the tensors and the header. It does not depend on an engine.
 
-export type Kind = "tiny-voca" | "student";
-
 /** The header of a weight file. */
 export interface Header {
-  kind: Kind;
+  kind: "student";
   dtype: "f32" | "f16";
-  config: { vocab: number; voices: number; channels: number; head_blocks?: number };
+  config: { vocab: number; voices: number; channels: number; head_blocks: number };
   tensors: [string, number[]][];
 }
 
-/** The names of the tensors of a weight file, in order (as aula_voice.engine_weights.order). */
 /** The tensor names of a transformer stack. */
 function stack(prefix: string, layers: number): string[] {
   const names: string[] = [];
@@ -37,7 +34,8 @@ function stack(prefix: string, layers: number): string[] {
   return [...names, `${prefix}.norm.weight`, `${prefix}.norm.bias`];
 }
 
-export function tensorNames(kind: Kind, headBlocks = 8): string[] {
+/** The names of the tensors of a weight file, in order (as aula_voice.engine_weights.order). */
+export function tensorNames(headBlocks = 8): string[] {
   const d = "model.duration";
   const predictor = [
     `${d}.conv1.weight`,
@@ -62,30 +60,6 @@ export function tensorNames(kind: Kind, headBlocks = 8): string[] {
     "model.prosody_projection.bias",
     ...stack("model.acoustic_stack", 5),
   ];
-  if (kind === "tiny-voca") {
-    return [
-      "model.tokens.weight",
-      "model.stress.weight",
-      "model.voices.weight",
-      ...stack("model.encoder", 4),
-      ...predictor,
-      ...frames,
-      "model.vocoder.harmonic.weight",
-      "model.vocoder.harmonic.bias",
-      "model.vocoder.noise.weight",
-      "model.vocoder.noise.bias",
-      "phone_tokens",
-      "vowel_tokens",
-      "vocoder.harmonic.cepstrum_real",
-      "vocoder.harmonic.cepstrum_imag",
-      "vocoder.noise.cepstrum_real",
-      "vocoder.noise.cepstrum_imag",
-      "vocoder.harmonic.frame_real",
-      "vocoder.harmonic.frame_imag",
-      "vocoder.noise.frame_real",
-      "vocoder.noise.frame_imag",
-    ];
-  }
   const head = [
     "model.head.embed.weight",
     "model.head.embed.bias",
