@@ -44,6 +44,10 @@
       "entry": ["src/render-child.ts"],
       // The generated Beff validators (generated/, ignored by Git) import it.
       "ignoreDependencies": ["@beff/client"]
+    },
+    "packages/web-tests": {
+      // The generated Beff validators (generated/, ignored by Git) import it.
+      "ignoreDependencies": ["@beff/client"]
     }
   }
 }

@@ -90,7 +90,13 @@ jobs:
       - run: for folder in projects/*/ examples/*/; do [ ! -f "$folder/index.ts" ] || pnpm aula check "$folder"; done
       # The three npm packages, and the CLI from its tarball in an empty folder: an example with
       # its kit runs `aula check` there, without the workspace.
+      # On Linux x86-64, the install script of onnxruntime-node downloads its CUDA and TensorRT
+      # providers (a 245 MB package) from NuGet. aula runs ONNX Runtime only on the CPU provider, so the
+      # install skips that download: the step does not depend on NuGet. The workspace install
+      # (--ignore-scripts) also has no CUDA provider.
       - name: Pack the npm packages and check an example from the install
+        env:
+          ONNXRUNTIME_NODE_INSTALL: skip
         run: |
           pnpm --filter @beff/aula build
           pnpm --filter aula-cli-src build
@@ -137,3 +143,76 @@ jobs:
           key: playwright-chromium-headless-shell-${{ steps.playwright.outputs.version }}
       - run: pnpm exec playwright install --only-shell chromium
       - run: pnpm test:web
+
+  # TEMPORARY (#421): run the smooth test many times.
+  smooth-repeat:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/aula/models/kokoro-v1.0-timestamped
+          key: kokoro-v1.0-timestamped-dd4401a9add81ac692d20e240d22ec9dda82cc29
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/aula/models/kokoro-v1.0-durations
+          key: kokoro-v1.0-durations-3433a1bb34e3f2b075030195a8f2ddd836fe1ab248f71138d8b8d0142597f89f
+      - name: Read the Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-headless-shell-${{ steps.playwright.outputs.version }}
+      - run: pnpm exec playwright install --only-shell chromium
+      - run: pnpm --filter aula-web-node --filter aula-web-pages build
+      - working-directory: packages/web-tests
+        run: pnpm exec playwright test smooth.spec.ts --repeat-each 6
+
+  # TEMPORARY (#421): fresh installs of the packed CLI with NuGet blocked, with an empty and a warm
+  # npm cache.
+  install-repeat:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Pack, block NuGet, and install many times
+        env:
+          ONNXRUNTIME_NODE_INSTALL: skip
+        run: |
+          pnpm --filter @beff/aula build
+          pnpm --filter aula-cli-src build
+          pnpm --filter @beff/aula-method build
+          for package in aula aula-cli aula-method; do
+            pnpm --dir "packages/$package" pack --out "$RUNNER_TEMP/$package.tgz"
+          done
+          echo "127.0.0.1 api.nuget.org" | sudo tee -a /etc/hosts
+          if curl -sS --max-time 10 https://api.nuget.org/v3/index.json; then echo "::error::NuGet is not blocked"; exit 1; fi
+          install() { # $1: folder, $2: npm cache folder
+            mkdir "$1"
+            cp -r examples/first-video packages/example-kit "$1/"
+            (cd "$1" && echo '{ "private": true, "type": "module" }' > package.json \
+              && (cd example-kit && npm pkg delete dependencies) \
+              && npm install --cache "$2" "$RUNNER_TEMP/aula.tgz" "$RUNNER_TEMP/aula-cli.tgz" "$RUNNER_TEMP/aula-method.tgz" ./example-kit \
+              && npx aula check first-video)
+          }
+          # The control: without the skip, the install script needs NuGet and fails.
+          if ONNXRUNTIME_NODE_INSTALL= install "$RUNNER_TEMP/control" "$RUNNER_TEMP/cache-control"; then
+            echo "::error::the install did not need NuGet"; exit 1
+          fi
+          for i in 1 2 3; do
+            echo "::group::empty cache $i"; install "$RUNNER_TEMP/empty-$i" "$RUNNER_TEMP/cache-empty-$i"; echo "::endgroup::"
+          done
+          for i in 1 2 3; do
+            echo "::group::warm cache $i"; install "$RUNNER_TEMP/warm-$i" "$RUNNER_TEMP/cache-warm"; echo "::endgroup::"
+          done
+          echo "7 installs: the control failed without NuGet, 6 passed with the skip"
