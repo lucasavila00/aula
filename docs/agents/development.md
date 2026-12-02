@@ -280,12 +280,17 @@ To release:
 
 `@beff/aula` and `@beff/aula-cli` have `dist/licenses/`: the licenses of the third-party code and data in the engine and renderer components (eSpeak NG, misaki, spaCy and the fonts). `packages/aula/scripts/dist.ts` and `packages/aula-cli-src/scripts/bundle.ts` copy them. CI lists the files of each tarball, checks that no tarball has tests or TypeScript sources, and runs `aula --help` from the CLI tarball in a new folder.
 
-The one-time setup on npm (only the owner can do it, with the npm account of the `@beff` scope and the settings of the repository):
+The one-time setup on npm. Only the owner can do it, with the npm account of the `@beff` scope and the settings of the repository. [#442](https://github.com/lucasavila00/aula/issues/442) has the same steps as a checklist:
 
-1. npm configures a trusted publisher on the settings page of a package, so the package must exist first. Publish each of the three packages one time by hand from the owner's account (for example `0.0.0` from a local `pnpm pack`, or the first real version).
-2. On npmjs.com, for each package, add a trusted publisher: GitHub Actions, the repository `lucasavila00/aula`, the workflow `publish.yml`, and the environment if you use one (step 3).
-3. Optional: to approve each publish, create the GitHub environment `npm` (Settings, Environments) with the owner as a required reviewer, remove the `#` of `environment: npm` in `publish.yml`, and give `npm` as the environment of the trusted publishers.
-4. After the first release, check that npmjs.com shows the provenance of each package, and that `npx @beff/aula-cli --help` runs on a clean machine.
+1. **Placeholders.** npm adds a trusted publisher only to a package that exists. Publish version `0.0.1` of each of the three packages one time, by hand. Check with `npm view @beff/aula version`.
+2. **Trusted publisher**, for each package. On npmjs.com: the package, **Settings**, **Trusted Publisher**, **GitHub Actions**. Organization or user `lucasavila00`, repository `aula`, workflow filename `publish.yml`, environment name empty (or `npm`, with step 3).
+3. **Optional: an approval step.** In the repository: **Settings**, **Environments**, new environment `npm`, with the owner as a required reviewer. Then remove the `#` of `environment: npm` in `publish.yml`, and put `npm` in the environment field of step 2. A release then waits for the owner's approval before it publishes.
+4. **Lock tokens out** (recommended). For each package on npmjs.com: **Settings**, **Publishing access**, "Require two-factor authentication and disallow tokens". Then only the workflow, and the owner with 2FA, can publish.
+5. **First release.** Merge the "Version packages" PR (0.1.0), then publish a GitHub release with the tag `v0.1.0` on `main`.
+6. **Check.** Each package shows version 0.1.0 and a provenance badge on npmjs.com, and `npx @beff/aula-cli --help` runs on a clean machine.
+7. **Hide the placeholders:** `npm deprecate @beff/aula@0.0.1 "placeholder"`, and the same for `@beff/aula-cli` and `@beff/aula-method`.
+
+Later releases need only the steps at the start of this section: changesets, the "Version packages" PR and a GitHub release with the new `v*` tag.
 
 `@beff/aula` and `@beff/aula-method` are TypeScript compiled by `tsc` (`pnpm --filter <package> build`). `@beff/aula-cli` is one bundle, with the layout of the CLI of [beff](https://github.com/lucasavila00/beff) (`beff-wasm` and `@beff/cli`): the private package `aula-cli-src` (`packages/aula-cli-src`) has the sources and the development dependencies, and the published package `@beff/aula-cli` (`packages/aula-cli`) has only the bundle, the files that it reads at run time and its run-time dependencies. The published manifest has no development dependencies and names no private package. `pnpm --filter aula-cli-src build` builds the web app, then runs `scripts/bundle.ts`, which writes `packages/aula-cli/dist/`:
 
