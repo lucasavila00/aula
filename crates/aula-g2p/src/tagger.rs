@@ -16,9 +16,10 @@ use crate::pyunicode;
 
 /// The tag names, in the order of the tagger's outputs.
 pub const LABELS: [&str; 50] = [
-    "$", "''", ",", "-LRB-", "-RRB-", ".", ":", "ADD", "AFX", "CC", "CD", "DT", "EX", "FW", "HYPH", "IN", "JJ", "JJR",
-    "JJS", "LS", "MD", "NFP", "NN", "NNP", "NNPS", "NNS", "PDT", "POS", "PRP", "PRP$", "RB", "RBR", "RBS", "RP", "SYM",
-    "TO", "UH", "VB", "VBD", "VBG", "VBN", "VBP", "VBZ", "WDT", "WP", "WP$", "WRB", "XX", "_SP", "``",
+    "$", "''", ",", "-LRB-", "-RRB-", ".", ":", "ADD", "AFX", "CC", "CD", "DT", "EX", "FW", "HYPH",
+    "IN", "JJ", "JJR", "JJS", "LS", "MD", "NFP", "NN", "NNP", "NNPS", "NNS", "PDT", "POS", "PRP",
+    "PRP$", "RB", "RBR", "RBS", "RP", "SYM", "TO", "UH", "VB", "VBD", "VBG", "VBN", "VBP", "VBZ",
+    "WDT", "WP", "WP$", "WRB", "XX", "_SP", "``",
 ];
 
 const WIDTH: usize = 96;
@@ -85,9 +86,11 @@ impl Tagger {
     /// `symbols.txt` (spaCy's symbol table, one string per line).
     pub fn new(weights: &[u8], symbols: &str) -> Result<Tagger, String> {
         let mut reader = Reader { bytes: weights, at: 0 };
-        let embed = ROWS.iter().map(|&rows| reader.take(rows * WIDTH)).collect::<Result<Vec<_>, _>>()?;
+        let embed =
+            ROWS.iter().map(|&rows| reader.take(rows * WIDTH)).collect::<Result<Vec<_>, _>>()?;
         let reduce = reader.maxout(WIDTH * ROWS.len())?;
-        let layers = (0..LAYERS).map(|_| reader.maxout(WIDTH * 3)).collect::<Result<Vec<_>, _>>()?;
+        let layers =
+            (0..LAYERS).map(|_| reader.maxout(WIDTH * 3)).collect::<Result<Vec<_>, _>>()?;
         let out_w = reader.take(LABELS.len() * WIDTH)?;
         let out_b = reader.take(LABELS.len())?;
         if reader.at != weights.len() {
@@ -189,7 +192,8 @@ fn maxout_norm(layer: &Maxout, input: &[f32], out: &mut [f32]) {
         let mut top = f64::NEG_INFINITY;
         for p in 0..PIECES {
             let row = (o * PIECES + p) * layer.inputs;
-            let value = dot(&layer.w[row..row + layer.inputs], input) + f64::from(layer.b[o * PIECES + p]);
+            let value =
+                dot(&layer.w[row..row + layer.inputs], input) + f64::from(layer.b[o * PIECES + p]);
             top = top.max(value);
         }
         *slot = top;
@@ -198,7 +202,8 @@ fn maxout_norm(layer: &Maxout, input: &[f32], out: &mut [f32]) {
     let var = best.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>() / WIDTH as f64 + 1e-8;
     let scale = 1.0 / var.sqrt();
     for o in 0..WIDTH {
-        out[o] = ((best[o] - mean) * scale * f64::from(layer.gain[o]) + f64::from(layer.bias[o])) as f32;
+        out[o] =
+            ((best[o] - mean) * scale * f64::from(layer.gain[o]) + f64::from(layer.bias[o])) as f32;
     }
 }
 
@@ -238,7 +243,9 @@ pub fn murmur64a(data: &[u8], seed: u64) -> u64 {
     let mut h = seed ^ (data.len() as u64).wrapping_mul(M);
     let mut chunks = data.chunks_exact(8);
     for chunk in &mut chunks {
-        let mut k = u64::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3], chunk[4], chunk[5], chunk[6], chunk[7]]);
+        let mut k = u64::from_le_bytes([
+            chunk[0], chunk[1], chunk[2], chunk[3], chunk[4], chunk[5], chunk[6], chunk[7],
+        ]);
         k = k.wrapping_mul(M);
         k ^= k >> R;
         k = k.wrapping_mul(M);

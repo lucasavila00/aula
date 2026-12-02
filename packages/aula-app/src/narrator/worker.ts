@@ -10,7 +10,6 @@
 // it is ready.
 
 import { StyleTextToSpeech2Model, Tensor } from "@huggingface/transformers";
-import { phonemize as espeak } from "phonemizer";
 
 import {
   britishPhonemizer,
@@ -99,11 +98,13 @@ async function load(): Promise<{ voice: Voice; infer: Infer; phonemize: Phonemiz
     return { audio: new Float32Array(waveform), durations: Array.from(durations, Number) };
   };
   const voice = voiceOf(tokenizer, voiceFile);
-  // eSpeak NG starts on its first call: here, so that the first speech does not wait for it.
+  // The phonemizer (misaki and eSpeak NG, in the engine) loads its data on its first call: here,
+  // so that the first speech does not wait for it.
   status(startStep(2, 2, "the phonemizer"));
-  await espeak("a", "en-gb");
+  const phonemize = britishPhonemizer(new Set(voice.vocab.keys()));
+  await phonemize("a");
   status("");
-  return { voice, infer, phonemize: britishPhonemizer(espeak, new Set(voice.vocab.keys())) };
+  return { voice, infer, phonemize };
 }
 
 const ready = load();

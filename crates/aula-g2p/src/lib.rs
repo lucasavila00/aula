@@ -30,12 +30,31 @@ pub struct G2p {
 }
 
 impl G2p {
-    /// The G2P with the data of this crate (`data/`).
-    pub fn new() -> Result<G2p, String> {
-        let lexicon = en::Lexicon::new(include_str!("../data/gb_gold.json"), include_str!("../data/gb_silver.json"))?;
-        let tokenizer = tokenizer::Tokenizer::from_json(include_str!("../data/spacy_en.json"))?;
-        let tagger = tagger::Tagger::new(include_bytes!("../data/tagger.bin"), include_str!("../data/symbols.txt"))?;
+    /// The G2P from its data: misaki's gold and silver dictionaries (JSON), spaCy's tokenizer
+    /// rules (`tools/export_spacy.py`), the tagger weights (`tools/export_tagger.py`) and spaCy's
+    /// symbol table.
+    pub fn from_parts(
+        gold: &str,
+        silver: &str,
+        spacy: &str,
+        tagger: &[u8],
+        symbols: &str,
+    ) -> Result<G2p, String> {
+        let lexicon = en::Lexicon::new(gold, silver)?;
+        let tokenizer = tokenizer::Tokenizer::from_json(spacy)?;
+        let tagger = tagger::Tagger::new(tagger, symbols)?;
         Ok(G2p { inner: en::G2p::new(lexicon, tokenizer, tagger) })
+    }
+
+    /// The G2P with the data of this crate (`data/`), which is in the program.
+    pub fn new() -> Result<G2p, String> {
+        G2p::from_parts(
+            include_str!("../data/gb_gold.json"),
+            include_str!("../data/gb_silver.json"),
+            include_str!("../data/spacy_en.json"),
+            include_bytes!("../data/tagger.bin"),
+            include_str!("../data/symbols.txt"),
+        )
     }
 
     /// The phonemes of `text`, as misaki gives them. The words that the dictionaries cannot read

@@ -19,6 +19,7 @@ license = "MIT"
 aula-core = { path = "crates/aula-core" }
 aula-diagnostic = { path = "crates/aula-diagnostic" }
 aula-engine = { path = "crates/aula-engine" }
+aula-g2p = { path = "crates/aula-g2p" }
 aula-highlight = { path = "crates/aula-highlight" }
 aula-project = { path = "crates/aula-project" }
 aula-lottie = { path = "crates/aula-lottie" }

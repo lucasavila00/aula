@@ -23,12 +23,15 @@ impl Espeak for Recorded {
 #[test]
 #[ignore = "needs reference files from Python misaki"]
 fn phonemes_match_misaki() {
-    let rows: Vec<(String, String)> =
-        serde_json::from_str(&std::fs::read_to_string(std::env::var("AULA_G2P_ESPEAK").unwrap()).unwrap()).unwrap();
+    let rows: Vec<(String, String)> = serde_json::from_str(
+        &std::fs::read_to_string(std::env::var("AULA_G2P_ESPEAK").unwrap()).unwrap(),
+    )
+    .unwrap();
     let mut espeak = Recorded(rows.into_iter().collect());
     let g2p = G2p::new().unwrap();
     let (mut total, mut bad) = (0, 0);
-    for line in std::fs::read_to_string(std::env::var("AULA_G2P_MISAKI").unwrap()).unwrap().lines() {
+    for line in std::fs::read_to_string(std::env::var("AULA_G2P_MISAKI").unwrap()).unwrap().lines()
+    {
         let row: Value = serde_json::from_str(line).unwrap();
         let text = row["text"].as_str().unwrap();
         let expected = row["phonemes"].as_str().map(str::to_string);
@@ -37,7 +40,10 @@ fn phonemes_match_misaki() {
         if got != expected {
             bad += 1;
             if bad <= 30 {
-                eprintln!("TEXT {text:?}\n  want {expected:?}\n  got  {got:?}\n  err {:?}", row.get("error"));
+                eprintln!(
+                    "TEXT {text:?}\n  want {expected:?}\n  got  {got:?}\n  err {:?}",
+                    row.get("error")
+                );
             }
         }
     }

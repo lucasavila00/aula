@@ -31,7 +31,8 @@ const DIPHTHONGS: &str = "AIOQWYʤʧ";
 const SUBTOKEN_JUNKS: &str = "',-._‘’/";
 const PUNCTS: &str = ";:,.!?—…\"“”";
 const NON_QUOTE_PUNCTS: &str = ";:,.!?—…";
-const PUNCT_TAGS: [&str; 11] = [".", ",", "-LRB-", "-RRB-", "``", "\"\"", "''", ":", "$", "#", "NFP"];
+const PUNCT_TAGS: [&str; 11] =
+    [".", ",", "-LRB-", "-RRB-", "``", "\"\"", "''", ":", "$", "#", "NFP"];
 const CURRENCY_SIGNS: [&str; 3] = ["$", "£", "€"];
 const ORDINALS: [&str; 4] = ["st", "nd", "rd", "th"];
 
@@ -115,19 +116,11 @@ fn apply_stress(ps: Option<String>, stress: Option<f64>) -> Res<Option<String>> 
     } else if stress == -1.0 || ((stress == 0.0 || stress == -0.5) && has(PRIMARY)) {
         ps.replace(SECONDARY, "").replace(PRIMARY, &SECONDARY.to_string())
     } else if (stress == 0.0 || stress == 0.5 || stress == 1.0) && no_stress {
-        if !ps.chars().any(is_vowel) {
-            ps
-        } else {
-            restress(&ps, SECONDARY)
-        }
+        if !ps.chars().any(is_vowel) { ps } else { restress(&ps, SECONDARY) }
     } else if stress >= 1.0 && !has(PRIMARY) && has(SECONDARY) {
         ps.replace(SECONDARY, &PRIMARY.to_string())
     } else if stress > 1.0 && no_stress {
-        if !ps.chars().any(is_vowel) {
-            ps
-        } else {
-            restress(&ps, PRIMARY)
-        }
+        if !ps.chars().any(is_vowel) { ps } else { restress(&ps, PRIMARY) }
     } else {
         ps
     };
@@ -194,7 +187,8 @@ fn merge_tokens(tokens: &[Tok], unk: Option<&str>) -> Res<Tok> {
             stresses.push(s);
         }
     }
-    let currencies: BTreeSet<&str> = tokens.iter().filter_map(|tk| tk.currency.as_deref()).collect();
+    let currencies: BTreeSet<&str> =
+        tokens.iter().filter_map(|tk| tk.currency.as_deref()).collect();
     let phonemes = match unk {
         None => None,
         Some(unk) => {
@@ -356,7 +350,13 @@ impl Lexicon {
         }))
     }
 
-    fn get_special_case(&self, word: &str, tag: &str, stress: Option<f64>, ctx: Ctx) -> Res<Option<Found>> {
+    fn get_special_case(
+        &self,
+        word: &str,
+        tag: &str,
+        stress: Option<f64>,
+        ctx: Ctx,
+    ) -> Res<Option<Found>> {
         // Some(x): a special case, with its phonemes x. None: not a special case.
         if tag == "ADD" && (word == "." || word == "/") {
             let name = if word == "." { "dot" } else { "slash" };
@@ -378,7 +378,10 @@ impl Lexicon {
         if word == "am" || word == "Am" || word == "AM" {
             if tag.starts_with("NN") {
                 return Ok(Some(self.get_nnp(word)?));
-            } else if ctx.future_vowel.is_none() || word != "am" || stress.is_some_and(|s| s != 0.0 && s > 0.0) {
+            } else if ctx.future_vowel.is_none()
+                || word != "am"
+                || stress.is_some_and(|s| s != 0.0 && s > 0.0)
+            {
                 return Ok(Some(Some(self.gold_plain("am"))));
             }
             return Ok(Some(Some("ɐm".into())));
@@ -392,7 +395,9 @@ impl Lexicon {
         if word == "I" && tag == "PRP" {
             return Ok(Some(Some(format!("{SECONDARY}I"))));
         }
-        if (word == "by" || word == "By" || word == "BY") && parent_tag(Some(tag)).as_deref() == Some("ADV") {
+        if (word == "by" || word == "By" || word == "BY")
+            && parent_tag(Some(tag)).as_deref() == Some("ADV")
+        {
             return Ok(Some(Some("bˈI".into())));
         }
         if word == "to" || word == "To" || (word == "TO" && (tag == "TO" || tag == "IN")) {
@@ -407,13 +412,18 @@ impl Lexicon {
             return Ok(Some(Some(format!("{stress}ɪn"))));
         }
         if word == "the" || word == "The" || (word == "THE" && tag == "DT") {
-            return Ok(Some(Some(if ctx.future_vowel == Some(true) { "ði".into() } else { "ðə".into() })));
+            return Ok(Some(Some(if ctx.future_vowel == Some(true) {
+                "ði".into()
+            } else {
+                "ðə".into()
+            })));
         }
         if tag == "IN" && is_vs(word) {
             return Ok(Some(self.lookup("versus", None, None, Some(ctx))?));
         }
         if word == "used" || word == "Used" || word == "USED" {
-            let key = if (tag == "VBD" || tag == "JJ") && ctx.future_to { "VBD" } else { "DEFAULT" };
+            let key =
+                if (tag == "VBD" || tag == "JJ") && ctx.future_to { "VBD" } else { "DEFAULT" };
             if let Some(Entry::Tagged(map)) = self.golds.get("used") {
                 return Ok(Some(map.get(key).cloned().flatten()));
             }
@@ -422,10 +432,15 @@ impl Lexicon {
     }
 
     fn is_known(&self, word: &str) -> bool {
-        if self.golds.contains_key(word) || symbol_word(word).is_some() || self.silvers.contains_key(word) {
+        if self.golds.contains_key(word)
+            || symbol_word(word).is_some()
+            || self.silvers.contains_key(word)
+        {
             return true;
         }
-        if !py::is_alpha(word) || !word.chars().all(|c| c == '\'' || c == '-' || c.is_ascii_alphabetic()) {
+        if !py::is_alpha(word)
+            || !word.chars().all(|c| c == '\'' || c == '-' || c.is_ascii_alphabetic())
+        {
             return false;
         }
         if char_len(word) == 1 {
@@ -438,7 +453,13 @@ impl Lexicon {
         rest == py::upper(rest)
     }
 
-    fn lookup(&self, word: &str, tag: Option<&str>, stress: Option<f64>, ctx: Option<Ctx>) -> Res<Found> {
+    fn lookup(
+        &self,
+        word: &str,
+        tag: Option<&str>,
+        stress: Option<f64>,
+        ctx: Option<Ctx>,
+    ) -> Res<Found> {
         let mut word = word.to_string();
         let mut is_nnp = false;
         if word == py::upper(&word) && !self.golds.contains_key(&word) {
@@ -488,18 +509,28 @@ impl Lexicon {
         })
     }
 
-    fn stem_s(&self, word: &str, tag: Option<&str>, stress: Option<f64>, ctx: Option<Ctx>) -> Res<Found> {
+    fn stem_s(
+        &self,
+        word: &str,
+        tag: Option<&str>,
+        stress: Option<f64>,
+        ctx: Option<Ctx>,
+    ) -> Res<Found> {
         let n = char_len(word);
         if n < 3 || !word.ends_with('s') {
             return Ok(None);
         }
         let stem = if !word.ends_with("ss") && self.is_known(drop_last(word, 1)) {
             drop_last(word, 1).to_string()
-        } else if (word.ends_with("'s") || (n > 4 && word.ends_with("es") && !word.ends_with("ies")))
+        } else if (word.ends_with("'s")
+            || (n > 4 && word.ends_with("es") && !word.ends_with("ies")))
             && self.is_known(drop_last(word, 2))
         {
             drop_last(word, 2).to_string()
-        } else if n > 4 && word.ends_with("ies") && self.is_known(&format!("{}y", drop_last(word, 3))) {
+        } else if n > 4
+            && word.ends_with("ies")
+            && self.is_known(&format!("{}y", drop_last(word, 3)))
+        {
             format!("{}y", drop_last(word, 3))
         } else {
             return Ok(None);
@@ -523,14 +554,24 @@ impl Lexicon {
         })
     }
 
-    fn stem_ed(&self, word: &str, tag: Option<&str>, stress: Option<f64>, ctx: Option<Ctx>) -> Res<Found> {
+    fn stem_ed(
+        &self,
+        word: &str,
+        tag: Option<&str>,
+        stress: Option<f64>,
+        ctx: Option<Ctx>,
+    ) -> Res<Found> {
         let n = char_len(word);
         if n < 4 || !word.ends_with('d') {
             return Ok(None);
         }
         let stem = if !word.ends_with("dd") && self.is_known(drop_last(word, 1)) {
             drop_last(word, 1).to_string()
-        } else if n > 4 && word.ends_with("ed") && !word.ends_with("eed") && self.is_known(drop_last(word, 2)) {
+        } else if n > 4
+            && word.ends_with("ed")
+            && !word.ends_with("eed")
+            && self.is_known(drop_last(word, 2))
+        {
             drop_last(word, 2).to_string()
         } else {
             return Ok(None);
@@ -548,7 +589,13 @@ impl Lexicon {
         Some(stem + "ɪŋ")
     }
 
-    fn stem_ing(&self, word: &str, tag: Option<&str>, stress: Option<f64>, ctx: Option<Ctx>) -> Res<Found> {
+    fn stem_ing(
+        &self,
+        word: &str,
+        tag: Option<&str>,
+        stress: Option<f64>,
+        ctx: Option<Ctx>,
+    ) -> Res<Found> {
         let n = char_len(word);
         if n < 5 || !word.ends_with("ing") {
             return Ok(None);
@@ -568,10 +615,10 @@ impl Lexicon {
     }
 
     fn get_word(&self, word: &str, tag: &str, stress: Option<f64>, ctx: Ctx) -> Res<Found> {
-        if let Some(found) = self.get_special_case(word, tag, stress, ctx)? {
-            if found.is_some() {
-                return Ok(found);
-            }
+        if let Some(found) = self.get_special_case(word, tag, stress, ctx)?
+            && found.is_some()
+        {
+            return Ok(found);
         }
         let mut word = word.to_string();
         let wl = py::lower(&word);
@@ -616,7 +663,13 @@ impl Lexicon {
         Ok(None)
     }
 
-    fn get_number(&self, word: &str, currency: Option<&str>, is_head: bool, num_flags: &str) -> Res<Found> {
+    fn get_number(
+        &self,
+        word: &str,
+        currency: Option<&str>,
+        is_head: bool,
+        num_flags: &str,
+    ) -> Res<Found> {
         // suffix = re.search(r"[a-z']+$", word)
         let suffix_start = word
             .char_indices()
@@ -694,7 +747,9 @@ impl Lexicon {
             for num in cleaned.split('.') {
                 let chars: Vec<char> = num.chars().collect();
                 if chars.is_empty() {
-                } else if chars[0] == '0' || (chars.len() != 2 && chars[1..].iter().any(|&c| c != '0')) {
+                } else if chars[0] == '0'
+                    || (chars.len() != 2 && chars[1..].iter().any(|&c| c != '0'))
+                {
                     for c in &chars {
                         extend(&mut result, &c.to_string(), false, false)?;
                     }
@@ -703,13 +758,17 @@ impl Lexicon {
                 }
                 first = false;
             }
-        } else if let Some(units) = currency.and_then(currency_units).filter(|_| is_currency(word)) {
+        } else if let Some(units) = currency.and_then(currency_units).filter(|_| is_currency(word))
+        {
             let cleaned = word.replace(',', "");
             let mut pairs: Vec<(String, &str)> = Vec::new();
             for (num, unit) in cleaned.split('.').zip([units.0, units.1]) {
                 let value = if num.is_empty() { "0".to_string() } else { int_digits(num)? };
                 let trimmed = value.trim_start_matches('0');
-                pairs.push((if trimmed.is_empty() { "0".to_string() } else { trimmed.to_string() }, unit));
+                pairs.push((
+                    if trimmed.is_empty() { "0".to_string() } else { trimmed.to_string() },
+                    unit,
+                ));
             }
             if pairs.len() > 1 {
                 if pairs[1].0 == "0" {
@@ -789,7 +848,9 @@ impl Lexicon {
                 break;
             }
         }
-        word.chars().enumerate().all(|(i, c)| c.is_ascii_digit() || c == ',' || c == '.' || (is_head && i == 0 && c == '-'))
+        word.chars().enumerate().all(|(i, c)| {
+            c.is_ascii_digit() || c == ',' || c == '.' || (is_head && i == 0 && c == '-')
+        })
     }
 
     /// `Lexicon.__call__`.
@@ -928,7 +989,11 @@ enum Feature {
 
 impl G2p {
     /// The G2P from its parts.
-    pub fn new(lexicon: Lexicon, tokenizer: crate::tokenizer::Tokenizer, tagger: crate::tagger::Tagger) -> G2p {
+    pub fn new(
+        lexicon: Lexicon,
+        tokenizer: crate::tokenizer::Tokenizer,
+        tagger: crate::tagger::Tagger,
+    ) -> G2p {
         // The patterns cannot fail: they are fixed.
         let link = Regex::new(r"\[([^\]]+)\]\(([^\)]*)\)").map_err(|e| e.to_string());
         let subtoken = Regex::new(concat!(
@@ -950,10 +1015,14 @@ impl G2p {
         let mut last_end = 0;
         for m in self.link.captures_iter(text) {
             let m = m.map_err(|e| Error(e.to_string()))?;
-            let (Some(all), Some(label), Some(f)) = (m.get(0), m.get(1), m.get(2)) else { continue };
+            let (Some(all), Some(label), Some(f)) = (m.get(0), m.get(1), m.get(2)) else {
+                continue;
+            };
             let before = &text[last_end..all.start()];
             result.push_str(before);
-            tokens.extend(before.split(py::char_is_space).filter(|s| !s.is_empty()).map(str::to_string));
+            tokens.extend(
+                before.split(py::char_is_space).filter(|s| !s.is_empty()).map(str::to_string),
+            );
             let f = f.as_str();
             let unsigned = f.strip_prefix(['-', '+']).unwrap_or(f);
             let feature = if is_ascii_digits(unsigned) {
@@ -983,16 +1052,27 @@ impl G2p {
         if last_end < text.len() {
             let rest = &text[last_end..];
             result.push_str(rest);
-            tokens.extend(rest.split(py::char_is_space).filter(|s| !s.is_empty()).map(str::to_string));
+            tokens.extend(
+                rest.split(py::char_is_space).filter(|s| !s.is_empty()).map(str::to_string),
+            );
         }
         Ok((result, tokens, features))
     }
 
-    fn tokenize(&self, text: &str, words: &[String], features: &BTreeMap<usize, Feature>) -> Res<Vec<Tok>> {
+    fn tokenize(
+        &self,
+        text: &str,
+        words: &[String],
+        features: &BTreeMap<usize, Feature>,
+    ) -> Res<Vec<Tok>> {
         let spacy = self.tokenizer.tokenize(text);
         let inputs: Vec<crate::tagger::TagInput> = spacy
             .iter()
-            .map(|t| crate::tagger::TagInput { text: &t.text, norm: &t.norm, whitespace: t.whitespace })
+            .map(|t| crate::tagger::TagInput {
+                text: &t.text,
+                norm: &t.norm,
+                whitespace: t.whitespace,
+            })
             .collect();
         let tags = self.tagger.tag(&inputs);
         let mut tokens: Vec<Tok> = spacy
@@ -1006,7 +1086,8 @@ impl G2p {
         let texts: Vec<String> = tokens.iter().map(|t| t.text.clone()).collect();
         let y2x = alignment_y2x(words, &texts)?;
         for (&k, v) in features {
-            let hits: Vec<usize> = y2x.iter().enumerate().filter(|&(_, &x)| x == k).map(|(j, _)| j).collect();
+            let hits: Vec<usize> =
+                y2x.iter().enumerate().filter(|&(_, &x)| x == k).map(|(j, _)| j).collect();
             for (i, &j) in hits.iter().enumerate() {
                 if j >= tokens.len() {
                     continue;
@@ -1015,9 +1096,15 @@ impl G2p {
                     Feature::Stress(s) => tokens[j].stress = Some(*s),
                     Feature::Phonemes(p) => {
                         tokens[j].is_head = i == 0;
-                        tokens[j].phonemes = Some(if i == 0 { p.trim_start_matches('/').to_string() } else { String::new() });
+                        tokens[j].phonemes = Some(if i == 0 {
+                            p.trim_start_matches('/').to_string()
+                        } else {
+                            String::new()
+                        });
                     }
-                    Feature::Flags(f) => tokens[j].num_flags = f.trim_start_matches('#').to_string(),
+                    Feature::Flags(f) => {
+                        tokens[j].num_flags = f.trim_start_matches('#').to_string()
+                    }
                 }
             }
         }
@@ -1094,15 +1181,17 @@ impl G2p {
                 } else if currency.is_some() {
                     if tk.tag != "CD" {
                         currency = None;
-                    } else if j + 1 == count && (i + 1 == tokens.len() || tokens[i + 1].tag != "CD") {
+                    } else if j + 1 == count && (i + 1 == tokens.len() || tokens[i + 1].tag != "CD")
+                    {
                         tk.currency = currency.clone();
                     }
-                } else if 0 < j && j + 1 < count && tk.text == "2" {
-                    if let (Some(a), Some(b)) = (prev_last, next_first) {
-                        if py::is_alpha(&format!("{a}{b}")) {
-                            tk.alias = Some("to".into());
-                        }
-                    }
+                } else if 0 < j
+                    && j + 1 < count
+                    && tk.text == "2"
+                    && let (Some(a), Some(b)) = (prev_last, next_first)
+                    && py::is_alpha(&format!("{a}{b}"))
+                {
+                    tk.alias = Some("to".into());
                 }
                 let tk = tks[j].clone();
                 if tk.alias.is_some() || tk.phonemes.is_some() {
@@ -1134,7 +1223,8 @@ impl G2p {
         if let Some(ps) = ps.filter(|p| !p.is_empty()) {
             for c in ps.chars() {
                 if VOWELS.contains(c) || CONSONANTS.contains(c) || NON_QUOTE_PUNCTS.contains(c) {
-                    vowel = if NON_QUOTE_PUNCTS.contains(c) { None } else { Some(VOWELS.contains(c)) };
+                    vowel =
+                        if NON_QUOTE_PUNCTS.contains(c) { None } else { Some(VOWELS.contains(c)) };
                     break;
                 }
             }
@@ -1166,7 +1256,10 @@ impl G2p {
         let n = tokens.len();
         for (i, tk) in tokens.iter_mut().enumerate() {
             if tk.phonemes.is_none() {
-                if i == n - 1 && char_len(&tk.text) == 1 && NON_QUOTE_PUNCTS.contains(tk.text.as_str()) {
+                if i == n - 1
+                    && char_len(&tk.text) == 1
+                    && NON_QUOTE_PUNCTS.contains(tk.text.as_str())
+                {
                     tk.phonemes = Some(tk.text.clone());
                 } else if tk.text.chars().all(|c| SUBTOKEN_JUNKS.contains(c)) {
                     tk.phonemes = Some(String::new());
@@ -1227,8 +1320,11 @@ impl G2p {
                     let (mut left, mut right) = (0, w.len());
                     let mut should_fallback = false;
                     while left < right {
-                        let busy = w[left..right].iter().any(|t| t.alias.is_some() || t.phonemes.is_some());
-                        let merged = if busy { None } else { Some(merge_tokens(&w[left..right], None)?) };
+                        let busy = w[left..right]
+                            .iter()
+                            .any(|t| t.alias.is_some() || t.phonemes.is_some());
+                        let merged =
+                            if busy { None } else { Some(merge_tokens(&w[left..right], None)?) };
                         let ps = match &merged {
                             None => None,
                             Some(tk) => self.lexicon.call(tk, ctx)?,

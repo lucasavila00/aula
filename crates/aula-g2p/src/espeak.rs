@@ -254,15 +254,21 @@ mod tests {
 
     #[test]
     fn punctuation() {
-        assert_eq!(preserve("join.onnx"), (s(&["join", "onnx"]), vec![(".".into(), Position::Inside)]));
+        assert_eq!(
+            preserve("join.onnx"),
+            (s(&["join", "onnx"]), vec![(".".into(), Position::Inside)])
+        );
         assert_eq!(preserve("..."), (vec![], vec![("...".into(), Position::Alone)]));
         assert_eq!(
             preserve("(a, b.)"),
-            (s(&["a", "b"]), vec![
-                ("(".into(), Position::Begin),
-                (", ".into(), Position::Inside),
-                (".)".into(), Position::End)
-            ])
+            (
+                s(&["a", "b"]),
+                vec![
+                    ("(".into(), Position::Begin),
+                    (", ".into(), Position::Inside),
+                    (".)".into(), Position::End)
+                ]
+            )
         );
         assert_eq!(postprocess_line(" d͡ʒˈɔ͡ɪn__ x "), "d^ʒˈɔ^ɪn x ");
         assert_eq!(restore(s(&["a ", "b "]), vec![(".".into(), Position::Inside)]), s(&["a.b "]));
