@@ -1,0 +1,13 @@
+aula-g2p ports misaki's British G2P to Rust and carries data from these projects:
+
+- misaki 0.9.4 (https://github.com/hexgrad/misaki), Apache-2.0: the rules (ported) and the
+  dictionaries data/gb_gold.json and data/gb_silver.json (copied as they are).
+- spaCy 3.8 and en_core_web_sm 3.8.0 (https://github.com/explosion/spaCy), MIT: the tokenizer
+  rules (data/spacy_en.json), the tagger weights (data/tagger.bin, the same fp32 numbers) and the
+  symbol table (data/symbols.txt), exported by tools/.
+- num2words 0.5.14 (https://github.com/savoirfaireinternational/num2words), LGPL-2.1: misaki
+  reads numbers with it. src/numbers.rs gives the same words; it is written from the observed
+  output, not translated from its code.
+- eSpeak NG 1.52.0 (https://github.com/espeak-ng/espeak-ng), GPL-3.0-or-later, with its data:
+  espeak/espeak.wasm is built from it by espeak/build.sh. See espeak/COPYING. The source is the
+  pinned tag in build.sh.
