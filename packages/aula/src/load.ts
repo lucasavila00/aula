@@ -7,10 +7,12 @@
 
 import { instantiate } from "./generated/aula.js";
 import type * as EngineExports from "./generated/interfaces/aula-engine-engine.js";
+import type * as TtsExports from "./generated/interfaces/aula-engine-tts.js";
 import * as host from "./host.ts";
 import { fault } from "./errors.ts";
 
 type Engine = typeof EngineExports;
+type Tts = typeof TtsExports;
 type Root = Awaited<ReturnType<typeof instantiate>>;
 
 /** A compiled core module. */
@@ -55,6 +57,9 @@ const unloaded = new Proxy({} as Engine, {
 /** The engine's functions: `unloaded` until `loadEngine()` is done. A live binding: the modules
  * that import it see the loaded engine. */
 export let engine: Engine = unloaded;
+/** The narrator's inference engine (crates/aula-tts): `unloaded` until `loadEngine()` is done. */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same proxy: each use throws
+export let tts: Tts = unloaded as unknown as Tts;
 let root: Root | undefined;
 let loading: Promise<void> | undefined;
 
@@ -84,6 +89,7 @@ export function loadEngine(): Promise<void> {
     );
     root = loaded;
     engine = loaded.engine;
+    tts = loaded.tts;
   })();
   return loading;
 }

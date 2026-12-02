@@ -265,6 +265,16 @@ importers:
         specifier: workspace:*
         version: link:../aula
 
+  packages/tts-tests:
+    dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../aula
+    devDependencies:
+      onnxruntime-web:
+        specifier: ^1.31.1
+        version: 1.31.1
+
   packages/web-tests:
     dependencies:
       '@beff/client':

@@ -1,6 +1,6 @@
 [package]
 name = "aula-wasm"
-description = "The aula engine as a WebAssembly component (WIT in wit/engine.wit): shapes, animations, the narration clock, Lottie and the text rules."
+description = "The aula engine as a WebAssembly component (WIT in wit/engine.wit): shapes, animations, the narration clock, Lottie, the text rules and the narrator's inference engine."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -18,6 +18,7 @@ aula-highlight.workspace = true
 aula-diagnostic.workspace = true
 aula-lottie.workspace = true
 aula-project.workspace = true
+aula-tts.workspace = true
 serde_json.workspace = true
 wit-bindgen = "0.46"
 

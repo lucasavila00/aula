@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // src/reference.ts and src/musl.ts copy float32 kernels step by step: they index typed arrays in
+  // every line, inside their bounds, and a check on each index would hide the arithmetic.
+  "compilerOptions": {
+    "types": ["node"],
+    "noUncheckedIndexedAccess": false
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["node_modules"]
+}

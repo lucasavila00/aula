@@ -42,7 +42,8 @@ export interface Host {
  * `constants.test.ts` checks), as a value here: an import does not load the engine. */
 export const FPS = 15;
 
-export { loadEngine } from "./load.ts";
+/** `tts`: the narrator engine (tokens to audio), after `loadEngine()`. */
+export { loadEngine, tts } from "./load.ts";
 /** The name of chapter 0, the title card. */
 export const TITLE = "title";
 
