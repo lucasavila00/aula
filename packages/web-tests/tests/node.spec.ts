@@ -1,4 +1,5 @@
-import { existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -6,6 +7,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 import { createLocks } from "../../aula-cli-src/src/locks.ts";
+import { AULA_VOICE_WEIGHTS, SERVER_WEIGHTS_PATH } from "../../aula-narration/src/aula-voice.ts";
 import { EXAMPLES } from "../examples.ts";
 
 // The Node build, served by `aula web`: one build of the first example project, from
@@ -62,6 +64,18 @@ const holdHeavy = (): { locked: Promise<void>; release: () => Promise<void> } =>
     },
   };
 };
+
+test("serves aula-voice's weight file from the model cache, and the app has no copy", async ({ request }) => {
+  // The CLI's npm package carries the build of the app (aula-cli-src/web/app/): no model file.
+  const assets = readdirSync(new URL("../../aula-cli-src/web/app/assets/", import.meta.url));
+  expect(assets.filter((name) => /\.(avw|safetensors|onnx)$/.test(name))).toEqual([]);
+  // `aula web` serves the file of its model cache (CI keeps that cache).
+  const response = await request.get(SERVER_WEIGHTS_PATH);
+  expect(response.status()).toBe(200);
+  const body = await response.body();
+  expect(body.length).toBe(AULA_VOICE_WEIGHTS.bytes);
+  expect(createHash("sha256").update(body).digest("hex")).toBe(AULA_VOICE_WEIGHTS.sha256);
+});
 
 test("lists the projects of the folder, then the open action", async () => {
   for (const example of EXAMPLES) {
