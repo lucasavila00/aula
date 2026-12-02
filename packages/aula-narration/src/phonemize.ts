@@ -2,7 +2,7 @@
 // "en-gb")`): eSpeak NG with stress marks, the punctuation kept in place, and only the phonemes in the model's vocabulary. eSpeak NG comes from the
 // `phonemizer` package (WebAssembly), which the narrator passes in. Numbers are read whole first.
 
-import type { Phonemize } from "./kokoro.ts";
+import type { Phonemize } from "./tokens.ts";
 
 /** eSpeak NG: the phonemes of each clause of `text`, without its punctuation. */
 export type Espeak = (text: string, language: string) => Promise<string[]>;

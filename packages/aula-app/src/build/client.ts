@@ -1,5 +1,5 @@
 // The page's side of the build worker (build-worker.ts): the build of the videos as the player
-// sees it (`BuildLike`), the narrators that the page makes, and the answers to the worker's
+// sees it (`BuildLike`), the narrator that the page makes, and the answers to the worker's
 // questions about the workspace's files.
 //
 // The worker posts the state of the build after each change, with only the chapters that changed:
@@ -13,7 +13,7 @@ import type { Diagnostic } from "@beff/aula/text";
 
 import type { FilesLike } from "../capabilities.ts";
 import { ForeignError, placeStack } from "../crash.ts";
-import type { NarratorBuild, NarratorState } from "../narrator/choice.ts";
+import type { MadeNarrator } from "../narrator/made.ts";
 import { lottieOf } from "./lottie-parts.ts";
 import type { FilesAnswer, FilesQuestion, FromBuild, ToBuild } from "./protocol.ts";
 
@@ -28,13 +28,14 @@ export interface BuildWorker {
 /** The build in the worker. */
 export interface BuildClient {
   build: BuildLike;
-  /** Files or the chosen narrator changed: the build makes its chapters again. */
+  /** Files changed: the build makes its chapters again. */
   refresh(): void;
   /** Stops the build for good: an error stopped the app. */
   stop(): void;
   /** Tells the build the player's position when it moved: call it at each animation frame. */
   track(): void;
-  narrators: NarratorBuild;
+  /** Gives the build the narrator that the page made. */
+  narrate(made: MadeNarrator): void;
 }
 
 /** The player's position moves this many seconds before the page tells the build. */
@@ -59,7 +60,6 @@ export function buildClient(
   let chapters: (BuiltChapter | undefined)[] = [];
   /** The position that the build has. */
   let told = 0;
-  let narrator: ((key: string, state: NarratorState) => void) | null = null;
 
   const answer = async (question: FilesQuestion): Promise<FilesAnswer> => {
     const now = files();
@@ -108,9 +108,6 @@ export function buildClient(
         void answer(message.question).then((reply) => {
           post({ kind: "files", id: message.id, answer: reply });
         });
-        return;
-      case "narrator":
-        narrator?.(message.key, message.state);
         return;
       case "error":
         worker.terminate();
@@ -163,16 +160,8 @@ export function buildClient(
       told = now;
       post({ kind: "position", seconds: now });
     },
-    narrators: {
-      add: (key, made) => {
-        post({ kind: "narrator", key, made }, made.link.kind === "worker" ? [made.link.port] : []);
-      },
-      choose: (key, note) => {
-        post({ kind: "choose", key, note });
-      },
-      onState: (changed) => {
-        narrator = changed;
-      },
+    narrate: (made) => {
+      post({ kind: "narrator", made }, made.link.kind === "worker" ? [made.link.port] : []);
     },
   };
 }

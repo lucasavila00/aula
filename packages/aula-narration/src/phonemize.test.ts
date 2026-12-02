@@ -3,7 +3,7 @@
 import { phonemize as espeak } from "phonemizer";
 import { expect, test } from "vitest";
 
-import { splitPhonemes, timesOfWords, tokenize } from "./kokoro.ts";
+import { splitPhonemes, timesOfWords, tokenize } from "./tokens.ts";
 import { britishPhonemizer } from "./phonemize.ts";
 
 /** The phonemes of Kokoro v1.0's vocabulary (its tokenizer.json). */

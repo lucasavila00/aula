@@ -1,5 +1,5 @@
 // The app, the same in both builds: the player and its page, the build of the workspace's videos
-// in the build worker, the narrator setting. `runApp` takes the browser's services
+// in the build worker, and its narrator. `runApp` takes the browser's services
 // (src/services.ts) and the entry's files module. A project zip that the viewer drops or opens
 // (src/zip.ts) takes the place of the module's files, until the module's files change.
 //
@@ -14,7 +14,7 @@ import { type BuildWorker, buildClient } from "./build/client.ts";
 import type { AudioCapability, FilesLike, FilesModule } from "./capabilities.ts";
 import { type Crash, showCrash } from "./crash.ts";
 import { MARKUP } from "./markup.ts";
-import type { NarratorBuild, NarratorChoice } from "./narrator/choice.ts";
+import type { MadeNarrator } from "./narrator/made.ts";
 import { createPlayer } from "./player.ts";
 import { Page } from "./view.ts";
 import { zipFiles, zipName } from "./zip.ts";
@@ -29,9 +29,8 @@ export interface Services {
   build(): BuildWorker;
   /** Resolves in a later task: the page draws and plays between two parts of a long work. */
   pause(): Promise<void>;
-  /** The narrator setting: the narrators that run here and the chosen one, which speak in the
-   * build worker (`link`). */
-  narrator(link: NarratorBuild): NarratorChoice;
+  /** Makes the narrator of the build, which speaks in the build worker. */
+  narrator(): MadeNarrator;
   /** Calls `crash` with each error that went up to the page (its `error` and
    * `unhandledrejection` events): its message and its place. */
   onError(crash: (crash: Crash) => void): void;
@@ -47,7 +46,7 @@ export function runApp(services: Services, files: FilesModule): void {
   let opened: FilesLike | null = null;
   const current = (): FilesLike | null => opened ?? files.files();
   const built = buildClient(services.build(), current, () => services.pause());
-  const narrator = services.narrator(built.narrators);
+  built.narrate(services.narrator());
   const all = Capabilities.create<AudioCapability | BuildCapability>({ audio: services.audio, build: built.build });
   const page = new Page(document);
   const player = createPlayer(all, page);
@@ -61,14 +60,6 @@ export function runApp(services: Services, files: FilesModule): void {
     built.stop();
     showCrash(document, crash, () => {
       services.reload();
-    });
-  });
-  // Another narrator: the build of the video on show narrates again with it, from the position.
-  narrator.panel((panel) => {
-    page.narrators(panel, (key) => {
-      void narrator.choose(key).then((chose) => {
-        if (chose) built.refresh();
-      });
     });
   });
   page.wire(player, (level) => {
