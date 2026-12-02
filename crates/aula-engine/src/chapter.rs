@@ -424,6 +424,8 @@ pub struct Chapter {
     /// The scene's own updaters (Manim `Scene.add_updater`), each with its key: they run on
     /// every frame after the updaters of the objects.
     updaters: Vec<(u32, SceneUpdater)>,
+    /// A Manim `construct`: no narration, no chrome. [`Chapter::finish`] does not pad.
+    scene: bool,
 }
 
 /// A function of the seconds since the last frame (Manim's scene updater).
@@ -498,7 +500,16 @@ impl Chapter {
             last_move: None,
             delay: 0,
             waits: vec![],
+            scene: false,
         }
+    }
+
+    /// A Manim `construct`. `play` and `wait` run back to back from t = 0, at 15 frames a
+    /// second. There is no narration, no heading and no docked label. The background is
+    /// black. [`Chapter::finish`] does not pad and does not require a paragraph.
+    pub fn scene(sink: Option<Box<dyn FrameSink>>) -> Chapter {
+        let black = Color::hex("#000000");
+        Chapter { fps: 15.0, lint: false, sink, scene: true, ..Chapter::blank(0, 1, black) }
     }
 
     /// The render pass of chapter `chapter` of `chapter_count` (0 is the title card) against
@@ -1346,6 +1357,11 @@ impl Chapter {
     /// overrun check and no lint report: the text pass checked the whole text, and the
     /// paragraphs after the narrated end are not drawn.
     pub fn finish(&mut self) -> Result<(), Diagnostic> {
+        if self.scene {
+            self.chapter_frames = self.frame;
+            self.finished = true;
+            return Ok(());
+        }
         self.end_move()?;
         if self.prefix {
             self.wait_frames(self.chapter_frames + self.delay - self.frame);

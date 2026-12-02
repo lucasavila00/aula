@@ -19,6 +19,8 @@ import type { Diagnostic, Frame, Location, ChapterText, Narration } from "./text
 import { runUserCode } from "./user-code.ts";
 
 export { importUserModule } from "./user-code.ts";
+export { renderScene } from "./engine.ts";
+export type { Leaf, SceneRun } from "./engine.ts";
 
 export type { StackFrame } from "./engine.ts";
 

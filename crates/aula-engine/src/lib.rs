@@ -16,6 +16,7 @@ pub mod chapter;
 pub mod narration;
 pub mod screen;
 pub mod text;
+pub mod trace;
 
 pub use aula_core::Anim;
 pub use aula_diagnostic::{Diagnostic, Location, Severity};
@@ -26,3 +27,4 @@ pub use chapter::{
 pub use narration::Narration;
 pub use screen::{Instant, Screen, Shown};
 pub use text::{ChapterText, Move, ParagraphText, Place, Say};
+pub use trace::{Leaf, Trace};

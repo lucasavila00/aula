@@ -507,6 +507,10 @@ interface engine {
     /// A narration with fewer cues than the text is a prefix: the runner stops before the
     /// first paragraph that is not narrated (`narrated-paragraphs`).
     render: static func(narration: narration, background: color, chapter: u32, count: u32, name: string, lint: bool, text: option<chapter-text>) -> result<chapter, diagnostic>;
+    /// A Manim construct: no narration, no heading, no docked label. The background is
+    /// black. `play` and `wait` run from t = 0 at 15 frames a second. `trace` is the
+    /// leaves of each frame.
+    scene: static func() -> result<chapter, diagnostic>;
     /// The paragraphs that the narration covers (render pass).
     narrated-paragraphs: func() -> u32;
     /// The chapter header: its heading and metaphor, before the body.
@@ -567,6 +571,10 @@ interface engine {
     narration: func() -> narration;
     /// The Lottie document (JSON text) of the render pass.
     lottie: func() -> string;
+    /// The leaves of each frame (JSON text): one list per frame, in family order, of
+    /// points, fill, stroke and whether the path is closed. Empty unless this chapter
+    /// came from `scene`.
+    trace: func() -> string;
     frames: func() -> u32;
     chapter-seconds: func() -> f64;
     /// The chapter number (0 is the title card) and the number of chapters with the title card.

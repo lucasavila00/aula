@@ -1,0 +1,36 @@
+name: Manim
+
+# By hand only: `gh workflow run manim.yml`. Refer to docs/agents/development.md.
+# Rendering every case in Manim CE is too slow for each push. The test stays off unless
+# AULA_MANIM_PARITY=1, so CI does not run it.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  manim:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.6"
+          enable-cache: true
+          prune-cache: false
+      - name: Install Manim CE 0.22.1
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential python3-dev libcairo2-dev libpango1.0-dev pkg-config ffmpeg \
+            texlive-latex-base texlive-latex-extra texlive-fonts-recommended texlive-science
+          uv venv /tmp/aula-manim --python 3.12
+          uv pip install --python /tmp/aula-manim/bin/python "manim==0.22.1"
+      - name: Compare m to Manim CE
+        run: pnpm exec vitest run packages/aula-cli-src/src/manim-parity.test.ts
+        env:
+          AULA_MANIM_PARITY: "1"
+          AULA_MANIM_PYTHON: /tmp/aula-manim/bin/python

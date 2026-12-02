@@ -1,0 +1,622 @@
+// The aula side of the Manim CE parity cases, and the comparison.
+// A point, colour channel or opacity farther than 1e-3 is a miss. A pixel channel
+// farther than 12 is a miss. Text, MathTex, Tex and Code are boxes, not pixels.
+// ConvexHull is a set of corners: Manim's start and winding are not stable.
+// House-font and MathJax boxes are the documented difference, so they are not misses.
+
+import { inflateSync } from "node:zlib";
+
+import { m, renderScene, type Leaf } from "@beff/aula";
+
+import { framePng } from "./frame-png.ts";
+
+const TRACE = 1e-3;
+const PIXEL = 12;
+
+/** Boxes the engine draws with its own fonts. A difference here is documented. */
+const DOCUMENTED_BOXES = new Set(["Text", "MathTex", "Tex", "DecimalNumber", "Integer"]);
+
+const PIXEL_NAMES = [
+  "Square",
+  "Rectangle",
+  "Line",
+  "Arc",
+  "Triangle",
+  "RegularPolygon",
+  "Polygon",
+  "Arrow",
+  "Vector",
+  "CurvedArrow",
+  "RoundedRectangle",
+  "Elbow",
+  "DashedLine",
+  "ArcBetweenPoints",
+  "CubicBezier",
+  "ScreenRectangle",
+  "FullScreenRectangle",
+  "Cross",
+  "RightAngle",
+  "DashedVMobject",
+  "BackgroundRectangle",
+  "ArrowTriangleTip",
+  "ArrowTriangleFilledTip",
+  "ArrowSquareTip",
+  "ArrowSquareFilledTip",
+  "StealthTip",
+  "ArcPolygon",
+  "TangentLine",
+  "Angle",
+  "Brace",
+  "BraceBetweenPoints",
+  "ArcBrace",
+  "Cutout",
+  "FunctionGraph",
+  "NumberLine",
+  "Point",
+] as const;
+
+interface ManimLeaf {
+  points: [number, number][];
+  fill: [number, number, number];
+  fillOpacity: number;
+  stroke: [number, number, number];
+  strokeOpacity: number;
+  strokeWidth: number;
+  closed: boolean;
+}
+
+interface AnimFrame {
+  n?: number;
+  p0?: [number, number];
+  strokeOpacity?: number;
+  leaves?: number;
+}
+
+interface Box {
+  center: [number, number];
+  width: number;
+  height: number;
+}
+
+interface Failed {
+  error: string;
+}
+
+export interface ParityReport {
+  stills: Record<string, ManimLeaf[] | Failed>;
+  anims: Record<string, AnimFrame[] | Failed>;
+  boxes: Record<string, Box | Failed>;
+  rates: Record<string, number[]>;
+  helpers: Record<string, number | number[]>;
+}
+
+const white = { color: m.WHITE };
+
+function sq(dx = 0): m.Mobject {
+  const mob = m.Square({ sideLength: 2, ...white });
+  return dx === 0 ? mob : mob.shift([dx, 0]);
+}
+
+function stillOf(mob: m.Mobject): Leaf[] {
+  const run = renderScene((s) => {
+    s.add(mob);
+    s.wait(1 / 15);
+  });
+  return run.trace[0] ?? [];
+}
+
+const layout = {
+  0: [-1, 0] as [number, number],
+  1: [1, 0] as [number, number],
+  2: [0, 1] as [number, number],
+};
+const edges: [number, number][] = [
+  [0, 1],
+  [1, 2],
+  [2, 0],
+];
+
+function stills(): Record<string, () => m.Mobject> {
+  return {
+    Square: () => sq(),
+    Rectangle: () => m.Rectangle({ width: 4, height: 2, ...white }),
+    Line: () => m.Line([-1, 0], [1, 0], white),
+    Arc: () => m.Arc({ radius: 1, startAngle: 0, angle: Math.PI / 2, ...white }),
+    Ellipse: () => m.Ellipse({ width: 2, height: 1, ...white }),
+    Dot: () => m.Dot(m.ORIGIN, { radius: 0.08, ...white }),
+    Triangle: () => m.Triangle(white),
+    RegularPolygon: () => m.RegularPolygon(6, white),
+    Polygon: () => m.Polygon([-1, 0], [1, 0], [0, 1], white),
+    Arrow: () => m.Arrow([-1, 0], [1, 0], white),
+    Circle: () => m.Circle({ radius: 1, ...white }),
+    Annulus: () => m.Annulus(white),
+    AnnularSector: () => m.AnnularSector(white),
+    Sector: () => m.Sector(white),
+    DoubleArrow: () => m.DoubleArrow(),
+    Vector: () => m.Vector(m.RIGHT, white),
+    CurvedArrow: () => m.CurvedArrow([-1, 0], [1, 0], white),
+    CurvedDoubleArrow: () => m.CurvedDoubleArrow([-1, 0], [1, 0], white),
+    RoundedRectangle: () => m.RoundedRectangle(white),
+    Star: () => m.Star(5, white),
+    RegularPolygram: () => m.RegularPolygram(5, white),
+    Elbow: () => m.Elbow(white),
+    DashedLine: () => m.DashedLine([-1, 0], [1, 0], white),
+    ArcBetweenPoints: () => m.ArcBetweenPoints([-1, 0], [1, 0], white),
+    CubicBezier: () => m.CubicBezier([0, 0], [1, 1], [2, -1], [3, 0], white),
+    AnnotationDot: () => m.AnnotationDot(),
+    ScreenRectangle: () => m.ScreenRectangle(white),
+    FullScreenRectangle: () => m.FullScreenRectangle(white),
+    VectorizedPoint: () => m.VectorizedPoint(),
+    Polygram: () =>
+      m.Polygram(
+        [
+          [-1, 0],
+          [1, 0],
+          [0, 1],
+        ],
+        white,
+      ),
+    ConvexHull: () => m.ConvexHull([-1, 0], [1, 0], [0, 1], [0.2, -0.5], [1, 1], white),
+    Cross: () => m.Cross(undefined, white),
+    RightAngle: () => m.RightAngle(m.Line(m.ORIGIN, m.RIGHT), m.Line(m.ORIGIN, m.UP), white),
+    DashedVMobject: () => m.DashedVMobject(m.Line([-1, 0], [1, 0], white)),
+    SurroundingRectangle: () => m.SurroundingRectangle(sq()),
+    BackgroundRectangle: () => m.BackgroundRectangle(sq()),
+    Union: () => m.Union(sq(-0.3), sq(0.3), white),
+    ArrowTriangleTip: () => m.ArrowTriangleTip(white),
+    ArrowTriangleFilledTip: () => m.ArrowTriangleFilledTip(white),
+    ArrowCircleTip: () => m.ArrowCircleTip(white),
+    ArrowCircleFilledTip: () => m.ArrowCircleFilledTip(white),
+    ArrowSquareTip: () => m.ArrowSquareTip(white),
+    ArrowSquareFilledTip: () => m.ArrowSquareFilledTip(white),
+    StealthTip: () => m.StealthTip(white),
+    ArcPolygon: () => m.ArcPolygon([-1, 0], [1, 0], [0, 1], white),
+    ArcPolygonFromArcs: () =>
+      m.ArcPolygonFromArcs(
+        m.Arc({ radius: 1, startAngle: 0, angle: 1, ...white }),
+        m.Arc({ radius: 1, startAngle: 2, angle: 1, ...white }),
+        white,
+      ),
+    TangentialArc: () => m.TangentialArc(m.Line(m.ORIGIN, m.RIGHT), m.Line(m.ORIGIN, m.UP), 1, white),
+    TangentLine: () => m.TangentLine(m.Arc({ radius: 1, ...white }), 0.25, white),
+    Angle: () => m.Angle(m.Line(m.ORIGIN, m.RIGHT), m.Line(m.ORIGIN, m.UP), white),
+    Brace: () => m.Brace(sq(), m.DOWN),
+    BraceBetweenPoints: () => m.BraceBetweenPoints([-1, 0], [1, 0], m.UP),
+    ArcBrace: () => m.ArcBrace(),
+    Cutout: () => m.Cutout(sq(), m.Square({ sideLength: 1, ...white }).shift([0.2, 0]), white),
+    Difference: () => m.Difference(sq(-0.3), sq(0.3), white),
+    Intersection: () => m.Intersection(sq(-0.3), sq(0.3), white),
+    Exclusion: () => m.Exclusion(sq(-0.3), sq(0.3), white),
+    FunctionGraph: () => m.FunctionGraph((x) => x * x, { xRange: [-1, 1], ...white }),
+    ParametricFunction: () => m.ParametricFunction((t) => [t, t * t], { tRange: [0, 1], ...white }),
+    NumberLine: () => m.NumberLine({ xRange: [-2, 2, 1], ...white }),
+    Axes: () => m.Axes({ xRange: [-2, 2, 1], yRange: [-2, 2, 1], ...white }),
+    Underline: () => m.Underline(sq(), white),
+    SampleSpace: () => m.SampleSpace(),
+    Point: () => m.Point([1, 0], white),
+    Graph: () => m.Graph([0, 1, 2], edges, { layout }),
+    DiGraph: () => m.DiGraph([0, 1, 2], edges, { layout }),
+    ArrowVectorField: () => m.ArrowVectorField((p) => p, { xRange: [-1, 1, 1], yRange: [-1, 1, 1] }),
+    UnitInterval: () => m.UnitInterval(white),
+    NumberPlane: () => m.NumberPlane({ xRange: [-2, 2, 1], yRange: [-2, 2, 1] }),
+    shift: () => sq().shift(m.RIGHT),
+    scale: () => sq().scale(0.5),
+    rotate: () => sq().rotate(Math.PI / 2),
+    nextTo: () => sq().nextTo(m.Square({ sideLength: 1, ...white }), m.UP),
+    flip: () => sq().flip(m.UP),
+  };
+}
+
+function side2(): m.Mobject {
+  return sq();
+}
+
+function target(): m.Mobject {
+  return sq().shift(m.RIGHT);
+}
+
+function playOf(draw: (s: m.Scene) => void): AnimFrame[] {
+  return renderScene(draw).trace.map((frame) => {
+    const leaf = frame[0];
+    const p0 = leaf?.points[0];
+    return leaf !== undefined && p0 !== undefined
+      ? { n: leaf.points.length, p0, strokeOpacity: leaf.strokeOpacity }
+      : { leaves: frame.length };
+  });
+}
+
+function anims(): Record<string, () => AnimFrame[]> {
+  return {
+    Create: () => playOf((s) => s.play(m.Create(side2()), { runTime: 1 })),
+    FadeOut: () => playOf((s) => s.play(m.FadeOut(side2()), { runTime: 1 })),
+    Uncreate: () => playOf((s) => s.play(m.Uncreate(side2()), { runTime: 1 })),
+    GrowFromCenter: () => playOf((s) => s.play(m.GrowFromCenter(side2()), { runTime: 1 })),
+    Rotate: () => playOf((s) => s.play(m.Rotate(side2(), Math.PI / 2), { runTime: 1 })),
+    FadeIn: () => playOf((s) => s.play(m.FadeIn(side2()), { runTime: 1 })),
+    ShrinkToCenter: () =>
+      playOf((s) => {
+        const mob = side2();
+        s.add(mob);
+        s.play(m.ShrinkToCenter(mob), { runTime: 1 });
+      }),
+    ScaleInPlace: () =>
+      playOf((s) => {
+        const mob = side2();
+        s.add(mob);
+        s.play(m.ScaleInPlace(mob, 0.5), { runTime: 1 });
+      }),
+    Transform: () => playOf((s) => s.play(m.Transform(side2(), target()), { runTime: 1 })),
+    ReplacementTransform: () => playOf((s) => s.play(m.ReplacementTransform(side2(), target()), { runTime: 1 })),
+    SpinInFromNothing: () => playOf((s) => s.play(m.SpinInFromNothing(side2()), { runTime: 1 })),
+    ClockwiseTransform: () => playOf((s) => s.play(m.ClockwiseTransform(side2(), target()), { runTime: 1 })),
+    CounterclockwiseTransform: () =>
+      playOf((s) => s.play(m.CounterclockwiseTransform(side2(), target()), { runTime: 1 })),
+    GrowFromPoint: () => playOf((s) => s.play(m.GrowFromPoint(side2(), [1, 0]), { runTime: 1 })),
+    ApplyMatrix: () =>
+      playOf((s) =>
+        s.play(
+          m.ApplyMatrix(
+            [
+              [1, 0.5],
+              [0, 1],
+            ],
+            side2(),
+          ),
+          { runTime: 1 },
+        ),
+      ),
+    MoveToTarget: () =>
+      playOf((s) => {
+        const mob = side2();
+        mob.generateTarget();
+        mob.target?.shift(m.RIGHT);
+        s.play(m.MoveToTarget(mob), { runTime: 1 });
+      }),
+    Restore: () =>
+      playOf((s) => {
+        const mob = side2();
+        mob.saveState();
+        mob.shift(m.RIGHT);
+        s.play(m.Restore(mob), { runTime: 1 });
+      }),
+  };
+}
+
+function boxOf(mob: m.Mobject): Box {
+  const center = mob.getCenter();
+  return { center: [center[0], center[1]], width: mob.width, height: mob.height };
+}
+
+const samples = [0, 0.25, 0.5, 0.75, 1];
+
+/** Every case, drawn through `renderScene` (rates and helpers are numbers). */
+export function aulaReport(): ParityReport {
+  const drawn: Record<string, Leaf[]> = {};
+  for (const [name, make] of Object.entries(stills())) drawn[name] = stillOf(make());
+  const played: Record<string, AnimFrame[]> = {};
+  for (const [name, make] of Object.entries(anims())) played[name] = make();
+  const rates: Record<string, (t: number) => number> = {
+    linear: m.linear,
+    smooth: m.smooth,
+    rushInto: m.rushInto,
+    rushFrom: m.rushFrom,
+    slowInto: m.slowInto,
+    doubleSmooth: m.doubleSmooth,
+    thereAndBack: m.thereAndBack,
+    thereAndBackWithPause: m.thereAndBackWithPause,
+    smoothstep: m.smoothstep,
+    smootherstep: m.smootherstep,
+    smoothererstep: m.smoothererstep,
+    runningStart: m.runningStart,
+    wiggle: m.wiggle,
+    lingering: m.lingering,
+    exponentialDecay: m.exponentialDecay,
+    easeInSine: m.easeInSine,
+    easeOutSine: m.easeOutSine,
+    easeInOutSine: m.easeInOutSine,
+    easeInQuad: m.easeInQuad,
+    easeInCubic: m.easeInCubic,
+    easeInExpo: m.easeInExpo,
+    easeInCirc: m.easeInCirc,
+    easeInBack: m.easeInBack,
+    easeInElastic: m.easeInElastic,
+    easeInBounce: m.easeInBounce,
+    easeOutBounce: m.easeOutBounce,
+    easeInOutBounce: m.easeInOutBounce,
+  };
+  return {
+    stills: drawn,
+    anims: played,
+    boxes: {
+      Text: boxOf(m.Text("hello", white)),
+      MathTex: boxOf(m.MathTex("x^2", white)),
+      Tex: boxOf(m.Tex("hello", white)),
+      Code: boxOf(m.Code({ codeString: "print(1)", language: "python" })),
+      DecimalNumber: boxOf(m.DecimalNumber(3.5, white)),
+      Integer: boxOf(m.Integer(12, white)),
+    },
+    rates: Object.fromEntries(Object.entries(rates).map(([name, fn]) => [name, samples.map((t) => fn(t))])),
+    helpers: {
+      rotateVector: m.rotateVector([1, 0], Math.PI / 2),
+      angleOfVector: m.angleOfVector([1, 1]),
+      normalize: m.normalize([3, 4]),
+      midpoint: m.midpoint([-1, 0], [1, 2]),
+      shoelace: m.shoelace([
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+      ]),
+    },
+  };
+}
+
+/** PNG of frame 0 of each pixel case, at 854×480. */
+export function aulaPixels(): Record<string, Uint8Array> {
+  const makers = stills();
+  const out: Record<string, Uint8Array> = {};
+  for (const name of PIXEL_NAMES) {
+    const make = makers[name];
+    if (make === undefined) continue;
+    const run = renderScene((s) => {
+      s.add(make());
+      s.wait(1 / 15);
+    });
+    out[name] = framePng(run.lottie, 0);
+  }
+  return out;
+}
+
+function failed(value: unknown): value is Failed {
+  return typeof value === "object" && value !== null && "error" in value;
+}
+
+function delta(a: number, b: number): number {
+  return Math.abs(a - b);
+}
+
+function pointDelta(a: readonly number[], b: readonly number[]): number {
+  return Math.hypot((a[0] ?? 0) - (b[0] ?? 0), (a[1] ?? 0) - (b[1] ?? 0));
+}
+
+/** True when every point on one side has a match on the other, in any order. */
+function samePoints(aula: Leaf[], manim: ManimLeaf[]): boolean {
+  const left = aula.flatMap((leaf) => leaf.points);
+  const right = manim.flatMap((leaf) => leaf.points);
+  if (left.length !== right.length) return false;
+  const used = right.map(() => false);
+  for (const point of left) {
+    const at = right.findIndex((other, i) => !used[i] && pointDelta(point, other) <= TRACE);
+    if (at < 0) return false;
+    used[at] = true;
+  }
+  return true;
+}
+
+function leafDelta(aula: Leaf, manim: ManimLeaf, orderFree: boolean): number {
+  let worst = 0;
+  if (!orderFree) {
+    const n = Math.max(aula.points.length, manim.points.length);
+    if (aula.points.length !== manim.points.length) return 1;
+    for (let i = 0; i < n; i++) worst = Math.max(worst, pointDelta(aula.points[i] ?? [], manim.points[i] ?? []));
+  }
+  for (let channel = 0; channel < 3; channel++) {
+    const fillGone = aula.fillOpacity <= TRACE && manim.fillOpacity <= TRACE;
+    const fill = aula.fill[channel];
+    const theirFill = manim.fill[channel];
+    const stroke = aula.stroke[channel];
+    const theirStroke = manim.stroke[channel];
+    if (!fillGone && fill !== undefined && theirFill !== undefined) worst = Math.max(worst, delta(fill, theirFill));
+    if (stroke !== undefined && theirStroke !== undefined) worst = Math.max(worst, delta(stroke, theirStroke));
+  }
+  worst = Math.max(worst, delta(aula.fillOpacity, manim.fillOpacity));
+  worst = Math.max(worst, delta(aula.strokeOpacity, manim.strokeOpacity));
+  worst = Math.max(worst, delta(aula.strokeWidth, manim.strokeWidth));
+  if (aula.closed !== manim.closed) worst = Math.max(worst, 1);
+  return worst;
+}
+
+function stillMisses(aula: ParityReport, manim: ParityReport): string[] {
+  const out: string[] = [];
+  for (const [name, theirs] of Object.entries(manim.stills)) {
+    const ours = aula.stills[name];
+    if (ours === undefined) {
+      out.push(`${name}: aula has no still`);
+      continue;
+    }
+    if (failed(ours) || failed(theirs)) {
+      out.push(`${name}: ${failed(ours) ? ours.error : ""} ${failed(theirs) ? theirs.error : ""}`.trim());
+      continue;
+    }
+    if (name === "ConvexHull") {
+      if (!samePoints(ours, theirs)) out.push(`${name}: corners differ`);
+      continue;
+    }
+    if (ours.length !== theirs.length) {
+      out.push(`${name}: ${String(ours.length)} leaves, Manim ${String(theirs.length)}`);
+      continue;
+    }
+    let worst = 0;
+    ours.forEach((leaf, i) => {
+      const other = theirs[i];
+      if (other !== undefined) worst = Math.max(worst, leafDelta(leaf, other, false));
+    });
+    if (worst > TRACE) out.push(`${name}: ${worst.toExponential(2)}`);
+  }
+  return out;
+}
+
+function animMisses(aula: ParityReport, manim: ParityReport): string[] {
+  const out: string[] = [];
+  for (const [name, theirs] of Object.entries(manim.anims)) {
+    const ours = aula.anims[name];
+    if (ours === undefined || failed(ours) || failed(theirs)) {
+      out.push(`${name}: missing animation`);
+      continue;
+    }
+    if (ours.length !== theirs.length) {
+      out.push(`${name}: ${String(ours.length)} frames, Manim ${String(theirs.length)}`);
+      continue;
+    }
+    let worst = 0;
+    ours.forEach((frame, i) => {
+      const other = theirs[i];
+      if (other === undefined) return;
+      const removed = frame.p0 === undefined && (other.strokeOpacity ?? 1) <= TRACE;
+      if (removed) return;
+      if (frame.p0 === undefined || other.p0 === undefined) {
+        worst = 1;
+        return;
+      }
+      worst = Math.max(worst, pointDelta(frame.p0, other.p0));
+      if (frame.n !== other.n) worst = Math.max(worst, 1);
+      worst = Math.max(worst, delta(frame.strokeOpacity ?? 0, other.strokeOpacity ?? 0));
+    });
+    if (worst > TRACE) out.push(`${name}: ${worst.toExponential(2)}`);
+  }
+  return out;
+}
+
+function boxMisses(aula: ParityReport, manim: ParityReport): string[] {
+  const out: string[] = [];
+  for (const [name, theirs] of Object.entries(manim.boxes)) {
+    if (DOCUMENTED_BOXES.has(name)) continue;
+    const ours = aula.boxes[name];
+    if (ours === undefined || failed(ours) || failed(theirs)) {
+      out.push(`${name}: missing box`);
+      continue;
+    }
+    const worst = Math.max(
+      pointDelta(ours.center, theirs.center),
+      delta(ours.width, theirs.width),
+      delta(ours.height, theirs.height),
+    );
+    if (worst > TRACE) out.push(`${name}: box ${worst.toExponential(2)}`);
+  }
+  return out;
+}
+
+function numberMisses(aula: ParityReport, manim: ParityReport): string[] {
+  const out: string[] = [];
+  for (const [name, theirs] of Object.entries(manim.rates)) {
+    const ours = aula.rates[name];
+    if (ours === undefined) {
+      out.push(`${name}: no rate`);
+      continue;
+    }
+    let worst = 0;
+    theirs.forEach((value, i) => {
+      worst = Math.max(worst, delta(ours[i] ?? 0, value));
+    });
+    if (worst > TRACE) out.push(`${name}: ${worst.toExponential(2)}`);
+  }
+  for (const [name, theirs] of Object.entries(manim.helpers)) {
+    const ours = aula.helpers[name];
+    const left = Array.isArray(ours) ? ours : [ours ?? Number.NaN];
+    const right = Array.isArray(theirs) ? theirs : [theirs];
+    let worst = 0;
+    right.forEach((value, i) => {
+      worst = Math.max(worst, delta(left[i] ?? 0, value));
+    });
+    if (worst > TRACE) out.push(`${name}: ${worst.toExponential(2)}`);
+  }
+  return out;
+}
+
+/** Names whose trace, box or number is farther than 1e-3. */
+export function misses(aula: ParityReport, manim: ParityReport): string[] {
+  return [
+    ...stillMisses(aula, manim),
+    ...animMisses(aula, manim),
+    ...boxMisses(aula, manim),
+    ...numberMisses(aula, manim),
+  ];
+}
+
+interface Bitmap {
+  width: number;
+  height: number;
+  rgba: Uint8Array;
+}
+
+function u32(bytes: Uint8Array, at: number): number {
+  return ((bytes[at] ?? 0) << 24) | ((bytes[at + 1] ?? 0) << 16) | ((bytes[at + 2] ?? 0) << 8) | (bytes[at + 3] ?? 0);
+}
+
+function paeth(a: number, b: number, c: number): number {
+  const p = a + b - c;
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
+  if (pa <= pb && pa <= pc) return a;
+  return pb <= pc ? b : c;
+}
+
+/** 8-bit RGB or RGBA PNG to straight pixels. Enough for the 854×480 stills. */
+function decodePng(png: Uint8Array): Bitmap {
+  let at = 8;
+  let width = 0;
+  let height = 0;
+  let color = 0;
+  const idat: Uint8Array[] = [];
+  while (at + 8 <= png.length) {
+    const length = u32(png, at);
+    const kind = String.fromCharCode(png[at + 4] ?? 0, png[at + 5] ?? 0, png[at + 6] ?? 0, png[at + 7] ?? 0);
+    const data = png.subarray(at + 8, at + 8 + length);
+    if (kind === "IHDR") {
+      width = u32(data, 0);
+      height = u32(data, 4);
+      color = data[9] ?? 0;
+    } else if (kind === "IDAT") idat.push(data);
+    else if (kind === "IEND") break;
+    at += 12 + length;
+  }
+  const channels = color === 6 ? 4 : 3;
+  const raw = inflateSync(Buffer.concat(idat));
+  const stride = width * channels;
+  const rgba = new Uint8Array(width * height * 4);
+  let src = 0;
+  const prior = new Uint8Array(stride);
+  const row = new Uint8Array(stride);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[src] ?? 0;
+    src += 1;
+    for (let i = 0; i < stride; i++) {
+      const value = raw[src] ?? 0;
+      src += 1;
+      const left = i >= channels ? (row[i - channels] ?? 0) : 0;
+      const up = prior[i] ?? 0;
+      const ul = i >= channels ? (prior[i - channels] ?? 0) : 0;
+      if (filter === 1) row[i] = (value + left) & 255;
+      else if (filter === 2) row[i] = (value + up) & 255;
+      else if (filter === 3) row[i] = (value + Math.floor((left + up) / 2)) & 255;
+      else if (filter === 4) row[i] = (value + paeth(left, up, ul)) & 255;
+      else row[i] = value;
+    }
+    for (let x = 0; x < width; x++) {
+      const i = x * channels;
+      const o = (y * width + x) * 4;
+      rgba[o] = row[i] ?? 0;
+      rgba[o + 1] = row[i + 1] ?? 0;
+      rgba[o + 2] = row[i + 2] ?? 0;
+      rgba[o + 3] = channels === 4 ? (row[i + 3] ?? 255) : 255;
+    }
+    prior.set(row);
+  }
+  return { width, height, rgba };
+}
+
+/** The worst channel delta, and how many pixels pass 12. A delta of 12 or less is antialiasing. */
+export function pixelMiss(aula: Uint8Array, manim: Uint8Array): { worst: number; count: number } {
+  const left = decodePng(aula);
+  const right = decodePng(manim);
+  if (left.width !== right.width || left.height !== right.height) return { worst: 255, count: 1 };
+  let worst = 0;
+  let count = 0;
+  for (let i = 0; i < left.rgba.length; i++) {
+    const d = delta(left.rgba[i] ?? 0, right.rgba[i] ?? 0);
+    if (d > PIXEL) count += 1;
+    if (d > worst) worst = d;
+  }
+  return { worst, count: Math.floor(count / 4) };
+}
