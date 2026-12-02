@@ -7,12 +7,12 @@ use aula_tts::{Engine, Options};
 
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::tts::{
-    Encoding, Guest, GuestNarrator, Narrator, SpeakOptions, Speech,
+    Encoding, Guest, GuestTtsModel, SpeakOptions, TtsModel, TtsOutput,
 };
 use crate::{Component, err, run};
 
 /// A loaded model.
-pub(crate) struct NarratorRes(RefCell<Engine>);
+pub(crate) struct TtsModelRes(RefCell<Engine>);
 
 fn fail(e: aula_tts::Error) -> Diagnostic {
     err(e.to_string(), None)
@@ -22,7 +22,7 @@ fn fail(e: aula_tts::Error) -> Diagnostic {
 fn with_options<T>(o: &SpeakOptions, f: impl FnOnce(&Options) -> T) -> T {
     f(&Options {
         stress: o.stress.as_deref(),
-        voice: Some(o.voice),
+        voice: o.voice,
         speed: o.speed,
         pitch_shift: o.pitch_shift,
         pitch_range: o.pitch_range,
@@ -33,14 +33,14 @@ fn with_options<T>(o: &SpeakOptions, f: impl FnOnce(&Options) -> T) -> T {
 }
 
 impl Guest for Component {
-    type Narrator = NarratorRes;
+    type TtsModel = TtsModelRes;
 }
 
-impl GuestNarrator for NarratorRes {
-    fn load(weights: Vec<u8>) -> Result<Narrator, Diagnostic> {
+impl GuestTtsModel for TtsModelRes {
+    fn load(weights: Vec<u8>) -> Result<TtsModel, Diagnostic> {
         run(|| {
             let engine = Engine::new(&weights).map_err(fail)?;
-            Ok(Narrator::new(NarratorRes(RefCell::new(engine))))
+            Ok(TtsModel::new(TtsModelRes(RefCell::new(engine))))
         })
     }
     fn kind(&self) -> String {
@@ -58,11 +58,11 @@ impl GuestNarrator for NarratorRes {
     fn memory_bytes(&self) -> u64 {
         self.0.borrow().memory_bytes() as u64
     }
-    fn speak(&self, tokens: Vec<u32>, options: SpeakOptions) -> Result<Speech, Diagnostic> {
+    fn speak(&self, tokens: Vec<u32>, options: SpeakOptions) -> Result<TtsOutput, Diagnostic> {
         run(|| {
             let s =
                 with_options(&options, |o| self.0.borrow_mut().speak(&tokens, o)).map_err(fail)?;
-            Ok(Speech { audio: s.audio, durations: s.durations })
+            Ok(TtsOutput { audio: s.audio, durations: s.durations })
         })
     }
     fn durations(&self, tokens: Vec<u32>, options: SpeakOptions) -> Result<Vec<u32>, Diagnostic> {

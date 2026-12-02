@@ -626,12 +626,13 @@ interface engine {
 interface tts {
   use types.{diagnostic};
 
-  /// The options of one call. The defaults of the TypeScript layer: no stress, voice 0, speed 1,
+  /// The options of one call. The defaults of the TypeScript layer: no stress, the default voice, speed 1,
   /// pitch shift 0, pitch range 1, seed 0, predicted durations, the engine's own noise.
   record speak-options {
     /// tiny-voca only: the stress of each token (0, 1 or 2).
     stress: option<list<u8>>,
-    voice: u32,
+    /// Default: 1 for tiny-voca (M2), 0 for the student.
+    voice: option<u32>,
     /// From 0.25 to 4.
     speed: f32,
     /// tiny-voca only: semitones.
@@ -646,14 +647,14 @@ interface tts {
     noise: option<list<f32>>,
   }
   /// The audio (24,000 samples a second) and the frames of each token.
-  record speech { audio: list<f32>, durations: list<u32> }
+  record tts-output { audio: list<f32>, durations: list<u32> }
   /// The encoder output [tokens, 192] and the duration logits of each token (for the parity tests).
   record encoding { encoder: list<f32>, logits: list<f32> }
 
   /// One model, loaded from its weight file.
-  resource narrator {
+  resource tts-model {
     /// Reads a weight file (an `.avw` file of aula-voice). A bad file is an error.
-    load: static func(weights: list<u8>) -> result<narrator, diagnostic>;
+    load: static func(weights: list<u8>) -> result<tts-model, diagnostic>;
     /// "tiny-voca" or "student".
     kind: func() -> string;
     /// Samples per frame.
@@ -664,7 +665,7 @@ interface tts {
     set-parity: func(parity: bool);
     /// Bytes of the weights and the work space.
     memory-bytes: func() -> u64;
-    speak: func(tokens: list<u32>, options: speak-options) -> result<speech, diagnostic>;
+    speak: func(tokens: list<u32>, options: speak-options) -> result<tts-output, diagnostic>;
     /// The durations only (no audio).
     durations: func(tokens: list<u32>, options: speak-options) -> result<list<u32>, diagnostic>;
     encode: func(tokens: list<u32>, options: speak-options) -> result<encoding, diagnostic>;

@@ -39,6 +39,7 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   examples: "userspace",
   "packages/dev-scripts": "tooling",
   "packages/web-tests": "tooling",
+  "packages/tts-tests": "tooling",
 };
 
 /** The layers that each layer may import, besides its own package. */

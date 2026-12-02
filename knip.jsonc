@@ -21,6 +21,10 @@
       // spikes.ts loads it into the page by its file path (require.resolve).
       "ignoreDependencies": ["lottie-web"]
     },
+    "packages/tts-tests": {
+      // Scripts that a person runs by their paths, on the model files.
+      "entry": ["scripts/*.ts"]
+    },
     "packages/aula": {
       // The generated engine component imports it for the WIT interface `aula:engine/host`.
       "entry": ["src/host.ts"]
