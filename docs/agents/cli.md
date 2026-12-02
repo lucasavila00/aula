@@ -24,6 +24,7 @@ Each command reads the project's modules. A result goes to the path that the com
 | [`bundle <folder> <file.zip>`](#bundle) | The project zip: the project folder, and the packages that it imports. Send it when the receiver must edit the video. |
 | [`script <folder>`](#script-and-timeline) | Prints the narration text, with lines. |
 | [`timeline <folder> [<chapter> ...]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note. |
+| [`tokens`](#tokens) | Kokoro's token ids of texts, as the narration makes them. For training data. |
 
 `check`, `preview` and `timeline` do not narrate. `export` narrates in its run. `check` needs no clock. `preview` and `timeline` use the predicted clock: Kokoro's duration predictor gives the length of each phoneme, with no audio, and aula gets the word times from these lengths. aula keeps no narration on disk. `aula web` narrates on demand, and the browser keeps its narrations. Refer to [Narration](./narration.md#word-timings).
 
@@ -114,6 +115,22 @@ To edit a zip that you get, unzip it and open the folder: `aula web <folder>`, o
 
 - `script` prints the narration as Markdown for people to read, with the chapter line of each heading and paragraph. No tool reads this Markdown.
 - `timeline` prints the storyboard header, then for each chapter (all, or the given chapters) its file and its metaphor, and each paragraph with its notes, each `say` and each move, with its line, its second and its note. The seconds are on the predicted clock, with the narration waits, as in `preview`.
+
+## tokens
+
+`tokens` gives Kokoro's token ids of texts, with the same text path as the narration: numbers, eSpeak NG `en-gb` phonemes, batches of at most 510 phonemes, and Kokoro's token table. It runs no model. It is for training data that must match the narration, such as [aula-voice](https://github.com/lucasavila00/aula-voice).
+
+It reads JSON lines on stdin and writes one JSON line on stdout for each:
+
+```sh
+echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
+# {"id":"a","batches":[{"phonemes":"ɪt kˈɒsts fˈaɪv dˈɒləz.","ids":[...]}]}
+```
+
+- An input line is `{"id"?: string, "text": string}`. The output line repeats the `id`, if there is one. Blank lines are skipped.
+- `batches` has one item for each model run of the text: its phonemes, and their token ids without the pad token 0 at the two ends. Most texts are one batch.
+- A line that is not valid stops the command with exit code 1.
+- The first run downloads `tokenizer.json` of the model (about 3 kB) to `~/.cache/aula/models/`.
 
 ## Files
 

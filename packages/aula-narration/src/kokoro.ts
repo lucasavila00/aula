@@ -289,6 +289,23 @@ export async function batchesOf(phonemize: Phonemize, text: string): Promise<str
   return splitPhonemes(phonemes);
 }
 
+/** One model run of a text: its phonemes, and their token ids without the pad tokens. */
+export interface TokenBatch {
+  phonemes: string;
+  ids: number[];
+}
+
+/** The token ids that Kokoro runs for `text`, one batch for each model run: the text path of
+ * `speak` and `time` (numbers, phonemes, batches, token ids) with no model. Training data that
+ * must match the narration at run time takes its tokens from here. */
+export async function tokenBatches(
+  vocab: ReadonlyMap<string, number>,
+  phonemize: Phonemize,
+  text: string,
+): Promise<TokenBatch[]> {
+  return (await batchesOf(phonemize, text)).map((phonemes) => ({ phonemes, ids: tokenize(vocab, phonemes).ids }));
+}
+
 const STRESS = "ˈˌ";
 
 /** True for a phoneme that is a sound: not a space, a mark or a stress mark. In context, eSpeak

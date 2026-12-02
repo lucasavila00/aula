@@ -22,7 +22,7 @@ import path from "node:path";
 import type { Capabilities, Capability } from "@beff/diy";
 import { fault } from "@beff/aula/errors";
 
-import type { Infer, Phonemize, Speech, Voice } from "./kokoro.ts";
+import { type Infer, type Phonemize, type Speech, type TokenBatch, tokenBatches, type Voice } from "./kokoro.ts";
 import { FILES, fileUrl, type KokoroTokenizer, PREDICTOR, REVISION, voiceOf } from "./model.ts";
 import { kokoroNarrator, type Narrator, type PredictorParts, type Timing, tinyVocaNarrator } from "./narrator.ts";
 import { britishPhonemizer } from "./phonemize.ts";
@@ -194,6 +194,7 @@ function kokoroFiles(
   capabilities: Capabilities<FsCapability>,
   options: Pick<KokoroOptions, "fetch" | "models" | "tokenizer" | "downloading">,
 ): {
+  vocab(this: void): Promise<ReadonlyMap<string, number>>;
   voice(this: void): Promise<Voice>;
   model(this: void): Promise<Uint8Array>;
   predictor(this: void): Promise<Uint8Array>;
@@ -202,11 +203,11 @@ function kokoroFiles(
   const folder = path.join(models, "kokoro-v1.0-timestamped", REVISION);
   const read = (file: string): Promise<Uint8Array> =>
     download(capabilities, fetch, downloading, path.join(folder, file), fileUrl(file), null);
+  const tokenizer = async (): Promise<KokoroTokenizer> =>
+    options.tokenizer(JSON.parse(new TextDecoder().decode(await read(FILES.tokenizer))));
   return {
-    voice: async () => {
-      const tokenizer = options.tokenizer(JSON.parse(new TextDecoder().decode(await read(FILES.tokenizer))));
-      return voiceOf(tokenizer, await read(FILES.voice));
-    },
+    vocab: async () => new Map(Object.entries((await tokenizer()).model.vocab)),
+    voice: async () => voiceOf(await tokenizer(), await read(FILES.voice)),
     model: () => read(FILES.model),
     predictor: () =>
       download(
@@ -239,6 +240,18 @@ export function kokoroClocks(
       return parts(async (ids, style, speed) => (await infer(ids, style, speed)).durations);
     },
   };
+}
+
+/** Kokoro's text path with no model (`tokenBatches`): the token ids of each model run of a
+ * text, as `speak` and `time` make them. It reads only `tokenizer.json` of the pinned model (a
+ * download on first use) and the eSpeak NG phonemizer. */
+export async function kokoroTokens(
+  capabilities: Capabilities<FsCapability>,
+  options: Pick<KokoroOptions, "fetch" | "models" | "tokenizer" | "downloading">,
+): Promise<(text: string) => Promise<TokenBatch[]>> {
+  const vocab = await kokoroFiles(capabilities, options).vocab();
+  const phonemize = await phonemizer(vocab);
+  return (text) => tokenBatches(vocab, phonemize, text);
 }
 
 /** Kokoro on `backend`, with its model files in `models/`. Its clock is the duration predictor
