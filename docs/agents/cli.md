@@ -135,7 +135,7 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
 ## Files
 
 - Work files (the Lottie files, and for `export` the narration audio and the chapter videos) go to a new folder in the system's temporary folder. The command deletes it when it ends.
-- The weight file of the narrator goes to `~/.cache/aula/models/`: aula-voice's model (approximately 34 MB). The first command that narrates or times the video (`preview`, `timeline`, `export`, `aula web`) downloads it. When the narrator cannot load, the command stops with the error. It has no other clock.
+- The model of the narrator goes to `~/.cache/aula/models/aula-voice/`: aula-voice's raw model (approximately 34 MB) and the weight file that aula makes from it. The first command that narrates or times the video (`preview`, `timeline`, `export`, `aula web`) downloads it. When the narrator cannot load, the command stops with the error. It has no other clock.
 - Results go to the paths that the commands take: `preview` writes to `<out>`, `export` writes `<file.mp4>`, and `bundle` writes `<file.zip>`.
 
 ## Locks

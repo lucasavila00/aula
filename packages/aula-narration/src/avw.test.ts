@@ -1,0 +1,58 @@
+// The checks of the conversion of the raw model. packages/tts-tests/test/release.test.ts checks its
+// output on the pinned release (in CI).
+import { expect, test } from "vitest";
+
+import { studentWeightFile } from "./avw.ts";
+
+const encode = (value: unknown): Uint8Array => new TextEncoder().encode(JSON.stringify(value));
+
+const SETTINGS = {
+  sample_rate: 24_000,
+  hop: 300,
+  n_fft: 1200,
+  channels: 192,
+  heads: 4,
+  feedforward: 640,
+  kernel: 7,
+  encoder_layers: 4,
+  prosody_layers: 2,
+  acoustic_layers: 5,
+  predictor_channels: 128,
+  head_channels: 256,
+  head_inner: 768,
+  head_kernel: 7,
+  head_blocks: 1,
+  vocab_size: 2,
+};
+const config = (settings: object = SETTINGS, format = "aula-voice-raw"): Uint8Array =>
+  encode({ format, format_version: 1, student_config: settings, tokens: { vowel_ids: [1] } });
+
+/** A safetensors file with the tensors `shapes`, all zero. */
+function safetensors(shapes: Record<string, number[]>): Uint8Array {
+  const header: Record<string, unknown> = { __metadata__: { format: "pt" } };
+  let at = 0;
+  for (const [name, shape] of Object.entries(shapes)) {
+    const size = shape.reduce((a, b) => a * b, 1) * 4;
+    header[name] = { dtype: "F32", shape, data_offsets: [at, at + size] };
+    at += size;
+  }
+  const text = encode(header);
+  const file = new Uint8Array(8 + text.length + at);
+  new DataView(file.buffer).setBigUint64(0, BigInt(text.length), true);
+  file.set(text, 8);
+  return file;
+}
+
+const SMALL = safetensors({ "tokens.weight": [2, 192], "voices.weight": [1, 192], "head.blocks.0.gamma": [256] });
+
+test("a config of another format or with other settings is an error", () => {
+  expect(() => studentWeightFile(SMALL, config(SETTINGS, "other"))).toThrow('"aula-voice-raw", version 1');
+  expect(() => studentWeightFile(SMALL, config({ ...SETTINGS, hop: 256 }))).toThrow("hop 256; the engine needs 300");
+});
+
+test("a missing tensor, an unknown tensor or a cut file is an error", () => {
+  expect(() => studentWeightFile(SMALL, config())).toThrow('no tensor "encoder.blocks.0.norm1.weight"');
+  const extra = safetensors({ "tokens.weight": [2, 192], "voices.weight": [1, 192], "critic.weight": [1] });
+  expect(() => studentWeightFile(extra, config({ ...SETTINGS, head_blocks: 0 }))).toThrow("critic.weight");
+  expect(() => studentWeightFile(SMALL.subarray(0, 100), config())).toThrow("truncated");
+});

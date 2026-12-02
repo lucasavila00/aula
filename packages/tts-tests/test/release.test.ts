@@ -1,0 +1,148 @@
+// The narrator's weight file from the pinned release of aula-voice, against ONNX Runtime Web on the
+// release's own ONNX export (`model.onnx`, the reference). aula makes the weight file from the raw
+// model of the release (model.safetensors and config.json: `studentWeightFile` of
+// @beff/aula-narration's avw.ts). This test checks that:
+// - the conversion gives the same bytes two times, and the pinned SHA-256;
+// - the parity build gives the bytes of ONNX Runtime Web (one thread, graph optimizations
+//   disabled): the same durations and the same audio;
+// - the optimized build gives the durations of ONNX Runtime Web (all graph optimizations) and its
+//   audio within 60 dB SNR.
+// The inputs are the token batches of real cues (misaki and Kokoro's token table, at most 250
+// tokens a call, as the narrator calls the model).
+// It downloads about 100 MB on first use (the workflow caches them), so it runs in CI; outside CI it
+// skips when the files are missing.
+
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import * as fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
+import { Capabilities } from "@beff/diy";
+import {
+  AULA_VOICE_FILES,
+  AULA_VOICE_WEIGHTS,
+  batchesOf,
+  britishPhonemizer,
+  KOKORO_VOCAB,
+  MAX_TOKENS,
+  studentWeightFile,
+  tokenize,
+} from "@beff/aula-narration";
+import { aulaVoiceFolder, aulaVoiceWeightFile, type FsCapability } from "@beff/aula-narration/node";
+import * as ort from "onnxruntime-web";
+import { expect, test } from "vitest";
+
+import { difference, sha256 } from "../src/fixtures.ts";
+import { load, options } from "../src/narrator.ts";
+
+/** The release's ONNX export: the reference of the engine. */
+const ONNX = {
+  url: "https://github.com/lucasavila00/aula-voice/releases/download/v0.1.1/model.onnx",
+  path: "model.onnx",
+  bytes: 33_845_549,
+  sha256: "8afd42452f044af09f7baa85be312aa9d1157bbfc1209946878b3e29ea5b537d",
+};
+
+/** Real cues: a heading (speed 0.9), and paragraphs with numbers and a question; the last one is
+ * longer than one model call. */
+const CUES: [string, number][] = [
+  ["One request, three layers.", 0.9],
+  ["In 2023, it covered $250,000 per depositor!", 1],
+  ["Why does the move wait? It starts on the first word of its say, and not before.", 1],
+  [
+    "A move gets the frames of its share of the say, from the first word of the say. Each play in it gets an equal part, in whole frames. In a play, the longest animation fills the part. A shorter one keeps its length in proportion and holds its end state, and finish runs for all of them on the last frame.",
+    1,
+  ],
+];
+
+const MODELS = path.join(os.homedir(), ".cache/aula/models");
+const folder = aulaVoiceFolder(MODELS);
+const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
+const present = existsSync(path.join(folder, AULA_VOICE_WEIGHTS.path)) && existsSync(path.join(folder, ONNX.path));
+
+const hex = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
+
+/** A raw file of the release, as the narrator kept it. */
+const raw = async (file: { path: string }): Promise<Uint8Array> =>
+  new Uint8Array(await fs.readFile(path.join(folder, file.path)));
+
+/** The release's ONNX export, kept in the models folder. */
+async function onnx(): Promise<Uint8Array> {
+  const file = path.join(folder, ONNX.path);
+  if (existsSync(file)) {
+    const kept = new Uint8Array(await fs.readFile(file));
+    if (hex(kept) === ONNX.sha256) return kept;
+  }
+  const response = await fetch(ONNX.url);
+  expect(response.ok).toBe(true);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  expect({ bytes: bytes.length, sha256: hex(bytes) }).toEqual({ bytes: ONNX.bytes, sha256: ONNX.sha256 });
+  await fs.mkdir(folder, { recursive: true });
+  await fs.writeFile(file, bytes);
+  return bytes;
+}
+
+test.skipIf(!present && process.env["CI"] === undefined)(
+  "the weight file from the release gives ONNX Runtime's output",
+  { timeout: 900_000 },
+  async () => {
+    const avw = await aulaVoiceWeightFile(capabilities, { fetch, models: MODELS, downloading: () => undefined });
+    // The conversion is deterministic: the same bytes again, from the kept raw files.
+    const again = studentWeightFile(await raw(AULA_VOICE_FILES.model), await raw(AULA_VOICE_FILES.config));
+    expect(hex(again)).toBe(AULA_VOICE_WEIGHTS.sha256);
+    expect(hex(avw)).toBe(AULA_VOICE_WEIGHTS.sha256);
+
+    const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
+    const calls: { ids: number[]; speed: number }[] = [];
+    for (const [text, speed] of CUES) {
+      for (const batch of await batchesOf(phonemize, text, MAX_TOKENS)) {
+        calls.push({ ids: [0, ...tokenize(KOKORO_VOCAB, batch).ids, 0], speed });
+      }
+    }
+    expect(calls.length).toBeGreaterThan(CUES.length);
+
+    ort.env.wasm.numThreads = 1;
+    const model = load(avw);
+    const reference = await onnx();
+    const results = [];
+    for (const parity of [true, false]) {
+      model.setParity(parity);
+      const session = await ort.InferenceSession.create(reference, {
+        executionProviders: ["wasm"],
+        graphOptimizationLevel: parity ? "disabled" : "all",
+      });
+      for (const { ids, speed } of calls) {
+        const ours = model.speak(Uint32Array.from(ids), options({ speed }));
+        const out = await session.run({
+          input_ids: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
+          voice: new ort.Tensor("int64", BigInt64Array.of(0n), [1]),
+          speed: new ort.Tensor("float32", Float32Array.of(speed), [1]),
+        });
+        const audio = out["audio"]?.data;
+        const durations = out["durations"]?.data;
+        if (!(audio instanceof Float32Array) || !(durations instanceof BigInt64Array)) {
+          throw new Error("the graph has no audio or durations");
+        }
+        const equal = Array.from(ours.durations).join() === Array.from(durations, Number).join();
+        const snr = equal ? difference(ours.audio, audio).snr : 0;
+        results.push({
+          build: parity ? "parity" : "optimized",
+          tokens: ids.length,
+          equalDurations: equal,
+          sameBytes: equal && sha256(ours.audio) === sha256(audio),
+          snrAtLeast60: snr >= 60,
+        });
+      }
+      await session.release();
+    }
+    for (const result of results) {
+      expect(result).toEqual({
+        ...result,
+        equalDurations: true,
+        snrAtLeast60: true,
+        ...(result.build === "parity" ? { sameBytes: true } : {}),
+      });
+    }
+  },
+);

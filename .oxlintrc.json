@@ -227,6 +227,7 @@
         "packages/aula-cli-src/src/render-child.ts",
         "packages/aula-cli-src/src/export.test.ts",
         "packages/aula-cli-src/src/reproducibility.test.ts",
+        "packages/tts-tests/test/release.test.ts",
         "packages/aula-cli-src/src/manim-parity.test.ts",
         "packages/aula/scripts/engine-build.ts",
         "packages/dev-scripts/*.ts",
