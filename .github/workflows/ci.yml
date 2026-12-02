@@ -149,7 +149,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2]
+        load: [none, cpu]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -171,8 +172,14 @@ jobs:
           key: playwright-chromium-headless-shell-${{ steps.playwright.outputs.version }}
       - run: pnpm exec playwright install --only-shell chromium
       - run: pnpm --filter aula-web-node --filter aula-web-pages build
+      # The load "cpu": two busy loops for each CPU of the runner, so the system often stops the
+      # page's main thread.
       - working-directory: packages/web-tests
-        run: pnpm exec playwright test smooth.spec.ts --repeat-each 6
+        run: |
+          if [ "${{ matrix.load }}" = cpu ]; then
+            for i in $(seq $((2 * $(nproc)))); do (while :; do :; done) >/dev/null 2>&1 & done
+          fi
+          pnpm exec playwright test smooth.spec.ts --repeat-each 6
 
   # TEMPORARY (#421): fresh installs of the packed CLI with NuGet blocked, with an empty and a warm
   # npm cache.

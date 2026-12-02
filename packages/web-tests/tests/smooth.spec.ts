@@ -86,10 +86,10 @@ test("no long task on the main thread while a video plays, its cues arrive and i
     await page.waitForTimeout(8_000);
   }
   await expect(main).toHaveAttribute("data-playback", "playing");
-  const { tasks, count } = mainThreadTasks(await browser.stopTracing(), LONG_TASK_MS);
+  const { tasks, count, maxWall, maxCpu } = mainThreadTasks(await browser.stopTracing(), LONG_TASK_MS);
   const long = tasks.filter((task) => task.cpu > LONG_TASK_MS);
   const lines = [
-    `${String(count)} tasks of the main thread during playback. ${String(tasks.length)} over ${String(LONG_TASK_MS)} ms of wall time or CPU time, ${String(long.length)} over ${String(LONG_TASK_MS)} ms of CPU time.`,
+    `${String(count)} tasks of the main thread during playback. ${String(tasks.length)} over ${String(LONG_TASK_MS)} ms of wall time or CPU time, ${String(long.length)} over ${String(LONG_TASK_MS)} ms of CPU time. The longest task: ${maxWall.toFixed(1)} ms wall, the most CPU time of a task: ${maxCpu.toFixed(1)} ms.`,
     ...tasks.flatMap((task) => [
       `- ${task.wall.toFixed(1)} ms wall, ${task.cpu.toFixed(1)} ms CPU, at ${task.start.toFixed(0)} ms:`,
       ...task.steps.map((step) => `    ${step}`),

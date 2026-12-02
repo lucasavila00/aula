@@ -59,9 +59,17 @@ function stepLine(e: Span, depth: number): string {
 
 /**
  * The tasks of the main thread of the page's main frame that take more than `limit` milliseconds
- * of wall time or of CPU time, and the count of all its tasks.
+ * of wall time or of CPU time, the count of all its tasks, and the longest wall time and CPU time of a task.
  */
-export function mainThreadTasks(trace: Buffer, limit: number): { tasks: Task[]; count: number } {
+export function mainThreadTasks(
+  trace: Buffer,
+  limit: number,
+): {
+  tasks: Task[];
+  count: number;
+  maxWall: number;
+  maxCpu: number;
+} {
   const raws = Parsers.Trace.parse(JSON.parse(trace.toString("utf8"))).traceEvents;
   const events: { event: TraceEvent; raw: unknown }[] = [];
   for (const raw of raws) {
@@ -112,5 +120,10 @@ export function mainThreadTasks(trace: Buffer, limit: number): { tasks: Task[]; 
     }
     tasks.push({ start: run.ts / 1000, wall, cpu, steps });
   }
-  return { tasks, count: runs.length };
+  return {
+    tasks,
+    count: runs.length,
+    maxWall: Math.max(...runs.map((run) => run.dur)) / 1000,
+    maxCpu: Math.max(...runs.map((run) => run.tdur ?? run.dur)) / 1000,
+  };
 }
