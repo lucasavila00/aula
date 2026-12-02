@@ -17,6 +17,6 @@ test("a circle fades in, with no narration", () => {
   expect(last?.strokeOpacity).toBeCloseTo(1);
   const start = framePng(run.lottie, 0);
   const end = framePng(run.lottie, 14);
-  expect([...start.slice(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
+  expect(Array.from(start.subarray(0, 4))).toEqual([0x89, 0x50, 0x4e, 0x47]);
   expect(end).not.toEqual(start);
 });
