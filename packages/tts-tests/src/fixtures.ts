@@ -2,6 +2,7 @@
 // and byte comparisons of float32 arrays.
 import { createHash } from "node:crypto";
 import { tensorNames, type Kind } from "./format.ts";
+import { cosf, sinf } from "./musl.ts";
 
 /** A seeded generator of floats in [-0.5, 0.5) (a linear congruential generator). */
 function random(seed: number): () => number {
@@ -51,6 +52,10 @@ function shapeOf(name: string, kind: Kind, vocab: number, voices = 2): number[] 
     [/vocoder\.noise\.weight$/, [C, 36]],
     [/vocoder\.noise\.bias$/, [36]],
     [/_tokens$/, [vocab]],
+    [/^vocoder\.harmonic\.cepstrum/, [96, 257]],
+    [/^vocoder\.noise\.cepstrum/, [32, 129]],
+    [/^vocoder\.harmonic\.frame/, [257, 512]],
+    [/^vocoder\.noise\.frame/, [129, 256]],
     [/./, [C]],
   ];
   if (name === "model.head.embed.weight") return [7, C + 3, 256];
@@ -69,6 +74,32 @@ export interface WeightOptions {
   poke?: { name: string; index: number; value: number };
   /** The bias of the duration output: sets the size of the predicted durations. */
   durationBias?: number;
+}
+
+/**
+ * tiny-voca's DFT tables from a formula in float32 (the model's own tables come from its graph).
+ * Cepstrum tables [taps, bins]: cos and -sin of the angle of tap position n and bin k (the harmonic
+ * filter's last 16 taps are at the end of the frame). Frame tables [bins, size]: the same of bin k
+ * and sample n, times the Hann window.
+ */
+function dftTable(name: string, [rows, cols]: number[]): Float32Array {
+  const size = name.includes("harmonic") ? 512 : 256;
+  const step = Math.fround((2 * Math.PI) / size);
+  const angle = (n: number, k: number) => Math.fround(((n * k) % size) * step);
+  const wave = (a: number) => Math.fround(name.endsWith("_real") ? cosf(a) : -sinf(a));
+  const out = new Float32Array(rows * cols);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (name.includes("cepstrum")) {
+        const n = r < 80 || size === 256 ? r : size - 1 - (r - 80);
+        out[r * cols + c] = wave(angle(n, c));
+      } else {
+        const hann = Math.fround(0.5 - Math.fround(0.5 * Math.fround(cosf(Math.fround(c * step)))));
+        out[r * cols + c] = Math.fround(wave(angle(c, r)) * hann);
+      }
+    }
+  }
+  return out;
 }
 
 /** A weight file with random weights (fp32), in the format of aula_voice.engine_weights. */
@@ -93,6 +124,11 @@ export function randomWeights(kind: Kind, options: WeightOptions = {}): ArrayBuf
   let at = start;
   tensors.forEach(([name], i) => {
     const data = new Float32Array(file, at, sizes[i]);
+    if (name.startsWith("vocoder.")) {
+      data.set(dftTable(name, tensors[i][1]).subarray(0, sizes[i]));
+      at += Math.ceil(sizes[i] / 4) * 16;
+      return;
+    }
     const isNorm = /norm[12]?\.weight$|norm(_in|_out)\.weight$/.test(name);
     for (let j = 0; j < sizes[i]; j++) data[j] = name.endsWith("_tokens") ? j % 2 : isNorm ? 1 : 0.2 * next();
     if (name === "model.duration.out.bias" && options.durationBias !== undefined) data.fill(options.durationBias);

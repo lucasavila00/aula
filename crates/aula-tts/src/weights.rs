@@ -124,6 +124,15 @@ pub fn tensor_list(
         add(s("model.vocoder.noise.bias"), &[36]);
         add(s("phone_tokens"), &[vocab]);
         add(s("vowel_tokens"), &[vocab]);
+        // The graph's DFT tables (the parity build uses them).
+        for (part, taps, size) in [("harmonic", 96, 512), ("noise", 32, 256)] {
+            add(format!("vocoder.{part}.cepstrum_real"), &[taps, size / 2 + 1]);
+            add(format!("vocoder.{part}.cepstrum_imag"), &[taps, size / 2 + 1]);
+        }
+        for (part, size) in [("harmonic", 512), ("noise", 256)] {
+            add(format!("vocoder.{part}.frame_real"), &[size / 2 + 1, size]);
+            add(format!("vocoder.{part}.frame_imag"), &[size / 2 + 1, size]);
+        }
     } else {
         add(s("model.head.embed.weight"), &[7, c + 3, HEAD]);
         add(s("model.head.embed.bias"), &[HEAD]);

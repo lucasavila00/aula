@@ -22,7 +22,7 @@ const WIDTH: usize = 48;
 const PAIRS: usize = WIDTH / 2;
 const FEEDFORWARD: usize = 640;
 /// The K block of a matrix product with a constant (packed) weight.
-const PACKED_K: usize = 256;
+pub const PACKED_K: usize = 256;
 
 /// A buffer of at least `n` floats from `v` (it grows and never shrinks). The values are those of the
 /// last use: callers write before they read.
@@ -213,9 +213,23 @@ pub fn conv(
             }
         }
     }
+    conv_gemm(cols, rows, k, w, cout, Some(b), y);
+}
+
+/// MlasConv's matrix product of the im2col columns `cols` [rows, k] with `w` (packed [k, cout]):
+/// y [rows, cout]. The rows are the output positions.
+pub fn conv_gemm(
+    cols: &[f32],
+    rows: usize,
+    k: usize,
+    w: &[f32],
+    cout: usize,
+    b: Option<&[f32]>,
+    y: &mut [f32],
+) {
     if cout > rows {
         // One MlasGemm.
-        gemm(cols, rows, k, w, cout, &blocks(k, strides(rows, k).1), Some(b), false, y);
+        gemm(cols, rows, k, w, cout, &blocks(k, strides(rows, k).1), b, false, y);
         return;
     }
     // MlasConvOperation: slices of N (the time steps) and K by the stride rule; each slice's
@@ -232,17 +246,7 @@ pub fn conv(
             sizes.extend(blocks(count_k, inner));
             k0 += sk;
         }
-        gemm(
-            &cols[start * k..],
-            count_n,
-            k,
-            w,
-            cout,
-            &sizes,
-            Some(b),
-            false,
-            &mut y[start * cout..],
-        );
+        gemm(&cols[start * k..], count_n, k, w, cout, &sizes, b, false, &mut y[start * cout..]);
         start += sn;
     }
 }

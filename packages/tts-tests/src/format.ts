@@ -76,6 +76,14 @@ export function tensorNames(kind: Kind, headBlocks = 8): string[] {
       "model.vocoder.noise.bias",
       "phone_tokens",
       "vowel_tokens",
+      "vocoder.harmonic.cepstrum_real",
+      "vocoder.harmonic.cepstrum_imag",
+      "vocoder.noise.cepstrum_real",
+      "vocoder.noise.cepstrum_imag",
+      "vocoder.harmonic.frame_real",
+      "vocoder.harmonic.frame_imag",
+      "vocoder.noise.frame_real",
+      "vocoder.noise.frame_imag",
     ];
   }
   const head = [

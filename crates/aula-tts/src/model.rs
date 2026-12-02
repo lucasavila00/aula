@@ -3,8 +3,8 @@
 
 use crate::fft::Plan;
 use crate::kernels::{
-    BLOCK_TENSORS, StackWork, blocks, conv, depthwise, gemm, im2col_weight, layer_norm, linear,
-    pack, predictor, stack, take,
+    BLOCK_TENSORS, PACKED_K, StackWork, blocks, conv, conv_gemm, depthwise, gemm, im2col_weight,
+    layer_norm, linear, pack, predictor, stack, strides, take,
 };
 use crate::mlas::{exp, gelu};
 use crate::musl;
@@ -198,6 +198,72 @@ pub struct Model {
     noise_lifter: Vec<f32>,
     /// The student's DFT as a matrix [1202, 1200] (only in the parity build).
     basis: Option<Vec<f32>>,
+    /// tiny-voca's DFTs as the graph's matrix products, harmonic then noise (only in the parity
+    /// build).
+    graph_dft: Option<[GraphDft; 2]>,
+}
+
+/// One of tiny-voca's two filters as the graph computes it, from the tables of the weight file.
+struct GraphDft {
+    /// The MatMuls of the cepstrum [taps] to the log magnitude and the phase [2 * bins], packed.
+    cepstrum: Vec<f32>,
+    /// The Convs of the source: the real and the imaginary DFT of a windowed frame, each packed
+    /// [size, bins].
+    real: Vec<f32>,
+    imag: Vec<f32>,
+    /// The ConvTranspose: the real and imaginary parts [2 * bins] to a windowed frame [size], packed.
+    inverse: Vec<f32>,
+    /// The window squared (the ConvTranspose of ones).
+    squares: Vec<f32>,
+}
+
+impl GraphDft {
+    /// `tables`: the cepstrum tables [taps, bins] (real, imaginary), then the frame tables
+    /// [bins, size] (real, imaginary).
+    fn new(tables: [&[f32]; 4], taps: usize, size: usize) -> GraphDft {
+        let bins = size / 2 + 1;
+        let mut cepstrum = vec![0.0f32; taps * 2 * bins];
+        for i in 0..taps {
+            cepstrum[i * 2 * bins..i * 2 * bins + bins]
+                .copy_from_slice(&tables[0][i * bins..(i + 1) * bins]);
+            cepstrum[i * 2 * bins + bins..(i + 1) * 2 * bins]
+                .copy_from_slice(&tables[1][i * bins..(i + 1) * bins]);
+        }
+        let transposed = |table: &[f32]| -> Vec<f32> {
+            let mut out = vec![0.0f32; size * bins];
+            for k in 0..bins {
+                for n in 0..size {
+                    out[n * bins + k] = table[k * size + n];
+                }
+            }
+            pack(&out, size, bins)
+        };
+        // The inverse DFT: the frame tables times 1 / size (2 / size for the bins inside), exact
+        // (a power of two); the converter checks that the graph's table is this.
+        let mut inverse = vec![0.0f32; 2 * bins * size];
+        for k in 0..bins {
+            let scale = if k == 0 || k == bins - 1 { 1.0 } else { 2.0 } / size as f32;
+            for n in 0..size {
+                inverse[k * size + n] = tables[2][k * size + n] * scale;
+                inverse[(bins + k) * size + n] = tables[3][k * size + n] * scale;
+            }
+        }
+        GraphDft {
+            cepstrum: pack(&cepstrum, taps, 2 * bins),
+            real: transposed(tables[2]),
+            imag: transposed(tables[3]),
+            inverse: pack(&inverse, 2 * bins, size),
+            squares: tables[2][..size].iter().map(|w| w * w).collect(),
+        }
+    }
+
+    fn len(&self) -> usize {
+        self.cepstrum.len()
+            + self.real.len()
+            + self.imag.len()
+            + self.inverse.len()
+            + self.squares.len()
+    }
 }
 
 /// The student's inverse DFT as the graph builds it: rows k < 601 are W[k] cos(angle), rows 601 + k
@@ -274,6 +340,7 @@ impl Model {
             harmonic_lifter,
             noise_lifter,
             basis: None,
+            graph_dft: None,
         };
         model.set_parity(parity);
         model
@@ -283,11 +350,18 @@ impl Model {
     pub fn set_parity(&mut self, parity: bool) {
         self.basis =
             if parity && self.kind == Kind::Student { Some(student_basis()) } else { None };
+        self.graph_dft = (parity && self.kind == Kind::TinyVoca).then(|| {
+            let t = &self.t[self.l.after + 6..self.l.after + 14];
+            [
+                GraphDft::new([&t[0], &t[1], &t[4], &t[5]], CAUSAL + ANTI, SYNTH_FFT),
+                GraphDft::new([&t[2], &t[3], &t[6], &t[7]], NOISE_CEP, NOISE_FFT),
+            ]
+        });
     }
 
     /// Whether the DFT is a matrix product.
     pub fn parity(&self) -> bool {
-        self.basis.is_some()
+        self.basis.is_some() || self.graph_dft.is_some()
     }
 
     /// Samples a frame.
@@ -306,7 +380,8 @@ impl Model {
             + self.conv1.len()
             + self.conv2.len()
             + self.embed.len()
-            + self.basis.as_ref().map_or(0, |b| b.len()))
+            + self.basis.as_ref().map_or(0, |b| b.len())
+            + self.graph_dft.as_ref().map_or(0, |g| g[0].len() + g[1].len()))
     }
 
     /// The encoder output (to `s.hidden` [count, CHANNELS]) and the duration logits (to `s.logits`
@@ -525,13 +600,128 @@ impl Model {
         let harmonic = core::mem::take(&mut s.harmonic);
         let noise_params = core::mem::take(&mut s.noise_params);
         let noise = core::mem::take(&mut s.noise);
-        self.shape(true, &harmonic, frames, &source, &mut audio, s);
-        self.shape(false, &noise_params, frames, &noise, &mut audio, s);
+        if self.graph_dft.is_some() {
+            // The graph adds the two filtered parts: harmonic + noise.
+            let mut part = vec![0.0f32; samples];
+            self.shape_graph(true, &harmonic, frames, &source, &mut audio, s);
+            self.shape_graph(false, &noise_params, frames, &noise, &mut part, s);
+            for (a, b) in audio.iter_mut().zip(&part) {
+                *a += b;
+            }
+        } else {
+            self.shape(true, &harmonic, frames, &source, &mut audio, s);
+            self.shape(false, &noise_params, frames, &noise, &mut audio, s);
+        }
         s.harmonic = harmonic;
         s.noise_params = noise_params;
         s.noise = noise;
         s.source = source;
         audio
+    }
+
+    /// The cepstrum [taps] of filter frame `m` (of `steps * frames + 3`), in the graph's order:
+    /// the causal taps, then the anticausal ones.
+    fn cepstrum(&self, harmonic: bool, params: &[f32], frames: usize, m: usize, out: &mut [f32]) {
+        if harmonic {
+            let sub = m.min(2 * frames - 1);
+            let here = &params[(sub >> 1) * HARMONIC_OUT..];
+            let following = &params[((sub + 1) >> 1).min(frames - 1) * HARMONIC_OUT..];
+            for (i, c) in out.iter_mut().enumerate() {
+                *c = 0.5f32 * (here[i] + following[i]) * self.harmonic_lifter[i];
+            }
+            out[0] += here[CAUSAL + ANTI + (sub & 1)];
+        } else {
+            let sub = m.min(4 * frames - 1);
+            let row = &params[(sub >> 2) * NOISE_OUT..];
+            for (i, c) in out.iter_mut().enumerate() {
+                *c = row[i] * self.noise_lifter[i];
+            }
+            out[0] += row[NOISE_CEP + (sub & 3)];
+        }
+    }
+
+    /// A filter as the graph computes it (the parity build): MatMuls from the cepstrum to the
+    /// response; Convs for the DFT of the source frames; the product; a ConvTranspose for the
+    /// inverse DFT and the overlap-add; then the division by the ConvTranspose of the window
+    /// squared. The result goes to `out` [frames * 256].
+    fn shape_graph(
+        &self,
+        harmonic: bool,
+        params: &[f32],
+        frames: usize,
+        source: &[f32],
+        out: &mut [f32],
+        s: &mut Scratch,
+    ) {
+        let Some(dft) = &self.graph_dft else { return };
+        let g = &dft[usize::from(!harmonic)];
+        let size = if harmonic { SYNTH_FFT } else { NOISE_FFT };
+        let hop = if harmonic { SYNTH_HOP } else { NOISE_HOP };
+        let taps = if harmonic { CAUSAL + ANTI } else { NOISE_CEP };
+        let samples = frames * TINY_HOP;
+        let count = (TINY_HOP / hop) * frames + 3;
+        let bins = size / 2 + 1;
+        let half = size / 2;
+        // The response [count, 2 * bins]: the log magnitude, then the phase; then the real and
+        // imaginary parts in place.
+        let rows = take(&mut s.cepstrum, count * taps);
+        for (m, row) in rows.chunks_exact_mut(taps).enumerate() {
+            self.cepstrum(harmonic, params, frames, m, row);
+        }
+        let response = take(&mut s.response, count * 2 * bins);
+        let sizes = blocks(taps, PACKED_K);
+        gemm(rows, count, taps, &g.cepstrum, 2 * bins, &sizes, None, false, response);
+        for row in response.chunks_exact_mut(2 * bins) {
+            let (magnitudes, phases) = row.split_at_mut(bins);
+            for k in 0..bins {
+                let magnitude = exp(magnitudes[k].clamp(-14.0, 6.0));
+                let phase = phases[k];
+                magnitudes[k] = magnitude * libm::cosf(phase);
+                phases[k] = magnitude * libm::sinf(phase);
+            }
+        }
+        // The frames of the source, padded by half a frame before and a frame after: im2col.
+        let cols = take(&mut s.columns, count * size);
+        for (m, col) in cols.chunks_exact_mut(size).enumerate() {
+            for (i, v) in col.iter_mut().enumerate() {
+                let at = (m * hop + i).wrapping_sub(half);
+                *v = if at < samples { source[at] } else { 0.0 };
+            }
+        }
+        let real = take(&mut s.segment, count * bins);
+        conv_gemm(cols, count, size, &g.real, bins, None, real);
+        let imag = take(&mut s.spectrum, count * bins);
+        conv_gemm(cols, count, size, &g.imag, bins, None, imag);
+        // The product, as [real (bins), imaginary (bins)] for each frame.
+        let product = take(&mut s.head_input, count * 2 * bins);
+        for m in 0..count {
+            let r = &response[m * 2 * bins..(m + 1) * 2 * bins];
+            let p = &mut product[m * 2 * bins..(m + 1) * 2 * bins];
+            for k in 0..bins {
+                let (a, b) = (real[m * bins + k], imag[m * bins + k]);
+                let (c, d) = (r[k], r[bins + k]);
+                p[k] = a * c - b * d;
+                p[bins + k] = a * d + b * c;
+            }
+        }
+        // The ConvTranspose: one MlasGemm (N = count, K = 2 * bins), then col2im, which adds the
+        // terms of each output sample from +0 in the order of the kernel position.
+        let k = 2 * bins;
+        let inverse = take(&mut s.head_x, count * size);
+        let sizes = blocks(k, strides(count, k).1);
+        gemm(product, count, k, &g.inverse, size, &sizes, None, false, inverse);
+        for (i, o) in out[..samples].iter_mut().enumerate() {
+            let p = i + half;
+            // The frames m with m * hop <= p < m * hop + size, from the last one (the smallest
+            // kernel position) back.
+            let first = if p >= size { (p - size) / hop + 1 } else { 0 };
+            let (mut sum, mut weight) = (0.0f32, 0.0f32);
+            for m in (first..=(p / hop).min(count - 1)).rev() {
+                sum += inverse[m * size + p - m * hop];
+                weight += g.squares[p - m * hop];
+            }
+            *o = sum / weight;
+        }
     }
 
     fn shape(
@@ -547,9 +737,7 @@ impl Model {
         let hop = if harmonic { SYNTH_HOP } else { NOISE_HOP };
         let plan = if harmonic { &self.synth_plan } else { &self.noise_plan };
         let window = if harmonic { &self.synth_window } else { &self.noise_window };
-        let lifter = if harmonic { &self.harmonic_lifter } else { &self.noise_lifter };
         let steps = TINY_HOP / hop;
-        let width = if harmonic { HARMONIC_OUT } else { NOISE_OUT };
         let samples = frames * TINY_HOP;
         let count = steps * frames + 3;
         let bins = size / 2 + 1;
@@ -564,29 +752,13 @@ impl Model {
         wave.fill(0.0);
         let envelope = take(&mut s.envelope, length);
         envelope.fill(0.0);
-        let last_sub = steps * frames - 1;
+        let taps = if harmonic { CAUSAL + ANTI } else { NOISE_CEP };
+        let mut row = [0.0f32; CAUSAL + ANTI];
         for m in 0..count {
             cepstrum.fill(0.0);
-            let sub = m.min(last_sub);
-            if harmonic {
-                let here = &params[(sub >> 1) * width..];
-                let following = &params[((sub + 1) >> 1).min(frames - 1) * width..];
-                for i in 0..CAUSAL + ANTI {
-                    let mut c = 0.5f32 * (here[i] + following[i]) * lifter[i];
-                    if i == 0 {
-                        c += here[CAUSAL + ANTI + (sub & 1)];
-                    }
-                    cepstrum[if i < CAUSAL { i } else { size - 1 - (i - CAUSAL) }] = c;
-                }
-            } else {
-                let row = &params[(sub >> 2) * width..];
-                for i in 0..NOISE_CEP {
-                    let mut c = row[i] * lifter[i];
-                    if i == 0 {
-                        c += row[NOISE_CEP + (sub & 3)];
-                    }
-                    cepstrum[i] = c;
-                }
+            self.cepstrum(harmonic, params, frames, m, &mut row[..taps]);
+            for (i, &c) in row[..taps].iter().enumerate() {
+                cepstrum[if i < CAUSAL { i } else { size - 1 - (i - CAUSAL) }] = c;
             }
             plan.rfft(cepstrum, response, fft_work);
             for k in 0..bins {
@@ -763,7 +935,8 @@ fn pulses(f0: &[f32], out: &mut [f32], within: &mut Vec<f32>, frequency: &mut Ve
             let cycles = within[j] + start;
             let theta = 6.283_185_5_f32 * (cycles - cycles.floor());
             let fr = frequency[j];
-            let harmonics = (LIMIT / fr).max(1.0);
+            // The graph: Reciprocal, then Mul, then Clip.
+            let harmonics = ((1.0 / fr) * LIMIT).max(1.0);
             let k = harmonics.floor();
             let denominator = 2.0 * libm::sinf(theta / 2.0);
             let core = if denominator.abs() < 1e-6 {
@@ -772,7 +945,7 @@ fn pulses(f0: &[f32], out: &mut [f32], within: &mut Vec<f32>, frequency: &mut Ve
                 libm::sinf((k + 0.5) * theta) / denominator - 0.5
             };
             let wave = core + (harmonics - k) * libm::cosf((k + 1.0) * theta);
-            o[j] = wave * (2.0 / harmonics).sqrt();
+            o[j] = wave * ((1.0 / harmonics) * 2.0).sqrt();
         }
     }
 }

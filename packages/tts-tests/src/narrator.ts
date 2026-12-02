@@ -46,7 +46,7 @@ export function options(c: Call = {}): Parameters<TtsModel["speak"]>[1] {
 export const GOLDEN: Readonly<Record<Kind, { durations: string; audio: string }>> = {
   "tiny-voca": {
     durations: "d48f88fde4d1b683144c84006a932c3ef82498c198168e3aa9d47d5fa98d1125",
-    audio: "e8b2fe8d6d06b24b45439ee1ed5e83a52f7f7475be4920d34ec1498f30683795",
+    audio: "c13ca5ba1017cd7f12fc2c4730a7bb38cad88443d401a342bf1ff0346c6abd81",
   },
   student: {
     durations: "36adfec4f5d3dc52f8356928c2d2aa60d5043f79a92c86199853dfd0ba8684ed",

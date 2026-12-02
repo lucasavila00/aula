@@ -14,7 +14,7 @@ const GOLDEN: [(Kind, &str, &str); 2] = [
     (
         Kind::TinyVoca,
         "d48f88fde4d1b683144c84006a932c3ef82498c198168e3aa9d47d5fa98d1125",
-        "e8b2fe8d6d06b24b45439ee1ed5e83a52f7f7475be4920d34ec1498f30683795",
+        "c13ca5ba1017cd7f12fc2c4730a7bb38cad88443d401a342bf1ff0346c6abd81",
     ),
     (
         Kind::Student,
@@ -22,6 +22,32 @@ const GOLDEN: [(Kind, &str, &str); 2] = [
         "c75813e325606cad69e2fefebe4f8e37d72e0a4a53e971213b71c23f53fd89d7",
     ),
 ];
+
+/// `dftTable` of src/fixtures.ts: tiny-voca's DFT tables from a formula in float32 (the model's
+/// own tables come from its graph). Cepstrum tables [taps, bins]: cos and -sin of the angle of tap
+/// position n and bin k (the harmonic filter's last 16 taps are at the end of the frame). Frame
+/// tables [bins, size]: the same of bin k and sample n, times the Hann window.
+fn dft_table(name: &str, shape: &[usize]) -> Vec<f32> {
+    let size = if name.contains("harmonic") { 512 } else { 256 };
+    let step = (2.0 * core::f64::consts::PI / size as f64) as f32;
+    let angle = |n: usize, k: usize| ((n * k) % size) as f32 * step;
+    let real = name.ends_with("_real");
+    let wave = |a: f32| if real { libm::cosf(a) } else { -libm::sinf(a) };
+    let (rows, cols) = (shape[0], shape[1]);
+    let mut out = Vec::with_capacity(rows * cols);
+    for r in 0..rows {
+        for c in 0..cols {
+            out.push(if name.contains("cepstrum") {
+                let n = if r < 80 || size == 256 { r } else { size - 1 - (r - 80) };
+                wave(angle(n, c))
+            } else {
+                let hann = 0.5f32 - 0.5f32 * libm::cosf(c as f32 * step);
+                wave(angle(c, r)) * hann
+            });
+        }
+    }
+    out
+}
 
 /// `randomWeights` of src/fixtures.ts: the same bytes for the tensors (the header may differ).
 fn random_weights(kind: Kind, edit: impl Fn(&mut String, &mut Vec<usize>)) -> Vec<u8> {
@@ -54,6 +80,13 @@ fn random_weights(kind: Kind, edit: impl Fn(&mut String, &mut Vec<usize>)) -> Ve
             ["norm.weight", "norm1.weight", "norm2.weight", "norm_in.weight", "norm_out.weight"]
                 .iter()
                 .any(|n| name.ends_with(n));
+        if name.starts_with("vocoder.") {
+            for v in dft_table(name, shape) {
+                file.extend(v.to_le_bytes());
+            }
+            file.resize(file.len().div_ceil(16) * 16, 0);
+            continue;
+        }
         for j in 0..size {
             let v = if name.ends_with("_tokens") {
                 (j % 2) as f32
@@ -167,13 +200,16 @@ fn optimized_against_parity() {
         e.set_parity(true);
         let b = e.speak(&IDS, &options(kind)).unwrap();
         assert_eq!(a.durations, b.durations, "{}", kind.name());
-        let (mut error, mut signal, mut max) = (0.0f64, 0.0f64, 0.0f32);
+        let (mut error, mut signal, mut max, mut peak) = (0.0f64, 0.0f64, 0.0f32, 0.0f32);
         for (x, y) in a.audio.iter().zip(&b.audio) {
             error += ((x - y) as f64).powi(2);
             signal += (*y as f64).powi(2);
             max = max.max((x - y).abs());
+            peak = peak.max(y.abs());
         }
         let snr = 10.0 * (signal / error.max(1e-300)).log10();
+        // The largest error, relative to the peak.
+        let max = max / peak;
         assert!(snr >= 100.0 && max <= 1e-5, "{}: SNR {snr:.1} dB, max {max:e}", kind.name());
     }
 }

@@ -16,10 +16,14 @@
 //!
 //! Two builds:
 //!
-//! - the default (`optimized`) does the student's inverse STFT with an FFT;
-//! - the `parity` feature does it as a matrix product, as the ONNX graph does.
+//! - the default (`optimized`) does the DFTs with an FFT: the student's inverse STFT, and
+//!   tiny-voca's filters (the STFT of the source and its inverse);
+//! - the `parity` feature does them as the ONNX graph does: matrix products, convolutions and a
+//!   transposed convolution, with tiny-voca's DFT tables from the weight file. Its audio is the
+//!   bytes of ONNX Runtime Web for both models (packages/tts-tests/scripts/compare.ts checks it).
 //!
-//! Both give the same durations; the student's audio of the two builds is within 1e-5 (SNR above 100 dB).
+//! Both give the same durations; the audio of the two builds is within 1e-5 of the peak (SNR above
+//! 100 dB) on the random weights of the tests.
 
 mod engine;
 mod fft;
