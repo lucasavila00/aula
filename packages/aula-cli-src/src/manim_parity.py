@@ -72,11 +72,16 @@ from manim import (
     Intersection,
     Line,
     MathTex,
+    Mobject1D,
+    Mobject2D,
     MoveToTarget,
     NumberLine,
     NumberPlane,
     ParametricFunction,
+    PGroup,
+    PMobject,
     Point,
+    PointCloudDot,
     Polygon,
     Polygram,
     Rectangle,
@@ -109,6 +114,7 @@ from manim import (
     UnitInterval,
     Scene,
     Vector,
+    VectorField,
     VectorizedPoint,
     config,
 )
@@ -434,6 +440,42 @@ def P(*coords):
     return np.array([coords[0], coords[1], 0.0])
 
 
+def cloud_numbers():
+    """Point centres and the VectorField calls. A point is two numbers."""
+    cloud = PointCloudDot(center=[1, 0.5, 0], radius=0.4, density=5, color=BLUE)
+    group = PGroup(
+        Mobject1D(density=4).add_line([0, 0, 0], [1, 0, 0]),
+        Mobject1D(density=4).add_line([0, 0, 0], [0, 1, 0]),
+    )
+    field = VectorField(lambda p: np.array([1.0, 0.0, 0.0]))
+    dot = Dot(ORIGIN)
+    field.nudge(dot, 0.5, 1)
+    block = Square(side_length=1)
+    field.nudge(block, 0.25, 2, True)
+    vary = VectorField(lambda p: np.array([p[1], 0.0, 0.0]))
+    moved = Dot(np.array([0.0, 1.0, 0.0]))
+    vary.nudge(moved, 0.4, 2)
+    colored = VectorField(lambda p: np.array([p[0], 0.0, 0.0]))
+    single = VectorField(lambda p: RIGHT, color=BLUE)
+    empty = Mobject2D()
+    return {
+        "pmobject": xy(PMobject(color=WHITE).add_points([[0, 0, 0], [1, 0, 0], [0, 1, 0]]).points),
+        "line": xy(Mobject1D(density=4).add_line([-1, 0, 0], [1, 0, 0]).points),
+        "mobject2d": [float(len(empty.points)), float(empty.density)],
+        "cloud": xy(cloud.points),
+        "cloudWidth": float(cloud.stroke_width),
+        "pgroup": xy(group.submobjects[0].points) + xy(group.submobjects[1].points),
+        "shiftFunc": xy(VectorField.shift_func(lambda p: np.array([p[0], 0.0, 0.0]), RIGHT)(np.array([2.0, 3.0, 0.0]))),
+        "scaleFunc": xy(VectorField.scale_func(lambda p: np.array([p[0], p[1], 0.0]), 2)(np.array([1.0, 1.0, 0.0]))),
+        "colorOrigin": [float(v) for v in colored.pos_to_color(ORIGIN).to_rgb()],
+        "colorRight": [float(v) for v in colored.pos_to_color(RIGHT).to_rgb()],
+        "singleColor": [float(v) for v in single.color.to_rgb()],
+        "nudgeCenter": xy(dot.get_center()),
+        "nudgePoints": xy(block.points),
+        "nudgeVary": xy(moved.get_center()),
+    }
+
+
 def more_helpers():
     cubic = np.array([[0, 0, 0], [1, 2, 0], [3, 1, 0], [4, 0, 0]], dtype=float)
     cubic_b = np.array([[4, 0, 0], [5, 2, 0], [6, -1, 0], [7, 0, 0]], dtype=float)
@@ -526,6 +568,7 @@ def more_helpers():
         "rgbToColor": [float(v) for v in hex_to_rgb(rgb_to_color([0.2, 0.4, 0.6]).to_hex())],
         "rgbToHex": [float(v) for v in hex_to_rgb(rgb_to_hex([0.2, 0.4, 0.6]))],
         "hexToRgb": [float(v) for v in hex_to_rgb("#58C4DD")],
+        **cloud_numbers(),
     }
 rate_fns = {
     "linear": linear,

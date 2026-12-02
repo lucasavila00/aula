@@ -293,6 +293,22 @@ function nums(values: readonly (number | readonly number[])[]): number[] {
   return values.flatMap((value) => (typeof value === "number" ? [value] : [...value]));
 }
 
+/** Centres of a point cloud: each drawn square's centre. */
+function centres(mob: m.Mobject): number[][] {
+  const out: number[][] = [];
+  const take = (node: m.Mobject): void => {
+    const points = node.getPoints();
+    for (let i = 0; i + 15 < points.length; i += 16) {
+      const a = points[i];
+      const c = points[i + 8];
+      if (a !== undefined && c !== undefined) out.push([(a[0] + c[0]) / 2, (a[1] + c[1]) / 2]);
+    }
+    for (const child of node.submobjects) take(child);
+  };
+  take(mob);
+  return out;
+}
+
 function squish(fn: m.RateFunc, a?: number, b?: number): number[] {
   return samples.map((t) =>
     a === undefined || b === undefined ? m.squishRateFunc(fn)(t) : m.squishRateFunc(fn, a, b)(t),
@@ -466,6 +482,51 @@ function helperNumbers(): Record<string, number | number[]> {
     rgbToColor: m.hexToRgb(m.rgbToColor([0.2, 0.4, 0.6])),
     rgbToHex: m.hexToRgb(m.rgbToHex([0.2, 0.4, 0.6])),
     hexToRgb: m.hexToRgb("#58C4DD"),
+    ...cloudNumbers(),
+  };
+}
+
+/** Point centres and the VectorField calls. A point is two numbers. */
+function cloudNumbers(): Record<string, number | number[]> {
+  const cloud = m.PointCloudDot({ center: [1, 0.5], radius: 0.4, density: 5, color: m.BLUE });
+  const group = m.PGroup(
+    m.Mobject1D({ density: 4 }).addLine([0, 0], [1, 0]),
+    m.Mobject1D({ density: 4 }).addLine([0, 0], [0, 1]),
+  );
+  const field = m.VectorField(() => [1, 0]);
+  const dot = m.Dot(m.ORIGIN);
+  field.nudge(dot, 0.5, 1);
+  const block = m.Square({ sideLength: 1 });
+  field.nudge(block, 0.25, 2, true);
+  const vary = m.VectorField((p) => [p[1], 0]);
+  const moved = m.Dot([0, 1]);
+  vary.nudge(moved, 0.4, 2);
+  const colored = m.VectorField((p) => [p[0], 0]);
+  const single = m.VectorField(() => m.RIGHT, { color: m.BLUE });
+  const empty = m.Mobject2D();
+  return {
+    pmobject: nums(
+      centres(
+        m.PMobject({ color: m.WHITE }).addPoints([
+          [0, 0],
+          [1, 0],
+          [0, 1],
+        ]),
+      ),
+    ),
+    line: nums(centres(m.Mobject1D({ density: 4 }).addLine([-1, 0], [1, 0]))),
+    mobject2d: [centres(empty).length, empty.density],
+    cloud: nums(centres(cloud)),
+    cloudWidth: cloud.getStrokeWidth(),
+    pgroup: nums(centres(group)),
+    shiftFunc: m.VectorField.shiftFunc((p) => [p[0], 0], m.RIGHT)([2, 3]),
+    scaleFunc: m.VectorField.scaleFunc((p) => [p[0], p[1]], 2)([1, 1]),
+    colorOrigin: m.hexToRgb(colored.posToColor(m.ORIGIN)),
+    colorRight: m.hexToRgb(colored.posToColor(m.RIGHT)),
+    singleColor: m.hexToRgb(single.posToColor(m.UP)),
+    nudgeCenter: [...dot.getCenter()],
+    nudgePoints: nums(block.getPoints()),
+    nudgeVary: [...moved.getCenter()],
   };
 }
 
