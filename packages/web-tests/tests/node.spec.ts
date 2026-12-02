@@ -257,7 +257,7 @@ test("an error thrown in a build step stops the app with the error screen and it
   await (
     await started
   ).evaluate(() => {
-    Object.defineProperty(globalThis, "atob", { value: undefined });
+    Object.defineProperty(self, "atob", { value: undefined });
   });
   await other.locator("nav ul button", { hasText: title }).first().click();
   const screen = await crashScreen(other, "atob is not a function");
