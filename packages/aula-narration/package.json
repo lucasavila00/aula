@@ -1,12 +1,12 @@
 {
   "name": "@beff/aula-narration",
   "private": true,
-  "description": "The narration pipeline of aula, shared by the aula command and the web app: the pipelines of Kokoro v1.0 and tiny-voca around one model call. `./wasm` is tiny-voca's model call on ONNX Runtime Web's WebAssembly backend, for the CLI and the browser. `./node` has the parts that need Node: the model files, the protocol of Kokoro's MLX runner, tiny-voca in Node and the answers of the narration API.",
+  "description": "The narration pipeline of aula, shared by the aula command and the web app: the pipelines of Kokoro v1.0 and tiny-voca around one model call. `./tts` is tiny-voca's model on aula's engine (aula-tts), for the CLI and the browser. `./node` has the parts that need Node: the model files, the protocol of Kokoro's MLX runner, tiny-voca in Node and the answers of the narration API.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./node": "./src/node.ts",
-    "./wasm": "./src/tiny-voca-wasm.ts"
+    "./tts": "./src/tiny-voca-tts.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p ."
@@ -15,7 +15,6 @@
     "@beff/aula": "workspace:*",
     "@beff/diy": "^0.0.36",
     "dizione": "workspace:*",
-    "onnxruntime-web": "^1.31.1",
     "phonemizer": "^1.2.1"
   }
 }

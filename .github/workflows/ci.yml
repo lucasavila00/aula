@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 # Two jobs in parallel: the checks and unit tests, and the web player in Chromium. Both set up the
-# checkout with .github/actions/setup. The narrator here is tiny-voca on WebAssembly (the CLI's
-# narrator where MLX is not available). Kokoro runs on MLX only, on Apple Silicon, so not here.
+# checkout with .github/actions/setup. The narrator here is tiny-voca on aula's engine (aula-tts,
+# WebAssembly). Kokoro runs on MLX only, on Apple Silicon, so not here.
 jobs:
   checks:
     runs-on: ubuntu-24.04
@@ -28,11 +28,12 @@ jobs:
           prune-cache: false
           cache-dependency-glob: packages/aula-cli-src/narration/uv.lock
       # Narration downloads tiny-voca on first use, into the models folder of aula's user cache:
-      # the narration tests, and the narration from the install below. By its pinned revision.
+      # the narration tests, the narration from the install below, and the web app's build. By its
+      # pinned revision and the release of its weight file.
       - uses: actions/cache@v4
         with:
           path: ~/.cache/aula/models/tiny-voca
-          key: tiny-voca-5fe06641d0afecb3c04bc9faca2cf64d9b2b1600
+          key: tiny-voca-5fe06641d0afecb3c04bc9faca2cf64d9b2b1600-avw-1
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-shear
@@ -82,7 +83,7 @@ jobs:
       - run: for folder in projects/*/ examples/*/; do [ ! -f "$folder/index.ts" ] || pnpm aula check "$folder"; done
       # The three npm packages, and the CLI from its tarball in an empty folder: an example with
       # its kit runs `aula check` there, without the workspace, and `aula timeline`, which times
-      # it with the bundled narrator (tiny-voca on ONNX Runtime Web).
+      # it with the bundled narrator (tiny-voca on aula-tts).
       - name: Pack the npm packages and check an example from the install
         run: |
           pnpm --filter @beff/aula build
@@ -113,11 +114,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      # The Node server narrates and times the cues with tiny-voca on WebAssembly.
+      # The Node server narrates and times the cues with tiny-voca on aula-tts, and the web app's
+      # build puts tiny-voca's weight file in the site.
       - uses: actions/cache@v4
         with:
           path: ~/.cache/aula/models/tiny-voca
-          key: tiny-voca-5fe06641d0afecb3c04bc9faca2cf64d9b2b1600
+          key: tiny-voca-5fe06641d0afecb3c04bc9faca2cf64d9b2b1600-avw-1
       - name: Read the Playwright version
         id: playwright
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"

@@ -5,11 +5,11 @@
 //   (`narration/kokoro_mlx.py` of the CLI). The CLI runs the child process, and this module writes
 //   its requests and reads its answers. The runner gives the speech, and the clock (`time`): the
 //   model stops after its duration predictor.
-// - tiny-voca on ONNX Runtime Web's WebAssembly backend (`tiny-voca-wasm.ts`, the model call of
-//   the browser too), with dizione: its own `time` and `speak`. It runs on every machine.
+// - tiny-voca on aula's engine, aula-tts (`tiny-voca-tts.ts`, the model of the browser too), with
+//   dizione: its own `time` and `speak`. It runs on every machine.
 // - The answers of the narration API of `aula web` (`POST /speak`, `POST /time`).
-// The model loads on the first text; its imports (ONNX Runtime Web, the eSpeak NG phonemizer,
-// dizione) load only then. The caller passes in the files, the download and the MLX runner.
+// The model loads on the first text; its imports (the eSpeak NG phonemizer, dizione) load only
+// then. The caller passes in the files, the download and the MLX runner.
 
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
@@ -222,20 +222,20 @@ export function createKokoro(capabilities: Capabilities<FsCapability>, options: 
   return kokoroNarrator("mlx", parts, parts);
 }
 
-/** tiny-voca on WebAssembly, with its files in `models/`: the pinned ONNX export, and
- * dizione's source file (tiny-voca's GGUF file of the same revision), which dizione reads as it
- * is. The first use downloads them and checks their SHA-256. The browser runs the same model
- * call, so both give the same word times. */
+/** tiny-voca on aula-tts, with its files in `models/`: the pinned weight file, and dizione's
+ * source file (tiny-voca's GGUF file of the same revision), which dizione reads as it is. The
+ * first use downloads them and checks their SHA-256. The browser runs the same engine, so both
+ * give the same word times. */
 export function createTinyVoca(capabilities: Capabilities<FsCapability>, options: NarratorOptions): Narrator {
   const { fetch, models, downloading } = options;
   const folder = path.join(models, "tiny-voca", TINY_VOCA_REVISION);
   return tinyVocaNarrator("wasm", async () => {
-    const { wasmInfer } = await import("./tiny-voca-wasm.ts");
+    const { tinyVocaModel } = await import("./tiny-voca-tts.ts");
     const { phonemizerOf } = await import("dizione");
     const { SOURCE } = await import("dizione/tables");
-    const { model } = TINY_VOCA_FILES;
-    const [onnx, gguf] = await Promise.all([
-      download(capabilities, fetch, downloading, path.join(folder, model.path), tinyVocaUrl(model), model.sha256),
+    const { weights } = TINY_VOCA_FILES;
+    const [avw, gguf] = await Promise.all([
+      download(capabilities, fetch, downloading, path.join(folder, weights.path), tinyVocaUrl(weights), weights.sha256),
       download(
         capabilities,
         fetch,
@@ -245,8 +245,7 @@ export function createTinyVoca(capabilities: Capabilities<FsCapability>, options
         SOURCE.sha256,
       ),
     ]);
-    // One thread: the model is small, and more threads need worker threads.
-    return { infer: await wasmInfer(onnx, 1), phonemize: await phonemizerOf(new Uint8Array(gguf).buffer) };
+    return { model: await tinyVocaModel(avw), phonemize: await phonemizerOf(new Uint8Array(gguf).buffer) };
   });
 }
 

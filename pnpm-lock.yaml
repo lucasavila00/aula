@@ -107,9 +107,6 @@ importers:
       lottie-web:
         specifier: ^5.13.0
         version: 5.13.0
-      onnxruntime-web:
-        specifier: ^1.31.1
-        version: 1.31.1
       phonemizer:
         specifier: ^1.2.1
         version: 1.2.1
@@ -172,9 +169,6 @@ importers:
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36
-      onnxruntime-web:
-        specifier: ^1.31.1
-        version: 1.31.1
 
   packages/aula-method:
     dependencies:
@@ -193,9 +187,6 @@ importers:
       dizione:
         specifier: workspace:*
         version: link:../dizione
-      onnxruntime-web:
-        specifier: ^1.31.1
-        version: 1.31.1
       phonemizer:
         specifier: ^1.2.1
         version: 1.2.1

@@ -56,7 +56,7 @@ The **Narrator** part of the sidebar lists the narrators that this browser and t
 | --- | --- | --- |
 | **The narrator of this computer** | The [narration API](#the-narration-api) of `aula web`: the CLI's narrator, Kokoro on MLX on Apple Silicon, else tiny-voca on WebAssembly. | Only in `aula web`. |
 | **Kokoro in this browser** | WebGPU, in a worker. The first use downloads the model (approximately 330 MB) into the browser's cache. | When the browser gives a WebGPU adapter (Chrome or Edge). |
-| **tiny-voca in this browser** | WebAssembly, in a worker. The first use downloads the model (21 MB) from Hugging Face, and the phonemizer tables (2.5 MB) and ONNX Runtime Web (15 MB, about 4 MB with the gzip of GitHub Pages) from the site. It is faster than Kokoro, but its voice is less natural. | Always. |
+| **tiny-voca in this browser** | WebAssembly, in a worker. The first use downloads the weight file (20 MB) and the phonemizer tables (2.5 MB) from the site. aula's engine runs it. It is faster than Kokoro, but its voice is less natural. | Always. |
 
 - Each build has its own order, and the default is the first narrator of that order that runs:
   - `aula web`: the narrator of this computer, Kokoro in this browser, tiny-voca. So `aula web` uses its server.
@@ -69,10 +69,10 @@ The **Narrator** part of the sidebar lists the narrators that this browser and t
   | Narrator step | Status line |
   | --- | --- |
   | The download, with the bytes from the response body and the total | Narrating chapter 1 of 9: downloading the narrator, 12 of 29 MB |
-  | Each part of the start | Narrating chapter 1 of 9: starting the narrator, 1 of 2: ONNX Runtime and the model |
+  | Each part of the start | Narrating chapter 1 of 9: starting the narrator, 1 of 2: the engine and the model |
   | The speech of a cue | Narrating chapter 1 of 9: cue 3 of 14 |
 
-  tiny-voca starts ONNX Runtime and the model, then the phonemizer. Kokoro in this browser starts the model on the GPU, then eSpeak NG. The narrator of this computer shows "starting the narrator on this computer" until the first answer of the server. A step that does not change for 30 seconds gets "(longer than usual)". A speech that takes 30 seconds shows "the speech takes longer than usual".
+  tiny-voca starts the engine and the model, then the phonemizer. Kokoro in this browser starts the model on the GPU, then eSpeak NG. The narrator of this computer shows "starting the narrator on this computer" until the first answer of the server. A step that does not change for 30 seconds gets "(longer than usual)". A speech that takes 30 seconds shows "the speech takes longer than usual".
 - After a new choice, the page narrates the video on show again with the new narrator, from the playback position, after the current cue. The speech of a cue is kept by narrator: the page does not use the speech of another narrator, and it does not narrate a cue again that the chosen narrator spoke before. The other videos are narrated again only when you watch them.
 
 To add a narrator:

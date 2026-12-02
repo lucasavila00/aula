@@ -8,8 +8,8 @@ import { expect, test } from "@playwright/test";
 // module starts (a top-level await under its imports, #384) loses it, and the page waits for
 // ever.
 //
-// Here the model downloads from Hugging Face never end, so CI downloads no model and the load
-// does not fail. The test posts a message with no request in it (null) at once. The worker's
+// Here the model downloads from Hugging Face never end (Kokoro's), and tiny-voca's files come
+// from the site, so the load does not fail. The test posts a message with no request in it (null) at once. The worker's
 // `message` listener reads it and throws, and the page gets the worker's `error` event. That
 // error comes only from the listener: a worker that lost the message gives none.
 

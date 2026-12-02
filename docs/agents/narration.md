@@ -9,9 +9,9 @@ A narrator is a model and a voice. A backend is how it runs. Every narrator has 
 | Narrator | CLI | Browser |
 | --- | --- | --- |
 | Kokoro v1.0, `bf_emma` | Apple Silicon only. MLX, through the Python runner `narration/kokoro_mlx.py`. `time`: the model stops after its duration predictor. `speak`: the full model. | WebGPU, or the narration API of `aula web`. |
-| [tiny-voca](https://huggingface.co/n4ze3m/tiny-voca), `M2` | Every machine. ONNX Runtime Web on WebAssembly, in the CLI process (`createTinyVoca` of `@beff/aula-narration/node`). Its `time` is `speak` without the samples. | WebAssembly. |
+| [tiny-voca](https://huggingface.co/n4ze3m/tiny-voca), `M2` | Every machine. aula's engine (aula-tts, in the engine's WebAssembly component), in the CLI process (`createTinyVoca` of `@beff/aula-narration/node`). Its `time` asks the engine for the token lengths only. | The same engine, in a worker. |
 
-The CLI has no native inference code. Kokoro runs in Python on MLX, and tiny-voca runs on the WebAssembly build of ONNX Runtime Web, which is in the bundle of `@beff/aula-cli`.
+The CLI has no native inference code. Kokoro runs in Python on MLX, and tiny-voca runs on aula's engine (`tts` of `@beff/aula`). tiny-voca's weight file is a release of aula-voice, pinned by URL and SHA-256.
 
 All backends of one narrator give the same word times. `packages/dev-scripts/same-times.test.ts` proves it:
 
