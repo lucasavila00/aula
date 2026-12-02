@@ -24,8 +24,8 @@ export interface SpeakAnswer {
   words: SpeechWord[];
 }
 
-/** The answer of `POST /time`: the clock of the text with no audio (Kokoro's duration
- * predictor): its length in samples at `sample_rate`, and each word's time. */
+/** The answer of `POST /time`: the clock of the text with no audio (the narrator's `time`):
+ * its length in samples at `sample_rate`, and each word's time. */
 export interface TimeAnswer {
   sample_rate: number;
   samples: number;

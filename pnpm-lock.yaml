@@ -147,9 +147,6 @@ importers:
       esbuild-wasm:
         specifier: ^0.28.2
         version: 0.28.2
-      onnxruntime-node:
-        specifier: 1.31.1
-        version: 1.31.1
 
   packages/aula-cli-src:
     dependencies:
@@ -175,6 +172,9 @@ importers:
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36
+      onnxruntime-web:
+        specifier: ^1.31.1
+        version: 1.31.1
 
   packages/aula-method:
     dependencies:
@@ -193,8 +193,8 @@ importers:
       dizione:
         specifier: workspace:*
         version: link:../dizione
-      onnxruntime-node:
-        specifier: 1.31.1
+      onnxruntime-web:
+        specifier: ^1.31.1
         version: 1.31.1
       phonemizer:
         specifier: ^1.2.1
@@ -2513,10 +2513,6 @@ packages:
     resolution: {integrity: sha512-twhs1C2C/BFkz1yc5OY0KIU2GUq6DURO7hD4bx5Q2Qy3nAMJwRXW8xU3NVczE29VA9lolLOYepoD8fjTGOfIqw==}
     os: [win32, darwin, linux]
 
-  onnxruntime-node@1.31.1:
-    resolution: {integrity: sha512-ijnSghbDHVWaQ2nDPmVccPlCHI8kH1Mx1aJ4a/qzRP16bBcVs4E3EqZQKZCkhWnbqN1tuQWxagimFtDpbPYYQw==}
-    os: [win32, darwin, linux]
-
   onnxruntime-web@1.31.0-dev.20260914-8d85527a0:
     resolution: {integrity: sha512-Iy7rtadoBgxS/LLvDr3QW38DB1PNXRnr0GJMcL0TAt7c9qjgVQl83UlGCVyeAnK2InpmW8Uc3PL8XIuqtDeF6g==}
 
@@ -4667,12 +4663,6 @@ snapshots:
       adm-zip: 0.6.1
       global-agent: 4.1.8
       onnxruntime-common: 1.30.0
-
-  onnxruntime-node@1.31.1:
-    dependencies:
-      adm-zip: 0.6.1
-      global-agent: 4.1.8
-      onnxruntime-common: 1.31.1
 
   onnxruntime-web@1.31.0-dev.20260914-8d85527a0:
     dependencies:

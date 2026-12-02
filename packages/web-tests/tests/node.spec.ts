@@ -89,7 +89,7 @@ test("the narrator setting: the server's narrator by default, and the page keeps
   });
   await other.goto("/");
   const setting = other.getByRole("radiogroup", { name: "Narrator" });
-  const server = setting.getByRole("radio", { name: /^Kokoro on this computer/ });
+  const server = setting.getByRole("radio", { name: /^The narrator of this computer/ });
   const webgpu = setting.getByRole("radio", { name: /^Kokoro in this browser/ });
   await expect(setting.getByRole("radio")).toHaveCount(3);
   await expect(setting.getByRole("radio", { name: /^tiny-voca in this browser/ })).toBeVisible();
@@ -115,7 +115,7 @@ test("a kept choice of a removed narrator gives the build's default", async ({ b
   });
   await other.goto("/");
   const setting = other.getByRole("radiogroup", { name: "Narrator" });
-  await expect(setting.getByRole("radio", { name: /^Kokoro on this computer/ })).toBeChecked();
+  await expect(setting.getByRole("radio", { name: /^The narrator of this computer/ })).toBeChecked();
   await expect(other.locator("nav .narrator .note")).toBeHidden();
   await other.close();
 });

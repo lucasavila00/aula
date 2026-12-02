@@ -25,6 +25,7 @@ import type {
 import { createKokoro } from "./kokoro.ts";
 import { createLocks } from "./locks.ts";
 import { createRender } from "./render.ts";
+import { createTinyVoca } from "./tiny-voca.ts";
 
 // A closed output pipe (`aula preview … | head -1`) does not stop the work: the command
 // finishes and writes its files. Its later output goes nowhere.
@@ -50,13 +51,13 @@ const { USAGE, folderArgs, isHelp, optionsOf, parse, run, webOptions } = await i
 
 const locks = createLocks(base, path.join(os.homedir(), ".cache/aula/heavy.lock"));
 const render = createRender(base, process.execPath);
-// Kokoro's model files are in ~/.cache/aula/models. MLX on Apple Silicon.
-const narrator = createKokoro(
-  base,
-  fetch,
-  path.join(os.homedir(), ".cache/aula/models"),
-  process.platform === "darwin" && process.arch === "arm64" ? "mlx" : "cpu",
-);
+// The narrator: Kokoro on MLX on Apple Silicon, else tiny-voca on WebAssembly. Its model files
+// are in ~/.cache/aula/models, and it loads on its first text.
+const models = path.join(os.homedir(), ".cache/aula/models");
+const narrator =
+  process.platform === "darwin" && process.arch === "arm64"
+    ? createKokoro(base, fetch, models)
+    : createTinyVoca(base, fetch, models);
 const capabilities = Capabilities.extend(
   base,
   Capabilities.create<LocksCapability | NarratorCapability | RenderCapability>({

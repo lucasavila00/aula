@@ -25,7 +25,7 @@ Each command reads the project's modules. A result goes to the path that the com
 | [`script <folder>`](#script-and-timeline) | Prints the narration text, with lines. |
 | [`timeline <folder> [<chapter> ...]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note. |
 
-`check`, `preview` and `timeline` do not narrate. `export` narrates in its run. `check` needs no clock. `preview` and `timeline` use the predicted clock: Kokoro's duration predictor gives the length of each phoneme, with no audio, and aula gets the word times from these lengths. aula keeps no narration on disk. `aula web` narrates on demand, and the browser keeps its narrations. Refer to [Narration](./narration.md#word-timings).
+`check`, `preview` and `timeline` do not narrate. `export` narrates in its run. `check` needs no clock. `preview` and `timeline` use the clock of the narrator, with no audio. The narrator is Kokoro on MLX on Apple Silicon (its duration predictor gives the length of each phoneme, and aula gets the word times from these lengths), else tiny-voca on WebAssembly. aula keeps no narration on disk. `aula web` narrates on demand, and the browser keeps its narrations. Refer to [Narration](./narration.md#word-timings).
 
 ## check
 
@@ -118,7 +118,7 @@ To edit a zip that you get, unzip it and open the folder: `aula web <folder>`, o
 ## Files
 
 - Work files (the Lottie files, and for `export` the narration audio and the chapter videos) go to a new folder in the system's temporary folder. The command deletes it when it ends.
-- The Kokoro model files go to `~/.cache/aula/models/`: the model and the voice when a command narrates, and the duration predictor (56 MB) when `preview` or `timeline` times the video. The first such run downloads them. When the predictor cannot load, `preview` and `timeline` stop with the error. They have no other clock.
+- The model files of the narrator go to `~/.cache/aula/models/`: on Apple Silicon, Kokoro's MLX weights (approximately 310 MB), its tokenizer and its voice; elsewhere, tiny-voca's model and phonemizer (approximately 29 MB). The first command that narrates or times the video (`preview`, `timeline`, `export`, `aula web`) downloads them. When the narrator cannot load, the command stops with the error. It has no other clock.
 - Results go to the paths that the commands take: `preview` writes to `<out>`, `export` writes `<file.mp4>`, and `bundle` writes `<file.zip>`.
 
 ## Locks

@@ -1,5 +1,5 @@
 // Narration of a video's script (the engine's `narrationScript`: the cues of each chapter) for one
-// `aula export`: @beff/aula-narration narrates it with the narrator (src/kokoro.ts), and this
+// `aula export`: @beff/aula-narration narrates it with the CLI's narrator, and this
 // module prints each cue. It gives the audio and the narration of each chapter; the caller puts
 // the waits of the drawing into the audio and writes it. It is the narration of `aula web`: each
 // cue is spoken alone, and `joinChapter` places it. The caller holds the host's heavy lock.

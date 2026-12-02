@@ -14,11 +14,12 @@
 //   changed for 0.1 seconds (reload.ts).
 // - `POST /speak`: the narration API. The body is a `SpeakRequest` (JSON: `text`, `speed`); the
 //   answer is a `SpeakAnswer` (JSON: `sample_rate`, `samples` as base64 32-bit little-endian
-//   floats, `words` with their start and end in seconds). Kokoro v1.0 with the `bf_emma` voice
-//   speaks it (src/kokoro.ts), one text at a time, each under the host's heavy lock.
-// - `POST /time`: the clock of a text with no audio (Kokoro's duration predictor, as in
-//   `aula preview` and `aula timeline`). The body is a `SpeakRequest`; the answer is a `TimeAnswer` (JSON:
-//   `sample_rate`, `samples` as a count, `words`). It takes no lock: the predictor is light.
+//   floats, `words` with their start and end in seconds). The CLI's narrator speaks it
+//   (Kokoro on MLX on Apple Silicon, else tiny-voca), one text at a time, each under the host's
+//   heavy lock.
+// - `POST /time`: the clock of a text with no audio (the narrator's `time`, as in `aula preview`
+//   and `aula timeline`). The body is a `SpeakRequest`; the answer is a `TimeAnswer` (JSON:
+//   `sample_rate`, `samples` as a count, `words`). It takes no lock: the clock is light.
 
 import { once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -116,7 +117,7 @@ export async function serve(
   await once(server, "close");
 }
 
-/** The narration: Kokoro in this process, loaded on the first request; one text at a time,
+/** The narration: the CLI's narrator, loaded on the first request; one text at a time,
  * each under the heavy lock, so other heavy jobs can run between two texts. */
 function narrator(capabilities: Capabilities<LocksCapability | NarratorCapability>): {
   speak(text: string, speed: number): Promise<SpeakAnswer>;

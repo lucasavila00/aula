@@ -1,16 +1,14 @@
-// The parts of Kokoro v1.0 that need Node, for the aula command: the pipeline of this package
+// The narrators of the aula command, with the parts that need Node: the pipelines of this package
 // around one model call.
 // - The model files: the first use downloads the pinned files into the models folder.
-// - The model call on ONNX Runtime's CPU provider (four threads, full precision). It gives the
-//   same audio on each run on one machine.
-// - The protocol of the MLX runner (`narration/kokoro_mlx.py` of the CLI): the CLI runs the child
-//   process, and this module writes its requests and reads its answers.
-// - The clock (`time`): Kokoro's duration predictor on ONNX Runtime's CPU provider, on every
-//   backend.
+// - Kokoro v1.0 on MLX (Apple Silicon only): the protocol of the MLX runner
+//   (`narration/kokoro_mlx.py` of the CLI). The CLI runs the child process, and this module writes
+//   its requests and reads its answers. The runner gives the speech, and the clock (`time`): the
+//   model stops after its duration predictor.
+// - tiny-voca on ONNX Runtime Web's WebAssembly backend (`tiny-voca-wasm.ts`, the model call of
+//   the browser too), with dizione: its own `time` and `speak`. It runs on every machine.
 // - The answers of the narration API of `aula web` (`POST /speak`, `POST /time`).
-// - tiny-voca on ONNX Runtime's CPU provider, with dizione: its own `time` and `speak`, as every
-//   narrator has. The commands use Kokoro.
-// The model loads on the first text; its imports (onnxruntime-node, the eSpeak NG phonemizer,
+// The model loads on the first text; its imports (ONNX Runtime Web, the eSpeak NG phonemizer,
 // dizione) load only then. The caller passes in the files, the download and the MLX runner.
 
 import { Buffer } from "node:buffer";
@@ -23,12 +21,12 @@ import type { Capabilities, Capability } from "@beff/diy";
 import { fault } from "@beff/aula/errors";
 
 import type { Infer, Phonemize, Speech, Voice } from "./kokoro.ts";
-import { FILES, fileUrl, type KokoroTokenizer, PREDICTOR, REVISION, voiceOf } from "./model.ts";
-import { kokoroNarrator, type Narrator, type PredictorParts, type Timing, tinyVocaNarrator } from "./narrator.ts";
+import { FILES, fileUrl, type KokoroTokenizer, REVISION, voiceOf } from "./model.ts";
+import { kokoroNarrator, type Narrator, once, type Timing, tinyVocaNarrator } from "./narrator.ts";
 import { britishPhonemizer } from "./phonemize.ts";
 import type { Predict } from "./predict.ts";
 import type { SpeakAnswer, TimeAnswer } from "./speak.ts";
-import { TINY_VOCA_FILES, TINY_VOCA_REVISION, type TinyVocaInfer, tinyVocaUrl } from "./tiny-voca.ts";
+import { TINY_VOCA_FILES, TINY_VOCA_REVISION, tinyVocaUrl } from "./tiny-voca.ts";
 
 /** The file operations of the tools: a subset of `node:fs/promises`, and `existsSync`, which
  * never throws. @beff/aula-project and the CLI take the same capability. */
@@ -42,9 +40,6 @@ export type FsCapability = Capability<"fs", FsLike>;
 
 /** The part of `fetch` that the download uses. */
 export type Fetch = (url: string, init: { headers: Record<string, string> }) => Promise<Response>;
-
-/** Kokoro's threads on the CPU. */
-const THREADS = 4;
 
 /** The SHA-256 of `bytes`, in hexadecimal. */
 const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
@@ -79,230 +74,139 @@ async function download(
   return bytes;
 }
 
-/** A session of ONNX Runtime's CPU provider (four threads), and the tensors of a run: the token
- * ids, the style and the speed. */
-async function cpuSession(model: Uint8Array): Promise<{
-  run(ids: readonly number[], style: Float32Array, speed: number): Promise<Record<string, { data: unknown }>>;
-}> {
-  const ort = await import("onnxruntime-node");
-  const session = await ort.InferenceSession.create(model, {
-    executionProviders: ["cpu"],
-    intraOpNumThreads: THREADS,
-    interOpNumThreads: 1,
-  });
-  return {
-    run: (ids, style, speed) =>
-      session.run({
-        input_ids: new ort.Tensor(
-          "int64",
-          BigInt64Array.from(ids, (id) => BigInt(id)),
-          [1, ids.length],
-        ),
-        style: new ort.Tensor("float32", style, [1, style.length]),
-        speed: new ort.Tensor("float32", new Float32Array([speed]), [1]),
-      }),
-  };
-}
-
-/** The model on ONNX Runtime's CPU provider. */
-async function cpuInfer(model: Uint8Array): Promise<Infer> {
-  const session = await cpuSession(model);
-  return async (ids, style, speed) => {
-    const outputs = await session.run(ids, style, speed);
-    const waveform = outputs["waveform"]?.data;
-    const durations = outputs["durations"]?.data;
-    if (!(waveform instanceof Float32Array)) throw new Error("Kokoro gave no float32 waveform");
-    if (!(durations instanceof Float32Array)) throw new Error("Kokoro gave no durations");
-    return { audio: waveform, durations };
-  };
-}
-
-/** The duration predictor on ONNX Runtime's CPU provider. */
-async function cpuPredict(model: Uint8Array): Promise<Predict> {
-  const session = await cpuSession(model);
-  return async (ids, style, speed) => {
-    const durations = (await session.run(ids, style, speed))["durations"]?.data;
-    if (!(durations instanceof Float32Array)) throw new Error("Kokoro's duration predictor gave no durations");
-    return durations;
-  };
-}
-
 /** The British phonemizer (eSpeak NG) of the vocabulary `vocab`. */
 async function phonemizer(vocab: ReadonlyMap<string, number>): Promise<Phonemize> {
   const { phonemize: espeak } = await import("phonemizer");
   return britishPhonemizer(espeak, new Set(vocab.keys()));
 }
 
-/** One answer of the MLX runner (narration/kokoro_mlx.py): the audio (base64 of 32-bit little-endian
- * floats) and each token's duration in frames, or a failure. */
-type MlxAnswer = { audio: string; durations: number[] } | { error: string };
+/** One answer of the MLX runner (narration/kokoro_mlx.py): the speech (the audio as base64 of
+ * 32-bit little-endian floats, and each token's whole frames), the clock (each token's frames,
+ * before the rounding), or a failure. */
+type MlxAnswer = { audio: string; durations: number[] } | { durations: number[] } | { error: string };
 
 /** The protocol of the MLX runner (narration/kokoro_mlx.py), one JSON line each way: the request
- * line of one model run, and the model run of an answer line. */
+ * line of one model run, with `time` true for the clock (the duration predictor only), and the
+ * answer line of each kind of request. */
 export interface MlxProtocol {
-  request(ids: readonly number[], style: Float32Array, speed: number): string;
-  answer(line: string): { audio: Float32Array; durations: number[] };
+  request(ids: readonly number[], style: Float32Array, speed: number, time: boolean): string;
+  speech(line: string): { audio: Float32Array; durations: number[] };
+  durations(line: string): number[];
+}
+
+/** The answer of `line`, or the runner's error. */
+function mlxAnswer(line: string): Exclude<MlxAnswer, { error: string }> {
+  const answer: MlxAnswer = JSON.parse(line);
+  if ("error" in answer) throw new Error(`narration/kokoro_mlx.py: ${answer.error}`);
+  return answer;
 }
 
 /** The protocol of the MLX runner for the vocabulary `vocab`. */
 export function mlxProtocol(vocab: ReadonlyMap<string, number>): MlxProtocol {
   const phonemes = new Map([...vocab].map(([phoneme, id]) => [id, phoneme]));
   return {
-    request: (ids, style, speed) => {
+    request: (ids, style, speed, time) => {
       // The runner takes the phonemes without the pad tokens; it adds them.
       const text = ids
         .slice(1, -1)
         .map((id) => phonemes.get(id) ?? "")
         .join("");
-      return JSON.stringify({ phonemes: text, style: Array.from(style), speed });
+      return JSON.stringify({ phonemes: text, style: Array.from(style), speed, time });
     },
-    answer: (line) => {
-      const answer: MlxAnswer = JSON.parse(line);
-      if ("error" in answer) throw new Error(`narration/kokoro_mlx.py: ${answer.error}`);
+    speech: (line) => {
+      const answer = mlxAnswer(line);
+      if (!("audio" in answer)) throw new Error("narration/kokoro_mlx.py gave no audio");
       const bytes = Buffer.from(answer.audio, "base64");
       const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
       const audio = Float32Array.from({ length: bytes.byteLength >> 2 }, (_, i) => view.getFloat32(i * 4, true));
       return { audio, durations: answer.durations };
     },
+    durations: (line) => mlxAnswer(line).durations,
   };
 }
 
-/** The backends of Kokoro in the CLI: MLX on Apple Silicon, else ONNX Runtime on the CPU. */
-export type Backend = "mlx" | "cpu";
+/** The MLX runner, started: it sends one request line and gives its answer line. */
+export type MlxLine = (request: string) => Promise<string>;
 
-/** Starts the MLX runner with the weights in `folder`: the model call on MLX. */
-export type StartMlx = (protocol: MlxProtocol, folder: string) => Promise<Infer>;
+/** Starts the MLX runner with the weights in `folder`. */
+export type StartMlx = (folder: string) => Promise<MlxLine>;
 
-/** What Kokoro in Node needs besides the files. */
-export interface KokoroOptions {
+/** What the narrators in Node need besides the files. */
+export interface NarratorOptions {
   /** The download of the model files. */
   fetch: Fetch;
   /** The models folder. */
   models: string;
-  /** The model call: on the CPU, or on MLX with this runner. */
-  backend: Backend;
-  /** Starts the MLX runner (backend `mlx`). */
-  mlx: StartMlx;
-  /** Validates the JSON of `tokenizer.json`. */
-  tokenizer: (json: unknown) => KokoroTokenizer;
   /** Called with the name of a model file before its download. */
   downloading: (file: string) => void;
 }
 
-/** The files of Kokoro in `models/`, each read on first use. */
-function kokoroFiles(
+/** What Kokoro in Node needs besides the files. */
+export interface KokoroOptions extends NarratorOptions {
+  /** Starts the MLX runner. */
+  mlx: StartMlx;
+  /** Validates the JSON of `tokenizer.json`. */
+  tokenizer: (json: unknown) => KokoroTokenizer;
+}
+
+/** `line` with one request at a time: the runner answers its requests in order. */
+function inTurn(line: MlxLine): MlxLine {
+  // The turn of the request that came last: it resolves when that request has its answer or fails.
+  let turn: Promise<void> = Promise.resolve();
+  return async (request) => {
+    const before = turn;
+    const { promise, resolve: done } = Promise.withResolvers<void>();
+    turn = promise;
+    await before;
+    try {
+      return await line(request);
+    } finally {
+      done();
+    }
+  };
+}
+
+/** Kokoro on MLX, in parts: the voice and the phonemizer, the model call (the speech) and the
+ * duration predictor (the clock). One runner gives both; it starts on the first text. The test of
+ * the same word times (`packages/dev-scripts/same-times.test.ts`) compares the two. */
+export function kokoroMlx(
   capabilities: Capabilities<FsCapability>,
-  options: Pick<KokoroOptions, "fetch" | "models" | "tokenizer" | "downloading">,
-): {
-  voice(this: void): Promise<Voice>;
-  model(this: void): Promise<Uint8Array>;
-  predictor(this: void): Promise<Uint8Array>;
-} {
+  options: KokoroOptions,
+): () => Promise<{ voice: Voice; phonemize: Phonemize; infer: Infer; predict: Predict }> {
   const { fetch, models, downloading } = options;
   const folder = path.join(models, "kokoro-v1.0-timestamped", REVISION);
   const read = (file: string): Promise<Uint8Array> =>
     download(capabilities, fetch, downloading, path.join(folder, file), fileUrl(file), null);
-  return {
-    voice: async () => {
-      const tokenizer = options.tokenizer(JSON.parse(new TextDecoder().decode(await read(FILES.tokenizer))));
-      return voiceOf(tokenizer, await read(FILES.voice));
-    },
-    model: () => read(FILES.model),
-    predictor: () =>
-      download(
-        capabilities,
-        fetch,
-        downloading,
-        path.join(models, "kokoro-v1.0-durations", PREDICTOR.sha256, PREDICTOR.file),
-        PREDICTOR.url,
-        PREDICTOR.sha256,
-      ),
-  };
-}
-
-/** The two clocks of Kokoro on the CPU: the duration predictor (the clock of every backend), and
- * the durations of the full model. The test of the same word times
- * (`packages/dev-scripts/same-times.test.ts`) compares them. */
-export function kokoroClocks(
-  capabilities: Capabilities<FsCapability>,
-  options: Pick<KokoroOptions, "fetch" | "models" | "tokenizer" | "downloading">,
-): { predictor: () => Promise<PredictorParts>; model: () => Promise<PredictorParts> } {
-  const files = kokoroFiles(capabilities, options);
-  const parts = async (predict: Predict): Promise<PredictorParts> => {
-    const voice = await files.voice();
-    return { voice, predict, phonemize: await phonemizer(voice.vocab) };
-  };
-  return {
-    predictor: async () => parts(await cpuPredict(await files.predictor())),
-    model: async () => {
-      const infer = await cpuInfer(await files.model());
-      return parts(async (ids, style, speed) => (await infer(ids, style, speed)).durations);
-    },
-  };
-}
-
-/** Kokoro on `backend`, with its model files in `models/`. Its clock is the duration predictor
- * on the CPU, on every backend. */
-export function createKokoro(capabilities: Capabilities<FsCapability>, options: KokoroOptions): Narrator {
-  const { models, backend } = options;
-  const files = kokoroFiles(capabilities, options);
-  return kokoroNarrator(
-    backend,
-    async () => {
-      const voice = await files.voice();
-      const infer =
-        backend === "mlx"
-          ? await options.mlx(mlxProtocol(voice.vocab), path.join(models, "kokoro-v1.0", "mlx"))
-          : await cpuInfer(await files.model());
-      return { voice, infer, phonemize: await phonemizer(voice.vocab) };
-    },
-    kokoroClocks(capabilities, options).predictor,
-  );
-}
-
-/** tiny-voca's model call on ONNX Runtime's CPU provider, with one thread: the model is small. */
-async function tinyVocaCpu(model: Uint8Array): Promise<TinyVocaInfer> {
-  const ort = await import("onnxruntime-node");
-  const session = await ort.InferenceSession.create(model, {
-    executionProviders: ["cpu"],
-    intraOpNumThreads: 1,
-    interOpNumThreads: 1,
+  return once(async () => {
+    const tokenizer = options.tokenizer(JSON.parse(new TextDecoder().decode(await read(FILES.tokenizer))));
+    const voice = voiceOf(tokenizer, await read(FILES.voice));
+    const protocol = mlxProtocol(voice.vocab);
+    const line = inTurn(await options.mlx(path.join(models, "kokoro-v1.0", "mlx")));
+    return {
+      voice,
+      phonemize: await phonemizer(voice.vocab),
+      infer: async (ids, style, speed) => protocol.speech(await line(protocol.request(ids, style, speed, false))),
+      predict: async (ids, style, speed) => protocol.durations(await line(protocol.request(ids, style, speed, true))),
+    };
   });
-  const ints = (values: readonly number[]): InstanceType<typeof ort.Tensor> =>
-    new ort.Tensor(
-      "int64",
-      BigInt64Array.from(values, (v) => BigInt(v)),
-      [1, values.length],
-    );
-  const float = (value: number): InstanceType<typeof ort.Tensor> =>
-    new ort.Tensor("float32", new Float32Array([value]), [1]);
-  return async (ids, stress, voice, speed) => {
-    const outputs = await session.run({
-      tokens: ints(ids),
-      stress: ints(stress),
-      voice: new ort.Tensor("int64", BigInt64Array.from([BigInt(voice)]), [1]),
-      speed: float(speed),
-      pitch_shift: float(0),
-      pitch_range: float(1),
-    });
-    const audio = outputs["audio"]?.data;
-    const durations = outputs["durations"]?.data;
-    if (!(audio instanceof Float32Array)) throw new Error("tiny-voca gave no float32 audio");
-    if (!(durations instanceof BigInt64Array)) throw new Error("tiny-voca gave no durations");
-    return { audio, durations: Array.from(durations, Number) };
-  };
 }
 
-/** tiny-voca on the CPU, with its files in `models/`: the pinned ONNX export, and
+/** Kokoro on MLX (Apple Silicon only), with its files in `models/`: the speech, and the clock of
+ * its duration predictor. */
+export function createKokoro(capabilities: Capabilities<FsCapability>, options: KokoroOptions): Narrator {
+  const parts = kokoroMlx(capabilities, options);
+  return kokoroNarrator("mlx", parts, parts);
+}
+
+/** tiny-voca on WebAssembly, with its files in `models/`: the pinned ONNX export, and
  * dizione's source file (tiny-voca's GGUF file of the same revision), which dizione reads as it
- * is. The first use downloads them and checks their SHA-256. */
-export function createTinyVoca(
-  capabilities: Capabilities<FsCapability>,
-  options: Pick<KokoroOptions, "fetch" | "models" | "downloading">,
-): Narrator {
+ * is. The first use downloads them and checks their SHA-256. The browser runs the same model
+ * call, so both give the same word times. */
+export function createTinyVoca(capabilities: Capabilities<FsCapability>, options: NarratorOptions): Narrator {
   const { fetch, models, downloading } = options;
   const folder = path.join(models, "tiny-voca", TINY_VOCA_REVISION);
-  return tinyVocaNarrator("cpu", async () => {
+  return tinyVocaNarrator("wasm", async () => {
+    const { wasmInfer } = await import("./tiny-voca-wasm.ts");
     const { phonemizerOf } = await import("dizione");
     const { SOURCE } = await import("dizione/tables");
     const { model } = TINY_VOCA_FILES;
@@ -317,7 +221,8 @@ export function createTinyVoca(
         SOURCE.sha256,
       ),
     ]);
-    return { infer: await tinyVocaCpu(onnx), phonemize: await phonemizerOf(new Uint8Array(gguf).buffer) };
+    // One thread: the model is small, and more threads need worker threads.
+    return { infer: await wasmInfer(onnx, 1), phonemize: await phonemizerOf(new Uint8Array(gguf).buffer) };
   });
 }
 

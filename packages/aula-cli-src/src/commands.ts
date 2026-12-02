@@ -5,7 +5,7 @@
 // The commands take the project that the CLI entry loaded, call the project operations of
 // @beff/aula-project and print their results. `check` needs no narration: each move belongs to its say,
 // so its checks look at the pictures in the order of the moves. `timeline` and `preview` draw on
-// the clock of the narrator (`time`: Kokoro's duration predictor), with no audio; `export` draws
+// the clock of the narrator (`time`), with no audio; `export` draws
 // on the narration. Work files (the Lottie files) go to a temporary folder that the command
 // removes. A result goes to the path that the command takes.
 
@@ -236,7 +236,7 @@ export async function preview(
 }
 
 /** `aula export`: checks (it stops on an error or an open move), narrates the script with
- * Kokoro, draws every chapter on the narration, in parallel, at 1280×720 and 30 fps, puts the
+ * the narrator, draws every chapter on the narration, in parallel, at 1280×720 and 30 fps, puts the
  * waits of the narration into its audio, and writes `file`: one H.264 and AAC MP4 file. It keeps
  * no narration. */
 export async function exportVideo(

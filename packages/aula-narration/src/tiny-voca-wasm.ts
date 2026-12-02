@@ -1,10 +1,11 @@
-// The model call of tiny-voca in the browser: its ONNX export on ONNX Runtime Web's WebAssembly
-// backend. The worker (tiny-voca-worker.ts) uses it; the test of the same word times
-// (`packages/dev-scripts/same-times.test.ts`) runs it in Node against the CLI's backend.
+// The model call of tiny-voca: its ONNX export on ONNX Runtime Web's WebAssembly backend. The
+// browser's worker (aula-app's tiny-voca-worker.ts) and the CLI (`createTinyVoca` of node.ts) use
+// it, so both give the same token lengths and word times. The test of the same word times
+// (`packages/dev-scripts/same-times.test.ts`) checks it.
 
 import * as ort from "onnxruntime-web/wasm";
 
-import type { TinyVocaInfer } from "@beff/aula-narration";
+import type { TinyVocaInfer } from "./tiny-voca.ts";
 
 /** A row of int64 values, as the model takes its tokens and stress. */
 const ints = (values: readonly number[]): ort.Tensor =>
@@ -17,9 +18,12 @@ const ints = (values: readonly number[]): ort.Tensor =>
 /** One float32 value. */
 const float = (value: number): ort.Tensor => new ort.Tensor("float32", new Float32Array([value]), [1]);
 
-/** The model call of the ONNX file `model` on WebAssembly, with `threads` threads. */
-export async function wasmInfer(model: Uint8Array, threads: number): Promise<TinyVocaInfer> {
+/** The model call of the ONNX file `model` on WebAssembly, with `threads` threads. `wasm` is
+ * ONNX Runtime's WebAssembly file (`ort-wasm-simd-threaded.wasm`) when the caller has its bytes;
+ * without it, ONNX Runtime reads the file next to its own module. */
+export async function wasmInfer(model: Uint8Array, threads: number, wasm?: ArrayBuffer): Promise<TinyVocaInfer> {
   ort.env.wasm.numThreads = threads;
+  if (wasm !== undefined) ort.env.wasm.wasmBinary = wasm;
   const session = await ort.InferenceSession.create(model, { executionProviders: ["wasm"] });
   return async (ids, stress, voice, speed) => {
     const outputs = await session.run({

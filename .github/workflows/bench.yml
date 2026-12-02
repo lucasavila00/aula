@@ -22,12 +22,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - uses: actions/cache@v4
         with:
-          path: ~/.cache/aula/models/kokoro-v1.0-timestamped
-          key: kokoro-v1.0-timestamped-dd4401a9add81ac692d20e240d22ec9dda82cc29
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/aula/models/kokoro-v1.0-durations
-          key: kokoro-v1.0-durations-3433a1bb34e3f2b075030195a8f2ddd836fe1ab248f71138d8b8d0142597f89f
+          path: ~/.cache/aula/models/tiny-voca
+          key: tiny-voca-5fe06641d0afecb3c04bc9faca2cf64d9b2b1600
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:

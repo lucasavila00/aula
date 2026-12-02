@@ -28,9 +28,8 @@ export type Predict = (ids: readonly number[], style: Float32Array, speed: numbe
 
 /** Seconds of one duration frame: Kokoro's decoder makes 600 samples of each frame. */
 const FRAME = 600 / SAMPLE_RATE;
-/** Durations are rounded to this part of a frame (2.5 ms). ONNX Runtime's floats differ in their
- * last bits between CPU types (by less than 0.0001 frame on the real videos): the rounding makes
- * the clock the same on each machine. */
+/** Durations are rounded to this part of a frame (2.5 ms). Floats differ in their last bits
+ * between machines and runtimes: the rounding makes the clock the same on each Mac. */
 const STEP = 0.1;
 /** Seconds of the leading pad that the trim of a batch keeps before its first phoneme. */
 const LEAD = 0.07;
