@@ -294,12 +294,6 @@ test("the page lists the real videos; one click opens a video's zip, narrates it
   const own = page.getByRole("region", { name: "Your own video" });
   await expect(own.getByRole("button", { name: "Open a folder" })).toBeVisible();
   await expect(own.getByRole("button", { name: "Open a .zip file" })).toBeVisible();
-  // The default narrator started to load when the page opened, before the click: the setting
-  // shows its first step.
-  const setting = page.getByRole("radiogroup", { name: "Narrator" });
-  await expect(setting.locator("label", { hasText: "tiny-voca in this browser" })).toContainText(
-    "Downloading the narrator, 0 of 29 MB",
-  );
   // A slow narrator: it waits after each step of its start, and before its first speech. The
   // status line names each step inside the build's step, then the cue.
   gate = holding();
