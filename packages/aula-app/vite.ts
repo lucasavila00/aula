@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { AULA_VOICE_WEIGHTS } from "@beff/aula-narration";
-import { aulaVoiceFolder, aulaVoiceWeightFile } from "@beff/aula-narration/node";
+import { aulaVoiceFolder, aulaVoiceWeightFile, type FsCapability } from "@beff/aula-narration/node";
 import { Capabilities } from "@beff/diy";
 import tailwindcss from "@tailwindcss/vite";
 import type { Plugin, UserConfig } from "vite";
@@ -29,7 +29,7 @@ const WEIGHTS_ID = "virtual:aula-voice.avw";
 function aulaVoiceWeights(): Plugin {
   const models = join(homedir(), ".cache/aula/models");
   const file = join(aulaVoiceFolder(models), AULA_VOICE_WEIGHTS.path);
-  const capabilities = Capabilities.create({ fs: { ...fs, existsSync } });
+  const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
   let ready: Promise<unknown> | undefined;
   return {
     name: "aula-voice-weights",
