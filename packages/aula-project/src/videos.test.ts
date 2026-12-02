@@ -1,5 +1,5 @@
 import { Capabilities } from "@beff/diy";
-import type { ScriptCue, Speech, SpeechStoreCapability } from "@beff/aula-narration";
+import type { ScriptCue } from "@beff/aula-narration";
 import type { Diagnostic } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
@@ -46,7 +46,7 @@ const quiet = (): void => undefined;
 /** A build over two fake projects ("demo" and "other") and a fake narrator. `rendered` records
  * each draw: the chapter and its cue count. The narrator speaks each cue in 1 s, and "Two." in
  * 40 s; it waits on a held text until the test releases it. */
-function setup(options: { fail?: number; store?: Map<string, Speech>; wait?: number } = {}) {
+function setup(options: { fail?: number; wait?: number } = {}) {
   const rendered: [number, number][] = [];
   const spoken: string[] = [];
   /** Each chapter's picture: a test edits it. */
@@ -72,12 +72,11 @@ function setup(options: { fail?: number; store?: Map<string, Speech>; wait?: num
   const projects = [project("demo", () => script), project("other", () => [[cue("Other.", "title")]])];
   const held = new Map<string, Promise<void>>();
   const releases = new Map<string, () => void>();
-  const kept = options.store ?? new Map<string, Speech>();
   /** The id of the chosen narrator: a test chooses another. */
   let voice = "fake";
   /** The listener of the chosen narrator's steps. */
   let step: (status: string) => void = quiet;
-  const capabilities = Capabilities.create<NarratorCapability | SpeechStoreCapability | WorkspaceCapability>({
+  const capabilities = Capabilities.create<NarratorCapability | WorkspaceCapability>({
     workspace: { projects: () => Promise.resolve({ _tag: "Right", right: projects }) },
     narrator: {
       current: () =>
@@ -100,13 +99,6 @@ function setup(options: { fail?: number; store?: Map<string, Speech>; wait?: num
         step = changed;
       },
     },
-    store: {
-      get: (key) => Promise.resolve(kept.get(key) ?? null),
-      put: (key, speech) => {
-        kept.set(key, speech);
-        return Promise.resolve();
-      },
-    },
   });
   const built = localVideos(capabilities);
   /** The last state of each watched video, and the player's position. */
@@ -117,7 +109,6 @@ function setup(options: { fail?: number; store?: Map<string, Speech>; wait?: num
     spoken,
     pictures,
     script,
-    kept,
     built,
     /** The chosen narrator posts its step `status`. */
     step: (status: string): void => {
@@ -285,9 +276,11 @@ describe("the app's build", () => {
     await settle();
     const after = state("demo");
     expect(after.building).toBe(false);
-    // The store has every cue: each chapter is drawn once.
+    // Every cue is narrated again. Near the position, a chapter is drawn after each cue.
     expect(rendered).toEqual([
       [0, 1],
+      [1, 1],
+      [1, 2],
       [1, 3],
       [2, 1],
       [3, 3],
@@ -296,7 +289,7 @@ describe("the app's build", () => {
     expect(after.chapters.map((c, i) => c === before[i])).toEqual([true, true, false, true]);
   });
 
-  test("an edit that changes nothing publishes nothing", async () => {
+  test("an edit that changes nothing narrates again and publishes nothing", async () => {
     const { built, watch, state, spoken } = setup();
     watch("demo");
     await settle();
@@ -306,27 +299,11 @@ describe("the app's build", () => {
     await settle();
     const after = state("demo");
     expect(after.building).toBe(false);
-    expect(spoken).toEqual([]);
+    expect(spoken).toHaveLength(8);
     expect(after.chapters.map((c, i) => c === before[i])).toEqual([true, true, true, true]);
   });
 
-  test("a reload with every cue in the store narrates nothing and draws each chapter once", async () => {
-    const first = setup();
-    first.watch("demo");
-    await settle();
-    const again = setup({ store: first.kept });
-    again.watch("demo");
-    await settle();
-    expect(again.spoken).toEqual([]);
-    expect(again.rendered).toEqual([
-      [0, 1],
-      [1, 3],
-      [2, 1],
-      [3, 3],
-    ]);
-  });
-
-  test("another narrator narrates the watched video again; the narrator before it narrates nothing again", async () => {
+  test("another narrator narrates the watched video again, and so does the narrator before it", async () => {
     const { built, watch, state, spoken, choose } = setup();
     watch("other");
     await settle();
@@ -347,7 +324,7 @@ describe("the app's build", () => {
     choose("fake");
     built.refresh();
     await settle();
-    expect(spoken).toEqual([]);
+    expect(spoken).toEqual(all);
     expect(state("demo").chapters.every((c, i) => (c?.revision ?? 0) > (replaced[i] ?? 0))).toBe(true);
     expect(state("demo").building).toBe(false);
   });

@@ -1,6 +1,6 @@
 // The build in the build worker (build-worker.ts is its entry file): the video build of
-// @beff/aula-project (`localVideos`) over the page's files, the narrator and the speech store,
-// with its state posted to the page. The page asks for each file that the bundle reads
+// @beff/aula-project (`localVideos`) over the page's files and the narrator, with its state
+// posted to the page. The page asks for each file that the bundle reads
 // (protocol.ts).
 //
 // The page gets a state after each change of the build. A chapter object goes to the page only
@@ -11,7 +11,7 @@ import { Capabilities } from "@beff/diy";
 import type { Either } from "@beff/aula/errors";
 import type { Diagnostic } from "@beff/aula/text";
 import type { Esbuild, ImportMap } from "@beff/aula-bundle";
-import type { SpeechStore, SpeechStoreCapability, StepTimer } from "@beff/aula-narration";
+import type { StepTimer } from "@beff/aula-narration";
 import {
   type BuildState,
   type BuiltChapter,
@@ -48,7 +48,6 @@ export interface BuildHostEnv {
   modules: ModulesLike;
   /** The URLs of the packages that the page provides (`@beff/aula`, `@beff/aula-method`). */
   player: ImportMap;
-  store: SpeechStore;
   /** `fetch` for the narration API of the page's server. */
   fetch: PostJson;
   timer: StepTimer;
@@ -93,9 +92,8 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     timer: env.timer,
   });
   const built = localVideos(
-    Capabilities.create<NarratorCapability | SpeechStoreCapability | WorkspaceCapability>({
+    Capabilities.create<NarratorCapability | WorkspaceCapability>({
       narrator,
-      store: env.store,
       workspace: { projects },
     }),
   );

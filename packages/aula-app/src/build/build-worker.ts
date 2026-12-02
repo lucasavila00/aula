@@ -1,7 +1,7 @@
 // The build worker, an entry file: the page starts it (src/services.ts), and it runs the build
 // of the videos off the page's thread (host.ts). It makes the capabilities from the worker's
-// globals: esbuild-wasm (on this thread), Blob-URL modules for the workspace's bundles, OPFS for
-// the narrated cues, `fetch` and timers.
+// globals: esbuild-wasm (on this thread), Blob-URL modules for the workspace's bundles, `fetch`
+// and timers.
 //
 // It is an entry chunk of the app's build (`assets/build-worker.js`, vite.ts), not a Vite
 // worker bundle: so it shares the modules of `@beff/aula` with `assets/aula.js`, which the
@@ -21,7 +21,6 @@ import { crashOf } from "../crash.ts";
 import { frames, registerSourceMap } from "./frames.ts";
 import { buildHost } from "./host.ts";
 import type { FromBuild, ToBuild } from "./protocol.ts";
-import { opfsStore } from "./store.ts";
 
 const post = (message: FromBuild, transfer: Transferable[] = []): void => {
   // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
@@ -61,19 +60,6 @@ const modules: ModulesLike = {
 
 let ready: Promise<void> | null = null;
 
-/** The hex SHA-256 of a text. */
-const digest = async (text: string): Promise<string> => {
-  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
-};
-
-/** The OPFS folder of the narrated cues. */
-let cues: Promise<FileSystemDirectoryHandle> | null = null;
-const cueFolder = async (): Promise<FileSystemDirectoryHandle> => {
-  const root = await navigator.storage.getDirectory();
-  return root.getDirectoryHandle("narrated-cues", { create: true });
-};
-
 const host = buildHost({
   post,
   esbuild: async () => {
@@ -84,7 +70,6 @@ const host = buildHost({
   },
   modules,
   player: PLAYER,
-  store: opfsStore(() => (cues ??= cueFolder()), digest),
   fetch: (url, init) => fetch(url, init),
   timer: {
     after: (ms, run) => {

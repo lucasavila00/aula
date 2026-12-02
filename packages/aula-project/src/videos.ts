@@ -16,13 +16,12 @@
 // samples and Lottie: a new chapter object in the state, with a warning at each move that the
 // narration waits for 1 second or more. It draws after a cue
 // only when playback needs it: when the published part ends less than `AHEAD` seconds after the
-// player's position. Else it draws the chapter once, when it is complete. At the start of a chapter, it joins all the leading cues
-// that the store has, with no call of the narrator, and draws them once.
+// player's position. Else it draws the chapter once, when it is complete.
 //
 // After an edit or a change of the chosen narrator (`refresh`), the build loads the workspace
-// again and goes over every chapter again, from the viewer's position on, with the narrator
-// that is chosen at the start of the pass. A cue whose spoken text did not change keeps its
-// speech when the store has it from that narrator. The build keeps what it made of each chapter for each cue count. Files
+// again and narrates every chapter again, from the viewer's position on, with the narrator that
+// is chosen at the start of the pass. The build keeps no speech: the narrator is fast enough.
+// The build keeps what it made of each chapter for each cue count. Files
 // with more cues than the published ones, whose first cues are the published cues, are growth:
 // they replace the files and keep the revision. Files with as many cues as the published ones,
 // or fewer, replace them only when they differ from what that cue count made before, and then
@@ -35,12 +34,9 @@ import type { Diagnostic } from "@beff/aula/text";
 import {
   joinChapter,
   type NarratedChapter,
-  narrateCue,
   type Narrator,
   type ScriptCue,
   type Speech,
-  type SpeechStoreCapability,
-  storedSpeeches,
   timeChapter,
   type Timing,
   withWaits,
@@ -69,7 +65,7 @@ interface WorkspaceLike {
 }
 export type WorkspaceCapability = Capability<"workspace", WorkspaceLike>;
 
-export type BuildCapabilities = Capabilities<NarratorCapability | SpeechStoreCapability | WorkspaceCapability>;
+export type BuildCapabilities = Capabilities<NarratorCapability | WorkspaceCapability>;
 
 /** The published files of a chapter: their cues (as JSON, one for each cue), their seconds of
  * narration and whether they have all the chapter's cues. */
@@ -331,12 +327,7 @@ export function localVideos(capabilities: BuildCapabilities): {
       if (cues === undefined) throw new Error(`the script has no chapter ${String(index)}`);
       build.doing = { what: "Narrating", index };
       build.changed();
-      // The cues that the store has: joined and drawn once.
-      const speeches = await storedSpeeches(capabilities.store, voice.id, cues);
-      if (speeches.length > 0) {
-        const first = drawn(index, cues, speeches);
-        if (first._tag === "Left") return first;
-      }
+      const speeches: Speech[] = [];
       while (speeches.length < cues.length) {
         // Between two cues: an edit, another video or a seek into another chapter comes first.
         if (build.stale || build.halted || build.next() !== index) break;
@@ -344,7 +335,7 @@ export function localVideos(capabilities: BuildCapabilities): {
         if (cue === undefined) break;
         build.doing = { what: "Narrating", index, cue: { at: speeches.length, of: cues.length } };
         build.changed();
-        speeches.push(await narrateCue(voice, capabilities.store, cue));
+        speeches.push(await voice.speak(cue.text, cue.speed));
         const next = drawn(index, cues, speeches);
         if (next._tag === "Left") return next;
       }
