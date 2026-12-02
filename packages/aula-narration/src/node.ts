@@ -20,7 +20,7 @@ import path from "node:path";
 import type { Capabilities, Capability } from "@beff/diy";
 import { fault } from "@beff/aula/errors";
 
-import type { Infer, Phonemize, Speech, Voice } from "./kokoro.ts";
+import { type Infer, type Phonemize, type Speech, type TokenBatch, tokenBatches, type Voice } from "./kokoro.ts";
 import { FILES, fileUrl, type KokoroTokenizer, REVISION, voiceOf } from "./model.ts";
 import { kokoroNarrator, type Narrator, once, type Timing, tinyVocaNarrator } from "./narrator.ts";
 import { britishPhonemizer } from "./phonemize.ts";
@@ -166,6 +166,34 @@ function inTurn(line: MlxLine): MlxLine {
   };
 }
 
+/** The tokenizer of Kokoro (`tokenizer.json`) and its voice file, from `models/`: each read on
+ * first use. */
+function kokoroFiles(
+  capabilities: Capabilities<FsCapability>,
+  options: Pick<KokoroOptions, "fetch" | "models" | "tokenizer" | "downloading">,
+): { tokenizer(this: void): Promise<KokoroTokenizer>; voice(this: void): Promise<Uint8Array> } {
+  const { fetch, models, downloading } = options;
+  const folder = path.join(models, "kokoro-v1.0-timestamped", REVISION);
+  const read = (file: string): Promise<Uint8Array> =>
+    download(capabilities, fetch, downloading, path.join(folder, file), fileUrl(file), null);
+  return {
+    tokenizer: async () => options.tokenizer(JSON.parse(new TextDecoder().decode(await read(FILES.tokenizer)))),
+    voice: () => read(FILES.voice),
+  };
+}
+
+/** Kokoro's text path with no model (`tokenBatches`): the token ids of each model run of a
+ * text, as `speak` and `time` make them. It reads only `tokenizer.json` of the pinned model (a
+ * download on first use) and the eSpeak NG phonemizer. */
+export async function kokoroTokens(
+  capabilities: Capabilities<FsCapability>,
+  options: Pick<KokoroOptions, "fetch" | "models" | "tokenizer" | "downloading">,
+): Promise<(text: string) => Promise<TokenBatch[]>> {
+  const vocab = new Map(Object.entries((await kokoroFiles(capabilities, options).tokenizer()).model.vocab));
+  const phonemize = await phonemizer(vocab);
+  return (text) => tokenBatches(vocab, phonemize, text);
+}
+
 /** Kokoro on MLX, in parts: the voice and the phonemizer, the model call (the speech) and the
  * duration predictor (the clock). One runner gives both; it starts on the first text. The test of
  * the same word times (`packages/dev-scripts/same-times.test.ts`) compares the two. */
@@ -173,15 +201,11 @@ export function kokoroMlx(
   capabilities: Capabilities<FsCapability>,
   options: KokoroOptions,
 ): () => Promise<{ voice: Voice; phonemize: Phonemize; infer: Infer; predict: Predict }> {
-  const { fetch, models, downloading } = options;
-  const folder = path.join(models, "kokoro-v1.0-timestamped", REVISION);
-  const read = (file: string): Promise<Uint8Array> =>
-    download(capabilities, fetch, downloading, path.join(folder, file), fileUrl(file), null);
+  const files = kokoroFiles(capabilities, options);
   return once(async () => {
-    const tokenizer = options.tokenizer(JSON.parse(new TextDecoder().decode(await read(FILES.tokenizer))));
-    const voice = voiceOf(tokenizer, await read(FILES.voice));
+    const voice = voiceOf(await files.tokenizer(), await files.voice());
     const protocol = mlxProtocol(voice.vocab);
-    const line = inTurn(await options.mlx(path.join(models, "kokoro-v1.0", "mlx")));
+    const line = inTurn(await options.mlx(path.join(options.models, "kokoro-v1.0", "mlx")));
     return {
       voice,
       phonemize: await phonemizer(voice.vocab),

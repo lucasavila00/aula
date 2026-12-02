@@ -11,12 +11,13 @@ import readline from "node:readline";
 import { fileURLToPath } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
-import type { Narrator } from "@beff/aula-narration";
+import type { Narrator, TokenBatch } from "@beff/aula-narration";
 import {
   createKokoro as kokoro,
   type Fetch,
   type KokoroOptions,
   kokoroMlx,
+  kokoroTokens,
   type MlxLine,
 } from "@beff/aula-narration/node";
 
@@ -101,4 +102,22 @@ export function kokoroParts(
   models: string,
 ): ReturnType<typeof kokoroMlx> {
   return kokoroMlx(capabilities, kokoroOptions(capabilities, fetch, models));
+}
+
+/** Kokoro's text path with no model, for `aula tokens`, on every machine: the token ids of each
+ * model run of a text. Only `tokenizer.json` of the model is read (downloaded into `models/` on
+ * first use). */
+export function createKokoroTokens(
+  capabilities: Capabilities<FsCapability | LogCapability>,
+  fetch: Fetch,
+  models: string,
+): Promise<(text: string) => Promise<TokenBatch[]>> {
+  return kokoroTokens(capabilities, {
+    fetch,
+    models,
+    tokenizer: (json) => Parsers.KokoroTokenizer.parse(json),
+    downloading: (file) => {
+      capabilities.log.err(`Downloading ${file} of Kokoro v1.0`);
+    },
+  });
 }

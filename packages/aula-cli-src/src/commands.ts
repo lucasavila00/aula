@@ -17,7 +17,7 @@ import { renderChapter, type ProjectDefinition } from "@beff/aula";
 import { chapterNames } from "@beff/aula/run";
 import { narrationScript, type Narration, type NarrationWait } from "@beff/aula/text";
 import { zipBytes } from "@beff/aula-bundle/zip";
-import { scriptAudio, wav } from "@beff/aula-narration";
+import { scriptAudio, type TokenBatch, wav } from "@beff/aula-narration";
 import {
   chapterIndexes,
   checkProject,
@@ -50,6 +50,7 @@ import type {
 } from "./capabilities.ts";
 import { assemble, ffmpeg, VIDEO } from "./media.ts";
 import { narrate } from "./narrate.ts";
+import { Parsers } from "./parsers.ts";
 import { printDiagnostics } from "./problems.ts";
 import { projectFiles } from "./project-zip.ts";
 import { host } from "./project.ts";
@@ -342,4 +343,29 @@ export async function bundle(
   await capabilities.fs.writeFile(file, zip);
   capabilities.log.out(`${file}: ${String(files.size)} files, ${String(Math.ceil(zip.length / 1024))} kB`);
   return true;
+}
+
+/** `aula tokens`: for each JSON line of `lines` (`{"id"?, "text"}`), one JSON line with the id and
+ * the token ids of each model run of the text (`{"id"?, "batches": [{"phonemes", "ids"}]}`), as
+ * the narration makes them. Blank lines are skipped. A line that is not valid stops the command. */
+export async function tokens(
+  capabilities: Capabilities<LogCapability>,
+  tokensOf: (text: string) => Promise<TokenBatch[]>,
+  lines: AsyncIterable<string>,
+): Promise<boolean> {
+  let number = 0;
+  for await (const line of lines) {
+    number += 1;
+    if (!line.trim()) continue;
+    const parsed = Parsers.TokensLine.safeParse(JSON.parse(line));
+    if (!parsed.success) throw wrongArgument(`stdin line ${String(number)}: expected {"id"?: string, "text": string}`);
+    const { id, text } = parsed.data;
+    capabilities.log.out(JSON.stringify({ ...(id === undefined ? {} : { id }), batches: await tokensOf(text) }));
+  }
+  return true;
+}
+
+/** Throws when `aula tokens` has arguments: it takes none. */
+export function tokensArgs(positional: readonly string[]): void {
+  if (positional.length > 0) throw wrongArgument("aula tokens takes no arguments", "run `aula help` for the usage");
 }

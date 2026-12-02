@@ -7,6 +7,7 @@ import { spawn } from "node:child_process";
 import { existsSync, watch } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
+import { createInterface } from "node:readline";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
@@ -22,7 +23,7 @@ import type {
   SpawnCapability,
   WatchCapability,
 } from "./capabilities.ts";
-import { createKokoro } from "./kokoro.ts";
+import { createKokoro, createKokoroTokens } from "./kokoro.ts";
 import { createLocks } from "./locks.ts";
 import { createRender } from "./render.ts";
 import { createTinyVoca } from "./tiny-voca.ts";
@@ -95,6 +96,14 @@ async function main(argv: readonly string[]): Promise<number> {
     });
     await serve(Capabilities.extend(capabilities, web), { ...webOptions(cwd, args), stop: stop.signal });
     return 0;
+  }
+  if (command === "tokens") {
+    const { tokens, tokensArgs } = await import("./commands.ts");
+    tokensArgs(args.positional);
+    const tokensOf = await createKokoroTokens(base, fetch, models);
+    return (await tokens(capabilities, tokensOf, createInterface({ input: process.stdin, crlfDelay: Infinity })))
+      ? 0
+      : 1;
   }
   // The project, loaded one time: its chapters run in this process, on the one engine instance.
   const { folder, rest: after } = folderArgs(cwd, command, args);
