@@ -2,7 +2,7 @@
 
 aula speaks the script with one narrator: [aula-voice](https://github.com/lucasavila00/aula-voice), on WebAssembly, on every machine. The narration is the clock of the chapters.
 
-aula-voice is Kokoro v1.0's British English female voice `bf_emma`, distilled into a small model (approximately 8.4 million parameters, 24 kHz). It has a transformer body (a text encoder, a duration predictor and frame transformers) and a Vocos-style sound head (ConvNeXt blocks and an inverse STFT). It gives a duration for each token, and it has no noise input, so the same text gives the same audio. It reads the tokens of `aula tokens`: misaki's British G2P (in the engine) and Kokoro's token table. The model, its sources, its training data and their licenses are in the release [v0.1.0](https://github.com/lucasavila00/aula-voice/releases/tag/v0.1.0) and its [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.1.0/MODEL_CARD.md).
+aula-voice is Kokoro v1.0's British English female voice `bf_emma`, distilled into a small model (approximately 8.4 million parameters, 24 kHz). It has a transformer body (a text encoder, a duration predictor and frame transformers) and a Vocos-style sound head (ConvNeXt blocks and an inverse STFT). It gives a duration for each token, and it has no noise input, so the same text gives the same audio. It reads the tokens of `aula tokens`: misaki's British G2P (in the engine) and Kokoro's token table. The model, its sources, its training data and their licenses are in the release [v0.1.1](https://github.com/lucasavila00/aula-voice/releases/tag/v0.1.1) and its [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.1.1/MODEL_CARD.md).
 
 ## Narrators and backends
 
@@ -14,7 +14,7 @@ A narrator is a model and a voice. A backend is how it runs. A narrator has its 
 | `aula web` | The narration API of the server: the CLI's narrator. |
 | Pages build | The same engine, in a worker of the page. |
 
-The CLI has no native inference code. aula-voice runs on aula's engine (`tts` of `@beff/aula`). Its weight file (`.avw`) is in the release [v0.1.0](https://github.com/lucasavila00/aula-voice/releases/tag/v0.1.0) of aula-voice, pinned by URL and SHA-256 (`AULA_VOICE_WEIGHTS`).
+The CLI has no native inference code. aula-voice runs on aula's engine (`tts` of `@beff/aula`). The release [v0.1.1](https://github.com/lucasavila00/aula-voice/releases/tag/v0.1.1) of aula-voice has the raw model: `model.safetensors` (the float32 weights by their PyTorch names) and `config.json` (the settings and the vowel ids). aula pins both by URL, size and SHA-256 (`AULA_VOICE_FILES`). aula makes the engine's weight file (`.avw`) from them (`studentWeightFile` of `avw.ts`, a port of aula-voice's `engine_weights.py`), and checks its SHA-256 too (`AULA_VOICE_WEIGHTS`): the conversion gives the same bytes on every machine. The CLI makes it on first use, and the web app's build makes it for the site.
 
 No training clip is longer than 15 seconds. So the narrator cuts the phonemes of a cue into calls of at most 250 tokens (about 15 seconds), at a sentence, a clause or a word (`splitPhonemes`). It cuts the frames of the pad tokens at the two ends of each call (it keeps the last 200 ms of the first pad: the model starts the first sound a little before that pad ends), and puts the pause of the last mark (0.25 second after a sentence, 0.1 second after a clause) between two calls.
 
@@ -32,7 +32,7 @@ aula keeps no narration on disk:
 
 ## Requirements
 
-- The first narration or clock downloads the weight file of aula-voice (approximately 34 MB) into `~/.cache/aula/models/`. `check` needs no narration and no clock. Refer to [CLI](./cli.md#files).
+- The first narration or clock downloads the raw model of aula-voice (approximately 34 MB) into `~/.cache/aula/models/aula-voice/`, and makes the weight file there. `check` needs no narration and no clock. Refer to [CLI](./cli.md#files).
 - Narration needs only Node.
 
 You need no API key.

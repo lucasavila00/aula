@@ -25,26 +25,41 @@ import type { PhonemeTime } from "./align.ts";
 import { batchesOf, pauseAfter, type Phonemize, type Speech, timesOfWords, tokenize } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
 
-/** A file of the pinned model: its name in the release, its size and its SHA-256. */
+/** A file of the pinned model: its name, its size and its SHA-256. */
 export interface ModelFile {
   path: string;
   bytes: number;
   sha256: string;
 }
 
-/** The release of aula-voice with the weight file, and its model card. */
-export const AULA_VOICE_RELEASE = "v0.1.0";
+/** The release of aula-voice with the raw model (its model card is MODEL_CARD.md there). */
+export const AULA_VOICE_RELEASE = "v0.1.1";
 const RELEASE_URL = `https://github.com/lucasavila00/aula-voice/releases/download/${AULA_VOICE_RELEASE}`;
-export const AULA_VOICE_MODEL_CARD = `https://github.com/lucasavila00/aula-voice/releases/tag/${AULA_VOICE_RELEASE}`;
 
-/** The weight file of the model for aula-tts (the student kind). */
+/** The raw model of the release: the float32 weights by their PyTorch names, and the settings. */
+export const AULA_VOICE_FILES = {
+  model: {
+    path: "model.safetensors",
+    bytes: 33_489_768,
+    sha256: "a15b9b378ee1e7d24004a4f5ff6ab03459fadec71d0acdf02d0e04034edde44a",
+  },
+  config: {
+    path: "config.json",
+    bytes: 2346,
+    sha256: "e5ea44e7d8ef2fe114725162aa68a4e57f1525cf4c206f9ac2f2db70ed051909",
+  },
+} as const satisfies Record<string, ModelFile>;
+
+/** The engine's weight file that aula makes from the raw model (`studentWeightFile` of avw.ts).
+ * The conversion gives the same bytes on every machine, so its SHA-256 is pinned too: it is the
+ * file of `aula_voice.engine_weights` on the release's `model.onnx`. */
 export const AULA_VOICE_WEIGHTS: ModelFile = {
-  path: "student.avw",
+  path: "aula-voice.avw",
   bytes: 33_478_208,
   sha256: "b382770c55637371fd5f0eda9f7f5a9b39572c8715d24149bfbba4d8c64ac951",
 };
 
-/** The URL of the weight file. */
+/** The URL of a raw file of the release. */
 export const aulaVoiceUrl = (file: ModelFile): string => `${RELEASE_URL}/${file.path}`;
 
 /** The voice of the narrator: bf_emma, Kokoro's British female voice. `index` is its value in the

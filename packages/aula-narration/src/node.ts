@@ -4,7 +4,8 @@
 // - The token path of `aula tokens` (tokens.ts), with Kokoro v1.0's token table (vocab.ts) and
 //   misaki (in the engine).
 // - aula-voice on aula's engine, aula-tts (`aula-voice-tts.ts`, the model of the browser too), with
-//   misaki: its own `time` and `speak`. It runs on every machine.
+//   misaki: its own `time` and `speak`. It runs on every machine. Its weight file is made from the
+//   raw model of the release (avw.ts), here and in the web app's build.
 // - The answers of the narration API of `aula web` (`POST /speak`, `POST /time`).
 // The model loads on the first text; its import loads only then. The caller passes in the files
 // and the download.
@@ -18,7 +19,14 @@ import path from "node:path";
 import type { Capabilities, Capability } from "@beff/diy";
 import { fault } from "@beff/aula/errors";
 
-import { AULA_VOICE_RELEASE, AULA_VOICE_WEIGHTS, aulaVoiceUrl } from "./aula-voice.ts";
+import {
+  AULA_VOICE_FILES,
+  AULA_VOICE_RELEASE,
+  AULA_VOICE_WEIGHTS,
+  aulaVoiceUrl,
+  type ModelFile,
+} from "./aula-voice.ts";
+import { studentWeightFile } from "./avw.ts";
 import { aulaVoiceNarrator, type Narrator, type Timing } from "./narrator.ts";
 import { britishPhonemizer } from "./phonemize.ts";
 import type { SpeakAnswer, TimeAnswer } from "./speak.ts";
@@ -91,20 +99,42 @@ export function textTokens(): (text: string) => Promise<TokenBatch[]> {
   return (text) => tokenBatches(KOKORO_VOCAB, phonemize, text);
 }
 
-/** The folder of the models folder that keeps the weight file of the pinned release. */
+/** The folder of the models folder that keeps the files of the pinned release. */
 export const aulaVoiceFolder = (models: string): string => path.join(models, "aula-voice", AULA_VOICE_RELEASE);
 
-/** aula-voice on aula-tts, with its weight file in `models/aula-voice/<release>/`. The first use
- * downloads it and checks its SHA-256. The browser runs the same engine, so both give the same
- * word times. */
-export function createAulaVoice(capabilities: Capabilities<FsCapability>, options: NarratorOptions): Narrator {
+/** The engine's weight file of aula-voice, kept in `models/aula-voice/<release>/`. On first use it
+ * downloads the raw model of the release (model.safetensors and config.json), checks their SHA-256,
+ * makes the weight file (`studentWeightFile`), checks its SHA-256 and keeps it. The CLI and the web
+ * app's build (aula-app's vite.ts) get it here. */
+export async function aulaVoiceWeightFile(
+  capabilities: Capabilities<FsCapability>,
+  options: NarratorOptions,
+): Promise<Uint8Array> {
   const { fetch, models, downloading } = options;
+  const folder = aulaVoiceFolder(models);
+  const destination = path.join(folder, AULA_VOICE_WEIGHTS.path);
+  if (capabilities.fs.existsSync(destination)) {
+    const kept = new Uint8Array(await capabilities.fs.readFile(destination));
+    if (sha256(kept) === AULA_VOICE_WEIGHTS.sha256) return kept;
+  }
+  const { model, config } = AULA_VOICE_FILES;
+  const raw = (file: ModelFile): Promise<Uint8Array> =>
+    download(capabilities, fetch, downloading, path.join(folder, file.path), aulaVoiceUrl(file), file.sha256);
+  const avw = studentWeightFile(await raw(model), await raw(config));
+  if (sha256(avw) !== AULA_VOICE_WEIGHTS.sha256) {
+    fault("the weight file made from aula-voice's release has the wrong SHA-256", "report it");
+  }
+  await capabilities.fs.writeFile(`${destination}.part`, avw);
+  await capabilities.fs.rename(`${destination}.part`, destination);
+  return avw;
+}
+
+/** aula-voice on aula-tts, with its files in `models/aula-voice/<release>/` (`aulaVoiceWeightFile`).
+ * The browser runs the same engine on the same weight file, so both give the same word times. */
+export function createAulaVoice(capabilities: Capabilities<FsCapability>, options: NarratorOptions): Narrator {
   return aulaVoiceNarrator("wasm", async () => {
     const { aulaVoiceModel } = await import("./aula-voice-tts.ts");
-    const file = AULA_VOICE_WEIGHTS;
-    const destination = path.join(aulaVoiceFolder(models), file.path);
-    const avw = await download(capabilities, fetch, downloading, destination, aulaVoiceUrl(file), file.sha256);
-    return { model: await aulaVoiceModel(avw), phonemize };
+    return { model: await aulaVoiceModel(await aulaVoiceWeightFile(capabilities, options)), phonemize };
   });
 }
 

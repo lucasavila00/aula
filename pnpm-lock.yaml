@@ -247,6 +247,12 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
+      '@beff/aula-narration':
+        specifier: workspace:*
+        version: link:../aula-narration
+      '@beff/diy':
+        specifier: ^0.0.36
+        version: 0.0.36
     devDependencies:
       onnxruntime-web:
         specifier: ^1.31.1

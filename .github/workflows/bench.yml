@@ -23,7 +23,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.cache/aula/models/aula-voice
-          key: aula-voice-v0.1.0-b382770c5563
+          key: aula-voice-v0.1.1-b382770c5563
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
