@@ -1,20 +1,18 @@
 name: Publish to npm
 
-# Creating a GitHub release publishes the packages at the versions in main
-# (`pnpm changeset version` sets them before the release). A release whose tag starts with
-# `kokoro-` only hosts a model file: it publishes nothing.
+# A GitHub release with a tag `v*` (for example `v0.1.0`) publishes the three packages at the
+# versions in the tagged commit. `pnpm changeset version` sets them before the release. Refer to
+# docs/agents/development.md#releases.
 on:
   release:
-    types: [created]
+    types: [published]
 
 permissions:
   contents: read
 
 jobs:
   publish:
-    # A release of a model file (such as `kokoro-v1.0-durations`, the duration predictor) is not
-    # a release of the packages.
-    if: ${{ !startsWith(github.event.release.tag_name, 'kokoro-') }}
+    if: ${{ startsWith(github.event.release.tag_name, 'v') }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -30,6 +28,15 @@ jobs:
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
           package-manager-cache: false
+      # Trusted publishing needs npm 11.5.1 or newer.
+      - name: Check the npm version
+        run: |
+          npm --version
+          old='const [a, b, c] = process.argv[1].split(".").map(Number); process.exit(a * 1e6 + b * 1e3 + c < 11005001 ? 0 : 1)'
+          if node -e "$old" "$(npm --version)"; then
+            npm install --global npm@11
+            npm --version
+          fi
       - run: pnpm install --frozen-lockfile
       # @beff/aula-cli (packages/aula-cli) is one bundle: the private package aula-cli-src
       # (packages/aula-cli-src/scripts/bundle.ts) bundles its sources, the private packages
@@ -42,6 +49,7 @@ jobs:
           for package in aula aula-cli aula-method; do
             pnpm --dir "packages/$package" pack --out "$RUNNER_TEMP/$package.tgz"
           done
+          ls -l "$RUNNER_TEMP"/*.tgz
       - name: Publish with OIDC
         run: |
           for package in aula aula-cli aula-method; do

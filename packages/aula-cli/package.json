@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "type": "module",
   "description": "The aula command: runs chapter modules on the @beff/aula engine, checks and lints them, writes PNG pictures for review, makes project zips, and serves the web player with narration.",
-  "license": "MIT",
+  "license": "MIT AND GPL-3.0-or-later",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/lucasavila00/aula.git",

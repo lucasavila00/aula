@@ -89,10 +89,6 @@ jobs:
           manifest=$(tar -xOzf "$RUNNER_TEMP/aula-cli.tgz" package/package.json)
           echo "$manifest"
           ! grep -E 'devDependencies|aula-narration|aula-bundle|aula-project|aula-cli-src' <<<"$manifest"
-          # The CLI's package has no model file: `aula web` serves aula-voice's weight file from the
-          # model cache, and the CLI downloads the model on first use.
-          # (`set -e` does not stop on a failed `! command`, so the check uses `if`.)
-          if tar -tzf "$RUNNER_TEMP/aula-cli.tgz" | grep -E '\.(avw|safetensors|onnx)$'; then exit 1; fi
           install="$RUNNER_TEMP/install"
           mkdir "$install"
           cp -r examples/first-video packages/example-kit "$install/"
@@ -103,6 +99,33 @@ jobs:
           npm install "$RUNNER_TEMP/aula.tgz" "$RUNNER_TEMP/aula-cli.tgz" "$RUNNER_TEMP/aula-method.tgz" ./example-kit
           npx aula check first-video
           npx aula timeline first-video
+      # The files of each tarball, and the CLI alone from its tarball in a new folder outside the
+      # checkout. @beff/aula is not on npm before the first release, so its tarball comes too.
+      - name: Check the tarballs and run the CLI from a clean folder
+        run: |
+          for package in aula aula-cli aula-method; do
+            echo "== $package: $(tar -tzf "$RUNNER_TEMP/$package.tgz" | wc -l) files"
+            tar -tvzf "$RUNNER_TEMP/$package.tgz"
+            # No tests and no TypeScript sources (only declarations). (`set -e` does not stop on a
+            # failed `! command`, so the checks use `if`.)
+            if tar -tzf "$RUNNER_TEMP/$package.tgz" | grep -P '\.test\.|(?<!\.d)\.ts$'; then exit 1; fi
+            # No model file: the CLI downloads aula-voice into the model cache on first use, and
+            # `aula web` serves its weight file from there.
+            if tar -tzf "$RUNNER_TEMP/$package.tgz" | grep -E '\.(avw|safetensors|onnx)$'; then exit 1; fi
+          done
+          # The engine component has eSpeak NG (GPL-3.0-or-later), so the packages that ship it
+          # have its license file and the license field "MIT AND GPL-3.0-or-later".
+          license() { tar -xOzf "$RUNNER_TEMP/$1.tgz" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).license'; }
+          for package in aula aula-cli; do
+            tar -tzf "$RUNNER_TEMP/$package.tgz" | grep -q '^package/dist/licenses/espeak-ng-COPYING.txt$'
+            [ "$(license "$package")" = "MIT AND GPL-3.0-or-later" ]
+          done
+          [ "$(license aula-method)" = "MIT" ]
+          clean=$(mktemp -d)
+          cd "$clean"
+          npm init --yes > /dev/null
+          npm install "$RUNNER_TEMP/aula.tgz" "$RUNNER_TEMP/aula-cli.tgz"
+          npx aula --help
 
   # The web player in Chromium, against the Node server: one build of an example.
   web:
