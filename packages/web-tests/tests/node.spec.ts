@@ -72,14 +72,15 @@ test("the page narrates with the aula-voice worker, and gets its weight file fro
   await other.goto("/");
   await narrator;
   await other.locator("nav ul button", { hasText: title }).first().click();
-  // The build waits for the narrator, which waits for its download.
-  await expect(other.locator(".statusbar")).toHaveText(/downloading the narrator, 0 of 34 MB$/, {
+  // The build waits for the narrator, which waits for its download (33.5 MB). The held step can
+  // get "(longer than usual)".
+  await expect(other.locator(".statusbar")).toHaveText(/downloading the narrator, 0 of 33 MB/, {
     timeout: 60_000,
   });
   expect(asked).toEqual([SERVER_WEIGHTS_PATH]);
   held.resolve();
   // Then the narrator starts and the page narrates the cues.
-  await expect(other.locator(".statusbar")).toHaveText(/cue \d+ of \d+$/, {
+  await expect(other.locator(".statusbar")).toHaveText(/cue \d+ of \d+/, {
     timeout: 3 * 60_000,
   });
   await other.unrouteAll({ behavior: "ignoreErrors" });
