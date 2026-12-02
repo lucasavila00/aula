@@ -64,6 +64,10 @@ with open(sys.argv[1], "w", encoding="utf-8") as out:
     out.write(table("SPACE", str.isspace))
     out.write(table("UPPER", str.isupper))
     out.write(table("LOWER", str.islower))
+    # The final sigma rule of str.lower(): found through lower() itself.
+    out.write(table("CASE_IGNORABLE", lambda c: (" " + c + "Σ").lower()[-1] == "σ"
+                    and ("A" + c + "Σ").lower()[-1] == "ς"))
+    out.write(table("CASED", lambda c: ("AΣ" + c).lower()[1] == "σ"))
     out.write(table("TITLE", lambda c: c.istitle() and not c.isupper()))
     out.write(mapping("TO_LOWER", str.lower))
     out.write(mapping("TO_UPPER", str.upper))

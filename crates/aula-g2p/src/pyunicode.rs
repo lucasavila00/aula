@@ -109,16 +109,29 @@ pub fn lower(s: &str) -> String {
     if s.is_ascii() {
         return s.to_ascii_lowercase();
     }
-    if s.contains('\u{3a3}') {
-        // The final sigma depends on the letters around it: the standard library has the same rule.
-        return s.to_lowercase();
-    }
+    let chars: Vec<char> = s.chars().collect();
     let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        push_lower(&mut out, c);
+    for (i, &c) in chars.iter().enumerate() {
+        if c == '\u{3a3}' && final_sigma(&chars, i) {
+            out.push('\u{3c2}');
+        } else {
+            push_lower(&mut out, c);
+        }
     }
     out
 }
+/// Python's Final_Sigma: a cased letter before (case-ignorable ones skipped), and none after.
+fn final_sigma(chars: &[char], i: usize) -> bool {
+    let ignorable = |c: char| in_ranges(&tables::CASE_IGNORABLE, c);
+    let cased = |c: char| in_ranges(&tables::CASED, c);
+    let before = chars[..i].iter().rev().find(|&&c| !ignorable(c));
+    if !before.is_some_and(|&c| cased(c)) {
+        return false;
+    }
+    let after = chars[i + 1..].iter().find(|&&c| !ignorable(c));
+    !after.is_some_and(|&c| cased(c))
+}
+
 /// `s.upper()`.
 pub fn upper(s: &str) -> String {
     if s.is_ascii() {
@@ -163,6 +176,8 @@ mod tests {
         assert!(is_digit("²3") && !is_digit("½"));
         assert!(is_upper("ABC1") && !is_upper("1") && !is_upper("Ab"));
         assert_eq!(lower("ÀB"), "àb");
+        assert_eq!(lower("ΟΔΟΣ ΣΑ Σ"), "οδος σα σ");
+        assert_eq!(lower("\u{10d64}Σ"), "\u{10d64}σ");
         assert_eq!(upper("straße"), "STRASSE");
         assert_eq!(capitalize("ǆemal"), "ǅemal");
         assert_eq!(nfkc_ascii('ﬁ'), Some("fi"));
