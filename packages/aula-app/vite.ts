@@ -6,7 +6,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { AULA_VOICE_WEIGHTS, SERVER_WEIGHTS_PATH } from "@beff/aula-narration";
+import { AULA_VOICE_WEIGHTS } from "@beff/aula-narration";
 import { aulaVoiceFolder, aulaVoiceWeightFile, type FsCapability } from "@beff/aula-narration/node";
 import { Capabilities } from "@beff/diy";
 import tailwindcss from "@tailwindcss/vite";
@@ -24,33 +24,37 @@ const WEIGHTS_ID = "virtual:aula-voice.avw";
 /** Where the page gets aula-voice's weight file:
  * - `site`: the build puts the file in the site (the Pages build). A page cannot fetch a GitHub
  *   release (it sends no CORS header), so the site serves its own copy.
- * - `server`: the page fetches it from the server that serves the page (`SERVER_WEIGHTS_PATH`:
- *   `aula web` serves it from the CLI's model cache). The build has no copy of the file, so the
- *   CLI's npm package has none. */
-type Weights = "site" | "server";
+ * - `none`: the build has no weight file (the build of `aula web`, which narrates with the
+ *   server's `POST /speak` and never starts the narrator worker). So the CLI's npm package has no
+ *   model file. The worker of this build throws when it starts. */
+type Weights = "site" | "none";
+
+/** The error of the worker in a build with no weight file. */
+const NO_WEIGHTS =
+  "this build of the web app has no aula-voice weight file: the page of `aula web` narrates with the server's POST /speak";
 
 /** aula-voice's weight file, for the worker (`import weights from "virtual:aula-voice.avw?url"`).
  * For `site`, the build gets the weight file as the CLI does (`aulaVoiceWeightFile`): it downloads
  * the pinned raw files once into aula's model cache, checks their SHA-256, makes the weight file
- * and checks its SHA-256. Vite serves that file and puts it in the build as an asset. For
- * `server`, the module is the server's path of the file. */
+ * and checks its SHA-256. Vite serves that file and puts it in the build as an asset. For `none`,
+ * the module throws `NO_WEIGHTS`. */
 function aulaVoiceWeights(weights: Weights): Plugin {
   const models = join(homedir(), ".cache/aula/models");
   const file = join(aulaVoiceFolder(models), AULA_VOICE_WEIGHTS.path);
   const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
-  const served = `\0${WEIGHTS_ID}`;
+  const missing = `\0${WEIGHTS_ID}`;
   let ready: Promise<unknown> | undefined;
   return {
     name: "aula-voice-weights",
     config: () => (weights === "site" ? { server: { fs: { allow: [dirname(file)] } } } : {}),
     async resolveId(id) {
       if (id !== `${WEIGHTS_ID}?url`) return null;
-      if (weights === "server") return served;
+      if (weights === "none") return missing;
       ready ??= aulaVoiceWeightFile(capabilities, { fetch, models, downloading: () => undefined });
       await ready;
       return `${file}?url`;
     },
-    load: (id) => (id === served ? `export default ${JSON.stringify(SERVER_WEIGHTS_PATH)};` : null),
+    load: (id) => (id === missing ? `throw new Error(${JSON.stringify(NO_WEIGHTS)});\nexport default "";` : null),
   };
 }
 

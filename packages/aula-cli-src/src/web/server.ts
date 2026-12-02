@@ -9,9 +9,6 @@
 //   that starts with `.` are refused.
 // - `GET /folders/<path>`: the names of a subfolder's subfolders (a JSON list of names).
 // - `GET /name`: the name of the folder (text): a project at its root has this name.
-// - `GET /models/aula-voice.avw` (`SERVER_WEIGHTS_PATH`): aula-voice's weight file, from the
-//   CLI's model cache. The first request downloads the raw model, checks it and makes the file
-//   (`aulaVoiceWeightFile`), as the first narration does. The CLI's npm package has no copy of it.
 // - `GET /changes`: server-sent events, one `changed` event each time files that the page
 //   read change. The server watches the folders of the files it served, and waits until no file
 //   changed for 0.1 seconds (reload.ts).
@@ -30,7 +27,7 @@ import { basename, dirname, join } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 import { AulaError } from "@beff/aula/errors";
-import { SERVER_WEIGHTS_PATH, type SpeakAnswer, type TimeAnswer } from "@beff/aula-narration";
+import type { SpeakAnswer, TimeAnswer } from "@beff/aula-narration";
 import { speakAnswer, timeAnswer } from "@beff/aula-narration/node";
 
 import type {
@@ -40,7 +37,6 @@ import type {
   LogCapability,
   NarratorCapability,
   WatchCapability,
-  WeightsCapability,
 } from "../capabilities.ts";
 import { Parsers } from "../parsers.ts";
 import { exists } from "../project.ts";
@@ -48,13 +44,7 @@ import { asset } from "./page.ts";
 import { watcher } from "./reload.ts";
 
 type WebCapabilities = Capabilities<
-  | ClockCapability
-  | FsCapability
-  | LocksCapability
-  | LogCapability
-  | NarratorCapability
-  | WatchCapability
-  | WeightsCapability
+  ClockCapability | FsCapability | LocksCapability | LogCapability | NarratorCapability | WatchCapability
 >;
 
 /** The change events: the open `GET /changes` streams, and the folders of the files served. */
@@ -93,18 +83,6 @@ function changes(capabilities: Capabilities<ClockCapability | WatchCapability>):
   };
 }
 
-/** `load`, with one call at a time: a call while one runs gets that call's answer. So two
- * requests do not download the model two times. */
-function shared<T>(load: () => Promise<T>): () => Promise<T> {
-  let running: Promise<T> | undefined;
-  return () => {
-    running ??= load().finally(() => {
-      running = undefined;
-    });
-    return running;
-  };
-}
-
 /** The largest `POST /speak` body, in bytes. */
 const MAX_BODY = 1 << 20;
 
@@ -116,9 +94,8 @@ export async function serve(
 ): Promise<void> {
   const narration = narrator(capabilities);
   const watching = changes(capabilities);
-  const weights = shared(capabilities.weights);
   const server = createServer((request, response) => {
-    answer(capabilities, options.root, narration, watching, weights, request, response).catch((error: unknown) => {
+    answer(capabilities, options.root, narration, watching, request, response).catch((error: unknown) => {
       const fix = error instanceof AulaError && error.hint !== undefined ? `: ${error.hint}` : "";
       const message = `${error instanceof Error ? error.message : String(error)}${fix}`;
       capabilities.log.err(`aula web: ${request.url ?? ""}: ${message}`);
@@ -254,7 +231,6 @@ async function answer(
   root: string,
   narration: ReturnType<typeof narrator>,
   watching: Changes,
-  weights: () => Promise<Uint8Array>,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {
@@ -280,10 +256,6 @@ async function answer(
   }
   if (path === "/changes") {
     watching.stream(response);
-    return;
-  }
-  if (path === SERVER_WEIGHTS_PATH) {
-    send(request, response, await weights(), "application/octet-stream", 200);
     return;
   }
   if (path === "/name") {
