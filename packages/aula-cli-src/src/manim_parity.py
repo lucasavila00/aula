@@ -754,6 +754,8 @@ def render_pixels(directory):
     config.save_last_frame = True
     config.format = "png"
     config.media_dir = directory
+    # The test reads the PNGs from `<directory>/images`, with no module folder.
+    config.images_dir = directory + "/images"
     config.disable_caching = True
 
     def scene(name, mob):
@@ -765,7 +767,7 @@ def render_pixels(directory):
         return Still
 
     for name in PIXELS:
-        scene(name, stills[name]()).render()
+        scene(name, stills[name]())().render()
 
 
 with open(sys.argv[1], "w") as f:
