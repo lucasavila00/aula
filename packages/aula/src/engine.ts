@@ -4177,5 +4177,7 @@ export function renderScene(draw: (s: Scene) => void): SceneRun {
   handle.finish();
   const trace: unknown = JSON.parse(handle.trace());
   if (!Array.isArray(trace)) fault("renderScene: the trace is not a list of frames");
-  return { lottie: handle.lottie(), frames: handle.frames(), trace: trace as Leaf[][] };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- aula wrote this trace in this run
+  const leaves = trace as Leaf[][];
+  return { lottie: handle.lottie(), frames: handle.frames(), trace: leaves };
 }
