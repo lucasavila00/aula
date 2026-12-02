@@ -159,11 +159,7 @@ export function tokenize(vocab: ReadonlyMap<string, number>, phonemes: string): 
 
 /** The phoneme batches of `text`, of at most `maxLength` each, one model run each: none when it
  * has no phonemes. */
-export async function batchesOf(
-  phonemize: Phonemize,
-  text: string,
-  maxLength = MAX_PHONEME_LENGTH,
-): Promise<string[]> {
+export async function batchesOf(phonemize: Phonemize, text: string, maxLength = MAX_PHONEME_LENGTH): Promise<string[]> {
   // Newlines are not in the vocabulary: without this the lines run together.
   const phonemes = (await phonemize(text)).split(/\s+/).filter(Boolean).join(" ");
   return splitPhonemes(phonemes, maxLength);

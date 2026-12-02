@@ -9,8 +9,9 @@
 //    (`splitPhonemes`). No training clip is longer than 15 s, so a batch is about that long.
 // 3. One model call for each batch (aula's engine, aula-tts: `aula-voice-tts.ts`), with the pad
 //    token 0 at both ends, gives its audio and the length of each token in frames of 300 samples.
-// 4. The frames of the two pad tokens are cut, and the pause that the batch's last mark calls for
-//    (`pauseAfter`) follows each batch but the last.
+// 4. The frames of the two pad tokens are cut, but the last `LEAD` frames of the first pad stay:
+//    the model starts the sound of the first phoneme a few frames before the pad ends. The pause
+//    that the batch's last mark calls for (`pauseAfter`) follows each batch but the last.
 // 5. The token lengths give each phoneme a start and an end. Each source word, read alone, is
 //    aligned to these phonemes (`timesOfWords`), so each word gets a start and an end.
 //
@@ -40,7 +41,7 @@ export const AULA_VOICE_MODEL_CARD = `https://github.com/lucasavila00/aula-voice
 export const AULA_VOICE_WEIGHTS: ModelFile = {
   path: "student.avw",
   bytes: 33_478_208,
-  sha256: "fbdc405f52d0589d8f31918d56cc7393bd749ded255d30fe9d94ef68b55fd068",
+  sha256: "b382770c55637371fd5f0eda9f7f5a9b39572c8715d24149bfbba4d8c64ac951",
 };
 
 /** The URL of the weight file. */
@@ -55,6 +56,10 @@ const SAMPLE_RATE = 24_000;
 const HOP = 300;
 /** Tokens of one model call: about 15 s of speech, the longest training clip. */
 export const MAX_TOKENS = 250;
+/** Frames of the first pad that stay before the speech of a call (200 ms): the model starts the
+ * first phoneme up to about 12 frames before the end of the pad (at speed 0.9), and a cut there
+ * clicks. */
+const LEAD = 16;
 /** The loudest sample. */
 const PEAK = 0.99;
 
@@ -103,11 +108,11 @@ async function layout(parts: AulaVoiceParts, text: string, speed: number, audio:
     const spoken = audio
       ? parts.model.speak(padded, VOICE.index, speed)
       : { audio: null, durations: parts.model.durations(padded, VOICE.index, speed) };
-    // edges[i] is the first sample of token i of `padded`; the speech is from the end of the
-    // first pad to the start of the last.
+    // edges[i] is the first sample of token i of `padded`; the speech is from `LEAD` frames before
+    // the end of the first pad to the start of the last pad.
     const edges = [0];
     for (let i = 0; i < spoken.durations.length; i++) edges.push((edges[i] ?? 0) + Number(spoken.durations[i]) * HOP);
-    const head = edges[1] ?? 0;
+    const head = Math.max((edges[1] ?? 0) - LEAD * HOP, 0);
     const tail = edges.at(-2) ?? head;
     known.forEach((phoneme, i) => {
       const start = (edges[i + 1] ?? head) - head + offset;

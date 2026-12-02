@@ -150,7 +150,7 @@ export default defineChapter({
       paragraph`the narration speaks each paragraph and gives every word a start time.`({
         sources: [
           "docs/agents/narration.md",
-          "packages/aula-narration/src/tiny-voca.ts",
+          "packages/aula-narration/src/aula-voice.ts",
           "packages/aula-narration/src/align.ts",
           "docs/agents/chapters.md",
           "docs/agents/web.md",
