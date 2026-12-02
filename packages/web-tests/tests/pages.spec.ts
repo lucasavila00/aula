@@ -13,9 +13,8 @@ import { idleNarrators } from "../idle-narrator.ts";
 // plays it. A zip opens also with the file button and from a link (`?src=`, after one click).
 // Then the viewer opens a folder of projects and the page builds and plays its videos by itself.
 // The folder is this repository's examples, with the kit, copied into the origin private file
-// system (the folder picker returns it). The page narrates with tiny-voca by default. The test
-// puts one fake in place of both narrator workers (tiny-voca's, and Kokoro's on WebGPU, which it
-// lists because the test gives a fake WebGPU adapter): CI downloads no model. Like the real
+// system (the folder picker returns it). The page narrates with tiny-voca. The test puts a fake
+// in place of the narrator worker: CI downloads no model. Like the real
 // tiny-voca worker, it posts its steps as statuses (the download, the start, then ready) from
 // when the page makes it, then answers with silence and even word times, or with an error that
 // stops the app.
@@ -193,13 +192,11 @@ test.beforeAll(async ({ browser }) => {
     Object.defineProperty(window, "Worker", {
       value: new Proxy(Worker, {
         construct: (real, args: [URL | string, WorkerOptions?]) =>
-          /\/assets\/(?:tiny-voca-)?worker-[^/]*\.js$/.test(String(args[0]))
+          /\/assets\/tiny-voca-worker-[^/]*\.js$/.test(String(args[0]))
             ? new FakeNarrator()
             : Reflect.construct(real, args),
       }),
     });
-    // A WebGPU adapter, so the page lists Kokoro on WebGPU (the fake worker above).
-    Object.defineProperty(navigator, "gpu", { value: { requestAdapter: () => Promise.resolve({}) } });
     Object.defineProperty(window, "showDirectoryPicker", {
       value: async () => (await navigator.storage.getDirectory()).getDirectoryHandle("examples"),
     });
@@ -330,16 +327,6 @@ test("the page lists the real videos; one click opens a video's zip, narrates it
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
   expect(spoken).not.toEqual([]);
-});
-
-test("the narrator setting: tiny-voca by default, ready after its first speech, then Kokoro", async () => {
-  const setting = page.getByRole("radiogroup", { name: "Narrator" });
-  await expect(setting.getByRole("radio")).toHaveCount(2);
-  await expect(setting.getByRole("radio", { name: /^Kokoro in this browser/ })).toBeVisible();
-  const tinyVoca = setting.getByRole("radio", { name: /^tiny-voca in this browser/ });
-  await expect(tinyVoca).toBeChecked();
-  await expect(setting.locator("label", { hasText: "tiny-voca in this browser" })).toContainText("Ready.");
-  await expect(page.locator("nav .narrator .note")).toBeHidden();
 });
 
 test("a zip made by aula bundle opens with the file button, and plays to its end", async () => {

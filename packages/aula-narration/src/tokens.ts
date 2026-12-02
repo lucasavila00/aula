@@ -109,7 +109,6 @@ function markPause(phoneme: string): number {
   return 0;
 }
 
-
 /** The sample offset of every token boundary, the leading pad included. */
 export function tokenEdges(durations: ArrayLike<number>, samples: number): number[] {
   const frames = [0];

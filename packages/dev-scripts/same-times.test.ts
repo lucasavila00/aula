@@ -16,12 +16,7 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import {
-  speakTinyVoca,
-  TINY_VOCA_FILES,
-  TINY_VOCA_REVISION,
-  tinyVocaNarrator,
-} from "../aula-narration/src/index.ts";
+import { speakTinyVoca, TINY_VOCA_FILES, TINY_VOCA_REVISION, tinyVocaNarrator } from "../aula-narration/src/index.ts";
 import { createTinyVoca, type FsCapability } from "../aula-narration/src/node.ts";
 import { wasmInfer } from "../aula-narration/src/tiny-voca-wasm.ts";
 import { phonemizerOf } from "../dizione/index.ts";
