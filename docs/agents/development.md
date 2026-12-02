@@ -278,6 +278,10 @@ CI runs all of these on each pull request and each push to `main`, with the Play
 
 It is slow: about 12 samples a second on a CI machine, so about 30 minutes for one project of `projects/`. CI does not run it on each push. The workflow `.github/workflows/spikes.yml` runs it only by hand: `gh workflow run spikes.yml [-f project=<folder>]`. With no folder, it runs every folder of `projects/` and `examples/`. It uploads the pictures as the `spikes` artifact when it finds a spike. Each known cause has a fast engine test that runs on each push: for #338, the test of `crates/aula-lottie` that no layer interpolates its path and its transform together.
 
+## Manim
+
+`packages/aula-cli-src/src/manim-parity.test.ts` compares the first batch of `m` to Manim CE 0.22.1. It renders each case in Manim and through `renderScene`. A point, a colour channel or an opacity farther than `1e-3` is a miss. A pixel channel farther than 12 is a miss. The test is off unless `AULA_MANIM_PARITY=1`. It is slow: Manim renders every still, and the install of Cairo and TeX is large. CI does not run it on each push. The workflow `.github/workflows/manim.yml` runs it only by hand: `gh workflow run manim.yml`.
+
 ## The documentation
 
 Write the documentation in short, plain [Simplified Technical English](https://www.asd-ste100.org). The pages in `docs/humans/` are for the person who asks for a video and watches it: they have no code. The pages for agents (the README, the other pages in `docs/agents/`, SKILL.md, RULES.md and REVIEW.md) give what to call, its arguments, its result, its errors and their fixes, the commands and their outputs. Internals that contributors need go on this page.

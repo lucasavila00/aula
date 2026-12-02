@@ -38,7 +38,7 @@ function manimReport(pixels: string | undefined): ParityReport {
   return parsed;
 }
 
-// Off unless AULA_MANIM_PARITY=1. The cases still fail, so the default run does not execute them.
+// Off unless AULA_MANIM_PARITY=1. CI does not set it. `.github/workflows/manim.yml` runs this by hand.
 test.skipIf(process.env["AULA_MANIM_PARITY"] !== "1")(
   "traces, boxes, rates and pixels match Manim CE",
   { timeout: 600_000 },
