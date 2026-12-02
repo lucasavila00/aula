@@ -125,7 +125,7 @@ export default defineChapter({
         .moveTo([x + segW / 2, lineY + 0.15]),
     );
     const segs = segX.map((x) => segment(x, x + segW, lineY));
-    const webgpu = label("WebGPU", INK, 20).moveTo([-1.95, lineY + 0.15]);
+    const wasm = label("WebAssembly", INK, 17).moveTo([-1.92, lineY + 0.15]);
     const head = m.Line([-1.0, lineY - 0.15], [-1.0, lineY + 0.5]).setStroke(INK, { width: 4 });
     const lottie = label("lottie-web", INK, 20).moveTo([-0.2, lineY + 0.8]);
 
@@ -212,7 +212,7 @@ export default defineChapter({
           sources: [VIDEOS, NARRATION, PLAYER, WEB, "packages/aula-app/src/view.ts"],
         },
       ),
-      say`It narrates one paragraph at a time, with the server's voice or with WebGPU, and draws the chapter up to the narrated end.`,
+      say`It narrates one paragraph at a time, with the server's voice or in the browser, and draws the chapter up to the narrated end.`,
       show`a time line of six chapter segments appears in the browser; the segments fill green from the left, a little at a time``100%`(
         (s) => {
           s.play(m.Create(line), ...outlines.map((o) => m.FadeIn(o)), m.FadeOut(engine.name));
@@ -246,15 +246,17 @@ export default defineChapter({
       ),
       say`A paragraph whose words did not change keeps its narration.`,
 
-      paragraph`the GitHub Pages build is the same app with no server: it opens a folder and narrates with WebGPU.`({
-        sources: [PAGES, WEB, "packages/aula-web-pages/src/files.ts"],
-      }),
-      say`The GitHub Pages build is the same app with no server. You open a folder, and WebGPU speaks.`,
+      paragraph`the GitHub Pages build is the same app with no server: it opens a folder and narrates in the browser with WebAssembly.`(
+        {
+          sources: [PAGES, WEB, "packages/aula-web-pages/src/files.ts"],
+        },
+      ),
+      say`The GitHub Pages build is the same app with no server. You open a folder, and the browser speaks with WebAssembly.`,
       show`the server box and its arrows leave; a grey folder block connects to the browser with one arrow``25%`(
         (s) => {
           s.play(m.FadeOut(server.frame), ...feeds.map((a) => m.FadeOut(a)), m.FadeOut(saveName));
           s.play(m.FadeIn(folderBlock), m.FadeIn(folderName), m.GrowArrow(folderFeed), m.FadeIn(pages));
-          s.play(m.FadeIn(webgpu));
+          s.play(m.FadeIn(wasm));
         },
       ),
 

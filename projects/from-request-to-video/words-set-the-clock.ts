@@ -110,8 +110,8 @@ export default defineChapter({
   rows: () => {
     const line = timeLine(LINE_X0, LINE_X1, LINE_Y);
     const tile = paragraphTile([-4.4, 1.7]);
-    const kokoro = box("Kokoro", GREY, { width: 2.0, height: 1.3, fill: 0.16 });
-    kokoro.group.moveTo([-0.6, 1.65]);
+    const voice = box("narrator", GREY, { width: 2.0, height: 1.3, fill: 0.16 });
+    voice.group.moveTo([-0.6, 1.65]);
     const seg = segment(SEG_X0, SEG_X1, LINE_Y, SEG_H);
     const ticks = WORDS.map((x) => tick(x, LINE_Y, SEG_H + 0.08));
     const spans = SAYS.map((words, i) => saySpan(words[0] ?? 0, SAY_ENDS[i] ?? 0));
@@ -150,31 +150,31 @@ export default defineChapter({
       paragraph`the narration speaks each paragraph and gives every word a start time.`({
         sources: [
           "docs/agents/narration.md",
-          "packages/aula-narration/src/kokoro.ts",
+          "packages/aula-narration/src/tiny-voca.ts",
           "packages/aula-narration/src/align.ts",
           "docs/agents/chapters.md",
           "docs/agents/web.md",
           "projects/from-chapter-module-to-video/index.ts",
         ],
       }),
-      say`The words become sound when the video plays. The Kokoro voice speaks the script on the person's computer, one paragraph at a time.`,
-      show`a teal paragraph tile goes into a grey Kokoro box and comes out as a green audio segment on a time line``45%`(
+      say`The words become sound when the video plays. The narrator speaks the script on the person's computer, one paragraph at a time.`,
+      show`a teal paragraph tile goes into a grey narrator box and comes out as a green audio segment on a time line``45%`(
         (s) => {
           s.play(m.FadeIn(tile, { shift: m.DOWN }));
-          s.play(m.FadeIn(kokoro.group), m.Create(line));
-          s.play(tile.animate.scale(0.35).moveTo(kokoro.frame.getCenter()));
+          s.play(m.FadeIn(voice.group), m.Create(line));
+          s.play(tile.animate.scale(0.35).moveTo(voice.frame.getCenter()));
           s.play(m.ReplacementTransform(tile, seg));
         },
       ),
       say`The voice also gives the length of each sound it speaks. From these lengths, each word gets a start time.`,
       show`white ticks drop onto the green segment, one at the start of each word``55%`((s) => {
-        const from = kokoro.frame.bottom();
+        const from = voice.frame.bottom();
         ticks.forEach((t) => t.shift([0, from - 0.1 - t.top()]));
         s.play(...ticks.map((t) => m.FadeIn(t)));
         s.play(
           m.LaggedStart(...ticks.map((t) => t.animate.shift([0, LINE_Y + SEG_H + 0.08 - t.top()])), { lagRatio: 0.15 }),
         );
-        s.play(m.FadeOut(kokoro.group));
+        s.play(m.FadeOut(voice.group));
       }),
       say`The video From Chapter Module to Video shows how.`,
 
@@ -238,16 +238,16 @@ export default defineChapter({
         },
       ),
 
-      paragraph`timeline and preview time the video on the predicted clock and the browser on the real one; on both clocks, each move starts on its word and takes its share of the say.`(
+      paragraph`timeline and preview time the video on the narrator's clock and the browser on the audio; on both clocks, each move starts on its word and takes its share of the say.`(
         {
           sources: [
             "packages/aula-cli-src/src/commands.ts",
             "docs/agents/narration.md",
-            "packages/aula-narration/src/predict.ts",
+            "packages/aula-narration/src/narrator.ts",
           ],
         },
       ),
-      say`Timeline and preview use the word times that Kokoro predicts, with no audio. The browser uses the real ones.`,
+      say`Timeline and preview get the word times from the narrator's clock, with no audio. The browser uses the times of the audio.`,
       show`a row of grey predicted ticks drops in just above the white ticks, each one near its white tick; a blue preview box is joined to the grey row and a blue browser window to the white row``25%`(
         (s) => {
           s.play(
@@ -259,7 +259,7 @@ export default defineChapter({
           s.play(m.GrowArrow(toBrowser));
         },
       ),
-      say`The two clocks are usually a few hundredths of a second apart. On both, each move starts on its word and takes its share of the say.`,
+      say`The two clocks can differ a little. On both, each move starts on its word and takes its share of the say.`,
       show`the say spans leave; two amber move blocks hang above from the grey ticks, each a quarter of the way from the first grey tick of its say to the first grey tick of the next, nearly as long as the blocks below``25%`(
         (s) => {
           s.play(...spans.map((sp) => m.FadeOut(sp)));

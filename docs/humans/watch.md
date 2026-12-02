@@ -4,7 +4,7 @@ To see what aula makes, open https://lucasavila00.github.io/aula/. The page list
 
 Watching the video is the goal. The agent starts `aula web` and gives you its address. Open it in your browser. The page lists the videos. Click a video to play it.
 
-Under **Narrator**, at the bottom of the list, you can choose the narrator: the narrator of your computer (`aula web` only: Kokoro on a Mac with Apple Silicon, else tiny-voca), Kokoro in your browser (Chrome or Edge, a 330 MB download one time), or tiny-voca in your browser (a male American voice, a 39 MB download one time, any browser). `aula web` uses the narrator of your computer first. The site uses tiny-voca first. The page keeps your choice. Kokoro has the same British voice in both places. The pacing of the narration can differ a little from the pacing that the agent checks.
+The narrator is tiny-voca, a male American voice. With `aula web`, your computer speaks. On the site, your browser speaks, after a 39 MB download one time. The narration is the same in both places.
 
 ## Ask for changes
 

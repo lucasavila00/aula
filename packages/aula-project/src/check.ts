@@ -1,6 +1,6 @@
 // `check` of a project: its findings, its counts and the text of each chapter. `check` needs no
 // narration: each move belongs to its say, so its checks look at the pictures in the order of the moves.
-// The clock of the narrator (`time`: for Kokoro, its duration predictor) is for `timeline` and
+// The clock of the narrator (`time`) is for `timeline` and
 // `preview`, which draw with no audio.
 
 import { checkChapter, readChapter, type ProjectDefinition } from "@beff/aula";

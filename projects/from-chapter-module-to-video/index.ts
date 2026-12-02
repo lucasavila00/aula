@@ -20,7 +20,7 @@ Recurring objects:
 
 Colours: teal is text (say words and notes), amber is code that runs (move functions, callbacks), violet is the engine, green is narration audio, blue is a process or a host (Node, the server, the browser), red is an error. Grey is structure.
 
-Sizes are schematic. The spoken numbers are exact: 510 phonemes, six tenths of a second, one frame each half second.`,
+Sizes are schematic. The spoken numbers are exact: six tenths of a second, one frame each half second.`,
   chapters: [
     rowsAreData,
     readWithoutRunning,
