@@ -106,8 +106,12 @@ jobs:
           for package in aula aula-cli aula-method; do
             echo "== $package: $(tar -tzf "$RUNNER_TEMP/$package.tgz" | wc -l) files"
             tar -tvzf "$RUNNER_TEMP/$package.tgz"
-            # No tests and no TypeScript sources (only declarations).
-            ! tar -tzf "$RUNNER_TEMP/$package.tgz" | grep -P '\.test\.|(?<!\.d)\.ts$'
+            # No tests and no TypeScript sources (only declarations). (`set -e` does not stop on a
+            # failed `! command`, so the checks use `if`.)
+            if tar -tzf "$RUNNER_TEMP/$package.tgz" | grep -P '\.test\.|(?<!\.d)\.ts$'; then exit 1; fi
+            # No model file: the CLI downloads aula-voice into the model cache on first use, and
+            # `aula web` serves its weight file from there.
+            if tar -tzf "$RUNNER_TEMP/$package.tgz" | grep -E '\.(avw|safetensors|onnx)$'; then exit 1; fi
           done
           # The engine component has eSpeak NG (GPL-3.0-or-later), so the packages that ship it
           # have its license file and the license field "MIT AND GPL-3.0-or-later".

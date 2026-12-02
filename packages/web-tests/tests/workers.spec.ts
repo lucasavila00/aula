@@ -1,6 +1,9 @@
+import { createHash } from "node:crypto";
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+
+import { AULA_VOICE_WEIGHTS } from "../../aula-narration/src/aula-voice.ts";
 
 // The real narrator worker and the build worker of the Pages build (not the fake of
 // pages.spec.ts). The page posts its first message as soon as it starts a worker: the port to the
@@ -68,4 +71,15 @@ test("the build worker reads a message posted when it starts", async ({ page }) 
   );
   // The listener reads the kind of the message.
   expect(answer).toMatch(/null.*kind/);
+});
+
+// A page cannot fetch a GitHub release (no CORS header), so the Pages build serves its own copy of
+// aula-voice's weight file. (The build of `aula web` has none: node.spec.ts.)
+test("the Pages build serves aula-voice's weight file as a site asset", async ({ request }) => {
+  const files = readdirSync(ASSETS).filter((name) => name.endsWith(".avw"));
+  expect(files).toHaveLength(1);
+  const response = await request.get(`/assets/${String(files[0])}`);
+  expect(response.status()).toBe(200);
+  const body = await response.body();
+  expect(createHash("sha256").update(body).digest("hex")).toBe(AULA_VOICE_WEIGHTS.sha256);
 });

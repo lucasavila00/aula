@@ -53,7 +53,7 @@ The page has one narrator: [aula-voice](https://github.com/lucasavila00/aula-voi
 
 | Build | Where it runs |
 | --- | --- |
-| `aula web` | The [narration API](#the-narration-api) of the server: the CLI's narrator. The browser downloads no model. |
+| `aula web` | The [narration API](#the-narration-api) of the server: the CLI's narrator. The browser downloads no model. The build has no copy of the weight file: if the page needs it, the server serves the file of the CLI's model cache (`GET /models/aula-voice.avw`). |
 | The Pages build | WebAssembly, in a worker of the page. The first use downloads the weight file (34 MB) from the site. aula's engine runs it, and misaki in the engine gives the phonemes. |
 
 - The narrator starts to load when the page opens: in the Pages build, its worker starts, and its download runs while the page loads and builds the project, not after the click on a video.
@@ -94,6 +94,8 @@ To open a folder, the browser must have the File System Access API. Use Chrome o
 ## The narration API
 
 `aula web` answers `POST /speak`: it speaks one text with the CLI's narrator (aula-voice with the voice `bf_emma`), one text at a time, under the heavy lock. It also answers `POST /time`: the clock of one text from that narrator (`time`), with no audio and no lock. Only the page that `aula web` serves uses them. The page times each cue with `POST /time` until the cue is narrated.
+
+`GET /models/aula-voice.avw` gives aula-voice's weight file from the CLI's model cache (`~/.cache/aula/models/aula-voice/`). The first request downloads and makes it, as the first narration does. The npm package of the CLI has no copy of it.
 
 The request body:
 
