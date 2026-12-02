@@ -3,4 +3,6 @@
 //! part-of-speech tagger of spaCy's `en_core_web_sm` 3.8.0.
 
 pub mod numbers;
+pub mod pyunicode;
+pub mod tagger;
 pub mod tokenizer;
