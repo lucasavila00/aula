@@ -450,37 +450,41 @@ test("errors name the animation", () => {
   );
 });
 
+/** The centres of the two squares of #430 on the 15 frames, then at progress 0.5. */
+function pieceCentres(rateFunc?: m.RateFunc): number[][] {
+  const src = m.VGroup(m.Square(), m.Square().shift([2, 0]));
+  const dst = m.VGroup(m.Circle().shift([3, 0]), m.Circle().shift([5, 0]));
+  const anim = m.FadeTransformPieces(src, dst, rateFunc === undefined ? {} : { rateFunc });
+  anim.begin();
+  const out: number[][] = [];
+  for (const alpha of [...Array.from({ length: 15 }, (_, k) => (k + 1) / 15), 0.5]) {
+    anim.interpolate(alpha);
+    out.push([...(src.submobjects[0]?.getCenter() ?? []), ...(src.submobjects[1]?.getCenter() ?? [])]);
+  }
+  return out;
+}
+/** The first centre is at `xs`, the second 2 to the right of it, on y = 0. */
+function expectFirst(got: number[][], xs: number[]): void {
+  expect(got).toHaveLength(xs.length);
+  got.forEach(([x1 = NaN, y1 = NaN, x2 = NaN, y2 = NaN], i) => {
+    const x = xs[i] ?? NaN;
+    expect(x1).toBeCloseTo(x, 4);
+    expect(x2).toBeCloseTo(x + 2, 4);
+    expect(y1).toBeCloseTo(0, 9);
+    expect(y2).toBeCloseTo(0, 9);
+  });
+}
+
 test("FadeTransformPieces follows its rate function, as Manim CE 0.22.1 does (#430)", () => {
   // Two squares fade into two circles. Manim's FadeTransformPieces is one transform: its
   // rate applies once to all the parts. The centre of the first square is 3 * rate(alpha),
   // and the second is 2 units to the right of it. Manim is not installed here: the values
   // come from Manim's code (`smooth` of manim/utils/rate_functions.py, inflection 10)
-  // by hand. The case `fadePieces` of the Manim parity test checks them against Manim.
-  const centres = (rateFunc?: m.RateFunc): number[][] => {
-    const src = m.VGroup(m.Square(), m.Square().shift([2, 0]));
-    const dst = m.VGroup(m.Circle().shift([3, 0]), m.Circle().shift([5, 0]));
-    const anim = m.FadeTransformPieces(src, dst, rateFunc === undefined ? {} : { rateFunc });
-    anim.begin();
-    const out: number[][] = [];
-    for (const alpha of [...Array.from({ length: 15 }, (_, k) => (k + 1) / 15), 0.5]) {
-      anim.interpolate(alpha);
-      out.push([...(src.submobjects[0]?.getCenter() ?? []), ...(src.submobjects[1]?.getCenter() ?? [])]);
-    }
-    return out;
-  };
-  const expectFirst = (got: number[][], xs: number[]): void => {
-    expect(got).toHaveLength(xs.length);
-    got.forEach(([x1 = NaN, y1 = NaN, x2 = NaN, y2 = NaN], i) => {
-      const x = xs[i] ?? NaN;
-      expect(x1).toBeCloseTo(x, 4);
-      expect(x2).toBeCloseTo(x + 2, 4);
-      expect(y1).toBeCloseTo(0, 9);
-      expect(y2).toBeCloseTo(0, 9);
-    });
-  };
+  // by hand. The cases `fadePieces` and `fadePiecesSquared` of the Manim parity test
+  // check them against Manim.
   // The default rate, `smooth`: 3 * smooth((k + 1) / 15), then 3 * smooth(0.5).
   expectFirst(
-    centres(),
+    pieceCentres(),
     [
       0.01904, 0.05544, 0.12386, 0.24845, 0.46272, 0.79742, 1.24893, 1.75107, 2.20258, 2.53728, 2.75155, 2.87614,
       2.94456, 2.98096, 3, 1.5,
@@ -488,7 +492,7 @@ test("FadeTransformPieces follows its rate function, as Manim CE 0.22.1 does (#4
   );
   // `t => t * t`: 3 * ((k + 1) / 15) ** 2, then x = 0.75 at progress 0.5 (not 0.21031).
   expectFirst(
-    centres((t) => t * t),
+    pieceCentres((t) => t * t),
     [
       0.01333, 0.05333, 0.12, 0.21333, 0.33333, 0.48, 0.65333, 0.85333, 1.08, 1.33333, 1.61333, 1.92, 2.25333, 2.61333,
       3, 0.75,
