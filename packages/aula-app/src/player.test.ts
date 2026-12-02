@@ -228,8 +228,10 @@ describe("the player", () => {
     expect(player.tick()).toMatchObject({ now: 13.5, playback: "playing" });
     expect(started).toEqual([]);
     publish(timeline([4, 10, 4], [null, done(10), done(4)]));
-    expect(last()[1]).toBeCloseTo(9.5);
+    // Chapter 1 from the seek point, then chapter 2 from its start.
     expect(started).toHaveLength(2);
+    expect(started[0]?.[1]).toBeCloseTo(9.5);
+    expect(last()[1]).toBe(0);
   });
 
   test("a seek past the end of a chapter that is shorter than its estimate moves into the next", () => {
