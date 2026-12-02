@@ -25,7 +25,7 @@ import type {
 } from "./capabilities.ts";
 import { createLocks } from "./locks.ts";
 import { createRender } from "./render.ts";
-import { createTinyVoca } from "./tiny-voca.ts";
+import { createAulaVoice } from "./aula-voice.ts";
 import { createTokens } from "./tokens.ts";
 
 // A closed output pipe (`aula preview … | head -1`) does not stop the work: the command
@@ -52,10 +52,10 @@ const { USAGE, folderArgs, isHelp, optionsOf, parse, run, webOptions } = await i
 
 const locks = createLocks(base, path.join(os.homedir(), ".cache/aula/heavy.lock"));
 const render = createRender(base, process.execPath);
-// The narrator: tiny-voca on WebAssembly. Its model files are in ~/.cache/aula/models, and it
+// The narrator: aula-voice on WebAssembly. Its weight file is in ~/.cache/aula/models, and it
 // loads on its first text.
 const models = path.join(os.homedir(), ".cache/aula/models");
-const narrator = createTinyVoca(base, fetch, models);
+const narrator = createAulaVoice(base, fetch, models);
 const capabilities = Capabilities.extend(
   base,
   Capabilities.create<LocksCapability | NarratorCapability | RenderCapability>({
@@ -97,7 +97,7 @@ async function main(argv: readonly string[]): Promise<number> {
   if (command === "tokens") {
     const { tokens, tokensArgs } = await import("./commands.ts");
     tokensArgs(args.positional);
-    const tokensOf = await createTokens(base, fetch, models);
+    const tokensOf = createTokens();
     return (await tokens(capabilities, tokensOf, createInterface({ input: process.stdin, crlfDelay: Infinity })))
       ? 0
       : 1;

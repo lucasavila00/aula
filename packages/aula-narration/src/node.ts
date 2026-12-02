@@ -1,13 +1,13 @@
 // The narrators of the aula command, with the parts that need Node: the pipelines of this package
 // around one model call.
 // - The model files: the first use downloads the pinned files into the models folder.
-// - The token path of `aula tokens` (tokens.ts), with Kokoro v1.0's token table and misaki (in the
-//   engine).
-// - tiny-voca on aula's engine, aula-tts (`tiny-voca-tts.ts`, the model of the browser too), with
-//   dizione: its own `time` and `speak`. It runs on every machine.
+// - The token path of `aula tokens` (tokens.ts), with Kokoro v1.0's token table (vocab.ts) and
+//   misaki (in the engine).
+// - aula-voice on aula's engine, aula-tts (`aula-voice-tts.ts`, the model of the browser too), with
+//   misaki: its own `time` and `speak`. It runs on every machine.
 // - The answers of the narration API of `aula web` (`POST /speak`, `POST /time`).
-// The model loads on the first text; its import (dizione) loads only then. The caller passes in
-// the files and the download.
+// The model loads on the first text; its import loads only then. The caller passes in the files
+// and the download.
 
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
@@ -18,18 +18,12 @@ import path from "node:path";
 import type { Capabilities, Capability } from "@beff/diy";
 import { fault } from "@beff/aula/errors";
 
-import { type Narrator, type Timing, tinyVocaNarrator } from "./narrator.ts";
+import { AULA_VOICE_RELEASE, AULA_VOICE_WEIGHTS, aulaVoiceUrl } from "./aula-voice.ts";
+import { aulaVoiceNarrator, type Narrator, type Timing } from "./narrator.ts";
 import { britishPhonemizer } from "./phonemize.ts";
 import type { SpeakAnswer, TimeAnswer } from "./speak.ts";
-import { TINY_VOCA_FILES, TINY_VOCA_REVISION, tinyVocaUrl } from "./tiny-voca.ts";
-import {
-  type KokoroTokenizer,
-  type Phonemize,
-  type Speech,
-  TOKEN_TABLE,
-  type TokenBatch,
-  tokenBatches,
-} from "./tokens.ts";
+import { type Speech, type TokenBatch, tokenBatches } from "./tokens.ts";
+import { KOKORO_VOCAB } from "./vocab.ts";
 
 /** The file operations of the tools: a subset of `node:fs/promises`, and `existsSync`, which
  * never throws. @beff/aula-project and the CLI take the same capability. */
@@ -47,20 +41,20 @@ export type Fetch = (url: string, init: { headers: Record<string, string> }) => 
 /** The SHA-256 of `bytes`, in hexadecimal. */
 const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
-/** The bytes of the file at `url`, kept at `destination`: downloaded on first use. With `hash`,
- * a kept file with another SHA-256 is downloaded again, and a download with another SHA-256 is
- * an error. `downloading` gets the file name before a download. */
+/** The bytes of the file at `url`, kept at `destination`: downloaded on first use. A kept file
+ * with another SHA-256 than `hash` is downloaded again, and a download with another SHA-256 is an
+ * error. `downloading` gets the file name before a download. */
 async function download(
   capabilities: Capabilities<FsCapability>,
   fetch: Fetch,
   downloading: (file: string) => void,
   destination: string,
   url: string,
-  hash: string | null,
+  hash: string,
 ): Promise<Uint8Array> {
   if (capabilities.fs.existsSync(destination)) {
     const kept = new Uint8Array(await capabilities.fs.readFile(destination));
-    if (hash === null || sha256(kept) === hash) return kept;
+    if (sha256(kept) === hash) return kept;
   }
   downloading(path.basename(destination));
   const response = await fetch(url, { headers: { "User-Agent": "aula" } });
@@ -68,7 +62,7 @@ async function download(
   const bytes = new Uint8Array(await response.arrayBuffer());
   const expected = Number(response.headers.get("Content-Length") ?? 0);
   if (expected && bytes.byteLength !== expected) throw new Error(`Incomplete download of ${url}; run again to retry`);
-  if (hash !== null && sha256(bytes) !== hash) {
+  if (sha256(bytes) !== hash) {
     fault(`the download of ${url} has the wrong SHA-256`, "run the command again; if it fails again, report it");
   }
   await capabilities.fs.mkdir(path.dirname(destination), { recursive: true });
@@ -77,12 +71,7 @@ async function download(
   return bytes;
 }
 
-/** The British phonemizer (misaki, in the engine) of the vocabulary `vocab`. */
-async function phonemizer(vocab: ReadonlyMap<string, number>): Promise<Phonemize> {
-  return britishPhonemizer(new Set(vocab.keys()));
-}
-
-/** What the narrators in Node need besides the files. */
+/** What the narrator in Node needs besides the files. */
 export interface NarratorOptions {
   /** The download of the model files. */
   fetch: Fetch;
@@ -92,51 +81,30 @@ export interface NarratorOptions {
   downloading: (file: string) => void;
 }
 
-/** What the token path in Node needs besides the files. */
-export interface TokensOptions extends NarratorOptions {
-  /** Validates the JSON of `tokenizer.json`. */
-  tokenizer: (json: unknown) => KokoroTokenizer;
+/** The phonemizer of the narrator and of the token path: misaki, in the engine, with Kokoro's
+ * token table. */
+const phonemize = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
+
+/** The token path with no model (`tokenBatches`): the token ids of each model run of a text, with
+ * Kokoro v1.0's token table and misaki (in the engine). */
+export function textTokens(): (text: string) => Promise<TokenBatch[]> {
+  return (text) => tokenBatches(KOKORO_VOCAB, phonemize, text);
 }
 
-/** The token path with no model (`tokenBatches`): the token ids of each model run of a text. It
- * reads only Kokoro v1.0's token table (`tokenizer.json`, a download on first use) and the
- * phonemizer (misaki, in the engine). */
-export async function textTokens(
-  capabilities: Capabilities<FsCapability>,
-  options: TokensOptions,
-): Promise<(text: string) => Promise<TokenBatch[]>> {
-  const { fetch, models, downloading } = options;
-  const file = path.join(models, TOKEN_TABLE.path);
-  const bytes = await download(capabilities, fetch, downloading, file, TOKEN_TABLE.url, null);
-  const vocab = new Map(Object.entries(options.tokenizer(JSON.parse(new TextDecoder().decode(bytes))).model.vocab));
-  const phonemize = await phonemizer(vocab);
-  return (text) => tokenBatches(vocab, phonemize, text);
-}
+/** The folder of the models folder that keeps the weight file of the pinned release. */
+export const aulaVoiceFolder = (models: string): string => path.join(models, "aula-voice", AULA_VOICE_RELEASE);
 
-/** tiny-voca on aula-tts, with its files in `models/`: the pinned weight file, and dizione's
- * source file (tiny-voca's GGUF file of the same revision), which dizione reads as it is. The
- * first use downloads them and checks their SHA-256. The browser runs the same engine, so both
- * give the same word times. */
-export function createTinyVoca(capabilities: Capabilities<FsCapability>, options: NarratorOptions): Narrator {
+/** aula-voice on aula-tts, with its weight file in `models/aula-voice/<release>/`. The first use
+ * downloads it and checks its SHA-256. The browser runs the same engine, so both give the same
+ * word times. */
+export function createAulaVoice(capabilities: Capabilities<FsCapability>, options: NarratorOptions): Narrator {
   const { fetch, models, downloading } = options;
-  const folder = path.join(models, "tiny-voca", TINY_VOCA_REVISION);
-  return tinyVocaNarrator("wasm", async () => {
-    const { tinyVocaModel } = await import("./tiny-voca-tts.ts");
-    const { phonemizerOf } = await import("dizione");
-    const { SOURCE } = await import("dizione/tables");
-    const { weights } = TINY_VOCA_FILES;
-    const [avw, gguf] = await Promise.all([
-      download(capabilities, fetch, downloading, path.join(folder, weights.path), tinyVocaUrl(weights), weights.sha256),
-      download(
-        capabilities,
-        fetch,
-        downloading,
-        path.join(folder, "gguf", "tiny-voca-js.gguf"),
-        SOURCE.url,
-        SOURCE.sha256,
-      ),
-    ]);
-    return { model: await tinyVocaModel(avw), phonemize: await phonemizerOf(new Uint8Array(gguf).buffer) };
+  return aulaVoiceNarrator("wasm", async () => {
+    const { aulaVoiceModel } = await import("./aula-voice-tts.ts");
+    const file = AULA_VOICE_WEIGHTS;
+    const destination = path.join(aulaVoiceFolder(models), file.path);
+    const avw = await download(capabilities, fetch, downloading, destination, aulaVoiceUrl(file), file.sha256);
+    return { model: await aulaVoiceModel(avw), phonemize };
   });
 }
 

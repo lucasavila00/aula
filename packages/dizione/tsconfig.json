@@ -1,9 +1,0 @@
-{
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "lib": ["es2024", "dom"],
-    "types": []
-  },
-  "include": ["index.ts", "tables.ts","src/*.d.ts"],
-  "exclude": ["node_modules"]
-}

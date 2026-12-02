@@ -15,7 +15,7 @@
 // - `POST /speak`: the narration API. The body is a `SpeakRequest` (JSON: `text`, `speed`); the
 //   answer is a `SpeakAnswer` (JSON: `sample_rate`, `samples` as base64 32-bit little-endian
 //   floats, `words` with their start and end in seconds). The CLI's narrator speaks it
-//   (tiny-voca), one text at a time, each under the host's
+//   (aula-voice), one text at a time, each under the host's
 //   heavy lock.
 // - `POST /time`: the clock of a text with no audio (the narrator's `time`, as in `aula preview`
 //   and `aula timeline`). The body is a `SpeakRequest`; the answer is a `TimeAnswer` (JSON:

@@ -1,4 +1,4 @@
-// The messages of a narrator worker (tiny-voca-worker.ts). The page starts a
+// The messages of a narrator worker (aula-voice-worker.ts). The page starts a
 // narrator worker and posts it one message: a port to the build worker (src/build/). Then the
 // build worker and the narrator worker talk on that port, not through the page.
 

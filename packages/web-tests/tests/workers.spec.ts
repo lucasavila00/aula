@@ -8,8 +8,8 @@ import { expect, test } from "@playwright/test";
 // module starts (a top-level await under its imports, #384) loses it, and the page waits for
 // ever.
 //
-// Here the model downloads from Hugging Face never end (Kokoro's), and tiny-voca's files come
-// from the site, so the load does not fail. The test posts a message with no request in it (null) at once. The worker's
+// Here the model downloads from Hugging Face never end, and aula-voice's weight file comes from
+// the site, so the load does not fail. The test posts a message with no request in it (null) at once. The worker's
 // `message` listener reads it and throws, and the page gets the worker's `error` event. That
 // error comes only from the listener: a worker that lost the message gives none.
 
@@ -22,7 +22,7 @@ function asset(name: string): string {
   return `/assets/${file}`;
 }
 
-for (const worker of ["tiny-voca-worker"]) {
+for (const worker of ["aula-voice-worker"]) {
   test(`the ${worker} reads a message posted when it starts`, async ({ page, context }) => {
     // Held: the request never gets an answer.
     await context.route("https://huggingface.co/**", () => undefined);

@@ -13,9 +13,9 @@ import { idleNarrators } from "../idle-narrator.ts";
 // plays it. A zip opens also with the file button and from a link (`?src=`, after one click).
 // Then the viewer opens a folder of projects and the page builds and plays its videos by itself.
 // The folder is this repository's examples, with the kit, copied into the origin private file
-// system (the folder picker returns it). The page narrates with tiny-voca. The test puts a fake
+// system (the folder picker returns it). The page narrates with aula-voice. The test puts a fake
 // in place of the narrator worker: CI downloads no model. Like the real
-// tiny-voca worker, it posts its steps as statuses (the download, the start, then ready) from
+// aula-voice worker, it posts its steps as statuses (the download, the start, then ready) from
 // when the page makes it, then answers with silence and even word times, or with an error that
 // stops the app.
 declare global {
@@ -47,13 +47,12 @@ interface FakeAudio {
   suspend(): Promise<void>;
 }
 
-/** The steps of the fake narrator's start, as the tiny-voca worker posts them. */
+/** The steps of the fake narrator's start, as the aula-voice worker posts them. */
 const STEPS = [
-  "downloading the narrator, 0 of 29 MB",
-  "downloading the narrator, 12 of 29 MB",
-  "downloading the narrator, 29 of 29 MB",
-  "starting the narrator, 1 of 2: the engine and the model",
-  "starting the narrator, 2 of 2: the phonemizer",
+  "downloading the narrator, 0 of 34 MB",
+  "downloading the narrator, 12 of 34 MB",
+  "downloading the narrator, 34 of 34 MB",
+  "starting the narrator, 1 of 1: the engine and the model",
 ];
 
 test.describe.configure({ mode: "serial" });
@@ -145,7 +144,7 @@ test.beforeAll(async ({ browser }) => {
   });
   await page.addInitScript((steps: string[]) => {
     // The narrators' workers (Vite's assets/worker-<hash>.js and
-    // assets/tiny-voca-worker-<hash>.js) are a fake that calls `fakeNarrator`; the build worker
+    // assets/aula-voice-worker-<hash>.js) are a fake that calls `fakeNarrator`; the build worker
     // is real. As the real narrator worker, the fake gets a port to the build worker from the
     // page: the requests come on it, and the fake posts its steps and answers there.
     class FakeNarrator extends EventTarget {
@@ -192,7 +191,7 @@ test.beforeAll(async ({ browser }) => {
     Object.defineProperty(window, "Worker", {
       value: new Proxy(Worker, {
         construct: (real, args: [URL | string, WorkerOptions?]) =>
-          /\/assets\/tiny-voca-worker-[^/]*\.js$/.test(String(args[0]))
+          /\/assets\/aula-voice-worker-[^/]*\.js$/.test(String(args[0]))
             ? new FakeNarrator()
             : Reflect.construct(real, args),
       }),

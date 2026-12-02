@@ -41,10 +41,6 @@
       // The published @beff/aula-cli: the bundle in dist/ (built, ignored by Git) imports them.
       "ignoreDependencies": ["@beff/aula", "esbuild-wasm"]
     },
-    "packages/dizione": {
-      // The JavaScript of src/ is tiny-voca's, copied as it is (NOTICE): its own exports stay.
-      "ignore": ["src/**"]
-    },
     "packages/aula-cli-src": {
       // The renderer's child process: render.ts starts it by its path.
       "entry": ["src/render-child.ts"],
