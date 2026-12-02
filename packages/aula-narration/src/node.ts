@@ -1,15 +1,13 @@
 // The narrators of the aula command, with the parts that need Node: the pipelines of this package
 // around one model call.
 // - The model files: the first use downloads the pinned files into the models folder.
-// - Kokoro v1.0 on MLX (Apple Silicon only): the protocol of the MLX runner
-//   (`narration/kokoro_mlx.py` of the CLI). The CLI runs the child process, and this module writes
-//   its requests and reads its answers. The runner gives the speech, and the clock (`time`): the
-//   model stops after its duration predictor.
+// - The token path of `aula tokens` (tokens.ts), with Kokoro v1.0's token table and misaki (in the
+//   engine).
 // - tiny-voca on aula's engine, aula-tts (`tiny-voca-tts.ts`, the model of the browser too), with
 //   dizione: its own `time` and `speak`. It runs on every machine.
 // - The answers of the narration API of `aula web` (`POST /speak`, `POST /time`).
 // The model loads on the first text; its import (dizione) loads only then. The caller passes in
-// the files, the download and the MLX runner.
+// the files and the download.
 
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
@@ -20,13 +18,18 @@ import path from "node:path";
 import type { Capabilities, Capability } from "@beff/diy";
 import { fault } from "@beff/aula/errors";
 
-import { type Infer, type Phonemize, type Speech, type TokenBatch, tokenBatches, type Voice } from "./kokoro.ts";
-import { FILES, fileUrl, type KokoroTokenizer, REVISION, voiceOf } from "./model.ts";
-import { kokoroNarrator, type Narrator, once, type Timing, tinyVocaNarrator } from "./narrator.ts";
+import { type Narrator, type Timing, tinyVocaNarrator } from "./narrator.ts";
 import { britishPhonemizer } from "./phonemize.ts";
-import type { Predict } from "./predict.ts";
 import type { SpeakAnswer, TimeAnswer } from "./speak.ts";
 import { TINY_VOCA_FILES, TINY_VOCA_REVISION, tinyVocaUrl } from "./tiny-voca.ts";
+import {
+  type KokoroTokenizer,
+  type Phonemize,
+  type Speech,
+  TOKEN_TABLE,
+  type TokenBatch,
+  tokenBatches,
+} from "./tokens.ts";
 
 /** The file operations of the tools: a subset of `node:fs/promises`, and `existsSync`, which
  * never throws. @beff/aula-project and the CLI take the same capability. */
@@ -79,57 +82,6 @@ async function phonemizer(vocab: ReadonlyMap<string, number>): Promise<Phonemize
   return britishPhonemizer(new Set(vocab.keys()));
 }
 
-/** One answer of the MLX runner (narration/kokoro_mlx.py): the speech (the audio as base64 of
- * 32-bit little-endian floats, and each token's whole frames), the clock (each token's frames,
- * before the rounding), or a failure. */
-type MlxAnswer = { audio: string; durations: number[] } | { durations: number[] } | { error: string };
-
-/** The protocol of the MLX runner (narration/kokoro_mlx.py), one JSON line each way: the request
- * line of one model run, with `time` true for the clock (the duration predictor only), and the
- * answer line of each kind of request. */
-export interface MlxProtocol {
-  request(ids: readonly number[], style: Float32Array, speed: number, time: boolean): string;
-  speech(line: string): { audio: Float32Array; durations: number[] };
-  durations(line: string): number[];
-}
-
-/** The answer of `line`, or the runner's error. */
-function mlxAnswer(line: string): Exclude<MlxAnswer, { error: string }> {
-  const answer: MlxAnswer = JSON.parse(line);
-  if ("error" in answer) throw new Error(`narration/kokoro_mlx.py: ${answer.error}`);
-  return answer;
-}
-
-/** The protocol of the MLX runner for the vocabulary `vocab`. */
-export function mlxProtocol(vocab: ReadonlyMap<string, number>): MlxProtocol {
-  const phonemes = new Map([...vocab].map(([phoneme, id]) => [id, phoneme]));
-  return {
-    request: (ids, style, speed, time) => {
-      // The runner takes the phonemes without the pad tokens; it adds them.
-      const text = ids
-        .slice(1, -1)
-        .map((id) => phonemes.get(id) ?? "")
-        .join("");
-      return JSON.stringify({ phonemes: text, style: Array.from(style), speed, time });
-    },
-    speech: (line) => {
-      const answer = mlxAnswer(line);
-      if (!("audio" in answer)) throw new Error("narration/kokoro_mlx.py gave no audio");
-      const bytes = Buffer.from(answer.audio, "base64");
-      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-      const audio = Float32Array.from({ length: bytes.byteLength >> 2 }, (_, i) => view.getFloat32(i * 4, true));
-      return { audio, durations: answer.durations };
-    },
-    durations: (line) => mlxAnswer(line).durations,
-  };
-}
-
-/** The MLX runner, started: it sends one request line and gives its answer line. */
-export type MlxLine = (request: string) => Promise<string>;
-
-/** Starts the MLX runner with the weights in `folder`. */
-export type StartMlx = (folder: string) => Promise<MlxLine>;
-
 /** What the narrators in Node need besides the files. */
 export interface NarratorOptions {
   /** The download of the model files. */
@@ -140,85 +92,25 @@ export interface NarratorOptions {
   downloading: (file: string) => void;
 }
 
-/** What Kokoro in Node needs besides the files. */
-export interface KokoroOptions extends NarratorOptions {
-  /** Starts the MLX runner. */
-  mlx: StartMlx;
+/** What the token path in Node needs besides the files. */
+export interface TokensOptions extends NarratorOptions {
   /** Validates the JSON of `tokenizer.json`. */
   tokenizer: (json: unknown) => KokoroTokenizer;
 }
 
-/** `line` with one request at a time: the runner answers its requests in order. */
-function inTurn(line: MlxLine): MlxLine {
-  // The turn of the request that came last: it resolves when that request has its answer or fails.
-  let turn: Promise<void> = Promise.resolve();
-  return async (request) => {
-    const before = turn;
-    const { promise, resolve: done } = Promise.withResolvers<void>();
-    turn = promise;
-    await before;
-    try {
-      return await line(request);
-    } finally {
-      done();
-    }
-  };
-}
-
-/** The tokenizer of Kokoro (`tokenizer.json`) and its voice file, from `models/`: each read on
- * first use. */
-function kokoroFiles(
+/** The token path with no model (`tokenBatches`): the token ids of each model run of a text. It
+ * reads only Kokoro v1.0's token table (`tokenizer.json`, a download on first use) and the
+ * phonemizer (misaki, in the engine). */
+export async function textTokens(
   capabilities: Capabilities<FsCapability>,
-  options: Pick<KokoroOptions, "fetch" | "models" | "tokenizer" | "downloading">,
-): { tokenizer(this: void): Promise<KokoroTokenizer>; voice(this: void): Promise<Uint8Array> } {
-  const { fetch, models, downloading } = options;
-  const folder = path.join(models, "kokoro-v1.0-timestamped", REVISION);
-  const read = (file: string): Promise<Uint8Array> =>
-    download(capabilities, fetch, downloading, path.join(folder, file), fileUrl(file), null);
-  return {
-    tokenizer: async () => options.tokenizer(JSON.parse(new TextDecoder().decode(await read(FILES.tokenizer)))),
-    voice: () => read(FILES.voice),
-  };
-}
-
-/** Kokoro's text path with no model (`tokenBatches`): the token ids of each model run of a
- * text, as `speak` and `time` make them. It reads only `tokenizer.json` of the pinned model (a
- * download on first use) and the phonemizer (misaki, in the engine). */
-export async function kokoroTokens(
-  capabilities: Capabilities<FsCapability>,
-  options: Pick<KokoroOptions, "fetch" | "models" | "tokenizer" | "downloading">,
+  options: TokensOptions,
 ): Promise<(text: string) => Promise<TokenBatch[]>> {
-  const vocab = new Map(Object.entries((await kokoroFiles(capabilities, options).tokenizer()).model.vocab));
+  const { fetch, models, downloading } = options;
+  const file = path.join(models, TOKEN_TABLE.path);
+  const bytes = await download(capabilities, fetch, downloading, file, TOKEN_TABLE.url, null);
+  const vocab = new Map(Object.entries(options.tokenizer(JSON.parse(new TextDecoder().decode(bytes))).model.vocab));
   const phonemize = await phonemizer(vocab);
   return (text) => tokenBatches(vocab, phonemize, text);
-}
-
-/** Kokoro on MLX, in parts: the voice and the phonemizer, the model call (the speech) and the
- * duration predictor (the clock). One runner gives both; it starts on the first text. The test of
- * the same word times (`packages/dev-scripts/same-times.test.ts`) compares the two. */
-export function kokoroMlx(
-  capabilities: Capabilities<FsCapability>,
-  options: KokoroOptions,
-): () => Promise<{ voice: Voice; phonemize: Phonemize; infer: Infer; predict: Predict }> {
-  const files = kokoroFiles(capabilities, options);
-  return once(async () => {
-    const voice = voiceOf(await files.tokenizer(), await files.voice());
-    const protocol = mlxProtocol(voice.vocab);
-    const line = inTurn(await options.mlx(path.join(options.models, "kokoro-v1.0", "mlx")));
-    return {
-      voice,
-      phonemize: await phonemizer(voice.vocab),
-      infer: async (ids, style, speed) => protocol.speech(await line(protocol.request(ids, style, speed, false))),
-      predict: async (ids, style, speed) => protocol.durations(await line(protocol.request(ids, style, speed, true))),
-    };
-  });
-}
-
-/** Kokoro on MLX (Apple Silicon only), with its files in `models/`: the speech, and the clock of
- * its duration predictor. */
-export function createKokoro(capabilities: Capabilities<FsCapability>, options: KokoroOptions): Narrator {
-  const parts = kokoroMlx(capabilities, options);
-  return kokoroNarrator("mlx", parts, parts);
 }
 
 /** tiny-voca on aula-tts, with its files in `models/`: the pinned weight file, and dizione's

@@ -5,7 +5,7 @@
 
 import { chapterNarration, type Narration, type NarrationWait, type ScriptCue } from "@beff/aula/text";
 
-import type { Speech } from "./kokoro.ts";
+import type { Speech } from "./tokens.ts";
 import type { Narrator, Timing } from "./narrator.ts";
 
 export type { ScriptCue };

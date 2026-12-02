@@ -238,7 +238,6 @@
         "packages/aula-web-pages/src/**/*.ts",
         "packages/aula-web-pages/bundle-videos.ts",
         "packages/aula-app/src/narrator/tiny-voca-worker.ts",
-        "packages/aula-app/src/narrator/worker.ts",
         "packages/aula-app/src/build/build-worker.ts"
       ],
       "rules": {

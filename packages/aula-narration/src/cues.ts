@@ -8,7 +8,7 @@
 import type { Capability } from "@beff/diy";
 import type { Narrator } from "./narrator.ts";
 import type { ScriptCue } from "@beff/aula/text";
-import type { Speech } from "./kokoro.ts";
+import type { Speech } from "./tokens.ts";
 
 /** The speech of each narrated cue, by key. */
 export interface SpeechStore {

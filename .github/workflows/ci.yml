@@ -11,7 +11,7 @@ permissions:
 
 # Two jobs in parallel: the checks and unit tests, and the web player in Chromium. Both set up the
 # checkout with .github/actions/setup. The narrator here is tiny-voca on aula's engine (aula-tts,
-# WebAssembly). Kokoro runs on MLX only, on Apple Silicon, so not here.
+# WebAssembly), the one narrator of the CLI.
 jobs:
   checks:
     runs-on: ubuntu-24.04
@@ -20,13 +20,6 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           rust: "true"
-      # uv only lints the MLX runner (narration/kokoro_mlx.py).
-      - uses: astral-sh/setup-uv@v6
-        with:
-          version: "0.13.6"
-          enable-cache: true
-          prune-cache: false
-          cache-dependency-glob: packages/aula-cli-src/narration/uv.lock
       # Narration downloads tiny-voca on first use, into the models folder of aula's user cache:
       # the narration tests, the narration from the install below, and the web app's build. By its
       # pinned revision and the release of its weight file.
@@ -43,7 +36,6 @@ jobs:
           cargo fmt --all --check
           cargo clippy --workspace --all-targets --locked -- -D warnings
           cargo shear
-          (cd packages/aula-cli-src/narration && uv run --locked ruff check . && uv run --locked ruff format --check .)
           pnpm format:check
           pnpm typecheck
           pnpm lint

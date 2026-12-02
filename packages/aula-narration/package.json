@@ -1,7 +1,7 @@
 {
   "name": "@beff/aula-narration",
   "private": true,
-  "description": "The narration pipeline of aula, shared by the aula command and the web app: the pipelines of Kokoro v1.0 and tiny-voca around one model call. `./tts` is tiny-voca's model on aula's engine (aula-tts), for the CLI and the browser. `./node` has the parts that need Node: the model files, the protocol of Kokoro's MLX runner, tiny-voca in Node and the answers of the narration API.",
+  "description": "The narration pipeline of aula, shared by the aula command and the web app: tiny-voca's pipeline around one model call, and the token path of `aula tokens` (Kokoro v1.0's token table and its batches). `./tts` is tiny-voca's model on aula's engine (aula-tts), for the CLI and the browser. `./node` has the parts that need Node: the model files, the token path, tiny-voca in Node and the answers of the narration API.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

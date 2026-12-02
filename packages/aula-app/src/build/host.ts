@@ -1,5 +1,5 @@
 // The build in the build worker (build-worker.ts is its entry file): the video build of
-// @beff/aula-project (`localVideos`) over the page's files, the narrators and the speech store,
+// @beff/aula-project (`localVideos`) over the page's files, the narrator and the speech store,
 // with its state posted to the page. The page asks for each file that the bundle reads
 // (protocol.ts).
 //
@@ -28,7 +28,7 @@ import { httpNarrator, type PostJson } from "../narrator/http.ts";
 import { portNarrator } from "../narrator/port.ts";
 import { frames } from "./frames.ts";
 import { lottieParts } from "./lottie-parts.ts";
-import { buildNarrators } from "./narrators.ts";
+import { buildNarrator } from "./narrators.ts";
 import {
   type ChapterMessage,
   type FilesAnswer,
@@ -88,16 +88,13 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     const workspace = { name: () => Promise.resolve(name), read: files.read, list: files.list };
     return loadProjects(workspace, workspaceHost(frames), env.modules, await env.esbuild(), env.player);
   };
-  const narrators = buildNarrators({
+  const narrator = buildNarrator({
     open: ({ id, link }) => (link.kind === "server" ? httpNarrator(env.fetch) : portNarrator(id, link.port)),
     timer: env.timer,
-    changed: (key, state) => {
-      env.post({ kind: "narrator", key, state }, []);
-    },
   });
   const built = localVideos(
     Capabilities.create<NarratorCapability | SpeechStoreCapability | WorkspaceCapability>({
-      narrator: narrators,
+      narrator,
       store: env.store,
       workspace: { projects },
     }),
@@ -159,10 +156,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         return;
       }
       case "narrator":
-        narrators.add(message.key, message.made);
-        return;
-      case "choose":
-        narrators.choose(message.key, message.note);
+        narrator.set(message.made);
         return;
     }
   };

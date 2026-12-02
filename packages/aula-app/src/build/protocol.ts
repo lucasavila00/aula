@@ -7,8 +7,7 @@ import type { Either } from "@beff/aula/errors";
 import { type Diagnostic, renderDiagnostic } from "@beff/aula/text";
 import type { BuildState, BuiltChapter, Video } from "@beff/aula-project";
 
-import type { NarratorState } from "../narrator/choice.ts";
-import type { MadeNarrator } from "../narrator/options.ts";
+import type { MadeNarrator } from "../narrator/made.ts";
 
 /** A diagnostic with its text, as `renderDiagnostic` of `@beff/aula/text` writes it. The text
  * needs the engine, which only the build worker loads: so the build worker writes it, and the
@@ -47,11 +46,11 @@ export type ToBuild =
   /** The player's position, in video seconds: the build draws a chapter after each cue only near
    * it. */
   | { kind: "position"; seconds: number }
-  /** The files or the chosen narrator changed. */
+  /** The files changed. */
   | { kind: "refresh" }
   | { kind: "files"; id: number; answer: FilesAnswer }
-  | { kind: "narrator"; key: string; made: MadeNarrator }
-  | { kind: "choose"; key: string | null; note: string };
+  /** The narrator that the page made, one time when it opens. */
+  | { kind: "narrator"; made: MadeNarrator };
 
 /** The state of a build without its chapters: they come apart, only when they change. */
 type StateMessage = Omit<BuildState, "chapters">;
@@ -75,7 +74,6 @@ export type FromBuild =
       chapters: [number, ChapterMessage | undefined][];
     }
   | { kind: "files"; id: number; question: FilesQuestion }
-  | { kind: "narrator"; key: string; state: NarratorState }
   /** An error that went up in the build worker: the app stops with it. Its stack is at the
    * original places of the workspace's files. */
   | { kind: "error"; message: string; stack: string };

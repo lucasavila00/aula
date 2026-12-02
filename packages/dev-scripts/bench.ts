@@ -7,8 +7,7 @@
 //   outside the timing;
 // - `aula preview` of one chapter and of one line (`<chapter>:<line>`): the steps of the command
 //   and a CPU profile of the CLI (the Lottie build) and of each render child (the PNG files);
-// - the narration of one chapter with tiny-voca on WebAssembly, and with Kokoro on MLX on Apple
-//   Silicon, under the host's heavy lock.
+// - the narration of one chapter with tiny-voca on WebAssembly, under the host's heavy lock.
 // It writes a Markdown table to $GITHUB_STEP_SUMMARY (stdout when it is not set), the numbers to
 // `.cache/bench/bench.json` and the profiles to `.cache/bench/profiles/`. The workflow
 // `.github/workflows/bench.yml` runs it by hand. The aula commands take the heavy lock
@@ -26,7 +25,6 @@ import { slugOf } from "../aula/src/run.ts";
 import { type Diagnostic, type Narration, renderDiagnostic } from "../aula/src/text.ts";
 import { frames as bundleFrames } from "../aula-app/src/build/frames.ts";
 import { loadProjects, workspaceHost } from "../aula-project/src/workspace.ts";
-import { createKokoro } from "../aula-cli-src/src/kokoro.ts";
 import { createLocks } from "../aula-cli-src/src/locks.ts";
 import { createTinyVoca } from "../aula-cli-src/src/tiny-voca.ts";
 import {
@@ -47,7 +45,6 @@ const out = path.join(root, ".cache/bench");
 const profiles = path.join(out, "profiles");
 const log = { out: console.log, write: (text: string) => process.stdout.write(text), err: console.error };
 const models = path.join(os.homedir(), ".cache/aula/models");
-const appleSilicon = process.platform === "darwin" && process.arch === "arm64";
 const effects = {
   clock: { now: () => performance.now(), timeout: (s: number) => AbortSignal.timeout(s * 1000) },
   fs: { ...fs, existsSync },
@@ -55,9 +52,8 @@ const effects = {
   spawn,
 };
 const locks = createLocks(effects, path.join(os.homedir(), ".cache/aula/heavy.lock"));
-/** The narrators of the CLI on this machine, by name: the CLI's default first. */
+/** The narrators of the CLI, by name. */
 const narrators: Record<string, () => Narrator> = {
-  ...(appleSilicon ? { "Kokoro, MLX": () => createKokoro(effects, fetch, models) } : {}),
   "tiny-voca, WebAssembly": () => createTinyVoca(effects, fetch, models),
 };
 

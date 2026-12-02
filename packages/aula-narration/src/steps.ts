@@ -11,7 +11,7 @@
 // `watchSteps` adds "longer than usual" to a step that does not change for `SLOW_STEP`, and gives a
 // step to a speech that takes that long, for every narrator.
 
-import type { Speech } from "./kokoro.ts";
+import type { Speech } from "./tokens.ts";
 import type { Narrator } from "./narrator.ts";
 
 /** Milliseconds after which a step that did not change says that it takes longer than usual. */

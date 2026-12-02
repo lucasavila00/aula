@@ -2,7 +2,7 @@
 // file on aula's engine (aula-tts, `@beff/aula-narration/tts`, as in the CLI), with dizione as its
 // text front end, and the pipeline of @beff/aula-narration. It needs no WebGPU.
 //
-// It starts when the page makes the narrator (choice.ts): when the page opens, or at the choice.
+// It starts when the page makes the narrator (made.ts): when the page opens.
 // It downloads the weight file (20 MB; the build puts the pinned file of aula-voice's release in
 // the site: vite.ts) and dizione's phonemizer tables (2.5 MB) from the site. It posts each step
 // (@beff/aula-narration's steps.ts) as a status: the bytes of the download, then the start.

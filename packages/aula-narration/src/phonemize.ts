@@ -6,7 +6,7 @@
 import { loadEngine } from "@beff/aula/run";
 import { phonemize } from "@beff/aula/text";
 
-import type { Phonemize } from "./kokoro.ts";
+import type { Phonemize } from "./tokens.ts";
 
 /** The phonemizer of Kokoro's British voices, keeping only `vocab`. */
 export function britishPhonemizer(vocab: ReadonlySet<string>): Phonemize {
