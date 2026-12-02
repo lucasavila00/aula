@@ -31,7 +31,12 @@ struct Sinks {
 }
 
 impl aula_engine::FrameSink for Sinks {
-    fn frame(&mut self, mobjects: &[Mob], at: Option<i64>, held: &std::collections::HashSet<usize>) {
+    fn frame(
+        &mut self,
+        mobjects: &[Mob],
+        at: Option<i64>,
+        held: &std::collections::HashSet<usize>,
+    ) {
         Recorder(self.recording.clone()).frame(mobjects, at, held);
         self.trace.borrow_mut().frame(mobjects, at, held);
     }
