@@ -1,13 +1,14 @@
 // The Vite configuration of the app's builds (packages/aula-web-node, packages/aula-web-pages):
 // each build package's vite.config.ts calls `appBuild` with its folder and output.
-import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import * as fs from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { TINY_VOCA_FILES, TINY_VOCA_REVISION, tinyVocaUrl } from "@beff/aula-narration";
+import { AULA_VOICE_WEIGHTS } from "@beff/aula-narration";
+import { aulaVoiceFolder, aulaVoiceWeightFile, type FsCapability } from "@beff/aula-narration/node";
+import { Capabilities } from "@beff/diy";
 import tailwindcss from "@tailwindcss/vite";
 import type { Plugin, UserConfig } from "vite";
 
@@ -17,36 +18,25 @@ const here = (path: string): string => fileURLToPath(new URL(path, import.meta.u
  * workspace's bundles import by URL, and the build worker, which the page starts by URL. */
 const FIXED = new Set(["aula", "aula-method", "build-worker"]);
 
-/** The module id of tiny-voca's weight file: the worker imports it with `?url`. */
-const WEIGHTS_ID = "virtual:aula-tiny-voca.avw";
+/** The module id of aula-voice's weight file: the worker imports it with `?url`. */
+const WEIGHTS_ID = "virtual:aula-voice.avw";
 
-/** The SHA-256 of `bytes`, in hexadecimal. */
-const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
-
-/** tiny-voca's weight file, served by the site (`import weights from "virtual:aula-tiny-voca.avw?url"`).
- * The pinned file is a release of aula-voice, and a page cannot fetch a GitHub release (it sends
- * no CORS header). So the build downloads it once into aula's model cache (the folder of the
- * CLI's copy), checks its SHA-256, and Vite serves it and puts it in the build as an asset. */
-function tinyVocaWeights(): Plugin {
-  const { weights } = TINY_VOCA_FILES;
-  const file = join(homedir(), ".cache/aula/models/tiny-voca", TINY_VOCA_REVISION, weights.path);
-  let ready: Promise<void> | undefined;
-  const download = async (): Promise<void> => {
-    if (existsSync(file) && sha256(await readFile(file)) === weights.sha256) return;
-    const response = await fetch(tinyVocaUrl(weights));
-    if (!response.ok) throw new Error(`${tinyVocaUrl(weights)}: HTTP ${String(response.status)}`);
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (sha256(bytes) !== weights.sha256) throw new Error(`${tinyVocaUrl(weights)} has the wrong SHA-256`);
-    await mkdir(dirname(file), { recursive: true });
-    await writeFile(`${file}.part`, bytes);
-    await rename(`${file}.part`, file);
-  };
+/** aula-voice's weight file, served by the site (`import weights from "virtual:aula-voice.avw?url"`).
+ * aula-voice releases the raw model, and a page cannot fetch a GitHub release (it sends no CORS
+ * header). So the build gets the weight file as the CLI does (`aulaVoiceWeightFile`): it downloads
+ * the pinned raw files once into aula's model cache, checks their SHA-256, makes the weight file
+ * and checks its SHA-256. Vite serves that file and puts it in the build as an asset. */
+function aulaVoiceWeights(): Plugin {
+  const models = join(homedir(), ".cache/aula/models");
+  const file = join(aulaVoiceFolder(models), AULA_VOICE_WEIGHTS.path);
+  const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
+  let ready: Promise<unknown> | undefined;
   return {
-    name: "aula-tiny-voca-weights",
+    name: "aula-voice-weights",
     config: () => ({ server: { fs: { allow: [dirname(file)] } } }),
     async resolveId(id) {
       if (id !== `${WEIGHTS_ID}?url`) return null;
-      ready ??= download();
+      ready ??= aulaVoiceWeightFile(capabilities, { fetch, models, downloading: () => undefined });
       await ready;
       return `${file}?url`;
     },
@@ -64,8 +54,8 @@ export function appBuild(options: { root: string; outDir: string; base: string }
   return {
     root: options.root,
     base: options.base,
-    plugins: [tailwindcss(), tinyVocaWeights()],
-    worker: { format: "es", plugins: () => [tinyVocaWeights()] },
+    plugins: [tailwindcss(), aulaVoiceWeights()],
+    worker: { format: "es", plugins: () => [aulaVoiceWeights()] },
     build: {
       outDir: options.outDir,
       emptyOutDir: true,

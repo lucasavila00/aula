@@ -1,20 +1,24 @@
 # Narration
 
-aula speaks the script with one narrator: [tiny-voca](https://huggingface.co/n4ze3m/tiny-voca) with the American English male voice `M2`, on WebAssembly, on every machine. The narration is the clock of the chapters. Later, the narrator of [aula-voice](https://github.com/lucasavila00/aula-voice) takes its place ([#434](https://github.com/lucasavila00/aula/issues/434)).
+aula speaks the script with one narrator: [aula-voice](https://github.com/lucasavila00/aula-voice), on WebAssembly, on every machine. The narration is the clock of the chapters.
+
+aula-voice is Kokoro v1.0's British English female voice `bf_emma`, distilled into a small model (approximately 8.4 million parameters, 24 kHz). It keeps the acoustic model of tiny-voca and has a Vocos-style sound head (ConvNeXt blocks and an inverse STFT). It gives a duration for each token, and it has no noise input, so the same text gives the same audio. It reads the tokens of `aula tokens`: misaki's British G2P (in the engine) and Kokoro's token table. The model, its training data and their licenses are in the release [v0.1.1](https://github.com/lucasavila00/aula-voice/releases/tag/v0.1.1) and its model card (`MODEL_CARD.md`).
 
 ## Narrators and backends
 
-A narrator is a model and a voice. A backend is how it runs. A narrator has its own clock (`time`: the word times, with no audio) and its own speech (`speak`). tiny-voca has these backends:
+A narrator is a model and a voice. A backend is how it runs. A narrator has its own clock (`time`: the word times, with no audio) and its own speech (`speak`). aula-voice has these backends:
 
 | Place | Backend |
 | --- | --- |
-| CLI | aula's engine (aula-tts, in the engine's WebAssembly component), in the CLI process (`createTinyVoca` of `@beff/aula-narration/node`). Its `time` asks the engine for the token lengths only. |
+| CLI | aula's engine (aula-tts, in the engine's WebAssembly component), in the CLI process (`createAulaVoice` of `@beff/aula-narration/node`). Its `time` asks the engine for the token lengths only. |
 | `aula web` | The narration API of the server: the CLI's narrator. |
 | Pages build | The same engine, in a worker of the page. |
 
-The CLI has no native inference code. tiny-voca runs on aula's engine (`tts` of `@beff/aula`). tiny-voca's weight file is a release of aula-voice, pinned by URL and SHA-256.
+The CLI has no native inference code. aula-voice runs on aula's engine (`tts` of `@beff/aula`). The release [v0.1.1](https://github.com/lucasavila00/aula-voice/releases/tag/v0.1.1) of aula-voice has the raw model: `model.safetensors` (the float32 weights by their PyTorch names) and `config.json` (the settings and the vowel ids). aula pins both by URL, size and SHA-256 (`AULA_VOICE_FILES`). aula makes the engine's weight file (`.avw`) from them (`studentWeightFile` of `avw.ts`, a port of aula-voice's `engine_weights.py`), and checks its SHA-256 too (`AULA_VOICE_WEIGHTS`): the conversion gives the same bytes on every machine. The CLI makes it on first use, and the web app's build makes it for the site.
 
-All backends give the same word times. `packages/dev-scripts/same-times.test.ts` proves it: the CLI and the browser run the same engine (`@beff/aula-narration/tts`), and the test gives equal word times and lengths on the texts of the test, equal to the golden times. It runs in CI.
+No training clip is longer than 15 seconds. So the narrator cuts the phonemes of a cue into calls of at most 250 tokens (about 15 seconds), at a sentence, a clause or a word (`splitPhonemes`). It cuts the frames of the pad tokens at the two ends of each call (it keeps the last 200 ms of the first pad: the model starts the first sound a little before that pad ends), and puts the pause of the last mark (0.25 second after a sentence, 0.1 second after a clause) between two calls.
+
+All backends give the same word times. `packages/dev-scripts/same-times.test.ts` proves it: the CLI and the browser run the same engine (`@beff/aula-narration/tts`), and the test gives equal word times and lengths on the texts of the test, and keeps them as a snapshot. It runs in CI.
 
 The CLI commands `preview`, `timeline` and `export` use this narrator. They have no narrator option. `check` uses no narrator: it needs no clock.
 
@@ -28,7 +32,7 @@ aula keeps no narration on disk:
 
 ## Requirements
 
-- The first narration or clock downloads the model files of tiny-voca (approximately 29 MB) into `~/.cache/aula/models/`. `check` needs no narration and no clock. Refer to [CLI](./cli.md#files).
+- The first narration or clock downloads the raw model of aula-voice (approximately 34 MB) into `~/.cache/aula/models/aula-voice/`, and makes the weight file there. `check` needs no narration and no clock. Refer to [CLI](./cli.md#files).
 - Narration needs only Node.
 
 You need no API key.
@@ -37,7 +41,7 @@ You need no API key.
 
 aula gives each word of a `say` a start time. The engine starts the move of each `say` on the first word of that `say`. The move takes the share of the `say` that its timing gives (`` `25%` ``), or its seconds (`` `3s` ``), and then the picture holds until the first word of the next `say`. When a move is longer than its `say`, the narration waits: aula puts silence into the audio before the next `say` (`withWaits` of `@beff/aula-narration`). Refer to [Chapters](./chapters.md#how-long-a-move-takes).
 
-`aula check` uses no clock. `aula preview` and `aula timeline` use the clock of the narrator (`time`), with no audio. tiny-voca's clock is its speech without the samples: the model is small, so its clock is the clock of its audio.
+`aula check` uses no clock. `aula preview` and `aula timeline` use the clock of the narrator (`time`), with no audio. aula-voice's clock is its speech without the samples: the engine gives the duration of each token without the sound head, so its clock is the clock of its audio. The word times come from these durations (`alignWords`).
 
 In `aula web`, the page uses the clock of the server's narrator (`POST /time`) for a chapter until its audio is ready. In the Pages build, the narrator runs in the browser and has no clock of its own: until a chapter is narrated, the page uses an estimate of approximately 17 characters a second, only for the length of the timeline.
 
@@ -47,7 +51,7 @@ The text of `say` is the spoken text, and the narration reads it as it is. Write
 
 ## Reproducibility
 
-tiny-voca gives the same word times and the same length on each run (`packages/aula-cli-src/src/reproducibility.test.ts`). It makes its own noise signal, so the samples differ a little. Refer to [Development](./development.md#the-narration). Text uses a font that aula includes (Nunito Sans), so the frames do not depend on the fonts of the machine.
+aula-voice gives the same samples and the same word times on each run (`packages/aula-cli-src/src/reproducibility.test.ts`): it has no noise input. Refer to [Development](./development.md#the-narration). Text uses a font that aula includes (Nunito Sans), so the frames do not depend on the fonts of the machine.
 
 ## Locks
 

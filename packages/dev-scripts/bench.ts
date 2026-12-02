@@ -7,7 +7,7 @@
 //   outside the timing;
 // - `aula preview` of one chapter and of one line (`<chapter>:<line>`): the steps of the command
 //   and a CPU profile of the CLI (the Lottie build) and of each render child (the PNG files);
-// - the narration of one chapter with tiny-voca on WebAssembly, under the host's heavy lock.
+// - the narration of one chapter with aula-voice on WebAssembly, under the host's heavy lock.
 // It writes a Markdown table to $GITHUB_STEP_SUMMARY (stdout when it is not set), the numbers to
 // `.cache/bench/bench.json` and the profiles to `.cache/bench/profiles/`. The workflow
 // `.github/workflows/bench.yml` runs it by hand. The aula commands take the heavy lock
@@ -26,7 +26,7 @@ import { type Diagnostic, type Narration, renderDiagnostic } from "../aula/src/t
 import { frames as bundleFrames } from "../aula-app/src/build/frames.ts";
 import { loadProjects, workspaceHost } from "../aula-project/src/workspace.ts";
 import { createLocks } from "../aula-cli-src/src/locks.ts";
-import { createTinyVoca } from "../aula-cli-src/src/tiny-voca.ts";
+import { createAulaVoice } from "../aula-cli-src/src/aula-voice.ts";
 import { joinChapter, type Narrator, type ScriptCue } from "../aula-narration/src/index.ts";
 
 /** The error of diagnostics of the project's code: their text. */
@@ -48,7 +48,7 @@ const effects = {
 const locks = createLocks(effects, path.join(os.homedir(), ".cache/aula/heavy.lock"));
 /** The narrators of the CLI, by name. */
 const narrators: Record<string, () => Narrator> = {
-  "tiny-voca, WebAssembly": () => createTinyVoca(effects, fetch, models),
+  "aula-voice, WebAssembly": () => createAulaVoice(effects, fetch, models),
 };
 
 /** Runs `f` holding the host's heavy lock. */
