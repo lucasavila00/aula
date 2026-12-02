@@ -4,7 +4,11 @@
   "description": "Playwright tests of the aula web player, against this repository's videos and examples.",
   "type": "module",
   "scripts": {
+    "prepare": "beff -p beff.json",
     "test": "pnpm --filter aula-web-node --filter aula-web-pages build && playwright test",
     "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@beff/client": "^1.0.1"
   }
 }

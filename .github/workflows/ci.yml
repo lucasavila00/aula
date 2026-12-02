@@ -90,7 +90,13 @@ jobs:
       - run: for folder in projects/*/ examples/*/; do [ ! -f "$folder/index.ts" ] || pnpm aula check "$folder"; done
       # The three npm packages, and the CLI from its tarball in an empty folder: an example with
       # its kit runs `aula check` there, without the workspace.
+      # On Linux x86-64, the install script of onnxruntime-node downloads its CUDA and TensorRT
+      # providers (a 245 MB package) from NuGet. aula runs ONNX Runtime only on the CPU provider, so the
+      # install skips that download: the step does not depend on NuGet. The workspace install
+      # (--ignore-scripts) also has no CUDA provider.
       - name: Pack the npm packages and check an example from the install
+        env:
+          ONNXRUNTIME_NODE_INSTALL: skip
         run: |
           pnpm --filter @beff/aula build
           pnpm --filter aula-cli-src build
