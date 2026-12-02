@@ -2,7 +2,6 @@
 // narration of a script, around one model call that each narrator passes in.
 
 export * from "./align.ts";
-export * from "./cues.ts";
 export * from "./narrator.ts";
 export * from "./phonemize.ts";
 export * from "./script.ts";
