@@ -463,16 +463,16 @@ function pieceCentres(rateFunc?: m.RateFunc): number[][] {
   }
   return out;
 }
-/** The first centre is at `xs`, the second 2 to the right of it, on y = 0. */
-function expectFirst(got: number[][], xs: number[]): void {
-  expect(got).toHaveLength(xs.length);
+/** The frames where the first centre is not at `xs`, or the second is not 2 to the right
+ * of it, on y = 0 (5 decimals). */
+function offFrames(got: number[][], xs: number[]): string[] {
+  const off = got.length === xs.length ? [] : [`${String(got.length)} frames, not ${String(xs.length)}`];
   got.forEach(([x1 = NaN, y1 = NaN, x2 = NaN, y2 = NaN], i) => {
     const x = xs[i] ?? NaN;
-    expect(x1).toBeCloseTo(x, 4);
-    expect(x2).toBeCloseTo(x + 2, 4);
-    expect(y1).toBeCloseTo(0, 9);
-    expect(y2).toBeCloseTo(0, 9);
+    const far = [x1 - x, y1, x2 - x - 2, y2].some((d) => !(Math.abs(d) < 1e-5));
+    if (far) off.push(`frame ${String(i)}: [${String(x1)}, ${String(y1)}], [${String(x2)}, ${String(y2)}]`);
   });
+  return off;
 }
 
 test("FadeTransformPieces follows its rate function, as Manim CE 0.22.1 does (#430)", () => {
@@ -483,19 +483,23 @@ test("FadeTransformPieces follows its rate function, as Manim CE 0.22.1 does (#4
   // by hand. The cases `fadePieces` and `fadePiecesSquared` of the Manim parity test
   // check them against Manim.
   // The default rate, `smooth`: 3 * smooth((k + 1) / 15), then 3 * smooth(0.5).
-  expectFirst(
-    pieceCentres(),
-    [
-      0.01904, 0.05544, 0.12386, 0.24845, 0.46272, 0.79742, 1.24893, 1.75107, 2.20258, 2.53728, 2.75155, 2.87614,
-      2.94456, 2.98096, 3, 1.5,
-    ],
-  );
+  expect(
+    offFrames(
+      pieceCentres(),
+      [
+        0.01904, 0.05544, 0.12386, 0.24845, 0.46272, 0.79742, 1.24893, 1.75107, 2.20258, 2.53728, 2.75155, 2.87614,
+        2.94456, 2.98096, 3, 1.5,
+      ],
+    ),
+  ).toEqual([]);
   // `t => t * t`: 3 * ((k + 1) / 15) ** 2, then x = 0.75 at progress 0.5 (not 0.21031).
-  expectFirst(
-    pieceCentres((t) => t * t),
-    [
-      0.01333, 0.05333, 0.12, 0.21333, 0.33333, 0.48, 0.65333, 0.85333, 1.08, 1.33333, 1.61333, 1.92, 2.25333, 2.61333,
-      3, 0.75,
-    ],
-  );
+  expect(
+    offFrames(
+      pieceCentres((t) => t * t),
+      [
+        0.01333, 0.05333, 0.12, 0.21333, 0.33333, 0.48, 0.65333, 0.85333, 1.08, 1.33333, 1.61333, 1.92, 2.25333,
+        2.61333, 3, 0.75,
+      ],
+    ),
+  ).toEqual([]);
 });
