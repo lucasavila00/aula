@@ -3,21 +3,14 @@
 // the error message of a failed call. The engine must be loaded first (`loadEngine()`).
 import { tts } from "@beff/aula/run";
 
-import type { Kind } from "./format.ts";
-
 /** A loaded model. */
 export type Model = ReturnType<typeof tts.TtsModel.load>;
 
-/** The options of one call, with plain arrays; each one has a default (`call`). */
+/** The options of one call, with plain arrays; each one has a default (`options`). */
 export interface Call {
-  stress?: readonly number[] | undefined;
   voice?: number | undefined;
   speed?: number | undefined;
-  pitchShift?: number | undefined;
-  pitchRange?: number | undefined;
-  seed?: number | undefined;
   durations?: readonly number[] | undefined;
-  noise?: Float32Array | undefined;
 }
 
 /** A model from its weight file. */
@@ -25,17 +18,12 @@ export function load(weights: Uint8Array): Model {
   return tts.TtsModel.load(weights);
 }
 
-/** The options of the component for `c`: the default voice, speed 1, pitch shift 0, pitch range 1, seed 0. */
+/** The options of the component for `c`: the default voice, speed 1. */
 export function options(c: Call = {}): Parameters<Model["speak"]>[1] {
   return {
-    ...(c.stress === undefined ? {} : { stress: Uint8Array.from(c.stress) }),
     ...(c.voice === undefined ? {} : { voice: c.voice }),
     speed: c.speed ?? 1,
-    pitchShift: c.pitchShift ?? 0,
-    pitchRange: c.pitchRange ?? 1,
-    seed: c.seed ?? 0,
     ...(c.durations === undefined ? {} : { durations: Uint32Array.from(c.durations) }),
-    ...(c.noise === undefined ? {} : { noise: c.noise }),
   };
 }
 
@@ -43,13 +31,7 @@ export function options(c: Call = {}): Parameters<Model["speak"]>[1] {
  * Any change of an output byte changes them. If a change of the engine is meant to change the
  * output, check it against ONNX Runtime first (scripts/compare.ts), then write the new hashes here.
  * crates/aula-tts has the same hashes (its native build gives the same bytes). */
-export const GOLDEN: Readonly<Record<Kind, { durations: string; audio: string }>> = {
-  "tiny-voca": {
-    durations: "d48f88fde4d1b683144c84006a932c3ef82498c198168e3aa9d47d5fa98d1125",
-    audio: "c13ca5ba1017cd7f12fc2c4730a7bb38cad88443d401a342bf1ff0346c6abd81",
-  },
-  student: {
-    durations: "36adfec4f5d3dc52f8356928c2d2aa60d5043f79a92c86199853dfd0ba8684ed",
-    audio: "c75813e325606cad69e2fefebe4f8e37d72e0a4a53e971213b71c23f53fd89d7",
-  },
+export const GOLDEN: Readonly<{ durations: string; audio: string }> = {
+  durations: "36adfec4f5d3dc52f8356928c2d2aa60d5043f79a92c86199853dfd0ba8684ed",
+  audio: "c75813e325606cad69e2fefebe4f8e37d72e0a4a53e971213b71c23f53fd89d7",
 };

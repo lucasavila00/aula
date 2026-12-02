@@ -1,8 +1,7 @@
 // Shared parts of the narrator engine tests: random weight files, seeded random numbers,
 // and byte comparisons of float32 arrays.
 import { createHash } from "node:crypto";
-import { tensorNames, type Kind } from "./format.ts";
-import { cosf, sinf } from "./musl.ts";
+import { tensorNames } from "./format.ts";
 
 /** A seeded generator of floats in [-0.5, 0.5) (a linear congruential generator). */
 function random(seed: number): () => number {
@@ -17,11 +16,10 @@ export function integers(seed: number): (n: number) => number {
 }
 
 /** The shape of a tensor of a weight file, from its name (as in engine.test.ts). */
-function shapeOf(name: string, kind: Kind, vocab: number, voices = 2): number[] {
+function shapeOf(name: string, vocab: number, voices = 2): number[] {
   const C = 192;
   const rules: [RegExp, number[]][] = [
     [/^model\.tokens\.weight$/, [vocab, C]],
-    [/^model\.stress\.weight$/, [3, C]],
     [/voices\.weight$/, [voices, C]],
     [/qkv\.weight$/, [C, 3 * C]],
     [/qkv\.bias$/, [3 * C]],
@@ -41,21 +39,13 @@ function shapeOf(name: string, kind: Kind, vocab: number, voices = 2): number[] 
     [/duration\.conv1\.weight$/, [3, C, 128]],
     [/duration\.conv2\.weight$/, [3, 128, 128]],
     [/duration\.(conv\d|norm\d)\.(bias|weight)$/, [128]],
-    [/duration\.out\.weight$/, [128, kind === "tiny-voca" ? 2 : 1]],
-    [/duration\.out\.bias$/, [kind === "tiny-voca" ? 2 : 1]],
+    [/duration\.out\.weight$/, [128, 1]],
+    [/duration\.out\.bias$/, [1]],
     [/frame_position\.weight$/, [3, C]],
     [/prosody_head\.weight$/, [C, 3]],
     [/prosody_head\.bias$/, [3]],
     [/prosody_projection\.weight$/, [3, C]],
-    [/harmonic\.weight$/, [C, 98]],
-    [/harmonic\.bias$/, [98]],
-    [/vocoder\.noise\.weight$/, [C, 36]],
-    [/vocoder\.noise\.bias$/, [36]],
     [/_tokens$/, [vocab]],
-    [/^vocoder\.harmonic\.cepstrum/, [96, 257]],
-    [/^vocoder\.noise\.cepstrum/, [32, 129]],
-    [/^vocoder\.harmonic\.frame/, [257, 512]],
-    [/^vocoder\.noise\.frame/, [129, 256]],
     [/./, [C]],
   ];
   if (name === "model.head.embed.weight") return [7, C + 3, 256];
@@ -76,44 +66,18 @@ export interface WeightOptions {
   durationBias?: number;
 }
 
-/**
- * tiny-voca's DFT tables from a formula in float32 (the model's own tables come from its graph).
- * Cepstrum tables [taps, bins]: cos and -sin of the angle of tap position n and bin k (the harmonic
- * filter's last 16 taps are at the end of the frame). Frame tables [bins, size]: the same of bin k
- * and sample n, times the Hann window.
- */
-function dftTable(name: string, [rows, cols]: number[]): Float32Array {
-  const size = name.includes("harmonic") ? 512 : 256;
-  const step = Math.fround((2 * Math.PI) / size);
-  const angle = (n: number, k: number) => Math.fround(((n * k) % size) * step);
-  const wave = (a: number) => Math.fround(name.endsWith("_real") ? cosf(a) : -sinf(a));
-  const out = new Float32Array(rows * cols);
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      if (name.includes("cepstrum")) {
-        const n = r < 80 || size === 256 ? r : size - 1 - (r - 80);
-        out[r * cols + c] = wave(angle(n, c));
-      } else {
-        const hann = Math.fround(0.5 - Math.fround(0.5 * Math.fround(cosf(Math.fround(c * step)))));
-        out[r * cols + c] = Math.fround(wave(angle(c, r)) * hann);
-      }
-    }
-  }
-  return out;
-}
-
 /** A weight file with random weights (fp32), in the format of aula_voice.engine_weights. */
-export function randomWeights(kind: Kind, options: WeightOptions = {}): ArrayBuffer {
-  const vocab = options.vocab ?? (kind === "tiny-voca" ? 76 : 178);
+export function randomWeights(options: WeightOptions = {}): ArrayBuffer {
+  const vocab = options.vocab ?? 178;
   const voices = options.voices ?? 2;
-  const next = random(options.seed ?? (kind === "tiny-voca" ? 1 : 2));
-  const tensors = tensorNames(kind).map((name) => [name, shapeOf(name, kind, vocab, voices)] as [string, number[]]);
-  const config = options.config ?? { vocab, voices, channels: 192, ...(kind === "student" ? { head_blocks: 8 } : {}) };
+  const next = random(options.seed ?? 2);
+  const tensors = tensorNames().map((name) => [name, shapeOf(name, vocab, voices)] as [string, number[]]);
+  const config = options.config ?? { vocab, voices, channels: 192, head_blocks: 8 };
   const declared = tensors.map(([name, shape]): [string, number[]] => [
     name,
     options.shapes ? options.shapes(name, shape) : shape,
   ]);
-  const header = new TextEncoder().encode(JSON.stringify({ kind, dtype: "f32", config, tensors: declared }));
+  const header = new TextEncoder().encode(JSON.stringify({ kind: "student", dtype: "f32", config, tensors: declared }));
   const start = Math.ceil((8 + header.length) / 16) * 16;
   const sizes = declared.map(([, s]) => s.reduce((a, b) => a * b, 1));
   const total = start + sizes.reduce((a, n) => a + Math.ceil(n / 4) * 16, 0);
@@ -124,11 +88,6 @@ export function randomWeights(kind: Kind, options: WeightOptions = {}): ArrayBuf
   let at = start;
   tensors.forEach(([name], i) => {
     const data = new Float32Array(file, at, sizes[i]);
-    if (name.startsWith("vocoder.")) {
-      data.set(dftTable(name, tensors[i][1]).subarray(0, sizes[i]));
-      at += Math.ceil(sizes[i] / 4) * 16;
-      return;
-    }
     const isNorm = /norm[12]?\.weight$|norm(_in|_out)\.weight$/.test(name);
     for (let j = 0; j < sizes[i]; j++) data[j] = name.endsWith("_tokens") ? j % 2 : isNorm ? 1 : 0.2 * next();
     if (name === "model.duration.out.bias" && options.durationBias !== undefined) data.fill(options.durationBias);
