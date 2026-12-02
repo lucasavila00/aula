@@ -71,6 +71,13 @@ export function paragraphAt(text: ChapterText, line: number): number | undefined
   return engine.paragraphAt(text, line);
 }
 
+/** The phonemes of English text as Kokoro's British voices read it: misaki 0.9.4's British G2P
+ * (crates/aula-g2p), with eSpeak NG for the words that its dictionaries do not have. The same
+ * on every run, in Node and in the browser. Throws where misaki raises an error. */
+export function phonemize(text: string): string {
+  return engine.phonemize(text);
+}
+
 /** The one plain-text form of a diagnostic. */
 export function renderDiagnostic(d: Diagnostic): string {
   return engine.renderDiagnostic(d);

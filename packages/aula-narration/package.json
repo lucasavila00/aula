@@ -14,7 +14,6 @@
   "dependencies": {
     "@beff/aula": "workspace:*",
     "@beff/diy": "^0.0.36",
-    "dizione": "workspace:*",
-    "phonemizer": "^1.2.1"
+    "dizione": "workspace:*"
   }
 }

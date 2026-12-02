@@ -8,8 +8,8 @@
 // - tiny-voca on aula's engine, aula-tts (`tiny-voca-tts.ts`, the model of the browser too), with
 //   dizione: its own `time` and `speak`. It runs on every machine.
 // - The answers of the narration API of `aula web` (`POST /speak`, `POST /time`).
-// The model loads on the first text; its imports (the eSpeak NG phonemizer, dizione) load only
-// then. The caller passes in the files, the download and the MLX runner.
+// The model loads on the first text; its import (dizione) loads only then. The caller passes in
+// the files, the download and the MLX runner.
 
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
@@ -74,10 +74,9 @@ async function download(
   return bytes;
 }
 
-/** The British phonemizer (eSpeak NG) of the vocabulary `vocab`. */
+/** The British phonemizer (misaki, in the engine) of the vocabulary `vocab`. */
 async function phonemizer(vocab: ReadonlyMap<string, number>): Promise<Phonemize> {
-  const { phonemize: espeak } = await import("phonemizer");
-  return britishPhonemizer(espeak, new Set(vocab.keys()));
+  return britishPhonemizer(new Set(vocab.keys()));
 }
 
 /** One answer of the MLX runner (narration/kokoro_mlx.py): the speech (the audio as base64 of
@@ -184,7 +183,7 @@ function kokoroFiles(
 
 /** Kokoro's text path with no model (`tokenBatches`): the token ids of each model run of a
  * text, as `speak` and `time` make them. It reads only `tokenizer.json` of the pinned model (a
- * download on first use) and the eSpeak NG phonemizer. */
+ * download on first use) and the phonemizer (misaki, in the engine). */
 export async function kokoroTokens(
   capabilities: Capabilities<FsCapability>,
   options: Pick<KokoroOptions, "fetch" | "models" | "tokenizer" | "downloading">,

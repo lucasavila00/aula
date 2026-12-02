@@ -20,6 +20,7 @@ license = "MIT"
 aula-core = { path = "crates/aula-core" }
 aula-diagnostic = { path = "crates/aula-diagnostic" }
 aula-engine = { path = "crates/aula-engine" }
+aula-g2p = { path = "crates/aula-g2p" }
 aula-highlight = { path = "crates/aula-highlight" }
 aula-project = { path = "crates/aula-project" }
 aula-lottie = { path = "crates/aula-lottie" }
@@ -54,6 +55,9 @@ lto = "thin"
 opt-level = 3
 # The narrator's engine runs whole utterances in its tests: optimize it too.
 [profile.dev.package.aula-tts]
+opt-level = 3
+# The G2P parity tests tag and read about 500 texts.
+[profile.dev.package.aula-g2p]
 opt-level = 3
 
 # The highlighter of m.Code runs on a few lines of code: build it for size, not speed.

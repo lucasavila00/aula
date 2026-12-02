@@ -25,7 +25,11 @@ use aula_core::{Anim, Color, Mob, P};
 /// The bindings that wit-bindgen generates from `wit/engine.wit`.
 #[allow(unsafe_code, missing_docs, clippy::all)]
 mod bindings {
-    wit_bindgen::generate!({ world: "aula", path: "wit" });
+    wit_bindgen::generate!({
+        world: "aula:engine/aula",
+        path: ["../aula-g2p/espeak/wit", "wit"],
+        with: { "aula:espeak/espeak": generate },
+    });
     use super::Component;
     export!(Component with_types_in self);
 }
@@ -920,6 +924,9 @@ impl Guest for Component {
     }
     fn fps() -> f64 {
         aula_engine::chapter::FPS
+    }
+    fn phonemize(text: String) -> Result<String, Diagnostic> {
+        text::phonemize(&text)
     }
 }
 
