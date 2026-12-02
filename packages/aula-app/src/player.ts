@@ -326,7 +326,6 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
         changed: (state) => {
           if (current === video) update(current, state);
         },
-        position,
       });
     },
     toggle: () => {
