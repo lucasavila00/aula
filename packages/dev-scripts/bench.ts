@@ -7,8 +7,8 @@
 //   outside the timing;
 // - `aula preview` of one chapter and of one line (`<chapter>:<line>`): the steps of the command
 //   and a CPU profile of the CLI (the Lottie build) and of each render child (the PNG files);
-// - the narration of one chapter on the CPU, and with MLX on Apple Silicon, under the host's
-//   heavy lock.
+// - the narration of one chapter with tiny-voca on WebAssembly, and with Kokoro on MLX on Apple
+//   Silicon, under the host's heavy lock.
 // It writes a Markdown table to $GITHUB_STEP_SUMMARY (stdout when it is not set), the numbers to
 // `.cache/bench/bench.json` and the profiles to `.cache/bench/profiles/`. The workflow
 // `.github/workflows/bench.yml` runs it by hand. The aula commands take the heavy lock
@@ -28,7 +28,14 @@ import { frames as bundleFrames } from "../aula-app/src/build/frames.ts";
 import { loadProjects, workspaceHost } from "../aula-project/src/workspace.ts";
 import { createKokoro } from "../aula-cli-src/src/kokoro.ts";
 import { createLocks } from "../aula-cli-src/src/locks.ts";
-import { joinChapter, narrateCue, type ScriptCue, type SpeechStore } from "../aula-narration/src/index.ts";
+import { createTinyVoca } from "../aula-cli-src/src/tiny-voca.ts";
+import {
+  joinChapter,
+  narrateCue,
+  type Narrator,
+  type ScriptCue,
+  type SpeechStore,
+} from "../aula-narration/src/index.ts";
 
 /** The error of diagnostics of the project's code: their text. */
 const failure = (diagnostics: readonly Diagnostic[]): Error =>
@@ -48,6 +55,11 @@ const effects = {
   spawn,
 };
 const locks = createLocks(effects, path.join(os.homedir(), ".cache/aula/heavy.lock"));
+/** The narrators of the CLI on this machine, by name: the CLI's default first. */
+const narrators: Record<string, () => Narrator> = {
+  ...(appleSilicon ? { "Kokoro, MLX": () => createKokoro(effects, fetch, models) } : {}),
+  "tiny-voca, WebAssembly": () => createTinyVoca(effects, fetch, models),
+};
 
 /** Runs `f` holding the host's heavy lock. */
 async function heavy<T>(f: () => Promise<T>): Promise<T> {
@@ -205,7 +217,8 @@ async function lottieBuild(
   if (script._tag === "Left") throw failure(script.left);
   const read = since(start);
   log.out("\n== Narration of every chapter, as the app narrates it (not timed)");
-  const kokoro = createKokoro(effects, fetch, models, appleSilicon ? "mlx" : "cpu");
+  const narrator = Object.values(narrators)[0]?.();
+  if (narrator === undefined) throw new Error("no narrator");
   // Each cue is narrated once: the store keeps nothing.
   const store: SpeechStore = { get: async () => null, put: async () => undefined };
   const metas: Narration[] = [];
@@ -213,7 +226,7 @@ async function lottieBuild(
     for (let index = 0; index < project.chapters; index++) {
       const cues = script.right.script[index] ?? [];
       const speeches = [];
-      for (const cue of cues) speeches.push(await narrateCue(kokoro, store, cue));
+      for (const cue of cues) speeches.push(await narrateCue(narrator, store, cue));
       metas.push(joinChapter(cues, speeches).narration);
     }
   });
@@ -253,16 +266,19 @@ function firstChapter(script: readonly ScriptCue[][]): { name: string; line: num
   return { name: `01-${slugOf(chapter[0]?.text ?? "")}`, line: Number(place.split(":").at(-1)), cues: chapter };
 }
 
-/** Narrates `cues` on the CPU, or with MLX, holding the heavy lock: the seconds of the narration
+/** Narrates `cues` with the narrator `name`, holding the heavy lock: the seconds of the narration
  * and of its audio. The model loads first, outside the timing. */
-async function narrate(cues: ScriptCue[], mlx: boolean): Promise<{ seconds: number; audioSeconds: number }> {
-  const kokoro = createKokoro(effects, fetch, models, mlx ? "mlx" : "cpu");
-  log.out(`\n== Narration of "${cues[0]?.text ?? ""}" (${mlx ? "MLX" : "CPU"})`);
+async function narrate(
+  cues: ScriptCue[],
+  name: string,
+  narrator: Narrator,
+): Promise<{ seconds: number; audioSeconds: number }> {
+  log.out(`\n== Narration of "${cues[0]?.text ?? ""}" (${name})`);
   return heavy(async () => {
-    await kokoro.speak("Warm up.", 1);
+    await narrator.speak("Warm up.", 1);
     const start = performance.now();
     const speeches = [];
-    for (const cue of cues) speeches.push(await kokoro.speak(cue.text, cue.speed));
+    for (const cue of cues) speeches.push(await narrator.speak(cue.text, cue.speed));
     const narrated = joinChapter(cues, speeches);
     return { seconds: since(start), audioSeconds: narrated.samples.length / narrated.narration.sampleRate };
   });
@@ -289,10 +305,8 @@ for (const [what, target] of [
     cpu: await rolesOf(folder, run.pid),
   });
 }
-const narrations: Record<string, { seconds: number; audioSeconds: number }> = {
-  cpu: await narrate(chapter.cues, false),
-};
-if (appleSilicon) narrations["mlx"] = await narrate(chapter.cues, true);
+const narrations: Record<string, { seconds: number; audioSeconds: number }> = {};
+for (const [name, make] of Object.entries(narrators)) narrations[name] = await narrate(chapter.cues, name, make());
 
 const numbers = {
   project,
@@ -325,8 +339,8 @@ const rows: [string, string][] = [
       cpuText(cpu),
     ]),
   ]),
-  ...Object.entries(narrations).map(([backend, n]): [string, string] => [
-    `Narration of ${chapter.name}, ${backend.toUpperCase()} (${s(n.audioSeconds)} of audio)`,
+  ...Object.entries(narrations).map(([name, n]): [string, string] => [
+    `Narration of ${chapter.name}, ${name} (${s(n.audioSeconds)} of audio)`,
     s(n.seconds),
   ]),
 ];

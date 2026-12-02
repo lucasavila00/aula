@@ -1,49 +1,46 @@
-// Kokoro on the CPU (not MLX) is reproducible on one machine: one sentence, narrated
-// two times by two fresh Kokoro sessions, gives the same samples and the same word times.
-// Outside CI it skips when the Kokoro model files are missing; in CI they download on first
-// use, and the workflow caches them. It runs Kokoro: `pnpm test` runs it alone, under the
-// heavy lock.
+// tiny-voca on WebAssembly (the CLI's narrator where MLX is not available) is reproducible: one
+// sentence, narrated two times by two fresh narrators, gives the same length and the same word
+// times. The model makes its own noise signal, so the samples differ a little.
+// Outside CI it skips when the tiny-voca model files are missing; in CI they download on first
+// use, and the workflow caches them. It runs the model: `pnpm test` runs it with the narration
+// tests, under the heavy lock.
 
-import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { FILES, REVISION } from "@beff/aula-narration";
+import { TINY_VOCA_FILES, TINY_VOCA_REVISION } from "@beff/aula-narration";
 import { expect, test } from "vitest";
 
-import type { FsCapability, LogCapability, SpawnCapability } from "./capabilities.ts";
-import { createKokoro } from "./kokoro.ts";
+import type { FsCapability, LogCapability } from "./capabilities.ts";
+import { createTinyVoca } from "./tiny-voca.ts";
 
 const MODELS = path.join(os.homedir(), ".cache/aula/models");
 const SENTENCE = "A bank lends the deposits of savers to borrowers, plus interest.";
 
-const capabilities = Capabilities.create<FsCapability | LogCapability | SpawnCapability>({
+const capabilities = Capabilities.create<FsCapability | LogCapability>({
   fs: { ...fs, existsSync },
-  spawn,
   log: { out: () => undefined, write: () => undefined, err: () => undefined },
 });
 
-const present = Object.values(FILES).map((file) =>
-  existsSync(path.join(MODELS, "kokoro-v1.0-timestamped", REVISION, file)),
-);
+const present = existsSync(path.join(MODELS, "tiny-voca", TINY_VOCA_REVISION, TINY_VOCA_FILES.model.path));
 
-test.skipIf(!present.every(Boolean) && process.env["CI"] === undefined)(
-  "CPU narration is deterministic",
+test.skipIf(!present && process.env["CI"] === undefined)(
+  "tiny-voca gives the same word times on each run",
   { timeout: 600_000 },
   async () => {
-    const first = await createKokoro(capabilities, fetch, MODELS, "cpu").speak(SENTENCE, 1);
-    const second = await createKokoro(capabilities, fetch, MODELS, "cpu").speak(SENTENCE, 1);
-    // The times depend on the machine; the words and the equality do not.
+    const first = await createTinyVoca(capabilities, fetch, MODELS).speak(SENTENCE, 1);
+    const second = await createTinyVoca(capabilities, fetch, MODELS).speak(SENTENCE, 1);
+    // The times depend on the model; the words and the equality do not.
     expect({
       words: first.words.map((w) => `${w.text}@${String(w.char)}`),
-      sameSamples: Buffer.from(second.samples.buffer).equals(Buffer.from(first.samples.buffer)),
+      sameLength: second.samples.length === first.samples.length,
       sameWordTimes: JSON.stringify(second.words) === JSON.stringify(first.words),
     }).toMatchInlineSnapshot(`
       {
-        "sameSamples": true,
+        "sameLength": true,
         "sameWordTimes": true,
         "words": [
           "A@0",

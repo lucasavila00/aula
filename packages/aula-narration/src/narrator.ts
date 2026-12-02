@@ -5,9 +5,9 @@
 // A narrator is a model and a voice. A backend is how that narrator runs, and each environment
 // picks one. Only the backend's model call changes: the phonemizer, the batching, the pauses and
 // the word times are this package's, so every backend of one narrator gives the same word times.
-// - Kokoro v1.0 (`bf_emma`): ONNX Runtime on the CPU, MLX, WebGPU, and the narration API of
-//   `aula web`. Its `time` is the duration predictor.
-// - tiny-voca (M2): ONNX Runtime on the CPU in the CLI, WebAssembly in the browser. Its
+// - Kokoro v1.0 (`bf_emma`): MLX (in the CLI, on Apple Silicon), WebGPU, and the narration API of
+//   `aula web`. Its `time` is the duration predictor (MLX in the CLI).
+// - tiny-voca (M2): ONNX Runtime Web on WebAssembly, in the CLI and in the browser. Its
 //   `time` is `speak` without the samples.
 
 import type { WordTime } from "./align.ts";
@@ -42,6 +42,10 @@ export interface Narrator {
 /** The id of Kokoro v1.0 (the pinned revision, the voice) on `backend`. */
 export const kokoroId = (backend: string): string => `${MODEL}@${REVISION}/${VOICE}/${backend}`;
 
+/** The id of the narrator of the `aula web` server, as the page sees it: the CLI's narrator of
+ * that computer (Kokoro on MLX on Apple Silicon, else tiny-voca). */
+export const SERVER_NARRATOR_ID = "aula-web/server";
+
 /** What the shared Kokoro pipeline needs from a backend: the voice, the model call and the
  * phonemizer. */
 export interface KokoroParts {
@@ -58,7 +62,7 @@ export interface PredictorParts {
 }
 
 /** `load` on its first call, one time; a failed load is tried again on the next call. */
-function once<T>(load: () => Promise<T>): () => Promise<T> {
+export function once<T>(load: () => Promise<T>): () => Promise<T> {
   let loading: Promise<T> | null = null;
   return async () => {
     if (loading) return loading;

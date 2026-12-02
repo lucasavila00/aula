@@ -10,7 +10,8 @@ permissions:
   contents: read
 
 # Two jobs in parallel: the checks and unit tests, and the web player in Chromium. Both set up the
-# checkout with .github/actions/setup. Narration runs on the CPU here.
+# checkout with .github/actions/setup. The narrator here is tiny-voca on WebAssembly (the CLI's
+# narrator where MLX is not available). Kokoro runs on MLX only, on Apple Silicon, so not here.
 jobs:
   checks:
     runs-on: ubuntu-24.04
@@ -26,17 +27,8 @@ jobs:
           enable-cache: true
           prune-cache: false
           cache-dependency-glob: packages/aula-cli-src/narration/uv.lock
-      # Narration downloads Kokoro v1.0 on first use, into the models folder of aula's user cache.
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/aula/models/kokoro-v1.0-timestamped
-          key: kokoro-v1.0-timestamped-dd4401a9add81ac692d20e240d22ec9dda82cc29
-      # The clock of Kokoro in check, preview and timeline: its duration predictor, by its SHA-256.
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/aula/models/kokoro-v1.0-durations
-          key: kokoro-v1.0-durations-3433a1bb34e3f2b075030195a8f2ddd836fe1ab248f71138d8b8d0142597f89f
-      # tiny-voca, by its pinned revision: the test of the same word times on each backend.
+      # Narration downloads tiny-voca on first use, into the models folder of aula's user cache:
+      # the narration tests, and the narration from the install below. By its pinned revision.
       - uses: actions/cache@v4
         with:
           path: ~/.cache/aula/models/tiny-voca
@@ -84,19 +76,14 @@ jobs:
           echo "$HOME/.cache/ffmpeg" >> "$GITHUB_PATH"
           "$HOME/.cache/ffmpeg/ffmpeg" -hide_banner -version | head -1
           "$HOME/.cache/ffmpeg/ffprobe" -hide_banner -version | head -1
-      # cargo test, Vitest, then the narration's reproducibility test: the command agents run.
+      # cargo test, Vitest, then the narration tests (tiny-voca): the command agents run.
       - run: pnpm test
       # Every chapter of every project and example runs, with every check and no frames.
       - run: for folder in projects/*/ examples/*/; do [ ! -f "$folder/index.ts" ] || pnpm aula check "$folder"; done
       # The three npm packages, and the CLI from its tarball in an empty folder: an example with
-      # its kit runs `aula check` there, without the workspace.
-      # On Linux x86-64, the install script of onnxruntime-node downloads its CUDA and TensorRT
-      # providers (a 245 MB package) from NuGet. aula runs ONNX Runtime only on the CPU provider, so the
-      # install skips that download: the step does not depend on NuGet. The workspace install
-      # (--ignore-scripts) also has no CUDA provider.
+      # its kit runs `aula check` there, without the workspace, and `aula timeline`, which times
+      # it with the bundled narrator (tiny-voca on ONNX Runtime Web).
       - name: Pack the npm packages and check an example from the install
-        env:
-          ONNXRUNTIME_NODE_INSTALL: skip
         run: |
           pnpm --filter @beff/aula build
           pnpm --filter aula-cli-src build
@@ -118,6 +105,7 @@ jobs:
           (cd example-kit && npm pkg delete dependencies)
           npm install "$RUNNER_TEMP/aula.tgz" "$RUNNER_TEMP/aula-cli.tgz" "$RUNNER_TEMP/aula-method.tgz" ./example-kit
           npx aula check first-video
+          npx aula timeline first-video
 
   # The web player in Chromium, against the Node server: one build of an example.
   web:
@@ -125,15 +113,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      # The Node server narrates with Kokoro v1.0, and times the cues with its duration predictor.
+      # The Node server narrates and times the cues with tiny-voca on WebAssembly.
       - uses: actions/cache@v4
         with:
-          path: ~/.cache/aula/models/kokoro-v1.0-timestamped
-          key: kokoro-v1.0-timestamped-dd4401a9add81ac692d20e240d22ec9dda82cc29
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/aula/models/kokoro-v1.0-durations
-          key: kokoro-v1.0-durations-3433a1bb34e3f2b075030195a8f2ddd836fe1ab248f71138d8b8d0142597f89f
+          path: ~/.cache/aula/models/tiny-voca
+          key: tiny-voca-5fe06641d0afecb3c04bc9faca2cf64d9b2b1600
       - name: Read the Playwright version
         id: playwright
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"

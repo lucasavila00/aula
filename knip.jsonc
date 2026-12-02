@@ -33,7 +33,7 @@
     },
     "packages/aula-cli": {
       // The published @beff/aula-cli: the bundle in dist/ (built, ignored by Git) imports them.
-      "ignoreDependencies": ["@beff/aula", "esbuild-wasm", "onnxruntime-node"]
+      "ignoreDependencies": ["@beff/aula", "esbuild-wasm"]
     },
     "packages/dizione": {
       // The JavaScript of src/ is tiny-voca's, copied as it is (NOTICE): its own exports stay.
@@ -42,8 +42,9 @@
     "packages/aula-cli-src": {
       // The renderer's child process: render.ts starts it by its path.
       "entry": ["src/render-child.ts"],
-      // The generated Beff validators (generated/, ignored by Git) import it.
-      "ignoreDependencies": ["@beff/client"]
+      // @beff/client: the generated Beff validators (generated/, ignored by Git) import it.
+      // onnxruntime-web: scripts/bundle.ts copies its WebAssembly file by its path.
+      "ignoreDependencies": ["@beff/client", "onnxruntime-web"]
     },
     "packages/web-tests": {
       // The generated Beff validators (generated/, ignored by Git) import it.
