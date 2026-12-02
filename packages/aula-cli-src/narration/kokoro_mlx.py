@@ -1,11 +1,16 @@
 """Kokoro v1.0 on the Apple GPU with MLX: the model call of aula's narration on Apple Silicon.
 
 The Node CLI (src/kokoro.ts) runs this script with ``uv run`` and does all the rest of the
-narration. It writes one JSON request per line on stdin: ``{"phonemes", "style", "speed"}``
-(one batch of phonemes, the voice's 256 style floats). For each one this script prints one JSON
-line: ``{"audio": <base64 of 32-bit little-endian floats>, "durations": [<frames per token,
-the two pad tokens included>]}``, or ``{"error": <message>}``. It prints ``ready`` once the
-model is loaded.
+narration. It writes one JSON request per line on stdin: ``{"phonemes", "style", "speed",
+"time"}`` (one batch of phonemes, the voice's 256 style floats). For each one this script prints
+one JSON line, or ``{"error": <message>}``:
+
+- ``time`` false (the speech): ``{"audio": <base64 of 32-bit little-endian floats>,
+  "durations": [<whole frames per token, the two pad tokens included>]}``.
+- ``time`` true (the clock): ``{"durations": [<frames per token, the two pad tokens included,
+  before the rounding>]}``. The model stops after its duration predictor, with no decoder.
+
+It prints ``ready`` once the model is loaded.
 """
 
 import base64
@@ -34,6 +39,27 @@ def download(url, destination):
     temporary.replace(destination)
 
 
+def predicted(model, phonemes, style, speed):
+    """The duration predictor of ``model``: mlx-audio's ``KokoroModel.__call__`` up to its
+    durations, without the rounding and without the decoder. Each token's frames as floats, the
+    two pad tokens included."""
+    import mlx.core as mx
+    import numpy as np
+
+    ids = [i for i in (model.vocab.get(p) for p in phonemes) if i is not None]
+    if len(ids) + 2 > model.context_length:
+        raise ValueError(f"{len(ids) + 2} tokens; the most is {model.context_length}")
+    input_ids = mx.array([[0, *ids, 0]])
+    lengths = mx.array([input_ids.shape[-1]])
+    text_mask = mx.arange(input_ids.shape[-1])[None, ...] + 1 > lengths[:, None]
+    bert, _ = model.bert(input_ids, attention_mask=(~text_mask).astype(mx.int32))
+    encoded = model.bert_encoder(bert).transpose(0, 2, 1)
+    hidden = model.predictor.text_encoder(encoded, style[:, 128:], lengths, text_mask)
+    x, _ = model.predictor.lstm(hidden)
+    duration = mx.sigmoid(model.predictor.duration_proj(x)).sum(axis=-1) / speed
+    return np.array(duration, dtype=np.float32)[0].astype(float).tolist()
+
+
 def main(folder):
     import mlx.core as mx
     import numpy as np
@@ -52,11 +78,18 @@ def main(folder):
         try:
             request = json.loads(line)
             style = mx.array(np.asarray(request["style"], dtype=np.float32).reshape(1, -1))
-            output = model(request["phonemes"], style, request["speed"], return_output=True)
-            audio = np.array(output.audio, dtype="<f4").ravel()
-            durations = np.array(output.pred_dur).astype(np.int64).ravel().tolist()
+            phonemes, speed = request["phonemes"], request["speed"]
+            if request["time"]:
+                answer = {"durations": predicted(model, phonemes, style, speed)}
+            else:
+                output = model(phonemes, style, speed, return_output=True)
+                audio = np.array(output.audio, dtype="<f4").ravel()
+                durations = np.array(output.pred_dur).astype(np.int64).ravel().tolist()
+                answer = {
+                    "audio": base64.b64encode(audio.tobytes()).decode(),
+                    "durations": durations,
+                }
             mx.clear_cache()
-            answer = {"audio": base64.b64encode(audio.tobytes()).decode(), "durations": durations}
         except Exception as error:  # noqa: BLE001 - reported to the caller, which goes on
             answer = {"error": str(error)}
         print(json.dumps(answer), flush=True)

@@ -50,16 +50,16 @@ When you save a file, the page builds the projects again, without a reload, and 
 
 ## The narrator
 
-The **Narrator** part of the sidebar lists the narrators that this browser and this build can run. Today they are three: Kokoro v1.0 with the British voice `bf_emma` in two places, and [tiny-voca](https://huggingface.co/n4ze3m/tiny-voca) with its American English male voice `M2`:
+The **Narrator** part of the sidebar lists the narrators that this browser and this build can run. Today they are three: the narrator of the `aula web` server, Kokoro v1.0 with the British voice `bf_emma` in the browser, and [tiny-voca](https://huggingface.co/n4ze3m/tiny-voca) with its American English male voice `M2` in the browser:
 
 | Narrator | Where it runs | Available |
 | --- | --- | --- |
-| **Kokoro on this computer** | The [narration API](#the-narration-api) of `aula web`: MLX on Apple Silicon, else the CPU. | Only in `aula web`. |
+| **The narrator of this computer** | The [narration API](#the-narration-api) of `aula web`: the CLI's narrator, Kokoro on MLX on Apple Silicon, else tiny-voca on WebAssembly. | Only in `aula web`. |
 | **Kokoro in this browser** | WebGPU, in a worker. The first use downloads the model (approximately 330 MB) into the browser's cache. | When the browser gives a WebGPU adapter (Chrome or Edge). |
 | **tiny-voca in this browser** | WebAssembly, in a worker. The first use downloads the model (21 MB) from Hugging Face, and the phonemizer tables (2.5 MB) and ONNX Runtime Web (15 MB, about 4 MB with the gzip of GitHub Pages) from the site. It is faster than Kokoro, but its voice is less natural. | Always. |
 
 - Each build has its own order, and the default is the first narrator of that order that runs:
-  - `aula web`: Kokoro on this computer, Kokoro in this browser, tiny-voca. So `aula web` uses its server.
+  - `aula web`: the narrator of this computer, Kokoro in this browser, tiny-voca. So `aula web` uses its server.
   - The Pages build: tiny-voca, Kokoro in this browser. tiny-voca runs in every browser, with a small download.
 - The chosen narrator starts to load when the page opens: its worker starts, and its download runs while the page loads and builds the project, not after the click on a video. When you choose another narrator, it starts to load at the choice.
 - Click a narrator to choose it. The page keeps the choice in the browser (`localStorage`, key `aula-narrator`). A kept choice that does not run in this browser, or that names a narrator that the app no longer has, is not used: the page uses the default.
@@ -72,7 +72,7 @@ The **Narrator** part of the sidebar lists the narrators that this browser and t
   | Each part of the start | Narrating chapter 1 of 9: starting the narrator, 1 of 2: ONNX Runtime and the model |
   | The speech of a cue | Narrating chapter 1 of 9: cue 3 of 14 |
 
-  tiny-voca starts ONNX Runtime and the model, then the phonemizer. Kokoro in this browser starts the model on the GPU, then eSpeak NG. Kokoro on this computer shows "starting the narrator on this computer" until the first answer of the server. A step that does not change for 30 seconds gets "(longer than usual)". A speech that takes 30 seconds shows "the speech takes longer than usual".
+  tiny-voca starts ONNX Runtime and the model, then the phonemizer. Kokoro in this browser starts the model on the GPU, then eSpeak NG. The narrator of this computer shows "starting the narrator on this computer" until the first answer of the server. A step that does not change for 30 seconds gets "(longer than usual)". A speech that takes 30 seconds shows "the speech takes longer than usual".
 - After a new choice, the page narrates the video on show again with the new narrator, from the playback position, after the current cue. The speech of a cue is kept by narrator: the page does not use the speech of another narrator, and it does not narrate a cue again that the chosen narrator spoke before. The other videos are narrated again only when you watch them.
 
 To add a narrator:
@@ -104,7 +104,7 @@ To open a folder, the browser must have the File System Access API. The WebGPU n
 
 ## The narration API
 
-`aula web` answers `POST /speak`: it speaks one text with Kokoro v1.0 and the `bf_emma` voice, one text at a time, under the heavy lock. It also answers `POST /time`: the clock of one text, from Kokoro's duration predictor, with no audio and no lock. Only the page that `aula web` serves uses them. The page times each cue with `POST /time` until the cue is narrated.
+`aula web` answers `POST /speak`: it speaks one text with the CLI's narrator (Kokoro v1.0 with the `bf_emma` voice on MLX on Apple Silicon, else tiny-voca with the voice `M2`), one text at a time, under the heavy lock. It also answers `POST /time`: the clock of one text from that narrator (`time`), with no audio and no lock. Only the page that `aula web` serves uses them. The page times each cue with `POST /time` until the cue is narrated.
 
 The request body:
 
@@ -136,8 +136,8 @@ export interface SpeakAnswer {
   words: SpeechWord[];
 }
 
-/** The answer of `POST /time`: the clock of the text with no audio (Kokoro's duration
- * predictor): its length in samples at `sample_rate`, and each word's time. */
+/** The answer of `POST /time`: the clock of the text with no audio (the narrator's `time`):
+ * its length in samples at `sample_rate`, and each word's time. */
 export interface TimeAnswer {
   sample_rate: number;
   samples: number;

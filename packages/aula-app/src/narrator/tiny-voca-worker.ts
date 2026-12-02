@@ -1,6 +1,6 @@
 // The tiny-voca narrator worker (the page starts it: start.ts), an entry file: tiny-voca's ONNX export
-// on ONNX Runtime Web's WebAssembly backend (tiny-voca-wasm.ts), with dizione as its text front end, and the
-// pipeline of @beff/aula-narration. It needs no WebGPU.
+// on ONNX Runtime Web's WebAssembly backend (`@beff/aula-narration/wasm`, as in the CLI), with dizione as its
+// text front end, and the pipeline of @beff/aula-narration. It needs no WebGPU.
 //
 // It starts when the page makes the narrator (choice.ts): when the page opens, or at the choice.
 // It downloads the pinned model from Hugging Face (21 MB) and dizione's phonemizer tables from
@@ -8,7 +8,6 @@
 // about 4 MB with gzip). It posts each step (@beff/aula-narration's steps.ts) as a status: the
 // bytes of the download, then each part of the start.
 
-import * as ort from "onnxruntime-web/wasm";
 import wasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import tables from "dizione/phonemizer.gguf?url";
 
@@ -21,11 +20,11 @@ import {
   type TinyVocaParts,
   tinyVocaUrl,
 } from "@beff/aula-narration";
+import { wasmInfer } from "@beff/aula-narration/wasm";
 import { PHONEMIZER_BYTES, phonemizerOf } from "dizione";
 
 import { ORT_WASM_BYTES } from "./ort-wasm.ts";
 import { narratorEndpoint } from "./protocol.ts";
-import { wasmInfer } from "./tiny-voca-wasm.ts";
 
 // The port to the build worker, from the page: the requests come on it, and the answers, the
 // steps and an error that no code handles go on it.
@@ -57,9 +56,8 @@ async function load(): Promise<TinyVocaParts> {
   ]);
   // ONNX Runtime compiles its WebAssembly module with the first session.
   status(startStep(1, 2, "ONNX Runtime and the model"));
-  ort.env.wasm.wasmBinary = binary;
   // More threads need a cross-origin isolated page (SharedArrayBuffer).
-  const infer = await wasmInfer(new Uint8Array(model), self.crossOriginIsolated ? 4 : 1);
+  const infer = await wasmInfer(new Uint8Array(model), self.crossOriginIsolated ? 4 : 1, binary);
   const phonemize = await phonemizerOf(phonemizer);
   status("");
   return { infer, phonemize };

@@ -42,6 +42,10 @@ aula script <folder>                  print the narration text with lines
 aula timeline <folder> [<chapter> ...]
                                           print each say and move with its line, second
                                           and note
+aula tokens                           Kokoro's token ids of texts, as the narration
+                                          makes them: reads JSON lines {"id"?, "text"} on
+                                          stdin, writes {"id"?, "batches": [{"phonemes",
+                                          "ids"}]} on stdout, one batch per model run
 
 Errors make the exit code 1. Warnings do not change it.`;
 

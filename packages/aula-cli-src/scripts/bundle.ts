@@ -9,9 +9,12 @@
 // External (the dependencies of packages/aula-cli):
 // - @beff/aula: the chapters of the user import the same engine as the CLI.
 // - esbuild-wasm: it reads its esbuild.wasm next to its own module.
-// - onnxruntime-node: native binaries.
+// ONNX Runtime Web (tiny-voca's model call) is in the bundle. In Node, it imports the JavaScript
+// of its WebAssembly module and reads its WebAssembly file next to the module that holds it, so
+// dist/src/ gets a copy of these two files.
 import { cpSync, readdirSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import * as esbuild from "esbuild-wasm";
@@ -30,7 +33,7 @@ await esbuild.build({
   format: "esm",
   platform: "node",
   target: "node24",
-  external: ["@beff/aula", "esbuild-wasm", "onnxruntime-node"],
+  external: ["@beff/aula", "esbuild-wasm"],
   logLevel: "warning",
 });
 await esbuild.stop();
@@ -41,6 +44,10 @@ const copy = (from: string, to = from): void => {
 // The renderer component (jco output) reads its core wasm files next to the module.
 for (const name of readdirSync(join(PACKAGE, "src/generated"))) {
   if (name.endsWith(".wasm")) copy(join("src/generated", name), join("src", name));
+}
+const ort = dirname(createRequire(import.meta.url).resolve("onnxruntime-web/ort-wasm-simd-threaded.wasm"));
+for (const name of ["ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"]) {
+  cpSync(join(ort, name), join(DIST, "src", name));
 }
 // The web app (packages/aula-web-node's build, made by `pnpm build`).
 copy("web/app");

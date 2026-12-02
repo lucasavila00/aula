@@ -5,7 +5,7 @@
 // To add a narrator, add one entry to `NARRATORS` and put its key in the order of each build
 // (`ORDER`): the setting shows it with no other change.
 
-import { kokoroId, tinyVocaId } from "@beff/aula-narration";
+import { kokoroId, SERVER_NARRATOR_ID, tinyVocaId } from "@beff/aula-narration";
 
 import { hasWebGPU } from "./gpu.ts";
 import { narratorWorker } from "./start.ts";
@@ -51,10 +51,10 @@ const NARRATORS: Readonly<Record<string, NarratorOption>> = Object.fromEntries(
   [
     {
       key: "kokoro-server",
-      label: "Kokoro on this computer",
-      size: "aula web speaks with MLX or the CPU. No download in the browser.",
+      label: "The narrator of this computer",
+      size: "aula web speaks: Kokoro with MLX on Apple Silicon, else tiny-voca. No download in the browser.",
       available: (env: NarratorEnv) => Promise.resolve(env.server ? null : "needs aula web"),
-      make: (): MadeNarrator => ({ id: kokoroId("server"), link: { kind: "server" } }),
+      make: (): MadeNarrator => ({ id: SERVER_NARRATOR_ID, link: { kind: "server" } }),
     },
     {
       key: "kokoro-webgpu",
@@ -86,8 +86,8 @@ const NARRATORS: Readonly<Record<string, NarratorOption>> = Object.fromEntries(
   ].map((option) => [option.key, option]),
 );
 
-/** The keys of the narrators of each build, best first. `aula web` speaks with Kokoro on its
- * server (MLX or the CPU) by default. The Pages build speaks with tiny-voca by default: it runs in
+/** The keys of the narrators of each build, best first. `aula web` speaks with the narrator of
+ * its server by default (Kokoro on MLX on Apple Silicon, else tiny-voca). The Pages build speaks with tiny-voca by default: it runs in
  * every browser, with a small download. A kept key that is not here (a removed narrator) gives
  * the default (choice.ts). */
 const ORDER = {

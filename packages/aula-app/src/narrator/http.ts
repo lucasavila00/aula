@@ -5,7 +5,7 @@
 // The server starts its model on its first speech, under the heavy lock. Until its first
 // answer, the step (@beff/aula-narration's steps.ts) is the start. After it, there is no step.
 
-import { kokoroId, type Narrator, type SpeakRequest, type Speech } from "@beff/aula-narration";
+import { type Narrator, SERVER_NARRATOR_ID, type SpeakRequest, type Speech } from "@beff/aula-narration";
 
 import { Parsers } from "../parsers.ts";
 
@@ -42,7 +42,7 @@ export function httpNarrator(fetch: PostJson): Narrator {
     return response.json();
   };
   return {
-    id: kokoroId("server"),
+    id: SERVER_NARRATOR_ID,
     speak: async (text, speed): Promise<Speech> => {
       if (!started) changed(SERVER_START);
       const answer = Parsers.SpeakAnswer.parse(await post("/speak", text, speed));
