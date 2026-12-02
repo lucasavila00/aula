@@ -89,6 +89,10 @@ jobs:
           manifest=$(tar -xOzf "$RUNNER_TEMP/aula-cli.tgz" package/package.json)
           echo "$manifest"
           ! grep -E 'devDependencies|aula-narration|aula-bundle|aula-project|aula-cli-src' <<<"$manifest"
+          # The CLI's package has no model file: `aula web` serves aula-voice's weight file from the
+          # model cache, and the CLI downloads the model on first use.
+          # (`set -e` does not stop on a failed `! command`, so the check uses `if`.)
+          if tar -tzf "$RUNNER_TEMP/aula-cli.tgz" | grep -E '\.(avw|safetensors|onnx)$'; then exit 1; fi
           install="$RUNNER_TEMP/install"
           mkdir "$install"
           cp -r examples/first-video packages/example-kit "$install/"

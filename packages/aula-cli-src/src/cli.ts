@@ -22,10 +22,11 @@ import type {
   RenderCapability,
   SpawnCapability,
   WatchCapability,
+  WeightsCapability,
 } from "./capabilities.ts";
 import { createLocks } from "./locks.ts";
 import { createRender } from "./render.ts";
-import { createAulaVoice } from "./aula-voice.ts";
+import { aulaVoiceWeights, createAulaVoice } from "./aula-voice.ts";
 import { createTokens } from "./tokens.ts";
 
 // A closed output pipe (`aula preview … | head -1`) does not stop the work: the command
@@ -80,8 +81,10 @@ async function main(argv: readonly string[]): Promise<number> {
     const { serve } = await import("./web/server.ts");
     const stop = new AbortController();
     for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => stop.abort());
-    // The server watches the folders of the files that the page reads.
-    const web = Capabilities.create<WatchCapability>({
+    // The server watches the folders of the files that the page reads, and serves aula-voice's
+    // weight file from the model cache.
+    const web = Capabilities.create<WatchCapability | WeightsCapability>({
+      weights: aulaVoiceWeights(base, fetch, models),
       watch: (folder, changed) => {
         // A folder that is not there is not watched.
         if (!existsSync(folder)) return { close: () => undefined };

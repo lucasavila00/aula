@@ -59,6 +59,10 @@ export const AULA_VOICE_WEIGHTS: ModelFile = {
   sha256: "b382770c55637371fd5f0eda9f7f5a9b39572c8715d24149bfbba4d8c64ac951",
 };
 
+/** The path where `aula web` serves the weight file from the CLI's model cache. The page of
+ * `aula web` fetches it there: the CLI's package has no copy of the file. */
+export const SERVER_WEIGHTS_PATH = `/models/${AULA_VOICE_WEIGHTS.path}`;
+
 /** The URL of a raw file of the release. */
 export const aulaVoiceUrl = (file: ModelFile): string => `${RELEASE_URL}/${file.path}`;
 
