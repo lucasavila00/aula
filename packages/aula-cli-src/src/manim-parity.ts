@@ -313,6 +313,17 @@ function motionNumbers(): Record<string, number[]> {
   const number = m.DecimalNumber(0);
   const src = m.VGroup(m.Square(), m.Square().shift(m.RIGHT).shift(m.RIGHT));
   const dst = m.VGroup(m.Circle().shift([3, 0]), m.Circle().shift([5, 0]));
+  // The same scene with the rate t * t (#430): then once more at progress 0.5.
+  const squaredSrc = m.VGroup(m.Square(), m.Square().shift(m.RIGHT).shift(m.RIGHT));
+  const squaredDst = m.VGroup(m.Circle().shift([3, 0]), m.Circle().shift([5, 0]));
+  const squared = m.FadeTransformPieces(squaredSrc, squaredDst, { rateFunc: (t) => t * t });
+  const squaredCentres = (): number[] => [
+    ...(squaredSrc.submobjects[0]?.getCenter() ?? []),
+    ...(squaredSrc.submobjects[1]?.getCenter() ?? []),
+  ];
+  const squaredFrames = sampleAnim(squared, squaredCentres);
+  squared.interpolate(0.5);
+  squaredFrames.push(...squaredCentres());
   const dot = m.Square();
   // oxlint-disable-next-line typescript/unbound-method -- ApplyMethod needs the bound method
   const spinning = m.ApplyMethod(dot.shift, m.RIGHT);
@@ -364,6 +375,7 @@ function motionNumbers(): Record<string, number[]> {
       ...(src.submobjects[0]?.getCenter() ?? []),
       ...(src.submobjects[1]?.getCenter() ?? []),
     ]),
+    fadePiecesSquared: squaredFrames,
     updater,
     updaterDelay: delayed,
     curves: parts.submobjects.flatMap((part) => part.getPoints().flat()),
