@@ -16,7 +16,7 @@ const PIXEL = 12;
 /** Boxes the engine draws with its own fonts. A difference here is documented. */
 const DOCUMENTED_BOXES = new Set(["Text", "MathTex", "Tex", "DecimalNumber", "Integer"]);
 
-export const PIXEL_NAMES = [
+const PIXEL_NAMES = [
   "Square",
   "Rectangle",
   "Line",
@@ -553,7 +553,7 @@ function paeth(a: number, b: number, c: number): number {
 }
 
 /** 8-bit RGB or RGBA PNG to straight pixels. Enough for the 854×480 stills. */
-export function decodePng(png: Uint8Array): Bitmap {
+function decodePng(png: Uint8Array): Bitmap {
   let at = 8;
   let width = 0;
   let height = 0;

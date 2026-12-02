@@ -3,7 +3,9 @@
   // Only entry points that knip cannot see. Each has its reason.
   "ignoreBinaries": [
     // A system program that `aula export` starts; it is not an npm package.
-    "ffmpeg"
+    "ffmpeg",
+    // The Manim comparison starts uv; it is not an npm package.
+    "uv"
   ],
   "workspaces": {
     // A command takes the project folder: no module imports a project module.
