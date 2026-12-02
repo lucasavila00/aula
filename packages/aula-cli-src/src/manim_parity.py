@@ -14,6 +14,7 @@ from manim import (
     BLACK,
     BLUE,
     DOWN,
+    LEFT,
     ORIGIN,
     RIGHT,
     UP,
@@ -23,6 +24,7 @@ from manim import (
     AnnularSector,
     Annulus,
     ApplyMatrix,
+    ApplyMethod,
     Arc,
     ArcBetweenPoints,
     ArcBrace,
@@ -43,9 +45,12 @@ from manim import (
     Circle,
     ClockwiseTransform,
     Code,
+    ComplexValueTracker,
     ConvexHull,
     CounterclockwiseTransform,
     Create,
+    CurvesAsSubmobjects,
+    FadeTransformPieces,
     Cross,
     CubicBezier,
     CurvedArrow,
@@ -53,6 +58,7 @@ from manim import (
     Cutout,
     DashedLine,
     DashedVMobject,
+    ChangingDecimal,
     DecimalNumber,
     DiGraph,
     Difference,
@@ -112,10 +118,13 @@ from manim import (
     Underline,
     Union,
     UnitInterval,
+    UpdateFromFunc,
     Scene,
     Vector,
     VectorField,
     VectorizedPoint,
+    VGroup,
+    VMobject,
     config,
 )
 from manim.utils.rate_functions import (
@@ -161,6 +170,7 @@ from manim.utils.rate_functions import (
     there_and_back_with_pause,
     wiggle,
 )
+from manim.animation.updaters.mobject_update_utils import turn_animation_into_updater
 from manim.utils.bezier import (
     bezier_remap,
     get_smooth_cubic_bezier_handle_points,
@@ -440,6 +450,64 @@ def P(*coords):
     return np.array([coords[0], coords[1], 0.0])
 
 
+def xy_center(mob):
+    c = mob.get_center()
+    return [float(c[0]), float(c[1])]
+
+
+def played(anim, read, n=15):
+    anim.begin()
+    out = []
+    for k in range(n):
+        anim.interpolate((k + 1) / n)
+        out.extend(read())
+    return out
+
+
+def motion_numbers():
+    """The animations compared after the helpers. A centre is two numbers."""
+    square = Square()
+    moved = Square()
+    number = DecimalNumber(0)
+    src = VGroup(Square(), Square().shift(RIGHT * 2))
+    dst = VGroup(Circle().shift(RIGHT * 3), Circle().shift(RIGHT * 5))
+    dot = Square()
+    turn_animation_into_updater(ApplyMethod(dot.shift, RIGHT, rate_func=linear, run_time=1))
+    updater = []
+    for _ in range(16):
+        dot.update(1 / 15)
+        updater.extend(xy_center(dot) + [float(len(dot.updaters))])
+    held = Square()
+    turn_animation_into_updater(ApplyMethod(held.shift, RIGHT, rate_func=linear, run_time=1), delay=0.2)
+    delayed = []
+    for _ in range(4):
+        held.update(0.1)
+        delayed.extend(xy_center(held))
+    curve = VMobject()
+    curve.set_points(
+        [[0, 0, 0], [1, 1, 0], [2, 1, 0], [3, 0, 0], [3, 0, 0], [4, -1, 0], [5, -1, 0], [6, 0, 0]]
+    )
+    parts = CurvesAsSubmobjects(curve)
+    tracker = ComplexValueTracker(1 + 2j)
+    tracker.increment_value(1j)
+    incremented = [float(tracker.get_value().real), float(tracker.get_value().imag)]
+    tracker.set_value(3)
+    return {
+        "applyMethod": played(ApplyMethod(square.shift, RIGHT, rate_func=linear), lambda: xy_center(square)),
+        "updateFromFunc": played(UpdateFromFunc(moved, lambda m: m.move_to(RIGHT)), lambda: xy_center(moved)),
+        "changingDecimal": played(
+            ChangingDecimal(number, lambda a: 10 * a, rate_func=linear),
+            lambda: [float(number.get_value())],
+        ),
+        "fadePieces": played(FadeTransformPieces(src, dst), lambda: xy_center(src[0]) + xy_center(src[1])),
+        "updater": updater,
+        "updaterDelay": delayed,
+        "curves": [float(v) for part in parts for row in part.points[:, :2] for v in row],
+        "vgroup": xy_center(Square().shift(LEFT)) + xy_center(Circle().shift(RIGHT)),
+        "complex": incremented + [float(tracker.get_value().real), float(tracker.get_value().imag)],
+    }
+
+
 def cloud_numbers():
     """Point centres and the VectorField calls. A point is two numbers."""
     cloud = PointCloudDot(center=[1, 0.5, 0], radius=0.4, density=5, color=BLUE)
@@ -569,6 +637,7 @@ def more_helpers():
         "rgbToHex": [float(v) for v in hex_to_rgb(rgb_to_hex([0.2, 0.4, 0.6]))],
         "hexToRgb": [float(v) for v in hex_to_rgb("#58C4DD")],
         **cloud_numbers(),
+        **motion_numbers(),
     }
 rate_fns = {
     "linear": linear,

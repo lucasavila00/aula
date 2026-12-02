@@ -293,6 +293,85 @@ function nums(values: readonly (number | readonly number[])[]): number[] {
   return values.flatMap((value) => (typeof value === "number" ? [value] : [...value]));
 }
 
+function sampleAnim(anim: m.Animation, read: () => number[]): number[] {
+  anim.begin();
+  const out: number[] = [];
+  for (let k = 0; k < 15; k++) {
+    anim.interpolate((k + 1) / 15);
+    out.push(...read());
+  }
+  return out;
+}
+
+/** The animations compared after the helpers. A centre is two numbers. */
+function motionNumbers(): Record<string, number[]> {
+  const square = m.Square();
+  // oxlint-disable-next-line typescript/unbound-method -- ApplyMethod needs the bound method
+  const apply = m.ApplyMethod(square.shift, m.RIGHT);
+  apply.setRateFunc(m.linear);
+  const moved = m.Square();
+  const number = m.DecimalNumber(0);
+  const src = m.VGroup(m.Square(), m.Square().shift(m.RIGHT).shift(m.RIGHT));
+  const dst = m.VGroup(m.Circle().shift([3, 0]), m.Circle().shift([5, 0]));
+  const dot = m.Square();
+  // oxlint-disable-next-line typescript/unbound-method -- ApplyMethod needs the bound method
+  const spinning = m.ApplyMethod(dot.shift, m.RIGHT);
+  spinning.setRateFunc(m.linear);
+  spinning.setRunTime(1);
+  m.turnAnimationIntoUpdater(spinning);
+  const updater: number[] = [];
+  for (let i = 0; i < 16; i++) {
+    dot.update(1 / 15);
+    updater.push(...dot.getCenter(), dot.getUpdaters().length);
+  }
+  const held = m.Square();
+  // oxlint-disable-next-line typescript/unbound-method -- ApplyMethod needs the bound method
+  const waiting = m.ApplyMethod(held.shift, m.RIGHT);
+  waiting.setRateFunc(m.linear);
+  waiting.setRunTime(1);
+  m.turnAnimationIntoUpdater(waiting, { delay: 0.2 });
+  const delayed: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    held.update(0.1);
+    delayed.push(...held.getCenter());
+  }
+  const curve = m.VMobject().setPoints([
+    [0, 0],
+    [1, 1],
+    [2, 1],
+    [3, 0],
+    [3, 0],
+    [4, -1],
+    [5, -1],
+    [6, 0],
+  ]);
+  const parts = m.CurvesAsSubmobjects(curve);
+  const tracker = m.ComplexValueTracker([1, 2]);
+  tracker.incrementValue([0, 1]);
+  const incremented = tracker.getValue();
+  const set = tracker.setValue(3).getValue();
+  return {
+    applyMethod: sampleAnim(apply, () => [...square.getCenter()]),
+    updateFromFunc: sampleAnim(
+      m.UpdateFromFunc(moved, (mob) => mob.moveTo(m.RIGHT)),
+      () => [...moved.getCenter()],
+    ),
+    changingDecimal: sampleAnim(
+      m.ChangingDecimal(number, (a) => 10 * a, { rateFunc: m.linear }),
+      () => [number.getValue()],
+    ),
+    fadePieces: sampleAnim(m.FadeTransformPieces(src, dst), () => [
+      ...(src.submobjects[0]?.getCenter() ?? []),
+      ...(src.submobjects[1]?.getCenter() ?? []),
+    ]),
+    updater,
+    updaterDelay: delayed,
+    curves: parts.submobjects.flatMap((part) => part.getPoints().flat()),
+    vgroup: [...m.Square().shift(m.LEFT).getCenter(), ...m.Circle().shift(m.RIGHT).getCenter()],
+    complex: [...incremented, ...set],
+  };
+}
+
 /** Centres of a point cloud: each drawn square's centre. */
 function centres(mob: m.Mobject): number[][] {
   const out: number[][] = [];
@@ -483,6 +562,7 @@ function helperNumbers(): Record<string, number | number[]> {
     rgbToHex: m.hexToRgb(m.rgbToHex([0.2, 0.4, 0.6])),
     hexToRgb: m.hexToRgb("#58C4DD"),
     ...cloudNumbers(),
+    ...motionNumbers(),
   };
 }
 
