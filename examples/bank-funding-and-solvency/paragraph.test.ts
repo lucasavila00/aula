@@ -4,14 +4,14 @@ import { checkChapter, defineChapter, defineProject, say, show, type OpenMove } 
 import { theme } from "example-kit";
 import { paragraph } from "./paragraph.ts";
 
-/** The findings of `check` on a one-paragraph recap chapter with these open moves, each under
+/** The findings of `check` on a one-paragraph chapter with these open moves, each under
  * its own say: the paragraph checks run when the chapter is checked. */
 function findings(...moves: OpenMove[]): string[] {
   const chapter = defineChapter({
     heading: "A run",
     metaphor: "the balance sheet",
     rows: () => [
-      paragraph`a run drains cash.`({ sources: ["recap"] }),
+      paragraph`a run drains cash.`({ sources: [] }),
       ...moves.flatMap((move) => [say`Savers take their money out of the bank, one after the other.`, move]),
     ],
   });

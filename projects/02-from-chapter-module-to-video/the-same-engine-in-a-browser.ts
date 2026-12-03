@@ -280,7 +280,7 @@ export default defineChapter({
       ),
 
       paragraph`a chapter is text and functions: aula reads the text to narrate, then runs the functions on the word times, with one engine in Node and in the browser.`(
-        { sources: ["recap"] },
+        { sources: [] },
       ),
       say`So a chapter is text and functions. aula reads the text without running a single move,`,
       show`the browser leaves; the row column comes back at the left, and its plugs come off as the tiles slide into the engine box``25%`(

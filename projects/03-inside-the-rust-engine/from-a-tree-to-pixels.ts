@@ -43,7 +43,7 @@ export default defineChapter({
 
     return [
       paragraph`recap: a tree of nodes morphs on a clock of whole frames, and the frames become pixels.`({
-        sources: ["recap"],
+        sources: [],
       }),
       say`So a picture is a tree of shared nodes, and each animation morphs its nodes from a start to a target.`,
       show`at the left, the scene tree comes back, and its teal box fades in from transparent to solid``25%`((s) => {
