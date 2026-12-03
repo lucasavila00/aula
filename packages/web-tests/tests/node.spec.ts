@@ -1,17 +1,16 @@
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync } from "node:fs";
-import * as fs from "node:fs/promises";
+import { readdirSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 
-import { createLocks } from "../../aula-cli-src/src/locks.ts";
 import { AULA_VOICE_WEIGHTS, SERVER_WEIGHTS_PATH } from "../../aula-narration/src/aula-voice.ts";
 import { EXAMPLES } from "../examples.ts";
+import { idleNarrators } from "../idle-narrator.ts";
 
-// The Node build, served by `aula web`: one build of the first example project, from
-// scratch, in the page, narrated by the server's own narration API (the narrator of this build).
+// The Node build, served by `aula web`: one build of the first example project, from scratch, in
+// the page. The page narrates in the browser, as the Pages build does: the aula-voice worker, with
+// its weight file from the server (`GET /models/aula-voice.avw`, from the CLI's model cache, which
+// CI keeps). The server does no narration.
 test.describe.configure({ mode: "serial" });
 
 const [first] = EXAMPLES;
@@ -19,16 +18,18 @@ if (!first) throw new Error("no example project");
 const { title } = first;
 let page: Page;
 
-/** The texts the page asked the server to speak, in order. */
-const spoken: string[] = [];
+/** The requests of the weight file of `page`. */
+let weightRequests = 0;
+/** Holds the weight file of `page` until the seek test releases it: so the narrator is not ready,
+ * and the seek comes before the narration. */
+const weightsHeld = Promise.withResolvers<void>();
 
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
-  page.on("request", (request) => {
-    if (request.url().endsWith("/speak") && request.method() === "POST") {
-      const body: { text: string } = request.postDataJSON();
-      spoken.push(body.text);
-    }
+  await page.route(`**${SERVER_WEIGHTS_PATH}`, async (route: Route) => {
+    weightRequests++;
+    await weightsHeld.promise;
+    await route.continue();
   });
   await page.goto("/");
 });
@@ -43,39 +44,6 @@ const playing = () => expect(page.locator("main")).toHaveAttribute("data-playbac
 // The Lottie picture on show: one container per loaded chapter.
 const shownIndex = () => page.locator(".stage > div:not([hidden])").getAttribute("data-index").then(Number);
 const chapters = () => page.getByRole("list", { name: "Chapters" }).getByRole("button");
-// Holds the host's heavy lock, with the CLI's locks (locks.ts). `locked` resolves once it is
-// held; `release` frees it.
-const holdHeavy = (): { locked: Promise<void>; release: () => Promise<void> } => {
-  const locks = createLocks(
-    {
-      clock: { now: () => 0, timeout: () => new AbortController().signal },
-      fs: { ...fs, existsSync },
-      log: { out: () => undefined, write: () => undefined, err: () => undefined },
-    },
-    path.join(os.homedir(), ".cache/aula/heavy.lock"),
-  );
-  const held = locks.heavy();
-  return {
-    locked: held.then(() => undefined),
-    release: async () => {
-      await (
-        await held
-      )();
-    },
-  };
-};
-
-test("serves aula-voice's weight file from the model cache, and the app has no copy", async ({ request }) => {
-  // The CLI's npm package carries the build of the app (aula-cli-src/web/app/): no model file.
-  const assets = readdirSync(new URL("../../aula-cli-src/web/app/assets/", import.meta.url));
-  expect(assets.filter((name) => /\.(avw|safetensors|onnx)$/.test(name))).toEqual([]);
-  // `aula web` serves the file of its model cache (CI keeps that cache).
-  const response = await request.get(SERVER_WEIGHTS_PATH);
-  expect(response.status()).toBe(200);
-  const body = await response.body();
-  expect(body.length).toBe(AULA_VOICE_WEIGHTS.bytes);
-  expect(createHash("sha256").update(body).digest("hex")).toBe(AULA_VOICE_WEIGHTS.sha256);
-});
 
 /** The name of a video's button: its number, then its title. */
 const numbered = (name: string): RegExp => new RegExp(`^\\d+\\. ${name.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
@@ -93,54 +61,49 @@ test("lists the projects of the folder, numbered, then the open action", async (
   await expect(own.getByRole("button", { name: "Open a folder" })).toHaveCount(0);
 });
 
-test("the status line names the narrator's start, then each cue", async ({ browser }) => {
-  // A page of its own, with a slow fake of the narration API: each answer waits until the test
-  // releases it. So the server narrates nothing.
+test("the page narrates with the aula-voice worker, and gets its weight file from the server", async ({ browser }) => {
+  // A page of its own: its weight file waits until the test releases it.
   const other = await browser.newPage();
-  const held: (() => void)[] = [];
+  const held = Promise.withResolvers<void>();
   const asked: string[] = [];
-  await other.route("**/speak", async (route) => {
-    const { text }: { text: string } = route.request().postDataJSON();
-    asked.push(text);
-    await new Promise<void>((resolve) => held.push(resolve));
-    const words = [...text.matchAll(/\S+/g)].map((m, i) => ({
-      text: m[0],
-      char: m.index,
-      start: i * 0.3,
-      end: i * 0.3 + 0.25,
-    }));
-    const samples = Buffer.from(new Float32Array(Math.round(24_000 * 0.3 * Math.max(1, words.length))).buffer);
-    await route.fulfill({ json: { sample_rate: 24_000, samples: samples.toString("base64"), words } });
+  await other.route(`**${SERVER_WEIGHTS_PATH}`, async (route) => {
+    asked.push(new URL(route.request().url()).pathname);
+    await held.promise;
+    await route.continue();
   });
+  const narrator = other.waitForEvent("worker", (worker) =>
+    /\/assets\/aula-voice-worker-[^/]*\.js$/.test(worker.url()),
+  );
   await other.goto("/");
+  await narrator;
   await other.locator("nav ol button", { hasText: title }).first().click();
-  const status = other.locator(".statusbar");
-  // The page times every cue with POST /time first (the real server). Then, until the first
-  // answer of POST /speak, the narrator starts.
-  await expect(status).toHaveText(/^Narrating chapter 1 of \d+: starting the narrator on this computer$/, {
+  // The build waits for the narrator, which waits for its download (33.5 MB). The held step can
+  // get "(longer than usual)".
+  await expect(other.locator(".statusbar")).toHaveText(/downloading the narrator, 0 of 33 MB/, {
+    timeout: 60_000,
+  });
+  expect(asked).toEqual([SERVER_WEIGHTS_PATH]);
+  held.resolve();
+  // Then the narrator starts and the page narrates the cues.
+  await expect(other.locator(".statusbar")).toHaveText(/cue \d+ of \d+/, {
     timeout: 3 * 60_000,
   });
-  await expect.poll(() => held.length).toBe(1);
-  held.shift()?.();
-  // Then the line names the cue: the title card has one cue, chapter 2 has more.
-  await expect(status).toHaveText(/^Narrating chapter 2 of \d+: cue 1 of \d+$/);
-  await expect.poll(() => held.length).toBe(1);
-  held.shift()?.();
-  await expect(status).toHaveText(/^Narrating chapter 2 of \d+: cue 2 of \d+$/);
-  await expect.poll(() => held.length).toBe(1);
-  expect(asked.length).toBe(3);
-  // The third answer never comes: the page closes first.
   await other.unrouteAll({ behavior: "ignoreErrors" });
   await other.close();
 });
 
-test("the narration API speaks a text with word times", async ({ request }) => {
-  const answer = await request.post("/speak", { data: { text: "A bank in two columns.", speed: 1 } });
-  expect(answer.status()).toBe(200);
-  const body: { sample_rate: number; samples: string; words: { text: string; start: number }[] } = await answer.json();
-  expect(body.sample_rate).toBe(24_000);
-  expect(Buffer.from(body.samples, "base64").length).toBeGreaterThan(24_000);
-  expect(body.words.map((w) => w.text)).toEqual(["A", "bank", "in", "two", "columns."]);
+test("the server serves the weight file of the model cache, and has no narration routes", async ({ request }) => {
+  // The CLI's npm package carries the build of the app (aula-cli-src/web/app/): no model file.
+  const assets = readdirSync(new URL("../../aula-cli-src/web/app/assets/", import.meta.url));
+  expect(assets.filter((name) => /\.(avw|safetensors|onnx)$/.test(name))).toEqual([]);
+  const response = await request.get(SERVER_WEIGHTS_PATH);
+  expect(response.status()).toBe(200);
+  const body = await response.body();
+  expect(body.length).toBe(AULA_VOICE_WEIGHTS.bytes);
+  expect(createHash("sha256").update(body).digest("hex")).toBe(AULA_VOICE_WEIGHTS.sha256);
+  for (const route of ["/speak", "/time"]) {
+    expect((await request.post(route, { data: { text: "A bank.", speed: 1 } })).status()).toBe(404);
+  }
 });
 
 test("the folder's files: only inside it, no hidden files", async ({ request }) => {
@@ -152,19 +115,15 @@ test("the folder's files: only inside it, no hidden files", async ({ request }) 
 });
 
 test("one click plays; a seek into an unbuilt chapter builds and plays it", async () => {
-  // Another job holds the heavy lock, so the narration waits and the seek below comes first.
-  const gate = holdHeavy();
-  await gate.locked;
-  try {
-    await page.locator("nav ol button", { hasText: title }).first().click();
-    // The chapters show at once, with estimated times; seek into the last one.
-    await expect(chapters()).not.toHaveCount(0);
-    const target = (await chapters().count()) - 1;
-    expect(target).toBeGreaterThan(0);
-    await chapters().nth(target).click();
-  } finally {
-    await gate.release();
-  }
+  // The weight file is held, so the narration waits and the seek below comes first.
+  await page.locator("nav ol button", { hasText: title }).first().click();
+  // The chapters show at once, with estimated times; seek into the last one.
+  await expect(chapters()).not.toHaveCount(0);
+  const target = (await chapters().count()) - 1;
+  expect(target).toBeGreaterThan(0);
+  await chapters().nth(target).click();
+  expect(weightRequests).toBe(1);
+  weightsHeld.resolve();
   await playing();
   expect(await shownIndex()).toBe((await chapters().count()) - 1);
   await expect(page.getByRole("button", { name: "Mute" })).toHaveAttribute("aria-pressed", "false");
@@ -208,14 +167,10 @@ test("an edit: the page builds the changed chapter again and shows it without a 
   // A reload of the page would lose this mark.
   await page.evaluate("document.body.dataset.mark = 'same page'");
   const pictures = await page.locator(".stage > div").count();
-  spoken.length = 0;
   const source = await edit(CHAPTER, 'heading: "A bank in two columns"', 'heading: "A bank in two columns, edited"');
   try {
     await expect(chapters().nth(1)).toContainText("edited", { timeout: 60_000 });
     await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
-    // The page keeps no speech: every chapter is narrated again, the title card too.
-    expect(spoken.some((text) => text.includes("A bank in two columns, edited"))).toBe(true);
-    expect(spoken.some((text) => text.startsWith(title))).toBe(true);
     // One picture per chapter: the old picture of chapter 1 is gone.
     await expect(page.locator(".stage > div")).toHaveCount(pictures);
     await expect(page.locator("body")).toHaveAttribute("data-mark", "same page");
@@ -230,13 +185,11 @@ test("an edit: the page builds the changed chapter again and shows it without a 
 test("an edit of the kit: the chapter is narrated again and gets the new picture", async () => {
   await page.evaluate("document.querySelector('.stage > div[data-index=\"1\"]').dataset.old = 'yes'");
   const pictures = await page.locator(".stage > div").count();
-  spoken.length = 0;
   const source = await edit(PALETTE, 'ASSET = "#52B69C"', 'ASSET = "#2E8B57"');
   try {
     await expect(page.locator(".stage > div[data-old]")).toHaveCount(0, { timeout: 60_000 });
     await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
     await expect(page.locator(".stage > div")).toHaveCount(pictures);
-    expect(spoken).not.toEqual([]);
     await expect(page.locator("body")).toHaveAttribute("data-mark", "same page");
   } finally {
     await writeFile(PALETTE, source);
@@ -270,19 +223,20 @@ const crashScreen = async (other: Page, message: string) => {
 };
 
 test("an error thrown in a build step stops the app with the error screen and its place", async ({ browser }) => {
-  // A page of its own, where the narrator of the build worker fails on its first speech: it
-  // decodes the samples of the server's answer with `atob`.
+  // A page of its own, where the build worker cannot ask the narrator for a cue: it posts each
+  // request on a port. Its narrator worker is a fake that does nothing.
   const other = await browser.newPage();
+  await other.addInitScript(idleNarrators);
   const started = other.waitForEvent("worker", (worker) => worker.url().endsWith("/assets/build-worker.js"));
   await other.goto("/");
-  // With no `atob`, the build worker's code throws.
+  // With no `postMessage` on the ports, the build worker's code throws.
   await (
     await started
   ).evaluate(() => {
-    Object.defineProperty(self, "atob", { value: undefined });
+    Object.defineProperty(MessagePort.prototype, "postMessage", { value: undefined });
   });
   await other.locator("nav ol button", { hasText: title }).first().click();
-  const screen = await crashScreen(other, "atob is not a function");
+  const screen = await crashScreen(other, "postMessage is not a function");
   await expect(screen.locator(".place")).toHaveText(/^at \S+:\d+:\d+$/);
   await expect(screen.locator(".stack")).toContainText(/assets\/\S+\.js:\d+:\d+/);
   await other.close();

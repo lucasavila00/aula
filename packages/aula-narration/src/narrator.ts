@@ -35,10 +35,6 @@ export interface Narrator {
   onStatus(changed: (status: string) => void): void;
 }
 
-/** The id of the narrator of the `aula web` server, as the page sees it: the CLI's narrator of
- * that computer (aula-voice). */
-export const SERVER_NARRATOR_ID = "aula-web/server";
-
 /** `load` on its first call, one time; a failed load is tried again on the next call. */
 export function once<T>(load: () => Promise<T>): () => Promise<T> {
   let loading: Promise<T> | null = null;

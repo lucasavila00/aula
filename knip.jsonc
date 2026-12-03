@@ -30,10 +30,6 @@
       // The generated engine component imports it for the WIT interface `aula:engine/host`.
       "entry": ["src/host.ts"]
     },
-    "packages/aula-app": {
-      // The generated Beff validators (generated/, ignored by Git) import it.
-      "ignoreDependencies": ["@beff/client"]
-    },
     "packages/aula-bundle": {
       // The generated Beff validators (generated/, ignored by Git) import it.
       "ignoreDependencies": ["@beff/client"]

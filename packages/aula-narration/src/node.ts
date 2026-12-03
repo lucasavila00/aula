@@ -5,12 +5,11 @@
 //   misaki (in the engine).
 // - aula-voice on aula's engine, aula-tts (`aula-voice-tts.ts`, the model of the browser too), with
 //   misaki: its own `time` and `speak`. It runs on every machine. Its weight file is made from the
-//   raw model of the release (avw.ts), here and in the web app's build.
-// - The answers of the narration API of `aula web` (`POST /speak`, `POST /time`).
+//   raw model of the release (avw.ts), here and in the web app's build. `aula web` serves it to
+//   its page.
 // The model loads on the first text; its import loads only then. The caller passes in the files
 // and the download.
 
-import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
 import type { existsSync } from "node:fs";
 import type * as fsPromises from "node:fs/promises";
@@ -27,10 +26,9 @@ import {
   type ModelFile,
 } from "./aula-voice.ts";
 import { studentWeightFile } from "./avw.ts";
-import { aulaVoiceNarrator, type Narrator, type Timing } from "./narrator.ts";
+import { aulaVoiceNarrator, type Narrator } from "./narrator.ts";
 import { britishPhonemizer } from "./phonemize.ts";
-import type { SpeakAnswer, TimeAnswer } from "./speak.ts";
-import { type Speech, type TokenBatch, tokenBatches } from "./tokens.ts";
+import { type TokenBatch, tokenBatches } from "./tokens.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
 
 /** The file operations of the tools: a subset of `node:fs/promises`, and `existsSync`, which
@@ -136,15 +134,4 @@ export function createAulaVoice(capabilities: Capabilities<FsCapability>, option
     const { aulaVoiceModel } = await import("./aula-voice-tts.ts");
     return { model: await aulaVoiceModel(await aulaVoiceWeightFile(capabilities, options)), phonemize };
   });
-}
-
-/** The answer of `POST /speak` for `speech`. */
-export function speakAnswer(speech: Speech): SpeakAnswer {
-  const bytes = new Uint8Array(speech.samples.buffer, speech.samples.byteOffset, speech.samples.byteLength);
-  return { sample_rate: speech.sampleRate, samples: Buffer.from(bytes).toString("base64"), words: speech.words };
-}
-
-/** The answer of `POST /time` for `timing`. */
-export function timeAnswer(timing: Timing): TimeAnswer {
-  return { sample_rate: timing.sampleRate, samples: timing.samples, words: timing.words };
 }

@@ -6,7 +6,7 @@ Watching the video is the goal. The agent starts `aula web` and gives you its ad
 
 The list is numbered: 1., 2., 3. When a video ends, a **Next** button names the next video. Click it to watch that video: it does not start alone. A set of videos, such as a course, can have sections: each section has a heading above its videos. To change the order, ask the agent: the agent renames the folders of the videos.
 
-The narrator is aula-voice, a female British voice. With `aula web`, your computer speaks. On the site, your browser speaks, after a 34 MB download one time. The narration is the same in both places.
+The narrator is aula-voice, a female British voice. Your browser speaks, in `aula web` and on the site. It downloads the narrator (34 MB) when the page opens. The narration is the same in both places.
 
 ## Ask for changes
 

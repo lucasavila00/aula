@@ -144,7 +144,7 @@ export function buildClient(
       worker.terminate();
     },
     narrate: (made) => {
-      post({ kind: "narrator", made }, made.link.kind === "worker" ? [made.link.port] : []);
+      post({ kind: "narrator", made }, [made.port]);
     },
   };
 }

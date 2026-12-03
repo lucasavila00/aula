@@ -7,7 +7,7 @@ This page is for the agent that makes a video. The person asks for the video and
 aula has three packages:
 
 - `@beff/aula` is the engine. Chapters and kits import it.
-- `@beff/aula-cli` is the `aula` command. It checks, writes review pictures, serves the web player (and narrates) and makes project zips.
+- `@beff/aula-cli` is the `aula` command. It checks, writes review pictures, serves the web player (which narrates in the browser) and makes project zips.
 - `@beff/aula-method` is the production method: the skill (`SKILL.md`), the rules, the review rubric and the ``paragraph`mechanism`({ sources })`` checks.
 
 ```bash

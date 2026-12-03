@@ -1,7 +1,7 @@
 // The build worker, an entry file: the page starts it (src/services.ts), and it runs the build
 // of the videos off the page's thread (host.ts). It makes the capabilities from the worker's
-// globals: esbuild-wasm (on this thread), Blob-URL modules for the workspace's bundles, `fetch`
-// and timers.
+// globals: esbuild-wasm (on this thread), Blob-URL modules for the workspace's bundles, and
+// timers.
 //
 // It is an entry chunk of the app's build (`assets/build-worker.js`, vite.ts), not a Vite
 // worker bundle: so it shares the modules of `@beff/aula` with `assets/aula.js`, which the
@@ -70,7 +70,6 @@ const host = buildHost({
   },
   modules,
   player: PLAYER,
-  fetch: (url, init) => fetch(url, init),
   timer: {
     after: (ms, run) => {
       const id = setTimeout(run, ms);
