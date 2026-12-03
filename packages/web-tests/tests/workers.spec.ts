@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 
@@ -23,6 +24,15 @@ function asset(name: string): string {
   const file = readdirSync(ASSETS).find((f) => new RegExp(`^${name}-[\\w-]+\\.js$`).test(f));
   if (file === undefined) throw new Error(`the build has no ${name} in ${ASSETS}`);
   return `/assets/${file}`;
+}
+
+/** The build worker: the entry chunk `assets/<id>/build-worker.js`, in the build's folder, which
+ * index.html names. */
+function buildWorker(): string {
+  const page = readFileSync(join(ASSETS, "../index.html"), "utf8");
+  const id = /src="\.\/assets\/([\da-f]{8})\/index\.js"/.exec(page)?.[1];
+  if (id === undefined) throw new Error("index.html has no entry script in assets/<id>/");
+  return `/assets/${id}/build-worker.js`;
 }
 
 for (const worker of ["aula-voice-worker"]) {
@@ -67,7 +77,7 @@ test("the build worker reads a message posted when it starts", async ({ page }) 
           resolve("no answer");
         }, 60_000);
       }),
-    "/assets/build-worker.js",
+    buildWorker(),
   );
   // The listener reads the kind of the message.
   expect(answer).toMatch(/null.*kind/);

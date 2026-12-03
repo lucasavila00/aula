@@ -115,6 +115,8 @@ The page lists every real video of this repository: each project of `projects/`,
 
 To open a folder, the browser must have the File System Access API. Use Chrome or Edge.
 
+After a deploy, a page from the browser's cache reloads itself one time, and gets the new build. A tab that was open during the deploy can stop with an error when it loads a file later: reload it.
+
 ## The model file
 
 The server of `aula web` does only file work: the app, the folder's files and folders, their changes, the folder's name and the model file. It does no narration.
