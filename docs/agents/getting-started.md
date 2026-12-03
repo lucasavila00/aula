@@ -116,7 +116,7 @@ pnpm aula timeline first-video-draft
 pnpm aula web
 ```
 
-`web` prints the address of a local page. The page lists the projects of the current folder: each subfolder with `index.ts`. An open move holds the picture. Refer to [Web app](./web.md).
+`web` prints the address of a local page. The page lists the projects of the current folder: each subfolder with `index.ts`, in the order of the folder names. For a set of videos, start each folder name with an order prefix (`01-first-video`): the page lists the videos in that order and numbers them. The prefix is not part of the name. An open move holds the picture. Refer to [The order of the videos](./web.md#the-order-of-the-videos).
 
 ## Animate the moves
 
