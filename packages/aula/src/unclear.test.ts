@@ -65,7 +65,7 @@ test("a word that a dictionary has is not in the list", () => {
     "The API uses HTTP in JavaScript, on GitHub.",
     "Version v1.2.3 of tan x.",
   ]) {
-    expect(lines(text), text).toEqual([]);
+    expect({ text, words: lines(text) }).toEqual({ text, words: [] });
   }
 });
 
@@ -85,20 +85,22 @@ test("an ambiguous word: the context decides its reading, and the lexicon gives 
   expect(lines("It is 4 GB or 8GB, at 9:30am and 3:00pm. The MB and 2 * 3.")).toEqual(["ambiguous *: times"]);
 });
 
+const withPronounce = () => [
+  paragraph(),
+  say`${pronounce("Manim", { say: "man im" })} has ${pronounce("sin", { say: "sine" })} and 4 ${pronounce("GB", { phonemes: "ɡˈɪɡəbIts" })}.`,
+  show`a hold``25%`,
+  say`Then Manim is here.`,
+];
+const plain = () => [paragraph(), say`Manim's GB and Lottie, with sin and (Manim).`, show`a hold``25%`];
+const short = () => [paragraph(), say`A square.`, show`a hold``25%`];
+
 test("a word that pronounce decides is not in the list", () => {
-  const rows = () => [
-    paragraph(),
-    say`${pronounce("Manim", { say: "man im" })} has ${pronounce("sin", { say: "sine" })} and 4 ${pronounce("GB", { phonemes: "ɡˈɪɡəbIts" })}.`,
-    show`a hold``25%`,
-    say`Then Manim is here.`,
-  ];
   // Only the use with no `pronounce`.
-  expect(ofRows(rows)).toEqual([{ word: "Manim", kind: "unknown", reading: phonemize("Manim") }]);
+  expect(ofRows(withPronounce)).toEqual([{ word: "Manim", kind: "unknown", reading: phonemize("Manim") }]);
 });
 
 test("a word that the project lexicon decides is not in the list", () => {
-  const rows = () => [paragraph(), say`Manim's GB and Lottie, with sin and (Manim).`, show`a hold``25%`];
-  expect(ofRows(rows).map((u) => u.word)).toEqual(["Manim", "GB", "Lottie", "sin", "Manim"]);
+  expect(ofRows(plain)?.map((u) => u.word)).toEqual(["Manim", "GB", "Lottie", "sin", "Manim"]);
   const lexicon: Lexicon = {
     Manim: { say: "man im" },
     // An entry with the reading that the word has now says that the reading is correct.
@@ -106,19 +108,17 @@ test("a word that the project lexicon decides is not in the list", () => {
     GB: { say: "gigabytes" },
     sin: { say: "sine" },
   };
-  expect(ofRows(rows, lexicon)).toEqual([]);
+  expect(ofRows(plain, lexicon)).toEqual([]);
 });
 
+/** The words of each cue of a project with unclear words in its title and its heading. */
+const titleWords = (lexicon: Lexicon) =>
+  ofProject(short, lexicon, "The lexicon of Manim", "Lottie in GB").map((cue) => cue.map((u) => u.word));
+
 test("the title and the headings: the project lexicon decides their words too", () => {
-  const rows = () => [paragraph(), say`A square.`, show`a hold``25%`];
-  const words = (lexicon: Lexicon) =>
-    ofProject(rows, lexicon, "The lexicon of Manim", "Lottie in GB").map((cue) => cue.map((u) => u.word));
-  expect(words({})).toEqual([["Manim"], ["Lottie", "GB"], []]);
-  expect(words({ Manim: { say: "man im" }, Lottie: { say: "lotty" }, GB: { say: "Great Britain" } })).toEqual([
-    [],
-    [],
-    [],
-  ]);
+  expect(titleWords({})).toEqual([["Manim"], ["Lottie", "GB"], []]);
+  const lexicon: Lexicon = { Manim: { say: "man im" }, Lottie: { say: "lotty" }, GB: { say: "Great Britain" } };
+  expect(titleWords(lexicon)).toEqual([[], [], []]);
 });
 
 test("the phonemes do not change", () => {

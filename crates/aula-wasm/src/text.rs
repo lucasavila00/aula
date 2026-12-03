@@ -5,11 +5,8 @@ use aula_project::storyboard;
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic};
 use crate::bindings::exports::aula::engine::engine::{
-<<<<<<< HEAD
-    CueKind, Narration, ParagraphFrames, ScriptCue, SpokenCue, UnclearKind, UnclearWord,
-=======
-    CueKind, LexiconEntry, Narration, ParagraphFrames, ScriptCue, SpokenCue,
->>>>>>> origin/main
+    CueKind, LexiconEntry, Narration, ParagraphFrames, ScriptCue, SpokenCue, UnclearKind,
+    UnclearWord,
 };
 use crate::convert::{chapter_text, diagnostic, narration_record};
 use crate::err;

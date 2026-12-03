@@ -82,9 +82,19 @@ async function browser(): Promise<ScriptCue[][]> {
   }
 }
 
+/** The spoken text of each cue. */
+const spoken = (script: ScriptCue[][]): string[][] => script.map((cues) => cues.map((c) => c.spoken));
+
+/** The notes of `aula check` on a script, with no place: each one names the files in its way. */
+const notes = (script: ScriptCue[][]): string[] =>
+  wordNotes(script, null).map((n) => `${n.kind} ${n.word} ${String(n.uses)}: ${n.reading}`);
+
+/** The script with no reading from `pronounce` or the project lexicon. */
+const written = (script: ScriptCue[][]): ScriptCue[][] =>
+  script.map((cues) => cues.map((c) => ({ ...c, spoken: c.text })));
+
 test("the CLI and the browser give the same phonemes for the words of the project lexicon", async () => {
   const [nodeCues, browserCues] = [await cli(), await browser()];
-  const spoken = (script: ScriptCue[][]): string[][] => script.map((cues) => cues.map((c) => c.spoken));
   const [inNode, inBrowser] = [spoken(nodeCues), spoken(browserCues)];
   expect(inBrowser).toEqual(inNode);
   const paragraphs = inNode[1]?.slice(1) ?? [];
@@ -96,15 +106,10 @@ test("the CLI and the browser give the same phonemes for the words of the projec
   expect(inNode[0]).toEqual(["The lexicon of [aula](/ˈWlə/)."]);
   expect(inNode[1]?.[0]).toBe(`One reading of a [Mobject](/${phonemize("M object")}/).`);
   expect(inBrowser.flat().map((t) => phonemize(t))).toEqual(inNode.flat().map((t) => phonemize(t)));
-  // The notes of `aula check` (#495) come from the script, so they are the same too. Only the
-  // place has the name that each one gives the file. The lexicon decides each unclear word of
-  // this example: without it, the words have notes.
-  const notes = (script: ScriptCue[][]): string[] =>
-    wordNotes(script, null).map((n) => `${n.kind} ${n.word} ${String(n.uses)}: ${n.reading}`);
+  // The notes of `aula check` (#495) come from the script, so they are the same too. The lexicon
+  // decides each unclear word of this example: without it, the words have notes.
   expect(notes(browserCues)).toEqual(notes(nodeCues));
   expect(notes(nodeCues)).toEqual([]);
-  const written = (script: ScriptCue[][]): ScriptCue[][] =>
-    script.map((cues) => cues.map((c) => ({ ...c, spoken: c.text })));
   expect(notes(written(browserCues))).toEqual(notes(written(nodeCues)));
   expect(notes(written(nodeCues)).map((n) => n.split(":")[0])).toEqual([
     "unknown aula 3",
