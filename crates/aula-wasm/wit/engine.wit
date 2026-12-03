@@ -317,6 +317,12 @@ interface engine {
   v-group: func(children: list<borrow<mobject>>) -> mobject;
   polygon: func(points: list<point>) -> result<mobject, diagnostic>;
   polyline: func(points: list<point>) -> result<mobject, diagnostic>;
+  /// Manim CE's boolean operations, with Manim's points in Manim's order: Skia's PathOps
+  /// (`union` is its `Simplify` of all the shapes), then skia-pathops' contour directions and
+  /// start points. `shapes` has, for each shape, the points of each member of its family (4
+  /// for each cubic). The result is the points, 4 for each cubic.
+  path-boolean: func(op: boolean-op, shapes: list<list<list<point>>>) -> result<list<point>, diagnostic>;
+  enum boolean-op { union, intersection, difference, exclusion }
   rectangle: func(width: f64, height: f64) -> result<mobject, diagnostic>;
   rounded-rectangle: func(width: f64, height: f64, radius: f64) -> result<mobject, diagnostic>;
   square: func(side: f64) -> result<mobject, diagnostic>;

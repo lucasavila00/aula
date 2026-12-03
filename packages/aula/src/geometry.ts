@@ -1677,281 +1677,44 @@ export function LabeledPolygram(
 
 // --- boolean operations ----------------------------------------------------------------
 
-/** A closed loop of cubic curves. */
-type Loop = Cubic[];
-function lineCubic(a: Point, b: Point): Cubic {
-  return [a, lerp(a, b, 1 / 3), lerp(a, b, 2 / 3), b];
-}
-function reversed(c: Cubic): Cubic {
-  return [c[3], c[2], c[1], c[0]];
-}
-/** The loops of the family of `m`, each closed with a straight piece as Skia closes a filled path. */
-function loopsOf(m: Mobject): Loop[] {
-  const out: Loop[] = [];
-  const close = (loop: Cubic[]): void => {
-    const [first, last] = [loop[0], loop.at(-1)];
-    if (first === undefined || last === undefined) return;
-    if (!same(last[3], first[0], 1e-6)) loop.push(lineCubic(last[3], first[0]));
-    out.push(loop);
-  };
-  for (const member of m.getFamily()) {
-    let loop: Cubic[] = [];
-    for (const c of cubics(member.getPoints())) {
-      if (c.every((p) => same(p, c[0], 0))) continue;
-      const last = loop.at(-1);
-      if (last !== undefined && !same(last[3], c[0], 1e-6)) {
-        close(loop);
-        loop = [];
-      }
-      loop.push(c);
-    }
-    close(loop);
-  }
-  return out;
-}
-/** The real roots of `a t² + b t + c`. */
-function quadraticRoots(a: number, b: number, c: number): number[] {
-  if (Math.abs(a) < 1e-12) return Math.abs(b) < 1e-12 ? [] : [-c / b];
-  const d = b * b - 4 * a * c;
-  if (d < 0) return [];
-  const s = Math.sqrt(d);
-  return [(-b - s) / (2 * a), (-b + s) / (2 * a)];
-}
-/** The parameter ranges of `c` where its `y` only rises or only falls. */
-function yMonotonic(c: Cubic): [number, number][] {
-  const [a, b, d] = [c[1][1] - c[0][1], c[2][1] - c[1][1], c[3][1] - c[2][1]];
-  const roots = quadraticRoots(a - 2 * b + d, 2 * (b - a), a).filter((t) => t > 0 && t < 1);
-  const ts = [0, ...roots.toSorted((x, y) => x - y), 1];
-  return ts.slice(1).map((t, i): [number, number] => [ts[i] ?? 0, t]);
-}
-/** Non-zero inside test of `p` in the loops, as Skia and the renderer fill. */
-function insideLoops(p: Point, loops: readonly Loop[]): boolean {
-  let winding = 0;
-  for (const loop of loops)
-    for (const c of loop)
-      for (const [t0, t1] of yMonotonic(c)) {
-        const [y0, y1] = [cubicAt(c, t0)[1], cubicAt(c, t1)[1]];
-        if (y0 > p[1] === y1 > p[1]) continue;
-        let [lo, hi] = [t0, t1];
-        for (let i = 0; i < 60; i++) {
-          const mid = (lo + hi) / 2;
-          if (cubicAt(c, mid)[1] > p[1] === y0 > p[1]) lo = mid;
-          else hi = mid;
-        }
-        if (cubicAt(c, (lo + hi) / 2)[0] > p[0]) winding += y1 > y0 ? 1 : -1;
-      }
-  return winding !== 0;
-}
-function bezierDerivative(c: Cubic, t: number): Point {
-  const u = 1 - t;
-  const [a, b, d] = [sub(c[1], c[0]), sub(c[2], c[1]), sub(c[3], c[2])];
-  return add(add(mul(a, 3 * u * u), mul(b, 6 * u * t)), mul(d, 3 * t * t));
-}
-function flat(c: Cubic): boolean {
-  const v = sub(c[3], c[0]);
-  const n = norm(v);
-  const off = (q: Point): number => (n === 0 ? norm(sub(q, c[0])) : Math.abs(cross(v, sub(q, c[0]))) / n);
-  return Math.max(off(c[1]), off(c[2])) < 1e-9;
-}
-function boxesMeet(a: Cubic, b: Cubic): boolean {
-  for (const k of [0, 1] as const) {
-    const [as, bs] = [a.map((p) => p[k]), b.map((p) => p[k])];
-    if (Math.min(...as) > Math.max(...bs) + 1e-9 || Math.min(...bs) > Math.max(...as) + 1e-9) return false;
-  }
-  return true;
-}
-type Hit = { t: number; u: number; p: Point };
-/** The crossings of two cubics: subdivision down to flat pieces, then Newton steps on the curves. */
-function crossings(a: Cubic, b: Cubic): Hit[] {
-  const rough: { t: number; u: number }[] = [];
-  const go = (pa: Cubic, ta: [number, number], pb: Cubic, tb: [number, number], depth: number): void => {
-    if (!boxesMeet(pa, pb)) return;
-    const [fa, fb] = [flat(pa), flat(pb)];
-    if ((fa && fb) || depth > 48) {
-      const [r, s] = [sub(pa[3], pa[0]), sub(pb[3], pb[0])];
-      const den = cross(r, s);
-      if (Math.abs(den) <= 1e-12 * norm(r) * norm(s)) {
-        // Two straight curves on one line cut each other at the ends of their common part.
-        if (depth > 0 || Math.abs(cross(r, sub(pb[0], pa[0]))) > 1e-9 * norm(r)) return;
-        const on = (q: Point, from: Point, v: Point): number => dot(sub(q, from), v) / dot(v, v);
-        const commonEnds = [
-          { t: on(pb[0], pa[0], r), u: 0 },
-          { t: on(pb[3], pa[0], r), u: 1 },
-          { t: 0, u: on(pa[0], pb[0], s) },
-          { t: 1, u: on(pa[3], pb[0], s) },
-        ];
-        rough.push(...commonEnds.filter((h) => h.t >= 0 && h.t <= 1 && h.u >= 0 && h.u <= 1));
-        return;
-      }
-      const t = cross(sub(pb[0], pa[0]), s) / den;
-      const u = cross(sub(pb[0], pa[0]), r) / den;
-      if (t < -1e-9 || t > 1 + 1e-9 || u < -1e-9 || u > 1 + 1e-9) return;
-      rough.push({ t: ta[0] + (ta[1] - ta[0]) * clip01(t), u: tb[0] + (tb[1] - tb[0]) * clip01(u) });
-      return;
-    }
-    const halves = (c: Cubic, ts: [number, number], isFlat: boolean): [Cubic, [number, number]][] => {
-      if (isFlat) return [[c, ts]];
-      const half = (ts[0] + ts[1]) / 2;
-      return [
-        [cubicPart(c, 0, 0.5), [ts[0], half]],
-        [cubicPart(c, 0.5, 1), [half, ts[1]]],
-      ];
-    };
-    for (const [ca, ra] of halves(pa, ta, fa)) for (const [cb, rb] of halves(pb, tb, fb)) go(ca, ra, cb, rb, depth + 1);
-  };
-  go(a, [0, 1], b, [0, 1], 0);
-  const hits: Hit[] = [];
-  for (let { t, u } of rough) {
-    for (let i = 0; i < 8; i++) {
-      const f = sub(cubicAt(a, t), cubicAt(b, u));
-      const [da, db] = [bezierDerivative(a, t), bezierDerivative(b, u)];
-      const det = -cross(da, db);
-      if (Math.abs(det) < 1e-14) break;
-      const [nt, nu] = [clip01(t + cross(f, db) / det), clip01(u - cross(da, f) / det)];
-      if (norm(sub(cubicAt(a, nt), cubicAt(b, nu))) > norm(f)) break;
-      [t, u] = [nt, nu];
-    }
-    const p = lerp(cubicAt(a, t), cubicAt(b, u), 0.5);
-    if (!hits.some((h) => same(h.p, p, 1e-7))) hits.push({ t, u, p });
-  }
-  return hits;
-}
-type Cut = { t: number; p: Point };
-/** The pieces of `c` between its cuts; each cut point ends one piece and starts the next. */
-function cutCubic(c: Cubic, cuts: readonly Cut[]): Cubic[] {
-  const inner = cuts.filter((k) => k.t > 1e-9 && k.t < 1 - 1e-9).toSorted((x, y) => x.t - y.t);
-  const stops: Cut[] = [{ t: 0, p: c[0] }];
-  for (const k of inner) if (k.t - (stops.at(-1)?.t ?? 0) > 1e-9) stops.push(k);
-  stops.push({ t: 1, p: c[3] });
-  return stops.slice(1).map((end, i): Cubic => {
-    const start = stops[i] ?? end;
-    const part = cubicPart(c, start.t, end.t);
-    return [start.p, part[1], part[2], end.p];
-  });
-}
-/** The curves of both shapes, cut where they cross. */
-function cutAll(la: readonly Loop[], lb: readonly Loop[]): [Cubic[], Cubic[]] {
-  const [ca, cb] = [la.flat(), lb.flat()];
-  const cutsA = ca.map((): Cut[] => []);
-  const cutsB = cb.map((): Cut[] => []);
-  ca.forEach((a, i) => {
-    cb.forEach((b, j) => {
-      for (const h of crossings(a, b)) {
-        cutsA[i]?.push({ t: h.t, p: h.p });
-        cutsB[j]?.push({ t: h.u, p: h.p });
-      }
-    });
-  });
-  return [ca.flatMap((c, i) => cutCubic(c, cutsA[i] ?? [])), cb.flatMap((c, i) => cutCubic(c, cutsB[i] ?? []))];
-}
-/** Where the curve heads at its start or end: the first handle that is not on the anchor. */
-function heading(c: Cubic, atEnd: boolean): Point {
-  const ds = atEnd
-    ? [sub(c[3], c[2]), sub(c[3], c[1]), sub(c[3], c[0])]
-    : [sub(c[1], c[0]), sub(c[2], c[0]), sub(c[3], c[0])];
-  return ds.find((d) => norm(d) > 1e-12) ?? [1, 0];
-}
-/** The turn from heading `into` to heading `out`, counter-clockwise positive. */
-function turnAngle(into: Point, out: Point): number {
-  return Math.atan2(cross(into, out), dot(into, out));
-}
-/** Two straight pieces in a row on one line become one, as Skia writes them. */
-function mergeLines(loop: Loop): Loop {
-  const inLine = (a: Cubic, b: Cubic): boolean =>
-    isStraight(a) && isStraight(b) && Math.abs(cross(unit(sub(a[3], a[0])), unit(sub(b[3], b[0])))) < 1e-9;
-  const out: Cubic[] = [];
-  for (const c of loop) {
-    const last = out.at(-1);
-    if (last !== undefined && inLine(last, c)) out[out.length - 1] = lineCubic(last[0], c[3]);
-    else out.push(c);
-  }
-  const [first, last] = [out[0], out.at(-1)];
-  if (out.length > 2 && first !== undefined && last !== undefined && inLine(last, first))
-    return [lineCubic(last[0], first[3]), ...out.slice(1, -1)];
-  return out;
-}
-/** The kept pieces, each with the result on its left, joined into closed loops. At a point
- * where loops touch, each loop takes the piece that turns most to the left, so the loops stay
- * apart. The outer loops turn counter-clockwise and the holes clockwise, so the even-odd fill
- * and the non-zero fill agree. */
-function joinLoops(pieces: readonly Cubic[]): Point[] {
-  const used = new Set<number>();
-  const found: Loop[] = [];
-  pieces.forEach((first, i) => {
-    if (used.has(i)) return;
-    used.add(i);
-    const loop: Cubic[] = [first];
-    for (;;) {
-      const last = loop.at(-1) ?? first;
-      const into = heading(last, true);
-      let [best, bestTurn] = [-1, -Infinity];
-      pieces.forEach((c, k) => {
-        if (used.has(k) || !same(c[0], last[3], 1e-6)) return;
-        const t = turnAngle(into, heading(c, false));
-        if (t > bestTurn) [best, bestTurn] = [k, t];
-      });
-      const closing = same(first[0], last[3], 1e-6);
-      if (closing && turnAngle(into, heading(first, false)) >= bestTurn) {
-        loop[loop.length - 1] = [last[0], last[1], last[2], first[0]];
-        break;
-      }
-      const next = pieces[best];
-      if (next === undefined) break;
-      used.add(best);
-      loop.push([last[3], next[1], next[2], next[3]]);
-    }
-    found.push(mergeLines(loop));
-  });
-  return found.flat(2);
-}
-/** Whether a point is in the result, from whether it is in each shape. */
-type Op = (inA: boolean, inB: boolean) => boolean;
-/** The boundary of the result, as Skia's path operations make it: the curves of `a` and `b`
- * cut where they cross. A piece is kept when the result is on one side of it and not on the
- * other, and it is turned so that the result is on its left. A piece that both shapes have
- * is kept one time. */
-function boolean(label: string, a: Mobject, b: Mobject, op: Op): Point[] {
-  const [la, lb] = [loopsOf(a), loopsOf(b)];
-  if (la.length === 0 || lb.length === 0) wrong(label, "each Mobject needs a closed path");
-  const [pa, pb] = cutAll(la, lb);
-  const kept: Cubic[] = [];
-  for (const c of [...pa, ...pb]) {
-    const p = cubicAt(c, 0.5);
-    const left = mul(rotated(unit(bezierDerivative(c, 0.5)), PI / 2), 1e-6);
-    const inResult = (q: Point): boolean => op(insideLoops(q, la), insideLoops(q, lb));
-    const [onLeft, onRight] = [inResult(add(p, left)), inResult(sub(p, left))];
-    if (onLeft === onRight) continue;
-    const piece = onLeft ? c : reversed(c);
-    const twin = (k: Cubic): boolean =>
-      same(k[0], piece[0], 1e-7) && same(k[3], piece[3], 1e-7) && same(cubicAt(k, 0.5), p, 1e-7);
-    if (!kept.some(twin)) kept.push(piece);
-  }
-  return joinLoops(kept);
-}
-function fold(label: string, ms: readonly Mobject[], op: Op, style: StyleOptions): Mobject {
+/** Manim's boolean operations, in the engine: Skia's PathOps and skia-pathops' contour
+ * directions and start points, so the points and their order are Manim's (a Transform from a
+ * boolean shape moves as in Manim). Each shape gives the points of each member of its family. */
+function fold(
+  label: "Union" | "Intersection" | "Difference" | "Exclusion",
+  ms: readonly Mobject[],
+  style: StyleOptions,
+): Mobject {
   if (ms.length < 2) wrong(label, `${label} needs at least 2 Mobjects`);
-  const [first, ...rest] = ms;
-  let acc = first ?? wrong(label, "no Mobject");
-  for (const m of rest) acc = wrap(pathNode(boolean(label, acc, m, op)));
-  return styled(acc, style);
+  const shapes = ms.map((m) =>
+    m
+      .getFamily()
+      .map((member) => member.getPoints())
+      .filter((points) => points.length > 0),
+  );
+  if (shapes.some((members) => members.length === 0)) wrong(label, "each Mobject needs a path");
+  const op = (
+    { Union: "union", Intersection: "intersection", Difference: "difference", Exclusion: "exclusion" } as const
+  )[label];
+  return styled(wrap(pathNode(engine.pathBoolean(op, shapes))), style);
 }
 /** The area inside any of the mobjects (Manim `Union`): `Union(a, b, opts)`. */
 export function Union(...args: (Mobject | StyleOptions)[]): Mobject {
   const [ms, style] = split<Mobject, StyleOptions>(args);
-  return fold("Union", ms, (inA, inB) => inA || inB, style ?? {});
+  return fold("Union", ms, style ?? {});
 }
 /** The area inside all the mobjects (Manim `Intersection`). */
 export function Intersection(...args: (Mobject | StyleOptions)[]): Mobject {
   const [ms, style] = split<Mobject, StyleOptions>(args);
-  return fold("Intersection", ms, (inA, inB) => inA && inB, style ?? {});
+  return fold("Intersection", ms, style ?? {});
 }
 /** The area of `subject` outside `clip` (Manim `Difference`). */
 export function Difference(subject: Mobject, clip: Mobject, opts: StyleOptions = {}): Mobject {
-  return fold("Difference", [subject, clip], (inA, inB) => inA && !inB, opts);
+  return fold("Difference", [subject, clip], opts);
 }
 /** The area inside one of the two, not both (Manim `Exclusion`). */
 export function Exclusion(subject: Mobject, clip: Mobject, opts: StyleOptions = {}): Mobject {
-  return fold("Exclusion", [subject, clip], (inA, inB) => inA !== inB, opts);
+  return fold("Exclusion", [subject, clip], opts);
 }
 
 // --- function graphs -------------------------------------------------------------------
