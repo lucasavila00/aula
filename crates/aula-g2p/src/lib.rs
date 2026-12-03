@@ -16,11 +16,16 @@ pub mod tokenizer;
 pub use en::Error;
 pub use espeak::Espeak;
 
-struct Fallback<'a>(&'a mut dyn Espeak);
+/// misaki's fallback. It keeps each text that it reads.
+struct Fallback<'a> {
+    espeak: &'a mut dyn Espeak,
+    read: Vec<String>,
+}
 
 impl en::Fallback for Fallback<'_> {
     fn phonemes(&mut self, text: &str) -> Option<String> {
-        espeak::fallback(text, self.0)
+        self.read.push(text.to_string());
+        espeak::fallback(text, self.espeak)
     }
 }
 
@@ -60,6 +65,16 @@ impl G2p {
     /// The phonemes of `text`, as misaki gives them. The words that the dictionaries cannot read
     /// go to `espeak`.
     pub fn phonemize(&self, text: &str, espeak: &mut dyn Espeak) -> Result<String, Error> {
-        self.inner.call(text, &mut Fallback(espeak))
+        self.inner.call(text, &mut Fallback { espeak, read: Vec::new() })
+    }
+
+    /// The words of `text` that the dictionaries cannot read, in the order of the text: each
+    /// text that `phonemize` gives to `espeak`.
+    pub fn unknown_words(&self, text: &str, espeak: &mut dyn Espeak) -> Result<Vec<String>, Error> {
+        let mut fallback = Fallback { espeak, read: Vec::new() };
+        self.inner.call(text, &mut fallback)?;
+        // misaki reads the words from the last to the first.
+        fallback.read.reverse();
+        Ok(fallback.read)
     }
 }

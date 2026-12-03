@@ -3,7 +3,13 @@
 import { engine } from "./load.ts";
 import { type Lexicon, lexiconEntries } from "./lexicon.ts";
 import type { Diagnostic, Location, ChapterText } from "./generated/interfaces/aula-engine-types.js";
-import type { Narration, ParagraphFrames, ScriptCue, SpokenCue } from "./generated/interfaces/aula-engine-engine.js";
+import type {
+  Narration,
+  ParagraphFrames,
+  ScriptCue,
+  SpokenCue,
+  UnclearWord,
+} from "./generated/interfaces/aula-engine-engine.js";
 
 export type { Diagnostic, Location, ChapterText };
 export type { Frame, Move, ParagraphText, Related, Say, Severity } from "./generated/interfaces/aula-engine-types.js";
@@ -18,6 +24,8 @@ export type {
   ScriptCue,
   SpokenCue,
   SpokenWord,
+  UnclearKind,
+  UnclearWord,
 } from "./generated/interfaces/aula-engine-engine.js";
 export type { Theme } from "./theme.ts";
 export type { Lexicon } from "./lexicon.ts";
@@ -86,6 +94,17 @@ export function paragraphAt(text: ChapterText, line: number): number | undefined
  * Throws where misaki raises an error. */
 export function phonemize(text: string, lexicon: Lexicon = {}): string {
   return engine.phonemize(text, lexiconEntries(lexicon));
+}
+
+/** The words of one narration text whose reading is not clear, in the order of the text: each
+ * use. `spoken` is the spoken text of a script cue (`ScriptCue.spoken`), or a plain text. A word
+ * is `ambiguous` when the context decides its reading and aula's lexicon gives it one reading
+ * (`sin`, `GB`, `3:00`): `reading` is that reading in words. A word is `unknown` when no
+ * dictionary has it, so eSpeak NG guesses it: `reading` is the phonemes of the word alone. A
+ * word that `pronounce` or the project lexicon decides is never in the list. `aula check` gives
+ * a note for each word. */
+export function unclearWords(spoken: string): UnclearWord[] {
+  return engine.unclearWords(spoken);
 }
 
 /** The one plain-text form of a diagnostic. */

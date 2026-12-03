@@ -782,6 +782,41 @@ pub(crate) fn apply(text: &str) -> String {
     said.join(" ")
 }
 
+/// The middle of a token: the token with no marks around it and no possessive `'s`.
+pub(crate) fn middle(t: &str) -> &str {
+    let core = marks(t).1;
+    let s = core.char_indices().rev().nth(1).map_or(core.len(), |(i, _)| i);
+    if possessive_at(&core[s..]).is_empty() { core } else { &core[..s] }
+}
+
+/// The words of the reading of token `t`, when the context decides its reading and this lexicon
+/// gives it one reading (issue #495). `before` is the token before it, if any. `aula check`
+/// gives a note for each such word. The list is short on purpose: each one has two readings
+/// that a lesson can use.
+///
+/// - `sin` and `cos`: the maths functions ("sine", "koz"), or the English word "sin" and
+///   "cosine".
+/// - `GB` alone: "gigabytes", or Great Britain. After a number it is the unit.
+/// - `*` alone: "times", or a star, a pointer or a wildcard.
+/// - A time with no "am" or "pm" (`3:00`, `14:30`): a time of the day, or a length of time (3
+///   minutes) or a ratio.
+pub(crate) fn ambiguous(t: &str, before: Option<&str>) -> Option<String> {
+    if t == "*" {
+        return symbol(t).map(str::to_string);
+    }
+    let core = middle(t);
+    match core.to_ascii_lowercase().as_str() {
+        "sin" => return Some("sine".to_string()),
+        "cos" => return Some("koz".to_string()),
+        _ => {}
+    }
+    let after_number = before.map(marks).is_some_and(|(_, n, end)| end.is_empty() && is_number(n));
+    if core == "GB" && !after_number {
+        return unit_alone(core);
+    }
+    core.ends_with(|c: char| c.is_ascii_digit()).then(|| time(core)).flatten()
+}
+
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{LexiconEntry, Pronunciation};
 
@@ -1068,7 +1103,7 @@ mod project_tests {
 
 #[cfg(test)]
 mod tests {
-    use super::{CASED, SYMBOLS, UNITS, WORDS, apply};
+    use super::{CASED, SYMBOLS, UNITS, WORDS, ambiguous, apply, middle};
 
     /// The phonemes of Kokoro v1.0's token table (its tokenizer.json), as in
     /// packages/aula-narration/src/phonemize.test.ts.
@@ -1085,6 +1120,44 @@ mod tests {
             apply("4 [GB](/ɡˈɪɡə bˌIts/), in  JSON [1]."),
             "4 [GB](/ɡˈɪɡə bˌIts/), in [JSON](/ʤˈAsᵊn/) (1)."
         );
+    }
+
+    #[test]
+    fn an_ambiguous_word_has_the_words_of_its_reading() {
+        let reading = |t, before| ambiguous(t, before).unwrap_or_default();
+        assert_eq!(reading("sin", None), "sine");
+        assert_eq!(reading("(Sin),", None), "sine");
+        assert_eq!(reading("cos", Some("the")), "koz");
+        assert_eq!(reading("GB", None), "gigabytes");
+        assert_eq!(reading("GB's", Some("the")), "gigabytes");
+        assert_eq!(reading("*", Some("a")), "times");
+        assert_eq!(reading("3:00", None), "3 o'clock");
+        assert_eq!(reading("14:30.", Some("at")), "14 30");
+        // A unit after a number, a time with "am" or "pm", and words with one reading.
+        for (t, before) in [
+            ("GB", Some("4")),
+            ("GB.", Some("(1.5")),
+            ("9:30am", None),
+            ("3:00pm", None),
+            ("MB", None),
+            ("gb", None),
+            ("sine", None),
+            ("sinh", None),
+            ("a*b", None),
+            ("24:99", None),
+        ] {
+            assert_eq!(ambiguous(t, before), None, "{t}");
+        }
+    }
+
+    #[test]
+    fn the_middle_of_a_token_has_no_marks_and_no_possessive() {
+        for (t, m) in [("(Manim),", "Manim"), ("“Manim's”", "Manim"), ("Manim’s.", "Manim")] {
+            assert_eq!(middle(t), m);
+        }
+        for t in ["Node.js", "f(x)", "s", "*"] {
+            assert_eq!(middle(t), t);
+        }
     }
 
     #[test]
