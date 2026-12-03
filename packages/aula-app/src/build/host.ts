@@ -148,13 +148,13 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         });
         return;
       case "seek":
-        built.build.seek(message.name, message.seconds);
+        built.build.seek(message.name, message.place);
         return;
       case "halt":
         built.halt();
         return;
       case "refresh":
-        built.refresh(message.seconds);
+        built.refresh(message.place);
         return;
       case "files": {
         const answer = answers.get(message.id);
