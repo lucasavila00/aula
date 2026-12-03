@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { alignWords, type PhonemeTime } from "./align.ts";
+import { alignWords, type PhonemeTime, tokens } from "./align.ts";
 
 /** One timing per character, 0.1 seconds each. */
 const timed = (phones: string): PhonemeTime[] =>
@@ -63,5 +63,24 @@ describe("word times", () => {
     expect(() => alignWords("one two", timed("a"), [["a"]])).toThrowErrorMatchingInlineSnapshot(
       `[Error: 2 words but 1 readings]`,
     );
+  });
+});
+
+describe("word places", () => {
+  test("a place counts Unicode characters, not UTF-16 units", () => {
+    expect(tokens("🙂 x a")).toEqual([
+      { text: "🙂", char: 0 },
+      { text: "x", char: 2 },
+      { text: "a", char: 4 },
+    ]);
+    expect(tokens("𝑥 = 1")).toEqual([
+      { text: "𝑥", char: 0 },
+      { text: "=", char: 2 },
+      { text: "1", char: 4 },
+    ]);
+  });
+
+  test("the word times keep the places in characters", () => {
+    expect(alignWords("🙂 x a", timed("xa"), [[], ["x"], ["a"]]).map((word) => word.char)).toEqual([0, 2, 4]);
   });
 });

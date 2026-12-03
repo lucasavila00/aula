@@ -33,7 +33,7 @@ test("the sound has no step when it starts, stops and jumps to another chapter",
     const speech = (text: string) => {
       const words = [...text.matchAll(/\S+/g)].map((m, i) => ({
         text: m[0],
-        char: m.index,
+        char: Array.from(text.slice(0, m.index)).length,
         start: i * 0.3,
         end: i * 0.3 + 0.25,
       }));

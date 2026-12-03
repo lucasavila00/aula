@@ -132,7 +132,7 @@ test.beforeAll(async ({ browser }) => {
     spoken.push(text);
     const words = [...text.matchAll(/\S+/g)].map((m, i) => ({
       text: m[0],
-      char: m.index,
+      char: Array.from(text.slice(0, m.index)).length,
       start: i * 0.3,
       end: i * 0.3 + 0.25,
     }));

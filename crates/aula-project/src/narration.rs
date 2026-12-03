@@ -75,7 +75,8 @@ pub fn script(title: &str, texts: &[ChapterText]) -> Vec<Vec<Line>> {
 pub struct SpokenWord {
     /// The word as written.
     pub text: String,
-    /// Character index of the word in the cue text.
+    /// Index of the word in the cue text, in Unicode characters (code points, as `chars()`
+    /// counts them), not bytes or UTF-16 units.
     pub char: usize,
     /// Seconds from the start of the speech.
     pub start: f64,

@@ -7,8 +7,9 @@
 // fewest edits. Each spoken phone then belongs to one source word. Every narrator uses this one
 // alignment.
 
-/** One spoken word: its text, its character offset in the text, and its start and end in
- * seconds from the start of the audio. */
+/** One spoken word: its text, its place in the text, and its start and end in seconds from the
+ * start of the audio. The place (`char`) counts Unicode characters (code points), not UTF-16
+ * units: the engine counts the same unit. */
 export interface WordTime {
   text: string;
   char: number;
@@ -23,9 +24,17 @@ export interface PhonemeTime {
   end: number;
 }
 
-/** The source words, separated by whitespace, with their character offsets. */
+/** The source words, separated by whitespace, with their places in Unicode characters (code
+ * points). A character outside the Basic Multilingual Plane (an emoji, `𝑥`) is two UTF-16 units
+ * and one character. */
 export function tokens(text: string): { text: string; char: number }[] {
-  return [...text.matchAll(/\S+/g)].map((match) => ({ text: match[0], char: match.index }));
+  let char = 0;
+  let unit = 0;
+  return [...text.matchAll(/\S+/g)].map((match) => {
+    char += Array.from(text.slice(unit, match.index)).length;
+    unit = match.index;
+    return { text: match[0], char };
+  });
 }
 
 /** Rounds halves to the even neighbour. */

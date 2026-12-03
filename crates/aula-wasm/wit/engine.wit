@@ -479,8 +479,8 @@ interface engine {
   }
   constants: func() -> engine-constants;
 
-  /// One spoken word of a cue: its character index in the cue text and the audio sample where
-  /// it starts.
+  /// One spoken word of a cue: its index in the cue text, in Unicode characters (code points,
+  /// not UTF-16 units), and the audio sample where it starts.
   record narration-word { text: string, %char: u32, start-frame: u32 }
   /// One cue of a narration (the title, a chapter heading or a paragraph), in audio samples:
   /// where its lead-in starts, where its speech starts and ends, and its words (none in an
@@ -601,8 +601,8 @@ interface engine {
   /// The narration script, one list of cues for each chapter: the title card (the title), then
   /// each chapter (its heading and paragraphs).
   narration-script: func(title: string, texts: list<chapter-text>) -> list<list<script-cue>>;
-  /// One word that the narrator spoke: its character index in the cue text and its start in
-  /// seconds from the start of the speech.
+  /// One word that the narrator spoke: its index in the cue text, in Unicode characters (code
+  /// points, not UTF-16 units), and its start in seconds from the start of the speech.
   record spoken-word { text: string, %char: u32, start: f64 }
   /// What the narrator spoke for one cue: the samples of the speech and its words.
   record spoken-cue { samples: u32, words: list<spoken-word> }

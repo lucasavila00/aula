@@ -163,6 +163,29 @@ fn code_below_a_say_starts_on_its_first_word() {
     assert!((start.get() - 89.0 / 15.0).abs() < 1e-9, "{}", start.get());
 }
 
+/// A word's place counts Unicode characters, as the narrator gives it. `🙂` is one character
+/// (two UTF-16 units), so "It" is at 6. With places in UTF-16 units, "x." would be at 5 and hold
+/// character 6, and the move would start on "x.".
+#[test]
+fn a_move_after_a_character_outside_the_bmp_starts_on_its_word() {
+    let mut narration = meta();
+    let words = [("🙂🙂", 0, 52000), ("x.", 3, 62000), ("It", 6, 142000), ("then", 9, 152000)]
+        .map(|(text, char, start_frame)| Word { text: text.into(), char, start_frame })
+        .to_vec();
+    narration.cues[1].text = "🙂🙂 x. It then.".into();
+    narration.cues[1].words = words;
+    let mut s = Chapter::new(&narration, 1, 2, BLACK, Options { lint: true }, None);
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+    s.paragraph(&here!(), vec![]).unwrap();
+    s.say(&here!(), "🙂🙂 x.").unwrap();
+    s.say(&here!(), "It then.").unwrap();
+    let start = s.time();
+    s.show(&here!(), "the second line appears", Some("25%")).unwrap();
+    s.finish().unwrap();
+    // "It" at sample 142000 is frame round(88.75) = 89.
+    assert!((start - 89.0 / 15.0).abs() < 1e-9, "{start}");
+}
+
 #[test]
 fn the_text_pass_collects_script_and_storyboard() {
     let text = text_of();
