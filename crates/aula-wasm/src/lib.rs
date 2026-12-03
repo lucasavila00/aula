@@ -1000,6 +1000,11 @@ impl Guest for Component {
             })
             .collect()
     }
+    fn unclear_words(
+        words: Vec<String>,
+    ) -> Result<Vec<bindings::exports::aula::engine::engine::UnclearWord>, Diagnostic> {
+        text::unclear_words(&words)
+    }
     fn misaki(text: String) -> Result<String, Diagnostic> {
         text::phonemize(&text)
     }

@@ -19,7 +19,7 @@ Each command reads the project's modules. A result goes to the path that the com
 
 | Command | Description |
 | --- | --- |
-| [`check <folder> [<chapter> ...]`](#check) | Every check that draws no frames. CI runs it. |
+| [`check <folder> [<chapter> ...] [--json]`](#check) | Every check that draws no frames, and a note for each word whose reading is not clear. CI runs it. |
 | [`preview <folder> <out> [<chapter>[:<line>] ...]`](#preview) | PNG pictures for review: stills, motion stills and contact sheets. |
 | [`export <folder> <file.mp4>`](#export) | The video file to send: narrated in this run, H.264 and AAC at 1280 × 720 and 30 fps. It plays in browsers, chat apps and video players. |
 | [`web [<folder>] [--port N]`](./web.md) | The web app: watch the video of the folder (when it has `index.ts`), or the videos of its subfolders and sections in order, in a browser, built and narrated in the browser while they play. |
@@ -48,6 +48,15 @@ The text rules:
 Style rules belong to the kit. A kit reports them from a paragraph check or with `s.warn`, and `check` prints them. Refer to [Kits](./kits.md#editorial-rules).
 
 `check` prints the findings, then one line for the project: `<name>: N errors, M warnings, T open moves`. With chapters, N and M count only the findings of those chapters.
+
+After the findings, `check` prints a note for each word of the narration whose reading is not clear: a word that no dictionary has, and a word whose reading the context decides. A note is one line, and it is not a finding: it does not change N, M or the exit code. With chapters, the notes are those of the narration of those chapters. `preview` and `export` do not print the notes. Refer to [Narration](./narration.md#words-whose-reading-is-not-clear).
+
+```
+note: "Lottie": no dictionary has it, and eSpeak NG says /lˈɒti/ (2 uses, the first at chapters/drawing.ts:172)
+1 note: a note is not an error. Give each word its reading with pronounce or in the project lexicon
+```
+
+`check --json` prints one JSON object in place of the text, for a program or an agent: `name`, `errors`, `warnings`, `openMoves`, `others` (the counts of the other chapters), `findings` (the diagnostics) and `notes`. Each note has `word`, `kind` (`"unknown"` or `"ambiguous"`), `reading` (phonemes for an unknown word, words for an ambiguous word), `uses` and `place` (`file:line` of the first use, or `null` for the title). The exit code is the same as without `--json`.
 
 ## preview
 

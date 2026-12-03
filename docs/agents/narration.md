@@ -120,6 +120,28 @@ export default defineProject({
 
 To test a reading before the narration, give the lexicon to `phonemize` of `@beff/aula/text`: `phonemize("I like aula.", { aula: { phonemes: "ˈWlə" } })`. `aula check` gives an error at the `defineProject` call when a key is not one word (a space, a square bracket, or a mark at its start or end), when a `say` reading is empty, when a reading is not `{ say }` or `{ phonemes }`, or when a phoneme is not in Kokoro's token table. A chapter leaves out an entry with an error.
 
+### Words whose reading is not clear
+
+The narrator reads each word, also when its reading can be wrong. `aula check` gives a note for each word of the narration (the title, the headings and each `say`) whose reading is not clear ([#495](https://github.com/lucasavila00/aula/issues/495)). A note is not an error and not a warning: the check passes, and the counts do not change. There are two kinds:
+
+- **Unknown:** no dictionary has the word, so eSpeak NG guesses its phonemes: a name (`Kolmogorov`), a product (`Lottie`, `Manim`), or a code name with a part that is not a word (`rateFunc`). The note shows the phonemes of the guess. A word that eSpeak NG spells or that it reads from its parts (`Node.js`, `PyTorch`) is unknown too. A code name whose parts are all words (`addUpdater`) has no note: misaki reads its words.
+- **Ambiguous:** the context decides the reading, and aula's lexicon gives the word one reading: `sin` ("sine") and `cos` ("koz"), `GB` alone ("gigabytes"; after a number it is the unit, with no note), `*` alone ("times") and a time with no "am" or "pm" (`3:00`, "3 o'clock"). The note shows the words of that reading. The list is `ambiguous` in `crates/aula-wasm/src/lexicon.rs`.
+
+```
+note: "Lottie": no dictionary has it, and eSpeak NG says /lˈɒti/ (2 uses, the first at chapters/drawing.ts:172)
+note: "GB": the context decides its reading, and the lexicon says "gigabytes" (1 use, at chapters/files.ts:40)
+2 notes: a note is not an error. Give each word its reading with pronounce or in the project lexicon
+```
+
+Each word has one note for the project, at its first use, with the number of its uses. The place is the line of the paragraph or of the heading. A word at the start of a sentence (`Lottie`, `Vello`) and the same word in lower case are one word.
+
+A word that `pronounce` or the project lexicon decides has no note. So to remove a note, give the word its reading:
+
+- In the project lexicon, when the word has one reading in the whole video. When the reading of the note is correct, copy it: `Lottie: { phonemes: "lˈɒti" }`. This entry tells the next reader that a person, or an agent, decided the reading.
+- With `pronounce` at that use, when the reading changes with the context (`sin`, `3:00`, `*`).
+
+The notes come from the narration script (`wordNotes` of `@beff/aula-project`, on `unclearWords` of `@beff/aula/text`). The engine reads the words of each cue (`words` of a script cue) as the narrator does, and lists the words that go to eSpeak NG (`unknown_words` of `crates/aula-g2p`). The phonemes do not change. The CLI and the browser read the same script, so they give the same notes (`packages/dev-scripts/same-lexicon.test.ts`).
+
 ## Reproducibility
 
 aula-voice gives the same samples and the same word times on each run (`packages/aula-cli-src/src/reproducibility.test.ts`): it has no noise input. Refer to [Development](./development.md#the-narration). Text uses a font that aula includes (Nunito Sans), so the frames do not depend on the fonts of the machine.

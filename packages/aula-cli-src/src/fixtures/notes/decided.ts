@@ -1,0 +1,14 @@
+import { m, defineChapter, paragraph, pronounce, say, show } from "@beff/aula";
+
+export default defineChapter({
+  heading: "Decided",
+  metaphor: "a circle",
+  rows: () => [
+    paragraph(),
+    // `pronounce` decides the two words, so they have no note here. `vello` has one.
+    say`${pronounce("Manim", { say: "man im" })} draws the ${pronounce("sin", { say: "sine" })} with vello.`,
+    show`a circle fades in``25%`((s) => {
+      s.play(m.FadeIn(m.Circle({ radius: 1 })));
+    }),
+  ],
+});

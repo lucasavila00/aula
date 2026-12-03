@@ -96,6 +96,7 @@ describe("aula CLI", () => {
     const args = parse(["first-video", "--port", "8080", "02-x"], ["--port"]);
     expect(args).toMatchInlineSnapshot(`
       {
+        "flags": Set {},
         "positional": [
           "first-video",
           "02-x",
@@ -105,6 +106,9 @@ describe("aula CLI", () => {
         },
       }
     `);
+    // An option with no value: `check --json`.
+    expect(parse(["first-video", "--json"], ["--json"]).flags).toEqual(new Set(["--json"]));
+    expect(() => parse(["first-video", "--json"], ["--port"])).toThrow("unknown option --json");
     expect(() => parse(["--port", "x"], ["--port"])).toThrowErrorMatchingInlineSnapshot(`
       [
         {

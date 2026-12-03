@@ -513,6 +513,14 @@ interface engine {
   /// One part of a `say` text: plain text (no reading), or one written word and its reading
   /// (`pronounce`).
   record say-part { text: string, reading: option<pronunciation> }
+  /// Why the reading of a word is not clear. `ambiguous`: the context decides its reading, and
+  /// aula's lexicon gives it one reading. `unknown`: no dictionary has it, so eSpeak NG guesses
+  /// its phonemes.
+  enum unclear-kind { ambiguous, unknown }
+  /// One use of a word whose reading is not clear: the written word with no marks around it,
+  /// and its reading now. The reading of an `ambiguous` word is in words ("gigabytes"). The
+  /// reading of an `unknown` word is the phonemes of the word alone.
+  record unclear-word { word: string, kind: unclear-kind, reading: string }
   /// One entry of the project lexicon (`defineProject({ lexicon })`): a written word and its
   /// reading.
   record lexicon-entry { word: string, reading: pronunciation }
@@ -662,6 +670,11 @@ interface engine {
   /// not one word, a reading in words that is empty, and a reading in phonemes with a symbol
   /// that is not in Kokoro's token table or with no phonemes.
   check-lexicon: func(place: location, entries: list<lexicon-entry>) -> list<diagnostic>;
+  /// The words of one narration text whose reading is not clear, in the order of the text:
+  /// each use. `words` is the words of a script cue (`script-cue.words`). A word that
+  /// `pronounce` or the project lexicon decides is never in the list. `aula check` gives a note
+  /// for each word (issue #495).
+  unclear-words: func(words: list<string>) -> result<list<unclear-word>, diagnostic>;
   /// `phonemize` without aula's lexicon: misaki alone. Only the parity tests with Python
   /// misaki use it.
   misaki: func(text: string) -> result<string, diagnostic>;
