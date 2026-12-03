@@ -67,6 +67,9 @@ impl GuestPlayer for PlayerResource {
 mod manim;
 
 #[cfg(test)]
+mod text_glyphs;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
