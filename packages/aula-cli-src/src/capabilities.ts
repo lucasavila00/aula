@@ -5,7 +5,7 @@
 import type { Capability } from "@beff/diy";
 import type { spawn } from "node:child_process";
 
-import type { Narrator } from "@beff/aula-narration";
+import type { AulaVoice } from "@beff/aula-narration/node";
 import type { TileGroup } from "@beff/aula-project";
 
 /** The file operations the tools use (@beff/aula-project defines them, so the core and the CLI
@@ -66,7 +66,7 @@ export interface RenderLike {
 export type RenderCapability = Capability<"render", RenderLike>;
 
 /** The narrator: aula-voice on WebAssembly (src/aula-voice.ts). */
-export type NarratorCapability = Capability<"narrator", Narrator>;
+export type NarratorCapability = Capability<"narrator", AulaVoice>;
 
 /** aula-voice's weight file (src/aula-voice.ts): from the model cache. The first call downloads
  * the raw model, checks it and makes the file. `aula web` serves it to the page. */

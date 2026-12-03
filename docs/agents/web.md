@@ -83,18 +83,16 @@ The page has one narrator: [aula-voice](https://github.com/lucasavila00/aula-voi
 In both builds, aula's engine runs the weight file, and misaki in the engine gives the phonemes.
 
 - The narrator starts to load when the page opens: its worker starts, and its download runs while the page loads and builds the project, not after the click on a video.
-- The status line under the player shows the step of the build. While the page narrates, it also shows the step of the narrator, or the cue that it speaks:
+- The status line under the player shows the step of the build. While the page narrates, it shows the cue that it speaks. On first use, while the weight file downloads, it shows the download in place of the cue:
 
-  | Narrator step | Status line |
+  | While | Status line |
   | --- | --- |
-  | The download, with the bytes from the response body and the total | Narrating chapter 1 of 9: downloading the narrator, 12 of 34 MB |
-  | Each part of the start | Narrating chapter 1 of 9: starting the narrator, 1 of 1: the engine and the model |
-  | The speech of a cue | Narrating chapter 1 of 9: cue 3 of 14 |
+  | The weight file downloads (the megabytes received and the total) | Narrating chapter 1 of 9: downloading the narrator, 12 of 34 MB |
+  | The narrator speaks a cue | Narrating chapter 1 of 9: cue 3 of 14 |
 
-  aula-voice starts the engine and the model. A step that does not change for 30 seconds gets "(longer than usual)". A speech that takes 30 seconds shows "the speech takes longer than usual".
-- The speech of a cue is kept by narrator (`Narrator.id`): the page does not narrate a cue again that the narrator spoke before.
+- The page keeps no speech. After an edit, the build narrates every chapter again, from the position of the player, and replaces only the chapters that changed.
 
-The page makes its narrator in `packages/aula-app/src/narrator/made.ts`. The `Narrator` interface, the narrator worker and the speech kept by narrator stay, so more voices can come back later.
+The page starts the narrator worker in `packages/aula-app/src/services.ts` (`narratorWorker` of `src/narrator/start.ts`), and gives the build worker a port to it. The build worker asks for each cue on that port (`portNarrator` of `src/narrator/port.ts`).
 
 ## Project zips
 

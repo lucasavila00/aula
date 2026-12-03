@@ -3,18 +3,18 @@
 // download, and the line that names a download.
 
 import type { Capabilities } from "@beff/diy";
-import type { Narrator } from "@beff/aula-narration";
 import {
+  type AulaVoice,
+  aulaVoice,
   aulaVoiceWeightFile,
-  createAulaVoice as aulaVoice,
   type Fetch,
-  type NarratorOptions,
+  type AulaVoiceOptions,
 } from "@beff/aula-narration/node";
 
 import type { FsCapability, LogCapability } from "./capabilities.ts";
 
 /** The options of the CLI: the files in `models/`, and a line for each download. */
-function options(capabilities: Capabilities<LogCapability>, fetch: Fetch, models: string): NarratorOptions {
+function options(capabilities: Capabilities<LogCapability>, fetch: Fetch, models: string): AulaVoiceOptions {
   return {
     fetch,
     models,
@@ -29,7 +29,7 @@ export function createAulaVoice(
   capabilities: Capabilities<FsCapability | LogCapability>,
   fetch: Fetch,
   models: string,
-): Narrator {
+): AulaVoice {
   return aulaVoice(capabilities, options(capabilities, fetch, models));
 }
 

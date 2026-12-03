@@ -1,11 +1,11 @@
 // The app, the same in both builds: the player and its page, the build of the workspace's videos
-// in the build worker, and its narrator. `runApp` takes the browser's services
+// in the build worker, and the aula-voice worker that narrates for it. `runApp` takes the browser's services
 // (src/services.ts) and the entry's files module. A project zip that the viewer drops or opens
 // (src/zip.ts) takes the place of the module's files, until the module's files change.
 //
 // The page's thread keeps only the DOM, lottie-web's drawing and the scheduling of the sound: the
-// build worker bundles, draws the chapters with the engine, narrates, joins the audio and keeps
-// the speech, and gives the finished chapters to the page (src/build/).
+// build worker bundles, draws the chapters with the engine, asks the narrator worker for each
+// cue, joins the audio, and gives the finished chapters to the page (src/build/).
 
 import { Capabilities } from "@beff/diy";
 
@@ -14,7 +14,6 @@ import { type BuildWorker, buildClient } from "./build/client.ts";
 import type { AudioCapability, FilesLike, FilesModule } from "./capabilities.ts";
 import { type Crash, showCrash } from "./crash.ts";
 import { MARKUP } from "./markup.ts";
-import type { MadeNarrator } from "./narrator/made.ts";
 import { createPlayer } from "./player.ts";
 import { Page } from "./view.ts";
 import { zipFiles, zipName } from "./zip.ts";
@@ -29,8 +28,8 @@ export interface Services {
   build(): BuildWorker;
   /** Resolves in a later task: the page draws and plays between two parts of a long work. */
   pause(): Promise<void>;
-  /** Makes the narrator of the build, which speaks in the build worker. */
-  narrator(): MadeNarrator;
+  /** Starts the narrator worker: the port to give to the build worker. */
+  narrator(): MessagePort;
   /** Calls `crash` with each error that went up to the page (its `error` and
    * `unhandledrejection` events): its message and its place. */
   onError(crash: (crash: Crash) => void): void;

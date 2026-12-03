@@ -7,8 +7,6 @@ import type { Either } from "@beff/aula/errors";
 import { type Diagnostic, renderDiagnostic } from "@beff/aula/text";
 import type { BuildState, BuiltChapter, Video } from "@beff/aula-project";
 
-import type { MadeNarrator } from "../narrator/made.ts";
-
 /** A diagnostic with its text, as `renderDiagnostic` of `@beff/aula/text` writes it. The text
  * needs the engine, which only the build worker loads: so the build worker writes it, and the
  * page shows it (`diagnosticText`). */
@@ -46,8 +44,8 @@ export type ToBuild =
   /** The files changed. */
   | { kind: "refresh" }
   | { kind: "files"; id: number; answer: FilesAnswer }
-  /** The narrator that the page made, one time when it opens. */
-  | { kind: "narrator"; made: MadeNarrator };
+  /** The port to the narrator worker (src/narrator/start.ts), one time when the page opens. */
+  | { kind: "narrator"; port: MessagePort };
 
 /** The state of a build without its chapters: they come apart, only when they change. */
 type StateMessage = Omit<BuildState, "chapters">;

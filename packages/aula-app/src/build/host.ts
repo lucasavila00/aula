@@ -11,7 +11,6 @@ import { Capabilities } from "@beff/diy";
 import type { Either } from "@beff/aula/errors";
 import type { Diagnostic } from "@beff/aula/text";
 import type { Esbuild, ImportMap } from "@beff/aula-bundle";
-import type { StepTimer } from "@beff/aula-narration";
 import {
   type BuildState,
   type BuiltChapter,
@@ -19,7 +18,7 @@ import {
   loadProjects,
   localVideos,
   type ModulesLike,
-  type NarratorCapability,
+  type VoiceCapability,
   type WorkspaceCapability,
   workspaceHost,
 } from "@beff/aula-project";
@@ -27,7 +26,6 @@ import {
 import { portNarrator } from "../narrator/port.ts";
 import { frames } from "./frames.ts";
 import { lottieParts } from "./lottie-parts.ts";
-import { buildNarrator } from "./narrators.ts";
 import {
   type ChapterMessage,
   type FilesAnswer,
@@ -47,7 +45,6 @@ export interface BuildHostEnv {
   modules: ModulesLike;
   /** The URLs of the packages that the page provides (`@beff/aula`, `@beff/aula-method`). */
   player: ImportMap;
-  timer: StepTimer;
 }
 
 /** The build over the page's files: give it each message of the page. */
@@ -84,13 +81,11 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     const workspace = { name: () => Promise.resolve(name), read: files.read, list: files.list };
     return loadProjects(workspace, workspaceHost(frames), env.modules, await env.esbuild(), env.player);
   };
-  const narrator = buildNarrator({
-    open: ({ id, port }) => portNarrator(id, port),
-    timer: env.timer,
-  });
+  // The port to the narrator worker: the page gives it when it opens.
+  const narrator = Promise.withResolvers<MessagePort>();
   const built = localVideos(
-    Capabilities.create<NarratorCapability | WorkspaceCapability>({
-      narrator,
+    Capabilities.create<VoiceCapability | WorkspaceCapability>({
+      voice: portNarrator(narrator.promise),
       workspace: { projects },
     }),
   );
@@ -145,7 +140,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
         return;
       }
       case "narrator":
-        narrator.set(message.made);
+        narrator.resolve(message.port);
         return;
     }
   };
