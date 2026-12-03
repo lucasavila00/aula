@@ -1,8 +1,13 @@
 // The aula side of the Manim CE parity cases, and the comparison.
-// A point, colour channel or opacity farther than 1e-3 is a miss. A pixel channel
+// A point or opacity farther than 1e-3 is a miss. A colour channel farther than one byte
+// (1/255) is a miss: aula colours are "#RRGGBB" strings (docs/agents/api.md). A pixel channel
 // farther than 12 is a miss. Text, MathTex, Tex and Code are boxes, not pixels.
 // ConvexHull is a set of corners: Manim's start and winding are not stable.
-// House-font and MathJax boxes are the documented difference, so they are not misses.
+// The boolean operations are a set of curves: Manim's skia-pathops picks the start corner and
+// adds a closing curve of length zero.
+// Point is one centre in Manim. aula draws the square that Manim's camera draws for it, so
+// the trace compares the centre and the colour, and the pixels compare the square.
+// House-font and MathJax boxes are the documented difference: only their centres are compared.
 
 import { inflateSync } from "node:zlib";
 
@@ -11,10 +16,16 @@ import { m, renderScene, type Leaf } from "@beff/aula";
 import { framePng } from "./frame-png.ts";
 
 const TRACE = 1e-3;
+const BYTE = 1 / 255;
 const PIXEL = 12;
+/** How far the centre of a house-font box can be: the glyphs of another font move it a little. */
+const FONT_CENTRE = 0.05;
 
-/** Boxes the engine draws with its own fonts. A difference here is documented. */
-const DOCUMENTED_BOXES = new Set(["Text", "MathTex", "Tex", "DecimalNumber", "Integer"]);
+/** Boxes the engine draws with its own fonts. A difference in size is documented. */
+const DOCUMENTED_BOXES = new Set(["Text", "MathTex", "Tex", "Code", "DecimalNumber", "Integer"]);
+
+/** The outputs of Manim's skia-pathops: compared as sets of curves. */
+const BOOLEAN_OPS = new Set(["Union", "Intersection", "Difference", "Exclusion"]);
 
 const PIXEL_NAMES = [
   "Square",
@@ -740,6 +751,41 @@ function samePoints(aula: Leaf[], manim: ManimLeaf[]): boolean {
   return true;
 }
 
+/** The cubics of the leaves, four points each, without the curves of length zero. */
+function curves(leaves: readonly { points: readonly (readonly number[])[] }[]): (readonly number[])[][] {
+  const out: (readonly number[])[][] = [];
+  for (const leaf of leaves) {
+    for (let i = 0; i + 3 < leaf.points.length; i += 4) {
+      const curve = leaf.points.slice(i, i + 4);
+      const first = curve[0] ?? [];
+      if (curve.some((point) => pointDelta(point, first) > TRACE)) out.push(curve);
+    }
+  }
+  return out;
+}
+
+/** True when every curve on one side has a match on the other, in any order. */
+function sameCurves(aula: Leaf[], manim: ManimLeaf[]): boolean {
+  const left = curves(aula);
+  const right = curves(manim);
+  if (left.length !== right.length) return false;
+  const used = right.map(() => false);
+  for (const curve of left) {
+    const at = right.findIndex(
+      (other, i) => !used[i] && curve.every((point, k) => pointDelta(point, other[k] ?? []) <= TRACE),
+    );
+    if (at < 0) return false;
+    used[at] = true;
+  }
+  return true;
+}
+
+/** A colour channel: a difference within one byte is 0. */
+function channelDelta(a: number, b: number): number {
+  const d = delta(a, b);
+  return d <= BYTE + 1e-9 ? 0 : d;
+}
+
 function leafDelta(aula: Leaf, manim: ManimLeaf, orderFree: boolean): number {
   let worst = 0;
   if (!orderFree) {
@@ -753,14 +799,32 @@ function leafDelta(aula: Leaf, manim: ManimLeaf, orderFree: boolean): number {
     const theirFill = manim.fill[channel];
     const stroke = aula.stroke[channel];
     const theirStroke = manim.stroke[channel];
-    if (!fillGone && fill !== undefined && theirFill !== undefined) worst = Math.max(worst, delta(fill, theirFill));
-    if (stroke !== undefined && theirStroke !== undefined) worst = Math.max(worst, delta(stroke, theirStroke));
+    if (!fillGone && fill !== undefined && theirFill !== undefined) {
+      worst = Math.max(worst, channelDelta(fill, theirFill));
+    }
+    if (stroke !== undefined && theirStroke !== undefined) worst = Math.max(worst, channelDelta(stroke, theirStroke));
   }
   worst = Math.max(worst, delta(aula.fillOpacity, manim.fillOpacity));
   worst = Math.max(worst, delta(aula.strokeOpacity, manim.strokeOpacity));
   worst = Math.max(worst, delta(aula.strokeWidth, manim.strokeWidth));
   if (aula.closed !== manim.closed) worst = Math.max(worst, 1);
   return worst;
+}
+
+/** Point: the centre of aula's square against Manim's one point, and the square's fill
+ * against the point's colour. The size of the square is a pixel case. */
+function pointMiss(aula: Leaf[], manim: ManimLeaf[]): number {
+  const leaf = aula[0];
+  const point = manim[0];
+  if (aula.length !== 1 || manim.length !== 1 || leaf === undefined || point === undefined) return 1;
+  const xs = leaf.points.map((p) => p[0]);
+  const ys = leaf.points.map((p) => p[1]);
+  const centre = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+  let worst = pointDelta(centre, point.points[0] ?? []);
+  for (let channel = 0; channel < 3; channel++) {
+    worst = Math.max(worst, channelDelta(leaf.fill[channel] ?? 0, point.stroke[channel] ?? 0));
+  }
+  return Math.max(worst, delta(leaf.fillOpacity, point.strokeOpacity));
 }
 
 function stillMisses(aula: ParityReport, manim: ParityReport): string[] {
@@ -779,14 +843,24 @@ function stillMisses(aula: ParityReport, manim: ParityReport): string[] {
       if (!samePoints(ours, theirs)) out.push(`${name}: corners differ`);
       continue;
     }
+    if (name === "Point") {
+      const miss = pointMiss(ours, theirs);
+      if (miss > TRACE) out.push(`${name}: ${miss.toExponential(2)}`);
+      continue;
+    }
     if (ours.length !== theirs.length) {
       out.push(`${name}: ${String(ours.length)} leaves, Manim ${String(theirs.length)}`);
+      continue;
+    }
+    const orderFree = BOOLEAN_OPS.has(name);
+    if (orderFree && !sameCurves(ours, theirs)) {
+      out.push(`${name}: curves differ`);
       continue;
     }
     let worst = 0;
     ours.forEach((leaf, i) => {
       const other = theirs[i];
-      if (other !== undefined) worst = Math.max(worst, leafDelta(leaf, other, false));
+      if (other !== undefined) worst = Math.max(worst, leafDelta(leaf, other, orderFree));
     });
     if (worst > TRACE) out.push(`${name}: ${worst.toExponential(2)}`);
   }
@@ -809,6 +883,11 @@ function animMisses(aula: ParityReport, manim: ParityReport): string[] {
     ours.forEach((frame, i) => {
       const other = theirs[i];
       if (other === undefined) return;
+      // Removed on both sides, or gone in Manim (no opacity) and removed in aula.
+      if (frame.p0 === undefined && other.p0 === undefined) {
+        if (frame.leaves !== other.leaves) worst = 1;
+        return;
+      }
       const removed = frame.p0 === undefined && (other.strokeOpacity ?? 1) <= TRACE;
       if (removed) return;
       if (frame.p0 === undefined || other.p0 === undefined) {
@@ -827,10 +906,14 @@ function animMisses(aula: ParityReport, manim: ParityReport): string[] {
 function boxMisses(aula: ParityReport, manim: ParityReport): string[] {
   const out: string[] = [];
   for (const [name, theirs] of Object.entries(manim.boxes)) {
-    if (DOCUMENTED_BOXES.has(name)) continue;
     const ours = aula.boxes[name];
     if (ours === undefined || failed(ours) || failed(theirs)) {
       out.push(`${name}: missing box`);
+      continue;
+    }
+    if (DOCUMENTED_BOXES.has(name)) {
+      const moved = pointDelta(ours.center, theirs.center);
+      if (moved > FONT_CENTRE) out.push(`${name}: centre ${moved.toExponential(2)}`);
       continue;
     }
     const worst = Math.max(
