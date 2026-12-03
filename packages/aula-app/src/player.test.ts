@@ -152,6 +152,19 @@ function setup() {
 }
 
 describe("the player", () => {
+  test("the position follows playback with no seek: the app gives it to the build with an edit", () => {
+    const { player, publish, timeline, seeks, audio } = setup();
+    expect(player.position()).toBe(0);
+    player.choose("a");
+    publish(timeline([4, 4], [done(4), done(4)]));
+    audio.advance(5.1);
+    expect(player.position()).toBeCloseTo(5);
+    player.pause();
+    audio.advance(3);
+    expect(player.position()).toBeCloseTo(5);
+    expect(seeks).toEqual([]);
+  });
+
   test("plays built chapters back to back and stops where the build has not reached", () => {
     const { player, publish, timeline, started, last, audio } = setup();
     player.choose("a");

@@ -41,8 +41,9 @@ export type ToBuild =
    * watch. */
   | { kind: "watch"; watch: number; name: string }
   | { kind: "seek"; name: string; seconds: number }
-  /** The files changed. */
-  | { kind: "refresh" }
+  /** The files changed, with the player at video second `seconds`: the build makes that chapter
+   * first. */
+  | { kind: "refresh"; seconds: number }
   | { kind: "files"; id: number; answer: FilesAnswer }
   /** The port to the narrator worker (src/narrator/start.ts), one time when the page opens. */
   | { kind: "narrator"; port: MessagePort };
