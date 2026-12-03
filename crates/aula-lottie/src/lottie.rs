@@ -441,6 +441,13 @@ fn join(j: aula_core::JointType) -> u8 {
     }
 }
 
+/// To 0.001: the points of a path. The player halves a curve until its handles are within
+/// 0.1 px of the chord, as Cairo does, and some curves are near that limit: the handles of the
+/// halves of Manim's `Arc` are 0.0965 px from their chords. Points rounded to 0.01 px move them
+/// past 0.1, and the player draws more chords than Cairo (#470).
+fn r3(x: f64) -> f64 {
+    (x * 1000.0).round() / 1000.0 + 0.0
+}
 fn r2(x: f64) -> f64 {
     (x * 100.0).round() / 100.0 + 0.0
 }
@@ -449,7 +456,7 @@ fn r4(x: f64) -> f64 {
 }
 
 fn pts(p: &[Pt]) -> Json {
-    Json::Array(p.iter().map(|q| json!([r2(q[0]), r2(q[1])])).collect())
+    Json::Array(p.iter().map(|q| json!([r3(q[0]), r3(q[1])])).collect())
 }
 
 fn bez(b: &Bez) -> Json {

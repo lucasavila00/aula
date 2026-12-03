@@ -267,3 +267,56 @@ fn draw<'a>(
     context.render(&mut *pixmap, resources);
     pixmap.data_as_u8_slice()
 }
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+    use std::f64::consts::FRAC_PI_2;
+    use std::rc::Rc;
+
+    use aula_core::shapes::arc;
+    use aula_lottie::Recording;
+    use serde_json::Value as Json;
+    use vello_cpu::kurbo::{Affine, BezPath, PathEl, Point};
+
+    use super::chords;
+
+    /// The first path (`sh`) of a Lottie document, as a kurbo path.
+    fn first_path(lottie: &Json) -> Option<BezPath> {
+        match lottie {
+            Json::Object(o) if o.get("ty").and_then(Json::as_str) == Some("sh") => {
+                let k = &o["ks"]["k"];
+                let p = |v: &Json| Point::new(v[0].as_f64().unwrap(), v[1].as_f64().unwrap());
+                let (v, i, out) = (k["v"].as_array()?, k["i"].as_array()?, k["o"].as_array()?);
+                let mut path = BezPath::new();
+                path.move_to(p(&v[0]));
+                for j in 1..v.len() {
+                    let (a, b) = (p(&v[j - 1]), p(&v[j]));
+                    path.curve_to(a + p(&out[j - 1]).to_vec2(), b + p(&i[j]).to_vec2(), b);
+                }
+                Some(path)
+            }
+            Json::Object(o) => o.values().find_map(first_path),
+            Json::Array(a) => a.iter().find_map(first_path),
+            _ => None,
+        }
+    }
+
+    /// Manim's `Arc(radius=1, angle=PI / 2)` has 8 cubics. Cairo draws each one as 2 chords: the
+    /// handles of each half are 0.0965 px from its chord, within its tolerance of 0.1 px. With
+    /// the points of the Lottie file rounded to 0.01 px, 2 halves went past 0.1 and the player
+    /// drew 18 chords (#470).
+    #[test]
+    fn the_chords_of_an_arc_are_cairos() {
+        let recording = Rc::new(RefCell::new(Recording::default()));
+        recording.borrow_mut().frame(&[arc(1.0, 0.0, FRAC_PI_2, 9)]);
+        let lottie = recording.borrow().lottie("arc", [0.0, 0.0, 0.0]);
+        let path = first_path(&lottie).unwrap();
+        let lines = chords(&path, Affine::IDENTITY)
+            .elements()
+            .iter()
+            .filter(|el| matches!(el, PathEl::LineTo(_)))
+            .count();
+        assert_eq!(lines, 16);
+    }
+}
