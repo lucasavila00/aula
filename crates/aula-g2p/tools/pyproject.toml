@@ -1,0 +1,15 @@
+# The Python environment of the export scripts in this folder: spaCy and its English model
+# en_core_web_sm 3.8.0, at the versions of uv.lock. Run a script from crates/aula-g2p with
+# `uv run --frozen --project tools python -I tools/<script>.py <output>`.
+[project]
+name = "aula-g2p-tools"
+version = "0.0.0"
+requires-python = "==3.12.*"
+dependencies = [
+    "spacy==3.8.18",
+    "numpy",
+    "en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
+]
+
+[tool.uv]
+package = false
