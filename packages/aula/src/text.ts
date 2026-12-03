@@ -1,6 +1,7 @@
 // The engine's pure text rules (crates/aula-project): script, narration script, check,
 // timeline, narration estimate, and the one diagnostic text format.
 import { engine } from "./load.ts";
+import { type Lexicon, lexiconEntries } from "./lexicon.ts";
 import type { Diagnostic, Location, ChapterText } from "./generated/interfaces/aula-engine-types.js";
 import type { Narration, ParagraphFrames, ScriptCue, SpokenCue } from "./generated/interfaces/aula-engine-engine.js";
 
@@ -19,6 +20,7 @@ export type {
   SpokenWord,
 } from "./generated/interfaces/aula-engine-engine.js";
 export type { Theme } from "./theme.ts";
+export type { Lexicon } from "./lexicon.ts";
 
 /** `# <title>` and each chapter's Markdown, with the chapter line of each heading and paragraph:
  * for people to read. */
@@ -71,11 +73,14 @@ export function paragraphAt(text: ChapterText, line: number): number | undefined
   return engine.paragraphAt(text, line);
 }
 
-/** The phonemes of English text as Kokoro's British voices read it: misaki 0.9.4's British G2P
- * (crates/aula-g2p), with eSpeak NG for the words that its dictionaries do not have. The same
- * on every run, in Node and in the browser. Throws where misaki raises an error. */
-export function phonemize(text: string): string {
-  return engine.phonemize(text);
+/** The phonemes of English text as Kokoro's British voices read it: the project lexicon
+ * `lexicon` (`defineProject({ lexicon })`), aula's pronunciation lexicon, then misaki 0.9.4's
+ * British G2P (crates/aula-g2p), with eSpeak NG for the words that its dictionaries do not
+ * have. The same on every run, in Node and in the browser. Test a reading of the project
+ * lexicon with it before the narration. An entry with a problem (`checkLexicon`) is left out.
+ * Throws where misaki raises an error. */
+export function phonemize(text: string, lexicon: Lexicon = {}): string {
+  return engine.phonemize(text, lexiconEntries(lexicon));
 }
 
 /** The one plain-text form of a diagnostic. */

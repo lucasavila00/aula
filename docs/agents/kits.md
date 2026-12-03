@@ -1,6 +1,6 @@
 # Kits
 
-A kit is a userspace package of components, a palette and a `theme`. aula ships no kit: each repository writes its own. [`example-kit`](../../packages/example-kit) is the reference. It has only what the example projects need.
+A kit is a userspace package of components, a palette, a `theme` and a `lexicon`. aula ships no kit: each repository writes its own. [`example-kit`](../../packages/example-kit) is the reference. It has only what the example projects need.
 
 A kit imports `m` from `@beff/aula`, as a chapter does. It exports one namespace object, as `example-kit` exports `kit`:
 
@@ -8,8 +8,10 @@ A kit imports `m` from `@beff/aula`, as a chapter does. It exports one namespace
 // The example kit: one namespace object, `kit`, like `m` of @beff/aula. A chapter writes
 // `import { kit } from "example-kit"` and `kit.BalanceSheet(...)`.
 export * as kit from "./kit.ts";
-// A project gives `theme` to defineProject({ theme }).
+// A project gives `theme` to defineProject({ theme }), and spreads `lexicon` into its own:
+// defineProject({ lexicon: { ...lexicon } }).
 export { theme } from "./palette.ts";
+export { lexicon } from "./lexicon.ts";
 ```
 
 ## Components are plain functions
@@ -277,6 +279,26 @@ export const theme: m.Theme = { ...m.theme, background: BG, heading: INK, accent
 | `numberSize` | 16 | The font size of the docked chapter number. |
 
 Keep one meaning for each colour in all projects. Write the meanings in the palette's doc comment.
+
+## Lexicon
+
+A kit can export a `lexicon`: the words of its domain that misaki reads badly, each with its reading (refer to [Narration](./narration.md#the-project-lexicon)). A project spreads it into the `lexicon` of `defineProject`, and adds its own words after it. A key of the project replaces the same key of the kit. `example-kit` exports the Manim names that the example projects use:
+
+```ts
+import type { Lexicon } from "@beff/aula";
+
+export const lexicon: Lexicon = {
+  Mobject: { say: "M object" },
+  Mobjects: { say: "M objects" },
+  VMobject: { say: "V M object" },
+  VMobjects: { say: "V M objects" },
+  VGroup: { say: "V group" },
+  MathTex: { say: "math tek" },
+  addUpdater: { say: "add updater" },
+};
+```
+
+The match is the whole word in the same case, so a plural (`Mobjects`) is a key of its own. Put only words that have one reading in each project of the kit. A word whose reading changes with the context uses `pronounce` in the `say`.
 
 ## Replace the card
 

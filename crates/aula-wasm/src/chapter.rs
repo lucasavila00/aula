@@ -10,31 +10,33 @@ use serde_json::{Value as Json, json};
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note};
 use crate::bindings::exports::aula::engine::engine::{
-    AnimationBorrow, GuestChapter, MobjectBorrow, Narration, NarrationWait, Pronunciation, SayPart,
+    AnimationBorrow, GuestChapter, LexiconEntry, MobjectBorrow, Narration, NarrationWait, SayPart,
     Screen,
 };
 use crate::convert::{diagnostic, narration_record, place, wit_screen, wit_text};
 use crate::mobject::{Handle, of, wrap};
 use crate::{Callback, color, err, num, run, take_all};
 
-/// The engine form of one part of a `say`. A reading in words becomes phonemes here, with the
-/// front end of the narrator: aula's lexicon, then misaki. So the spoken text has one inline
-/// form for the written word, and the word times keep the written word as one word. Only the
-/// symbols of Kokoro's token table stay, as the narrator keeps only those.
-fn say_part(part: SayPart) -> Result<aula_engine::SayPart, Diagnostic> {
-    let phonemes = match part.reading {
-        None => return Ok(aula_engine::SayPart::Text(part.text)),
-        Some(Pronunciation::Phonemes(p)) => p,
-        Some(Pronunciation::Words(words)) => {
-            crate::text::phonemize(&crate::lexicon::apply(&words))?
-                .chars()
-                .filter(|c| aula_engine::PHONEMES.contains(*c))
-                .collect::<String>()
-                .trim()
-                .to_string()
-        }
+/// The engine parts of one part of a `say`. A reading in words becomes phonemes here, with the
+/// front end of the narrator ([`crate::lexicon::reading_phonemes`]). So the spoken text has one
+/// inline form for the written word, and the word times keep the written word as one word.
+/// Plain text is split at the words of the project lexicon: each is a `pronounce` word.
+fn say_parts(
+    part: SayPart,
+    lexicon: &crate::lexicon::Project,
+) -> Result<Vec<aula_engine::SayPart>, Diagnostic> {
+    let Some(reading) = part.reading else {
+        return Ok(lexicon
+            .split(&part.text)
+            .into_iter()
+            .map(|(text, phonemes)| match phonemes {
+                Some(phonemes) => aula_engine::SayPart::Pronounce { written: text, phonemes },
+                None => aula_engine::SayPart::Text(text),
+            })
+            .collect());
     };
-    Ok(aula_engine::SayPart::Pronounce { written: part.text, phonemes })
+    let phonemes = crate::lexicon::reading_phonemes(reading)?;
+    Ok(vec![aula_engine::SayPart::Pronounce { written: part.text, phonemes }])
 }
 
 /// One chapter being built.
@@ -43,6 +45,8 @@ pub(crate) struct ChapterRes {
     recording: Rc<RefCell<Recording>>,
     trace: Rc<RefCell<Trace>>,
     name: String,
+    /// The project lexicon (`defineProject({ lexicon })`).
+    lexicon: RefCell<crate::lexicon::Project>,
 }
 
 /// Writes the Lottie recording and the scene trace from the same frames.
@@ -139,6 +143,7 @@ impl GuestChapter for ChapterRes {
             recording: Rc::default(),
             trace: Rc::default(),
             name: String::new(),
+            lexicon: RefCell::default(),
         }))
     }
 
@@ -151,6 +156,7 @@ impl GuestChapter for ChapterRes {
             recording: Rc::default(),
             trace: Rc::default(),
             name: String::new(),
+            lexicon: RefCell::default(),
         }))
     }
 
@@ -179,6 +185,7 @@ impl GuestChapter for ChapterRes {
             recording,
             trace: Rc::default(),
             name,
+            lexicon: RefCell::default(),
         }))
     }
 
@@ -191,6 +198,7 @@ impl GuestChapter for ChapterRes {
             recording,
             trace,
             name: "scene".into(),
+            lexicon: RefCell::default(),
         }))
     }
 
@@ -207,8 +215,16 @@ impl GuestChapter for ChapterRes {
     }
 
     fn say(&self, at: Location, parts: Vec<SayPart>) -> Result<(), Diagnostic> {
-        let parts = parts.into_iter().map(say_part).collect::<Result<Vec<_>, _>>()?;
-        self.row("say", |c| c.say_parts(&place(&at), &parts))
+        let lexicon = self.lexicon.borrow();
+        let mut all = Vec::new();
+        for part in parts {
+            all.extend(say_parts(part, &lexicon)?);
+        }
+        self.row("say", |c| c.say_parts(&place(&at), &all))
+    }
+
+    fn lexicon(&self, entries: Vec<LexiconEntry>) {
+        *self.lexicon.borrow_mut() = crate::lexicon::project(entries).0;
     }
 
     fn show(&self, at: Location, note: String, timing: Option<String>) -> Result<(), Diagnostic> {
