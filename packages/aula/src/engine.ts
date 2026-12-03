@@ -20,6 +20,7 @@ import type {
   NumberSettings,
   CapStyle as RawCapStyle,
   JointType as RawJointType,
+  SayPart,
 } from "./generated/interfaces/aula-engine-engine.js";
 import type {
   Color,
@@ -3489,7 +3490,7 @@ type RowData =
       readonly notes: Notes;
       readonly check: Check | undefined;
     }
-  | { readonly kind: "say"; readonly call: Call; readonly text: string }
+  | { readonly kind: "say"; readonly call: Call; readonly parts: readonly SayPart[] }
   | {
       readonly kind: "show";
       readonly call: Call;
@@ -3602,26 +3603,90 @@ export function paragraph(notes: Notes = {}, check?: Check): Row {
   return row("paragraph", (call) => ({ kind: "paragraph", call, notes, check }));
 }
 
-/** The text of a row tag (`name` is the tag): one template with no `${…}`, no invalid escape
- * and no line break. Throws a AulaError at the row. A kit's own row tag calls it. */
-export function tagText(name: string, strings: TemplateStringsArray): string {
-  if (strings.length !== 1) {
-    fault(`${name}: write the text as it is, with no \${…}`, "the text in the source is the text that is spoken");
-  }
-  const text = strings[0];
-  if (text === undefined) {
-    fault(`${name}: the text has an invalid escape`, "escape only a backtick, a backslash and ${ with a backslash");
-  }
-  if (/[\r\n]/.test(text)) {
-    fault(`${name}: write the text on one line`, "a row's text stays on the line of its call");
-  }
-  return text;
+const PRONOUNCE = Symbol("aula.pronounce");
+
+/** How the narrator reads the word of `pronounce`: `{ say: "…" }` is plain text, which goes
+ * through the normal front end (aula's lexicon, then misaki), and `{ phonemes: "…" }` is
+ * phonemes of Kokoro's token table (misaki's symbols, as `aula tokens` shows them). */
+export type Reading = { readonly say: string } | { readonly phonemes: string };
+
+/** What `pronounce` returns: one written word and its reading. Only a `say` takes it. */
+export interface Pronounce {
+  readonly [PRONOUNCE]: true;
+  readonly written: string;
+  readonly reading: Reading;
 }
 
-/** ``say`text` ``: the next words of the narration. */
-export function say(strings: TemplateStringsArray): Row {
-  const text = tagText("say", strings);
-  return row("say", (call) => ({ kind: "say", call, text }));
+/** ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``: one word that the
+ * screen, the word times and `aula script` show as `written`, and that the narrator reads as
+ * `reading`. The written part is one word, and its word time covers all of the reading. Use it
+ * only for a word whose reading changes with the context. `aula check` gives an error when the
+ * written part is not one word, or when a phoneme is not in Kokoro's token table. */
+export function pronounce(written: string, reading: Reading): Pronounce {
+  const usage = 'pronounce("word", { say: "words" }) or pronounce("word", { phonemes: "fˈQnimz" })';
+  if (typeof written !== "string") fault("pronounce: the written word must be a string", usage);
+  const r: unknown = reading;
+  const one =
+    typeof r === "object" &&
+    r !== null &&
+    Object.keys(r).length === 1 &&
+    (("say" in r && typeof r.say === "string") || ("phonemes" in r && typeof r.phonemes === "string"));
+  if (!one) fault("pronounce: give the reading as { say: string } or { phonemes: string }", usage);
+  return { [PRONOUNCE]: true, written, reading };
+}
+
+/** True for a value that `pronounce` made. */
+function isPronounce(v: unknown): v is Pronounce {
+  return typeof v === "object" && v !== null && PRONOUNCE in v;
+}
+
+/** The parts of a row tag's text: each piece of the template, and the written word and the
+ * reading of each `pronounce` between them. Every other `${…}` is an error. */
+function tagParts(name: string, strings: TemplateStringsArray, values: readonly unknown[]): SayPart[] {
+  if (strings.length !== values.length + 1) {
+    fault(`${name}: write the text as it is, with no \${…}`, "the text in the source is the text that is spoken");
+  }
+  const parts: SayPart[] = [];
+  strings.forEach((text, i) => {
+    if (text === undefined) {
+      fault(`${name}: the text has an invalid escape`, "escape only a backtick, a backslash and ${ with a backslash");
+    }
+    if (/[\r\n]/.test(text)) {
+      fault(`${name}: write the text on one line`, "a row's text stays on the line of its call");
+    }
+    if (text !== "") parts.push({ text });
+    if (i === values.length) return;
+    const value = values[i];
+    if (!isPronounce(value)) {
+      fault(
+        `${name}: write the text as it is; a \${…} can only be pronounce(written, reading)`,
+        "the text in the source is the text that is spoken",
+      );
+    }
+    const reading =
+      "say" in value.reading
+        ? { tag: "words" as const, val: value.reading.say }
+        : { tag: "phonemes" as const, val: value.reading.phonemes };
+    parts.push({ text: value.written, reading });
+  });
+  return parts;
+}
+
+/** The text of a row tag (`name` is the tag), as written: one template with no invalid escape
+ * and no line break. A `${…}` can only be the value of `pronounce`, and its written word is in
+ * the text. Throws a AulaError at the row. A kit's own row tag calls it with the values of its
+ * template. */
+export function tagText(name: string, strings: TemplateStringsArray, ...values: readonly unknown[]): string {
+  return tagParts(name, strings, values)
+    .map((p) => p.text)
+    .join("");
+}
+
+/** ``say`text` ``: the next words of the narration. A `${…}` can only be
+ * `pronounce(written, reading)`: ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``. */
+export function say(strings: TemplateStringsArray, ...words: readonly Pronounce[]): Row {
+  const parts = tagParts("say", strings, words);
+  return row("say", (call) => ({ kind: "say", call, parts }));
 }
 
 /** ``show`note``timing` ``: a move. The note says what changes on screen. The timing, a
@@ -3903,7 +3968,7 @@ function write(
     if (r.kind === "paragraph") {
       handle.paragraph(at, noteList(r.notes));
     } else if (r.kind === "say") {
-      handle.say(at, r.text);
+      handle.say(at, [...r.parts]);
     } else if (r.move === undefined) {
       handle.open(at, r.note, r.timing);
     } else {

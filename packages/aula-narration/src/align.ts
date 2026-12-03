@@ -23,9 +23,15 @@ export interface PhonemeTime {
   end: number;
 }
 
-/** The source words, separated by whitespace, with their character offsets. */
+/** A run with no space, where misaki's inline form `[word](/phonemes/)` (a word with no space
+ * or square bracket, and phonemes with no `/`, which can have spaces) is a part of the run. */
+const WORD = /(?:\[[^\][\s]*\]\(\/[^/]*\/\)|\S)+/g;
+
+/** The source words, separated by whitespace, with their character offsets. misaki's inline
+ * form (a `pronounce` word of a `say`) is a part of one word, also when its phonemes have
+ * spaces. `words` of crates/aula-engine/src/text.rs has the same rule. */
 export function tokens(text: string): { text: string; char: number }[] {
-  return [...text.matchAll(/\S+/g)].map((match) => ({ text: match[0], char: match.index }));
+  return [...text.matchAll(WORD)].map((match) => ({ text: match[0], char: match.index }));
 }
 
 /** Rounds halves to the even neighbour. */

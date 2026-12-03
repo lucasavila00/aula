@@ -80,7 +80,7 @@ use aula_core::{Anim, Clock, Color, Mob, Stage};
 use crate::audit::Layout;
 use crate::narration::{Cue, Narration, frame_at, sample_at};
 use crate::screen::Screen;
-use crate::text::{ChapterText, Move, ParagraphText, Place, Say};
+use crate::text::{ChapterText, Move, PHONEMES, ParagraphText, Place, Say, SayPart};
 
 /// The least seconds of one part of a move: below it, the narration waits.
 pub const MIN_PART: f64 = 0.5;
@@ -594,6 +594,52 @@ impl Chapter {
         self.problems.push(Diagnostic::error(message).at(place.clone()).hint(hint));
     }
 
+    /// The problems of one `pronounce` word: `written` must be one word, with no letter or
+    /// digit joined to it (`before` and `after` are the characters around it), and each
+    /// symbol of `phonemes` must be in Kokoro's token table.
+    fn pronounce_problems(
+        &mut self,
+        place: &Place,
+        written: &str,
+        phonemes: &str,
+        before: Option<char>,
+        after: Option<char>,
+    ) {
+        let joined = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == ']');
+        if written.is_empty()
+            || written.contains(|c: char| c.is_whitespace() || c == '[' || c == ']')
+            || joined(before)
+            || joined(after)
+        {
+            self.problem(
+                format!("pronounce: the written part must be one word: {written:?}"),
+                place,
+                "give one word with no space and no square bracket, and put a space or a mark between it and the words around it",
+            );
+        }
+        let mut unknown = String::new();
+        for c in phonemes.chars().filter(|c| !PHONEMES.contains(*c)) {
+            if !unknown.contains(c) {
+                unknown.push(c);
+            }
+        }
+        if !unknown.is_empty() {
+            self.problem(
+                format!(
+                    "pronounce: the reading of {written:?} has symbols that are not in Kokoro's token table: {unknown:?}"
+                ),
+                place,
+                "write the phonemes with misaki's symbols (`A` = eɪ, `I` = aɪ, `Q` = əʊ, `W` = aʊ, `Y` = ɔɪ), as `aula tokens` shows them, or give the reading as { say: \"…\" }",
+            );
+        } else if phonemes.trim().is_empty() {
+            self.problem(
+                format!("pronounce: the reading of {written:?} has no phonemes"),
+                place,
+                "give the phonemes, or the words, that the narrator must say",
+            );
+        }
+    }
+
     fn current(&mut self, call: &str, place: &Place) -> Result<&mut ParagraphText, Diagnostic> {
         if self.written.paragraphs.is_empty() {
             return Err(Diagnostic::error(format!("{call}: called before the first paragraph()"))
@@ -660,8 +706,38 @@ impl Chapter {
     /// The next words of the narration, on one line. The move after it starts on its
     /// first word.
     pub fn say(&mut self, place: &Place, text: &str) -> Result<(), Diagnostic> {
+        self.say_parts(place, &[SayPart::Text(text.to_string())])
+    }
+
+    /// A `say` with `pronounce` words: the written text is each part as written, and the
+    /// spoken text has each `pronounce` word in misaki's inline form `[word](/phonemes/)`.
+    /// A written word that is not one word, or a phoneme that is not in Kokoro's token table,
+    /// is a problem.
+    pub fn say_parts(&mut self, place: &Place, parts: &[SayPart]) -> Result<(), Diagnostic> {
         self.end_move()?;
         let place = self.here(place);
+        let mut text = String::new();
+        let mut spoken = String::new();
+        for (i, part) in parts.iter().enumerate() {
+            match part {
+                SayPart::Text(t) => {
+                    text.push_str(t);
+                    spoken.push_str(t);
+                }
+                SayPart::Pronounce { written, phonemes } => {
+                    let before = text.chars().last();
+                    let after = match parts.get(i + 1) {
+                        Some(SayPart::Text(t)) => t.chars().next(),
+                        Some(SayPart::Pronounce { written, .. }) => written.chars().next(),
+                        None => None,
+                    };
+                    self.pronounce_problems(&place, written, phonemes, before, after);
+                    text.push_str(written);
+                    spoken.push_str(&format!("[{written}](/{phonemes}/)"));
+                }
+            }
+        }
+        let text = text.as_str();
         if text.trim().is_empty() {
             self.problem(
                 "say: empty text".into(),
@@ -682,7 +758,7 @@ impl Chapter {
             );
         }
         let p = self.current("say", &place)?;
-        p.says.push(Say { place: place.clone(), text: text.to_string() });
+        p.says.push(Say { place: place.clone(), text: text.to_string(), spoken });
         if self.pass != Pass::Render {
             return Ok(());
         }

@@ -55,7 +55,7 @@ export function portNarrator(port: Promise<MessagePort>): VoiceLike {
     // times.
     time: async (text, speed) => {
       await loadEngine();
-      const estimate = estimateNarration([{ text, kind: "paragraph", leadIn: 0, pause: 0, speed }]);
+      const estimate = estimateNarration([{ text, spoken: text, kind: "paragraph", leadIn: 0, pause: 0, speed }]);
       return { samples: estimate.endFrame, sampleRate: estimate.sampleRate, words: [] };
     },
     onDownload: (listener) => {

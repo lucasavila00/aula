@@ -7,7 +7,14 @@ import type { BuildState, VoiceCapability } from "./video-types.ts";
 import { localVideos, type WorkspaceCapability } from "./videos.ts";
 import type { LocalProject } from "./workspace.ts";
 
-const cue = (text: string, kind: ScriptCue["kind"]): ScriptCue => ({ text, kind, leadIn: 0, pause: 0, speed: 1 });
+const cue = (text: string, kind: ScriptCue["kind"]): ScriptCue => ({
+  text,
+  spoken: text,
+  kind,
+  leadIn: 0,
+  pause: 0,
+  speed: 1,
+});
 
 /** Four chapters: the title; a heading and two paragraphs; a heading; a heading and two
  * paragraphs. */

@@ -10,11 +10,30 @@ use serde_json::{Value as Json, json};
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note};
 use crate::bindings::exports::aula::engine::engine::{
-    AnimationBorrow, GuestChapter, MobjectBorrow, Narration, NarrationWait, Screen,
+    AnimationBorrow, GuestChapter, MobjectBorrow, Narration, NarrationWait, Reading, SayPart,
+    Screen,
 };
 use crate::convert::{diagnostic, narration_record, place, wit_screen, wit_text};
 use crate::mobject::{Handle, of, wrap};
 use crate::{Callback, color, err, num, run, take_all};
+
+/// The engine form of one part of a `say`. A reading in words becomes phonemes here, with the
+/// front end of the narrator: aula's lexicon, then misaki. So the spoken text has one inline
+/// form for the written word, and the word times keep the written word as one word. Only the
+/// symbols of Kokoro's token table stay, as the narrator keeps only those.
+fn say_part(part: SayPart) -> Result<aula_engine::SayPart, Diagnostic> {
+    let phonemes = match part.reading {
+        None => return Ok(aula_engine::SayPart::Text(part.text)),
+        Some(Reading::Phonemes(p)) => p,
+        Some(Reading::Words(words)) => crate::text::phonemize(&crate::lexicon::apply(&words))?
+            .chars()
+            .filter(|c| aula_engine::PHONEMES.contains(*c))
+            .collect::<String>()
+            .trim()
+            .to_string(),
+    };
+    Ok(aula_engine::SayPart::Pronounce { written: part.text, phonemes })
+}
 
 /// One chapter being built.
 pub(crate) struct ChapterRes {
@@ -185,8 +204,9 @@ impl GuestChapter for ChapterRes {
         self.row("paragraph", |c| c.paragraph(&place(&at), notes))
     }
 
-    fn say(&self, at: Location, text: String) -> Result<(), Diagnostic> {
-        self.row("say", |c| c.say(&place(&at), &text))
+    fn say(&self, at: Location, parts: Vec<SayPart>) -> Result<(), Diagnostic> {
+        let parts = parts.into_iter().map(say_part).collect::<Result<Vec<_>, _>>()?;
+        self.row("say", |c| c.say_parts(&place(&at), &parts))
     }
 
     fn show(&self, at: Location, note: String, timing: Option<String>) -> Result<(), Diagnostic> {
