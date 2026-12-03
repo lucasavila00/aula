@@ -337,7 +337,9 @@ describe("the app's build", () => {
     built.refresh(9);
     release("Title.");
     await settle();
-    expect(rendered.map(([index]) => index)).toEqual([2, 3, 0, 1]);
+    // The first pass ends chapter 0: its last cue was with the narrator. The next pass starts at
+    // chapter 2.
+    expect(rendered.map(([index]) => index)).toEqual([0, 2, 3, 0, 1]);
     expect(state("demo").building).toBe(false);
   });
 
