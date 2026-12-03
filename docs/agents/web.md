@@ -27,6 +27,12 @@ The sidebar has two parts, in the same layout in both builds:
 1. **Videos**, at the top: an ordered list, each video one time. Each video shows its number and its title ("1. From Request to Video"). A list of one video shows no number. A section shows as a heading above its videos, and its videos are a little indented. The selected video is highlighted. Its chapters show under the player.
 2. **Your own video**, at the bottom: **Open a folder** (the Pages build only) and **Open a .zip file**, with one short line about them.
 
+When the list first shows, the page chooses the first video, paused at 0:00. It is the same as a click on the video and then a click on pause. The page builds it, so the first-use work (esbuild, the engine, the narrator) is done before the first click. The title card shows when its chapter is ready. No sound plays before a click: a browser does not allow it.
+
+A click on a video acts at once: the highlight moves, the sound of the video before it stops, and the stage and the chapters are empty until the new video has chapters. A click on the chosen video plays it. On the Pages build, a click on a real video downloads its zip, and the build starts after the download. The page loads the projects of the files one time for each change of the files (the page opens, a zip opens, a folder opens) and one time for each edit. A click does not load them again.
+
+While you want playback and the chosen video has played no sound yet, the playback state is `starting` (`data-playback="starting"` on `main`). The play button shows the pause icon, as during playback. If the start takes more than 1 second, the play button fades in and out. The state becomes `playing` at the first sound of the video. A wait after a seek and a late narration have no state of their own.
+
 One click builds and plays the video in the page:
 
 - The page narrates the video one cue (a heading or a paragraph) at a time, with the engine's narration script. It keeps no speech: after an edit or a reload, it narrates the cues again.
@@ -82,7 +88,7 @@ The page has one narrator: [aula-voice](https://github.com/lucasavila00/aula-voi
 
 In both builds, aula's engine runs the weight file, and misaki in the engine gives the phonemes.
 
-- The narrator starts to load when the page opens: its worker starts, and its download runs while the page loads and builds the project, not after the click on a video.
+- The narrator starts to load when the page opens: its worker starts, and its download runs while the page loads and builds the project, not after the click on a video. The page narrates the first video when it opens: refer to [The page](#the-page).
 - The status line under the player shows the step of the build. While the page narrates, it shows the cue that it speaks. On first use, while the weight file downloads, it shows the download in place of the cue:
 
   | While | Status line |
