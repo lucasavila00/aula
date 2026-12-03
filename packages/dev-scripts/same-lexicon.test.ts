@@ -1,0 +1,93 @@
+// The project lexicon (#483) gives the same phonemes in the CLI and in the browser. Both read
+// the lexicon from the project module (`defineProject({ lexicon })`), and the engine puts each
+// word of it in the spoken text of the script. This test loads one example as each one does:
+// - the CLI: `loadProject` (Node's `import()`) and `checkProject`;
+// - the browser (`aula web`, the Pages build): `loadProjects` with the esbuild bundles of the app,
+//   then the project's `script`.
+// The spoken text of each cue, and so its phonemes, must be the same.
+
+import { existsSync } from "node:fs";
+import * as fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { Capabilities } from "@beff/diy";
+import * as esbuild from "esbuild-wasm";
+import { expect, test } from "vitest";
+
+import { narrationScript, phonemize } from "../aula/src/text.ts";
+import { frames as bundleFrames } from "../aula-app/src/build/frames.ts";
+import { checkProject } from "../aula-project/src/check.ts";
+import { loadProjects, workspaceHost } from "../aula-project/src/workspace.ts";
+import type { FsCapability } from "../aula-cli-src/src/capabilities.ts";
+import { host, loadProject } from "../aula-cli-src/src/project.ts";
+
+const ROOT = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
+const EXAMPLE = "examples/project-lexicon";
+
+/** The spoken text of each cue of the CLI's script. */
+async function cli(): Promise<string[][]> {
+  const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
+  const project = await loadProject(capabilities, ROOT, path.join(ROOT, EXAMPLE));
+  const checked = checkProject(project, host(capabilities, ROOT), null);
+  expect(checked.findings).toEqual([]);
+  return narrationScript(project.title, checked.texts).map((cues) => cues.map((c) => c.spoken));
+}
+
+/** The spoken text of each cue of the browser's script: the page's load of a folder with this one
+ * project, with the esbuild bundles that it imports. */
+async function browser(): Promise<string[][]> {
+  const modules = await fs.mkdtemp(path.join(os.tmpdir(), "aula-lexicon-"));
+  let count = 0;
+  const parent = path.join(ROOT, path.dirname(EXAMPLE));
+  const at = (file: string): string => path.join(parent, file);
+  const files = {
+    name: () => Promise.resolve(path.basename(parent)),
+    read: async (file: string) => (existsSync(at(file)) ? fs.readFile(at(file), "utf8") : null),
+    list: async (sub: string) => {
+      if (sub === "") return [path.basename(EXAMPLE)];
+      if (!existsSync(at(sub))) return [];
+      const entries = await fs.readdir(at(sub), { withFileTypes: true });
+      return entries.filter((e) => e.isDirectory()).map((e) => e.name);
+    },
+    watch: () => undefined,
+  };
+  const loader = {
+    load: async (bundle: { code: string }) => {
+      count += 1;
+      const file = path.join(modules, `bundle-${String(count)}.mjs`);
+      await fs.writeFile(file, bundle.code);
+      const url = pathToFileURL(file).href;
+      return { url, exports: (await import(url)) as unknown };
+    },
+  };
+  const source = (file: string): string => pathToFileURL(path.join(ROOT, file)).href;
+  // The packages that the page provides, from their sources.
+  const player = {
+    "@beff/aula": source("packages/aula/src/index.ts"),
+    "@beff/aula-method": source("packages/aula-method/src/index.ts"),
+  };
+  try {
+    const loaded = await loadProjects(files, workspaceHost(bundleFrames), loader, esbuild, player);
+    if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
+    const [project] = loaded.right;
+    if (project === undefined) throw new Error(`${EXAMPLE} has no index.ts`);
+    const script = project.script();
+    if (script._tag === "Left") throw new Error(script.left.map((d) => d.message).join("\n"));
+    return script.right.script.map((cues) => cues.map((c) => c.spoken));
+  } finally {
+    await fs.rm(modules, { recursive: true, force: true });
+  }
+}
+
+test("the CLI and the browser give the same phonemes for the words of the project lexicon", async () => {
+  const [inNode, inBrowser] = [await cli(), await browser()];
+  expect(inBrowser).toEqual(inNode);
+  const paragraphs = inNode[1]?.slice(1) ?? [];
+  // The project's words, the kit's words, and a pronounce that comes before the lexicon.
+  expect(paragraphs.join(" ")).toContain("[aula](/ˈWlə/)");
+  expect(paragraphs.join(" ")).toContain(`[Mobject](/${phonemize("M object")}/)`);
+  expect(paragraphs.join(" ")).toContain(`[GB](/${phonemize("gigabytes")}/)`);
+  expect(inBrowser.flat().map((t) => phonemize(t))).toEqual(inNode.flat().map((t) => phonemize(t)));
+});
