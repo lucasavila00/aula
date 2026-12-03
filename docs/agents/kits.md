@@ -223,7 +223,6 @@ A chapter writes ``paragraph`mechanism`({ sources })`` in place of the core `par
 - The paragraph has no mechanism.
 - The paragraph has no sources. Give its sources, or `["recap"]`.
 - A path in `sources` is not a file (refer to [Check the sources](#check-the-sources)).
-- The project does not end with a recap paragraph (`sources: ["recap"]`).
 
 ### Add domain checks to the paragraph
 

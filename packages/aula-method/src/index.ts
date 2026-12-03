@@ -45,9 +45,6 @@ export function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: Pa
     if (isPath(source) && !chapter.exists(source))
       add(`${quote(source)}: this path is not a file: correct the path or add the file`);
   }
-  const last = chapter.number === chapter.count && p.index === chapter.paragraphs.length - 1;
-  if (last && !(notes.sources.length === 1 && notes.sources[0] === "recap"))
-    add('the video must end with a recap paragraph (sources: ["recap"])');
   return out;
 }
 

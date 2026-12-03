@@ -67,7 +67,7 @@ If the repository has no `package.json` with the aula packages, set it up first.
 **Role**: writer. **Reads**: the subject, the sources, RULES.md, the project guide. **Edits**: the project module and the chapter modules, with no functions.
 
 1. Read the sources. List the claims, numbers and examples that the video can use.
-2. Choose the chapters: one idea for each chapter, a first move that shows the central object, a recap last (Scripts 9).
+2. Choose the chapters: one idea for each chapter, a first move that shows the central object (Scripts 9).
 3. Write the project module: the `title`, the `storyboard` header (the recurring objects, symbols and colours, and what the sizes mean) and the `chapters` in order.
 4. For each chapter, write the `heading`, the `metaphor` and the rows: ``paragraph`mechanism`({ sources })``, ``say`text` `` and ``` show`note``25%` ```. Write the `say` rows and the notes together (Scripts 6). Give each `show` the timing `` `25%` ``, unless the picture needs a different share of its `say`: `` `100%` `` for a motion that runs with the words to the end of the `say`.
 5. Run `aula check <project>`. It also checks that each path in `sources` is a file. Fix each finding.
