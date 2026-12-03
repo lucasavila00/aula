@@ -28,8 +28,9 @@ declare global {
     /** The time (`window.performance.now()`) of each speech request to the fake narrator, and of each
      * answer. */
     speakTimes: { asked: number[]; answered: number[] };
-    /** The time (`window.performance.now()`) when each sound of the page starts to play. */
-    soundStarts: number[];
+    /** Each sound of the page: the time (`performance.now()`) when the page schedules it, and
+     * when it starts to play. */
+    soundStarts: { scheduled: number; plays: number }[];
   }
 }
 
@@ -185,7 +186,11 @@ test.beforeAll(async ({ browser }) => {
     AudioBufferSourceNode.prototype.start = function (when?: number, offset?: number, duration?: number): void {
       // The one silent sample that unlocks the sound is not a sound of the video.
       if ((this.buffer?.length ?? 0) > 1) {
-        window.soundStarts.push(window.performance.now() + Math.max(0, (when ?? 0) - this.context.currentTime) * 1000);
+        const scheduled = window.performance.now();
+        window.soundStarts.push({
+          scheduled,
+          plays: scheduled + Math.max(0, (when ?? 0) - this.context.currentTime) * 1000,
+        });
       }
       start.call(this, when, offset, duration);
     };
@@ -307,10 +312,16 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
   // A narrator that takes 300 ms for each speech: the build is not done when the seek comes.
   speakMs = 300;
   try {
+    await page.evaluate(() => {
+      window.soundStarts.length = 0;
+    });
     await videos().filter({ hasText: SEEK_VIDEO }).click();
     const main = page.locator("main");
+    await expect(page.locator("nav ol button.on")).toContainText(SEEK_VIDEO, { timeout: 60_000 });
     await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+    // The title plays: its sound started.
     await page.waitForFunction(() => window.soundStarts.length > 0, null, { timeout: 60_000 });
+    await expect(main).toHaveAttribute("data-build", "running");
     // The start of the last chapter, in whole seconds, from its button.
     const last = main.locator(".chapters button").last();
     const [minutes = 0, seconds = 0] = ((await last.locator(".at").textContent()) ?? "").split(":").map(Number);
@@ -330,11 +341,12 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
     );
     await page.waitForFunction(() => window.soundStarts.length > 0, null, { timeout: 30_000 });
     const { sound, speeches } = await page.evaluate((seekAt) => {
-      const sounded = window.soundStarts[0] ?? Infinity;
+      const { scheduled, plays } = window.soundStarts[0] ?? { scheduled: Infinity, plays: Infinity };
       const { asked, answered } = window.speakTimes;
-      // The speech in progress at the seek, and each speech asked after it.
+      // The speech in progress at the seek, and each speech asked after it, until the page
+      // schedules the sound.
       const before = asked.filter((t) => t < seekAt).length - answered.filter((t) => t < seekAt).length;
-      return { sound: sounded - seekAt, speeches: before + asked.filter((t) => t >= seekAt && t <= sounded).length };
+      return { sound: plays - seekAt, speeches: before + asked.filter((t) => t >= seekAt && t <= scheduled).length };
     }, at);
     const line = `A seek to second ${to.toFixed(1)} of ${max.toFixed(1)}: the sound starts ${String(Math.round(sound))} ms after the seek, after ${String(speeches)} speeches.`;
     console.log(line);
