@@ -7,12 +7,17 @@ import { KOKORO_VOCAB } from "./vocab.ts";
 /** A fake misaki: the text itself, lower case, as its phonemes. */
 const phonemize = (text: string): Promise<string> => Promise.resolve(text.toLowerCase());
 
-/** Seconds, to the millisecond, at the end of `tokens` tokens of the fake model after its first
- * pad (0.2 s): 1/80 s each. */
 /** The words of a text, at its spaces. */
 const split = (text: string): string[] => text.split(" ").filter(Boolean);
 
-const ms = (tokens: number): number => Math.round((0.2 + tokens / 80) * 1000) / 1000;
+/** Seconds, to the millisecond, at the end of `tokens` tokens of the fake model after its first
+ * pad (0.2 s): 1/80 s each. */
+const ms = (tokens: number): number => {
+  // Rounded half to even, as the word times are.
+  const value = 200 + tokens * 12.5;
+  const floor = Math.floor(value);
+  return (value - floor === 0.5 && floor % 2 === 0 ? floor : Math.round(value)) / 1000;
+};
 
 /** The token id of a phoneme. */
 const id = (phoneme: string): number => KOKORO_VOCAB.get(phoneme) ?? -1;
@@ -59,8 +64,9 @@ describe("aula-voice", () => {
     expect(speech.samples.subarray(0, 16 * 300).every((sample) => sample === 0.5)).toBe(true);
     expect(speech.samples.subarray(16 * 300).every((sample) => sample === 0.25)).toBe(true);
     expect(speech.words).toEqual([
-      { text: "Hi", start: 0.2, end: 0.225 },
-      { text: "you.", start: 0.238, end: 0.275 },
+      // One token earlier than the token lengths: "Hi" starts 3 frames before the first pad ends.
+      { text: "Hi", start: 0.162, end: 0.212 },
+      { text: "you.", start: 0.225, end: 0.262 },
     ]);
   });
 
@@ -71,10 +77,10 @@ describe("aula-voice", () => {
     expect(model.calls.map((ids) => ids.length - 2)).toEqual([150, 150]);
     expect(Math.max(...model.calls.map((ids) => ids.length - 2))).toBeLessThanOrEqual(MAX_TOKENS);
     // Two times 16 + 150 frames, and a pause of 0.25 s after the first sentence: the second
-    // sentence starts at 166 frames + 0.25 s + 16 frames.
+    // sentence starts at 166 frames + 0.25 s + 13 frames (3 frames before its first pad ends).
     expect(speech.samples.length).toBe(2 * 166 * 300 + 6000);
     expect(speech.samples[166 * 300]).toBe(0);
-    expect(speech.words.map((word) => word.start)).toEqual([0.2, 2.525]);
+    expect(speech.words.map((word) => word.start)).toEqual([0.162, 2.488]);
   });
 
   test("the clock is the clock of the speech, from the token lengths alone", async () => {
@@ -97,6 +103,30 @@ describe("aula-voice", () => {
     expect(model.rest.every((others) => others.length === 1 && others[0] === 0)).toBe(true);
   });
 
+  test("the token lengths are one token late: a phoneme gets the frames of the token before it", async () => {
+    // The tokens of "ab cd." with fixed lengths: 20 frames for each pad, then 2, 3, 4, 5, 6 and 7.
+    // Token i of the call starts at frame 0, 20, 22, 25, 29, 34, 40 and 47; the speech is from
+    // frame 4 (16 frames before the first pad ends) to frame 47.
+    const lengths = [20, 2, 3, 4, 5, 6, 7, 20];
+    const model: AulaVoiceModel = {
+      speak: () => expect.unreachable(),
+      durations: (ids) => {
+        expect(ids).toEqual([0, ...Array.from("ab cd.", id), 0]);
+        return lengths;
+      },
+    };
+    const timing = await timeAulaVoice({ model, phonemize }, ["ab", "cd."]);
+    expect(timing.samples).toBe((47 - 4) * 300);
+    expect(timing.words).toEqual([
+      // "a" starts 3 frames before the first pad ends (frame 17), and "b" ends where the frames of
+      // "b" start (frame 22). Without the shift: frames 20 to 25.
+      { text: "ab", start: 0.162, end: 0.225 },
+      // "c" starts where the frames of the space start (frame 25), and "d" ends where the frames of
+      // "d" start (frame 34). Without the shift: frames 29 to 40.
+      { text: "cd.", start: 0.262, end: 0.375 },
+    ]);
+  });
+
   test("a text with nothing to pronounce is an error", async () => {
     await expect(speakAulaVoice({ model: fakeModel(), phonemize }, [])).rejects.toThrow("Nothing to say");
   });
@@ -108,10 +138,11 @@ describe("aula-voice", () => {
     const said = (model.calls[0] ?? []).map((token) => [...KOKORO_VOCAB].find(([, v]) => v === token)?.[0]).join("");
     expect(said).toContain("ɡˈɪɡə bˌIts.");
     expect(speech.words.map((w) => w.text)).toEqual(["It", "is", "[GB](/ɡˈɪɡə bˌIts/)."]);
-    // Each token is 1/80 s, after 0.2 s of the first pad: the word starts at its first sound and
-    // ends after its last sound.
+    // Each token is 1/80 s, after 0.2 s of the first pad. The sound of a token is in the frames of
+    // the token before it: the word starts one token before its first sound and ends one token
+    // before the end of its last sound.
     const phonemes = said.slice(1, -1);
     const first = phonemes.indexOf("ɡˈɪɡə");
-    expect(speech.words[2]).toMatchObject({ start: ms(first), end: ms(first + "ɡˈɪɡə bˌIts".length) });
+    expect(speech.words[2]).toMatchObject({ start: ms(first - 1), end: ms(first + "ɡˈɪɡə bˌIts".length - 1) });
   });
 });
