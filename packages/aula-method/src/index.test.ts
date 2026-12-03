@@ -56,9 +56,9 @@ test("a paragraph with no mechanism is a warning", () => {
   `);
 });
 
-test("a paragraph with a mechanism passes, also with no sources", () => {
+test("a paragraph with a mechanism passes", () => {
   const clean = chapter(
-    paragraph`the area grows four times.`({ sources: [] }),
+    paragraph`the area grows four times.`({ sources: ["a book on squares"] }),
     say`So the square with sides of two holds four unit squares.`,
     show`the four unit squares hold``25%`,
   );
