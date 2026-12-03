@@ -359,6 +359,17 @@ describe("the app's build", () => {
     expect(spoken).toEqual(["Title.", "One.", "A one."]);
   });
 
+  test("a halt during the last cue of a chapter: the chapter is not drawn", async () => {
+    const { built, watch, rendered, hold, release } = setup();
+    hold("Title.");
+    watch("demo");
+    await settle();
+    built.halt();
+    release("Title.");
+    await settle();
+    expect(rendered).toEqual([]);
+  });
+
   test("a watch of another video stops this build after its current cue", async () => {
     const { watch, state, spoken, hold, release } = setup();
     hold("A one.");

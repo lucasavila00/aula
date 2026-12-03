@@ -203,7 +203,8 @@ export function localVideos(capabilities: BuildCapabilities): {
         if (cue === undefined) break;
         speeches.push(await capabilities.voice.speak(cue.words, cue.speed));
       }
-      if (speeches.length < cues.length) continue;
+      // A halted build does not draw: the viewer watches another video.
+      if (speeches.length < cues.length || build.halted) continue;
       const narrated = joinChapter(cues, speeches);
       const drawing = project.render(index, narrated.narration);
       if (drawing._tag === "Left") return drawing;
