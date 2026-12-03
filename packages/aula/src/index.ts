@@ -7,7 +7,16 @@
 // readChapter, checkChapter and renderChapter run a chapter, as the CLI and the web app do.
 // renderScene runs a Manim construct, with no narration.
 export * as m from "./manim.ts";
-export { defineChapter, defineProject, isProjectDefinition, paragraph, say, show, tagText } from "./engine.ts";
+export {
+  defineChapter,
+  defineProject,
+  isProjectDefinition,
+  paragraph,
+  pronounce,
+  say,
+  show,
+  tagText,
+} from "./engine.ts";
 export { checkChapter, readChapter, renderChapter, renderScene } from "./run.ts";
 export type {
   Card,
@@ -22,6 +31,8 @@ export type {
   Notes,
   OpenMove,
   Leaf,
+  Pronounce,
+  Reading,
   SceneRun,
   Untimed,
   ProjectDefinition,

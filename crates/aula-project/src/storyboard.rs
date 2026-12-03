@@ -111,7 +111,7 @@ mod tests {
         ParagraphText {
             place: Some(at()),
             notes: vec![],
-            says: says.iter().map(|t| Say { place: at(), text: t.to_string() }).collect(),
+            says: says.iter().map(|t| Say::plain(at(), t)).collect(),
             moves: moves
                 .iter()
                 .map(|(k, note)| Move {

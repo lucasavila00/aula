@@ -28,8 +28,10 @@ interface types {
     related: list<related>,
   }
 
-  /// One `say`: the next words of the narration.
-  record say { place: location, text: string }
+  /// One `say`: the next words of the narration. `text` is as written (the screen, the word
+  /// times, the script); `spoken` is what the narrator speaks: `text` with each `pronounce` word
+  /// in misaki's inline form `[word](/phonemes/)`.
+  record say { place: location, text: string, spoken: string }
   /// One move: an open move (done false) or a move with a function (done true), after say number `say`.
   record move { place: location, note: string, timing: string, done: bool, say: u32 }
   /// One note of a paragraph: a key and its values, which `timeline` prints.
@@ -505,6 +507,13 @@ interface engine {
   /// move that is longer than its say ends.
   record narration-wait { sample: u32, samples: u32 }
 
+  /// How the narrator reads a `pronounce` word: words, which misaki reads with aula's
+  /// lexicon (`{ say: "…" }`), or phonemes of Kokoro's token table (`{ phonemes: "…" }`).
+  variant pronunciation { words(string), phonemes(string) }
+  /// One part of a `say` text: plain text (no reading), or one written word and its reading
+  /// (`pronounce`).
+  record say-part { text: string, reading: option<pronunciation> }
+
   /// One narration chapter being built: the rows of the chapter format.
   resource chapter {
     /// The text pass of chapter `chapter` of `count`: no move, no narration, no frames, no checks.
@@ -523,7 +532,9 @@ interface engine {
     /// The chapter header: its heading and metaphor, before the body.
     header: func(place: location, heading: string, metaphor: string) -> result<_, diagnostic>;
     paragraph: func(place: location, notes: list<note>) -> result<_, diagnostic>;
-    say: func(place: location, text: string) -> result<_, diagnostic>;
+    /// A say: its parts in order. A written word that is not one word, or a phoneme that is not
+    /// in Kokoro's token table, is a problem of the chapter.
+    say: func(place: location, parts: list<say-part>) -> result<_, diagnostic>;
     /// A move: its note and its timing text, a share of its say (`25%`) or seconds (`3s`). No
     /// timing is an error.
     show: func(place: location, note: string, timing: option<string>) -> result<_, diagnostic>;
@@ -593,15 +604,16 @@ interface engine {
   script-markdown: func(title: string, texts: list<chapter-text>) -> string;
   /// What a cue of the narration script is: it sets the speed and the pauses.
   enum cue-kind { title, heading, paragraph }
-  /// One cue of the narration script: its text, its kind, the chapter line (`file:line`) of
+  /// One cue of the narration script: its text as written, the text that the narrator speaks
+  /// (`spoken`: the written text with each `pronounce` word in misaki's inline form), its kind, the chapter line (`file:line`) of
   /// its heading or paragraph (none for the title), the seconds of silence before it
   /// (`lead-in`) and after it (`pause`, none after the video's last cue), and the speed of the
   /// narrator.
-  record script-cue { text: string, kind: cue-kind, place: option<string>, lead-in: f64, pause: f64, speed: f64 }
+  record script-cue { text: string, spoken: string, kind: cue-kind, place: option<string>, lead-in: f64, pause: f64, speed: f64 }
   /// The narration script, one list of cues for each chapter: the title card (the title), then
   /// each chapter (its heading and paragraphs).
   narration-script: func(title: string, texts: list<chapter-text>) -> list<list<script-cue>>;
-  /// One word that the narrator spoke: its character index in the cue text and its start in
+  /// One word that the narrator spoke: its character index in the spoken text of the cue and its start in
   /// seconds from the start of the speech.
   record spoken-word { text: string, %char: u32, start: f64 }
   /// What the narrator spoke for one cue: the samples of the speech and its words.

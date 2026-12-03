@@ -87,7 +87,7 @@ export async function narrateScript(
     for (const cue of cues) {
       spoken += 1;
       speaking(spoken, count, cue);
-      speeches.push(await speak(cue.text, cue.speed));
+      speeches.push(await speak(cue.spoken, cue.speed));
     }
     narrated.push(joinChapter(cues, speeches));
   }

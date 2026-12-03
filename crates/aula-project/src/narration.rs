@@ -19,8 +19,11 @@ pub enum Kind {
 /// One cue of the narration script.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Line {
-    /// The spoken text.
+    /// The text as written: the word times are on its words.
     pub text: String,
+    /// The text that the narrator speaks: `text` with each `pronounce` word in misaki's inline
+    /// form (`[word](/phonemes/)`). The same as `text` with no `pronounce`.
+    pub spoken: String,
     /// What it is.
     pub kind: Kind,
     /// The chapter line of its `header` or `paragraph` row (`file:line`), none for the title.
@@ -36,13 +39,34 @@ pub struct Line {
 }
 
 impl Line {
-    fn new(text: String, kind: Kind, place: Option<String>) -> Line {
+    fn new(text: String, spoken: String, kind: Kind, place: Option<String>) -> Line {
         let (lead_in, pause, speed) = match kind {
             Kind::Title => (0.8, 1.7, 0.9),
             Kind::Heading => (1.4, 1.1, 0.9),
             Kind::Paragraph => (0.0, 0.25, 1.0),
         };
-        Line { text, kind, place, lead_in, pause, speed }
+        Line { text, spoken, kind, place, lead_in, pause, speed }
+    }
+
+    /// A cue that is spoken as it is written: the title or a heading.
+    fn plain(text: String, kind: Kind, place: Option<String>) -> Line {
+        Line::new(text.clone(), text, kind, place)
+    }
+
+    /// The word of the written text for a word of the spoken text that starts at character
+    /// `char`: the word with the same number ([`aula_engine::words`]). A `pronounce` word is
+    /// one word in both texts, so each spoken word has its written word.
+    fn written_word(&self, char: usize) -> Option<(usize, String)> {
+        if self.spoken == self.text {
+            return None;
+        }
+        let spoken = aula_engine::words(&self.spoken);
+        let written = aula_engine::words(&self.text);
+        if spoken.len() != written.len() {
+            return None;
+        }
+        let index = spoken.iter().position(|(c, _)| *c == char)?;
+        written.get(index).map(|(c, w)| (*c, (*w).to_string()))
     }
 }
 
@@ -55,12 +79,12 @@ fn with_stop(text: &str) -> String {
 /// The narration script of a project, one list of cues for each chapter: the title card (the
 /// title), then each chapter (its heading and the text of each paragraph).
 pub fn script(title: &str, texts: &[ChapterText]) -> Vec<Vec<Line>> {
-    let mut chapters = vec![vec![Line::new(with_stop(title), Kind::Title, None)]];
+    let mut chapters = vec![vec![Line::plain(with_stop(title), Kind::Title, None)]];
     for t in texts {
         let place = |p: &Option<aula_engine::Place>| p.as_ref().map(ToString::to_string);
-        let mut lines = vec![Line::new(with_stop(&t.heading), Kind::Heading, place(&t.place))];
+        let mut lines = vec![Line::plain(with_stop(&t.heading), Kind::Heading, place(&t.place))];
         for p in &t.paragraphs {
-            lines.push(Line::new(p.text(), Kind::Paragraph, place(&p.place)));
+            lines.push(Line::new(p.text(), p.spoken(), Kind::Paragraph, place(&p.place)));
         }
         chapters.push(lines);
     }
@@ -73,9 +97,9 @@ pub fn script(title: &str, texts: &[ChapterText]) -> Vec<Vec<Line>> {
 /// One word that the narrator spoke.
 #[derive(Clone, Debug)]
 pub struct SpokenWord {
-    /// The word as written.
+    /// The word of the spoken text.
     pub text: String,
-    /// Character index of the word in the cue text.
+    /// Character index of the word in the spoken text of the cue.
     pub char: usize,
     /// Seconds from the start of the speech.
     pub start: f64,
@@ -91,7 +115,8 @@ pub struct Spoken {
 }
 
 /// The narration of a chapter from its script `lines` and the speech of each line (`spoken[i]`
-/// speaks `lines[i]`; the caller gives as many). Each cue is its lead-in, its speech and its
+/// speaks the spoken text of `lines[i]`; the caller gives as many). Each word is on the word
+/// of the written text with the same number. Each cue is its lead-in, its speech and its
 /// pause, one after the other from sample 0; the audio ends after the pause of the last cue. The caller puts the samples of each speech at its `speech_start_frame`.
 pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Narration {
     let mut at = 0i64;
@@ -102,10 +127,14 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Narrati
         let words = speech
             .words
             .iter()
-            .map(|w| Word {
-                text: w.text.clone(),
-                char: w.char,
-                start_frame: speech_start + (w.start * sample_rate).round() as i64,
+            .map(|w| {
+                // The narrator spoke the spoken text; the word times are on the written text.
+                let (char, text) = line.written_word(w.char).unwrap_or((w.char, w.text.clone()));
+                Word {
+                    text,
+                    char,
+                    start_frame: speech_start + (w.start * sample_rate).round() as i64,
+                }
             })
             .collect();
         cues.push(Cue {
@@ -146,16 +175,15 @@ mod tests {
     use super::*;
 
     fn line(text: &str, kind: Kind) -> Line {
-        Line::new(text.into(), kind, None)
+        Line::plain(text.into(), kind, None)
     }
 
     #[test]
     fn the_script_is_the_title_then_each_heading_and_paragraph() {
         use aula_engine::{ParagraphText, Place, Say};
         let at = Place::new("a.ts", 4, 3);
-        let says = ["A line ends there.", "It then restarts."]
-            .map(|t| Say { place: at.clone(), text: t.into() })
-            .to_vec();
+        let says =
+            ["A line ends there.", "It then restarts."].map(|t| Say::plain(at.clone(), t)).to_vec();
         let text = ChapterText {
             place: Some(at.clone()),
             heading: "A line".into(),
@@ -205,5 +233,56 @@ mod tests {
         let prefix = narration(&lines, &spoken[..1], 1000.0);
         assert_eq!(prefix.cues.len(), 1);
         assert_eq!(prefix.end_frame, 3500);
+    }
+
+    #[test]
+    fn a_pronounce_word_has_the_time_of_its_spoken_word() {
+        use aula_engine::{ParagraphText, Place, Say};
+        let at = Place::new("a.ts", 4, 3);
+        let says = vec![
+            Say::plain(at.clone(), "So:"),
+            Say {
+                place: at.clone(),
+                text: "the file is 4 GB, not 3.".into(),
+                spoken: "the file is 4 [GB](/ɡˈɪɡə bˌIts/), not 3.".into(),
+            },
+        ];
+        let text = ChapterText {
+            place: Some(at.clone()),
+            heading: "Files".into(),
+            metaphor: String::new(),
+            paragraphs: vec![ParagraphText { place: Some(at), notes: vec![], says, moves: vec![] }],
+        };
+        let chapters = script("Sizes", &[text]);
+        let cue = &chapters[1][1];
+        assert_eq!(cue.text, "So: the file is 4 GB, not 3.");
+        assert_eq!(cue.spoken, "So: the file is 4 [GB](/ɡˈɪɡə bˌIts/), not 3.");
+        assert_eq!(chapters[1][0].spoken, "Files.");
+        // The narrator's words, on the spoken text.
+        let spoken: Vec<SpokenWord> = aula_engine::words(&cue.spoken)
+            .into_iter()
+            .enumerate()
+            .map(|(i, (char, w))| SpokenWord { text: w.into(), char, start: i as f64 })
+            .collect();
+        let n = narration(
+            std::slice::from_ref(cue),
+            &[Spoken { samples: 9000, words: spoken }],
+            1000.0,
+        );
+        let words: Vec<(&str, usize, i64)> =
+            n.cues[0].words.iter().map(|w| (w.text.as_str(), w.char, w.start_frame)).collect();
+        assert_eq!(
+            words,
+            [
+                ("So:", 0, 0),
+                ("the", 4, 1000),
+                ("file", 8, 2000),
+                ("is", 13, 3000),
+                ("4", 16, 4000),
+                ("GB,", 18, 5000),
+                ("not", 22, 6000),
+                ("3.", 26, 7000)
+            ]
+        );
     }
 }

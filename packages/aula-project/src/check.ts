@@ -22,7 +22,7 @@ export async function clock(narrator: Clock, chapters: readonly ScriptCue[][]): 
   const narrations: Narration[] = [];
   for (const cues of chapters) {
     const timings: Timing[] = [];
-    for (const cue of cues) timings.push(await narrator.time(cue.text, cue.speed));
+    for (const cue of cues) timings.push(await narrator.time(cue.spoken, cue.speed));
     narrations.push(timeChapter(cues, timings));
   }
   return narrations;

@@ -47,7 +47,7 @@ In the web app (`aula web` and the Pages build), the build gives the timeline th
 
 ## Math
 
-The text of `say` is the spoken text, and the narration reads it as it is. Write math as words ("P at time t", "return equals the final price over the first price, minus one"), and draw the formula with `m.MathTex` (refer to [API](./api.md#formulas)). A `say` with LaTeX (a backslash command such as `\frac`, or math between `$` signs) is an error, so the narrator never reads raw notation.
+The text of `say` is the spoken text, and the narration reads it as it is (with the [pronunciation lexicon](#pronunciation), and the readings of `pronounce`). Write math as words ("P at time t", "return equals the final price over the first price, minus one"), and draw the formula with `m.MathTex` (refer to [API](./api.md#formulas)). A `say` with LaTeX (a backslash command such as `\frac`, or math between `$` signs) is an error, so the narrator never reads raw notation.
 
 ## Pronunciation
 
@@ -63,7 +63,26 @@ A text that the lexicon changes has one space between its words and round bracke
 
 A word keeps its place in the word timings: the narrator reads each word alone with the same lexicon. Only a unit after a number depends on the word before it. A unit that is a unit only after a number (`2 s`) has misaki's reading alone, and the alignment gives it the sounds of its words.
 
-Write the word as it is in the code: the narration says it with the lexicon. When a new word is read badly, add it to the table, with a comment that says how to say it and what misaki said. Its phonemes use misaki's symbols, and each symbol must be in Kokoro's token table (the Rust tests of `lexicon.rs` and `packages/aula-narration/src/phonemize.test.ts` check it). When a class of words is read badly (a symbol, a unit, a form of number), add a rule, not many words. The narrator reads phonemes, so a new word needs no new training.
+Write the word as it is in the code: the narration says it with the lexicon. When a new word is read badly in every video, add it to the table, with a comment that says how to say it and what misaki said. Its phonemes use misaki's symbols, and each symbol must be in Kokoro's token table (the Rust tests of `lexicon.rs` and `packages/aula-narration/src/phonemize.test.ts` check it). When a class of words is read badly (a symbol, a unit, a form of number), add a rule, not many words. The narrator reads phonemes, so a new word needs no new training.
+
+### A reading that depends on the context
+
+Some words have more than one reading, and only the context tells which one: `GB`, `sin`, `3:00`, `v1.2.3`, `*`, `read`. The lexicon gives each word one reading. To give one word another reading in one place, use `pronounce` in the `say` template ([#482](https://github.com/lucasavila00/aula/issues/482)):
+
+```ts
+say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.`,
+say`Here ${pronounce("sin", { say: "sine" })} is a function.`,
+say`The base class is ${pronounce("Mobject", { phonemes: "ˈɛm ˈɒbʤɪkt" })}.`,
+```
+
+- The first argument is the written word. The screen, the word times, `aula script` and `aula timeline` show it.
+- The second argument is the reading, and the narrator speaks it. `{ say: "…" }` is plain text: the lexicon and misaki read it. `{ phonemes: "…" }` is phonemes with misaki's symbols (`A` = eɪ, `I` = aɪ, `Q` = əʊ, `W` = aʊ, `Y` = ɔɪ), as the lexicon and `aula tokens` write them.
+- The written part is one word: no space, no square bracket, and no letter or digit joined to it. A mark before or after it is correct (`(GB)`, `GB,`). Its word time covers all of the reading.
+- `aula check` gives an error when the written part is not one word, when a symbol of `phonemes` is not in Kokoro's token table, or when the reading has no phonemes. `pronounce` takes only `{ say }` or `{ phonemes }`, and a `say` takes no other `${…}`: the source still shows the words that the narrator speaks.
+
+Use `pronounce` only for a word whose reading changes with the context. A word that has one reading in the whole video goes in the project's table ([#483](https://github.com/lucasavila00/aula/issues/483), not built yet). A word that is read badly in every video goes in the lexicon.
+
+How it works: a `say` keeps two texts. The written text is the text of the cue (`text` of a script cue): the screen, the word times and the script use it. The spoken text (`spoken`) is the written text with each `pronounce` word in misaki's inline form, `[word](/phonemes/)`, and the narrator speaks it. A reading in words becomes phonemes when the chapter is read (the lexicon, then misaki, and only the symbols of the token table), so the spoken text has one inline form for the one written word. The lexicon does not change a word that has an inline form. The narrator gives the word times on the words of the spoken text, and an inline form is a part of one word there (`tokens` of `align.ts`, `words` of `crates/aula-engine/src/text.rs`), also when its phonemes have spaces. So the two texts have the same number of words, and `chapter-narration` puts the time of each spoken word on the written word with the same number.
 
 ## Reproducibility
 

@@ -1,10 +1,15 @@
 import { describe, expect, test } from "vitest";
 
 import { type AulaVoiceModel, MAX_TOKENS, speakAulaVoice, timeAulaVoice } from "./aula-voice.ts";
+import { britishPhonemizer } from "./phonemize.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
 
 /** A fake misaki: the text itself, lower case, as its phonemes. */
 const phonemize = (text: string): Promise<string> => Promise.resolve(text.toLowerCase());
+
+/** Seconds, to the millisecond, at the end of `tokens` tokens of the fake model after its first
+ * pad (0.2 s): 1/80 s each. */
+const ms = (tokens: number): number => Math.round((0.2 + tokens / 80) * 1000) / 1000;
 
 /** The token id of a phoneme. */
 const id = (phoneme: string): number => KOKORO_VOCAB.get(phoneme) ?? -1;
@@ -77,5 +82,19 @@ describe("aula-voice", () => {
 
   test("a text with nothing to pronounce is an error", async () => {
     await expect(speakAulaVoice({ model: fakeModel(), phonemize }, "   ", 1)).rejects.toThrow("Nothing to say");
+  });
+
+  test("the phonemes of a pronounce word reach the model, and its word time covers them", async () => {
+    const model = fakeModel();
+    const british = britishPhonemizer(new Set(KOKORO_VOCAB.keys()));
+    const speech = await speakAulaVoice({ model, phonemize: british }, "It is [GB](/ɡˈɪɡə bˌIts/).", 1);
+    const said = (model.calls[0] ?? []).map((token) => [...KOKORO_VOCAB].find(([, v]) => v === token)?.[0]).join("");
+    expect(said).toContain("ɡˈɪɡə bˌIts.");
+    expect(speech.words.map((w) => w.text)).toEqual(["It", "is", "[GB](/ɡˈɪɡə bˌIts/)."]);
+    // Each token is 1/80 s, after 0.2 s of the first pad: the word starts at its first sound and
+    // ends after its last sound.
+    const phonemes = said.slice(1, -1);
+    const first = phonemes.indexOf("ɡˈɪɡə");
+    expect(speech.words[2]).toMatchObject({ start: ms(first), end: ms(first + "ɡˈɪɡə bˌIts".length) });
   });
 });

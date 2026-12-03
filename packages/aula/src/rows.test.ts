@@ -3,9 +3,21 @@ import path from "node:path";
 
 import { expect, expectTypeOf, test } from "vitest";
 
-import { defineChapter, defineProject, paragraph, readChapter, say, show, type OpenMove, type Row } from "./index.ts";
+import {
+  defineChapter,
+  defineProject,
+  paragraph,
+  pronounce,
+  readChapter,
+  say,
+  show,
+  tagText,
+  type OpenMove,
+  type Pronounce,
+  type Row,
+} from "./index.ts";
 import { v8Frames } from "./run.ts";
-import { estimateNarration, narrationScript, timeline, type Theme } from "./text.ts";
+import { estimateNarration, narrationScript, phonemize, timeline, type Theme } from "./text.ts";
 
 const theme: Theme = {
   background: "#000000",
@@ -39,16 +51,20 @@ const failure = (rows: () => Row[]): string => {
 };
 
 test("the tags take only a template", () => {
-  expectTypeOf(say).parameters.toEqualTypeOf<[TemplateStringsArray]>();
+  expectTypeOf(say).parameters.toEqualTypeOf<[TemplateStringsArray, ...Pronounce[]]>();
   expectTypeOf(show).parameters.toEqualTypeOf<[TemplateStringsArray]>();
   expectTypeOf(show`a note``25%`).toEqualTypeOf<OpenMove>();
   expectTypeOf(show`a note``25%`(() => {})).toEqualTypeOf<Row>();
   const n = 4;
   // @ts-expect-error a string is not a template
   expect(() => say("a plain string")).toThrow("say: write the text as it is");
-  // @ts-expect-error a `${…}` is a second argument
+  // @ts-expect-error a `${…}` is a second argument, and only pronounce goes there
   expect(() => say`the area is ${n}`).toThrowErrorMatchingInlineSnapshot(
-    `[AulaError: say: write the text as it is, with no \${…}]`,
+    `[AulaError: say: write the text as it is; a \${…} can only be pronounce(written, reading)]`,
+  );
+  // @ts-expect-error a show text is not spoken: it takes no `${…}`
+  expect(() => show`a ${pronounce("GB", { say: "gigabytes" })}`).toThrowErrorMatchingInlineSnapshot(
+    `[AulaError: show: write the text as it is, with no \${…}]`,
   );
   // @ts-expect-error the move goes to the open move, not to show
   expect(() => show("a note", () => {})).toThrow("show: write the text as it is");
@@ -56,10 +72,10 @@ test("the tags take only a template", () => {
 
 test("a line break in the text is an error at the row", () => {
   expect(failure(() => [paragraph(), say`one\ntwo`])).toMatchInlineSnapshot(
-    `"rows.test.ts:58: say: write the text on one line"`,
+    `"rows.test.ts:74: say: write the text on one line"`,
   );
   expect(failure(() => [paragraph(), say`ok`, show`one\rtwo``25%`])).toMatchInlineSnapshot(
-    `"rows.test.ts:61: show: write the text on one line"`,
+    `"rows.test.ts:77: show: write the text on one line"`,
   );
 });
 
@@ -110,14 +126,87 @@ test("timeline prints the chapter file and the notes under each paragraph", () =
   expect(timeline(estimateNarration(narrationScript("Rows", [text])[1] ?? []), text)).toMatchInlineSnapshot(`
     [
       "Rows (6.3 s)  rows.test.ts",
-      "  102    2.8s paragraph",
+      "  118    2.8s paragraph",
       "        mechanism: a square tiles the plane.",
       "        sources: notes/a.md, notes/b.md",
-      "  103    2.8s   say  A square with sides of one unit has an area of one.",
-      "  104    2.8s   show a unit square fades in (25%)",
-      "  105    6.1s paragraph",
-      "  106    6.1s   say  So.",
-      "  107    6.1s   open it holds (25%)",
+      "  119    2.8s   say  A square with sides of one unit has an area of one.",
+      "  120    2.8s   show a unit square fades in (25%)",
+      "  121    6.1s paragraph",
+      "  122    6.1s   say  So.",
+      "  123    6.1s   open it holds (25%)",
     ]
   `);
+});
+
+/** A row tag of a kit: the written text of its template. */
+const tag = (strings: TemplateStringsArray, ...values: unknown[]) => tagText("note", strings, ...values);
+
+/** `pronounce` called with any values, as plain JavaScript can. */
+const loose = (...args: unknown[]): void => {
+  Reflect.apply(pronounce, undefined, args);
+};
+
+/** The severity and the message of each diagnostic of reading these rows. */
+const errors = (rows: () => Row[]) => read(rows).diagnostics.map((d) => [d.severity, d.message]);
+
+test("tagText takes only the value of pronounce, and gives the written text", () => {
+  const gb = pronounce("GB", { say: "gigabytes" });
+  expect(tag`The file is 4 ${gb}.`).toBe("The file is 4 GB.");
+  expect(tag`${pronounce("Mobject", { phonemes: "ˈɛm ˈɒbʤɪkt" })} and ${gb}`).toBe("Mobject and GB");
+  expect(tag`plain`).toBe("plain");
+  for (const value of [4, "GB", { written: "GB", reading: { say: "gigabytes" } }, null, undefined]) {
+    expect(() => tag`a ${value} b`).toThrow(
+      "note: write the text as it is; a ${…} can only be pronounce(written, reading)",
+    );
+  }
+  // Without its values, a tag refuses every `${…}`.
+  expect(() => tagText("note", Object.assign(["a ", ""], { raw: ["a ", ""] }))).toThrow(
+    "note: write the text as it is, with no ${…}",
+  );
+});
+
+test("pronounce takes one written word and one reading", () => {
+  expect(pronounce("sin", { say: "sine" })).toMatchObject({ written: "sin", reading: { say: "sine" } });
+  for (const reading of [{}, { say: "sine", phonemes: "sˈIn" }, { words: "sine" }, { say: 4 }, "sine", null]) {
+    expect(() => loose("sin", reading)).toThrow(
+      "pronounce: give the reading as { say: string } or { phonemes: string }",
+    );
+  }
+  expect(() => loose(4, { say: "four" })).toThrow("pronounce: the written word must be a string");
+});
+
+test("a say keeps the written text and the spoken text", () => {
+  const text = read(() => [
+    paragraph(),
+    say`The file is 4 ${pronounce("GB", { phonemes: "ɡˈɪɡəbˌIts" })}.`,
+    say`The base class is ${pronounce("Mobject", { phonemes: "ˈɛm ˈɒbʤɪkt" })}.`,
+    say`No change.`,
+  ]).value;
+  expect(text?.paragraphs[0]?.says.map((s) => [s.text, s.spoken])).toEqual([
+    ["The file is 4 GB.", "The file is 4 [GB](/ɡˈɪɡəbˌIts/)."],
+    ["The base class is Mobject.", "The base class is [Mobject](/ˈɛm ˈɒbʤɪkt/)."],
+    ["No change.", "No change."],
+  ]);
+  const cue = narrationScript("Rows", text === undefined ? [] : [text])[1]?.[1];
+  expect(cue?.text).toBe("The file is 4 GB. The base class is Mobject. No change.");
+  expect(cue?.spoken).toBe("The file is 4 [GB](/ɡˈɪɡəbˌIts/). The base class is [Mobject](/ˈɛm ˈɒbʤɪkt/). No change.");
+});
+
+test("a reading in words becomes phonemes with the front end of the narrator", () => {
+  const text = read(() => [paragraph(), say`Here ${pronounce("sin", { say: "sine" })} is a function.`]).value;
+  const spoken = text?.paragraphs[0]?.says[0]?.spoken;
+  expect(spoken).toBe(`Here [sin](/${phonemize("sine")}/) is a function.`);
+  expect(text?.paragraphs[0]?.says[0]?.text).toBe("Here sin is a function.");
+});
+
+test("aula check: a written part that is not one word, or a phoneme not in the token table, is an error", () => {
+  expect(errors(() => [paragraph(), say`It is ${pronounce("two words", { say: "two" })}.`])).toEqual([
+    ["error", 'pronounce: the written part must be one word: "two words"'],
+  ]);
+  expect(errors(() => [paragraph(), say`It is 4${pronounce("GB", { say: "gigabytes" })}.`])).toEqual([
+    ["error", 'pronounce: the written part must be one word: "GB"'],
+  ]);
+  expect(errors(() => [paragraph(), say`It is ${pronounce("GB", { phonemes: "gigabytes/" })}.`])).toEqual([
+    ["error", `pronounce: the reading of "GB" has symbols that are not in Kokoro's token table: "g/"`],
+  ]);
 });
