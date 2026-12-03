@@ -425,6 +425,16 @@ mod tests {
     }
 
     #[test]
+    fn polygon_always_closes() {
+        // Manim CE 0.22.1: Polygon(a, b, c, a) has 4 cubics (16 points), the last of length
+        // zero. A zero vector's tip has 3 cubics at the origin.
+        let p = polygon(&[[-1.0, 0.0], [1.0, 0.0], [0.0, 1.0], [-1.0, 0.0]]);
+        assert_eq!(p.node().path.subpaths[0].curves.len(), 4);
+        let zero = arrow([0.0, 0.0], [0.0, 0.0], ArrowOpts { buff: 0.0, ..Default::default() });
+        assert_eq!(zero.children()[0].node().path.subpaths[0].curves.len(), 3);
+    }
+
+    #[test]
     fn dashes_cover_half() {
         let d = dashed(&rectangle(2.0, 2.0), 8);
         assert_eq!(d.children().len(), 8);
