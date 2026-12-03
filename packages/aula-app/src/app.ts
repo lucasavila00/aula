@@ -115,7 +115,8 @@ export function runApp(services: Services, files: FilesModule): void {
   /** Lists the videos of the shelf, then the other projects of the files, each one time. Call it
    * each time the set of files changes: the build keeps this load. With `play`, plays the project
    * of the files when there is only one. Else, when no video is chosen, chooses the first video,
-   * paused. A list of files that changed during the load shows nothing. */
+   * paused: the first project of the open files, or with no open files the first video of the
+   * shelf. A list of files that changed during the load shows nothing. */
   async function list(play = false): Promise<void> {
     const at = changes;
     const projects = await build.list();
@@ -130,7 +131,8 @@ export function runApp(services: Services, files: FilesModule): void {
       player.choose(name, playing);
     });
     const [only, ...more] = own;
-    const first = videos[0];
+    // The first video that does not replace open files: with no files, the first of the shelf.
+    const first = current() === null ? videos[0] : own[0];
     if (play && only !== undefined && more.length === 0) page.pick(only.name, true);
     else if (wanted === null && first !== undefined) page.pick(first.name, false);
   }
