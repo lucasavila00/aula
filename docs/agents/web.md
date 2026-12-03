@@ -119,4 +119,4 @@ To open a folder, the browser must have the File System Access API. Use Chrome o
 
 The server of `aula web` does only file work: the app, the folder's files and folders, their changes, the folder's name and the model file. It does no narration.
 
-`GET /models/aula-voice.avw` gives aula-voice's weight file from the CLI's model cache (`~/.cache/aula/models/aula-voice/`). On the first request, the server downloads the raw model of aula-voice's release v0.1.1, checks the SHA-256 of each file, makes the weight file and checks its SHA-256, as the first narration of the CLI does. The npm package of the CLI has no copy of it.
+`GET /models/aula-voice.avw` gives aula-voice's weight file from the CLI's model cache (`~/.cache/aula/models/aula-voice/`). On the first request, the server downloads the raw model of aula-voice's release v0.1.2, checks the SHA-256 of each file, makes the weight file and checks its SHA-256, as the first narration of the CLI does. The npm package of the CLI has no copy of it.
