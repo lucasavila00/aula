@@ -144,7 +144,7 @@ const MODEL: m.Point = [-0.9, 1.05];
  * at its left. */
 function lane(host: string, y: number): { frame: m.Mobject; name: m.Mobject; host: m.Mobject } {
   const frame = m
-    .RoundedRectangle({ width: 2.3, height: 0.6, cornerRadius: 0.1 })
+    .RoundedRectangle({ width: 1.8, height: 1.0, cornerRadius: 0.14 })
     .setStroke(ENGINE, { width: 3 })
     .setFill(ENGINE, { opacity: 0.16 })
     .moveTo([MODEL[0], y]);
@@ -195,8 +195,8 @@ export default defineChapter({
     frontEnd.group.moveTo([5.0, ROW1]);
     const voice = box("model", GREY, { width: 1.6, height: 1.5, fill: 0.16 });
     voice.group.moveTo(MODEL);
-    const top = lane("CLI", 1.75);
-    const bottom = lane("browser", 0.35);
+    const top = lane("CLI", 1.7);
+    const bottom = lane("browser", 0.4);
     const lanesEnd: m.Point = [(SPREAD[SPOKEN] ?? 0) - 0.05, WAVE_Y];
     const old = folder("run 1", [-3.3, -0.7]);
     const fresh = folder("run 2", [3.3, -0.7]);
