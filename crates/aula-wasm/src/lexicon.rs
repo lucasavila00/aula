@@ -913,49 +913,43 @@ pub(crate) fn project(entries: Vec<LexiconEntry>) -> (Project, Vec<(String, Stri
     let mut words = Vec::new();
     let mut problems = Vec::new();
     for LexiconEntry { word, reading } in entries {
-        let before = problems.len();
-        if !is_project_key(&word) {
-            problems.push((
-                format!("lexicon: the key {word:?} is not one word"),
-                "write one word with no space, no square bracket and no mark at its start or end: the match finds the marks around the word and a possessive `'s`".to_string(),
-            ));
-        }
-        let empty = matches!(&reading, Reading::Words(w) if w.trim().is_empty());
-        if empty {
-            problems.push((
-                format!("lexicon: the reading of {word:?} is empty"),
-                "give the words that the narrator says, as { say: \"…\" }".to_string(),
-            ));
-        }
-        let phonemes = if let Reading::Phonemes(p) = &reading {
-            let unknown: String =
-                p.chars().filter(|c| !aula_engine::PHONEMES.contains(*c)).collect();
-            if !unknown.is_empty() {
-                problems.push((
-                    format!("lexicon: the reading of {word:?} has symbols that are not in Kokoro's token table: {unknown:?}"),
-                    "write the phonemes with misaki's symbols (`A` = eɪ, `I` = aɪ, `Q` = əʊ, `W` = aʊ, `Y` = ɔɪ), as `aula tokens` shows them, or give the reading as { say: \"…\" }".to_string(),
-                ));
+        let unknown: String = match &reading {
+            Reading::Phonemes(p) => {
+                p.chars().filter(|c| !aula_engine::PHONEMES.contains(*c)).collect()
             }
-            Some(p.clone())
+            Reading::Words(_) => String::new(),
+        };
+        let problem = if !is_project_key(&word) {
+            Some((
+                format!("lexicon: the key {word:?} is not one word"),
+                "write one word with no space, no square bracket and no mark at its start or end: the match finds the marks around the word and a possessive `'s`",
+            ))
+        } else if matches!(&reading, Reading::Words(w) if w.trim().is_empty()) {
+            Some((
+                format!("lexicon: the reading of {word:?} is empty"),
+                "give the words that the narrator says, as { say: \"…\" }",
+            ))
+        } else if !unknown.is_empty() {
+            Some((
+                format!(
+                    "lexicon: the reading of {word:?} has symbols that are not in Kokoro's token table: {unknown:?}"
+                ),
+                "write the phonemes with misaki's symbols (`A` = eɪ, `I` = aɪ, `Q` = əʊ, `W` = aʊ, `Y` = ɔɪ), as `aula tokens` shows them, or give the reading as { say: \"…\" }",
+            ))
         } else {
-            None
+            match reading_phonemes(reading) {
+                Ok(p) if !p.trim().is_empty() => {
+                    words.push((word, p.trim().to_string()));
+                    None
+                }
+                Ok(_) => Some((
+                    format!("lexicon: the reading of {word:?} has no phonemes"),
+                    "give the phonemes, or the words, that the narrator must say",
+                )),
+                Err(e) => Some((format!("lexicon: the reading of {word:?}: {}", e.message), "")),
+            }
         };
-        if empty || problems.len() > before {
-            continue;
-        }
-        let phonemes = match phonemes {
-            Some(p) => Ok(p),
-            None => reading_phonemes(reading),
-        };
-        match phonemes {
-            Ok(p) if !p.trim().is_empty() => words.push((word, p.trim().to_string())),
-            Ok(_) => problems.push((
-                format!("lexicon: the reading of {word:?} has no phonemes"),
-                "give the phonemes, or the words, that the narrator must say".to_string(),
-            )),
-            Err(e) => problems
-                .push((format!("lexicon: the reading of {word:?}: {}", e.message), String::new())),
-        }
+        problems.extend(problem.map(|(message, hint)| (message, hint.to_string())));
     }
     (Project::new(words), problems)
 }
