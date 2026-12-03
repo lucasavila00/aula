@@ -13,7 +13,7 @@ import { unzipSync, zipSync } from "fflate";
 
 import type { Either } from "@beff/aula/errors";
 import type { Diagnostic } from "@beff/aula/text";
-import { bundle, type Esbuild, type ImportMap, type Tree } from "./index.ts";
+import { bundle, type Esbuild, type ImportMap, pathsTree, type Tree } from "./index.ts";
 import { Parsers } from "./parsers.ts";
 
 /** The packages that the player provides: external in every bundle, so not in a zip. */
@@ -92,20 +92,8 @@ export function zipTree(bytes: Uint8Array): Tree {
     files.set(path, data);
   }
   const text = new TextDecoder();
-  return {
-    read: (path) => {
-      const data = files.get(path);
-      return Promise.resolve(data === undefined ? null : text.decode(data));
-    },
-    list: (folder) => {
-      const prefix = folder === "" ? "" : `${folder}/`;
-      const names = new Set<string>();
-      for (const path of files.keys()) {
-        if (!path.startsWith(prefix)) continue;
-        const [first, ...rest] = path.slice(prefix.length).split("/");
-        if (first !== undefined && rest.length > 0) names.add(first);
-      }
-      return Promise.resolve([...names].toSorted());
-    },
-  };
+  return pathsTree(files.keys(), (path) => {
+    const data = files.get(path);
+    return Promise.resolve(data === undefined ? null : text.decode(data));
+  });
 }

@@ -11,7 +11,7 @@ import { Problems } from "@beff/aula-project";
 import type { FsCapability } from "./capabilities.ts";
 
 /** The files of the folder `root` on the disk, by paths from it. */
-function diskTree(capabilities: Capabilities<FsCapability>, root: string): Tree {
+export function diskTree(capabilities: Capabilities<FsCapability>, root: string): Tree {
   const kind = async (file: string): Promise<"file" | "folder" | null> => {
     const full = path.join(root, file);
     if (!capabilities.fs.existsSync(full)) return null;

@@ -30,6 +30,26 @@ export interface Tree {
   list(folder: string): Promise<string[]>;
 }
 
+/** A tree of the files `paths` (from the root): `read` gives the text of a file (null when there
+ * is no such file), and `list` finds the subfolders from the paths. It serves a zip and a site,
+ * where the host cannot list a folder. */
+export function pathsTree(paths: Iterable<string>, read: Tree["read"]): Tree {
+  const all = [...paths];
+  return {
+    read,
+    list: (folder) => {
+      const prefix = folder === "" ? "" : `${folder}/`;
+      const names = new Set<string>();
+      for (const path of all) {
+        if (!path.startsWith(prefix)) continue;
+        const [first, ...rest] = path.slice(prefix.length).split("/");
+        if (first !== undefined && rest.length > 0) names.add(first);
+      }
+      return Promise.resolve([...names].toSorted());
+    },
+  };
+}
+
 /** The part of esbuild this module uses. */
 export interface Esbuild {
   build(options: BuildOptions & { write: false }): Promise<BuildResult<BuildOptions & { write: false }>>;

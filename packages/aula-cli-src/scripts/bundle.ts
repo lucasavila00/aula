@@ -43,6 +43,8 @@ for (const name of readdirSync(join(PACKAGE, "src/generated"))) {
 }
 // The web app (packages/aula-web-node's build, made by `pnpm build`).
 copy("web/app");
+// The site page (packages/aula-web-pages's build, made by `pnpm build`).
+copy("web/site");
 // The licenses of the third-party code and data in the engine and renderer components, as in
 // @beff/aula (packages/aula/scripts/dist.ts).
 const ROOT = join(PACKAGE, "../..");

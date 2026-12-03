@@ -49,7 +49,7 @@ const base = Capabilities.create<ClockCapability | EnvCapability | FsCapability 
 
 const { diagnosticsOf, printDiagnostics } = await import("./problems.ts");
 const { host, loadProject } = await import("./project.ts");
-const { USAGE, folderArgs, isHelp, optionsOf, parse, run, webOptions } = await import("./run.ts");
+const { USAGE, folderArgs, isHelp, optionsOf, parse, run, siteOptions, webOptions } = await import("./run.ts");
 
 const locks = createLocks(base, path.join(os.homedir(), ".cache/aula/heavy.lock"));
 const render = createRender(base, process.execPath);
@@ -96,6 +96,11 @@ async function main(argv: readonly string[]): Promise<number> {
     });
     await serve(Capabilities.extend(capabilities, web), { ...webOptions(cwd, args), stop: stop.signal });
     return 0;
+  }
+  if (command === "site") {
+    const { site } = await import("./site.ts");
+    const weights = Capabilities.create<WeightsCapability>({ weights: aulaVoiceWeights(base, fetch, models) });
+    return (await site(Capabilities.extend(capabilities, weights), siteOptions(cwd, args))) ? 0 : 1;
   }
   if (command === "tokens") {
     const { tokens, tokensArgs } = await import("./commands.ts");

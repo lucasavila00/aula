@@ -122,6 +122,27 @@ To edit a zip that you get, unzip it and open the folder: `aula web <folder>`, o
 
 `bundle` prints the path of the zip, the file count and the size.
 
+## site
+
+`site` makes a website of the projects of a playlist folder, to host them. The page lists the videos in order, narrates and plays the one that you choose, and needs no server code: any static host serves it.
+
+```bash
+pnpm aula site videos site-out
+pnpm aula site videos site-out --title "My videos" --base /my-videos/
+```
+
+The first folder has the projects: its `index.ts`, or the `index.ts` of each subfolder and of each section. The order, the titles and the sections are those of [`aula web`](./web.md#the-order-of-the-videos). `site` writes these files into the second folder:
+
+- The playlist folder as plain files, with `node_modules/<name>/` for each package that its projects import, as [`bundle`](#bundle) finds them. Hidden files and `node_modules` of the folder stay out. There are no zips.
+- The web app, set to open that folder at start, and the narrator's weight file (from the model cache; the first run downloads it).
+- `tree.json`, the list of the files, because a static host cannot list a folder. Refer to [Web app](./web.md#a-site-of-a-playlist-folder).
+
+Options: `--title <text>` is the title of the page (default: the name of the playlist folder). `--base <path>` is the path that the site has on its host, such as `/my-videos/`: it must start and end with `/`. With no `--base`, every URL of the site is relative to the page, so the site works in any folder of a host. The output folder must be outside the playlist folder. Files of an older run in it (the site's own files) are replaced.
+
+`site` prints the output folder, the number of projects and files, and the size.
+
+The public website is made in this way: the Pages workflow runs `aula site projects/ <out>`.
+
 ## script and timeline
 
 - `script` prints the narration as Markdown for people to read, with the chapter line of each heading and paragraph. No tool reads this Markdown.

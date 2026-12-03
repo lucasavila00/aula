@@ -15,4 +15,6 @@ dist/
 # Playwright results of the web tests.
 packages/web-tests/test-results/
 packages/web-tests/playwright-report/
+# The sites that the web tests make with `aula site`.
+packages/web-tests/site/
 /spikes

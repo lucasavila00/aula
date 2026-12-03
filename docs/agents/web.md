@@ -5,7 +5,7 @@ This page is the technical reference. For how the person watches the video, refe
 The web app builds and plays the video of a project in the browser: the projects of a folder (the folder itself if it has `index.ts`, else each subfolder with `index.ts` and each [section](#the-order-of-the-videos)). It has two builds of the same app:
 
 - **`aula web [<folder>]`** serves it for a folder on your computer (the default is the current folder), with the folder's files. The page narrates in the browser, and the server gives it the model file.
-- **The GitHub Pages build** (https://lucasavila00.github.io/aula/) runs fully in the browser. It lists the real videos of this repository. You can open a folder on your computer, and the page builds and plays its projects without a server.
+- **A site** (`aula site`, [a website of a playlist folder](#a-site-of-a-playlist-folder)) runs fully in the browser, on any static host. It lists the projects of the folder that the command copied, and you can open a folder on your computer. The public website (https://lucasavila00.github.io/aula/) is the site of the real videos of this repository.
 
 Both builds open a [project zip](#project-zips), the file that `aula bundle` makes.
 
@@ -25,11 +25,11 @@ The page lists the projects of the folder: the folder itself when it has `index.
 The sidebar has two parts, in the same layout in both builds:
 
 1. **Videos**, at the top: an ordered list, each video one time. Each video shows its number and its title ("1. From Request to Video"). A list of one video shows no number. A section shows as a heading above its videos, and its videos are a little indented. The selected video is highlighted. Its chapters show under the player.
-2. **Your own video**, at the bottom: **Open a folder** (the Pages build only) and **Open a .zip file**, with one short line about them.
+2. **Your own video**, at the bottom: **Open a folder** (sites only) and **Open a .zip file**, with one short line about them.
 
 When the list first shows, the page chooses the first video, paused at 0:00. If a folder is open at that time, it is the first video of the folder, so the choice does not close the folder. It is the same as a click on the video and then a click on pause. The page builds it, so the first-use work (esbuild, the engine, the narrator) is done before the first click. The title card shows when its chapter is ready. No sound plays before a click: a browser does not allow it. Each click on the page starts the sound, so a video that starts later, out of a click (a zip that opens), plays with its sound.
 
-A click on a video acts at once: the highlight moves, the sound of the video before it stops, and the stage and the chapters are empty until the new video has chapters. A click on the chosen video plays it. On the Pages build, a click on a real video downloads its zip, and the build starts after the download. The page loads the projects of the files one time for each change of the files (the page opens, a zip opens, a folder opens) and one time for each edit. A click does not load them again.
+A click on a video acts at once: the highlight moves, the sound of the video before it stops, and the stage and the chapters are empty until the new video has chapters. A click on the chosen video plays it. The page loads the projects of the files one time for each change of the files (the page opens, a zip opens, a folder opens) and one time for each edit. A click does not load them again.
 
 While you want playback and the chosen video has played no sound yet, the playback state is `starting` (`data-playback="starting"` on `main`). The play button shows the pause icon, as during playback. If the start takes more than 1 second, the play button fades in and out. The state becomes `playing` at the first sound of the video. A wait after a seek and a late narration have no state of their own.
 
@@ -71,7 +71,7 @@ course/
 - **Sections.** A section is a subfolder with no `index.ts` that has one subfolder or more with `index.ts`. Its heading is its folder name without the prefix, with a space for each hyphen and a capital first letter (`02-basics` gives "Basics"). The search goes one level deep only, and it skips `node_modules` and the folders whose name starts with `.`.
 - **Numbers.** The number of a video is its place in the whole list. It continues across the sections, and it is not the prefix. Do not write a number in the title: the page adds it.
 
-`@beff/aula-bundle` (`projectModules`) finds the projects in this order. `aula web`, an opened folder or zip, and the Pages build use it. A folder rename shows without a restart, as other edits do.
+`@beff/aula-bundle` (`projectModules`) finds the projects in this order. `aula web`, `aula site`, an opened folder or zip, and a site's page use it. A folder rename shows without a restart, as other edits do.
 
 The page accepts some TypeScript that Node does not run. `aula check` and CI are the authority on what a chapter can contain.
 
@@ -86,7 +86,7 @@ The page has one narrator: [aula-voice](https://github.com/lucasavila00/aula-voi
 | Build | Where it runs |
 | --- | --- |
 | `aula web` | WebAssembly, in a worker of the page. The page downloads the weight file (34 MB) from the server, which serves the file of the CLI's model cache ([The model file](#the-model-file)). |
-| The Pages build | WebAssembly, in a worker of the page. The first use downloads the weight file (34 MB) from the site. |
+| A site (`aula site`) | WebAssembly, in a worker of the page. The first use downloads the weight file (34 MB) from the site, beside its page. |
 
 In both builds, aula's engine runs the weight file, and misaki in the engine gives the phonemes.
 
@@ -103,19 +103,26 @@ The page starts the narrator worker in `packages/aula-app/src/services.ts` (`nar
 A project zip is the file that [`aula bundle`](./cli.md#bundle) makes: the project folder, with `node_modules/<name>/` for each package that it imports, such as its kit. The page bundles the `index.ts` of a zip in the same way as that of a folder. A zip does not change, so the page does not build it again.
 
 - **Drop** a zip on the page of either build, or click **Open a .zip file**. When the zip has one video, the page plays it. A browser starts the sound only after a click on the page, and a drop is not a click: after a drop on a page with no click before it, the video waits for a click on play.
-- **A link** opens a zip in the Pages build: `https://lucasavila00.github.io/aula/?src=<URL of the zip>`. The page downloads the zip, so its host must allow CORS. GitHub Pages and raw GitHub URLs allow it. The page shows the host of the URL, and opens the zip only after you click **Open the video from \<host\>**.
+- **A link** opens a zip in a site: `https://lucasavila00.github.io/aula/?src=<URL of the zip>`. The page downloads the zip, so its host must allow CORS. GitHub Pages and raw GitHub URLs allow it. The page shows the host of the URL, and opens the zip only after you click **Open the video from \<host\>**.
 
 The page keeps the zip in memory and writes no file. A path in the zip that goes out of its root (`..`) is an error.
 
 The code of a zip runs in the page, as the code of a folder does. It has the same rights as the code of the page. Open only a zip that you trust. That is why a link waits for a click.
 
-## The Pages build
+## A site of a playlist folder
 
-The Pages build is published on each push to `main`.
+`aula site <folder> <out>` makes a website of a playlist folder, as plain files, for any static host ([`site`](./cli.md#site)). The public website is one: the Pages workflow runs `aula site projects/` on each push to `main`, so the page lists every project of `projects/`, in the [order of the folder names](#the-order-of-the-videos). A new real video in `projects/` is on the page after the next build, with no other change. The examples of `examples/` are not on the page.
 
-The page lists every real video of this repository: each project of `projects/`, in the [order of the folder names](#the-order-of-the-videos). The build finds them with the same code as the app, makes a project zip of each with `aula bundle` (`packages/aula-web-pages/bundle-videos.ts`), and ships the zips and their list, `videos/index.json`, in `videos/`. The list has the videos in order, each with its section. The zip of a video is `videos/<name>.zip`, with the name without the prefix. A new real video in `projects/` is on the page after the next build, with no other change. The examples of `examples/` are not on the page. A click on a video opens its zip, as any zip. The video stays in its place in the list, highlighted. The page narrates it in the browser, as it narrates any project.
+The output has these files:
 
-**Open a folder** opens a folder of projects or a project folder (an unzipped project zip). Then the page lists the projects of that folder after the real videos, and the numbers continue. A project that is also a real video shows one time. After a reload, open the folder again.
+- `index.html` and `assets/`: the web app (`packages/aula-web-pages`). The command sets the title of `index.html` (`--title`) and, with `--base`, the `<base>` of the page.
+- `tree/`: the playlist folder as plain files, and its packages in `tree/node_modules/<name>/`, found as `aula bundle` finds them.
+- `tree.json`: the name of the folder and the path of each file of `tree/`. A static host cannot list a folder, so the page reads the list to find the folders and the files (`siteTree` of `packages/aula-app/src/site-tree.ts`).
+- `aula-voice.avw`: the narrator's weight file, beside the page, because a page cannot fetch a GitHub release (no CORS header).
+
+There is no zip and no list of videos. The page finds the projects, their order, their titles and their sections in the tree, with `projectModules`, the same code as `aula web`. So the two give the same list for the same folder (`site.test.ts` checks it for `examples/playlist/`). The page opens the tree at start, and the first video is chosen, paused at 0:00.
+
+**Open a folder** opens a folder of projects or a project folder (an unzipped project zip). Then the page lists the projects of that folder in place of the site's videos. A zip, opened or from a link, takes the place of the list in the same way. After a reload, the site's videos are back.
 
 To open a folder, the browser must have the File System Access API. Use Chrome or Edge.
 
