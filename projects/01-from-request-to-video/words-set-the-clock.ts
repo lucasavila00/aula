@@ -133,7 +133,10 @@ export default defineChapter({
       [est(WORDS.length - 1) + 0.15, EST_Y + 0.13],
       [check.frame.left(), check.frame.getCenter()[1]],
     );
-    const toBrowser = arrow([LINE_X1 - 0.05, LINE_Y + SEG_H / 2], [browser.frame.left(), browser.frame.getCenter()[1]]);
+    const toBrowser = arrow(
+      [stretched(SEG_X1) + 0.1, LINE_Y + SEG_H / 2],
+      [browser.frame.left(), browser.frame.getCenter()[1]],
+    );
     /** The moves on the preview row: each a quarter of the way from the grey tick of its say to the next grey tick, or the end of the audio. */
     const checkEnds = [est(SECOND_I), stretched(SEG_X1)];
     const checkMoves = [est(0), est(SECOND_I)].map((x, i) => {
