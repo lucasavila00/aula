@@ -348,6 +348,17 @@ describe("the app's build", () => {
     expect(state("demo").building).toBe(false);
   });
 
+  test("a halt stops every build after its current cue, before the next watch", async () => {
+    const { built, watch, spoken, hold, release } = setup();
+    hold("A one.");
+    watch("demo");
+    await settle();
+    built.halt();
+    release("A one.");
+    await settle();
+    expect(spoken).toEqual(["Title.", "One.", "A one."]);
+  });
+
   test("a watch of another video stops this build after its current cue", async () => {
     const { watch, state, spoken, hold, release } = setup();
     hold("A one.");

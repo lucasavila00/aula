@@ -130,6 +130,9 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
       case "seek":
         built.build.seek(message.name, message.seconds);
         return;
+      case "halt":
+        built.halt();
+        return;
       case "refresh":
         built.refresh(message.seconds);
         return;

@@ -153,6 +153,9 @@ export function localVideos(capabilities: BuildCapabilities): {
    * each build that is not halted makes its chapters again, from the chapter at `seconds` on, and
    * replaces those that differ. */
   refresh(seconds: number): void;
+  /** Stops every build after its current cue, until the next watch: the viewer chose a video
+   * that the files do not have yet. */
+  halt(): void;
   /** Stops every build after its current step, for good: an error stopped the app. */
   stop(): void;
 } {
@@ -237,6 +240,12 @@ export function localVideos(capabilities: BuildCapabilities): {
         build.seek(seconds);
         if (build.running) build.stale = true;
         else void run(name, build);
+      }
+    },
+    halt: () => {
+      for (const build of builds.values()) {
+        build.halted = true;
+        build.watcher = null;
       }
     },
     stop: () => {

@@ -76,6 +76,8 @@ export function runApp(services: Services, files: FilesModule): void {
         return;
       }
       const before = changes;
+      // The build of the video before it stops now: the worker is free for the list and the watch.
+      built.halt();
       void shelf.zip(name).then(async (bytes) => {
         if (wanted !== name || changes !== before) return;
         const mine = ++changes;
