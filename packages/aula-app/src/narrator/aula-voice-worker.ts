@@ -36,8 +36,13 @@ async function download(): Promise<ArrayBuffer> {
 async function load(): Promise<AulaVoiceParts> {
   const start = performance.now();
   const model = await aulaVoiceModel(new Uint8Array(await download()));
+  const parts = { model, phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys())) };
+  // The first call of each path is slow (the phonemizer and the model's code start): a clock and
+  // a speech of one word run now, before the first request of the build.
+  await timeAulaVoice(parts, ["Ready."], 1);
+  await speakAulaVoice(parts, ["Ready."], 1);
   console.log(`aula: narrator model loaded in ${((performance.now() - start) / 1000).toFixed(1)} s`);
-  return { model, phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys())) };
+  return parts;
 }
 
 const ready = load();

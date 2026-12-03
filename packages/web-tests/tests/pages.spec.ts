@@ -25,10 +25,10 @@ declare global {
     fakeNarrator(words: string[]): Promise<{ words: unknown[]; samples: number } | { error: string }>;
     /** The page's audio, as a browser stops it in the background. */
     fakeAudio: FakeAudio;
-    /** The time (`performance.now()`) of each speech request to the fake narrator, and of each
+    /** The time (`window.performance.now()`) of each speech request to the fake narrator, and of each
      * answer. */
     speakTimes: { asked: number[]; answered: number[] };
-    /** The time (`performance.now()`) when each sound of the page starts to play. */
+    /** The time (`window.performance.now()`) when each sound of the page starts to play. */
     soundStarts: number[];
   }
 }
@@ -154,9 +154,9 @@ test.beforeAll(async ({ browser }) => {
         this.post({ kind: "timing", id, samples, sampleRate: 24_000, words: times });
       }
       speak({ id, words }: { id: number; words: string[] }): void {
-        window.speakTimes.asked.push(performance.now());
+        window.speakTimes.asked.push(window.performance.now());
         void window.fakeNarrator(words).then((answer) => {
-          window.speakTimes.answered.push(performance.now());
+          window.speakTimes.answered.push(window.performance.now());
           if ("error" in answer) {
             this.post({ kind: "error", message: answer.error, stack: "" });
             return;
@@ -180,11 +180,12 @@ test.beforeAll(async ({ browser }) => {
     window.speakTimes = { asked: [], answered: [] };
     window.soundStarts = [];
     // Each sound that the page plays: the time when it starts.
+    // oxlint-disable-next-line typescript/unbound-method -- the patch calls it with the node as `this`
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (when?: number, offset?: number, duration?: number): void {
       // The one silent sample that unlocks the sound is not a sound of the video.
       if ((this.buffer?.length ?? 0) > 1) {
-        window.soundStarts.push(performance.now() + Math.max(0, (when ?? 0) - this.context.currentTime) * 1000);
+        window.soundStarts.push(window.performance.now() + Math.max(0, (when ?? 0) - this.context.currentTime) * 1000);
       }
       start.call(this, when, offset, duration);
     };
@@ -320,7 +321,7 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
         const end = Number(seek.max);
         const middle = (start + end) / 2;
         window.soundStarts.length = 0;
-        const now = performance.now();
+        const now = window.performance.now();
         seek.value = String(middle);
         seek.dispatchEvent(new Event("change", { bubbles: true }));
         return { at: now, to: middle, max: end };
@@ -329,11 +330,11 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
     );
     await page.waitForFunction(() => window.soundStarts.length > 0, null, { timeout: 30_000 });
     const { sound, speeches } = await page.evaluate((seekAt) => {
-      const first = window.soundStarts[0] ?? Infinity;
+      const sounded = window.soundStarts[0] ?? Infinity;
       const { asked, answered } = window.speakTimes;
       // The speech in progress at the seek, and each speech asked after it.
       const before = asked.filter((t) => t < seekAt).length - answered.filter((t) => t < seekAt).length;
-      return { sound: first - seekAt, speeches: before + asked.filter((t) => t >= seekAt && t <= first).length };
+      return { sound: sounded - seekAt, speeches: before + asked.filter((t) => t >= seekAt && t <= sounded).length };
     }, at);
     const line = `A seek to second ${to.toFixed(1)} of ${max.toFixed(1)}: the sound starts ${String(Math.round(sound))} ms after the seek, after ${String(speeches)} speeches.`;
     console.log(line);
