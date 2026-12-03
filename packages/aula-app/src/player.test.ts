@@ -1,4 +1,5 @@
 import { Capabilities } from "@beff/diy";
+import type { Diagnostic } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
 import type { BuildCapability, BuildState, BuildWatcher, BuiltChapter } from "@beff/aula-project";
@@ -11,6 +12,9 @@ interface Part {
   revision: number;
 }
 const done = (narrated: number, revision = 0): Part => ({ narrated, revision });
+
+/** An error diagnostic of the workspace's code. */
+const failure = (message: string): Diagnostic => ({ severity: "error", message, stack: [], related: [] });
 
 /** A fake build, a fake audio clock and a view that records what it shows. */
 function setup() {
