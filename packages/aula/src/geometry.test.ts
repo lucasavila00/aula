@@ -728,6 +728,31 @@ test("the arcs have Manim CE 0.22.1's points (#264)", () => {
   `);
 });
 
+test("a polygon always closes, as Manim CE 0.22.1's Polygram (#462)", () => {
+  // Manim: Polygon(a, b, c, a) has 16 points; the last cubic has length zero. The tip of the
+  // zero vector of ArrowVectorField(lambda p: p, x_range=[-1, 1, 1], y_range=[-1, 1, 1]) has
+  // 12 points, all at the origin.
+  const polygon = m.Polygon([-1, 0], [1, 0], [0, 1], [-1, 0]);
+  const field = m.ArrowVectorField((p) => p, { xRange: [-1, 1, 1], yRange: [-1, 1, 1] });
+  const zero = field.submobjects[4];
+  expect({
+    polygon: polygon.getPoints().length,
+    closing: polygon.getPoints().slice(-4),
+    zero: zero?.getFamily().map((mob) => mob.getPoints().length),
+    centre: zero?.getCenter(),
+  }).toEqual({
+    polygon: 16,
+    closing: [
+      [-1, 0],
+      [-1, 0],
+      [-1, 0],
+      [-1, 0],
+    ],
+    zero: [4, 12],
+    centre: [0, 0],
+  });
+});
+
 test("DoubleArrow sets its stroke width from the shaft between its tips, as Manim CE", () => {
   const plain = m.DoubleArrow();
   const bent = m.DoubleArrow(m.LEFT, m.RIGHT, { tipShapeStart: m.StealthTip });
