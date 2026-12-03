@@ -782,6 +782,41 @@ pub(crate) fn apply(text: &str) -> String {
     said.join(" ")
 }
 
+/// The middle of a token: the token with no marks around it and no possessive `'s`.
+pub(crate) fn middle(t: &str) -> &str {
+    let core = marks(t).1;
+    let s = core.char_indices().rev().nth(1).map_or(core.len(), |(i, _)| i);
+    if possessive_at(&core[s..]).is_empty() { core } else { &core[..s] }
+}
+
+/// The words of the reading of token `t`, when the context decides its reading and this lexicon
+/// gives it one reading (issue #495). `before` is the token before it, if any. `aula check`
+/// gives a note for each such word. The list is short on purpose: each one has two readings
+/// that a lesson can use.
+///
+/// - `sin` and `cos`: the maths functions ("sine", "koz"), or the English word "sin" and
+///   "cosine".
+/// - `GB` alone: "gigabytes", or Great Britain. After a number it is the unit.
+/// - `*` alone: "times", or a star, a pointer or a wildcard.
+/// - A time with no "am" or "pm" (`3:00`, `14:30`): a time of the day, or a length of time (3
+///   minutes) or a ratio.
+pub(crate) fn ambiguous(t: &str, before: Option<&str>) -> Option<String> {
+    if t == "*" {
+        return symbol(t).map(str::to_string);
+    }
+    let core = middle(t);
+    match core.to_ascii_lowercase().as_str() {
+        "sin" => return Some("sine".to_string()),
+        "cos" => return Some("koz".to_string()),
+        _ => {}
+    }
+    let after_number = before.map(marks).is_some_and(|(_, n, end)| end.is_empty() && is_number(n));
+    if core == "GB" && !after_number {
+        return unit_alone(core);
+    }
+    core.ends_with(|c: char| c.is_ascii_digit()).then(|| time(core)).flatten()
+}
+
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{LexiconEntry, Pronunciation};
 
