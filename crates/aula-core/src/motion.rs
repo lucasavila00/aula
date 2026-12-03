@@ -1,12 +1,12 @@
 //! More Manim animations and live values: [`move_along_path`], [`rotate`],
-//! [`fade_transform`], [`fade_out_to`], [`ValueTracker`] and
+//! [`fade_transform`], [`fade_transform_pieces`], [`fade_out_to`], [`ValueTracker`] and
 //! [`always_redraw`]. Updaters themselves are on [`Mob`] (`add_updater`); the engine
 //! runs them on every frame.
 
 use std::cell::Cell;
 use std::rc::Rc;
 
-use crate::anim::{Anim, Animation, Morph, Stage};
+use crate::anim::{Anim, Animation, Morph, Stage, align_children};
 use crate::geometry::P;
 use crate::mobject::Mob;
 use crate::path::Path;
@@ -99,18 +99,44 @@ pub fn rotate(mob: &Mob, angle: f64, about: P) -> Anim {
 /// grows from `a`'s box while fading in; then `b` replaces `a`, which is restored. With
 /// `stretch` false, each fits the other's size along `dim` (0 x, 1 y) and keeps its shape.
 pub fn fade_transform(a: &Mob, b: &Mob, stretch: bool, dim: usize) -> Anim {
+    fade(a, b, stretch, dim, false)
+}
+
+/// Manim `FadeTransformPieces(a, b)`: [`fade_transform`] member by member. First `a` gets
+/// as many children as `b` (and `b`'s copy as many as `a`). Then each member of the family
+/// of one takes the box of the member at the same place in the family of the other. It is
+/// one animation, as in Manim: the rate and the lag ratio apply to all the members with
+/// points together.
+pub fn fade_transform_pieces(a: &Mob, b: &Mob, stretch: bool, dim: usize) -> Anim {
+    fade(a, b, stretch, dim, true)
+}
+
+fn fade(a: &Mob, b: &Mob, stretch: bool, dim: usize, pieces: bool) -> Anim {
     let ghost = b.copy();
     let group = Mob::group([a.clone(), ghost]);
+    let to = move |source: &Mob, target: &Mob| {
+        if pieces {
+            for (s, t) in source.family().iter().zip(target.family()) {
+                ghost_to(s, &t, stretch, dim);
+            }
+        } else {
+            ghost_to(source, target, stretch, dim);
+        }
+    };
     let start = Box::new(move |g: &Mob| {
         let s = g.copy();
-        let (from, to) = (s.child(0), s.child(1));
-        ghost_to(&to, &from, stretch, dim);
+        let (from, to_mob) = (s.child(0), s.child(1));
+        to(&to_mob, &from);
         s
     });
     let end = Box::new(move |g: &Mob| {
+        // Manim's `FadeTransformPieces.begin`: `align_submobjects` before the copies.
+        if pieces {
+            align_children(&g.child(0), &g.child(1));
+        }
         let e = g.copy();
-        let (from, to) = (e.child(0), e.child(1));
-        ghost_to(&from, &to, stretch, dim);
+        let (from, to_mob) = (e.child(0), e.child(1));
+        to(&from, &to_mob);
         e
     });
     let mut m = Morph::new(&group, start, end);
@@ -261,5 +287,38 @@ mod tests {
         );
         assert!(stage.mobjects.is_empty());
         assert!((a.width() - 1.0).abs() < 1e-9);
+    }
+
+    // Manim CE 0.22.1 applies the rate of `FadeTransformPieces` once, to the whole
+    // transform: with `t * t`, at progress 0.5 each square is a quarter of the way.
+    #[test]
+    fn fade_transform_pieces_follows_its_rate() {
+        let mut stage = Stage::default();
+        let a = Mob::group([rectangle(2.0, 2.0), rectangle(2.0, 2.0).shift([2.0, 0.0])]);
+        let b = Mob::group([
+            crate::shapes::circle(1.0).shift([3.0, 0.0]),
+            crate::shapes::circle(1.0).shift([5.0, 0.0]),
+        ]);
+        stage.add(&a);
+        let mut anim = fade_transform_pieces(&a, &b, true, 1).rate(|t| t * t);
+        anim.0.begin(&mut stage);
+        anim.0.interpolate(0.5, &mut stage);
+        assert!((a.child(0).x() - 0.75).abs() < 1e-9, "{}", a.child(0).x());
+        assert!((a.child(1).x() - 2.75).abs() < 1e-9, "{}", a.child(1).x());
+        anim.0.finish(&mut stage);
+        assert_eq!(stage.mobjects, vec![b.clone()]);
+        assert!(a.child(0).x().abs() < 1e-9);
+    }
+
+    // Manim's `align_submobjects`: the source gets as many children as the target.
+    #[test]
+    fn fade_transform_pieces_aligns_the_children() {
+        let mut stage = Stage::default();
+        let a = Mob::group([rectangle(1.0, 1.0)]);
+        let b = Mob::group([rectangle(1.0, 1.0).shift([2.0, 0.0]), rectangle(1.0, 1.0)]);
+        stage.add(&a);
+        play(fade_transform_pieces(&a, &b, true, 1), &mut stage, 4);
+        assert_eq!(stage.mobjects, vec![b]);
+        assert_eq!(a.children().len(), 2);
     }
 }

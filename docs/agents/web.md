@@ -31,13 +31,13 @@ One click builds and plays the video in the page:
 
 - The page narrates the video one cue (a heading or a paragraph) at a time, with the engine's narration script. It keeps no speech: after an edit or a reload, it narrates the cues again.
 - The build (the bundle, the engine and the narration) runs in a worker, not on the page's thread. So the picture and the sound do not stop at a new cue or at a change of chapter. No sound starts or stops at full level, so the sound has no clicks. Refer to [The web app](./development.md#the-web-app).
-- After a cue, the page draws the chapter again up to the narrated end. The frames are the same as the frames of the whole chapter. Playback starts after a few seconds of narration, not after a whole chapter.
+- When all the cues of a chapter are narrated, the page draws the chapter and adds it to the video. It adds each chapter one time, when it is complete.
 - When a move is longer than its `say`, the page puts the narration wait into the audio as silence, as `aula export` does. Under the player, the page shows the timing warnings of the drawn chapters: each move that the narration waits for 1 second or more, and each play that runs 3 times the run time of its animations or more. Refer to [Chapters](./chapters.md#how-long-a-move-takes).
-- It plays the whole video as one timeline. Where the narration stops, playback waits, like a video that buffers. It starts, and continues after a wait, when 3 seconds are ready after the position, when the rest of the video is ready, or when the build stops.
+- It plays the whole video as one timeline. Playback starts, and starts again after a seek, when 1 second is ready after the position, when the rest of the video is ready, or when the build stops. After that, it does not wait: the narrator is much faster than playback (a 21-second paragraph takes about 1.5 seconds after the narrator loads).
+- If the narration is late (this is not expected), playback stops at the end of the chapters that are ready, with no special display, and starts again when the next chapter is ready.
 - A seek into a chapter that is not built makes the page build that chapter next, from its first cue. The page can change the chapter between two cues.
-- The page draws a chapter after each cue only when playback is near it (less than 30 seconds ahead). Else it draws the chapter once, when all its cues are narrated.
 - When you choose another video, the build of the video before it stops after its current cue.
-- The browser or the system can stop the sound: a page in the background, a call, another app. Then the audio clock stops, and playback waits. A click on play, on the picture, on a chapter or on the seek bar starts the clock again, and playback continues when the clock runs. During an interruption, the page waits for its end. A sound that the browser does not start is an error: the page shows it.
+- The browser or the system can stop the sound: a page in the background, a call, another app. Then the audio clock stops, and the position stays. A click on play, on the picture, on a chapter or on the seek bar starts the clock again, and playback continues when the clock runs. During an interruption, the page waits for its end. A sound that the browser does not start is an error: the page shows it.
 - When the build fails, the page shows the diagnostic with the `file:line:col` of the file, as the CLI does.
 - Any other error stops the app: an error of the page, of a build step or of a narrator worker. The page stops playback and the builds, and shows an error screen in place of the whole page: the message, the `file:line:col` where it is known, the stack and a **Reload** button. Refer to [Errors](./development.md#errors).
 
@@ -45,7 +45,7 @@ The page accepts some TypeScript that Node does not run. `aula check` and CI are
 
 ## Edits
 
-When you save a file, the page builds the projects again, without a reload, and keeps the playback position. A cue whose spoken text did not change keeps its narration. A chapter is replaced only when its narration or its picture differs. More cues of a chapter are not a change: the player adds them to the chapter that it has. When the projects do not load, the page shows the error until the next change.
+When you save a file, the page builds the projects again, without a reload, and keeps the playback position. A cue whose spoken text did not change keeps its narration. A chapter is replaced only when its narration or its picture differs: the new chapter plays from the same position, and the old sound fades out while the new sound fades in. When the projects do not load, the page shows the error until the next change.
 
 ## The narrator
 

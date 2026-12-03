@@ -471,6 +471,17 @@ def motion_numbers():
     number = DecimalNumber(0)
     src = VGroup(Square(), Square().shift(RIGHT * 2))
     dst = VGroup(Circle().shift(RIGHT * 3), Circle().shift(RIGHT * 5))
+    # The same scene with the rate t * t (#430): then once more at progress 0.5.
+    squared_src = VGroup(Square(), Square().shift(RIGHT * 2))
+    squared_dst = VGroup(Circle().shift(RIGHT * 3), Circle().shift(RIGHT * 5))
+    squared = FadeTransformPieces(squared_src, squared_dst, rate_func=lambda t: t * t)
+
+    def squared_centres():
+        return xy_center(squared_src[0]) + xy_center(squared_src[1])
+
+    squared_frames = played(squared, squared_centres)
+    squared.interpolate(0.5)
+    squared_frames += squared_centres()
     dot = Square()
     turn_animation_into_updater(ApplyMethod(dot.shift, RIGHT, rate_func=linear, run_time=1))
     updater = []
@@ -500,6 +511,7 @@ def motion_numbers():
             lambda: [float(number.get_value())],
         ),
         "fadePieces": played(FadeTransformPieces(src, dst), lambda: xy_center(src[0]) + xy_center(src[1])),
+        "fadePiecesSquared": squared_frames,
         "updater": updater,
         "updaterDelay": delayed,
         "curves": [float(v) for part in parts for row in part.points[:, :2] for v in row],
@@ -742,6 +754,8 @@ def render_pixels(directory):
     config.save_last_frame = True
     config.format = "png"
     config.media_dir = directory
+    # The test reads the PNGs from `<directory>/images`, with no module folder.
+    config.images_dir = directory + "/images"
     config.disable_caching = True
 
     def scene(name, mob):
@@ -753,7 +767,7 @@ def render_pixels(directory):
         return Still
 
     for name in PIXELS:
-        scene(name, stills[name]()).render()
+        scene(name, stills[name]())().render()
 
 
 with open(sys.argv[1], "w") as f:

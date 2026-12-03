@@ -345,7 +345,7 @@ test("opening a folder lists its projects in place of the zip, each video one ti
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
 });
 
-test("one click plays a video in the page while it narrates, waits at the narrated end, and plays to its end", async () => {
+test("one click plays a video in the page while it narrates, stops where the narration is late, and plays to its end", async () => {
   // A slow narrator: the last paragraph of chapter 1 waits until the test releases it.
   const last = "So equity is the gap between them.";
   hold(last);
@@ -353,20 +353,27 @@ test("one click plays a video in the page while it narrates, waits at the narrat
   const main = page.locator("main");
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
   const chapter = page.getByRole("list", { name: "Chapters" }).getByRole("button").nth(1);
-  // Playback starts and goes into chapter 1 before chapter 1 is fully narrated.
-  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  // Playback starts before chapter 1 is narrated.
   await expect(page.locator(".stage > div[data-index]")).not.toHaveCount(0);
-  await expect.poll(position, { timeout: 30_000 }).toBeGreaterThan(4);
+  await expect.poll(position, { timeout: 60_000 }).toBeGreaterThan(1);
   await expect(chapter).toHaveClass(/pending/);
-  expect(spoken).not.toContain(last);
-  // It waits at the narrated end, like a video that buffers.
-  await expect(main).toHaveAttribute("data-playback", "waiting", { timeout: 30_000 });
-  const waited = await position();
+  // It stops at the start of chapter 1, which is not built, with no special state.
+  await expect
+    .poll(
+      async () => {
+        const before = await position();
+        await page.waitForTimeout(1_000);
+        return (await position()) === before;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
+  await expect(main).toHaveAttribute("data-playback", "playing");
+  const stopped = await position();
   expect(spoken).not.toContain(last);
   held?.release();
-  // It continues once the rest is narrated.
-  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 30_000 });
-  await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(waited + 1);
+  // It continues once chapter 1 is built.
+  await expect.poll(position, { timeout: 30_000 }).toBeGreaterThan(stopped + 1);
   await expect(chapter).not.toHaveClass(/pending/);
   held = null;
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
@@ -424,12 +431,12 @@ const playAfterTheBackground = async (mode: FakeAudio["mode"]): Promise<void> =>
     window.fakeAudio.show();
   });
   await play.click();
-  // The clock does not run during the interruption: playback waits for it.
-  await expect(main).toHaveAttribute("data-playback", "waiting");
+  // The clock does not run during the interruption: the position stays until it ends.
+  await expect(main).toHaveAttribute("data-playback", "playing");
+  expect(await position()).toBe(paused);
   await page.evaluate(() => {
     window.fakeAudio.end();
   });
-  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 10_000 });
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(paused + 1);
   await expect(page.getByRole("alert")).toBeHidden();
   await play.click();
