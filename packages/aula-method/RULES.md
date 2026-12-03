@@ -47,21 +47,19 @@ The storyboard is the `metaphor` of each chapter, the `storyboard` header of the
 1. **Quantities move.** Levels rise and fall, blocks grow and shrink, dots flow. Show a comparison by size, position or count, not by a sentence.
 2. **Cause, then effect, on screen and in order.** If A causes B, animate A, then B as it reacts. A loop loops: the thing that drains comes back and drains more. No state comes from nowhere. A reset is visible: the picture rewinds.
 3. **An element appears on the `say` that names it,** and stays long enough to be read: until a later move. [core: a text that leaves in the move that shows it]
-4. **Labels name things.** A label does not repeat the narration. [check: a text on screen that repeats three words of the narration]
-5. **The picture obeys its own arithmetic.** Sizes agree with the spoken numbers. Proportions stay the same from move to move. Countable groups match the stated counts. A part that the narration says does not change does not change in the geometry. [project: the invariants of its subject, in its kit]
-6. **Mark numbers that are only illustrative.** Mark a picture with sizes that are not data, for example with a "schematic units" note. Do not show invented numbers as data. Each size, step or ruler agrees with one of these: the narration speaks it, or it is marked schematic.
-7. **Actors act.** An actor (a person, an institution, a force) pushes, cuts, routes, moves or pays an object of the picture. It is not a stamp on the picture.
-8. **Show a contrast as two pictures** that behave differently, side by side. Do not write "A ≠ B".
-9. **No leftovers.** An object that has done its job leaves fully. Half-faded ghosts, stray bars and old labels confuse the next picture.
-10. **Readable.** A maximum of approximately eight labels on screen at 480p. No miniatures: a recap or an overview keeps each object at a size that you can read. [check: more than eight texts on screen at the end of an animation of a move]
-11. **Banned:**
-    - narration words, or a paraphrase of them, on screen;
+4. **The picture obeys its own arithmetic.** Sizes agree with the spoken numbers. Proportions stay the same from move to move. Countable groups match the stated counts. A part that the narration says does not change does not change in the geometry. [project: the invariants of its subject, in its kit]
+5. **Mark numbers that are only illustrative.** Mark a picture with sizes that are not data, for example with a "schematic units" note. Do not show invented numbers as data. Each size, step or ruler agrees with one of these: the narration speaks it, or it is marked schematic.
+6. **Actors act.** An actor (a person, an institution, a force) pushes, cuts, routes, moves or pays an object of the picture. It is not a stamp on the picture.
+7. **Show a contrast as two pictures** that behave differently, side by side. Do not write "A ≠ B".
+8. **No leftovers.** An object that has done its job leaves fully. Half-faded ghosts, stray bars and old labels confuse the next picture.
+9. **Readable.** A maximum of approximately eight labels on screen at 480p. No miniatures: a recap or an overview keeps each object at a size that you can read. [check: more than eight texts on screen at the end of an animation of a move]
+10. **Banned:**
     - a box, card or pill that contains only a claim, a key point or a question;
     - a list of reasons as stacked labels with arrows into a title. Show each cause as it acts on the object;
     - motion that shows no change of state: flashes, circles around an object, decorative indications;
     - quote boxes, crossed-out claims, question marks as content;
     - a prop that has meaning only with the narration: knobs, gauges, levers, stamps, glowing highlights.
-12. **Nothing hides from the checks.** Draw each text that a viewer can read as a text object (`m.Text`, `m.Tex`, `m.MathTex`, `m.Code`). Do not draw it as copies of letter shapes, or in a different way that the checks cannot see. When `aula check` gives a finding, correct the picture. Do not change how you draw the object to remove the finding. To explain a rule, do not break it on screen: show a correct case, show the limit of the rule as a diagram, or use a plain shape in the place of the text.
+11. **Nothing hides from the checks.** Draw each text that a viewer can read as a text object (`m.Text`, `m.Tex`, `m.MathTex`, `m.Code`). Do not draw it as copies of letter shapes, or in a different way that the checks cannot see. When `aula check` gives a finding, correct the picture. Do not change how you draw the object to remove the finding. To explain a rule, do not break it on screen: show a correct case, show the limit of the rule as a diagram, or use a plain shape in the place of the text.
 
 ## Priorities
 

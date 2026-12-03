@@ -7,7 +7,7 @@ The aula method has two reviews: the text review (step 2 of [SKILL.md](SKILL.md)
 - The reviewer is a new agent, with a new context, in each round. It did not write the text or the pictures.
 - The reviewer edits nothing. It reads, and it gives a verdict.
 - The coordinator gives the reviewer only these: this file, RULES.md, the project guide and the extra rubric items of the project, the sources, the last line of `aula check`, and the command output or the preview folder. The coordinator does not tell the reviewer what to find. In a later round of the text review, it gives the changed paragraphs and the earlier findings. The briefs are in [SKILL.md](SKILL.md#briefs).
-- The rules that RULES.md tags [check] and [core] passed when `aula check` has no findings, and the rules that it tags [preview] when `aula preview` has no warnings. The reviewer does not check them again. These include a text that repeats the narration. The number of labels on screen (Pictures 10) is a limit of approximately eight: when `aula check` reports more, the picture reviewer decides if the case is acceptable.
+- The rules that RULES.md tags [check] and [core] passed when `aula check` has no findings, and the rules that it tags [preview] when `aula preview` has no warnings. The reviewer does not check them again. The number of labels on screen (Pictures 9) is a limit of approximately eight: when `aula check` reports more, the picture reviewer decides if the case is acceptable.
 
 ## Blocking and polish
 
@@ -16,7 +16,7 @@ A **blocking** finding stops the video until it is fixed:
 - a claim that is wrong, that has no source, or that lost its attribution;
 - a mechanism that is absent or misleading;
 - key content that a viewer cannot read;
-- a text that is drawn so that the checks cannot see it (Pictures 12);
+- a text that is drawn so that the checks cannot see it (Pictures 11);
 - an item that the project skill adds as blocking.
 
 A **polish** finding does not block: a long narration wait, a bad transition, a small overlap, a leftover, a label that almost does not fit. The picture reviewer lists each polish defect that is cheap to fix, as a finding that does not block. No other agent looks for polish. The animator fixes it in the polish step.
@@ -46,7 +46,7 @@ Read the output of `aula script <project>` and `aula timeline <project>`, and th
    2. Does the picture of the notes show the mechanism with no text (Storyboards 4)?
    3. Does it use the metaphor of the chapter?
    4. Does each note say what changes, and where each new object comes from (Storyboards 2 and 6)?
-   5. Is a note a slide (Storyboards 3, Pictures 11)?
+   5. Is a note a slide (Storyboards 3, Pictures 10)?
    6. Can the kit or `m` build it, and can a viewer read it at 480p?
 3. **The video:** Is the frame correct (Scripts 9)? Does the recap only repeat (Scripts 10)? Does each symbol, word and colour keep one meaning (Storyboards 5)?
 4. **Verdict:** `PASS`, or the list of findings.
@@ -56,7 +56,7 @@ Read the output of `aula script <project>` and `aula timeline <project>`, and th
 Review one chapter as soon as its animator finishes. Read the folder of `aula preview <project> <folder> <chapter>`. Each chapter folder has `moves.md`, the stills (`stills/`), the frames every 0.5 seconds (`motion/t*.png`), and the contact sheets (`stills/sheet-*.png`, `motion/sheet-*.png`). Open a still or a frame at full size when a sheet is too small to read.
 
 1. **Look first, with no narration.** Look at the contact sheets of each chapter before you read `moves.md` or the script. Write, for each chapter, what it shows in three sentences or fewer. This is the sound-off test (Storyboards 4).
-2. **Compare.** Read `moves.md` (the line, the second and the note of each still), `aula timeline <project>` (the words that each move goes with) and RULES.md. For each move: Does the picture agree with its note? Is something crowded, unreadable, a slide, a leftover, or not the metaphor? Does the picture obey its own arithmetic (Pictures 5)?
+2. **Compare.** Read `moves.md` (the line, the second and the note of each still), `aula timeline <project>` (the words that each move goes with) and RULES.md. For each move: Does the picture agree with its note? Is something crowded, unreadable, a slide, a leftover, or not the metaphor? Does the picture obey its own arithmetic (Pictures 4)?
 3. **Verdict:** no blocking finding, or the list of findings. Mark each finding blocking or polish.
 
 In a later round, the coordinator gives the blocking findings of the earlier round. Review the full chapter again, because a fix can break another move, and say for each earlier finding if it is fixed.

@@ -21,14 +21,14 @@ A measured loss or shortfall is a solid red outline with a faint red fill (`LOSS
 
 ## The accounting rule
 
-This rule adds to RULES.md, Pictures 5 (the picture obeys its own arithmetic).
+This rule adds to RULES.md, Pictures 4 (the picture obeys its own arithmetic).
 
 - On a balance sheet, each cash outflow removes an equal liability (withdrawals decrease deposits) or an equal amount of equity (losses). Each cash inflow adds one. The project's `paragraph` ([paragraph.ts](./paragraph.ts)) reports a paragraph where cash leaves and no note changes a liability or equity.
 - A fire sale or a pawn gives less cash than the value of the asset. Equity absorbs the difference.
 - If cash drains and nothing else moves, the picture says that equity decreased. If the narration says that equity does not change, the geometry shows no change.
 - A payment that includes repayment decreases the debt by exactly that part. Draw interest as a separate part of the payment.
 - Zero equity is a cap of zero height. A hole appears only below the liabilities line.
-- Block sizes are schematic units, with a `kit.note("schematic units")` (RULES.md, Pictures 6). Only the figures that the narration speaks are data.
+- Block sizes are schematic units, with a `kit.note("schematic units")` (RULES.md, Pictures 5). Only the figures that the narration speaks are data.
 
 ## Named institutions
 

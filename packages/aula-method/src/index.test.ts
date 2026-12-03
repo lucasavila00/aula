@@ -94,7 +94,7 @@ const onScreen = (move: (s: m.Scene) => void) =>
     ],
   });
 
-test("a text on screen that repeats the narration is a warning", () => {
+test("a text on screen is not a warning for its length or for repeating the narration", () => {
   const texts = onScreen((s) => {
     s.play(
       m.FadeIn(m.Text("area 4", { fontSize: 24 }).moveTo([-4, 2])),
@@ -104,11 +104,7 @@ test("a text on screen that repeats the narration is a warning", () => {
       m.FadeIn(m.MathTex("a = s \\cdot s \\text{ for every square}").moveTo([3, -2])),
     );
   });
-  expect(diagnostics(texts)).toMatchInlineSnapshot(`
-    [
-      "warning line 99: text on screen repeats the narration: "holds four unit"; use other words",
-    ]
-  `);
+  expect(diagnostics(texts)).toMatchInlineSnapshot(`[]`);
 });
 
 test("a path in sources that is not a file is a warning at the paragraph's line; recap and a URL are not paths", () => {
@@ -122,8 +118,8 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
   );
   expect(diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
     [
-      "warning line 117: "notes/squares.md": this path is not a file: correct the path or add the file",
-      "warning line 117: the video must end with a recap paragraph (sources: ["recap"])",
+      "warning line 113: "notes/squares.md": this path is not a file: correct the path or add the file",
+      "warning line 113: the video must end with a recap paragraph (sources: ["recap"])",
     ]
   `);
 });
@@ -165,9 +161,9 @@ test("more than about eight labels on screen at one instant is a warning at the 
         "warning line 93: 9 labels on screen (about 8 at most): show fewer labels at one time, or split the picture",
       ],
       "nineThenFewer": [
-        "warning line 155: brief: "n0" leaves in the move that shows it",
-        "warning line 155: brief: "n1" leaves in the move that shows it",
-        "warning line 155: brief: "n2" leaves in the move that shows it",
+        "warning line 151: brief: "n0" leaves in the move that shows it",
+        "warning line 151: brief: "n1" leaves in the move that shows it",
+        "warning line 151: brief: "n2" leaves in the move that shows it",
         "warning line 93: 9 labels on screen (about 8 at most): show fewer labels at one time, or split the picture",
       ],
       "twoOverHalf": [
