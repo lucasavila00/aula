@@ -16,18 +16,18 @@ jobs:
   checks:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
         with:
           rust: "true"
       # Narration downloads aula-voice's weight file on first use, into the models folder of aula's
       # user cache: the narration tests, the narration from the install below, and the web app's
       # build. By its release and the start of its SHA-256.
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/aula/models/aula-voice
           key: aula-voice-v0.1.1-b382770c5563
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-shear
 
@@ -45,7 +45,7 @@ jobs:
       # x86-64 builds of ffmpeg 7.0.2 (johnvansickle.com) from the release b6.1.1 of
       # github.com/eugeneware/ffmpeg-static, pinned by SHA-256
       # and kept in the Actions cache. No apt-get: it took about 15 minutes.
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         id: ffmpeg-cache
         with:
           path: ~/.cache/ffmpeg
@@ -136,18 +136,18 @@ jobs:
   web:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
       # The Node server narrates and times the cues with aula-voice on aula-tts, and the web app's
       # build puts aula-voice's weight file in the site.
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/aula/models/aula-voice
           key: aula-voice-v0.1.1-b382770c5563
       - name: Read the Playwright version
         id: playwright
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-headless-shell-${{ steps.playwright.outputs.version }}
