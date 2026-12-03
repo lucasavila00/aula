@@ -149,7 +149,7 @@ test("the server serves the weight file of the model cache, and has no narration
   expect(body.length).toBe(AULA_VOICE_WEIGHTS.bytes);
   expect(createHash("sha256").update(body).digest("hex")).toBe(AULA_VOICE_WEIGHTS.sha256);
   for (const route of ["/speak", "/time"]) {
-    expect((await request.post(route, { data: { text: "A bank.", speed: 1 } })).status()).toBe(404);
+    expect((await request.post(route, { data: { text: "A bank." } })).status()).toBe(404);
   }
 });
 

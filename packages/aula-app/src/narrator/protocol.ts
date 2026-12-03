@@ -11,13 +11,12 @@ export interface NarratorStart {
   port: MessagePort;
 }
 
-/** Build worker to narrator worker, on the port: speak `words` (the words of a cue) at `speed`,
- * or give their clock with no audio (`time`). */
+/** Build worker to narrator worker, on the port: speak `words` (the words of a cue), or give
+ * their clock with no audio (`time`). */
 export interface SpeakRequest {
   id: number;
   kind: "speak" | "time";
   words: readonly string[];
-  speed: number;
 }
 
 /** Narrator worker to build worker, on the port: the answer to request `id` (a speech or a

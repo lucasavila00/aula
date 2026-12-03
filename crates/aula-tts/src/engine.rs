@@ -35,20 +35,20 @@ impl core::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// The options of a call. `Options::default()` gives the defaults.
+/// The options of a call. `Options::default()` gives the defaults. There is no speed: the model's
+/// speed is always 1 ([`crate::model::SPEED`]), because another speed adds a vowel at the end of a
+/// short input (aula issue #527).
 #[derive(Clone, Copy, Debug)]
 pub struct Options<'a> {
     /// The voice. Default 0.
     pub voice: Option<u32>,
-    /// 1 is as predicted; larger is faster. From 0.25 to 4. Default 1.
-    pub speed: f32,
     /// The frames of each token, in place of the predicted ones.
     pub durations: Option<&'a [u32]>,
 }
 
 impl Default for Options<'_> {
     fn default() -> Self {
-        Options { voice: None, speed: 1.0, durations: None }
+        Options { voice: None, durations: None }
     }
 }
 
@@ -151,12 +151,6 @@ impl Engine {
                 self.model.voices
             )));
         }
-        if !(o.speed.is_finite() && (0.25..=4.0).contains(&o.speed)) {
-            return Err(Error::new(format!(
-                "speed {} is out of range: it is from 0.25 to 4",
-                o.speed
-            )));
-        }
         if let Some(d) = o.durations {
             if d.len() != ids.len() {
                 return Err(Error::new(format!("{} durations for {} tokens", d.len(), ids.len())));
@@ -172,7 +166,7 @@ impl Engine {
         self.model.encode(ids, call.voice, &mut self.scratch);
         Ok(match call.given {
             Some(d) => d.to_vec(),
-            None => self.model.durations(&self.scratch.logits[..ids.len()], o.speed),
+            None => self.model.durations(&self.scratch.logits[..ids.len()]),
         })
     }
 

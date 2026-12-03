@@ -120,7 +120,7 @@ export function timeChapter(cues: readonly ScriptCue[], timings: readonly Timing
  * (from 1), the number of cues and the cue, before its speech. It gives the audio and the
  * narration of each chapter: `scriptAudio` joins them after the drawing gives their waits. */
 export async function narrateScript(
-  speak: (words: readonly string[], speed: number) => Promise<Speech>,
+  speak: (words: readonly string[]) => Promise<Speech>,
   chapters: readonly (readonly ScriptCue[])[],
   speaking: (number: number, count: number, cue: ScriptCue) => void,
 ): Promise<NarratedChapter[]> {
@@ -132,7 +132,7 @@ export async function narrateScript(
     for (const cue of cues) {
       spoken += 1;
       speaking(spoken, count, cue);
-      speeches.push(await speak(cue.words, cue.speed));
+      speeches.push(await speak(cue.words));
     }
     narrated.push(joinChapter(cues, speeches));
   }

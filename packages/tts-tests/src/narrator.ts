@@ -9,7 +9,6 @@ export type Model = ReturnType<typeof tts.TtsModel.load>;
 /** The options of one call, with plain arrays; each one has a default (`options`). */
 export interface Call {
   voice?: number | undefined;
-  speed?: number | undefined;
   durations?: readonly number[] | undefined;
 }
 
@@ -18,11 +17,10 @@ export function load(weights: Uint8Array): Model {
   return tts.TtsModel.load(weights);
 }
 
-/** The options of the component for `c`: the default voice, speed 1. */
+/** The options of the component for `c`: the default voice. The engine has no speed option. */
 export function options(c: Call = {}): Parameters<Model["speak"]>[1] {
   return {
     ...(c.voice === undefined ? {} : { voice: c.voice }),
-    speed: c.speed ?? 1,
     ...(c.durations === undefined ? {} : { durations: Uint32Array.from(c.durations) }),
   };
 }

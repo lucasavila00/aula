@@ -88,17 +88,18 @@ const HOP = 300;
 /** Tokens of one model call: about 15 s of speech, the longest training clip. */
 export const MAX_TOKENS = 250;
 /** Frames of the first pad that stay before the speech of a call (200 ms): the model starts the
- * first phoneme up to about 12 frames before the end of the pad (at speed 0.9), and a cut there
+ * first phoneme up to about 12 frames before the end of the pad, and a cut there
  * clicks. */
 const LEAD = 16;
 /** The loudest sample. */
 const PEAK = 0.99;
 
-/** The model calls, for the token ids of one batch (with the pads) and the speed: the length of
- * each token in frames, with or without the audio. */
+/** The model calls, for the token ids of one batch (with the pads): the length of each token in
+ * frames, with or without the audio. The model always speaks at its normal speed (speed 1, in the
+ * engine): another speed adds a vowel at the end of a short cue (issue #527). */
 export interface AulaVoiceModel {
-  speak(ids: readonly number[], voice: number, speed: number): { audio: Float32Array; durations: ArrayLike<number> };
-  durations(ids: readonly number[], voice: number, speed: number): ArrayLike<number>;
+  speak(ids: readonly number[], voice: number): { audio: Float32Array; durations: ArrayLike<number> };
+  durations(ids: readonly number[], voice: number): ArrayLike<number>;
 }
 
 /** What the pipeline needs: the model and the phonemizer (misaki). */
@@ -127,7 +128,7 @@ interface Piece {
 /** The batches of `words` (joined with one space), spoken and laid out end to end: the pieces,
  * the length of all of them, and the time of each word. Without `audio`, the model gives the
  * token lengths only. */
-async function layout(parts: AulaVoiceParts, words: readonly string[], speed: number, audio: boolean) {
+async function layout(parts: AulaVoiceParts, words: readonly string[], audio: boolean) {
   const text = words.join(" ");
   const batches = await batchesOf(parts.phonemize, text, MAX_TOKENS);
   if (!batches.length) throw new Error(`Nothing to say: ${JSON.stringify(text)} has no phonemes`);
@@ -139,8 +140,8 @@ async function layout(parts: AulaVoiceParts, words: readonly string[], speed: nu
     if (!ids.length) throw new Error(`No phonemes of ${JSON.stringify(batch)} are in the model's token table`);
     const padded = [0, ...ids, 0];
     const spoken = audio
-      ? parts.model.speak(padded, VOICE, speed)
-      : { audio: null, durations: parts.model.durations(padded, VOICE, speed) };
+      ? parts.model.speak(padded, VOICE)
+      : { audio: null, durations: parts.model.durations(padded, VOICE) };
     // edges[i] is the first sample of token i of `padded`; the speech is from `LEAD` frames before
     // the end of the first pad to the start of the last pad.
     const edges = [0];
@@ -159,9 +160,9 @@ async function layout(parts: AulaVoiceParts, words: readonly string[], speed: nu
   return { pieces, total: offset, words: await timesOfWords(parts.phonemize, words, timings) };
 }
 
-/** Speaks `words` (the words of a cue) at `speed`, and times each of them. */
-export async function speakAulaVoice(parts: AulaVoiceParts, given: readonly string[], speed: number): Promise<Speech> {
-  const { pieces, total, words } = await layout(parts, given, speed, true);
+/** Speaks `words` (the words of a cue), and times each of them. */
+export async function speakAulaVoice(parts: AulaVoiceParts, given: readonly string[]): Promise<Speech> {
+  const { pieces, total, words } = await layout(parts, given, true);
   const samples = new Float32Array(total);
   let offset = 0;
   for (const piece of pieces) {
@@ -171,9 +172,9 @@ export async function speakAulaVoice(parts: AulaVoiceParts, given: readonly stri
   return { samples: limited(samples), sampleRate: SAMPLE_RATE, words };
 }
 
-/** The clock of `words` at `speed`: the length of `speakAulaVoice`'s samples and its word times,
+/** The clock of `words`: the length of `speakAulaVoice`'s samples and its word times,
  * from the token lengths alone. */
-export async function timeAulaVoice(parts: AulaVoiceParts, given: readonly string[], speed: number): Promise<Timing> {
-  const { total, words } = await layout(parts, given, speed, false);
+export async function timeAulaVoice(parts: AulaVoiceParts, given: readonly string[]): Promise<Timing> {
+  const { total, words } = await layout(parts, given, false);
   return { samples: total, sampleRate: SAMPLE_RATE, words };
 }

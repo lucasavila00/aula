@@ -1,4 +1,4 @@
-// The clock of a cue is the clock of its speech: for the same words and speed, aula-voice's `time`
+// The clock of a cue is the clock of its speech: for the same words, aula-voice's `time`
 // and `speak` give the same number of samples and the same start for each word, exactly. The web
 // app draws each chapter on the clocks of its cues before their speech, and plays each cue sound
 // at the place that the drawing gives it (packages/aula-project/src/videos.ts). So the web app
@@ -73,8 +73,8 @@ test.skipIf(!existsSync(weights) && !ci)(
         const timings: Timing[] = [];
         const speeches: Speech[] = [];
         for (const cue of chapter) {
-          const timing = await narrator.time(cue.words, cue.speed);
-          const speech = await narrator.speak(cue.words, cue.speed);
+          const timing = await narrator.time(cue.words);
+          const speech = await narrator.speak(cue.words);
           // Exact: the same number of samples and the same start for each word.
           expect({ cue: cue.text, clock: clockOf(speech) }).toEqual({ cue: cue.text, clock: timing });
           timings.push(timing);

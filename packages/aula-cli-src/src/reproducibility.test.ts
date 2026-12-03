@@ -32,8 +32,8 @@ test.skipIf(!present && process.env["CI"] === undefined)(
   "aula-voice gives the same word times on each run",
   { timeout: 600_000 },
   async () => {
-    const first = await createAulaVoice(capabilities, fetch, MODELS).speak(SENTENCE.split(" "), 1);
-    const second = await createAulaVoice(capabilities, fetch, MODELS).speak(SENTENCE.split(" "), 1);
+    const first = await createAulaVoice(capabilities, fetch, MODELS).speak(SENTENCE.split(" "));
+    const second = await createAulaVoice(capabilities, fetch, MODELS).speak(SENTENCE.split(" "));
     // The times depend on the model; the words and the equality do not.
     expect({
       words: first.words.map((w) => w.text),

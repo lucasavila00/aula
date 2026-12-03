@@ -173,7 +173,7 @@ const SPEAK_CALL = [
   "const model = await aulaVoiceModel(",
   "  weights,",
   ");",
-  "return (text, speed) => speakAulaVoice({ model, phonemize }, text, speed);",
+  "return (words) => speakAulaVoice({ model, phonemize }, words);",
 ].join("\n");
 
 export default defineChapter({

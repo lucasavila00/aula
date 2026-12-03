@@ -6,7 +6,7 @@
 // them. A pass uses the kept projects, and loads them only when there are none. So the page lists
 // the videos each time the set of files changes, and a click builds with no new load.
 //
-// The clock of a cue is the clock of its speech: for the same words and speed, the narrator's
+// The clock of a cue is the clock of its speech: for the same words, the narrator's
 // `time` and `speak` give the same number of samples and the same start for each word
 // (packages/dev-scripts/clock-is-speech.test.ts). So the build makes two things for each chapter:
 //
@@ -29,7 +29,7 @@
 // by the rate one time for each start.
 //
 // The build keeps the clock and the speech of each cue of the chosen video by the key of the cue:
-// its words (with the readings of `pronounce` and of the lexicons) and its speed. After an edit
+// its words (with the readings of `pronounce` and of the lexicons). After an edit
 // (`refresh`), it loads the workspace again and runs the loop again from the player's position.
 // It draws each chapter again, and the narrator gets a request only for a cue with a new key. A
 // drawing that is equal to the published one is not published again. After a whole pass, the
@@ -52,8 +52,8 @@ export type WorkspaceCapability = Capability<"workspace", WorkspaceLike>;
 
 export type BuildCapabilities = Capabilities<VoiceCapability | WorkspaceCapability>;
 
-/** The key of a cue: its words and its speed. */
-const keyOf = (cue: ScriptCue): string => JSON.stringify([cue.words, cue.speed]);
+/** The key of a cue: its words. */
+const keyOf = (cue: ScriptCue): string => JSON.stringify(cue.words);
 
 /** What the build keeps of one cue, by its key. */
 interface Kept {
@@ -341,11 +341,11 @@ export function localVideos(capabilities: BuildCapabilities): {
       const { cue } = step;
       const key = keyOf(cue);
       if (step.kind === "time") {
-        const timing = await capabilities.voice.time(cue.words, cue.speed);
+        const timing = await capabilities.voice.time(cue.words);
         build.kept.set(key, { timing, sounds: new Map() });
         continue;
       }
-      const speech = await capabilities.voice.speak(cue.words, cue.speed);
+      const speech = await capabilities.voice.speak(cue.words);
       const kept = build.kept.get(key);
       if (!kept) throw new Error(`no clock of the cue ${key}`);
       onClock(cue, speech, kept.timing);

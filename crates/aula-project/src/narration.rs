@@ -5,7 +5,7 @@
 use aula_engine::ChapterText;
 use aula_engine::narration::{Cue, Narration, Word};
 
-/// What a cue of the narration script is: it sets the speed and the pauses.
+/// What a cue of the narration script is: it sets the pauses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     /// The project title (the title card).
@@ -34,18 +34,16 @@ pub struct Line {
     /// paragraph, none after the last cue of the video. The chapter card docks in the pause
     /// after its heading, before the first word.
     pub pause: f64,
-    /// The speed of the narrator: 0.9 for the title and the headings, 1.0 for a paragraph.
-    pub speed: f64,
 }
 
 impl Line {
     fn new(text: String, words: Vec<String>, kind: Kind, place: Option<String>) -> Line {
-        let (lead_in, pause, speed) = match kind {
-            Kind::Title => (0.8, 1.7, 0.9),
-            Kind::Heading => (1.4, 1.1, 0.9),
-            Kind::Paragraph => (0.0, 0.25, 1.0),
+        let (lead_in, pause) = match kind {
+            Kind::Title => (0.8, 1.7),
+            Kind::Heading => (1.4, 1.1),
+            Kind::Paragraph => (0.0, 0.25),
         };
-        Line { text, words, kind, place, lead_in, pause, speed }
+        Line { text, words, kind, place, lead_in, pause }
     }
 
     /// A cue that is spoken as it is written.
@@ -150,7 +148,7 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<
     Ok(Narration { sample_rate, end_frame: at, cues })
 }
 
-/// Characters per second of the aula-voice narrator at speed 1.0: its clock (`time`) on the 73
+/// Characters per second of the aula-voice narrator: its clock (`time`) on the 73
 /// paragraphs of `projects/` (15,402 characters in 921 seconds; the paragraphs of `examples/`
 /// give the same rate).
 pub(crate) const CHARS_PER_SECOND: f64 = 16.7;
@@ -158,13 +156,13 @@ pub(crate) const CHARS_PER_SECOND: f64 = 16.7;
 pub(crate) const ESTIMATE_RATE: f64 = 100.0;
 
 /// The narration of a chapter estimated from its script `lines`, without running the narrator:
-/// each cue speaks [`CHARS_PER_SECOND`] at its speed, with no word times. The web app uses it for
+/// each cue speaks [`CHARS_PER_SECOND`], with no word times. The web app uses it for
 /// the length of a chapter until the chapter is narrated; the tests use it as a fixed clock.
 pub fn estimate(lines: &[Line]) -> Narration {
     let spoken: Vec<Spoken> = lines
         .iter()
         .map(|line| {
-            let seconds = line.text.chars().count() as f64 / CHARS_PER_SECOND / line.speed;
+            let seconds = line.text.chars().count() as f64 / CHARS_PER_SECOND;
             Spoken { samples: (seconds * ESTIMATE_RATE).round() as i64, starts: None }
         })
         .collect();
@@ -207,12 +205,17 @@ mod tests {
     }
 
     #[test]
-    fn the_estimate_follows_the_lead_ins_and_heading_speed() {
+    fn the_estimate_follows_the_lead_ins_and_one_speed() {
         let n = estimate(&[line("Next.", Kind::Heading), line("A line.", Kind::Paragraph)]);
-        // 1.4 s lead-in, then 5 characters at 16.7 × 0.9 per second, then a 1.1 s pause.
+        // 1.4 s lead-in, then 5 characters at 16.7 per second (a heading has the speed of a
+        // paragraph), then a 1.1 s pause.
         assert_eq!(n.cues[0].start_frame, 0);
         assert_eq!(n.cues[0].speech_start_frame, 140);
-        assert_eq!(n.cues[0].end_frame, 140 + (5.0 / 16.7 / 0.9 * 100.0f64).round() as i64);
+        assert_eq!(n.cues[0].end_frame, 140 + (5.0 / 16.7 * 100.0f64).round() as i64);
+        assert_eq!(
+            n.cues[1].end_frame - n.cues[1].speech_start_frame,
+            (7.0 / 16.7 * 100.0f64).round() as i64
+        );
         assert_eq!(n.cues[1].start_frame, n.cues[0].end_frame + 110);
         assert_eq!(n.end_frame, n.cues[1].end_frame + 25);
     }

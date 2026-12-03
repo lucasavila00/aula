@@ -29,26 +29,22 @@ import { aulaVoice, aulaVoiceFolder, type FsCapability } from "../aula-narration
 
 const MODELS = path.join(os.homedir(), ".cache/aula/models");
 
-/** Texts as the script has them: a title and a heading (speed 0.9), and paragraphs with
+/** Texts as the script has them: a title, a heading, and paragraphs with
  * clauses, numbers, a question and a long sentence. The last one is longer than one model call
  * (250 tokens), so it is cut at its sentences. */
-const TEXTS: [string, number][] = [
-  ["From Request to Video.", 0.9],
-  ["Words set the clock.", 0.9],
-  ["A bank lends the deposits of savers to borrowers, plus interest.", 1],
-  ["The engine draws each frame on the clock of the narration: 15 frames a second, 1280 by 720.", 1],
-  ["Why does the move wait? It starts on the first word of its say, and not before.", 1],
-  [
-    "Each chapter is a list of rows; each row is one call, and its text is a tagged template, which no formatter wraps, so a search for say prints the script of the whole video, line by line, with the place of each line in its file.",
-    1,
-  ],
-  [
-    "A bank keeps only a part of its deposits as cash. It lends the rest to borrowers, and those loans become deposits at other banks. Those banks lend again, so the money supply grows. In 2023, a deposit insurance fund covered $250,000 per depositor, per bank. A run starts when many savers ask for their money at the same time.",
-    1,
-  ],
+const TEXTS: string[] = [
+  "From Request to Video.",
+  "Words set the clock.",
+  "A bank lends the deposits of savers to borrowers, plus interest.",
+  "The engine draws each frame on the clock of the narration: 15 frames a second, 1280 by 720.",
+  "Why does the move wait? It starts on the first word of its say, and not before.",
+  "Each chapter is a list of rows; each row is one call, and its text is a tagged template, which no formatter wraps, so a search for say prints the script of the whole video, line by line, with the place of each line in its file.",
+  "A bank keeps only a part of its deposits as cash. It lends the rest to borrowers, and those loans become deposits at other banks. Those banks lend again, so the money supply grows. In 2023, a deposit insurance fund covered $250,000 per depositor, per bank. A run starts when many savers ask for their money at the same time.",
 ];
 
-const capabilities = Capabilities.create<FsCapability>({ fs: { ...fs, existsSync } });
+const capabilities = Capabilities.create<FsCapability>({
+  fs: { ...fs, existsSync },
+});
 /** The download and the files of the model, as the CLI gives them. */
 const options = { fetch, models: MODELS, downloading: () => undefined };
 
@@ -61,19 +57,23 @@ test.skipIf(!existsSync(weights) && !ci)(
   async () => {
     const cli = aulaVoice(capabilities, options);
     // The CLI's narrator downloads the file; the browser's parts read it.
-    await cli.time(["Warm", "up."], 1);
+    await cli.time(["Warm", "up."]);
     const parts = {
       model: await aulaVoiceModel(new Uint8Array(readFileSync(weights))),
       phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys())),
     };
     const clocks = [];
-    for (const [text, speed] of TEXTS) {
+    for (const text of TEXTS) {
       const words = wordsOf(text);
-      const [a, b] = [await cli.time(words, speed), await timeAulaVoice(parts, words, speed)];
+      const [a, b] = [await cli.time(words), await timeAulaVoice(parts, words)];
       expect({ text, clock: b }).toEqual({ text, clock: a });
       // `time` is `speak` without the samples.
-      const spoken = await speakAulaVoice(parts, words, speed);
-      expect({ samples: spoken.samples.length, sampleRate: spoken.sampleRate, words: spoken.words }).toEqual(a);
+      const spoken = await speakAulaVoice(parts, words);
+      expect({
+        samples: spoken.samples.length,
+        sampleRate: spoken.sampleRate,
+        words: spoken.words,
+      }).toEqual(a);
       // Each word is inside the speech, and the words are in order.
       let last = 0;
       for (const word of a.words ?? []) {

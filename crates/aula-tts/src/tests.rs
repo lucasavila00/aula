@@ -172,6 +172,25 @@ fn the_same_bytes_on_reuse() {
     assert_eq!(e.durations(&IDS, &Options::default()).unwrap(), short.durations);
 }
 
+/// The model always gets speed 1 (aula issue #527): the frames of each token are the predicted
+/// frames, round(exp(clip(logit, 0, log 401)) - 1), with no other factor.
+#[test]
+fn the_model_always_speaks_at_speed_1() {
+    let mut e = engine();
+    let ids: Vec<u32> = (1..60).collect();
+    let logits = e.encode(&ids, &Options::default()).unwrap().logits;
+    let at_speed_1: Vec<u32> = logits
+        .iter()
+        .map(|&x| {
+            ((crate::mlas::exp(x.clamp(0.0, crate::model::TOP_LOGIT)) - 1.0).round_ties_even()
+                as u32)
+                .max(1)
+        })
+        .collect();
+    assert_eq!(e.durations(&ids, &Options::default()).unwrap(), at_speed_1);
+    assert_eq!(e.speak(&ids, &Options::default()).unwrap().durations, at_speed_1);
+}
+
 /// The input faults of #24 that the types of Rust allow (whole numbers are already whole).
 #[test]
 fn bad_inputs_give_errors() {
@@ -191,7 +210,6 @@ fn bad_inputs_give_errors() {
         Options { durations: Some(&[1; 3]), ..Options::default() },
         "short durations",
     );
-    fails(&mut s, &IDS, Options { speed: f32::NAN, ..Options::default() }, "NaN speed");
     fails(&mut s, &IDS, Options { durations: Some(&[0; 9]), ..Options::default() }, "no frames");
 }
 

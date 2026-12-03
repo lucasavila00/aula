@@ -22,8 +22,12 @@ const HEAD_BLOCK: usize = 9;
 /// The K block of the DFT MatMul (two activations): MLAS's stride rule for n = 1200, k = 1202.
 const DFT_BLOCK: usize = 128;
 
+/// The model's `speed` input: always 1: the durations as the model predicts them. The engine gives no
+/// other speed, because another speed adds a vowel at the end of a short input (aula issue #527).
+pub(crate) const SPEED: f32 = 1.0;
+
 /// The largest duration logit that counts: log(401) in float32.
-const TOP_LOGIT: f32 = 5.993_961_3_f64 as f32;
+pub(crate) const TOP_LOGIT: f32 = 5.993_961_3_f64 as f32;
 
 const fn stack_tensors(layers: usize) -> usize {
     layers * BLOCK_TENSORS + 2
@@ -248,12 +252,12 @@ impl Model {
     }
 
     /// The frames of each token from the logits of `encode`: round((exp(clip(x, 0, log 401)) - 1) /
-    /// speed), ties to even, at least 1.
-    pub fn durations(&self, logits: &[f32], speed: f32) -> Vec<u32> {
+    /// [`SPEED`]), ties to even, at least 1.
+    pub fn durations(&self, logits: &[f32]) -> Vec<u32> {
         logits
             .iter()
             .map(|&x| {
-                let value = ((exp(x.clamp(0.0, TOP_LOGIT)) - 1.0) / speed).round_ties_even();
+                let value = ((exp(x.clamp(0.0, TOP_LOGIT)) - 1.0) / SPEED).round_ties_even();
                 if value >= 1.0 { value as u32 } else { 1 }
             })
             .collect()
