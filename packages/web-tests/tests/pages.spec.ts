@@ -39,6 +39,8 @@ interface FakeAudio {
   mode: "pending" | "reject";
   /** While set, `resume()` rejects with this message: the browser does not start the sound. */
   failure: string | null;
+  /** The count of the audio sources that the page started. */
+  starts: number;
   hide(): void;
   show(): void;
   /** Ends the interruption of each context. */
@@ -206,6 +208,15 @@ test.beforeAll(async ({ browser }) => {
         super(options);
         contexts.push(this);
       }
+      override createBufferSource(): AudioBufferSourceNode {
+        const source = super.createBufferSource();
+        const start = source.start.bind(source);
+        source.start = (...args) => {
+          window.fakeAudio.starts++;
+          start(...args);
+        };
+        return source;
+      }
       override resume(): Promise<void> {
         const { failure: refused, mode } = window.fakeAudio;
         if (refused !== null) return Promise.reject(new DOMException(refused, "NotAllowedError"));
@@ -235,6 +246,7 @@ test.beforeAll(async ({ browser }) => {
     window.fakeAudio = {
       mode: "pending",
       failure: null,
+      starts: 0,
       hide: () => {
         hidden = true;
         document.dispatchEvent(new Event("visibilitychange"));
@@ -324,6 +336,65 @@ test("the page lists the real videos; one click opens a video's zip, narrates it
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
   expect(spoken).not.toEqual([]);
+});
+
+/** The picture on the stage, if any. */
+const picture = () => page.locator(".stage > div[data-index]:not([hidden])");
+
+test("the page opens with the first video chosen and paused at 0:00, and builds it", async () => {
+  await page.reload();
+  const main = page.locator("main");
+  await expect(page.locator("nav ol button.on")).toHaveText("1. From Request to Video");
+  await expect(main).toHaveAttribute("data-playback", "paused");
+  await expect(page.locator("main button.play")).toBeEnabled();
+  // The title card shows, with no click and no sound.
+  await expect(picture()).toHaveCount(1, { timeout: 60_000 });
+  await expect(main).toHaveAttribute("data-playback", "paused");
+  expect(await page.evaluate(() => window.fakeAudio.starts)).toBe(0);
+  await page.locator("main button.play").click();
+  await expect(main).toHaveAttribute("data-playback", "playing");
+});
+
+test("a click on another video acts at once: the highlight moves, the stage is empty, and it is starting", async () => {
+  const main = page.locator("main");
+  // A slow narrator: the new video waits for its first cue.
+  gate = holding();
+  await videos().filter({ hasText: VIDEO.title }).click();
+  await expect(page.locator("nav ol button.on")).toHaveText(`${String(VIDEO.number)}. ${VIDEO.title}`);
+  await expect(picture()).toHaveCount(0);
+  await expect(main).toHaveAttribute("data-playback", "starting");
+  gate.release();
+  gate = null;
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  await expect(picture()).toHaveCount(1);
+});
+
+test("the time from a click on another video to its sound", async () => {
+  const main = page.locator("main");
+  await videos().first().click();
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  // In the page: from the click to "playing", after "starting".
+  const ms = await page.evaluate(async (title) => {
+    const button = [...document.querySelectorAll("nav ol button")].find((b) => b.textContent.includes(title));
+    const shown = document.querySelector("main");
+    if (!(button instanceof HTMLButtonElement) || !shown) throw new Error("the page has no such video");
+    const start = window.performance.now();
+    const played = new Promise<number>((resolve) => {
+      let starting = false;
+      const observer = new MutationObserver(() => {
+        starting ||= shown.dataset["playback"] === "starting";
+        if (!starting || shown.dataset["playback"] !== "playing") return;
+        observer.disconnect();
+        resolve(window.performance.now() - start);
+      });
+      observer.observe(shown, { attributes: true, attributeFilter: ["data-playback"] });
+    });
+    button.click();
+    return played;
+  }, VIDEO.title);
+  console.log(`From a click on "${VIDEO.title}" to "playing": ${ms.toFixed(0)} ms`);
+  test.info().annotations.push({ type: "click to sound", description: `${ms.toFixed(0)} ms` });
+  expect(ms).toBeLessThan(2_000);
 });
 
 test("a zip made by aula bundle opens with the file button, and plays to its end", async () => {
@@ -495,13 +566,13 @@ test("an error thrown in a build step stops the app with the error screen and it
     /\/assets\/[\da-f]{8}\/build-worker\.js$/.test(worker.url()),
   );
   await other.goto("/");
-  // With no `postMessage` on the ports, the build worker's code throws.
+  // With no `postMessage` on the ports, the build worker's code throws. The page builds the first
+  // video when it opens: its first cue throws, with no click.
   await (
     await started
   ).evaluate(() => {
     Object.defineProperty(MessagePort.prototype, "postMessage", { value: undefined });
   });
-  await other.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO.title }).click();
   const screen = other.getByRole("alert");
   await expect(screen).toContainText("The app stopped because of an error.", { timeout: 60_000 });
   await expect(screen).toContainText(/postMessage is not a function/);
@@ -539,7 +610,8 @@ test("a link with ?src= names the host, and opens its zip after one click", asyn
   await page.goto(`/?src=videos/${VIDEO.name}.zip`);
   const open = page.getByRole("button", { name: "Open the video from 127.0.0.1:8766" });
   await expect(open).toBeVisible();
-  await expect(page.locator("nav ol button.on")).toHaveCount(0);
+  // The first video is chosen when the page opens.
+  await expect(page.locator("nav ol button.on")).toHaveText("1. From Request to Video");
   await open.click();
   await expect(page.locator("nav ol button.on")).toHaveText(`${String(VIDEO.number)}. ${VIDEO.title}`);
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
