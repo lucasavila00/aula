@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { alignWords, type PhonemeTime } from "./align.ts";
+import { alignWords, type PhonemeTime, tokens } from "./align.ts";
 
 /** One timing per character, 0.1 seconds each. */
 const timed = (phones: string): PhonemeTime[] =>
@@ -64,4 +64,17 @@ describe("word times", () => {
       `[Error: 2 words but 1 readings]`,
     );
   });
+});
+
+test("misaki's inline form is a part of one word, also with spaces in its phonemes", () => {
+  expect(tokens("The file is 4 [GB](/ɡˈɪɡə bˌIts/). Then  x")).toEqual([
+    { text: "The", char: 0 },
+    { text: "file", char: 4 },
+    { text: "is", char: 9 },
+    { text: "4", char: 12 },
+    { text: "[GB](/ɡˈɪɡə bˌIts/).", char: 14 },
+    { text: "Then", char: 35 },
+    { text: "x", char: 41 },
+  ]);
+  expect(tokens("[a b](/c d/)").map((t) => t.text)).toEqual(["[a", "b](/c", "d/)"]);
 });

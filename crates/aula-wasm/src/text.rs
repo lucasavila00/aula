@@ -25,6 +25,7 @@ pub(crate) fn script_markdown(title: String, t: Vec<ChapterText>) -> String {
 fn line(c: ScriptCue) -> narration::Line {
     narration::Line {
         text: c.text,
+        spoken: c.spoken,
         kind: match c.kind {
             CueKind::Title => narration::Kind::Title,
             CueKind::Heading => narration::Kind::Heading,
@@ -46,6 +47,7 @@ pub(crate) fn narration_script(title: String, t: Vec<ChapterText>) -> Vec<Vec<Sc
                 .into_iter()
                 .map(|line| ScriptCue {
                     text: line.text,
+                    spoken: line.spoken,
                     kind: match line.kind {
                         narration::Kind::Title => CueKind::Title,
                         narration::Kind::Heading => CueKind::Heading,

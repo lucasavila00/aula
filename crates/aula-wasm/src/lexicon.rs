@@ -746,14 +746,34 @@ fn say(t: &str, before: Option<&str>) -> String {
 
 /// The text with the lexicon's words in misaki's inline form, and its symbols, units and
 /// numbers said as words.
+///
+/// A word that has misaki's inline form already (a `pronounce` word of a `say`, whose phonemes
+/// can have spaces) stays as it is: it is one word, and the lexicon does not read it.
 pub(crate) fn apply(text: &str) -> String {
     // misaki's inline form has square brackets: a square bracket of the text would take a part
     // of the text into the inline form. So a changed text has round brackets.
-    let round = text.replace('[', "(").replace(']', ")");
-    let words: Vec<&str> = round.split_whitespace().collect();
-    let said: Vec<String> =
-        words.iter().enumerate().map(|(i, t)| say(t, i.checked_sub(1).map(|j| words[j]))).collect();
-    if said.iter().map(String::as_str).eq(words.iter().copied()) {
+    let words: Vec<String> = aula_engine::words(text)
+        .into_iter()
+        .map(|(_, w)| {
+            if aula_engine::has_inline_form(w) {
+                w.to_string()
+            } else {
+                w.replace('[', "(").replace(']', ")")
+            }
+        })
+        .collect();
+    let said: Vec<String> = words
+        .iter()
+        .enumerate()
+        .map(|(i, t)| {
+            if aula_engine::has_inline_form(t) {
+                t.clone()
+            } else {
+                say(t, i.checked_sub(1).map(|j| words[j].as_str()))
+            }
+        })
+        .collect();
+    if said == words {
         return text.to_string();
     }
     // misaki puts an inline form on the wrong word when a space that is not one plain space (a
@@ -958,6 +978,24 @@ mod tests {
     /// The phonemes of Kokoro v1.0's token table (its tokenizer.json), as in
     /// packages/aula-narration/src/phonemize.test.ts.
     const VOCAB: &str = "$;:,.!?—…\"()“” ̃ʣʥʦʨᵝꭧAIOQSTWYᵊabcdefhijklmnopqrstuvwxyzɑɐɒæβɔɕçɖðʤəɚɛɜɟɡɥɨɪʝɯɰŋɳɲɴøɸθœɹɾɻʁɽʂʃʈʧʊʋʌɣɤχʎʒʔˈˌːʰʲ↓→↗↘ᵻ";
+
+    #[test]
+    fn an_inline_form_of_the_text_stays_as_it_is() {
+        // A `pronounce` word of a say: the lexicon does not read it, also with spaces in it.
+        assert_eq!(
+            apply("the [Mobject](/ˈɛm ˈɒbʤɪkt/) class"),
+            "the [Mobject](/ˈɛm ˈɒbʤɪkt/) class"
+        );
+        assert_eq!(
+            apply("4 [GB](/ɡˈɪɡə bˌIts/), in  JSON [1]."),
+            "4 [GB](/ɡˈɪɡə bˌIts/), in [JSON](/ʤˈAsᵊn/) (1)."
+        );
+    }
+
+    #[test]
+    fn the_token_table_is_the_engine_s() {
+        assert_eq!(aula_engine::PHONEMES, VOCAB.replace('$', ""));
+    }
 
     #[test]
     fn each_entry_becomes_the_inline_form_and_its_phonemes_are_in_the_token_table() {

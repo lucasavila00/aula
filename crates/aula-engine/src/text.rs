@@ -12,8 +12,86 @@ pub use aula_diagnostic::Location as Place;
 pub struct Say {
     /// Where it is.
     pub place: Place,
-    /// The words.
+    /// The words as written: the screen, the word times and the script show them.
     pub text: String,
+    /// The words that the narrator speaks: `text`, with each `pronounce` word in misaki's
+    /// inline form `[word](/phonemes/)`. The same as `text` when the say has no `pronounce`.
+    pub spoken: String,
+}
+
+impl Say {
+    /// A say with no `pronounce`: it is spoken as it is written.
+    pub fn plain(place: Place, text: &str) -> Say {
+        Say { place, text: text.to_string(), spoken: text.to_string() }
+    }
+}
+
+/// One part of a `say` text: plain text, or one written word with the phonemes that the
+/// narrator speaks for it (`pronounce`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SayPart {
+    /// Text that is spoken as it is written.
+    Text(String),
+    /// One written word and its phonemes.
+    Pronounce {
+        /// The word on the screen and in the word times.
+        written: String,
+        /// The phonemes that the narrator speaks, in Kokoro's token table.
+        phonemes: String,
+    },
+}
+
+/// The phonemes of Kokoro v1.0's token table (its `tokenizer.json`), without the pad `$`:
+/// the symbols that a reading can use. packages/aula-narration/src/vocab.ts has the same table.
+pub const PHONEMES: &str = ";:,.!?—…\"()“” \u{303}ʣʥʦʨᵝꭧAIOQSTWYᵊabcdefhijklmnopqrstuvwxyzɑɐɒæβɔɕçɖðʤəɚɛɜɟɡɥɨɪʝɯɰŋɳɲɴøɸθœɹɾɻʁɽʂʃʈʧʊʋʌɣɤχʎʒʔˈˌːʰʲ↓→↗↘ᵻ";
+
+/// The byte length of misaki's inline form (`[word](/phonemes/)`) at the start of `text`, if
+/// it starts with one. The word has no space and no square bracket; the phonemes have no `/`.
+fn inline_len(text: &str) -> Option<usize> {
+    let rest = text.strip_prefix('[')?;
+    let close = rest.find(|c: char| c == ']' || c == '[' || c.is_whitespace())?;
+    let after = rest[close..].strip_prefix("](/")?;
+    let end = after.find('/')?;
+    after[end + 1..].starts_with(')').then(|| 1 + close + 3 + end + 2)
+}
+
+/// True when `word` has misaki's inline form (`[word](/phonemes/)`) in it.
+pub fn has_inline_form(word: &str) -> bool {
+    word.char_indices().any(|(i, _)| inline_len(&word[i..]).is_some())
+}
+
+/// The words of a narration text, each with its character index: its runs with no space.
+/// misaki's inline form (`[word](/phonemes/)`) is a part of one word, also when its phonemes
+/// have spaces. So a `pronounce` word is one word of the written text and one word of the
+/// spoken text. `tokens` of packages/aula-narration/src/align.ts has the same rule.
+pub fn words(text: &str) -> Vec<(usize, &str)> {
+    let mut out = Vec::new();
+    // The start of the word (byte, char), if one is open.
+    let mut open: Option<(usize, usize)> = None;
+    let mut chars = 0;
+    let mut i = 0;
+    while i < text.len() {
+        let rest = &text[i..];
+        let c = rest.chars().next().unwrap_or(' ');
+        if c.is_whitespace() {
+            if let Some((b, n)) = open.take() {
+                out.push((n, &text[b..i]));
+            }
+            i += c.len_utf8();
+            chars += 1;
+            continue;
+        }
+        if open.is_none() {
+            open = Some((i, chars));
+        }
+        let len = inline_len(rest).unwrap_or(c.len_utf8());
+        chars += text[i..i + len].chars().count();
+        i += len;
+    }
+    if let Some((b, n)) = open {
+        out.push((n, &text[b..]));
+    }
+    out
 }
 
 /// One move: an open move (no animation yet) or a `show` (animated below it).
@@ -49,6 +127,11 @@ impl ParagraphText {
     /// The spoken text: the `say` lines joined with one space.
     pub fn text(&self) -> String {
         self.says.iter().map(|s| s.text.as_str()).collect::<Vec<_>>().join(" ")
+    }
+
+    /// The text that the narrator speaks: the spoken text of each `say`, joined with one space.
+    pub fn spoken(&self) -> String {
+        self.says.iter().map(|s| s.spoken.as_str()).collect::<Vec<_>>().join(" ")
     }
 
     /// The character index where `say` number `index` starts in [`ParagraphText::text`].
@@ -111,7 +194,44 @@ mod tests {
     }
 
     fn say(text: &str) -> Say {
-        Say { place: at(), text: text.into() }
+        Say::plain(at(), text)
+    }
+
+    #[test]
+    fn an_inline_form_is_one_word() {
+        assert_eq!(
+            words("The file is 4 [GB](/ɡˈɪɡə bˌIts/). Then  x"),
+            vec![
+                (0, "The"),
+                (4, "file"),
+                (9, "is"),
+                (12, "4"),
+                (14, "[GB](/ɡˈɪɡə bˌIts/)."),
+                (35, "Then"),
+                (41, "x")
+            ]
+        );
+        // Not an inline form: the words split at each space.
+        assert_eq!(words("[a b](/c d/)"), vec![(0, "[a"), (3, "b](/c"), (9, "d/)")]);
+        assert_eq!(words("[a](/b c"), vec![(0, "[a](/b"), (7, "c")]);
+        assert_eq!(words(""), vec![]);
+    }
+
+    #[test]
+    fn the_spoken_text_joins_the_spoken_says() {
+        let p = ParagraphText {
+            says: vec![
+                say("Hello."),
+                Say {
+                    place: at(),
+                    text: "It is 4 GB.".into(),
+                    spoken: "It is 4 [GB](/ɡˈɪɡəbˌIts/).".into(),
+                },
+            ],
+            ..ParagraphText::default()
+        };
+        assert_eq!(p.text(), "Hello. It is 4 GB.");
+        assert_eq!(p.spoken(), "Hello. It is 4 [GB](/ɡˈɪɡəbˌIts/).");
     }
 
     #[test]

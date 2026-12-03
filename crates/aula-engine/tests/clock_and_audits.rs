@@ -336,6 +336,75 @@ fn a_move_with_no_timing_or_a_wrong_one_is_an_error_at_its_line() {
 }
 
 #[test]
+fn a_pronounce_word_is_written_on_the_screen_and_spoken_in_the_inline_form() {
+    use aula_engine::SayPart;
+    let text = |t: &str| SayPart::Text(t.into());
+    let word = |w: &str, p: &str| SayPart::Pronounce { written: w.into(), phonemes: p.into() };
+    let s = &mut Chapter::text_pass(1, 2);
+    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+    s.paragraph(&here!(), vec![]).unwrap();
+    s.say_parts(&here!(), &[text("The file is 4 "), word("GB", "ɡˈɪɡə bˌIts"), text(".")]).unwrap();
+    assert!(s.problems().is_empty(), "{:?}", s.problems());
+    let say = &s.text().paragraphs[0].says[0];
+    assert_eq!(say.text, "The file is 4 GB.");
+    assert_eq!(say.spoken, "The file is 4 [GB](/ɡˈɪɡə bˌIts/).");
+    // Marks around the word are allowed; a say with no pronounce is spoken as written.
+    s.say_parts(&here!(), &[text("("), word("sin", "sˈIn"), text("'s)")]).unwrap();
+    s.say(&here!(), "Plain text.").unwrap();
+    let p = &s.text().paragraphs[0];
+    assert_eq!(p.spoken(), "The file is 4 [GB](/ɡˈɪɡə bˌIts/). ([sin](/sˈIn/)'s) Plain text.");
+    assert_eq!(p.text(), "The file is 4 GB. (sin's) Plain text.");
+    assert!(s.problems().is_empty(), "{:?}", s.problems());
+}
+
+#[test]
+fn a_pronounce_word_that_is_not_one_word_or_has_unknown_phonemes_is_an_error() {
+    use aula_engine::SayPart;
+    let text = |t: &str| SayPart::Text(t.into());
+    let word = |w: &str, p: &str| SayPart::Pronounce { written: w.into(), phonemes: p.into() };
+    let problems = |parts: &[SayPart]| -> Vec<(String, Option<String>)> {
+        let s = &mut Chapter::text_pass(1, 2);
+        s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet" });
+        s.paragraph(&here!(), vec![]).unwrap();
+        s.say_parts(&here!(), parts).unwrap();
+        s.problems().iter().map(|d| (d.message.clone(), d.hint.clone())).collect()
+    };
+    let one_word = |w: &str| format!("pronounce: the written part must be one word: {w:?}");
+    let hint = Some(
+        "give one word with no space and no square bracket, and put a space or a mark between it and the words around it"
+            .to_string(),
+    );
+    for parts in [
+        vec![text("a "), word("two words", "tˈuː"), text(" b")],
+        vec![text("a "), word("", "tˈuː"), text(" b")],
+        vec![text("a "), word("[x]", "tˈuː"), text(" b")],
+    ] {
+        let SayPart::Pronounce { written, .. } = &parts[1] else { unreachable!() };
+        assert_eq!(problems(&parts), [(one_word(written), hint.clone())]);
+    }
+    // A letter or a digit joined to the word, before or after it, or another word.
+    assert_eq!(problems(&[text("x"), word("GB", "ɡˈɪɡə")]), [(one_word("GB"), hint.clone())]);
+    assert_eq!(problems(&[word("GB", "ɡˈɪɡə"), text("s are")]), [(one_word("GB"), hint.clone())]);
+    assert_eq!(
+        problems(&[word("a", "ˈA"), word("b", "bˈiː")]),
+        [(one_word("a"), hint.clone()), (one_word("b"), hint.clone())]
+    );
+    let unknown = problems(&[text("the "), word("Mobject", "ˈɛm ˈɒbʤɪkt/x"), text(" class")]);
+    assert_eq!(
+        unknown[0].0,
+        r#"pronounce: the reading of "Mobject" has symbols that are not in Kokoro's token table: "/""#
+    );
+    assert_eq!(
+        problems(&[text("the "), word("Mobject", "ɛ$g")])[0].0,
+        r#"pronounce: the reading of "Mobject" has symbols that are not in Kokoro's token table: "$g""#
+    );
+    assert_eq!(
+        problems(&[text("the "), word("Mobject", " ")])[0].0,
+        r#"pronounce: the reading of "Mobject" has no phonemes"#
+    );
+}
+
+#[test]
 fn each_part_is_at_least_half_a_second() {
     // A quarter of the say is 14 frames; three parts of at least 8 frames take 24.
     let (ends, s) = part_ends("25%", 3, 14);
