@@ -12,8 +12,11 @@
 // 4. The frames of the two pad tokens are cut, but the last `LEAD` frames of the first pad stay:
 //    the model starts the sound of the first phoneme a few frames before the pad ends. The pause
 //    that the batch's last mark calls for (`pauseAfter`) follows each batch but the last.
-// 5. The token lengths give each phoneme a start and an end. Each given word, read alone, is
-//    aligned to these phonemes (`timesOfWords`), so each word gets a start and an end.
+// 5. The token lengths give each phoneme a start and an end. They are one token late (Kokoro's
+//    are, and the model learned them): the frames of a token hold the sound of the next token. So
+//    a phoneme gets the frames of the token before it, and the first phoneme the last `FIRST`
+//    frames of the first pad (aula-voice issue #70). Each given word, read alone, is aligned to
+//    these phonemes (`timesOfWords`), so each word gets a start and an end.
 //
 // The narrator takes the words of a cue as the engine splits them (`ScriptCue.words`), joins them
 // with one space, and phonemizes the whole cue in context. It splits no text: it gives the time of
@@ -91,6 +94,10 @@ export const MAX_TOKENS = 250;
  * first phoneme up to about 12 frames before the end of the pad (at speed 0.9), and a cut there
  * clicks. */
 const LEAD = 16;
+/** Frames of the first pad that hold the sound of the first phoneme (about 40 ms): the start of
+ * the first word. The token lengths are one token late, so the first pad holds silence, then the
+ * start of the first sound (aula-voice issue #70). */
+const FIRST = 3;
 /** The loudest sample. */
 const PEAK = 0.99;
 
@@ -147,9 +154,12 @@ async function layout(parts: AulaVoiceParts, words: readonly string[], speed: nu
     for (let i = 0; i < spoken.durations.length; i++) edges.push((edges[i] ?? 0) + Number(spoken.durations[i]) * HOP);
     const head = Math.max((edges[1] ?? 0) - LEAD * HOP, 0);
     const tail = edges.at(-2) ?? head;
+    // The token lengths are one token late: the sound of token i + 1 of `padded` (phoneme i) is in
+    // the frames of token i. The first phoneme starts `FIRST` frames before the first pad ends.
+    const first = Math.max((edges[1] ?? 0) - FIRST * HOP, head);
     known.forEach((phoneme, i) => {
-      const start = (edges[i + 1] ?? head) - head + offset;
-      const end = (edges[i + 2] ?? tail) - head + offset;
+      const start = (i === 0 ? first : (edges[i] ?? head)) - head + offset;
+      const end = (edges[i + 1] ?? tail) - head + offset;
       timings.push({ phoneme, start: start / SAMPLE_RATE, end: end / SAMPLE_RATE });
     });
     const pause = index < batches.length - 1 ? Math.floor(pauseAfter(batch) * SAMPLE_RATE) : 0;
