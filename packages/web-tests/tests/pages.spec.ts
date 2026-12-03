@@ -15,15 +15,15 @@ import { idleNarrators } from "../idle-narrator.ts";
 // The folder is this repository's examples, with the kit, copied into the origin private file
 // system (the folder picker returns it). The page narrates with aula-voice. The test puts a fake
 // in place of the narrator worker: CI downloads no model. Like the real
-// aula-voice worker, it posts its steps as statuses (the download, the start, then ready) from
-// when the page makes it, then answers with silence and even word times, or with an error that
+// aula-voice worker, it posts the steps of its download, then "" (ready), from when the page
+// starts it, then answers with silence and even word times, or with an error that
 // stops the app.
 declare global {
   interface Window {
     /** The fake narrator of the tests: the word times and the number of silent samples, or the
      * error of a failed speech. */
     fakeNarrator(text: string): Promise<{ words: unknown[]; samples: number } | { error: string }>;
-    /** Called after each step of the fake narrator's start: it waits while the test holds it. */
+    /** Called after each step of the fake narrator's download: it waits while the test holds it. */
     fakeStep(): Promise<void>;
     /** The page's audio, as a browser stops it in the background. */
     fakeAudio: FakeAudio;
@@ -47,12 +47,11 @@ interface FakeAudio {
   suspend(): Promise<void>;
 }
 
-/** The steps of the fake narrator's start, as the aula-voice worker posts them. */
+/** The steps of the fake narrator's download, as the aula-voice worker posts them. */
 const STEPS = [
   "downloading the narrator, 0 of 34 MB",
   "downloading the narrator, 12 of 34 MB",
   "downloading the narrator, 34 of 34 MB",
-  "starting the narrator, 1 of 1: the engine and the model",
 ];
 
 test.describe.configure({ mode: "serial" });
@@ -81,7 +80,7 @@ const holding = (): { released: Promise<void>; release: () => void } => {
   return { released: promise, release: resolve };
 };
 
-/** While set, the fake narrator waits after the step of its start that it posted last. */
+/** While set, the fake narrator waits after the step of its download that it posted last. */
 let step: { released: Promise<void>; release: () => void } | null = null;
 
 /** While set, the fake narrator fails each speech with this error. */
@@ -151,15 +150,15 @@ test.beforeAll(async ({ browser }) => {
       port: MessagePort | null = null;
       /** The messages before the port. */
       early: unknown[] = [];
-      // The steps of the real worker's start, from when the page makes it, each one until the
+      // The steps of the real worker's download, from when the page starts it, each one until the
       // test releases it.
       started = (async () => {
         await Promise.resolve();
         for (const shown of steps) {
-          this.post({ kind: "status", text: shown });
+          this.post({ kind: "download", step: shown });
           await window.fakeStep();
         }
-        this.post({ kind: "status", text: "" });
+        this.post({ kind: "download", step: "" });
       })();
       post(data: unknown, transfer: Transferable[] = []): void {
         if (this.port) this.port.postMessage(data, transfer);
@@ -293,7 +292,7 @@ test("the page lists the real videos; one click opens a video's zip, narrates it
   const own = page.getByRole("region", { name: "Your own video" });
   await expect(own.getByRole("button", { name: "Open a folder" })).toBeVisible();
   await expect(own.getByRole("button", { name: "Open a .zip file" })).toBeVisible();
-  // A slow narrator: it waits after each step of its start, and before its first speech. The
+  // A slow narrator: it waits after each step of its download, and before its first speech. The
   // status line names each step inside the build's step, then the cue.
   gate = holding();
   await videos().filter({ hasText: VIDEO.title }).click();

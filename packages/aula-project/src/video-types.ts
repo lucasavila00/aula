@@ -5,7 +5,9 @@ import type { Capability } from "@beff/diy";
 
 import type { Either } from "@beff/aula/errors";
 import type { Diagnostic } from "@beff/aula/text";
-import type { Narrator } from "@beff/aula-narration";
+import type { Speech } from "@beff/aula-narration";
+
+import type { Clock } from "./check.ts";
 
 /** The part of a chapter's Lottie file that the player reads; lottie-web reads the rest. */
 export interface LottieAnimation {
@@ -80,13 +82,13 @@ export interface BuildLike {
 }
 export type BuildCapability = Capability<"build", BuildLike>;
 
-/** The narrator that the person chose in the narrator setting (the web app's narrator setting). The
- * choice can change while the page runs. */
-export interface ChosenNarrator {
-  /** The chosen narrator now. A build reads it at the start of each pass. */
-  current(): Promise<Narrator>;
-  /** Calls `changed` with each step of the chosen narrator that a person sees, and with "" when
-   * there is none (`Narrator.onStatus`). */
-  onStatus(changed: (status: string) => void): void;
+/** The narrator of the build: aula-voice in a worker of the page (aula-app's narrator/port.ts).
+ * `time` is the clock of a cue before its speech. */
+export interface VoiceLike extends Clock {
+  /** The audio and the word times of `text` at `speed` (1 is normal). */
+  speak(text: string, speed: number): Promise<Speech>;
+  /** Calls `changed` with each step of the model's download on first use ("downloading the
+   * narrator, 12 of 34 MB"), and with "" when the model is ready. */
+  onDownload(changed: (step: string) => void): void;
 }
-export type NarratorCapability = Capability<"narrator", ChosenNarrator>;
+export type VoiceCapability = Capability<"voice", VoiceLike>;

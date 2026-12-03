@@ -7,12 +7,14 @@ import { checkChapter, readChapter, type ProjectDefinition } from "@beff/aula";
 import { chapterNames, type Host } from "@beff/aula/run";
 import { check as rules } from "@beff/aula/text";
 import type { ChapterText, Narration, ScriptCue } from "@beff/aula/text";
-import { type Narrator, type Timing, timeChapter } from "@beff/aula-narration";
+import { type Timing, timeChapter } from "@beff/aula-narration";
 import { chapterIndex, openCount } from "./chapters.ts";
 import { isError, type Diagnostic } from "./diagnostics.ts";
 
-/** The clock of a narrator: the times of a text, with no audio. */
-export type Clock = Pick<Narrator, "time">;
+/** The clock of the narrator: the times of a text at a speed, with no audio. */
+export interface Clock {
+  time(text: string, speed: number): Promise<Timing>;
+}
 
 /** The narration of each chapter of `chapters` (the narration script) on the clock of the
  * narrator, with no audio. */

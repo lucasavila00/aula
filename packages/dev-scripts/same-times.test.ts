@@ -1,6 +1,6 @@
-// Every backend of one narrator gives the same word times, so the clock that `aula preview`
-// draws on is the clock that plays. This test runs each backend on the same texts:
-// - aula-voice: the CLI's narrator (`createAulaVoice`: the weight file from aula-voice's release)
+// aula-voice gives the same word times in the CLI and in the browser, so the clock that `aula
+// preview` draws on is the clock that plays. This test runs both on the same texts:
+// - the CLI's narrator (`aulaVoice` of node.ts: the weight file from aula-voice's release)
 //   and the browser's parts (the same engine, aula-tts, and the same phonemizer, misaki). The word
 //   times and the length must be equal, `time` must be `speak` without the samples, and the word
 //   times are kept as a snapshot. The times come from the model's own durations (`alignWords`).
@@ -18,13 +18,13 @@ import { expect, test } from "vitest";
 
 import {
   AULA_VOICE_WEIGHTS,
-  aulaVoiceNarrator,
   britishPhonemizer,
   KOKORO_VOCAB,
   speakAulaVoice,
+  timeAulaVoice,
 } from "../aula-narration/src/index.ts";
 import { aulaVoiceModel } from "../aula-narration/src/aula-voice-tts.ts";
-import { aulaVoiceFolder, createAulaVoice, type FsCapability } from "../aula-narration/src/node.ts";
+import { aulaVoice, aulaVoiceFolder, type FsCapability } from "../aula-narration/src/node.ts";
 
 const MODELS = path.join(os.homedir(), ".cache/aula/models");
 
@@ -58,17 +58,16 @@ test.skipIf(!existsSync(weights) && !ci)(
   "aula-voice gives the same word times in the CLI and in the browser",
   { timeout: 600_000 },
   async () => {
-    const cli = createAulaVoice(capabilities, options);
+    const cli = aulaVoice(capabilities, options);
     // The CLI's narrator downloads the file; the browser's parts read it.
     await cli.time("Warm up.", 1);
     const parts = {
       model: await aulaVoiceModel(new Uint8Array(readFileSync(weights))),
       phonemize: britishPhonemizer(new Set(KOKORO_VOCAB.keys())),
     };
-    const browser = aulaVoiceNarrator("wasm", () => Promise.resolve(parts));
     const clocks = [];
     for (const [text, speed] of TEXTS) {
-      const [a, b] = [await cli.time(text, speed), await browser.time(text, speed)];
+      const [a, b] = [await cli.time(text, speed), await timeAulaVoice(parts, text, speed)];
       expect({ text, clock: b }).toEqual({ text, clock: a });
       // `time` is `speak` without the samples.
       const spoken = await speakAulaVoice(parts, text, speed);

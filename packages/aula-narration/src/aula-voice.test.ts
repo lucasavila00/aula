@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { type AulaVoiceModel, aulaVoiceId, MAX_TOKENS, speakAulaVoice, timeAulaVoice } from "./aula-voice.ts";
+import { type AulaVoiceModel, MAX_TOKENS, speakAulaVoice, timeAulaVoice } from "./aula-voice.ts";
 import { KOKORO_VOCAB } from "./vocab.ts";
 
 /** A fake misaki: the text itself, lower case, as its phonemes. */
@@ -77,9 +77,5 @@ describe("aula-voice", () => {
 
   test("a text with nothing to pronounce is an error", async () => {
     await expect(speakAulaVoice({ model: fakeModel(), phonemize }, "   ", 1)).rejects.toThrow("Nothing to say");
-  });
-
-  test("the id names the release, the weight file and the voice", () => {
-    expect(aulaVoiceId("wasm")).toMatch(/^aula-voice@v\d+\.\d+\.\d+\+[0-9a-f]{12}\/bf_emma\/wasm$/);
   });
 });

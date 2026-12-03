@@ -15,9 +15,8 @@
 // narration waits for 1 second or more. The build publishes each chapter once, when it is
 // complete: the narrator is much faster than playback.
 //
-// After an edit or a change of the chosen narrator (`refresh`), the build loads the workspace
-// again and narrates every chapter again, from the viewer's position on, with the narrator that
-// is chosen at the start of the pass. The build keeps no speech: the narrator is fast enough.
+// After an edit (`refresh`), the build loads the workspace again and narrates every chapter again,
+// from the viewer's position on. The build keeps no speech: the narrator is fast enough.
 // The build keeps what it made each chapter from. New files replace the published ones only when
 // they differ, and then the revision grows. The player plays again each chapter whose revision is
 // new and keeps the position.
@@ -25,26 +24,17 @@
 import type { Capabilities, Capability } from "@beff/diy";
 import type { Either } from "@beff/aula/errors";
 import type { Diagnostic } from "@beff/aula/text";
-import {
-  joinChapter,
-  type NarratedChapter,
-  type Narrator,
-  type ScriptCue,
-  type Speech,
-  timeChapter,
-  type Timing,
-  withWaits,
-} from "@beff/aula-narration";
-import type { Narration } from "@beff/aula/text";
+import { joinChapter, type NarratedChapter, type Speech, withWaits } from "@beff/aula-narration";
 
+import { clock } from "./check.ts";
 import type {
   BuildLike,
   BuildState,
   BuildWatcher,
   BuiltChapter,
   LottieAnimation,
-  NarratorCapability,
   TimelineChapter,
+  VoiceCapability,
 } from "./video-types.ts";
 import type { LocalProject } from "./workspace.ts";
 
@@ -55,7 +45,7 @@ interface WorkspaceLike {
 }
 export type WorkspaceCapability = Capability<"workspace", WorkspaceLike>;
 
-export type BuildCapabilities = Capabilities<NarratorCapability | WorkspaceCapability>;
+export type BuildCapabilities = Capabilities<VoiceCapability | WorkspaceCapability>;
 
 /** One build, with its queue: what the player sees of it. */
 class Build {
@@ -68,8 +58,8 @@ class Build {
   warnings: Diagnostic[][] = [];
   /** Each published chapter's seconds of narration. */
   seconds: (number | undefined)[] = [];
-  /** What each chapter's published files were made from: the narrator, the narration meta and the
-   * Lottie, as JSON. */
+  /** What each chapter's published files were made from: the narration meta and the Lottie, as
+   * JSON. */
   made: (string | undefined)[] = [];
   /** Each chapter's revision: it grows when its files change after an edit. */
   revisions: number[] = [];
@@ -87,11 +77,11 @@ class Build {
   errors: Diagnostic[] = [];
   /** The player that watches this build, if any. */
   watcher: BuildWatcher | null = null;
-  /** The narrator's step now (its download, its start, or a slow speech), or "". */
-  private readonly narrator: () => string;
+  /** The step of the model's download now, or "". */
+  private readonly download: () => string;
 
-  constructor(narrator: () => string) {
-    this.narrator = narrator;
+  constructor(download: () => string) {
+    this.download = download;
   }
 
   next(): number | null {
@@ -153,24 +143,23 @@ class Build {
     };
   }
 
-  /** The status line: the build's step, with the narrator's step or the cue inside it
-   * ("Narrating chapter 1 of 9: downloading the narrator, 12 of 29 MB", "Narrating chapter 1 of 9:
+  /** The status line: the build's step, with the model's download or the cue inside it
+   * ("Narrating chapter 1 of 9: downloading the narrator, 12 of 34 MB", "Narrating chapter 1 of 9:
    * cue 3 of 14"). */
   status(): string {
     const doing = this.doing;
     if (!doing) return "Loading the video…";
     const step = `${doing.what} chapter ${String(doing.index + 1)} of ${String(this.files.length)}`;
     if (doing.what !== "Narrating") return `${step}…`;
-    const narrator = this.narrator();
-    if (narrator !== "") return `${step}: ${narrator}`;
+    const download = this.download();
+    if (download !== "") return `${step}: ${download}`;
     return doing.cue ? `${step}: cue ${String(doing.cue.at + 1)} of ${String(doing.cue.of)}` : `${step}…`;
   }
 
-  /** Publishes the files of chapter `index` drawn against `narrated`, spoken by narrator
-   * `voice`, by the rules at the top of this file. The narrator's id is part of each cue: the
-   * audio of another narrator differs, also when its word times are the same. */
-  publish(index: number, narrated: NarratedChapter, lottie: string, voice: string): void {
-    const made = JSON.stringify([voice, narrated.narration, lottie]);
+  /** Publishes the files of chapter `index` drawn against `narrated`, by the rules at the top of
+   * this file. */
+  publish(index: number, narrated: NarratedChapter, lottie: string): void {
+    const made = JSON.stringify([narrated.narration, lottie]);
     const before = this.made[index];
     if (made === before) return;
     if (before !== undefined) this.revisions[index] = (this.revisions[index] ?? 0) + 1;
@@ -187,8 +176,8 @@ class Build {
 /** The build over the projects of `capabilities.workspace`. */
 export function localVideos(capabilities: BuildCapabilities): {
   build: BuildLike;
-  /** Files or the chosen narrator changed: each build that is not halted makes its chapters
-   * again, and replaces those that differ. */
+  /** Files changed: each build that is not halted makes its chapters again, and replaces those
+   * that differ. */
   refresh(): void;
   /** Stops every build after its current step, for good: an error stopped the app. */
   stop(): void;
@@ -196,26 +185,10 @@ export function localVideos(capabilities: BuildCapabilities): {
   const builds = new Map<string, Build>();
   /** True after `stop`: no build runs again. */
   let stopped = false;
-  /** The clock of each cue that the narrator timed, by its narrator, text and speed. */
-  const timed = new Map<string, Timing>();
-  /** The narration of each chapter of `script` on the clock of `voice`, with no audio. */
-  const clock = async (voice: Narrator, script: readonly ScriptCue[][]): Promise<Narration[]> => {
-    const narrations: Narration[] = [];
-    for (const cues of script) {
-      const timings: Timing[] = [];
-      for (const cue of cues) {
-        const key = JSON.stringify([voice.id, cue.text, cue.speed]);
-        const timing = timed.get(key) ?? (await voice.time(cue.text, cue.speed));
-        timed.set(key, timing);
-        timings.push(timing);
-      }
-      narrations.push(timeChapter(cues, timings));
-    }
-    return narrations;
-  };
-  let narrator = "";
-  capabilities.narrator.onStatus((status) => {
-    narrator = status;
+  const voice = capabilities.voice;
+  let download = "";
+  voice.onDownload((step) => {
+    download = step;
     for (const build of builds.values()) if (build.running) build.changed();
   });
 
@@ -225,9 +198,6 @@ export function localVideos(capabilities: BuildCapabilities): {
   const pass = async (name: string, build: Build): Promise<Either<Diagnostic[], void>> => {
     const projects = await capabilities.workspace.projects();
     if (projects._tag === "Left") return projects;
-    // The narrator of this whole pass: another choice refreshes the build, and the next pass
-    // reads it.
-    const voice = await capabilities.narrator.current();
     const project = projects.right.find((p) => p.name === name);
     if (!project) throw new Error(`the workspace has no project ${name}`);
     const read = project.script();
@@ -268,7 +238,7 @@ export function localVideos(capabilities: BuildCapabilities): {
       if (drawing._tag === "Left") return drawing;
       const { lottie, waits, warnings } = drawing.right;
       build.warnings[index] = warnings;
-      build.publish(index, { ...narrated, samples: withWaits(narrated.samples, waits) }, lottie, voice.id);
+      build.publish(index, { ...narrated, samples: withWaits(narrated.samples, waits) }, lottie);
       build.pending[index] = false;
     }
     return { _tag: "Right", right: undefined };
@@ -322,7 +292,7 @@ export function localVideos(capabilities: BuildCapabilities): {
         }
         let build = builds.get(name);
         if (build?.running !== true) {
-          build = new Build(() => narrator);
+          build = new Build(() => download);
           builds.set(name, build);
           void run(name, build);
         }

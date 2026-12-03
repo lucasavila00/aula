@@ -11,6 +11,13 @@ import { idleNarrators } from "../idle-narrator.ts";
 // the page. The page narrates in the browser, as the Pages build does: the aula-voice worker, with
 // its weight file from the server (`GET /models/aula-voice.avw`, from the CLI's model cache, which
 // CI keeps). The server does no narration.
+declare global {
+  interface Window {
+    /** The text of each request of the build worker to the narrator worker, in order. */
+    spokenTexts: string[];
+  }
+}
+
 test.describe.configure({ mode: "serial" });
 
 const [first] = EXAMPLES;
@@ -24,8 +31,51 @@ let weightRequests = 0;
  * and the seek comes before the narration. */
 const weightsHeld = Promise.withResolvers<void>();
 
+/** An init script: the real narrator worker (Vite's assets/aula-voice-worker-<hash>.js) gets a
+ * relay in place of the port to the build worker. The relay keeps the text of each request in
+ * `window.spokenTexts` and passes every message on. Playwright serializes the function into the
+ * page: it uses nothing from this module. */
+function recordSpeech(): void {
+  window.spokenTexts = [];
+  Object.defineProperty(window, "Worker", {
+    value: new Proxy(Worker, {
+      construct: (real, args: [URL | string, WorkerOptions?]) => {
+        const worker: Worker = Reflect.construct(real, args);
+        if (!/\/assets\/aula-voice-worker-[^/]*\.js$/.test(String(args[0]))) return worker;
+        const post = worker.postMessage.bind(worker);
+        Object.defineProperty(worker, "postMessage", {
+          value: ({ port: build }: { port: MessagePort }) => {
+            const relay = new MessageChannel();
+            build.addEventListener("message", (event: MessageEvent<{ text: string }>) => {
+              window.spokenTexts.push(event.data.text);
+              relay.port1.postMessage(event.data);
+            });
+            relay.port1.addEventListener("message", (event: MessageEvent<{ samples?: Float32Array }>) => {
+              const { samples } = event.data;
+              build.postMessage(event.data, samples ? [samples.buffer] : []);
+            });
+            build.start();
+            relay.port1.start();
+            post({ port: relay.port2 }, [relay.port2]);
+          },
+        });
+        return worker;
+      },
+    }),
+  });
+}
+
+/** The texts that the page asked the narrator to speak since the last call. */
+const spoken = async (): Promise<string[]> =>
+  page.evaluate(() => {
+    const texts = [...window.spokenTexts];
+    window.spokenTexts.length = 0;
+    return texts;
+  });
+
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
+  await page.addInitScript(recordSpeech);
   await page.route(`**${SERVER_WEIGHTS_PATH}`, async (route: Route) => {
     weightRequests++;
     await weightsHeld.promise;
@@ -72,8 +122,7 @@ test("the page narrates with the aula-voice worker, and gets its weight file fro
   await other.goto("/");
   await narrator;
   await other.locator("nav ul button", { hasText: title }).first().click();
-  // The build waits for the narrator, which waits for its download (33.5 MB). The held step can
-  // get "(longer than usual)".
+  // The build waits for the narrator, which waits for its download (33.5 MB).
   await expect(other.locator(".statusbar")).toHaveText(/downloading the narrator, 0 of 33 MB/, {
     timeout: 60_000,
   });
@@ -159,10 +208,15 @@ test("an edit: the page builds the changed chapter again and shows it without a 
   // A reload of the page would lose this mark.
   await page.evaluate("document.body.dataset.mark = 'same page'");
   const pictures = await page.locator(".stage > div").count();
+  expect(await spoken()).not.toEqual([]);
   const source = await edit(CHAPTER, 'heading: "A bank in two columns"', 'heading: "A bank in two columns, edited"');
   try {
     await expect(chapters().nth(1)).toContainText("edited", { timeout: 60_000 });
     await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
+    // The build keeps no speech: every chapter is narrated again, the title card too.
+    const again = await spoken();
+    expect(again.some((text) => text.includes("A bank in two columns, edited"))).toBe(true);
+    expect(again.some((text) => text.startsWith(title))).toBe(true);
     // One picture per chapter: the old picture of chapter 1 is gone.
     await expect(page.locator(".stage > div")).toHaveCount(pictures);
     await expect(page.locator("body")).toHaveAttribute("data-mark", "same page");
@@ -177,11 +231,13 @@ test("an edit: the page builds the changed chapter again and shows it without a 
 test("an edit of the kit: the chapter is narrated again and gets the new picture", async () => {
   await page.evaluate("document.querySelector('.stage > div[data-index=\"1\"]').dataset.old = 'yes'");
   const pictures = await page.locator(".stage > div").count();
+  await spoken();
   const source = await edit(PALETTE, 'ASSET = "#52B69C"', 'ASSET = "#2E8B57"');
   try {
     await expect(page.locator(".stage > div[data-old]")).toHaveCount(0, { timeout: 60_000 });
     await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
     await expect(page.locator(".stage > div")).toHaveCount(pictures);
+    expect(await spoken()).not.toEqual([]);
     await expect(page.locator("body")).toHaveAttribute("data-mark", "same page");
   } finally {
     await writeFile(PALETTE, source);

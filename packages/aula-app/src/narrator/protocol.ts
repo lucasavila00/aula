@@ -17,12 +17,12 @@ export interface SpeakRequest {
 }
 
 /** Narrator worker to build worker, on the port: the answer to request `id`, an error that no
- * code of the worker handled (the app stops with it), or the step that the narrator does now (""
- * when it does nothing that the page must show). */
+ * code of the worker handled (the app stops with it), or the step of the model's download on
+ * first use ("" when the model is ready). */
 export type WorkerMessage =
   | ({ kind: "speech"; id: number } & Speech)
   | { kind: "error"; message: string; stack: string }
-  | { kind: "status"; text: string };
+  | { kind: "download"; step: string };
 
 /** The message of `reason`: a rejection that no code of the worker handled. */
 function errorMessage(reason: unknown): WorkerMessage {
@@ -49,7 +49,7 @@ export interface NarratorEndpoint {
  * reaches the page as the worker's `error` event. */
 export function narratorEndpoint(scope: NarratorScope): NarratorEndpoint {
   let port: MessagePort | null = null;
-  /** The messages before the port: the steps of the start, an error. */
+  /** The messages before the port: the steps of the download, an error. */
   const early: WorkerMessage[] = [];
   let speak: ((request: SpeakRequest) => void) | null = null;
   const post = (message: WorkerMessage, transfer: Transferable[] = []): void => {

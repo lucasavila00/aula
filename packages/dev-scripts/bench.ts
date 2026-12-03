@@ -27,7 +27,7 @@ import { frames as bundleFrames } from "../aula-app/src/build/frames.ts";
 import { loadProjects, workspaceHost } from "../aula-project/src/workspace.ts";
 import { createLocks } from "../aula-cli-src/src/locks.ts";
 import { createAulaVoice } from "../aula-cli-src/src/aula-voice.ts";
-import { joinChapter, type Narrator, type ScriptCue } from "../aula-narration/src/index.ts";
+import { joinChapter, type ScriptCue } from "../aula-narration/src/index.ts";
 
 /** The error of diagnostics of the project's code: their text. */
 const failure = (diagnostics: readonly Diagnostic[]): Error =>
@@ -46,10 +46,9 @@ const effects = {
   spawn,
 };
 const locks = createLocks(effects, path.join(os.homedir(), ".cache/aula/heavy.lock"));
-/** The narrators of the CLI, by name. */
-const narrators: Record<string, () => Narrator> = {
-  "aula-voice, WebAssembly": () => createAulaVoice(effects, fetch, models),
-};
+/** The narrator of the CLI: aula-voice on WebAssembly. */
+const NARRATOR = "aula-voice, WebAssembly";
+const narrator = createAulaVoice(effects, fetch, models);
 
 /** Runs `f` holding the host's heavy lock. */
 async function heavy<T>(f: () => Promise<T>): Promise<T> {
@@ -207,8 +206,6 @@ async function lottieBuild(
   if (script._tag === "Left") throw failure(script.left);
   const read = since(start);
   log.out("\n== Narration of every chapter, as the app narrates it (not timed)");
-  const narrator = Object.values(narrators)[0]?.();
-  if (narrator === undefined) throw new Error("no narrator");
   const metas: Narration[] = [];
   await heavy(async () => {
     for (let index = 0; index < project.chapters; index++) {
@@ -254,14 +251,10 @@ function firstChapter(script: readonly ScriptCue[][]): { name: string; line: num
   return { name: `01-${slugOf(chapter[0]?.text ?? "")}`, line: Number(place.split(":").at(-1)), cues: chapter };
 }
 
-/** Narrates `cues` with the narrator `name`, holding the heavy lock: the seconds of the narration
- * and of its audio. The model loads first, outside the timing. */
-async function narrate(
-  cues: ScriptCue[],
-  name: string,
-  narrator: Narrator,
-): Promise<{ seconds: number; audioSeconds: number }> {
-  log.out(`\n== Narration of "${cues[0]?.text ?? ""}" (${name})`);
+/** Narrates `cues` with the narrator, holding the heavy lock: the seconds of the narration and of
+ * its audio. The model loads first, outside the timing. */
+async function narrate(cues: ScriptCue[]): Promise<{ seconds: number; audioSeconds: number }> {
+  log.out(`\n== Narration of "${cues[0]?.text ?? ""}" (${NARRATOR})`);
   return heavy(async () => {
     await narrator.speak("Warm up.", 1);
     const start = performance.now();
@@ -293,8 +286,9 @@ for (const [what, target] of [
     cpu: await rolesOf(folder, run.pid),
   });
 }
-const narrations: Record<string, { seconds: number; audioSeconds: number }> = {};
-for (const [name, make] of Object.entries(narrators)) narrations[name] = await narrate(chapter.cues, name, make());
+const narrations: Record<string, { seconds: number; audioSeconds: number }> = {
+  [NARRATOR]: await narrate(chapter.cues),
+};
 
 const numbers = {
   project,
