@@ -311,7 +311,10 @@ export default defineChapter({
           s.play(...recapPlugs.map((pl) => pl.animate.shift([0, -0.85])));
           const inBrowser = smallEngine([4.4, -1.8]);
           s.play(m.FadeIn(nodeBox.group), m.FadeIn(browserBox.group));
-          s.play(m.TransformFromCopy(recapEngine, smallEngine([4.4, 1.0])), m.TransformFromCopy(recapEngine, inBrowser));
+          s.play(
+            m.TransformFromCopy(recapEngine, smallEngine([4.4, 1.0])),
+            m.TransformFromCopy(recapEngine, inBrowser),
+          );
         },
       ),
     ];

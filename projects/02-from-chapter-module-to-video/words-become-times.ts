@@ -259,7 +259,10 @@ export default defineChapter({
           const own = m.SurroundingRectangle(call, { buff: 0.08 }).setStroke(CODE, { width: 3 });
           webApp = m.VGroup(b.group, own, call);
           s.play(m.Create(highlight));
-          s.play(m.FadeIn(b.group, { shift: m.UP }), m.TransformFromCopy(m.VGroup(inferLines, highlight), m.VGroup(call, own)));
+          s.play(
+            m.FadeIn(b.group, { shift: m.UP }),
+            m.TransformFromCopy(m.VGroup(inferLines, highlight), m.VGroup(call, own)),
+          );
         },
       ),
 
