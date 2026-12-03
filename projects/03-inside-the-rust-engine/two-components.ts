@@ -88,8 +88,8 @@ export default defineChapter({
         .setStroke(GREY, { width: 4 }),
       arrow([host.getCenter()[0] + 0.2, under - 0.35], [host.getCenter()[0] + 0.2, host.bottom()], GREY),
     );
-    const enginePanel = code(ENGINE_WORLD, { size: 18 });
-    enginePanel.moveTo([1.6, 2.3]);
+    const enginePanel = code(ENGINE_WORLD, { size: 16 });
+    enginePanel.moveTo([1.4, 2.55]);
     // eSpeak NG: a small violet box that the build plugs into the engine box, where it stays.
     const espeak = m
       .VGroup(
