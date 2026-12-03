@@ -12,7 +12,15 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vitest";
 
-import { aulaPixels, aulaReport, misses, pixelMiss, type ParityReport } from "./manim-parity.ts";
+import {
+  aulaPixels,
+  aulaReport,
+  bitmapMiss,
+  misses,
+  pixelMiss,
+  type Bitmap,
+  type ParityReport,
+} from "./manim-parity.ts";
 
 const script = fileURLToPath(new URL("./manim_parity.py", import.meta.url));
 
@@ -61,3 +69,28 @@ test.skipIf(process.env["AULA_MANIM_PARITY"] !== "1")(
     expect(found).toEqual([]);
   },
 );
+
+/** A `width`×`height` grey image, with `grey(x, y)` in each colour channel and alpha 255. */
+function image(width: number, height: number, grey: (x: number, y: number) => number): Bitmap {
+  const rgba = new Uint8Array(width * height * 4);
+  for (let i = 0; i < width * height; i++) {
+    const v = grey(i % width, Math.floor(i / width));
+    rgba.set([v, v, v, 255], i * 4);
+  }
+  return { width, height, rgba };
+}
+
+test("a pixel counts once, with a limit of 12 inside and 20 on an antialiased edge", () => {
+  // Manim: black, with a white column at x = 3. The pixels at x = 2, 3, 4 are on its edge.
+  const manim = image(6, 6, (x) => (x === 3 ? 255 : 0));
+  const aula = image(6, 6, (x, y) => {
+    if (y === 0 && x === 0) return 13; // inside, 13: past 12
+    if (y === 1 && x === 2) return 20; // edge, 20: within
+    if (y === 2 && x === 3) return 234; // edge, 21: past 20
+    if (y === 3 && x === 4) return 15; // edge, 15: within
+    return x === 3 ? 255 : 0;
+  });
+  // All 3 colour channels of a pixel are past, but the pixel counts once.
+  expect(bitmapMiss(aula, manim)).toEqual({ worst: 21, count: 2 });
+  expect(bitmapMiss(manim, manim)).toEqual({ worst: 0, count: 0 });
+});
