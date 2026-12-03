@@ -1,5 +1,11 @@
 // The player: one video, played while it is built.
 //
+// A video is chosen to play (a click) or paused at 0:00 (the first video when the page opens: the
+// build runs, and the page shows its first frame). The choice acts at once: the sound of the video
+// before it stops, and the stage and the chapters are empty until the build gives chapters. Until
+// the first sound of the chosen video, a wanted playback is `starting`; it is `playing` from the
+// first sound on. A wait after a seek or a late narration has no state of its own.
+//
 // The build computes the timeline (the chapters with their start seconds, the video's
 // `duration`) and the errors, and decides what to build
 // next; the player only plays, and reports seeks and its position. It watches the state of the
@@ -72,7 +78,8 @@ export interface View {
 export interface Moment {
   now: number;
   duration: number;
-  playback: "playing" | "paused" | "ended";
+  /** `starting`: the viewer wants playback, and the chosen video has played no sound yet. */
+  playback: "starting" | "playing" | "paused" | "ended";
 }
 
 interface Loaded {
@@ -92,12 +99,15 @@ interface Video {
   loaded: (Loaded | undefined)[];
   /** True while the page shows the build's error. */
   failed: boolean;
+  /** True after the player scheduled the first sound of this video. */
+  sounded: boolean;
 }
 
 /** The controls of the player. */
 export interface Player {
-  /** Starts watching `name`. Call it inside the click: it unlocks the sound. */
-  choose(name: string): void;
+  /** Starts watching `name`. With `play`, it plays: call it inside the click, which unlocks the
+   * sound. Without, it stays paused at 0:00 and shows the first frame when it is built. */
+  choose(name: string, play: boolean): void;
   toggle(): void;
   play(): void;
   pause(): void;
@@ -174,6 +184,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     if (!resumed && end < Math.min(anchor + BUFFER, current.duration)) return;
     anchorAt = at;
     running = true;
+    current.sounded = true;
     queueFrom(current, index, fade);
   };
 
@@ -296,19 +307,20 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   };
 
   return {
-    choose: (name) => {
-      wake();
+    choose: (name, start) => {
+      if (start) wake();
       silence();
       view.clear();
       anchor = 0;
       ended = false;
-      playing = true;
+      playing = start;
       const current: Video = {
         name,
         chapters: [],
         duration: 0,
         loaded: [],
         failed: false,
+        sounded: false,
       };
       video = current;
       view.build("running");
@@ -349,7 +361,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       return {
         now,
         duration: current.duration,
-        playback: ended ? "ended" : playing ? "playing" : "paused",
+        playback: ended ? "ended" : playing ? (current.sounded ? "playing" : "starting") : "paused",
       };
     },
   };

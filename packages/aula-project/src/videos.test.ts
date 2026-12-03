@@ -77,8 +77,15 @@ function setup(options: { fail?: number; wait?: number } = {}) {
   const projects = [project("demo", () => script), project("other", () => [[cue("Other.", "title")]], "Extras")];
   const held = new Map<string, Promise<void>>();
   const releases = new Map<string, () => void>();
+  /** The count of the loads of the workspace's projects. */
+  const loads = { count: 0 };
   const capabilities = Capabilities.create<VoiceCapability | WorkspaceCapability>({
-    workspace: { projects: () => Promise.resolve({ _tag: "Right", right: projects }) },
+    workspace: {
+      projects: () => {
+        loads.count++;
+        return Promise.resolve({ _tag: "Right", right: projects });
+      },
+    },
     voice: {
       time: (words) => Promise.resolve({ samples: CLOCK[words.join(" ")] ?? 10, sampleRate: 10, words: null }),
       speak: async (words) => {
@@ -98,6 +105,7 @@ function setup(options: { fail?: number; wait?: number } = {}) {
   /** The last state of each watched video. */
   const states = new Map<string, BuildState>();
   return {
+    loads,
     rendered,
     spoken,
     pictures,
@@ -160,6 +168,36 @@ describe("the app's build", () => {
     ]);
     const done = state("demo");
     expect(done.building).toBe(false);
+  });
+
+  test("the projects load one time for each change of the files: a list, then an edit", async () => {
+    const { loads, built, watch, seek } = setup();
+    await built.build.list();
+    watch("demo");
+    await settle();
+    expect(loads.count).toBe(1);
+    // A watch of another video and a watch again: the kept projects.
+    watch("other");
+    watch("demo");
+    seek("demo", 3);
+    await settle();
+    expect(loads.count).toBe(1);
+    built.refresh(0);
+    await settle();
+    expect(loads.count).toBe(2);
+    // After the edit, the next watch uses the load of the edit.
+    watch("other");
+    await settle();
+    expect(loads.count).toBe(2);
+  });
+
+  test("with no list, the first watch loads the projects, and the next watch uses them", async () => {
+    const { loads, watch } = setup();
+    watch("demo");
+    await settle();
+    watch("other");
+    await settle();
+    expect(loads.count).toBe(1);
   });
 
   test("a failing chapter ends the build with its diagnostics", async () => {
@@ -308,6 +346,28 @@ describe("the app's build", () => {
     // chapter 2.
     expect(rendered.map(([index]) => index)).toEqual([0, 2, 3, 0, 1]);
     expect(state("demo").building).toBe(false);
+  });
+
+  test("a halt stops every build after its current cue, before the next watch", async () => {
+    const { built, watch, spoken, hold, release } = setup();
+    hold("A one.");
+    watch("demo");
+    await settle();
+    built.halt();
+    release("A one.");
+    await settle();
+    expect(spoken).toEqual(["Title.", "One.", "A one."]);
+  });
+
+  test("a halt during the last cue of a chapter: the chapter is not drawn", async () => {
+    const { built, watch, rendered, hold, release } = setup();
+    hold("Title.");
+    watch("demo");
+    await settle();
+    built.halt();
+    release("Title.");
+    await settle();
+    expect(rendered).toEqual([]);
   });
 
   test("a watch of another video stops this build after its current cue", async () => {

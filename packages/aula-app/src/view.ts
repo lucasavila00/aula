@@ -39,6 +39,10 @@ export class Page implements View {
   private selected: string | null = null;
   /** The list of videos, in order. */
   private listed: readonly Video[] = [];
+  /** Chooses a button of the list: it plays or stays paused. */
+  private select: (button: HTMLButtonElement, play: boolean) => void = () => undefined;
+  /** Plays the chosen video (`wire` sets it). */
+  private play: () => void = () => undefined;
   /** True while the viewer drags the seek bar. */
   dragging = false;
   /** Called on a chapter click with its start. */
@@ -64,7 +68,7 @@ export class Page implements View {
     this.nextButton = find(this.box, ".next", HTMLButtonElement);
     this.nextButton.addEventListener("click", () => {
       const name = this.nextButton.dataset["name"];
-      if (name !== undefined) this.pick(name);
+      if (name !== undefined) this.pick(name, true);
     });
   }
 
@@ -191,10 +195,11 @@ export class Page implements View {
     this.nextButton.textContent = `Next: ${String(at + 2)}. ${next.title}`;
   }
 
-  /** The list of videos, in order; a click on one calls `choose` with its name. Each video
-   * shows its number (its place in the list, across the sections) and its title; a list of one
-   * video shows no number. The videos of a section come under its heading. */
-  videos(videos: readonly Video[], choose: (name: string) => void): void {
+  /** The list of videos, in order; a click on one calls `choose` with its name, to play. A click on
+   * the chosen video plays it. Each video shows its number (its place in the list, across the
+   * sections) and its title; a list of one video shows no number. The videos of a section come
+   * under its heading. */
+  videos(videos: readonly Video[], choose: (name: string, play: boolean) => void): void {
     const nav = find(this.document, "nav", HTMLElement);
     find(nav, ":scope > .muted", HTMLElement).hidden = videos.length > 0;
     this.listed = videos;
@@ -215,14 +220,18 @@ export class Page implements View {
       button.classList.toggle("on", video.name === this.selected);
       return button;
     });
+    this.select = (button, play) => {
+      this.selected = button.dataset["name"] ?? null;
+      for (const other of buttons) other.classList.toggle("on", other === button);
+      this.playButton.disabled = false;
+      this.seekBar.disabled = false;
+      this.nextVideo();
+      choose(button.dataset["name"] ?? "", play);
+    };
     for (const button of buttons) {
       button.addEventListener("click", () => {
-        this.selected = button.dataset["name"] ?? null;
-        for (const other of buttons) other.classList.toggle("on", other === button);
-        this.playButton.disabled = false;
-        this.seekBar.disabled = false;
-        this.nextVideo();
-        choose(button.dataset["name"] ?? "");
+        if (button.dataset["name"] === this.selected) this.play();
+        else this.select(button, true);
       });
     }
     // The items of the list: a video, or a section with its heading and its own list of videos.
@@ -255,10 +264,10 @@ export class Page implements View {
     this.nextVideo();
   }
 
-  /** Chooses the video `name` of the list, as a click on it does. */
-  pick(name: string): void {
+  /** Chooses the video `name` of the list, to play or paused at 0:00. */
+  pick(name: string, play: boolean): void {
     for (const button of find(this.document, "nav", HTMLElement).querySelectorAll(":scope > ol button")) {
-      if (button instanceof HTMLButtonElement && button.dataset["name"] === name) button.click();
+      if (button instanceof HTMLButtonElement && button.dataset["name"] === name) this.select(button, play);
     }
   }
 
@@ -269,6 +278,9 @@ export class Page implements View {
     };
     this.onChapter = (start) => {
       player.chapter(start);
+    };
+    this.play = () => {
+      player.play();
     };
     const toggle = (): void => {
       player.toggle();

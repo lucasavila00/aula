@@ -30,6 +30,9 @@ export interface BuildClient {
   /** Files changed, with the player at video second `seconds`: the build makes its chapters
    * again, from that chapter on. */
   refresh(seconds: number): void;
+  /** Stops every build after its current cue, and drops the states of the current watch: the
+   * viewer chose a video that the files do not have yet. */
+  halt(): void;
   /** Stops the build for good: an error stopped the app. */
   stop(): void;
   /** Gives the build the port to the narrator worker. */
@@ -66,6 +69,9 @@ export function buildClient(
   const take = async (message: Extract<FromBuild, { kind: "state" }>): Promise<void> => {
     const made: [number, BuiltChapter | undefined][] = [];
     for (const [index, chapter] of message.chapters) {
+      // A state of a watch before the current one: the page does not parse it. So a click on
+      // another video does not wait for the chapters of the video before it.
+      if (message.watch !== watch) return;
       if (!chapter) {
         made.push([index, undefined]);
         continue;
@@ -138,6 +144,11 @@ export function buildClient(
     },
     refresh: (seconds) => {
       post({ kind: "refresh", seconds });
+    },
+    halt: () => {
+      watch++;
+      watcher = null;
+      post({ kind: "halt" });
     },
     stop: () => {
       watcher = null;

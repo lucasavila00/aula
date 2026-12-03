@@ -41,6 +41,9 @@ export type ToBuild =
    * watch. */
   | { kind: "watch"; watch: number; name: string }
   | { kind: "seek"; name: string; seconds: number }
+  /** The viewer chose a video that the files do not have yet: every build stops after its
+   * current cue, so the worker is free for the next list and watch. */
+  | { kind: "halt" }
   /** The files changed, with the player at video second `seconds`: the build makes that chapter
    * first. */
   | { kind: "refresh"; seconds: number }
