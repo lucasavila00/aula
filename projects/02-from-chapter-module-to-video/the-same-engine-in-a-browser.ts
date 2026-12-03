@@ -12,9 +12,10 @@ const WEB = "docs/agents/web.md";
 const BUNDLE = "packages/aula-bundle/src/index.ts";
 const WORKSPACE = "packages/aula-project/src/workspace.ts";
 const VIDEOS = "packages/aula-project/src/videos.ts";
-const NARRATION = "packages/aula-narration/src/cues.ts";
+const WORKER = "packages/aula-app/src/narrator/aula-voice-worker.ts";
 const PLAYER = "packages/aula-app/src/player.ts";
 const PAGES = "packages/aula-web-pages/src/main.ts";
+const PAGES_VIDEOS = "packages/aula-web-pages/src/videos.ts";
 
 /** A blue host box with no name, centred at `center`. */
 const hostBox = (width: number, height: number, center: m.Point): m.Mobject =>
@@ -60,7 +61,7 @@ function folder(center: m.Point): m.Mobject {
 /** A tile of a chapter module: a small grey file block. */
 const moduleTile = (center: m.Point): m.Mobject =>
   m
-    .RoundedRectangle({ width: 0.5, height: 0.36, cornerRadius: 0.05 })
+    .RoundedRectangle({ width: 0.8, height: 0.5, cornerRadius: 0.06 })
     .setStroke(GREY, { width: 2.5 })
     .setFill(FAINT, { opacity: 1 })
     .moveTo(center);
@@ -80,7 +81,7 @@ const smallEngine = (center: m.Point): m.Mobject =>
 export default defineChapter({
   heading: "The same engine in a browser",
   metaphor:
-    "a browser window that holds the same row column, engine box and time line as before; a blue server box at its left hands it files and voice.",
+    "a browser window that holds the same row column, engine box and time line as before; a blue server box at its left hands it the files and the model file.",
   rows: () => {
     // Paragraph 1: the server at the left, the browser window at the right, three arrows between them.
     const server = box("server", HOST, { width: 1.4, height: 3.0 });
@@ -89,13 +90,13 @@ export default defineChapter({
     const browser = browserWindow(9.4, 5.8, [1.8, -0.6]);
     const lanes = [0.6, -0.4, -1.4];
     const feeds = lanes.map((y) => arrow([-5.0, y], [-2.9, y], HOST));
-    const feedNames = ["files", "changes", "speak"].map((t, i) =>
+    const feedNames = ["files", "changes", "model"].map((t, i) =>
       label(t, INK, 20).moveTo([-3.95, (lanes[i] ?? 0) + 0.3]),
     );
 
     // Paragraph 2: chapter modules ride the files arrow, pass through the esbuild box and become one
     // bundle; the bundle opens into the row column.
-    const modules = [0, 1, 2].map((i) => moduleTile([-5.7 + (i - 1) * 0.18, 0.6 + (i - 1) * 0.12]));
+    const modules = [0, 1, 2].map((i) => moduleTile([-5.7 + (i - 1) * 0.2, 0.6 + (i - 1) * 0.16]));
     const esbuildFrame = m
       .RoundedRectangle({ width: 1.3, height: 0.62, cornerRadius: 0.08 })
       .setStroke(GREY, { width: 2.5 })
@@ -125,8 +126,7 @@ export default defineChapter({
         .moveTo([x + segW / 2, lineY + 0.15]),
     );
     const segs = segX.map((x) => segment(x, x + segW, lineY));
-    const wasm = label("WebAssembly", INK, 17).moveTo([-1.92, lineY + 0.15]);
-    const head = m.Line([-1.0, lineY - 0.15], [-1.0, lineY + 0.5]).setStroke(INK, { width: 4 });
+    const head = m.Line([-1.0, lineY - 0.15], [-1.0, lineY + 0.5]).setStroke(HOST, { width: 4 });
     const lottie = label("lottie-web", INK, 20).moveTo([-0.2, lineY + 0.8]);
 
     // Paragraph 4: the save label and the new word lines of the changed say tile.
@@ -143,6 +143,17 @@ export default defineChapter({
     const folderName = label("folder", INK, 20).nextTo(folderBlock, m.DOWN, { buff: 0.16 });
     const folderFeed = arrow([-5.0, -0.4], [-2.9, -0.4], GREY);
     const pages = label("GitHub Pages", INK, 18).moveTo([1.8, browser.barY]);
+    // The videos of the repository: three numbered blocks above the folder.
+    const videoBlocks = [1, 2, 3].map((n, i) => {
+      const y = 1.85 - i * 0.55;
+      const frame = m
+        .RoundedRectangle({ width: 1.3, height: 0.42, cornerRadius: 0.06 })
+        .setStroke(GREY, { width: 2.5 })
+        .setFill(FAINT, { opacity: 1 })
+        .moveTo([-5.7, y]);
+      return m.VGroup(frame, label(String(n), INK, 18).moveTo([-5.7, y]));
+    });
+    const videoFeed = arrow([-5.0, 1.3], [-2.9, 1.3], GREY);
 
     // Paragraph 6: the recap. Row column at the left, engine box beside it, time line at the center, two hosts at the right.
     const recap = rowColumn(["paragraph", "say", "show", "say", "show"], { width: 1.4, top: [-5.5, 1.5] });
@@ -159,19 +170,19 @@ export default defineChapter({
     const recapPlugs = recap.tiles.flatMap((t) => (t.plug === undefined ? [] : [t.plug]));
     // The Node box of chapter 1, with no name: the recap adds no labels.
     const nodeBox = box("", HOST, { width: 1.8, height: 1.3, fill: 0.35 });
-    nodeBox.frame.moveTo([4.9, 1.0]);
-    const browserBox = browserWindow(2.4, 2.0, [4.9, -1.6]);
+    nodeBox.frame.moveTo([4.4, 1.0]);
+    const browserBox = browserWindow(2.4, 2.0, [4.4, -1.6]);
 
     return [
-      paragraph`aula web serves the files of a folder, change events and speech; the page does the build.`({
-        sources: [SERVER, WEB, "packages/aula-web-node/src/files.ts"],
-      }),
+      paragraph`aula web serves the files of a folder, change events and the narrator's model file; the page does the build and the narration.`(
+        { sources: [SERVER, WEB, "packages/aula-web-node/src/files.ts"] },
+      ),
       say`aula web starts a small server on your computer. The page does the build.`,
       show`a blue server box appears at the left, and a large blue browser window at the right``40%`((s) => {
         s.play(m.FadeIn(server.group), m.FadeIn(browser.group));
       }),
-      say`The server gives the page the files of the folder, tells it when a file changes, and speaks text when the page asks.`,
-      show`three arrows run from the server to the browser, one after the other: files, changes and speak``25%`((s) => {
+      say`The server gives the page the files of the folder, tells it when a file changes, and sends it the narrator's model file.`,
+      show`three arrows run from the server to the browser, one after the other: files, changes and model``25%`((s) => {
         feeds.forEach((a, i) => {
           const name = feedNames[i];
           if (name === undefined) return;
@@ -189,7 +200,8 @@ export default defineChapter({
           // The names of the first paragraph leave; the arrows stay.
           s.play(m.FadeOut(server.name), ...feedNames.map((n) => m.FadeOut(n)));
           // The esbuild box comes after the tiles, so the tiles pass under it.
-          s.play(...modules.map((t) => m.FadeIn(t)), m.FadeIn(esbuild));
+          s.play(m.FadeIn(esbuild));
+          s.play(...modules.map((t) => m.FadeIn(t)));
           s.play(m.LaggedStart(...modules.map((t) => t.animate.moveTo(esbuildFrame.getCenter())), { lagRatio: 0.25 }));
           s.play(m.LaggedStart(...modules.map((t) => t.animate.moveTo(bundle.getCenter())), { lagRatio: 0.25 }));
           s.play(m.ReplacementTransform(m.VGroup(...modules), bundle), m.FadeIn(bundleName));
@@ -203,17 +215,20 @@ export default defineChapter({
             m.FadeOut(esbuild),
             m.FadeOut(bundleName),
           );
-          s.play(m.FadeIn(engine.group, { shift: m.mul(m.LEFT, 2) }));
+          const home = engine.group.getCenter();
+          engine.group.shift([7.5 - engine.frame.left(), 0]);
+          s.add(engine.group);
+          s.play(engine.group.animate.moveTo(home));
         },
       ),
 
-      paragraph`the page narrates one paragraph at a time, draws its chapter up to the narrated end, and plays the built part with its audio.`(
+      paragraph`the page narrates one cue at a time in the browser, draws a chapter when all of its cues are narrated, and plays the built chapters with their audio.`(
         {
-          sources: [VIDEOS, NARRATION, PLAYER, WEB, "packages/aula-app/src/view.ts"],
+          sources: [VIDEOS, WORKER, PLAYER, WEB, "packages/aula-app/src/view.ts"],
         },
       ),
-      say`It narrates one paragraph at a time, with the server's voice or in the browser, and draws the chapter up to the narrated end.`,
-      show`a time line of six chapter segments appears in the browser; the segments fill green from the left, a little at a time``100%`(
+      say`It narrates one cue at a time in the browser, and draws a chapter when all of its cues are narrated.`,
+      show`a time line of six chapter segments appears in the browser; the segments fill green from the left, one whole chapter at a time``100%`(
         (s) => {
           s.play(m.Create(line), ...outlines.map((o) => m.FadeIn(o)), m.FadeOut(engine.name));
           segs.slice(0, 4).forEach((g, i) => {
@@ -230,7 +245,7 @@ export default defineChapter({
         },
       ),
 
-      paragraph`after a save the page builds again and keeps the position; a paragraph whose words did not change keeps its narration.`(
+      paragraph`after a save the page builds again and keeps the position; a chapter that did not change is not replaced.`(
         { sources: [VIDEOS, WEB] },
       ),
       say`When you save a file, the page builds again and keeps your place.`,
@@ -244,19 +259,23 @@ export default defineChapter({
           s.play(m.FadeIn(seg));
         },
       ),
-      say`A paragraph whose words did not change keeps its narration.`,
+      say`A chapter whose sound and picture did not change is not replaced.`,
 
-      paragraph`the GitHub Pages build is the same app with no server: it opens a folder and narrates in the browser with WebAssembly.`(
+      paragraph`the GitHub Pages build is the same app with no server: it lists the videos of this repository in order, plays the one that you choose, and opens a folder.`(
         {
-          sources: [PAGES, WEB, "packages/aula-web-pages/src/files.ts"],
+          sources: [PAGES, PAGES_VIDEOS, WEB, "packages/aula-web-pages/src/files.ts"],
         },
       ),
-      say`The GitHub Pages build is the same app with no server. You open a folder, and the browser speaks with WebAssembly.`,
-      show`the server box and its arrows leave; a grey folder block connects to the browser with one arrow``25%`(
+      say`The GitHub Pages build is the same app with no server. It lists the videos of this repository in order and plays the one that you choose. It can also open a folder of your own.`,
+      show`the server box and its arrows leave; at the left, a column of three small numbered video blocks, 1, 2 and 3, and under it a grey folder block, each connect to the browser with one arrow, and the title bar of the browser reads GitHub Pages``25%`(
         (s) => {
           s.play(m.FadeOut(server.frame), ...feeds.map((a) => m.FadeOut(a)), m.FadeOut(saveName));
-          s.play(m.FadeIn(folderBlock), m.FadeIn(folderName), m.GrowArrow(folderFeed), m.FadeIn(pages));
-          s.play(m.FadeIn(wasm));
+          s.play(
+            m.LaggedStart(...videoBlocks.map((v) => m.FadeIn(v)), { lagRatio: 0.3 }),
+            m.FadeIn(folderBlock),
+            m.FadeIn(folderName),
+          );
+          s.play(m.GrowArrow(videoFeed), m.GrowArrow(folderFeed), m.FadeIn(pages));
         },
       ),
 
@@ -268,7 +287,7 @@ export default defineChapter({
         (s) => {
           s.fadeAll();
           s.play(...columnParts(recap).map((x) => m.FadeIn(x)), m.FadeIn(recapEngine));
-          s.play(...recapPlugs.map((pl, i) => pl.animate.moveTo([-5.8 + i * 0.6, -2.4])));
+          s.play(...recapPlugs.map((pl, i) => pl.animate.moveTo([-0.6 + i * 1.2, recapLineY - 1.0])));
           const rest = columnParts(recap).filter((x) => !recapPlugs.includes(x));
           s.play(
             m
@@ -290,9 +309,12 @@ export default defineChapter({
         (s) => {
           s.play(...recapPlugs.map((pl, i) => pl.animate.moveTo([tickX[i * 3] ?? 0, recapLineY + 1.3])));
           s.play(...recapPlugs.map((pl) => pl.animate.shift([0, -0.85])));
-          const inBrowser = smallEngine([4.9, -1.8]);
+          const inBrowser = smallEngine([4.4, -1.8]);
           s.play(m.FadeIn(nodeBox.group), m.FadeIn(browserBox.group));
-          s.play(m.ReplacementTransform(recapEngine, smallEngine([4.9, 1.0])), m.FadeIn(inBrowser));
+          s.play(
+            m.TransformFromCopy(recapEngine, smallEngine([4.4, 1.0])),
+            m.TransformFromCopy(recapEngine, inBrowser),
+          );
         },
       ),
     ];
