@@ -13,7 +13,6 @@ import {
   type Finding,
   type Instant,
   type Row,
-  type Shown,
 } from "@beff/aula";
 
 /** The notes of one paragraph. */
@@ -30,29 +29,12 @@ const MAX_LABELS = 8;
 /** The opacity over which a text counts as a label on screen: a text that fades in or out
  * counts while it is more than half opaque. */
 const LABEL_OPACITY = 0.5;
-/** Consecutive narration words that make a text on screen an echo. */
-const ECHO_WORDS = 3;
 const quote = (s: string): string => JSON.stringify(s);
-
-/** The lowercase words of `text`: runs of `[a-z0-9$%]`. */
-function words(text: string): string[] {
-  return text.toLowerCase().match(/[a-z0-9$%]+/g) ?? [];
-}
 
 /** True for a source that is a path: it has no space and no `://`, and it has a `/` or a `.`.
  * So URLs and free text are not paths. */
 function isPath(source: string): boolean {
   return !/\s/.test(source) && !source.includes("://") && /[/.]/.test(source);
-}
-
-/** True if `text` repeats three or more consecutive words of the narration. */
-function echoes(text: string, narration: string): boolean {
-  const tokens = words(text);
-  const spoken = ` ${words(narration).join(" ")} `;
-  for (let i = 0; i + ECHO_WORDS <= tokens.length; i++) {
-    if (spoken.includes(` ${tokens.slice(i, i + ECHO_WORDS).join(" ")} `)) return true;
-  }
-  return false;
 }
 
 /** The broken rules of paragraph `p` of the complete chapter text `chapter`. A kit that adds
@@ -67,15 +49,6 @@ export function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: Pa
   for (const source of notes.sources) {
     if (isPath(source) && !chapter.exists(source))
       add(`${quote(source)}: this path is not a file: correct the path or add the file`);
-  }
-  const spoken = chapter.paragraphs.flatMap((q) => q.says.map((say) => say.text)).join(" ");
-  const texts = new Map<string, Shown>();
-  for (const instant of p.screen.instants) {
-    for (const shown of instant.texts) texts.set(JSON.stringify([shown.place, shown.text]), shown);
-  }
-  for (const shown of texts.values()) {
-    if (echoes(shown.text, spoken))
-      add(`text on screen repeats the narration: ${quote(shown.text)}; use other words`, shown.place);
   }
   // At most about eight labels on screen at each instant: report the most of each move.
   const labels = new Map<string, { count: number; at: Instant["place"] }>();
