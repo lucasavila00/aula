@@ -10,7 +10,7 @@ use serde_json::{Value as Json, json};
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note};
 use crate::bindings::exports::aula::engine::engine::{
-    AnimationBorrow, GuestChapter, MobjectBorrow, Narration, NarrationWait, Reading, SayPart,
+    AnimationBorrow, GuestChapter, MobjectBorrow, Narration, NarrationWait, Pronunciation, SayPart,
     Screen,
 };
 use crate::convert::{diagnostic, narration_record, place, wit_screen, wit_text};
@@ -24,13 +24,15 @@ use crate::{Callback, color, err, num, run, take_all};
 fn say_part(part: SayPart) -> Result<aula_engine::SayPart, Diagnostic> {
     let phonemes = match part.reading {
         None => return Ok(aula_engine::SayPart::Text(part.text)),
-        Some(Reading::Phonemes(p)) => p,
-        Some(Reading::Words(words)) => crate::text::phonemize(&crate::lexicon::apply(&words))?
-            .chars()
-            .filter(|c| aula_engine::PHONEMES.contains(*c))
-            .collect::<String>()
-            .trim()
-            .to_string(),
+        Some(Pronunciation::Phonemes(p)) => p,
+        Some(Pronunciation::Words(words)) => {
+            crate::text::phonemize(&crate::lexicon::apply(&words))?
+                .chars()
+                .filter(|c| aula_engine::PHONEMES.contains(*c))
+                .collect::<String>()
+                .trim()
+                .to_string()
+        }
     };
     Ok(aula_engine::SayPart::Pronounce { written: part.text, phonemes })
 }

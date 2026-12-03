@@ -503,10 +503,10 @@ interface engine {
 
   /// How the narrator reads a `pronounce` word: words, which misaki reads with aula's
   /// lexicon (`{ say: "…" }`), or phonemes of Kokoro's token table (`{ phonemes: "…" }`).
-  variant reading { words(string), phonemes(string) }
+  variant pronunciation { words(string), phonemes(string) }
   /// One part of a `say` text: plain text (no reading), or one written word and its reading
   /// (`pronounce`).
-  record say-part { text: string, reading: option<reading> }
+  record say-part { text: string, reading: option<pronunciation> }
 
   /// One narration chapter being built: the rows of the chapter format.
   resource chapter {
