@@ -440,6 +440,33 @@ mod tests {
         "—…“”\u{303}ʣʥʦʨᵝꭧᵊɑɐɒæβɔɕçɖðʤəɚɛɜɟɡɥɨɪʝɯɰŋɳɲɴøɸθœɹɾɻʁɽʂʃʈʧʊʋʌɣɤχʎʒʔˈˌːʰʲ↓→↗↘ᵻ";
     const SENTENCE: &str = "ʃˌiː kˈiːps ðə fɹˈɛʃ bɹˈɛd ˌɒn ðə tˈɒp ʃˈɛlf.";
 
+    /// The root of #551: a character that the font has no glyph for was drawn with the
+    /// font's `.notdef` glyph, a box. No character that a video about speech needs may be
+    /// drawn as the box, which is what U+FFFF (a character in no font) is drawn as.
+    #[test]
+    fn no_symbol_draws_the_missing_glyph_box() {
+        let size = |s: &str, bold| {
+            let t = text(s, 60.0, WHITE, bold);
+            (t.width(), t.height())
+        };
+        let ipa = |a: u32, b: u32| (a..=b).filter_map(char::from_u32).collect::<String>();
+        let greek = "αβγδεζηθικλμνξοπρστυφχψωΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ";
+        let groups = [
+            SYMBOLS.to_string(),
+            SENTENCE.to_string(),
+            ipa(0x250, 0x2af),
+            ipa(0x2b0, 0x2ff),
+            ipa(0x1d00, 0x1dbf),
+            greek.to_string(),
+        ];
+        for bold in [false, true] {
+            let notdef = size("\u{ffff}", bold);
+            for c in groups.iter().flat_map(|g| g.chars()).filter(|c| !c.is_whitespace()) {
+                assert_ne!(size(&c.to_string(), bold), notdef, "U+{:04X} {c} is a box", c as u32);
+            }
+        }
+    }
+
     #[test]
     fn phoneme_symbols_have_glyphs() {
         for content in [SYMBOLS, SENTENCE] {
