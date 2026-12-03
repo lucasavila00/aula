@@ -298,7 +298,7 @@ export default defineChapter({
         );
       }),
       say`The page builds the video itself, on the same engine. It narrates one heading or paragraph at a time, and draws a chapter when all of it is narrated.`,
-      show`green fills the first block in three short steps, one for each narrated paragraph``80%`((s) => {
+      show`green fills the first block in three short steps, one for each narrated cue``35%`((s) => {
         s.play(m.Succession(fill(0, 0), m.Wait(0.4), fill(0, 1), m.Wait(0.4), fill(0, 2)));
       }),
       say`Playback starts when the first chapter is ready. The narrator is much faster than playback, so the next chapters are ready before the playhead gets there.`,
@@ -316,7 +316,7 @@ export default defineChapter({
       say`Jump ahead, and that chapter is the next one to narrate.`,
       show`the playhead jumps to the fourth block; the fourth and the fifth blocks fill green, then the third``85%`(
         (s) => {
-          s.play(head.animate.moveTo([blockLeft(3), win.barY]));
+          s.play(head.animate.moveTo([blockLeft(3), win.barY]), { runTime: 0.2 });
           s.play(m.Succession(...[3, 4, 2].flatMap((i) => [0, 1, 2].map((j) => fill(i, j, 0.3)))));
         },
       ),

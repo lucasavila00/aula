@@ -38,7 +38,10 @@ const BLOCK_H = 0.36;
 const SPAN_Y = LINE_Y + 1.0;
 /** The stretch of the segment when the words change. */
 const STRETCH = 1.35;
-const stretched = (x: number): number => SEG_X0 + (x - SEG_X0) * STRETCH;
+/** The words of the first say change: its ticks spread out, and each later tick only shifts right
+ * by as much as the first say grew. */
+const stretched = (x: number): number =>
+  x <= SECOND ? SEG_X0 + (x - SEG_X0) * STRETCH : x + (SECOND - SEG_X0) * (STRETCH - 1);
 const EST_Y = LINE_Y + SEG_H + 0.1;
 /** The amber blocks of the preview row stand above the grey ticks. */
 const CHECK_BLOCK_Y = EST_Y + 0.75;
@@ -99,7 +102,7 @@ function moveBlock(x: number, w: number): { hanger: m.Mobject; block: m.Mobject 
 }
 
 /** The white playhead at `x`. */
-const playhead = (x: number): m.Mobject => m.Line([x, LINE_Y - 0.35], [x, LINE_Y + 1.45]).setStroke(INK, { width: 4 });
+const playhead = (x: number): m.Mobject => m.Line([x, LINE_Y - 0.35], [x, LINE_Y + 0.8]).setStroke(INK, { width: 4 });
 
 export default defineChapter({
   heading: "Words set the clock",
@@ -120,7 +123,7 @@ export default defineChapter({
     const clockTicks = WORDS.map((x) =>
       m.Line([stretched(x), EST_Y], [stretched(x), EST_Y + 0.26]).setStroke(GREY, { width: 4.5 }),
     );
-    const check = box("preview", HOST, { width: 1.7, height: 0.6 });
+    const check = box("timeline, preview", HOST, { width: 1.7, height: 0.6 });
     check.group.shift(m.sub([5.4, EST_Y + 0.55], check.frame.getCenter()));
     const browser = browserWindow([5.4, LINE_Y - 0.55]);
     const est = (i: number): number => stretched(WORDS[i] ?? 0);
@@ -219,7 +222,7 @@ export default defineChapter({
         },
       ),
       say`Change the words, and the ticks move. The moves move and stretch with them.`,
-      show`the green segment stretches, its ticks spread out, and the amber move blocks slide right and stretch with their ticks``35%`(
+      show`the words of the first say change: its span and its ticks spread out, the ticks of the second say shift right with their spacing kept, and the amber move blocks slide and stretch with their ticks``35%`(
         (s) => {
           s.play(m.FadeOut(head));
           const newSpans = SAYS.map((words, i) => saySpan(stretched(words[0] ?? 0), stretched(SAY_ENDS[i] ?? 0)));
