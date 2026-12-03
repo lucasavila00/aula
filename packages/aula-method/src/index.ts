@@ -18,9 +18,8 @@ import {
 
 /** The notes of one paragraph. */
 export interface ParagraphNotes {
-  /** The sources that support it, or `["recap"]` for a paragraph that only repeats earlier
-   * ones. A source with no space and no `://`, and with a `/` or a `.`, is a path from the
-   * working directory, and it must be a file. */
+  /** The sources that support it. A source with no space and no `://`, and with a `/` or a
+   * `.`, is a path from the working directory, and it must be a file. */
   sources: readonly string[];
   /** What the viewer must understand, in one sentence. */
   mechanism: string;
@@ -43,7 +42,7 @@ function words(text: string): string[] {
 }
 
 /** True for a source that is a path: it has no space and no `://`, and it has a `/` or a `.`.
- * So `recap`, URLs and free text are not paths. */
+ * So URLs and free text are not paths. */
 function isPath(source: string): boolean {
   return !/\s/.test(source) && !source.includes("://") && /[/.]/.test(source);
 }
@@ -67,7 +66,6 @@ export function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: Pa
   };
   if (notes.mechanism.trim() === "")
     add("the paragraph has no mechanism: name the one mechanism that the viewer must understand");
-  if (notes.sources.length === 0) add('the paragraph has no sources (give its sources, or ["recap"])');
   for (const source of notes.sources) {
     if (isPath(source) && !chapter.exists(source))
       add(`${quote(source)}: this path is not a file: correct the path or add the file`);
@@ -95,9 +93,6 @@ export function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: Pa
       `${String(count)} labels on screen (about ${String(MAX_LABELS)} at most): show fewer labels at one time, or split the picture`,
       at,
     );
-  const last = chapter.number === chapter.count && p.index === chapter.paragraphs.length - 1;
-  if (last && !(notes.sources.length === 1 && notes.sources[0] === "recap"))
-    add('the video must end with a recap paragraph (sources: ["recap"])');
   return out;
 }
 
