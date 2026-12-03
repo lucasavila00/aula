@@ -262,6 +262,32 @@ describe("the player", () => {
     expect(player.tick()?.now).toBeCloseTo(3);
   });
 
+  test("a start of the clock out of a click waits, and each click asks the browser again", () => {
+    const { player, publish, timeline, started, audio } = setup();
+    // A zip opens after a drop: the player plays, out of a click, and the browser holds the clock.
+    audio.set("suspended");
+    player.choose("a", true);
+    publish(timeline([4], [done(4)], false));
+    expect(audio.resumes).toHaveLength(1);
+    expect(player.tick()?.playback).toBe("starting");
+    // A click on play asks again, while the first start still waits.
+    player.toggle();
+    expect(audio.resumes).toHaveLength(2);
+    expect(player.tick()?.playback).toBe("starting");
+    audio.set("running");
+    expect(started).toHaveLength(1);
+    expect(player.tick()?.playback).toBe("playing");
+  });
+
+  test("unlock starts the clock when it does not run, and only then", () => {
+    const { player, audio } = setup();
+    player.unlock();
+    expect(audio.resumes).toEqual([]);
+    audio.set("suspended");
+    player.unlock();
+    expect(audio.resumes).toHaveLength(1);
+  });
+
   test("a video chosen with no play stays paused at 0:00, shows its first frame, and plays on a click", () => {
     const { player, publish, timeline, started, shown, audio } = setup();
     // Before a click, the browser holds the clock.
