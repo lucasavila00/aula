@@ -36,14 +36,15 @@ const options = { fetch, models: MODELS, downloading: () => undefined };
 const ci = process.env["CI"] !== undefined;
 const weights = path.join(aulaVoiceFolder(MODELS), AULA_VOICE_WEIGHTS.path);
 
+/** The subfolders of `folder`, with no `node_modules` and no hidden folder. */
+const folders = (folder: string): string[] =>
+  readdirSync(folder, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name !== "node_modules" && !entry.name.startsWith("."))
+    .map((entry) => path.join(folder, entry.name));
+
 /** The project folders of examples/: each folder with `index.ts`, one level deep or in a section. */
 function projects(): string[] {
-  const examples = path.join(ROOT, "examples");
-  const folders = (folder: string): string[] =>
-    readdirSync(folder, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && entry.name !== "node_modules" && !entry.name.startsWith("."))
-      .map((entry) => path.join(folder, entry.name));
-  return folders(examples).flatMap((folder) =>
+  return folders(path.join(ROOT, "examples")).flatMap((folder) =>
     existsSync(path.join(folder, "index.ts"))
       ? [folder]
       : folders(folder).filter((inner) => existsSync(path.join(inner, "index.ts"))),
