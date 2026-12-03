@@ -9,16 +9,15 @@
 //    (`splitPhonemes`). No training clip is longer than 15 s, so a batch is about that long.
 // 3. One model call for each batch (aula's engine, aula-tts: `aula-voice-tts.ts`), with the pad
 //    token 0 at both ends, gives its audio and the length of each token in frames of 300 samples.
-// 4. The frames of the two pad tokens are cut, but the last `LEAD` frames of the first pad stay:
-//    the model starts the sound of the first phoneme a few frames before the pad ends. The audio
-//    ends `TRAIL` frames after the end of the last sound (or at the last pad, if that is sooner):
-//    the frames after it are silent (issue #531). The pause that the batch's last mark calls for
-//    (`pauseAfter`) follows each batch but the last.
-// 5. The token lengths give each phoneme a start and an end. They are one token late (Kokoro's
-//    are, and the model learned them): the frames of a token hold the sound of the next token. So
-//    a phoneme gets the frames of the token before it, and the first phoneme the last `FIRST`
-//    frames of the first pad (aula-voice issue #70). Each given word, read alone, is aligned to
-//    these phonemes (`timesOfWords`), so each word gets a start and an end.
+// 4. The frames of the two pad tokens are cut, but the last `LEAD` frames of the first pad stay,
+//    so that the cut is in silence before the first sound. The audio ends `TRAIL` frames after the
+//    end of the last sound, in the silence of the last pad. The pause that the batch's last mark
+//    calls for (`pauseAfter`) follows each batch but the last.
+// 5. The token lengths give each phoneme a start and an end: the frames of its own token. The model
+//    learned durations that put each token on its own sound (aula-voice issue #81): the first pad
+//    holds the silence before the first sound, and the last pad the silence after the last sound.
+//    Each given word, read alone, is aligned to these phonemes (`timesOfWords`), so each word gets
+//    a start and an end.
 //
 // The narrator takes the words of a cue as the engine splits them (`ScriptCue.words`), joins them
 // with one space, and phonemizes the whole cue in context. It splits no text: it gives the time of
@@ -92,20 +91,13 @@ const SAMPLE_RATE = 24_000;
 const HOP = 300;
 /** Tokens of one model call: about 15 s of speech, the longest training clip. */
 export const MAX_TOKENS = 250;
-/** Frames of the first pad that stay before the speech of a call (200 ms): the model starts the
- * first phoneme up to about 12 frames before the end of the pad, and a cut there
- * clicks. */
+/** Frames of the first pad that stay before the speech of a call (200 ms). The model starts the
+ * first sound where the first pad ends, but a few frames sooner in some calls, and a cut in the
+ * sound clicks. */
 const LEAD = 16;
-/** Frames of the first pad that hold the sound of the first phoneme (about 40 ms): the start of
- * the first word. The token lengths are one token late, so the first pad holds silence, then the
- * start of the first sound (aula-voice issue #70). */
-const FIRST = 3;
-/** Frames that stay after the end of the last sound of a call (200 ms, as `LEAD`). The token
- * lengths are one token late, so the frames of the last sound's token, of the final mark and of the
- * last pad are about 0.75 s of silence (issue #531). On 200 clips of aula-voice's validation set
- * (aula-voice issue #70), the sound of the pinned model falls below 40 dB under its loudest frame
- * within 16 frames of the end of its last sound in 99% of the clips, and below 60 dB within 13
- * frames in 95%. */
+/** Frames that stay after the end of the last sound of a call (200 ms, as `LEAD`): the decay of the
+ * last sound, then silence. The last pad holds the pause after the call, about 0.7 s of silence
+ * (issue #531). */
 const TRAIL = 16;
 /** Tokens with no sound of their own: the marks and the space. */
 const SILENT = new Set(';:,.!?—…"()“” ');
@@ -165,16 +157,14 @@ async function layout(parts: AulaVoiceParts, words: readonly string[], audio: bo
     const edges = [0];
     for (let i = 0; i < spoken.durations.length; i++) edges.push((edges[i] ?? 0) + Number(spoken.durations[i]) * HOP);
     const head = Math.max((edges[1] ?? 0) - LEAD * HOP, 0);
-    // The token lengths are one token late: the sound of token i + 1 of `padded` (phoneme i) is in
-    // the frames of token i. The first phoneme starts `FIRST` frames before the first pad ends.
-    const first = Math.max((edges[1] ?? 0) - FIRST * HOP, head);
-    // The end of the last phoneme with a sound; `TRAIL` frames after it, the audio ends.
+    // Phoneme i is token i + 1 of `padded`. The end of the last phoneme with a sound; `TRAIL`
+    // frames after it, the audio ends (in the last pad).
     const last = known.findLastIndex((phoneme) => !SILENT.has(phoneme));
-    const end = edges.at(-2) ?? head;
-    const tail = last < 0 ? end : Math.min(end, Math.max((edges[last + 1] ?? end) + TRAIL * HOP, head));
+    const end = edges.at(-1) ?? head;
+    const tail = last < 0 ? (edges.at(-2) ?? head) : Math.min(end, (edges[last + 2] ?? end) + TRAIL * HOP);
     known.forEach((phoneme, i) => {
-      const start = Math.min(i === 0 ? first : (edges[i] ?? head), tail) - head + offset;
-      const stop = Math.min(edges[i + 1] ?? tail, tail) - head + offset;
+      const start = Math.min(edges[i + 1] ?? head, tail) - head + offset;
+      const stop = Math.min(edges[i + 2] ?? tail, tail) - head + offset;
       timings.push({ phoneme, start: start / SAMPLE_RATE, end: stop / SAMPLE_RATE });
     });
     const pause = index < batches.length - 1 ? Math.floor(pauseAfter(batch) * SAMPLE_RATE) : 0;
