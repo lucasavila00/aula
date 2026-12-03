@@ -41,7 +41,7 @@ export interface ModelFile {
 }
 
 /** The release of aula-voice with the raw model (its model card is MODEL_CARD.md there). */
-export const AULA_VOICE_RELEASE = "v0.1.1";
+export const AULA_VOICE_RELEASE = "v0.1.2";
 const RELEASE_URL = `https://github.com/lucasavila00/aula-voice/releases/download/${AULA_VOICE_RELEASE}`;
 
 /** The raw model of the release: the float32 weights by their PyTorch names, and the settings. */
@@ -49,22 +49,22 @@ export const AULA_VOICE_FILES = {
   model: {
     path: "model.safetensors",
     bytes: 33_489_768,
-    sha256: "a15b9b378ee1e7d24004a4f5ff6ab03459fadec71d0acdf02d0e04034edde44a",
+    sha256: "862806a3dfb10196f1bdfedf08ae43ed9b640b969398ac9d37f8670586c57c6a",
   },
   config: {
     path: "config.json",
     bytes: 2346,
-    sha256: "e5ea44e7d8ef2fe114725162aa68a4e57f1525cf4c206f9ac2f2db70ed051909",
+    sha256: "f297213a0673974916d9c309260f01a8259d36b0d595d66ed57668cc6eea4da3",
   },
 } as const satisfies Record<string, ModelFile>;
 
 /** The engine's weight file that aula makes from the raw model (`studentWeightFile` of avw.ts).
  * The conversion gives the same bytes on every machine, so its SHA-256 is pinned too: it is the
- * file of `aula_voice.engine_weights` on the release's `model.onnx`. */
+ * file that `studentWeightFile` makes from the release's `model.safetensors` and `config.json`. */
 export const AULA_VOICE_WEIGHTS: ModelFile = {
   path: "aula-voice.avw",
   bytes: 33_478_208,
-  sha256: "b382770c55637371fd5f0eda9f7f5a9b39572c8715d24149bfbba4d8c64ac951",
+  sha256: "519b3e3cff634d6dd8edec9fe322da64cdf184f866bb0c101dc364d9874c8440",
 };
 
 /** The path where `aula web` serves the weight file from the CLI's model cache. The page of
