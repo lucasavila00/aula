@@ -64,7 +64,7 @@ npm has three packages: `@beff/aula` (the engine), `@beff/aula-cli` (the `aula` 
 - The animation API is Manim CE in camelCase on `m` (`m.<ManimName>`). Refer to [API](./docs/agents/api.md).
 - Diagnostics are messages with the fix. Refer to [CLI](./docs/agents/cli.md#diagnostics).
 - A project is one folder: `index.ts` (`defineProject`), the chapter modules and the project's other files. Each command takes the path of the project folder. `aula bundle` zips the folder with its packages, and the web app plays the zip.
-- Commands: `check`, `preview`, `web`, `export`, `bundle`, `script`, `timeline`.
+- Commands: `check`, `preview`, `web`, `export`, `bundle`, `script`, `timeline`, and `tokens` (the token ids of texts, for the training data of the narrator).
 - Kits are plain TypeScript functions. A kit adds its own checks. aula has no domain components.
 - The production steps are in [SKILL.md](./packages/aula-method/SKILL.md) of `@beff/aula-method`, with [RULES.md](./packages/aula-method/RULES.md) and [REVIEW.md](./packages/aula-method/REVIEW.md).
 
@@ -74,7 +74,7 @@ npm has three packages: `@beff/aula` (the engine), `@beff/aula-cli` (the `aula` 
 
 | Layer | Packages | What it has |
 | --- | --- | --- |
-| Core | `@beff/aula`, `@beff/aula-cli` | The engine and `m`. The rows (`paragraph`, `say`, `show`), the `metaphor` and `storyboard` fields. The seven commands. The structure and picture checks. |
+| Core | `@beff/aula`, `@beff/aula-cli` | The engine and `m`. The rows (`paragraph`, `say`, `show`), the `metaphor` and `storyboard` fields. The eight commands. The structure and picture checks. |
 | Framework | `@beff/aula-method` | One way to make a video: the production skill, the rules for scripts, storyboards and pictures, the review rubric, and the ``paragraph`mechanism`({ sources })`` checks. |
 | Project | yours | Your kit and theme, your domain checks, your sources, your guide, and a short skill with your review items and gates. The [example videos](./examples) and the [example kit](./packages/example-kit) are a complete example. |
 

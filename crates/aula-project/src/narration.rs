@@ -120,14 +120,16 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Narrati
     Narration { sample_rate, end_frame: at, cues }
 }
 
-/// Characters per second of Kokoro bf_emma at speed 1.0, measured on two narrations.
-pub(crate) const CHARS_PER_SECOND: f64 = 17.4;
+/// Characters per second of the aula-voice narrator at speed 1.0: its clock (`time`) on the 73
+/// paragraphs of `projects/` (15,402 characters in 921 seconds; the paragraphs of `examples/`
+/// give the same rate).
+pub(crate) const CHARS_PER_SECOND: f64 = 16.7;
 /// Audio samples per second of the estimate.
 pub(crate) const ESTIMATE_RATE: f64 = 100.0;
 
-/// The narration of a chapter estimated from its script `lines`, without running Kokoro: each
-/// cue speaks [`CHARS_PER_SECOND`] at its speed, with no word times. Good enough for `check`
-/// and `timeline`; the real narration replaces it when the video is built.
+/// The narration of a chapter estimated from its script `lines`, without running the narrator:
+/// each cue speaks [`CHARS_PER_SECOND`] at its speed, with no word times. The web app uses it for
+/// the length of a chapter until the chapter is narrated; the tests use it as a fixed clock.
 pub fn estimate(lines: &[Line]) -> Narration {
     let spoken: Vec<Spoken> = lines
         .iter()
@@ -177,10 +179,10 @@ mod tests {
     #[test]
     fn the_estimate_follows_the_lead_ins_and_heading_speed() {
         let n = estimate(&[line("Next.", Kind::Heading), line("A line.", Kind::Paragraph)]);
-        // 1.4 s lead-in, then 5 characters at 17.4 × 0.9 per second, then a 1.1 s pause.
+        // 1.4 s lead-in, then 5 characters at 16.7 × 0.9 per second, then a 1.1 s pause.
         assert_eq!(n.cues[0].start_frame, 0);
         assert_eq!(n.cues[0].speech_start_frame, 140);
-        assert_eq!(n.cues[0].end_frame, 140 + (5.0 / 17.4 / 0.9 * 100.0f64).round() as i64);
+        assert_eq!(n.cues[0].end_frame, 140 + (5.0 / 16.7 / 0.9 * 100.0f64).round() as i64);
         assert_eq!(n.cues[1].start_frame, n.cues[0].end_frame + 110);
         assert_eq!(n.end_frame, n.cues[1].end_frame + 25);
     }

@@ -104,7 +104,7 @@ test("tracker.animate takes the animation options, as mob.animate does", () => {
   });
   // Linear: the same step on each frame, up to 3.
   expect(values.join(" ")).toMatchInlineSnapshot(
-    `"0.20 0.40 0.60 0.80 1.00 1.20 1.40 1.60 1.80 2.00 2.20 2.40 2.60 2.80 3.00 3.00 3.00 3.00 3.00 3.00 3.00 3.00"`,
+    `"0.20 0.40 0.60 0.80 1.00 1.20 1.40 1.60 1.80 2.00 2.20 2.40 2.60 2.80 3.00 3.00 3.00 3.00 3.00 3.00 3.00 3.00 3.00"`,
   );
   m.settle(level.animate.incrementValue(1));
   expect(level.getValue()).toBe(4);
