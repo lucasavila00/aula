@@ -1,6 +1,6 @@
 import { Capabilities } from "@beff/diy";
 import type { ScriptCue } from "@beff/aula-narration";
-import type { Diagnostic } from "@beff/aula/text";
+import { type Diagnostic, estimateNarration } from "@beff/aula/text";
 import { describe, expect, test } from "vitest";
 
 import type { BuildState, VoiceCapability } from "./video-types.ts";
@@ -25,7 +25,7 @@ const SCRIPT: ScriptCue[][] = [
   [cue("Three.", "heading"), cue("B one.", "paragraph"), cue("B two.", "paragraph")],
 ];
 /** The narrator's clock of each cue, in samples at 10 a second: the chapters are 2, 6, 40 and
- * 10 s, and the title of the other project is 2 s. */
+ * 10 s, and the title of the other project is 2 s. A cue with no entry is 1 s. */
 const CLOCK: Readonly<Record<string, number>> = {
   "Title.": 20,
   "One.": 10,
@@ -47,11 +47,20 @@ const broke = (index: number): Diagnostic => ({
   related: [],
 });
 
-/** A build over two fake projects ("demo", and "other" in the section "Extras") and a fake narrator. `rendered` records
- * each draw: the chapter and its cue count. The narrator speaks each cue in 1 s, and "Two." in
- * 40 s; it waits on a held text until the test releases it. */
-function setup(options: { fail?: number; wait?: number } = {}) {
+/** The clock of `words`: its samples, and word i at i tenths of a second. */
+const clockOf = (words: readonly string[]) => ({
+  samples: CLOCK[words.join(" ")] ?? 10,
+  sampleRate: 10,
+  words: words.map((text, i) => ({ text, start: i / 10, end: (i + 1) / 10 })),
+});
+
+/** A build over two fake projects ("demo", and "other" in the section "Extras") and a fake
+ * narrator. `rendered` records each draw: the chapter and its cue count. `timed` and `spoken`
+ * record the requests to the narrator. The speech of a cue is on its clock, unless `lie` names
+ * its text; it waits on a held text until the test releases it. */
+function setup(options: { fail?: number; wait?: number; lie?: { text: string; samples?: number; start?: number } } = {}) {
   const rendered: [number, number][] = [];
+  const timed: string[] = [];
   const spoken: string[] = [];
   /** Each chapter's picture: a test edits it. */
   const pictures: string[] = [];
@@ -80,17 +89,19 @@ function setup(options: { fail?: number; wait?: number } = {}) {
   const capabilities = Capabilities.create<VoiceCapability | WorkspaceCapability>({
     workspace: { projects: () => Promise.resolve({ _tag: "Right", right: projects }) },
     voice: {
-      time: (words) => Promise.resolve({ samples: CLOCK[words.join(" ")] ?? 10, sampleRate: 10, words: null }),
+      time: (words) => {
+        timed.push(words.join(" "));
+        return Promise.resolve(clockOf(words));
+      },
       speak: async (words) => {
         const text = words.join(" ");
         await held.get(text);
         spoken.push(text);
-        const seconds = text === "Two." ? 40 : 1;
-        return {
-          samples: new Float32Array(10 * seconds).fill(0.1),
-          sampleRate: 10,
-          words: words.map((word) => ({ text: word, start: 0, end: 1 })),
-        };
+        const clock = clockOf(words);
+        const lie = options.lie?.text === text ? options.lie : undefined;
+        const length = lie?.samples ?? clock.samples;
+        const times = clock.words.map((word, i) => (i === 0 && lie?.start !== undefined ? { ...word, start: lie.start } : word));
+        return { samples: new Float32Array(length).fill(0.1), sampleRate: 10, words: times };
       },
     },
   });
@@ -99,6 +110,7 @@ function setup(options: { fail?: number; wait?: number } = {}) {
   const states = new Map<string, BuildState>();
   return {
     rendered,
+    timed,
     spoken,
     pictures,
     script,
@@ -131,10 +143,16 @@ const settle = async (): Promise<void> => {
   for (let i = 0; i < 500; i++) await Promise.resolve();
 };
 
+/** The places of the cues of chapter `index` of `state`: [at, length]. */
+const places = (state: BuildState, index: number): [number, number][] =>
+  state.chapters[index]?.cues.map((c) => [c.at, c.length]) ?? [];
+
+/** The texts of the script, all chapters. */
+const ALL = SCRIPT.flat().map((c) => c.text);
+
 describe("the app's build", () => {
-  test("lists the projects, each with its section; a seek builds its chapter next, then the rest in order", async () => {
-    const { rendered, built, watch, seek, state, hold, release } = setup();
-    hold("Title.");
+  test("lists the projects, each with its section", async () => {
+    const { built } = setup();
     expect(await built.build.list()).toEqual({
       _tag: "Right",
       right: [
@@ -142,24 +160,178 @@ describe("the app's build", () => {
         { name: "other", title: "other", section: "Extras" },
       ],
     });
+  });
+
+  test("a chapter is published with its drawing before any speech, with the places of its cues", async () => {
+    const { watch, state, spoken, timed, hold } = setup();
+    hold("Title.");
     watch("demo");
     await settle();
-    expect(state("demo").timeline.map((c) => c.start)).toEqual([0, 2, 8, 48]);
-    seek("demo", 8.5);
+    expect(timed).toEqual(["Title."]);
+    expect(spoken).toEqual([]);
+    const title = state("demo").chapters[0];
+    expect(title).toMatchObject({ rate: 10, length: 20, cues: [{ at: 0, length: 20, samples: undefined }] });
+    expect(title?.animation.fr).toBe(15);
+  });
+
+  test("the sound of a cue comes after its drawing, at its place", async () => {
+    const { watch, state } = setup();
+    watch("demo");
+    await settle();
+    const done = state("demo");
+    expect(places(done, 1)).toEqual([
+      [0, 10],
+      [10, 20],
+      [30, 30],
+    ]);
+    expect(done.chapters[1]?.cues.map((c) => c.samples?.length)).toEqual([10, 20, 30]);
+    expect(done.building).toBe(false);
+  });
+
+  test("the order: from the cue at the position to the end, then from the start", async () => {
+    const { watch, seek, state, spoken, timed, rendered, hold, release } = setup();
+    hold("Title.");
+    watch("demo");
+    await settle();
+    // Chapter 3 has no drawing yet: its start is the estimate. Second 2.5 of it is in "B one.".
+    const start = state("demo").timeline[3]?.start ?? 0;
+    seek("demo", start + 2.5);
     release("Title.");
     await settle();
-    // The samples of the narration, at its rate: no WAV file.
-    expect(state("demo").chapters[3]).toMatchObject({ rate: 10, revision: 0 });
-    expect(state("demo").chapters[3]?.samples).toBeInstanceOf(Float32Array);
-    // Each chapter is drawn once, when it is complete.
-    expect(rendered).toEqual([
-      [0, 1],
-      [2, 1],
-      [3, 3],
-      [1, 3],
+    // The request in progress ends and its result is kept. Then chapter 3 is timed and drawn, and
+    // the cues are spoken from "B one.". Nothing is made two times.
+    expect(spoken).toEqual(["Title.", "B one.", "B two.", "One.", "A one.", "A two.", "Two.", "Three."]);
+    expect(timed).toEqual(["Title.", "Three.", "B one.", "B two.", "One.", "A one.", "A two.", "Two."]);
+    expect(rendered.map(([index]) => index)).toEqual([0, 3, 1, 2]);
+    expect(state("demo").building).toBe(false);
+  });
+
+  test("a seek during a request: the next request is the cue at the new position", async () => {
+    const { watch, seek, state, spoken, hold, release } = setup();
+    hold("A one.");
+    watch("demo");
+    await settle();
+    expect(spoken).toEqual(["Title.", "One."]);
+    // Chapter 1 is drawn: second 2 + 3.5 is in "A two.".
+    seek("demo", 5.5);
+    release("A one.");
+    await settle();
+    expect(spoken).toEqual(["Title.", "One.", "A one.", "A two.", "Two.", "Three.", "B one.", "B two."]);
+    expect(state("demo").building).toBe(false);
+  });
+
+  test("the timeline: the estimate for a chapter with no drawing, its length after it, starts from whole samples", async () => {
+    const { watch, state, hold, release } = setup();
+    hold("Title.");
+    watch("demo");
+    await settle();
+    /** The estimate of chapter `i`, in samples at 10 a second. */
+    const estimate = (i: number): number => {
+      const e = estimateNarration(SCRIPT[i] ?? []);
+      return Math.round((e.endFrame * 10) / e.sampleRate);
+    };
+    const one = 20 + estimate(1);
+    const two = one + estimate(2);
+    expect(state("demo").timeline.map((c) => c.start)).toEqual([0, 2, one / 10, two / 10]);
+    expect(state("demo").duration).toBe((two + estimate(3)) / 10);
+    release("Title.");
+    await settle();
+    expect(state("demo").timeline.map((c) => c.start)).toEqual([0, 2, 8, 48]);
+    expect(state("demo").duration).toBe(58);
+  });
+
+  test("an edit of a picture: no request to the narrator, and only that chapter is replaced", async () => {
+    const { rendered, pictures, built, watch, state, spoken, timed } = setup();
+    watch("demo");
+    await settle();
+    const before = state("demo").chapters;
+    rendered.length = 0;
+    spoken.length = 0;
+    timed.length = 0;
+    pictures[2] = "edited";
+    built.refresh(0);
+    await settle();
+    const after = state("demo");
+    expect(after.building).toBe(false);
+    expect(rendered.map(([index]) => index)).toEqual([0, 1, 2, 3]);
+    expect(timed).toEqual([]);
+    expect(spoken).toEqual([]);
+    expect(after.chapters.map((c, i) => c === before[i])).toEqual([true, true, false, true]);
+    // Its sound is the same.
+    expect(after.chapters[2]?.cues[0]?.samples).toBe(before[2]?.cues[0]?.samples);
+  });
+
+  test("an edit of one cue: one clock and one speech, and the other cues keep their samples", async () => {
+    const { built, watch, state, spoken, timed, script } = setup();
+    watch("demo");
+    await settle();
+    const before = state("demo").chapters;
+    spoken.length = 0;
+    timed.length = 0;
+    (script[1] ?? [])[2] = cue("A three.", "paragraph");
+    built.refresh(0);
+    await settle();
+    const after = state("demo");
+    expect(timed).toEqual(["A three."]);
+    expect(spoken).toEqual(["A three."]);
+    expect(after.chapters.map((c, i) => c === before[i])).toEqual([true, false, true, true]);
+    expect(after.chapters[1]?.cues.map((c, i) => c.samples === before[1]?.cues[i]?.samples)).toEqual([
+      true,
+      true,
+      false,
     ]);
-    const done = state("demo");
-    expect(done.building).toBe(false);
+  });
+
+  test("an edit that changes nothing publishes nothing and asks the narrator nothing", async () => {
+    const { built, watch, state, spoken, timed } = setup();
+    watch("demo");
+    await settle();
+    const before = state("demo").chapters;
+    spoken.length = 0;
+    timed.length = 0;
+    built.refresh(0);
+    await settle();
+    const after = state("demo");
+    expect(after.building).toBe(false);
+    expect([...spoken, ...timed]).toEqual([]);
+    expect(after.chapters.map((c, i) => c === before[i])).toEqual([true, true, true, true]);
+  });
+
+  test("an edit runs the loop from the player's position, and drops the cues that the script no longer has", async () => {
+    const { built, watch, state, script, spoken, hold, release } = setup();
+    watch("demo");
+    await settle();
+    (script[1] ?? [])[2] = cue("A three.", "paragraph");
+    built.refresh(0);
+    await settle();
+    // "A two." is gone: an edit back speaks it again.
+    (script[1] ?? [])[2] = cue("A two.", "paragraph");
+    spoken.length = 0;
+    hold("A two.");
+    // The video played to second 45, in chapter 2: the loop draws chapter 2 first.
+    built.refresh(45);
+    await settle();
+    expect(spoken).toEqual([]);
+    release("A two.");
+    await settle();
+    expect(spoken).toEqual(["A two."]);
+    expect(state("demo").building).toBe(false);
+  });
+
+  test("an edit during a request: the next pass starts at the player's position", async () => {
+    const { rendered, built, watch, state, spoken, hold, release } = setup();
+    hold("Two.");
+    watch("demo");
+    await settle();
+    expect(rendered.map(([index]) => index)).toEqual([0, 1, 2]);
+    rendered.length = 0;
+    // The player is in chapter 3: its start is 48 s.
+    built.refresh(49);
+    release("Two.");
+    await settle();
+    expect(rendered.map(([index]) => index)).toEqual([3, 0, 1, 2]);
+    expect(spoken).toEqual(ALL);
+    expect(state("demo").building).toBe(false);
   });
 
   test("a failing chapter ends the build with its diagnostics", async () => {
@@ -172,146 +344,19 @@ describe("the app's build", () => {
     expect(done.errors).toEqual([broke(1)]);
   });
 
-  test("a chapter is published once, when all its cues are narrated", async () => {
-    const { rendered, watch, state, hold, release } = setup();
-    hold("A two.");
+  test.each([
+    ["its length", { text: "A one.", samples: 21 }, "21 samples, and the clock has 20"],
+    ["a word start", { text: "A one.", start: 0.05 }, "word 1 starts at 0.05 s, and at 0 s on the clock"],
+  ])("a speech that differs from its clock in %s is an error with the text of the cue", async (_, lie, detail) => {
+    const { built, watch } = setup({ lie });
     watch("demo");
+    const failed = expect(built.idle()).rejects.toThrow(`the speech of "A one." is not on its clock: ${detail}`);
     await settle();
-    const half = state("demo");
-    expect(half.timeline[1]).toEqual({ title: "One", start: 1 });
-    expect(half.chapters[1]).toBeUndefined();
-    // Until it is built, a chapter's length is the narrator's clock.
-    expect(half.timeline.map((c) => c.start)).toEqual([0, 1, 7, 47]);
-    release("A two.");
-    await settle();
-    expect(rendered).toEqual([
-      [0, 1],
-      [1, 3],
-      [2, 1],
-      [3, 3],
-    ]);
-    const done = state("demo");
-    expect(done.building).toBe(false);
-    expect(done.chapters.map((c) => c?.revision)).toEqual([0, 0, 0, 0]);
-    expect(done.timeline.map((c) => c.start)).toEqual([0, 1, 4, 44]);
+    await failed;
   });
 
-  test("an edit while a chapter is narrated: the chapter is published once, with the edit", async () => {
-    const { built, watch, state, script, spoken, hold, release } = setup();
-    hold("A one.");
-    watch("demo");
-    await settle();
-    expect(state("demo").chapters[1]).toBeUndefined();
-    (script[1] ?? [])[2] = cue("A three.", "paragraph");
-    built.refresh(0);
-    release("A one.");
-    await settle();
-    const done = state("demo");
-    expect(done.building).toBe(false);
-    expect(done.chapters.map((c) => c?.revision)).toEqual([0, 0, 0, 0]);
-    expect(spoken).toContain("A three.");
-    expect(spoken).not.toContain("A two.");
-    expect(done.chapters[1]?.samples.length).toBe(30);
-  });
-
-  test("an edit of a picture of a complete chapter: only that chapter is replaced, with a new revision", async () => {
-    const { rendered, pictures, built, watch, state } = setup();
-    watch("demo");
-    await settle();
-    const before = state("demo").chapters;
-    rendered.length = 0;
-    pictures[2] = "edited";
-    built.refresh(0);
-    await settle();
-    const after = state("demo");
-    expect(after.building).toBe(false);
-    // Every cue is narrated again, and every chapter is drawn again.
-    expect(rendered).toEqual([
-      [0, 1],
-      [1, 3],
-      [2, 1],
-      [3, 3],
-    ]);
-    expect(after.chapters.map((c) => c?.revision)).toEqual([0, 0, 1, 0]);
-    expect(after.chapters.map((c, i) => c === before[i])).toEqual([true, true, false, true]);
-  });
-
-  test("an edit that changes nothing narrates again and publishes nothing", async () => {
-    const { built, watch, state, spoken } = setup();
-    watch("demo");
-    await settle();
-    const before = state("demo").chapters;
-    spoken.length = 0;
-    built.refresh(0);
-    await settle();
-    const after = state("demo");
-    expect(after.building).toBe(false);
-    expect(spoken).toHaveLength(8);
-    expect(after.chapters.map((c, i) => c === before[i])).toEqual([true, true, true, true]);
-  });
-
-  test("an edit narrates every chapter of the watched video again, and only that video", async () => {
-    const { built, watch, state, spoken, script } = setup();
-    watch("other");
-    await settle();
-    watch("demo");
-    await settle();
-    expect(spoken).toEqual(["Other.", "Title.", "One.", "A one.", "A two.", "Two.", "Three.", "B one.", "B two."]);
-    spoken.length = 0;
-    (script[1] ?? [])[2] = cue("A three.", "paragraph");
-    built.refresh(0);
-    await settle();
-    // The build keeps no speech: every cue is spoken again, the title card too. The other video
-    // is narrated again when it is watched.
-    expect(spoken).toEqual(["Title.", "One.", "A one.", "A three.", "Two.", "Three.", "B one.", "B two."]);
-    // Only the edited chapter is replaced: the speech of the others is the same.
-    expect(state("demo").chapters.map((c) => c?.revision)).toEqual([0, 1, 0, 0]);
-    expect(state("demo").building).toBe(false);
-  });
-
-  test("an edit after playback with no seek narrates from the chapter at the player's position", async () => {
-    const { rendered, built, watch, state } = setup();
-    watch("demo");
-    await settle();
-    expect(state("demo").timeline.map((c) => c.start)).toEqual([0, 1, 4, 44]);
-    rendered.length = 0;
-    // The video played from the start to second 45, in chapter 3. No seek came.
-    built.refresh(45);
-    await settle();
-    expect(rendered.map(([index]) => index)).toEqual([3, 0, 1, 2]);
-    expect(state("demo").building).toBe(false);
-  });
-
-  test("an edit after a seek and more playback narrates from the player's position, not from the seek", async () => {
-    const { rendered, built, watch, seek, state } = setup();
-    watch("demo");
-    await settle();
-    // A seek into chapter 1. Then the video played on, into chapter 2.
-    seek("demo", 1.5);
-    rendered.length = 0;
-    built.refresh(10);
-    await settle();
-    expect(rendered.map(([index]) => index)).toEqual([2, 3, 0, 1]);
-    expect(state("demo").building).toBe(false);
-  });
-
-  test("an edit during a pass starts the next pass at the player's position", async () => {
-    const { rendered, built, watch, state, hold, release } = setup();
-    hold("Title.");
-    watch("demo");
-    await settle();
-    // The clock gives the starts 0, 2, 8 and 48: second 9 is in chapter 2.
-    built.refresh(9);
-    release("Title.");
-    await settle();
-    // The first pass ends chapter 0: its last cue was with the narrator. The next pass starts at
-    // chapter 2.
-    expect(rendered.map(([index]) => index)).toEqual([0, 2, 3, 0, 1]);
-    expect(state("demo").building).toBe(false);
-  });
-
-  test("a watch of another video stops this build after its current cue", async () => {
-    const { watch, state, spoken, hold, release } = setup();
+  test("another video: the loop stops after the request in progress, and the old video is dropped", async () => {
+    const { watch, state, spoken, timed, hold, release } = setup();
     hold("A one.");
     watch("demo");
     await settle();
@@ -322,21 +367,35 @@ describe("the app's build", () => {
     expect(spoken).toEqual(["Title.", "One.", "Other.", "A one."]);
     expect(state("other").chapters[0]).toBeDefined();
     expect(state("other").building).toBe(false);
+    // The demo again: a new build, with no clock kept.
+    timed.length = 0;
+    spoken.length = 0;
+    watch("demo");
+    await settle();
+    expect(timed).toEqual(ALL);
+    expect(spoken).toEqual(ALL);
+  });
+
+  test("a watch of the video that is built keeps its build", async () => {
+    const { watch, state, spoken } = setup();
+    watch("demo");
+    await settle();
+    const before = state("demo").chapters;
+    spoken.length = 0;
+    watch("demo");
+    await settle();
+    expect(spoken).toEqual([]);
+    expect(state("demo").chapters.map((c, i) => c === before[i])).toEqual([true, true, true, true]);
   });
 });
 
-/** The samples of the title card of a build state. */
-const titleLength = (s: BuildState): number => s.chapters[0]?.samples.length ?? 0;
-
-test("the narration waits of a drawing are silence in its samples, and warnings in the state", async () => {
+test("a narration wait of a drawing moves the cue after it, makes the chapter longer, and is a warning", async () => {
   const { watch, state } = setup({ wait: 30 });
   watch("demo");
   await settle();
-  // The title is 1 s of speech at 10 samples a second with its pause; the wait adds 3 s.
-  const plain = setup();
-  plain.watch("demo");
-  await settle();
-  expect(titleLength(state("demo")) - titleLength(plain.state("demo"))).toBe(30);
+  const title = state("demo").chapters[0];
+  expect(title?.length).toBe(50);
+  expect(title?.cues.map((c) => [c.at, c.length])).toEqual([[30, 20]]);
+  expect(state("demo").timeline[1]?.start).toBe(5);
   expect(state("demo").warnings.map((d) => d.message)).toEqual(["the narration waits"]);
-  expect(plain.state("demo").warnings).toEqual([]);
 });

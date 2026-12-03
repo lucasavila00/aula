@@ -31,22 +31,33 @@ export interface TimelineChapter {
   start: number;
 }
 
-/** One built chapter: its narration (mono samples at `rate`) and its Lottie
- * animation. The Lottie can be longer than the narration: a move that starts before the narrated
- * end runs to its end. The build replaces a chapter, and never changes one. */
+/** One cue of a drawn chapter: its place, and its sound when it is spoken. */
+export interface Cue {
+  /** The sample of the chapter where its sound starts. */
+  at: number;
+  /** The samples of its sound, with the waits inside it. */
+  length: number;
+  /** Mono samples at the rate of the chapter; undefined until the cue is spoken. */
+  samples: Float32Array<ArrayBuffer> | undefined;
+}
+
+/** One drawn chapter: its Lottie animation, drawn on the narrator's clock, and its cues. The
+ * Lottie can be longer than the narration: a move that starts before the narrated end runs to its
+ * end. The build replaces these objects and never changes one. */
 export interface BuiltChapter {
-  samples: Float32Array<ArrayBuffer>;
-  rate: number;
   animation: LottieAnimation;
-  /** It grows when an edit changes the chapter. */
-  revision: number;
+  rate: number;
+  /** The samples of the chapter, with its waits. */
+  length: number;
+  cues: Cue[];
 }
 
 /** The state of a video's build. */
 export interface BuildState {
   /** True while the build runs. */
   building: boolean;
-  /** The chapters, with their start seconds: estimated until they are narrated. */
+  /** The chapters, with their start seconds: a chapter that is not drawn has the length of the
+   * engine's estimate from its text. */
   timeline: TimelineChapter[];
   duration: number;
   /** The diagnostics of the workspace's code that stopped the build; empty when none did. */
@@ -54,7 +65,7 @@ export interface BuildState {
   /** The warnings of the built chapters: a warning at each move that the narration waits for
    * 1 second or more. */
   warnings: Diagnostic[];
-  /** Each built chapter, by index; undefined before it is built. */
+  /** Each drawn chapter, by index; undefined before it is drawn. */
   chapters: (BuiltChapter | undefined)[];
 }
 
@@ -68,18 +79,18 @@ export interface BuildWatcher {
 export interface BuildLike {
   /** The videos to list; a Left has the diagnostics of the workspace's code. */
   list(): Promise<Either<Diagnostic[], Video[]>>;
-  /** Builds `name`, unless its build runs, and gives its state to `watcher` until the next
-   * watch, also after the build ends: after an edit, the build makes the changed chapters
-   * again. The builds of other videos stop after their current cue: the narrator speaks for the
-   * video being watched. */
+  /** Builds `name`, and gives its state to `watcher` until the next watch, also after the build
+   * ends: after an edit, the build draws the chapters again and speaks the changed cues. The build
+   * keeps one video: the build of another video stops after its request in progress, and its
+   * drawings and sounds are dropped. */
   watch(name: string, watcher: BuildWatcher): void;
-  /** The viewer sought to video second `seconds`: the build makes that chapter next. */
+  /** The viewer sought to video second `seconds`: the build makes the cue there next. */
   seek(name: string, seconds: number): void;
 }
 export type BuildCapability = Capability<"build", BuildLike>;
 
 /** The narrator of the build: aula-voice in a worker of the page (aula-app's narrator/port.ts).
- * `time` is the clock of a cue before its speech. */
+ * `time` is the clock of a cue with no audio: the length and the word times of its speech. */
 export interface VoiceLike extends Clock {
   /** The audio and the word times of `words` (the words of a cue, `ScriptCue.words`) at
    * `speed` (1 is normal). */

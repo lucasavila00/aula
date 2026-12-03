@@ -94,14 +94,14 @@ export function placeCues(narration: Narration, waits: readonly NarrationWait[])
   });
 }
 
-/** The sound of a cue at `place` (`placeCues`): the samples of its speech, with silence for each
- * wait inside it. */
+/** The sound of a cue at `place` (`placeCues`): a copy of the samples of its speech, with silence
+ * for each wait inside it. */
 export function cueSamples(speech: Speech, place: CuePlace): Float32Array<ArrayBuffer> {
   const length = speech.samples.length + place.waits.reduce((sum, w) => sum + w.samples, 0);
   if (length !== place.length) {
     throw new Error(`a speech of ${String(length)} samples with its waits, at a place of ${String(place.length)}`);
   }
-  return withWaits(speech.samples, place.waits);
+  return withWaits(new Float32Array(speech.samples), place.waits);
 }
 
 /** The narration of a chapter's `cues` on the clock of `timings` (`timings[i]` times
