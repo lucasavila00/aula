@@ -238,35 +238,20 @@ export default defineChapter({
         },
       ),
 
-      paragraph`timeline and preview time the video on the narrator's clock and the browser on the audio; on both clocks, each move starts on its word and takes its share of the say.`(
+      paragraph`timeline and preview time the video on the narrator's clock, with no audio, and the browser on the audio; the two clocks give the same word times, so each move starts at the same time on both.`(
         {
           sources: [
             "packages/aula-cli-src/src/commands.ts",
             "docs/agents/narration.md",
-            "packages/aula-narration/src/narrator.ts",
+            "packages/aula-narration/src/aula-voice.ts",
+            "packages/dev-scripts/same-times.test.ts",
           ],
         },
       ),
       say`Timeline and preview get the word times from the narrator's clock, with no audio. The browser uses the times of the audio.`,
-      show`a row of grey predicted ticks drops in just above the white ticks, each one near its white tick; a blue preview box is joined to the grey row and a blue browser window to the white row``25%`(
-        (s) => {
-          s.play(
-            m.LaggedStart(...estimated.map((t) => m.FadeIn(t, { shift: m.mul(m.DOWN, 0.4) })), { lagRatio: 0.12 }),
-          );
-          s.play(m.FadeIn(check.group, { shift: m.LEFT }));
-          s.play(m.GrowArrow(toCheck));
-          s.play(m.FadeIn(browser.group, { shift: m.LEFT }));
-          s.play(m.GrowArrow(toBrowser));
-        },
-      ),
-      say`The two clocks can differ a little. On both, each move starts on its word and takes its share of the say.`,
-      show`the say spans leave; two amber move blocks hang above from the grey ticks, each a quarter of the way from the first grey tick of its say to the first grey tick of the next, nearly as long as the blocks below``25%`(
-        (s) => {
-          s.play(...spans.map((sp) => m.FadeOut(sp)));
-          s.play(...checkMoves.map((c) => m.Create(c.hanger)));
-          s.play(...checkMoves.map((c) => m.GrowFromEdge(c.block, m.LEFT)));
-        },
-      ),
+      show`a row of grey clock ticks drops in just above the white ticks, each one exactly over its white tick; a blue preview box is joined to the grey row and a blue browser window to the white row``25%`,
+      say`The narrator's clock is its speech without the sound, so the two clocks give the same times. Each move starts at the same time on both.`,
+      show`the say spans leave; two amber move blocks hang above from the grey ticks, each a quarter of the way from the first grey tick of its say to the first grey tick of the next, exactly as long as the blocks below``25%`,
 
       paragraph`a move can set its own length; the longer one wins, so when the move is longer than its say, the narration waits for it.`(
         {

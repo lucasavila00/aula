@@ -195,7 +195,7 @@ const columnParts = (column: ReturnType<typeof rowColumn>): m.Mobject[] =>
 export default defineChapter({
   heading: "Watch in the browser",
   metaphor:
-    "the browser window: a blue window with a play bar of chapter blocks, grey until it is built; green fills it in steps, one paragraph at a time, as it is narrated and built.",
+    "the browser window: a blue window with a play bar of chapter blocks, grey until it is built; green fills a block in steps, one for each narrated paragraph, and a full block is a chapter that the page drew.",
   rows: () => {
     // Paragraph 1: the window of aula web and its play bar.
     const win = browserWindow(WIN_C, WIN_W, WIN_H);
@@ -288,7 +288,7 @@ export default defineChapter({
     const moves = MOVES.map(([t, w]) => moveBlock(TICKS[t] ?? 0, w));
 
     return [
-      paragraph`the page of aula web narrates one paragraph at a time and draws the chapter up to the narrated end, so playback starts after a few seconds.`(
+      paragraph`the page of aula web narrates a chapter one cue at a time and adds the chapter when all its cues are narrated; the narrator is much faster than playback, so playback does not wait.`(
         {
           sources: [
             "docs/agents/web.md",
@@ -306,79 +306,22 @@ export default defineChapter({
           m.LaggedStart(...win.blocks.map((b) => m.FadeIn(b, { shift: m.mul(m.UP, 0.2) })), { lagRatio: 0.25 }),
         );
       }),
-      say`The page builds the video itself. It narrates one heading or paragraph at a time, and draws the chapter up to the narrated end, on the same engine.`,
-      show`a playhead starts on the bar; green fills the first block in short steps, one paragraph at a time, just ahead of the playhead``80%`(
-        (s) => {
-          // The playhead appears while the first step fills, then it runs behind the next steps.
-          s.play(fill(0, 0), m.FadeIn(head), { runTime: 0.5 });
-          s.play(m.Succession(fill(0, 1), m.Wait(1.2), fill(0, 2), m.Wait(1.2), fill(1, 0)), runTo(stepX(0, 2), 0.16));
-        },
-      ),
-      say`Playback starts after a few seconds. Where the narration stops, it waits, like a video that buffers.`,
-      show`the playhead catches up with the green edge in the second block and waits there until the next green step fills``70%`(
-        (s) => {
-          s.play(runTo(stepLeft(1, 1) - STEP_GAP / 2));
-          s.wait(1.4);
-          s.play(fill(1, 1, 0.6));
-          s.play(m.Succession(m.Wait(0.3), fill(1, 2)), runTo(stepX(1, 1)));
-        },
-      ),
+      say`The page builds the video itself, on the same engine. It narrates one heading or paragraph at a time, and draws a chapter when all of it is narrated.`,
+      show`green fills the first block in three short steps, one for each narrated paragraph``80%`,
+      say`Playback starts when the first chapter is ready. The narrator is much faster than playback, so the next chapters are ready before the playhead gets there.`,
+      show`a playhead appears at the start of the full first block and runs along it, while the second block fills green in three quick steps, far ahead of the playhead``100%`,
       say`Jump ahead, and that chapter is the next one to narrate.`,
-      show`the playhead jumps to the fourth block, which fills green before the third``85%`((s) => {
-        s.play(head.animate.moveTo([blockLeft(3), win.barY]));
-        s.play(m.Succession(fill(3, 0, 0.35), fill(3, 1, 0.35), fill(3, 2, 0.35)));
-        s.play(m.Succession(fill(2, 0, 0.35), fill(2, 1, 0.35), fill(2, 2, 0.35)));
-      }),
+      show`the playhead jumps to the fourth block; the fourth and the fifth blocks fill green, then the third``85%`,
 
-      paragraph`the browser keeps the speech of each narrated paragraph under its spoken text, so going back narrates nothing and an edit narrates only the changed paragraph.`(
+      paragraph`the page keeps no speech: an edit narrates the video again from the viewer's place, and only a chapter whose sound or picture changed is replaced, so playback keeps its place.`(
         {
-          sources: [
-            "packages/aula-app/src/build/store.ts",
-            "packages/aula-narration/src/cues.ts",
-            "docs/agents/narration.md",
-            "docs/agents/web.md",
-          ],
+          sources: ["packages/aula-project/src/videos.ts", "docs/agents/web.md", "docs/agents/narration.md"],
         },
       ),
-      say`The page keeps the speech of each paragraph in the browser, under its spoken text. aula keeps no narration on disk.`,
-      show`each green step of the blocks drops a copy into a grey store box under the window``50%`((s) => {
-        s.play(m.FadeIn(store), m.FadeIn(storeName));
-        s.play(
-          m.LaggedStart(...copies.flatMap((row, i) => row.map((c, j) => m.TransformFromCopy(step(i, j), c))), {
-            lagRatio: 0.2,
-          }),
-        );
-      }),
-      say`So scroll back, and the narration is already there.`,
-      show`the playhead jumps back to the first block, and its copies come up from the store box with no new narration``25%`(
-        (s) => {
-          const kept = copies[0] ?? [];
-          s.play(head.animate.moveTo([blockLeft(0), win.barY]));
-          const risers = kept.map((c) => c.copy());
-          s.add(...risers);
-          s.play(
-            m.LaggedStart(...risers.map((r, j) => m.Transform(r, stepRect([stepX(0, j), win.barY], stepW, true))), {
-              lagRatio: 0.25,
-            }),
-          );
-          s.remove(...risers);
-          s.play(runTo(stepX(0, 0)));
-        },
-      ),
-      say`Save an edit, and the page builds again and keeps your place. Only a paragraph whose words changed is narrated again.`,
-      show`one step of the third block turns grey and then green again, and a new copy drops into the store beside the old copy, which stays; the playhead and the other steps stay where they are``65%`(
-        (s) => {
-          const edited = step(2, 1);
-          const fresh = stepRect([stepX(2, 1) + stepW * 0.8 + COPY_GAP, STORE_Y], stepW * 0.8, true, COPY_H);
-          /** The copies right of the old copy, which move right to make room for the new one. */
-          const later = [copies[2]?.[2], ...(copies[3] ?? [])].filter((c): c is m.Mobject => c !== undefined);
-          s.play(m.Transform(edited, stepRect(edited.getCenter(), stepW, false)));
-          s.play(...later.map((c) => c.animate.shift([COPY_ROOM, 0])));
-          s.play(m.Transform(edited, stepRect(edited.getCenter(), stepW, true)));
-          s.play(m.TransformFromCopy(edited, fresh));
-          allCopies.push(fresh);
-        },
-      ),
+      say`The page keeps no speech. Save an edit, and it narrates the video again, from your place.`,
+      show`a second row of green steps fills just above the play bar, from the fourth block to the end and then over the first three blocks, while the play bar under it stays green``60%`,
+      say`Only a chapter whose sound or picture changed is replaced, and the playhead keeps its place.`,
+      show`the new steps over the third block drop into the bar and take the place of its old green steps; the other new steps fade out, and the playhead stays on the fourth block``40%`,
 
       paragraph`aula bundle packs the files of the project into a zip that the page on GitHub Pages can play.`({
         sources: [
@@ -389,20 +332,7 @@ export default defineChapter({
         ],
       }),
       say`To share the video, aula bundle packs the project folder, with its kit, into one zip file.`,
-      show`the store box leaves; a stack of source pages and a small kit box come from a grey project folder into a small zip box``65%`(
-        (s) => {
-          s.play(m.FadeOut(store, storeName, ...allCopies));
-          s.play(m.FadeIn(projectFolder), m.FadeIn(folderName), m.FadeIn(zip), m.FadeIn(zipName));
-          s.play(...[...pages, kitBox].map((x) => m.FadeIn(x, { shift: m.mul(m.UP, 0.3) })));
-          s.play(
-            m.LaggedStart(
-              ...pages.map((x) => x.animate.scale(0.6).moveTo(ZIP_C)),
-              kitBox.animate.scale(0.9).moveTo(ZIP_C),
-              { lagRatio: 0.2 },
-            ),
-          );
-        },
-      ),
+      show`a grey project folder with a stack of source pages and a small kit box appears under the window, and the pages and the kit go into a small zip box``65%`,
       say`Drop the zip on the aula page on GitHub Pages, and that page narrates and plays it.`,
       show`the zip box closes and moves into a second browser window, and its play bar fills green from left to right``85%`(
         (s) => {
