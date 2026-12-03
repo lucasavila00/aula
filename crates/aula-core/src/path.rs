@@ -73,10 +73,12 @@ fn cubic_length(c: &[P; 4]) -> f64 {
 }
 
 impl Subpath {
-    /// A subpath through `points` joined by straight curves.
+    /// A subpath through `points` joined by straight curves. A closed one always ends with a
+    /// side back to the first point, of length zero when the last point is on the first, as
+    /// Manim's `Polygram` does (`add_points_as_corners([*vertices, first_vertex])`).
     pub(crate) fn polyline(points: &[P], closed: bool) -> Subpath {
         let mut curves: Vec<[P; 3]> = points.windows(2).map(|w| straight(w[0], w[1])).collect();
-        if closed && points.len() > 1 && points[0] != points[points.len() - 1] {
+        if closed && points.len() > 1 {
             curves.push(straight(points[points.len() - 1], points[0]));
         }
         Subpath { start: points[0], curves, closed }
