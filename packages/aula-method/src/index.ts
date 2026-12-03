@@ -26,7 +26,7 @@ export interface ParagraphNotes {
   mechanism: string;
 }
 
-/** The most labels on screen at one instant, approximately (Pictures 11). */
+/** The most labels on screen at one instant, approximately (Pictures 10). */
 const MAX_LABELS = 8;
 /** The opacity over which a text counts as a label on screen: a text that fades in or out
  * counts while it is more than half opaque. */
@@ -35,21 +35,6 @@ const LABEL_OPACITY = 0.5;
 const MAX_TEXT_WORDS = 3;
 /** Consecutive narration words that make a text on screen an echo. */
 const ECHO_WORDS = 3;
-/** Text words that say whose view a dashed shape is. */
-const ATTRIBUTION_WORDS = [
-  "view",
-  "claim",
-  "forecast",
-  "estimate",
-  "proposed",
-  "external",
-  "schematic",
-  "not measured",
-  "expected",
-  "alleged",
-];
-/** The largest gap, in frame units, between a dashed shape and its attribution text. */
-const NEAR = 1;
 const quote = (s: string): string => JSON.stringify(s);
 
 /** The lowercase words of `text`: runs of `[a-z0-9$%]`. */
@@ -71,22 +56,6 @@ function echoes(text: string, narration: string): boolean {
     if (spoken.includes(` ${tokens.slice(i, i + ECHO_WORDS).join(" ")} `)) return true;
   }
   return false;
-}
-
-/** True if `text` says whose view a dashed shape is ("Smith's view", "IMF forecast"). */
-function isAttribution(text: string): boolean {
-  const lower = text.toLowerCase();
-  return (
-    ATTRIBUTION_WORDS.some((w) => lower.includes(w)) ||
-    /(^|[^\p{L}\p{N}_])\p{Lu}[\p{L}\p{N}_.&-]*['’]s(?![\p{L}\p{N}_])/u.test(text)
-  );
-}
-
-/** True if the bounds of `a` and `b` are at most `NEAR` apart. */
-function near(a: Shown, b: Shown): boolean {
-  const dx = Math.max(a.low[0] - b.high[0], b.low[0] - a.high[0], 0);
-  const dy = Math.max(a.low[1] - b.high[1], b.low[1] - a.high[1], 0);
-  return Math.hypot(dx, dy) <= NEAR;
 }
 
 /** The broken rules of paragraph `p` of the complete chapter text `chapter`. A kit that adds
@@ -126,22 +95,6 @@ export function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: Pa
       `${String(count)} labels on screen (about ${String(MAX_LABELS)} at most): show fewer labels at one time, or split the picture`,
       at,
     );
-  // A dashed shape needs an attribution text near it at one instant at least.
-  const unattributed = new Map<number, Shown>();
-  const attributed = new Set<number>();
-  for (const instant of p.screen.instants) {
-    for (const dashed of instant.dashed) {
-      if (instant.texts.some((shown) => isAttribution(shown.text) && near(shown, dashed))) attributed.add(dashed.id);
-      else unattributed.set(dashed.id, dashed);
-    }
-  }
-  for (const [id, dashed] of unattributed) {
-    if (!attributed.has(id))
-      add(
-        'dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith\'s view", next to it',
-        dashed.place,
-      );
-  }
   const last = chapter.number === chapter.count && p.index === chapter.paragraphs.length - 1;
   if (last && !(notes.sources.length === 1 && notes.sources[0] === "recap"))
     add('the video must end with a recap paragraph (sources: ["recap"])');

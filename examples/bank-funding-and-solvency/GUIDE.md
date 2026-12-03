@@ -17,7 +17,7 @@ Each colour keeps one meaning in every chapter (RULES.md, Storyboards 5). The ki
 | green | `CASH` | cash, liquidity, new money |
 | violet | `VIOLET` | rules, contracts, institutions, counterparties. Not companies. |
 
-A measured loss or shortfall is a solid red outline with a faint red fill (`LOSS_FILL`), not a dashed outline. Dashes are only for views (RULES.md, Pictures 6).
+A measured loss or shortfall is a solid red outline with a faint red fill (`LOSS_FILL`), not a dashed outline.
 
 ## The accounting rule
 
@@ -28,7 +28,7 @@ This rule adds to RULES.md, Pictures 5 (the picture obeys its own arithmetic).
 - If cash drains and nothing else moves, the picture says that equity decreased. If the narration says that equity does not change, the geometry shows no change.
 - A payment that includes repayment decreases the debt by exactly that part. Draw interest as a separate part of the payment.
 - Zero equity is a cap of zero height. A hole appears only below the liabilities line.
-- Block sizes are schematic units, with a `kit.note("schematic units")` (RULES.md, Pictures 7). Only the figures that the narration speaks are data.
+- Block sizes are schematic units, with a `kit.note("schematic units")` (RULES.md, Pictures 6). Only the figures that the narration speaks are data.
 
 ## Named institutions
 

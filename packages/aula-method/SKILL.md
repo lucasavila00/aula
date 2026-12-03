@@ -142,7 +142,7 @@ Copy the brief of the role. Put the names in place of `<project>`, `<chapter>`, 
 
 **Animator** (step 5):
 
-> You animate chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 5 of SKILL.md and only what it lists, then do step 5. For names and signatures, `grep -r` the type declarations in `node_modules/@beff/aula/` (step 5 gives the files). Draw the recurring objects with their kit functions: `<functions>`. Edit only the functions of the open moves in `<file>`, and insert word for word the rows that the writer sends you. Preview into `<folder>`. Do not hide an object from the checks (Pictures 13). `preview` runs `check`: do not run `aula check` before it. Report when the preview has no findings and you looked at the sheets.
+> You animate chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 5 of SKILL.md and only what it lists, then do step 5. For names and signatures, `grep -r` the type declarations in `node_modules/@beff/aula/` (step 5 gives the files). Draw the recurring objects with their kit functions: `<functions>`. Edit only the functions of the open moves in `<file>`, and insert word for word the rows that the writer sends you. Preview into `<folder>`. Do not hide an object from the checks (Pictures 12). `preview` runs `check`: do not run `aula check` before it. Report when the preview has no findings and you looked at the sheets.
 
 **Picture reviewer** (step 6):
 
@@ -154,11 +154,11 @@ For the review of the whole video, use the same brief with "the whole video" in 
 
 **Animator, findings** (step 7):
 
-> You apply the picture findings of chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 7 of SKILL.md and do it. The blocking findings are: `<findings>`. Do only these, but apply the rule of each finding to each move of the chapter. Polish findings wait for step 8. Change the note of each move whose picture changes, in the same edit. Do not change the words of a `say`. Edit only `<file>`. Preview into `<folder>` and look at the sheets. Do not hide an object from the checks (Pictures 13). `preview` runs `check`: do not run `aula check` before it. Report when the preview has no findings.
+> You apply the picture findings of chapter `<chapter>` of the aula video `<project>`, in `<file>`. Read step 7 of SKILL.md and do it. The blocking findings are: `<findings>`. Do only these, but apply the rule of each finding to each move of the chapter. Polish findings wait for step 8. Change the note of each move whose picture changes, in the same edit. Do not change the words of a `say`. Edit only `<file>`. Preview into `<folder>` and look at the sheets. Do not hide an object from the checks (Pictures 12). `preview` runs `check`: do not run `aula check` before it. Report when the preview has no findings.
 
 **Animator, polish** (step 8, to the same animator):
 
-> The review of chapter `<chapter>` ended. Read step 8 of SKILL.md and do it. The polish findings are: `<findings>`. Fix only these, in the functions of `<file>`. Report a problem that needs a larger change, and do not fix it. Then run one `aula preview <project> <folder> <chapter>` and look at the stills and the motion sheets. Do not hide an object from the checks (Pictures 13). Report when the preview has no findings.
+> The review of chapter `<chapter>` ended. Read step 8 of SKILL.md and do it. The polish findings are: `<findings>`. Fix only these, in the functions of `<file>`. Report a problem that needs a larger change, and do not fix it. Then run one `aula preview <project> <folder> <chapter>` and look at the stills and the motion sheets. Do not hide an object from the checks (Pictures 12). Report when the preview has no findings.
 
 ## Where a finding goes
 

@@ -225,7 +225,6 @@ A chapter writes ``paragraph`mechanism`({ sources })`` in place of the core `par
 - A path in `sources` is not a file (refer to [Check the sources](#check-the-sources)).
 - A text on screen has more than three words, or repeats three words of the narration.
 - More than eight texts are on screen at the end of an animation of a move, for example `12 labels on screen (about 8 at most)`. A text counts while its opacity is more than half. The warning is at the move.
-- A dashed shape has no attribution text near it, for example "Smith's view".
 - The project does not end with a recap paragraph (`sources: ["recap"]`).
 
 ### Add domain checks to the paragraph
