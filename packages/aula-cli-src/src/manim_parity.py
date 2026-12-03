@@ -368,7 +368,9 @@ def sample(make):
     frames = []
     for k in range(15):
         anim.interpolate((k + 1) / 15)
-        if len(mob.points) == 0:
+        # A remover (Uncreate, FadeOut) leaves the scene when it ends: Scene.play calls
+        # clean_up_from_scene after the last interpolate.
+        if len(mob.points) == 0 or (k == 14 and anim.remover):
             frames.append({"leaves": 0})
             continue
         p = mob.points[0]

@@ -1,5 +1,5 @@
-// Manim CE against renderScene. Off unless AULA_MANIM_PARITY=1: the cases still fail
-// (the rasterizer, Point, Code, and whatever the next pass finds).
+// Manim CE against renderScene. Off unless AULA_MANIM_PARITY=1: rendering every case in
+// Manim is too slow for CI. `.github/workflows/manim.yml` runs it by hand.
 //
 // Needs Manim CE on AULA_MANIM_PYTHON (a uv venv). On this Mac, pycairo links only when
 // DEVELOPER_DIR points at Xcode. The script writes JSON, and with a second argument the PNGs.
