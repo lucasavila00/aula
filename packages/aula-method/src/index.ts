@@ -11,7 +11,6 @@ import {
   type CheckedParagraph,
   type Finding,
   type Row,
-  type Shown,
 } from "@beff/aula";
 
 /** The notes of one paragraph. */
@@ -23,8 +22,6 @@ export interface ParagraphNotes {
   mechanism: string;
 }
 
-/** The most words of one text on screen. */
-const MAX_TEXT_WORDS = 3;
 const quote = (s: string): string => JSON.stringify(s);
 
 /** True for a source that is a path: it has no space and no `://`, and it has a `/` or a `.`.
@@ -45,14 +42,6 @@ export function findings(p: CheckedParagraph, chapter: CheckedChapter, notes: Pa
   for (const source of notes.sources) {
     if (isPath(source) && !chapter.exists(source))
       add(`${quote(source)}: this path is not a file: correct the path or add the file`);
-  }
-  const texts = new Map<string, Shown>();
-  for (const instant of p.screen.instants) {
-    for (const shown of instant.texts) texts.set(JSON.stringify([shown.place, shown.text]), shown);
-  }
-  for (const shown of texts.values()) {
-    if (shown.text.split(/\s+/).filter(Boolean).length > MAX_TEXT_WORDS)
-      add(`text on screen over ${String(MAX_TEXT_WORDS)} words: ${quote(shown.text)}; make it shorter`, shown.place);
   }
   return out;
 }
