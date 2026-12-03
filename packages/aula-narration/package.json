@@ -1,7 +1,7 @@
 {
   "name": "@beff/aula-narration",
   "private": true,
-  "description": "The narration pipeline of aula, shared by the aula command and the web app: the aula-voice narrator's pipeline around one model call, and the token path of `aula tokens` (Kokoro v1.0's token table and its batches). `./tts` is aula-voice's model on aula's engine (aula-tts), for the CLI and the browser. `./node` has the parts that need Node: the weight file, the token path, aula-voice in Node and the answers of the narration API.",
+  "description": "The narration pipeline of aula, shared by the aula command and the web app: the aula-voice narrator's pipeline around one model call, and the token path of `aula tokens` (Kokoro v1.0's token table and its batches). `./tts` is aula-voice's model on aula's engine (aula-tts), for the CLI and the browser. `./node` has the parts that need Node: the weight file, the token path and aula-voice in Node.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

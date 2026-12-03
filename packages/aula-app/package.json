@@ -1,15 +1,12 @@
 {
   "name": "aula-app",
   "private": true,
-  "description": "The aula web app, shared by its two builds (aula-web-node for `aula web`, aula-web-pages for GitHub Pages): the player, the in-browser build and the narrators.",
+  "description": "The aula web app, shared by its two builds (aula-web-node for `aula web`, aula-web-pages for GitHub Pages): the player, the in-browser build and the narrator.",
   "type": "module",
   "scripts": {
-    "prepare": "beff -p beff.json",
-    "build": "beff -p beff.json",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@beff/client": "^1.0.1",
     "@beff/diy": "^0.0.36",
     "@beff/aula": "workspace:*",
     "@beff/aula-bundle": "workspace:*",

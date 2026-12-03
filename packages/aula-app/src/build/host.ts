@@ -24,7 +24,6 @@ import {
   workspaceHost,
 } from "@beff/aula-project";
 
-import { httpNarrator, type PostJson } from "../narrator/http.ts";
 import { portNarrator } from "../narrator/port.ts";
 import { frames } from "./frames.ts";
 import { lottieParts } from "./lottie-parts.ts";
@@ -48,8 +47,6 @@ export interface BuildHostEnv {
   modules: ModulesLike;
   /** The URLs of the packages that the page provides (`@beff/aula`, `@beff/aula-method`). */
   player: ImportMap;
-  /** `fetch` for the narration API of the page's server. */
-  fetch: PostJson;
   timer: StepTimer;
 }
 
@@ -88,7 +85,7 @@ export function buildHost(env: BuildHostEnv): (message: ToBuild) => void {
     return loadProjects(workspace, workspaceHost(frames), env.modules, await env.esbuild(), env.player);
   };
   const narrator = buildNarrator({
-    open: ({ id, link }) => (link.kind === "server" ? httpNarrator(env.fetch) : portNarrator(id, link.port)),
+    open: ({ id, port }) => portNarrator(id, port),
     timer: env.timer,
   });
   const built = localVideos(

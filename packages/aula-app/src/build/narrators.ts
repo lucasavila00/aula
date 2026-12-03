@@ -1,6 +1,5 @@
-// The narrator in the build worker: the one that the page made (src/narrator/made.ts). The
-// narrator of the page's server is the narration API (narrator/http.ts). A narrator in the
-// browser is the port to its worker (narrator/port.ts). The build waits for it at the start of
+// The narrator in the build worker: the one that the page made (src/narrator/made.ts), over the
+// port to its worker (narrator/port.ts). The build waits for it at the start of
 // each pass.
 //
 // The narrator's steps go through `watchSteps` (@beff/aula-narration's steps.ts): a step that
@@ -16,7 +15,7 @@ const quiet = (): void => undefined;
 
 /** What the narrator of the build worker uses. */
 interface NarratorEnv {
-  /** The narrator of a narrator that the page made: over its link. */
+  /** The narrator of a narrator that the page made: over its port. */
   open(made: MadeNarrator): Narrator;
   /** Tells when a step takes longer than usual. */
   timer: StepTimer;

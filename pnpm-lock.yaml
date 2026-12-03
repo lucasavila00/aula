@@ -80,9 +80,6 @@ importers:
       '@beff/aula-project':
         specifier: workspace:*
         version: link:../aula-project
-      '@beff/client':
-        specifier: ^1.0.1
-        version: 1.0.1
       '@beff/diy':
         specifier: ^0.0.36
         version: 0.0.36

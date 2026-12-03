@@ -23,12 +23,12 @@ test("the build waits for the narrator that the page made, and its steps go to t
   const steps: string[] = [];
   narrator.onStatus((step) => steps.push(step));
   const current = narrator.current();
-  narrator.set({ id: "voice", link: { kind: "server" } });
+  narrator.set({ id: "voice", port: new MessageChannel().port1 });
   const chosen = await current;
   expect(chosen.id).toBe("voice");
   await chosen.speak("Hello.", 1);
   expect(steps).toContain("starting the voice");
   expect(() => {
-    narrator.set({ id: "voice", link: { kind: "server" } });
+    narrator.set({ id: "voice", port: new MessageChannel().port1 });
   }).toThrow("the narrator is made already");
 });

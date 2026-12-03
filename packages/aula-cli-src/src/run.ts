@@ -35,7 +35,7 @@ aula export <folder> <file.mp4>      the video to send: narrated in this run, H.
                                           AAC at 1280x720 and 30 fps; needs ffmpeg
 aula web [<folder>] [--port N]        the web app for each subfolder with index.ts, and the
                                           folder itself if it has one (default: the current
-                                          folder); also the narration API (POST /speak)
+                                          folder); the page narrates in the browser
 aula bundle <folder> <file.zip>       the project zip: the project folder, and the
                                           packages it imports, to share or host
 aula script <folder>                  print the narration text with lines

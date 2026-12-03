@@ -31,14 +31,8 @@ const BUILD_WORKER = new URL(/* @vite-ignore */ "./build-worker.js", import.meta
  * worker maps the frames of its own errors. */
 const frames = bundleFrames((file, line, column) => ({ file, line, column }));
 
-/** What differs between the builds, apart from the files module. */
-interface AppBuild {
-  /** True in the build of `aula web`: the page's server has the narration API (`POST /speak`). */
-  server: boolean;
-}
-
-/** Starts the app on `platform`, with the build and the entry's files module. */
-export function startApp(platform: Platform, build: AppBuild, files: FilesModule): void {
+/** Starts the app on `platform`, with the entry's files module. */
+export function startApp(platform: Platform, files: FilesModule): void {
   const { AudioContext } = platform;
   const services: Services = {
     document: platform.document,
@@ -49,7 +43,7 @@ export function startApp(platform: Platform, build: AppBuild, files: FilesModule
       new Promise((resolve) => {
         platform.setTimeout(resolve, 0);
       }),
-    narrator: () => makeNarrator(build.server, platform.Worker),
+    narrator: () => makeNarrator(platform.Worker),
     onError: (crash) => {
       platform.addEventListener("error", (event) => {
         // An error event with no Error: a script of another origin, or one that did not load.

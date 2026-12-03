@@ -20,13 +20,13 @@ Each command reads the project's modules. A result goes to the path that the com
 | [`check <folder> [<chapter> ...]`](#check) | Every check that draws no frames. CI runs it. |
 | [`preview <folder> <out> [<chapter>[:<line>] ...]`](#preview) | PNG pictures for review: stills, motion stills and contact sheets. |
 | [`export <folder> <file.mp4>`](#export) | The video file to send: narrated in this run, H.264 and AAC at 1280 × 720 and 30 fps. It plays in browsers, chat apps and video players. |
-| [`web [<folder>] [--port N]`](./web.md) | The web app: watch the videos of each subfolder with `index.ts`, and of the folder itself, in a browser, built while they play. Also the narration API. |
+| [`web [<folder>] [--port N]`](./web.md) | The web app: watch the videos of each subfolder with `index.ts`, and of the folder itself, in a browser, built and narrated in the browser while they play. |
 | [`bundle <folder> <file.zip>`](#bundle) | The project zip: the project folder, and the packages that it imports. Send it when the receiver must edit the video. |
 | [`script <folder>`](#script-and-timeline) | Prints the narration text, with lines. |
 | [`timeline <folder> [<chapter> ...]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note. |
 | [`tokens`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator. |
 
-`check`, `preview` and `timeline` do not narrate. `export` narrates in its run. `check` needs no clock. `preview` and `timeline` use the clock of the narrator, with no audio. The narrator is aula-voice on WebAssembly. aula keeps no narration on disk. `aula web` narrates on demand, and the browser keeps its narrations. Refer to [Narration](./narration.md#word-timings).
+`check`, `preview` and `timeline` do not narrate. `export` narrates in its run. `check` needs no clock. `preview` and `timeline` use the clock of the narrator, with no audio. The narrator is aula-voice on WebAssembly. aula keeps no narration on disk. `aula web` narrates in the browser (aula-voice in a worker of the page), and the browser keeps its narrations. Refer to [Narration](./narration.md#word-timings).
 
 ## check
 
@@ -135,12 +135,12 @@ echo '{"id": "a", "text": "It costs $5."}' | pnpm aula tokens
 ## Files
 
 - Work files (the Lottie files, and for `export` the narration audio and the chapter videos) go to a new folder in the system's temporary folder. The command deletes it when it ends.
-- The model of the narrator goes to `~/.cache/aula/models/aula-voice/`: aula-voice's raw model (approximately 34 MB) and the weight file that aula makes from it. The first command that narrates or times the video (`preview`, `timeline`, `export`, `aula web`) downloads it. It checks the SHA-256 of each file of the release and of the weight file. The npm package has no model file, and `aula web` serves the weight file to its page from this folder (`GET /models/aula-voice.avw`). The license and the attribution of the model are in its [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.1.1/MODEL_CARD.md). When the narrator cannot load, the command stops with the error. It has no other clock.
+- The model of the narrator goes to `~/.cache/aula/models/aula-voice/`: aula-voice's raw model (approximately 34 MB) and the weight file that aula makes from it. The first command that narrates or times the video (`preview`, `timeline`, `export`, `aula web`) downloads it. It checks the SHA-256 of each file of the release and of the weight file. The npm package has no model file. `aula web` narrates in the browser, and serves the weight file to its page from this folder (`GET /models/aula-voice.avw`). The license and the attribution of the model are in its [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.1.1/MODEL_CARD.md). When the narrator cannot load, the command stops with the error. It has no other clock.
 - Results go to the paths that the commands take: `preview` writes to `<out>`, `export` writes `<file.mp4>`, and `bundle` writes `<file.zip>`.
 
 ## Locks
 
-Narration and frame draws (`preview` and `export`) wait for the host-wide heavy lock (`~/.cache/aula/heavy.lock`), so one heavy job runs on the machine at a time. `aula web` holds it for one narrated text at a time. A command that waits prints the lock that it waits for. Do not write wait loops around these commands: the locks do the waiting. The operating system releases a lock when its process stops for any reason.
+Narration and frame draws (`preview` and `export`) wait for the host-wide heavy lock (`~/.cache/aula/heavy.lock`), so one heavy job runs on the machine at a time. A command that waits prints the lock that it waits for. Do not write wait loops around these commands: the locks do the waiting. The operating system releases a lock when its process stops for any reason.
 
 ## Diagnostics
 

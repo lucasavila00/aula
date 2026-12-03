@@ -1,7 +1,7 @@
 {
   "name": "aula-web-node",
   "private": true,
-  "description": "The web app's build for `aula web`: the workspace's files over the server's routes, and the server's narration API as the default narrator. Vite builds it into packages/aula-cli-src/web/app.",
+  "description": "The web app's build for `aula web`: the workspace's files over the server's routes, and aula-voice in the browser as its narrator, with its weight file from the server. Vite builds it into packages/aula-cli-src/web/app.",
   "type": "module",
   "scripts": {
     "prepare": "vite build",

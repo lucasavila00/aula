@@ -1,7 +1,8 @@
 // `aula web [folder]`: the web app (packages/aula-web-node, which Vite builds into web/app/) for
 // the projects of a folder (each subfolder with `index.ts`, and the folder itself if it has one),
-// served on 127.0.0.1. The app builds and plays the videos in the browser; this server gives it
-// the folder's files and the narration.
+// served on 127.0.0.1. The app builds, narrates and plays the videos in the browser (aula-voice
+// in a worker of the page, as in the Pages build). This server does only file work: it gives the
+// page the app, the folder's files, their changes and aula-voice's weight file.
 //
 // Routes (every `GET` route answers `HEAD` too):
 // - `GET /` and `GET /assets/<file>`: the app.
@@ -15,14 +16,6 @@
 // - `GET /changes`: server-sent events, one `changed` event each time files that the page
 //   read change. The server watches the folders of the files it served, and waits until no file
 //   changed for 0.1 seconds (reload.ts).
-// - `POST /speak`: the narration API. The body is a `SpeakRequest` (JSON: `text`, `speed`); the
-//   answer is a `SpeakAnswer` (JSON: `sample_rate`, `samples` as base64 32-bit little-endian
-//   floats, `words` with their start and end in seconds). The CLI's narrator speaks it
-//   (aula-voice), one text at a time, each under the host's
-//   heavy lock.
-// - `POST /time`: the clock of a text with no audio (the narrator's `time`, as in `aula preview`
-//   and `aula timeline`). The body is a `SpeakRequest`; the answer is a `TimeAnswer` (JSON:
-//   `sample_rate`, `samples` as a count, `words`). It takes no lock: the clock is light.
 
 import { once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -30,31 +23,21 @@ import { basename, dirname, join } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 import { AulaError } from "@beff/aula/errors";
-import { SERVER_WEIGHTS_PATH, type SpeakAnswer, type TimeAnswer } from "@beff/aula-narration";
-import { speakAnswer, timeAnswer } from "@beff/aula-narration/node";
+import { SERVER_WEIGHTS_PATH } from "@beff/aula-narration";
 
 import type {
   ClockCapability,
   FsCapability,
-  LocksCapability,
   LogCapability,
-  NarratorCapability,
   WatchCapability,
   WeightsCapability,
 } from "../capabilities.ts";
-import { Parsers } from "../parsers.ts";
 import { exists } from "../project.ts";
 import { asset } from "./page.ts";
 import { watcher } from "./reload.ts";
 
 type WebCapabilities = Capabilities<
-  | ClockCapability
-  | FsCapability
-  | LocksCapability
-  | LogCapability
-  | NarratorCapability
-  | WatchCapability
-  | WeightsCapability
+  ClockCapability | FsCapability | LogCapability | WatchCapability | WeightsCapability
 >;
 
 /** The change events: the open `GET /changes` streams, and the folders of the files served. */
@@ -105,20 +88,16 @@ function shared<T>(load: () => Promise<T>): () => Promise<T> {
   };
 }
 
-/** The largest `POST /speak` body, in bytes. */
-const MAX_BODY = 1 << 20;
-
 /** Serves the app on `127.0.0.1:<port>` (0 picks a free port) until `stop` aborts (the CLI
  * aborts it on SIGINT or SIGTERM). */
 export async function serve(
   capabilities: WebCapabilities,
   options: { root: string; port: number; stop: AbortSignal },
 ): Promise<void> {
-  const narration = narrator(capabilities);
   const watching = changes(capabilities);
   const weights = shared(capabilities.weights);
   const server = createServer((request, response) => {
-    answer(capabilities, options.root, narration, watching, weights, request, response).catch((error: unknown) => {
+    answer(capabilities, options.root, watching, weights, request, response).catch((error: unknown) => {
       const fix = error instanceof AulaError && error.hint !== undefined ? `: ${error.hint}` : "";
       const message = `${error instanceof Error ? error.message : String(error)}${fix}`;
       capabilities.log.err(`aula web: ${request.url ?? ""}: ${message}`);
@@ -138,39 +117,6 @@ export async function serve(
     server.closeAllConnections();
   });
   await once(server, "close");
-}
-
-/** The narration: the CLI's narrator, loaded on the first request; one text at a time,
- * each under the heavy lock, so other heavy jobs can run between two texts. */
-function narrator(capabilities: Capabilities<LocksCapability | NarratorCapability>): {
-  speak(text: string, speed: number): Promise<SpeakAnswer>;
-  time(text: string, speed: number): Promise<TimeAnswer>;
-} {
-  // The turn of the text that speaks last: it resolves when that text is done, said or failed.
-  let turn: Promise<void> = Promise.resolve();
-  const speak = async (text: string, speed: number): Promise<SpeakAnswer> => {
-    const release = await capabilities.locks.heavy();
-    try {
-      return speakAnswer(await capabilities.narrator.speak(text, speed));
-    } finally {
-      await release();
-    }
-  };
-  return {
-    time: async (text, speed) => timeAnswer(await capabilities.narrator.time(text, speed)),
-    speak: async (text, speed) => {
-      const before = turn;
-      const { promise, resolve: done } = Promise.withResolvers<void>();
-      turn = promise;
-      await before;
-      // A failed text fails its own request; the next text still runs.
-      try {
-        return await speak(text, speed);
-      } finally {
-        done();
-      }
-    },
-  };
 }
 
 function send(
@@ -199,18 +145,6 @@ const notFound = (request: IncomingMessage, response: ServerResponse): void => {
 export function pathParts(path: string): string[] | null {
   const parts = decodeURIComponent(path).split("/");
   return parts.every((part) => part !== "" && !part.startsWith(".") && !part.includes("\\")) ? parts : null;
-}
-
-async function readBody(request: IncomingMessage): Promise<string> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of request) {
-    const piece = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
-    size += piece.length;
-    if (size > MAX_BODY) throw new Error("the request is too large");
-    chunks.push(piece);
-  }
-  return Buffer.concat(chunks).toString("utf8");
 }
 
 /** `GET /files/<path>` and `GET /folders/<path>`: true when `path` is one of them. */
@@ -252,28 +186,12 @@ async function folderFile(
 async function answer(
   capabilities: Capabilities<FsCapability>,
   root: string,
-  narration: ReturnType<typeof narrator>,
   watching: Changes,
   weights: () => Promise<Uint8Array>,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {
   const path = new URL(request.url ?? "/", "http://localhost").pathname;
-  if (path === "/speak" || path === "/time") {
-    if (request.method !== "POST") {
-      send(request, response, "Use POST\n", "text/plain", 405);
-      return;
-    }
-    const parsed = Parsers.SpeakRequest.safeParse(JSON.parse(await readBody(request)));
-    if (!parsed.success) {
-      send(request, response, 'The body must be {"text": <text>, "speed": <number>}\n', "text/plain", 400);
-      return;
-    }
-    const { text, speed } = parsed.data;
-    const answered = path === "/speak" ? await narration.speak(text, speed) : await narration.time(text, speed);
-    send(request, response, JSON.stringify(answered), "application/json", 200);
-    return;
-  }
   if (request.method !== "GET" && request.method !== "HEAD") {
     notFound(request, response);
     return;
