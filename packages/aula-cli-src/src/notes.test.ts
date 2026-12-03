@@ -32,11 +32,12 @@ test("check prints one note for each unclear word, after the findings, and it st
   expect(await checkNotes([])).toEqual({
     ok: true,
     out: [
-      `note: "Manim": no dictionary has it, and eSpeak NG says /mˈanɪm/ (2 uses, the first at ${FIXTURE}/words.ts:7)`,
-      `note: "sin": the context decides its reading, and the lexicon says "sine" (1 use, at ${FIXTURE}/words.ts:7)`,
-      `note: "GB": the context decides its reading, and the lexicon says "gigabytes" (1 use, at ${FIXTURE}/words.ts:13)`,
-      // "Vello" at the start of a sentence and "vello" are one word.
-      `note: "vello": no dictionary has it, and eSpeak NG says /vˈɛlQ/ (2 uses, the first at ${FIXTURE}/words.ts:13)`,
+      // "Vello" in the title and "vello" are one word. The project lexicon decides "Lottie",
+      // in the heading too.
+      `note: "vello": no dictionary has it, and eSpeak NG says /vˈɛlQ/ (3 uses, the first at the title)`,
+      `note: "Manim": no dictionary has it, and eSpeak NG says /mˈanɪm/ (2 uses, the first at ${FIXTURE}/words.ts:8)`,
+      `note: "sin": the context decides its reading, and the lexicon says "sine" (1 use, at ${FIXTURE}/words.ts:8)`,
+      `note: "GB": the context decides its reading, and the lexicon says "gigabytes" (1 use, at ${FIXTURE}/words.ts:14)`,
       "4 notes: a note is not an error. Give each word its reading with pronounce or in the project lexicon",
       "notes: 0 errors, 0 warnings, 0 open moves",
     ],
@@ -66,10 +67,10 @@ test("check --json prints one JSON object with the counts, the findings and the 
     others: { errors: 0, warnings: 0 },
     findings: [],
     notes: [
-      { word: "Manim", kind: "unknown", reading: "mˈanɪm", uses: 2, place: `${FIXTURE}/words.ts:7` },
-      { word: "sin", kind: "ambiguous", reading: "sine", uses: 1, place: `${FIXTURE}/words.ts:7` },
-      { word: "GB", kind: "ambiguous", reading: "gigabytes", uses: 1, place: `${FIXTURE}/words.ts:13` },
-      { word: "vello", kind: "unknown", reading: "vˈɛlQ", uses: 2, place: `${FIXTURE}/words.ts:13` },
+      { word: "vello", kind: "unknown", reading: "vˈɛlQ", uses: 3, place: null },
+      { word: "Manim", kind: "unknown", reading: "mˈanɪm", uses: 2, place: `${FIXTURE}/words.ts:8` },
+      { word: "sin", kind: "ambiguous", reading: "sine", uses: 1, place: `${FIXTURE}/words.ts:8` },
+      { word: "GB", kind: "ambiguous", reading: "gigabytes", uses: 1, place: `${FIXTURE}/words.ts:14` },
     ],
   });
 });

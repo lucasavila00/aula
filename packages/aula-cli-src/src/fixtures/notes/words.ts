@@ -1,7 +1,8 @@
 import { m, defineChapter, paragraph, say, show } from "@beff/aula";
 
 export default defineChapter({
-  heading: "Words",
+  // The project lexicon decides the word of the heading.
+  heading: "Words of Lottie",
   metaphor: "a square",
   rows: () => [
     paragraph(),
@@ -11,7 +12,7 @@ export default defineChapter({
       s.play(m.FadeIn(m.Square({ sideLength: 1 })));
     }),
     paragraph(),
-    say`Then Manim's file is 4 GB, and the code in GB is short. Vello draws it.`,
+    say`Then Manim's file is 4 GB, and the code in GB is short. The engine is vello.`,
     show`the square stays``25%`((s) => {
       s.wait(1);
     }),

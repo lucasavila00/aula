@@ -21,16 +21,19 @@ const theme: Theme = {
 
 const host = { frames: v8Frames, name: (file: string) => path.basename(file), exists: () => true };
 
-/** The unclear words of the first paragraph of a one-chapter project with these rows. */
-const ofRows = (rows: () => Row[], lexicon: Lexicon = {}) => {
-  const chapter = defineChapter({ heading: "Words", metaphor: "a sheet", rows });
-  const project = defineProject({ title: "Words", theme, lexicon, chapters: [chapter] });
+/** The unclear words of each cue of a one-chapter project with these rows: the title, the
+ * heading and the first paragraph. */
+const ofProject = (rows: () => Row[], lexicon: Lexicon, title = "Words", heading = "Words") => {
+  const chapter = defineChapter({ heading, metaphor: "a sheet", rows });
+  const project = defineProject({ title, theme, lexicon, chapters: [chapter] });
   const read = readChapter(project, 1, { host });
   expect(read.diagnostics).toEqual([]);
-  const cue = narrationScript(project.title, read.value === undefined ? [] : [read.value])[1]?.[1];
-  if (cue === undefined) throw new Error("no cue");
-  return unclearWords(cue.spoken);
+  const script = narrationScript(project, read.value === undefined ? [] : [read.value]);
+  return script.flat().map((cue) => unclearWords(cue.spoken));
 };
+
+/** The unclear words of the first paragraph of a one-chapter project with these rows. */
+const ofRows = (rows: () => Row[], lexicon: Lexicon = {}) => ofProject(rows, lexicon)[2];
 
 /** Each unclear word of a text as `kind word: reading`. */
 const lines = (text: string) => unclearWords(text).map((u) => `${u.kind} ${u.word}: ${u.reading}`);
@@ -104,6 +107,18 @@ test("a word that the project lexicon decides is not in the list", () => {
     sin: { say: "sine" },
   };
   expect(ofRows(rows, lexicon)).toEqual([]);
+});
+
+test("the title and the headings: the project lexicon decides their words too", () => {
+  const rows = () => [paragraph(), say`A square.`, show`a hold``25%`];
+  const words = (lexicon: Lexicon) =>
+    ofProject(rows, lexicon, "The lexicon of Manim", "Lottie in GB").map((cue) => cue.map((u) => u.word));
+  expect(words({})).toEqual([["Manim"], ["Lottie", "GB"], []]);
+  expect(words({ Manim: { say: "man im" }, Lottie: { say: "lotty" }, GB: { say: "Great Britain" } })).toEqual([
+    [],
+    [],
+    [],
+  ]);
 });
 
 test("the phonemes do not change", () => {

@@ -5,7 +5,7 @@ import decided from "./decided.ts";
 import { theme } from "../errors/theme.ts";
 
 export default defineProject({
-  title: "Notes",
+  title: "Notes on Vello",
   theme,
   lexicon: { Lottie: { phonemes: "lˈɒti" } },
   chapters: [words, decided],

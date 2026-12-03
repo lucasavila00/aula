@@ -21,8 +21,9 @@ pub enum Kind {
 pub struct Line {
     /// The text as written: the word times are on its words.
     pub text: String,
-    /// The text that the narrator speaks: `text` with each `pronounce` word in misaki's inline
-    /// form (`[word](/phonemes/)`). The same as `text` with no `pronounce`.
+    /// The text that the narrator speaks: `text` with each `pronounce` word and each word of the
+    /// project lexicon in misaki's inline form (`[word](/phonemes/)`). The same as `text` with
+    /// no such word.
     pub spoken: String,
     /// What it is.
     pub kind: Kind,
@@ -48,7 +49,8 @@ impl Line {
         Line { text, spoken, kind, place, lead_in, pause, speed }
     }
 
-    /// A cue that is spoken as it is written: the title or a heading.
+    /// A cue that is spoken as it is written.
+    #[cfg(test)]
     fn plain(text: String, kind: Kind, place: Option<String>) -> Line {
         Line::new(text.clone(), text, kind, place)
     }
@@ -78,11 +80,24 @@ fn with_stop(text: &str) -> String {
 
 /// The narration script of a project, one list of cues for each chapter: the title card (the
 /// title), then each chapter (its heading and the text of each paragraph).
-pub fn script(title: &str, texts: &[ChapterText]) -> Vec<Vec<Line>> {
-    let mut chapters = vec![vec![Line::plain(with_stop(title), Kind::Title, None)]];
+///
+/// The title and the headings are plain strings: `reading` gives the spoken text of one (the
+/// written text with each word of the project lexicon in misaki's inline form, as the chapter
+/// does for each `say`). So the narrator reads a word in one way in all of the video.
+pub fn script(
+    title: &str,
+    texts: &[ChapterText],
+    reading: impl Fn(&str) -> String,
+) -> Vec<Vec<Line>> {
+    let card = |text: &str, kind, place| {
+        let text = with_stop(text);
+        let spoken = reading(&text);
+        Line::new(text, spoken, kind, place)
+    };
+    let mut chapters = vec![vec![card(title, Kind::Title, None)]];
     for t in texts {
         let place = |p: &Option<aula_engine::Place>| p.as_ref().map(ToString::to_string);
-        let mut lines = vec![Line::plain(with_stop(&t.heading), Kind::Heading, place(&t.place))];
+        let mut lines = vec![card(&t.heading, Kind::Heading, place(&t.place))];
         for p in &t.paragraphs {
             lines.push(Line::new(p.text(), p.spoken(), Kind::Paragraph, place(&p.place)));
         }
@@ -190,7 +205,7 @@ mod tests {
             metaphor: String::new(),
             paragraphs: vec![ParagraphText { place: Some(at), notes: vec![], says, moves: vec![] }],
         };
-        let chapters = script("Lines!", &[text]);
+        let chapters = script("Lines!", &[text], str::to_string);
         let texts: Vec<Vec<&str>> =
             chapters.iter().map(|c| c.iter().map(|l| l.text.as_str()).collect()).collect();
         assert_eq!(
@@ -253,11 +268,23 @@ mod tests {
             metaphor: String::new(),
             paragraphs: vec![ParagraphText { place: Some(at), notes: vec![], says, moves: vec![] }],
         };
-        let chapters = script("Sizes", &[text]);
+        // The title and the heading have the reading of the project lexicon.
+        let chapters = script("Sizes", &[text], |t| t.replace("Files", "[Files](/fˈIlz/)"));
         let cue = &chapters[1][1];
         assert_eq!(cue.text, "So: the file is 4 GB, not 3.");
         assert_eq!(cue.spoken, "So: the file is 4 [GB](/ɡˈɪɡə bˌIts/), not 3.");
-        assert_eq!(chapters[1][0].spoken, "Files.");
+        assert_eq!(chapters[0][0].spoken, "Sizes.");
+        assert_eq!(chapters[1][0].text, "Files.");
+        assert_eq!(chapters[1][0].spoken, "[Files](/fˈIlz/).");
+        // The word time of the heading is on its written word.
+        let said = SpokenWord { text: "[Files](/fˈIlz/).".into(), char: 0, start: 0.25 };
+        let heading = narration(
+            std::slice::from_ref(&chapters[1][0]),
+            &[Spoken { samples: 900, words: vec![said] }],
+            1000.0,
+        );
+        assert_eq!(heading.cues[0].text, "Files.");
+        assert_eq!(heading.cues[0].words[0].text, "Files.");
         // The narrator's words, on the spoken text.
         let spoken: Vec<SpokenWord> = aula_engine::words(&cue.spoken)
             .into_iter()

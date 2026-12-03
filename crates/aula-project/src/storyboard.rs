@@ -136,7 +136,7 @@ mod tests {
 
     /// The estimated narration of the one chapter of `text`.
     fn estimate(text: &ChapterText) -> Narration {
-        let script = crate::narration::script("T", std::slice::from_ref(text));
+        let script = crate::narration::script("T", std::slice::from_ref(text), str::to_string);
         crate::narration::estimate(&script[1])
     }
 
