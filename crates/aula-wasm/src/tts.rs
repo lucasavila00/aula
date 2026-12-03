@@ -20,7 +20,7 @@ fn fail(e: aula_tts::Error) -> Diagnostic {
 
 /// Calls `f` with the engine's options for `o`.
 fn with_options<T>(o: &SpeakOptions, f: impl FnOnce(&Options) -> T) -> T {
-    f(&Options { voice: o.voice, speed: o.speed, durations: o.durations.as_deref() })
+    f(&Options { voice: o.voice, durations: o.durations.as_deref() })
 }
 
 impl Guest for Component {

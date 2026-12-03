@@ -94,8 +94,7 @@ export type BuildCapability = Capability<"build", BuildLike>;
 /** The narrator of the build: aula-voice in a worker of the page (aula-app's narrator/port.ts).
  * `time` is the clock of a cue with no audio: the length and the word times of its speech. */
 export interface VoiceLike extends Clock {
-  /** The audio and the word times of `words` (the words of a cue, `ScriptCue.words`) at
-   * `speed` (1 is normal). */
-  speak(words: readonly string[], speed: number): Promise<Speech>;
+  /** The audio and the word times of `words` (the words of a cue, `ScriptCue.words`). */
+  speak(words: readonly string[]): Promise<Speech>;
 }
 export type VoiceCapability = Capability<"voice", VoiceLike>;

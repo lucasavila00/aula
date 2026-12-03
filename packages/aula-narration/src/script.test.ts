@@ -4,21 +4,21 @@ import type { Speech } from "./tokens.ts";
 import { cueSamples, joinChapter, narrateScript, placeCues, type ScriptCue, timeChapter, withWaits } from "./script.ts";
 
 const CUES: ScriptCue[] = [
-  { text: "One heading.", words: ["One", "heading."], kind: "heading", leadIn: 1.4, pause: 1.1, speed: 0.9 },
-  { text: "First words.", words: ["First", "words."], kind: "paragraph", leadIn: 0, pause: 0.25, speed: 1 },
-  { text: "Second words.", words: ["Second", "words."], kind: "paragraph", leadIn: 0, pause: 0, speed: 1 },
+  { text: "One heading.", words: ["One", "heading."], kind: "heading", leadIn: 1.4, pause: 1.1 },
+  { text: "First words.", words: ["First", "words."], kind: "paragraph", leadIn: 0, pause: 0.25 },
+  { text: "Second words.", words: ["Second", "words."], kind: "paragraph", leadIn: 0, pause: 0 },
 ];
 
-/** Speech of 0.1 s per word, at 10 samples a second, each word one sample long. */
-const speak = (words: readonly string[], speed: number): Promise<Speech> =>
+/** Speech of 0.1 s per word, at 10 samples a second, each word one sample long, of value 0.5. */
+const speak = (words: readonly string[]): Promise<Speech> =>
   Promise.resolve({
-    samples: new Float32Array(words.length).fill(speed),
+    samples: new Float32Array(words.length).fill(0.5),
     sampleRate: 10,
     words: words.map((text, i) => ({ text, start: i / 10, end: (i + 1) / 10 })),
   });
 
-/** The speech of each cue, at its speed. */
-const speeches = (): Promise<Speech[]> => Promise.all(CUES.map((c) => speak(c.words, c.speed)));
+/** The speech of each cue. */
+const speeches = (): Promise<Speech[]> => Promise.all(CUES.map((c) => speak(c.words)));
 
 test("each cue has its lead-in, speech, word times and pause, from sample 0", async () => {
   const narrated = joinChapter(CUES, await speeches());
@@ -40,8 +40,8 @@ test("each cue has its lead-in, speech, word times and pause, from sample 0", as
       { frames: [31, 31, 33], words: ["Second 31", "words. 32"] },
     ],
   });
-  // Each speech is at its place: the heading speaks at speed 0.9.
-  expect(narrated.samples[14]).toBeCloseTo(0.9);
+  // Each speech is at its place.
+  expect(narrated.samples[14]).toBe(0.5);
   expect(narrated.samples[13]).toBe(0);
 });
 
@@ -71,13 +71,12 @@ test("the narrator speaks the words of the cue, and the word times are on the wr
     kind: "paragraph",
     leadIn: 0,
     pause: 0,
-    speed: 1,
   };
   const heard: (readonly string[])[] = [];
   /** Speech of 0.1 s per word, at 10 samples a second. */
   const narrator = (words: readonly string[]): Promise<Speech> => {
     heard.push(words);
-    return speak(words, 1);
+    return speak(words);
   };
   const [chapter] = await narrateScript(narrator, [[cue]], () => {});
   expect(heard).toEqual([cue.words]);
@@ -108,7 +107,7 @@ test("a narrator that gives another number of word starts is an error", async ()
   // The narrator leaves out the first word of each cue.
   await expect(
     narrateScript(
-      (words, speed) => speak(words.slice(1), speed),
+      (words) => speak(words.slice(1)),
       [CUES],
       () => {},
     ),

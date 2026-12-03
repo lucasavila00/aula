@@ -132,11 +132,10 @@ export async function aulaVoiceWeightFile(
 
 /** aula-voice in Node: the speech of a text, and its clock with no audio. */
 export interface AulaVoice {
-  /** The audio and the word times of `words` (the words of a cue, `ScriptCue.words`) at
-   * `speed` (1 is normal). */
-  speak(words: readonly string[], speed: number): Promise<Speech>;
-  /** The word times and the length of `words` at `speed`, with no audio: the clock of `speak`. */
-  time(words: readonly string[], speed: number): Promise<Timing>;
+  /** The audio and the word times of `words` (the words of a cue, `ScriptCue.words`). */
+  speak(words: readonly string[]): Promise<Speech>;
+  /** The word times and the length of `words`, with no audio: the clock of `speak`. */
+  time(words: readonly string[]): Promise<Timing>;
 }
 
 /** aula-voice on aula-tts, with its files in `models/aula-voice/<release>/` (`aulaVoiceWeightFile`).
@@ -150,7 +149,7 @@ export function aulaVoice(capabilities: Capabilities<FsCapability>, options: Aul
       return { model: await aulaVoiceModel(await aulaVoiceWeightFile(capabilities, options)), phonemize };
     })());
   return {
-    speak: async (words, speed) => speakAulaVoice(await parts(), words, speed),
-    time: async (words, speed) => timeAulaVoice(await parts(), words, speed),
+    speak: async (words) => speakAulaVoice(await parts(), words),
+    time: async (words) => timeAulaVoice(await parts(), words),
   };
 }

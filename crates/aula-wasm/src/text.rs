@@ -35,7 +35,6 @@ fn line(c: ScriptCue) -> narration::Line {
         place: c.place,
         lead_in: c.lead_in,
         pause: c.pause,
-        speed: c.speed,
     }
 }
 
@@ -95,7 +94,6 @@ pub(crate) fn narration_script(
                     place: line.place,
                     lead_in: line.lead_in,
                     pause: line.pause,
-                    speed: line.speed,
                 })
                 .collect()
         })

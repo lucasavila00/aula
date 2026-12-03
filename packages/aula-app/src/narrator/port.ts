@@ -34,23 +34,23 @@ export function portNarrator(port: Promise<MessagePort>): VoiceLike {
     given.start();
   });
   /** Posts a request of `kind` and waits for its answer. */
-  const ask = async (kind: SpeakRequest["kind"], words: readonly string[], speed: number): Promise<WorkerMessage> => {
+  const ask = async (kind: SpeakRequest["kind"], words: readonly string[]): Promise<WorkerMessage> => {
     const given = await port;
     return new Promise((resolve) => {
       const id = next++;
       waiting.set(id, resolve);
       // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a port's postMessage has no target origin
-      given.postMessage({ id, kind, words, speed } satisfies SpeakRequest);
+      given.postMessage({ id, kind, words } satisfies SpeakRequest);
     });
   };
   return {
-    speak: async (words, speed): Promise<Speech> => {
-      const answer = await ask("speak", words, speed);
+    speak: async (words): Promise<Speech> => {
+      const answer = await ask("speak", words);
       if (answer.kind !== "speech") throw new Error(`the narrator answered ${answer.kind} to a speech`);
       return { samples: answer.samples, sampleRate: answer.sampleRate, words: answer.words };
     },
-    time: async (words, speed): Promise<Timing> => {
-      const answer = await ask("time", words, speed);
+    time: async (words): Promise<Timing> => {
+      const answer = await ask("time", words);
       if (answer.kind !== "timing") throw new Error(`the narrator answered ${answer.kind} to a clock`);
       return { samples: answer.samples, sampleRate: answer.sampleRate, words: answer.words };
     },
