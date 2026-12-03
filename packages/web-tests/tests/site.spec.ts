@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
+import { idleNarrators } from "../idle-narrator.ts";
 import { EXAMPLES_SITE, EXAMPLES_TITLE } from "../sites.ts";
 
 // A site that `aula site` made of examples/ (see sites.ts), served as static files, with the real
@@ -16,6 +17,9 @@ test.describe.configure({ mode: "serial" });
 
 test("the site has the title that the command was given, and a tree of files", async ({ page, request }) => {
   expect(readFileSync(join(EXAMPLES_SITE, "index.html"), "utf8")).toContain(`<title>${EXAMPLES_TITLE}</title>`);
+  // This test asks for no speech, and a page that closes while it downloads the weight file must
+  // not leave a half download for the next test.
+  await page.addInitScript(idleNarrators);
   await page.goto("/");
   await expect(page).toHaveTitle(EXAMPLES_TITLE);
   const tree: { name: string; files: string[] } = await (await request.get("/tree.json")).json();
