@@ -1,25 +1,34 @@
 // The player: one video, played while it is built.
 //
 // The build computes the timeline (the chapters with their start seconds, the video's
-// `duration`) and the errors, and decides what to build
-// next; the player only plays, and reports seeks and its position. It watches the state of the
-// build: the build gives the new state after each change. Each built chapter's narration is
-// scheduled at its chapter's start on one audio clock, so consecutive chapters play with no
-// gap, and on every animation frame the view shows the Lottie frame of the chapter at the
-// clock's time.
+// `duration`) and the errors, and decides what to make next; the player only plays, and reports
+// seeks and its position. It watches the state of the build: the build gives the new state after
+// each change. The build draws each chapter on the narrator's clock, then speaks its cues one at a
+// time. The player holds, for each drawn chapter, its picture and, for each spoken cue, its sound.
 //
-// The build publishes each chapter once, when it is complete. Playback starts, and starts again
-// after a seek, when `BUFFER` seconds after the position are built (or the rest of the video, when
-// less is left). After that it does not wait: the narrator is much faster than
-// playback. If the narration is late (it should not be), playback stops at the end of the built
-// chapters, with no special state, and starts again when the next chapter is ready.
+// The picture of a drawn chapter shows at once, also when it is paused or when no sound is ready.
+// On every animation frame the view shows the Lottie frame of the chapter at the clock's time.
 //
-// After an edit, the build makes chapters again and replaces each chapter that differs with a
-// new revision: the player plays the new one from the same position, and the old sound fades out
-// while the new one fades in (`CROSS`).
+// The ready part from a position goes to the start of the first cue with no sound at or after the
+// position (a cue that contains the position counts), or to the start of the first chapter with
+// no drawing, or to the end of the video. Silence between cues is ready when its chapter is drawn.
+// Playback starts, and starts again after a seek, when `BUFFER` seconds after the position are
+// ready (or the rest of the video, when less is left). After that it does not wait: the narrator
+// is much faster than playback. If a cue is late (it should not be), the clock stops at the end of
+// the ready part and the picture holds, with no special state. Playback starts again by the same
+// rule.
+//
+// While it plays, the player schedules a voice for each cue sound of the ready part, at the audio
+// time of its start on one audio clock. A new sound that continues the ready part is scheduled,
+// and the voices that play do not change. When the timeline moves (a chapter before the position
+// is drawn, or an edit), the position keeps its place in its chapter. If a scheduled sound is then
+// a new object, has a new time or has no sound, the player schedules again from the position: the
+// old sound fades out while the new one fades in (`CROSS`). A new picture alone never touches the
+// sound.
 //
 // No sound starts or stops at full level: that is an audible click. Each voice rises from 0 when
-// it starts and falls to 0 before it stops (`FADE`, the `Voice` of capabilities.ts). The player
+// it starts and falls to 0 before it stops (`FADE`, the `Voice` of capabilities.ts). A voice that
+// plays to its end has no fall: a cue sound ends in the silence of the model's pad. The player
 // schedules each start `LEAD` seconds ahead, so the audio thread has it before its time.
 //
 // The browser can stop the audio clock (a page in the background, a call). The player schedules
@@ -34,16 +43,18 @@ import type { BuildCapability, BuildState, BuiltChapter, LottieAnimation, Timeli
 import type { AudioCapability, Sound, Voice } from "./capabilities.ts";
 import { chapterAt } from "./timeline.ts";
 
-/** Seconds between scheduling and the first sample, so no chapter starts late: the audio thread
+/** Seconds between scheduling and the first sample, so no cue starts late: the audio thread
  * takes the new sources before their time, also when the page's thread is a little late. */
 const LEAD = 0.1;
 /** Seconds of the rise of a voice at its start and of its fall at its stop: no click. */
 const FADE = 0.01;
-/** Seconds of the cross-fade when a new revision of a chapter replaces words that play. */
+/** Seconds of the cross-fade when an edit replaces or moves a sound that plays. */
 const CROSS = 0.05;
 /** Playback starts, or starts again after a seek, when this many seconds are ready after the
  * position. */
 const BUFFER = 1;
+/** Two audio times closer than this are the same time. */
+const SAME = 1e-6;
 
 /** True when two timeline chapters show the same. */
 const same = (a: TimelineChapter, b: TimelineChapter | undefined): boolean =>
@@ -75,16 +86,18 @@ export interface Moment {
   playback: "playing" | "paused" | "ended";
 }
 
+/** A drawn chapter that the player holds. */
 interface Loaded {
   /** The build's chapter that it plays. */
   source: BuiltChapter;
-  sound: Sound;
   frames: number;
   fps: number;
+  /** The sound of each cue that is spoken. */
+  sounds: (Sound | undefined)[];
 }
 
-/** The video being watched: its name, the build's timeline and, per built chapter loaded so
- * far (by index), its sound and picture. */
+/** The video being watched: its name, the build's timeline and, per drawn chapter (by index), its
+ * picture and its sounds. */
 interface Video {
   name: string;
   chapters: TimelineChapter[];
@@ -94,6 +107,24 @@ interface Video {
   failed: boolean;
 }
 
+/** One cue sound of the ready part: its samples and sound, and its start and end in video
+ * seconds. */
+interface Part {
+  samples: Float32Array<ArrayBuffer>;
+  sound: Sound;
+  start: number;
+  end: number;
+}
+
+/** A voice that plays or will play: its samples, the audio time of its first sample and of its
+ * end. */
+interface Scheduled {
+  samples: Float32Array<ArrayBuffer>;
+  at: number;
+  end: number;
+  voice: Voice;
+}
+
 /** The controls of the player. */
 export interface Player {
   /** Starts watching `name`. Call it inside the click: it unlocks the sound. */
@@ -101,7 +132,7 @@ export interface Player {
   toggle(): void;
   play(): void;
   pause(): void;
-  /** Seeks to video second `seconds`; the build makes that chapter next. */
+  /** Seeks to video second `seconds`; the build makes the cue there next. */
   seek(seconds: number): void;
   /** Seeks to a chapter's start and plays. */
   chapter(start: number): void;
@@ -111,70 +142,114 @@ export interface Player {
   tick(): Moment | null;
 }
 
+/** Each cue of the drawn chapters from video second `from` on, with its start and end, in order,
+ * up to the first chapter that is not drawn. `sound` is undefined for a cue with no sound. */
+function* cuesFrom(
+  current: Video,
+  from: number,
+): Generator<{ samples: Float32Array<ArrayBuffer> | undefined; sound: Sound | undefined; start: number; end: number }> {
+  for (let index = chapterAt(current.chapters, from); index < current.chapters.length; index++) {
+    const loaded = current.loaded[index];
+    const start = current.chapters[index]?.start ?? 0;
+    if (!loaded) return;
+    const { rate, cues } = loaded.source;
+    for (const [i, cue] of cues.entries()) {
+      const end = start + (cue.at + cue.length) / rate;
+      if (end <= from) continue;
+      yield { samples: cue.samples, sound: loaded.sounds[i], start: start + cue.at / rate, end };
+    }
+  }
+}
+
+/** Where the ready part from video second `from` ends: the start of the first cue with no sound
+ * that ends after it, or the start of the first chapter with no drawing, or the end of the
+ * video. */
+function readyEnd(current: Video, from: number): number {
+  for (const cue of cuesFrom(current, from)) if (!cue.sound) return cue.start;
+  for (let index = chapterAt(current.chapters, from); index < current.chapters.length; index++) {
+    if (!current.loaded[index]) return current.chapters[index]?.start ?? 0;
+  }
+  return current.duration;
+}
+
+/** The cue sounds of the ready part from video second `from`. */
+function readyParts(current: Video, from: number): Part[] {
+  const parts: Part[] = [];
+  for (const { samples, sound, start, end } of cuesFrom(current, from)) {
+    if (!samples || !sound) break;
+    parts.push({ samples, sound, start, end });
+  }
+  return parts;
+}
+
 export function createPlayer(capabilities: PlayerCapabilities, view: View): Player {
   let video: Video | null = null;
   /** The clock: video second `anchor` at audio time `anchorAt` while `running`. */
   let anchor = 0;
   let anchorAt = 0;
   let running = false;
-  /** The last chapter scheduled while running. */
-  let through = -1;
   /** True while the viewer wants playback (it may wait for the start buffer). */
   let playing = false;
   let ended = false;
-  let voices: Voice[] = [];
+  let voices: Scheduled[] = [];
+  /** The sound of each cue's samples: a cue that did not change keeps its sound. */
+  const sounds = new WeakMap<Float32Array<ArrayBuffer>, Sound>();
 
   const position = (): number => (running ? anchor + Math.max(0, capabilities.audio.now() - anchorAt) : anchor);
 
-  /** Where the loaded chapters from chapter `index` on end. */
-  const playableFrom = (current: Video, index: number): number => {
-    for (; ; index++) {
-      const start = current.chapters[index]?.start;
-      if (start === undefined) return current.duration;
-      if (!current.loaded[index]) return start;
-    }
-  };
+  /** The audio time of video second `seconds` on the clock that runs. */
+  const audioAt = (seconds: number): number => anchorAt + (seconds - anchor);
 
   /** Fades out every voice from audio time `at` in `fade` seconds. */
   const silence = (at = capabilities.audio.now(), fade = FADE): void => {
-    for (const voice of voices) voice.stop(at, fade);
+    for (const { voice } of voices) voice.stop(at, fade);
     voices = [];
     running = false;
-    through = -1;
   };
 
-  /** Schedules loaded chapter `index` at its chapter's start; its sound rises in `fade`
+  /** True when a scheduled voice that has not ended is not a part of the ready part from the
+   * position now, at the same audio time: a new sound, a new time, or no sound. */
+  const stale = (current: Video): boolean => {
+    const now = capabilities.audio.now();
+    const parts = readyParts(current, position());
+    return voices.some(
+      (voice) =>
+        voice.end > now &&
+        !parts.some((part) => part.samples === voice.samples && Math.abs(audioAt(part.start) - voice.at) < SAME),
+    );
+  };
+
+  /** Schedules each cue sound of the ready part from the position that is not scheduled; each
+   * new voice rises in `fade` seconds. */
+  const fill = (current: Video, fade = FADE): void => {
+    const from = position();
+    const now = capabilities.audio.now();
+    voices = voices.filter((voice) => voice.end > now);
+    for (const part of readyParts(current, from)) {
+      const at = audioAt(part.start);
+      if (voices.some((voice) => voice.samples === part.samples && Math.abs(voice.at - at) < SAME)) continue;
+      // A cue that started before the position plays from the position.
+      const when = Math.max(at, audioAt(from));
+      const voice = part.sound.start(when, when - at, fade);
+      voices.push({ samples: part.samples, at, end: audioAt(part.end), voice });
+    }
+  };
+
+  /** Plays from `anchor`. From a stop, it starts only when `BUFFER` seconds after it are ready,
+   * or the rest of the video. The voices that play fade out while the new ones fade in, in `fade`
    * seconds. */
-  const queue = (current: Video, index: number, fade: number): void => {
-    const sound = current.loaded[index]?.sound;
-    const start = current.chapters[index]?.start ?? 0;
-    through = index;
-    if (!sound || start + sound.duration <= anchor) return;
-    voices.push(sound.start(anchorAt + Math.max(0, start - anchor), Math.max(0, anchor - start), fade));
-  };
-
-  /** Schedules the loaded chapters from `index` on, up to the first one that is not loaded. */
-  const queueFrom = (current: Video, index: number, fade = FADE): void => {
-    for (let i = index; current.loaded[i]; i++) queue(current, i, fade);
-  };
-
-  /** Plays from `anchor`: its chapter and the loaded ones after it. From a stop, it starts only
-   * when `BUFFER` seconds after it are loaded, or the rest of the video. The voices
-   * that play fade out while the new ones fade in, in `fade` seconds. */
   const schedule = (fade = FADE): void => {
     const resumed = running;
     const at = capabilities.audio.now() + LEAD;
     silence(at, fade);
-    if (!video || !capabilities.audio.running()) return;
+    if (!video || !capabilities.audio.running() || !playing) return;
     const current = video;
-    const index = chapterAt(current.chapters, anchor);
-    if (!playing || !current.loaded[index]) return;
-    const end = playableFrom(current, index);
+    const end = readyEnd(current, anchor);
     if (anchor >= end) return;
     if (!resumed && end < Math.min(anchor + BUFFER, current.duration)) return;
     anchorAt = at;
     running = true;
-    queueFrom(current, index, fade);
+    fill(current, fade);
   };
 
   /** The start of the clock in progress, if any. */
@@ -221,7 +296,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     schedule();
   };
 
-  /** Shows the frame of video second `now`, or nothing while its chapter is not built. */
+  /** Shows the frame of video second `now`, or nothing while its chapter is not drawn. */
   const draw = (current: Video, now: number): void => {
     const index = chapterAt(current.chapters, now);
     const chapter = current.loaded[index];
@@ -233,43 +308,34 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     view.show(index, Math.min(Math.max(frame, 0), chapter.frames - 1));
   };
 
-  /** Takes chapter `index` of the build (undefined: none). A new revision of a scheduled chapter
-   * plays again from the position. */
+  /** Takes chapter `index` of the build (undefined: none): a new drawing loads its picture, and
+   * each new cue sound its sound. */
   const take = (current: Video, index: number, chapter: BuiltChapter | undefined): void => {
-    const old = current.loaded[index];
     if (!chapter) {
       current.loaded[index] = undefined;
-      if (running && old && index <= through) {
-        anchor = position();
-        schedule();
+      return;
+    }
+    const old = current.loaded[index];
+    const frames = old?.source.animation === chapter.animation ? old.frames : view.add(index, chapter.animation);
+    const cueSounds = chapter.cues.map(({ samples }) => {
+      if (!samples) return undefined;
+      let sound = sounds.get(samples);
+      if (!sound) {
+        sound = capabilities.audio.sound(samples, chapter.rate);
+        sounds.set(samples, sound);
       }
-      return;
-    }
-    const sound = capabilities.audio.sound(chapter.samples, chapter.rate);
-    const frames = view.add(index, chapter.animation);
-    current.loaded[index] = { source: chapter, sound, frames, fps: chapter.animation.fr };
-    if (!running) return;
-    if (old && index <= through) {
-      // A new revision of a chapter that is scheduled: it plays from the position, and
-      // cross-fades with the old one.
-      anchor = position();
-      schedule(CROSS);
-      return;
-    }
-    if (index === through + 1) queueFrom(current, index);
+      return sound;
+    });
+    current.loaded[index] = { source: chapter, frames, fps: chapter.animation.fr, sounds: cueSounds };
   };
 
-  /** Takes the build's new timeline, keeping the clock in the chapter it plays. When only
-   * chapters after the scheduled ones moved, the sound that plays stays. */
+  /** Takes the build's new timeline: the position keeps its place in its chapter. */
   const retime = (current: Video, chapters: TimelineChapter[]): void => {
     const now = position();
-    const index = current.chapters.length ? chapterAt(current.chapters, now) : 0;
+    const index = chapterAt(current.chapters, now);
     const offset = now - (current.chapters[index]?.start ?? 0);
-    const kept = running && chapters.slice(0, through + 1).every((c, i) => c.start === current.chapters[i]?.start);
+    anchor += (chapters[index]?.start ?? 0) + offset - now;
     current.chapters = chapters;
-    if (kept) return;
-    anchor = (chapters[index]?.start ?? 0) + offset;
-    if (running) schedule();
   };
 
   /** Takes the build's new state: the timeline, the chapters and errors. */
@@ -277,7 +343,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     current.duration = state.duration;
     const timeline = state.timeline;
     if (timeline.length !== current.chapters.length || !timeline.every((c, i) => same(c, current.chapters[i]))) {
-      const moved = timeline.some((chapter, i) => chapter.start !== current.chapters[i]?.start);
+      const moved = current.chapters.length > 0 && timeline.some((c, i) => c.start !== current.chapters[i]?.start);
       if (moved) retime(current, timeline);
       else current.chapters = timeline;
       view.chapters(timeline, current.duration);
@@ -286,6 +352,14 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     for (let index = 0; index < count; index++) {
       const chapter = state.chapters[index];
       if (chapter !== current.loaded[index]?.source) take(current, index, chapter);
+    }
+    if (running) {
+      // A scheduled sound that changed plays again from the position, with a cross-fade. Else
+      // the new sounds of the ready part are scheduled after the voices that play.
+      if (stale(current)) {
+        anchor = position();
+        schedule(CROSS);
+      } else fill(current);
     }
     if (playing && !running) schedule();
     if (state.errors.length > 0) view.fail("The video could not be built.", state.errors);
@@ -335,10 +409,14 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
       if (!video) return null;
       const current = video;
       let now = position();
-      if (running && now >= playableFrom(current, chapterAt(current.chapters, anchor))) {
-        anchor = playableFrom(current, chapterAt(current.chapters, anchor));
-        silence();
-        now = anchor;
+      // A late cue: the clock stops at the end of the ready part, and the picture holds.
+      if (running) {
+        const end = readyEnd(current, anchor);
+        if (now >= end) {
+          anchor = end;
+          silence();
+          now = anchor;
+        }
       }
       const last = current.chapters.length - 1;
       if (playing && !running && last >= 0 && current.loaded[last] && anchor >= current.duration) {

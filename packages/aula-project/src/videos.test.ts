@@ -58,7 +58,9 @@ const clockOf = (words: readonly string[]) => ({
  * narrator. `rendered` records each draw: the chapter and its cue count. `timed` and `spoken`
  * record the requests to the narrator. The speech of a cue is on its clock, unless `lie` names
  * its text; it waits on a held text until the test releases it. */
-function setup(options: { fail?: number; wait?: number; lie?: { text: string; samples?: number; start?: number } } = {}) {
+function setup(
+  options: { fail?: number; wait?: number; lie?: { text: string; samples?: number; start?: number } } = {},
+) {
   const rendered: [number, number][] = [];
   const timed: string[] = [];
   const spoken: string[] = [];
@@ -100,7 +102,9 @@ function setup(options: { fail?: number; wait?: number; lie?: { text: string; sa
         const clock = clockOf(words);
         const lie = options.lie?.text === text ? options.lie : undefined;
         const length = lie?.samples ?? clock.samples;
-        const times = clock.words.map((word, i) => (i === 0 && lie?.start !== undefined ? { ...word, start: lie.start } : word));
+        const times = clock.words.map((word, i) =>
+          i === 0 && lie?.start !== undefined ? { ...word, start: lie.start } : word,
+        );
         return { samples: new Float32Array(length).fill(0.1), sampleRate: 10, words: times };
       },
     },
@@ -146,6 +150,12 @@ const settle = async (): Promise<void> => {
 /** The places of the cues of chapter `index` of `state`: [at, length]. */
 const places = (state: BuildState, index: number): [number, number][] =>
   state.chapters[index]?.cues.map((c) => [c.at, c.length]) ?? [];
+
+/** The engine's estimate of chapter `i`, in samples at 10 a second. */
+const estimate = (i: number): number => {
+  const e = estimateNarration(SCRIPT[i] ?? []);
+  return Math.round((e.endFrame * 10) / e.sampleRate);
+};
 
 /** The texts of the script, all chapters. */
 const ALL = SCRIPT.flat().map((c) => c.text);
@@ -225,11 +235,6 @@ describe("the app's build", () => {
     hold("Title.");
     watch("demo");
     await settle();
-    /** The estimate of chapter `i`, in samples at 10 a second. */
-    const estimate = (i: number): number => {
-      const e = estimateNarration(SCRIPT[i] ?? []);
-      return Math.round((e.endFrame * 10) / e.sampleRate);
-    };
     const one = 20 + estimate(1);
     const two = one + estimate(2);
     expect(state("demo").timeline.map((c) => c.start)).toEqual([0, 2, one / 10, two / 10]);
@@ -350,9 +355,10 @@ describe("the app's build", () => {
   ])("a speech that differs from its clock in %s is an error with the text of the cue", async (_, lie, detail) => {
     const { built, watch } = setup({ lie });
     watch("demo");
-    const failed = expect(built.idle()).rejects.toThrow(`the speech of "A one." is not on its clock: ${detail}`);
-    await settle();
-    await failed;
+    // The loop rejects while the test settles.
+    await expect(Promise.all([built.idle(), settle()])).rejects.toThrow(
+      `the speech of "A one." is not on its clock: ${detail}`,
+    );
   });
 
   test("another video: the loop stops after the request in progress, and the old video is dropped", async () => {

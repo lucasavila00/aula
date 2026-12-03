@@ -1,5 +1,6 @@
 // The messages between the page and the build worker (build-worker.ts). The build worker bundles
-// the projects, runs the engine, narrates, joins the audio and keeps the speech. The page has
+// the projects, runs the engine, asks the narrator for the clock and the speech of each cue, and
+// keeps them. The page has
 // the files of the workspace (a folder, a zip, the server's routes), the DOM, lottie-web and Web
 // Audio. Both sides are aula's code, in the same run: the messages are read as their types.
 
@@ -41,8 +42,8 @@ export type ToBuild =
    * watch. */
   | { kind: "watch"; watch: number; name: string }
   | { kind: "seek"; name: string; seconds: number }
-  /** The files changed, with the player at video second `seconds`: the build makes that chapter
-   * first. */
+  /** The files changed, with the player at video second `seconds`: the build starts its loop
+   * there. */
   | { kind: "refresh"; seconds: number }
   | { kind: "files"; id: number; answer: FilesAnswer }
   /** The port to the narrator worker (src/narrator/start.ts), one time when the page opens. */
@@ -51,23 +52,34 @@ export type ToBuild =
 /** The state of a build without its chapters: they come apart, only when they change. */
 type StateMessage = Omit<BuildState, "chapters">;
 
-/** A built chapter as it goes to the page: its Lottie animation in parts (lottie-parts.ts). */
-export interface ChapterMessage extends Omit<BuiltChapter, "animation"> {
+/** A drawing of a chapter as it goes to the page: its Lottie animation in parts (lottie-parts.ts),
+ * and the place of each cue. A cue whose `keep` is a number keeps the sound of that cue of the
+ * chapter that the page has: its sound does not come again. */
+export interface DrawingMessage extends Omit<BuiltChapter, "animation" | "cues"> {
   lottie: string[];
+  cues: { at: number; length: number; keep: number | null }[];
+}
+
+/** The sound of cue `cue` of chapter `chapter`. */
+export interface SoundMessage {
+  chapter: number;
+  cue: number;
+  samples: Float32Array<ArrayBuffer>;
 }
 
 /** Build worker to page. */
 export type FromBuild =
   | { kind: "listed"; id: number; videos: Either<Diagnostic[], Video[]> }
-  /** The new state of the build of watch `watch`: its `count` chapters, and each chapter that
-   * changed since the last state, by its index (undefined: not built). The samples of each
-   * chapter are transferred. */
+  /** The new state of the build of watch `watch`: its `count` chapters, each new drawing of a
+   * chapter by its index (undefined: not drawn), then each new sound of a cue. The build posts
+   * each drawing one time and each sound one time, and transfers the samples. */
   | {
       kind: "state";
       watch: number;
       state: StateMessage;
       count: number;
-      chapters: [number, ChapterMessage | undefined][];
+      drawings: [number, DrawingMessage | undefined][];
+      sounds: SoundMessage[];
     }
   | { kind: "files"; id: number; question: FilesQuestion }
   /** An error that went up in the build worker: the app stops with it. Its stack is at the

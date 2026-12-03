@@ -94,7 +94,8 @@ function onClock(cue: ScriptCue, speech: Speech, timing: Timing): void {
   }
   speech.words.forEach((word, i) => {
     const start = words[i]?.start;
-    if (word.start !== start) fail(`word ${String(i + 1)} starts at ${String(word.start)} s, and at ${String(start)} s on the clock`);
+    if (word.start !== start)
+      fail(`word ${String(i + 1)} starts at ${String(word.start)} s, and at ${String(start)} s on the clock`);
   });
 }
 
@@ -239,7 +240,11 @@ class Build {
       animation: JSON.parse(lottie),
       rate: narration.sampleRate,
       length: narration.endFrame + waits.reduce((sum, wait) => sum + wait.samples, 0),
-      cues: places.map((place, i) => ({ at: place.at, length: place.length, samples: this.sound(keys[i] ?? "", place) })),
+      cues: places.map((place, i) => ({
+        at: place.at,
+        length: place.length,
+        samples: this.sound(keys[i] ?? "", place),
+      })),
     };
     this.drawings[index] = { made, chapter, keys, places, warnings };
     this.changed();
@@ -309,7 +314,8 @@ export function localVideos(capabilities: BuildCapabilities): {
     build.titles = project.titles;
     build.script = script;
     build.estimates = script.map((cues) => estimateNarration(cues));
-    if (build.drawings.length !== script.length) build.drawings = Array.from({ length: script.length }, () => undefined);
+    if (build.drawings.length !== script.length)
+      build.drawings = Array.from({ length: script.length }, () => undefined);
     build.drawn = Array.from({ length: script.length }, () => false);
     build.changed();
     for (let step = build.next(); step && !build.stale && !build.halted; step = build.next()) {
