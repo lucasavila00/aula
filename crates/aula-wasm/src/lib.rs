@@ -395,6 +395,11 @@ impl Guest for Component {
     fn polyline(points: Vec<(f64, f64)>) -> Result<mobject::Handle, Diagnostic> {
         Ok(mobject::wrap(aula_core::shapes::polyline(&pts("Polyline", "points", &points)?)))
     }
+    fn point_squares(points: Vec<(f64, f64)>, side: f64) -> Result<mobject::Handle, Diagnostic> {
+        let l = "PMobject";
+        let side = num(l, "strokeWidth", side)?;
+        Ok(mobject::wrap(aula_core::shapes::point_squares(&pts(l, "points", &points)?, side)))
+    }
     fn rectangle(w: f64, h: f64) -> Result<mobject::Handle, Diagnostic> {
         let l = "Rectangle";
         Ok(mobject::wrap(aula_core::shapes::rectangle(num(l, "width", w)?, num(l, "height", h)?)))

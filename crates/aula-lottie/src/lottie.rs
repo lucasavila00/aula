@@ -99,8 +99,12 @@ fn look_of(m: &Mob, hidden: bool) -> Option<Look> {
     if !fill && !stroke && !hidden {
         return None;
     }
-    let mut paths = Vec::new();
-    for sp in &n.path.subpaths {
+    let (mut paths, subpaths) = if m.is_points() {
+        (point_blocks(&m.points()), &[][..])
+    } else {
+        (Vec::new(), &n.path.subpaths[..])
+    };
+    for sp in subpaths {
         if sp.curves.is_empty() {
             continue;
         }
@@ -141,6 +145,37 @@ fn look_of(m: &Mob, hidden: bool) -> Option<Look> {
         ],
         ends: [cap(s.cap), join(s.joint)],
     })
+}
+
+/// The squares of a point cloud (16 control points each, [`aula_core::shapes::point_squares`])
+/// as Manim's camera draws its points (`Camera.display_point_cloud`): it truncates the centre
+/// to its pixel `p` (`points_to_pixel_coords`, `astype(int64)`), and fills the pixels from
+/// `p - 1` to `p + 2` for a width of 4 (`get_thickening_nudges`: `range(-w // 2 + 1, w // 2 + 1)`,
+/// with `w` the width truncated to a whole number of pixels). So the block has whole-pixel
+/// edges and no antialiasing.
+fn point_blocks(points: &[Pt]) -> Vec<Bez> {
+    let mut out = Vec::new();
+    for sq in points.chunks_exact(16) {
+        let (a, b, c) = (sq[0], sq[4], sq[8]);
+        let [x, y] = px([(a[0] + c[0]) / 2.0, (a[1] + c[1]) / 2.0]);
+        let side = (b[0] - a[0]).hypot(b[1] - a[1]) * SCALE;
+        // `int(thickness)`; the side is the width in frame units, so allow for rounding.
+        let w = (side + 1e-6).trunc();
+        if w < 1.0 {
+            continue;
+        }
+        let lo = (-w / 2.0).floor() + 1.0;
+        let hi = (w / 2.0).floor() + 1.0;
+        let (x0, y0) = (x.trunc() + lo, y.trunc() + lo);
+        let (x1, y1) = (x.trunc() + hi, y.trunc() + hi);
+        out.push(Bez {
+            v: vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]],
+            i: vec![[0.0, 0.0]; 4],
+            o: vec![[0.0, 0.0]; 4],
+            closed: true,
+        });
+    }
+    out
 }
 
 /// One change of the look of a leaf: the recorded frame, the recorded frame before it where

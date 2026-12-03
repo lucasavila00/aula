@@ -22,6 +22,28 @@ pub fn polyline(points: &[P]) -> Mob {
     shape(Path::polyline(points, false))
 }
 
+/// A point cloud (Manim `PMobject`): a square of side `side` centred on each point, four
+/// straight curves each, with the handles at a third and two thirds. The control points of
+/// square `i` are 16 to 16 + 15 (Manim `points`). The frame draws each square as Manim's
+/// camera draws a point (`aula-lottie`).
+pub fn point_squares(points: &[P], side: f64) -> Mob {
+    let h = side / 2.0;
+    let mut control = Vec::with_capacity(points.len() * 16);
+    for &[x, y] in points {
+        let corners =
+            [[x - h, y - h], [x + h, y - h], [x + h, y + h], [x - h, y + h], [x - h, y - h]];
+        for w in corners.windows(2) {
+            let (a, b) = (w[0], w[1]);
+            control.extend([a, a.add(b.sub(a).mul(1.0 / 3.0)), a.add(b.sub(a).mul(2.0 / 3.0)), b]);
+        }
+    }
+    let m = Mob::new(Kind::Points, Path::default(), Style::default());
+    if !control.is_empty() {
+        m.set_points(&control);
+    }
+    m
+}
+
 /// A path from explicit cubic subpaths.
 pub(crate) fn path(path: Path) -> Mob {
     shape(path)
