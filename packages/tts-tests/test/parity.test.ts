@@ -61,7 +61,8 @@ test("the parity build's encoder, logits and durations are ONNX Runtime's bytes 
 });
 
 test("the model always gets speed 1: the durations are the graph's durations at speed 1", () => {
-  const file = weights();
+  // About 8 frames a token, so that another speed changes some durations.
+  const file = randomWeights({ durationBias: Math.log1p(8) });
   const reference = weightsFrom(file);
   const narrator = load(new Uint8Array(file));
   narrator.setParity(true);

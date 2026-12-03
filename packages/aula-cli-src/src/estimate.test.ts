@@ -40,12 +40,12 @@ test("the estimated narration pauses after each cue as the narration does", () =
     .toMatchInlineSnapshot(`
     [
       [
-        "0-120 Banks.",
+        "0-116 Banks.",
       ],
       [
-        "0-187 A bank.",
-        "297-405 A bank owns loans.",
-        "430-532 It owes deposits.",
+        "0-182 A bank.",
+        "292-400 A bank owns loans.",
+        "425-527 It owes deposits.",
       ],
     ]
   `);

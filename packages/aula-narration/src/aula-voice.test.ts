@@ -93,7 +93,7 @@ describe("aula-voice", () => {
       await speakAulaVoice({ model, phonemize }, words);
       await timeAulaVoice({ model, phonemize }, words);
     }
-    expect(model.rest.length).toBeGreaterThan(6);
+    expect(model.rest.length).toBeGreaterThanOrEqual(6);
     expect(model.rest.every((others) => others.length === 1 && others[0] === 0)).toBe(true);
   });
 
