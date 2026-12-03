@@ -16,7 +16,9 @@
 // complete: the narrator is much faster than playback.
 //
 // After an edit (`refresh`), the build loads the workspace again and narrates every chapter again,
-// from the viewer's position on. The build keeps no speech: the narrator is fast enough.
+// from the chapter at the player's position on, then the chapters before it. The page gives the
+// position with the edit: the build does not follow playback. The build keeps no speech: the
+// narrator is fast enough.
 // The build keeps what it made each chapter from. New files replace the published ones only when
 // they differ, and then the revision grows. The player plays again each chapter whose revision is
 // new and keeps the position.
@@ -69,6 +71,8 @@ class Build {
   stale = false;
   /** True when the viewer watches another video: the build stops after the current cue. */
   halted = false;
+  /** The chapter that a pass starts at: the chapter of the last seek, or of the player's position
+   * at the last edit. */
   from = 0;
   /** The step of the build: what it does to which chapter, and the cue (from 0, of `of`) that the
    * narrator speaks. */
@@ -176,9 +180,9 @@ class Build {
 /** The build over the projects of `capabilities.workspace`. */
 export function localVideos(capabilities: BuildCapabilities): {
   build: BuildLike;
-  /** Files changed: each build that is not halted makes its chapters again, and replaces those
-   * that differ. */
-  refresh(): void;
+  /** Files changed, with the player at video second `seconds`: each build that is not halted
+   * makes its chapters again, from the chapter at `seconds` on, and replaces those that differ. */
+  refresh(seconds: number): void;
   /** Stops every build after its current step, for good: an error stopped the app. */
   stop(): void;
 } {
@@ -262,10 +266,11 @@ export function localVideos(capabilities: BuildCapabilities): {
   };
 
   return {
-    refresh: () => {
+    refresh: (seconds) => {
       if (stopped) return;
       for (const [name, build] of builds) {
         if (build.halted) continue;
+        build.seek(seconds);
         if (build.running) build.stale = true;
         else void run(name, build);
       }

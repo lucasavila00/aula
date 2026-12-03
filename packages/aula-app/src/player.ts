@@ -110,6 +110,8 @@ export interface Player {
   seek(seconds: number): void;
   /** Seeks to a chapter's start and plays. */
   chapter(start: number): void;
+  /** The position now, in video seconds: 0 before a video is chosen. */
+  position(): number;
   /** Advances to this animation frame: shows its picture; null before a video is chosen. */
   tick(): Moment | null;
 }
@@ -336,6 +338,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     play,
     pause,
     seek,
+    position,
     chapter: (start) => {
       seek(start);
       if (!playing) play();
