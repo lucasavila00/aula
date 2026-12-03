@@ -483,7 +483,7 @@ test("a zip made by aula bundle opens with the file button, and plays to its end
   await page.getByRole("button", { name: "Open a .zip file" }).click();
   await (await chooser).setFiles(ZIP);
   // The zip takes the place of the site's videos: its video is the only one.
-  await expect(page.locator("nav ol button.on")).toHaveText("1. Equity Formula");
+  await expect(page.locator("nav ol button.on")).toHaveText("Equity Formula");
   await expect(videos()).toHaveCount(1);
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 60_000 });
@@ -692,7 +692,7 @@ test("a link with ?src= names the host, and opens its zip after one click", asyn
   // The first video is chosen when the page opens.
   await expect(page.locator("nav ol button.on")).toHaveText("1. From Request to Video");
   await open.click();
-  await expect(page.locator("nav ol button.on")).toHaveText("1. Equity Formula");
+  await expect(page.locator("nav ol button.on")).toHaveText("Equity Formula");
   await expect(videos()).toHaveCount(1);
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();

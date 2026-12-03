@@ -55,7 +55,7 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
-      command: `pnpm aula site projects ${PROJECTS_SITE} && pnpm --dir packages/aula-web-pages exec vite preview --outDir ${PROJECTS_SITE} --port ${String(pages)} --strictPort --host 127.0.0.1`,
+      command: `pnpm aula site projects ${PROJECTS_SITE} && pnpm --dir packages/aula-web-pages exec vite preview --outDir ${PROJECTS_SITE} --port ${String(pages)} --strictPort --bypass-lock --host 127.0.0.1`,
       cwd: "../..",
       url: `http://127.0.0.1:${String(pages)}/`,
       reuseExistingServer: false,
@@ -63,7 +63,7 @@ export default defineConfig({
       timeout: 5 * 60_000,
     },
     {
-      command: `pnpm aula site examples ${EXAMPLES_SITE} --title "${EXAMPLES_TITLE}" && pnpm --dir packages/aula-web-pages exec vite preview --outDir ${EXAMPLES_SITE} --port ${String(site)} --strictPort --host 127.0.0.1`,
+      command: `pnpm aula site examples ${EXAMPLES_SITE} --title "${EXAMPLES_TITLE}" && pnpm --dir packages/aula-web-pages exec vite preview --outDir ${EXAMPLES_SITE} --port ${String(site)} --strictPort --bypass-lock --host 127.0.0.1`,
       cwd: "../..",
       url: `http://127.0.0.1:${String(site)}/`,
       reuseExistingServer: false,
