@@ -1,5 +1,6 @@
-// The projects of a tree of files, as the web app runs them: its `index.ts` (a project folder or a
-// project zip), and the `index.ts` of each subfolder. Each load bundles the project modules
+// The projects of a tree of files, as the web app runs them, in the order of the playlist
+// (`projectModules`): its `index.ts` (a project folder or a project zip), or the `index.ts` of
+// each subfolder and of each section. Each load bundles the project modules
 // afresh from the files (@beff/aula-bundle), imports the bundle with the caller's `ModulesLike`,
 // and runs the chapters on the engine with the same functions as the CLI.
 
@@ -29,9 +30,11 @@ export interface ModulesLike {
 
 /** One project of the workspace, as the engine runs it. */
 export interface LocalProject {
-  /** The name of the project folder: the subfolder, or the opened folder or zip for a project
-   * at the root. */
+  /** The name of the project folder without its order prefix: the subfolder, or the opened
+   * folder or zip for a project at the root. */
   name: string;
+  /** The heading of its section, when it is in one. */
+  section?: string;
   title: string;
   /** Chapter count, the title card included. */
   chapters: number;
@@ -70,11 +73,11 @@ const propertyOf = (value: unknown, key: string): unknown =>
 /** The module that the page writes: it imports every project module and lists the projects. */
 const LIST = "aula-projects.ts";
 
-/** The projects in `files`, run with `esbuild` and named by `host` (the bundles' frames mapped
- * back to the workspace's files): the folder's own project and the project of each
- * subfolder. `player` maps the packages that the page provides (`@beff/aula`
+/** The projects in `files`, in the order of the playlist, run with `esbuild` and named by `host`
+ * (the bundles' frames mapped back to the workspace's files): the folder's own project, or the
+ * project of each subfolder and section. `player` maps the packages that the page provides (`@beff/aula`
  * and `@beff/aula-method`) to the URLs of their modules. A Left has the diagnostics of the
- * workspace's code (a bundle or a module error), at its line; the build shows them. It loads
+ * workspace's code (a bundle or a module error, or two projects with one name), at its line; the build shows them. It loads
  * the engine first: the projects' code calls it. */
 export async function loadProjects(
   files: WorkspaceFiles,
@@ -83,7 +86,10 @@ export async function loadProjects(
   esbuild: Esbuild,
   player: ImportMap,
 ): Promise<Either<Diagnostic[], LocalProject[]>> {
-  const found = await projectModules(files);
+  const root = await files.name();
+  const listed = await projectModules(files, root);
+  if (listed._tag === "Left") return listed;
+  const found = listed.right.map((project) => project.module);
   if (found.length === 0) {
     throw new Error("no project here: open a folder that has index.ts, or whose subfolders have index.ts");
   }
@@ -102,24 +108,29 @@ export async function loadProjects(
   if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(loaded.left, LIST, host)] };
   const exported = propertyOf(loaded.right.exports, "default");
   if (!Array.isArray(exported)) throw new Error(`${LIST} has no list of projects`);
-  const root = await files.name();
   const out = exported.map((definition: unknown, i) => {
     if (!Engine.isProjectDefinition(definition)) {
       throw new Error(
         `the default export of ${found[i] ?? ""} is not made by defineProject: write \`export default defineProject({ title, theme, chapters: [ … ] })\``,
       );
     }
-    const module = found[i] ?? "";
-    return localProject(module === "index.ts" ? root : module.slice(0, -"/index.ts".length), definition, host);
+    const { name, section } = listed.right[i] ?? { name: "" };
+    return localProject(name, section, definition, host);
   });
   return { _tag: "Right", right: out };
 }
 
 /** One project, run on the engine. */
-function localProject(name: string, definition: Engine.ProjectDefinition, host: Host): LocalProject {
+function localProject(
+  name: string,
+  section: string | undefined,
+  definition: Engine.ProjectDefinition,
+  host: Host,
+): LocalProject {
   const count = definition.chapters.length + 1;
   return {
     name,
+    ...(section === undefined ? {} : { section }),
     title: definition.title,
     chapters: count,
     titles: [definition.title, ...definition.chapters.map((c) => c.heading)],

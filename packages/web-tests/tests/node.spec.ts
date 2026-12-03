@@ -45,12 +45,17 @@ const playing = () => expect(page.locator("main")).toHaveAttribute("data-playbac
 const shownIndex = () => page.locator(".stage > div:not([hidden])").getAttribute("data-index").then(Number);
 const chapters = () => page.getByRole("list", { name: "Chapters" }).getByRole("button");
 
-test("lists the projects of the folder, then the open action", async () => {
+/** The name of a video's button: its number, then its title. */
+const numbered = (name: string): RegExp => new RegExp(`^\\d+\\. ${name.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
+
+test("lists the projects of the folder, numbered, then the open action", async () => {
   for (const example of EXAMPLES) {
     await expect(
-      page.getByRole("list", { name: "Videos" }).getByRole("button", { name: example.title, exact: true }),
+      page.getByRole("list", { name: "Videos" }).getByRole("button", { name: numbered(example.title) }),
     ).toHaveCount(1);
   }
+  const all = page.getByRole("list", { name: "Videos" }).getByRole("button");
+  await expect(all.first()).toHaveText(/^1\. /);
   const own = page.getByRole("region", { name: "Your own video" });
   await expect(own.getByRole("button", { name: "Open a .zip file" })).toBeVisible();
   await expect(own.getByRole("button", { name: "Open a folder" })).toHaveCount(0);
@@ -71,7 +76,7 @@ test("the page narrates with the aula-voice worker, and gets its weight file fro
   );
   await other.goto("/");
   await narrator;
-  await other.locator("nav ul button", { hasText: title }).first().click();
+  await other.locator("nav ol button", { hasText: title }).first().click();
   // The build waits for the narrator, which waits for its download (33.5 MB). The held step can
   // get "(longer than usual)".
   await expect(other.locator(".statusbar")).toHaveText(/downloading the narrator, 0 of 33 MB/, {
@@ -111,7 +116,7 @@ test("the folder's files: only inside it, no hidden files", async ({ request }) 
 
 test("one click plays; a seek into an unbuilt chapter builds and plays it", async () => {
   // The weight file is held, so the narration waits and the seek below comes first.
-  await page.locator("nav ul button", { hasText: title }).first().click();
+  await page.locator("nav ol button", { hasText: title }).first().click();
   // The chapters show at once, with estimated times; seek into the last one.
   await expect(chapters()).not.toHaveCount(0);
   const target = (await chapters().count()) - 1;
@@ -141,6 +146,9 @@ test("a clean finish: the video plays to the end, with no build internals shown"
   await expect(page.locator("main")).not.toContainText(/Built|Narrating|\d+ chapters?\b|\d+ of \d+/i);
   await expect(page.locator(".statusbar")).toBeHidden();
   await expect(page.locator(".chapters button.pending")).toHaveCount(0);
+  // The next video of the list: a button names it, and it does not start alone.
+  await expect(page.locator("main button.next")).toHaveText(/^Next: \d+\. Two Columns \(draft\)$/);
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "ended");
 });
 
 // The chapter of the first example's chapter 1, and the kit's palette (a linked package).
@@ -227,9 +235,26 @@ test("an error thrown in a build step stops the app with the error screen and it
   ).evaluate(() => {
     Object.defineProperty(MessagePort.prototype, "postMessage", { value: undefined });
   });
-  await other.locator("nav ul button", { hasText: title }).first().click();
+  await other.locator("nav ol button", { hasText: title }).first().click();
   const screen = await crashScreen(other, "postMessage is not a function");
   await expect(screen.locator(".place")).toHaveText(/^at \S+:\d+:\d+$/);
   await expect(screen.locator(".stack")).toContainText(/assets\/\S+\.js:\d+:\d+/);
   await other.close();
+});
+
+test("a section: its heading above its videos, and Next chooses the next video", async () => {
+  // examples/playlist/ has no index.ts: its subfolders are the videos of the section "Playlist".
+  const section = page.getByRole("list", { name: "Playlist" });
+  await expect(page.getByRole("heading", { name: "Playlist" })).toBeVisible();
+  await expect(section.getByRole("button")).toHaveText([numbered("Start Here"), numbered("Next Steps")]);
+  await section.getByRole("button", { name: /Start Here/ }).click();
+  await expect(page.locator("main")).not.toHaveAttribute("data-playback", "ended");
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 3 * 60_000 });
+  const next = page.getByRole("button", { name: /^Next: \d+\. Next Steps$/ });
+  await expect(next).toBeVisible();
+  await next.click();
+  await expect(page.locator("nav ol button.on")).toHaveText(numbered("Next Steps"));
+  await expect(next).toBeHidden();
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
+  await expect(page.getByRole("alert")).toBeHidden();
 });

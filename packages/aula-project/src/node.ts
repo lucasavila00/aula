@@ -11,6 +11,7 @@ import type { Capabilities } from "@beff/diy";
 import { isProjectDefinition, type ProjectDefinition } from "@beff/aula";
 import { definedAt, type Host, loadEngine, v8Frames } from "@beff/aula/run";
 import type { Diagnostic } from "@beff/aula/text";
+import { projectName } from "@beff/aula-bundle";
 import type { FsCapability } from "@beff/aula-narration/node";
 import { Problems, error, wrongArgument } from "./diagnostics.ts";
 
@@ -84,8 +85,9 @@ export async function loadProject(
 /** The folder of a project: the folder of its `index.ts`. */
 export const folderOf = (project: ProjectDefinition): string => path.dirname(definedAt(project).file);
 
-/** The name of a project: the name of its folder, in messages and in the line of `check`. */
-export const nameOf = (project: ProjectDefinition): string => path.basename(folderOf(project));
+/** The name of a project: the name of its folder without the order prefix (`01-`), in messages
+ * and in the line of `check`. */
+export const nameOf = (project: ProjectDefinition): string => projectName(path.basename(folderOf(project)));
 
 /** `d` with its source line from the file under `root` (the workspace root), when it has a
  * location, no source yet, and the file has that line. */

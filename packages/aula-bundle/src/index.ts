@@ -6,8 +6,9 @@
 // (`imports`) gives each of them the URL of its module, so every bundle shares one engine. A kit
 // is a package like any other: the bundle has it.
 //
-// `projectModules` finds the projects of a tree: its `index.ts`, and the `index.ts` of each
-// subfolder.
+// `projectModules` finds the projects of a tree, in the order of the playlist: its `index.ts`,
+// or the `index.ts` of each subfolder and of each section (a subfolder of project folders). The
+// order prefix of a folder name (`01-`) sets the order, and it is not part of the name.
 //
 // esbuild strips types a little more permissively than Node's type stripping (it accepts
 // enums and parameter properties, for example). The CLI under Node, and CI, stay the
@@ -261,11 +262,89 @@ export async function resolvePackage(tree: Tree, specifier: string, importer: st
   return null;
 }
 
-/** The project modules of `tree`, by paths from its root: `index.ts` when it has one (a project
- * folder, or a project zip), then the `index.ts` of each subfolder, in the order of the folder
- * names. */
-export async function projectModules(tree: Tree): Promise<string[]> {
-  const modules = ["index.ts", ...(await tree.list("")).toSorted().map((name) => `${name}/index.ts`)];
-  const found = await Promise.all(modules.map(async (module) => (await tree.read(module)) !== null));
-  return modules.filter((_, i) => found[i]);
+/** One project of a tree. */
+export interface ProjectModule {
+  /** The path of its `index.ts` from the root. */
+  module: string;
+  /** Its name: the name of its folder without the order prefix (`projectName`). */
+  name: string;
+  /** The heading of its section (`sectionHeading`), when it is in one. */
+  section?: string;
+}
+
+/** The order prefix of a folder name: digits and a hyphen (`01-`, `20-`). */
+const ORDER = /^(\d+)-/;
+
+/** The name of a project from the name of its folder: without the order prefix
+ * (`01-from-request-to-video` is `from-request-to-video`). */
+export const projectName = (folder: string): string => folder.replace(ORDER, "");
+
+/** The heading of a section from the name of its folder: without the order prefix, with a space
+ * for each hyphen and a capital first letter (`02-basics` is "Basics"). */
+function sectionHeading(folder: string): string {
+  const words = projectName(folder).replaceAll("-", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** -1, 0 or 1, as `a` sorts before, with or after `b`. */
+const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/** The order of two folder names: by the number of the order prefix, then by the name without
+ * it. A name with no prefix comes after every name with a prefix. The full names break a tie. */
+function folderOrder(a: string, b: string): number {
+  const x = ORDER.exec(a)?.[1];
+  const y = ORDER.exec(b)?.[1];
+  if (x === undefined || y === undefined) {
+    if (x !== y) return x === undefined ? 1 : -1;
+  } else {
+    // Numbers of any length: without the leading zeros, a longer number is larger.
+    const [m, n] = [x.replace(/^0+/, ""), y.replace(/^0+/, "")];
+    const by = m.length - n.length || compare(m, n);
+    if (by !== 0) return by;
+  }
+  return compare(projectName(a), projectName(b)) || compare(a, b);
+}
+
+/** The subfolders of `folder` that can hold projects, in order: no `node_modules`, and no folder
+ * whose name starts with `.`. */
+async function subfolders(tree: Tree, folder: string): Promise<string[]> {
+  const names = await tree.list(folder);
+  return names.filter((name) => name !== "node_modules" && !name.startsWith(".")).toSorted(folderOrder);
+}
+
+const exists = async (tree: Tree, path: string): Promise<boolean> => (await tree.read(path)) !== null;
+
+/** The projects of `tree`, whose root folder is named `root`, in the order of the playlist.
+ * When the root has `index.ts` (a project folder, or a project zip), it is the one project.
+ * Else each subfolder with `index.ts` is a project, and a subfolder without one, whose own
+ * subfolders have `index.ts`, is a section: its projects come together, at its place. The
+ * search goes no deeper. A Left names two projects with the same name. */
+export async function projectModules(tree: Tree, root: string): Promise<Either<Diagnostic[], ProjectModule[]>> {
+  if (await exists(tree, "index.ts"))
+    return { _tag: "Right", right: [{ module: "index.ts", name: projectName(root) }] };
+  const found: ProjectModule[] = [];
+  for (const folder of await subfolders(tree, "")) {
+    if (await exists(tree, `${folder}/index.ts`)) {
+      found.push({ module: `${folder}/index.ts`, name: projectName(folder) });
+      continue;
+    }
+    for (const inner of await subfolders(tree, folder)) {
+      const module = `${folder}/${inner}/index.ts`;
+      if (await exists(tree, module)) found.push({ module, name: projectName(inner), section: sectionHeading(folder) });
+    }
+  }
+  const errors: Diagnostic[] = [];
+  found.forEach((project, i) => {
+    const first = found.findIndex((other) => other.name === project.name);
+    if (first === i) return;
+    const folders = [found[first], project].map((p) => (p?.module ?? "").slice(0, -"/index.ts".length));
+    errors.push({
+      severity: "error",
+      message: `two projects have the name ${project.name}: ${folders.join(" and ")}`,
+      hint: "the name of a project is its folder name without the order prefix: rename one of the folders",
+      stack: [],
+      related: [],
+    });
+  });
+  return errors.length > 0 ? { _tag: "Left", left: errors } : { _tag: "Right", right: found };
 }

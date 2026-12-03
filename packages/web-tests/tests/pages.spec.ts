@@ -88,7 +88,7 @@ let step: { released: Promise<void>; release: () => void } | null = null;
 let failure: string | null = null;
 
 /** A real video of projects/: the Pages build ships its zip. */
-const VIDEO = { name: "from-chapter-module-to-video", title: "From Chapter Module to Video" };
+const VIDEO = { name: "from-chapter-module-to-video", title: "From Chapter Module to Video", number: 2 };
 
 /** A zip of a short example, made with `aula bundle` before the tests. */
 const ZIP = join(mkdtempSync(join(tmpdir(), "aula-pages-")), "equity-formula.zip");
@@ -288,6 +288,14 @@ test.afterAll(async () => {
 /** The list of videos in the sidebar. */
 const videos = () => page.getByRole("list", { name: "Videos" }).getByRole("button");
 
+test("the page lists the real videos in the order of their folders, with numbers", async () => {
+  await expect(videos()).toHaveText([
+    "1. From Request to Video",
+    "2. From Chapter Module to Video",
+    "3. Inside the Rust Engine",
+  ]);
+});
+
 test("the page lists the real videos; one click opens a video's zip, narrates it and plays it", async () => {
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
   const own = page.getByRole("region", { name: "Your own video" });
@@ -313,7 +321,7 @@ test("the page lists the real videos; one click opens a video's zip, narrates it
   gate = null;
   // The opened zip's video is the same entry of the list, highlighted: it shows one time.
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
-  await expect(page.locator("nav ul button.on")).toHaveText(VIDEO.title);
+  await expect(page.locator("nav ol button.on")).toHaveText(`${String(VIDEO.number)}. ${VIDEO.title}`);
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
   await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(1);
@@ -326,7 +334,8 @@ test("a zip made by aula bundle opens with the file button, and plays to its end
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Open a .zip file" }).click();
   await (await chooser).setFiles(ZIP);
-  await expect(page.locator("nav ul button.on")).toHaveText("Equity Formula");
+  // The zip's video comes after the three real videos.
+  await expect(page.locator("nav ol button.on")).toHaveText("4. Equity Formula");
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 60_000 });
@@ -337,19 +346,23 @@ test("a zip made by aula bundle opens with the file button, and plays to its end
 test("opening a folder lists its projects in place of the zip, each video one time", async () => {
   await page.getByRole("button", { name: "Open a folder" }).click();
   for (const example of EXAMPLES) {
-    await expect(page.locator("nav ul button", { hasText: example.title }).first()).toBeVisible();
+    await expect(page.locator("nav ol button", { hasText: example.title }).first()).toBeVisible();
   }
-  await expect(page.locator("nav ul button", { hasText: "Bank Funding and Solvency" })).toBeVisible();
+  await expect(page.locator("nav ol button", { hasText: "Bank Funding and Solvency" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Open another folder \(now examples\)/ })).toBeVisible();
-  // The real videos stay in the list: each shows one time.
+  // The real videos stay in the list: each shows one time. The numbers of the folder's videos
+  // continue after them, and its section has its heading.
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
+  await expect(videos().nth(3)).toHaveText(/^4\. /);
+  const section = page.getByRole("list", { name: "Playlist" }).getByRole("button");
+  await expect(section).toHaveText([/^\d+\. Start Here$/, /^\d+\. Next Steps$/]);
 });
 
 test("one click plays a video in the page while it narrates, stops where the narration is late, and plays to its end", async () => {
   // A slow narrator: the last paragraph of chapter 1 waits until the test releases it.
   const last = "So equity is the gap between them.";
   hold(last);
-  await page.locator("nav ul button", { hasText: first.title }).first().click();
+  await page.locator("nav ol button", { hasText: first.title }).first().click();
   const main = page.locator("main");
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
   const chapter = page.getByRole("list", { name: "Chapters" }).getByRole("button").nth(1);
@@ -383,7 +396,7 @@ test("one click plays a video in the page while it narrates, stops where the nar
 });
 
 test("a chapter with m.MathTex builds and plays in the page", async () => {
-  await page.locator("nav ul button", { hasText: "Equity Formula" }).click();
+  await page.locator("nav ol button", { hasText: "Equity Formula" }).click();
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
   await expect(page.locator(".chapters button.pending")).toHaveCount(0);
@@ -391,7 +404,7 @@ test("a chapter with m.MathTex builds and plays in the page", async () => {
 });
 
 test("an edit in the folder: the page builds the changed chapter again", async () => {
-  await page.locator("nav ul button", { hasText: first.title }).first().click();
+  await page.locator("nav ol button", { hasText: first.title }).first().click();
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   const chapters = page.getByRole("list", { name: "Chapters" }).getByRole("button");
   await page.evaluate(async () => {
@@ -415,7 +428,7 @@ const playAfterTheBackground = async (mode: FakeAudio["mode"]): Promise<void> =>
   await page.evaluate((chosen) => {
     window.fakeAudio.mode = chosen;
   }, mode);
-  await page.locator("nav ul button", { hasText: first.title }).first().click();
+  await page.locator("nav ol button", { hasText: first.title }).first().click();
   const main = page.locator("main");
   const play = page.locator("main button.play");
   const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
@@ -453,7 +466,7 @@ test("after a pause and the background, play starts the sound again (resume() re
 
 test("an error in the narrator worker stops the app with the error screen", async () => {
   failure = "the GPU device was lost";
-  await page.locator("nav ul button", { hasText: first.title }).first().click();
+  await page.locator("nav ol button", { hasText: first.title }).first().click();
   // An edited heading: the page asks the narrator for it.
   await page.evaluate(async () => {
     let folder = await (await navigator.storage.getDirectory()).getDirectoryHandle("examples");
@@ -507,7 +520,7 @@ test("a sound that does not start stops the app with the error screen", async ()
   // The app stopped in the test before: load the page again and open the folder.
   await page.reload();
   await page.getByRole("button", { name: "Open a folder" }).click();
-  await page.locator("nav ul button", { hasText: first.title }).first().click();
+  await page.locator("nav ol button", { hasText: first.title }).first().click();
   const main = page.locator("main");
   const play = page.locator("main button.play");
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
@@ -528,9 +541,9 @@ test("a link with ?src= names the host, and opens its zip after one click", asyn
   await page.goto(`/?src=videos/${VIDEO.name}.zip`);
   const open = page.getByRole("button", { name: "Open the video from 127.0.0.1:8766" });
   await expect(open).toBeVisible();
-  await expect(page.locator("nav ul button.on")).toHaveCount(0);
+  await expect(page.locator("nav ol button.on")).toHaveCount(0);
   await open.click();
-  await expect(page.locator("nav ul button.on")).toHaveText(VIDEO.title);
+  await expect(page.locator("nav ol button.on")).toHaveText(`${String(VIDEO.number)}. ${VIDEO.title}`);
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
