@@ -127,6 +127,29 @@ describe("aula-voice", () => {
     ]);
   });
 
+  test("the audio ends 16 frames after the last sound: the silence of the last tokens is cut", async () => {
+    // The tokens of "ab." with fixed lengths: 20, 2, 40, 10 and 20. Token i of the call starts at
+    // frame 0, 20, 22, 62 and 72. The lengths are one token late: the sound of "b" is in the frames
+    // of "a" (frames 20 to 22), and the frames of "b" and "." hold the pause after it.
+    const lengths = [20, 2, 40, 10, 20];
+    const audio = new Float32Array(92 * 300).map((_, i) => (i % 7) / 10);
+    const model: AulaVoiceModel = {
+      speak: (ids) => {
+        expect(ids).toEqual([0, ...Array.from("ab.", id), 0]);
+        return { audio, durations: lengths };
+      },
+      durations: () => lengths,
+    };
+    // The speech is from frame 4 (16 frames before the first pad ends) to frame 38 (16 frames after
+    // the end of the sound of "b"), not to frame 72 (the last pad).
+    const timing = await timeAulaVoice({ model, phonemize }, ["ab."]);
+    expect(timing.samples).toBe((38 - 4) * 300);
+    expect(timing.words).toEqual([{ text: "ab.", start: 0.162, end: 0.225 }]);
+    const speech = await speakAulaVoice({ model, phonemize }, ["ab."]);
+    expect(speech.samples).toEqual(audio.subarray(4 * 300, 38 * 300));
+    expect(speech.words).toEqual(timing.words);
+  });
+
   test("a text with nothing to pronounce is an error", async () => {
     await expect(speakAulaVoice({ model: fakeModel(), phonemize }, [])).rejects.toThrow("Nothing to say");
   });
