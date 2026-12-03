@@ -43,10 +43,30 @@
     color: #6e6e73;
     margin: 1rem;
   }
-  nav ul {
+  /* The videos: an ordered list. The page writes the numbers, so the list has no markers. */
+  nav ol {
     list-style: none;
     margin: 0;
     padding: 0 0.5rem 1rem;
+  }
+  /* A section: its heading, then its videos, a little indented. */
+  nav ol ol {
+    padding: 0 0 0 0.75rem;
+  }
+  nav h2 {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #6e6e73;
+    margin: 0.75rem 0.75rem 0.25rem;
+  }
+  nav .number {
+    color: #6e6e73;
+    font-variant-numeric: tabular-nums;
+  }
+  nav button.on .number {
+    color: inherit;
   }
   nav button {
     display: block;
@@ -109,6 +129,23 @@
   .stage > div {
     position: absolute;
     inset: 0;
+  }
+  /* At the end of a video: the button that chooses the next video of the list. */
+  .next {
+    position: absolute;
+    right: 1rem;
+    bottom: 3.5rem;
+    padding: 0.6rem 1rem;
+    border: 0;
+    border-radius: 8px;
+    background: #fff;
+    color: #1d1d1f;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .next:hover {
+    background: #e8f0fe;
   }
   .hint {
     position: absolute;

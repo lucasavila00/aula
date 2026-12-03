@@ -131,7 +131,7 @@ export default defineChapter({
 
     return [
       paragraph`a chapter module goes in and a narrated video comes out.`({
-        sources: [CHAPTERS, ENGINE, "projects/inside-the-rust-engine/index.ts"],
+        sources: [CHAPTERS, ENGINE, "projects/03-inside-the-rust-engine/index.ts"],
       }),
       say`A chapter of an aula video is one TypeScript module.`,
       show`a code panel fades in at the left: a short defineChapter excerpt with a heading, a metaphor and a rows function``25%`(

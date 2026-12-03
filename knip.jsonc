@@ -8,12 +8,13 @@
     "uv"
   ],
   "workspaces": {
-    // A command takes the project folder: no module imports a project module.
+    // A command takes the project folder: no module imports a project module. In examples, a
+    // project can be in a section: a folder of project folders (playlist/).
     "projects": {
       "entry": ["*/index.ts"]
     },
     "examples": {
-      "entry": ["*/index.ts"]
+      "entry": ["*/index.ts", "*/*/index.ts"]
     },
     "packages/dev-scripts": {
       // The root package.json and .oxlintrc.json run these files by their paths.

@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
+    "@beff/aula-bundle": "workspace:*",
     "aula-app": "workspace:*"
   },
   "devDependencies": {

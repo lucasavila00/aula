@@ -1,5 +1,7 @@
-// The page: the list of videos (each one time, the chosen one highlighted), the player's controls and pictures (lottie-web's light SVG build), the chapters, the
-// status line and errors. markup.ts holds the markup.
+// The page: the list of videos (each one time, numbered, under the heading of its section, the
+// chosen one highlighted), the player's controls and pictures (lottie-web's light SVG build), the
+// "Next" button at the end of a video, the chapters, the status line and errors. markup.ts holds
+// the markup.
 
 import lottie, { type AnimationItem } from "lottie-web/build/player/lottie_light";
 import type { Diagnostic } from "@beff/aula/text";
@@ -30,11 +32,14 @@ export class Page implements View {
   readonly notes: HTMLElement;
   readonly chapterList: HTMLElement;
   readonly statusbar: HTMLElement;
+  readonly nextButton: HTMLButtonElement;
   /** Each loaded chapter's picture, by index. */
   private pictures = new Map<number, { element: HTMLElement; animation: AnimationItem }>();
   private shown: number | null = null;
   /** The name of the video chosen last: it stays highlighted when the list changes. */
   private selected: string | null = null;
+  /** The list of videos, in order. */
+  private listed: readonly Video[] = [];
   /** True while the viewer drags the seek bar. */
   dragging = false;
   /** Called on a chapter click with its start. */
@@ -58,6 +63,11 @@ export class Page implements View {
     this.notes = find(this.main, ".warnings", HTMLElement);
     this.chapterList = find(this.main, ".chapters", HTMLElement);
     this.statusbar = find(document, ".statusbar", HTMLElement);
+    this.nextButton = find(this.box, ".next", HTMLButtonElement);
+    this.nextButton.addEventListener("click", () => {
+      const name = this.nextButton.dataset["name"];
+      if (name !== undefined) this.pick(name);
+    });
   }
 
   add(index: number, animation: LottieAnimation): number {
@@ -173,16 +183,43 @@ export class Page implements View {
     this.seekBar.style.background = bar(moment.now, moment.duration, moment.ready);
     this.time.textContent = `${clock(moment.now)} / ${clock(moment.duration)}`;
     this.main.dataset["playback"] = moment.playback;
+    this.nextButton.hidden = moment.playback !== "ended" || this.nextButton.dataset["name"] === undefined;
   }
 
-  /** The list of videos; a click on one calls `choose` with its name. */
+  /** Names the video after the chosen one on the "Next" button; none: the button stays hidden. */
+  private nextVideo(): void {
+    const at = this.listed.findIndex((video) => video.name === this.selected);
+    const next = at < 0 ? undefined : this.listed[at + 1];
+    if (next === undefined) {
+      this.nextButton.removeAttribute("data-name");
+      this.nextButton.hidden = true;
+      return;
+    }
+    this.nextButton.dataset["name"] = next.name;
+    this.nextButton.textContent = `Next: ${String(at + 2)}. ${next.title}`;
+  }
+
+  /** The list of videos, in order; a click on one calls `choose` with its name. Each video
+   * shows its number (its place in the list, across the sections) and its title; a list of one
+   * video shows no number. The videos of a section come under its heading. */
   videos(videos: readonly Video[], choose: (name: string) => void): void {
     const nav = find(this.document, "nav", HTMLElement);
     find(nav, ":scope > .muted", HTMLElement).hidden = videos.length > 0;
-    const buttons = videos.map((video) => {
-      const button = this.document.createElement("button");
+    this.listed = videos;
+    const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className = ""): HTMLElementTagNameMap[K] => {
+      const made = this.document.createElement(tag);
+      if (className !== "") made.className = className;
+      return made;
+    };
+    const buttons = videos.map((video, index) => {
+      const button = element("button");
       button.dataset["name"] = video.name;
-      button.textContent = video.title;
+      if (videos.length > 1) {
+        const number = element("span", "number");
+        number.textContent = `${String(index + 1)}.`;
+        button.append(number, " ");
+      }
+      button.append(video.title);
       button.classList.toggle("on", video.name === this.selected);
       return button;
     });
@@ -192,21 +229,43 @@ export class Page implements View {
         for (const other of buttons) other.classList.toggle("on", other === button);
         this.playButton.disabled = false;
         this.seekBar.disabled = false;
+        this.nextVideo();
         choose(button.dataset["name"] ?? "");
       });
     }
-    find(nav, ":scope > ul", HTMLElement).replaceChildren(
-      ...buttons.map((button) => {
-        const item = this.document.createElement("li");
-        item.append(button);
-        return item;
-      }),
-    );
+    // The items of the list: a video, or a section with its heading and its own list of videos.
+    const items: HTMLLIElement[] = [];
+    let section: { heading: string; list: HTMLOListElement } | null = null;
+    buttons.forEach((button, index) => {
+      const item = element("li");
+      item.append(button);
+      const heading = videos[index]?.section;
+      if (heading === undefined) {
+        section = null;
+        items.push(item);
+        return;
+      }
+      if (section?.heading !== heading) {
+        const id = `section-${String(index)}`;
+        const title = element("h2");
+        title.id = id;
+        title.textContent = heading;
+        const list = element("ol");
+        list.setAttribute("aria-labelledby", id);
+        const group = element("li", "section");
+        group.append(title, list);
+        items.push(group);
+        section = { heading, list };
+      }
+      section.list.append(item);
+    });
+    find(nav, ":scope > ol", HTMLElement).replaceChildren(...items);
+    this.nextVideo();
   }
 
   /** Chooses the video `name` of the list, as a click on it does. */
   pick(name: string): void {
-    for (const button of find(this.document, "nav", HTMLElement).querySelectorAll("ul button")) {
+    for (const button of find(this.document, "nav", HTMLElement).querySelectorAll(":scope > ol button")) {
       if (button instanceof HTMLButtonElement && button.dataset["name"] === name) button.click();
     }
   }

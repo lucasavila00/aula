@@ -2,7 +2,7 @@
 
 This page is the technical reference. For how the person watches the video, refer to [Watch the video](../humans/watch.md).
 
-The web app builds and plays the video of a project in the browser: the projects of a folder (each subfolder with `index.ts`, and the folder itself if it has `index.ts`). It has two builds of the same app:
+The web app builds and plays the video of a project in the browser: the projects of a folder (the folder itself if it has `index.ts`, else each subfolder with `index.ts` and each [section](#the-order-of-the-videos)). It has two builds of the same app:
 
 - **`aula web [<folder>]`** serves it for a folder on your computer (the default is the current folder), with the folder's files. The page narrates in the browser, and the server gives it the model file.
 - **The GitHub Pages build** (https://lucasavila00.github.io/aula/) runs fully in the browser. It lists the real videos of this repository. You can open a folder on your computer, and the page builds and plays its projects without a server.
@@ -20,11 +20,11 @@ The command prints the address (`http://127.0.0.1:<port>/`). It listens only on 
 
 ## The page
 
-The page lists the projects of the folder: the folder itself when it has `index.ts` (a project folder, or a project zip), then each subfolder that has `index.ts`, in the order of the folder names. A package that a project imports, such as its kit, is in the `node_modules` folder of the folder or of the project. Packages above the folder are out of reach: the page reads only the files of the folder. An open move (a `show` with no move function) holds the picture.
+The page lists the projects of the folder: the folder itself when it has `index.ts` (a project folder, or a project zip), and then no other project. Else it lists each subfolder that has `index.ts`, and the projects of each section, in the [order of the folder names](#the-order-of-the-videos). A package that a project imports, such as its kit, is in the `node_modules` folder of the folder or of the project. Packages above the folder are out of reach: the page reads only the files of the folder. An open move (a `show` with no move function) holds the picture.
 
 The sidebar has two parts, in the same layout in both builds:
 
-1. **Videos**, at the top: each video one time. The selected video is highlighted. Its chapters show under the player.
+1. **Videos**, at the top: an ordered list, each video one time. Each video shows its number and its title ("1. From Request to Video"). A list of one video shows no number. A section shows as a heading above its videos, and its videos are a little indented. The selected video is highlighted. Its chapters show under the player.
 2. **Your own video**, at the bottom: **Open a folder** (the Pages build only) and **Open a .zip file**, with one short line about them.
 
 One click builds and plays the video in the page:
@@ -37,9 +37,33 @@ One click builds and plays the video in the page:
 - If the narration is late (this is not expected), playback stops at the end of the chapters that are ready, with no special display, and starts again when the next chapter is ready.
 - A seek into a chapter that is not built makes the page build that chapter next, from its first cue. The page can change the chapter between two cues.
 - When you choose another video, the build of the video before it stops after its current cue.
+- When a video ends and the list has a next video, the player shows a button: "Next: 2. From Chapter Module to Video". A click chooses that video. The next video does not start alone: a build costs narration time.
 - The browser or the system can stop the sound: a page in the background, a call, another app. Then the audio clock stops, and the position stays. A click on play, on the picture, on a chapter or on the seek bar starts the clock again, and playback continues when the clock runs. During an interruption, the page waits for its end. A sound that the browser does not start is an error: the page shows it.
 - When the build fails, the page shows the diagnostic with the `file:line:col` of the file, as the CLI does.
 - Any other error stops the app: an error of the page, of a build step or of a narrator worker. The page stops playback and the builds, and shows an error screen in place of the whole page: the message, the `file:line:col` where it is known, the stack and a **Reload** button. Refer to [Errors](./development.md#errors).
+
+## The order of the videos
+
+The folder names give the order of the videos. The page makes the numbers.
+
+```
+course/
+  01-start-here/index.ts              1. Start Here
+  02-basics/                          BASICS
+    01-rows/index.ts                  2. Rows
+    02-moves/index.ts                 3. Moves
+  03-engine/                          ENGINE
+    01-scene-tree/index.ts            4. A Tree of Shared Nodes
+  extras/index.ts                     5. Extras
+```
+
+- **Prefix.** A folder name can start with an order prefix: digits and a hyphen (`01-`, `20-`). It is optional.
+- **Order.** In each folder, the videos and the sections are sorted by the number of the prefix, then by the name without the prefix. A folder with no prefix comes after all the folders with a prefix, in name order. Gaps are fine (`10-`, `20-`, `30-`): to put a video between two others, use a free number, or rename the folders with `git mv`.
+- **Name.** The name of a project is the name of its folder without the prefix: `01-from-request-to-video/` is `from-request-to-video`. So a change of order does not change the name: not in `aula check`, not in the zip name, not in the URL of the zip. Two projects of one folder with the same name are an error that names the two folders.
+- **Sections.** A section is a subfolder with no `index.ts` that has one subfolder or more with `index.ts`. Its heading is its folder name without the prefix, with a space for each hyphen and a capital first letter (`02-basics` gives "Basics"). The search goes one level deep only, and it skips `node_modules` and the folders whose name starts with `.`.
+- **Numbers.** The number of a video is its place in the whole list. It continues across the sections, and it is not the prefix. Do not write a number in the title: the page adds it.
+
+`@beff/aula-bundle` (`projectModules`) finds the projects in this order. `aula web`, an opened folder or zip, and the Pages build use it. A folder rename shows without a restart, as other edits do.
 
 The page accepts some TypeScript that Node does not run. `aula check` and CI are the authority on what a chapter can contain.
 
@@ -85,9 +109,9 @@ The code of a zip runs in the page, as the code of a folder does. It can read wh
 
 The Pages build is published on each push to `main`.
 
-The page lists every real video of this repository: each project of `projects/`. The build makes a project zip of each with `aula bundle` (`packages/aula-web-pages/bundle-videos.ts`), and ships the zips and their list, `videos/index.json`, in `videos/`. A new real video in `projects/` is on the page after the next build, with no other change. The examples of `examples/` are not on the page. A click on a video opens its zip, as any zip. The video stays in its place in the list, highlighted. The page narrates it in the browser, as it narrates any project, and keeps each narrated cue.
+The page lists every real video of this repository: each project of `projects/`, in the [order of the folder names](#the-order-of-the-videos). The build finds them with the same code as the app, makes a project zip of each with `aula bundle` (`packages/aula-web-pages/bundle-videos.ts`), and ships the zips and their list, `videos/index.json`, in `videos/`. The list has the videos in order, each with its section. The zip of a video is `videos/<name>.zip`, with the name without the prefix. A new real video in `projects/` is on the page after the next build, with no other change. The examples of `examples/` are not on the page. A click on a video opens its zip, as any zip. The video stays in its place in the list, highlighted. The page narrates it in the browser, as it narrates any project, and keeps each narrated cue.
 
-**Open a folder** opens a folder of projects or a project folder (an unzipped project zip). Then the page lists the projects of that folder after the real videos. A project that is also a real video shows one time. After a reload, open the folder again.
+**Open a folder** opens a folder of projects or a project folder (an unzipped project zip). Then the page lists the projects of that folder after the real videos, and the numbers continue. A project that is also a real video shows one time. After a reload, open the folder again.
 
 To open a folder, the browser must have the File System Access API. Use Chrome or Edge.
 

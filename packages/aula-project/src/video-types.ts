@@ -20,6 +20,8 @@ export interface LottieAnimation {
 export interface Video {
   name: string;
   title: string;
+  /** The heading of its section, when it is in one. */
+  section?: string;
 }
 
 /** One chapter of the player's timeline: the title card or a chapter. */

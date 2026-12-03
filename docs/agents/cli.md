@@ -4,9 +4,11 @@ The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `pnp
 
 A project is a folder with `index.ts`. Each command takes the path of the project folder. Refer to [Getting started](./getting-started.md#make-the-project).
 
+The name of a project is the name of its folder without the order prefix (digits and a hyphen, such as `01-`): `projects/01-from-request-to-video` is `from-request-to-video`. The prefix sets the order of the videos in the web app ([The order of the videos](./web.md#the-order-of-the-videos)). The commands print and use the name without the prefix.
+
 ## Arguments
 
-- `<folder>` is the path of a project folder, such as `first-video` or `examples/two-columns`. It has `index.ts`.
+- `<folder>` is the path of a project folder, such as `first-video`, `examples/two-columns` or `projects/01-from-request-to-video`. It has `index.ts`.
 - `<chapter>` is a chapter name, such as `01-double-the-side` (its number and the slug of its heading), or `title` for the title card.
 
 A wrong chapter name gives a message that lists the names that you can use. Messages name files by their paths from the working directory.
@@ -20,7 +22,7 @@ Each command reads the project's modules. A result goes to the path that the com
 | [`check <folder> [<chapter> ...]`](#check) | Every check that draws no frames. CI runs it. |
 | [`preview <folder> <out> [<chapter>[:<line>] ...]`](#preview) | PNG pictures for review: stills, motion stills and contact sheets. |
 | [`export <folder> <file.mp4>`](#export) | The video file to send: narrated in this run, H.264 and AAC at 1280 × 720 and 30 fps. It plays in browsers, chat apps and video players. |
-| [`web [<folder>] [--port N]`](./web.md) | The web app: watch the videos of each subfolder with `index.ts`, and of the folder itself, in a browser, built and narrated in the browser while they play. |
+| [`web [<folder>] [--port N]`](./web.md) | The web app: watch the video of the folder (when it has `index.ts`), or the videos of its subfolders and sections in order, in a browser, built and narrated in the browser while they play. |
 | [`bundle <folder> <file.zip>`](#bundle) | The project zip: the project folder, and the packages that it imports. Send it when the receiver must edit the video. |
 | [`script <folder>`](#script-and-timeline) | Prints the narration text, with lines. |
 | [`timeline <folder> [<chapter> ...]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note. |
@@ -45,7 +47,7 @@ The text rules:
 
 Style rules belong to the kit. A kit reports them from a paragraph check or with `s.warn`, and `check` prints them. Refer to [Kits](./kits.md#editorial-rules).
 
-`check` prints the findings, then one line for the project: `<folder name>: N errors, M warnings, T open moves`. With chapters, N and M count only the findings of those chapters.
+`check` prints the findings, then one line for the project: `<name>: N errors, M warnings, T open moves`. With chapters, N and M count only the findings of those chapters.
 
 ## preview
 
