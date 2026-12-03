@@ -66,6 +66,9 @@ export function buildClient(
   const take = async (message: Extract<FromBuild, { kind: "state" }>): Promise<void> => {
     const made: [number, BuiltChapter | undefined][] = [];
     for (const [index, chapter] of message.chapters) {
+      // A state of a watch before the current one: the page does not parse it. So a click on
+      // another video does not wait for the chapters of the video before it.
+      if (message.watch !== watch) return;
       if (!chapter) {
         made.push([index, undefined]);
         continue;

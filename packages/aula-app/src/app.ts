@@ -49,6 +49,8 @@ export function runApp(services: Services, files: FilesModule): void {
   document.body.innerHTML = MARKUP;
   /** The zip that the viewer opened last, in place of the module's files. */
   let opened: FilesLike | null = null;
+  /** The count of the changes of the set of files: a folder or a zip opens. */
+  let changes = 0;
   const current = (): FilesLike | null => opened ?? files.files();
   const built = buildClient(services.build(), current, () => services.pause());
   built.narrate(services.narrator());
@@ -61,7 +63,7 @@ export function runApp(services: Services, files: FilesModule): void {
   /** The video that the viewer chose last; null before a choice. */
   let wanted: string | null = null;
   /** The build of the worker. A watch of a shelf video that the files do not have opens its zip
-   * first, unless the viewer chose another video during the download. */
+   * first, unless the viewer chose another video or opened other files during the download. */
   const build: BuildLike = {
     list: () => built.build.list(),
     seek: (name, seconds) => {
@@ -73,8 +75,10 @@ export function runApp(services: Services, files: FilesModule): void {
         built.build.watch(name, watcher);
         return;
       }
+      const before = changes;
       void shelf.zip(name).then(async (bytes) => {
-        if (wanted !== name) return;
+        if (wanted !== name || changes !== before) return;
+        changes++;
         opened = zipFiles(bytes, name);
         page.recover();
         await list();
@@ -136,6 +140,7 @@ export function runApp(services: Services, files: FilesModule): void {
     });
   };
   const open = async (bytes: Uint8Array, name: string): Promise<void> => {
+    changes++;
     opened = zipFiles(bytes, name);
     page.recover();
     await list(true);
@@ -149,6 +154,7 @@ export function runApp(services: Services, files: FilesModule): void {
     { notice: slot("nav .notice"), own: slot("nav .workspace"), note: slot("nav .own .note") },
     {
       changed: () => {
+        changes++;
         opened = null;
         watch();
         void list();
