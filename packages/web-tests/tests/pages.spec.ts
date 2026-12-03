@@ -71,12 +71,17 @@ const hold = (text: string): void => {
   held = { text, released: promise, release: resolve };
 };
 
-/** While set, the fake narrator holds every text until the test releases it. */
-let gate: { released: Promise<void>; release: () => void } | null = null;
-const holding = (): { released: Promise<void>; release: () => void } => {
+/** While set, the fake narrator holds every text until the test releases it. `waiting` counts
+ * the texts that it holds. */
+let gate: { released: Promise<void>; release: () => void; waiting: number } | null = null;
+const holding = (): { released: Promise<void>; release: () => void; waiting: number } => {
   const { promise, resolve } = Promise.withResolvers<void>();
-  return { released: promise, release: resolve };
+  return { released: promise, release: resolve, waiting: 0 };
 };
+
+/** While set, the fake narrator answers `left` more texts, and holds each text after them until
+ * the test releases it. A text that it holds already does not count. */
+let allowance: { left: number; released: Promise<void>; release: () => void } | null = null;
 
 /** While set, the fake narrator fails each speech with this error. */
 let failure: string | null = null;
@@ -129,7 +134,14 @@ test.beforeAll(async ({ browser }) => {
   await page.exposeFunction("fakeNarrator", async (given: string[]) => {
     const text = given.join(" ");
     if (held?.text === text) await held.released;
-    if (gate) await gate.released;
+    if (allowance) {
+      if (allowance.left > 0) allowance.left--;
+      else await allowance.released;
+    }
+    if (gate) {
+      gate.waiting++;
+      await gate.released;
+    }
     if (failure !== null) return { error: failure };
     if (speakMs > 0) await new Promise((resolve) => setTimeout(resolve, speakMs));
     spoken.push(text);
@@ -329,7 +341,7 @@ test("the page lists the real videos; one click opens a video's zip, narrates it
 });
 
 test("a seek into a chapter that is not drawn: its sound starts in less than 3 s, after at most 2 speeches", async () => {
-  // A narrator that takes 300 ms for each speech: the build is not done when the seek comes.
+  // A narrator that takes 300 ms for each speech.
   speakMs = 300;
   try {
     await page.evaluate(() => {
@@ -341,7 +353,16 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
     await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
     // The title plays: its sound started.
     await page.waitForFunction(() => window.soundStarts.length > 0, null, { timeout: 60_000 });
+    // The seek comes while the build waits for a speech: the narrator holds the next speech. So
+    // the build is not done, and the speech in progress at the seek is known.
+    gate = holding();
+    await expect.poll(() => gate?.waiting, { timeout: 30_000 }).toBe(1);
     await expect(main).toHaveAttribute("data-build", "running");
+    // After the speech in progress, the narrator answers 1 more speech: the cue at the new
+    // position. It holds each speech after it. So the sound starts only if the page needs no
+    // other speech. The build asks for the next cue as soon as it has the sound of a cue, before
+    // the page schedules that sound: that request is held, and it is not counted.
+    allowance = { left: 1, ...holding() };
     // The start of the last chapter, in whole seconds, from its button.
     const last = main.locator(".chapters button").last();
     const [minutes = 0, seconds = 0] = ((await last.locator(".at").textContent()) ?? "").split(":").map(Number);
@@ -359,23 +380,32 @@ test("a seek into a chapter that is not drawn: its sound starts in less than 3 s
       },
       minutes * 60 + seconds,
     );
-    await page.waitForFunction(() => window.soundStarts.length > 0, null, { timeout: 30_000 });
-    const { sound, speeches } = await page.evaluate((seekAt) => {
-      const { scheduled, plays } = window.soundStarts[0] ?? { scheduled: Infinity, plays: Infinity };
-      const { asked, answered } = window.speakTimes;
-      // The speech in progress at the seek, and each speech asked after it, until the page
-      // schedules the sound.
-      const before = asked.filter((t) => t < seekAt).length - answered.filter((t) => t < seekAt).length;
-      return { sound: plays - seekAt, speeches: before + asked.filter((t) => t >= seekAt && t <= scheduled).length };
-    }, at);
+    // The page posted the seek to the build worker before the narrator answers the speech in
+    // progress.
+    gate.release();
+    gate = null;
+    await expect
+      .poll(() => page.evaluate(() => window.soundStarts.length), {
+        message: "the sound starts after the speech in progress and 1 more speech",
+        timeout: 30_000,
+      })
+      .toBeGreaterThan(0);
+    const sound = await page.evaluate((seekAt) => (window.soundStarts[0]?.plays ?? Infinity) - seekAt, at);
+    const speeches = 2 - allowance.left;
     const line = `A seek to second ${to.toFixed(1)} of ${max.toFixed(1)}: the sound starts ${String(Math.round(sound))} ms after the seek, after ${String(speeches)} speeches.`;
     console.log(line);
     test.info().annotations.push({ type: "seek to sound", description: line });
     expect(speeches).toBeLessThanOrEqual(2);
+    // 2 speeches of 300 ms, the clocks and the drawing of the chapter: about 1 s in CI. The limit
+    // is 3 s: a seek that waits for the narration of other cues takes much longer.
     expect(sound).toBeLessThan(3000);
     await expect(page.getByRole("alert")).toBeHidden();
   } finally {
     speakMs = 0;
+    gate?.release();
+    gate = null;
+    allowance?.release();
+    allowance = null;
   }
 });
 
@@ -414,6 +444,11 @@ test("the time from a click on another video to its sound", async () => {
   const main = page.locator("main");
   await videos().first().click();
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  // The click comes when the build of this video is done. A build that runs can be in the middle
+  // of the drawing of a chapter, which the worker cannot stop: the new video then waits for it
+  // (up to 1.5 s for a chapter of this video). That wait changes from run to run, and this test
+  // measures the click.
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   // In the page: from the click to "playing", after "starting".
   const ms = await page.evaluate(async (title) => {
     const button = [...document.querySelectorAll("nav ol button")].find((b) => b.textContent.includes(title));
@@ -435,6 +470,9 @@ test("the time from a click on another video to its sound", async () => {
   }, VIDEO.title);
   console.log(`From a click on "${VIDEO.title}" to "playing": ${ms.toFixed(0)} ms`);
   test.info().annotations.push({ type: "click to sound", description: `${ms.toFixed(0)} ms` });
+  // About 300 ms on a fast machine and less than 1 s in CI, with the fake narrator. The limit has
+  // a margin for a slow CI machine: the zip, the bundle, the clocks and the drawing of the first
+  // chapter. A click that waits for other work of the build takes longer.
   expect(ms).toBeLessThan(2_000);
 });
 
