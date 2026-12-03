@@ -35,8 +35,7 @@ pub struct Narration {
     pub sample_rate: f64,
     /// The length of the audio in samples: it ends after the pause of the last cue.
     pub end_frame: i64,
-    /// The cues of the chapter: its heading (or the title), then its paragraphs. A prefix has
-    /// only the first cues.
+    /// The cues of the chapter: its heading (or the title), then its paragraphs.
     pub cues: Vec<Cue>,
 }
 

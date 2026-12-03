@@ -65,8 +65,6 @@ impl GuestPlayer for PlayerResource {
 
 #[cfg(test)]
 mod manim;
-#[cfg(test)]
-mod prefix;
 
 #[cfg(test)]
 mod tests {

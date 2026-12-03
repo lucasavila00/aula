@@ -1,7 +1,7 @@
 // The app's browser services, made from the globals that the entry file passes in (`window`):
 // time, Web Audio, the build worker (src/build/build-worker.ts: the bundles, the engine, the
-// narration and the stored speech, off the page's thread) and the narrator of the build
-// (src/narrator/made.ts). `startApp` is the whole app.
+// narration, off the page's thread) and the aula-voice worker, which narrates for the build
+// (src/narrator/). `startApp` is the whole app.
 
 import { bundleFrames } from "@beff/aula-project";
 
@@ -9,7 +9,7 @@ import { runApp, type Services } from "./app.ts";
 import type { BuildWorker } from "./build/client.ts";
 import { crashOf, ForeignError, placeStack } from "./crash.ts";
 import type { FilesModule } from "./capabilities.ts";
-import { makeNarrator } from "./narrator/made.ts";
+import { narratorWorker } from "./narrator/start.ts";
 import { webAudio } from "./webaudio.ts";
 
 /** The browser globals the app uses: the entry file passes `window`. */
@@ -33,7 +33,7 @@ const frames = bundleFrames((file, line, column) => ({ file, line, column }));
 
 /** Starts the app on `platform`, with the entry's files module. */
 export function startApp(platform: Platform, files: FilesModule): void {
-  const { AudioContext } = platform;
+  const { AudioContext, Worker } = platform;
   const services: Services = {
     document: platform.document,
     frame: (callback) => platform.requestAnimationFrame(callback),
@@ -43,7 +43,10 @@ export function startApp(platform: Platform, files: FilesModule): void {
       new Promise((resolve) => {
         platform.setTimeout(resolve, 0);
       }),
-    narrator: () => makeNarrator(platform.Worker),
+    // The worker starts when the page opens, so its download runs while the page loads and
+    // builds the project, not after the person presses play.
+    narrator: () =>
+      narratorWorker(() => new Worker(new URL("./narrator/aula-voice-worker.ts", import.meta.url), { type: "module" })),
     onError: (crash) => {
       platform.addEventListener("error", (event) => {
         // An error event with no Error: a script of another origin, or one that did not load.

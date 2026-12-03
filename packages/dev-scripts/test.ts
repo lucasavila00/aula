@@ -1,5 +1,5 @@
 // `pnpm test`: the Rust tests, Vitest, then the narration tests (reproducibility, and the same
-// word times on each backend of a narrator), with one summary.
+// word times of aula-voice in the CLI and in the browser), with one summary.
 // Agents and CI run this same command. Every suite runs, also after a failure.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";

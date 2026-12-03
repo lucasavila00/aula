@@ -12,7 +12,7 @@ use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, No
 use crate::bindings::exports::aula::engine::engine::{
     AnimationBorrow, GuestChapter, MobjectBorrow, Narration, NarrationWait, Screen,
 };
-use crate::convert::{chapter_text, diagnostic, narration_record, place, wit_screen, wit_text};
+use crate::convert::{diagnostic, narration_record, place, wit_screen, wit_text};
 use crate::mobject::{Handle, of, wrap};
 use crate::{Callback, color, err, num, run, take_all};
 
@@ -140,11 +140,10 @@ impl GuestChapter for ChapterRes {
         count: u32,
         name: String,
         lint: bool,
-        text: Option<ChapterText>,
     ) -> Result<crate::bindings::exports::aula::engine::engine::Chapter, Diagnostic> {
         let narration = crate::convert::narration(narration);
         let recording = Rc::new(RefCell::new(Recording::default()));
-        let options = Options { lint, text: text.map(chapter_text) };
+        let options = Options { lint };
         let sink = Box::new(Recorder(recording.clone()));
         let chapter = Chapter::new(
             &narration,
@@ -366,10 +365,6 @@ impl GuestChapter for ChapterRes {
 
     fn frames(&self) -> u32 {
         self.recording.borrow().frames() as u32
-    }
-
-    fn narrated_paragraphs(&self) -> u32 {
-        self.inner.borrow().narrated_paragraphs() as u32
     }
 
     fn chapter_seconds(&self) -> f64 {

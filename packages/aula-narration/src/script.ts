@@ -5,20 +5,18 @@
 
 import { chapterNarration, type Narration, type NarrationWait, type ScriptCue } from "@beff/aula/text";
 
+import type { Timing } from "./aula-voice.ts";
 import type { Speech } from "./tokens.ts";
-import type { Narrator, Timing } from "./narrator.ts";
 
 export type { ScriptCue };
 
-/** The narration of a chapter, or of its first cues, and its audio samples. */
+/** The narration of a chapter and its audio samples. */
 export interface NarratedChapter {
   samples: Float32Array<ArrayBuffer>;
   narration: Narration;
 }
 
-/** The narration of the first `speeches.length` cues of a chapter's `cues` (`speeches[i]`
- * speaks `cues[i]`), from sample 0. The first `k` cues give the start of the narration of all
- * cues: the same samples and the same cues. */
+/** The narration of a chapter's `cues` (`speeches[i]` speaks `cues[i]`), from sample 0. */
 export function joinChapter(cues: readonly ScriptCue[], speeches: readonly Speech[]): NarratedChapter {
   let rate = 0;
   for (const [i, speech] of speeches.entries()) {
@@ -72,12 +70,12 @@ export function timeChapter(cues: readonly ScriptCue[], timings: readonly Timing
   return chapterNarration(cues, spoken, rate);
 }
 
-/** Narrates the script `chapters` (the cues of each chapter) with `narrator`, one cue at a time:
+/** Narrates the script `chapters` (the cues of each chapter) with `speak`, one cue at a time:
  * each cue is spoken alone, and `joinChapter` places it. `speaking` gets the number of each cue
  * (from 1), the number of cues and the cue, before its speech. It gives the audio and the
  * narration of each chapter: `scriptAudio` joins them after the drawing gives their waits. */
 export async function narrateScript(
-  narrator: Pick<Narrator, "speak">,
+  speak: (text: string, speed: number) => Promise<Speech>,
   chapters: readonly (readonly ScriptCue[])[],
   speaking: (number: number, count: number, cue: ScriptCue) => void,
 ): Promise<NarratedChapter[]> {
@@ -89,7 +87,7 @@ export async function narrateScript(
     for (const cue of cues) {
       spoken += 1;
       speaking(spoken, count, cue);
-      speeches.push(await narrator.speak(cue.text, cue.speed));
+      speeches.push(await speak(cue.text, cue.speed));
     }
     narrated.push(joinChapter(cues, speeches));
   }

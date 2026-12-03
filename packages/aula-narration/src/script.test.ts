@@ -47,18 +47,6 @@ test("each cue has its lead-in, speech, word times and pause, from sample 0", as
   expect(narrated.samples[13]).toBe(0);
 });
 
-test("the first cues give the start of the narration of all cues", async () => {
-  const spoken = await speeches();
-  const all = joinChapter(CUES, spoken);
-  for (const k of [1, 2]) {
-    const part = joinChapter(CUES, spoken.slice(0, k));
-    expect(part.narration.cues).toEqual(all.narration.cues.slice(0, k));
-    expect(part.samples).toEqual(all.samples.slice(0, part.samples.length));
-    // The part ends where the next cue starts: after the pause of its last cue.
-    expect(part.samples.length).toBe(all.narration.cues[k]?.startFrame);
-  }
-});
-
 /** A speech with no audio. */
 const silent: Speech = { samples: new Float32Array(0), sampleRate: 10, words: [] };
 
