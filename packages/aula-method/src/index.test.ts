@@ -92,7 +92,7 @@ const onScreen = (move: (s: m.Scene) => void) =>
     ],
   });
 
-test("a text on screen has at most three words", () => {
+test("a text on screen may have more than three words", () => {
   const texts = onScreen((s) => {
     s.play(
       m.FadeIn(m.Text("area 4", { fontSize: 24 }).moveTo([-4, 2])),
@@ -101,11 +101,7 @@ test("a text on screen has at most three words", () => {
       m.FadeIn(m.MathTex("a = s \\cdot s \\text{ for every square}").moveTo([3, -2])),
     );
   });
-  expect(diagnostics(texts)).toMatchInlineSnapshot(`
-    [
-      "warning line 97: text on screen over 3 words: "one big square of four"; make it shorter",
-    ]
-  `);
+  expect(diagnostics(texts)).toMatchInlineSnapshot(`[]`);
 });
 
 test("a path in sources that is not a file is a warning at the paragraph's line; free text and a URL are not paths", () => {
@@ -119,7 +115,7 @@ test("a path in sources that is not a file is a warning at the paragraph's line;
   );
   expect(diagnostics(sourced, (path) => files.has(path))).toMatchInlineSnapshot(`
     [
-      "warning line 114: "notes/squares.md": this path is not a file: correct the path or add the file",
+      "warning line 110: "notes/squares.md": this path is not a file: correct the path or add the file",
     ]
   `);
 });
@@ -161,9 +157,9 @@ test("more than about eight labels on screen at one instant is a warning at the 
         "warning line 91: 9 labels on screen (about 8 at most): show fewer labels at one time, or split the picture",
       ],
       "nineThenFewer": [
-        "warning line 151: brief: "n0" leaves in the move that shows it",
-        "warning line 151: brief: "n1" leaves in the move that shows it",
-        "warning line 151: brief: "n2" leaves in the move that shows it",
+        "warning line 147: brief: "n0" leaves in the move that shows it",
+        "warning line 147: brief: "n1" leaves in the move that shows it",
+        "warning line 147: brief: "n2" leaves in the move that shows it",
         "warning line 91: 9 labels on screen (about 8 at most): show fewer labels at one time, or split the picture",
       ],
       "twoOverHalf": [
