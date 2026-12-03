@@ -38,18 +38,12 @@ impl std::error::Error for Error {}
 /// The options of a call. `Options::default()` gives the defaults. There is no speed: the model's
 /// speed is always 1 ([`crate::model::SPEED`]), because another speed adds a vowel at the end of a
 /// short input (aula issue #527).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct Options<'a> {
     /// The voice. Default 0.
     pub voice: Option<u32>,
     /// The frames of each token, in place of the predicted ones.
     pub durations: Option<&'a [u32]>,
-}
-
-impl Default for Options<'_> {
-    fn default() -> Self {
-        Options { voice: None, durations: None }
-    }
 }
 
 /// The output of [`Engine::speak`].
