@@ -423,6 +423,30 @@ const focus = m.SurroundingRectangle(body ?? listing);
 const dim = listing.codeLines.submobjects.filter((line) => line !== body).map((line) => line.animate.setOpacity(0.3));
 ```
 
+## The project: `defineProject`
+
+The `index.ts` of a project folder has `export default defineProject({ … })` (refer to [Getting started](./getting-started.md#make-a-first-project)). Its fields:
+
+| Field | What it gives |
+| --- | --- |
+| `title` | The title card (chapter 0). |
+| `storyboard` | The storyboard header: recurring objects, symbols and colour rules. Optional. |
+| `theme` | The colours and text sizes of the chrome. The default is `m.theme`. Refer to [Kits](./kits.md#themes). |
+| `card` | The chapter card and the docked heading. The default is `m.card`. Refer to [Kits](./kits.md#replace-the-card). |
+| `lexicon` | The words that have one reading in all of the video: a plain object (`Lexicon`) from a written word to a reading, `{ say: "…" }` or `{ phonemes: "…" }`, the same object that `pronounce` takes. The narrator speaks the reading at each use of the word in a `say`. The default is no word. Refer to [Narration](./narration.md#the-project-lexicon). |
+| `chapters` | The chapters, in order: the default exports of their chapter modules. |
+
+```ts
+export default defineProject({
+  title: "Inside the Rust Engine",
+  theme,
+  lexicon: { ...lexicon, aula: { phonemes: "ˈWlə" }, Mobject: { say: "M object" } },
+  chapters,
+});
+```
+
+`phonemize(text, lexicon)` of `@beff/aula/text` gives the phonemes of a text with a lexicon, to test a reading before the narration. `checkLexicon(project)` of `@beff/aula` gives the problems of the lexicon, as `aula check` does.
+
 ## What `m` has
 
 | Kind | Names |

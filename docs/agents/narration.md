@@ -63,7 +63,36 @@ A text that the lexicon changes has one space between its words and round bracke
 
 A word keeps its place in the word timings: the narrator reads each word alone with the same lexicon. Only a unit after a number depends on the word before it. A unit that is a unit only after a number (`2 s`) has misaki's reading alone, and the alignment gives it the sounds of its words.
 
-Write the word as it is in the code: the narration says it with the lexicon. When a new word is read badly, add it to the table, with a comment that says how to say it and what misaki said. Its phonemes use misaki's symbols, and each symbol must be in Kokoro's token table (the Rust tests of `lexicon.rs` and `packages/aula-narration/src/phonemize.test.ts` check it). When a class of words is read badly (a symbol, a unit, a form of number), add a rule, not many words. The narrator reads phonemes, so a new word needs no new training.
+Write the word as it is in the code: the narration says it with the lexicon. When a new word is read badly in all projects, add it to the table, with a comment that says how to say it and what misaki said. Its phonemes use misaki's symbols, and each symbol must be in Kokoro's token table (the Rust tests of `lexicon.rs` and `packages/aula-narration/src/phonemize.test.ts` check it). When a class of words is read badly (a symbol, a unit, a form of number), add a rule, not many words. The narrator reads phonemes, so a new word needs no new training.
+
+### The project lexicon
+
+Some words have one reading in all of one video, but a different reading in another video: the name `aula`, an API name (`Mobject`, `addUpdater`), a person's name, or an abbreviation that means one thing in this video (`GB` for Great Britain). Put these words in the `lexicon` of `defineProject`. Each key is a written word, and each value is a reading: `{ say: "…" }` (plain text, which goes through aula's lexicon and misaki) or `{ phonemes: "…" }` (phonemes of Kokoro's token table, as `aula tokens` shows them).
+
+```ts
+import { defineProject } from "@beff/aula";
+import { lexicon, theme } from "example-kit";
+
+export default defineProject({
+  title: "Inside the Rust Engine",
+  theme,
+  lexicon: {
+    ...lexicon, // the kit's words, for example the Manim API names
+    aula: { phonemes: "ˈWlə" }, // "OW-la"
+    GB: { say: "Great Britain" }, // in place of aula's reading, "gigabytes"
+  },
+  chapters,
+});
+```
+
+- **Where it applies.** Each word of each `say`, in every chapter of the project. The narrator speaks the reading. The screen, the word list and `aula script` show the written word. The written word keeps its word time, and its time covers all of the reading. The engine splits each `say` at the words of the lexicon (`Project::split` in `crates/aula-wasm/src/lexicon.rs`), and each one is spoken in misaki's inline form, `[word](/phonemes/)`, as a `pronounce` word is.
+- **The match.** It is the match of aula's lexicon: the whole word, with marks around it (`(aula)`, `“aula”`) and a possessive (`aula's`). The case must be the same. One exception: a key that starts with a lowercase letter also matches the word with a capital first letter, for the start of a sentence (`aula` matches `Aula`). `Mobject` does not match `mobject` or `Mobjects`, and `GB` does not match `gb`.
+- **The order.** For each word, the first that has it gives the reading: `pronounce` in the `say`, then the project lexicon, then aula's lexicon (its words and its rules), then misaki's dictionaries, and then eSpeak NG.
+- **Kits.** A kit exports a `lexicon` object next to its `theme` (refer to [Kits](./kits.md#lexicon)). A project spreads it into its own. A key that comes later in the object replaces the earlier one, as in any JavaScript object.
+- **The same in each place.** The CLI and the browser (`aula web`, the Pages build) read the lexicon from the project module, so they give the same phonemes (`packages/dev-scripts/same-lexicon.test.ts`).
+- **Plain data only.** The lexicon has words, not patterns or functions. A word whose reading changes with the context (a version string such as `v1.2.3`) uses `pronounce`. A class of words that all projects read badly (a unit, a form of number) gets a rule in aula's lexicon.
+
+To test a reading before the narration, give the lexicon to `phonemize` of `@beff/aula/text`: `phonemize("I like aula.", { aula: { phonemes: "ˈWlə" } })`. `aula check` gives an error at the `defineProject` call when a key is not one word (a space, a square bracket, or a mark at its start or end), when a `say` reading is empty, when a reading is not `{ say }` or `{ phonemes }`, or when a phoneme is not in Kokoro's token table. A chapter leaves out an entry with an error.
 
 ## Reproducibility
 

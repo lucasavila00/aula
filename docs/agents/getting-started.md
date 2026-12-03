@@ -52,7 +52,7 @@ Run each command in that folder as `pnpm aula <command> <folder>`, such as `pnpm
 
 ## Make a first project
 
-A project is one folder that makes one video. Its `index.ts` has a default export that comes from `defineProject`: a title, a theme (optional), a storyboard header and the chapters in order. The folder also has the chapter modules (one module for each chapter, with any file name) and the other files of the project, such as its notes and pictures.
+A project is one folder that makes one video. Its `index.ts` has a default export that comes from `defineProject`: a title, a theme (optional), a storyboard header, a lexicon (optional: the words with one reading in all of the video, refer to [Narration](./narration.md#the-project-lexicon)) and the chapters in order. The folder also has the chapter modules (one module for each chapter, with any file name) and the other files of the project, such as its notes and pictures.
 
 ```ts
 import { defineProject } from "@beff/aula";
