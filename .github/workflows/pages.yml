@@ -35,8 +35,9 @@ jobs:
           cache: pnpm
       # The install builds the engine component (the prepare script of packages/aula).
       - run: pnpm install --frozen-lockfile
-      # The install builds the site's page (the prepare script of packages/aula-web-pages). The
-      # command copies projects/ with its packages, and writes the page and the narrator's weight file.
+      # The page of the site, then the command: it copies projects/ with its packages, and writes
+      # the page and the narrator's weight file.
+      - run: pnpm --filter aula-web-pages build
       - run: pnpm aula site projects site --title "Aula videos"
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
