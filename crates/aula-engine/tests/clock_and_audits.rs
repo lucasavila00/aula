@@ -112,7 +112,7 @@ fn run_finish(
     sink: Option<Box<dyn FrameSink>>,
     between: &dyn Fn(&mut Chapter),
 ) -> (Chapter, Result<(), Diagnostic>) {
-    let options = Options { lint: sink.is_none(), text: Some(text_with(between)) };
+    let options = Options { lint: sink.is_none() };
     let mut s = Chapter::new(&meta(), 1, 2, BLACK, options, sink);
     let finished = written(&mut s, between);
     (s, finished)
@@ -134,12 +134,9 @@ fn chapter_has_exactly_its_frames() {
     assert_eq!(s.frames_drawn(), 150);
 }
 
-/// Runs `body` as the build does: the text pass, then the render pass (lint mode unless
-/// `sink`).
+/// Runs `body` in the render pass (lint mode unless `sink`).
 fn drawn(body: &dyn Fn(&mut Chapter), sink: Option<Box<dyn FrameSink>>) -> Chapter {
-    let mut t = Chapter::text_pass(1, 2);
-    body(&mut t);
-    let options = Options { lint: sink.is_none(), text: Some(t.text().clone()) };
+    let options = Options { lint: sink.is_none() };
     let mut s = Chapter::new(&meta(), 1, 2, BLACK, options, sink);
     body(&mut s);
     s
@@ -681,7 +678,7 @@ fn brief() {
 #[test]
 fn the_card_hooks_give_the_heading_cue_and_keep_the_chrome() {
     assert_eq!(Chapter::text_pass(1, 2).heading_cue(), None);
-    let options = Options { lint: true, text: Some(text_of()) };
+    let options = Options { lint: true };
     let mut s = Chapter::new(&meta(), 1, 2, BLACK, options, None);
     // Cue 0 speaks from sample 2000 to 42000 at 24 kHz: frames 1 and 26 at 15 fps.
     assert_eq!(s.heading_cue(), Some((1.0 / 15.0, 26.0 / 15.0)));
@@ -729,9 +726,7 @@ fn an_updater_on_the_real_clock_keeps_its_speed_in_the_move_and_the_hold() {
         s.say(&here!(), "It then restarts.").unwrap();
         s.finish().unwrap();
     };
-    let mut t = Chapter::text_pass(1, 2);
-    body(&mut t);
-    let options = Options { lint: false, text: Some(t.text().clone()) };
+    let options = Options { lint: false };
     let sink = Box::new(Track(dot.id(), track.clone()));
     let mut s = Chapter::new(&meta(), 1, 2, BLACK, options, Some(sink));
     dot.add_keyed_updater(1, false, Clock::Real, |m, dt| {

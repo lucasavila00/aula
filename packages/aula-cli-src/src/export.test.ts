@@ -6,7 +6,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { defineChapter, defineProject, m, paragraph, say, show } from "@beff/aula";
-import type { Narrator, Speech } from "@beff/aula-narration";
+import type { Speech } from "@beff/aula-narration";
+import type { AulaVoice } from "@beff/aula-narration/node";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
@@ -41,14 +42,12 @@ const speak = (text: string): Promise<Speech> => {
   });
   return Promise.resolve({ samples, sampleRate: RATE, words: times });
 };
-const narrator: Narrator = {
-  id: "test",
+const narrator: AulaVoice = {
   speak,
   time: async (text) => {
     const { samples, sampleRate, words } = await speak(text);
     return { samples: samples.length, sampleRate, words };
   },
-  onStatus: () => undefined,
 };
 
 const chapter = defineChapter({

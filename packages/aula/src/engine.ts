@@ -3887,9 +3887,7 @@ function noteList(notes: Notes): { key: string; values: string[] }[] {
   return Object.entries(notes).map(([key, v]) => ({ key, values: typeof v === "string" ? [v] : [...v] }));
 }
 
-/** Gives the rows to the engine in order; with a scene, it runs each move after its `show`.
- * With a scene, it stops at the first paragraph that the narration does not cover (a partial
- * render): the moves after it do not run. */
+/** Gives the rows to the engine in order; with a scene, it runs each move after its `show`. */
 function write(
   handle: RawChapter,
   chapter: ChapterDefinition,
@@ -3898,15 +3896,11 @@ function write(
   scene?: Scene,
   card?: () => void,
 ): void {
-  const narrated = scene === undefined ? Infinity : handle.narratedParagraphs();
-  let paragraphs = 0;
   handle.header(placeIn(chapter.call, slot), chapter.heading, chapter.metaphor);
   card?.();
   for (const r of rows) {
     const at = placeIn(r.call, slot);
     if (r.kind === "paragraph") {
-      paragraphs += 1;
-      if (paragraphs > narrated) return;
       handle.paragraph(at, noteList(r.notes));
     } else if (r.kind === "say") {
       handle.say(at, r.text);
@@ -4107,7 +4101,6 @@ export function drawRows(
   drawing: Drawing,
 ): ChapterRun {
   const rows = rowsOf(chapter);
-  const { text } = textOf(chapter, rows, slot);
   const handle = engine.Chapter.render(
     drawing.narration,
     theme.background,
@@ -4115,7 +4108,6 @@ export function drawRows(
     drawing.count,
     drawing.name,
     drawing.lint,
-    text,
   );
   const scene = new Scene(handle, slot);
   const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
@@ -4135,7 +4127,6 @@ export function drawTitle(title: string, theme: Theme, card: Card, drawing: Draw
     drawing.count,
     drawing.name,
     drawing.lint,
-    undefined,
   );
   const count = drawing.count - 1;
   const slot: ChapterSlot = { number: 0, count, source: "", file: "", frames: () => [] };

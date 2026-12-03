@@ -54,7 +54,7 @@ test("no long task on the main thread while a video plays, its cues arrive and i
           }, speakMs);
         });
         port.start();
-        port.postMessage({ kind: "status", text: "" });
+        port.postMessage({ kind: "download", step: "" });
       }
       terminate(): void {
         // Nothing to stop.

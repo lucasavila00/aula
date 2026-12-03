@@ -61,13 +61,13 @@ pub(crate) fn narration_script(title: String, t: Vec<ChapterText>) -> Vec<Vec<Sc
         .collect()
 }
 
-/// The narration of a chapter from its script cues and the speech of its first cues.
+/// The narration of a chapter from its script cues and the speech of each cue.
 pub(crate) fn chapter_narration(
     cues: Vec<ScriptCue>,
     spoken: Vec<SpokenCue>,
     sample_rate: f64,
 ) -> Result<Narration, Diagnostic> {
-    if spoken.len() > cues.len() {
+    if spoken.len() != cues.len() {
         return Err(err(format!("{} speeches for {} cues", spoken.len(), cues.len()), None));
     }
     let lines: Vec<narration::Line> = cues.into_iter().map(line).collect();

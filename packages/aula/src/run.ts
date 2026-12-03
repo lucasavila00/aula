@@ -294,8 +294,7 @@ export function checkChapter(
 
 /** How aula draws a chapter against a narration. */
 export interface RenderOptions extends ReadOptions {
-  /** The narration of this chapter. With fewer cues than the chapter's text (a prefix, as the
-   * web app narrates a chapter while it plays), the chapter is drawn up to the narrated end. */
+  /** The narration of this chapter: a cue for its heading and for each paragraph. */
   narration: Narration;
   /** Draw no frames: only the clock (the waits and the narration on the clock of the
    * picture). */

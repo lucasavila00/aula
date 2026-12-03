@@ -18,10 +18,8 @@ async function checkUnloaded(only: readonly string[]): Promise<{ ok: boolean; ou
     fs: { ...fs, existsSync },
     // A clock of 17 characters a second, with no word times.
     narrator: {
-      id: "fake",
       speak: () => Promise.reject(new Error("check does not speak")),
       time: (text) => Promise.resolve({ samples: text.length * 6, sampleRate: 100, words: [] }),
-      onStatus: () => undefined,
     },
     log: {
       out: (line) => void out.push(line),
