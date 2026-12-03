@@ -504,17 +504,13 @@ interface engine {
     /// and no frames, and the checks of the picture after each animation.
     order-pass: static func(chapter: u32, count: u32) -> result<chapter, diagnostic>;
     /// The render pass of chapter `chapter` of `count` (`name` names the Lottie) against the
-    /// narration of this chapter, on frames of colour `background`; `text` is the chapter's text
-    /// pass (none for the title card). Each move runs once.
-    /// A narration with fewer cues than the text is a prefix: the runner stops before the
-    /// first paragraph that is not narrated (`narrated-paragraphs`).
-    render: static func(narration: narration, background: color, chapter: u32, count: u32, name: string, lint: bool, text: option<chapter-text>) -> result<chapter, diagnostic>;
+    /// narration of this chapter, on frames of colour `background`. The narration has a cue for
+    /// the heading (or the title) and for each paragraph. Each move runs once.
+    render: static func(narration: narration, background: color, chapter: u32, count: u32, name: string, lint: bool) -> result<chapter, diagnostic>;
     /// A Manim construct: no narration, no heading, no docked label. The background is
     /// black. `play` and `wait` run from t = 0 at 15 frames a second. `trace` is the
     /// leaves of each frame.
     scene: static func() -> result<chapter, diagnostic>;
-    /// The paragraphs that the narration covers (render pass).
-    narrated-paragraphs: func() -> u32;
     /// The chapter header: its heading and metaphor, before the body.
     header: func(place: location, heading: string, metaphor: string) -> result<_, diagnostic>;
     paragraph: func(place: location, notes: list<note>) -> result<_, diagnostic>;

@@ -26,7 +26,7 @@ Each command reads the project's modules. A result goes to the path that the com
 | [`timeline <folder> [<chapter> ...]`](#script-and-timeline) | Prints each paragraph with its notes, each `say` and each move, with its line, its second and its note. |
 | [`tokens`](#tokens) | Kokoro v1.0's token ids of texts. For the training data of the aula-voice narrator. |
 
-`check`, `preview` and `timeline` do not narrate. `export` narrates in its run. `check` needs no clock. `preview` and `timeline` use the clock of the narrator, with no audio. The narrator is aula-voice on WebAssembly. aula keeps no narration on disk. `aula web` narrates in the browser (aula-voice in a worker of the page), and the browser keeps its narrations. Refer to [Narration](./narration.md#word-timings).
+`check`, `preview` and `timeline` do not narrate. `export` narrates in its run. `check` needs no clock. `preview` and `timeline` use the clock of the narrator, with no audio. The narrator is aula-voice on WebAssembly. aula keeps no narration on disk. `aula web` narrates in the browser (aula-voice in a worker of the page), and the browser keeps no narration either. Refer to [Narration](./narration.md#word-timings).
 
 ## check
 

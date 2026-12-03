@@ -32,8 +32,8 @@ export function narrationScript(title: string, texts: readonly ChapterText[]): S
   return engine.narrationScript(title, [...texts]);
 }
 
-/** The narration of a chapter from its script `cues` and the speech of its first cues
- * (`spoken[i]` speaks `cues[i]`; fewer make a prefix), at `sampleRate`. The caller puts the
+/** The narration of a chapter from its script `cues` and the speech of each cue (`spoken[i]`
+ * speaks `cues[i]`), at `sampleRate`. The caller puts the
  * samples of each speech at the `speechStartFrame` of its cue. */
 export function chapterNarration(
   cues: readonly ScriptCue[],

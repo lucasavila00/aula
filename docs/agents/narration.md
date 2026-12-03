@@ -4,13 +4,13 @@ aula speaks the script with one narrator: [aula-voice](https://github.com/lucasa
 
 aula-voice is Kokoro v1.0's British English female voice `bf_emma`, distilled into a small model (approximately 8.4 million parameters, 24 kHz). It has a transformer body (a text encoder, a duration predictor and frame transformers) and a Vocos-style sound head (ConvNeXt blocks and an inverse STFT). It gives a duration for each token, and it has no noise input, so the same text gives the same audio. It reads the tokens of `aula tokens`: misaki's British G2P (in the engine) and Kokoro's token table. The model, its sources, its training data and their licenses are in the release [v0.1.1](https://github.com/lucasavila00/aula-voice/releases/tag/v0.1.1) and its [model card](https://github.com/lucasavila00/aula-voice/releases/download/v0.1.1/MODEL_CARD.md).
 
-## Narrators and backends
+## Where it runs
 
-A narrator is a model and a voice. A backend is how it runs. A narrator has its own clock (`time`: the word times, with no audio) and its own speech (`speak`). aula-voice has these backends:
+aula-voice has a clock (`time`: the word times, with no audio) and a speech (`speak`). It runs on aula's engine in each place:
 
-| Place | Backend |
+| Place | How it runs |
 | --- | --- |
-| CLI | aula's engine (aula-tts, in the engine's WebAssembly component), in the CLI process (`createAulaVoice` of `@beff/aula-narration/node`). Its `time` asks the engine for the token lengths only. |
+| CLI | aula's engine (aula-tts, in the engine's WebAssembly component), in the CLI process (`aulaVoice` of `@beff/aula-narration/node`). Its `time` asks the engine for the token lengths only. |
 | `aula web` | WebAssembly, in a worker of the page, as in the Pages build. The server gives the page the weight file of the CLI's model cache. |
 | Pages build | The same engine, in a worker of the page. |
 
@@ -18,7 +18,7 @@ The CLI has no native inference code. aula-voice runs on aula's engine (`tts` of
 
 No training clip is longer than 15 seconds. So the narrator cuts the phonemes of a cue into calls of at most 250 tokens (about 15 seconds), at a sentence, a clause or a word (`splitPhonemes`). It cuts the frames of the pad tokens at the two ends of each call (it keeps the last 200 ms of the first pad: the model starts the first sound a little before that pad ends), and puts the pause of the last mark (0.25 second after a sentence, 0.1 second after a clause) between two calls.
 
-All backends give the same word times. `packages/dev-scripts/same-times.test.ts` proves it: the CLI and the browser run the same engine (`@beff/aula-narration/tts`), and the test gives equal word times and lengths on the texts of the test, and keeps them as a snapshot. It runs in CI.
+The CLI and the browser give the same word times. `packages/dev-scripts/same-times.test.ts` proves it: the CLI and the browser run the same engine (`@beff/aula-narration/tts`), and the test gives equal word times and lengths on the texts of the test, and keeps them as a snapshot. It runs in CI.
 
 The CLI commands `preview`, `timeline` and `export` use this narrator. They have no narrator option. `check` uses no narrator: it needs no clock.
 

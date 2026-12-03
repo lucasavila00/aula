@@ -171,12 +171,6 @@ pub const FPS: f64 = 15.0;
 pub struct Options {
     /// Lint: run every check, draw no frames (animations jump to their end).
     pub lint: bool,
-    /// The chapter's text from its text pass (`None` only for the title card). A narration
-    /// with fewer cues than the text is a prefix (the web app narrates one cue at a time): the
-    /// runner stops before the first paragraph that is not narrated
-    /// ([`Chapter::narrated_paragraphs`]), and [`Chapter::finish`] holds the picture to the
-    /// narrated end.
-    pub text: Option<ChapterText>,
 }
 
 /// Animations played together (Manim `self.play`).
@@ -397,9 +391,6 @@ pub struct Chapter {
     background: Color,
     sink: Option<Box<dyn FrameSink>>,
     frames_drawn: usize,
-    /// True when the narration has fewer cues than the text: the chapter is drawn up to the
-    /// narrated end.
-    prefix: bool,
     finished: bool,
     report: Vec<Diagnostic>,
     problems: Vec<Diagnostic>,
@@ -487,7 +478,6 @@ impl Chapter {
             background,
             sink: None,
             frames_drawn: 0,
-            prefix: false,
             finished: false,
             report: vec![],
             problems: vec![],
@@ -524,10 +514,7 @@ impl Chapter {
     ) -> Chapter {
         let rate = narration.sample_rate;
         let fps = FPS;
-        let prefix =
-            options.text.as_ref().is_some_and(|t| narration.cues.len() < t.paragraphs.len() + 1);
         Chapter {
-            prefix,
             narration: narration.clone(),
             cues: narration.cues.clone(),
             rate,
@@ -579,15 +566,6 @@ impl Chapter {
     /// wait comes later by the wait.
     pub fn narration(&self) -> Narration {
         self.narration.delayed(&self.waits())
-    }
-
-    /// The paragraphs that the narration covers: the runner stops before the next one. All
-    /// of them unless the narration is a prefix, and all in the passes with no narration.
-    pub fn narrated_paragraphs(&self) -> usize {
-        match self.pass {
-            Pass::Render => self.cues.len().saturating_sub(1),
-            _ => u32::MAX as usize,
-        }
     }
 
     /// The chapter number (0 is the title card) and the number of chapters with the title
@@ -669,7 +647,7 @@ impl Chapter {
             let cue = self.written.paragraphs.len();
             let Some(item) = self.cues.get(cue) else {
                 return Err(Diagnostic::error(format!(
-                    "paragraph {cue} is not narrated: the runner stops before it"
+                    "paragraph {cue} has no cue in the narration"
                 ))
                 .at(self.layout.place.clone()));
             };
@@ -1350,12 +1328,6 @@ impl Chapter {
 
     /// Pads to the chapter end and runs the final checks. An error when the chapter
     /// overran its narration. Call it last in every chapter.
-    ///
-    /// A prefix (a narration with fewer cues than the text) holds the
-    /// picture to the narrated end when the clock is before it. A move that started before
-    /// the narrated end runs to its end: the full render has the same frames. There is no
-    /// overrun check and no lint report: the text pass checked the whole text, and the
-    /// paragraphs after the narrated end are not drawn.
     pub fn finish(&mut self) -> Result<(), Diagnostic> {
         if self.scene {
             self.chapter_frames = self.frame;
@@ -1363,11 +1335,6 @@ impl Chapter {
             return Ok(());
         }
         self.end_move()?;
-        if self.prefix {
-            self.wait_frames(self.chapter_frames + self.delay - self.frame);
-            self.finished = true;
-            return Ok(());
-        }
         if let Some(last) = self.written.paragraphs.last().filter(|p| p.says.is_empty()) {
             return Err(Diagnostic::error("the last paragraph has no say")
                 .at(last.place.clone().unwrap_or_default())

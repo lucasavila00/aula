@@ -10,15 +10,13 @@ import type { Speech } from "./tokens.ts";
 
 export type { ScriptCue };
 
-/** The narration of a chapter, or of its first cues, and its audio samples. */
+/** The narration of a chapter and its audio samples. */
 export interface NarratedChapter {
   samples: Float32Array<ArrayBuffer>;
   narration: Narration;
 }
 
-/** The narration of the first `speeches.length` cues of a chapter's `cues` (`speeches[i]`
- * speaks `cues[i]`), from sample 0. The first `k` cues give the start of the narration of all
- * cues: the same samples and the same cues. */
+/** The narration of a chapter's `cues` (`speeches[i]` speaks `cues[i]`), from sample 0. */
 export function joinChapter(cues: readonly ScriptCue[], speeches: readonly Speech[]): NarratedChapter {
   let rate = 0;
   for (const [i, speech] of speeches.entries()) {
