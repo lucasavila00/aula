@@ -90,14 +90,14 @@ export function runApp(services: Services, files: FilesModule): void {
     const [only, ...more] = listed;
     if (play && only !== undefined && more.length === 0) page.pick(only.name);
   };
-  // After an edit, the builds make their chapters again.
+  // After an edit, the builds make their chapters again, from the chapter that plays.
   const watched = new WeakSet<FilesLike>();
   const watch = (): void => {
     const now = current();
     if (!now || watched.has(now)) return;
     watched.add(now);
     now.watch(() => {
-      if (current() === now) built.refresh();
+      if (current() === now) built.refresh(player.position());
     });
   };
   const open = async (bytes: Uint8Array, name: string): Promise<void> => {
