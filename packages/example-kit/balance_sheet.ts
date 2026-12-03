@@ -100,7 +100,7 @@ function makeBlock(
     .setStroke(edge, { width: 2.5, opacity: pending ? 0.0 : 1.0 })
     .setFill(edge, { opacity: fill })
     .moveTo([x, y0 + h / 2.0]);
-  // Only a pending amount has an empty outline; dashes are only for views (RULES.md, Pictures 6).
+  // Only a pending amount has an empty outline.
   const outline = m
     .Rectangle({ width: st.colW, height: h })
     .setStroke(edge, { width: 2.5, opacity: pending ? 1.0 : 0.0 })
