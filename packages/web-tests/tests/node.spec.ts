@@ -78,7 +78,7 @@ test("serves aula-voice's weight file from the model cache, and the app has no c
 });
 
 /** The name of a video's button: its number, then its title. */
-const numbered = (title: string): RegExp => new RegExp(`^\\d+\\. ${title.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
+const numbered = (name: string): RegExp => new RegExp(`^\\d+\\. ${name.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
 
 test("lists the projects of the folder, numbered, then the open action", async () => {
   for (const example of EXAMPLES) {

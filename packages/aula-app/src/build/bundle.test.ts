@@ -128,33 +128,33 @@ describe("resolvePackage", () => {
   });
 });
 
-describe("projectModules", () => {
-  /** A workspace of project folders: `index.ts` in each folder of `projects`, and the subfolders
-   * of each folder, from the paths. */
-  const workspace = (projects: string[], others: string[] = []): Tree => {
-    const files = Object.fromEntries(projects.map((folder) => [`${folder}/index.ts`, ""]));
-    const folders: Record<string, string[]> = {};
-    for (const path of [...projects, ...others]) {
-      const parts = path.split("/");
-      parts.forEach((part, i) => {
-        const parent = parts.slice(0, i).join("/");
-        const list = (folders[parent] ??= []);
-        if (!list.includes(part)) list.push(part);
-      });
-    }
-    return tree(files, folders);
-  };
-  /** The modules of a workspace; a Left fails the test. */
-  const modules = async (t: Tree, root = "root"): Promise<string[]> => {
-    const out = await projectModules(t, root);
-    expect(out._tag).toBe("Right");
-    return out._tag === "Right" ? out.right.map((p) => p.module.slice(0, -"/index.ts".length)) : [];
-  };
+/** A workspace of project folders: `index.ts` in each folder of `projects`, and the subfolders
+ * of each folder, from the paths. */
+const workspace = (projects: string[], others: string[] = []): Tree => {
+  const indexes = Object.fromEntries(projects.map((folder) => [`${folder}/index.ts`, ""]));
+  const folders: Record<string, string[]> = {};
+  for (const path of [...projects, ...others]) {
+    const parts = path.split("/");
+    parts.forEach((part, i) => {
+      const parent = parts.slice(0, i).join("/");
+      const list = (folders[parent] ??= []);
+      if (!list.includes(part)) list.push(part);
+    });
+  }
+  return tree(indexes, folders);
+};
+/** The modules of a workspace; a Left fails the test. */
+const modules = async (t: Tree, root = "root"): Promise<string[]> => {
+  const out = await projectModules(t, root);
+  expect(out._tag).toBe("Right");
+  return out._tag === "Right" ? out.right.map((p) => p.module.slice(0, -"/index.ts".length)) : [];
+};
 
+describe("projectModules", () => {
   test("the order prefix sorts by its number, then the name; no prefix comes last", async () => {
-    const t = workspace(["b", "20-c", "10-d", "9-e", "a", "010-a", "2-z", "02-y"]);
+    const t = workspace(["b", "20-c", "010-f", "9-e", "a", "10-d", "2-z", "02-y"]);
     // Gaps are fine, 10- comes after 9-, and a tie of numbers goes by the name.
-    expect(await modules(t)).toEqual(["02-y", "2-z", "9-e", "010-a", "10-d", "20-c", "a", "b"]);
+    expect(await modules(t)).toEqual(["02-y", "2-z", "9-e", "10-d", "010-f", "20-c", "a", "b"]);
   });
 
   test("a workspace with no prefix keeps the order of the folder names", async () => {
