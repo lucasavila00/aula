@@ -7,5 +7,29 @@
   </head>
   <body>
     <script type="module" src="./src/main.ts"></script>
+    <script>
+      // An old copy of this page from the browser's cache names the files of an old build, which
+      // a deploy removed (#504). GitHub Pages lets a browser keep a file for 10 minutes. This
+      // script gets the page again from the server. When the new page names another entry
+      // script, it loads the page again, one time: the flag in sessionStorage stops a loop. It is
+      // inline and classic, because the old entry script can be the file that is missing.
+      (() => {
+        const FLAG = "aula-reloaded";
+        const src = document.querySelector('script[type="module"][src]')?.getAttribute("src");
+        if (!src) return;
+        fetch(location.href, { cache: "no-cache" })
+          .then(async (response) => {
+            if (!response.ok) return;
+            const html = await response.text();
+            if (html.includes(src)) {
+              sessionStorage.removeItem(FLAG);
+            } else if (sessionStorage.getItem(FLAG) === null) {
+              sessionStorage.setItem(FLAG, "1");
+              location.reload();
+            }
+          })
+          .catch(() => {});
+      })();
+    </script>
   </body>
 </html>

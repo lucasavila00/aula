@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page, type Request } from "@playwright/test";
 
 import { EXAMPLES } from "../examples.ts";
 import { idleNarrators } from "../idle-narrator.ts";
@@ -494,7 +494,9 @@ test("an error thrown in a build step stops the app with the error screen and it
   // here its worker is a fake that does nothing, so that CI downloads no model.
   const other = await browser.newPage();
   await other.addInitScript(idleNarrators);
-  const started = other.waitForEvent("worker", (worker) => worker.url().endsWith("/assets/build-worker.js"));
+  const started = other.waitForEvent("worker", (worker) =>
+    /\/assets\/[\da-f]{8}\/build-worker\.js$/.test(worker.url()),
+  );
   await other.goto("/");
   // With no `postMessage` on the ports, the build worker's code throws.
   await (
@@ -546,4 +548,100 @@ test("a link with ?src= names the host, and opens its zip after one click", asyn
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
+});
+
+// After a deploy, a browser can have an old index.html in its cache (GitHub Pages lets it keep a
+// file for 10 minutes), which names the files of the old build (#504). The inline script of the
+// page gets the page again from the server and loads it again one time when the new page names
+// another entry script. The tests answer the document requests with a changed index.html: the
+// script's own fetch is not a document request, so it gets the real file.
+
+const DIST = fileURLToPath(new URL("../../aula-web-pages/dist/", import.meta.url));
+
+/** The built index.html. */
+const builtPage = (): string => readFileSync(join(DIST, "index.html"), "utf8");
+
+/** The build's id: the folder of the entry chunks in `assets/`. */
+function buildId(): string {
+  const id = /src="\.\/assets\/([\da-f]{8})\/index\.js"/.exec(builtPage())?.[1];
+  if (id === undefined) throw new Error("index.html has no entry script in assets/<id>/");
+  return id;
+}
+
+/** index.html as an old build made it: its entry script is a file that is not on the server. */
+const oldPage = (): string => builtPage().replace(`./assets/${buildId()}/index.js`, "./assets/0ld0b11d/index.js");
+
+/** A new page with an idle narrator. It counts its document requests, and the answers to the
+ * inline script's fetch of the page (`checks`). */
+async function countingPage(browser: Browser): Promise<{ other: Page; documents: Request[]; checks: string[] }> {
+  const other = await browser.newPage();
+  await other.addInitScript(idleNarrators);
+  const documents: Request[] = [];
+  const checks: string[] = [];
+  other.on("request", (request) => {
+    if (request.resourceType() === "document") documents.push(request);
+  });
+  other.on("requestfinished", (request) => {
+    if (request.resourceType() === "fetch" && new URL(request.url()).pathname === "/") checks.push(request.url());
+  });
+  return { other, documents, checks };
+}
+
+test("an old page from the cache loads the page again one time", async ({ browser }) => {
+  const { other, documents } = await countingPage(browser);
+  let answered = false;
+  await other.route("**/*", async (route) => {
+    if (route.request().resourceType() !== "document" || answered) return route.fallback();
+    answered = true;
+    return route.fulfill({ contentType: "text/html; charset=utf-8", body: oldPage() });
+  });
+  await other.goto("/");
+  await expect(other.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO.title })).toBeVisible();
+  expect(documents).toHaveLength(2);
+  await other.close();
+});
+
+test("an old page that stays old does not load again and again", async ({ browser }) => {
+  const { other, documents, checks } = await countingPage(browser);
+  await other.route("**/*", async (route) =>
+    route.request().resourceType() === "document"
+      ? route.fulfill({ contentType: "text/html; charset=utf-8", body: oldPage() })
+      : route.fallback(),
+  );
+  await other.goto("/");
+  // The check of the second load finds the old page again, and the flag stops a reload.
+  await expect.poll(() => checks.length).toBe(2);
+  await other.waitForTimeout(1_000);
+  expect(documents).toHaveLength(2);
+  await other.close();
+});
+
+test("a current page does not load again", async ({ browser }) => {
+  const { other, documents, checks } = await countingPage(browser);
+  await other.goto("/");
+  await expect.poll(() => checks.length).toBe(1);
+  await expect(other.getByRole("list", { name: "Videos" }).getByRole("button", { name: VIDEO.title })).toBeVisible();
+  await other.waitForTimeout(1_000);
+  expect(documents).toHaveLength(1);
+  await other.close();
+});
+
+test("index.html is the only file with a fixed name: the entry chunks are in the build's folder", async ({
+  browser,
+}) => {
+  const id = buildId();
+  const assets = join(DIST, "assets");
+  for (const entry of ["index", "build-worker", "aula", "aula-method"])
+    expect(existsSync(join(assets, id, `${entry}.js`)), entry).toBe(true);
+  // In assets/, the build's folder and files with a hash in their names.
+  for (const name of readdirSync(assets)) expect(name === id || /-[\w-]{8}\.\w+$/.test(name), name).toBe(true);
+  for (const entry of ["build-worker.js", "aula.js", "aula-method.js"])
+    expect(existsSync(join(assets, entry)), entry).toBe(false);
+  // The page starts the build worker from the build's folder.
+  const other = await browser.newPage();
+  await other.addInitScript(idleNarrators);
+  const started = other.waitForEvent("worker", (worker) => worker.url().includes("/build-worker.js"));
+  await other.goto("/");
+  expect(new URL((await started).url()).pathname).toBe(`/assets/${id}/build-worker.js`);
+  await other.close();
 });

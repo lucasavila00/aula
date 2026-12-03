@@ -283,7 +283,9 @@ test("an error thrown in a build step stops the app with the error screen and it
   // request on a port. Its narrator worker is a fake that does nothing.
   const other = await browser.newPage();
   await other.addInitScript(idleNarrators);
-  const started = other.waitForEvent("worker", (worker) => worker.url().endsWith("/assets/build-worker.js"));
+  const started = other.waitForEvent("worker", (worker) =>
+    /\/assets\/[\da-f]{8}\/build-worker\.js$/.test(worker.url()),
+  );
   await other.goto("/");
   // With no `postMessage` on the ports, the build worker's code throws.
   await (
