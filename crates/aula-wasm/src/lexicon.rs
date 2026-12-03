@@ -762,6 +762,195 @@ pub(crate) fn apply(text: &str) -> String {
     said.join(" ")
 }
 
+/// The project lexicon (`defineProject({ lexicon })`, issue #483): each written word of the
+/// project and its phonemes. The narrator speaks a word of it as a `pronounce` word: the
+/// chapter splits each `say` at its words ([`Project::split`]), so the written word keeps its
+/// word time. It comes before the tables of this file, which do not read a word in misaki's
+/// inline form.
+///
+/// The match is the match of [`token`]: the whole word, after opening marks and before
+/// closing marks, with or without a possessive `'s`. The case must be the same, but a key that
+/// starts with a lowercase letter also matches the word with a capital first letter (the start
+/// of a sentence).
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Project {
+    words: Vec<(String, String)>,
+}
+
+/// True when `key` can be a key of the project lexicon: one word with no space, no square
+/// bracket, and no mark at its start or end that the match takes away.
+pub(crate) fn is_project_key(key: &str) -> bool {
+    !key.contains(|c: char| c.is_whitespace() || c == '[' || c == ']')
+        && key.chars().any(char::is_alphanumeric)
+        && marks(key) == ("", key, "")
+}
+
+/// `word` with a capital first letter.
+fn capital(word: &str) -> String {
+    let mut chars = word.chars();
+    chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
+}
+
+impl Project {
+    /// The lexicon of `words` (a key and its phonemes). A later key replaces an earlier one, as
+    /// in a JavaScript object.
+    pub(crate) fn new(words: Vec<(String, String)>) -> Project {
+        Project { words: words.into_iter().rev().collect() }
+    }
+
+    /// The phonemes of `word`: its key, or the key in lower case of a word with a capital first
+    /// letter.
+    fn find(&self, word: &str) -> Option<&str> {
+        let same = self.words.iter().find(|(w, _)| w == word);
+        let capitalised = || {
+            self.words
+                .iter()
+                .find(|(w, _)| w.starts_with(|c: char| c.is_lowercase()) && capital(w) == word)
+        };
+        same.or_else(capitalised).map(|(_, p)| p.as_str())
+    }
+
+    /// The phonemes of the middle of a token (the token with no marks): a word of the lexicon,
+    /// or a word of the lexicon with its possessive `'s`.
+    fn phonemes(&self, core: &str) -> Option<String> {
+        if let Some(p) = self.find(core) {
+            return Some(p.to_string());
+        }
+        let s = core.char_indices().rev().nth(1).map(|(i, _)| i)?;
+        let stem = &core[..s];
+        let p = self.find(stem).filter(|_| possessive_at(&core[s..]).len() == core.len() - s)?;
+        Some(format!("{p}{}", possessive(p)))
+    }
+
+    /// The parts of `text`: plain text (none), and each word of the lexicon with its phonemes.
+    /// The parts in order are `text`.
+    pub(crate) fn split(&self, text: &str) -> Vec<(String, Option<String>)> {
+        let mut out: Vec<(String, Option<String>)> = Vec::new();
+        let mut plain = String::new();
+        let mut rest = text;
+        while !rest.is_empty() {
+            let space = rest.find(|c: char| !c.is_whitespace()).unwrap_or(rest.len());
+            plain.push_str(&rest[..space]);
+            rest = &rest[space..];
+            let end = rest.find(char::is_whitespace).unwrap_or(rest.len());
+            let t = &rest[..end];
+            rest = &rest[end..];
+            let (lead, core, trail) = marks(t);
+            match self.phonemes(core).filter(|_| !core.is_empty()) {
+                Some(p) => {
+                    plain.push_str(lead);
+                    if !plain.is_empty() {
+                        out.push((std::mem::take(&mut plain), None));
+                    }
+                    out.push((core.to_string(), Some(p)));
+                    plain.push_str(trail);
+                }
+                None => plain.push_str(t),
+            }
+        }
+        if !plain.is_empty() || out.is_empty() {
+            out.push((plain, None));
+        }
+        out
+    }
+
+    /// `text` with each word of the lexicon in misaki's inline form `[word](/phonemes/)`.
+    pub(crate) fn apply(&self, text: &str) -> String {
+        self.split(text)
+            .into_iter()
+            .map(|(t, p)| match p {
+                Some(p) => format!("[{t}](/{p}/)"),
+                None => t,
+            })
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod project_tests {
+    use super::{Project, is_project_key};
+
+    fn project() -> Project {
+        Project::new(vec![
+            ("aula".into(), "ˈWlə".into()),
+            ("Mobject".into(), "ˈɛm ˈɒbʤɪkt".into()),
+            ("GB".into(), "ɡɹˈAt bɹˈɪtᵊn".into()),
+            ("Node.js".into(), "nˈQd ʤˈAɛs".into()),
+        ])
+    }
+
+    #[test]
+    fn a_word_of_the_project_becomes_the_inline_form() {
+        let p = project();
+        assert_eq!(p.apply("I like aula."), "I like [aula](/ˈWlə/).");
+        assert_eq!(p.apply("the Mobject class"), "the [Mobject](/ˈɛm ˈɒbʤɪkt/) class");
+        assert_eq!(p.apply("in GB, then"), "in [GB](/ɡɹˈAt bɹˈɪtᵊn/), then");
+        assert_eq!(p.apply("Node.js."), "[Node.js](/nˈQd ʤˈAɛs/).");
+        // The spaces of the text stay as they are.
+        assert_eq!(p.apply("a\n  aula  b "), "a\n  [aula](/ˈWlə/)  b ");
+        assert_eq!(p.apply(""), "");
+    }
+
+    #[test]
+    fn the_match_has_marks_around_the_word_and_a_possessive() {
+        let p = project();
+        assert_eq!(p.apply("(aula)"), "([aula](/ˈWlə/))");
+        assert_eq!(p.apply("“aula”,"), "“[aula](/ˈWlə/)”,");
+        assert_eq!(p.apply("aula's engine"), "[aula's](/ˈWləz/) engine");
+        assert_eq!(p.apply("aula’s"), "[aula’s](/ˈWləz/)");
+        assert_eq!(p.apply("Mobject's"), "[Mobject's](/ˈɛm ˈɒbʤɪkts/)");
+        // Only the whole word.
+        for text in ["aulas", "x(aula", "aula-based", "a/aula", "aula'll", "Mobjects"] {
+            assert_eq!(p.apply(text), text);
+        }
+    }
+
+    #[test]
+    fn the_case_is_the_same_or_a_capital_first_letter_of_a_lowercase_key() {
+        let p = project();
+        assert_eq!(p.apply("Aula is"), "[Aula](/ˈWlə/) is");
+        for text in ["AULA", "aUla", "mobject", "MOBJECT", "gb", "Gb"] {
+            assert_eq!(p.apply(text), text);
+        }
+        // A key with the capital letter comes before the lowercase key.
+        let both = Project::new(vec![("aula".into(), "a".into()), ("Aula".into(), "b".into())]);
+        assert_eq!(both.apply("aula Aula"), "[aula](/a/) [Aula](/b/)");
+    }
+
+    #[test]
+    fn a_later_key_replaces_an_earlier_one() {
+        let p = Project::new(vec![("aula".into(), "a".into()), ("aula".into(), "b".into())]);
+        assert_eq!(p.apply("aula"), "[aula](/b/)");
+    }
+
+    #[test]
+    fn the_parts_in_order_are_the_text() {
+        let p = project();
+        assert_eq!(
+            p.split("So (aula's) GB."),
+            vec![
+                ("So (".to_string(), None),
+                ("aula's".to_string(), Some("ˈWləz".to_string())),
+                (") ".to_string(), None),
+                ("GB".to_string(), Some("ɡɹˈAt bɹˈɪtᵊn".to_string())),
+                (".".to_string(), None),
+            ]
+        );
+        assert_eq!(p.split("no words"), vec![("no words".to_string(), None)]);
+        assert_eq!(p.split(""), vec![(String::new(), None)]);
+    }
+
+    #[test]
+    fn a_key_is_one_word() {
+        for key in ["aula", "Mobject", "GB", "Node.js", "addUpdater", "f(x)", "C++", "x²"] {
+            assert!(is_project_key(key), "{key}");
+        }
+        for key in ["", " ", "two words", "a\tb", "[aula]", "(aula)", "aula.", "\"aula\"", "--"] {
+            assert!(!is_project_key(key), "{key}");
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{CASED, SYMBOLS, UNITS, WORDS, apply};
