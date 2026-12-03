@@ -239,3 +239,31 @@ test("more than about eight labels on screen at one instant is a warning at the 
     }
   `);
 });
+
+test("a dashed shape accepts a kind word or a possessive that names an owner", () => {
+  expect({
+    teamPlan: diagnostics(dashed("PBS team's plan", [0, 1.4])),
+    planned: diagnostics(dashed("planned", [0, 1.4])),
+    staff: diagnostics(dashed("IMF staff's", [0, 1.4])),
+    notMeasured: diagnostics(dashed("not measured", [0, 1.4])),
+    lower: diagnostics(dashed("the team's", [0, 1.4])),
+    determiner: diagnostics(dashed("The team's", [0, 1.4])),
+    planet: diagnostics(dashed("planet", [0, 1.4])),
+  }).toMatchInlineSnapshot(`
+    {
+      "determiner": [
+        "warning line 119: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
+      ],
+      "lower": [
+        "warning line 119: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
+      ],
+      "notMeasured": [],
+      "planet": [
+        "warning line 119: dashed shape with no attribution text near it: put a text that says whose view it is, such as "Smith's view", next to it",
+      ],
+      "planned": [],
+      "staff": [],
+      "teamPlan": [],
+    }
+  `);
+});

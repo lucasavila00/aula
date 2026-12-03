@@ -225,7 +225,7 @@ A chapter writes ``paragraph`mechanism`({ sources })`` in place of the core `par
 - A path in `sources` is not a file (refer to [Check the sources](#check-the-sources)).
 - A text on screen has more than three words, or repeats three words of the narration.
 - More than eight texts are on screen at the end of an animation of a move, for example `12 labels on screen (about 8 at most)`. A text counts while its opacity is more than half. The warning is at the move.
-- A dashed shape has no attribution text near it, for example "Smith's view".
+- A dashed shape has no attribution text near it. A tag counts when one of its words is a kind of view (view, claim, forecast, estimate, proposed, plan, planned, external, schematic, expected, alleged, or the phrase "not measured"), or when a possessive names an owner (`Smith's view`, `PBS team's plan`, `IMF staff's`). The kind is a whole word, so `planet` does not count, and `the team's` names no owner.
 - The project does not end with a recap paragraph (`sources: ["recap"]`).
 
 ### Add domain checks to the paragraph

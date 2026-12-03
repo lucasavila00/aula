@@ -35,19 +35,25 @@ const LABEL_OPACITY = 0.5;
 const MAX_TEXT_WORDS = 3;
 /** Consecutive narration words that make a text on screen an echo. */
 const ECHO_WORDS = 3;
-/** Text words that say whose view a dashed shape is. */
-const ATTRIBUTION_WORDS = [
+/** Whole words that say a dashed shape is a view rather than a measurement. `plan` and `planned`
+ * are each a word: a longer word such as `planet` is not a plan (issue #524). */
+const ATTRIBUTION_WORDS = new Set([
   "view",
   "claim",
   "forecast",
   "estimate",
   "proposed",
+  "plan",
+  "planned",
   "external",
   "schematic",
-  "not measured",
   "expected",
   "alleged",
-];
+]);
+/** A kind of view that is more than one word. The words must be the whole phrase. */
+const ATTRIBUTION_PHRASES: readonly (readonly string[])[] = [["not", "measured"]];
+/** A capital letter that starts a label, not a name. "The team's" names no owner. */
+const DETERMINERS = new Set(["a", "an", "the"]);
 /** The largest gap, in frame units, between a dashed shape and its attribution text. */
 const NEAR = 1;
 const quote = (s: string): string => JSON.stringify(s);
@@ -73,13 +79,50 @@ function echoes(text: string, narration: string): boolean {
   return false;
 }
 
-/** True if `text` says whose view a dashed shape is ("Smith's view", "IMF forecast"). */
-function isAttribution(text: string): boolean {
-  const lower = text.toLowerCase();
-  return (
-    ATTRIBUTION_WORDS.some((w) => lower.includes(w)) ||
-    /(^|[^\p{L}\p{N}_])\p{Lu}[\p{L}\p{N}_.&-]*['’]s(?![\p{L}\p{N}_])/u.test(text)
+/** One word of a label. `text` is lower case and has no trailing `'s`. */
+interface LabelWord {
+  text: string;
+  /** True when the word as written starts with a capital letter. */
+  capital: boolean;
+  /** True when the word as written ends in `'s` or `’s`. */
+  possessive: boolean;
+}
+
+/** The words of a label. A trailing `'s` or `’s` stays on its word, as a possessive. */
+function labelWords(text: string): LabelWord[] {
+  const out: LabelWord[] = [];
+  for (const match of text.matchAll(/[\p{L}\p{N}$%&.-]+(?:['’]s)?/gu)) {
+    const raw = match[0];
+    const possessive = /['’]s$/u.test(raw);
+    const stem = possessive ? raw.slice(0, -2) : raw;
+    out.push({ text: stem.toLowerCase(), capital: /^\p{Lu}/u.test(stem), possessive });
+  }
+  return out;
+}
+
+/** True when the words are a kind of view, as a whole word or a whole phrase. */
+function hasKindWord(tokens: LabelWord[]): boolean {
+  const texts = tokens.map((token) => token.text);
+  if (texts.some((token) => ATTRIBUTION_WORDS.has(token))) return true;
+  return ATTRIBUTION_PHRASES.some((phrase) =>
+    texts.some((_, start) => phrase.every((part, index) => texts[start + index] === part)),
   );
+}
+
+/** True when a possessive names an owner. The owner is a capitalised word of the phrase that
+ * is not a determiner, so "Smith's", "PBS team's" and "IMF staff's" count, and "the team's"
+ * does not. The name can be a word before the possessive. */
+function hasNamedOwner(tokens: LabelWord[]): boolean {
+  return tokens.some(
+    (token, index) =>
+      token.possessive && tokens.slice(0, index + 1).some((word) => word.capital && !DETERMINERS.has(word.text)),
+  );
+}
+
+/** True if `text` says whose view a dashed shape is ("Smith's view", "PBS team's plan", "IMF forecast"). */
+function isAttribution(text: string): boolean {
+  const tokens = labelWords(text);
+  return hasKindWord(tokens) || hasNamedOwner(tokens);
 }
 
 /** True if the bounds of `a` and `b` are at most `NEAR` apart. */
