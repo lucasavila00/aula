@@ -185,9 +185,8 @@ export function localVideos(capabilities: BuildCapabilities): {
   const builds = new Map<string, Build>();
   /** True after `stop`: no build runs again. */
   let stopped = false;
-  const voice = capabilities.voice;
   let download = "";
-  voice.onDownload((step) => {
+  capabilities.voice.onDownload((step) => {
     download = step;
     for (const build of builds.values()) if (build.running) build.changed();
   });
@@ -203,7 +202,7 @@ export function localVideos(capabilities: BuildCapabilities): {
     const read = project.script();
     if (read._tag === "Left") return read;
     const { script } = read.right;
-    const estimates = await clock(voice, script);
+    const estimates = await clock(capabilities.voice, script);
     build.titles = project.titles;
     build.estimates = estimates.map((e) => e.endFrame / e.sampleRate);
     if (build.files.length !== project.chapters) {
@@ -228,7 +227,7 @@ export function localVideos(capabilities: BuildCapabilities): {
         if (cue === undefined) break;
         build.doing = { what: "Narrating", index, cue: { at: speeches.length, of: cues.length } };
         build.changed();
-        speeches.push(await voice.speak(cue.text, cue.speed));
+        speeches.push(await capabilities.voice.speak(cue.text, cue.speed));
       }
       if (speeches.length < cues.length) continue;
       build.doing = { what: "Drawing", index };
