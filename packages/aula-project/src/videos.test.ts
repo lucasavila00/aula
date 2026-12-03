@@ -43,7 +43,7 @@ const broke = (index: number): Diagnostic => ({
 /** A listener that ignores what it gets. */
 const quiet = (): void => undefined;
 
-/** A build over two fake projects ("demo" and "other") and a fake narrator. `rendered` records
+/** A build over two fake projects ("demo", and "other" in the section "Extras") and a fake narrator. `rendered` records
  * each draw: the chapter and its cue count. The narrator speaks each cue in 1 s, and "Two." in
  * 40 s; it waits on a held text until the test releases it. */
 function setup(options: { fail?: number; wait?: number } = {}) {
@@ -52,9 +52,10 @@ function setup(options: { fail?: number; wait?: number } = {}) {
   /** Each chapter's picture: a test edits it. */
   const pictures: string[] = [];
   const script: ScriptCue[][] = SCRIPT.map((c) => [...c]);
-  const project = (name: string, cues: () => ScriptCue[][]): LocalProject => ({
+  const project = (name: string, cues: () => ScriptCue[][], section?: string): LocalProject => ({
     name,
     title: name,
+    ...(section === undefined ? {} : { section }),
     chapters: cues().length,
     titles: cues().map((c) => (c[0]?.text ?? "").slice(0, -1)),
     script: () => ({ _tag: "Right", right: { script: cues().map((c) => [...c]) } }),
@@ -69,7 +70,7 @@ function setup(options: { fail?: number; wait?: number } = {}) {
       return { _tag: "Right", right: { lottie, waits: [{ sample: 0, samples: options.wait }], warnings: [warning] } };
     },
   });
-  const projects = [project("demo", () => script), project("other", () => [[cue("Other.", "title")]])];
+  const projects = [project("demo", () => script), project("other", () => [[cue("Other.", "title")]], "Extras")];
   const held = new Map<string, Promise<void>>();
   const releases = new Map<string, () => void>();
   /** The id of the chosen narrator: a test chooses another. */
@@ -146,14 +147,14 @@ const settle = async (): Promise<void> => {
 };
 
 describe("the app's build", () => {
-  test("lists the projects; a seek builds its chapter next, then the rest in order", async () => {
+  test("lists the projects, each with its section; a seek builds its chapter next, then the rest in order", async () => {
     const { rendered, built, watch, seek, state, hold, release } = setup();
     hold("Title.");
     expect(await built.build.list()).toEqual({
       _tag: "Right",
       right: [
         { name: "demo", title: "demo" },
-        { name: "other", title: "other" },
+        { name: "other", title: "other", section: "Extras" },
       ],
     });
     watch("demo");

@@ -4,6 +4,8 @@ To see what aula makes, open https://lucasavila00.github.io/aula/. The page list
 
 Watching the video is the goal. The agent starts `aula web` and gives you its address. Open it in your browser. The page lists the videos. Click a video to play it.
 
+The list is numbered: 1., 2., 3. When a video ends, a **Next** button names the next video. Click it to watch that video: it does not start alone. A set of videos, such as a course, can have sections: each section has a heading above its videos. To change the order, ask the agent: the agent renames the folders of the videos.
+
 The narrator is aula-voice, a female British voice. With `aula web`, your computer speaks. On the site, your browser speaks, after a 34 MB download one time. The narration is the same in both places.
 
 ## Ask for changes
